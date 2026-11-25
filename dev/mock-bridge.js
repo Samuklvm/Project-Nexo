@@ -162,6 +162,15 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     };
     return {
       cortexViews: async () => JSON.parse(JSON.stringify(views)),
+      // Propostas: o plano do otimizador com a evidência do Cortex (uma provada no lab, uma aplicada, uma esperando teste).
+      cortexProposals: async () => ({ at: now - 3 * 3600e3, permission: settings.permission, items: [
+        { id: 'energia-laboratorio', title: 'Laboratório: 5 ajustes de energia medidos neste PC', category: 'energia', method: 'medir', risk: 'moderado', status: 'provada', testable: true, willTest: false,
+          evidence: ['EPP, turbo, piso e resposta a picos: o ponto ideal muda de processador para processador.', 'Testei “Preferência de desempenho energético (EPP)” com o PC parado: melhorou (+4,2%). Voltou ao original no fim.', 'Testei “Estado mínimo do processador” com o PC parado: não mudou além do ruído. Voltou ao original no fim.'] },
+        { id: 'inicio-onedrive', title: 'Adiar o atualizador do OneDrive no início', category: 'inicio', method: 'aplicar', risk: 'baixo', status: 'proposta', testable: false, willTest: false,
+          evidence: ['Abre com o sistema e sincroniza por trás logo depois de ligar.', 'A verificação completa achou programas demais abrindo com o sistema.', 'OneDrive esteve em 1 lentidão guardada nos últimos 30 dias.'] },
+        { id: 'raiox-gamedvr', title: 'Desligar a gravação em segundo plano', category: 'windows', method: 'aplicar', risk: 'baixo', status: 'aplicada', testable: false, willTest: false,
+          evidence: ['Grava os últimos minutos do jogo o tempo todo, mesmo sem você pedir.', 'Você aplicou pelo plano (fica no Diário de alterações, com volta).'] }
+      ] }),
       cortexQuick: async () => ({ ok: true, curiosidades: [] }),
       cortexToolAsk: async () => (toolAsk ? { ...toolAsk } : null),
       cortexToolAnswer: async (id) => { if (!toolAsk || toolAsk.id !== Number(id)) return { ok: false, reason: 'Esse pedido já não está mais aberto.' }; toolAsk = null; setTimeout(() => emit({ instrumento: { id } }), 50); return { ok: true }; },

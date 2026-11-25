@@ -148,7 +148,7 @@
   }
 
   /* ---------- Estado da página ---------- */
-  let stats = null; let settings = null; let rhythm = null; let items = []; let bridgeError = null; let toolAsk = null;
+  let stats = null; let settings = null; let rhythm = null; let items = []; let bridgeError = null; let toolAsk = null; let proposals = null;
   const details = new Map(); // inv → { sig, data }
   let tab = null; let selected = null; let pendingRisk = null; let pactNote = '';
   const sig = (item) => `${item.status}|${item.verdict?.status || ''}|${item.pensamento || ''}|${item.pedido?.target || ''}`;
@@ -161,6 +161,7 @@
       safe(bridge.cortexStats(), null), safe(bridge.cortexSettings(), null), has('cortexRhythm') ? safe(bridge.cortexRhythm(), null) : null, safe(bridge.cortexList({ limit: 200 }), []),
       has('cortexToolAsk') ? safe(bridge.cortexToolAsk(), null) : null
     ]);
+    proposals = withDetails && has('cortexProposals') ? await safe(bridge.cortexProposals(), null) : proposals;
     items = Array.isArray(items) ? items : [];
     bridgeError = stats ? null : 'Não consegui ler o Cortex agora.';
     if (!withDetails) return;
@@ -448,6 +449,36 @@
     const text = toolAsk.text || (toolAsk.action?.type === 'analise' ? 'Quero fazer a verificação completa do PC com ele parado.' : `Quero testar “${label(toolAsk.action?.target)}” com o PC parado e medir a diferença. No fim, ele volta ao original.`);
     host.innerHTML = `<strong>O Cortex pede</strong><p>${escapeHtml(text)}</p><div class="cx-actions"><button type="button" class="cx-btn" data-tool="yes" data-id="${Number(toolAsk.id)}">Pode fazer</button> <button type="button" class="cx-btn ghost" data-tool="no" data-id="${Number(toolAsk.id)}">Agora não</button></div>`;
   }
+  /* ---------- Propostas do Cortex (o plano do otimizador com a evidência dele) ---------- */
+  const PROP_STATUS = { proposta: 'Proposta', provada: 'Provada neste PC', 'sem-ganho': 'Sem ganho neste PC', aplicada: 'Aplicada por você', desfeita: 'Desfeita' };
+  const PROP_CAT = { jogo: 'O seu jogo', rede: 'Ping e rede', energia: 'Energia e processador', inicio: 'Início com o sistema', windows: 'Sistema mais leve', sistema: 'Disco e memória', reinicio: 'Medir com reinício' };
+  function renderProposals() {
+    const host = $id('cx-proposals');
+    if (!host) return;
+    host.hidden = !has('cortexProposals');
+    if (host.hidden) return;
+    const list = Array.isArray(proposals?.items) ? proposals.items : [];
+    const card = (p) => {
+      const status = PROP_STATUS[p.status] ? p.status : 'proposta';
+      const note = status === 'sem-ganho' ? '<p>Não recomendo aplicar: no teste, não ganhou neste PC.</p>'
+        : status === 'provada' ? '<p>Recomendo aplicar: ganhou de verdade no teste. Aplicar é com você, pelo plano.</p>'
+          : p.willTest ? '<p>Antes de recomendar, eu testo os ajustes de risco baixo disto com o PC parado e volto tudo ao original.</p>' : '';
+      return `<article class="cx-prop" data-s="${escapeHtml(status)}">${corners()}<small>${escapeHtml(PROP_CAT[p.category] || 'Otimização')} · ${escapeHtml(PROP_STATUS[status])}</small>
+        <strong>${escapeHtml(p.title || '')}</strong>${note}
+        ${(p.evidence || []).length ? `<ul>${p.evidence.slice(0, 5).map((e) => `<li>${escapeHtml(e)}</li>`).join('')}</ul>` : ''}
+        <div class="cx-actions"><button type="button" class="cx-btn ghost" data-prop-open="${escapeHtml(p.id)}">Ver no plano</button></div></article>`;
+    };
+    host.innerHTML = `<header class="cx-head"><h3 id="cx-proposals-t">Propostas do Cortex</h3></header>
+      <p class="cx-flavor">Os itens do seu plano de otimização, com o que o Cortex já sabe deste PC sobre cada um. Aplicar de vez é sempre escolha sua, pelo plano, com volta no Diário de alterações.</p>
+      ${list.length ? `<div class="cx-props">${list.slice(0, 12).map(card).join('')}</div>` : '<p class="cx-empty">Ainda não há plano. Depois da verificação completa, use “Otimizar este PC”: cada item do plano aparece aqui como proposta, com a evidência que o Cortex tiver.</p>'}`;
+  }
+  $id('cx-proposals')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-prop-open]');
+    if (!button) return;
+    if (Nexo.openOptimizer) Nexo.openOptimizer({ focus: button.dataset.propOpen });
+    else showToast('O plano de otimização funciona no aplicativo para Windows.');
+  });
+
   $id('cx-tool-ask')?.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-tool]');
     if (!button || button.disabled || !has('cortexToolAnswer')) return;
@@ -499,7 +530,7 @@
   });
 
   function renderAll() {
-    renderBanner(); renderState(); renderStats(); renderPacts(); renderTabs(); renderList(); renderPage(); renderBestiary(); renderNeeds(); renderDot(); renderToolAsk();
+    renderBanner(); renderState(); renderStats(); renderPacts(); renderTabs(); renderList(); renderPage(); renderBestiary(); renderNeeds(); renderDot(); renderToolAsk(); renderProposals();
   }
 
   /* ---------- Atualização ---------- */
@@ -1026,7 +1057,7 @@
       Nexo.emit?.('cortex-analise', payload.analise);
       if (payload.analise.origem === 'cortex') recordActivity('Verificação completa', `feita pelo Cortex com o PC parado · ${Number(payload.analise.achados) || 0} achados guardados na memória`);
     }
-    if (Nexo.state.view === 'cortex' || payload?.inv || payload?.instrumento) soon();
+    if (Nexo.state.view === 'cortex' || payload?.inv || payload?.instrumento || payload?.propostas) soon();
   });
   Nexo.commands?.push({ label: 'Ir para o Cortex', hint: 'Página', run: () => Nexo.go('cortex') });
 

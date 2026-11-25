@@ -333,3 +333,92 @@ test('rotina com pouco histórico de lentidões: a grade da semana responde (ant
   const empty = setup({ permission: 'observar' });
   await assert.rejects(empty.cortex._act({ type: 'lembrar', target: 'rotina' }, { symptom: 'cpu', anomaly: { symptom: 'cpu', window: { from: at - 10 * MIN, to: at } } }), /pouco histórico/);
 });
+
+/* ---------- propostas: o plano do otimizador com a evidência do Cortex ---------- */
+
+const PLAN = { steps: [
+  { id: 'energia-laboratorio', category: 'energia', kind: 'lab', method: 'medir', risk: 'moderado', evidence: 'medido', title: 'Laboratório: 3 ajustes de energia medidos neste PC', why: 'EPP, turbo e piso.', change: { kind: 'lab', knobs: ['perfepp', 'boostmode', 'minstate'] } },
+  { id: 'inicio-chrome', category: 'inicio', kind: 'startup', method: 'aplicar', title: 'Tirar o chrome do início', why: 'Abre com o Windows e pesa por trás.' },
+  { id: 'manual-cabo', category: 'manual', kind: 'manual', method: 'manual', title: 'Trocar o cabo', why: 'Link caiu.' }
+] };
+const labWin = (opts) => ({ status: 'completed', baseline: 100, arms: [{ knob: opts.onlyKnobs[0], verdict: 'melhorou', compositeDelta: 4.2, results: { single: { verdict: 'melhorou', confidence: 'alta', deltaPct: 4.2 } } }], combos: [], combination: null });
+
+test('propostas: os itens do plano (sem os manuais) com a evidência; o plano repetido não grava de novo', () => {
+  const t = setup({ permission: 'observar' });
+  assert.equal(t.cortex.observePlan(PLAN), true);
+  assert.equal(t.cortex.observePlan(PLAN), false);
+  t.cortex.observeEvent({ kind: 'lentidao', at: T0 - DAY, data: { kind: 'cpu', start: T0 - DAY - 12 * MIN, end: T0 - DAY, peak: 97, minutes: 12, culprit: 'chrome' } });
+  t.cortex.observeDeep(REPORT(T0 - DAY), 'pessoa');
+  const p = t.cortex.proposals();
+  assert.deepEqual(p.items.map((i) => i.id), ['energia-laboratorio', 'inicio-chrome']);
+  const start = p.items.find((i) => i.id === 'inicio-chrome');
+  assert.ok(start.evidence.some((e) => /programas demais/.test(e)), 'achado da verificação completa');
+  assert.ok(start.evidence.some((e) => /chrome esteve em 1 lentidão guardada/.test(e)), 'quem mais atrapalha');
+  const lab = p.items.find((i) => i.id === 'energia-laboratorio');
+  assert.equal(lab.testable, true);
+  assert.equal(lab.willTest, false, 'em "observar" o Cortex não testa');
+  assert.equal(start.testable, false);
+});
+
+test('propostas: no profundo e com "sozinho", o Cortex prova os ajustes de risco baixo do plano no lab (só o ajuste, sem adotar), um por tique, 1 vez em 30 dias', async () => {
+  const t = setup({ labReturn: labWin });
+  t.cortex.observeDeep(REPORT(T0 - 2 * 60 * MIN), 'pessoa'); // sem a análise profunda no caminho
+  t.cortex.observePlan(PLAN);
+  await t.cortex.tick();
+  assert.equal(t.env.lab.length, 0, 'no leve, nada');
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.equal(t.env.lab.length, 1);
+  const opts = t.env.lab[0];
+  assert.deepEqual(opts.onlyKnobs, ['perfepp']);
+  assert.equal(opts.allowRisk, 'baixo');
+  assert.equal(opts.combos, 0);
+  assert.equal(opts.maxArms, 1);
+  assert.ok(!opts.autonomy || opts.autonomy === 'assistido', 'nunca adota sozinho');
+  await t.cortex.tick();
+  assert.deepEqual(t.env.lab.map((o) => o.onlyKnobs[0]), ['perfepp', 'minstate'], 'boostmode é moderado: fica de fora');
+  await t.cortex.tick(); await t.cortex.tick();
+  assert.equal(t.env.lab.length, 2, 'cada ajuste uma vez (e o orçamento do dia)');
+  assert.equal(t.cortex.stats().ativosHoje, 2);
+  const p = t.cortex.proposals().items.find((i) => i.id === 'energia-laboratorio');
+  assert.equal(p.status, 'provada');
+  assert.ok(p.evidence.some((e) => /Testei “Preferência de desempenho energético \(EPP\)” com o PC parado: melhorou \(\+4,2%\)/.test(e)));
+  // O teste vai para o Diário (evento 'lab' emitido para a tela) e alimenta o mapa (ajuste → teste).
+  assert.ok(t.env.emits.some((e) => e.payload && e.payload.lab && e.payload.lab.proposta === 'energia-laboratorio'));
+  assert.ok(t.memory.list('relacao', { limit: 100 }).some((r) => r.data.edgeId === 'ajuste:perfepp>bench:single' && r.data.kind === 'experimento-a-favor'));
+  // Aplicar continua sendo da pessoa: depois do opt:run, a proposta aparece como aplicada.
+  t.cortex.observeOptimization({ status: 'completed', id: 'opt-1', records: [{ stepId: 'energia-laboratorio', title: 'Lab', undone: false }] });
+  assert.equal(t.cortex.proposals().items.find((i) => i.id === 'energia-laboratorio').status, 'aplicada');
+  assert.equal(t.cortex.observeOptimization({ status: 'completed', comparison: { single: { verdict: 'melhorou', deltaPct: 3.33 } }, undone: [] }, 'reinicio'), true);
+  assert.equal(t.memory.events({ kind: 'otimizacao-reinicio' })[0].data.comparison.single.deltaPct, 3.3);
+});
+
+test('propostas com "pedir": pede antes; "observar" nunca chama o lab; a pessoa voltando corta (sem gastar o orçamento)', async () => {
+  const ask = setup({ permission: 'pedir', labReturn: labWin });
+  ask.cortex.observeDeep(REPORT(T0 - 60 * MIN), 'pessoa');
+  ask.cortex.observePlan(PLAN);
+  await goDeep(ask);
+  await ask.cortex.tick();
+  assert.equal(ask.env.lab.length, 0);
+  const pedido = ask.cortex.toolAsk();
+  assert.equal(pedido.action.type, 'proposta');
+  assert.match(pedido.text, /plano de otimização/);
+  ask.cortex.answerTool(pedido.id, true);
+  await ask.cortex.tick();
+  assert.deepEqual(ask.env.lab.map((o) => o.onlyKnobs[0]), ['perfepp']);
+
+  const obs = setup({ permission: 'observar', labReturn: labWin });
+  obs.cortex.observeDeep(REPORT(T0 - 60 * MIN), 'pessoa');
+  obs.cortex.observePlan(PLAN);
+  await goDeep(obs); await obs.cortex.tick(); await obs.cortex.tick();
+  assert.equal(obs.env.lab.length, 0);
+
+  let cut = null;
+  cut = setup({ labReturn: async () => { cut.env.idle = 2; await cut.cortex.checkRhythm(); return { status: 'cancelled', baseline: 100, arms: [] }; } });
+  cut.cortex.observeDeep(REPORT(T0 - 60 * MIN), 'pessoa');
+  cut.cortex.observePlan(PLAN);
+  await goDeep(cut); await cut.cortex.tick();
+  assert.equal(cut.env.lab.length, 1);
+  assert.equal(cut.cortex.stats().ativosHoje, 0);
+  assert.equal(cut.memory.list('proposta', { limit: 10 }).length, 0, 'interrompido não vira prova');
+});

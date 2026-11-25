@@ -28,13 +28,21 @@
   const num = (value, digits = 1) => Number(value).toFixed(digits).replace('.', ',');
 
   /* ---------------- Plano ---------------- */
-  async function open() {
+  /** Abre o plano. focus (vindo de uma proposta do Cortex): marca esse item (se dá para marcar) e rola até ele. */
+  async function open(options = {}) {
     if (!bridge?.planOptimization) { showToast('A otimização automática funciona no aplicativo para Windows.'); return; }
+    if (Nexo.state.view !== 'cortex' || Nexo.cortexPart?.() !== 'analise') Nexo.go('analysis');
     if (state.running) { Nexo.deepView.show('opt'); return; }
     Nexo.deepView.show('opt');
     box.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
     if (!state.games.length) state.games = await bridge.optimizerGames().catch(() => []);
     await loadPlan();
+    const focus = typeof options?.focus === 'string' ? options.focus : null;
+    const step = focus ? (state.plan?.plan.steps || []).find((item) => item.id === focus) : null;
+    if (!step) return;
+    if (!step.blocked && !['manual', 'testar'].includes(step.method)) { state.picked.add(step.id); render(); }
+    const row = [...box.querySelectorAll('[data-step]')].find((el) => el.dataset.step === step.id);
+    if (row) { row.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' }); row.classList.add('flash'); }
   }
 
   async function loadPlan() {

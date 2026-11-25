@@ -133,3 +133,17 @@ test('parte de análise: os painéis vêm da memória do Cortex (com o cérebro 
   assert.match(main, /registerIpcHandler\('cortex:quick', async \(_event, data\) => cortex\.observeQuick\(data, await getSystemSnapshot\(\)\.catch\(\(\) => null\)\)\)/);
   assert.match(main, /registerIpcHandler\('cortex:views', async \(\) => cortex\.views\(\)\)/);
 });
+
+test('propostas: o plano e o que a pessoa aplicou (e o depois do reinício) chegam ao Cortex; a página escapa tudo e só abre o plano', () => {
+  const main = read('main.cjs');
+  assert.match(main, /cortex\.observePlan\(plan\)/);
+  assert.equal((main.match(/cortex\.observeOptimization\(\{ \.\.\.publicRun\(result\), id \}\)/g) || []).length, 2, 'opt:run e opt:fix');
+  assert.match(main, /cortex\.observeOptimization\(result, 'reinicio'\)/);
+  assert.match(main, /registerIpcHandler\('cortex:proposals', async \(\) => cortex\.proposals\(\)\)/);
+  assert.match(read('preload.cjs'), /cortexProposals: \(\) => call\('cortex:proposals'\)/);
+  const page = read('src/view-cortex.js');
+  const block = page.slice(page.indexOf('function renderProposals'), page.indexOf("$id('cx-proposals')?.addEventListener"));
+  for (const field of ['p.title', 'p.id', 'e)']) assert.ok(block.includes(`escapeHtml(${field}`), `${field} escapado`);
+  assert.match(page, /Nexo\.openOptimizer\(\{ focus: button\.dataset\.propOpen \}\)/, 'o botão só abre o plano: aplicar é da pessoa');
+  assert.match(read('src/view-optimizer.js'), /async function open\(options = \{\}\)/);
+});

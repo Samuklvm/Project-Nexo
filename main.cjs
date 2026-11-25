@@ -2601,6 +2601,7 @@ registerIpcHandler('cortex:tool-ask', async () => cortex.toolAsk());
 // Análise rápida da tela: vira evento e retrato da máquina na memória do Cortex (só nomes e números).
 registerIpcHandler('cortex:quick', async (_event, data) => cortex.observeQuick(data, await getSystemSnapshot().catch(() => null)));
 registerIpcHandler('cortex:views', async () => cortex.views());
+registerIpcHandler('cortex:proposals', async () => cortex.proposals());
 registerIpcHandler('cortex:tool-answer', async (_event, options) => cortex.answerTool(cortexInv(options?.id), options?.yes === true));
 // Cópia da memória do Cortex: a pessoa escolhe onde salvar; a memória viva nunca é sobrescrita.
 registerIpcHandler('cortex:export', async () => {
@@ -2667,6 +2668,7 @@ async function buildOptimizerPlan(options) {
   const sensors = Number.isFinite(pre?.tempC);
   const plan = NexoOptimizer.buildPlan({ report: { ...report, plan: deepPlanOf(report) }, scan, startup, nics, game, power, nicTweaks: OptimizerActions.NIC_TWEAKS, allowRisk, sensors });
   optState.plan = { ...plan, at: Date.now(), game, reportAt: report.at };
+  cortex.observePlan(plan); // os itens do plano viram propostas do Cortex (só ids, títulos, risco e ajustes do lab)
   return { supported: true, plan: publicPlan(plan), sensors, onBattery: Boolean(pre?.onBattery), reportAt: report.at, startupCount: startup.filter((item) => item.enabled).length };
 }
 registerIpcHandler('opt:plan', async (_event, options) => {
@@ -2721,6 +2723,7 @@ registerIpcHandler('opt:run', async (_event, options) => {
     if (result.records.length) await optimizerSystem.saveRun({ id, at: result.startedAt, game: stored.game ? stored.game.name : null, records: result.records, ...baseline }).catch(() => {});
     if (result.status === 'aborted') noteInterruption('otimizacao', result.reason, { codigo: result.code || 'erro', passos: plan.steps.filter((step) => step.selected).length });
     crumb('otimizacao', result.status, String(result.records.length));
+    cortex.observeOptimization({ ...publicRun(result), id }); // o Cortex lê o que a pessoa aplicou
     return { ...publicRun(result), id, summary: NexoOptimizer.summarize(result, plan) };
   } finally { optState.running = false; optState.signal = null; }
 });
@@ -2745,6 +2748,7 @@ registerIpcHandler('opt:fix', async (_event, options) => {
     const id = `fix-${result.startedAt.toString(36)}`;
     if (result.records.length) await optimizerSystem.saveRun({ id, at: result.startedAt, game: null, records: result.records }).catch(() => {});
     crumb('correcao', result.status, ids.join(',').slice(0, 80));
+    cortex.observeOptimization({ ...publicRun(result), id });
     // Depois de mudar o PC, o plano antigo não vale mais (o que já foi feito sai da lista na próxima leitura).
     optState.plan = null;
     return { ...publicRun(result), id };
@@ -2809,6 +2813,7 @@ registerIpcHandler('opt:after-boot-run', async () => {
       if (run) { run.afterBoot = { at: result.endedAt, comparison: result.comparison, undone: result.undone, rebootAgain: result.rebootAgain }; await optimizerSystem.saveRun(run).catch(() => {}); }
     }
     crumb('otimizacao', `depois-do-reinicio:${result.status}`, String(result.undone.length));
+    cortex.observeOptimization(result, 'reinicio'); // o "depois do reinício" vira um resultado que o Cortex lê
     return { status: result.status, reason: result.reason, code: result.code || null, comparison: result.comparison, undone: result.undone, rebootAgain: result.rebootAgain, log: result.log.slice(-8) };
   } finally { optState.running = false; optState.signal = null; }
 });

@@ -147,6 +147,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   cortexToolAsk: () => call('cortex:tool-ask'),
   cortexQuick: (data) => call('cortex:quick', data),
   cortexViews: () => call('cortex:views'),
+  cortexProposals: () => call('cortex:proposals'),
   cortexToolAnswer: (id, yes) => call('cortex:tool-answer', { id, yes }),
   cortexExport: () => call('cortex:export'),
   onCortexUpdate: subscribe('cortex:update'),

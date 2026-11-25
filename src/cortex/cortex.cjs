@@ -71,6 +71,15 @@
  *            clock caindo (razão <= 0,75 com o processador acima de 50%) por HOT_MINUTES; nunca por carga alta.
  *   views(): as vistas da parte de análise a partir da memória eterna (lentidões recentes, quem mais atrapalha, a
  *            rotina na semana, o que aprendeu e observações); cache de 60 s.
+ *   observePlan(plano): o plano do otimizador vira o evento 'plano-otimizador' (passos, sem os dados internos);
+ *   observeOptimization(resultado, escopo): o que a pessoa aplicou (opt:run/opt:fix) e o "depois do reinício"
+ *            (opt:after-boot-run) viram eventos 'otimizacao' / 'otimizacao-reinicio', que o Cortex lê.
+ *   proposals(): os itens do plano como propostas do Cortex, com a evidência dele (achados da análise, lentidões,
+ *            testes que ele fez, o que foi aplicado e conferido depois do reinício). Os ajustes de risco baixo do lab
+ *            (energia, que valem na hora e voltam ao original) ele testa no profundo para PROVAR antes de recomendar:
+ *            'sozinho' testa, 'pedir' pede antes, 'observar' não; um por tique, cada ajuste no máximo 1 vez em 30 dias,
+ *            dentro do orçamento (conta 1). O resultado é o registro 'proposta' (e o evento 'lab', que a tela põe no
+ *            Diário de alterações). Aplicar de vez continua sendo da pessoa (botão do plano, com Diário e volta).
  *   Lentidão de processador com culprit que não é jogo vira 'visto' em programa_pesado>cpu (com o nome); lembrar
  *   programa_pesado devolve o culpado mais frequente; a rotina, com pouco histórico de lentidões, olha a grade da
  *   semana (Skills.routineFromHabit).
@@ -523,6 +532,29 @@ function createCortex(deps = {}) {
     } catch (_) { return null; }
   }
 
+  /**
+   * Um braço do lab só com o ajuste pedido (sem combinações e sem adotar: no fim, volta ao original). A permissão
+   * (sozinho, ou o pedido aprovado) é o consentimento: o lab confere a frase de novo. Grava o evento 'lab', avisa a tela
+   * (Diário de alterações e volta que falhou) e alimenta o mapa.
+   */
+  async function labArm(knob, allowRisk, needsPoint, point, extra = {}) {
+    let result;
+    try {
+      result = await labRun({ onlyKnobs: [knob], maxArms: 1, combos: 0, autonomy: 'assistido', allowRisk,
+        consent: { acknowledged: true, phrase: Lab.CONSENT_PHRASE }, requireRestorePoint: needsPoint,
+        restorePoint: point ? { ok: true, created: false, note: 'criado quando você autorizou o teste' } : null });
+    } catch (e) { if (e && typeof e === 'object') e.semCusto = true; throw e; } // o lab nem começou (ex.: já estava rodando)
+    safe('lab-mapa', () => {
+      const arm = (result && Array.isArray(result.arms) ? result.arms : []).find((x) => x && x.knob === knob) || null;
+      const slim = { origem: 'cortex', knob, status: result && result.status, verdict: arm ? arm.verdict : null, compositeDelta: arm ? arm.compositeDelta ?? null : null,
+        restoreFailed: !!(result && result.restoreFailed), comecou: !!(result && result.baseline != null), ...extra };
+      memory.addEvent({ kind: 'lab', at: now(), data: slim });
+      emit({ lab: slim }); // a tela (em qualquer página) registra no Diário de alterações e avisa se a volta falhou
+      noteLab(result);
+    }, null);
+    return result;
+  }
+
   async function intervene(action) {
     const c = config();
     if (c.permission !== 'pedir' && c.permission !== 'sozinho') throw noCost('a permissão atual não deixa mexer em ajustes');
@@ -538,21 +570,7 @@ function createCortex(deps = {}) {
     const needsPoint = info.risk !== 'baixo';
     const point = needsPoint ? readPoint() : null;
     if (needsPoint && !point) throw noCost('sem um ponto de restauração recente: ele é criado quando você autoriza o teste e vale por 24 h', 'ponto');
-    // A permissão (sozinho com a frase, ou o pedido aprovado) é o consentimento: o lab confere a frase de novo.
-    let result;
-    try {
-      result = await labRun({ onlyKnobs: [knob], maxArms: 1, combos: 0, autonomy: 'assistido', allowRisk,
-        consent: { acknowledged: true, phrase: Lab.CONSENT_PHRASE }, requireRestorePoint: needsPoint,
-        restorePoint: point ? { ok: true, created: false, note: 'criado quando você autorizou o teste' } : null });
-    } catch (e) { if (e && typeof e === 'object') e.semCusto = true; throw e; } // o lab nem começou (ex.: já estava rodando)
-    safe('lab-mapa', () => {
-      const arm = (result && Array.isArray(result.arms) ? result.arms : []).find((x) => x && x.knob === knob) || null;
-      const slim = { origem: 'cortex', knob, status: result && result.status, verdict: arm ? arm.verdict : null, compositeDelta: arm ? arm.compositeDelta ?? null : null,
-        restoreFailed: !!(result && result.restoreFailed), comecou: !!(result && result.baseline != null) };
-      memory.addEvent({ kind: 'lab', at: now(), data: slim });
-      emit({ lab: slim }); // a tela (em qualquer página) registra no Diário de alterações e avisa se a volta falhou
-      noteLab(result);
-    }, null);
+    const result = await labArm(knob, allowRisk, needsPoint, point);
     if (active.interrupted) return { observed: 'interrompido' };
     try { return labOutcome(result, knob); } catch (e) {
       // Guarda da pré-checagem (quente, bateria, ocupado...): o lab parou antes de mexer e de medir.
@@ -759,6 +777,134 @@ function createCortex(deps = {}) {
     }, null);
     if (data) viewsCache = { at: now(), data };
     return data;
+  }
+
+  /* ---------- Propostas: o plano do otimizador com a evidência do Cortex ---------- */
+
+  function observePlan(plan) {
+    return safe('plano', () => {
+      const data = Skills.planEvent(plan);
+      if (!data.steps.length) return false;
+      const last = memory.events({ kind: 'plano-otimizador', from: now() - DAY, limit: 1, order: 'desc' })[0];
+      if (last && JSON.stringify(last.data) === JSON.stringify(data)) return false; // o mesmo plano de novo
+      if (!(memory.addEvent({ kind: 'plano-otimizador', at: now(), data }) > 0)) { log('plano', 'o plano não gravou'); return false; }
+      emit({ propostas: true });
+      return true;
+    }, false);
+  }
+  function observeOptimization(result, scope = 'aplicar') {
+    return safe('otimizacao', () => {
+      const r = result && typeof result === 'object' ? result : {};
+      const status = typeof r.status === 'string' ? r.status.slice(0, 20) : null;
+      if (scope === 'reinicio') {
+        const comparison = {};
+        for (const [k, v] of Object.entries(r.comparison && typeof r.comparison === 'object' ? r.comparison : {}).slice(0, 12)) {
+          if (v && typeof v === 'object') comparison[k.slice(0, 30)] = { verdict: typeof v.verdict === 'string' ? v.verdict.slice(0, 20) : null, deltaPct: finite(v.deltaPct) ? Math.round(v.deltaPct * 10) / 10 : null };
+        }
+        return memory.addEvent({ kind: 'otimizacao-reinicio', at: now(), data: { status, comparison, desfeitos: Array.isArray(r.undone) ? r.undone.length : 0 } }) > 0;
+      }
+      const records = (Array.isArray(r.records) ? r.records : []).slice(0, 200).map((x) => ({ stepId: typeof x.stepId === 'string' ? x.stepId.slice(0, 80) : null, title: typeof x.title === 'string' ? x.title.slice(0, 140) : null, undone: !!x.undone })).filter((x) => x.stepId);
+      const ok = memory.addEvent({ kind: 'otimizacao', at: now(), data: { status, records, id: typeof r.id === 'string' ? r.id.slice(0, 40) : null } }) > 0;
+      if (ok) emit({ propostas: true });
+      return ok;
+    }, false);
+  }
+
+  const lastPlan = () => (memory.events({ kind: 'plano-otimizador', from: now() - 60 * DAY, limit: 1, order: 'desc' })[0] || null);
+  /** Ajustes do lab de risco baixo, deste sistema, de um passo de laboratório do plano. */
+  const lowKnobs = (step) => (step && step.method === 'medir' && Array.isArray(step.knobs) ? step.knobs : []).filter((k) => { const info = Lab.knob(k); return info && info.risk === 'baixo' && knobsHere.includes(k); });
+  const PROPOSAL_AGAIN_MS = 30 * DAY;
+  /** O próximo ajuste a provar: do último plano, de risco baixo, sem teste do Cortex nos últimos 30 dias. */
+  function nextProposalKnob() {
+    const plan = lastPlan();
+    if (!plan || !plan.data) return null;
+    const tested = new Set(memory.list('proposta', { since: now() - PROPOSAL_AGAIN_MS, limit: 2000 }).map((r) => r.data && r.data.knob));
+    for (const step of plan.data.steps || []) for (const knob of lowKnobs(step)) if (!tested.has(knob)) return { step, knob };
+    return null;
+  }
+  /** Testar um item do plano no lab (profundo, risco baixo, a permissão da pessoa). */
+  async function proposalInstrument() {
+    if (active || !deep() || held() || await busy()) return;
+    const c = config();
+    if (c.permission === 'observar' || activeToday() >= MAX_ACTIVE) return;
+    const next = nextProposalKnob();
+    if (!next) return;
+    const action = { type: 'proposta', target: `ajuste:${next.knob}` };
+    if (c.permission === 'pedir') {
+      const st = toolState(action);
+      const name = (Lab.knob(next.knob) || {}).label || next.knob;
+      if (st !== 'sim') { if (st === null) askTool({ ...action, step: next.step.id }, `Quero testar “${name}”, um item do seu plano de otimização, com o PC parado: mede antes e depois e volta ao original no fim. Assim eu só recomendo aplicar o que ganhar de verdade neste PC.`); return; }
+    }
+    if (onBattery()) { holdFor('bateria'); return; }
+    active = { type: 'proposta', interrupted: false };
+    testRan = true;
+    let result = null;
+    try {
+      result = await labArm(next.knob, 'baixo', false, null, { proposta: next.step.id });
+    } catch (e) { log('proposta', e, 'aviso'); active = null; return; }
+    try {
+      if (c.permission === 'pedir') consumeTool(action);
+      const began = !!(result && result.baseline != null);
+      if (active.interrupted || (result && result.status === 'cancelled')) return; // a pessoa voltou: não vale; tenta outro dia
+      if (began) spendActive();
+      const arm = (result && Array.isArray(result.arms) ? result.arms : []).find((x) => x && x.knob === next.knob) || null;
+      const benches = {};
+      for (const [b, r] of Object.entries((arm && arm.results) || {}).slice(0, 12)) if (r) benches[b] = { verdict: r.verdict || null, deltaPct: finite(r.deltaPct) ? r.deltaPct : null, confidence: r.confidence || null };
+      const data = { stepId: next.step.id, knob: next.knob, status: result ? result.status : null, verdict: arm ? arm.verdict : null, compositeDelta: arm && finite(arm.compositeDelta) ? arm.compositeDelta : null, benches, guard: result && result.guard ? String(result.guard) : null };
+      if (result && result.status === 'aborted' && !began) { // guarda antes de medir (quente, bateria, ocupado): passa sozinha
+        if (LAB_PASSING_GUARDS.has(result.guard)) holdFor(result.guard);
+        return;
+      }
+      if (!(memory.record('proposta', { data }) > 0)) log('proposta', 'o resultado da proposta não gravou');
+      emit({ propostas: true });
+    } finally { active = null; }
+  }
+
+  const VERDICT_TEXT = { melhorou: 'melhorou', piorou: 'piorou', 'sem-diferenca': 'não mudou além do ruído', misto: 'deu resultado misto' };
+  const pct = (v) => `${v > 0 ? '+' : ''}${(Math.round(v * 10) / 10).toFixed(1).replace('.', ',')}%`;
+  /** As propostas para a página: cada item do último plano com a evidência que o Cortex tem neste PC. */
+  function proposals() {
+    return safe('propostas', () => {
+      const plan = lastPlan();
+      if (!plan || !plan.data) return { at: null, items: [] };
+      const t = now();
+      const deepLast = memory.events({ kind: 'analise-profunda', from: t - 90 * DAY, limit: 1, order: 'desc' })[0];
+      const signals = new Set((deepLast && deepLast.data && deepLast.data.signals) || []);
+      const ledger = Skills.ledger(memory.events({ kind: 'lentidao', from: t - 30 * DAY, to: t, limit: 2000, order: 'desc' }), isGame);
+      const tests = memory.list('proposta', { limit: 2000 });
+      const applied = memory.events({ kind: 'otimizacao', from: plan.at - DAY, limit: 50, order: 'desc' });
+      const afterBoot = memory.events({ kind: 'otimizacao-reinicio', from: plan.at - DAY, limit: 1, order: 'desc' })[0];
+      const c = config();
+      const items = (plan.data.steps || []).filter((s) => s.method !== 'manual').slice(0, 40).map((step) => {
+        const evidence = [];
+        if (step.why) evidence.push(step.why);
+        if (step.category === 'inicio' && signals.has('inicio_pesado')) evidence.push('A verificação completa achou programas demais abrindo com o sistema.');
+        if (step.category === 'energia' && (signals.has('clock_queda') || signals.has('temp_cpu'))) evidence.push('A verificação completa viu o processador quente ou desacelerando.');
+        const named = ledger.find((row) => step.title && step.title.toLowerCase().includes(row.name.toLowerCase().replace(/\.exe$/, '')));
+        if (named) evidence.push(`${named.name} esteve em ${named.events} ${named.events === 1 ? 'lentidão guardada' : 'lentidões guardadas'} nos últimos 30 dias.`);
+        const knobs = lowKnobs(step);
+        const mine = tests.filter((r) => r.data && r.data.stepId === step.id);
+        let status = 'proposta';
+        for (const r of mine.slice(-6)) {
+          const name = (Lab.knob(r.data.knob) || {}).label || r.data.knob;
+          const delta = finite(r.data.compositeDelta) && r.data.compositeDelta !== 0 ? ` (${pct(r.data.compositeDelta)})` : '';
+          evidence.push(r.data.verdict ? `Testei “${name}” com o PC parado: ${VERDICT_TEXT[r.data.verdict] || r.data.verdict}${delta}. Voltou ao original no fim.` : `Testei “${name}”, mas a medição parou antes do fim.`);
+        }
+        if (mine.some((r) => r.data && r.data.verdict === 'melhorou')) status = 'provada';
+        else if (mine.length && knobs.every((k) => mine.some((r) => r.data && r.data.knob === k && r.data.verdict))) status = 'sem-ganho';
+        const done = applied.flatMap((e) => (e.data && e.data.records) || []).filter((r) => r.stepId === step.id);
+        if (done.length) {
+          status = done.every((r) => r.undone) ? 'desfeita' : 'aplicada';
+          evidence.push(status === 'aplicada' ? 'Você aplicou pelo plano (fica no Diário de alterações, com volta).' : 'Foi aplicada e depois desfeita.');
+          if (step.method === 'reiniciar' && afterBoot && afterBoot.data) evidence.push(afterBoot.data.status === 'completed' ? 'Conferi depois do reinício contra a medição de antes.' : 'A conferência depois do reinício ainda não foi completa.');
+        }
+        const testable = knobs.length > 0 && status !== 'aplicada';
+        const pendingKnobs = knobs.filter((k) => !mine.some((r) => r.data && r.data.knob === k && r.at >= t - PROPOSAL_AGAIN_MS));
+        return { id: step.id, title: step.title, category: step.category, method: step.method, risk: step.risk, status, evidence: evidence.slice(0, 8),
+          testable, willTest: testable && pendingKnobs.length > 0 && c.permission !== 'observar' };
+      });
+      return { at: plan.at, items, permission: c.permission };
+    }, { at: null, items: [] });
   }
 
   /** Corta o que o Cortex estiver rodando (teste, lab ou análise). */
@@ -1072,6 +1218,7 @@ function createCortex(deps = {}) {
       safe('mapa', syncMap, null);
       if (!worked && !testRan) await call('referencia', buildReference, null);
       if (!worked && !testRan) await call('analise', deepInstrument, null);
+      if (!worked && !testRan) await call('proposta', proposalInstrument, null);
     } catch (e) {
       log('tique', e);
     } finally {
@@ -1301,7 +1448,7 @@ function createCortex(deps = {}) {
     ativo: true,
     observeMinute, observeEvent, observeSession, importLegacy, tick, checkRhythm, start, stop, cancelActive,
     settings, setSettings, approve, deny: (inv) => answer(inv, false), list, get, stats,
-    observeDeep, observeQuick, views, toolAsk, answerTool,
+    observeDeep, observeQuick, views, toolAsk, answerTool, observePlan, observeOptimization, proposals,
     rhythm: () => ({ state: rhythm.state(), reason: lastRhythm.reason, at: lastRhythm.at, testando: active ? active.type : null }),
     /** Só para os testes: a ação que o motor recebe. */
     _act: act
@@ -1317,7 +1464,8 @@ function disabled(reason) {
     tick: async () => {}, checkRhythm: async () => ({ state: 'leve', changed: false, reason: 'Cortex desligado' }), start: async () => {}, stop: nothing, cancelActive: () => false,
     settings: () => ({ ...DEFAULT_CONFIG, ativo: false }), setSettings: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
     approve: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), deny: () => false, list: () => [], get: () => null,
-    observeDeep: () => false, observeQuick: () => ({ ok: false }), views: () => null, toolAsk: () => null, answerTool: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
+    observeDeep: () => false, observeQuick: () => ({ ok: false }), views: () => null, toolAsk: () => null,
+    observePlan: () => false, observeOptimization: () => false, proposals: () => ({ at: null, items: [] }), answerTool: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
     stats: () => ({ ativo: false, motivo: String(reason || 'memória indisponível') }),
     rhythm: () => ({ state: 'leve', reason: 'Cortex desligado', at: null, testando: null }),
     _act: async () => null
