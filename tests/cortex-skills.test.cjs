@@ -241,3 +241,95 @@ test('investigação aberta depois de uma análise com driver antigo traz a caus
   const d = t.cortex.get(inv.inv);
   assert.ok(d.hipoteses.some((h) => h.cause === 'driver_antigo' && h.predictions.some((p) => p.action === 'lembrar' && p.target === 'driver_antigo')));
 });
+
+/* ---------- análise rápida e vistas da memória ---------- */
+
+const minute = (t, extra = {}) => ({ t, cpu: 20, mem: 40, disk: 50, gpu: 10, temp: 50, cpuTemp: 50, clock: 4000, clockRatio: 0.95, culprit: null, ...extra });
+
+test('análise rápida: vira evento e retrato da máquina; sem problema real não abre nada', async () => {
+  const t = setup({ permission: 'observar' });
+  for (let i = 30; i >= 1; i--) t.cortex.observeMinute(minute(T0 - i * MIN, { cpu: 95, mem: 90 })); // carga alta não é problema
+  const r = t.cortex.observeQuick({ insights: [{ id: 'cpu-alto', category: 'cpu', severity: 'warn', title: 'texto que não vai' }], programs: [{ name: 'chrome', cpu: 41.26, memPct: 12 }], cpu: 95 }, { operatingSystem: 'Windows', cpuModel: 'Ryzen', hostname: 'MEU-PC', cpuUsage: 95 });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.curiosidades, []);
+  const ev = t.memory.events({ kind: 'analise-rapida' })[0];
+  assert.deepEqual(ev.data.programs, [{ name: 'chrome', cpu: 41.3, memPct: 12 }]);
+  assert.ok(!JSON.stringify(ev.data).includes('texto que não vai'));
+  t.memory.flush();
+  const machine = t.memory._db.prepare('SELECT data FROM maquina ORDER BY id DESC LIMIT 1').get();
+  assert.ok(machine && !machine.data.includes('MEU-PC'), 'retrato só com o que é estável');
+  await t.cortex.tick();
+  assert.equal(t.cortex.list().length, 0);
+});
+
+test('análise rápida: processador quente por 5 min fora de jogo abre curiosidade (uma vez); com o jogo em primeiro plano, não; clock baixo parado, não', async () => {
+  const hot = setup({ permission: 'observar' });
+  for (let i = 8; i >= 1; i--) hot.cortex.observeMinute(minute(T0 - i * MIN, { cpuTemp: 88, temp: 88 }));
+  assert.deepEqual(hot.cortex.observeQuick({}).curiosidades, ['temp_cpu']);
+  assert.deepEqual(hot.cortex.observeQuick({}).curiosidades, [], 'já está na fila');
+  await hot.cortex.tick();
+  const inv = hot.cortex.list();
+  assert.equal(inv.length, 1);
+  assert.equal(inv[0].symptom, 'temp_cpu');
+  assert.equal(inv[0].kind, 'curiosidade');
+  assert.deepEqual(hot.cortex.observeQuick({}).curiosidades, [], 'investigação aberta do mesmo sintoma');
+
+  const game = setup({ permission: 'observar', isGame: (n) => n === 'jogo.exe' });
+  for (let i = 8; i >= 1; i--) game.cortex.observeMinute(minute(T0 - i * MIN, { cpuTemp: 88, culprit: 'jogo.exe' }));
+  assert.deepEqual(game.cortex.observeQuick({}).curiosidades, []);
+
+  const idle = setup({ permission: 'observar' });
+  for (let i = 8; i >= 1; i--) idle.cortex.observeMinute(minute(T0 - i * MIN, { cpu: 4, clockRatio: 0.4 }));
+  assert.deepEqual(idle.cortex.observeQuick({}).curiosidades, [], 'clock baixo com o PC parado é economia de energia');
+  const throttle = setup({ permission: 'observar' });
+  for (let i = 8; i >= 1; i--) throttle.cortex.observeMinute(minute(T0 - i * MIN, { cpu: 90, clockRatio: 0.5 }));
+  assert.deepEqual(throttle.cortex.observeQuick({}).curiosidades, ['clock_queda']);
+});
+
+test('vistas da memória: lentidões recentes, quem mais atrapalha (sem jogo), rotina, o que aprendeu e observações', () => {
+  const t = setup({ permission: 'observar', isGame: (n) => n === 'jogo.exe' });
+  for (let i = 0; i < 3 * 1440; i += 5) t.cortex.observeMinute(minute(T0 - 3 * DAY + i * MIN, { cpu: 30 }));
+  const slow = (at, culprit, kind = 'cpu') => t.cortex.observeEvent({ kind: 'lentidao', at, data: { kind, start: at - 12 * MIN, end: at, peak: 96, minutes: 12, culprit } });
+  slow(T0 - 2 * DAY, 'chrome'); slow(T0 - DAY, 'chrome'); slow(T0 - 3 * 60 * MIN, 'jogo.exe'); slow(T0 - 20 * DAY, 'discord', 'memory');
+  const v = t.cortex.views();
+  assert.equal(v.episodes.length, 3, 'só os 14 dias');
+  assert.equal(v.episodes[0].culprit, 'jogo.exe');
+  assert.equal(v.episodes[0].game, true);
+  assert.deepEqual(v.ledger.map((r) => [r.name, r.events, r.minutes]), [['chrome', 2, 24], ['discord', 1, 12]]);
+  assert.equal(v.learning.episodes, 4);
+  assert.equal(v.learning.culprits, 2);
+  assert.ok(v.learning.days >= 3);
+  assert.ok(v.habit.cpu.coverage > 0);
+  assert.ok(v.insights.some((i) => i.category === 'cortex-culpado' && /chrome/.test(i.title)));
+  // "Quem mais atrapalha" vira evidência: cada lentidão de processador com culpado que não é jogo.
+  const seen = t.memory.list('relacao', { limit: 100 }).map((r) => r.data).filter((d) => d.edgeId === 'programa_pesado>cpu' && d.kind === 'visto');
+  assert.deepEqual(seen.map((d) => d.culprit), ['chrome', 'chrome']);
+});
+
+test('lembrar programa pesado devolve o culpado mais frequente (fora jogos) e o motor guarda o nome no resultado', async () => {
+  const t = setup({ permission: 'observar', isGame: (n) => n === 'jogo.exe' });
+  for (let d = 1; d <= 3; d++) {
+    const end = T0 - d * DAY;
+    for (let m = 90; m >= 0; m--) t.cortex.observeMinute(minute(end - m * MIN, { cpu: m < 12 ? 97 : 20, culprit: m < 14 ? 'chrome' : null }));
+    t.cortex.observeEvent({ kind: 'lentidao', at: end, data: { kind: 'cpu', start: end - 12 * MIN, end, peak: 97, minutes: 12, culprit: 'chrome' } });
+  }
+  const out = await t.cortex._act({ type: 'lembrar', target: 'programa_pesado' }, { symptom: 'cpu', anomaly: { symptom: 'cpu', window: { from: T0 - 12 * MIN, to: T0 } } });
+  assert.equal(out.culprit, 'chrome');
+  assert.ok(['antes', 'presente', 'depois'].includes(out.observed));
+  // Pelo motor: a lentidão de hoje abre a investigação e o "lembrar" guarda o culpado na prova.
+  t.cortex.observeEvent({ kind: 'lentidao', at: T0, data: { kind: 'cpu', start: T0 - 12 * MIN, end: T0, peak: 97, minutes: 12, culprit: 'chrome' } });
+  for (let i = 0; i < 6; i++) await t.cortex.tick();
+  const inv = t.cortex.list().find((x) => x.symptom === 'cpu');
+  const exp = t.cortex.get(inv.inv).experimentos.find((e) => e.action.target === 'programa_pesado' && e.status === 'feito');
+  assert.equal(exp && exp.outcome.culprit, 'chrome');
+});
+
+test('rotina com pouco histórico de lentidões: a grade da semana responde (antes: "pouco histórico")', async () => {
+  const t = setup({ permission: 'observar' });
+  const at = T0; // terça 15h
+  for (let w = 1; w <= 3; w++) for (let h = 0; h < 24; h++) for (let m = 0; m < 10; m++) t.cortex.observeMinute(minute(at - w * 7 * DAY + (h - 15) * 60 * MIN + m * MIN, { cpu: h === 15 ? 90 : 20 }));
+  const out = await t.cortex._act({ type: 'lembrar', target: 'rotina' }, { symptom: 'cpu', anomaly: { symptom: 'cpu', window: { from: at - 10 * MIN, to: at } } });
+  assert.deepEqual(out, { observed: 'presente', significant: true });
+  const empty = setup({ permission: 'observar' });
+  await assert.rejects(empty.cortex._act({ type: 'lembrar', target: 'rotina' }, { symptom: 'cpu', anomaly: { symptom: 'cpu', window: { from: at - 10 * MIN, to: at } } }), /pouco histórico/);
+});

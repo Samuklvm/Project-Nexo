@@ -65,6 +65,15 @@
  *   deepCancel () => void (opcional).
  *   observeDeep(relatório, origem): os achados (da pessoa ou do Cortex) viram o evento 'analise-profunda' e relações
  *            do mapa (aresta nova do achado + 'visto'); lembrar 'driver_antigo'/'inicio_pesado' consulta essas análises.
+ *   observeQuick(dados, retrato?): cada análise rápida vira o evento 'analise-rapida' (observações e programas mais
+ *            pesados, só nomes e números) e um retrato 'maquina' (só se mudou). Abre curiosidade só com problema real
+ *            visto nos minutos guardados dos últimos 30 min fora de jogo: processador a HOT_C ou mais por HOT_MINUTES, ou
+ *            clock caindo (razão <= 0,75 com o processador acima de 50%) por HOT_MINUTES; nunca por carga alta.
+ *   views(): as vistas da parte de análise a partir da memória eterna (lentidões recentes, quem mais atrapalha, a
+ *            rotina na semana, o que aprendeu e observações); cache de 60 s.
+ *   Lentidão de processador com culprit que não é jogo vira 'visto' em programa_pesado>cpu (com o nome); lembrar
+ *   programa_pesado devolve o culpado mais frequente; a rotina, com pouco histórico de lentidões, olha a grade da
+ *   semana (Skills.routineFromHabit).
  */
 'use strict';
 const Engine = require('./engine.js');
@@ -325,9 +334,11 @@ function createCortex(deps = {}) {
     const rows = memory.minutes({ from: ep.from - (BASE_MIN + LEAD_MIN) * MIN, to: ep.to, limit: ROWS_MAX });
     const inside = rows.filter((r) => r.t >= ep.from - LEAD_MIN * MIN);
     if (signal === 'programa_pesado') {
-      const marked = inside.filter((r) => r.culprit);
-      if (!marked.length && !ep.culprit) return inside.length ? { present: false } : null;
-      return { present: true, before: marked.length ? marked[0].t < ep.from : null };
+      const marked = inside.filter((r) => r.culprit && !isGame(r.culprit));
+      const own = ep.culprit && !isGame(ep.culprit) ? ep.culprit : null;
+      if (!marked.length && !own) return inside.length || ep.culprit ? { present: false } : null;
+      const names = [...(own ? [own] : []), ...marked.map((r) => r.culprit)];
+      return { present: true, before: marked.length ? marked[0].t < ep.from : null, names };
     }
     const col = COLUMN[signal];
     const base = rows.filter((r) => r.t < ep.from - LEAD_MIN * MIN).map((r) => valueOf(r, col)).filter(finite);
@@ -341,9 +352,15 @@ function createCortex(deps = {}) {
   }
 
   /** "Rotina": as lentidões deste sintoma costumam cair neste horário? */
-  function lookRoutine(eps) {
+  function lookRoutine(eps, symptom) {
     const cur = eps.find((e) => e.current) || eps[0];
     const past = eps.filter((e) => e !== cur);
+    if (cur && past.length < 2) {
+      // Pouco histórico de lentidões: a rotina da semana (minutos guardados) diz se este horário costuma ser pesado.
+      const t = now();
+      const habit = Skills.routineFromHabit(symptom, cur.to, memory.minutes({ from: t - 28 * DAY, to: t, limit: 28 * 1440 }));
+      if (habit) return habit;
+    }
     if (!cur || past.length < 2) throw new Error('pouco histórico de lentidões para dizer se é rotina');
     const hour = (t) => new Date(t).getHours();
     const near = past.filter((e) => Math.min(Math.abs(hour(e.to) - hour(cur.to)), 24 - Math.abs(hour(e.to) - hour(cur.to))) <= 1).length;
@@ -353,7 +370,7 @@ function createCortex(deps = {}) {
 
   function remember(target, symptom, anomaly) {
     const eps = episodesFor(symptom, anomaly);
-    if (target === 'rotina') return lookRoutine(eps);
+    if (target === 'rotina') return lookRoutine(eps, symptom);
     const fromDeep = Skills.DEEP_SIGNALS.has(target);
     if (!COLUMN[target] && target !== 'programa_pesado' && !fromDeep) throw new Error(`não guardo "${target}" nos minutos`);
     const analyses = fromDeep ? memory.events({ kind: 'analise-profunda', from: now() - 60 * DAY, limit: 200, order: 'desc' }) : null;
@@ -366,7 +383,9 @@ function createCortex(deps = {}) {
       const timed = seen.filter((l) => l.before !== null && l.before !== undefined);
       const before = timed.filter((l) => l.before).length;
       const observed = timed.length ? (before * 2 >= timed.length ? 'antes' : 'depois') : 'presente';
-      return { observed, significant: looks.length >= 3 && frac >= 0.8 };
+      const out = { observed, significant: looks.length >= 3 && frac >= 0.8 };
+      if (target === 'programa_pesado') { const name = Skills.topCulprit(seen.flatMap((l) => l.names || [])); if (name) out.culprit = name; } // "quem mais atrapalha"
+      return out;
     }
     return { observed: 'ausente', significant: looks.length >= 3 && frac <= 0.2 };
   }
@@ -682,6 +701,66 @@ function createCortex(deps = {}) {
       log('analise', e, 'aviso');
     } finally { active = null; }
   }
+  /** Análise rápida: evento + retrato da máquina; curiosidade só com problema real nos minutos recentes (fora de jogo). */
+  const QUICK_WINDOW_MS = 30 * MIN;
+  function observeQuick(input, snapshot) {
+    return safe('analise-rapida', () => {
+      const data = Skills.quickEvent(input);
+      if (!(memory.addEvent({ kind: 'analise-rapida', at: now(), data }) > 0)) { log('analise-rapida', 'a análise rápida não gravou'); return { ok: false }; }
+      if (snapshot && typeof snapshot === 'object') memory.addMachine(machineOf(snapshot));
+      const t = now();
+      const rows = withoutGames(memory.minutes({ from: t - QUICK_WINDOW_MS, to: t, limit: 60 }));
+      const hot = rows.filter((r) => finite(r.cpuTemp) && r.cpuTemp >= HOT_C).length >= HOT_MINUTES;
+      const slow = rows.filter((r) => finite(r.clockRatio) && r.clockRatio <= 0.75 && finite(r.cpu) && r.cpu >= 50).length >= HOT_MINUTES;
+      const open = new Set(memory.list('investigacao', { limit: 1000 }).filter((r) => !memory.latest('conclusao', { inv: r.id })).map((r) => r.data && r.data.symptom));
+      const opened = [];
+      for (const [symptom, real] of [['temp_cpu', hot], ['clock_queda', slow]]) {
+        if (!real || open.has(symptom) || pending.some((p) => p.anomaly && p.anomaly.symptom === symptom)) continue;
+        enqueue({ kind: 'curiosidade', symptom, at: t, window: { from: t - QUICK_WINDOW_MS, to: t }, data: { origem: 'analise-rapida' } });
+        opened.push(symptom);
+      }
+      viewsCache = null;
+      return { ok: true, curiosidades: opened };
+    }, { ok: false });
+  }
+
+  /** As vistas da parte de análise, da memória eterna (60 s de cache: a página pode redesenhar à vontade). */
+  let viewsCache = null;
+  function views() {
+    if (viewsCache && now() - viewsCache.at < 60000) return viewsCache.data;
+    const data = safe('vistas', () => {
+      const t = now();
+      const slow = memory.events({ kind: 'lentidao', from: t - 30 * DAY, to: t, limit: 2000, order: 'desc' });
+      const rows = memory.minutes({ from: t - 28 * DAY, to: t, limit: 28 * 1440 });
+      const habit = { cpu: Skills.habitGrid(rows, 'cpu', slow), mem: Skills.habitGrid(rows, 'mem', slow) };
+      const ledger = Skills.ledger(slow, isGame);
+      const episodes = slow.filter((e) => e.at >= t - 14 * DAY && e.data).slice(0, 8).map((e) => ({ kind: typeof e.data.kind === 'string' ? e.data.kind : null, start: finite(e.data.start) ? e.data.start : e.at, end: finite(e.data.end) ? e.data.end : e.at,
+        peak: finite(e.data.peak) ? e.data.peak : null, minutes: finite(e.data.minutes) ? e.data.minutes : null, culprit: typeof e.data.culprit === 'string' ? e.data.culprit.slice(0, 80) : null, game: isGame(e.data.culprit) }));
+      const first = memory.minutes({ limit: 1 })[0];
+      const days = first && finite(first.t) ? Math.max(1, Math.ceil((t - first.t) / DAY)) : 0;
+      const deepLast = memory.events({ kind: 'analise-profunda', from: t - 90 * DAY, limit: 1, order: 'desc' })[0] || null;
+      const quickLast = memory.events({ kind: 'analise-rapida', from: t - 90 * DAY, limit: 1, order: 'desc' })[0] || null;
+      const insights = [];
+      const top = ledger[0];
+      if (top && top.events >= 2) {
+        insights.push({ category: 'cortex-culpado', severity: 'warn', confidence: Math.min(90, 40 + top.events * 10), title: `${top.name} aparece nas lentidões que o Cortex guardou`,
+          summary: 'Na memória do Cortex, este programa estava em primeiro plano quando o processador ou a memória pesaram. Ele vira uma pista nas investigações de lentidão.',
+          evidence: [`${top.events} lentidões nos últimos 30 dias, somando ${top.minutes} min.`], actions: [{ type: 'task-manager', label: 'Ver processos' }] });
+      }
+      if (deepLast && deepLast.data) {
+        const problems = (deepLast.data.findings || []).filter((f) => ['alta', 'media'].includes(f.severity)).length;
+        insights.push({ category: 'cortex-analise', severity: 'info', confidence: 80, title: deepLast.data.origem === 'cortex' ? 'O Cortex fez a verificação completa sozinho' : 'A verificação completa está na memória do Cortex',
+          summary: 'Os achados dela viram pistas para as investigações: o Cortex sabe, por exemplo, se havia driver antigo ou programas demais no início quando uma lentidão aconteceu.',
+          evidence: [`${problems} ${problems === 1 ? 'ponto para ajustar' : 'pontos para ajustar'} na última verificação.`], actions: [] });
+      }
+      return { learning: { days, coverage: habit.cpu.coverage, episodes: slow.length, culprits: ledger.length }, episodes, ledger: ledger.slice(0, 6), habit,
+        quick: quickLast ? { at: quickLast.at, programs: (quickLast.data && quickLast.data.programs) || [] } : null,
+        deep: deepLast ? { at: deepLast.at, origem: deepLast.data && deepLast.data.origem, signals: (deepLast.data && deepLast.data.signals) || [] } : null, insights };
+    }, null);
+    if (data) viewsCache = { at: now(), data };
+    return data;
+  }
+
   /** Corta o que o Cortex estiver rodando (teste, lab ou análise). */
   function interruptActive() {
     if (!active) return false;
@@ -797,6 +876,9 @@ function createCortex(deps = {}) {
       if (kind === 'lentidao') {
         if (id > 0) queueEvent(id, kind, at, data);
         else anomaliesOf(kind, at, data, null).forEach((an) => enqueue(an));
+        // "Quem mais atrapalha": programa (não jogo) em primeiro plano numa lentidão do processador é visto como programa pesado.
+        const culprit = typeof data.culprit === 'string' ? data.culprit.slice(0, 80) : null;
+        if (culprit && data.kind === 'cpu' && !isGame(culprit) && !(memory.record('relacao', { data: { edgeId: 'programa_pesado>cpu', kind: 'visto', at, culprit, origem: 'lentidao' } }) > 0)) log('evento', 'relação do culpado não gravou');
       } else if (kind === 'lab') noteLab(data); // um resultado do lab não abre investigação
     }, null);
   }
@@ -1219,7 +1301,7 @@ function createCortex(deps = {}) {
     ativo: true,
     observeMinute, observeEvent, observeSession, importLegacy, tick, checkRhythm, start, stop, cancelActive,
     settings, setSettings, approve, deny: (inv) => answer(inv, false), list, get, stats,
-    observeDeep, toolAsk, answerTool,
+    observeDeep, observeQuick, views, toolAsk, answerTool,
     rhythm: () => ({ state: rhythm.state(), reason: lastRhythm.reason, at: lastRhythm.at, testando: active ? active.type : null }),
     /** Só para os testes: a ação que o motor recebe. */
     _act: act
@@ -1235,7 +1317,7 @@ function disabled(reason) {
     tick: async () => {}, checkRhythm: async () => ({ state: 'leve', changed: false, reason: 'Cortex desligado' }), start: async () => {}, stop: nothing, cancelActive: () => false,
     settings: () => ({ ...DEFAULT_CONFIG, ativo: false }), setSettings: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
     approve: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), deny: () => false, list: () => [], get: () => null,
-    observeDeep: () => false, toolAsk: () => null, answerTool: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
+    observeDeep: () => false, observeQuick: () => ({ ok: false }), views: () => null, toolAsk: () => null, answerTool: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
     stats: () => ({ ativo: false, motivo: String(reason || 'memória indisponível') }),
     rhythm: () => ({ state: 'leve', reason: 'Cortex desligado', at: null, testando: null }),
     _act: async () => null

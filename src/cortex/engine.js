@@ -299,6 +299,7 @@
       if (!VOCAB.includes(o.observed)) return fail(s, a, 'invalido', o.observed);
       const outcome = { action: a.type, target: a.target, observed: o.observed, significant: !!o.significant };
       if (o.evidenceId != null) outcome.evidenceId = o.evidenceId;
+      if (typeof o.culprit === 'string' && o.culprit) outcome.culprit = o.culprit.slice(0, 80); // lembrar programa_pesado: quem era
       return absorb(s, a, outcome, null);
     }
 

@@ -122,3 +122,14 @@ test('processo principal: a análise profunda é instrumento do Cortex e a da pe
   assert.match(preload, /cortexToolAsk: \(\) => call\('cortex:tool-ask'\)/);
   assert.match(preload, /cortexToolAnswer: \(id, yes\) => call\('cortex:tool-answer', \{ id, yes \}\)/);
 });
+
+test('parte de análise: os painéis vêm da memória do Cortex (com o cérebro antigo de reserva) e a análise rápida vai para ela', () => {
+  const src = read('src/view-analysis.js');
+  assert.match(src, /bridge\.cortexViews\(\)/);
+  assert.match(src, /bridge\.cortexQuick\(/);
+  for (const fn of ['renderLearning', 'renderEpisodes', 'renderLedger', 'renderHabit', 'renderInsights']) assert.match(src, new RegExp(`function ${fn}\\(\\)[\\s\\S]*?memory`), `${fn} usa a memória`);
+  assert.doesNotMatch(src, /innerHTML = [^;]*\$\{(?!escapeHtml|Math|Number|e\.minutes|p\.processId|DAY_SHORT|String|rgb|alpha|hour|Nexo\.constellation|ledger|episodes|rows|average|isNow|peak|culprit|e\.events|Math\.max)[a-z]+\.(name|culprit|title)\}/i, 'nome vindo da memória sempre escapado');
+  const main = read('main.cjs');
+  assert.match(main, /registerIpcHandler\('cortex:quick', async \(_event, data\) => cortex\.observeQuick\(data, await getSystemSnapshot\(\)\.catch\(\(\) => null\)\)\)/);
+  assert.match(main, /registerIpcHandler\('cortex:views', async \(\) => cortex\.views\(\)\)/);
+});

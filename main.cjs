@@ -2598,6 +2598,9 @@ registerIpcHandler('cortex:approve', async (_event, inv) => cortex.approve(corte
 registerIpcHandler('cortex:deny', async (_event, inv) => ({ ok: cortex.deny(cortexInv(inv)) }));
 registerIpcHandler('cortex:rhythm', async () => cortex.rhythm());
 registerIpcHandler('cortex:tool-ask', async () => cortex.toolAsk());
+// Análise rápida da tela: vira evento e retrato da máquina na memória do Cortex (só nomes e números).
+registerIpcHandler('cortex:quick', async (_event, data) => cortex.observeQuick(data, await getSystemSnapshot().catch(() => null)));
+registerIpcHandler('cortex:views', async () => cortex.views());
 registerIpcHandler('cortex:tool-answer', async (_event, options) => cortex.answerTool(cortexInv(options?.id), options?.yes === true));
 // Cópia da memória do Cortex: a pessoa escolhe onde salvar; a memória viva nunca é sobrescrita.
 registerIpcHandler('cortex:export', async () => {
