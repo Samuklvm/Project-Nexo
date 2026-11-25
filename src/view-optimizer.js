@@ -1,5 +1,5 @@
 /*
- * "Otimizar este PC" na tela, dentro da Análise: o plano que saiu da análise (com o jogo escolhido), a execução com a
+ * "Otimizar este PC" na tela, dentro da parte Análise e otimização do Cortex: o plano que saiu da análise (com o jogo escolhido), a execução com a
  * constelação reagindo (cada estrela carrega enquanto a parte dela é ajustada e acende mais forte quando termina; no
  * fim, um cometa atravessa a carta) e o antes e depois. O plano e a execução ficam no processo principal
  * (src/optimizer.js + electron/optimizer-system.cjs); aqui só desenha e repassa o que a pessoa marcou.
@@ -740,11 +740,11 @@
     if (afterBoot.result?.status === 'completed') afterBoot.info = null;
     paintAfterBoot();
   });
-  Nexo.on('view', (view) => { if (view === 'analysis') checkAfterBoot(); });
+  Nexo.on('view', (view) => { if (view === 'cortex') checkAfterBoot(); });
   Nexo.decorateFindings = decorateFindings;
 
   bridge?.onOptimizerEvent?.(onEvent);
   Nexo.openOptimizer = open;
   // Reaberto com a otimização rodando (outra tela, janela recarregada): mostra o progresso.
-  bridge?.getOptimizationStatus?.().then((status) => { if (status?.running) showToast('Uma otimização está rodando; abra a Análise para acompanhar.'); return status; }).catch(() => null);
+  bridge?.getOptimizationStatus?.().then((status) => { if (status?.running) showToast('Uma otimização está rodando; abra o Cortex (Análise e otimização) para acompanhar.'); return status; }).catch(() => null);
 })();

@@ -6,7 +6,10 @@
  *  - diário de investigações por estado, com a página aberta (pergunta, hipóteses com fio de confiança, testes, provas
  *    com o trecho guardado e a linha do tempo dos pensamentos; "Pode testar" / "Agora não" quando aguarda você);
  *  - diário de causas (criaturas: sombra enquanto é suspeita, cor quando um teste prova) e instrumentos que faltaram;
- *  - o cartão pequeno na Análise e a janela da primeira escolha (uma vez por abertura, até a pessoa escolher).
+ *  - duas partes em abas logo abaixo do topo: Investigações (o que está acima) e Análise e otimização (a antiga página
+ *    da Análise, com os mesmos ids e handlers de view-analysis/view-deep/view-optimizer; Nexo.go('analysis') abre o
+ *    Cortex já nessa parte, pelo Nexo.showCortexPart);
+ *  - o ponto na barra quando o Cortex espera você e a janela da primeira escolha (uma vez por abertura, até a pessoa escolher).
  * Tudo o que vem da memória passa por escapeHtml. As regras puras ficam em src/cortex/page.js.
  * Arte opcional em assets/arte/cortex/ (manifest.json): cada arquivo é conferido antes; sem ele, tudo é desenhado.
  * Efeitos (poeira, névoa, vagalumes, carretel, clarão de "apoiada") andam no relógio único (Nexo.clock, 30 quadros), só
@@ -14,7 +17,6 @@
  */
 (function () {
   const panel = document.querySelector('[data-view-panel="cortex"]');
-  const teaser = document.getElementById('cortex-teaser');
   const Page = window.NexoCortexPage;
   if (!panel || !Page) return;
   const bridge = desktopBridge;
@@ -57,7 +59,7 @@
     return artReady;
   }
   const artClasses = () => [...art.keys()].map((role) => `cx-a-${role}`);
-  function markArt() { for (const root of [panel, teaser, document.querySelector('.cx-first')]) root?.classList.add(...artClasses()); }
+  function markArt() { for (const root of [panel, document.querySelector('.cx-first')]) root?.classList.add(...artClasses()); }
   const artImg = (role, cls = '') => (art.has(role) ? `<img class="${cls}" src="${BASE}${ART[role]}" alt="" draggable="false" />` : '');
 
   /* ---------- Desenhos de reserva (sem arte) ---------- */
@@ -430,25 +432,52 @@
     }).join('') : '<p class="cx-empty">Nada faltou até agora.</p>';
   }
 
-  /* ---------- Cartão da Análise e indicador da barra ---------- */
-  function renderTeaser() {
-    if (!teaser) return;
+  /* ---------- Indicador da barra: o Cortex espera a sua resposta ---------- */
+  function renderDot() {
     const dot = $id('cortex-nav-indicator');
-    const waiting = items.filter((item) => item.status === 'aguardando');
-    if (dot) dot.hidden = !waiting.length;
-    if (!has('cortexList') || stats?.ativo === false) { teaser.hidden = true; return; }
-    const open = items.find((item) => item.status !== 'concluida');
-    const done = items.find((item) => item.status === 'concluida');
-    const pick = waiting[0] || open || done;
-    const kicker = waiting.length ? 'Cortex · aguardando você' : open ? 'Cortex · investigando' : done ? 'Cortex · última conclusão' : 'Cortex · observando';
-    const title = pick ? question(pick) : 'O Cortex está observando este PC.';
-    const sub = waiting.length ? 'Ele quer fazer um teste e espera a sua resposta.' : pick?.pensamento || 'Quando algo pesar, ele abre uma investigação e conta cada passo.';
-    teaser.innerHTML = `${corners()}<span class="cx-teaser-spool" aria-hidden="true">${spoolArt()}</span><span><small>${kicker}</small><strong>${escapeHtml(title)}</strong><em>${escapeHtml(sub)}</em></span><span class="cx-teaser-go">Abrir o Cortex ›</span>`;
-    teaser.hidden = false;
+    if (dot) dot.hidden = !items.some((item) => item.status === 'aguardando');
   }
 
+  /* ---------- Partes da página (abas): Investigações | Análise e otimização ---------- */
+  const PARTS = ['investigacoes', 'analise'];
+  let part = 'investigacoes';
+  /** Mostra uma parte; com scroll, rola até as abas (vindo de um botão "Analisar" de outra página). */
+  function showPart(next, { scroll = false, focus = false } = {}) {
+    if (!PARTS.includes(next)) return;
+    part = next;
+    for (const id of PARTS) {
+      const tabEl = $id(`cx-part-${id}`);
+      const box = $id(id === 'analise' ? 'cx-analise' : 'cx-investigacoes');
+      const on = id === part;
+      tabEl?.setAttribute('aria-selected', String(on));
+      tabEl?.setAttribute('tabindex', on ? '0' : '-1');
+      if (box) box.hidden = !on;
+    }
+    panel.dataset.part = part;
+    if (focus) $id(`cx-part-${part}`)?.focus();
+    if (scroll) {
+      const nav = $id('cx-parts');
+      const stage = $id('stage');
+      if (nav && stage) stage.scrollTo({ top: Math.max(0, stage.scrollTop + nav.getBoundingClientRect().top - stage.getBoundingClientRect().top - 12), behavior: 'auto' });
+    }
+    Nexo.emit?.('cortex-part', part);
+  }
+  Nexo.showCortexPart = showPart;
+  Nexo.cortexPart = () => part;
+  $id('cx-parts')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-cx-part]');
+    if (button) showPart(button.dataset.cxPart);
+  });
+  $id('cx-parts')?.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const i = PARTS.indexOf(part);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? PARTS.length - 1 : (i + (event.key === 'ArrowLeft' ? -1 : 1) + PARTS.length) % PARTS.length;
+    showPart(PARTS[next], { focus: true });
+  });
+
   function renderAll() {
-    renderBanner(); renderState(); renderStats(); renderPacts(); renderTabs(); renderList(); renderPage(); renderBestiary(); renderNeeds(); renderTeaser();
+    renderBanner(); renderState(); renderStats(); renderPacts(); renderTabs(); renderList(); renderPage(); renderBestiary(); renderNeeds(); renderDot();
   }
 
   /* ---------- Atualização ---------- */
@@ -465,7 +494,7 @@
         renderAll();
         if (scene.on) placeGlobe();
         if (testing && testing !== lastTesting) burst(panel.querySelector('.cx-spool'), [['spark', 'faisca']]);
-      } else renderTeaser();
+      } else renderDot();
       lastTesting = testing;
     })().finally(() => { loading = null; if (again) { again = false; refresh(); } });
     return loading;
@@ -475,7 +504,8 @@
 
   panel.addEventListener('click', async (event) => {
     const target = event.target.closest('button');
-    if (!target || target.disabled) return;
+    // A parte de análise tem os próprios botões (view-analysis, view-deep, view-optimizer): data-risk lá é o risco do plano.
+    if (!target || target.disabled || target.closest('#cx-analise, #cx-parts')) return;
     if (target.dataset.pact) { pickPact(target.dataset.pact); return; }
     if (target.dataset.risk) { pickRisk(target.dataset.risk); return; }
     if (target.hasAttribute('data-consent-cancel')) { pendingRisk = null; pactNote = ''; renderPacts(); return; }
@@ -501,6 +531,7 @@
   });
   panel.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && event.target.id === 'cx-consent') { event.preventDefault(); panel.querySelector('[data-consent-go]')?.click(); return; }
+    if (event.target.closest?.('#cx-analise')) return;
     const pact = event.target.closest?.('.cx-pact');
     if (!pact || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
@@ -960,7 +991,6 @@
 
   Nexo.on('view', (view) => {
     if (view === 'cortex') { ensureScene().then(placeGlobe); refresh().then(() => setTimeout(wake, 80)); }
-    else if (view === 'analysis') refresh();
   });
   Nexo.on('idle', (idle) => { if (!idle) wake(); });
   Nexo.on('effects', () => { if (still()) settle(); wake(); });
@@ -969,7 +999,7 @@
   if (has('onCortexUpdate')) bridge.onCortexUpdate((payload) => {
     if (payload?.settings) settings = payload.settings;
     if (payload?.lab) noteCortexLab(payload.lab);
-    if (Nexo.state.view === 'cortex' || Nexo.state.view === 'analysis' || payload?.inv) soon();
+    if (Nexo.state.view === 'cortex' || payload?.inv) soon();
   });
   Nexo.commands?.push({ label: 'Ir para o Cortex', hint: 'Página', run: () => Nexo.go('cortex') });
 
@@ -1054,5 +1084,5 @@
     back.querySelector(`[data-first="${on ? 'on' : 'off'}"]`)?.focus();
   }
   setTimeout(() => firstRun(), 3200);
-  setTimeout(() => { if (Nexo.state.view !== 'cortex') refresh(); }, 2600); // cartão da Análise e o ponto na barra
+  setTimeout(() => { if (Nexo.state.view !== 'cortex') refresh(); }, 2600); // o ponto na barra
 })();

@@ -13,6 +13,9 @@
   const reportBox = document.getElementById('deep-report');
   const sky = document.getElementById('deep-sky');
   const factsList = document.getElementById('deep-facts');
+  // Dentro do Cortex o cenário da biblioteca já é o fundo: o espaço profundo animado da página não liga lá.
+  const inCortex = Boolean(panel.closest('[data-view-panel="cortex"]'));
+  const pageView = inCortex ? 'cortex' : 'analysis';
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const NODES = NexoDeep.NODES;
   const STAGES = NexoDeep.STAGES;
@@ -82,7 +85,7 @@
   function pageSpace() { try { NexoSpace.mountPage(document.getElementById('space-page'), { lite: Boolean(Nexo.effectsLite) }); spaceMotion(); } catch { /* sem o céu, a página continua */ } }
   /** O céu animado só toca com o espaço na tela: na Análise, fora da introdução e com a janela visível. */
   function spaceMotion() {
-    const on = document.body.classList.contains('deep-space') && Nexo.state.view === 'analysis' && !document.hidden;
+    const on = !inCortex && document.body.classList.contains('deep-space') && Nexo.state.view === pageView && !document.hidden;
     try { NexoSpace.playPage(document.getElementById('space-page'), on); } catch { /* sem vídeo: a imagem parada fica */ }
   }
   /**
@@ -281,8 +284,9 @@
     if (optBox) optBox.hidden = which !== 'opt';
     panel.dataset.mode = which;
     // O espaço preto toma a página só a partir da verificação completa (rodando, relatório, otimização).
-    document.body.classList.toggle('deep-space', which !== 'intro');
-    if (which !== 'intro') pageSpace(); else spaceMotion();
+    const spaceOn = which !== 'intro' && !inCortex;
+    document.body.classList.toggle('deep-space', spaceOn);
+    if (spaceOn) pageSpace(); else spaceMotion();
     requestAnimationFrame(() => { for (const svg of panel.querySelectorAll('.space-stage > .deep-sky')) veilLabels(svg); });
   }
 
@@ -839,10 +843,10 @@
   });
   bridge?.onAnalysisProgress?.((progress) => { if (running || progress?.status === 'running') renderProgress(progress); });
   bridge?.onGpuWake?.((payload) => { try { gpuWake(payload?.ms); } catch { /* sem WebGL: o link fica o do repouso */ } });
-  Nexo.on('view', (view) => { if (view === 'analysis') loadLast(); spaceMotion(); });
+  Nexo.on('view', (view) => { if (view === pageView) loadLast(); spaceMotion(); });
   document.addEventListener('visibilitychange', spaceMotion);
   window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => { if (document.getElementById('space-page')?.querySelector('canvas')) pageSpace(); });
   // Modo Leve ligado ou desligado: o fundo troca (com ou sem a textura da nebulosa).
   Nexo.on('effects', () => { if (document.getElementById('space-page')?.dataset.lite) pageSpace(); for (const [id, kind] of [['deep-intro-sky', 'mini'], ['deep-sky', 'sky'], ['deep-report-sky', 'chart']]) { const target = document.getElementById(id); if (target?.dataset.ready || id === 'deep-report-sky') space(target, kind); } });
-  if (Nexo.state.view === 'analysis') loadLast();
+  if (Nexo.state.view === pageView) loadLast();
 })();

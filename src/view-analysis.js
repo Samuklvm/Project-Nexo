@@ -1,4 +1,4 @@
-/* Análise: o que o Nexo encontrou, lentidões, culpados e a rotina semanal. */
+/* Análise (parte "Análise e otimização" do Cortex): o que o Nexo encontrou, lentidões, culpados e a rotina semanal. */
 (function () {
   const KIND_LABEL = { cpu: 'Processador sobrecarregado', memory: 'Memória no limite', thermal: 'Temperatura alta', throttle: 'Queda de clock por calor' };
   const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -122,7 +122,10 @@
     $$('[data-habit]').forEach((option) => option.setAttribute('aria-pressed', String(option === button)));
     renderHabit();
   }));
-  Nexo.on('view', (view) => { if (view === 'analysis') renderAll(); });
-  Nexo.on('learned', () => { if (Nexo.state.view === 'analysis') renderAll(); });
-  Nexo.on('processes', (result) => { renderProcesses(result); if (Nexo.state.view === 'analysis') renderInsights(); });
+  // A parte de análise mora no Cortex: só desenha com ela aberta (aba "Análise e otimização").
+  const open = () => Nexo.state.view === 'cortex' && (!Nexo.cortexPart || Nexo.cortexPart() === 'analise');
+  Nexo.on('view', () => { if (open()) renderAll(); });
+  Nexo.on('cortex-part', () => { if (open()) renderAll(); });
+  Nexo.on('learned', () => { if (open()) renderAll(); });
+  Nexo.on('processes', (result) => { renderProcesses(result); if (open()) renderInsights(); });
 })();

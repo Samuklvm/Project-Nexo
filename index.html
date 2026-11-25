@@ -56,7 +56,6 @@
       </div>
       <div class="rail-items">
         <button class="rail-item active" type="button" data-view="home" aria-current="page"><svg><use href="#i-home"/></svg><span class="rail-label">Início</span></button>
-        <button class="rail-item" type="button" data-view="analysis"><svg><use href="#i-spark"/></svg><span class="rail-label">Análise e otimização</span></button>
         <button class="rail-item rail-cortex" type="button" data-view="cortex"><svg><use href="#i-spool"/></svg><span class="rail-label">Cortex</span><i class="rail-dot" id="cortex-nav-indicator" hidden></i></button>
         <button class="rail-item" type="button" data-view="sessions"><svg><use href="#i-record"/></svg><span class="rail-label">Sessões</span></button>
         <button class="rail-item" type="button" data-view="library"><svg><use href="#i-game"/></svg><span class="rail-label">Jogos</span></button>
@@ -154,66 +153,6 @@
         <div class="sheet" id="home-insights" aria-live="polite"></div>
       </section>
 
-      <!-- ANÁLISE -->
-      <section class="view" data-view-panel="analysis">
-        <header class="page-head"><div><h2>Análise e otimização</h2><p>O Nexo conhece as peças do seu PC, observa o que roda por trás e compara com a sua rotina. Cada achado vem com a evidência, a confiança e um botão para resolver.</p></div><div class="page-actions"><button class="btn" id="run-quick" type="button" title="Mede os programas agora (cerca de um segundo)">Rápida</button><button class="btn primary" id="run-diagnosis" type="button">Análise profunda</button></div></header>
-        <button class="cx-teaser" id="cortex-teaser" type="button" data-goto="cortex" hidden aria-live="polite"></button>
-        <section class="sheet opt-afterboot" id="opt-afterboot" hidden aria-live="polite"></section>
-        <section class="sheet deep" id="deep-panel" aria-labelledby="deep-title">
-          <div class="deep-intro" id="deep-intro">
-            <div class="deep-intro-art" aria-hidden="true"><svg class="deep-sky deep-mini" id="deep-intro-sky" viewBox="0 0 640 280"></svg></div>
-            <div class="deep-intro-text">
-              <span class="deep-kicker">Verificação completa</span>
-              <h3 id="deep-title">Conheça o seu PC de verdade</h3>
-              <p>Por cerca de 10 minutos, o Nexo entende cada peça (o chipset da placa-mãe, a geração do processador, cada pente de memória, o link da placa de vídeo e a porta do monitor), testa a estabilidade da memória, põe a placa de vídeo, o disco e o processador para trabalhar, confere os drivers, lê 30 dias de eventos, mede a rede e observa o que roda por trás. No fim, cruza as pistas de todas as etapas para achar a causa de cada problema.</p>
-              <ul class="deep-promises">
-                <li><svg aria-hidden="true"><use href="#i-chip"/></svg>Peças entendidas, não só listadas</li>
-                <li><svg aria-hidden="true"><use href="#i-eye"/></svg>O que pesa por trás do jogo</li>
-                <li><svg aria-hidden="true"><use href="#i-flask"/></svg>Um plano feito para este PC</li>
-              </ul>
-              <div class="deep-intro-actions"><button class="btn primary" id="deep-start" type="button">Fazer a verificação completa</button><small class="muted" id="deep-last-info">cerca de 10 minutos · só mede, não muda nada no PC · feche os jogos antes (os testes usam o PC inteiro)</small></div>
-            </div>
-          </div>
-          <div class="deep-run" id="deep-run" hidden>
-            <svg class="deep-sky" id="deep-sky" viewBox="0 -6 640 306" role="img" aria-label="Constelação do PC: cada peça acende e ganha o nome quando é examinada"></svg>
-            <div class="deep-now"><i class="deep-dot" aria-hidden="true"></i><strong id="deep-action" aria-live="polite">Começando…</strong></div>
-            <ul class="deep-facts" id="deep-facts" aria-live="polite"></ul>
-            <ol class="deep-stages" id="deep-stages" aria-label="Etapas da análise"></ol>
-            <div class="deep-progress">
-              <div class="deep-bar" id="deep-bar" role="progressbar" aria-label="Progresso da análise" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><i id="deep-bar-fill"></i></div>
-              <span id="deep-count">1 de 10</span><span class="deep-time" id="deep-time">0:00</span>
-              <button class="btn sm" id="deep-cancel" type="button">Cancelar</button>
-            </div>
-          </div>
-          <div class="deep-report" id="deep-report" hidden></div>
-          <div class="deep-opt" id="deep-opt" hidden aria-live="polite"></div>
-        </section>
-        <header class="section-divider"><h3>Sua rotina</h3><p>O que o Nexo aprende sozinho, minuto a minuto, enquanto você usa o PC.</p></header>
-        <div class="learn sheet" id="learn-strip" aria-label="O que o Nexo já aprendeu">
-          <div><strong id="learn-days">0</strong><span>dias de convivência</span></div>
-          <div><strong id="learn-coverage">0%</strong><span>da sua rotina semanal conhecida</span></div>
-          <div><strong id="learn-episodes">0</strong><span>lentidões registradas</span></div>
-          <div><strong id="learn-culprits">0</strong><span>programas identificados</span></div>
-        </div>
-        <div class="split">
-          <section class="sheet"><div class="sheet-head"><h3>O que notei com o tempo</h3></div><div id="insight-list" aria-live="polite"></div><small class="muted" id="diagnosis-learning-status"></small></section>
-          <div class="stack">
-            <section class="sheet"><div class="sheet-head"><h3>Lentidões recentes</h3></div><ol class="timeline" id="episode-list"></ol></section>
-            <section class="sheet"><div class="sheet-head"><h3>Quem mais atrapalha</h3></div><ul class="ledger" id="ledger-list"></ul></section>
-          </div>
-        </div>
-        <section class="sheet">
-          <div class="sheet-head"><h3>Sua rotina na semana</h3><div class="segmented sm" role="group" aria-label="Métrica da rotina"><button type="button" data-habit="cpu" aria-pressed="true">Processador</button><button type="button" data-habit="mem" aria-pressed="false">Memória</button></div></div>
-          <div class="habit" id="habit-grid" role="img" aria-label="Mapa de uso médio por dia da semana e hora"></div>
-          <p class="muted" id="habit-caption">O mapa se completa conforme o Nexo observa o uso do computador.</p>
-        </section>
-        <section class="sheet process-insights">
-          <div class="sheet-head"><h3>Quem está usando mais agora</h3><button class="btn sm" type="button" id="refresh-processes">Medir agora</button></div>
-          <p class="muted">Amostra local de CPU e memória por programa (leva cerca de um segundo). Nada é enviado e o Nexo nunca encerra programas por conta própria.</p>
-          <div id="process-insights-list" class="process-list" aria-live="polite"><p class="empty">Use “Medir agora” para ver quais programas estão usando mais recursos.</p></div>
-        </section>
-      </section>
-
       <!-- CORTEX (o cérebro do Nexo: memória eterna e investigações) -->
       <section class="view cortex" data-view-panel="cortex">
         <div class="cx-scene" id="cx-scene" aria-hidden="true"></div>
@@ -226,6 +165,7 @@
             <h2>Cortex</h2>
             <i class="cx-orn cx-orn-base" aria-hidden="true"></i>
             <p class="cx-sub">Uma memória que não esquece e um investigador que só afirma o que testou.</p>
+            <p class="cx-skills" id="cx-skills">Vigia o PC, investiga o que pesa, analisa as peças e o sistema e propõe otimizações; quando você deixa, testa as de risco baixo antes de recomendar.</p>
             <div class="cx-state" id="cx-state" aria-live="polite"></div>
           </div>
           <div class="cx-frame cx-stats" id="cx-stats" aria-label="O Cortex em números"></div>
@@ -233,29 +173,97 @@
         <div class="cx-banner" id="cx-banner" hidden></div>
         <i class="cx-divider" aria-hidden="true"></i>
         <div class="cx-heart" id="cx-heart" aria-hidden="true"></div>
-        <section class="cx-sec" aria-labelledby="cx-pact-t">
-          <header class="cx-head"><h3 id="cx-pact-t">Até onde o Cortex pode ir</h3></header>
-          <p class="cx-flavor">Você decide. O Cortex nunca passa do que foi escolhido aqui, e tudo o que ele testa volta ao original.</p>
-          <div class="cx-pacts" id="cx-pacts" role="radiogroup" aria-labelledby="cx-pact-t"></div>
-        </section>
-        <section class="cx-sec" aria-labelledby="cx-journal-t">
-          <header class="cx-head"><h3 id="cx-journal-t">Diário de investigações</h3></header>
-          <nav class="cx-tabs" id="cx-tabs" aria-label="Investigações por estado"></nav>
-          <div class="cx-journal">
-            <ol class="cx-list" id="cx-list" aria-label="Investigações"></ol>
-            <article class="cx-frame cx-page" id="cx-page" aria-live="polite"></article>
+        <nav class="cx-parts" id="cx-parts" role="tablist" aria-label="Partes do Cortex">
+          <button type="button" class="cx-part-tab" role="tab" id="cx-part-investigacoes" data-cx-part="investigacoes" aria-controls="cx-investigacoes" aria-selected="true"><svg aria-hidden="true"><use href="#i-search"/></svg>Investigações</button>
+          <button type="button" class="cx-part-tab" role="tab" id="cx-part-analise" data-cx-part="analise" aria-controls="cx-analise" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-spark"/></svg>Análise e otimização</button>
+        </nav>
+        <div class="cx-part" id="cx-investigacoes" role="tabpanel" aria-labelledby="cx-part-investigacoes">
+          <section class="cx-sec" aria-labelledby="cx-pact-t">
+            <header class="cx-head"><h3 id="cx-pact-t">Até onde o Cortex pode ir</h3></header>
+            <p class="cx-flavor">Você decide. O Cortex nunca passa do que foi escolhido aqui, e tudo o que ele testa volta ao original.</p>
+            <div class="cx-pacts" id="cx-pacts" role="radiogroup" aria-labelledby="cx-pact-t"></div>
+          </section>
+          <section class="cx-sec" aria-labelledby="cx-journal-t">
+            <header class="cx-head"><h3 id="cx-journal-t">Diário de investigações</h3></header>
+            <nav class="cx-tabs" id="cx-tabs" aria-label="Investigações por estado"></nav>
+            <div class="cx-journal">
+              <ol class="cx-list" id="cx-list" aria-label="Investigações"></ol>
+              <article class="cx-frame cx-page" id="cx-page" aria-live="polite"></article>
+            </div>
+          </section>
+          <section class="cx-sec" aria-labelledby="cx-beasts-t">
+            <header class="cx-head"><h3 id="cx-beasts-t">Diário de causas</h3></header>
+            <p class="cx-flavor">Cada causa que o Cortex já investigou neste PC. Fica na sombra enquanto é só suspeita e ganha cor quando um teste prova.</p>
+            <div class="cx-bestiary" id="cx-bestiary"></div>
+          </section>
+          <section class="cx-sec" aria-labelledby="cx-needs-t">
+            <header class="cx-head"><h3 id="cx-needs-t">Instrumentos que faltaram</h3></header>
+            <p class="cx-flavor">O que o Cortex precisaria medir para separar uma explicação da outra ou para provar a que está na frente.</p>
+            <div class="cx-needs" id="cx-needs"></div>
+          </section>
+        </div>
+        <div class="cx-part cx-analise" id="cx-analise" role="tabpanel" aria-labelledby="cx-part-analise" hidden>
+          <header class="cx-ana-head">
+            <div><h3>Análise e otimização</h3><p class="cx-flavor">Aqui o Nexo analisa o seu PC e propõe otimizações. O Cortex guarda cada resultado na memória dele, usa os achados para investigar sozinho o que está por trás das lentidões e, quando você deixa, testa os ajustes de risco baixo antes de recomendar. Aplicar de vez é sempre escolha sua, com volta no Diário de alterações.</p></div>
+            <div class="page-actions"><button class="btn" id="run-quick" type="button" title="Mede os programas agora (cerca de um segundo)">Rápida</button><button class="btn primary" id="run-diagnosis" type="button">Análise profunda</button></div>
+          </header>
+          <section class="cx-sec cx-proposals" id="cx-proposals" aria-labelledby="cx-proposals-t" hidden></section>
+          <section class="sheet opt-afterboot" id="opt-afterboot" hidden aria-live="polite"></section>
+          <section class="sheet deep" id="deep-panel" aria-labelledby="deep-title">
+            <div class="deep-intro" id="deep-intro">
+              <div class="deep-intro-art" aria-hidden="true"><svg class="deep-sky deep-mini" id="deep-intro-sky" viewBox="0 0 640 280"></svg></div>
+              <div class="deep-intro-text">
+                <span class="deep-kicker">Verificação completa</span>
+                <h3 id="deep-title">Conheça o seu PC de verdade</h3>
+                <p>Por cerca de 10 minutos, o Nexo entende cada peça (o chipset da placa-mãe, a geração do processador, cada pente de memória, o link da placa de vídeo e a porta do monitor), testa a estabilidade da memória, põe a placa de vídeo, o disco e o processador para trabalhar, confere os drivers, lê 30 dias de eventos, mede a rede e observa o que roda por trás. No fim, cruza as pistas de todas as etapas para achar a causa de cada problema.</p>
+                <ul class="deep-promises">
+                  <li><svg aria-hidden="true"><use href="#i-chip"/></svg>Peças entendidas, não só listadas</li>
+                  <li><svg aria-hidden="true"><use href="#i-eye"/></svg>O que pesa por trás do jogo</li>
+                  <li><svg aria-hidden="true"><use href="#i-flask"/></svg>Um plano feito para este PC</li>
+                </ul>
+                <div class="deep-intro-actions"><button class="btn primary" id="deep-start" type="button">Fazer a verificação completa</button><small class="muted" id="deep-last-info">cerca de 10 minutos · só mede, não muda nada no PC · feche os jogos antes (os testes usam o PC inteiro)</small></div>
+              </div>
+            </div>
+            <div class="deep-run" id="deep-run" hidden>
+              <svg class="deep-sky" id="deep-sky" viewBox="0 -6 640 306" role="img" aria-label="Constelação do PC: cada peça acende e ganha o nome quando é examinada"></svg>
+              <div class="deep-now"><i class="deep-dot" aria-hidden="true"></i><strong id="deep-action" aria-live="polite">Começando…</strong></div>
+              <ul class="deep-facts" id="deep-facts" aria-live="polite"></ul>
+              <ol class="deep-stages" id="deep-stages" aria-label="Etapas da análise"></ol>
+              <div class="deep-progress">
+                <div class="deep-bar" id="deep-bar" role="progressbar" aria-label="Progresso da análise" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><i id="deep-bar-fill"></i></div>
+                <span id="deep-count">1 de 10</span><span class="deep-time" id="deep-time">0:00</span>
+                <button class="btn sm" id="deep-cancel" type="button">Cancelar</button>
+              </div>
+            </div>
+            <div class="deep-report" id="deep-report" hidden></div>
+            <div class="deep-opt" id="deep-opt" hidden aria-live="polite"></div>
+          </section>
+          <header class="section-divider"><h3>Sua rotina</h3><p>O que o Nexo aprende sozinho, minuto a minuto, enquanto você usa o PC.</p></header>
+          <div class="learn sheet" id="learn-strip" aria-label="O que o Nexo já aprendeu">
+            <div><strong id="learn-days">0</strong><span>dias de convivência</span></div>
+            <div><strong id="learn-coverage">0%</strong><span>da sua rotina semanal conhecida</span></div>
+            <div><strong id="learn-episodes">0</strong><span>lentidões registradas</span></div>
+            <div><strong id="learn-culprits">0</strong><span>programas identificados</span></div>
           </div>
-        </section>
-        <section class="cx-sec" aria-labelledby="cx-beasts-t">
-          <header class="cx-head"><h3 id="cx-beasts-t">Diário de causas</h3></header>
-          <p class="cx-flavor">Cada causa que o Cortex já investigou neste PC. Fica na sombra enquanto é só suspeita e ganha cor quando um teste prova.</p>
-          <div class="cx-bestiary" id="cx-bestiary"></div>
-        </section>
-        <section class="cx-sec" aria-labelledby="cx-needs-t">
-          <header class="cx-head"><h3 id="cx-needs-t">Instrumentos que faltaram</h3></header>
-          <p class="cx-flavor">O que o Cortex precisaria medir para separar uma explicação da outra ou para provar a que está na frente.</p>
-          <div class="cx-needs" id="cx-needs"></div>
-        </section>
+          <div class="split">
+            <section class="sheet"><div class="sheet-head"><h3>O que notei com o tempo</h3></div><div id="insight-list" aria-live="polite"></div><small class="muted" id="diagnosis-learning-status"></small></section>
+            <div class="stack">
+              <section class="sheet"><div class="sheet-head"><h3>Lentidões recentes</h3></div><ol class="timeline" id="episode-list"></ol></section>
+              <section class="sheet"><div class="sheet-head"><h3>Quem mais atrapalha</h3></div><ul class="ledger" id="ledger-list"></ul></section>
+            </div>
+          </div>
+          <section class="sheet">
+            <div class="sheet-head"><h3>Sua rotina na semana</h3><div class="segmented sm" role="group" aria-label="Métrica da rotina"><button type="button" data-habit="cpu" aria-pressed="true">Processador</button><button type="button" data-habit="mem" aria-pressed="false">Memória</button></div></div>
+            <div class="habit" id="habit-grid" role="img" aria-label="Mapa de uso médio por dia da semana e hora"></div>
+            <p class="muted" id="habit-caption">O mapa se completa conforme o Nexo observa o uso do computador.</p>
+          </section>
+          <section class="sheet process-insights">
+            <div class="sheet-head"><h3>Quem está usando mais agora</h3><button class="btn sm" type="button" id="refresh-processes">Medir agora</button></div>
+            <p class="muted">Amostra local de CPU e memória por programa (leva cerca de um segundo). Nada é enviado e o Nexo nunca encerra programas por conta própria.</p>
+            <div id="process-insights-list" class="process-list" aria-live="polite"><p class="empty">Use “Medir agora” para ver quais programas estão usando mais recursos.</p></div>
+          </section>
+          <div class="cx-feats" data-feats-host="analysis"></div>
+        </div>
         <p class="cx-foot">Tudo o que o Cortex lembra fica só neste computador.</p>
       </section>
 

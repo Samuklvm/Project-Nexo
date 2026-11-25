@@ -1,0 +1,113 @@
+'use strict';
+/*
+ * Fusão da Análise e otimização no Cortex: uma página só. A antiga página some da barra, todo go('analysis') (e
+ * data-goto, atalhos de recursos, telemetria, tema da barra) cai no Cortex já na parte de análise, e nenhum id usado
+ * por view-analysis, view-deep, view-optimizer ou pelos recursos se perde (cada um existe uma vez só).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.join(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
+
+/** Roda o ui-kit.js com um DOM mínimo e devolve o Nexo (para chamar o Nexo.go de verdade). */
+function loadUiKit() {
+  const emitted = [];
+  const parts = [];
+  const stage = { scrolled: [], scrollTo(opts) { this.scrolled.push(opts); } };
+  const body = { dataset: {}, classList: { toggle() {} } };
+  const listeners = () => ({ addEventListener() {} });
+  const context = {
+    Nexo: { state: { view: 'home' }, emit: (name, value) => emitted.push([name, value]), showCortexPart: (part, opts) => parts.push([part, opts]) },
+    $$: () => [], $: (sel) => (sel === '#stage' ? stage : null), setText() {},
+    document: { body, getElementById: () => null, addEventListener() {}, activeElement: null },
+    desktopBridge: null, localStorage: { getItem: () => null, setItem() {} }, escapeHtml: (s) => String(s), window: {}
+  };
+  context.window.NexoRailTheme = require('../src/rail-theme.js');
+  Object.assign(context, listeners());
+  vm.createContext(context);
+  vm.runInContext(read('src/ui-kit.js'), context, { filename: 'src/ui-kit.js' });
+  return { Nexo: context.Nexo, emitted, parts, body, stage };
+}
+
+test('Nexo.go: "analysis" abre o Cortex já na parte de análise; "cortex" não troca a parte; tela desconhecida vai ao Início', () => {
+  const { Nexo, emitted, parts, body } = loadUiKit();
+  Nexo.go('analysis');
+  assert.equal(Nexo.state.view, 'cortex');
+  assert.equal(body.dataset.view, 'cortex');
+  assert.equal(body.dataset.railTheme, 'cortex', 'a barra no tom do Cortex');
+  assert.deepEqual(parts.at(-1)[0], 'analise');
+  assert.equal(parts.at(-1)[1].scroll, true, 'rola até a parte de análise');
+  assert.deepEqual(emitted.at(-1), ['view', 'cortex']);
+  const before = parts.length;
+  Nexo.go('cortex');
+  assert.equal(parts.length, before, 'pela barra, fica a parte que estava aberta');
+  Nexo.go('optimize');
+  assert.equal(Nexo.state.view, 'maintenance');
+  Nexo.go('constructor');
+  assert.equal(Nexo.state.view, 'home', 'só chaves próprias');
+});
+
+test('página única: a Análise sai da barra e vira a aba "Análise e otimização" do Cortex', () => {
+  const html = read('index.html');
+  assert.doesNotMatch(html, /data-view="analysis"/, 'sem item na barra');
+  assert.doesNotMatch(html, /data-view-panel="analysis"/, 'sem página própria');
+  assert.doesNotMatch(read('src/ui-kit.js').match(/const TITLES = \{[^}]+\}/)[0], /analysis/);
+  const cortex = html.slice(html.indexOf('data-view-panel="cortex"'), html.indexOf('<!-- SESSÕES -->'));
+  assert.match(cortex, /role="tablist"[^>]*aria-label="Partes do Cortex"|aria-label="Partes do Cortex"[^>]*role="tablist"/);
+  assert.match(cortex, /role="tab"[^>]*data-cx-part="investigacoes"[^>]*aria-controls="cx-investigacoes"/);
+  assert.match(cortex, /role="tab"[^>]*data-cx-part="analise"[^>]*aria-controls="cx-analise"/);
+  const ana = cortex.slice(cortex.indexOf('id="cx-analise"'));
+  for (const id of ['run-quick', 'run-diagnosis', 'opt-afterboot', 'deep-panel', 'deep-opt', 'learn-strip', 'insight-list', 'episode-list', 'ledger-list', 'habit-grid', 'process-insights-list', 'refresh-processes']) {
+    assert.match(ana, new RegExp(`id="${id}"`), `${id} mora na parte de análise`);
+  }
+  assert.match(ana, /data-feats-host="analysis"/, 'os recursos da Análise ficam na parte de análise');
+  // Texto curto no topo: vigia, investiga, analisa e otimiza.
+  const top = cortex.slice(0, cortex.indexOf('cx-stats'));
+  assert.match(top, /class="cx-skills"/);
+  assert.match(top, /[Vv]igia[^<]*investiga[^<]*analisa[^<]*otimiza/);
+  // O botão "Ver análise completa" do Início continua funcionando pelo alias.
+  assert.match(html, /data-goto="analysis"/);
+});
+
+test('nenhum handler perdido: cada id que view-analysis, view-deep, view-optimizer e os recursos usam existe uma vez só', () => {
+  const html = read('index.html');
+  const files = ['src/view-analysis.js', 'src/view-deep.js', 'src/view-optimizer.js', 'src/feats-1.js', 'src/feats-4.js', 'src/view-cortex.js'];
+  const code = files.map(read).join('\n');
+  const ids = new Set([...code.matchAll(/getElementById\('([a-z0-9-]+)'\)|clickId\('([a-z0-9-]+)'|\$id\('([a-z0-9-]+)'\)/g)].map((m) => m[1] || m[2] || m[3]));
+  assert.ok(ids.size > 40, `ids: ${ids.size}`);
+  for (const id of ids) {
+    const inHtml = html.split(`id="${id}"`).length - 1;
+    const inTemplates = code.split(`id="${id}"`).length - 1;
+    assert.ok(inHtml <= 1, `${id} aparece ${inHtml} vezes no index.html`);
+    assert.ok(inHtml === 1 || inTemplates >= 1, `${id} não existe nem no index.html nem num modelo de HTML`);
+  }
+});
+
+test('a página do Cortex não trata os botões da parte de análise como dela (data-risk do plano não muda a permissão)', () => {
+  const src = read('src/view-cortex.js');
+  assert.match(src, /target\.closest\('#cx-analise, #cx-parts'\)\) return;/);
+  assert.match(src, /event\.target\.closest\?\.\('#cx-analise'\)\) return;/);
+  assert.match(src, /Nexo\.showCortexPart = showPart/);
+});
+
+test('telemetria, tema da barra e recursos aceitam o alias', () => {
+  const Rail = require('../src/rail-theme.js');
+  assert.equal(Rail.themeFor('cortex'), 'cortex');
+  assert.equal(Object.hasOwn(Rail.BY_VIEW, 'analysis'), false, 'não é mais página: o go resolve antes');
+  assert.match(read('src/telemetry.js'), /'analysis'/, 'dias antigos com "analysis" continuam válidos');
+  const features = read('src/features.js');
+  assert.match(features, /const HOSTED = \{ cortex: 'analysis' \}/);
+  assert.match(features, /data-feats-host="\$\{view\}"/);
+  for (const file of ['src/feats-1.js', 'src/feats-4.js']) assert.match(read(file), /'analysis'/, `${file}: os atalhos antigos seguem pelo alias`);
+});
+
+test('espaço profundo animado da verificação completa não liga dentro do Cortex (o cenário da biblioteca é o fundo)', () => {
+  const src = read('src/view-deep.js');
+  assert.match(src, /const inCortex = Boolean\(panel\.closest\('\[data-view-panel="cortex"\]'\)\)/);
+  assert.match(src, /const spaceOn = which !== 'intro' && !inCortex;/);
+  assert.match(src, /const on = !inCortex &&/);
+});

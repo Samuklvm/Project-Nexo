@@ -94,12 +94,14 @@ test('pergunta, dias de memória e textos sem "provavelmente"', () => {
   }
 });
 
-test('costura da tela: botão, página, cartão da Análise, estilo e scripts na ordem certa', () => {
+test('costura da tela: botão, página com a parte de análise, estilo e scripts na ordem certa', () => {
   const html = read('index.html');
   assert.match(html, /<button class="rail-item[^"]*" type="button" data-view="cortex">/);
   assert.match(html, /<section class="view[^"]*" data-view-panel="cortex">/);
-  const analysis = html.slice(html.indexOf('data-view-panel="analysis"'), html.indexOf('data-view-panel="sessions"'));
-  assert.match(analysis, /id="cortex-teaser"[^>]*data-goto="cortex"|data-goto="cortex"[^>]*id="cortex-teaser"/);
+  // A Análise e otimização mora dentro do Cortex (o antigo cartão "Abrir o Cortex" da Análise saiu junto com a página).
+  const cortex = html.slice(html.indexOf('data-view-panel="cortex"'), html.indexOf('data-view-panel="sessions"'));
+  assert.match(cortex, /id="cx-analise"/);
+  assert.doesNotMatch(html, /id="cortex-teaser"/);
   assert.match(html, /<link rel="stylesheet" href="cortex\.css" \/>/);
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
   const at = (s) => scripts.indexOf(s);
