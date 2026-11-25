@@ -1024,7 +1024,7 @@
     // A análise profunda (do Cortex ou da pessoa) entrou na memória: a parte de análise relê o relatório.
     if (payload?.analise) {
       Nexo.emit?.('cortex-analise', payload.analise);
-      if (payload.analise.origem === 'cortex') recordActivity('Verificação completa (Cortex)', `${Number(payload.analise.achados) || 0} achados guardados na memória`);
+      if (payload.analise.origem === 'cortex') recordActivity('Verificação completa', `feita pelo Cortex com o PC parado · ${Number(payload.analise.achados) || 0} achados guardados na memória`);
     }
     if (Nexo.state.view === 'cortex' || payload?.inv || payload?.instrumento) soon();
   });
