@@ -144,6 +144,8 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   cortexApprove: (inv) => call('cortex:approve', inv),
   cortexDeny: (inv) => call('cortex:deny', inv),
   cortexRhythm: () => call('cortex:rhythm'),
+  cortexToolAsk: () => call('cortex:tool-ask'),
+  cortexToolAnswer: (id, yes) => call('cortex:tool-answer', { id, yes }),
   cortexExport: () => call('cortex:export'),
   onCortexUpdate: subscribe('cortex:update'),
   // Biblioteca de jogos

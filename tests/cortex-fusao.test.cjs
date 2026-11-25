@@ -111,3 +111,14 @@ test('espaço profundo animado da verificação completa não liga dentro do Cor
   assert.match(src, /const spaceOn = which !== 'intro' && !inCortex;/);
   assert.match(src, /const on = !inCortex &&/);
 });
+
+test('processo principal: a análise profunda é instrumento do Cortex e a da pessoa entra na memória dele', () => {
+  const main = read('main.cjs');
+  assert.match(main, /deepRun: async \(\) => \{ const result = await deepAnalysis\.run\(\);/);
+  assert.match(main, /deepCancel: \(\) => deepAnalysis\.cancel\(\)/);
+  assert.match(main, /cortex\.observeDeep\(result, 'pessoa'\)/);
+  assert.match(main, /registerIpcHandler\('cortex:tool-answer'/);
+  const preload = read('preload.cjs');
+  assert.match(preload, /cortexToolAsk: \(\) => call\('cortex:tool-ask'\)/);
+  assert.match(preload, /cortexToolAnswer: \(id, yes\) => call\('cortex:tool-answer', \{ id, yes \}\)/);
+});

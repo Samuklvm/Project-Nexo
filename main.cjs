@@ -2365,6 +2365,7 @@ registerIpcHandler('analysis:deep-run', async () => {
   if (await rebootTest.active()) throw new Error('Há um teste com reinício em andamento; termine ou cancele ele antes (as medidas se misturariam).');
   const result = await deepAnalysis.run();
   crumb('analise', result?.cancelled ? 'profunda-cancelada' : 'profunda', result?.findings ? String(result.findings.length) : '');
+  cortex.observeDeep(result, 'pessoa'); // os achados entram na memória do Cortex (só ids e gravidade)
   return result;
 });
 registerIpcHandler('analysis:deep-cancel', async () => deepAnalysis.cancel());
@@ -2566,6 +2567,9 @@ async function startCortex() {
     idleSec: () => powerMonitor?.getSystemIdleTime?.(), gameInForeground: cortexGameInForeground,
     onBattery: () => Boolean(powerMonitor?.isOnBatteryPower?.()), busy: cortexBusy,
     platform: process.platform, isGame: cortexIsGame, sample: () => labSystem.sample(), restorePoint: () => labSystem.createRestorePoint(),
+    // A análise profunda como instrumento do Cortex (ritmo profundo, no máximo 1 por dia sozinho; a pessoa voltando corta).
+    deepRun: async () => { const result = await deepAnalysis.run(); crumb('analise', result?.cancelled ? 'profunda-cortex-cancelada' : 'profunda-cortex', result?.findings ? String(result.findings.length) : ''); return result; },
+    deepCancel: () => deepAnalysis.cancel(),
     emit: (channel, payload) => sendToWindow(channel, payload), log: (entry) => errorLog.record(entry)
   });
   await cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
@@ -2593,6 +2597,8 @@ registerIpcHandler('cortex:set-settings', async (_event, patch) => cortex.setSet
 registerIpcHandler('cortex:approve', async (_event, inv) => cortex.approve(cortexInv(inv)));
 registerIpcHandler('cortex:deny', async (_event, inv) => ({ ok: cortex.deny(cortexInv(inv)) }));
 registerIpcHandler('cortex:rhythm', async () => cortex.rhythm());
+registerIpcHandler('cortex:tool-ask', async () => cortex.toolAsk());
+registerIpcHandler('cortex:tool-answer', async (_event, options) => cortex.answerTool(cortexInv(options?.id), options?.yes === true));
 // Cópia da memória do Cortex: a pessoa escolhe onde salvar; a memória viva nunca é sobrescrita.
 registerIpcHandler('cortex:export', async () => {
   if (!cortexMemory) return { ok: false, reason: 'O Cortex está desligado: a memória dele não abriu, então não há o que exportar.' };

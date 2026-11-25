@@ -142,7 +142,11 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
       return { ok: true };
     };
     const RISKS = ['baixo', 'moderado', 'alto'];
+    // Pedido de instrumento (fora das investigações): o Cortex quer fazer a verificação completa com o PC parado.
+    let toolAsk = { id: 901, at: now - 40 * 60000, action: { type: 'analise', target: 'analise-profunda' }, text: 'Quero fazer a verificação completa do PC (cerca de 10 minutos de testes pesados) na próxima vez que ele ficar parado e sem jogo. Ela só mede, não muda nada, e eu paro na hora se você voltar.' };
     return {
+      cortexToolAsk: async () => (toolAsk ? { ...toolAsk } : null),
+      cortexToolAnswer: async (id) => { if (!toolAsk || toolAsk.id !== Number(id)) return { ok: false, reason: 'Esse pedido já não está mais aberto.' }; toolAsk = null; setTimeout(() => emit({ instrumento: { id } }), 50); return { ok: true }; },
       cortexMinute: async () => ({ ok: true }), cortexEvent: async () => ({ ok: true }), cortexSession: async () => ({ ok: true }),
       cortexImportLegacy: async () => ({ ok: true, imported: 0 }),
       cortexList: async () => all.map(head),

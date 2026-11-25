@@ -54,6 +54,17 @@
  * de pé sem os minutos de jogo (culprit = jogo, com 15 min de folga em volta). Carga alta (processador, memória, placa
  * de vídeo, disco) não é problema em si e nunca abre curiosidade. A relação nova fica no mapa de todo jeito.
  * Toda exceção vai para log com source 'cortex' e o Cortex segue; memória que não abre → Cortex desligado (no-op).
+ *
+ * Habilidades da Análise e otimização (regras puras em skills.cjs):
+ *   deepRun  () => Promise<relatório> (opcional): a análise profunda como instrumento. No profundo, num tique sem outro
+ *            passo nem referência a fazer, sem análise nas últimas 24 h, no máximo 1 por dia sozinho (meta
+ *            'cortex.analise.dia', marcado antes de rodar), dentro do orçamento de testes ativos (conta 1), na tomada e
+ *            com o processador abaixo de HOT_C. 'observar' não roda (são ~10 min de carga, não uma medição curta);
+ *            'pedir' pede antes (pedido sem investigação, origem 'instrumento'); 'sozinho' roda. A pessoa voltar (ritmo
+ *            leve), ou o lab/benchmark/análise dela, corta pelo deepCancel.
+ *   deepCancel () => void (opcional).
+ *   observeDeep(relatório, origem): os achados (da pessoa ou do Cortex) viram o evento 'analise-profunda' e relações
+ *            do mapa (aresta nova do achado + 'visto'); lembrar 'driver_antigo'/'inicio_pesado' consulta essas análises.
  */
 'use strict';
 const Engine = require('./engine.js');
@@ -61,6 +72,7 @@ const Relations = require('./relations.js');
 const Rhythm = require('./rhythm.js');
 const Narrate = require('./narrate.js');
 const Experiment = require('../experiment.js');
+const Skills = require('./skills.cjs');
 const Lab = require('../lab.js');
 
 const MIN = 60000;
@@ -88,6 +100,7 @@ const BACKUP_RETRY_MS = 10 * MIN; // PC ocupado ou com jogo na hora da cópia: t
 const QUEUE_MAX = 50;
 const LOG_QUIET_MS = 10 * MIN; // o mesmo erro da mesma etapa não enche o registro (o profundo checa a cada 5 s)
 const PERMISSIONS = ['observar', 'pedir', 'sozinho'];
+const MAX_ACTIVE = 3; // testes ativos por dia (o mesmo teto do planejador)
 const RISKS = ['baixo', 'moderado', 'alto'];
 const DEFAULT_CONFIG = { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', iaLocal: false };
 const riskRank = (r) => RISKS.indexOf(r);
@@ -341,8 +354,11 @@ function createCortex(deps = {}) {
   function remember(target, symptom, anomaly) {
     const eps = episodesFor(symptom, anomaly);
     if (target === 'rotina') return lookRoutine(eps);
-    if (!COLUMN[target] && target !== 'programa_pesado') throw new Error(`não guardo "${target}" nos minutos`);
-    const looks = eps.map((ep) => lookEpisode(target, ep)).filter(Boolean);
+    const fromDeep = Skills.DEEP_SIGNALS.has(target);
+    if (!COLUMN[target] && target !== 'programa_pesado' && !fromDeep) throw new Error(`não guardo "${target}" nos minutos`);
+    const analyses = fromDeep ? memory.events({ kind: 'analise-profunda', from: now() - 60 * DAY, limit: 200, order: 'desc' }) : null;
+    if (fromDeep && !analyses.length) throw new Error('ainda não há análise profunda guardada para saber disso');
+    const looks = eps.map((ep) => (fromDeep ? Skills.lookDeep(target, ep, analyses) : lookEpisode(target, ep))).filter(Boolean);
     if (!looks.length) throw new Error('sem minutos guardados em volta das lentidões para comparar');
     const seen = looks.filter((l) => l.present);
     const frac = seen.length / looks.length;
@@ -563,6 +579,118 @@ function createCortex(deps = {}) {
     } finally { active = null; }
   }
 
+  // ---------- instrumentos fora das investigações: pedidos, análise profunda ----------
+
+  /*
+   * Pedido de instrumento (sem investigação): registro 'pedido' com inv null e origem 'instrumento'; a resposta é outro
+   * 'pedido' com ref = o pedido. No máximo um aberto por vez e um pedido do mesmo tipo por dia; "Agora não" segura o
+   * mesmo pedido por 7 dias. Aprovado e já usado: meta 'cortex.instrumento.usado' = o maior id de pedido consumido.
+   */
+  const TOOL_DENY_MS = 7 * DAY;
+  function toolAsks() {
+    const rows = memory.list('pedido', { limit: 2000 }).filter((r) => r.inv == null && r.data && r.data.origem === 'instrumento');
+    const answers = new Map(rows.filter((r) => r.ref != null).map((r) => [r.ref, r]));
+    return rows.filter((r) => r.ref == null).map((r) => ({ id: r.id, at: r.at, action: r.data.action, answer: answers.get(r.id) || null }));
+  }
+  const toolKey = (a) => `${a && a.type}:${a && a.target}`;
+  const usedTool = () => Number(memory.getMeta('cortex.instrumento.usado')) || 0;
+  /** 'sim' (aprovado e ainda não usado) | 'esperando' (pedido aberto) | 'nao' (negado há menos de 7 dias) | null. */
+  function toolState(action) {
+    const mine = toolAsks().filter((a) => toolKey(a.action) === toolKey(action));
+    const last = mine[mine.length - 1];
+    if (!last) return null;
+    if (!last.answer) return 'esperando';
+    if (last.answer.data.status === 'aprovado') return last.id > usedTool() ? 'sim' : null;
+    return now() - last.answer.at < TOOL_DENY_MS ? 'nao' : null;
+  }
+  /** Pede (uma vez por dia por tipo, um aberto por vez). */
+  function askTool(action, text) {
+    if (toolAsks().some((a) => !a.answer)) return false;
+    const key = `cortex.instrumento.pedido.${String(action.type)}`;
+    if (memory.getMeta(key) === today()) return false;
+    const id = memory.record('pedido', { data: { origem: 'instrumento', action, status: 'pendente', text } });
+    if (!(id > 0)) { log('pedido', 'o pedido do instrumento não gravou'); return false; }
+    memory.setMeta(key, today());
+    emit({ instrumento: { id, action } });
+    return true;
+  }
+  function consumeTool(action) {
+    const mine = toolAsks().filter((a) => toolKey(a.action) === toolKey(action) && a.answer && a.answer.data.status === 'aprovado');
+    const last = mine[mine.length - 1];
+    if (last && last.id > usedTool()) memory.setMeta('cortex.instrumento.usado', String(last.id));
+  }
+  /** O pedido aberto, para a página ({ id, at, action, text }) ou null. */
+  function toolAsk() {
+    return safe('pedido', () => {
+      const open = toolAsks().filter((a) => !a.answer).pop();
+      if (!open) return null;
+      const row = memory.list('pedido', { limit: 2000 }).find((r) => r.id === open.id);
+      return { id: open.id, at: open.at, action: open.action, text: row && row.data ? row.data.text || null : null };
+    }, null);
+  }
+  function answerTool(id, yes) {
+    return safe('pedido', () => {
+      const ask = toolAsks().find((a) => a.id === Number(id));
+      if (!ask || ask.answer) return { ok: false, reason: 'Esse pedido já não está mais aberto.' };
+      const done = memory.record('pedido', { ref: ask.id, data: { origem: 'instrumento', action: ask.action, status: yes ? 'aprovado' : 'negado' } });
+      if (!(done > 0)) return { ok: false, reason: 'Não consegui gravar a resposta agora.' };
+      emit({ instrumento: { id: ask.id, status: yes ? 'aprovado' : 'negado' } });
+      return { ok: true };
+    }, { ok: false, reason: 'Não consegui responder ao pedido agora.' });
+  }
+
+  const DEEP_TOOL = { type: 'analise', target: 'analise-profunda' };
+  const DEEP_ASK = 'Quero fazer a verificação completa do PC (cerca de 10 minutos de testes pesados) na próxima vez que ele ficar parado e sem jogo. Ela só mede, não muda nada, e eu paro na hora se você voltar.';
+  /** Os achados da análise profunda (da pessoa ou do Cortex) entram na memória e no mapa deste PC. */
+  function observeDeep(report, origem = 'pessoa') {
+    return safe('analise', () => {
+      if (!report || typeof report !== 'object' || report.cancelled || !Array.isArray(report.findings)) return false;
+      const data = Skills.deepEvent(report, origem);
+      const recent = memory.events({ kind: 'analise-profunda', from: now() - 2 * DAY, limit: 50, order: 'desc' });
+      if (data.reportAt != null && recent.some((e) => e.data && e.data.reportAt === data.reportAt)) return false; // o mesmo relatório
+      const at = data.reportAt != null && data.reportAt <= now() + MIN ? data.reportAt : now(); // quando a análise foi feita
+      if (!(memory.addEvent({ kind: 'analise-profunda', at, data }) > 0)) { log('analise', 'a análise profunda não gravou'); return false; }
+      for (const rel of Skills.deepRelations(data, map.edges(), now())) if (!(memory.record('relacao', { data: rel }) > 0)) log('analise', 'relação da análise não gravou');
+      syncMap();
+      emit({ analise: { origem: data.origem, achados: data.findings.length, sinais: data.signals } });
+      return true;
+    }, false);
+  }
+  /** A análise profunda como instrumento: no profundo, no máximo 1 por dia sozinho, com todas as travas. */
+  async function deepInstrument() {
+    if (typeof deps.deepRun !== 'function' || active || !deep() || held() || await busy()) return;
+    const c = config();
+    if (c.permission === 'observar' || activeToday() >= MAX_ACTIVE) return;
+    const day = today();
+    if (memory.getMeta('cortex.analise.dia') === day) return;
+    if (memory.events({ kind: 'analise-profunda', from: now() - DAY, limit: 1 }).length) return; // já há uma recente
+    if (c.permission === 'pedir') {
+      const st = toolState(DEEP_TOOL);
+      if (st !== 'sim') { if (st === null) askTool(DEEP_TOOL, DEEP_ASK); return; }
+    }
+    try { await guardMeasure(); } catch (e) { log('analise', `análise profunda adiada: ${e.message}`, 'aviso'); holdFor(e.motivo); return; }
+    if (!memory.setMeta('cortex.analise.dia', day)) { log('analise', 'não gravou o dia da análise'); return; } // antes de rodar: o que falhar só amanhã
+    active = { type: 'analise', interrupted: false };
+    testRan = true;
+    try {
+      const report = await deps.deepRun();
+      if (active.interrupted || !report || report.cancelled) { log('analise', 'a análise profunda do Cortex foi interrompida (você voltou ou começou outra coisa); fica para amanhã', 'aviso'); return; }
+      if (c.permission === 'pedir') consumeTool(DEEP_TOOL);
+      spendActive();
+      observeDeep(report, 'cortex');
+    } catch (e) {
+      log('analise', e, 'aviso');
+    } finally { active = null; }
+  }
+  /** Corta o que o Cortex estiver rodando (teste, lab ou análise). */
+  function interruptActive() {
+    if (!active) return false;
+    active.interrupted = true;
+    if (active.type === 'intervir' || active.type === 'proposta') safe('cancelar', () => deps.labCancel && deps.labCancel(), null);
+    if (active.type === 'analise') safe('cancelar', () => deps.deepCancel && deps.deepCancel(), null);
+    return true;
+  }
+
   // ---------- motor ----------
 
   const changed = new Set();
@@ -734,10 +862,7 @@ function createCortex(deps = {}) {
   }
 
   function onRhythmChange(r) {
-    if (r.state === 'leve' && active) {
-      active.interrupted = true;
-      if (active.type === 'intervir') safe('cancelar', () => deps.labCancel && deps.labCancel(), null);
-    }
+    if (r.state === 'leve') interruptActive();
     safe('ritmo', () => memory.setFlushMs(FLUSH_MS[r.state] || FLUSH_MS.leve), null);
     const step = { type: 'ritmo', state: r.state, reason: r.reason };
     if (!(memory.record('pensamento', { data: { step, text: Narrate.say(step) } }) > 0)) log('ritmo', 'pensamento do ritmo não gravou');
@@ -864,6 +989,7 @@ function createCortex(deps = {}) {
       }
       safe('mapa', syncMap, null);
       if (!worked && !testRan) await call('referencia', buildReference, null);
+      if (!worked && !testRan) await call('analise', deepInstrument, null);
     } catch (e) {
       log('tique', e);
     } finally {
@@ -1080,24 +1206,20 @@ function createCortex(deps = {}) {
   }
 
   /** O lab, o benchmark ou a análise profunda da pessoa vão começar: corta o teste do Cortex (não vira prova). */
-  function cancelActive() {
-    if (!active) return false;
-    active.interrupted = true;
-    if (active.type === 'intervir') safe('cancelar', () => deps.labCancel && deps.labCancel(), null);
-    return true;
-  }
+  function cancelActive() { return interruptActive(); }
 
   function stop() {
     running = false;
     for (const h of timers) clearTimeout(h);
     timers.clear();
-    if (active) { active.interrupted = true; if (active.type === 'intervir') safe('cancelar', () => deps.labCancel && deps.labCancel(), null); }
+    interruptActive();
   }
 
   return {
     ativo: true,
     observeMinute, observeEvent, observeSession, importLegacy, tick, checkRhythm, start, stop, cancelActive,
     settings, setSettings, approve, deny: (inv) => answer(inv, false), list, get, stats,
+    observeDeep, toolAsk, answerTool,
     rhythm: () => ({ state: rhythm.state(), reason: lastRhythm.reason, at: lastRhythm.at, testando: active ? active.type : null }),
     /** Só para os testes: a ação que o motor recebe. */
     _act: act
@@ -1113,6 +1235,7 @@ function disabled(reason) {
     tick: async () => {}, checkRhythm: async () => ({ state: 'leve', changed: false, reason: 'Cortex desligado' }), start: async () => {}, stop: nothing, cancelActive: () => false,
     settings: () => ({ ...DEFAULT_CONFIG, ativo: false }), setSettings: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
     approve: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), deny: () => false, list: () => [], get: () => null,
+    observeDeep: () => false, toolAsk: () => null, answerTool: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
     stats: () => ({ ativo: false, motivo: String(reason || 'memória indisponível') }),
     rhythm: () => ({ state: 'leve', reason: 'Cortex desligado', at: null, testando: null }),
     _act: async () => null

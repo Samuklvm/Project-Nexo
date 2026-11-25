@@ -1,0 +1,243 @@
+'use strict';
+// Habilidades do Cortex que vieram da Análise e otimização (src/cortex/skills.cjs e o que o cortex.cjs faz com elas):
+// memória de verdade numa pasta temporária, ritmo de verdade, e análise/lab/benchmark/ociosidade falsos.
+process.removeAllListeners('warning');
+process.on('warning', (w) => {
+  if (w && w.name === 'ExperimentalWarning' && /SQLite/i.test(w.message)) return;
+  console.warn(w);
+});
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createMemory } = require('../src/cortex/memory.cjs');
+const { createRhythm } = require('../src/cortex/rhythm.js');
+const Cortex = require('../src/cortex/cortex.cjs');
+const Skills = require('../src/cortex/skills.cjs');
+
+const MIN = 60000;
+const DAY = 1440 * MIN;
+const T0 = new Date(2026, 10, 24, 15, 0, 0).getTime();
+
+const opened = [];
+function tmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-cortex-skills-')); }
+test.after(() => {
+  for (const { mem, dir } of opened) {
+    try { mem.close(); } catch { /* já fechada */ }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const REPORT = (at, ids = ['driver-chipset-antigo', 'inicializacao', 'mem-canais-ok']) => ({
+  at, profile: {}, findings: ids.map((id) => ({ id, area: 'windows', severity: id.endsWith('-ok') ? 'ok' : 'media', confidence: 'alta', title: 'título livre que não vai para a memória', detail: 'C:\\Users\\pessoa' }))
+});
+
+function setup({ clock = { t: T0 }, permission = 'sozinho', deepRun, labReturn, isGame } = {}) {
+  const dir = tmp();
+  const result = createMemory({ dir, now: () => clock.t });
+  opened.push({ mem: result.memory, dir });
+  const env = { idle: 0, game: false, battery: false, busy: false, tempC: 50, deepRuns: 0, deepCancels: 0, lab: [], logs: [], emits: [], bench: [] };
+  const cortex = Cortex.createCortex({
+    memory: result, platform: 'win32', isGame,
+    sample: async () => ({ tempC: env.tempC, onBattery: env.battery }),
+    rhythm: createRhythm(), now: () => clock.t,
+    idleSec: () => env.idle, gameInForeground: async () => env.game,
+    onBattery: () => env.battery, busy: () => env.busy,
+    bench: async (mode) => { env.bench.push(mode); return 100; }, quiet: async () => ({ ok: true }),
+    labRun: async (opts) => { env.lab.push(opts); return labReturn ? labReturn(opts) : { status: 'completed', arms: [], combos: [] }; },
+    labCancel: () => {},
+    deepRun: async () => { env.deepRuns += 1; return deepRun ? deepRun(env) : REPORT(clock.t); },
+    deepCancel: () => { env.deepCancels += 1; },
+    emit: (channel, payload) => env.emits.push({ channel, payload }), log: (entry) => env.logs.push(entry)
+  });
+  if (permission) assert.equal(cortex.setSettings({ permission, maxRisk: 'baixo' }).ok, true);
+  // Referências já feitas: o tique ocioso não fica ocupado com elas.
+  for (const b of ['single', 'multi', 'burst', 'memory', 'latency', 'timer', 'disk']) result.memory.setMeta(`cortex.ref.${b}`, JSON.stringify({ values: [100, 100, 100, 100, 100], median: 100, at: clock.t }));
+  return { cortex, memory: result.memory, clock, env };
+}
+async function goDeep(t) {
+  t.env.idle = 700; t.env.game = false;
+  await t.cortex.checkRhythm(); await t.cortex.checkRhythm();
+  assert.equal(t.cortex.rhythm().state, 'profundo');
+}
+
+/* ---------- regras puras ---------- */
+
+test('achados da análise profunda: só id, área, gravidade e confiança vão para a memória; os sinais vêm dos achados que são problema', () => {
+  const ev = Skills.deepEvent(REPORT(T0), 'cortex');
+  assert.equal(ev.origem, 'cortex');
+  assert.equal(ev.reportAt, T0);
+  assert.deepEqual(ev.findings.map((f) => f.id), ['driver-chipset-antigo', 'inicializacao', 'mem-canais-ok']);
+  assert.ok(!JSON.stringify(ev).includes('pessoa'), 'nada de texto livre nem caminho');
+  assert.deepEqual(ev.signals, ['driver_antigo', 'inicio_pesado']);
+  assert.equal(Skills.deepEvent({ findings: [{ id: 'mem-pouca', severity: 'ok' }] }, 'x').signals.length, 0, '"ok" não é problema');
+  assert.equal(Skills.deepEvent(REPORT(T0), 'qualquer').origem, 'pessoa');
+});
+
+test('relações da análise: aresta nova só se o mapa não a tem; sempre "visto" (nunca experimento)', () => {
+  const ev = Skills.deepEvent(REPORT(T0, ['driver-chipset-antigo', 'disco-lento']), 'pessoa');
+  const rels = Skills.deepRelations(ev, [{ id: 'disk>travadas' }], T0);
+  const ids = rels.map((r) => r.edgeId);
+  assert.ok(ids.includes('driver_antigo>travadas') && ids.includes('driver_antigo>quadros_ruins') && ids.includes('disk>travadas'));
+  assert.ok(rels.every((r) => r.kind === 'visto'));
+  assert.equal(rels.find((r) => r.edgeId === 'driver_antigo>travadas').edge.origem, 'analise');
+  assert.equal(rels.find((r) => r.edgeId === 'disk>travadas').edge, undefined, 'aresta da semente não é recriada');
+  const again = Skills.deepRelations(ev, [{ id: 'disk>travadas' }, { id: 'driver_antigo>travadas' }, { id: 'driver_antigo>quadros_ruins' }], T0);
+  assert.ok(again.every((r) => !r.edge));
+});
+
+test('quem mais atrapalha: soma por programa, sem jogos; o mais frequente vira o culpado', () => {
+  const ev = (culprit, minutes) => ({ data: { culprit, minutes } });
+  const rows = Skills.ledger([ev('chrome', 10), ev('Chrome', 6), ev('jogo.exe', 90), ev('discord', 5), ev(null, 4)], (n) => n === 'jogo.exe');
+  assert.deepEqual(rows.map((r) => [r.name, r.events, r.minutes]), [['chrome', 2, 16], ['discord', 1, 5]]);
+  assert.equal(Skills.topCulprit(['a', 'b', 'a', null]), 'a');
+  assert.equal(Skills.topCulprit([]), null);
+});
+
+test('rotina pela grade: hora da semana habitualmente pesada → presente; hora comum → ausente; pouco dado → null', () => {
+  const rows = [];
+  const at = new Date(2026, 10, 24, 15, 0, 0).getTime(); // terça 15h
+  for (let w = 1; w <= 3; w++) {
+    for (let h = 0; h < 24; h++) {
+      for (let m = 0; m < 10; m++) {
+        const t = at - w * 7 * DAY + (h - 15) * 60 * MIN + m * MIN;
+        rows.push({ t, cpu: h === 15 ? 90 : 20 });
+      }
+    }
+  }
+  assert.deepEqual(Skills.routineFromHabit('cpu', at, rows), { observed: 'presente', significant: true });
+  assert.equal(Skills.routineFromHabit('cpu', at + 3 * 60 * MIN, rows).observed, 'ausente');
+  assert.equal(Skills.routineFromHabit('cpu', at, rows.slice(0, 20)), null);
+  assert.equal(Skills.routineFromHabit('clock_queda', at, rows), null, 'sem coluna de rotina');
+  const g = Skills.habitGrid(rows, 'cpu');
+  assert.equal(Math.round(g.grid[new Date(at).getDay()][15]), 90);
+  assert.ok(g.coverage > 0 && g.coverage <= 100);
+});
+
+/* ---------- análise profunda como instrumento ---------- */
+
+test('análise profunda como instrumento: no profundo, "sozinho" roda 1 vez por dia; os achados viram evento e relações; gasta 1 do orçamento', async () => {
+  const t = setup();
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.equal(t.env.deepRuns, 1);
+  const evs = t.memory.events({ kind: 'analise-profunda' });
+  assert.equal(evs.length, 1);
+  assert.equal(evs[0].data.origem, 'cortex');
+  assert.deepEqual(evs[0].data.signals, ['driver_antigo', 'inicio_pesado']);
+  const rels = t.memory.list('relacao', { limit: 100 }).map((r) => r.data);
+  assert.ok(rels.some((r) => r.edgeId === 'driver_antigo>travadas' && r.edge));
+  assert.ok(rels.every((r) => !String(r.kind).startsWith('experimento')), 'a análise só observa: nada vira "apoiada"');
+  assert.equal(t.cortex.stats().ativosHoje, 1);
+  await t.cortex.tick(); await t.cortex.tick();
+  assert.equal(t.env.deepRuns, 1, 'uma por dia');
+  t.clock.t += DAY + 5 * MIN;
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.equal(t.env.deepRuns, 2, 'no dia seguinte, de novo');
+});
+
+test('instrumento: nunca no leve, com jogo, ocupado, na bateria, quente, em "observar" nem sem orçamento', async () => {
+  const leve = setup();
+  await leve.cortex.tick();
+  assert.equal(leve.env.deepRuns, 0, 'leve');
+  const game = setup();
+  game.env.idle = 1200; game.env.game = true;
+  await game.cortex.checkRhythm(); await game.cortex.checkRhythm(); await game.cortex.tick();
+  assert.equal(game.env.deepRuns, 0, 'jogo em primeiro plano: nem entra no profundo');
+  const busy = setup();
+  await goDeep(busy); busy.env.busy = true; await busy.cortex.tick();
+  assert.equal(busy.env.deepRuns, 0, 'ocupado');
+  const hot = setup();
+  await goDeep(hot); hot.env.tempC = 88; await hot.cortex.tick();
+  assert.equal(hot.env.deepRuns, 0, 'quente');
+  assert.equal(hot.memory.getMeta('cortex.analise.dia'), null, 'adiada não marca o dia');
+  const obs = setup({ permission: 'observar' });
+  await goDeep(obs); await obs.cortex.tick();
+  assert.equal(obs.env.deepRuns, 0, 'observar');
+  const spent = setup();
+  spent.memory.setMeta('cortex.ativos', JSON.stringify({ dia: '2026-11-24', n: 3 }));
+  await goDeep(spent); await spent.cortex.tick();
+  assert.equal(spent.env.deepRuns, 0, 'orçamento do dia');
+});
+
+test('instrumento: com uma análise da pessoa nas últimas 24 h, o Cortex não repete; a da pessoa entra na memória (uma vez)', async () => {
+  const t = setup();
+  assert.equal(t.cortex.observeDeep(REPORT(T0 - 60 * MIN), 'pessoa'), true);
+  assert.equal(t.cortex.observeDeep(REPORT(T0 - 60 * MIN), 'pessoa'), false, 'o mesmo relatório não entra duas vezes');
+  assert.equal(t.cortex.observeDeep({ cancelled: true }), false);
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.equal(t.env.deepRuns, 0);
+  assert.equal(t.memory.events({ kind: 'analise-profunda' })[0].data.origem, 'pessoa');
+});
+
+test('instrumento com "pedir": pede antes (uma vez), roda só depois do "Pode", e o "Agora não" segura por 7 dias', async () => {
+  const t = setup({ permission: 'pedir' });
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.equal(t.env.deepRuns, 0);
+  const ask = t.cortex.toolAsk();
+  assert.equal(ask.action.type, 'analise');
+  assert.match(ask.text, /verificação completa/);
+  await t.cortex.tick();
+  assert.equal(t.memory.list('pedido', { limit: 100 }).filter((r) => r.inv == null).length, 1, 'um pedido só');
+  assert.deepEqual(t.cortex.answerTool(ask.id, true), { ok: true });
+  assert.equal(t.cortex.answerTool(ask.id, true).ok, false, 'já respondido');
+  assert.equal(t.cortex.toolAsk(), null);
+  await t.cortex.tick();
+  assert.equal(t.env.deepRuns, 1);
+  // Outro dia: pede de novo; "Agora não" segura.
+  const n = setup({ permission: 'pedir' });
+  await goDeep(n); await n.cortex.tick();
+  n.cortex.answerTool(n.cortex.toolAsk().id, false);
+  for (let d = 1; d <= 6; d++) { n.clock.t += DAY; await goDeep(n); await n.cortex.tick(); }
+  assert.equal(n.env.deepRuns, 0);
+  assert.equal(n.cortex.toolAsk(), null, 'nada de pedir de novo antes de 7 dias');
+  n.clock.t += 2 * DAY; await goDeep(n); await n.cortex.tick();
+  assert.ok(n.cortex.toolAsk(), 'depois de 7 dias pode pedir de novo');
+  // Nada de investigação para os pedidos de instrumento.
+  assert.equal(n.cortex.list().length, 0);
+});
+
+test('instrumento: a pessoa volta no meio → deepCancel, nada gravado, não gasta o orçamento, fica para amanhã', async () => {
+  let t = null;
+  t = setup({ deepRun: async (env) => { env.idle = 3; await t.cortex.checkRhythm(); return { cancelled: true }; } });
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.equal(t.env.deepRuns, 1);
+  assert.equal(t.env.deepCancels, 1);
+  assert.equal(t.memory.events({ kind: 'analise-profunda' }).length, 0);
+  assert.equal(t.cortex.stats().ativosHoje, 0);
+  assert.equal(t.cortex.rhythm().testando, null);
+  assert.ok(t.env.logs.some((l) => l.source === 'cortex' && /interrompida/.test(l.message)));
+  // O lab/benchmark/análise da pessoa também corta (cancelActive).
+  let u = null;
+  u = setup({ deepRun: async () => { assert.equal(u.cortex.rhythm().testando, 'analise'); assert.equal(u.cortex.cancelActive(), true); return { cancelled: true }; } });
+  await goDeep(u); await u.cortex.tick();
+  assert.equal(u.env.deepCancels, 1);
+});
+
+test('lembrar um sinal da análise: driver antigo presente na análise antes das lentidões → "presente"', async () => {
+  const t = setup({ permission: 'observar' });
+  t.cortex.observeDeep(REPORT(T0 - 10 * DAY), 'pessoa');
+  for (let i = 1; i <= 3; i++) t.cortex.observeEvent({ kind: 'lentidao', at: T0 - i * DAY, data: { kind: 'cpu', start: T0 - i * DAY - 10 * MIN, end: T0 - i * DAY, peak: 97, minutes: 10 } });
+  const out = await t.cortex._act({ type: 'lembrar', target: 'driver_antigo' }, { symptom: 'cpu', anomaly: { symptom: 'cpu', window: { from: T0 - 10 * MIN, to: T0 } } });
+  assert.equal(out.observed, 'presente');
+  assert.equal(out.significant, true);
+  const none = setup({ permission: 'observar' });
+  await assert.rejects(none.cortex._act({ type: 'lembrar', target: 'driver_antigo' }, { symptom: 'cpu', anomaly: { symptom: 'cpu', window: { from: T0 - 10 * MIN, to: T0 } } }), /análise profunda/);
+});
+
+test('investigação aberta depois de uma análise com driver antigo traz a causa nova do mapa deste PC', async () => {
+  const t = setup({ permission: 'observar' });
+  t.cortex.observeDeep(REPORT(T0 - DAY, ['driver-video-travou']), 'pessoa');
+  t.cortex.observeSession({ id: 's1', summary: { meta: { startedAt: T0 - 30 * MIN, endedAt: T0 }, findings: [{ id: 'fps-stutter' }] } });
+  await t.cortex.tick();
+  const inv = t.cortex.list().find((i) => i.symptom === 'travadas');
+  assert.ok(inv, 'abriu a investigação das travadas');
+  const d = t.cortex.get(inv.inv);
+  assert.ok(d.hipoteses.some((h) => h.cause === 'driver_antigo' && h.predictions.some((p) => p.action === 'lembrar' && p.target === 'driver_antigo')));
+});

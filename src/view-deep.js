@@ -841,9 +841,15 @@
     else if (target.dataset.deepGoto) Nexo.go(target.dataset.deepGoto);
     else if (target.dataset.deepTaskmgr) bridge?.openTaskManager?.().catch((error) => showToast(error.message));
   });
-  bridge?.onAnalysisProgress?.((progress) => { if (running || progress?.status === 'running') renderProgress(progress); });
+  bridge?.onAnalysisProgress?.((progress) => {
+    if (running || progress?.status === 'running') { renderProgress(progress); return; }
+    // A verificação que o Cortex começou sozinho terminou ou foi cortada: sai da tela de progresso.
+    if (panel.dataset.mode === 'run' && ['done', 'cancelled', 'error'].includes(progress?.status)) { loadedLast = false; loadLast(); }
+  });
   bridge?.onGpuWake?.((payload) => { try { gpuWake(payload?.ms); } catch { /* sem WebGL: o link fica o do repouso */ } });
   Nexo.on('view', (view) => { if (view === pageView) loadLast(); spaceMotion(); });
+  // O Cortex rodou a verificação completa sozinho (ritmo profundo): o relatório novo aparece aqui.
+  Nexo.on('cortex-analise', (info) => { if (info?.origem !== 'cortex' || running) return; loadedLast = false; if (Nexo.state.view === pageView) loadLast(); });
   document.addEventListener('visibilitychange', spaceMotion);
   window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => { if (document.getElementById('space-page')?.querySelector('canvas')) pageSpace(); });
   // Modo Leve ligado ou desligado: o fundo troca (com ou sem a textura da nebulosa).

@@ -148,7 +148,7 @@
   }
 
   /* ---------- Estado da página ---------- */
-  let stats = null; let settings = null; let rhythm = null; let items = []; let bridgeError = null;
+  let stats = null; let settings = null; let rhythm = null; let items = []; let bridgeError = null; let toolAsk = null;
   const details = new Map(); // inv → { sig, data }
   let tab = null; let selected = null; let pendingRisk = null; let pactNote = '';
   const sig = (item) => `${item.status}|${item.verdict?.status || ''}|${item.pensamento || ''}|${item.pedido?.target || ''}`;
@@ -157,8 +157,9 @@
   async function load({ withDetails = true } = {}) {
     if (!has('cortexList')) { bridgeError = 'Esta versão do app ainda não tem o Cortex.'; return; }
     const safe = (p, fallback) => p.catch(() => fallback);
-    [stats, settings, rhythm, items] = await Promise.all([
-      safe(bridge.cortexStats(), null), safe(bridge.cortexSettings(), null), has('cortexRhythm') ? safe(bridge.cortexRhythm(), null) : null, safe(bridge.cortexList({ limit: 200 }), [])
+    [stats, settings, rhythm, items, toolAsk] = await Promise.all([
+      safe(bridge.cortexStats(), null), safe(bridge.cortexSettings(), null), has('cortexRhythm') ? safe(bridge.cortexRhythm(), null) : null, safe(bridge.cortexList({ limit: 200 }), []),
+      has('cortexToolAsk') ? safe(bridge.cortexToolAsk(), null) : null
     ]);
     items = Array.isArray(items) ? items : [];
     bridgeError = stats ? null : 'Não consegui ler o Cortex agora.';
@@ -435,8 +436,29 @@
   /* ---------- Indicador da barra: o Cortex espera a sua resposta ---------- */
   function renderDot() {
     const dot = $id('cortex-nav-indicator');
-    if (dot) dot.hidden = !items.some((item) => item.status === 'aguardando');
+    if (dot) dot.hidden = !items.some((item) => item.status === 'aguardando') && !toolAsk;
   }
+
+  /* ---------- Pedido de instrumento (análise profunda ou teste de uma proposta, fora das investigações) ---------- */
+  function renderToolAsk() {
+    const host = $id('cx-tool-ask');
+    if (!host) return;
+    host.hidden = !toolAsk;
+    if (!toolAsk) { host.innerHTML = ''; return; }
+    const text = toolAsk.text || (toolAsk.action?.type === 'analise' ? 'Quero fazer a verificação completa do PC com ele parado.' : `Quero testar “${label(toolAsk.action?.target)}” com o PC parado e medir a diferença. No fim, ele volta ao original.`);
+    host.innerHTML = `<strong>O Cortex pede</strong><p>${escapeHtml(text)}</p><div class="cx-actions"><button type="button" class="cx-btn" data-tool="yes" data-id="${Number(toolAsk.id)}">Pode fazer</button> <button type="button" class="cx-btn ghost" data-tool="no" data-id="${Number(toolAsk.id)}">Agora não</button></div>`;
+  }
+  $id('cx-tool-ask')?.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-tool]');
+    if (!button || button.disabled || !has('cortexToolAnswer')) return;
+    const yes = button.dataset.tool === 'yes';
+    setButtonBusy(button, true, yes ? 'Combinado…' : 'Tudo bem…');
+    try {
+      const result = await bridge.cortexToolAnswer(Number(button.dataset.id), yes);
+      showToast(result?.ok ? (yes ? 'Combinado: o Cortex faz isso quando o PC estiver parado e sem jogo.' : 'Tudo bem: o Cortex não pede isso de novo por uma semana.') : result?.reason || 'Esse pedido já não está mais aberto.');
+    } catch (error) { showToast(error.message || 'Não consegui responder ao pedido agora.'); }
+    await refresh();
+  });
 
   /* ---------- Partes da página (abas): Investigações | Análise e otimização ---------- */
   const PARTS = ['investigacoes', 'analise'];
@@ -477,7 +499,7 @@
   });
 
   function renderAll() {
-    renderBanner(); renderState(); renderStats(); renderPacts(); renderTabs(); renderList(); renderPage(); renderBestiary(); renderNeeds(); renderDot();
+    renderBanner(); renderState(); renderStats(); renderPacts(); renderTabs(); renderList(); renderPage(); renderBestiary(); renderNeeds(); renderDot(); renderToolAsk();
   }
 
   /* ---------- Atualização ---------- */
@@ -999,7 +1021,12 @@
   if (has('onCortexUpdate')) bridge.onCortexUpdate((payload) => {
     if (payload?.settings) settings = payload.settings;
     if (payload?.lab) noteCortexLab(payload.lab);
-    if (Nexo.state.view === 'cortex' || payload?.inv) soon();
+    // A análise profunda (do Cortex ou da pessoa) entrou na memória: a parte de análise relê o relatório.
+    if (payload?.analise) {
+      Nexo.emit?.('cortex-analise', payload.analise);
+      if (payload.analise.origem === 'cortex') recordActivity('Verificação completa (Cortex)', `${Number(payload.analise.achados) || 0} achados guardados na memória`);
+    }
+    if (Nexo.state.view === 'cortex' || payload?.inv || payload?.instrumento) soon();
   });
   Nexo.commands?.push({ label: 'Ir para o Cortex', hint: 'Página', run: () => Nexo.go('cortex') });
 
