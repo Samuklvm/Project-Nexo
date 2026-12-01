@@ -1,11 +1,18 @@
 /* Interface: navegação, confirmação, paleta de comandos, efeitos e céu animado. */
 (function () {
-  const TITLES = { home: 'Início', analysis: 'Análise e otimização', cortex: 'Cortex', sessions: 'Sessões', library: 'Biblioteca de jogos', drivers: 'Drivers', lab: 'Otimização extrema (beta)', atlas: 'Atlas de opções', hardware: 'Hardware', maintenance: 'Manutenção', activity: 'Atividade', updates: 'Atualizações', settings: 'Ajustes' };
+  const TITLES = { home: 'Início', cortex: 'Cortex', sessions: 'Sessões', library: 'Biblioteca de jogos', drivers: 'Drivers', lab: 'Otimização extrema (beta)', atlas: 'Atlas de opções', hardware: 'Hardware', maintenance: 'Manutenção', activity: 'Atividade', updates: 'Atualizações', settings: 'Ajustes' };
+
+  /*
+   * Páginas que mudaram de lugar: a antiga tela Otimizar foi para a Manutenção; a Análise e otimização virou uma parte
+   * do Cortex (todo go('analysis'), data-goto="analysis" e atalho antigo abre o Cortex já na parte de análise).
+   */
+  const ALIASES = { optimize: { view: 'maintenance' }, analysis: { view: 'cortex', part: 'analise' } };
 
   /** Troca de tela (marca o item da barra lateral e avisa quem precisa redesenhar). */
   Nexo.go = function go(view) {
-    if (view === 'optimize') view = 'maintenance'; // a antiga tela Otimizar foi para a Manutenção
-    if (!TITLES[view]) view = 'home';
+    const alias = Object.hasOwn(ALIASES, view) ? ALIASES[view] : null;
+    if (alias) view = alias.view;
+    if (!Object.hasOwn(TITLES, view)) view = 'home';
     Nexo.state.view = view;
     $$('.rail-item').forEach((button) => {
       const active = button.dataset.view === view;
@@ -17,6 +24,8 @@
     document.body.dataset.view = view;
     document.body.dataset.railTheme = window.NexoRailTheme ? window.NexoRailTheme.themeFor(view) : 'padrao'; // barra no tom da página (theme.css)
     $('#stage')?.scrollTo({ top: 0 });
+    // Parte da página pedida pelo atalho (o Cortex mostra a aba e rola até ela); antes do 'view', para quem desenha já achar a parte aberta.
+    if (alias?.part) Nexo.showCortexPart?.(alias.part, { scroll: true });
     Nexo.emit('view', view);
   };
 

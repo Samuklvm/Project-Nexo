@@ -40,7 +40,10 @@
     travadas: { label: 'Travadas' },
     quadros_ruins: { label: 'Quadros ruins nos jogos' },
     programa_pesado: { label: 'Programa pesado aberto' },
-    rotina: { label: 'Rotina do dia a dia' }
+    rotina: { label: 'Rotina do dia a dia' },
+    // Só a análise profunda enxerga (src/cortex/skills.cjs): entram no mapa deste PC quando ela acha.
+    driver_antigo: { label: 'Driver antigo ou com falha' },
+    inicio_pesado: { label: 'Muitos programas abrindo com o sistema' }
   };
   for (const [id, label] of Object.entries(BENCH_LABEL)) SIGNALS[`bench:${id}`] = { label };
   for (const knob of SPACES) SIGNALS[`ajuste:${knob.id}`] = { label: knob.label || knob.id };

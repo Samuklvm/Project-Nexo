@@ -13,6 +13,9 @@
   const reportBox = document.getElementById('deep-report');
   const sky = document.getElementById('deep-sky');
   const factsList = document.getElementById('deep-facts');
+  // Dentro do Cortex o cenário da biblioteca já é o fundo: o espaço profundo animado da página não liga lá.
+  const inCortex = Boolean(panel.closest('[data-view-panel="cortex"]'));
+  const pageView = inCortex ? 'cortex' : 'analysis';
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const NODES = NexoDeep.NODES;
   const STAGES = NexoDeep.STAGES;
@@ -82,7 +85,7 @@
   function pageSpace() { try { NexoSpace.mountPage(document.getElementById('space-page'), { lite: Boolean(Nexo.effectsLite) }); spaceMotion(); } catch { /* sem o céu, a página continua */ } }
   /** O céu animado só toca com o espaço na tela: na Análise, fora da introdução e com a janela visível. */
   function spaceMotion() {
-    const on = document.body.classList.contains('deep-space') && Nexo.state.view === 'analysis' && !document.hidden;
+    const on = !inCortex && document.body.classList.contains('deep-space') && Nexo.state.view === pageView && !document.hidden;
     try { NexoSpace.playPage(document.getElementById('space-page'), on); } catch { /* sem vídeo: a imagem parada fica */ }
   }
   /**
@@ -281,8 +284,9 @@
     if (optBox) optBox.hidden = which !== 'opt';
     panel.dataset.mode = which;
     // O espaço preto toma a página só a partir da verificação completa (rodando, relatório, otimização).
-    document.body.classList.toggle('deep-space', which !== 'intro');
-    if (which !== 'intro') pageSpace(); else spaceMotion();
+    const spaceOn = which !== 'intro' && !inCortex;
+    document.body.classList.toggle('deep-space', spaceOn);
+    if (spaceOn) pageSpace(); else spaceMotion();
     requestAnimationFrame(() => { for (const svg of panel.querySelectorAll('.space-stage > .deep-sky')) veilLabels(svg); });
   }
 
@@ -698,7 +702,7 @@
     reportBox.innerHTML = `<div class="deep-hero">
         <div class="deep-hero-top">
           <div class="deep-score-box"><div class="deep-score" data-tone="${toneOf(score)}"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="ring-ticks">${ticks}</g><circle class="ring-bg" cx="50" cy="50" r="42" /><circle class="ring" cx="50" cy="50" r="42" stroke-dasharray="${ring.toFixed(1)}" stroke-dashoffset="${ring.toFixed(1)}" data-target="${(ring * (1 - score / 100)).toFixed(1)}" /></svg><strong>${score}</strong><span>de 100</span></div>${scoreTrend(report.history)}</div>
-          <div class="deep-head-text">${el('span', 'deep-kicker', fromDisk ? 'Seu PC, da última análise' : 'Seu PC, entendido')}${el('h3', '', story.identity || (main.length ? 'O que encontrei no seu PC' : 'Seu PC está em ordem'))}${story.verdict ? el('p', 'deep-verdict', story.verdict) : ''}${story.good ? el('p', 'deep-good', story.good) : ''}${tallyHtml(count, more, ok)}</div>
+          <div class="deep-head-text">${el('span', 'deep-kicker', report.origem === 'cortex' ? 'Feita pelo Cortex com o PC parado' : fromDisk ? 'Seu PC, da última análise' : 'Seu PC, entendido')}${el('h3', '', story.identity || (main.length ? 'O que encontrei no seu PC' : 'Seu PC está em ordem'))}${story.verdict ? el('p', 'deep-verdict', story.verdict) : ''}${story.good ? el('p', 'deep-good', story.good) : ''}${tallyHtml(count, more, ok)}</div>
           <div class="deep-hero-actions">${Nexo.platform === 'win32' && bridge?.planOptimization ? `<button class="btn primary opt-cta" type="button" data-deep-optimize="1">${icon('i-bolt')}Otimizar este PC</button><button class="btn" type="button" data-deep-again="1">Analisar de novo</button>` : '<button class="btn primary" type="button" data-deep-again="1">Analisar de novo</button>'}${el('small', 'muted', stamp(report, fromDisk))}</div>
         </div>
         <svg class="deep-sky deep-chart" id="deep-report-sky" viewBox="0 0 1000 320" role="group" aria-label="Carta celeste do seu PC: cada estrela é uma peça; as alaranjadas, com um número, têm algo para ajustar. Toque numa para ver a peça.">${chartSvg(names, nodes, counts, report.platform || report.profile?.os?.platform)}</svg>
@@ -837,12 +841,18 @@
     else if (target.dataset.deepGoto) Nexo.go(target.dataset.deepGoto);
     else if (target.dataset.deepTaskmgr) bridge?.openTaskManager?.().catch((error) => showToast(error.message));
   });
-  bridge?.onAnalysisProgress?.((progress) => { if (running || progress?.status === 'running') renderProgress(progress); });
+  bridge?.onAnalysisProgress?.((progress) => {
+    if (running || progress?.status === 'running') { renderProgress(progress); return; }
+    // A verificação que o Cortex começou sozinho terminou ou foi cortada: sai da tela de progresso.
+    if (panel.dataset.mode === 'run' && ['done', 'cancelled', 'error'].includes(progress?.status)) { loadedLast = false; loadLast(); }
+  });
   bridge?.onGpuWake?.((payload) => { try { gpuWake(payload?.ms); } catch { /* sem WebGL: o link fica o do repouso */ } });
-  Nexo.on('view', (view) => { if (view === 'analysis') loadLast(); spaceMotion(); });
+  Nexo.on('view', (view) => { if (view === pageView) loadLast(); spaceMotion(); });
+  // O Cortex rodou a verificação completa sozinho (ritmo profundo): o relatório novo aparece aqui.
+  Nexo.on('cortex-analise', (info) => { if (info?.origem !== 'cortex' || running) return; loadedLast = false; if (Nexo.state.view === pageView) loadLast(); });
   document.addEventListener('visibilitychange', spaceMotion);
   window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => { if (document.getElementById('space-page')?.querySelector('canvas')) pageSpace(); });
   // Modo Leve ligado ou desligado: o fundo troca (com ou sem a textura da nebulosa).
   Nexo.on('effects', () => { if (document.getElementById('space-page')?.dataset.lite) pageSpace(); for (const [id, kind] of [['deep-intro-sky', 'mini'], ['deep-sky', 'sky'], ['deep-report-sky', 'chart']]) { const target = document.getElementById(id); if (target?.dataset.ready || id === 'deep-report-sky') space(target, kind); } });
-  if (Nexo.state.view === 'analysis') loadLast();
+  if (Nexo.state.view === pageView) loadLast();
 })();

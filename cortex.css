@@ -1,11 +1,11 @@
 /* ===================== Cortex (a página do cérebro do Nexo) =====================
    Mesma linguagem do site do Nexo: tinta quase preta, ossos, ouro nos cantos, seda vermelha nos detalhes, Cinzel em
-   caixa alta espaçada e Cormorant no texto. Tudo escopado na página, no cartão da Análise (.cx-teaser) e na janela da
+   caixa alta espaçada e Cormorant no texto. Tudo escopado na página (inclusive a parte Análise e otimização) e na janela da
    primeira escolha (.cx-first). Arte opcional (assets/arte/cortex/): o src/view-cortex.js confere cada arquivo e põe a
    classe cx-a-<papel> na raiz; sem ela, tudo sai desenhado aqui (SVG em data:). Nada de animação de CSS em loop:
    o que se mexe anda no relógio único (Nexo.clock), só com a página aberta. */
 
-[data-view-panel="cortex"], .cx-teaser, .cx-first {
+[data-view-panel="cortex"], .cx-first {
   --ink: #0a090d; --ink-2: #13111a; --ink-3: #1c1925; --bone: #ece3cf; --bone-dim: #b9b0a0; --mist: #7f8796;
   --gold: #c9a35a; --gold-hi: #f0d48e; --silk: #b3202c; --silk-hi: #e2394a; --gild: 201, 163, 90;
   --display: "Cinzel Nexo", "Trajan Pro", Georgia, serif; --text: "Cormorant Nexo", "Cormorant Garamond", Georgia, serif;
@@ -139,18 +139,18 @@ body[data-view="cortex"] .titlebar { position: relative; z-index: 2; }
 [data-view-panel="cortex"] .cx-thought.thinking .cx-mandala { opacity: 0.22; }
 
 /* ---------- Moldura (o .frame do site): ouro fino, borda dupla por dentro, cantos de ouro ---------- */
-[data-view-panel="cortex"] .cx-frame, .cx-teaser, .cx-first .cx-first-card { position: relative; border: 1px solid rgba(var(--gild), 0.35);
+[data-view-panel="cortex"] .cx-frame, .cx-first .cx-first-card { position: relative; border: 1px solid rgba(var(--gild), 0.35);
   background: linear-gradient(180deg, rgba(28, 25, 37, 0.92), rgba(14, 12, 19, 0.96));
   box-shadow: inset 0 0 0 4px rgba(10, 9, 13, 0.9), inset 0 0 0 5px rgba(var(--gild), 0.16), 0 20px 50px -20px rgba(0, 0, 0, 0.8); }
 [data-view-panel="cortex"] .cx-frame::before, .cx-first .cx-first-card::before { content: ""; position: absolute; left: 12%; right: 12%; top: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); opacity: 0.4; pointer-events: none; }
-[data-view-panel="cortex"] .cx-c, .cx-teaser .cx-c, .cx-first .cx-c { position: absolute; width: 34px; height: 34px; z-index: 2; pointer-events: none; background: var(--gold);
+[data-view-panel="cortex"] .cx-c, .cx-first .cx-c { position: absolute; width: 34px; height: 34px; z-index: 2; pointer-events: none; background: var(--gold);
   -webkit-mask: var(--corner) center / contain no-repeat; mask: var(--corner) center / contain no-repeat; transition: transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1), background-color 0.4s; }
-[data-view-panel="cortex"].cx-a-canto .cx-c, .cx-teaser.cx-a-canto .cx-c, .cx-first.cx-a-canto .cx-c { width: 46px; height: 46px; -webkit-mask-image: url("assets/arte/cortex/canto.webp"); mask-image: url("assets/arte/cortex/canto.webp"); }
-[data-view-panel="cortex"] .cx-c.tl, .cx-teaser .cx-c.tl, .cx-first .cx-c.tl { top: -7px; left: -7px; }
-[data-view-panel="cortex"] .cx-c.tr, .cx-teaser .cx-c.tr, .cx-first .cx-c.tr { top: -7px; right: -7px; transform: scaleX(-1); }
-[data-view-panel="cortex"] .cx-c.bl, .cx-teaser .cx-c.bl, .cx-first .cx-c.bl { bottom: -7px; left: -7px; transform: scaleY(-1); }
-[data-view-panel="cortex"] .cx-c.br, .cx-teaser .cx-c.br, .cx-first .cx-c.br { bottom: -7px; right: -7px; transform: scale(-1, -1); }
-[data-view-panel="cortex"] .cx-frame:hover > .cx-c, .cx-teaser:hover .cx-c { background: var(--gold-hi); }
+[data-view-panel="cortex"].cx-a-canto .cx-c, .cx-first.cx-a-canto .cx-c { width: 46px; height: 46px; -webkit-mask-image: url("assets/arte/cortex/canto.webp"); mask-image: url("assets/arte/cortex/canto.webp"); }
+[data-view-panel="cortex"] .cx-c.tl, .cx-first .cx-c.tl { top: -7px; left: -7px; }
+[data-view-panel="cortex"] .cx-c.tr, .cx-first .cx-c.tr { top: -7px; right: -7px; transform: scaleX(-1); }
+[data-view-panel="cortex"] .cx-c.bl, .cx-first .cx-c.bl { bottom: -7px; left: -7px; transform: scaleY(-1); }
+[data-view-panel="cortex"] .cx-c.br, .cx-first .cx-c.br { bottom: -7px; right: -7px; transform: scale(-1, -1); }
+[data-view-panel="cortex"] .cx-frame:hover > .cx-c { background: var(--gold-hi); }
 
 /* Painel de números grandes. */
 [data-view-panel="cortex"] .cx-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; padding: 30px 26px; }
@@ -346,16 +346,71 @@ body[data-view="cortex"] .titlebar { position: relative; z-index: 2; }
 [data-view-panel="cortex"] .cx-need li { padding: 5px 10px; border: 1px solid rgba(var(--gild), 0.35); font: 600 10px/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-hi); }
 [data-view-panel="cortex"] .cx-need .cx-outside { margin-top: 12px; color: var(--mist); }
 
-/* ---------- Cartão da Análise ---------- */
-.cx-teaser { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 18px; align-items: center; width: 100%; margin: 0 0 18px; padding: 18px 26px; text-align: left; color: var(--bone); cursor: pointer; font-family: var(--text); transition: border-color 0.3s, transform 0.3s; }
-.cx-teaser:hover, .cx-teaser:focus-visible { outline: none; border-color: var(--silk-hi); transform: translateY(-2px); }
-.cx-teaser .cx-teaser-spool { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; border: 1px solid rgba(var(--gild), 0.45); box-shadow: 0 0 0 4px var(--ink), 0 0 0 5px rgba(var(--gild), 0.2); }
-.cx-teaser .cx-teaser-spool svg { width: 28px; height: 28px; color: var(--gold-hi); }
-.cx-teaser .cx-teaser-spool img { width: 46px; height: 46px; object-fit: contain; }
-.cx-teaser small { display: block; font: 600 10px/1 var(--display); letter-spacing: 0.3em; text-transform: uppercase; color: var(--silk-hi); }
-.cx-teaser strong { display: block; margin-top: 6px; font: italic 600 19px/1.3 var(--text); color: var(--bone); }
-.cx-teaser em { display: block; margin-top: 3px; font: italic 500 16px/1.35 var(--text); color: var(--bone-dim); }
-.cx-teaser .cx-teaser-go { font: 600 11px/1 var(--display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold-hi); white-space: nowrap; }
+/* ---------- Partes da página (abas): Investigações | Análise e otimização ---------- */
+[data-view-panel="cortex"] .cx-skills { margin: 10px auto 0; max-width: 640px; font: italic 500 17.5px/1.4 var(--text); color: var(--gold-hi); opacity: 0.92; }
+[data-view-panel="cortex"] .cx-parts { position: relative; display: flex; justify-content: center; gap: 0; margin: 10px auto 0; width: fit-content; max-width: 100%; border-bottom: 1px solid rgba(var(--gild), 0.35); }
+[data-view-panel="cortex"] .cx-part-tab { position: relative; display: inline-flex; align-items: center; gap: 12px; padding: 16px 34px 15px; border: 1px solid transparent; border-bottom: 0; background: transparent; cursor: pointer;
+  font: 600 13px/1 var(--display); letter-spacing: 0.3em; text-transform: uppercase; color: var(--bone-dim); transition: color 0.25s, background-color 0.25s, border-color 0.25s; }
+[data-view-panel="cortex"] .cx-part-tab svg { width: 18px; height: 18px; flex: none; color: var(--gold); }
+[data-view-panel="cortex"] .cx-part-tab:hover, [data-view-panel="cortex"] .cx-part-tab:focus-visible { color: var(--bone); outline: none; background: rgba(179, 32, 44, 0.08); }
+[data-view-panel="cortex"] .cx-part-tab:focus-visible { box-shadow: inset 0 0 0 1px var(--gold-hi); }
+[data-view-panel="cortex"] .cx-part-tab[aria-selected="true"] { color: var(--bone); border-color: rgba(var(--gild), 0.45); background: linear-gradient(180deg, rgba(30, 26, 38, 0.94), rgba(14, 12, 19, 0.96)); margin-bottom: -1px; }
+[data-view-panel="cortex"] .cx-part-tab[aria-selected="true"] svg { color: var(--gold-hi); }
+[data-view-panel="cortex"] .cx-part-tab[aria-selected="true"]::before { content: ""; position: absolute; left: 50%; top: -5px; width: 8px; height: 8px; transform: translateX(-50%) rotate(45deg); background: var(--silk-hi); box-shadow: 0 0 9px var(--silk-hi); }
+[data-view-panel="cortex"] .cx-part > .cx-sec:first-child { margin-top: 34px; }
+
+/* ---------- Análise e otimização dentro do Cortex: as seções antigas com moldura, Cinzel e ouro sobre tinta ---------- */
+[data-view-panel="cortex"] .cx-analise { padding-top: 30px; }
+[data-view-panel="cortex"] .cx-ana-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 28px; align-items: end; margin-bottom: 26px; }
+[data-view-panel="cortex"] .cx-ana-head h3 { font: 700 22px/1.2 var(--display); letter-spacing: 0.2em; text-transform: uppercase; color: var(--bone); }
+[data-view-panel="cortex"] .cx-ana-head h3::first-letter { color: var(--silk-hi); }
+[data-view-panel="cortex"] .cx-ana-head .cx-flavor { margin: 10px 0 0; max-width: 820px; text-align: left; }
+[data-view-panel="cortex"] .cx-analise .sheet { border-radius: 0; border: 1px solid rgba(var(--gild), 0.3); -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: linear-gradient(180deg, rgba(28, 25, 37, 0.9), rgba(12, 10, 17, 0.94));
+  box-shadow: inset 0 0 0 4px rgba(10, 9, 13, 0.85), inset 0 0 0 5px rgba(var(--gild), 0.12), 0 20px 50px -24px rgba(0, 0, 0, 0.8); }
+[data-view-panel="cortex"] .cx-analise .sheet::after { content: ""; position: absolute; left: 12%; right: 12%; top: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); opacity: 0.45; pointer-events: none; }
+[data-view-panel="cortex"] .cx-analise .sheet-head h3, [data-view-panel="cortex"] .cx-analise .section-divider h3 { font: 600 13.5px/1.25 var(--display); letter-spacing: 0.24em; text-transform: uppercase; color: var(--bone); }
+[data-view-panel="cortex"] .cx-analise .sheet-head h3::first-letter, [data-view-panel="cortex"] .cx-analise .section-divider h3::first-letter { color: var(--silk-hi); }
+[data-view-panel="cortex"] .cx-analise .section-divider { margin-top: 44px; text-align: center; }
+[data-view-panel="cortex"] .cx-analise .section-divider p, [data-view-panel="cortex"] .cx-analise .muted, [data-view-panel="cortex"] .cx-analise p.empty { font-family: var(--text); font-style: italic; font-size: 16px; color: var(--bone-dim); }
+[data-view-panel="cortex"] .cx-analise .learn strong { font-family: var(--display); font-weight: 700; color: var(--gold-hi); }
+[data-view-panel="cortex"] .cx-analise .learn span { font-family: var(--text); font-style: italic; font-size: 15px; color: var(--bone-dim); }
+[data-view-panel="cortex"] .cx-analise .learn > div + div { border-left-color: rgba(var(--gild), 0.22); }
+[data-view-panel="cortex"] .cx-analise .timeline li, [data-view-panel="cortex"] .cx-analise .process-row { border-color: rgba(var(--gild), 0.14); }
+[data-view-panel="cortex"] .cx-analise .ledger .bar { border-radius: 0; background: rgba(var(--gild), 0.12); }
+[data-view-panel="cortex"] .cx-analise .ledger .bar i { border-radius: 0; background: linear-gradient(90deg, var(--silk), var(--gold-hi)); box-shadow: none; }
+[data-view-panel="cortex"] .cx-analise .timeline .dot { border-radius: 0; transform: rotate(45deg); background: var(--gold); }
+[data-view-panel="cortex"] .cx-analise .timeline li[data-kind="thermal"] .dot, [data-view-panel="cortex"] .cx-analise .timeline li[data-kind="throttle"] .dot { background: var(--silk-hi); }
+[data-view-panel="cortex"] .cx-analise .insight { border-radius: 0; border-color: rgba(var(--gild), 0.2); background: rgba(10, 9, 13, 0.55); }
+[data-view-panel="cortex"] .cx-analise .insight::before { border-radius: 0; }
+[data-view-panel="cortex"] .cx-analise .deep-kicker { font: 600 11px/1 var(--display); letter-spacing: 0.3em; text-transform: uppercase; color: var(--silk-hi); }
+[data-view-panel="cortex"] .cx-analise .deep-intro-text h3, [data-view-panel="cortex"] .cx-analise .opt-hero-text h3 { font-family: var(--display); letter-spacing: 0.06em; color: var(--bone); }
+/* Botões da parte de análise no traço do Cortex: ouro (comum) e seda (principal), sem pílula. */
+[data-view-panel="cortex"] .cx-analise .btn { border-radius: 0; border-color: rgba(var(--gild), 0.55); background: rgba(10, 9, 13, 0.6); color: var(--gold-hi); font-family: var(--display); font-size: 11.5px; letter-spacing: 0.16em; text-transform: uppercase; box-shadow: none; }
+[data-view-panel="cortex"] .cx-analise .btn:hover:not(:disabled) { background: rgba(179, 32, 44, 0.16); border-color: var(--gold-hi); }
+[data-view-panel="cortex"] .cx-analise .btn.primary { border: 1px solid var(--silk-hi); color: var(--bone); background: linear-gradient(180deg, #8d1822, #5b0d14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 10px 30px -12px rgba(179, 32, 44, 0.7); }
+[data-view-panel="cortex"] .cx-analise .btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #a01c27, #6a1018); }
+[data-view-panel="cortex"] .cx-analise .btn:focus-visible { outline: 1px solid var(--gold-hi); outline-offset: 2px; }
+[data-view-panel="cortex"] .cx-analise .segmented button[aria-pressed="true"] { background: linear-gradient(180deg, var(--gold-hi), var(--gold)); color: var(--ink); }
+[data-view-panel="cortex"] .cx-feats { margin-top: 44px; }
+[data-view-panel="cortex"] .cx-feats .feats-head h2 { font: 600 15px/1.2 var(--display); letter-spacing: 0.26em; text-transform: uppercase; color: var(--bone); }
+
+/* Propostas do Cortex (os itens do plano de otimização, com a evidência que ele tem e o que já provou). */
+[data-view-panel="cortex"] .cx-proposals { margin: 0 0 30px; }
+[data-view-panel="cortex"] .cx-props { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
+[data-view-panel="cortex"] .cx-prop { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 22px 22px 18px; border: 1px solid rgba(var(--gild), 0.24); background: linear-gradient(180deg, rgba(24, 21, 31, 0.92), rgba(10, 9, 13, 0.95)); }
+[data-view-panel="cortex"] .cx-prop[data-s="provada"] { border-color: rgba(var(--gild), 0.6); box-shadow: 0 0 26px rgba(240, 212, 142, 0.08); }
+[data-view-panel="cortex"] .cx-prop small { font: 600 10px/1 var(--display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--silk-hi); }
+[data-view-panel="cortex"] .cx-prop strong { font: italic 600 19px/1.3 var(--text); color: var(--bone); }
+[data-view-panel="cortex"] .cx-prop p { font: italic 500 16px/1.4 var(--text); color: var(--bone-dim); }
+[data-view-panel="cortex"] .cx-prop ul { display: grid; gap: 5px; margin: 2px 0 0; padding: 0; list-style: none; }
+[data-view-panel="cortex"] .cx-prop li { position: relative; padding-left: 16px; font: italic 500 15.5px/1.35 var(--text); color: var(--bone); }
+[data-view-panel="cortex"] .cx-prop li::before { content: ""; position: absolute; left: 2px; top: 0.55em; width: 6px; height: 6px; transform: rotate(45deg); background: var(--gold); }
+[data-view-panel="cortex"] .cx-prop .cx-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 10px; }
+[data-view-panel="cortex"] .cx-prop .cx-prop-warn { color: #f07a86; }
+[data-view-panel="cortex"] .cx-ask-tool { margin: 26px auto 0; max-width: 760px; padding: 20px 24px; text-align: center; border: 1px solid var(--silk-hi); background: linear-gradient(90deg, rgba(179, 32, 44, 0.14), rgba(10, 9, 13, 0.75), rgba(179, 32, 44, 0.14)); }
+[data-view-panel="cortex"] .cx-ask-tool strong { display: block; font: 600 12px/1 var(--display); letter-spacing: 0.3em; text-transform: uppercase; color: var(--silk-hi); }
+[data-view-panel="cortex"] .cx-ask-tool p { margin: 8px 0 12px; font: italic 500 18px/1.4 var(--text); color: var(--bone); }
 
 /* ---------- Janela da primeira escolha ---------- */
 .cx-first { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: rgba(6, 5, 9, 0.72); backdrop-filter: blur(6px); animation: cxFirstIn 0.4s ease-out both; }
@@ -389,7 +444,7 @@ body[data-view="cortex"] .titlebar { position: relative; z-index: 2; }
 body.lite [data-view-panel="cortex"] .cx-fx { display: none; }
 body.lite .cx-first { backdrop-filter: none; background: rgba(6, 5, 9, 0.9); }
 @media (prefers-reduced-motion: reduce) {
-  [data-view-panel="cortex"] .cx-pact, [data-view-panel="cortex"] .cx-entry, [data-view-panel="cortex"] .cx-thread i::before, [data-view-panel="cortex"] .cx-thread i::after, .cx-teaser { transition: none; }
+  [data-view-panel="cortex"] .cx-pact, [data-view-panel="cortex"] .cx-entry, [data-view-panel="cortex"] .cx-thread i::before, [data-view-panel="cortex"] .cx-thread i::after, [data-view-panel="cortex"] .cx-part-tab { transition: none; }
   .cx-first { animation: none; }
 }
 @media (max-width: 1180px) {
@@ -398,4 +453,6 @@ body.lite .cx-first { backdrop-filter: none; background: rgba(6, 5, 9, 0.9); }
 }
 @media (max-width: 900px) {
   [data-view-panel="cortex"] .cx-pacts { grid-template-columns: 1fr; }
+  [data-view-panel="cortex"] .cx-ana-head { grid-template-columns: 1fr; }
+  [data-view-panel="cortex"] .cx-part-tab { padding: 14px 16px 13px; letter-spacing: 0.18em; }
 }

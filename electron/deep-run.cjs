@@ -301,8 +301,10 @@ function createDeepAnalysis(deps) {
   const okLine = (findings, areas) => findings.filter((item) => areas.includes(item.area) && item.severity === 'ok').slice(0, 1).map((item) => ({ text: item.title, level: 'ok' }));
   const monthYear = (iso) => { const at = Date.parse(iso || ''); return Number.isFinite(at) ? new Date(at).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }).replace('.', '') : null; };
 
-  async function run() {
+  /** options.origem 'cortex': a verificação que o Cortex fez sozinho (o relatório diz isso na tela). */
+  async function run(options = {}) {
     if (current) throw new Error('A análise profunda já está rodando.');
+    const origem = options && options.origem === 'cortex' ? 'cortex' : 'pessoa';
     const state = { id: `${now().toString(36)}`, status: 'running', startedAt: now(), stageIndex: 0, nodes: Object.fromEntries(Deep.NODES.map((item) => [item.id, 'pending'])), action: 'começando…', facts: [], extended: null, observed: null, cancel: false, announced: new Set(), selfPids: new Set(), verdicts: {} };
     state.aborted = new Promise((resolve) => { state.onAbort = () => resolve(null); });
     state.abort = typeof AbortController === 'function' ? new AbortController() : { signal: { aborted: false }, abort() { this.signal.aborted = true; } };
@@ -514,7 +516,7 @@ function createDeepAnalysis(deps) {
       record.findings = finalFindings.map((item) => ({ id: item.id, severity: item.severity, title: item.title }));
       record.score = Deep.healthScore(finalFindings);
       const report = {
-        id: state.id, at, durationMs: at - state.startedAt, platform, onBattery: battery,
+        id: state.id, at, durationMs: at - state.startedAt, platform, onBattery: battery, origem,
         profile: publicProfile(profile), lines, health: publicHealth(health), observation, load, findings: finalFindings,
         tests: publicTests(tests),
         score: record.score, comparison, history: [...(history.runs || []), record].filter((run) => run.fingerprint === record.fingerprint).slice(-8).map(({ at: when, scores, temps, score }) => ({ at: when, scores, temps, score: Number.isFinite(score) ? score : null }))

@@ -1,5 +1,5 @@
 /*
- * "Otimizar este PC" na tela, dentro da Análise: o plano que saiu da análise (com o jogo escolhido), a execução com a
+ * "Otimizar este PC" na tela, dentro da parte Análise e otimização do Cortex: o plano que saiu da análise (com o jogo escolhido), a execução com a
  * constelação reagindo (cada estrela carrega enquanto a parte dela é ajustada e acende mais forte quando termina; no
  * fim, um cometa atravessa a carta) e o antes e depois. O plano e a execução ficam no processo principal
  * (src/optimizer.js + electron/optimizer-system.cjs); aqui só desenha e repassa o que a pessoa marcou.
@@ -28,13 +28,21 @@
   const num = (value, digits = 1) => Number(value).toFixed(digits).replace('.', ',');
 
   /* ---------------- Plano ---------------- */
-  async function open() {
+  /** Abre o plano. focus (vindo de uma proposta do Cortex): marca esse item (se dá para marcar) e rola até ele. */
+  async function open(options = {}) {
     if (!bridge?.planOptimization) { showToast('A otimização automática funciona no aplicativo para Windows.'); return; }
+    if (Nexo.state.view !== 'cortex' || Nexo.cortexPart?.() !== 'analise') Nexo.go('analysis');
     if (state.running) { Nexo.deepView.show('opt'); return; }
     Nexo.deepView.show('opt');
     box.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
     if (!state.games.length) state.games = await bridge.optimizerGames().catch(() => []);
     await loadPlan();
+    const focus = typeof options?.focus === 'string' ? options.focus : null;
+    const step = focus ? (state.plan?.plan.steps || []).find((item) => item.id === focus) : null;
+    if (!step) return;
+    if (!step.blocked && !['manual', 'testar'].includes(step.method)) { state.picked.add(step.id); render(); }
+    const row = [...box.querySelectorAll('[data-step]')].find((el) => el.dataset.step === step.id);
+    if (row) { row.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' }); row.classList.add('flash'); }
   }
 
   async function loadPlan() {
@@ -740,11 +748,11 @@
     if (afterBoot.result?.status === 'completed') afterBoot.info = null;
     paintAfterBoot();
   });
-  Nexo.on('view', (view) => { if (view === 'analysis') checkAfterBoot(); });
+  Nexo.on('view', (view) => { if (view === 'cortex') checkAfterBoot(); });
   Nexo.decorateFindings = decorateFindings;
 
   bridge?.onOptimizerEvent?.(onEvent);
   Nexo.openOptimizer = open;
   // Reaberto com a otimização rodando (outra tela, janela recarregada): mostra o progresso.
-  bridge?.getOptimizationStatus?.().then((status) => { if (status?.running) showToast('Uma otimização está rodando; abra a Análise para acompanhar.'); return status; }).catch(() => null);
+  bridge?.getOptimizationStatus?.().then((status) => { if (status?.running) showToast('Uma otimização está rodando; abra o Cortex (Análise e otimização) para acompanhar.'); return status; }).catch(() => null);
 })();

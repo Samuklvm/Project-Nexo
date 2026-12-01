@@ -90,13 +90,13 @@ To measure FPS, Nexo can run **PresentMon** (Intel, MIT license) as a separate p
 
 The Cortex is Nexo's brain: it keeps a memory of how your PC behaves and investigates what makes the PC slow.
 
-- **Where it lives:** the Cortex memory (measured minutes, events, machine snapshots and its hypotheses, proofs and conclusions) stays **only on this PC**, in the `cortex` folder of the app data, **forever**. It is not sent anywhere: not to the Nexo server, not to GitHub, not to any other service.
+- **Where it lives:** the Cortex memory (measured minutes, events, machine snapshots, the results of the deep analysis and the quick analysis — only the code and severity of each finding and the names of the heaviest programs —, the items of the optimization plan, without the game or network adapter name, and its hypotheses, proofs and conclusions) stays **only on this PC**, in the `cortex` folder of the app data, **forever**. It is not sent anywhere: not to the Nexo server, not to GitHub, not to any other service.
 - **No erase button:** there is no button to erase this memory. **Erase learning and history** (“Apagar aprendizado e histórico”) erases only the old learning (see below) and does not touch the Cortex memory. Only uninstalling removes the folder.
 - **Export:** in **Settings → Privacy and data** (**Export Cortex memory**) and on the Cortex page you can save a copy of the memory, as a `.db` (SQLite) file, wherever you choose. The live memory is never overwritten.
 - **What it may do on its own:** you pick one of three modes on the Cortex page, and nothing leaves your PC in any of them.
   - **Only observe**, the default while the optional integrated AI is not accepted: changes nothing on the PC; with the PC idle and no game open, it may run short performance measurements to compare (at most 3 tests per day, plus occasional reference measurements).
-  - **Ask before testing:** each setting test waits for your OK; you can allow higher risk by typing a confirmation.
-  - **Test on its own while the PC is idle**, the default once the optional integrated AI is accepted (not available yet): only low-risk settings, only with the PC idle and no game, at most 3 tests per day, plus occasional reference measurements; every tested setting goes back to the original, and Nexo warns you if the revert fails.
+  - **Ask before testing:** each setting test, the full check and the test of an optimization plan item wait for your OK; you can allow higher risk by typing a confirmation.
+  - **Test on its own while the PC is idle**, the default once the optional integrated AI is accepted (not available yet): only low-risk settings, only with the PC idle and no game, at most 3 tests per day, plus occasional reference measurements; every tested setting goes back to the original, and Nexo warns you if the revert fails. In this mode the Cortex may also run the full check on its own (at most once a day, and it counts as one of the 3 tests) and test the low-risk items of the optimization plan before recommending them; applying for good is always up to you.
 - **Nothing leaves the PC:** neither the memory, nor the tests, nor what the Cortex concluded is sent.
 
 ## Export, erase and uninstall

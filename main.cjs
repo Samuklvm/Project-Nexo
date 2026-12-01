@@ -1172,14 +1172,13 @@ function connectTime(host, port) {
   });
 }
 
+/* Teste que sempre termina: worker que sai sem resultado ou não responde vira falha (electron/bench-worker.cjs). */
+const { workerResult, runWorkers, latencyPair } = require('./electron/bench-worker.cjs');
+const BENCH_WATCHDOG_MARGIN_MS = 60000; // folga além da duração pedida antes de dar o worker como travado
 function runWorker(source, workerData, state) {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(source, { workerData });
-    state.workers.push(worker);
-    worker.once('message', resolve);
-    worker.once('error', reject);
-    worker.once('exit', () => { if (state.cancelled) reject(new Error('Teste cancelado.')); });
-  });
+  const worker = new Worker(source, { workerData });
+  state.workers.push(worker);
+  return workerResult(worker, { state, watchdogMs: (Number(workerData?.ms) || 0) + BENCH_WATCHDOG_MARGIN_MS });
 }
 
 /** Testes extras do laboratório. A pontuação segue a regra dos outros: maior é melhor. */
@@ -1191,9 +1190,7 @@ async function runLabBench(mode, ms) {
   try {
     if (mode === 'latency') {
       const buffer = new SharedArrayBuffer(8);
-      const sleeper = runWorker(LATENCY_WORKER, { role: 'sleeper', buffer }, state);
-      const waker = await runWorker(LATENCY_WORKER, { role: 'waker', buffer, ms }, state);
-      await sleeper;
+      const waker = await latencyPair(() => runWorker(LATENCY_WORKER, { role: 'sleeper', buffer }, state), () => runWorker(LATENCY_WORKER, { role: 'waker', buffer, ms }, state));
       const us = Math.max(0.05, (waker.p50 + waker.p90) / 2);
       return { mode, threads: 2, ms, mopsPerSec: 1e6 / us, detail: waker };
     }
@@ -1249,21 +1246,20 @@ async function isHybridCpu() {
   return null;
 }
 
-async function runCpuBench(mode, ms) {
+/** owner 'deep': o teste da análise profunda (a vigia da verificação do Cortex não conta esse como "ocupado"). */
+async function runCpuBench(mode, ms, owner = null) {
   if (activeBench) throw new Error('Já existe um teste em andamento.');
   const threads = mode === 'multi' ? Math.max(1, os.cpus().length - 1) : 1;
-  const state = { workers: [], cancelled: false };
+  const state = { workers: [], cancelled: false, owner };
   activeBench = state;
   try {
-    const results = await Promise.all(Array.from({ length: threads }, () => new Promise((resolve, reject) => {
-      const worker = new Worker(mode === 'burst' ? BURST_WORKER : BENCH_WORKER, { workerData: { ms } });
-      state.workers.push(worker);
-      worker.once('message', resolve);
-      worker.once('error', reject);
-      worker.once('exit', () => { if (state.cancelled) reject(new Error('Teste cancelado.')); });
-    })));
+    const results = await runWorkers(state, threads, () => new Worker(mode === 'burst' ? BURST_WORKER : BENCH_WORKER, { workerData: { ms } }), { watchdogMs: ms + BENCH_WATCHDOG_MARGIN_MS });
     const mopsPerSec = results.reduce((sum, item) => sum + item.iterations / item.seconds, 0) / 1e6;
     return { mode, threads, ms, mopsPerSec };
+  } catch (error) {
+    // Worker que morreu sem resultado ou travou: o teste falha (e não fica preso); fica no registro de erros.
+    if (error?.benchFailed) errorLog.record({ source: 'principal', level: 'aviso', message: error.message, context: { etapa: 'teste-de-desempenho', modo: mode, dono: owner || 'pessoa' } });
+    throw error;
   } finally {
     activeBench = null;
     for (const worker of state.workers) worker.terminate();
@@ -2327,7 +2323,7 @@ const deepAnalysis = createDeepAnalysis({
   linuxProcesses: IS_LINUX ? () => linux.processSample() : null,
   linuxSystem: IS_LINUX ? createLinuxSystemReader({ fs }) : null,
   sensors: () => getHardwareSensors(), nvidia: deepNvidia,
-  bench: (mode, ms) => runCpuBench(mode, ms),
+  bench: (mode, ms) => runCpuBench(mode, ms, 'deep'),
   cancelBench: () => { if (activeBench) { activeBench.cancelled = true; for (const worker of activeBench.workers) worker.terminate(); } },
   facts: readSystemFacts, startup: listStartupItems, drives: listDrives,
   screenDisplays: () => { try { return require('electron').screen.getAllDisplays().map((display) => ({ hz: Math.round(display.displayFrequency || 0) || null, width: Math.round(display.size.width * display.scaleFactor), height: Math.round(display.size.height * display.scaleFactor), internal: display.internal === true })); } catch { return []; } },
@@ -2365,6 +2361,7 @@ registerIpcHandler('analysis:deep-run', async () => {
   if (await rebootTest.active()) throw new Error('Há um teste com reinício em andamento; termine ou cancele ele antes (as medidas se misturariam).');
   const result = await deepAnalysis.run();
   crumb('analise', result?.cancelled ? 'profunda-cancelada' : 'profunda', result?.findings ? String(result.findings.length) : '');
+  cortex.observeDeep(result, 'pessoa'); // os achados entram na memória do Cortex (só ids e gravidade)
   return result;
 });
 registerIpcHandler('analysis:deep-cancel', async () => deepAnalysis.cancel());
@@ -2541,7 +2538,7 @@ async function cortexLabRun(options) {
 }
 /** Lab da pessoa, teste de desempenho, análise profunda, teste com reinício, sessão gravando ou FPS medindo: o Cortex não pesa junto. */
 const { createBusy, createGameInForeground } = require('./electron/cortex-host.cjs');
-const cortexBusy = createBusy({ labRunning: () => labState.running, optRunning: () => optState.running, benchActive: () => Boolean(activeBench), deepRunning: () => deepAnalysis.isRunning(), rebootActive: () => rebootTest.active(),
+const cortexBusy = createBusy({ labRunning: () => labState.running, optRunning: () => optState.running, benchActive: () => Boolean(activeBench), benchOwner: () => activeBench?.owner || null, deepRunning: () => deepAnalysis.isRunning(), rebootActive: () => rebootTest.active(),
   probeRunning: () => probe.isRunning(), fpsRunning: () => fpsRunner.isRunning() });
 /** No Linux o teste do lab só tem single/multi/burst: os outros não são medidos (em vez de medir outro no lugar). */
 const cortexBench = (mode) => (IS_LINUX && !['single', 'multi', 'burst'].includes(mode) ? Promise.reject(new Error(`o teste "${mode}" não existe no Linux`)) : labSystem.bench(mode));
@@ -2566,6 +2563,13 @@ async function startCortex() {
     idleSec: () => powerMonitor?.getSystemIdleTime?.(), gameInForeground: cortexGameInForeground,
     onBattery: () => Boolean(powerMonitor?.isOnBatteryPower?.()), busy: cortexBusy,
     platform: process.platform, isGame: cortexIsGame, sample: () => labSystem.sample(), restorePoint: () => labSystem.createRestorePoint(),
+    // A análise profunda como instrumento do Cortex (ritmo profundo, no máximo 1 por dia sozinho; a pessoa voltando corta).
+    deepRun: async () => { const result = await deepAnalysis.run({ origem: 'cortex' }); crumb('analise', result?.cancelled ? 'profunda-cortex-cancelada' : 'profunda-cortex', result?.findings ? String(result.findings.length) : ''); return result; },
+    deepCancel: () => deepAnalysis.cancel(),
+    // A carga da placa de vídeo da verificação é desenhada na janela (oculta na bandeja também serve): sem ela, não roda.
+    deepReady: () => Boolean(mainWindow && !mainWindow.isDestroyed()),
+    // Calor no meio da verificação: os mesmos sensores que ela lê (Tj máx. quando o sensor diz), sem o sample() a cada 5 s.
+    deepHeat: async () => ({ ...require('./src/cortex/skills.cjs').heatOf(await getHardwareSensors()), cpuModel: os.cpus()[0]?.model || null, baseMHz: os.cpus()[0]?.speed || null }),
     emit: (channel, payload) => sendToWindow(channel, payload), log: (entry) => errorLog.record(entry)
   });
   await cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
@@ -2593,6 +2597,12 @@ registerIpcHandler('cortex:set-settings', async (_event, patch) => cortex.setSet
 registerIpcHandler('cortex:approve', async (_event, inv) => cortex.approve(cortexInv(inv)));
 registerIpcHandler('cortex:deny', async (_event, inv) => ({ ok: cortex.deny(cortexInv(inv)) }));
 registerIpcHandler('cortex:rhythm', async () => cortex.rhythm());
+registerIpcHandler('cortex:tool-ask', async () => cortex.toolAsk());
+// Análise rápida da tela: vira evento e retrato da máquina na memória do Cortex (só nomes e números).
+registerIpcHandler('cortex:quick', async (_event, data) => cortex.observeQuick(data, await getSystemSnapshot().catch(() => null)));
+registerIpcHandler('cortex:views', async () => cortex.views());
+registerIpcHandler('cortex:proposals', async () => cortex.proposals());
+registerIpcHandler('cortex:tool-answer', async (_event, options) => cortex.answerTool(cortexInv(options?.id), options?.yes === true));
 // Cópia da memória do Cortex: a pessoa escolhe onde salvar; a memória viva nunca é sobrescrita.
 registerIpcHandler('cortex:export', async () => {
   if (!cortexMemory) return { ok: false, reason: 'O Cortex está desligado: a memória dele não abriu, então não há o que exportar.' };
@@ -2658,6 +2668,7 @@ async function buildOptimizerPlan(options) {
   const sensors = Number.isFinite(pre?.tempC);
   const plan = NexoOptimizer.buildPlan({ report: { ...report, plan: deepPlanOf(report) }, scan, startup, nics, game, power, nicTweaks: OptimizerActions.NIC_TWEAKS, allowRisk, sensors });
   optState.plan = { ...plan, at: Date.now(), game, reportAt: report.at };
+  cortex.observePlan(plan); // os itens do plano viram propostas do Cortex (só ids, títulos, risco e ajustes do lab)
   return { supported: true, plan: publicPlan(plan), sensors, onBattery: Boolean(pre?.onBattery), reportAt: report.at, startupCount: startup.filter((item) => item.enabled).length };
 }
 registerIpcHandler('opt:plan', async (_event, options) => {
@@ -2712,6 +2723,7 @@ registerIpcHandler('opt:run', async (_event, options) => {
     if (result.records.length) await optimizerSystem.saveRun({ id, at: result.startedAt, game: stored.game ? stored.game.name : null, records: result.records, ...baseline }).catch(() => {});
     if (result.status === 'aborted') noteInterruption('otimizacao', result.reason, { codigo: result.code || 'erro', passos: plan.steps.filter((step) => step.selected).length });
     crumb('otimizacao', result.status, String(result.records.length));
+    cortex.observeOptimization({ ...publicRun(result), id }); // o Cortex lê o que a pessoa aplicou
     return { ...publicRun(result), id, summary: NexoOptimizer.summarize(result, plan) };
   } finally { optState.running = false; optState.signal = null; }
 });
@@ -2736,6 +2748,7 @@ registerIpcHandler('opt:fix', async (_event, options) => {
     const id = `fix-${result.startedAt.toString(36)}`;
     if (result.records.length) await optimizerSystem.saveRun({ id, at: result.startedAt, game: null, records: result.records }).catch(() => {});
     crumb('correcao', result.status, ids.join(',').slice(0, 80));
+    cortex.observeOptimization({ ...publicRun(result), id });
     // Depois de mudar o PC, o plano antigo não vale mais (o que já foi feito sai da lista na próxima leitura).
     optState.plan = null;
     return { ...publicRun(result), id };
@@ -2800,6 +2813,7 @@ registerIpcHandler('opt:after-boot-run', async () => {
       if (run) { run.afterBoot = { at: result.endedAt, comparison: result.comparison, undone: result.undone, rebootAgain: result.rebootAgain }; await optimizerSystem.saveRun(run).catch(() => {}); }
     }
     crumb('otimizacao', `depois-do-reinicio:${result.status}`, String(result.undone.length));
+    cortex.observeOptimization(result, 'reinicio'); // o "depois do reinício" vira um resultado que o Cortex lê
     return { status: result.status, reason: result.reason, code: result.code || null, comparison: result.comparison, undone: result.undone, rebootAgain: result.rebootAgain, log: result.log.slice(-8) };
   } finally { optState.running = false; optState.signal = null; }
 });

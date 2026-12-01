@@ -142,7 +142,38 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
       return { ok: true };
     };
     const RISKS = ['baixo', 'moderado', 'alto'];
+    // Pedido de instrumento (fora das investigações): o Cortex quer fazer a verificação completa com o PC parado.
+    let toolAsk = { id: 901, at: now - 40 * 60000, action: { type: 'analise', target: 'analise-profunda' }, text: 'Quero fazer a verificação completa do PC (cerca de 10 minutos de testes pesados) na próxima vez que ele ficar parado e sem jogo. Ela só mede, não muda nada, e eu paro na hora se você voltar.' };
+    // Vistas da memória do Cortex (lentidões de 14 dias, quem mais atrapalha, rotina de 28 dias e observações).
+    const habitOf = (base) => {
+      const grid = Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => (h < 7 && d % 3 ? null : base + 30 * Math.max(0, Math.sin(((h - 8) / 24) * Math.PI * 2)) + (d === 6 && h >= 19 && h <= 22 ? 30 : 0))));
+      return { grid, max: base + 60, coverage: 86 };
+    };
+    const views = {
+      learning: { days: 10, coverage: 86, episodes: 6, culprits: 3 },
+      episodes: [
+        { kind: 'cpu', start: now - 26 * 3600e3, end: now - 25.6 * 3600e3, peak: 98, minutes: 24, culprit: 'MsMpEng' },
+        { kind: 'memory', start: now - 3.2 * 86400e3, end: now - 3.1 * 86400e3, peak: 93, minutes: 14, culprit: 'chrome' },
+        { kind: 'thermal', start: now - 6 * 86400e3, end: now - 5.98 * 86400e3, peak: 91, minutes: 9, culprit: null }
+      ],
+      ledger: [{ name: 'MsMpEng', events: 3, minutes: 61 }, { name: 'chrome', events: 2, minutes: 30 }, { name: 'OneDrive', events: 1, minutes: 8 }],
+      habit: { cpu: habitOf(18), mem: habitOf(42) },
+      insights: [{ category: 'cortex-culpado', severity: 'warn', confidence: 70, title: 'MsMpEng aparece nas lentidões que o Cortex guardou', summary: 'Na memória do Cortex, este programa estava em primeiro plano quando o processador ou a memória pesaram. Ele vira uma pista nas investigações de lentidão.', evidence: ['3 lentidões nos últimos 30 dias, somando 61 min.'], actions: [{ type: 'task-manager', label: 'Ver processos' }] }]
+    };
     return {
+      cortexViews: async () => JSON.parse(JSON.stringify(views)),
+      // Propostas: o plano do otimizador com a evidência do Cortex (uma provada no lab, uma aplicada, uma esperando teste).
+      cortexProposals: async () => ({ at: now - 3 * 3600e3, permission: settings.permission, items: [
+        { id: 'energia-laboratorio', title: 'Laboratório: 5 ajustes de energia medidos neste PC', category: 'energia', method: 'medir', risk: 'moderado', status: 'provada', proved: ['Preferência de desempenho energético (EPP)'], untested: 3, testable: true, willTest: false,
+          evidence: ['EPP, turbo, piso e resposta a picos: o ponto ideal muda de processador para processador.', 'Testei “Preferência de desempenho energético (EPP)” com o PC parado: melhorou (+4,2%). Voltou ao original no fim.', 'Testei “Estado mínimo do processador” com o PC parado: não mudou além do ruído. Voltou ao original no fim.'] },
+        { id: 'inicio-onedrive', title: 'Adiar o atualizador do OneDrive no início', category: 'inicio', method: 'aplicar', risk: 'baixo', status: 'proposta', testable: false, willTest: false,
+          evidence: ['Abre com o sistema e sincroniza por trás logo depois de ligar.', 'A verificação completa achou programas demais abrindo com o sistema.', 'OneDrive esteve em 1 lentidão guardada nos últimos 30 dias.'] },
+        { id: 'raiox-gamedvr', title: 'Desligar a gravação em segundo plano', category: 'windows', method: 'aplicar', risk: 'baixo', status: 'aplicada', testable: false, willTest: false,
+          evidence: ['Grava os últimos minutos do jogo o tempo todo, mesmo sem você pedir.', 'Você aplicou pelo plano (fica no Diário de alterações, com volta).'] }
+      ] }),
+      cortexQuick: async () => ({ ok: true, curiosidades: [] }),
+      cortexToolAsk: async () => (toolAsk ? { ...toolAsk } : null),
+      cortexToolAnswer: async (id) => { if (!toolAsk || toolAsk.id !== Number(id)) return { ok: false, reason: 'Esse pedido já não está mais aberto.' }; toolAsk = null; setTimeout(() => emit({ instrumento: { id } }), 50); return { ok: true }; },
       cortexMinute: async () => ({ ok: true }), cortexEvent: async () => ({ ok: true }), cortexSession: async () => ({ ok: true }),
       cortexImportLegacy: async () => ({ ok: true, imported: 0 }),
       cortexList: async () => all.map(head),

@@ -17,7 +17,7 @@ const titles = () => {
 
 test('mapa página → tema: cobre todas as páginas do TITLES e o resto cai no padrão', () => {
   const views = titles();
-  assert.ok(views.length >= 13, `páginas: ${views.length}`);
+  assert.ok(views.length >= 12, `páginas: ${views.length}`); // a Análise e otimização virou uma parte do Cortex
   for (const view of views) {
     assert.ok(Object.hasOwn(Rail.BY_VIEW, view), `${view} sem tema no mapa`);
     assert.ok(Rail.THEMES.includes(Rail.themeFor(view)), `${view}: tema desconhecido`);

@@ -1515,9 +1515,6 @@ body.lite .space-veil { -webkit-backdrop-filter: none; backdrop-filter: none; ba
 body.lite .space-page .space-video { display: none; }
 @media (prefers-reduced-motion: reduce) { .space-page .space-video { display: none; } .space-page[data-video="on"] .space-art { opacity: 1; } }
 /* Só depois de começar a verificação completa (rodando, relatório ou otimização): antes, a página é a de sempre. */
-body[data-view="analysis"].deep-space .space-page { opacity: 1; }
-body[data-view="analysis"].deep-space .sheet.deep { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-body[data-view="analysis"].deep-space .deep-hero { background: transparent; border-color: transparent; box-shadow: none; }
 body.deep-space #ambient { opacity: 0.35; }
 .space-stage .space-art:not(.page) { border-radius: 0; }
 /* O céu desenhado surge devagar quando fica pronto (sem piscar). */

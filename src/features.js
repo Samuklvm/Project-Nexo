@@ -10,7 +10,12 @@
   const PIN_KEY = 'nexo-feats-pins';
   const FILTER_KEY = 'nexo-feats-filter';
   const KINDS = { leitura: 'Leitura', ferramenta: 'Ferramenta', acao: 'Ação' };
-  const VIEW_TITLE = { home: 'do Início', analysis: 'da Análise', hardware: 'do Hardware', maintenance: 'da Manutenção', drivers: 'dos Drivers', sessions: 'das Sessões', library: 'dos Jogos', atlas: 'do Atlas', lab: 'do Extremo', activity: 'da Atividade', settings: 'dos Ajustes', updates: 'das Atualizações' };
+  // Recursos que moram dentro de outra página: os da Análise e otimização ficam na parte de análise do Cortex.
+  const HOSTED = { cortex: 'analysis' };
+  // Só com a aba de análise aberta: na aba de investigações os cartões ficam escondidos e não precisam redesenhar.
+  const hostedOpen = (view) => view !== 'cortex' || !Nexo.cortexPart || Nexo.cortexPart() === 'analise';
+  const regOf = (view) => (Object.hasOwn(HOSTED, view) ? (hostedOpen(view) ? HOSTED[view] : null) : view);
+  const VIEW_TITLE = { home: 'do Início', analysis: 'da Análise e otimização', hardware: 'do Hardware', maintenance: 'da Manutenção', drivers: 'dos Drivers', sessions: 'das Sessões', library: 'dos Jogos', atlas: 'do Atlas', lab: 'do Extremo', activity: 'da Atividade', settings: 'dos Ajustes', updates: 'das Atualizações' };
 
   /* ---------- Formatos e contas ---------- */
   const fin = Number.isFinite;
@@ -299,7 +304,7 @@
 
   /** Cria a seção de recursos no fim da tela, uma vez, com filtros e busca. */
   function ensureSection(view) {
-    const panel = document.querySelector(`[data-view-panel="${view}"]`);
+    const panel = document.querySelector(`[data-feats-host="${view}"]`) || document.querySelector(`[data-view-panel="${view}"]`);
     if (!panel) return null;
     let section = panel.querySelector(':scope > .feats');
     if (section) return section;
@@ -459,13 +464,14 @@
     timer = setTimeout(() => {
       timer = null;
       if (Nexo.isIdle?.() || document.hidden) return;
-      const { view } = Nexo.state;
+      const view = regOf(Nexo.state.view);
       if (!REG[view]) return;
       lastAt = Date.now();
       refresh(view);
     }, wait);
   }
-  Nexo.on('view', (view) => { if (REG[view]) { render(view); } });
+  Nexo.on('view', (page) => { const view = regOf(page); if (REG[view]) { render(view); } });
+  Nexo.on('cortex-part', () => { const view = regOf(Nexo.state.view); if (Nexo.state.view === 'cortex' && REG[view]) { render(view); } });
   Nexo.on('snapshot', () => schedule());
   Nexo.on('sensors', () => schedule());
   Nexo.on('learned', () => schedule(true));
