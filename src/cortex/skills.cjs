@@ -237,7 +237,9 @@ const GPU_HOT_NAME = /hot\s*spot|junction|memory/i;
 /** Tj máx. pelo nome do processador, só para os que trabalham no limite por projeto (sem o modelo na lista: null). */
 function cpuTjMax(model) {
   const name = String(model || '');
-  if (/\bRyzen\b.*\b[79]\d{3}[A-Z0-9]*\b/i.test(name)) return 95; // Ryzen 7000 e 9000 (Zen 4 e Zen 5)
+  // Ryzen 7000 e 9000 de desktop (sufixo X, X3D ou nenhum): 95 °C. Os de notebook (H, HS, HX, U) ficam no padrão de 100.
+  const ryzen = name.match(/\bRyzen\b.*?\b[79]\d{3}([A-Z0-9]*)\b/i);
+  if (ryzen) return /^(H|U)/i.test(ryzen[1]) ? null : 95;
   if (/\bi[3579]-1[34]\d{3}/i.test(name)) return 100; // Intel Core 13ª e 14ª geração
   return null;
 }

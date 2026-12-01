@@ -461,7 +461,7 @@ const afterChecks = (n, counter) => (env) => new Promise((resolve) => {
 async function heatRun(read, max = 8) {
   const clock = { t: T0 };
   const seen = { n: 0 };
-  const t = setup({ clock, deepRun: afterChecks(max, seen), extra: { watchMs: 1, deepHeat: async () => { const h = read(seen.n); seen.n += 1; clock.t += 5000; return h; } } });
+  const t = setup({ clock, deepRun: afterChecks(max, seen), extra: { watchMs: 1, sample: async () => null, deepHeat: async () => { const h = read(seen.n); seen.n += 1; clock.t += 5000; return h; } } });
   await goDeep(t);
   await t.cortex.tick();
   return { cut: t.env.deepCancels > 0, pause: pauses(t.memory)[0], saved: t.memory.events({ kind: 'analise-profunda' }).length, checks: seen.n };
@@ -722,3 +722,15 @@ test('m-11 (ressalva): o nome do jogo só sai como palavra inteira; nome curto o
   assert.equal(ego.steps[0].title, 'O seu jogo: prioridade');
   assert.equal(ego.steps[0].why, 'Desligar o Egoísmo do sistema.', 'nome curto: nada no meio do texto');
 });
+
+/* ---------- rodada 3, menores ---------- */
+
+test('r3-1: Ryzen 7000/9000 de notebook (H, HS, HX, U) ficam com 100 °C; os de desktop com 95 °C', () => {
+  for (const name of ['AMD Ryzen 7 7840HS w/ Radeon 780M Graphics', 'AMD Ryzen 9 7945HX with Radeon Graphics', 'AMD Ryzen 9 9955HX3D', 'AMD Ryzen 5 7640U', 'AMD Ryzen 7 7735H']) assert.equal(Skills.cpuTjMax(name), null, name);
+  for (const name of ['AMD Ryzen 9 7950X 16-Core Processor', 'AMD Ryzen 7 7800X3D 8-Core Processor', 'AMD Ryzen 5 7600 6-Core Processor', 'AMD Ryzen 7 9700X 8-Core Processor']) assert.equal(Skills.cpuTjMax(name), 95, name);
+  const cut = (model, cpu) => Skills.heatCut({ cpu, cpuModel: model });
+  assert.equal(cut('AMD Ryzen 7 7840HS w/ Radeon 780M Graphics', 98), null, 'notebook a 98 °C: abaixo de 100');
+  assert.equal(cut('AMD Ryzen 7 7840HS w/ Radeon 780M Graphics', 101).kind, 'cpu');
+  assert.equal(cut('AMD Ryzen 9 7950X 16-Core Processor', 96).kind, 'cpu');
+});
+
