@@ -164,7 +164,7 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
       cortexViews: async () => JSON.parse(JSON.stringify(views)),
       // Propostas: o plano do otimizador com a evidência do Cortex (uma provada no lab, uma aplicada, uma esperando teste).
       cortexProposals: async () => ({ at: now - 3 * 3600e3, permission: settings.permission, items: [
-        { id: 'energia-laboratorio', title: 'Laboratório: 5 ajustes de energia medidos neste PC', category: 'energia', method: 'medir', risk: 'moderado', status: 'provada', testable: true, willTest: false,
+        { id: 'energia-laboratorio', title: 'Laboratório: 5 ajustes de energia medidos neste PC', category: 'energia', method: 'medir', risk: 'moderado', status: 'provada', proved: ['Preferência de desempenho energético (EPP)'], untested: 3, testable: true, willTest: false,
           evidence: ['EPP, turbo, piso e resposta a picos: o ponto ideal muda de processador para processador.', 'Testei “Preferência de desempenho energético (EPP)” com o PC parado: melhorou (+4,2%). Voltou ao original no fim.', 'Testei “Estado mínimo do processador” com o PC parado: não mudou além do ruído. Voltou ao original no fim.'] },
         { id: 'inicio-onedrive', title: 'Adiar o atualizador do OneDrive no início', category: 'inicio', method: 'aplicar', risk: 'baixo', status: 'proposta', testable: false, willTest: false,
           evidence: ['Abre com o sistema e sincroniza por trás logo depois de ligar.', 'A verificação completa achou programas demais abrindo com o sistema.', 'OneDrive esteve em 1 lentidão guardada nos últimos 30 dias.'] },
