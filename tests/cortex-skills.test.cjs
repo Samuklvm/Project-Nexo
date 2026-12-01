@@ -108,11 +108,12 @@ test('rotina pela grade: hora da semana habitualmente pesada → presente; hora 
       }
     }
   }
-  assert.deepEqual(Skills.routineFromHabit('cpu', at, rows), { observed: 'presente', significant: true });
-  assert.equal(Skills.routineFromHabit('cpu', at + 3 * 60 * MIN, rows).observed, 'ausente');
-  assert.equal(Skills.routineFromHabit('cpu', at, rows.slice(0, 20)), null);
-  assert.equal(Skills.routineFromHabit('clock_queda', at, rows), null, 'sem coluna de rotina');
-  const g = Skills.habitGrid(rows, 'cpu');
+  const b = Skills.bucketsOf(rows);
+  assert.deepEqual(Skills.routineFromHabit('cpu', at, b), { observed: 'presente', significant: true });
+  assert.equal(Skills.routineFromHabit('cpu', at + 3 * 60 * MIN, b).observed, 'ausente');
+  assert.equal(Skills.routineFromHabit('cpu', at, Skills.bucketsOf(rows.slice(0, 20))), null);
+  assert.equal(Skills.routineFromHabit('clock_queda', at, b), null, 'sem coluna de rotina');
+  const g = Skills.habitGrid(b, 'cpu');
   assert.equal(Math.round(g.grid[new Date(at).getDay()][15]), 90);
   assert.ok(g.coverage > 0 && g.coverage <= 100);
 });
@@ -576,4 +577,25 @@ test('m-10: sem a janela do app (a carga da placa de vídeo é desenhada nela), 
   await goDeep(t); await t.cortex.tick();
   assert.equal(t.env.deepRuns, 0);
   assert.equal(t.memory.getMeta('cortex.analise.dia'), null);
+});
+
+test('m-5: rotina e vistas leem a memória agregada em blocos de 15 min (SQL), não 40 mil minutos na thread principal', async () => {
+  const t = setup({ permission: 'observar' });
+  const at = T0;
+  for (let w = 1; w <= 3; w++) for (let h = 0; h < 24; h++) for (let m = 0; m < 10; m++) t.cortex.observeMinute(minute(at - w * 7 * DAY + (h - 15) * 60 * MIN + m * MIN, { cpu: h === 15 ? 90 : 20 }));
+  t.cortex.observeEvent({ kind: 'lentidao', at: at - DAY, data: { kind: 'cpu', start: at - DAY - 12 * MIN, end: at - DAY, peak: 97, minutes: 12, culprit: 'chrome' } });
+  // Os blocos do SQL batem com os mesmos minutos agrupados em JS.
+  const fromSql = t.memory.minuteBuckets({ from: at - 28 * DAY, to: at });
+  const fromJs = Skills.bucketsOf(t.memory.minutes({ from: at - 28 * DAY, to: at, limit: 100000 }));
+  assert.deepEqual(fromSql, fromJs);
+  const limits = [];
+  const original = t.memory.minutes;
+  t.memory.minutes = (q = {}) => { limits.push(q.limit); return original(q); };
+  try {
+    const v = t.cortex.views();
+    assert.ok(v.habit.cpu.coverage > 0);
+    const out = await t.cortex._act({ type: 'lembrar', target: 'rotina' }, { symptom: 'cpu', anomaly: { symptom: 'cpu', window: { from: at - 10 * MIN, to: at } } });
+    assert.equal(out.observed, 'presente');
+  } finally { t.memory.minutes = original; }
+  assert.ok(Math.max(...limits) <= 2000, `leu até ${Math.max(...limits)} minutos de uma vez`);
 });

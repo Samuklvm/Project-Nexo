@@ -235,6 +235,17 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
       .all(from ?? 0, to ?? Number.MAX_SAFE_INTEGER, Math.max(1, Math.floor(limit))).map((r) => ({ ...r })), []);
   }
 
+  /**
+   * Minutos agregados em blocos (padrão 15 min) no próprio SQL: { t (início do bloco), n: { coluna: minutos com valor },
+   * s: { coluna: soma } } de cpu, mem, temp e cpuTemp. A grade da semana e a rotina leem isso em vez de milhares de linhas.
+   */
+  function minuteBuckets({ from, to, bucketMs = 15 * MIN } = {}) {
+    flush();
+    const ms = Math.max(MIN, Math.floor(Number(bucketMs) || 15 * MIN));
+    return leitura(() => db.prepare('SELECT CAST(t / ? AS INTEGER) AS b, COUNT(cpu) AS ncpu, SUM(cpu) AS scpu, COUNT(mem) AS nmem, SUM(mem) AS smem, COUNT(temp) AS ntemp, SUM(temp) AS stemp, COUNT(cpuTemp) AS nct, SUM(cpuTemp) AS sct FROM minutos WHERE t>=? AND t<=? GROUP BY b ORDER BY b')
+      .all(ms, from ?? 0, to ?? Number.MAX_SAFE_INTEGER).map((r) => ({ t: Number(r.b) * ms, n: { cpu: r.ncpu, mem: r.nmem, temp: r.ntemp, cpuTemp: r.nct }, s: { cpu: r.scpu, mem: r.smem, temp: r.stemp, cpuTemp: r.sct } })), []);
+  }
+
   /** order 'asc' (padrão): os mais antigos primeiro; 'desc': os mais novos primeiro (o limite corta os antigos). */
   function events({ from, to, kind, limit = 200, order = 'asc' } = {}) {
     const w = ['at>=?', 'at<=?']; const p = [from ?? 0, to ?? Number.MAX_SAFE_INTEGER];
@@ -346,7 +357,7 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
   return {
     ok: true,
     memory: {
-      addMinute, addEvent, addMachine, record, latest, list, minutes, events, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush,
+      addMinute, addEvent, addMachine, record, latest, list, minutes, minuteBuckets, events, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush,
       setFlushMs(ms) { flushAtual = Math.max(1, Number(ms) || flushAtual); },
       getMeta(key) { const r = sql.getMeta.get(String(key)); return r ? r.value : null; },
       /** false se a gravação falhou (veja health()). */

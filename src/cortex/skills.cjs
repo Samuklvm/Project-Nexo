@@ -9,7 +9,7 @@
  *    antes de cada lentidão (até 30 dias antes)?;
  *  - "quem mais atrapalha": o programa que mais aparece nas lentidões (fora jogos), que vira evidência de
  *    programa_pesado com o nome dele;
- *  - "sua rotina na semana": a grade dia × hora dos minutos guardados (média de processador ou memória), e a rotina
+ *  - "sua rotina na semana": a grade dia × hora dos minutos guardados (blocos de 15 min agregados no SQL), e a rotina
  *    como evidência quando há pouco histórico de lentidões: o sintoma costuma estar alto neste horário da semana?;
  *  - visões da página (lentidões recentes, quem mais atrapalha, rotina, o que aprendeu) a partir da memória eterna;
  *  - propostas: os itens do plano do otimizador com a evidência que o Cortex tem deles neste PC.
@@ -135,21 +135,46 @@ function topCulprit(names) {
   return best ? best.name : null;
 }
 
-/**
- * Grade da rotina: média por dia da semana (0 = domingo) e hora, de uma coluna dos minutos. Minutos dentro de uma
- * lentidão não entram (para a lentidão não virar "normal"). -> { grid[7][24] (null sem dado), counts, max, coverage }
+/*
+ * Blocos de minutos: a rotina e a grade da semana leem a memória agregada (memory.minuteBuckets, GROUP BY no SQL) em
+ * blocos de BUCKET_MS = 15 min, em vez de 40 mil linhas na thread principal. Todo fuso real é múltiplo de 15 min, então
+ * cada bloco cai inteiro numa hora local. Bloco: { t (início), n: { coluna: minutos }, s: { coluna: soma } }.
  */
-function habitGrid(rows, col, slowdowns = []) {
+const BUCKET_MS = 15 * MIN;
+const BUCKET_COLS = ['cpu', 'mem', 'temp', 'cpuTemp'];
+/** Os mesmos blocos a partir de minutos soltos (testes, e os minutos de lentidão que saem da média). */
+function bucketsOf(rows, bucketMs = BUCKET_MS) {
+  const by = new Map();
+  for (const r of rows || []) {
+    if (!r || !finite(r.t)) continue;
+    const k = Math.floor(r.t / bucketMs);
+    let bk = by.get(k);
+    if (!bk) { bk = { t: k * bucketMs, n: {}, s: {} }; for (const c of BUCKET_COLS) { bk.n[c] = 0; bk.s[c] = null; } by.set(k, bk); }
+    for (const c of BUCKET_COLS) if (finite(r[c])) { bk.n[c] += 1; bk.s[c] = (bk.s[c] || 0) + r[c]; }
+  }
+  return [...by.values()].sort((x, y) => x.t - y.t);
+}
+/** Tira dos blocos os minutos dados (os de dentro de uma lentidão, para ela não virar "normal"). */
+function withoutRows(buckets, rows, bucketMs = BUCKET_MS) {
+  const out = new Map((buckets || []).map((bk) => [Math.floor(bk.t / bucketMs), { t: bk.t, n: { ...bk.n }, s: { ...bk.s } }]));
+  for (const r of rows || []) {
+    const bk = r && finite(r.t) ? out.get(Math.floor(r.t / bucketMs)) : null;
+    if (!bk) continue;
+    for (const c of BUCKET_COLS) if (finite(r[c]) && bk.n[c] > 0) { bk.n[c] -= 1; bk.s[c] -= r[c]; }
+  }
+  return [...out.values()];
+}
+
+/** Grade da rotina: média por dia da semana (0 = domingo) e hora, de uma coluna. -> { grid[7][24] (null sem dado), counts, max, coverage } */
+function habitGrid(buckets, col) {
   const sum = Array.from({ length: 7 }, () => Array(24).fill(0));
   const n = Array.from({ length: 7 }, () => Array(24).fill(0));
-  const windows = (slowdowns || []).map((e) => e && e.data).filter((d) => d && finite(d.start) && finite(d.end));
-  const inside = (t) => windows.some((w) => t >= w.start && t <= w.end);
-  for (const r of rows || []) {
-    if (!r || !finite(r.t) || !finite(r[col])) continue;
-    if (windows.length && inside(r.t)) continue;
-    const d = new Date(r.t);
-    sum[d.getDay()][d.getHours()] += r[col];
-    n[d.getDay()][d.getHours()] += 1;
+  for (const bk of buckets || []) {
+    const c = bk && bk.n ? bk.n[col] : 0;
+    if (!(c > 0) || !finite(bk.s[col])) continue;
+    const d = new Date(bk.t);
+    sum[d.getDay()][d.getHours()] += bk.s[col];
+    n[d.getDay()][d.getHours()] += c;
   }
   let max = 0; let filled = 0;
   const grid = sum.map((row, day) => row.map((s, hour) => {
@@ -169,17 +194,18 @@ const ROUTINE_COL = { cpu: 'cpu', mem: 'mem', temp: 'temp', temp_cpu: 'cpuTemp' 
  * alto? Compara a média dessa hora (das semanas anteriores, sem o dia da anomalia) com a média de todas as horas.
  * -> { observed: 'presente'|'ausente', significant } ou null (sem dado bastante: pelo menos 2 semanas na hora).
  */
-function routineFromHabit(symptom, at, rows) {
+function routineFromHabit(symptom, at, buckets) {
   const col = ROUTINE_COL[symptom];
   if (!col || !finite(at)) return null;
   const day = new Date(at); day.setHours(0, 0, 0, 0);
-  const past = (rows || []).filter((r) => r && finite(r.t) && finite(r[col]) && r.t < day.getTime());
-  if (past.length < 60) return null;
+  const past = (buckets || []).filter((bk) => bk && finite(bk.t) && bk.n && bk.n[col] > 0 && finite(bk.s[col]) && bk.t < day.getTime());
+  const minutes = (list) => list.reduce((acc, bk) => acc + bk.n[col], 0);
+  if (minutes(past) < 60) return null;
   const when = new Date(at);
-  const slot = past.filter((r) => { const d = new Date(r.t); return d.getDay() === when.getDay() && d.getHours() === when.getHours(); });
-  const weeks = new Set(slot.map((r) => Math.floor((day.getTime() - r.t) / (7 * DAY))));
-  if (slot.length < 6 || weeks.size < 2) return null;
-  const mean = (list) => list.reduce((s, r) => s + r[col], 0) / list.length;
+  const slot = past.filter((bk) => { const d = new Date(bk.t); return d.getDay() === when.getDay() && d.getHours() === when.getHours(); });
+  const weeks = new Set(slot.map((bk) => Math.floor((day.getTime() - bk.t) / (7 * DAY))));
+  if (minutes(slot) < 6 || weeks.size < 2) return null;
+  const mean = (list) => list.reduce((acc, bk) => acc + bk.s[col], 0) / minutes(list);
   const all = mean(past);
   const here = mean(slot);
   if (!(all > 0)) return null;
@@ -212,4 +238,4 @@ function planEvent(plan) {
   return { steps };
 }
 
-module.exports = { DEEP_SIGNALS, FINDINGS, KIND_SYMPTOM, deepEvent, deepRelations, lookDeep, ledger, topCulprit, habitGrid, routineFromHabit, quickEvent, planEvent };
+module.exports = { DEEP_SIGNALS, FINDINGS, KIND_SYMPTOM, BUCKET_MS, deepEvent, deepRelations, lookDeep, ledger, topCulprit, bucketsOf, withoutRows, habitGrid, routineFromHabit, quickEvent, planEvent };

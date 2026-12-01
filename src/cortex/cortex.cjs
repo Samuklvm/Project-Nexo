@@ -384,7 +384,7 @@ function createCortex(deps = {}) {
     if (cur && past.length < 2) {
       // Pouco histórico de lentidões: a rotina da semana (minutos guardados) diz se este horário costuma ser pesado.
       const t = now();
-      const habit = Skills.routineFromHabit(symptom, cur.to, memory.minutes({ from: t - 28 * DAY, to: t, limit: 28 * 1440 }));
+      const habit = Skills.routineFromHabit(symptom, cur.to, memory.minuteBuckets({ from: t - 28 * DAY, to: t }));
       if (habit) return habit;
     }
     if (!cur || past.length < 2) throw new Error('pouco histórico de lentidões para dizer se é rotina');
@@ -808,6 +808,19 @@ function createCortex(deps = {}) {
     }, { ok: false });
   }
 
+  /** Os minutos de dentro das lentidões (janelas juntadas; no máximo SLOW_ROWS_MAX), para tirar da grade da rotina. */
+  const SLOW_ROWS_MAX = 6000;
+  function slowMinutes(slow, from) {
+    const wins = slow.map((e) => e.data).filter((d) => d && finite(d.start) && finite(d.end) && d.end >= from).map((d) => [Math.max(d.start, from), d.end]).sort((a, b) => a[0] - b[0]);
+    const merged = [];
+    for (const w of wins) { const last = merged[merged.length - 1]; if (last && w[0] <= last[1]) last[1] = Math.max(last[1], w[1]); else merged.push(w.slice()); }
+    const out = [];
+    for (const [a, b] of merged) {
+      if (out.length >= SLOW_ROWS_MAX) break;
+      out.push(...memory.minutes({ from: a, to: b, limit: Math.min(1440, SLOW_ROWS_MAX - out.length) }));
+    }
+    return out;
+  }
   /** As vistas da parte de análise, da memória eterna (60 s de cache: a página pode redesenhar à vontade). */
   let viewsCache = null;
   function views() {
@@ -815,8 +828,9 @@ function createCortex(deps = {}) {
     const data = safe('vistas', () => {
       const t = now();
       const slow = memory.events({ kind: 'lentidao', from: t - 30 * DAY, to: t, limit: 2000, order: 'desc' });
-      const rows = memory.minutes({ from: t - 28 * DAY, to: t, limit: 28 * 1440 });
-      const habit = { cpu: Skills.habitGrid(rows, 'cpu', slow), mem: Skills.habitGrid(rows, 'mem', slow) };
+      // A grade vem agregada do SQL (blocos de 15 min); só os minutos de dentro das lentidões são lidos, para sair da média.
+      const buckets = Skills.withoutRows(memory.minuteBuckets({ from: t - 28 * DAY, to: t }), slowMinutes(slow, t - 28 * DAY));
+      const habit = { cpu: Skills.habitGrid(buckets, 'cpu'), mem: Skills.habitGrid(buckets, 'mem') };
       const ledger = Skills.ledger(slow, isGame);
       const episodes = slow.filter((e) => e.at >= t - 14 * DAY && e.data).slice(0, 8).map((e) => ({ kind: typeof e.data.kind === 'string' ? e.data.kind : null, start: finite(e.data.start) ? e.data.start : e.at, end: finite(e.data.end) ? e.data.end : e.at,
         peak: finite(e.data.peak) ? e.data.peak : null, minutes: finite(e.data.minutes) ? e.data.minutes : null, culprit: typeof e.data.culprit === 'string' ? e.data.culprit.slice(0, 80) : null, game: isGame(e.data.culprit) }));
