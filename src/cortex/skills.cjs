@@ -228,10 +228,24 @@ function quickEvent(input) {
 
 /* ---------- Propostas (plano do otimizador) ---------- */
 
+/**
+ * O texto do plano sem nome de jogo, de executável nem de placa de rede (o plano fica para sempre na memória): o jogo
+ * vira "o seu jogo", o executável "executável do jogo" e o " Placa: <nome>." do fim das dicas de rede sai.
+ */
+function scrub(value, game) {
+  if (typeof value !== 'string') return value;
+  let out = value;
+  const swap = (name, by) => { if (typeof name === 'string' && name.trim().length >= 2) out = out.split(name).join(by); };
+  swap(game && game.exeName, 'executável do jogo');
+  swap(game && game.name, 'o seu jogo');
+  out = out.replace(/\s*Placa: [^\n]*$/, '');
+  return out.charAt(0).toUpperCase() + out.slice(1);
+}
 /** O plano do otimizador reduzido ao que a memória guarda: ids, títulos, categoria, método, risco e ajustes do lab. */
 function planEvent(plan) {
+  const game = plan && plan.game && typeof plan.game === 'object' ? plan.game : null;
   const steps = (plan && Array.isArray(plan.steps) ? plan.steps : []).slice(0, 120).filter((s) => s && typeof s.id === 'string').map((s) => ({
-    id: s.id.slice(0, 80), title: text(s.title, 140), why: text(s.why, 300), category: text(s.category, 20), method: text(s.method, 12), risk: text(s.risk, 10) || 'baixo',
+    id: s.id.slice(0, 80), title: text(scrub(s.title, game), 140), why: text(scrub(s.why, game), 300), category: text(s.category, 20), method: text(s.method, 12), risk: text(s.risk, 10) || 'baixo',
     evidence: text(s.evidence, 14), kind: text(s.kind, 20),
     knobs: s.change && Array.isArray(s.change.knobs) ? s.change.knobs.filter((k) => typeof k === 'string').slice(0, 40) : (Array.isArray(s.knobs) ? s.knobs.filter((k) => typeof k === 'string').slice(0, 40) : [])
   }));

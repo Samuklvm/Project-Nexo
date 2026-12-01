@@ -599,3 +599,17 @@ test('m-5: rotina e vistas leem a memória agregada em blocos de 15 min (SQL), n
   } finally { t.memory.minutes = original; }
   assert.ok(Math.max(...limits) <= 2000, `leu até ${Math.max(...limits)} minutos de uma vez`);
 });
+
+test('m-11: o plano guardado para sempre não leva o nome do jogo, do executável nem da placa de rede', () => {
+  const ev = Skills.planEvent({ game: { name: 'Aurora Drift', exeName: 'AuroraDrift.exe' }, steps: [
+    { id: 'jogo-prioridade', category: 'jogo', method: 'aplicar', title: 'Aurora Drift: prioridade alta no processador', why: 'O AuroraDrift.exe passa a abrir com prioridade alta.' },
+    { id: 'jogo-qos', category: 'rede', method: 'aplicar', title: 'Aurora Drift: pacotes do jogo com prioridade', why: 'Marca o tráfego do AuroraDrift.exe como tempo real.' },
+    { id: 'rede-1234-eee', category: 'rede', method: 'aplicar', title: 'Wi-Fi: Economia de energia', why: 'Cochilos sobem o ping. Placa: Intel(R) Wi-Fi 6 AX201 160MHz.' }
+  ] });
+  const text = JSON.stringify(ev);
+  for (const name of ['Aurora', 'AuroraDrift', 'Intel(R)', 'AX201']) assert.ok(!text.includes(name), name);
+  assert.equal(ev.steps[0].title, 'O seu jogo: prioridade alta no processador');
+  assert.equal(ev.steps[0].why, 'O executável do jogo passa a abrir com prioridade alta.');
+  assert.equal(ev.steps[1].why, 'Marca o tráfego do executável do jogo como tempo real.');
+  assert.equal(ev.steps[2].why, 'Cochilos sobem o ping.');
+});
