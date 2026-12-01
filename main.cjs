@@ -1172,14 +1172,13 @@ function connectTime(host, port) {
   });
 }
 
+/* Teste que sempre termina: worker que sai sem resultado ou não responde vira falha (electron/bench-worker.cjs). */
+const { workerResult, runWorkers } = require('./electron/bench-worker.cjs');
+const BENCH_WATCHDOG_MARGIN_MS = 60000; // folga além da duração pedida antes de dar o worker como travado
 function runWorker(source, workerData, state) {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(source, { workerData });
-    state.workers.push(worker);
-    worker.once('message', resolve);
-    worker.once('error', reject);
-    worker.once('exit', () => { if (state.cancelled) reject(new Error('Teste cancelado.')); });
-  });
+  const worker = new Worker(source, { workerData });
+  state.workers.push(worker);
+  return workerResult(worker, { state, watchdogMs: (Number(workerData?.ms) || 0) + BENCH_WATCHDOG_MARGIN_MS });
 }
 
 /** Testes extras do laboratório. A pontuação segue a regra dos outros: maior é melhor. */
@@ -1256,15 +1255,13 @@ async function runCpuBench(mode, ms, owner = null) {
   const state = { workers: [], cancelled: false, owner };
   activeBench = state;
   try {
-    const results = await Promise.all(Array.from({ length: threads }, () => new Promise((resolve, reject) => {
-      const worker = new Worker(mode === 'burst' ? BURST_WORKER : BENCH_WORKER, { workerData: { ms } });
-      state.workers.push(worker);
-      worker.once('message', resolve);
-      worker.once('error', reject);
-      worker.once('exit', () => { if (state.cancelled) reject(new Error('Teste cancelado.')); });
-    })));
+    const results = await runWorkers(state, threads, () => new Worker(mode === 'burst' ? BURST_WORKER : BENCH_WORKER, { workerData: { ms } }), { watchdogMs: ms + BENCH_WATCHDOG_MARGIN_MS });
     const mopsPerSec = results.reduce((sum, item) => sum + item.iterations / item.seconds, 0) / 1e6;
     return { mode, threads, ms, mopsPerSec };
+  } catch (error) {
+    // Worker que morreu sem resultado ou travou: o teste falha (e não fica preso); fica no registro de erros.
+    if (error?.benchFailed) errorLog.record({ source: 'principal', level: 'aviso', message: error.message, context: { etapa: 'teste-de-desempenho', modo: mode, dono: owner || 'pessoa' } });
+    throw error;
   } finally {
     activeBench = null;
     for (const worker of state.workers) worker.terminate();
