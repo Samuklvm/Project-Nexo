@@ -2568,8 +2568,10 @@ async function startCortex() {
     onBattery: () => Boolean(powerMonitor?.isOnBatteryPower?.()), busy: cortexBusy,
     platform: process.platform, isGame: cortexIsGame, sample: () => labSystem.sample(), restorePoint: () => labSystem.createRestorePoint(),
     // A análise profunda como instrumento do Cortex (ritmo profundo, no máximo 1 por dia sozinho; a pessoa voltando corta).
-    deepRun: async () => { const result = await deepAnalysis.run(); crumb('analise', result?.cancelled ? 'profunda-cortex-cancelada' : 'profunda-cortex', result?.findings ? String(result.findings.length) : ''); return result; },
+    deepRun: async () => { const result = await deepAnalysis.run({ origem: 'cortex' }); crumb('analise', result?.cancelled ? 'profunda-cortex-cancelada' : 'profunda-cortex', result?.findings ? String(result.findings.length) : ''); return result; },
     deepCancel: () => deepAnalysis.cancel(),
+    // A carga da placa de vídeo da verificação é desenhada na janela (oculta na bandeja também serve): sem ela, não roda.
+    deepReady: () => Boolean(mainWindow && !mainWindow.isDestroyed()),
     emit: (channel, payload) => sendToWindow(channel, payload), log: (entry) => errorLog.record(entry)
   });
   await cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });

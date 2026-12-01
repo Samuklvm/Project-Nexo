@@ -55,6 +55,9 @@
  * de vídeo, disco) não é problema em si e nunca abre curiosidade. A relação nova fica no mapa de todo jeito.
  * Toda exceção vai para log com source 'cortex' e o Cortex segue; memória que não abre → Cortex desligado (no-op).
  *
+ * Pedidos de instrumento (fora das investigações): no máximo um aberto por tipo ('analise', 'proposta'); pedido sem
+ * resposta vence em TOOL_ASK_TTL (3 dias) e pode ser feito de novo. A autorização só é gasta por um teste que terminou.
+ *
  * Habilidades da Análise e otimização (regras puras em skills.cjs):
  *   deepRun  () => Promise<relatório> (opcional): a análise profunda como instrumento. No profundo, num tique sem outro
  *            passo nem referência a fazer, sem análise nas últimas 24 h, no máximo 1 por dia sozinho (meta
@@ -62,7 +65,15 @@
  *            com o processador abaixo de HOT_C. 'observar' não roda (são ~10 min de carga, não uma medição curta);
  *            'pedir' pede antes (pedido sem investigação, origem 'instrumento'); 'sozinho' roda. A pessoa voltar (ritmo
  *            leve), ou o lab/benchmark/análise dela, corta pelo deepCancel.
- *   deepCancel () => void (opcional).
+ *            Enquanto roda (cerca de 10 min), a cada WATCH_MS (5 s, deps.watchMs nos testes) olha bateria, processador a
+ *            HOT_C ou mais e outro programa ocupando o PC (busy({ ignoreDeep: true }): a própria análise não conta); o
+ *            primeiro que aparecer corta pelo deepCancel e segura testes por HOLD_MS. Todo corte (inclusive a pessoa
+ *            voltando) vira uma pausa narrada: pensamento { step: { type: 'pausa', instrumento: 'analise', motivo } },
+ *            registro com source 'cortex' e aviso para a tela; a verificação fica para amanhã (o dia já foi marcado).
+ *            As travas são olhadas de novo logo antes de marcar o dia; se a análise da pessoa começou nesse meio tempo
+ *            ("já está rodando"), o dia volta a ficar livre. Sem a janela do app (deepReady() falso: a carga da placa de
+ *            vídeo é desenhada nela), não roda.
+ *   deepCancel () => void (opcional).   deepReady () => boolean (opcional, padrão: pode).
  *   observeDeep(relatório, origem): os achados (da pessoa ou do Cortex) viram o evento 'analise-profunda' e relações
  *            do mapa (aresta nova do achado + 'visto'); lembrar 'driver_antigo'/'inicio_pesado' consulta essas análises.
  *   observeQuick(dados, retrato?): cada análise rápida vira o evento 'analise-rapida' (observações e programas mais
@@ -79,7 +90,12 @@
  *            (energia, que valem na hora e voltam ao original) ele testa no profundo para PROVAR antes de recomendar:
  *            'sozinho' testa, 'pedir' pede antes, 'observar' não; um por tique, cada ajuste no máximo 1 vez em 30 dias,
  *            dentro do orçamento (conta 1). O resultado é o registro 'proposta' (e o evento 'lab', que a tela põe no
- *            Diário de alterações). Aplicar de vez continua sendo da pessoa (botão do plano, com Diário e volta).
+ *            Diário de alterações), com restoreFailed quando a volta ao original falhou (o cartão avisa e nunca
+ *            recomenda aplicar). Teste cortado (a pessoa voltou) não gasta o orçamento nem a autorização, como nas
+ *            investigações, mas conta no limite de CUTS_PER_DAY cortes de propostas por dia (meta
+ *            'cortex.proposta.cortes' = { dia, n }): no 3º, as propostas param até o dia seguinte (a mesma regra de
+ *            interrupções seguidas do holdFor). "Provada" só quando algum ajuste ganhou e nenhum testado piorou.
+ *            Aplicar de vez continua sendo da pessoa (botão do plano, com Diário e volta).
  *   Lentidão de processador com culprit que não é jogo vira 'visto' em programa_pesado>cpu (com o nome); lembrar
  *   programa_pesado devolve o culpado mais frequente; a rotina, com pouco histórico de lentidões, olha a grade da
  *   semana (Skills.routineFromHabit).
@@ -119,6 +135,7 @@ const QUEUE_MAX = 50;
 const LOG_QUIET_MS = 10 * MIN; // o mesmo erro da mesma etapa não enche o registro (o profundo checa a cada 5 s)
 const PERMISSIONS = ['observar', 'pedir', 'sozinho'];
 const MAX_ACTIVE = 3; // testes ativos por dia (o mesmo teto do planejador)
+const WATCH_MS = 5000; // a verificação do Cortex olha bateria, calor e PC ocupado nesse intervalo (como as rodadas do benchmark)
 const RISKS = ['baixo', 'moderado', 'alto'];
 const DEFAULT_CONFIG = { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', iaLocal: false };
 const riskRank = (r) => RISKS.indexOf(r);
@@ -624,6 +641,8 @@ function createCortex(deps = {}) {
    * mesmo pedido por 7 dias. Aprovado e já usado: meta 'cortex.instrumento.usado' = o maior id de pedido consumido.
    */
   const TOOL_DENY_MS = 7 * DAY;
+  const TOOL_ASK_TTL = 3 * DAY; // pedido sem resposta vence (e pode ser feito de novo)
+  const openAsk = (a) => !a.answer && now() - a.at < TOOL_ASK_TTL;
   function toolAsks() {
     const rows = memory.list('pedido', { limit: 2000 }).filter((r) => r.inv == null && r.data && r.data.origem === 'instrumento');
     const answers = new Map(rows.filter((r) => r.ref != null).map((r) => [r.ref, r]));
@@ -636,13 +655,13 @@ function createCortex(deps = {}) {
     const mine = toolAsks().filter((a) => toolKey(a.action) === toolKey(action));
     const last = mine[mine.length - 1];
     if (!last) return null;
-    if (!last.answer) return 'esperando';
+    if (!last.answer) return openAsk(last) ? 'esperando' : null;
     if (last.answer.data.status === 'aprovado') return last.id > usedTool() ? 'sim' : null;
     return now() - last.answer.at < TOOL_DENY_MS ? 'nao' : null;
   }
-  /** Pede (uma vez por dia por tipo, um aberto por vez). */
+  /** Pede (uma vez por dia por tipo, um aberto por tipo: a verificação não bloqueia as propostas). */
   function askTool(action, text) {
-    if (toolAsks().some((a) => !a.answer)) return false;
+    if (toolAsks().some((a) => openAsk(a) && a.action && a.action.type === action.type)) return false;
     const key = `cortex.instrumento.pedido.${String(action.type)}`;
     if (memory.getMeta(key) === today()) return false;
     const id = memory.record('pedido', { data: { origem: 'instrumento', action, status: 'pendente', text } });
@@ -659,7 +678,7 @@ function createCortex(deps = {}) {
   /** O pedido aberto, para a página ({ id, at, action, text }) ou null. */
   function toolAsk() {
     return safe('pedido', () => {
-      const open = toolAsks().filter((a) => !a.answer).pop();
+      const open = toolAsks().filter(openAsk)[0]; // um de cada vez na página: o mais antigo
       if (!open) return null;
       const row = memory.list('pedido', { limit: 2000 }).find((r) => r.id === open.id);
       return { id: open.id, at: open.at, action: open.action, text: row && row.data ? row.data.text || null : null };
@@ -668,7 +687,7 @@ function createCortex(deps = {}) {
   function answerTool(id, yes) {
     return safe('pedido', () => {
       const ask = toolAsks().find((a) => a.id === Number(id));
-      if (!ask || ask.answer) return { ok: false, reason: 'Esse pedido já não está mais aberto.' };
+      if (!ask || !openAsk(ask)) return { ok: false, reason: 'Esse pedido já não está mais aberto.' };
       const done = memory.record('pedido', { ref: ask.id, data: { origem: 'instrumento', action: ask.action, status: yes ? 'aprovado' : 'negado' } });
       if (!(done > 0)) return { ok: false, reason: 'Não consegui gravar a resposta agora.' };
       emit({ instrumento: { id: ask.id, status: yes ? 'aprovado' : 'negado' } });
@@ -693,31 +712,78 @@ function createCortex(deps = {}) {
       return true;
     }, false);
   }
-  /** A análise profunda como instrumento: no profundo, no máximo 1 por dia sozinho, com todas as travas. */
+  /** O que corta a verificação no meio: bateria, processador quente ou outro programa (a própria análise não conta). */
+  async function deepGuard() {
+    if (onBattery()) return 'bateria';
+    if (typeof deps.sample === 'function') {
+      const sm = await Promise.resolve().then(deps.sample).catch(() => null);
+      if (sm && sm.onBattery) return 'bateria';
+      if (sm && finite(sm.tempC) && sm.tempC >= HOT_C) return 'quente';
+    }
+    if (await Promise.resolve().then(() => busy({ ignoreDeep: true })).catch(() => false)) return 'ocupado';
+    return null;
+  }
+  /** Vigia a verificação do Cortex a cada WATCH_MS; devolve a função que para de vigiar. */
+  function watchDeep(run) {
+    const ms = finite(deps.watchMs) && deps.watchMs > 0 ? deps.watchMs : WATCH_MS;
+    let timer = null; let stopped = false;
+    // Sem unref: o relógio só existe enquanto a verificação roda e é sempre desligado no fim (stopWatch).
+    const arm = () => { timer = setTimeout(check, ms); };
+    async function check() {
+      timer = null;
+      if (stopped || active !== run || run.interrupted) return;
+      const motivo = await deepGuard().catch(() => null);
+      if (stopped || active !== run || run.interrupted) return;
+      if (motivo) { run.cut = motivo; interruptActive(); return; }
+      arm();
+    }
+    arm();
+    return () => { stopped = true; if (timer) clearTimeout(timer); };
+  }
+  const DEEP_PAUSE = { bateria: 'o PC foi para a bateria', quente: `o processador passou de ${HOT_C} °C`, ocupado: 'outro programa começou a usar o PC', voltou: 'você voltou ao PC' };
+  /** A verificação foi cortada: pausa narrada (pensamento), registro e aviso para a tela. */
+  function deepPaused(motivo) {
+    const text = `Pausei a verificação completa: ${DEEP_PAUSE[motivo] || DEEP_PAUSE.voltou}. Nada foi guardado dela; tento de novo amanhã.`;
+    if (!(memory.record('pensamento', { data: { step: { type: 'pausa', instrumento: 'analise', motivo }, text } }) > 0)) log('analise', 'a pausa da verificação não gravou');
+    log('analise', text, 'aviso');
+    emit({ pausa: { instrumento: 'analise', motivo, text } });
+  }
+  /** A análise profunda como instrumento: no profundo, no máximo 1 por dia sozinho, com todas as travas (antes e durante). */
   async function deepInstrument() {
     if (typeof deps.deepRun !== 'function' || active || !deep() || held() || await busy()) return;
+    if (typeof deps.deepReady === 'function' && !safe('analise', deps.deepReady, false)) return; // sem a janela, a carga da placa de vídeo não acontece
     const c = config();
     if (c.permission === 'observar' || activeToday() >= MAX_ACTIVE) return;
     const day = today();
-    if (memory.getMeta('cortex.analise.dia') === day) return;
+    const prevDay = memory.getMeta('cortex.analise.dia');
+    if (prevDay === day) return;
     if (memory.events({ kind: 'analise-profunda', from: now() - DAY, limit: 1 }).length) return; // já há uma recente
     if (c.permission === 'pedir') {
       const st = toolState(DEEP_TOOL);
       if (st !== 'sim') { if (st === null) askTool(DEEP_TOOL, DEEP_ASK); return; }
     }
     try { await guardMeasure(); } catch (e) { log('analise', `análise profunda adiada: ${e.message}`, 'aviso'); holdFor(e.motivo); return; }
+    if (active || !deep() || await busy()) return; // a sonda do sensor é assíncrona: algo pode ter começado nesse meio tempo
     if (!memory.setMeta('cortex.analise.dia', day)) { log('analise', 'não gravou o dia da análise'); return; } // antes de rodar: o que falhar só amanhã
-    active = { type: 'analise', interrupted: false };
+    const run = { type: 'analise', interrupted: false, cut: null };
+    active = run;
     testRan = true;
+    const stopWatch = watchDeep(run);
     try {
       const report = await deps.deepRun();
-      if (active.interrupted || !report || report.cancelled) { log('analise', 'a análise profunda do Cortex foi interrompida (você voltou ou começou outra coisa); fica para amanhã', 'aviso'); return; }
+      if (run.interrupted || !report || report.cancelled) {
+        const motivo = run.cut || 'voltou';
+        if (run.cut) holdFor(run.cut);
+        deepPaused(motivo);
+        return;
+      }
       if (c.permission === 'pedir') consumeTool(DEEP_TOOL);
       spendActive();
       observeDeep(report, 'cortex');
     } catch (e) {
+      if (/já está rodando/i.test(String((e && e.message) || e))) { memory.setMeta('cortex.analise.dia', prevDay); holdFor('ocupado'); } // a da pessoa começou antes: o dia não se perde
       log('analise', e, 'aviso');
-    } finally { active = null; }
+    } finally { stopWatch(); active = null; }
   }
   /** Análise rápida: evento + retrato da máquina; curiosidade só com problema real nos minutos recentes (fora de jogo). */
   const QUICK_WINDOW_MS = 30 * MIN;
@@ -822,11 +888,21 @@ function createCortex(deps = {}) {
     for (const step of plan.data.steps || []) for (const knob of lowKnobs(step)) if (!tested.has(knob)) return { step, knob };
     return null;
   }
+  /** Cortes de testes de proposta hoje (meta 'cortex.proposta.cortes' = { dia, n }: sobrevive a reabrir o app). */
+  function proposalCuts() {
+    try { const v = JSON.parse(memory.getMeta('cortex.proposta.cortes') || 'null'); return v && v.dia === today() && finite(v.n) ? v.n : 0; } catch (_) { return 0; }
+  }
+  function noteProposalCut() {
+    const n = proposalCuts() + 1;
+    if (!memory.setMeta('cortex.proposta.cortes', JSON.stringify({ dia: today(), n }))) log('proposta', 'não gravou o corte da proposta');
+    if (n >= CUTS_PER_DAY) log('proposta', `os testes das propostas foram cortados ${n} vezes hoje; ficam para amanhã`, 'aviso');
+  }
   /** Testar um item do plano no lab (profundo, risco baixo, a permissão da pessoa). */
   async function proposalInstrument() {
     if (active || !deep() || held() || await busy()) return;
     const c = config();
     if (c.permission === 'observar' || activeToday() >= MAX_ACTIVE) return;
+    if (proposalCuts() >= CUTS_PER_DAY) return; // cortado 3 vezes hoje: só amanhã
     const next = nextProposalKnob();
     if (!next) return;
     const action = { type: 'proposta', target: `ajuste:${next.knob}` };
@@ -836,27 +912,35 @@ function createCortex(deps = {}) {
       if (st !== 'sim') { if (st === null) askTool({ ...action, step: next.step.id }, `Quero testar “${name}”, um item do seu plano de otimização, com o PC parado: mede antes e depois e volta ao original no fim. Assim eu só recomendo aplicar o que ganhar de verdade neste PC.`); return; }
     }
     if (onBattery()) { holdFor('bateria'); return; }
-    active = { type: 'proposta', interrupted: false };
+    const run = { type: 'proposta', interrupted: false };
+    active = run;
     testRan = true;
     let result = null;
     try {
       result = await labArm(next.knob, 'baixo', false, null, { proposta: next.step.id });
     } catch (e) { log('proposta', e, 'aviso'); active = null; return; }
     try {
-      if (c.permission === 'pedir') consumeTool(action);
       const began = !!(result && result.baseline != null);
-      if (active.interrupted || (result && result.status === 'cancelled')) return; // a pessoa voltou: não vale; tenta outro dia
-      if (began) spendActive();
+      const restoreFailed = !!(result && result.restoreFailed);
       const arm = (result && Array.isArray(result.arms) ? result.arms : []).find((x) => x && x.knob === next.knob) || null;
       const benches = {};
       for (const [b, r] of Object.entries((arm && arm.results) || {}).slice(0, 12)) if (r) benches[b] = { verdict: r.verdict || null, deltaPct: finite(r.deltaPct) ? r.deltaPct : null, confidence: r.confidence || null };
-      const data = { stepId: next.step.id, knob: next.knob, status: result ? result.status : null, verdict: arm ? arm.verdict : null, compositeDelta: arm && finite(arm.compositeDelta) ? arm.compositeDelta : null, benches, guard: result && result.guard ? String(result.guard) : null };
-      if (result && result.status === 'aborted' && !began) { // guarda antes de medir (quente, bateria, ocupado): passa sozinha
-        if (LAB_PASSING_GUARDS.has(result.guard)) holdFor(result.guard);
+      const data = { stepId: next.step.id, knob: next.knob, status: result ? result.status : null, verdict: arm ? arm.verdict : null, compositeDelta: arm && finite(arm.compositeDelta) ? arm.compositeDelta : null, benches,
+        guard: result && result.guard ? String(result.guard) : null, restoreFailed };
+      const save = () => { if (!(memory.record('proposta', { data }) > 0)) log('proposta', 'o resultado da proposta não gravou'); emit({ propostas: true }); };
+      if (run.interrupted || (result && result.status === 'cancelled')) { // a pessoa voltou: não vale, não gasta; conta no limite de cortes
+        noteProposalCut();
+        if (restoreFailed) save(); // a volta que falhou nunca se perde (e o ajuste não é testado de novo por 30 dias)
         return;
       }
-      if (!(memory.record('proposta', { data }) > 0)) log('proposta', 'o resultado da proposta não gravou');
-      emit({ propostas: true });
+      if (result && result.status === 'aborted' && !began) { // guarda antes de medir (quente, bateria, ocupado): passa sozinha
+        if (LAB_PASSING_GUARDS.has(result.guard)) holdFor(result.guard);
+        if (restoreFailed) save();
+        return;
+      }
+      if (c.permission === 'pedir') consumeTool(action); // só um teste que terminou gasta a autorização
+      if (began) spendActive();
+      save();
     } finally { active = null; }
   }
 
@@ -884,24 +968,36 @@ function createCortex(deps = {}) {
         if (named) evidence.push(`${named.name} esteve em ${named.events} ${named.events === 1 ? 'lentidão guardada' : 'lentidões guardadas'} nos últimos 30 dias.`);
         const knobs = lowKnobs(step);
         const mine = tests.filter((r) => r.data && r.data.stepId === step.id);
+        const knobName = (k) => (Lab.knob(k) || {}).label || k;
         let status = 'proposta';
         for (const r of mine.slice(-6)) {
-          const name = (Lab.knob(r.data.knob) || {}).label || r.data.knob;
+          const name = knobName(r.data.knob);
           const delta = finite(r.data.compositeDelta) && r.data.compositeDelta !== 0 ? ` (${pct(r.data.compositeDelta)})` : '';
-          evidence.push(r.data.verdict ? `Testei “${name}” com o PC parado: ${VERDICT_TEXT[r.data.verdict] || r.data.verdict}${delta}. Voltou ao original no fim.` : `Testei “${name}”, mas a medição parou antes do fim.`);
+          if (r.data.restoreFailed) evidence.push(`Testei “${name}”, mas não consegui voltar ao original. O Nexo tenta de novo na próxima abertura; o aviso está no Diário de alterações.`);
+          else evidence.push(r.data.verdict ? `Testei “${name}” com o PC parado: ${VERDICT_TEXT[r.data.verdict] || r.data.verdict}${delta}. Voltou ao original no fim.` : `Testei “${name}”, mas a medição parou antes do fim.`);
         }
-        if (mine.some((r) => r.data && r.data.verdict === 'melhorou')) status = 'provada';
-        else if (mine.length && knobs.every((k) => mine.some((r) => r.data && r.data.knob === k && r.data.verdict))) status = 'sem-ganho';
+        // O último teste de cada ajuste decide. Volta que falhou vence tudo; "provada" só sem nenhum ajuste testado piorando.
+        const latest = new Map();
+        for (const r of mine) latest.set(r.data.knob, r.data);
+        const lastOf = [...latest.values()];
+        const proved = lastOf.filter((d) => d.verdict === 'melhorou' && !d.restoreFailed).map((d) => knobName(d.knob));
+        const worse = lastOf.some((d) => d.verdict === 'piorou');
+        const restoreFailed = lastOf.some((d) => d.restoreFailed);
+        if (restoreFailed) status = 'volta-falhou';
+        else if (proved.length && !worse) status = 'provada';
+        else if (proved.length) status = 'misto';
+        else if (mine.length && knobs.every((k) => latest.has(k) && latest.get(k).verdict)) status = 'sem-ganho';
+        const untested = (Array.isArray(step.knobs) ? step.knobs : []).filter((k) => !latest.has(k)).length;
         const done = applied.flatMap((e) => (e.data && e.data.records) || []).filter((r) => r.stepId === step.id);
         if (done.length) {
           status = done.every((r) => r.undone) ? 'desfeita' : 'aplicada';
           evidence.push(status === 'aplicada' ? 'Você aplicou pelo plano (fica no Diário de alterações, com volta).' : 'Foi aplicada e depois desfeita.');
           if (step.method === 'reiniciar' && afterBoot && afterBoot.data) evidence.push(afterBoot.data.status === 'completed' ? 'Conferi depois do reinício contra a medição de antes.' : 'A conferência depois do reinício ainda não foi completa.');
         }
-        const testable = knobs.length > 0 && status !== 'aplicada';
+        const testable = knobs.length > 0 && status !== 'aplicada' && status !== 'volta-falhou';
         const pendingKnobs = knobs.filter((k) => !mine.some((r) => r.data && r.data.knob === k && r.at >= t - PROPOSAL_AGAIN_MS));
         return { id: step.id, title: step.title, category: step.category, method: step.method, risk: step.risk, status, evidence: evidence.slice(0, 8),
-          testable, willTest: testable && pendingKnobs.length > 0 && c.permission !== 'observar' };
+          proved, untested, restoreFailed, testable, willTest: testable && pendingKnobs.length > 0 && c.permission !== 'observar' };
       });
       return { at: plan.at, items, permission: c.permission };
     }, { at: null, items: [] });

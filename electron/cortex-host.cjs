@@ -19,7 +19,8 @@ const PROBE_FRESH_MS = 60000;
  */
 function createBusy({ labRunning, optRunning, benchActive, deepRunning, rebootActive, probeRunning = () => false, fpsRunning = () => false }) {
   const flag = (fn) => { try { return Boolean(fn()); } catch { return false; } };
-  return async () => Boolean(labRunning() || optRunning() || benchActive() || deepRunning() || flag(probeRunning) || flag(fpsRunning)
+  // { ignoreDeep: true }: a análise profunda que o próprio Cortex começou não conta (a vigia dela pergunta assim).
+  return async (opts = {}) => Boolean(labRunning() || optRunning() || benchActive() || (!(opts && opts.ignoreDeep) && deepRunning()) || flag(probeRunning) || flag(fpsRunning)
     || await Promise.resolve().then(rebootActive).catch(() => false));
 }
 

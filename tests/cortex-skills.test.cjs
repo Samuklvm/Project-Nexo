@@ -34,7 +34,7 @@ const REPORT = (at, ids = ['driver-chipset-antigo', 'inicializacao', 'mem-canais
   at, profile: {}, findings: ids.map((id) => ({ id, area: 'windows', severity: id.endsWith('-ok') ? 'ok' : 'media', confidence: 'alta', title: 'título livre que não vai para a memória', detail: 'C:\\Users\\pessoa' }))
 });
 
-function setup({ clock = { t: T0 }, permission = 'sozinho', deepRun, labReturn, isGame } = {}) {
+function setup({ clock = { t: T0 }, permission = 'sozinho', deepRun, labReturn, isGame, extra = {} } = {}) {
   const dir = tmp();
   const result = createMemory({ dir, now: () => clock.t });
   opened.push({ mem: result.memory, dir });
@@ -49,8 +49,9 @@ function setup({ clock = { t: T0 }, permission = 'sozinho', deepRun, labReturn, 
     labRun: async (opts) => { env.lab.push(opts); return labReturn ? labReturn(opts) : { status: 'completed', arms: [], combos: [] }; },
     labCancel: () => {},
     deepRun: async () => { env.deepRuns += 1; return deepRun ? deepRun(env) : REPORT(clock.t); },
-    deepCancel: () => { env.deepCancels += 1; },
-    emit: (channel, payload) => env.emits.push({ channel, payload }), log: (entry) => env.logs.push(entry)
+    deepCancel: () => { env.deepCancels += 1; if (env.onDeepCancel) env.onDeepCancel(); },
+    emit: (channel, payload) => env.emits.push({ channel, payload }), log: (entry) => env.logs.push(entry),
+    ...(typeof extra === 'function' ? extra(env) : extra)
   });
   if (permission) assert.equal(cortex.setSettings({ permission, maxRisk: 'baixo' }).ok, true);
   // Referências já feitas: o tique ocioso não fica ocupado com elas.
@@ -212,7 +213,7 @@ test('instrumento: a pessoa volta no meio → deepCancel, nada gravado, não gas
   assert.equal(t.memory.events({ kind: 'analise-profunda' }).length, 0);
   assert.equal(t.cortex.stats().ativosHoje, 0);
   assert.equal(t.cortex.rhythm().testando, null);
-  assert.ok(t.env.logs.some((l) => l.source === 'cortex' && /interrompida/.test(l.message)));
+  assert.ok(t.env.logs.some((l) => l.source === 'cortex' && /Pausei a verificação completa: você voltou ao PC/.test(l.message)));
   // O lab/benchmark/análise da pessoa também corta (cancelActive).
   let u = null;
   u = setup({ deepRun: async () => { assert.equal(u.cortex.rhythm().testando, 'analise'); assert.equal(u.cortex.cancelActive(), true); return { cancelled: true }; } });
@@ -421,4 +422,158 @@ test('propostas com "pedir": pede antes; "observar" nunca chama o lab; a pessoa 
   assert.equal(cut.env.lab.length, 1);
   assert.equal(cut.cortex.stats().ativosHoje, 0);
   assert.equal(cut.memory.list('proposta', { limit: 10 }).length, 0, 'interrompido não vira prova');
+});
+
+/* ---------- rodada de correção (revisão da fusão) ---------- */
+
+/** Verificação do Cortex que só termina quando é cortada (espera a condição, sem tempo fixo). */
+const untilCut = (before) => (env) => new Promise((resolve) => { env.onDeepCancel = () => resolve({ cancelled: true }); before(env); });
+const pauses = (memory) => memory.list('pensamento', { limit: 100 }).filter((r) => r.inv == null && r.data.step && r.data.step.type === 'pausa');
+
+test('I-1: a verificação do Cortex para se o PC for para a bateria no meio: pausa narrada, registro e espera', { timeout: 20000 }, async () => {
+  const t = setup({ deepRun: untilCut((env) => { env.battery = true; }), extra: { watchMs: 5 } });
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.equal(t.env.deepCancels, 1);
+  assert.equal(t.memory.events({ kind: 'analise-profunda' }).length, 0);
+  assert.equal(t.cortex.stats().ativosHoje, 0);
+  const p = pauses(t.memory);
+  assert.equal(p.length, 1);
+  assert.equal(p[0].data.step.motivo, 'bateria');
+  assert.match(p[0].data.text, /^Pausei a verificação completa: o PC foi para a bateria/);
+  assert.ok(t.env.emits.some((e) => e.payload && e.payload.pausa && e.payload.pausa.motivo === 'bateria'));
+  assert.ok(t.env.logs.some((l) => l.source === 'cortex' && /Pausei a verificação completa/.test(l.message)));
+});
+
+test('I-1: processador a 80 °C ou mais no meio da verificação também corta', { timeout: 20000 }, async () => {
+  const t = setup({ deepRun: untilCut((env) => { env.tempC = 91; }), extra: { watchMs: 5 } });
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.equal(t.env.deepCancels, 1);
+  assert.equal(pauses(t.memory)[0].data.step.motivo, 'quente');
+});
+
+test('I-1: outro programa ocupando o PC corta; a própria verificação (análise rodando) não conta como ocupado', { timeout: 20000 }, async () => {
+  let checks = 0;
+  const t = setup({
+    deepRun: untilCut((env) => { env.ownDeep = true; }),
+    extra: (env) => ({ watchMs: 5, busy: (opts) => Boolean((env.ownDeep && !(opts && opts.ignoreDeep)) || env.other),
+      sample: async () => { checks += 1; if (checks === 4) env.other = true; return { tempC: env.tempC, onBattery: env.battery }; } })
+  });
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.ok(checks >= 4, 'olhou algumas vezes antes de cortar');
+  assert.equal(t.env.deepCancels, 1);
+  assert.equal(pauses(t.memory)[0].data.step.motivo, 'ocupado');
+  const { createBusy } = require('../electron/cortex-host.cjs');
+  const busy = createBusy({ labRunning: () => false, optRunning: () => false, benchActive: () => false, deepRunning: () => true, rebootActive: async () => false });
+  assert.equal(await busy(), true);
+  assert.equal(await busy({ ignoreDeep: true }), false);
+});
+
+test('I-1: a pessoa voltando também fica registrada como pausa', { timeout: 20000 }, async () => {
+  let t = null;
+  t = setup({ deepRun: untilCut(() => { t.env.idle = 2; t.cortex.checkRhythm(); }), extra: { watchMs: 5 } });
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.equal(pauses(t.memory)[0].data.step.motivo, 'voltou');
+});
+
+test('I-2: teste de proposta cortado não roda sem limite: no máximo 3 cortes por dia; no dia seguinte volta', async () => {
+  let t = null;
+  t = setup({ labReturn: async () => { t.env.idle = 2; await t.cortex.checkRhythm(); return { status: 'cancelled', baseline: 100, arms: [] }; } });
+  t.cortex.observeDeep(REPORT(T0 - 60 * MIN), 'pessoa');
+  t.cortex.observePlan(PLAN);
+  for (let i = 0; i < 8; i++) { await goDeep(t); await t.cortex.tick(); }
+  assert.equal(t.env.lab.length, 3);
+  assert.equal(t.cortex.stats().ativosHoje, 0, 'cortado não gasta o orçamento (a regra das investigações)');
+  t.clock.t += DAY;
+  await goDeep(t); await t.cortex.tick(); // no dia novo, a verificação do dia vem primeiro
+  await t.cortex.tick();
+  assert.equal(t.env.lab.length, 4);
+});
+
+test('I-2/m-3: com "pedir", um teste cortado não gasta a autorização', async () => {
+  let t = null; let cut = true;
+  t = setup({ permission: 'pedir', labReturn: async (opts) => { if (cut) { cut = false; t.env.idle = 2; await t.cortex.checkRhythm(); return { status: 'cancelled', baseline: 100, arms: [] }; } return labWin(opts); } });
+  t.cortex.observeDeep(REPORT(T0 - 60 * MIN), 'pessoa');
+  t.cortex.observePlan(PLAN);
+  await goDeep(t); await t.cortex.tick();
+  t.cortex.answerTool(t.cortex.toolAsk().id, true);
+  await t.cortex.tick();
+  assert.equal(t.env.lab.length, 1, 'rodou e foi cortado');
+  await goDeep(t); await t.cortex.tick();
+  assert.equal(t.env.lab.length, 2, 'roda de novo sem pedir outra vez');
+  assert.equal(t.cortex.toolAsk(), null);
+});
+
+test('I-3: volta que falhou no teste de proposta fica no registro e no cartão; nunca "provada"', async () => {
+  const t = setup({ labReturn: (opts) => ({ ...labWin(opts), restoreFailed: true }) });
+  t.cortex.observeDeep(REPORT(T0 - 60 * MIN), 'pessoa');
+  t.cortex.observePlan(PLAN);
+  await goDeep(t); await t.cortex.tick();
+  const rec = t.memory.list('proposta', { limit: 10 })[0];
+  assert.equal(rec.data.restoreFailed, true);
+  const item = t.cortex.proposals().items.find((i) => i.id === 'energia-laboratorio');
+  assert.equal(item.status, 'volta-falhou');
+  assert.equal(item.restoreFailed, true);
+  assert.ok(item.evidence.some((e) => /não consegui voltar ao original/.test(e)));
+  assert.ok(!item.evidence.some((e) => /Voltou ao original/.test(e)));
+  // Lab que parou antes de medir mas não conseguiu voltar: também fica registrado.
+  const early = setup({ labReturn: () => ({ status: 'aborted', guard: 'quente', baseline: null, arms: [], restoreFailed: true }) });
+  early.cortex.observeDeep(REPORT(T0 - 60 * MIN), 'pessoa');
+  early.cortex.observePlan(PLAN);
+  await goDeep(early); await early.cortex.tick();
+  assert.equal(early.memory.list('proposta', { limit: 10 })[0].data.restoreFailed, true);
+});
+
+test('m-2: "provada" só se nenhum ajuste testado piorou, e diz quais ganharam e quantos não testei', async () => {
+  const verdicts = { perfepp: 'melhorou', minstate: 'piorou' };
+  const lab = (opts) => { const k = opts.onlyKnobs[0]; return { status: 'completed', baseline: 100, arms: [{ knob: k, verdict: verdicts[k], compositeDelta: verdicts[k] === 'melhorou' ? 4 : -3, results: { single: { verdict: verdicts[k], confidence: 'alta' } } }] }; };
+  const t = setup({ labReturn: lab });
+  t.cortex.observeDeep(REPORT(T0 - 60 * MIN), 'pessoa');
+  t.cortex.observePlan(PLAN);
+  await goDeep(t); await t.cortex.tick(); await t.cortex.tick();
+  assert.equal(t.cortex.proposals().items.find((i) => i.id === 'energia-laboratorio').status, 'misto');
+  verdicts.minstate = 'sem-diferenca';
+  const u = setup({ labReturn: lab });
+  u.cortex.observeDeep(REPORT(T0 - 60 * MIN), 'pessoa');
+  u.cortex.observePlan(PLAN);
+  await goDeep(u); await u.cortex.tick(); await u.cortex.tick();
+  const item = u.cortex.proposals().items.find((i) => i.id === 'energia-laboratorio');
+  assert.equal(item.status, 'provada');
+  assert.deepEqual(item.proved, ['Preferência de desempenho energético (EPP)']);
+  assert.equal(item.untested, 1, 'o boostmode (moderado) eu não testo');
+});
+
+test('m-3: um pedido aberto por tipo (a verificação não bloqueia as propostas) e pedido sem resposta vence em 3 dias', async () => {
+  const t = setup({ permission: 'pedir', labReturn: labWin });
+  t.cortex.observePlan(PLAN);
+  await goDeep(t); await t.cortex.tick();
+  const kinds = () => t.memory.list('pedido', { limit: 100 }).filter((r) => r.ref == null).map((r) => r.data.action.type);
+  assert.deepEqual(kinds(), ['analise', 'proposta']);
+  assert.equal(t.cortex.toolAsk().action.type, 'analise', 'a página mostra um de cada vez, o mais antigo');
+  t.clock.t += 3 * DAY + MIN;
+  assert.equal(t.cortex.toolAsk(), null, 'venceu');
+  assert.equal(t.cortex.answerTool(t.memory.list('pedido', { limit: 100 })[0].id, true).ok, false);
+  await goDeep(t); await t.cortex.tick();
+  assert.deepEqual(kinds(), ['analise', 'proposta', 'analise', 'proposta'], 'pode pedir de novo');
+});
+
+test('m-4: PC ocupado entre as travas e o começo, ou análise da pessoa já rodando: não perde o dia', async () => {
+  const race = setup({ extra: (env) => ({ sample: async () => { env.busy = true; return { tempC: 50, onBattery: false }; } }) });
+  await goDeep(race); await race.cortex.tick();
+  assert.equal(race.env.deepRuns, 0);
+  assert.equal(race.memory.getMeta('cortex.analise.dia'), null);
+  const clash = setup({ deepRun: async () => { throw new Error('A análise profunda já está rodando.'); } });
+  await goDeep(clash); await clash.cortex.tick();
+  assert.equal(clash.env.deepRuns, 1);
+  assert.notEqual(clash.memory.getMeta('cortex.analise.dia'), '2026-11-24', 'o dia não fica marcado');
+});
+
+test('m-10: sem a janela do app (a carga da placa de vídeo é desenhada nela), o Cortex não roda a verificação', async () => {
+  const t = setup({ extra: { deepReady: () => false } });
+  await goDeep(t); await t.cortex.tick();
+  assert.equal(t.env.deepRuns, 0);
+  assert.equal(t.memory.getMeta('cortex.analise.dia'), null);
 });
