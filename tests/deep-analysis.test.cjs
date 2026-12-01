@@ -721,3 +721,12 @@ test('verificação completa: com a memória errando, não manda ligar o XMP, e 
   assert.match(story.verdict, /^Causa mais provável dos problemas: memória instável/);
   assert.doesNotMatch(story.verdict, /telas azuis|errou no teste/, 'os sintomas já estão na causa');
 });
+
+test('m-9: a verificação que o Cortex fez sozinho fica marcada no relatório (a tela diz "Feita pelo Cortex")', async () => {
+  const { analysis } = harness();
+  const report = await analysis.run({ origem: 'cortex' });
+  assert.equal(report.origem, 'cortex');
+  const mine = await analysis.run();
+  assert.equal(mine.origem, 'pessoa');
+  assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'view-deep.js'), 'utf8'), /report\.origem === 'cortex' \? 'Feita pelo Cortex com o PC parado'/);
+});
