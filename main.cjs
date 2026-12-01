@@ -1173,7 +1173,7 @@ function connectTime(host, port) {
 }
 
 /* Teste que sempre termina: worker que sai sem resultado ou não responde vira falha (electron/bench-worker.cjs). */
-const { workerResult, runWorkers } = require('./electron/bench-worker.cjs');
+const { workerResult, runWorkers, latencyPair } = require('./electron/bench-worker.cjs');
 const BENCH_WATCHDOG_MARGIN_MS = 60000; // folga além da duração pedida antes de dar o worker como travado
 function runWorker(source, workerData, state) {
   const worker = new Worker(source, { workerData });
@@ -1190,9 +1190,7 @@ async function runLabBench(mode, ms) {
   try {
     if (mode === 'latency') {
       const buffer = new SharedArrayBuffer(8);
-      const sleeper = runWorker(LATENCY_WORKER, { role: 'sleeper', buffer }, state);
-      const waker = await runWorker(LATENCY_WORKER, { role: 'waker', buffer, ms }, state);
-      await sleeper;
+      const waker = await latencyPair(() => runWorker(LATENCY_WORKER, { role: 'sleeper', buffer }, state), () => runWorker(LATENCY_WORKER, { role: 'waker', buffer, ms }, state));
       const us = Math.max(0.05, (waker.p50 + waker.p90) / 2);
       return { mode, threads: 2, ms, mopsPerSec: 1e6 / us, detail: waker };
     }

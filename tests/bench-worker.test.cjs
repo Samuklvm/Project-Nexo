@@ -68,3 +68,21 @@ test('main.cjs: o teste de processador e os do laboratório usam o worker que se
   const lab = main.slice(main.indexOf('function runWorker('), main.indexOf('function runWorker(') + 400);
   assert.match(lab, /workerResult\(worker, \{ state, watchdogMs:/);
 });
+
+test('r3-3: teste de latência com o "waker" falhando: a falha do "sleeper" encerrado não sobra sem tratamento', async () => {
+  const { latencyPair } = require('../electron/bench-worker.cjs');
+  const unhandled = [];
+  const onUnhandled = (reason) => unhandled.push(reason);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    let failSleeper = null;
+    const sleeper = () => new Promise((_resolve, reject) => { failSleeper = () => reject(Object.assign(new Error('O teste de desempenho parou sem resultado (código 1).'), { benchFailed: true })); });
+    await assert.rejects(latencyPair(sleeper, async () => { throw new Error('waker falhou'); }), /waker falhou/);
+    failSleeper(); // o finally do runLabBench encerra o sleeper, que rejeita depois
+    await new Promise((resolve) => { setImmediate(() => setImmediate(resolve)); });
+    assert.deepEqual(unhandled, []);
+    // Caminho normal: devolve o resultado do waker depois do sleeper terminar.
+    assert.deepEqual(await latencyPair(async () => ({ ok: true }), async () => ({ p50: 1, p90: 2 })), { p50: 1, p90: 2 });
+  } finally { process.off('unhandledRejection', onUnhandled); }
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8'), /const waker = await latencyPair\(\(\) => runWorker\(LATENCY_WORKER, \{ role: 'sleeper'/);
+});

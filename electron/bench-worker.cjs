@@ -7,6 +7,9 @@
  *                                                (benchFailed) e no vigia de tempo (encerra o worker; benchFailed).
  *                                                Com state.cancelled, a saída vira "Teste cancelado." (não é falha).
  *   runWorkers(state, n, make, { watchdogMs })   n workers (cada um entra em state.workers para o cancelamento).
+ *   latencyPair(startSleeper, startWaker)        o teste de latência (dois workers): se o waker falha, a rejeição do
+ *                                                sleeper (encerrado depois, no finally) já tem tratamento e não vira
+ *                                                erro solto no registro.
  */
 'use strict';
 
@@ -42,4 +45,12 @@ function runWorkers(state, count, make, { watchdogMs = 0 } = {}) {
   }));
 }
 
-module.exports = { workerResult, runWorkers };
+async function latencyPair(startSleeper, startWaker) {
+  const sleeper = startSleeper();
+  sleeper.catch(() => {}); // tratada aqui; quem chama ainda vê a falha pelo await abaixo, se o waker der certo
+  const waker = await startWaker();
+  await sleeper;
+  return waker;
+}
+
+module.exports = { workerResult, runWorkers, latencyPair };
