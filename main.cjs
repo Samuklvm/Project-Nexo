@@ -2571,7 +2571,7 @@ async function startCortex() {
     // A carga da placa de vídeo da verificação é desenhada na janela (oculta na bandeja também serve): sem ela, não roda.
     deepReady: () => Boolean(mainWindow && !mainWindow.isDestroyed()),
     // Calor no meio da verificação: os mesmos sensores que ela lê (Tj máx. quando o sensor diz), sem o sample() a cada 5 s.
-    deepHeat: async () => require('./src/cortex/skills.cjs').heatOf(await getHardwareSensors()),
+    deepHeat: async () => ({ ...require('./src/cortex/skills.cjs').heatOf(await getHardwareSensors()), cpuModel: os.cpus()[0]?.model || null, baseMHz: os.cpus()[0]?.speed || null }),
     emit: (channel, payload) => sendToWindow(channel, payload), log: (entry) => errorLog.record(entry)
   });
   await cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });

@@ -219,23 +219,67 @@ function routineFromHabit(symptom, at, buckets) {
 
 /*
  * 80 °C é só a trava para COMEÇAR (a mesma do laboratório). No meio da verificação, a etapa de carga existe para ver
- * calor e queda de clock, e passar de 80 °C é normal: lá só corta no limite de segurança de verdade, 95 °C, ou o
- * Tj máx. do sensor menos 5 °C quando ele é conhecido e menor.
+ * calor e queda de clock, e hardware trabalhando normal passa disso. Lá só corta o que não é normal, e só se durar
+ * HEAT_SUSTAIN_MS (15 s; um pico não corta):
+ *  - placa de vídeo: o NÚCLEO a 95 °C ou mais. O ponto quente ("Hot Spot") e a junção da memória ("Memory Junction",
+ *    GDDR6X) trabalham normalmente entre 95 e 105 °C (limite de projeto ~110 °C): eles só cortam a 110 °C ou mais;
+ *  - processador: estar NO Tj máx. é normal (Ryzen 7000/9000 vão a 95 °C, Intel 13ª/14ª a 100 °C de propósito). Corta
+ *    acima dele (Tj máx. + 1), ou no Tj máx. com o clock abaixo da metade da base (emergência de calor). Tj máx.: o do
+ *    sensor; senão a tabela do modelo (cpuTjMax); senão 100 °C.
  */
-const SAFE_C = 95;
-const heatLimit = (tjMax) => (finite(tjMax) && tjMax > 40 && tjMax - 5 < SAFE_C ? tjMax - 5 : SAFE_C);
+const GPU_CORE_SAFE_C = 95;
+const GPU_HOT_SAFE_C = 110;
+const CPU_DEFAULT_TJ = 100;
+const CLOCK_COLLAPSE = 0.5; // clock abaixo da metade da base, no Tj máx.: emergência
+const HEAT_SUSTAIN_MS = 15000;
 const LIMIT_NAME = /t\s*j\s*max|distance|warning|critical|limit|threshold|shutdown/i;
-/** { cpu, cpuTjMax, gpu, gpuTjMax } de uma leitura do LibreHardwareMonitor (maior temperatura de verdade de cada um). */
+const GPU_HOT_NAME = /hot\s*spot|junction|memory/i;
+/** Tj máx. pelo nome do processador, só para os que trabalham no limite por projeto (sem o modelo na lista: null). */
+function cpuTjMax(model) {
+  const name = String(model || '');
+  if (/\bRyzen\b.*\b[79]\d{3}[A-Z0-9]*\b/i.test(name)) return 95; // Ryzen 7000 e 9000 (Zen 4 e Zen 5)
+  if (/\bi[3579]-1[34]\d{3}/i.test(name)) return 100; // Intel Core 13ª e 14ª geração
+  return null;
+}
+/** { cpu, cpuTjMax, cpuClock, gpu (núcleo), gpuHot (ponto quente / junção da memória) } de uma leitura do LibreHardwareMonitor. */
 function heatOf(snapshot) {
-  const pick = (re) => {
-    const sensors = (snapshot && Array.isArray(snapshot.devices) ? snapshot.devices : []).filter((d) => d && re.test(String(d.type))).flatMap((d) => d.sensors || []).filter((x) => x && x.type === 'Temperature' && finite(x.value));
-    const temps = sensors.filter((x) => !LIMIT_NAME.test(String(x.name || '')) && x.value > 5 && x.value < 125).map((x) => x.value);
-    const tj = sensors.find((x) => /t\s*j\s*max/i.test(String(x.name || '')) && !/distance/i.test(String(x.name || '')) && x.value > 40 && x.value < 130);
-    return { temp: temps.length ? Math.max(...temps) : null, tjMax: tj ? tj.value : null };
-  };
-  const cpu = pick(/cpu/i);
-  const gpu = pick(/^gpu/i);
-  return { cpu: cpu.temp, cpuTjMax: cpu.tjMax, gpu: gpu.temp, gpuTjMax: gpu.tjMax };
+  const devices = snapshot && Array.isArray(snapshot.devices) ? snapshot.devices : [];
+  const sensorsOf = (re) => devices.filter((d) => d && re.test(String(d.type))).flatMap((d) => d.sensors || []).filter((x) => x && finite(x.value));
+  const temps = (list) => list.filter((x) => x.type === 'Temperature' && !LIMIT_NAME.test(String(x.name || '')) && x.value > 5 && x.value < 125);
+  const maxOf = (list) => (list.length ? Math.max(...list.map((x) => x.value)) : null);
+  const cpuAll = sensorsOf(/cpu/i);
+  const tj = cpuAll.find((x) => x.type === 'Temperature' && /t\s*j\s*max/i.test(String(x.name || '')) && !/distance/i.test(String(x.name || '')) && x.value > 40 && x.value < 130);
+  const clocks = cpuAll.filter((x) => x.type === 'Clock' && /core #?\d+|p-core|e-core/i.test(String(x.name || '')) && x.value > 100).map((x) => x.value);
+  const gpuTemps = temps(sensorsOf(/^gpu/i));
+  const hot = gpuTemps.filter((x) => GPU_HOT_NAME.test(String(x.name || '')));
+  const rest = gpuTemps.filter((x) => !GPU_HOT_NAME.test(String(x.name || '')));
+  const core = rest.filter((x) => /core|gpu$/i.test(String(x.name || '')));
+  return { cpu: maxOf(temps(cpuAll)), cpuTjMax: tj ? tj.value : null, cpuClock: clocks.length ? Math.round(clocks.reduce((a, v) => a + v, 0) / clocks.length) : null,
+    gpu: maxOf(core.length ? core : rest), gpuHot: maxOf(hot) };
+}
+/**
+ * O calor desta leitura passa do que é normal? (a vigia ainda exige HEAT_SUSTAIN_MS). h também pode trazer cpuModel e
+ * baseMHz (clock de base). -> null | { kind: 'gpu' | 'gpuHot' | 'cpu' | 'cpu-clock', tempC, limit, clockMHz? }
+ */
+function heatCut(h) {
+  if (!h || typeof h !== 'object') return null;
+  const t = (v) => Math.round(v);
+  if (finite(h.gpu) && h.gpu >= GPU_CORE_SAFE_C) return { kind: 'gpu', tempC: t(h.gpu), limit: GPU_CORE_SAFE_C };
+  if (finite(h.gpuHot) && h.gpuHot >= GPU_HOT_SAFE_C) return { kind: 'gpuHot', tempC: t(h.gpuHot), limit: GPU_HOT_SAFE_C };
+  if (finite(h.cpu)) {
+    const tj = finite(h.cpuTjMax) && h.cpuTjMax > 40 ? h.cpuTjMax : cpuTjMax(h.cpuModel) ?? CPU_DEFAULT_TJ;
+    if (h.cpu >= tj + 1) return { kind: 'cpu', tempC: t(h.cpu), limit: tj };
+    if (h.cpu >= tj && finite(h.cpuClock) && finite(h.baseMHz) && h.baseMHz > 0 && h.cpuClock < h.baseMHz * CLOCK_COLLAPSE) return { kind: 'cpu-clock', tempC: t(h.cpu), limit: tj, clockMHz: t(h.cpuClock) };
+  }
+  return null;
+}
+/** A frase da parada por calor: honesta, sem soar como defeito (a verificação volta amanhã). */
+function heatText(cut) {
+  const why = cut.kind === 'gpu' ? `a placa de vídeo ficou em ${cut.tempC} °C por mais de 15 s (o limite que eu uso para o núcleo dela é ${cut.limit} °C)`
+    : cut.kind === 'gpuHot' ? `o ponto mais quente da placa de vídeo ficou em ${cut.tempC} °C por mais de 15 s (o limite que eu uso é ${cut.limit} °C)`
+      : cut.kind === 'cpu-clock' ? `o processador ficou no limite de temperatura dele (${cut.limit} °C) e baixou o clock para ${cut.clockMHz} MHz por mais de 15 s`
+        : `o processador ficou em ${cut.tempC} °C por mais de 15 s, acima do limite de trabalho dele (${cut.limit} °C)`;
+  return `Parei a verificação completa por precaução: ${why}. Nada foi guardado dela; tento de novo amanhã.`;
 }
 
 /* ---------- Análise rápida ---------- */
@@ -282,4 +326,4 @@ function planEvent(plan) {
   return { steps };
 }
 
-module.exports = { DEEP_SIGNALS, FINDINGS, KIND_SYMPTOM, BUCKET_MS, SAFE_C, heatLimit, heatOf, deepEvent, deepRelations, lookDeep, ledger, topCulprit, bucketsOf, withoutRows, habitGrid, routineFromHabit, quickEvent, planEvent };
+module.exports = { DEEP_SIGNALS, FINDINGS, KIND_SYMPTOM, BUCKET_MS, HEAT_SUSTAIN_MS, cpuTjMax, heatOf, heatCut, heatText, deepEvent, deepRelations, lookDeep, ledger, topCulprit, bucketsOf, withoutRows, habitGrid, routineFromHabit, quickEvent, planEvent };

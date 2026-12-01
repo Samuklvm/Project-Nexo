@@ -190,5 +190,5 @@ test('R-1/R-2: o teste de carga da análise leva o dono "deep" e a vigia lê o c
   assert.match(main, /const state = \{ workers: \[\], cancelled: false, owner \};/);
   assert.match(main, /bench: \(mode, ms\) => runCpuBench\(mode, ms, 'deep'\),/);
   assert.match(main, /benchOwner: \(\) => activeBench\?\.owner \|\| null/);
-  assert.match(main, /deepHeat: async \(\) => require\('\.\/src\/cortex\/skills\.cjs'\)\.heatOf\(await getHardwareSensors\(\)\)/);
+  assert.match(main, /deepHeat: async \(\) => \(\{ \.\.\.require\('\.\/src\/cortex\/skills\.cjs'\)\.heatOf\(await getHardwareSensors\(\)\), cpuModel: os\.cpus\(\)\[0\]\?\.model \|\| null, baseMHz: os\.cpus\(\)\[0\]\?\.speed \|\| null \}\)/);
 });

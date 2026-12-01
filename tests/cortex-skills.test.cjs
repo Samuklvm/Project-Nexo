@@ -448,57 +448,106 @@ test('I-1: a verificação do Cortex para se o PC for para a bateria no meio: pa
 
 /** Verificação que termina sozinha depois de a vigia olhar `n` vezes sem cortar (ou é cortada antes). */
 const afterChecks = (n, counter) => (env) => new Promise((resolve) => {
-  env.onDeepCancel = () => resolve({ cancelled: true });
-  const wait = () => { if (counter.n >= n) resolve(REPORT(T0)); else setImmediate(wait); };
+  let done = false; // cortada antes: o laço de espera para junto (senão segura o processo de teste)
+  env.onDeepCancel = () => { done = true; resolve({ cancelled: true }); };
+  const wait = () => { if (done) return; if (counter.n >= n) { done = true; resolve(REPORT(T0)); } else setImmediate(wait); };
   wait();
 });
 
-test('R-2: no meio da verificação, 80 °C (ou 91 °C) não corta: o limite de segurança é 95 °C', { timeout: 20000 }, async () => {
+/**
+ * Verificação com a vigia lendo `read(n)` (a n-ésima leitura dos sensores); cada leitura anda 5 s no relógio do Cortex.
+ * Termina sozinha depois de `max` leituras, ou é cortada antes.
+ */
+async function heatRun(read, max = 8) {
+  const clock = { t: T0 };
   const seen = { n: 0 };
-  const t = setup({ deepRun: afterChecks(4, seen), extra: (env) => ({ watchMs: 1, deepHeat: async () => { seen.n += 1; return { cpu: 91, cpuTjMax: null, gpu: 84, gpuTjMax: null }; } }) });
+  const t = setup({ clock, deepRun: afterChecks(max, seen), extra: { watchMs: 1, deepHeat: async () => { const h = read(seen.n); seen.n += 1; clock.t += 5000; return h; } } });
   await goDeep(t);
   await t.cortex.tick();
-  assert.ok(seen.n >= 4);
-  assert.equal(t.env.deepCancels, 0);
-  assert.equal(t.memory.events({ kind: 'analise-profunda' }).length, 1, 'a verificação terminou e foi guardada');
+  return { cut: t.env.deepCancels > 0, pause: pauses(t.memory)[0], saved: t.memory.events({ kind: 'analise-profunda' }).length, checks: seen.n };
+}
+const RYZEN = 'AMD Ryzen 9 7950X 16-Core Processor';
+const INTEL = '13th Gen Intel(R) Core(TM) i9-13900K';
+const heat = (x) => () => ({ cpu: 70, cpuTjMax: null, cpuClock: 4800, baseMHz: 4500, cpuModel: RYZEN, gpu: 70, gpuHot: 80, ...x });
+const NOT_DEFECT = /defeito|superaquec|problema|quebr/i;
+
+test('R2-1: placa AMD com ponto quente a 102 °C e núcleo a 80 °C não corta (ponto quente alto é normal)', { timeout: 20000 }, async () => {
+  const h = Skills.heatOf({ devices: [{ type: 'GpuAmd', sensors: [{ name: 'GPU Core', type: 'Temperature', value: 80 }, { name: 'GPU Hot Spot', type: 'Temperature', value: 102 }, { name: 'GPU Memory', type: 'Temperature', value: 90 }] }] });
+  assert.equal(h.gpu, 80, 'só o núcleo');
+  assert.equal(h.gpuHot, 102, 'ponto quente e memória à parte');
+  const r = await heatRun(() => ({ ...heat({})(), gpu: h.gpu, gpuHot: h.gpuHot }));
+  assert.equal(r.cut, false);
+  assert.equal(r.saved, 1);
 });
 
-test('R-2: processador a 95 °C ou mais no meio da verificação corta, narrado como parada por segurança', { timeout: 20000 }, async () => {
-  const t = setup({ deepRun: untilCut(() => {}), extra: { watchMs: 1, deepHeat: async () => ({ cpu: 97, cpuTjMax: null, gpu: 60, gpuTjMax: null }) } });
-  await goDeep(t);
-  await t.cortex.tick();
-  assert.equal(t.env.deepCancels, 1);
-  const p = pauses(t.memory)[0];
-  assert.equal(p.data.step.motivo, 'quente');
-  assert.match(p.data.text, /^Parei a verificação completa por segurança: o processador chegou a 97 °C/);
+test('R2-1: núcleo da placa de vídeo: 94 °C não corta; 95 °C por 15 s corta, narrado sem soar como defeito', { timeout: 20000 }, async () => {
+  assert.equal((await heatRun(heat({ gpu: 94 }))).cut, false);
+  const r = await heatRun(heat({ gpu: 95 }));
+  assert.equal(r.cut, true);
+  assert.equal(r.pause.data.step.motivo, 'quente');
+  assert.match(r.pause.data.text, /^Parei a verificação completa por precaução: a placa de vídeo ficou em 95 °C por mais de 15 s/);
+  assert.doesNotMatch(r.pause.data.text, NOT_DEFECT);
 });
 
-test('R-2: com o Tj máx. do sensor, o limite é Tj máx. − 5 °C quando é menor que 95 (processador e placa de vídeo)', { timeout: 20000 }, async () => {
-  const cpu = setup({ deepRun: untilCut(() => {}), extra: { watchMs: 1, deepHeat: async () => ({ cpu: 86, cpuTjMax: 90, gpu: 60, gpuTjMax: null }) } });
-  await goDeep(cpu); await cpu.cortex.tick();
-  assert.equal(cpu.env.deepCancels, 1, '86 °C com Tj máx. 90: passou de 85');
-  const gpu = setup({ deepRun: untilCut(() => {}), extra: { watchMs: 1, deepHeat: async () => ({ cpu: 60, cpuTjMax: null, gpu: 96, gpuTjMax: null }) } });
-  await goDeep(gpu); await gpu.cortex.tick();
-  assert.match(pauses(gpu.memory)[0].data.text, /a placa de vídeo chegou a 96 °C/);
-  const seen = { n: 0 };
-  const high = setup({ deepRun: afterChecks(3, seen), extra: { watchMs: 1, deepHeat: async () => { seen.n += 1; return { cpu: 93, cpuTjMax: 105, gpu: 60, gpuTjMax: null }; } } });
-  await goDeep(high); await high.cortex.tick();
-  assert.equal(high.env.deepCancels, 0, 'Tj máx. 105 não sobe o teto de 95');
-  // A regra pura e a leitura do sensor.
-  assert.equal(Skills.heatLimit(null), 95);
-  assert.equal(Skills.heatLimit(90), 85);
-  assert.equal(Skills.heatLimit(110), 95);
+test('R2-1: ponto quente ou junção de memória da placa de vídeo: 109 °C não corta; 110 °C corta', { timeout: 20000 }, async () => {
+  assert.equal((await heatRun(heat({ gpuHot: 109 }))).cut, false);
+  const r = await heatRun(heat({ gpuHot: 110 }));
+  assert.equal(r.cut, true);
+  assert.match(r.pause.data.text, /o ponto mais quente da placa de vídeo ficou em 110 °C/);
+});
+
+test('R2-1: processador no Tj máx. do modelo é normal; corta só acima (Ryzen 7000/9000: 95; Intel 13ª/14ª: 100; sem saber: 100)', { timeout: 30000 }, async () => {
+  assert.equal(Skills.cpuTjMax(RYZEN), 95);
+  assert.equal(Skills.cpuTjMax('AMD Ryzen 7 9700X 8-Core Processor'), 95);
+  assert.equal(Skills.cpuTjMax(INTEL), 100);
+  assert.equal(Skills.cpuTjMax('Intel(R) Core(TM) i7-14700K'), 100);
+  assert.equal(Skills.cpuTjMax('Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz'), null);
+  assert.equal((await heatRun(heat({ cpu: 95 }))).cut, false, 'Ryzen 7950X a 95 °C: no limite, normal');
+  const r = await heatRun(heat({ cpu: 96 }));
+  assert.equal(r.cut, true);
+  assert.match(r.pause.data.text, /o processador ficou em 96 °C por mais de 15 s, acima do limite de trabalho dele \(95 °C\)/);
+  assert.doesNotMatch(r.pause.data.text, NOT_DEFECT);
+  assert.equal((await heatRun(heat({ cpu: 100, cpuModel: INTEL }))).cut, false);
+  assert.equal((await heatRun(heat({ cpu: 101, cpuModel: INTEL }))).cut, true);
+  assert.equal((await heatRun(heat({ cpu: 100, cpuModel: 'Processador desconhecido' }))).cut, false, 'sem saber o modelo: 100 °C');
+  assert.equal((await heatRun(heat({ cpu: 101, cpuModel: 'Processador desconhecido' }))).cut, true);
+});
+
+test('R2-1: Tj máx. informado pelo sensor vale no lugar da tabela', { timeout: 20000 }, async () => {
+  assert.equal((await heatRun(heat({ cpu: 90, cpuTjMax: 90 }))).cut, false);
+  assert.equal((await heatRun(heat({ cpu: 91, cpuTjMax: 90 }))).cut, true);
   assert.deepEqual(Skills.heatOf({ devices: [
-    { type: 'Cpu', sensors: [{ name: 'CPU Package', type: 'Temperature', value: 88 }, { name: 'Tj Max', type: 'Temperature', value: 100 }, { name: 'Distance to TjMax', type: 'Temperature', value: 12 }] },
-    { type: 'GpuNvidia', sensors: [{ name: 'GPU Core', type: 'Temperature', value: 70 }, { name: 'GPU Hot Spot', type: 'Temperature', value: 81 }] }
-  ] }), { cpu: 88, cpuTjMax: 100, gpu: 81, gpuTjMax: null });
+    { type: 'Cpu', sensors: [{ name: 'CPU Package', type: 'Temperature', value: 88 }, { name: 'Tj Max', type: 'Temperature', value: 100 }, { name: 'Distance to TjMax', type: 'Temperature', value: 12 }, { name: 'Core #1', type: 'Clock', value: 4000 }, { name: 'Core #2', type: 'Clock', value: 4200 }, { name: 'Bus Speed', type: 'Clock', value: 100 }] },
+    { type: 'GpuNvidia', sensors: [{ name: 'GPU Core', type: 'Temperature', value: 70 }, { name: 'GPU Hot Spot', type: 'Temperature', value: 81 }, { name: 'GPU Memory Junction', type: 'Temperature', value: 96 }] }
+  ] }), { cpu: 88, cpuTjMax: 100, cpuClock: 4100, gpu: 70, gpuHot: 96 });
 });
 
-test('R-2: sem a leitura dos sensores, a vigia usa o sample() com o mesmo teto de 95 °C', { timeout: 20000 }, async () => {
-  const t = setup({ deepRun: untilCut((env) => { env.tempC = 96; }), extra: { watchMs: 1 } });
+test('R2-1: no Tj máx. com o clock bem abaixo da base (emergência de calor) corta; com o clock normal, não', { timeout: 20000 }, async () => {
+  const r = await heatRun(heat({ cpu: 95, cpuClock: 1500, baseMHz: 4500 }));
+  assert.equal(r.cut, true);
+  assert.match(r.pause.data.text, /o processador ficou no limite de temperatura dele \(95 °C\) e baixou o clock para 1500 MHz por mais de 15 s/);
+  assert.equal((await heatRun(heat({ cpu: 95, cpuClock: 4800, baseMHz: 4500 }))).cut, false);
+  assert.equal((await heatRun(heat({ cpu: 95, cpuClock: 3000, baseMHz: 4500 }))).cut, false, 'abaixo da base, mas não muito: não é emergência');
+});
+
+test('R2-1: o calor precisa durar 15 s: um pico, ou 10 s quente, não corta', { timeout: 20000 }, async () => {
+  assert.equal((await heatRun((n) => heat({ gpu: n === 1 ? 99 : 70 })())).cut, false, 'um pico');
+  assert.equal((await heatRun((n) => heat({ gpu: n >= 1 && n <= 3 ? 99 : 70 })())).cut, false, '3 leituras = 10 s');
+  const r = await heatRun((n) => heat({ gpu: n >= 1 && n <= 4 ? 99 : 70 })());
+  assert.equal(r.cut, true, '4 leituras seguidas = 15 s');
+});
+
+test('R2-1: sem os sensores, o sample() com o mesmo limite (100 °C sem saber o modelo) e os mesmos 15 s', { timeout: 20000 }, async () => {
+  const clock = { t: T0 };
+  const t = setup({ clock, deepRun: untilCut((env) => { env.tempC = 101; }), extra: (env) => ({ watchMs: 1, sample: async () => { clock.t += 5000; return { tempC: env.tempC, onBattery: env.battery }; } }) });
   await goDeep(t);
   await t.cortex.tick();
   assert.equal(pauses(t.memory)[0].data.step.motivo, 'quente');
+  const seen = { n: 0 };
+  const cool = setup({ clock: { t: T0 }, deepRun: afterChecks(6, seen), extra: { watchMs: 1, sample: async () => { seen.n += 1; return { tempC: 100, onBattery: false }; } } });
+  await goDeep(cool);
+  await cool.cortex.tick();
+  assert.equal(cool.env.deepCancels, 0);
 });
 
 test('I-1: outro programa ocupando o PC corta; a própria verificação (análise rodando) não conta como ocupado', { timeout: 20000 }, async () => {
