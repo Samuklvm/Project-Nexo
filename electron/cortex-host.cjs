@@ -17,11 +17,17 @@ const PROBE_FRESH_MS = 60000;
  * gravando (sonda) ou a medição de FPS (PresentMon/MangoHud) rodando: a pessoa está jogando ou medindo. Leitura que
  * falha não trava.
  */
-function createBusy({ labRunning, optRunning, benchActive, deepRunning, rebootActive, probeRunning = () => false, fpsRunning = () => false }) {
+function createBusy({ labRunning, optRunning, benchActive, benchOwner = () => null, deepRunning, rebootActive, probeRunning = () => false, fpsRunning = () => false }) {
   const flag = (fn) => { try { return Boolean(fn()); } catch { return false; } };
-  // { ignoreDeep: true }: a análise profunda que o próprio Cortex começou não conta (a vigia dela pergunta assim).
-  return async (opts = {}) => Boolean(labRunning() || optRunning() || benchActive() || (!(opts && opts.ignoreDeep) && deepRunning()) || flag(probeRunning) || flag(fpsRunning)
+  // { ignoreDeep: true }: a análise profunda que o próprio Cortex começou não conta (a vigia dela pergunta assim), nem o
+  // teste de desempenho que ela mesma abriu (o dono 'deep', posto pelo runCpuBench). Teste da pessoa ou de outra
+  // função continua ocupando.
+  return async (opts = {}) => {
+    const ignoreDeep = Boolean(opts && opts.ignoreDeep);
+    const bench = Boolean(benchActive()) && !(ignoreDeep && flag(() => benchOwner() === 'deep'));
+    return Boolean(labRunning() || optRunning() || bench || (!ignoreDeep && deepRunning()) || flag(probeRunning) || flag(fpsRunning)
     || await Promise.resolve().then(rebootActive).catch(() => false));
+  };
 }
 
 /**

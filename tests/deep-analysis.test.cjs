@@ -272,7 +272,7 @@ test('comparação com a análise anterior: queda de desempenho e peça trocada'
 });
 
 /* ---------------- Orquestração num relógio virtual ---------------- */
-function harness({ cancelAt = null, hang = null, inventory = {} } = {}) {
+function harness({ cancelAt = null, hang = null, inventory = {}, overrides = null } = {}) {
   let clock = Date.parse('2026-11-11T12:00:00Z');
   const now = () => clock;
   const sleep = (ms) => new Promise((resolve) => { setImmediate(() => { clock += Math.max(1, ms); resolve(); }); });
@@ -325,10 +325,11 @@ function harness({ cancelAt = null, hang = null, inventory = {} } = {}) {
     diskTest: async ({ onProgress }) => { tests.disk += 1; onProgress({ phase: 'seq', mb: 64 }); await sleep(8000); return { ok: true, sizeMB: 256, seqWriteMBs: 1900, latency: { p50Ms: 0.4, p99Ms: 2, maxMs: 6 } }; },
     netQuality: async ({ onProgress }) => { tests.net += 1; onProgress({ text: 'medindo a rede…' }); await sleep(40000); return { gateway: D.summarizePings([1, 1.2, 1.1, 0.9], 0), internet: D.summarizePings([14, 15, 16, 14, 15], 0), doctor: null }; },
     emit: (progress) => { emitted.push(progress); if (cancelAt !== null && progress.stageIndex >= cancelAt && state) state.cancel(); },
-    store: { load: async () => ({ runs: [] }), save: async (data) => { saved.push(data); } }
+    store: { load: async () => ({ runs: [] }), save: async (data) => { saved.push(data); } },
+    ...(overrides ? overrides({ sleep }) : {})
   });
   state = analysis;
-  return { analysis, emitted, saved, now, tests };
+  return { analysis, emitted, saved, now, tests, sleep };
 }
 
 test('orquestração: 10 etapas na ordem, no mínimo 10 minutos, testes de verdade, relatório sem caminhos e histórico salvo', async () => {
@@ -729,4 +730,71 @@ test('m-9: a verificação que o Cortex fez sozinho fica marcada no relatório (
   const mine = await analysis.run();
   assert.equal(mine.origem, 'pessoa');
   assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'view-deep.js'), 'utf8'), /report\.origem === 'cortex' \? 'Feita pelo Cortex com o PC parado'/);
+});
+
+/* ---------- R-1: a vigia do Cortex com o createBusy de verdade, numa verificação inteira (com a etapa de carga) ---------- */
+function cortexOver(analysis, busy, deepCancel) {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { createMemory } = require('../src/cortex/memory.cjs');
+  const { createRhythm } = require('../src/cortex/rhythm.js');
+  const Cortex = require('../src/cortex/cortex.cjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-deep-cortex-'));
+  const t = Date.parse('2026-11-11T12:00:00Z');
+  const opened = createMemory({ dir, now: () => t });
+  const cortex = Cortex.createCortex({ memory: opened, platform: 'win32', rhythm: createRhythm(), now: () => t, idleSec: () => 700, gameInForeground: async () => false, onBattery: () => false,
+    busy, sample: async () => ({ tempC: 60 }), bench: async () => 100, quiet: async () => ({ ok: true }), labRun: async () => ({ status: 'completed', arms: [] }), labCancel: () => {},
+    watchMs: 1, deepRun: () => analysis.run({ origem: 'cortex' }), deepCancel, emit: () => {}, log: () => {} });
+  cortex.setSettings({ permission: 'sozinho', maxRisk: 'baixo' });
+  for (const b of ['single', 'multi', 'burst', 'memory', 'latency', 'timer', 'disk']) opened.memory.setMeta(`cortex.ref.${b}`, JSON.stringify({ values: [100, 100, 100, 100, 100], median: 100, at: t }));
+  const close = () => { opened.memory.close(); fs.rmSync(dir, { recursive: true, force: true }); };
+  return { cortex, memory: opened.memory, close };
+}
+const waitUntil = (cond) => new Promise((resolve) => { const loop = () => (cond() ? resolve() : setTimeout(loop, 1)); loop(); });
+
+test('R-1: o teste de carga da própria verificação não conta como "ocupado" para a vigia do Cortex (createBusy real)', { timeout: 60000 }, async () => {
+  process.removeAllListeners('warning');
+  process.on('warning', (w) => { if (!(w && w.name === 'ExperimentalWarning' && /SQLite/i.test(w.message))) console.warn(w); });
+  const { createBusy } = require('../electron/cortex-host.cjs');
+  const slot = { bench: null };
+  let analysis = null; let sawOwnBench = 0; let benches = 0;
+  const realBusy = createBusy({ labRunning: () => false, optRunning: () => false, benchActive: () => Boolean(slot.bench), benchOwner: () => (slot.bench ? slot.bench.owner : null), deepRunning: () => analysis.isRunning(), rebootActive: async () => false });
+  const busy = async (opts) => { if (slot.bench) sawOwnBench += 1; return realBusy(opts); };
+  const h = harness({ overrides: ({ sleep }) => ({
+    // Como o runCpuBench do main.cjs chamado pela análise: liga o teste em andamento com o dono 'deep'.
+    bench: async (mode, ms) => { slot.bench = { owner: 'deep' }; benches += 1; try { const seen = sawOwnBench; await waitUntil(() => sawOwnBench > seen); await sleep(ms); return { mopsPerSec: mode === 'multi' ? 900 : 150, threads: 11 }; } finally { slot.bench = null; } }
+  }) });
+  analysis = h.analysis;
+  const cx = cortexOver(analysis, busy, () => analysis.cancel());
+  try {
+    await cx.cortex.checkRhythm(); await cx.cortex.checkRhythm();
+    await cx.cortex.tick();
+    assert.ok(benches >= 1 && sawOwnBench >= 1, 'a vigia olhou durante a etapa de carga');
+    assert.equal(cx.memory.events({ kind: 'analise-profunda' }).length, 1, 'a verificação chegou ao fim');
+    assert.equal(cx.memory.list('pensamento', { limit: 100 }).filter((r) => r.data.step && r.data.step.type === 'pausa').length, 0);
+  } finally { cx.close(); }
+});
+
+test('R-1: um teste de desempenho que a pessoa (ou outra função) começou corta a verificação do Cortex', { timeout: 60000 }, async () => {
+  const { createBusy } = require('../electron/cortex-host.cjs');
+  const slot = { bench: null };
+  let analysis = null; let cancelled = false;
+  const busy = createBusy({ labRunning: () => false, optRunning: () => false, benchActive: () => Boolean(slot.bench), benchOwner: () => (slot.bench ? slot.bench.owner : null), deepRunning: () => analysis.isRunning(), rebootActive: async () => false });
+  const h = harness({ overrides: () => ({
+    memtest: async () => { slot.bench = { owner: null }; await waitUntil(() => cancelled); slot.bench = null; return null; }
+  }) });
+  analysis = h.analysis;
+  const cx = cortexOver(analysis, busy, () => { cancelled = true; analysis.cancel(); });
+  try {
+    await cx.cortex.checkRhythm(); await cx.cortex.checkRhythm();
+    await cx.cortex.tick();
+    assert.equal(cancelled, true);
+    assert.equal(cx.memory.events({ kind: 'analise-profunda' }).length, 0);
+    const pause = cx.memory.list('pensamento', { limit: 100 }).find((r) => r.data.step && r.data.step.type === 'pausa');
+    assert.equal(pause.data.step.motivo, 'ocupado');
+    await waitUntil(() => !slot.bench); // o teste da pessoa termina
+    assert.equal(await busy({ ignoreDeep: true }), false, 'sem teste em andamento, livre');
+    slot.bench = { owner: 'deep' };
+    assert.equal(await busy({ ignoreDeep: true }), false);
+    assert.equal(await busy(), true, 'para quem não é a vigia, o teste da análise ocupa o PC');
+  } finally { cx.close(); }
 });

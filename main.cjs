@@ -1249,10 +1249,11 @@ async function isHybridCpu() {
   return null;
 }
 
-async function runCpuBench(mode, ms) {
+/** owner 'deep': o teste da análise profunda (a vigia da verificação do Cortex não conta esse como "ocupado"). */
+async function runCpuBench(mode, ms, owner = null) {
   if (activeBench) throw new Error('Já existe um teste em andamento.');
   const threads = mode === 'multi' ? Math.max(1, os.cpus().length - 1) : 1;
-  const state = { workers: [], cancelled: false };
+  const state = { workers: [], cancelled: false, owner };
   activeBench = state;
   try {
     const results = await Promise.all(Array.from({ length: threads }, () => new Promise((resolve, reject) => {
@@ -2327,7 +2328,7 @@ const deepAnalysis = createDeepAnalysis({
   linuxProcesses: IS_LINUX ? () => linux.processSample() : null,
   linuxSystem: IS_LINUX ? createLinuxSystemReader({ fs }) : null,
   sensors: () => getHardwareSensors(), nvidia: deepNvidia,
-  bench: (mode, ms) => runCpuBench(mode, ms),
+  bench: (mode, ms) => runCpuBench(mode, ms, 'deep'),
   cancelBench: () => { if (activeBench) { activeBench.cancelled = true; for (const worker of activeBench.workers) worker.terminate(); } },
   facts: readSystemFacts, startup: listStartupItems, drives: listDrives,
   screenDisplays: () => { try { return require('electron').screen.getAllDisplays().map((display) => ({ hz: Math.round(display.displayFrequency || 0) || null, width: Math.round(display.size.width * display.scaleFactor), height: Math.round(display.size.height * display.scaleFactor), internal: display.internal === true })); } catch { return []; } },
@@ -2542,7 +2543,7 @@ async function cortexLabRun(options) {
 }
 /** Lab da pessoa, teste de desempenho, análise profunda, teste com reinício, sessão gravando ou FPS medindo: o Cortex não pesa junto. */
 const { createBusy, createGameInForeground } = require('./electron/cortex-host.cjs');
-const cortexBusy = createBusy({ labRunning: () => labState.running, optRunning: () => optState.running, benchActive: () => Boolean(activeBench), deepRunning: () => deepAnalysis.isRunning(), rebootActive: () => rebootTest.active(),
+const cortexBusy = createBusy({ labRunning: () => labState.running, optRunning: () => optState.running, benchActive: () => Boolean(activeBench), benchOwner: () => activeBench?.owner || null, deepRunning: () => deepAnalysis.isRunning(), rebootActive: () => rebootTest.active(),
   probeRunning: () => probe.isRunning(), fpsRunning: () => fpsRunner.isRunning() });
 /** No Linux o teste do lab só tem single/multi/burst: os outros não são medidos (em vez de medir outro no lugar). */
 const cortexBench = (mode) => (IS_LINUX && !['single', 'multi', 'burst'].includes(mode) ? Promise.reject(new Error(`o teste "${mode}" não existe no Linux`)) : labSystem.bench(mode));
