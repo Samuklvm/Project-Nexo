@@ -734,3 +734,11 @@ test('r3-1: Ryzen 7000/9000 de notebook (H, HS, HX, U) ficam com 100 °C; os de 
   assert.equal(cut('AMD Ryzen 9 7950X 16-Core Processor', 96).kind, 'cpu');
 });
 
+test('r3-2: leitura que falhou não zera os 15 s de calor (só uma leitura válida abaixo do limite zera)', { timeout: 20000 }, async () => {
+  // quente, sem leitura, quente, sem leitura, quente: 20 s de calor com falhas no meio → corta.
+  const gaps = await heatRun((n) => (n % 2 ? null : heat({ gpu: 99 })()));
+  assert.equal(gaps.cut, true);
+  // quente, leitura válida fria, quente...: o frio zera, nunca chega a 15 s seguidos.
+  const cool = await heatRun((n) => heat({ gpu: n % 2 ? 70 : 99 })());
+  assert.equal(cool.cut, false);
+});

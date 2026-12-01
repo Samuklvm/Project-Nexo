@@ -726,16 +726,18 @@ function createCortex(deps = {}) {
     if (onBattery()) return { motivo: 'bateria' };
     const h = typeof deps.deepHeat === 'function' ? await Promise.resolve().then(deps.deepHeat).catch(() => null) : null;
     let hot = h ? Skills.heatCut(h) : null;
+    let read = !!(h && [h.cpu, h.gpu, h.gpuHot].some(finite));
     // Sem os sensores (ou sem a temperatura do processador neles), o sample() de sempre, com as mesmas regras.
     if (!(h && finite(h.cpu)) && typeof deps.sample === 'function') {
       const sm = await Promise.resolve().then(deps.sample).catch(() => null);
       if (sm && sm.onBattery) return { motivo: 'bateria' };
+      if (sm && finite(sm.tempC)) read = true;
       if (!hot && sm) hot = Skills.heatCut({ cpu: sm.tempC, cpuTjMax: sm.tjMax });
     }
     if (hot) {
       if (run.hotSince == null) run.hotSince = now();
       if (now() - run.hotSince >= Skills.HEAT_SUSTAIN_MS) return { motivo: 'quente', ...hot };
-    } else run.hotSince = null; // um pico que passou não conta
+    } else if (read) run.hotSince = null; // só uma leitura válida abaixo do limite zera; leitura que falhou não é "esfriou"
     if (await Promise.resolve().then(() => busy({ ignoreDeep: true })).catch(() => false)) return { motivo: 'ocupado' };
     return null;
   }
