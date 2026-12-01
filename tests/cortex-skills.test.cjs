@@ -661,3 +661,15 @@ test('m-11: o plano guardado para sempre não leva o nome do jogo, do executáve
   assert.equal(ev.steps[2].why, 'Cochilos sobem o ping.');
 });
 
+test('m-11 (ressalva): o nome do jogo só sai como palavra inteira; nome curto ou comum só sai do começo do título', () => {
+  const plan = (game, steps) => Skills.planEvent({ game, steps: steps.map((x, i) => ({ id: `p${i}`, method: 'aplicar', ...x })) });
+  const doom = plan({ name: 'Doom', exeName: 'DOOMx64.exe' }, [{ title: 'Doom: prioridade alta', why: 'O DOOMx64.exe abre antes. Doomsday continua; Doom fica na frente.' }]);
+  assert.equal(doom.steps[0].title, 'O seu jogo: prioridade alta');
+  assert.equal(doom.steps[0].why, 'O executável do jogo abre antes. Doomsday continua; o seu jogo fica na frente.', 'Doomsday não é o jogo');
+  const rede = plan({ name: 'Rede', exeName: 'rede.exe' }, [{ title: 'Rede: pacotes do jogo com prioridade', why: 'Rede cabeada ou Wi-Fi: o executável rede.exe ganha prioridade.' }]);
+  assert.equal(rede.steps[0].title, 'O seu jogo: pacotes do jogo com prioridade');
+  assert.equal(rede.steps[0].why, 'Rede cabeada ou Wi-Fi: o executável executável do jogo ganha prioridade.', 'nome comum fica no meio do texto; o .exe sai');
+  const ego = plan({ name: 'Ego', exeName: null }, [{ title: 'Ego: prioridade', why: 'Desligar o Egoísmo do sistema.' }]);
+  assert.equal(ego.steps[0].title, 'O seu jogo: prioridade');
+  assert.equal(ego.steps[0].why, 'Desligar o Egoísmo do sistema.', 'nome curto: nada no meio do texto');
+});
