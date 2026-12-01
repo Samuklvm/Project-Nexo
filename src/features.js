@@ -12,7 +12,9 @@
   const KINDS = { leitura: 'Leitura', ferramenta: 'Ferramenta', acao: 'Ação' };
   // Recursos que moram dentro de outra página: os da Análise e otimização ficam na parte de análise do Cortex.
   const HOSTED = { cortex: 'analysis' };
-  const regOf = (view) => (Object.hasOwn(HOSTED, view) ? HOSTED[view] : view);
+  // Só com a aba de análise aberta: na aba de investigações os cartões ficam escondidos e não precisam redesenhar.
+  const hostedOpen = (view) => view !== 'cortex' || !Nexo.cortexPart || Nexo.cortexPart() === 'analise';
+  const regOf = (view) => (Object.hasOwn(HOSTED, view) ? (hostedOpen(view) ? HOSTED[view] : null) : view);
   const VIEW_TITLE = { home: 'do Início', analysis: 'da Análise e otimização', hardware: 'do Hardware', maintenance: 'da Manutenção', drivers: 'dos Drivers', sessions: 'das Sessões', library: 'dos Jogos', atlas: 'do Atlas', lab: 'do Extremo', activity: 'da Atividade', settings: 'dos Ajustes', updates: 'das Atualizações' };
 
   /* ---------- Formatos e contas ---------- */
@@ -469,6 +471,7 @@
     }, wait);
   }
   Nexo.on('view', (page) => { const view = regOf(page); if (REG[view]) { render(view); } });
+  Nexo.on('cortex-part', () => { const view = regOf(Nexo.state.view); if (Nexo.state.view === 'cortex' && REG[view]) { render(view); } });
   Nexo.on('snapshot', () => schedule());
   Nexo.on('sensors', () => schedule());
   Nexo.on('learned', () => schedule(true));

@@ -450,7 +450,8 @@
     host.innerHTML = `<strong>O Cortex pede</strong><p>${escapeHtml(text)}</p><div class="cx-actions"><button type="button" class="cx-btn" data-tool="yes" data-id="${Number(toolAsk.id)}">Pode fazer</button> <button type="button" class="cx-btn ghost" data-tool="no" data-id="${Number(toolAsk.id)}">Agora não</button></div>`;
   }
   /* ---------- Propostas do Cortex (o plano do otimizador com a evidência dele) ---------- */
-  const PROP_STATUS = { proposta: 'Proposta', provada: 'Provada neste PC', 'sem-ganho': 'Sem ganho neste PC', aplicada: 'Aplicada por você', desfeita: 'Desfeita' };
+  const PROP_STATUS = { proposta: 'Proposta', provada: 'Provada neste PC', misto: 'Resultado misto', 'sem-ganho': 'Sem ganho neste PC', 'volta-falhou': 'A volta falhou', aplicada: 'Aplicada por você', desfeita: 'Desfeita' };
+  const quoted = (names) => names.map((n) => `“${n}”`).join(', ').replace(/, ([^,]*)$/, ' e $1');
   const PROP_CAT = { jogo: 'O seu jogo', rede: 'Ping e rede', energia: 'Energia e processador', inicio: 'Início com o sistema', windows: 'Sistema mais leve', sistema: 'Disco e memória', reinicio: 'Medir com reinício' };
   function renderProposals() {
     const host = $id('cx-proposals');
@@ -460,9 +461,13 @@
     const list = Array.isArray(proposals?.items) ? proposals.items : [];
     const card = (p) => {
       const status = PROP_STATUS[p.status] ? p.status : 'proposta';
-      const note = status === 'sem-ganho' ? '<p>Não recomendo aplicar: no teste, não ganhou neste PC.</p>'
-        : status === 'provada' ? '<p>Recomendo aplicar: ganhou de verdade no teste. Aplicar é com você, pelo plano.</p>'
-          : p.willTest ? '<p>Antes de recomendar, eu testo os ajustes de risco baixo disto com o PC parado e volto tudo ao original.</p>' : '';
+      const proved = Array.isArray(p.proved) ? p.proved.map(String) : [];
+      const untested = Number(p.untested) > 0 ? ` ${Number(p.untested) === 1 ? 'Um ajuste do item' : `${Number(p.untested)} ajustes do item`} eu não testei; o plano mede cada um antes de manter.` : '';
+      const note = status === 'volta-falhou' ? '<p class="cx-prop-warn">Não recomendo aplicar agora: um ajuste testado não voltou ao original. O Nexo tenta de novo na próxima abertura, e o aviso está no Diário de alterações.</p>'
+        : status === 'sem-ganho' ? '<p>Não recomendo aplicar: no teste, não ganhou neste PC.</p>'
+          : status === 'misto' ? '<p>Parte ganhou e parte piorou neste PC: o plano mede de novo e só mantém o que ganhar.</p>'
+            : status === 'provada' ? `<p>${escapeHtml(`Recomendo aplicar: ${quoted(proved)} ${proved.length === 1 ? 'ganhou' : 'ganharam'} de verdade no teste.${untested} Aplicar é com você, pelo plano.`)}</p>`
+              : p.willTest ? '<p>Antes de recomendar, eu testo os ajustes de risco baixo disto com o PC parado e volto tudo ao original.</p>' : '';
       return `<article class="cx-prop" data-s="${escapeHtml(status)}">${corners()}<small>${escapeHtml(PROP_CAT[p.category] || 'Otimização')} · ${escapeHtml(PROP_STATUS[status])}</small>
         <strong>${escapeHtml(p.title || '')}</strong>${note}
         ${(p.evidence || []).length ? `<ul>${p.evidence.slice(0, 5).map((e) => `<li>${escapeHtml(e)}</li>`).join('')}</ul>` : ''}
@@ -495,6 +500,12 @@
   const PARTS = ['investigacoes', 'analise'];
   let part = 'investigacoes';
   /** Mostra uma parte; com scroll, rola até as abas (vindo de um botão "Analisar" de outra página). */
+  let scrollAfterRender = false; // vindo de um "Analisar": rola de novo depois que o topo encher (m-8)
+  function scrollToParts() {
+    const nav = $id('cx-parts');
+    const stage = $id('stage');
+    if (nav && stage) stage.scrollTo({ top: Math.max(0, stage.scrollTop + nav.getBoundingClientRect().top - stage.getBoundingClientRect().top - 12), behavior: 'auto' });
+  }
   function showPart(next, { scroll = false, focus = false } = {}) {
     if (!PARTS.includes(next)) return;
     part = next;
@@ -508,11 +519,7 @@
     }
     panel.dataset.part = part;
     if (focus) $id(`cx-part-${part}`)?.focus();
-    if (scroll) {
-      const nav = $id('cx-parts');
-      const stage = $id('stage');
-      if (nav && stage) stage.scrollTo({ top: Math.max(0, stage.scrollTop + nav.getBoundingClientRect().top - stage.getBoundingClientRect().top - 12), behavior: 'auto' });
-    }
+    if (scroll) { scrollToParts(); scrollAfterRender = true; }
     Nexo.emit?.('cortex-part', part);
   }
   Nexo.showCortexPart = showPart;
@@ -545,6 +552,7 @@
       noteConclusions();
       if (page) {
         renderAll();
+        if (scrollAfterRender) { scrollAfterRender = false; requestAnimationFrame(scrollToParts); } // o topo cresceu: as abas descem
         if (scene.on) placeGlobe();
         if (testing && testing !== lastTesting) burst(panel.querySelector('.cx-spool'), [['spark', 'faisca']]);
       } else renderDot();
@@ -1052,6 +1060,8 @@
   if (has('onCortexUpdate')) bridge.onCortexUpdate((payload) => {
     if (payload?.settings) settings = payload.settings;
     if (payload?.lab) noteCortexLab(payload.lab);
+    // A verificação do Cortex foi pausada no meio (bateria, calor, PC ocupado ou você voltou): fica na Atividade.
+    if (payload?.pausa?.instrumento === 'analise') recordActivity('Verificação completa', String(payload.pausa.text || 'pausada pelo Cortex').slice(0, 200));
     // A análise profunda (do Cortex ou da pessoa) entrou na memória: a parte de análise relê o relatório.
     if (payload?.analise) {
       Nexo.emit?.('cortex-analise', payload.analise);

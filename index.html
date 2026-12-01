@@ -177,6 +177,8 @@
           <button type="button" class="cx-part-tab" role="tab" id="cx-part-investigacoes" data-cx-part="investigacoes" aria-controls="cx-investigacoes" aria-selected="true"><svg aria-hidden="true"><use href="#i-search"/></svg>Investigações</button>
           <button type="button" class="cx-part-tab" role="tab" id="cx-part-analise" data-cx-part="analise" aria-controls="cx-analise" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-spark"/></svg>Análise e otimização</button>
         </nav>
+        <!-- Pedido de instrumento (verificação completa, teste de uma proposta): visível nas duas abas. -->
+        <div class="cx-ask-tool" id="cx-tool-ask" hidden aria-live="polite"></div>
         <div class="cx-part" id="cx-investigacoes" role="tabpanel" aria-labelledby="cx-part-investigacoes">
           <section class="cx-sec" aria-labelledby="cx-pact-t">
             <header class="cx-head"><h3 id="cx-pact-t">Até onde o Cortex pode ir</h3></header>
@@ -207,7 +209,6 @@
             <div><h3>Análise e otimização</h3><p class="cx-flavor">Aqui o Nexo analisa o seu PC e propõe otimizações. O Cortex guarda cada resultado na memória dele, usa os achados para investigar sozinho o que está por trás das lentidões e, quando você deixa, testa os ajustes de risco baixo antes de recomendar. Aplicar de vez é sempre escolha sua, com volta no Diário de alterações.</p></div>
             <div class="page-actions"><button class="btn" id="run-quick" type="button" title="Mede os programas agora (cerca de um segundo)">Rápida</button><button class="btn primary" id="run-diagnosis" type="button">Análise profunda</button></div>
           </header>
-          <div class="cx-ask-tool" id="cx-tool-ask" hidden aria-live="polite"></div>
           <section class="cx-sec cx-proposals" id="cx-proposals" aria-labelledby="cx-proposals-t" hidden></section>
           <section class="sheet opt-afterboot" id="opt-afterboot" hidden aria-live="polite"></section>
           <section class="sheet deep" id="deep-panel" aria-labelledby="deep-title">

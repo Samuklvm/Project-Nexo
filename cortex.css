@@ -407,7 +407,8 @@ body[data-view="cortex"] .titlebar { position: relative; z-index: 2; }
 [data-view-panel="cortex"] .cx-prop li { position: relative; padding-left: 16px; font: italic 500 15.5px/1.35 var(--text); color: var(--bone); }
 [data-view-panel="cortex"] .cx-prop li::before { content: ""; position: absolute; left: 2px; top: 0.55em; width: 6px; height: 6px; transform: rotate(45deg); background: var(--gold); }
 [data-view-panel="cortex"] .cx-prop .cx-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 10px; }
-[data-view-panel="cortex"] .cx-ask-tool { margin: 0 auto 26px; max-width: 760px; padding: 20px 24px; text-align: center; border: 1px solid var(--silk-hi); background: linear-gradient(90deg, rgba(179, 32, 44, 0.14), rgba(10, 9, 13, 0.75), rgba(179, 32, 44, 0.14)); }
+[data-view-panel="cortex"] .cx-prop .cx-prop-warn { color: #f07a86; }
+[data-view-panel="cortex"] .cx-ask-tool { margin: 26px auto 0; max-width: 760px; padding: 20px 24px; text-align: center; border: 1px solid var(--silk-hi); background: linear-gradient(90deg, rgba(179, 32, 44, 0.14), rgba(10, 9, 13, 0.75), rgba(179, 32, 44, 0.14)); }
 [data-view-panel="cortex"] .cx-ask-tool strong { display: block; font: 600 12px/1 var(--display); letter-spacing: 0.3em; text-transform: uppercase; color: var(--silk-hi); }
 [data-view-panel="cortex"] .cx-ask-tool p { margin: 8px 0 12px; font: italic 500 18px/1.4 var(--text); color: var(--bone); }
 

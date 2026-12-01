@@ -114,7 +114,8 @@ test('espaço profundo animado da verificação completa não liga dentro do Cor
 
 test('processo principal: a análise profunda é instrumento do Cortex e a da pessoa entra na memória dele', () => {
   const main = read('main.cjs');
-  assert.match(main, /deepRun: async \(\) => \{ const result = await deepAnalysis\.run\(\);/);
+  assert.match(main, /deepRun: async \(\) => \{ const result = await deepAnalysis\.run\(\{ origem: 'cortex' \}\);/);
+  assert.match(main, /deepReady: \(\) => Boolean\(mainWindow && !mainWindow\.isDestroyed\(\)\)/);
   assert.match(main, /deepCancel: \(\) => deepAnalysis\.cancel\(\)/);
   assert.match(main, /cortex\.observeDeep\(result, 'pessoa'\)/);
   assert.match(main, /registerIpcHandler\('cortex:tool-answer'/);
@@ -146,4 +147,39 @@ test('propostas: o plano e o que a pessoa aplicou (e o depois do reinício) cheg
   for (const field of ['p.title', 'p.id', 'e)']) assert.ok(block.includes(`escapeHtml(${field}`), `${field} escapado`);
   assert.match(page, /Nexo\.openOptimizer\(\{ focus: button\.dataset\.propOpen \}\)/, 'o botão só abre o plano: aplicar é da pessoa');
   assert.match(read('src/view-optimizer.js'), /async function open\(options = \{\}\)/);
+});
+
+/* ---------- rodada de correção (revisão da fusão) ---------- */
+
+test('m-1: o pedido de instrumento fica fora das abas (visível em Investigações e em Análise)', () => {
+  const html = read('index.html');
+  const at = html.indexOf('id="cx-tool-ask"');
+  assert.ok(at > html.indexOf('id="cx-parts"'), 'depois das abas');
+  assert.ok(at < html.indexOf('id="cx-investigacoes"'), 'antes das duas partes');
+  assert.equal(html.split('id="cx-tool-ask"').length, 2);
+});
+
+test('m-6: sem CSS morto da antiga página da Análise', () => {
+  assert.doesNotMatch(read('style.css'), /body\[data-view="analysis"\]/);
+});
+
+test('m-7: os recursos da Análise só redesenham com a aba de análise aberta (e redesenham ao trocar de aba)', () => {
+  const src = read('src/features.js');
+  assert.match(src, /const hostedOpen = \(view\) => view !== 'cortex' \|\| !Nexo\.cortexPart \|\| Nexo\.cortexPart\(\) === 'analise'/);
+  assert.match(src, /Nexo\.on\('cortex-part'/);
+});
+
+test('m-8: vindo de um "Analisar", rola até as abas de novo depois que o topo do Cortex enche', () => {
+  const src = read('src/view-cortex.js');
+  assert.match(src, /if \(scroll\) \{ scrollToParts\(\); scrollAfterRender = true; \}/);
+  assert.match(src, /renderAll\(\);\s*if \(scrollAfterRender\) \{ scrollAfterRender = false; requestAnimationFrame\(scrollToParts\); \}/);
+});
+
+test('I-3/m-2: o cartão da proposta avisa a volta que falhou, diz o resultado misto e quais ajustes ganharam (tudo escapado)', () => {
+  const src = read('src/view-cortex.js');
+  assert.match(src, /'volta-falhou': 'A volta falhou'/);
+  assert.match(src, /Não recomendo aplicar agora: um ajuste testado não voltou ao original/);
+  assert.match(src, /misto: 'Resultado misto'/);
+  assert.match(src, /escapeHtml\(`Recomendo aplicar: \$\{quoted\(proved\)\}/);
+  assert.match(src, /payload\?\.pausa\?\.instrumento === 'analise'/, 'a pausa da verificação vai para a Atividade');
 });
