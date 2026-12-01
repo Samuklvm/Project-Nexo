@@ -215,6 +215,29 @@ function routineFromHabit(symptom, at, buckets) {
   return { observed: 'ausente', significant: false };
 }
 
+/* ---------- Calor durante a verificação do Cortex ---------- */
+
+/*
+ * 80 °C é só a trava para COMEÇAR (a mesma do laboratório). No meio da verificação, a etapa de carga existe para ver
+ * calor e queda de clock, e passar de 80 °C é normal: lá só corta no limite de segurança de verdade, 95 °C, ou o
+ * Tj máx. do sensor menos 5 °C quando ele é conhecido e menor.
+ */
+const SAFE_C = 95;
+const heatLimit = (tjMax) => (finite(tjMax) && tjMax > 40 && tjMax - 5 < SAFE_C ? tjMax - 5 : SAFE_C);
+const LIMIT_NAME = /t\s*j\s*max|distance|warning|critical|limit|threshold|shutdown/i;
+/** { cpu, cpuTjMax, gpu, gpuTjMax } de uma leitura do LibreHardwareMonitor (maior temperatura de verdade de cada um). */
+function heatOf(snapshot) {
+  const pick = (re) => {
+    const sensors = (snapshot && Array.isArray(snapshot.devices) ? snapshot.devices : []).filter((d) => d && re.test(String(d.type))).flatMap((d) => d.sensors || []).filter((x) => x && x.type === 'Temperature' && finite(x.value));
+    const temps = sensors.filter((x) => !LIMIT_NAME.test(String(x.name || '')) && x.value > 5 && x.value < 125).map((x) => x.value);
+    const tj = sensors.find((x) => /t\s*j\s*max/i.test(String(x.name || '')) && !/distance/i.test(String(x.name || '')) && x.value > 40 && x.value < 130);
+    return { temp: temps.length ? Math.max(...temps) : null, tjMax: tj ? tj.value : null };
+  };
+  const cpu = pick(/cpu/i);
+  const gpu = pick(/^gpu/i);
+  return { cpu: cpu.temp, cpuTjMax: cpu.tjMax, gpu: gpu.temp, gpuTjMax: gpu.tjMax };
+}
+
 /* ---------- Análise rápida ---------- */
 
 /** A análise rápida reduzida: as observações (categoria e gravidade) e os programas mais pesados agora. */
@@ -252,4 +275,4 @@ function planEvent(plan) {
   return { steps };
 }
 
-module.exports = { DEEP_SIGNALS, FINDINGS, KIND_SYMPTOM, BUCKET_MS, deepEvent, deepRelations, lookDeep, ledger, topCulprit, bucketsOf, withoutRows, habitGrid, routineFromHabit, quickEvent, planEvent };
+module.exports = { DEEP_SIGNALS, FINDINGS, KIND_SYMPTOM, BUCKET_MS, SAFE_C, heatLimit, heatOf, deepEvent, deepRelations, lookDeep, ledger, topCulprit, bucketsOf, withoutRows, habitGrid, routineFromHabit, quickEvent, planEvent };

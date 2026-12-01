@@ -65,8 +65,10 @@
  *            com o processador abaixo de HOT_C. 'observar' não roda (são ~10 min de carga, não uma medição curta);
  *            'pedir' pede antes (pedido sem investigação, origem 'instrumento'); 'sozinho' roda. A pessoa voltar (ritmo
  *            leve), ou o lab/benchmark/análise dela, corta pelo deepCancel.
- *            Enquanto roda (cerca de 10 min), a cada WATCH_MS (5 s, deps.watchMs nos testes) olha bateria, processador a
- *            HOT_C ou mais e outro programa ocupando o PC (busy({ ignoreDeep: true }): a própria análise não conta); o
+ *            Enquanto roda (cerca de 10 min), a cada WATCH_MS (5 s, deps.watchMs nos testes) olha bateria, calor no
+ *            limite de segurança (95 °C, ou Tj máx. − 5 °C do sensor; HOT_C = 80 °C é só a trava de começar, porque a
+ *            etapa de carga existe para ver o calor) pelos sensores (deps.deepHeat, sem o sample() a cada volta) e
+ *            outro programa ocupando o PC (busy({ ignoreDeep: true }): a análise e os testes dela não contam); o
  *            primeiro que aparecer corta pelo deepCancel e segura testes por HOLD_MS. Todo corte (inclusive a pessoa
  *            voltando) vira uma pausa narrada: pensamento { step: { type: 'pausa', instrumento: 'analise', motivo } },
  *            registro com source 'cortex' e aviso para a tela; a verificação fica para amanhã (o dia já foi marcado).
@@ -712,15 +714,25 @@ function createCortex(deps = {}) {
       return true;
     }, false);
   }
-  /** O que corta a verificação no meio: bateria, processador quente ou outro programa (a própria análise não conta). */
+  /**
+   * O que corta a verificação no meio: bateria, calor no limite de segurança (Skills.heatLimit: 95 °C, ou Tj máx. − 5 °C;
+   * 80 °C é só a trava de começar) ou outro programa (a própria análise e os testes dela não contam). Com deps.deepHeat
+   * (os sensores que a verificação já lê), não chama o sample() a cada volta. -> null | { motivo, parte?, tempC? }
+   */
   async function deepGuard() {
-    if (onBattery()) return 'bateria';
-    if (typeof deps.sample === 'function') {
+    if (onBattery()) return { motivo: 'bateria' };
+    const hot = (parte, tempC, tjMax) => (finite(tempC) && tempC >= Skills.heatLimit(tjMax) ? { motivo: 'quente', parte, tempC: Math.round(tempC) } : null);
+    const h = typeof deps.deepHeat === 'function' ? await Promise.resolve().then(deps.deepHeat).catch(() => null) : null;
+    const viaSensors = h && (hot('o processador', h.cpu, h.cpuTjMax) || hot('a placa de vídeo', h.gpu, h.gpuTjMax));
+    if (viaSensors) return viaSensors;
+    // Sem os sensores (ou sem a temperatura do processador neles), o sample() de sempre, com o mesmo teto.
+    if (!(h && finite(h.cpu)) && typeof deps.sample === 'function') {
       const sm = await Promise.resolve().then(deps.sample).catch(() => null);
-      if (sm && sm.onBattery) return 'bateria';
-      if (sm && finite(sm.tempC) && sm.tempC >= HOT_C) return 'quente';
+      if (sm && sm.onBattery) return { motivo: 'bateria' };
+      const cut = sm && hot('o processador', sm.tempC, sm.tjMax);
+      if (cut) return cut;
     }
-    if (await Promise.resolve().then(() => busy({ ignoreDeep: true })).catch(() => false)) return 'ocupado';
+    if (await Promise.resolve().then(() => busy({ ignoreDeep: true })).catch(() => false)) return { motivo: 'ocupado' };
     return null;
   }
   /** Vigia a verificação do Cortex a cada WATCH_MS; devolve a função que para de vigiar. */
@@ -732,18 +744,21 @@ function createCortex(deps = {}) {
     async function check() {
       timer = null;
       if (stopped || active !== run || run.interrupted) return;
-      const motivo = await deepGuard().catch(() => null);
+      const cut = await deepGuard().catch(() => null);
       if (stopped || active !== run || run.interrupted) return;
-      if (motivo) { run.cut = motivo; interruptActive(); return; }
+      if (cut) { run.cut = cut; interruptActive(); return; }
       arm();
     }
     arm();
     return () => { stopped = true; if (timer) clearTimeout(timer); };
   }
-  const DEEP_PAUSE = { bateria: 'o PC foi para a bateria', quente: `o processador passou de ${HOT_C} °C`, ocupado: 'outro programa começou a usar o PC', voltou: 'você voltou ao PC' };
+  const DEEP_PAUSE = { bateria: 'o PC foi para a bateria', ocupado: 'outro programa começou a usar o PC', voltou: 'você voltou ao PC' };
   /** A verificação foi cortada: pausa narrada (pensamento), registro e aviso para a tela. */
-  function deepPaused(motivo) {
-    const text = `Pausei a verificação completa: ${DEEP_PAUSE[motivo] || DEEP_PAUSE.voltou}. Nada foi guardado dela; tento de novo amanhã.`;
+  function deepPaused(cut) {
+    const motivo = (cut && cut.motivo) || 'voltou';
+    const text = motivo === 'quente'
+      ? `Parei a verificação completa por segurança: ${cut.parte || 'o processador'} chegou a ${cut.tempC} °C. Nada foi guardado dela; tento de novo amanhã.`
+      : `Pausei a verificação completa: ${DEEP_PAUSE[motivo] || DEEP_PAUSE.voltou}. Nada foi guardado dela; tento de novo amanhã.`;
     if (!(memory.record('pensamento', { data: { step: { type: 'pausa', instrumento: 'analise', motivo }, text } }) > 0)) log('analise', 'a pausa da verificação não gravou');
     log('analise', text, 'aviso');
     emit({ pausa: { instrumento: 'analise', motivo, text } });
@@ -772,9 +787,8 @@ function createCortex(deps = {}) {
     try {
       const report = await deps.deepRun();
       if (run.interrupted || !report || report.cancelled) {
-        const motivo = run.cut || 'voltou';
-        if (run.cut) holdFor(run.cut);
-        deepPaused(motivo);
+        if (run.cut) holdFor(run.cut.motivo);
+        deepPaused(run.cut);
         return;
       }
       if (c.permission === 'pedir') consumeTool(DEEP_TOOL);

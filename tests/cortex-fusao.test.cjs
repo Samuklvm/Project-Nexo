@@ -183,3 +183,12 @@ test('I-3/m-2: o cartão da proposta avisa a volta que falhou, diz o resultado m
   assert.match(src, /escapeHtml\(`Recomendo aplicar: \$\{quoted\(proved\)\}/);
   assert.match(src, /payload\?\.pausa\?\.instrumento === 'analise'/, 'a pausa da verificação vai para a Atividade');
 });
+
+test('R-1/R-2: o teste de carga da análise leva o dono "deep" e a vigia lê o calor pelos sensores', () => {
+  const main = read('main.cjs');
+  assert.match(main, /async function runCpuBench\(mode, ms, owner = null\)/);
+  assert.match(main, /const state = \{ workers: \[\], cancelled: false, owner \};/);
+  assert.match(main, /bench: \(mode, ms\) => runCpuBench\(mode, ms, 'deep'\),/);
+  assert.match(main, /benchOwner: \(\) => activeBench\?\.owner \|\| null/);
+  assert.match(main, /deepHeat: async \(\) => require\('\.\/src\/cortex\/skills\.cjs'\)\.heatOf\(await getHardwareSensors\(\)\)/);
+});

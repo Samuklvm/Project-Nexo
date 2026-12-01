@@ -446,11 +446,58 @@ test('I-1: a verificação do Cortex para se o PC for para a bateria no meio: pa
   assert.ok(t.env.logs.some((l) => l.source === 'cortex' && /Pausei a verificação completa/.test(l.message)));
 });
 
-test('I-1: processador a 80 °C ou mais no meio da verificação também corta', { timeout: 20000 }, async () => {
-  const t = setup({ deepRun: untilCut((env) => { env.tempC = 91; }), extra: { watchMs: 5 } });
+/** Verificação que termina sozinha depois de a vigia olhar `n` vezes sem cortar (ou é cortada antes). */
+const afterChecks = (n, counter) => (env) => new Promise((resolve) => {
+  env.onDeepCancel = () => resolve({ cancelled: true });
+  const wait = () => { if (counter.n >= n) resolve(REPORT(T0)); else setImmediate(wait); };
+  wait();
+});
+
+test('R-2: no meio da verificação, 80 °C (ou 91 °C) não corta: o limite de segurança é 95 °C', { timeout: 20000 }, async () => {
+  const seen = { n: 0 };
+  const t = setup({ deepRun: afterChecks(4, seen), extra: (env) => ({ watchMs: 1, deepHeat: async () => { seen.n += 1; return { cpu: 91, cpuTjMax: null, gpu: 84, gpuTjMax: null }; } }) });
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.ok(seen.n >= 4);
+  assert.equal(t.env.deepCancels, 0);
+  assert.equal(t.memory.events({ kind: 'analise-profunda' }).length, 1, 'a verificação terminou e foi guardada');
+});
+
+test('R-2: processador a 95 °C ou mais no meio da verificação corta, narrado como parada por segurança', { timeout: 20000 }, async () => {
+  const t = setup({ deepRun: untilCut(() => {}), extra: { watchMs: 1, deepHeat: async () => ({ cpu: 97, cpuTjMax: null, gpu: 60, gpuTjMax: null }) } });
   await goDeep(t);
   await t.cortex.tick();
   assert.equal(t.env.deepCancels, 1);
+  const p = pauses(t.memory)[0];
+  assert.equal(p.data.step.motivo, 'quente');
+  assert.match(p.data.text, /^Parei a verificação completa por segurança: o processador chegou a 97 °C/);
+});
+
+test('R-2: com o Tj máx. do sensor, o limite é Tj máx. − 5 °C quando é menor que 95 (processador e placa de vídeo)', { timeout: 20000 }, async () => {
+  const cpu = setup({ deepRun: untilCut(() => {}), extra: { watchMs: 1, deepHeat: async () => ({ cpu: 86, cpuTjMax: 90, gpu: 60, gpuTjMax: null }) } });
+  await goDeep(cpu); await cpu.cortex.tick();
+  assert.equal(cpu.env.deepCancels, 1, '86 °C com Tj máx. 90: passou de 85');
+  const gpu = setup({ deepRun: untilCut(() => {}), extra: { watchMs: 1, deepHeat: async () => ({ cpu: 60, cpuTjMax: null, gpu: 96, gpuTjMax: null }) } });
+  await goDeep(gpu); await gpu.cortex.tick();
+  assert.match(pauses(gpu.memory)[0].data.text, /a placa de vídeo chegou a 96 °C/);
+  const seen = { n: 0 };
+  const high = setup({ deepRun: afterChecks(3, seen), extra: { watchMs: 1, deepHeat: async () => { seen.n += 1; return { cpu: 93, cpuTjMax: 105, gpu: 60, gpuTjMax: null }; } } });
+  await goDeep(high); await high.cortex.tick();
+  assert.equal(high.env.deepCancels, 0, 'Tj máx. 105 não sobe o teto de 95');
+  // A regra pura e a leitura do sensor.
+  assert.equal(Skills.heatLimit(null), 95);
+  assert.equal(Skills.heatLimit(90), 85);
+  assert.equal(Skills.heatLimit(110), 95);
+  assert.deepEqual(Skills.heatOf({ devices: [
+    { type: 'Cpu', sensors: [{ name: 'CPU Package', type: 'Temperature', value: 88 }, { name: 'Tj Max', type: 'Temperature', value: 100 }, { name: 'Distance to TjMax', type: 'Temperature', value: 12 }] },
+    { type: 'GpuNvidia', sensors: [{ name: 'GPU Core', type: 'Temperature', value: 70 }, { name: 'GPU Hot Spot', type: 'Temperature', value: 81 }] }
+  ] }), { cpu: 88, cpuTjMax: 100, gpu: 81, gpuTjMax: null });
+});
+
+test('R-2: sem a leitura dos sensores, a vigia usa o sample() com o mesmo teto de 95 °C', { timeout: 20000 }, async () => {
+  const t = setup({ deepRun: untilCut((env) => { env.tempC = 96; }), extra: { watchMs: 1 } });
+  await goDeep(t);
+  await t.cortex.tick();
   assert.equal(pauses(t.memory)[0].data.step.motivo, 'quente');
 });
 
@@ -613,3 +660,4 @@ test('m-11: o plano guardado para sempre não leva o nome do jogo, do executáve
   assert.equal(ev.steps[1].why, 'Marca o tráfego do executável do jogo como tempo real.');
   assert.equal(ev.steps[2].why, 'Cochilos sobem o ping.');
 });
+
