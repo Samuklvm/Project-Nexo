@@ -551,7 +551,11 @@ test('Saúde: a pessoa voltando (ou a bateria) corta na hora; o corte não gasta
   await t.cortex.checkRhythm();
   await ticking;
   assert.equal(t.env.health.cancels, 1);
-  assert.ok(await until(() => t.memory.events({ kind: 'manutencao' }).length > 0), 'a conferência (em segundo plano) gravou');
+  assert.equal(t.memory.events({ kind: 'manutencao' }).length, 0, 'a conferência espera o PC parado de novo');
+  t.clock.t += 11 * MIN;
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.ok(await until(() => t.memory.events({ kind: 'manutencao' }).length > 0), 'a conferência (no ritmo profundo) gravou');
   const ev = t.memory.events({ kind: 'manutencao' })[0];
   assert.equal(ev.data.cortada, true);
   assert.equal(t.cortex.stats().ativosHoje, 0);

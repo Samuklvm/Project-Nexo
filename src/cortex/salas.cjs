@@ -256,4 +256,29 @@ function systemdLast(textValue) {
   return Number.isFinite(t) ? t : null;
 }
 
-module.exports = { systemdLast, sessionIsGame, sessionResumo, sessionCard, labDelta, labFold, labHeadline, labRun, HEALTH_SKILLS, HEALTH_LABEL, SFC_SIGNALS, healthDue, defragLast, toolText };
+/*
+ * CPU (s) que o trabalho do Windows usou entre duas amostras do PowerShell ({ a, b }, cada uma uma lista, ou um objeto
+ * só, de { id, name, cpu, shared }). Entrada com `shared` (o defragsvc num svchost dividido com outros serviços) não
+ * conta: a CPU daquele svchost é dos outros serviços também (n2-3); fica só o defrag.exe ou um processo só do defragsvc.
+ * O erro que sobra (o serviço trabalhando dentro do svchost dividido sem o defrag.exe) é limitado pelo teto da espera.
+ * Processo novo no intervalo conta inteiro; o que saiu não conta; pid reusado (outro nome) não subtrai. Leitura
+ * inválida → null (quem chama trata como "não sei").
+ */
+function workCpuUsed(sample) {
+  if (!sample || typeof sample !== 'object') return null;
+  const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+  const valid = (p) => p && typeof p === 'object' && Number.isFinite(Number(p.id)) && typeof p.cpu === 'number' && Number.isFinite(p.cpu);
+  const a = list(sample.a); const b = list(sample.b);
+  if (!a.every(valid) || !b.every(valid)) return null;
+  const key = (p) => `${Number(p.id)}:${String(p.name || '').toLowerCase()}`;
+  const before = new Map(a.map((p) => [key(p), p.cpu]));
+  let total = 0;
+  for (const p of b) {
+    if (p.shared === true) continue;
+    const prev = before.get(key(p));
+    total += Math.max(0, p.cpu - (prev == null ? 0 : prev));
+  }
+  return Math.round(total * 100) / 100;
+}
+
+module.exports = { workCpuUsed, systemdLast, sessionIsGame, sessionResumo, sessionCard, labDelta, labFold, labHeadline, labRun, HEALTH_SKILLS, HEALTH_LABEL, SFC_SIGNALS, healthDue, defragLast, toolText };

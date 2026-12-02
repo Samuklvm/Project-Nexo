@@ -2575,7 +2575,7 @@ const cortexBusy = createBusy({ labRunning: () => labState.running, optRunning: 
  * botão, com o UAC na frente dela. Nunca abre o UAC com a pessoa longe.
  */
 const SalasRules = require('./src/cortex/salas.cjs');
-const cortexHealthRun = { child: null, cancelled: false };
+const cortexHealthRun = { child: null, cancelled: false, own: null };
 /** O fstrim do sistema (o caminho muda entre distribuições: /usr/sbin, ou /sbin sem o /usr mesclado). */
 const fstrimPath = () => ['/usr/sbin/fstrim', '/sbin/fstrim'].find((file) => { try { return require('fs').existsSync(file); } catch { return false; } }) || null;
 /*
@@ -2583,6 +2583,9 @@ const fstrimPath = () => ['/usr/sbin/fstrim', '/sbin/fstrim'].find((file) => { t
  * existe (o TiWorker também é do Windows Update e o defragsvc pode ficar ligado parado). SFC: sfc, TiWorker e
  * TrustedInstaller; unidade: defrag e o processo do serviço defragsvc. Leitura que falha lança ("não sei"): quem chama
  * decide (a espera do Cortex solta depois de 3 falhas seguidas).
+ * O defragsvc pode morar num svchost dividido com outros serviços: aí a CPU daquele svchost não conta (é dos outros
+ * também; n2-3), só o defrag.exe ou um processo só do defragsvc. O que isso deixa passar (o serviço ainda trabalhando
+ * dentro do svchost dividido) é limitado pelo teto de 30 min da espera do Cortex.
  */
 async function healthWorkRunning(skill) {
   if (IS_LINUX) {
@@ -2593,13 +2596,25 @@ async function healthWorkRunning(skill) {
   }
   if (process.platform !== 'win32') return false;
   const names = skill === 'sfc' ? "'sfc','TiWorker','TrustedInstaller'" : "'defrag'";
-  const service = skill === 'sfc' ? '' : "$id = (Get-CimInstance Win32_Service -Filter \"Name='defragsvc'\" -ErrorAction SilentlyContinue).ProcessId; if ($id) { $p = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($p) { $t += [double]$p.CPU } };";
-  const script = `function NexoCpu { $t = 0.0; foreach ($p in @(Get-Process -Name ${names} -ErrorAction SilentlyContinue)) { $t += [double]$p.CPU }; ${service} $t }; $a = NexoCpu; Start-Sleep -Seconds 5; $b = NexoCpu; [math]::Round($b - $a, 2)`;
+  const service = skill === 'sfc' ? '' : "$id = (Get-CimInstance Win32_Service -Filter \"Name='defragsvc'\" -ErrorAction SilentlyContinue).ProcessId; if ($id) { $n = @(Get-CimInstance Win32_Service -Filter \"ProcessId=$id\" -ErrorAction SilentlyContinue).Count; $p = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($p) { $r += [pscustomobject]@{ id = [int]$p.Id; name = [string]$p.ProcessName; cpu = [double]$p.CPU; shared = ($n -gt 1) } } };";
+  const script = `function NexoAmostra { $r = @(); foreach ($p in @(Get-Process -Name ${names} -ErrorAction SilentlyContinue)) { $r += [pscustomobject]@{ id = [int]$p.Id; name = [string]$p.ProcessName; cpu = [double]$p.CPU; shared = $false } }; ${service} ,$r }; $a = NexoAmostra; Start-Sleep -Seconds 5; $b = NexoAmostra; [pscustomobject]@{ a = @($a); b = @($b) } | ConvertTo-Json -Compress -Depth 4`;
   const { code, stdout } = await runPowerShellCode(script, 30000);
-  const used = Number(String(stdout).trim().split(/\r?\n/).pop().replace(',', '.'));
+  let used = null;
+  try { used = SalasRules.workCpuUsed(JSON.parse(String(stdout).trim())); } catch { used = null; }
   if (code !== 0 || !Number.isFinite(used)) throw new Error('não consegui ler o trabalho do Windows');
   return used > 0.5; // mais de meio segundo de CPU em 5 s: ainda trabalhando
 }
+const { createStopDefrag, parseDefragList } = require('./electron/health-stop.cjs');
+const stopDefrag = createStopDefrag({
+  personRunning: () => healthState.running,
+  listDefrag: async () => {
+    const script = "@(Get-Process -Name defrag,dfrgui -ErrorAction SilentlyContinue | ForEach-Object { $s = $_.StartTime; [pscustomobject]@{ pid = [int]$_.Id; name = [string]$_.ProcessName; start = $(if ($s) { [int64]([DateTimeOffset]$s).ToUnixTimeMilliseconds() } else { 0 }) } }) | ConvertTo-Json -Compress"; // início ilegível (0) nunca passa por ser o do Cortex
+    const { code, stdout } = await runPowerShellCode(script, 15000);
+    if (code !== 0) throw new Error('não consegui listar o defrag');
+    return parseDefragList(stdout);
+  },
+  stop: () => runCode('sc.exe', ['stop', 'defragsvc'], 15000)
+});
 const cortexHealth = {
   platform: process.platform,
   // HD fica de fora no Linux (o fstrim só serve para SSD); USB nunca.
@@ -2635,6 +2650,8 @@ const cortexHealth = {
     let child;
     try { child = spawn(file, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (error) { resolve({ ok: false, resumo: String(error?.message || error).slice(0, 300) }); return; }
     cortexHealthRun.child = child;
+    // O que o Cortex começou (pid e hora): o "parar" do serviço só mira este defrag (n2-2).
+    cortexHealthRun.own = Number.isInteger(child.pid) ? { pid: child.pid, startedAt: Date.now() } : null;
     child.stdout.on('data', (b) => { if (chunks.length < 400) chunks.push(b); });
     child.stderr.on('data', (b) => { if (chunks.length < 400) chunks.push(b); });
     child.once('error', (error) => { cortexHealthRun.child = null; resolve({ ok: false, resumo: String(error?.message || error).slice(0, 300) }); });
@@ -2646,21 +2663,18 @@ const cortexHealth = {
   }),
   // Matar o cliente não cancela o serviço: no defrag, pede ao defragsvc para parar (o Nexo está elevado neste caminho);
   // no SFC, nunca mata o TrustedInstaller no meio de um reparo.
-  // O "parar" só mira o que o próprio Cortex começou (n-2): sem um processo dele, ou com a pessoa rodando pela sala, nada.
+  // O "parar" só mira o que o próprio Cortex começou (n-2), conferido logo antes de disparar (n2-2): sem um processo
+  // dele, com a pessoa rodando pela sala, ou com outro defrag rodando (pid/início diferentes), nada.
   cancel: async (skill) => {
     const started = cortexHealthRun.child;
+    const own = cortexHealthRun.own;
     cortexHealthRun.cancelled = true;
     try { started?.kill(); } catch { /* já saiu */ }
-    if (skill !== 'sfc' && process.platform === 'win32' && started && !healthState.running) await runCode('sc.exe', ['stop', 'defragsvc'], 15000).catch(() => {});
+    if (skill !== 'sfc' && process.platform === 'win32' && started) await stopDefrag(own).catch(() => {});
   },
-  // Depois do corte: o trabalho parou mesmo? Olha por até ~10 s (a cada 2 s).
-  verifyStopped: async (skill) => {
-    for (let i = 0; i < 3; i += 1) {
-      const running = await healthWorkRunning(skill).catch(() => true); // não sei: não diz que parou
-      if (!running) return true;
-    }
-    return false;
-  },
+  // Depois do corte, na primeira janela profunda (o Cortex chama; nunca com a pessoa de volta): o trabalho parou mesmo?
+  // Uma leitura (5 s de CPU); "não sei" não diz que parou.
+  verifyStopped: async (skill) => !(await healthWorkRunning(skill).catch(() => true)),
   stillRunning: async (skill) => healthWorkRunning(skill)
 };
 /** No Linux o teste do lab só tem single/multi/burst: os outros não são medidos (em vez de medir outro no lugar). */

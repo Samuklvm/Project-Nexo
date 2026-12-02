@@ -378,20 +378,51 @@ function createCortex(deps = {}) {
   const WAIT_WHAT = { sfc: 'conferir os arquivos do sistema', 'otimizar-unidade': 'otimizar a unidade' };
   function readWait() { try { const w = JSON.parse(memory.getMeta(WAIT_KEY) || 'null'); return w && finite(w.since) && typeof w.skill === 'string' ? w : null; } catch (_) { return null; } }
   function writeWait(w) { if (!memory.setMeta(WAIT_KEY, w ? JSON.stringify(w) : null)) log('saude', 'a espera da manutenção não gravou'); }
-  function startWait(skill) { writeWait({ skill, since: now(), checkedAt: now(), fails: 0 }); }
+  /*
+   * O corte grava a espera com o resultado pendente (`pendente`): a conferência (verifyStopped) não roda com a pessoa de
+   * volta ao PC (n2-2), só na primeira conferência no ritmo profundo. Aí grava 'cortada' (o Windows parou mesmo) ou
+   * 'cancelamento-pedido'. Se o teto vencer antes, ou o relógio voltar, fica 'cancelamento-pedido'.
+   */
+  function startWait(skill, pendente = null) { writeWait({ skill, since: now(), checkedAt: now(), fails: 0, ...(pendente ? { pendente } : {}) }); }
+  function settlePending(w, stopped) {
+    const p = w.pendente;
+    if (!p) return;
+    delete w.pendente;
+    recordHealth(stopped ? { skill: w.skill, target: p.target, ok: false, cortada: true, resumo: `Cortada: ${p.why}.` }
+      : { skill: w.skill, target: p.target, ok: false, status: 'cancelamento-pedido', resumo: `Cancelamento pedido (${p.why}); o Windows pode levar alguns minutos para encerrar.` }, 'cortex');
+    const text = stopped ? `Parei de ${p.what}: ${p.why}. Tento de novo outro dia.`
+      : `Ao ${p.what}, ${p.why}. Pedi para o Windows parar; ele pode levar alguns minutos para encerrar, e eu não começo nada pesado até ele terminar.`;
+    if (!(memory.record('pensamento', { data: { step: { type: 'pausa', instrumento: 'saude', motivo: p.motivo, parou: stopped }, text } }) > 0)) log('saude', 'a pausa da manutenção não gravou');
+  }
+  function endWait(w, motivo, text) {
+    settlePending(w, false);
+    writeWait(null);
+    if (!(memory.record('pensamento', { data: { step: { type: 'espera-fim', instrumento: 'saude', motivo }, text } }) > 0)) log('saude', 'o fim da espera não gravou');
+    log('saude', text, 'aviso');
+  }
   async function heavyHeld() {
     const w = readWait();
     if (!w) return false;
     const cap = WAIT_CAP_MS[w.skill] || 30 * MIN;
+    // Relógio que voltou (hora gravada no futuro): a espera vale como vencida (n2-1).
+    if (w.since > now() + MIN || (finite(w.checkedAt) && w.checkedAt > now() + MIN)) {
+      endWait(w, 'relogio', `O relógio do PC voltou para trás enquanto eu esperava o Windows terminar de ${WAIT_WHAT[w.skill] || 'trabalhar'}; considero a espera encerrada e volto ao meu trabalho.`);
+      return false;
+    }
     if (now() - w.since >= cap) {
-      writeWait(null);
-      const text = `Esperei ${Math.round(cap / MIN)} min o Windows terminar de ${WAIT_WHAT[w.skill] || 'trabalhar'} depois que eu pedi para ele parar. Não sei se ele terminou, mas volto ao meu trabalho.`;
-      if (!(memory.record('pensamento', { data: { step: { type: 'espera-fim', instrumento: 'saude', motivo: 'teto' }, text } }) > 0)) log('saude', 'o fim da espera não gravou');
-      log('saude', text, 'aviso');
+      endWait(w, 'teto', `Esperei ${Math.round(cap / MIN)} min o Windows terminar de ${WAIT_WHAT[w.skill] || 'trabalhar'} depois que eu pedi para ele parar. Não sei se ele terminou, mas volto ao meu trabalho.`);
       return false;
     }
     if (!deep() || now() - (finite(w.checkedAt) ? w.checkedAt : 0) < WAIT_CHECK_MS) return true;
     w.checkedAt = now();
+    if (w.pendente) { // a conferência do corte, agora com o PC parado
+      const hv = deps.health && typeof deps.health.verifyStopped === 'function' ? deps.health : null;
+      const stopped = hv ? await Promise.resolve().then(() => hv.verifyStopped(w.skill)).catch(() => false) === true : false;
+      settlePending(w, stopped);
+      if (stopped) { writeWait(null); return false; }
+      writeWait(w);
+      return true;
+    }
     const h = deps.health && typeof deps.health.stillRunning === 'function' ? deps.health : null;
     let still = null;
     if (h) { try { still = await h.stillRunning(w.skill); } catch (_) { still = null; } } else still = false;
@@ -1349,19 +1380,10 @@ function createCortex(deps = {}) {
         const motivo = (run.cut && run.cut.motivo) || 'voltou';
         const why = HEALTH_PAUSE[motivo] || HEALTH_PAUSE.voltou;
         const what = job.skill === 'sfc' ? 'conferir os arquivos do sistema' : `otimizar a unidade ${job.target}`;
-        // Matar o cliente não garante que o serviço do Windows parou. A conferência roda em segundo plano (n-2): o Cortex
-        // solta a vez na hora (a pessoa não espera), e a espera do N-1 segura o pesado enquanto ela não termina.
-        startWait(job.skill);
-        const verifying = typeof health.verifyStopped === 'function' ? Promise.resolve().then(() => health.verifyStopped(job.skill)).catch(() => false) : Promise.resolve(false);
-        verifying.then((answer) => safe('saude', () => {
-          const stopped = answer === true;
-          if (stopped) writeWait(null);
-          recordHealth(stopped ? { skill: job.skill, target: job.target, ok: false, cortada: true, resumo: `Cortada: ${why}.` }
-            : { skill: job.skill, target: job.target, ok: false, status: 'cancelamento-pedido', resumo: `Cancelamento pedido (${why}); o Windows pode levar alguns minutos para encerrar.` }, 'cortex');
-          const text = stopped ? `Parei de ${what}: ${why}. Tento de novo outro dia.`
-            : `Ao ${what}, ${why}. Pedi para o Windows parar; ele pode levar alguns minutos para encerrar, e eu não começo nada pesado até ele terminar.`;
-          if (!(memory.record('pensamento', { data: { step: { type: 'pausa', instrumento: 'saude', motivo, parou: stopped }, text } }) > 0)) log('saude', 'a pausa da manutenção não gravou');
-        }, null));
+        // Matar o cliente não garante que o serviço do Windows parou. O Cortex solta a vez na hora (a pessoa não espera)
+        // e não roda a conferência com ela de volta ao PC (n2-2): a espera, com o resultado pendente, segura o pesado até
+        // a primeira conferência no ritmo profundo (ou até o teto).
+        startWait(job.skill, { target: job.target, why, what, motivo });
         if (run.cut) holdFor(run.cut.motivo);
         return;
       }

@@ -75,8 +75,8 @@ async function goDeep(t, idle = 1300) {
 }
 async function goLight(t) { t.env.idle = 0; await t.cortex.checkRhythm(); assert.equal(t.cortex.rhythm().state, 'leve'); }
 
-/** Corta um SFC do Cortex e espera a conferência (em segundo plano) gravar o resultado. */
-async function cutSfc(t) {
+/** Corta um SFC do Cortex com a pessoa voltando; a conferência fica pendente (nada roda com ela no PC). */
+async function cutOnly(t) {
   freshRefs(t); dailyDone(t);
   t.memory.setMeta('cortex.analise.dia', dayOf(t.clock.t));
   await goDeep(t);
@@ -85,8 +85,16 @@ async function cutSfc(t) {
   assert.ok(await until(() => t.env.health.runs.length > 0), 'a manutenção começou');
   await goLight(t); // a pessoa voltou
   await ticking;
-  assert.ok(await until(() => t.memory.events({ kind: 'manutencao' }).length > 0), 'a conferência gravou o resultado');
 }
+/** A conferência do corte roda na próxima janela do ritmo profundo (n2-2) e grava o resultado. */
+async function settleCut(t) {
+  t.clock.t += 6 * MIN;
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.ok(await until(() => t.memory.events({ kind: 'manutencao' }).length > 0), 'a conferência gravou o resultado');
+  await goLight(t);
+}
+async function cutSfc(t) { await cutOnly(t); await settleCut(t); }
 /** Um dia livre para o trabalho pesado: a verificação completa pode rodar (é o "pesado" que a espera segura). */
 function heavyReady(t) { t.memory.setMeta('cortex.analise.dia', null); freshRefs(t); dailyDone(t); }
 
@@ -182,28 +190,166 @@ test('n-1: o "Fazer agora" e a manutenção da pessoa gastam só a aprovação d
   assert.equal(t.env.deepRuns, 1, 'a aprovação da verificação completa não foi gasta pela manutenção');
 });
 
-test('n-2: a conferência do corte roda em segundo plano (o Cortex solta a vez na hora) e o "parar" só mira o que o Cortex começou', async () => {
+test('n-2 / n2-2: o Cortex solta a vez na hora e a conferência do corte espera o ritmo profundo (nada de PowerShell com a pessoa no PC)', async () => {
   const clock = { t: T0 };
-  let finish;
-  const verifying = new Promise((resolve) => { finish = resolve; });
-  const t = makeCortex({ clock, memory: openMemory(clock), verify: () => verifying, still: async () => false });
-  freshRefs(t); dailyDone(t);
-  t.memory.setMeta('cortex.analise.dia', dayOf(clock.t));
+  const t = makeCortex({ clock, memory: openMemory(clock), verify: async () => true, still: async () => false });
+  await cutOnly(t);
+  assert.equal(t.cortex.rhythm().testando, null, 'a vez foi solta na hora');
+  assert.equal(t.env.health.verifies, 0, 'com a pessoa de volta, nenhuma conferência');
+  assert.equal(t.memory.events({ kind: 'manutencao' }).length, 0, 'o resultado fica pendente');
+  const wait = JSON.parse(t.memory.getMeta('cortex.saude.espera'));
+  assert.equal(wait.pendente.target, null);
+  // No leve, por mais tempo que passe (dentro do teto), continua sem conferir e segurando o pesado.
+  for (let i = 0; i < 4; i += 1) { clock.t += 10 * MIN; await t.cortex.tick(); }
+  assert.equal(t.env.health.verifies, 0);
+  assert.equal(t.env.health.stillCalls, 0);
+  // Na próxima janela profunda: confere uma vez, grava "cortada" e solta a espera.
+  heavyReady(t);
   await goDeep(t);
-  t.env.health.hold = new Promise((resolve) => { t.env.health.release = () => { t.env.health.result = { ok: false, cortada: true }; resolve(); }; });
-  const ticking = t.cortex.tick();
-  assert.ok(await until(() => t.env.health.runs.length > 0));
-  await goLight(t);
-  await ticking;
-  assert.equal(t.cortex.rhythm().testando, null, 'a vez foi solta antes da conferência terminar');
+  await t.cortex.tick();
   assert.equal(t.env.health.verifies, 1);
-  assert.equal(t.memory.events({ kind: 'manutencao' }).length, 0, 'ainda conferindo');
-  finish(true);
-  assert.ok(await until(() => t.memory.events({ kind: 'manutencao' }).length > 0));
+  assert.equal(t.memory.events({ kind: 'manutencao' }).length, 1);
   assert.equal(t.memory.events({ kind: 'manutencao' })[0].data.status, 'cortada');
+  assert.equal(t.memory.getMeta('cortex.saude.espera'), null, 'o Windows parou: a espera acabou');
+  const pause = t.memory.list('pensamento', { limit: 20 }).find((r) => r.data.step && r.data.step.type === 'pausa' && r.data.step.instrumento === 'saude');
+  assert.match(pause.data.text, /^Parei de conferir os arquivos do sistema/);
+  await t.cortex.tick();
+  assert.equal(t.env.deepRuns, 1, 'livre: o pesado volta');
+});
+
+test('n2-2: corte não conferido segue esperando; o teto vencendo com a conferência pendente grava "cancelamento-pedido"', async () => {
+  const clock = { t: T0 };
+  const t = makeCortex({ clock, memory: openMemory(clock), verify: async () => false, still: async () => true });
+  await cutSfc(t);
+  assert.equal(t.memory.events({ kind: 'manutencao' })[0].data.status, 'cancelamento-pedido');
+  assert.ok(t.memory.getMeta('cortex.saude.espera'), 'não parou: continua esperando');
+  // Outro corte que nunca chega a ser conferido: o teto encerra e grava o cancelamento pedido.
+  const c2 = { t: T0 };
+  const u = makeCortex({ clock: c2, memory: openMemory(c2), verify: async () => true });
+  await cutOnly(u);
+  c2.t += 95 * MIN;
+  heavyReady(u);
+  await goDeep(u);
+  await u.cortex.tick();
+  assert.equal(u.env.health.verifies, 0, 'passou do teto: nem confere');
+  assert.equal(u.memory.events({ kind: 'manutencao' })[0].data.status, 'cancelamento-pedido');
+  assert.equal(u.env.deepRuns, 1);
+});
+
+test('n2-1: espera gravada com hora no futuro (o relógio voltou 2 dias) vale como vencida', async () => {
+  const clock = { t: T0 };
+  const mem = openMemory(clock);
+  const first = makeCortex({ clock, memory: mem, verify: async () => false, still: async () => true });
+  await cutSfc(first);
+  assert.ok(mem.memory.getMeta('cortex.saude.espera'));
+  first.cortex.stop();
+  clock.t -= 2 * DAY; // o relógio do PC voltou
+  const t = makeCortex({ clock, memory: mem, still: async () => true });
+  heavyReady(t);
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.equal(t.env.deepRuns, 1, 'a espera não segura o pesado por 2 dias');
+  assert.equal(mem.memory.getMeta('cortex.saude.espera'), null);
+  const end = t.memory.list('pensamento', { limit: 50 }).filter((r) => r.data.step && r.data.step.type === 'espera-fim');
+  assert.equal(end.length, 1);
+  assert.equal(end[0].data.step.motivo, 'relogio');
+  assert.equal(t.env.health.stillCalls, 0, 'nem confere o Windows');
+});
+
+test('n2-1: com a conferência ainda pendente, o relógio voltando encerra a espera e grava "cancelamento-pedido"', async () => {
+  const clock = { t: T0 };
+  const mem = openMemory(clock);
+  const first = makeCortex({ clock, memory: mem, verify: async () => true });
+  await cutOnly(first);
+  first.cortex.stop();
+  clock.t -= 2 * DAY;
+  const t = makeCortex({ clock, memory: mem, verify: async () => true });
+  heavyReady(t);
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.equal(t.env.health.verifies, 0);
+  assert.equal(t.memory.events({ kind: 'manutencao' })[0].data.status, 'cancelamento-pedido');
+  assert.equal(t.env.deepRuns, 1);
+});
+
+test('n2-2: o "parar" do defrag confere, logo antes de disparar, que o defrag rodando é o do Cortex (pid e início gravados)', async () => {
+  const { createStopDefrag, parseDefragList } = require('../electron/health-stop.cjs');
+  const own = { pid: 4200, startedAt: T0 };
+  const make = ({ list = [], person = () => false, listThrows = false } = {}) => {
+    const calls = { stop: 0, list: 0 };
+    const stopDefrag = createStopDefrag({
+      personRunning: person,
+      listDefrag: async () => { calls.list += 1; if (listThrows) throw new Error('PowerShell bloqueado'); return list; },
+      stop: async () => { calls.stop += 1; }
+    });
+    return { stopDefrag, calls };
+  };
+  let m = make({ list: [{ pid: 4200, name: 'defrag', start: T0 + 800 }] });
+  assert.equal((await m.stopDefrag(own)).stopped, true, 'só o do Cortex (ainda saindo): para o serviço');
+  assert.equal(m.calls.stop, 1);
+  m = make({ list: [] });
+  assert.equal((await m.stopDefrag(own)).stopped, true, 'o do Cortex já saiu e não há outro');
+  m = make({ list: [{ pid: 4200, name: 'defrag', start: T0 }, { pid: 5100, name: 'defrag', start: T0 + 1500 }] });
+  assert.equal((await m.stopDefrag(own)).stopped, false, 'outro defrag (da pessoa ou do Windows): não para');
+  assert.equal(m.calls.stop, 0);
+  m = make({ list: [{ pid: 4200, name: 'defrag', start: T0 + 60 * MIN }] });
+  assert.equal((await m.stopDefrag(own)).stopped, false, 'mesmo pid, outro início: o pid foi reusado');
+  m = make({ list: [{ pid: 777, name: 'dfrgui', start: T0 - MIN }] });
+  assert.equal((await m.stopDefrag(own)).stopped, false, 'a pessoa abriu o Otimizar unidades');
+  m = make({ person: () => true });
+  assert.equal((await m.stopDefrag(own)).stopped, false, 'a pessoa rodando pela sala');
+  assert.equal(m.calls.list, 0);
+  let n = 0;
+  m = make({ person: () => (n += 1) > 1 }); // começou enquanto a lista era lida
+  assert.equal((await m.stopDefrag(own)).stopped, false, 'confere de novo logo antes de disparar');
+  assert.equal(m.calls.stop, 0);
+  m = make({ listThrows: true });
+  assert.equal((await m.stopDefrag(own)).stopped, false, 'não sei quem está rodando: não para');
+  m = make();
+  assert.equal((await m.stopDefrag(null)).stopped, false, 'sem processo do Cortex: nada');
+  assert.equal((await m.stopDefrag({ pid: 'x' })).stopped, false);
+  assert.equal(m.calls.list, 0);
+  // A leitura do PowerShell: um objeto só, lista, vazio ou lixo.
+  assert.deepEqual(parseDefragList('{"pid":1,"name":"defrag","start":5}'), [{ pid: 1, name: 'defrag', start: 5 }]);
+  assert.deepEqual(parseDefragList('[{"pid":1,"name":"defrag","start":5},{"pid":2,"name":"dfrgui","start":6}]').map((p) => p.pid), [1, 2]);
+  assert.deepEqual(parseDefragList(''), []);
+  assert.throws(() => parseDefragList('{oops'));
+  // O processo principal usa a conferência (e não para o serviço direto).
   const main = read('main.cjs');
-  assert.match(main, /const started = cortexHealthRun\.child;/);
-  assert.match(main, /if \(skill !== 'sfc' && process\.platform === 'win32' && started && !healthState\.running\) await runCode\('sc\.exe', \['stop', 'defragsvc'\], 15000\)/);
+  assert.match(main, /require\('\.\/electron\/health-stop\.cjs'\)/);
+  assert.match(main, /cortexHealthRun\.own = /);
+  assert.match(main, /await stopDefrag\(own\)/);
+  assert.doesNotMatch(main, /&& started && !healthState\.running\) await runCode\('sc\.exe'/);
+  assert.match(main, /verifyStopped: async \(skill\) => !\(await healthWorkRunning\(skill\)\.catch\(\(\) => true\)\)/, 'uma leitura só, e "não sei" não diz que parou');
+});
+
+test('n2-3: defragsvc num svchost dividido com outros serviços não conta como trabalho (só defrag.exe ou o processo só dele)', () => {
+  const Salas = require('../src/cortex/salas.cjs');
+  const used = Salas.workCpuUsed;
+  // svchost só do defragsvc: conta.
+  assert.equal(used({ a: [{ id: 900, name: 'svchost', cpu: 10, shared: false }], b: [{ id: 900, name: 'svchost', cpu: 13, shared: false }] }), 3);
+  // svchost dividido (defragsvc junto de outros serviços): a CPU dele não é do defrag.
+  const sharedSvchost = {
+    a: [{ id: 900, name: 'svchost', cpu: 100, shared: true }, { id: 4200, name: 'defrag', cpu: 1, shared: false }],
+    b: [{ id: 900, name: 'svchost', cpu: 160, shared: true }, { id: 4200, name: 'defrag', cpu: 1.2, shared: false }]
+  };
+  assert.equal(used(sharedSvchost), 0.2);
+  assert.equal(used({ a: [{ id: 900, name: 'svchost', cpu: 100, shared: true }], b: [{ id: 900, name: 'svchost', cpu: 160, shared: true }] }), 0, 'só o svchost dividido: não é trabalho do defrag');
+  // Um objeto só (o PowerShell desfaz listas de um item), processo novo no intervalo e processo que saiu.
+  assert.equal(used({ a: { id: 1, name: 'sfc', cpu: 2, shared: false }, b: { id: 1, name: 'sfc', cpu: 4.5, shared: false } }), 2.5);
+  assert.equal(used({ a: [], b: [{ id: 7, name: 'TiWorker', cpu: 1.5, shared: false }] }), 1.5, 'começou no intervalo: tudo dele é do intervalo');
+  assert.equal(used({ a: [{ id: 7, name: 'TiWorker', cpu: 9 }], b: [] }), 0);
+  assert.equal(used({ a: null, b: null }), 0, 'nada rodando');
+  // pid reusado por outro processo: não subtrai de outro nome.
+  assert.equal(used({ a: [{ id: 5, name: 'sfc', cpu: 50 }], b: [{ id: 5, name: 'defrag', cpu: 0.4 }] }), 0.4);
+  // Leitura inválida: null (quem chama lança "não sei").
+  assert.equal(used(null), null);
+  assert.equal(used({ a: [{ id: 1, cpu: 'x' }], b: [] }), null);
+  const main = read('main.cjs');
+  assert.match(main, /SalasRules\.workCpuUsed\(/);
+  assert.match(main, /ProcessId=\$id/);
+  assert.match(main, /shared = /);
+  assert.match(main, /teto de 30 min/, 'o comentário diz que o teto limita qualquer erro que sobre');
 });
 
 test('n-3: o prazo de 3 dias vale só para as ferramentas da Saúde; a verificação completa aprovada continua valendo', async () => {

@@ -184,7 +184,12 @@ async function cutRun(t) {
   t.env.idle = 0;
   await t.cortex.checkRhythm(); // a pessoa voltou
   await ticking;
-  // A conferência roda em segundo plano (rodada 2, n-2): espera o resultado gravar.
+  // A conferência espera a próxima janela do ritmo profundo (re-revisão 2, n2-2): nada roda com a pessoa de volta.
+  assert.equal(t.env.health.verifies, 0, 'com a pessoa de volta, não confere');
+  assert.equal(t.memory.events({ kind: 'manutencao' }).length, 0, 'o resultado fica pendente');
+  t.clock.t += 11 * MIN;
+  await goDeep(t, 1300);
+  await t.cortex.tick();
   assert.ok(await until(() => t.memory.events({ kind: 'manutencao' }).length > 0), 'a conferência gravou o resultado');
 }
 
@@ -217,7 +222,7 @@ test('I-2: corte sem confirmação: grava "cancelamento-pedido", narra a verdade
   assert.match(thought.data.text, /Pedi para o Windows parar; ele pode levar alguns minutos para encerrar/);
   // Enquanto o trabalho do Windows continua, nada pesado do Cortex começa (nem a verificação completa).
   t.memory.setMeta('cortex.analise.dia', null);
-  t.clock.t += 10 * MIN; // ainda dentro do teto (rodada 2, N-1: 90 min no SFC); a verificação completa estaria livre
+  t.clock.t += 6 * MIN; // ainda dentro do teto (rodada 2, N-1: 90 min no SFC); a verificação completa estaria livre
   for (const b of ['single', 'multi', 'burst', 'memory', 'latency', 'timer', 'disk']) t.memory.setMeta(`cortex.ref.${b}`, JSON.stringify({ values: [100, 100, 100, 100, 100], median: 100, at: t.clock.t }));
   dailyDone(t);
   await goDeep(t, 1300);
