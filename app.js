@@ -31,11 +31,12 @@
     } finally { snapshotBusy = false; }
   }
 
-  const pages = [['home', 'Início'], ['analysis', 'Análise'], ['sessions', 'Sessões'], ['library', 'Jogos'], ['optimize', 'Otimizar'], ['lab', 'Otimização extrema (beta)'], ['atlas', 'Atlas de opções'], ['hardware', 'Hardware'], ['maintenance', 'Manutenção'], ['activity', 'Atividade'], ['updates', 'Atualizações'], ['settings', 'Ajustes']];
+  // Sessões, laboratório e manutenção são salas do Cortex: a busca acha pelos nomes novos e pelos antigos.
+  const pages = [['home', 'Início'], ['cortex', 'Cortex'], ['analysis', 'Análise e otimização (Cortex)'], ['sessions', 'Sessões (Cortex)'], ['library', 'Jogos'], ['lab', 'Laboratório (Otimização extrema, beta)'], ['atlas', 'Atlas de opções'], ['hardware', 'Hardware'], ['maintenance', 'Saúde (Manutenção)'], ['activity', 'Atividade'], ['updates', 'Atualizações'], ['settings', 'Ajustes']];
   Nexo.commands.unshift(
     ...pages.map(([view, label]) => ({ label: `Ir para ${label}`, hint: 'Página', run: () => Nexo.go(view) })),
     { label: 'Analisar agora', hint: 'Análise inteligente', run: () => { Nexo.go('analysis'); Nexo.runAnalysis(); } },
-    { label: 'Recalcular a limpeza segura', hint: 'Otimizar', run: () => { Nexo.go('optimize'); Nexo.scanCleanup(); } },
+    { label: 'Recalcular a limpeza segura', hint: 'Saúde', run: () => { Nexo.go('optimize'); Nexo.scanCleanup(); } },
     { label: 'Abrir o Gerenciador de Tarefas', hint: 'Sistema', run: () => desktopBridge?.openTaskManager?.()?.catch((error) => showToast(error.message)) },
     { label: 'Alternar efeitos visuais (completo/leve)', hint: 'Ajustes', run: () => Nexo.setEffects(Nexo.effectsLite ? 'full' : 'lite') }
   );

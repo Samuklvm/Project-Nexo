@@ -159,7 +159,7 @@ function normalizeProbe(raw, match = () => null) {
   const classification = libraryGame ? (libraryGame.kind === 'app' ? { isGame: false, reason: 'é um programa da sua biblioteca, não um jogo' } : { isGame: true, reason: 'é um jogo da sua biblioteca' }) : foreground ? Session.classifyForeground({ name: foreground.name, path: foreground.path, fullscreen: foreground.fullscreen === true }) : null;
   return {
     t: Number.isFinite(raw.t) ? raw.t : Date.now(),
-    fg: foreground ? { pid: Number(foreground.pid) || 0, name: text(foreground.name), isGame: classification.isGame, reason: classification.reason, gameId: libraryGame?.id || null, gameName: libraryGame ? text(libraryGame.name, 80) : null } : null,
+    fg: foreground ? { pid: Number(foreground.pid) || 0, name: text(foreground.name), isGame: classification.isGame, reason: classification.reason, gameId: libraryGame?.id || null, gameName: libraryGame ? text(libraryGame.name, 80) : null, fullscreen: foreground.fullscreen === true } : null,
     cpu: asList(raw.cpu).slice(0, 5).map((item) => ({ pid: Number(item.pid) || 0, name: text(item.name), cpu: clamp(Number(item.cpu) || 0, 0, 100) })),
     gpu: asList(raw.gpu).slice(0, 5).map((item) => ({ pid: Number(item.pid) || 0, name: text(item.name), util: clamp(Number(item.util) || 0, 0, 100), engine: /^[\w ]{1,20}$/.test(String(item.engine || '')) ? String(item.engine) : null, d3: Number.isFinite(Number(item.d3)) ? clamp(Number(item.d3), 0, 100) : null })),
     // Custo da sonda = o PowerShell dela + o serviço WMI que responde às consultas dela.

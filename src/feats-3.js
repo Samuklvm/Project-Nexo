@@ -7,7 +7,7 @@
   const go = (view) => () => { Nexo.go(view); };
   const VERDICT = { melhorou: 'melhorou', piorou: 'piorou', misto: 'troca', 'sem-diferenca': 'sem diferença', inconclusivo: 'inconclusivo' };
   const lastActivity = (c, re) => c.activity.filter((a) => re.test(a.title)).sort((a, b) => b.timestamp - a.timestamp)[0] || null;
-  const scrollTo = (view, id) => () => { Nexo.go(view); setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 160); };
+  const scrollTo = (view, id) => () => { Nexo.go(view, { anchor: id }); };
   const space = (c) => (c.src('labStatus')?.space || []);
   const evidence = (c) => Object.entries(c.lab.evidence || {});
   const startOfDay = (offset = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() - offset * DAY; };

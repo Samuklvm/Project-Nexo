@@ -873,7 +873,28 @@ registerIpcHandler('system:task-manager', async () => {
 
 registerIpcHandler('drives:list', listDrives);
 
+/* A pessoa otimiza uma unidade ou roda o SFC (sala Saúde): o Cortex larga o que estiver rodando, e o resultado (com o
+   "recusou o UAC") vai para a memória eterna dele. */
+const healthState = { running: false };
+async function personHealth(skill, target, fn) {
+  healthState.running = true;
+  try {
+    const result = await fn();
+    cortex.observeHealth({ skill, target, ok: result?.ok !== false && !result?.code, code: Number.isFinite(result?.code) ? result.code : 0, resumo: result?.detail || (result?.code ? `concluída com avisos (código ${result.code})` : 'concluída') }, 'pessoa');
+    return result;
+  } catch (error) {
+    const declined = /recusou a permissão/i.test(String(error?.message || ''));
+    cortex.observeHealth({ skill, target, ok: false, declined, resumo: String(error?.message || error).slice(0, 300) }, 'pessoa');
+    throw error;
+  } finally { healthState.running = false; }
+}
 registerIpcHandler('drives:optimize', async (_event, driveLetter) => {
+  await yieldCortex();
+  // Só a letra do Windows vira maiúscula; o ponto de montagem do Linux fica exatamente como é (I-4).
+  const target = typeof driveLetter === 'string' ? (/^[A-Z]$/i.test(driveLetter) ? driveLetter.toUpperCase() : driveLetter).slice(0, 120) : null;
+  return personHealth('otimizar-unidade', target, () => optimizeDriveNow(driveLetter));
+});
+async function optimizeDriveNow(driveLetter) {
   if (IS_LINUX) {
     const drive = (await linux.drives()).find((item) => item.driveLetter === driveLetter);
     if (!drive) throw new Error('Unidade inválida.');
@@ -896,7 +917,7 @@ registerIpcHandler('drives:optimize', async (_event, driveLetter) => {
   if (result.code === 1223) throw new Error('Você recusou a permissão do Windows; nada foi feito.');
   if (result.code !== 0) throw new Error(`O Windows não concluiu a otimização de ${letter}: (código ${result.code}). A unidade pode não aceitar otimização.`);
   return { ok: true, driveLetter: letter };
-});
+}
 
 registerIpcHandler('cleanup:scan', async () => {
   const categories = [];
@@ -966,14 +987,16 @@ registerIpcHandler('cleanup:run', async (_event, ids) => {
 });
 
 registerIpcHandler('system:repair', async () => {
+  await yieldCortex();
   if (process.platform !== 'win32') {
     throw new Error('O SFC é do Windows. No Linux, a verificação do sistema de arquivos é feita pelo próprio sistema na inicialização (fsck).');
   }
-
-  const result = await runPowerShellCode(toolLauncher('sfc'), 60 * 60 * 1000);
-  if (result.code === 1223) throw new Error('Você recusou a permissão do Windows; nada foi feito.');
-  // O SFC devolve código diferente de 0 quando encontra (e às vezes corrige) problemas: não é falha do Nexo.
-  return { ok: true, code: result.code };
+  return personHealth('sfc', null, async () => {
+    const result = await runPowerShellCode(toolLauncher('sfc'), 60 * 60 * 1000);
+    if (result.code === 1223) throw new Error('Você recusou a permissão do Windows; nada foi feito.');
+    // O SFC devolve código diferente de 0 quando encontra (e às vezes corrige) problemas: não é falha do Nexo.
+    return { ok: true, code: result.code };
+  });
 });
 
 const downloadedStatus = () => ({ state: 'downloaded', version: updateAvailableVersion, currentVersion: app.getVersion(), releaseName: updateReleaseInfo?.releaseName, releaseDate: updateReleaseInfo?.releaseDate, releaseNotes: updateReleaseInfo?.releaseNotes });
@@ -2208,7 +2231,10 @@ registerIpcHandler('lab:run', async (_event, options) => {
   if (await rebootTest.active()) throw new Error('Há um teste com reinício em andamento; termine ou cancele ele antes (as medidas se misturariam).');
   if (activeBench) throw new Error('Há um teste de desempenho em andamento.');
   if (deepAnalysis.isRunning()) throw new Error('A análise profunda está rodando; espere ela terminar.');
-  const memory = NexoLab.sanitizeMemory(options?.evidence, options?.tabu);
+  // O motor lê a memória do laboratório da memória eterna do Cortex, migrando antes a cópia local que a tela manda;
+  // enquanto a migração não der certo, usa a cópia local (como antes da fusão).
+  const source = cortex.labForRun({ evidence: options?.evidence, tabu: options?.tabu, runs: options?.runs });
+  const memory = NexoLab.sanitizeMemory(source.evidence, source.tabu);
   labState.running = true;
   labState.signal = { cancelled: false };
   try {
@@ -2229,6 +2255,8 @@ registerIpcHandler('lab:run', async (_event, options) => {
     if (result.status === 'aborted') noteInterruption('laboratorio', result.reason, { guarda: result.guard || 'erro', ajustes: result.arms.length, aquecimento: result.thermal?.idle ?? null, referencia: Math.max(0, ...Object.values(result.thermal?.reference || {}).filter(Number.isFinite)) || null });
     if (result.restoreFailed) noteInterruption('laboratorio', 'não consegui voltar ao plano de energia original (a recuperação tenta de novo na próxima abertura)', { etapa: 'restaurar' });
     if (result.noisy) crumb('lab', 'medicoes-ruidosas', String(result.noisy));
+    // O que a rodada aprendeu vai para a memória eterna (só acréscimo) e, concluída, vira prova experimental no mapa.
+    cortex.labRemember(memory, result, 'pessoa');
     return result;
   } finally { labState.running = false; labState.signal = null; }
 });
@@ -2539,7 +2567,116 @@ async function cortexLabRun(options) {
 /** Lab da pessoa, teste de desempenho, análise profunda, teste com reinício, sessão gravando ou FPS medindo: o Cortex não pesa junto. */
 const { createBusy, createGameInForeground } = require('./electron/cortex-host.cjs');
 const cortexBusy = createBusy({ labRunning: () => labState.running, optRunning: () => optState.running, benchActive: () => Boolean(activeBench), benchOwner: () => activeBench?.owner || null, deepRunning: () => deepAnalysis.isRunning(), rebootActive: () => rebootTest.active(),
-  probeRunning: () => probe.isRunning(), fpsRunning: () => fpsRunner.isRunning() });
+  probeRunning: () => probe.isRunning(), fpsRunning: () => fpsRunner.isRunning(), healthRunning: () => healthState.running });
+/*
+ * Saúde como habilidade do Cortex: otimizar unidade e SFC. Só roda sozinho se o app consegue elevar SEM perguntar (já
+ * está como administrador no Windows, ou é root no Linux); nesse caso a ferramenta do sistema roda direto (caminho
+ * completo em System32, argumentos fixos) e pode ser cortada. Sem isso, o Cortex só pede (cartão), e a pessoa roda pelo
+ * botão, com o UAC na frente dela. Nunca abre o UAC com a pessoa longe.
+ */
+const SalasRules = require('./src/cortex/salas.cjs');
+const cortexHealthRun = { child: null, cancelled: false, own: null };
+/** O fstrim do sistema (o caminho muda entre distribuições: /usr/sbin, ou /sbin sem o /usr mesclado). */
+const fstrimPath = () => ['/usr/sbin/fstrim', '/sbin/fstrim'].find((file) => { try { return require('fs').existsSync(file); } catch { return false; } }) || null;
+/*
+ * O trabalho do Windows (ou do fstrim) ainda está acontecendo? Mede a CPU que ele usou em 5 s, não só se o processo
+ * existe (o TiWorker também é do Windows Update e o defragsvc pode ficar ligado parado). SFC: sfc, TiWorker e
+ * TrustedInstaller; unidade: defrag e o processo do serviço defragsvc. Leitura que falha lança ("não sei"): quem chama
+ * decide (a espera do Cortex solta depois de 3 falhas seguidas).
+ * O defragsvc pode morar num svchost dividido com outros serviços: aí a CPU daquele svchost não conta (é dos outros
+ * também; n2-3), só o defrag.exe ou um processo só do defragsvc. O que isso deixa passar (o serviço ainda trabalhando
+ * dentro do svchost dividido) é limitado pelo teto de 30 min da espera do Cortex.
+ */
+async function healthWorkRunning(skill) {
+  if (IS_LINUX) {
+    const { code } = await runCode('pgrep', ['-x', 'fstrim'], 5000);
+    if (code === 0) return true;
+    if (code === 1) return false;
+    throw new Error('não consegui ler o trabalho do Windows');
+  }
+  if (process.platform !== 'win32') return false;
+  const names = skill === 'sfc' ? "'sfc','TiWorker','TrustedInstaller'" : "'defrag'";
+  const service = skill === 'sfc' ? '' : "$id = (Get-CimInstance Win32_Service -Filter \"Name='defragsvc'\" -ErrorAction SilentlyContinue).ProcessId; if ($id) { $n = @(Get-CimInstance Win32_Service -Filter \"ProcessId=$id\" -ErrorAction SilentlyContinue).Count; $p = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($p) { $r += [pscustomobject]@{ id = [int]$p.Id; name = [string]$p.ProcessName; cpu = [double]$p.CPU; shared = ($n -gt 1) } } };";
+  const script = `function NexoAmostra { $r = @(); foreach ($p in @(Get-Process -Name ${names} -ErrorAction SilentlyContinue)) { $r += [pscustomobject]@{ id = [int]$p.Id; name = [string]$p.ProcessName; cpu = [double]$p.CPU; shared = $false } }; ${service} ,$r }; $a = NexoAmostra; Start-Sleep -Seconds 5; $b = NexoAmostra; [pscustomobject]@{ a = @($a); b = @($b) } | ConvertTo-Json -Compress -Depth 4`;
+  const { code, stdout } = await runPowerShellCode(script, 30000);
+  let used = null;
+  try { used = SalasRules.workCpuUsed(JSON.parse(String(stdout).trim())); } catch { used = null; }
+  if (code !== 0 || !Number.isFinite(used)) throw new Error('não consegui ler o trabalho do Windows');
+  return used > 0.5; // mais de meio segundo de CPU em 5 s: ainda trabalhando
+}
+const { createStopDefrag, parseDefragList } = require('./electron/health-stop.cjs');
+const stopDefrag = createStopDefrag({
+  personRunning: () => healthState.running,
+  listDefrag: async () => {
+    const script = "@(Get-Process -Name defrag,dfrgui -ErrorAction SilentlyContinue | ForEach-Object { $s = $_.StartTime; [pscustomobject]@{ pid = [int]$_.Id; name = [string]$_.ProcessName; start = $(if ($s) { [int64]([DateTimeOffset]$s).ToUnixTimeMilliseconds() } else { 0 }) } }) | ConvertTo-Json -Compress"; // início ilegível (0) nunca passa por ser o do Cortex
+    const { code, stdout } = await runPowerShellCode(script, 15000);
+    if (code !== 0) throw new Error('não consegui listar o defrag');
+    return parseDefragList(stdout);
+  },
+  stop: () => runCode('sc.exe', ['stop', 'defragsvc'], 15000)
+});
+const cortexHealth = {
+  platform: process.platform,
+  // HD fica de fora no Linux (o fstrim só serve para SSD); USB nunca.
+  drives: async () => (await getCachedDrives().catch(() => [])).filter((d) => d && d.driveLetter && d.bus !== 'USB' && !(IS_LINUX && d.media === 'HDD')).map((d) => ({ letter: String(d.driveLetter), media: d.media || null })),
+  windowsLast: async () => {
+    if (IS_LINUX) { // o fstrim.timer do sistema conta como a otimização feita (todas as montagens)
+      const enabled = (await runCode('systemctl', ['is-enabled', 'fstrim.timer'], 5000)).code === 0;
+      if (!enabled) return {};
+      const at = SalasRules.systemdLast((await runCode('systemctl', ['show', 'fstrim.timer', '-p', 'LastTriggerUSec', '--value'], 5000)).stdout.trim());
+      if (!at) return {};
+      return Object.fromEntries((await getCachedDrives().catch(() => [])).filter((d) => d && d.driveLetter).map((d) => [String(d.driveLetter), at]));
+    }
+    if (process.platform !== 'win32') return {};
+    const script = "$e = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Microsoft-Windows-Defrag'; Id=258} -MaxEvents 60 -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ t = [int64]([DateTimeOffset]$_.TimeCreated).ToUnixTimeMilliseconds(); m = [string]$_.Message } }; @($e) | ConvertTo-Json -Compress";
+    const { code, stdout } = await runPowerShellCode(script, 30000);
+    if (code !== 0 || !stdout.trim()) return {};
+    try { const parsed = JSON.parse(stdout); return SalasRules.defragLast(Array.isArray(parsed) ? parsed : [parsed]); } catch { return {}; }
+  },
+  canElevateSilently: async () => {
+    if (IS_LINUX) return typeof process.getuid === 'function' && process.getuid() === 0;
+    if (process.platform !== 'win32') return false;
+    const { code, stdout } = await runPowerShellCode('[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)', 15000);
+    return code === 0 && /true/i.test(stdout);
+  },
+  run: (skill, target) => new Promise((resolve) => {
+    let file; let args;
+    if (skill === 'sfc' && process.platform === 'win32') { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'sfc.exe'); args = ['/scannow']; }
+    else if (skill === 'otimizar-unidade' && process.platform === 'win32' && /^[A-Z]$/i.test(String(target || ''))) { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'defrag.exe'); args = [`${String(target).toUpperCase()}:`, '/O', '/U', '/V']; }
+    else if (skill === 'otimizar-unidade' && IS_LINUX && fstrimPath() && /^\/[\w\-./ @+]*$/.test(String(target || '')) && !String(target).includes('..')) { file = fstrimPath(); args = ['-v', String(target)]; }
+    else { resolve({ ok: false, resumo: 'habilidade indisponível neste sistema' }); return; }
+    cortexHealthRun.cancelled = false;
+    const chunks = [];
+    let child;
+    try { child = spawn(file, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (error) { resolve({ ok: false, resumo: String(error?.message || error).slice(0, 300) }); return; }
+    cortexHealthRun.child = child;
+    // O que o Cortex começou (pid e hora): o "parar" do serviço só mira este defrag (n2-2).
+    cortexHealthRun.own = Number.isInteger(child.pid) ? { pid: child.pid, startedAt: Date.now() } : null;
+    child.stdout.on('data', (b) => { if (chunks.length < 400) chunks.push(b); });
+    child.stderr.on('data', (b) => { if (chunks.length < 400) chunks.push(b); });
+    child.once('error', (error) => { cortexHealthRun.child = null; resolve({ ok: false, resumo: String(error?.message || error).slice(0, 300) }); });
+    child.once('close', (code) => {
+      cortexHealthRun.child = null;
+      if (cortexHealthRun.cancelled) { resolve({ ok: false, cortada: true }); return; }
+      resolve({ ok: code === 0, code: typeof code === 'number' ? code : null, resumo: SalasRules.toolText(Buffer.concat(chunks)) });
+    });
+  }),
+  // Matar o cliente não cancela o serviço: no defrag, pede ao defragsvc para parar (o Nexo está elevado neste caminho);
+  // no SFC, nunca mata o TrustedInstaller no meio de um reparo.
+  // O "parar" só mira o que o próprio Cortex começou (n-2), conferido logo antes de disparar (n2-2): sem um processo
+  // dele, com a pessoa rodando pela sala, ou com outro defrag rodando (pid/início diferentes), nada.
+  cancel: async (skill) => {
+    const started = cortexHealthRun.child;
+    const own = cortexHealthRun.own;
+    cortexHealthRun.cancelled = true;
+    try { started?.kill(); } catch { /* já saiu */ }
+    if (skill !== 'sfc' && process.platform === 'win32' && started) await stopDefrag(own).catch(() => {});
+  },
+  // Depois do corte, na primeira janela profunda (o Cortex chama; nunca com a pessoa de volta): o trabalho parou mesmo?
+  // Uma leitura (5 s de CPU); "não sei" não diz que parou.
+  verifyStopped: async (skill) => !(await healthWorkRunning(skill).catch(() => true)),
+  stillRunning: async (skill) => healthWorkRunning(skill)
+};
 /** No Linux o teste do lab só tem single/multi/burst: os outros não são medidos (em vez de medir outro no lugar). */
 const cortexBench = (mode) => (IS_LINUX && !['single', 'multi', 'burst'].includes(mode) ? Promise.reject(new Error(`o teste "${mode}" não existe no Linux`)) : labSystem.bench(mode));
 /** Uma consulta do primeiro plano, com o mesmo detector das sessões; erro lança (o Cortex registra e conta como "não sei"). */
@@ -2570,6 +2707,8 @@ async function startCortex() {
     deepReady: () => Boolean(mainWindow && !mainWindow.isDestroyed()),
     // Calor no meio da verificação: os mesmos sensores que ela lê (Tj máx. quando o sensor diz), sem o sample() a cada 5 s.
     deepHeat: async () => ({ ...require('./src/cortex/skills.cjs').heatOf(await getHardwareSensors()), cpuModel: os.cpus()[0]?.model || null, baseMHz: os.cpus()[0]?.speed || null }),
+    // Saúde: otimizar unidade e SFC como habilidades (sozinho só com elevação silenciosa; senão, um cartão).
+    health: cortexHealth,
     emit: (channel, payload) => sendToWindow(channel, payload), log: (entry) => errorLog.record(entry)
   });
   await cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
@@ -2586,6 +2725,15 @@ const cortexInv = (inv) => { const n = Number(inv); if (!Number.isInteger(n) || 
 registerIpcHandler('cortex:minute', async (_event, minute) => { cortex.observeMinute(minute); return { ok: true }; });
 registerIpcHandler('cortex:event', async (_event, event) => { cortex.observeEvent(event); return { ok: true }; });
 registerIpcHandler('cortex:session', async (_event, session) => { cortex.observeSession(session); return { ok: true }; });
+// Sala Sessões: a lista vem da memória eterna em páginas; o relatório junta o resumo eterno e a câmera; a migração é única.
+registerIpcHandler('cortex:sessions-page', async (_event, options) => cortex.sessionsPage({ before: options?.before && typeof options.before === 'object' ? { at: Number(options.before.at), id: Number(options.before.id) } : null, limit: Number(options?.limit) || 12 }));
+registerIpcHandler('cortex:session-get', async (_event, id) => cortex.sessionGet(String(id || '').slice(0, 80)));
+// Sala Laboratório: a memória do lab (evidência, bloqueios e rodadas) mora na memória eterna; recomeçar não apaga nada.
+registerIpcHandler('cortex:lab-memory', async () => cortex.labMemory());
+registerIpcHandler('cortex:migrate-lab', async (_event, local) => cortex.migrateLab(local && typeof local === 'object' ? local : null));
+registerIpcHandler('cortex:lab-restart', async () => ({ ok: cortex.labRestart() }));
+registerIpcHandler('cortex:health', async () => cortex.healthView());
+registerIpcHandler('cortex:migrate-sessions', async (_event, list) => cortex.migrateSessions(Array.isArray(list) ? list.slice(0, 20) : []));
 registerIpcHandler('cortex:import-legacy', async (_event, data) => cortex.importLegacy(data));
 registerIpcHandler('cortex:list', async (_event, options) => cortex.list({ limit: Number(options?.limit) || 50 }));
 registerIpcHandler('cortex:get', async (_event, inv) => cortex.get(cortexInv(inv)));
@@ -2686,7 +2834,9 @@ registerIpcHandler('opt:run', async (_event, options) => {
   const picked = new Set((Array.isArray(options?.selected) ? options.selected : []).slice(0, 400).map(String));
   const plan = { ...stored, steps: stored.steps.map((step) => ({ ...step, selected: picked.has(step.id) && !['manual', 'testar'].includes(step.method) && !step.blocked })) };
   const consent = { acknowledged: options?.consent?.acknowledged === true, phrase: String(options?.consent?.phrase || '').slice(0, 40) };
-  const memory = NexoLab.sanitizeMemory(options?.labMemory?.evidence, options?.labMemory?.tabu);
+  // O laboratório dentro da otimização lê e grava a mesma memória (eterna depois da migração; antes, a cópia local).
+  const sourceLab = cortex.labForRun({ evidence: options?.labMemory?.evidence, tabu: options?.labMemory?.tabu, runs: options?.labMemory?.runs });
+  const memory = NexoLab.sanitizeMemory(sourceLab.evidence, sourceLab.tabu);
   const allowRisk = ['baixo', 'moderado', 'alto'].includes(options?.allowRisk) ? options.allowRisk : 'moderado';
   const signal = { cancelled: false };
   optState.running = true;
@@ -2707,11 +2857,13 @@ registerIpcHandler('opt:run', async (_event, options) => {
       labState.signal = signal;
       try {
         const labRunner = { ...labSystem, createRestorePoint: async () => restore || { ok: false, created: false, note: 'criado só quando há ajustes de sistema' } };
-        return await NexoLab.run(labRunner, {
+        const labResult = await NexoLab.run(labRunner, {
           consent: labOptions.consent, autonomy: 'autonomo', allowRisk: labOptions.allowRisk, maxArms: labOptions.maxArms, goal: labOptions.goal, combos: 1, wild: false,
           limits: { budgetMs: labOptions.budgetMin * 60 * 1000 }, requireRestorePoint: false, evidence: memory.evidence, tabu: memory.tabu, signal,
           emit: (event) => sendToWindow('opt:event', { type: 'lab', event: event.type === 'done' ? { type: 'done' } : event })
         });
+        cortex.labRemember(memory, labResult, 'otimizador');
+        return labResult;
       } finally { labState.running = false; labState.signal = null; }
     }
   };

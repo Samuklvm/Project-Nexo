@@ -13,11 +13,11 @@
 const PROBE_FRESH_MS = 60000;
 
 /**
- * Ocupado = lab, otimização, benchmark, análise profunda ou teste com reinício da pessoa, ou uma sessão de observação
+ * Ocupado = lab, otimização, benchmark, análise profunda, teste com reinício ou manutenção (sala Saúde) da pessoa, ou uma sessão de observação
  * gravando (sonda) ou a medição de FPS (PresentMon/MangoHud) rodando: a pessoa está jogando ou medindo. Leitura que
  * falha não trava.
  */
-function createBusy({ labRunning, optRunning, benchActive, benchOwner = () => null, deepRunning, rebootActive, probeRunning = () => false, fpsRunning = () => false }) {
+function createBusy({ labRunning, optRunning, benchActive, benchOwner = () => null, deepRunning, rebootActive, probeRunning = () => false, fpsRunning = () => false, healthRunning = () => false }) {
   const flag = (fn) => { try { return Boolean(fn()); } catch { return false; } };
   // { ignoreDeep: true }: a análise profunda que o próprio Cortex começou não conta (a vigia dela pergunta assim), nem o
   // teste de desempenho que ela mesma abriu (o dono 'deep', posto pelo runCpuBench). Teste da pessoa ou de outra
@@ -25,7 +25,8 @@ function createBusy({ labRunning, optRunning, benchActive, benchOwner = () => nu
   return async (opts = {}) => {
     const ignoreDeep = Boolean(opts && opts.ignoreDeep);
     const bench = Boolean(benchActive()) && !(ignoreDeep && flag(() => benchOwner() === 'deep'));
-    return Boolean(labRunning() || optRunning() || bench || (!ignoreDeep && deepRunning()) || flag(probeRunning) || flag(fpsRunning)
+    // healthRunning: a otimização de unidade ou o SFC que a PESSOA rodou na sala Saúde (o do próprio Cortex não conta).
+    return Boolean(labRunning() || optRunning() || bench || (!ignoreDeep && deepRunning()) || flag(probeRunning) || flag(fpsRunning) || flag(healthRunning)
     || await Promise.resolve().then(rebootActive).catch(() => false));
   };
 }

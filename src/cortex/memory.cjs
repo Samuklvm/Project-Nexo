@@ -19,7 +19,9 @@ const DESDE = Date.UTC(2020, 0, 1); // minuto antes disso é hora quebrada (null
 const CAMERA_MAX_BYTES = 50 * 1024 * 1024; // a câmera vai junto de cada cópia de segurança: pequena de propósito
 const CAMERA_MAX_AGE_MS = 7 * 24 * 60 * MIN; // sessão inteira com mais de 7 dias sai da câmera (o trecho citado fica)
 // 'proposta': o teste que o Cortex fez de um item do plano do otimizador (o que provou, antes de recomendar aplicar).
-const KINDS = ['investigacao', 'hipotese', 'crenca', 'experimento', 'prova', 'conclusao', 'relacao', 'pensamento', 'necessidade', 'trecho', 'pedido', 'ajuste', 'proposta'];
+// 'laboratorio': o que uma rodada do laboratório mudou na memória dele (evidência por ajuste, valores recusados) ou um
+// recomeço; 'rodada': a linha do histórico de cada rodada da sala Laboratório (fase 1).
+const KINDS = ['investigacao', 'hipotese', 'crenca', 'experimento', 'prova', 'conclusao', 'relacao', 'pensamento', 'necessidade', 'trecho', 'pedido', 'ajuste', 'proposta', 'laboratorio', 'rodada'];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS minutos (t INTEGER PRIMARY KEY, cpu, mem, disk, gpu, temp, cpuTemp, clock, clockRatio, culprit, origem TEXT DEFAULT 'vivo');
@@ -30,6 +32,7 @@ CREATE TABLE IF NOT EXISTS camera (session TEXT NOT NULL, t INTEGER NOT NULL, da
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE INDEX IF NOT EXISTS idx_registros ON registros (kind, inv, id);
 CREATE INDEX IF NOT EXISTS idx_eventos ON eventos (at);
+CREATE INDEX IF NOT EXISTS idx_eventos_kind ON eventos (kind, at, id);
 CREATE INDEX IF NOT EXISTS idx_camera ON camera (session, t);
 `;
 
@@ -121,13 +124,19 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
   let filaMaquina = [];
   // estado degradado: falhas de escrita (disco cheio, trava) não derrubam o app, ficam aqui para quem chama consultar
   const saude = { ok: true, lastError: null, lastErrorAt: null, failures: 0 };
+  let profundidade = 0; // > 0 com um lote (transação) aberto
   const FILA_MAX_MINUTOS = 20000; // ~2 semanas de minutos; passando disso descarta os mais antigos da fila
   const FILA_MAX_MAQUINA = 200;
   const falhou = (e) => { saude.ok = false; saude.failures += 1; saude.lastError = String((e && e.message) || e); saude.lastErrorAt = now(); };
   const deuCerto = () => { saude.ok = true; };
-  /** Roda uma escrita sem lançar: devolve `fallback` se falhar e registra o erro na saúde. */
+  /*
+   * Roda uma escrita sem lançar: devolve `fallback` se falhar e registra o erro na saúde. Dentro de um lote (transação
+   * aberta pelo batch), lança: o lote inteiro desfaz. E se o SQLite desfez a transação sozinho (disco cheio, erro de E/S),
+   * a próxima escrita do lote também lança, em vez de gravar solta em modo autocommit.
+   */
   function seguro(fn, fallback) {
-    try { const r = fn(); deuCerto(); return r; } catch (e) { falhou(e); return fallback; }
+    if (profundidade > 0 && db.isTransaction === false) { const e = new Error('a transação do lote caiu (o SQLite desfez tudo)'); falhou(e); throw e; }
+    try { const r = fn(); deuCerto(); return r; } catch (e) { falhou(e); if (profundidade > 0) throw e; return fallback; }
   }
   /** Leitura que não lança; não "cura" a saúde (só uma escrita que funciona faz isso). */
   function leitura(fn, fallback) {
@@ -146,9 +155,15 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
     setMeta: db.prepare('INSERT OR REPLACE INTO meta (key,value) VALUES (?,?)'),
   };
 
+  /*
+   * Uma transação. Aninhada (um lote que chama addEvent, camera.put, setMeta…) vale como parte da de fora: só a de fora
+   * faz COMMIT ou ROLLBACK, então um lote que falha no meio desfaz tudo o que ele gravou.
+   */
   function transacao(fn) {
+    if (profundidade > 0) return fn();
     db.exec('BEGIN');
-    try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { try { db.exec('ROLLBACK'); } catch { /* sem transação aberta */ } throw e; }
+    profundidade = 1;
+    try { const r = fn(); profundidade = 0; db.exec('COMMIT'); return r; } catch (e) { profundidade = 0; try { db.exec('ROLLBACK'); } catch { /* sem transação aberta */ } throw e; }
   }
 
   function inserirMinuto(m, origem) {
@@ -260,6 +275,10 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
       if (!Array.isArray(samples) || !samples.length) return;
       seguro(() => transacao(() => { for (const s of samples) sql.camera.run(String(sessionId), Number.isFinite(Number(s && s.t)) ? Number(s.t) : now(), JSON.stringify(s)); }), null);
     },
+    /** As amostras de uma sessão (em ordem), ou [] se a câmera já a podou. */
+    get(sessionId, { limit = 50000 } = {}) {
+      return leitura(() => db.prepare('SELECT data FROM camera WHERE session=? ORDER BY t LIMIT ?').all(String(sessionId), Math.max(1, Math.floor(limit))).map((r) => parse(r.data)), []);
+    },
     /** Copia o trecho da câmera para a memória eterna (registro 'trecho'): a câmera pode ser podada, o trecho não. */
     cite(sessionId, from, to) {
       const samples = leitura(() => db.prepare('SELECT data FROM camera WHERE session=? AND t>=? AND t<=? ORDER BY t').all(String(sessionId), from, to).map((r) => parse(r.data)), null);
@@ -283,6 +302,29 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
       seguro(() => transacao(() => { for (const id of sai) del.run(id); }), null);
     },
   };
+
+  /** Quantos eventos de um tipo (a sala Sessões mostra o total sem ler a lista inteira). */
+  function countEvents(kind) {
+    return leitura(() => Number(db.prepare('SELECT COUNT(*) AS n FROM eventos WHERE kind=?').get(String(kind)).n) || 0, 0);
+  }
+  /** O evento mais recente de um tipo com data.<campo> = valor (texto ou número), ou null. */
+  function findEvent(kind, field, value) {
+    if (!/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(String(field))) throw new Error(`campo inválido: ${field}`);
+    const r = leitura(() => db.prepare(`SELECT * FROM eventos WHERE kind=? AND json_extract(data, '$.${field}')=? ORDER BY id DESC LIMIT 1`).get(String(kind), value), null);
+    return r ? { id: r.id, at: r.at, kind: r.kind, data: parse(r.data) } : null;
+  }
+  /**
+   * Lote atômico: tudo o que `fn` grava (eventos, registros, câmera, meta) entra junto ou nada entra. `fn` lança para
+   * desfazer (as escritas soltas devolvem -1/false em vez de lançar: quem chama confere e lança).
+   */
+  function batch(fn) {
+    flush();
+    return transacao(() => {
+      const r = fn();
+      if (db.isTransaction === false) throw new Error('a transação do lote caiu (o SQLite desfez tudo)');
+      return r;
+    });
+  }
 
   /** Cópia consistente (API de backup do SQLite) uma vez por dia; guarda só as 3 últimas. */
   async function backupDaily() {
@@ -357,7 +399,7 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
   return {
     ok: true,
     memory: {
-      addMinute, addEvent, addMachine, record, latest, list, minutes, minuteBuckets, events, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush,
+      addMinute, addEvent, addMachine, record, latest, list, minutes, minuteBuckets, events, countEvents, findEvent, batch, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush,
       setFlushMs(ms) { flushAtual = Math.max(1, Number(ms) || flushAtual); },
       getMeta(key) { const r = sql.getMeta.get(String(key)); return r ? r.value : null; },
       /** false se a gravação falhou (veja health()). */

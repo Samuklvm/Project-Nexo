@@ -6,9 +6,9 @@
  *  - diário de investigações por estado, com a página aberta (pergunta, hipóteses com fio de confiança, testes, provas
  *    com o trecho guardado e a linha do tempo dos pensamentos; "Pode testar" / "Agora não" quando aguarda você);
  *  - diário de causas (criaturas: sombra enquanto é suspeita, cor quando um teste prova) e instrumentos que faltaram;
- *  - duas partes em abas logo abaixo do topo: Investigações (o que está acima) e Análise e otimização (a antiga página
- *    da Análise, com os mesmos ids e handlers de view-analysis/view-deep/view-optimizer; Nexo.go('analysis') abre o
- *    Cortex já nessa parte, pelo Nexo.showCortexPart);
+ *  - salas em abas logo abaixo do topo: Investigações (o que está acima), Análise e otimização, Sessões, Laboratório e
+ *    Saúde (as antigas páginas, com os mesmos ids e handlers dos módulos delas; Nexo.go('<página antiga>') abre o
+ *    Cortex já na sala, pelo Nexo.showCortexPart). A sala aberta é anunciada pelo evento 'sala' e Nexo.inSala(id);
  *  - o ponto na barra quando o Cortex espera você e a janela da primeira escolha (uma vez por abertura, até a pessoa escolher).
  * Tudo o que vem da memória passa por escapeHtml. As regras puras ficam em src/cortex/page.js.
  * Arte opcional em assets/arte/cortex/ (manifest.json): cada arquivo é conferido antes; sem ele, tudo é desenhado.
@@ -263,8 +263,8 @@
   /* ---------- Permissão ---------- */
   const PACTS = [
     { id: 'observar', icon: 'i-eye', title: 'Só observar', text: 'Olha, lembra e investiga, e não muda nada no PC; com o PC parado e sem jogo, faz medições curtas para comparar (no máximo 3 testes por dia, além de medições de referência ocasionais).' },
-    { id: 'pedir', icon: 'i-shield', title: 'Pedir antes de testar', text: 'Quando um teste puder provar a causa, antes da verificação completa ou de testar um item do seu plano, o Cortex pede aqui e espera a sua resposta.' },
-    { id: 'sozinho', icon: 'i-flask', title: 'Testar sozinho com o PC parado', text: 'Só ajustes de risco baixo, só com o PC parado e sem jogo, sempre de volta ao original, no máximo 3 testes por dia (a verificação completa conta como um, no máximo 1 por dia), além de medições de referência ocasionais.' }
+    { id: 'pedir', icon: 'i-shield', title: 'Pedir antes de testar', text: 'Quando um teste puder provar a causa, antes da verificação completa, de testar um item do seu plano ou de uma manutenção (otimizar unidade, conferir os arquivos do sistema), o Cortex pede aqui e espera a sua resposta.' },
+    { id: 'sozinho', icon: 'i-flask', title: 'Testar sozinho com o PC parado', text: 'Só ajustes de risco baixo, só com o PC parado e sem jogo, sempre de volta ao original, no máximo 3 testes por dia (a verificação completa e cada manutenção contam como um), além de medições de referência ocasionais. O que pede permissão de administrador ele só pede, nunca com você longe.' }
   ];
   const RISK_LABEL = { baixo: 'Só baixo', moderado: 'Até moderado', alto: 'Até alto' };
   function renderPacts() {
@@ -447,7 +447,9 @@
     host.hidden = !toolAsk;
     if (!toolAsk) { host.innerHTML = ''; return; }
     const text = toolAsk.text || (toolAsk.action?.type === 'analise' ? 'Quero fazer a verificação completa do PC com ele parado.' : `Quero testar “${label(toolAsk.action?.target)}” com o PC parado e medir a diferença. No fim, ele volta ao original.`);
-    host.innerHTML = `<strong>O Cortex pede</strong><p>${escapeHtml(text)}</p><div class="cx-actions"><button type="button" class="cx-btn" data-tool="yes" data-id="${Number(toolAsk.id)}">Pode fazer</button> <button type="button" class="cx-btn ghost" data-tool="no" data-id="${Number(toolAsk.id)}">Agora não</button></div>`;
+    // Manutenção que pede administrador: o "sim" roda agora, com você aqui (o Windows mostra o pedido de permissão).
+    const yesLabel = toolAsk.action?.type === 'manutencao' && toolAsk.action?.needsAdmin ? 'Fazer agora' : 'Pode fazer';
+    host.innerHTML = `<strong>O Cortex pede</strong><p>${escapeHtml(text)}</p><div class="cx-actions"><button type="button" class="cx-btn" data-tool="yes" data-id="${Number(toolAsk.id)}">${yesLabel}</button> <button type="button" class="cx-btn ghost" data-tool="no" data-id="${Number(toolAsk.id)}">Agora não</button></div>`;
   }
   /* ---------- Propostas do Cortex (o plano do otimizador com a evidência dele) ---------- */
   const PROP_STATUS = { proposta: 'Proposta', provada: 'Provada neste PC', misto: 'Resultado misto', 'sem-ganho': 'Sem ganho neste PC', 'volta-falhou': 'A volta falhou', aplicada: 'Aplicada por você', desfeita: 'Desfeita' };
@@ -489,41 +491,76 @@
     if (!button || button.disabled || !has('cortexToolAnswer')) return;
     const yes = button.dataset.tool === 'yes';
     setButtonBusy(button, true, yes ? 'Combinado…' : 'Tudo bem…');
+    let runNow = null;
     try {
       const result = await bridge.cortexToolAnswer(Number(button.dataset.id), yes);
-      showToast(result?.ok ? (yes ? 'Combinado: o Cortex faz isso quando o PC estiver parado e sem jogo.' : 'Tudo bem: o Cortex não pede isso de novo por uma semana.') : result?.reason || 'Esse pedido já não está mais aberto.');
+      runNow = result?.ok ? result?.runNow || null : null;
+      if (!runNow) showToast(result?.ok ? (yes ? 'Combinado: o Cortex faz isso quando o PC estiver parado e sem jogo.' : 'Tudo bem: o Cortex não pede isso de novo por uma semana.') : result?.reason || 'Esse pedido já não está mais aberto.');
     } catch (error) { showToast(error.message || 'Não consegui responder ao pedido agora.'); }
     await refresh();
+    // Manutenção com administrador: roda agora, pela sala Saúde, com a pessoa na frente (o pedido já foi a confirmação).
+    if (runNow) {
+      if (runNow.skill === 'sfc') await Nexo.health?.runSfc?.({ skipConfirm: true });
+      else await Nexo.health?.optimizeDrive?.(runNow.target, { skipConfirm: true });
+      await refresh();
+    }
   });
 
-  /* ---------- Partes da página (abas): Investigações | Análise e otimização ---------- */
-  const PARTS = ['investigacoes', 'analise'];
+  /* ---------- Salas (abas): Investigações | Análise e otimização | Sessões | Laboratório | Saúde ---------- */
+  const PARTS = ['investigacoes', 'analise', 'sessoes', 'laboratorio', 'saude'];
   let part = 'investigacoes';
-  /** Mostra uma parte; com scroll, rola até as abas (vindo de um botão "Analisar" de outra página). */
-  let scrollAfterRender = false; // vindo de um "Analisar": rola de novo depois que o topo encher (m-8)
+  /** Mostra uma sala; com scroll, rola até as abas (vindo de um atalho de outra página: "Analisar", "Ver sessão"…). */
+  let scrollAfterRender = false; // vindo de um atalho: rola de novo depois que o topo encher (m-8)
+  let scrollTarget = null; // id de uma seção dentro da sala (Nexo.go(view, { anchor })): o atalho rola até ela, não até as abas
   function scrollToParts() {
     const nav = $id('cx-parts');
     const stage = $id('stage');
     if (nav && stage) stage.scrollTo({ top: Math.max(0, stage.scrollTop + nav.getBoundingClientRect().top - stage.getBoundingClientRect().top - 12), behavior: 'auto' });
   }
-  function showPart(next, { scroll = false, focus = false } = {}) {
+  /** Rola até a seção pedida pelo atalho (se ela existir e estiver visível) ou, sem ela, até as abas. */
+  function scrollToTarget() {
+    const el = scrollTarget ? $id(scrollTarget) : null;
+    const stage = $id('stage');
+    if (el && stage && el.offsetParent !== null) stage.scrollTo({ top: Math.max(0, stage.scrollTop + el.getBoundingClientRect().top - stage.getBoundingClientRect().top - 16), behavior: 'auto' });
+    else scrollToParts();
+  }
+  /*
+   * A sala aberta é anunciada uma vez por troca (evento 'sala'), para os módulos que moram nela acordarem: o Nexo.go de
+   * um atalho troca a página e a aba no mesmo instante, então os dois pedidos viram um só (microtarefa).
+   */
+  let announcing = false;
+  function announce() {
+    if (announcing) return;
+    announcing = true;
+    queueMicrotask(() => { announcing = false; if (Nexo.state.view === 'cortex') Nexo.emit?.('sala', part); });
+  }
+  /** A barra lateral no tom da sala (o Laboratório leva a seda vermelha do risco). */
+  function railTone() {
+    if (Nexo.state.view === 'cortex' && window.NexoRailTheme) document.body.dataset.railTheme = window.NexoRailTheme.themeFor('cortex', part);
+  }
+  function showPart(next, { scroll = false, focus = false, anchor = null } = {}) {
     if (!PARTS.includes(next)) return;
     part = next;
     for (const id of PARTS) {
       const tabEl = $id(`cx-part-${id}`);
-      const box = $id(id === 'analise' ? 'cx-analise' : 'cx-investigacoes');
+      const box = $id(`cx-${id}`);
       const on = id === part;
       tabEl?.setAttribute('aria-selected', String(on));
       tabEl?.setAttribute('tabindex', on ? '0' : '-1');
       if (box) box.hidden = !on;
     }
     panel.dataset.part = part;
+    railTone();
     if (focus) $id(`cx-part-${part}`)?.focus();
-    if (scroll) { scrollToParts(); scrollAfterRender = true; }
+    if (focus || scroll) $id(`cx-part-${part}`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); // aba fora da faixa (abas com rolagem)
+    if (scroll) { scrollTarget = anchor || null; scrollToTarget(); scrollAfterRender = true; }
     Nexo.emit?.('cortex-part', part);
+    announce();
   }
   Nexo.showCortexPart = showPart;
   Nexo.cortexPart = () => part;
+  Nexo.inSala = (id) => Nexo.state.view === 'cortex' && part === id;
+  Nexo.on?.('view', (view) => { if (view === 'cortex') { railTone(); announce(); } });
   $id('cx-parts')?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-cx-part]');
     if (button) showPart(button.dataset.cxPart);
@@ -552,7 +589,7 @@
       noteConclusions();
       if (page) {
         renderAll();
-        if (scrollAfterRender) { scrollAfterRender = false; requestAnimationFrame(scrollToParts); } // o topo cresceu: as abas descem
+        if (scrollAfterRender) { scrollAfterRender = false; requestAnimationFrame(scrollToTarget); } // o topo cresceu: as abas (ou a seção pedida) descem
         if (scene.on) placeGlobe();
         if (testing && testing !== lastTesting) burst(panel.querySelector('.cx-spool'), [['spark', 'faisca']]);
       } else renderDot();
@@ -565,8 +602,8 @@
 
   panel.addEventListener('click', async (event) => {
     const target = event.target.closest('button');
-    // A parte de análise tem os próprios botões (view-analysis, view-deep, view-optimizer): data-risk lá é o risco do plano.
-    if (!target || target.disabled || target.closest('#cx-analise, #cx-parts')) return;
+    // As salas têm os próprios botões (análise, sessões, laboratório, saúde): data-risk lá é o risco do plano ou do lab.
+    if (!target || target.disabled || target.closest('.cx-sala, #cx-parts')) return;
     if (target.dataset.pact) { pickPact(target.dataset.pact); return; }
     if (target.dataset.risk) { pickRisk(target.dataset.risk); return; }
     if (target.hasAttribute('data-consent-cancel')) { pendingRisk = null; pactNote = ''; renderPacts(); return; }
@@ -592,7 +629,7 @@
   });
   panel.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && event.target.id === 'cx-consent') { event.preventDefault(); panel.querySelector('[data-consent-go]')?.click(); return; }
-    if (event.target.closest?.('#cx-analise')) return;
+    if (event.target.closest?.('.cx-sala')) return;
     const pact = event.target.closest?.('.cx-pact');
     if (!pact || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
@@ -1057,9 +1094,42 @@
   Nexo.on('effects', () => { if (still()) settle(); wake(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   reduce.addEventListener?.('change', () => { if (still()) settle(); wake(); });
+  const HEALTH_TITLE = { 'otimizar-unidade': 'Otimizar a unidade', sfc: 'Verificar arquivos do sistema (SFC)' };
+  const MODE_NAME = { pedir: 'Pedir antes de testar', sozinho: 'Testar sozinho com o PC parado' };
+  /*
+   * O Cortex fez uma manutenção sozinho: Diário de alterações (sem volta: é a ferramenta do sistema) e Atividade, com o
+   * modo real. Também a cortada no meio (a unidade pode ter mudado em parte). O id da última posta no Diário fica no
+   * armazenamento local: o que aconteceu com a janela fechada entra quando o app abre (catchUpHealthJournal).
+   */
+  const HEALTH_JOURNAL_KEY = 'nexo-saude-diario-ate';
+  const journaledUpTo = () => { try { return Number(localStorage.getItem(HEALTH_JOURNAL_KEY)) || 0; } catch { return 0; } };
+  function noteCortexHealth(h) {
+    if (Number(h.id) > 0 && Number(h.id) <= journaledUpTo()) return; // já está no Diário
+    const title = `${HEALTH_TITLE[h.skill] || 'Manutenção'}${h.skill === 'otimizar-unidade' && h.target ? ` ${String(h.target)}${/^[A-Z]$/.test(String(h.target)) ? ':' : ''}` : ''}`;
+    const detail = h.status === 'cancelamento-pedido' ? 'cortada no meio pelo Cortex (você voltou, bateria ou PC ocupado); o Windows pode ter levado alguns minutos para encerrar'
+      : h.cortada ? 'cortada no meio pelo Cortex (você voltou, bateria ou PC ocupado)' : `${h.ok ? 'concluída' : 'não concluída'} pelo Cortex com o PC parado${h.resumo ? ` · ${String(h.resumo).slice(0, 160)}` : ''}`;
+    recordActivity(title, detail);
+    Nexo.journal?.record?.({ actionId: h.skill === 'sfc' ? 'sfc-scan' : 'drive-optimize', title, risk: 'baixo', reversible: false, authorization: `o Cortex, no modo "${MODE_NAME[h.permission || h.modo] || 'Testar sozinho com o PC parado'}"`, detail });
+    Nexo.emit?.('journal');
+    if (Number(h.id) > 0) { try { localStorage.setItem(HEALTH_JOURNAL_KEY, String(Math.max(journaledUpTo(), Number(h.id)))); } catch { /* só nesta sessão */ } }
+  }
+  /** Ao abrir: as manutenções do Cortex que ainda não estão no Diário (a janela estava fechada quando aconteceram). */
+  async function catchUpHealthJournal() {
+    if (!has('cortexHealth')) return;
+    let view = null;
+    try { view = await bridge.cortexHealth(); } catch { view = null; }
+    const mark = journaledUpTo();
+    const items = (view?.items || []).filter((h) => h.origem === 'cortex' && Number(h.id) > mark).sort((a, b) => a.id - b.id);
+    if (!mark && !items.length) return;
+    for (const h of items) noteCortexHealth({ ...h, permission: h.permission || view?.permission });
+  }
+  catchUpHealthJournal();
   if (has('onCortexUpdate')) bridge.onCortexUpdate((payload) => {
     if (payload?.settings) settings = payload.settings;
     if (payload?.lab) noteCortexLab(payload.lab);
+    // Saúde: o que o Cortex fez sozinho (otimizar unidade, SFC) vai para o Diário de alterações e para a Atividade.
+    if (payload?.saude && payload.saude.origem === 'cortex') noteCortexHealth(payload.saude);
+    if (payload?.saude) Nexo.emit?.('cortex-saude', payload.saude);
     // A verificação do Cortex foi pausada no meio (bateria, calor, PC ocupado ou você voltou): fica na Atividade.
     if (payload?.pausa?.instrumento === 'analise') recordActivity('Verificação completa', String(payload.pausa.text || 'pausada pelo Cortex').slice(0, 200));
     // A análise profunda (do Cortex ou da pessoa) entrou na memória: a parte de análise relê o relatório.

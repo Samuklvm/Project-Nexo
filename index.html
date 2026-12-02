@@ -57,13 +57,10 @@
       <div class="rail-items">
         <button class="rail-item active" type="button" data-view="home" aria-current="page"><svg><use href="#i-home"/></svg><span class="rail-label">Início</span></button>
         <button class="rail-item rail-cortex" type="button" data-view="cortex"><svg><use href="#i-spool"/></svg><span class="rail-label">Cortex</span><i class="rail-dot" id="cortex-nav-indicator" hidden></i></button>
-        <button class="rail-item" type="button" data-view="sessions"><svg><use href="#i-record"/></svg><span class="rail-label">Sessões</span></button>
         <button class="rail-item" type="button" data-view="library"><svg><use href="#i-game"/></svg><span class="rail-label">Jogos</span></button>
         <button class="rail-item" type="button" data-view="drivers"><svg><use href="#i-driver"/></svg><span class="rail-label">Drivers</span><i class="rail-dot" id="drivers-nav-indicator" hidden></i></button>
-        <button class="rail-item rail-risk" type="button" data-view="lab"><svg><use href="#i-flask"/></svg><span class="rail-label">Extremo <em>beta</em></span></button>
         <button class="rail-item" type="button" data-view="atlas"><svg><use href="#i-map"/></svg><span class="rail-label">Atlas</span></button>
         <button class="rail-item" type="button" data-view="hardware"><svg><use href="#i-chip"/></svg><span class="rail-label">Hardware</span></button>
-        <button class="rail-item" type="button" data-view="maintenance"><svg><use href="#i-wrench"/></svg><span class="rail-label">Manutenção</span></button>
       </div>
       <div class="rail-items rail-bottom">
         <button class="rail-item" type="button" data-view="activity"><svg><use href="#i-clock"/></svg><span class="rail-label">Atividade</span></button>
@@ -173,11 +170,14 @@
         <div class="cx-banner" id="cx-banner" hidden></div>
         <i class="cx-divider" aria-hidden="true"></i>
         <div class="cx-heart" id="cx-heart" aria-hidden="true"></div>
-        <nav class="cx-parts" id="cx-parts" role="tablist" aria-label="Partes do Cortex">
+        <nav class="cx-parts" id="cx-parts" role="tablist" aria-label="Salas do Cortex">
           <button type="button" class="cx-part-tab" role="tab" id="cx-part-investigacoes" data-cx-part="investigacoes" aria-controls="cx-investigacoes" aria-selected="true"><svg aria-hidden="true"><use href="#i-search"/></svg>Investigações</button>
           <button type="button" class="cx-part-tab" role="tab" id="cx-part-analise" data-cx-part="analise" aria-controls="cx-analise" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-spark"/></svg>Análise e otimização</button>
+          <button type="button" class="cx-part-tab" role="tab" id="cx-part-sessoes" data-cx-part="sessoes" aria-controls="cx-sessoes" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-record"/></svg>Sessões</button>
+          <button type="button" class="cx-part-tab cx-risco" role="tab" id="cx-part-laboratorio" data-cx-part="laboratorio" aria-controls="cx-laboratorio" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-flask"/></svg>Laboratório <em>beta</em></button>
+          <button type="button" class="cx-part-tab" role="tab" id="cx-part-saude" data-cx-part="saude" aria-controls="cx-saude" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-wrench"/></svg>Saúde</button>
         </nav>
-        <!-- Pedido de instrumento (verificação completa, teste de uma proposta): visível nas duas abas. -->
+        <!-- Pedido de instrumento (verificação completa, teste de uma proposta, manutenção): visível em todas as salas. -->
         <div class="cx-ask-tool" id="cx-tool-ask" hidden aria-live="polite"></div>
         <div class="cx-part" id="cx-investigacoes" role="tabpanel" aria-labelledby="cx-part-investigacoes">
           <section class="cx-sec" aria-labelledby="cx-pact-t">
@@ -204,7 +204,7 @@
             <div class="cx-needs" id="cx-needs"></div>
           </section>
         </div>
-        <div class="cx-part cx-analise" id="cx-analise" role="tabpanel" aria-labelledby="cx-part-analise" hidden>
+        <div class="cx-part cx-sala cx-analise" id="cx-analise" role="tabpanel" aria-labelledby="cx-part-analise" hidden>
           <header class="cx-ana-head">
             <div><h3>Análise e otimização</h3><p class="cx-flavor">Aqui o Nexo analisa o seu PC e propõe otimizações. O Cortex guarda cada resultado na memória dele, usa os achados para investigar sozinho o que está por trás das lentidões e, quando você deixa, testa os ajustes de risco baixo antes de recomendar. Aplicar de vez é sempre escolha sua, com volta no Diário de alterações.</p></div>
             <div class="page-actions"><button class="btn" id="run-quick" type="button" title="Mede os programas agora (cerca de um segundo)">Rápida</button><button class="btn primary" id="run-diagnosis" type="button">Análise profunda</button></div>
@@ -266,47 +266,145 @@
           </section>
           <div class="cx-feats" data-feats-host="analysis"></div>
         </div>
-        <p class="cx-foot">Tudo o que o Cortex lembra fica só neste computador.</p>
-      </section>
-
-      <!-- SESSÕES -->
-      <section class="view" data-view-panel="sessions">
-        <header class="page-head"><div><h2>Sessões de observação</h2><p>Grave o que acontece no PC enquanto você joga ou trabalha e receba um relatório com evidências e limites claros. Tudo fica neste computador.</p></div><div class="page-actions"><button class="chip-button" id="sess-profile-chip" type="button">Perfil: Uso geral</button></div></header>
-        <section class="sheet rec" id="rec-panel">
-          <div class="rec-main">
-            <button class="rec-button" id="rec-toggle" type="button" aria-label="Iniciar sessão"><i></i></button>
-            <div class="rec-copy"><strong id="rec-state">Pronto para gravar</strong><span id="rec-sub">Escolha as opções e inicie. Você pode usar o PC normalmente.</span></div>
-            <div class="rec-clock" id="rec-clock">00:00</div>
-          </div>
-          <div class="rec-options" id="rec-options">
-            <label class="field"><span>Nome (opcional)</span><input id="sess-name" type="text" maxlength="60" placeholder="Ex.: Jogo X, render de 1 h" autocomplete="off" /></label>
-            <label class="switch compact"><input id="sess-probe" type="checkbox" checked /><i></i><span>Observação detalhada<small>Programa em primeiro plano, detecção de jogo e uso de CPU e GPU por programa.</small></span></label>
-            <label class="switch compact"><input id="sess-fps" type="checkbox" /><i></i><span><span data-only="win32">Medir FPS com o PresentMon</span><span data-only="linux">Medir FPS com o MangoHud</span><small id="fps-note">Verificando o componente…</small></span></label>
-          </div>
-          <div class="rec-live" id="rec-live" hidden>
-            <div class="live-grid">
-              <div><span>Processador</span><strong id="live-cpu">--</strong></div>
-              <div><span>Núcleo mais ocupado</span><strong id="live-core">--</strong></div>
-              <div><span>Vídeo</span><strong id="live-gpu">--</strong></div>
-              <div><span>Memória</span><strong id="live-mem">--</strong></div>
-              <div><span>Temperatura</span><strong id="live-temp">--</strong></div>
-              <div><span>FPS</span><strong id="live-fps">--</strong></div>
+        <div class="cx-part cx-sala cx-sessoes" id="cx-sessoes" role="tabpanel" aria-labelledby="cx-part-sessoes" hidden>
+          <header class="cx-ana-head">
+            <div><h3>Sessões</h3><p class="cx-flavor">Grave o que acontece no PC enquanto você joga ou trabalha e receba um relatório com evidências e limites claros. O resumo de cada sessão fica para sempre na memória do Cortex, que lê cada uma: travadas ou quadros caindo fora do normal viram investigação. Tudo fica neste computador.</p></div>
+            <div class="page-actions"><button class="chip-button" id="sess-profile-chip" type="button">Perfil: Uso geral</button></div>
+          </header>
+          <section class="sheet rec" id="rec-panel">
+            <div class="rec-main">
+              <button class="rec-button" id="rec-toggle" type="button" aria-label="Iniciar sessão"><i></i></button>
+              <div class="rec-copy"><strong id="rec-state">Pronto para gravar</strong><span id="rec-sub">Escolha as opções e inicie. Você pode usar o PC normalmente.</span></div>
+              <div class="rec-clock" id="rec-clock">00:00</div>
             </div>
-            <div class="live-fg"><span class="chip" id="live-fg">Aguardando o primeiro plano…</span><button class="btn sm ghost" id="live-mark-game" type="button" hidden>Marcar como jogo</button><button class="btn sm ghost" id="live-fps-now" type="button" hidden>Medir FPS deste programa</button></div>
-            <div class="chart-body live-chart" role="img" aria-label="Últimos dois minutos da sessão"><canvas id="live-chart"></canvas></div>
-            <p class="muted" id="live-overhead">Custo do Nexo: medindo…</p>
-            <p class="notes-line" id="live-error" hidden></p>
+            <div class="rec-options" id="rec-options">
+              <label class="field"><span>Nome (opcional)</span><input id="sess-name" type="text" maxlength="60" placeholder="Ex.: Jogo X, render de 1 h" autocomplete="off" /></label>
+              <label class="switch compact"><input id="sess-probe" type="checkbox" checked /><i></i><span>Observação detalhada<small>Programa em primeiro plano, detecção de jogo e uso de CPU e GPU por programa.</small></span></label>
+              <label class="switch compact"><input id="sess-fps" type="checkbox" /><i></i><span><span data-only="win32">Medir FPS com o PresentMon</span><span data-only="linux">Medir FPS com o MangoHud</span><small id="fps-note">Verificando o componente…</small></span></label>
+            </div>
+            <div class="rec-live" id="rec-live" hidden>
+              <div class="live-grid">
+                <div><span>Processador</span><strong id="live-cpu">--</strong></div>
+                <div><span>Núcleo mais ocupado</span><strong id="live-core">--</strong></div>
+                <div><span>Vídeo</span><strong id="live-gpu">--</strong></div>
+                <div><span>Memória</span><strong id="live-mem">--</strong></div>
+                <div><span>Temperatura</span><strong id="live-temp">--</strong></div>
+                <div><span>FPS</span><strong id="live-fps">--</strong></div>
+              </div>
+              <div class="live-fg"><span class="chip" id="live-fg">Aguardando o primeiro plano…</span><button class="btn sm ghost" id="live-mark-game" type="button" hidden>Marcar como jogo</button><button class="btn sm ghost" id="live-fps-now" type="button" hidden>Medir FPS deste programa</button></div>
+              <div class="chart-body live-chart" role="img" aria-label="Últimos dois minutos da sessão"><canvas id="live-chart"></canvas></div>
+              <p class="muted" id="live-overhead">Custo do Nexo: medindo…</p>
+              <p class="notes-line" id="live-error" hidden></p>
+            </div>
+          </section>
+          <div class="section-head"><div><h2>Sessões salvas</h2><p id="sess-count">Todas as sessões que o Cortex guardou, das mais recentes para as mais antigas. O resumo de cada uma fica para sempre, só neste computador; a linha do tempo detalhada fica 7 dias.</p></div></div>
+          <div class="sess-list" id="sess-list" aria-live="polite"></div>
+          <div class="sess-more"><button class="btn sm" id="sess-more" type="button" hidden>Mostrar mais sessões</button></div>
+          <section class="sheet components">
+            <div class="sheet-head"><div><h3>Componentes e diagnóstico</h3><p class="muted" data-only="linux">No Linux o FPS vem do MangoHud (licença MIT): o jogo grava um log e o Nexo só lê esse arquivo enquanto a sessão grava. A sonda lê o primeiro plano pelo xprop (X11 e XWayland).</p><p class="muted" data-only="win32">O FPS vem do PresentMon (Intel, licença MIT), que o Nexo executa só quando você pede. Ele exige que o seu usuário esteja no grupo “Performance Log Users” (ou seja administrador).</p></div></div>
+            <div class="comp-row" data-only="linux"><div><strong>MangoHud (FPS no Linux)</strong><span class="muted" id="mango-status">Verificando…</span><code class="launch-opt" id="mango-launch"></code></div><div class="btn-row"><button class="btn sm" id="mango-copy" type="button">Copiar opção de inicialização</button></div></div>
+            <div class="comp-row" data-only="win32"><div><strong>PresentMon</strong><span class="muted" id="fps-status-text">Verificando…</span></div><div class="btn-row"><button class="btn sm" id="fps-choose" type="button">Escolher PresentMon…</button><button class="btn sm ghost" id="fps-clear" type="button" hidden>Usar o embutido</button><button class="btn sm ghost" id="fps-download" type="button">Página oficial de downloads</button></div></div>
+            <div class="comp-row" data-only="win32"><div><strong>Acesso ao FPS</strong><span class="muted" id="fps-access-text">Verificando o grupo “Performance Log Users”…</span></div><div class="btn-row"><button class="btn sm primary" id="fps-grant" type="button" hidden>Liberar automaticamente</button><button class="btn sm ghost" id="fps-revoke" type="button" hidden>Tirar do grupo</button></div></div>
+            <div class="comp-row"><div><strong>Sonda de programas</strong><span class="muted" id="probe-result">Lê o programa em primeiro plano e o uso de CPU e GPU por programa. Teste para ver se funciona neste PC.</span></div><div class="btn-row"><button class="btn sm" id="probe-test" type="button">Testar sonda</button></div></div>
+          </section>
+          <div class="cx-feats" data-feats-host="sessions"></div>
+        </div>
+        <div class="cx-part cx-sala cx-laboratorio cx-risco lab-view" id="cx-laboratorio" role="tabpanel" aria-labelledby="cx-part-laboratorio" hidden>
+          <header class="cx-ana-head">
+            <div><h3>Laboratório</h3><p class="cx-flavor">A antiga Otimização extrema. O Nexo testa ajustes escondidos neste PC e mede contra o ruído. O que o laboratório aprende (a evidência de cada ajuste, os valores que o PC recusou e cada rodada) fica para sempre na memória do Cortex, que usa os resultados como prova experimental. O modo de risco continua opcional e marcado.</p></div>
+          </header>
+          <div class="hazard" role="note" aria-label="Aviso de risco">
+            <div class="hazard-tape" aria-hidden="true"></div>
+            <div class="hazard-body">
+              <div class="hazard-badges"><span class="badge beta">BETA</span><span class="badge risk">OPÇÃO ARRISCADA</span></div>
+              <h2>Otimização extrema</h2>
+              <p>O Nexo vira um laboratório: inventa combinações entre dezenas de ajustes ocultos do processador, dos núcleos, do sono do processador, do SSD e do PCI Express que quase ninguém mexe, testa cada uma <strong>na hora, neste PC</strong>, e mede contra o ruído. Nada de receita da internet: só fica o que a medição provar.</p>
+              <div class="hazard-cols">
+                <div><h4>O que pode acontecer</h4><ul><li>O PC esquenta e as ventoinhas aceleram por alguns minutos.</li><li>Uma pausa curta ou engasgo enquanto um ajuste é aplicado.</li><li>Num caso raro de instabilidade, o sistema pode precisar reiniciar.</li><li>É beta: ainda não foi validado em muitos PCs reais.</li></ul></div>
+                <div><h4>O que protege você</h4><ul><li data-only="win32">Ponto de restauração do Windows antes de começar.</li><li data-only="win32">Testes só num <strong>clone</strong> do seu plano de energia; o original nunca é editado.</li><li data-only="linux">No Linux, só o perfil de energia muda (power-profiles-daemon, sem root); o original é guardado e volta no fim.</li><li>Guardas: tomada, temperatura, aquecimento e erros graves do sistema param tudo na hora.</li><li>Volta automática ao original no fim, e na próxima abertura se o PC travar.</li></ul></div>
+              </div>
+            </div>
           </div>
-        </section>
-        <div class="section-head"><div><h2>Sessões salvas</h2><p>As 10 mais recentes ficam só neste computador.</p></div><button class="link" id="sess-clear" type="button">Apagar todas</button></div>
-        <div class="sess-list" id="sess-list"></div>
-        <section class="sheet components">
-          <div class="sheet-head"><div><h3>Componentes e diagnóstico</h3><p class="muted" data-only="linux">No Linux o FPS vem do MangoHud (licença MIT): o jogo grava um log e o Nexo só lê esse arquivo enquanto a sessão grava. A sonda lê o primeiro plano pelo xprop (X11 e XWayland).</p><p class="muted" data-only="win32">O FPS vem do PresentMon (Intel, licença MIT), que o Nexo executa só quando você pede. Ele exige que o seu usuário esteja no grupo “Performance Log Users” (ou seja administrador).</p></div></div>
-          <div class="comp-row" data-only="linux"><div><strong>MangoHud (FPS no Linux)</strong><span class="muted" id="mango-status">Verificando…</span><code class="launch-opt" id="mango-launch"></code></div><div class="btn-row"><button class="btn sm" id="mango-copy" type="button">Copiar opção de inicialização</button></div></div>
-          <div class="comp-row" data-only="win32"><div><strong>PresentMon</strong><span class="muted" id="fps-status-text">Verificando…</span></div><div class="btn-row"><button class="btn sm" id="fps-choose" type="button">Escolher PresentMon…</button><button class="btn sm ghost" id="fps-clear" type="button" hidden>Usar o embutido</button><button class="btn sm ghost" id="fps-download" type="button">Página oficial de downloads</button></div></div>
-          <div class="comp-row" data-only="win32"><div><strong>Acesso ao FPS</strong><span class="muted" id="fps-access-text">Verificando o grupo “Performance Log Users”…</span></div><div class="btn-row"><button class="btn sm primary" id="fps-grant" type="button" hidden>Liberar automaticamente</button><button class="btn sm ghost" id="fps-revoke" type="button" hidden>Tirar do grupo</button></div></div>
-          <div class="comp-row"><div><strong>Sonda de programas</strong><span class="muted" id="probe-result">Lê o programa em primeiro plano e o uso de CPU e GPU por programa. Teste para ver se funciona neste PC.</span></div><div class="btn-row"><button class="btn sm" id="probe-test" type="button">Testar sonda</button></div></div>
-        </section>
+          <div class="split lab-split">
+            <section class="sheet lab-console" id="lab-console">
+              <div id="lab-form">
+                <div class="sheet-head"><div><h3>Nova sessão de risco</h3><p class="muted"><span id="lab-estimate">Leva cerca de 6 minutos.</span> Feche jogos e programas pesados e deixe o notebook na tomada.</p></div></div>
+                <div class="lab-field"><span>Autonomia</span><div class="segmented" role="group" aria-label="Autonomia"><button type="button" data-lab-autonomy="assistido" aria-pressed="true">Assistida</button><button type="button" data-lab-autonomy="autonomo" aria-pressed="false">Autônoma</button></div><small id="lab-autonomy-note">Testa e recomenda. Você decide o que adotar.</small></div>
+                <div class="lab-field"><span>Objetivo</span><div class="segmented" role="group" aria-label="Objetivo"><button type="button" data-lab-goal="jogos" aria-pressed="true">Jogos</button><button type="button" data-lab-goal="geral" aria-pressed="false">Uso geral</button><button type="button" data-lab-goal="pesado" aria-pressed="false">Trabalho pesado</button><button type="button" data-lab-goal="resposta" aria-pressed="false">Resposta</button></div><small id="lab-goal-note">Pesa mais um núcleo, rajadas e latência.</small></div>
+                <div class="lab-field"><span>Risco permitido</span><div class="segmented" role="group" aria-label="Risco permitido"><button type="button" data-lab-risk="baixo" aria-pressed="false">Só baixo</button><button type="button" data-lab-risk="moderado" aria-pressed="true">Até moderado</button><button type="button" data-lab-risk="alto" aria-pressed="false">Tudo, inclusive alto</button></div><small id="lab-risk-note"></small></div>
+                <div class="lab-field"><span>Ideias por sessão</span><div class="segmented" role="group" aria-label="Ideias por sessão"><button type="button" data-lab-arms="4" aria-pressed="false">4</button><button type="button" data-lab-arms="8" aria-pressed="true">8</button><button type="button" data-lab-arms="16" aria-pressed="false">16</button><button type="button" data-lab-arms="32" aria-pressed="false">32</button></div></div>
+                <div class="lab-field"><span>Combinações inéditas</span><div class="segmented" role="group" aria-label="Combinações inéditas"><button type="button" data-lab-combos="0" aria-pressed="false">0</button><button type="button" data-lab-combos="2" aria-pressed="true">2</button><button type="button" data-lab-combos="4" aria-pressed="false">4</button><button type="button" data-lab-combos="8" aria-pressed="false">8</button></div><small>Misturas de ajustes que o Nexo sorteia e testa juntas, nunca testadas neste PC.</small></div>
+                <div class="lab-field"><span>Duração máxima</span><div class="segmented" role="group" aria-label="Duração máxima"><button type="button" data-lab-budget="15" aria-pressed="false">15 min</button><button type="button" data-lab-budget="30" aria-pressed="true">30 min</button><button type="button" data-lab-budget="60" aria-pressed="false">60 min</button><button type="button" data-lab-budget="120" aria-pressed="false">2 h</button></div><small>Se o tempo acabar, o que faltou fica para a próxima sessão.</small></div>
+                <label class="switch compact"><input id="lab-wild" type="checkbox" /><i></i><span>Exploração radical <small>As combinações inéditas também puxam ajustes que ninguém testou neste PC, de grupos diferentes, mesmo sem sinal de ganho sozinhos.</small></span></label>
+                <label class="switch compact" data-only="win32"><input id="lab-restore" type="checkbox" checked /><i></i><span>Exigir ponto de restauração <small>Recomendado. O Windows pede permissão de administrador (UAC) para criar.</small></span></label>
+                <div class="consent">
+                  <label class="consent-check"><span class="check"><input id="lab-ack" type="checkbox" /><i></i></span><span>Li o aviso. Entendo que é uma opção arriscada, em beta, e que o Nexo vai testar ajustes sozinho neste PC.</span></label>
+                  <label class="field"><span>Para liberar, digite <strong>ENTENDO O RISCO</strong></span><input id="lab-phrase" type="text" maxlength="30" autocomplete="off" spellcheck="false" /></label>
+                </div>
+                <div class="btn-row"><button class="btn danger" id="lab-start" type="button" disabled><svg><use href="#i-flask"/></svg>Iniciar sessão de risco</button><button class="btn ghost sm" id="lab-check" type="button">Só conferir se dá para rodar</button></div>
+                <p class="notes-line" id="lab-form-error" hidden></p>
+              </div>
+              <div id="lab-run" hidden>
+                <div class="sheet-head"><div><span class="badge risk">SESSÃO DE RISCO</span><h3 id="lab-run-title">Preparando</h3><p class="muted" id="lab-run-detail">—</p></div><button class="btn danger sm" id="lab-cancel" type="button">Cancelar e restaurar</button></div>
+                <ol class="lab-steps" id="lab-steps"></ol>
+                <div class="progress-track"><span id="lab-progress"></span></div>
+                <div class="lab-arms" id="lab-arms"></div>
+                <ol class="lab-log" id="lab-log" aria-live="polite"></ol>
+              </div>
+              <div id="lab-result" hidden></div>
+            </section>
+            <div class="stack">
+              <section class="sheet"><div class="sheet-head"><div><h3>Espaço de ajustes</h3><p class="muted">O laboratório só mexe nisto. Tudo reversível, revisado e aplicado num plano temporário.</p></div></div><div class="lab-stats" id="lab-space-stats"></div><div class="knob-groups" id="lab-knobs"></div></section>
+              <section class="sheet"><div class="sheet-head"><div><h3>Sessões de risco</h3><p class="muted">Cada execução fica marcada como sessão de risco, com o que foi testado e o resultado, para sempre na memória do Cortex.</p></div><button class="link" id="lab-forget" type="button">Recomeçar do zero</button></div><ul class="lab-history" id="lab-history"></ul></section>
+            </div>
+          </div>
+          <section class="sheet scan-sheet" id="scan-sheet" data-only="win32">
+            <div class="sheet-head"><div><span class="badge risk sm">RAIO-X</span><h3>Raio-X do PC: registro e sistema</h3><p class="muted">O Nexo varre o registro e o sistema atrás de ajustes de desempenho, mostra o valor de agora e o que a evidência diz de cada um. Você escolhe o que aplicar; tudo vai para o Diário com o valor anterior, para reverter quando quiser.</p></div><button class="btn primary" id="scan-run" type="button">Varrer o PC</button></div>
+            <div id="scan-body"><p class="muted">Ainda não varrido. A leitura não muda nada e não pede permissão.</p></div>
+            <div class="reboot-test" id="reboot-test" hidden></div>
+          </section>
+          <div class="cx-feats" data-feats-host="lab"></div>
+        </div>
+        <div class="cx-part cx-sala cx-saude" id="cx-saude" role="tabpanel" aria-labelledby="cx-part-saude" hidden>
+          <header class="cx-ana-head">
+            <div><h3>Saúde</h3><p class="cx-flavor">Limpeza, plano de energia, o que abre com o sistema, a rede e as ferramentas do sistema. Nada muda sem você ver antes o que será feito. O Cortex guarda cada resultado na memória dele e, quando você deixa, otimiza as unidades e confere os arquivos do sistema sozinho, com o PC parado.</p></div>
+          </header>
+          <section class="cx-sec cx-health" id="cx-health" aria-labelledby="cx-health-t" hidden></section>
+          <div class="split maint-top">
+            <section class="sheet" id="cleanup-sheet">
+              <div class="sheet-head"><div><h3>Limpeza segura</h3><p class="muted">Só arquivos antigos que o Windows e os programas recriam sozinhos.</p></div><button class="btn sm" id="cleanup-rescan" type="button">Recalcular</button></div>
+              <ul class="cleanup-list" id="cleanup-list" aria-live="polite"><li class="empty"><span class="skeleton"></span><span class="skeleton short"></span></li></ul>
+              <div class="cleanup-foot"><div class="cleanup-total"><strong id="cleanup-total">0 B</strong><span id="cleanup-total-detail">nada selecionado</span></div><button class="btn primary" id="run-cleanup" type="button" disabled>Limpar selecionados</button></div>
+              <label class="switch auto-clean"><input id="auto-clean-toggle" type="checkbox" /><i></i><span><strong>Limpeza automática dos temporários</strong><small>Age depois de quatro leituras seguidas com o disco acima de 90%, no máximo uma vez por hora. Só remove temporários antigos; não fecha programas nem altera configurações do Windows.</small></span></label>
+            </section>
+            <div class="stack">
+              <section class="sheet"><div class="sheet-head"><div><h3>Plano de energia <button class="info" type="button" data-op="power-plan-switch" aria-label="Detalhes da operação: plano de energia">i</button></h3><p class="muted">Define o quanto o Windows pode acelerar o processador. Ao escolher um plano, o Nexo pode medir se ele ajuda neste PC.</p><p class="tip" id="power-tip"></p></div></div><div id="power-list" aria-live="polite"><p class="empty">Lendo os planos disponíveis…</p></div></section>
+              <section class="sheet"><div class="sheet-head"><div><h3>Início com o sistema</h3><p class="muted">Programas que abrem sozinhos ao ligar o PC (somente leitura).</p></div></div><ul class="startup-list" id="startup-list" aria-live="polite"><li class="empty">Lendo a lista…</li></ul><button class="btn sm" id="open-startup-settings" type="button" data-only="win32">Gerenciar no Windows</button></section>
+            </div>
+          </div>
+          <div class="split even">
+            <section class="sheet" data-only="win32">
+              <div class="sheet-head"><div><h3>Verificar arquivos do sistema <button class="info" type="button" data-op="sfc-scan" aria-label="Detalhes da operação: SFC">i</button></h3><p class="muted">Executa o SFC do Windows, que confere e repara arquivos protegidos.</p></div></div>
+              <dl class="facts"><div><dt>Ferramenta</dt><dd>SFC do Windows</dd></div><div><dt>Permissão</dt><dd>Administrador</dd></div><div><dt>Situação</dt><dd id="repair-status">Sob demanda</dd></div></dl>
+              <button class="btn primary" id="run-repair" type="button">Verificar e reparar</button>
+            </section>
+            <section class="sheet drive-panel">
+              <div class="sheet-head"><div><h3>Unidades de armazenamento <button class="info" type="button" data-op="drive-optimize" aria-label="Detalhes da operação: otimizar unidade">i</button></h3><p class="muted"><span data-only="win32">Otimização feita pelo Windows (TRIM em SSD, desfragmentação em HD).</span><span data-only="linux">TRIM pelo fstrim do sistema; pede a sua senha (pkexec).</span></p></div><label class="select"><span class="sr-only">Unidade</span><select id="drive-select"><option value="">Carregando unidades…</option></select></label></div>
+              <div class="drive-head"><span class="drive-type" id="drive-type">Unidade local</span><strong id="drive-model">Carregando…</strong></div>
+              <div class="capacity"><div class="capacity-labels"><span>Espaço usado</span><strong><span id="drive-used-capacity">--</span> <small>de <span id="drive-total-capacity">--</span></small></strong></div><div class="capacity-track"><span id="drive-capacity-bar" data-css="width:0%"></span></div><div class="capacity-legend"><span id="drive-used-label">-- usados</span><span id="drive-free-label">-- livres</span></div></div>
+              <dl class="facts"><div><dt>Formato</dt><dd id="drive-format">--</dd></div><div><dt>Temperatura</dt><dd id="drive-temp">Não medida</dd></div><div><dt>Estado</dt><dd id="drive-state">Aguardando leitura</dd></div></dl>
+              <div class="drive-op"><div><strong id="drive-operation-title">Otimização do Windows</strong><p class="muted" id="drive-operation-description">O Windows seleciona a operação adequada para a unidade.</p></div><span class="pill" id="drive-method">Otimizar</span></div>
+              <button class="btn primary" id="drive-optimize" type="button">Otimizar unidade</button>
+            </section>
+          </div>
+          <section class="sheet net-doctor" id="net-doctor">
+            <div class="sheet-head"><div><h3>Internet lenta? Diagnóstico de rede <button class="info" type="button" data-op="net-dns" aria-label="Detalhes da operação: diagnóstico de rede">i</button></h3><p class="muted">Para quando a internet está boa, mas os sites demoram para abrir. Mede o DNS, o IPv6, o proxy, o cabo e um site de verdade, e sugere a correção. Nada muda sem você confirmar.</p></div>
+              <button class="btn primary" id="net-run" type="button">Diagnosticar a rede</button></div>
+            <div id="net-result"><p class="muted">Leva uns 15 segundos e não muda nada no PC.</p></div>
+          </section>
+          <div class="cx-feats" data-feats-host="maintenance"></div>
+        </div>
+        <p class="cx-foot">Tudo o que o Cortex lembra fica só neste computador.</p>
       </section>
 
       <!-- JOGOS -->
@@ -361,60 +459,7 @@
         <div class="drivers-groups" id="drivers-groups"></div>
       </section>
 
-      <!-- OTIMIZAÇÃO EXTREMA (BETA) -->
-      <section class="view lab-view" data-view-panel="lab">
-        <div class="hazard" role="note" aria-label="Aviso de risco">
-          <div class="hazard-tape" aria-hidden="true"></div>
-          <div class="hazard-body">
-            <div class="hazard-badges"><span class="badge beta">BETA</span><span class="badge risk">OPÇÃO ARRISCADA</span></div>
-            <h2>Otimização extrema</h2>
-            <p>O Nexo vira um laboratório: inventa combinações entre dezenas de ajustes ocultos do processador, dos núcleos, do sono do processador, do SSD e do PCI Express que quase ninguém mexe, testa cada uma <strong>na hora, neste PC</strong>, e mede contra o ruído. Nada de receita da internet: só fica o que a medição provar.</p>
-            <div class="hazard-cols">
-              <div><h4>O que pode acontecer</h4><ul><li>O PC esquenta e as ventoinhas aceleram por alguns minutos.</li><li>Uma pausa curta ou engasgo enquanto um ajuste é aplicado.</li><li>Num caso raro de instabilidade, o sistema pode precisar reiniciar.</li><li>É beta: ainda não foi validado em muitos PCs reais.</li></ul></div>
-              <div><h4>O que protege você</h4><ul><li data-only="win32">Ponto de restauração do Windows antes de começar.</li><li data-only="win32">Testes só num <strong>clone</strong> do seu plano de energia; o original nunca é editado.</li><li data-only="linux">No Linux, só o perfil de energia muda (power-profiles-daemon, sem root); o original é guardado e volta no fim.</li><li>Guardas: tomada, temperatura, aquecimento e erros graves do sistema param tudo na hora.</li><li>Volta automática ao original no fim, e na próxima abertura se o PC travar.</li></ul></div>
-            </div>
-          </div>
-        </div>
-        <div class="split lab-split">
-          <section class="sheet lab-console" id="lab-console">
-            <div id="lab-form">
-              <div class="sheet-head"><div><h3>Nova sessão de risco</h3><p class="muted"><span id="lab-estimate">Leva cerca de 6 minutos.</span> Feche jogos e programas pesados e deixe o notebook na tomada.</p></div></div>
-              <div class="lab-field"><span>Autonomia</span><div class="segmented" role="group" aria-label="Autonomia"><button type="button" data-lab-autonomy="assistido" aria-pressed="true">Assistida</button><button type="button" data-lab-autonomy="autonomo" aria-pressed="false">Autônoma</button></div><small id="lab-autonomy-note">Testa e recomenda. Você decide o que adotar.</small></div>
-              <div class="lab-field"><span>Objetivo</span><div class="segmented" role="group" aria-label="Objetivo"><button type="button" data-lab-goal="jogos" aria-pressed="true">Jogos</button><button type="button" data-lab-goal="geral" aria-pressed="false">Uso geral</button><button type="button" data-lab-goal="pesado" aria-pressed="false">Trabalho pesado</button><button type="button" data-lab-goal="resposta" aria-pressed="false">Resposta</button></div><small id="lab-goal-note">Pesa mais um núcleo, rajadas e latência.</small></div>
-              <div class="lab-field"><span>Risco permitido</span><div class="segmented" role="group" aria-label="Risco permitido"><button type="button" data-lab-risk="baixo" aria-pressed="false">Só baixo</button><button type="button" data-lab-risk="moderado" aria-pressed="true">Até moderado</button><button type="button" data-lab-risk="alto" aria-pressed="false">Tudo, inclusive alto</button></div><small id="lab-risk-note"></small></div>
-              <div class="lab-field"><span>Ideias por sessão</span><div class="segmented" role="group" aria-label="Ideias por sessão"><button type="button" data-lab-arms="4" aria-pressed="false">4</button><button type="button" data-lab-arms="8" aria-pressed="true">8</button><button type="button" data-lab-arms="16" aria-pressed="false">16</button><button type="button" data-lab-arms="32" aria-pressed="false">32</button></div></div>
-              <div class="lab-field"><span>Combinações inéditas</span><div class="segmented" role="group" aria-label="Combinações inéditas"><button type="button" data-lab-combos="0" aria-pressed="false">0</button><button type="button" data-lab-combos="2" aria-pressed="true">2</button><button type="button" data-lab-combos="4" aria-pressed="false">4</button><button type="button" data-lab-combos="8" aria-pressed="false">8</button></div><small>Misturas de ajustes que o Nexo sorteia e testa juntas, nunca testadas neste PC.</small></div>
-              <div class="lab-field"><span>Duração máxima</span><div class="segmented" role="group" aria-label="Duração máxima"><button type="button" data-lab-budget="15" aria-pressed="false">15 min</button><button type="button" data-lab-budget="30" aria-pressed="true">30 min</button><button type="button" data-lab-budget="60" aria-pressed="false">60 min</button><button type="button" data-lab-budget="120" aria-pressed="false">2 h</button></div><small>Se o tempo acabar, o que faltou fica para a próxima sessão.</small></div>
-              <label class="switch compact"><input id="lab-wild" type="checkbox" /><i></i><span>Exploração radical <small>As combinações inéditas também puxam ajustes que ninguém testou neste PC, de grupos diferentes, mesmo sem sinal de ganho sozinhos.</small></span></label>
-              <label class="switch compact" data-only="win32"><input id="lab-restore" type="checkbox" checked /><i></i><span>Exigir ponto de restauração <small>Recomendado. O Windows pede permissão de administrador (UAC) para criar.</small></span></label>
-              <div class="consent">
-                <label class="consent-check"><span class="check"><input id="lab-ack" type="checkbox" /><i></i></span><span>Li o aviso. Entendo que é uma opção arriscada, em beta, e que o Nexo vai testar ajustes sozinho neste PC.</span></label>
-                <label class="field"><span>Para liberar, digite <strong>ENTENDO O RISCO</strong></span><input id="lab-phrase" type="text" maxlength="30" autocomplete="off" spellcheck="false" /></label>
-              </div>
-              <div class="btn-row"><button class="btn danger" id="lab-start" type="button" disabled><svg><use href="#i-flask"/></svg>Iniciar sessão de risco</button><button class="btn ghost sm" id="lab-check" type="button">Só conferir se dá para rodar</button></div>
-              <p class="notes-line" id="lab-form-error" hidden></p>
-            </div>
-            <div id="lab-run" hidden>
-              <div class="sheet-head"><div><span class="badge risk">SESSÃO DE RISCO</span><h3 id="lab-run-title">Preparando</h3><p class="muted" id="lab-run-detail">—</p></div><button class="btn danger sm" id="lab-cancel" type="button">Cancelar e restaurar</button></div>
-              <ol class="lab-steps" id="lab-steps"></ol>
-              <div class="progress-track"><span id="lab-progress"></span></div>
-              <div class="lab-arms" id="lab-arms"></div>
-              <ol class="lab-log" id="lab-log" aria-live="polite"></ol>
-            </div>
-            <div id="lab-result" hidden></div>
-          </section>
-          <div class="stack">
-            <section class="sheet"><div class="sheet-head"><div><h3>Espaço de ajustes</h3><p class="muted">O laboratório só mexe nisto. Tudo reversível, revisado e aplicado num plano temporário.</p></div></div><div class="lab-stats" id="lab-space-stats"></div><div class="knob-groups" id="lab-knobs"></div></section>
-            <section class="sheet"><div class="sheet-head"><div><h3>Sessões de risco</h3><p class="muted">Cada execução fica marcada como sessão de risco, com o que foi testado e o resultado.</p></div><button class="link" id="lab-forget" type="button">Esquecer o aprendizado</button></div><ul class="lab-history" id="lab-history"></ul></section>
-          </div>
-        </div>
-        <section class="sheet scan-sheet" id="scan-sheet" data-only="win32">
-          <div class="sheet-head"><div><span class="badge risk sm">RAIO-X</span><h3>Raio-X do PC: registro e sistema</h3><p class="muted">O Nexo varre o registro e o sistema atrás de ajustes de desempenho, mostra o valor de agora e o que a evidência diz de cada um. Você escolhe o que aplicar; tudo vai para o Diário com o valor anterior, para reverter quando quiser.</p></div><button class="btn primary" id="scan-run" type="button">Varrer o PC</button></div>
-          <div id="scan-body"><p class="muted">Ainda não varrido. A leitura não muda nada e não pede permissão.</p></div>
-          <div class="reboot-test" id="reboot-test" hidden></div>
-        </section>
-      </section>
-
+      
       <!-- ATLAS -->
       <section class="view" data-view-panel="atlas">
         <header class="page-head"><div><h2>Atlas de opções</h2><p>Todas as alavancas de desempenho que valem conhecer: as famosas, as que quase ninguém mexe e os boatos. Para cada uma, o que o Nexo faz e por quê, e o que ele já conferiu neste PC.</p></div><div class="page-actions"><button class="btn" id="atlas-refresh" type="button">Conferir este PC</button></div></header>
@@ -445,43 +490,7 @@
         <p class="muted footnote" data-only="win32">No Windows, a temperatura do processador e da placa-mãe vem do serviço de sensores do Nexo, que usa o driver PawnIO (assinado e de código aberto, o mesmo do LibreHardwareMonitor). O serviço só lê sensores, aparece em Serviços do Windows como “Nexo Device Care: sensores” e sai junto quando você desinstala o Nexo. Alguns sensores dependem do fabricante e podem continuar indisponíveis.</p><p class="muted footnote" data-only="linux">No Linux, as leituras vêm do próprio kernel (hwmon), sem driver extra.</p>
       </section>
 
-      <!-- MANUTENÇÃO -->
-      <section class="view" data-view-panel="maintenance">
-        <header class="page-head"><div><h2>Manutenção</h2><p>Limpeza, plano de energia, o que abre com o sistema e as ferramentas do Windows. Nada muda sem você ver antes o que será feito.</p></div></header>
-        <div class="split maint-top">
-          <section class="sheet" id="cleanup-sheet">
-            <div class="sheet-head"><div><h3>Limpeza segura</h3><p class="muted">Só arquivos antigos que o Windows e os programas recriam sozinhos.</p></div><button class="btn sm" id="cleanup-rescan" type="button">Recalcular</button></div>
-            <ul class="cleanup-list" id="cleanup-list" aria-live="polite"><li class="empty"><span class="skeleton"></span><span class="skeleton short"></span></li></ul>
-            <div class="cleanup-foot"><div class="cleanup-total"><strong id="cleanup-total">0 B</strong><span id="cleanup-total-detail">nada selecionado</span></div><button class="btn primary" id="run-cleanup" type="button" disabled>Limpar selecionados</button></div>
-            <label class="switch auto-clean"><input id="auto-clean-toggle" type="checkbox" /><i></i><span><strong>Limpeza automática dos temporários</strong><small>Age depois de quatro leituras seguidas com o disco acima de 90%, no máximo uma vez por hora. Só remove temporários antigos; não fecha programas nem altera configurações do Windows.</small></span></label>
-          </section>
-          <div class="stack">
-            <section class="sheet"><div class="sheet-head"><div><h3>Plano de energia <button class="info" type="button" data-op="power-plan-switch" aria-label="Detalhes da operação: plano de energia">i</button></h3><p class="muted">Define o quanto o Windows pode acelerar o processador. Ao escolher um plano, o Nexo pode medir se ele ajuda neste PC.</p><p class="tip" id="power-tip"></p></div></div><div id="power-list" aria-live="polite"><p class="empty">Lendo os planos disponíveis…</p></div></section>
-            <section class="sheet"><div class="sheet-head"><div><h3>Início com o sistema</h3><p class="muted">Programas que abrem sozinhos ao ligar o PC (somente leitura).</p></div></div><ul class="startup-list" id="startup-list" aria-live="polite"><li class="empty">Lendo a lista…</li></ul><button class="btn sm" id="open-startup-settings" type="button" data-only="win32">Gerenciar no Windows</button></section>
-          </div>
-        </div>
-        <div class="split even">
-          <section class="sheet" data-only="win32">
-            <div class="sheet-head"><div><h3>Verificar arquivos do sistema <button class="info" type="button" data-op="sfc-scan" aria-label="Detalhes da operação: SFC">i</button></h3><p class="muted">Executa o SFC do Windows, que confere e repara arquivos protegidos.</p></div></div>
-            <dl class="facts"><div><dt>Ferramenta</dt><dd>SFC do Windows</dd></div><div><dt>Permissão</dt><dd>Administrador</dd></div><div><dt>Situação</dt><dd id="repair-status">Sob demanda</dd></div></dl>
-            <button class="btn primary" id="run-repair" type="button">Verificar e reparar</button>
-          </section>
-          <section class="sheet drive-panel">
-            <div class="sheet-head"><div><h3>Unidades de armazenamento <button class="info" type="button" data-op="drive-optimize" aria-label="Detalhes da operação: otimizar unidade">i</button></h3><p class="muted"><span data-only="win32">Otimização feita pelo Windows (TRIM em SSD, desfragmentação em HD).</span><span data-only="linux">TRIM pelo fstrim do sistema; pede a sua senha (pkexec).</span></p></div><label class="select"><span class="sr-only">Unidade</span><select id="drive-select"><option value="">Carregando unidades…</option></select></label></div>
-            <div class="drive-head"><span class="drive-type" id="drive-type">Unidade local</span><strong id="drive-model">Carregando…</strong></div>
-            <div class="capacity"><div class="capacity-labels"><span>Espaço usado</span><strong><span id="drive-used-capacity">--</span> <small>de <span id="drive-total-capacity">--</span></small></strong></div><div class="capacity-track"><span id="drive-capacity-bar" data-css="width:0%"></span></div><div class="capacity-legend"><span id="drive-used-label">-- usados</span><span id="drive-free-label">-- livres</span></div></div>
-            <dl class="facts"><div><dt>Formato</dt><dd id="drive-format">--</dd></div><div><dt>Temperatura</dt><dd id="drive-temp">Não medida</dd></div><div><dt>Estado</dt><dd id="drive-state">Aguardando leitura</dd></div></dl>
-            <div class="drive-op"><div><strong id="drive-operation-title">Otimização do Windows</strong><p class="muted" id="drive-operation-description">O Windows seleciona a operação adequada para a unidade.</p></div><span class="pill" id="drive-method">Otimizar</span></div>
-            <button class="btn primary" id="drive-optimize" type="button">Otimizar unidade</button>
-          </section>
-        </div>
-        <section class="sheet net-doctor" id="net-doctor">
-          <div class="sheet-head"><div><h3>Internet lenta? Diagnóstico de rede <button class="info" type="button" data-op="net-dns" aria-label="Detalhes da operação: diagnóstico de rede">i</button></h3><p class="muted">Para quando a internet está boa, mas os sites demoram para abrir. Mede o DNS, o IPv6, o proxy, o cabo e um site de verdade, e sugere a correção. Nada muda sem você confirmar.</p></div>
-            <button class="btn primary" id="net-run" type="button">Diagnosticar a rede</button></div>
-          <div id="net-result"><p class="muted">Leva uns 15 segundos e não muda nada no PC.</p></div>
-        </section>
-      </section>
-
+      
       <!-- ATIVIDADE -->
       <section class="view" data-view-panel="activity">
         <header class="page-head"><div><h2>Atividade</h2><p>O diário de tudo o que o Nexo alterou neste computador e as últimas ações feitas por ele.</p></div></header>
@@ -615,7 +624,7 @@
                 <label class="switch sub" id="cloud-email-row"><input id="cloud-error-email" type="checkbox" /><i></i><span><strong>Incluir meu e-mail nos relatórios</strong><small>Ligado por padrão com a conta Google entrada no Nexo, para o criador avisar você quando o erro for corrigido. Desmarcar tira o e-mail também dos relatórios que já foram. Com a sincronização ligada, o servidor ainda confirma o e-mail com o Google.</small></span></label>
               </div>
               <div class="privacy-local">
-                <p class="muted">A memória do Cortex fica só neste PC, para sempre, e não é enviada a lugar nenhum. Não existe botão para apagá-la: dá para exportar uma cópia. Você escolhe um de três modos na página do Cortex, e nada sai do seu PC em nenhum deles. Só observar, padrão enquanto a IA integrada opcional não for aceita: não muda nada no PC; com o PC parado e sem jogo aberto, pode fazer medições curtas de desempenho para comparar (no máximo 3 testes por dia, além de medições de referência ocasionais). Pedir antes de testar: cada teste de ajuste espera o seu OK; você pode liberar risco maior digitando uma confirmação. Testar sozinho com o PC parado, padrão quando a IA integrada opcional for aceita (ainda não disponível): só ajustes de risco baixo, só com o PC parado e sem jogo, no máximo 3 testes por dia, além de medições de referência ocasionais; todo ajuste testado volta ao original, e o Nexo avisa se a volta falhar.</p>
+                <p class="muted">A memória do Cortex fica só neste PC, para sempre, e não é enviada a lugar nenhum: inclui o resumo de cada sessão gravada, o que o laboratório aprendeu e cada otimização de unidade e verificação do sistema. Não existe botão para apagá-la: dá para exportar uma cópia. Você escolhe um de três modos na página do Cortex, e nada sai do seu PC em nenhum deles. Só observar, padrão enquanto a IA integrada opcional não for aceita: não muda nada no PC; com o PC parado e sem jogo aberto, pode fazer medições curtas de desempenho para comparar (no máximo 3 testes por dia, além de medições de referência ocasionais). Pedir antes de testar: cada teste de ajuste espera o seu OK; você pode liberar risco maior digitando uma confirmação. Testar sozinho com o PC parado, padrão quando a IA integrada opcional for aceita (ainda não disponível): só ajustes de risco baixo, só com o PC parado e sem jogo, no máximo 3 testes por dia, além de medições de referência ocasionais; todo ajuste testado volta ao original, e o Nexo avisa se a volta falhar. Nesse modo ele também otimiza unidades e confere os arquivos do sistema, mas nunca abre a permissão de administrador do Windows com você longe: sem ela, só pede.</p>
                 <p class="muted">Tudo o que o Nexo aprende fica neste computador. Saem só a consulta pública de atualizações ao GitHub, a contagem de uso e os relatórios de erro (ligados por padrão, desligáveis, sem nada pessoal) e o que você ligar: login com o Google, capas da CDN da Steam, a sincronização e a telemetria.</p>
                 <dl class="facts"><div><dt>Dados locais</dt><dd id="data-size">--</dd></div><div><dt>Pasta</dt><dd class="path" id="data-path">--</dd></div></dl>
                 <div class="btn-row"><button class="btn sm" id="export-data" type="button">Exportar meus dados</button><button class="btn sm" id="export-cortex" type="button" hidden>Exportar memória do Cortex</button><button class="btn sm" id="erase-learning" type="button">Apagar aprendizado e histórico</button><button class="btn sm ghost" id="open-privacy" type="button">Política completa</button></div>

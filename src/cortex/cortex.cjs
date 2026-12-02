@@ -102,6 +102,21 @@
  *   Lentidão de processador com culprit que não é jogo vira 'visto' em programa_pesado>cpu (com o nome); lembrar
  *   programa_pesado devolve o culpado mais frequente; a rotina, com pouco histórico de lentidões, olha a grade da
  *   semana (Skills.routineFromHabit).
+ *
+ * Salas da fase 1 (regras puras em salas.cjs):
+ *   Sessões: observeSession guarda o resumo eterno de cada sessão (as séries vão para a câmera); sessionsPage pagina
+ *            todas; sessionGet junta resumo e câmera; migrateSessions traz as do armazenamento local uma vez.
+ *   Laboratório: labMemory/labRemember/labRestart/migrateLab (registros 'laboratorio' e 'rodada').
+ *   Saúde: otimizar unidade e o SFC como habilidades. health = { platform, drives(), windowsLast(),
+ *            canElevateSilently(), run(skill, alvo), cancel() } (opcional). No profundo, num tique sem outro passo,
+ *            com a cadência de Salas.healthDue, um por tique, dentro do orçamento (conta 1), na tomada, abaixo de HOT_C,
+ *            sem jogo e com o PC livre. 'observar' não roda nem pede; 'pedir' pede num cartão; 'sozinho' roda. Se a
+ *            operação pede elevação e o app não consegue elevar sem perguntar (canElevateSilently falso), o Cortex
+ *            nunca roda sozinho: vira um cartão (needsAdmin) mesmo em 'sozinho', e o "Pode fazer" devolve runNow para a
+ *            tela rodar na hora, com a pessoa na frente (o UAC aparece para ela). O dia de cada habilidade é marcado
+ *            antes de rodar (meta 'cortex.saude.dia.<skill>'); a pessoa voltando, a bateria ou o PC ocupado (vigia a
+ *            cada WATCH_MS) cortam na hora (health.cancel): o corte não gasta o orçamento e vira uma pausa narrada.
+ *            Cada resultado (do Cortex ou da pessoa, observeHealth) vira o evento kind: 'manutencao'.
  */
 'use strict';
 const Engine = require('./engine.js');
@@ -110,6 +125,7 @@ const Rhythm = require('./rhythm.js');
 const Narrate = require('./narrate.js');
 const Experiment = require('../experiment.js');
 const Skills = require('./skills.cjs');
+const Salas = require('./salas.cjs');
 const Lab = require('../lab.js');
 
 const MIN = 60000;
@@ -138,7 +154,8 @@ const QUEUE_MAX = 50;
 const LOG_QUIET_MS = 10 * MIN; // o mesmo erro da mesma etapa não enche o registro (o profundo checa a cada 5 s)
 const PERMISSIONS = ['observar', 'pedir', 'sozinho'];
 const MAX_ACTIVE = 3; // testes ativos por dia (o mesmo teto do planejador)
-const WATCH_MS = 5000; // a verificação do Cortex olha bateria, calor e PC ocupado nesse intervalo (como as rodadas do benchmark)
+const WATCH_MS = 5000;
+const HEALTH_IDLE_SEC = 1200; // a manutenção sozinha só começa com o PC parado há 20 min (o corte dela não é garantido) // a verificação do Cortex olha bateria, calor e PC ocupado nesse intervalo (como as rodadas do benchmark)
 const RISKS = ['baixo', 'moderado', 'alto'];
 const DEFAULT_CONFIG = { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', iaLocal: false };
 const riskRank = (r) => RISKS.indexOf(r);
@@ -170,18 +187,25 @@ function symptomOfEpisode(episode) {
 }
 
 /**
- * Sintomas que um resumo de sessão abre: o gargalo do NexoBottleneck e as travadas. Limite de quadros, equilibrado e
- * 'gpu' (placa no limite com desempenho real: o normal num jogo) não.
+ * Sintomas que um resumo de sessão abre: o gargalo do NexoBottleneck, as travadas e os quadros caindo. Limite de
+ * quadros, equilibrado e 'gpu' (placa no limite com desempenho real: o normal num jogo) não.
+ * Com { game: true } (a sessão teve jogo), vale a regra P5: a carga do próprio jogo não abre — processador, memória e
+ * a placa no teto de energia (ou junto com o processador) são o jogo trabalhando, e FPS baixo com a placa no máximo é o
+ * jogo pesado para ela. Calor, clock baixo da placa, memória de vídeo cheia e travadas continuam abrindo.
  */
-function symptomsOfSession(summary) {
+const SESSION_GAME_LOAD = new Set(['cpu-thread', 'cpu-total', 'memoria', 'gpu-energia', 'gpu-e-cpu']);
+function symptomsOfSession(summary, { game = false } = {}) {
   if (!summary || typeof summary !== 'object') return [];
   const verdict = (summary.bottleneck && summary.bottleneck.verdict) ?? summary.verdict ?? null;
+  const ids = new Set((Array.isArray(summary.findings) ? summary.findings : []).map((f) => f && f.id));
   const out = [];
+  const gameLoad = game && SESSION_GAME_LOAD.has(verdict);
   if (verdict === 'gpu-calor' || verdict === 'cpu-calor') out.push('temp');
-  else if (typeof verdict === 'string' && verdict.startsWith('gpu') && verdict !== 'gpu') out.push('gpu');
+  else if (gameLoad) { /* a carga do jogo: esperada */ } else if (typeof verdict === 'string' && verdict.startsWith('gpu') && verdict !== 'gpu') out.push('gpu');
   else if (verdict === 'cpu-thread' || verdict === 'cpu-total') out.push('cpu');
   else if (verdict === 'memoria') out.push('mem');
-  if ((Array.isArray(summary.findings) ? summary.findings : []).some((f) => f && f.id === 'fps-stutter')) out.push('travadas');
+  if (ids.has('fps-stutter')) out.push('travadas');
+  if (ids.has('fps-low') && !(game && (verdict === 'gpu' || verdict === 'gpu-energia'))) out.push('quadros_ruins');
   return out;
 }
 
@@ -220,7 +244,7 @@ function labMapEvents(result, at) {
       if (!Lab.BENCHES.includes(bench) || !r) continue;
       const sure = r.confidence && r.confidence !== 'baixa';
       const kind = (r.verdict === 'melhorou' || r.verdict === 'piorou') && sure ? 'experimento-a-favor' : r.verdict === 'sem-diferenca' && sure ? 'experimento-contra' : null;
-      if (kind) out.push({ edgeId: `ajuste:${arm.knob}>bench:${bench}`, kind, at });
+      if (kind) out.push({ edgeId: `ajuste:${arm.knob}>bench:${bench}`, kind, at, value: finite(arm.value) ? arm.value : null, deltaPct: finite(r.deltaPct) ? Math.round(r.deltaPct * 10) / 10 : null, origem: 'laboratorio' });
     }
   }
   return out;
@@ -261,7 +285,8 @@ function createCortex(deps = {}) {
 
   const rhythm = deps.rhythm || Rhythm.createRhythm();
   // Sem a dependência: o mais conservador (ocupado não, pessoa presente, jogo "não sei", sem lab nem benchmark).
-  const busy = typeof deps.busy === 'function' ? deps.busy : () => false;
+  const rawBusy = typeof deps.busy === 'function' ? deps.busy : () => false;
+  const busy = rawBusy;
   const idleSec = typeof deps.idleSec === 'function' ? deps.idleSec : () => Number.NaN;
   const gameInForeground = typeof deps.gameInForeground === 'function' ? deps.gameInForeground : async () => null;
   const bench = typeof deps.bench === 'function' ? deps.bench : async () => { throw new Error('sem benchmark'); };
@@ -334,6 +359,80 @@ function createCortex(deps = {}) {
 
   let active = null; // { type, interrupted } da ação pesada em andamento
   const deep = () => rhythm.state() === 'profundo';
+
+  /*
+   * Espera "o Windows ainda está terminando" (I-2/N-1): depois de um corte de manutenção que o Windows não confirmou, o
+   * trabalho dele (TrustedInstaller/TiWorker, defragsvc) pode continuar. Enquanto a espera vale, só o trabalho PESADO
+   * do Cortex fica parado (medir, intervir, referências, verificação completa, propostas e manutenção); as
+   * investigações, a fila, as correlações e a cópia de segurança diária seguem. A espera:
+   *  - fica no meta 'cortex.saude.espera' (reabrir o app não a apaga);
+   *  - tem teto: WAIT_CAP_MS depois do corte (90 min no SFC, 30 min na unidade), e ao vencer é narrada uma vez;
+   *  - só confere no ritmo profundo, no máximo a cada WAIT_CHECK_MS (5 min): nada de PowerShell com a pessoa usando o PC;
+   *  - health.stillRunning mede a CPU que o trabalho do Windows usou no intervalo; leitura que falha é "não sei", e
+   *    WAIT_FAILS (3) falhas seguidas soltam a espera.
+   */
+  const WAIT_KEY = 'cortex.saude.espera';
+  const WAIT_CAP_MS = { sfc: 90 * MIN, 'otimizar-unidade': 30 * MIN };
+  const WAIT_CHECK_MS = 5 * MIN;
+  const WAIT_FAILS = 3;
+  const WAIT_WHAT = { sfc: 'conferir os arquivos do sistema', 'otimizar-unidade': 'otimizar a unidade' };
+  function readWait() { try { const w = JSON.parse(memory.getMeta(WAIT_KEY) || 'null'); return w && finite(w.since) && typeof w.skill === 'string' ? w : null; } catch (_) { return null; } }
+  function writeWait(w) { if (!memory.setMeta(WAIT_KEY, w ? JSON.stringify(w) : null)) log('saude', 'a espera da manutenção não gravou'); }
+  /*
+   * O corte grava a espera com o resultado pendente (`pendente`): a conferência (verifyStopped) não roda com a pessoa de
+   * volta ao PC (n2-2), só na primeira conferência no ritmo profundo. Aí grava 'cortada' (o Windows parou mesmo) ou
+   * 'cancelamento-pedido'. Se o teto vencer antes, ou o relógio voltar, fica 'cancelamento-pedido'.
+   */
+  function startWait(skill, pendente = null) { writeWait({ skill, since: now(), checkedAt: now(), fails: 0, ...(pendente ? { pendente } : {}) }); }
+  function settlePending(w, stopped) {
+    const p = w.pendente;
+    if (!p) return;
+    delete w.pendente;
+    recordHealth(stopped ? { skill: w.skill, target: p.target, ok: false, cortada: true, resumo: `Cortada: ${p.why}.` }
+      : { skill: w.skill, target: p.target, ok: false, status: 'cancelamento-pedido', resumo: `Cancelamento pedido (${p.why}); o Windows pode levar alguns minutos para encerrar.` }, 'cortex');
+    const text = stopped ? `Parei de ${p.what}: ${p.why}. Tento de novo outro dia.`
+      : `Ao ${p.what}, ${p.why}. Pedi para o Windows parar; ele pode levar alguns minutos para encerrar, e eu não começo nada pesado até ele terminar.`;
+    if (!(memory.record('pensamento', { data: { step: { type: 'pausa', instrumento: 'saude', motivo: p.motivo, parou: stopped }, text } }) > 0)) log('saude', 'a pausa da manutenção não gravou');
+  }
+  function endWait(w, motivo, text) {
+    settlePending(w, false);
+    writeWait(null);
+    if (!(memory.record('pensamento', { data: { step: { type: 'espera-fim', instrumento: 'saude', motivo }, text } }) > 0)) log('saude', 'o fim da espera não gravou');
+    log('saude', text, 'aviso');
+  }
+  async function heavyHeld() {
+    const w = readWait();
+    if (!w) return false;
+    const cap = WAIT_CAP_MS[w.skill] || 30 * MIN;
+    // Relógio que voltou (hora gravada no futuro): a espera vale como vencida (n2-1).
+    if (w.since > now() + MIN || (finite(w.checkedAt) && w.checkedAt > now() + MIN)) {
+      endWait(w, 'relogio', `O relógio do PC voltou para trás enquanto eu esperava o Windows terminar de ${WAIT_WHAT[w.skill] || 'trabalhar'}; considero a espera encerrada e volto ao meu trabalho.`);
+      return false;
+    }
+    if (now() - w.since >= cap) {
+      endWait(w, 'teto', `Esperei ${Math.round(cap / MIN)} min o Windows terminar de ${WAIT_WHAT[w.skill] || 'trabalhar'} depois que eu pedi para ele parar. Não sei se ele terminou, mas volto ao meu trabalho.`);
+      return false;
+    }
+    if (!deep() || now() - (finite(w.checkedAt) ? w.checkedAt : 0) < WAIT_CHECK_MS) return true;
+    w.checkedAt = now();
+    if (w.pendente) { // a conferência do corte, agora com o PC parado
+      const hv = deps.health && typeof deps.health.verifyStopped === 'function' ? deps.health : null;
+      const stopped = hv ? await Promise.resolve().then(() => hv.verifyStopped(w.skill)).catch(() => false) === true : false;
+      settlePending(w, stopped);
+      if (stopped) { writeWait(null); return false; }
+      writeWait(w);
+      return true;
+    }
+    const h = deps.health && typeof deps.health.stillRunning === 'function' ? deps.health : null;
+    let still = null;
+    if (h) { try { still = await h.stillRunning(w.skill); } catch (_) { still = null; } } else still = false;
+    if (still === false) { writeWait(null); return false; }
+    if (still === true) { w.fails = 0; writeWait(w); return true; }
+    w.fails = (finite(w.fails) ? w.fails : 0) + 1;
+    if (w.fails >= WAIT_FAILS) { writeWait(null); log('saude', `não consegui ler o trabalho do Windows ${WAIT_FAILS} vezes seguidas; paro de esperar`, 'aviso'); return false; }
+    writeWait(w);
+    return true;
+  }
 
   function anomalyOf(inv) {
     const row = memory.list('investigacao', { limit: 1000 }).find((r) => r.id === inv);
@@ -503,7 +602,7 @@ function createCortex(deps = {}) {
    * referência), e esperar por ela prendia a referência para sempre quando a investigação só esperava.
    */
   async function buildReference() {
-    if (active || !deep() || held() || await busy()) return;
+    if (active || !deep() || held() || await heavyHeld() || await busy()) return;
     const day = today();
     const mode = measurable().find((b) => !freshRef(readRef(b), b) && memory.getMeta(`cortex.ref-falhou.${b}`) !== day);
     if (!mode) return;
@@ -616,6 +715,7 @@ function createCortex(deps = {}) {
     if (a.type !== 'medir' && a.type !== 'intervir') throw new Error(`ação desconhecida: ${a.type}`);
     if (a.type === 'intervir' && config().permission === 'observar') throw new Error('só observar: o Cortex não mexe em ajustes');
     if (!deep()) return { observed: 'interrompido' }; // teste pesado só no profundo (Review Focus 4)
+    if (await heavyHeld()) return { observed: 'interrompido', motivo: 'ocupado', reason: 'o Windows ainda está terminando uma manutenção' };
     if (active) throw new Error('já há um teste do Cortex rodando');
     active = { type: a.type, interrupted: false };
     testRan = true;
@@ -644,6 +744,7 @@ function createCortex(deps = {}) {
    * mesmo pedido por 7 dias. Aprovado e já usado: meta 'cortex.instrumento.usado' = o maior id de pedido consumido.
    */
   const TOOL_DENY_MS = 7 * DAY;
+  const TOOL_APPROVED_TTL = 3 * DAY; // aprovação de manutenção que nenhuma janela parada usou vence (e pode ser pedida de novo)
   const TOOL_ASK_TTL = 3 * DAY; // pedido sem resposta vence (e pode ser feito de novo)
   const openAsk = (a) => !a.answer && now() - a.at < TOOL_ASK_TTL;
   function toolAsks() {
@@ -652,14 +753,20 @@ function createCortex(deps = {}) {
     return rows.filter((r) => r.ref == null).map((r) => ({ id: r.id, at: r.at, action: r.data.action, answer: answers.get(r.id) || null }));
   }
   const toolKey = (a) => `${a && a.type}:${a && a.target}`;
-  const usedTool = () => Number(memory.getMeta('cortex.instrumento.usado')) || 0;
+  /*
+   * Aprovação gasta por ferramenta (n-1): meta 'cortex.instrumento.usado.<tipo>:<alvo>'. O contador único antigo
+   * ('cortex.instrumento.usado') só vale para quem ainda não tem o próprio.
+   */
+  const usedKey = (action) => `cortex.instrumento.usado.${toolKey(action)}`;
+  const usedTool = (action) => { const own = memory.getMeta(usedKey(action)); return own != null ? Number(own) || 0 : Number(memory.getMeta('cortex.instrumento.usado')) || 0; };
   /** 'sim' (aprovado e ainda não usado) | 'esperando' (pedido aberto) | 'nao' (negado há menos de 7 dias) | null. */
   function toolState(action) {
     const mine = toolAsks().filter((a) => toolKey(a.action) === toolKey(action));
     const last = mine[mine.length - 1];
     if (!last) return null;
     if (!last.answer) return openAsk(last) ? 'esperando' : null;
-    if (last.answer.data.status === 'aprovado') return last.id > usedTool() ? 'sim' : null;
+    // O prazo de 3 dias só vale para as ferramentas da Saúde (n-3): verificação e propostas aprovadas esperam a janela.
+    if (last.answer.data.status === 'aprovado') return last.id > usedTool(action) && (action.type !== 'manutencao' || now() - last.answer.at < TOOL_APPROVED_TTL) ? 'sim' : null;
     return now() - last.answer.at < TOOL_DENY_MS ? 'nao' : null;
   }
   /** Pede (uma vez por dia por tipo, um aberto por tipo: a verificação não bloqueia as propostas). */
@@ -673,10 +780,17 @@ function createCortex(deps = {}) {
     emit({ instrumento: { id, action } });
     return true;
   }
+  /** Fecha os pedidos abertos que já não fazem sentido (a pessoa fez pela sala; o modo virou "Só observar"). */
+  function closeToolAsks(match, status) {
+    for (const a of toolAsks().filter((x) => openAsk(x) && x.action && match(x.action))) {
+      if (!(memory.record('pedido', { ref: a.id, data: { origem: 'instrumento', action: a.action, status } }) > 0)) log('pedido', 'o pedido não fechou');
+      else emit({ instrumento: { id: a.id, status } });
+    }
+  }
   function consumeTool(action) {
     const mine = toolAsks().filter((a) => toolKey(a.action) === toolKey(action) && a.answer && a.answer.data.status === 'aprovado');
     const last = mine[mine.length - 1];
-    if (last && last.id > usedTool()) memory.setMeta('cortex.instrumento.usado', String(last.id));
+    if (last && last.id > usedTool(action)) memory.setMeta(usedKey(action), String(last.id));
   }
   /** O pedido aberto, para a página ({ id, at, action, text }) ou null. */
   function toolAsk() {
@@ -694,6 +808,10 @@ function createCortex(deps = {}) {
       const done = memory.record('pedido', { ref: ask.id, data: { origem: 'instrumento', action: ask.action, status: yes ? 'aprovado' : 'negado' } });
       if (!(done > 0)) return { ok: false, reason: 'Não consegui gravar a resposta agora.' };
       emit({ instrumento: { id: ask.id, status: yes ? 'aprovado' : 'negado' } });
+      // Manutenção que pede administrador: o Cortex nunca roda; a tela roda agora, com a pessoa na frente.
+      // A aprovação é gasta na hora (I-4): o Cortex nunca vai usá-la, o resultado da pessoa entra pelo observeHealth, e se
+      // o "Fazer agora" não chegar a rodar (a tela fechou), o cartão volta no próximo dia em que a tarefa estiver na hora.
+      if (yes && ask.action && ask.action.type === 'manutencao' && ask.action.needsAdmin) { consumeTool(ask.action); return { ok: true, runNow: { skill: ask.action.skill, target: ask.action.drive || null } }; }
       return { ok: true };
     }, { ok: false, reason: 'Não consegui responder ao pedido agora.' });
   }
@@ -770,7 +888,7 @@ function createCortex(deps = {}) {
   }
   /** A análise profunda como instrumento: no profundo, no máximo 1 por dia sozinho, com todas as travas (antes e durante). */
   async function deepInstrument() {
-    if (typeof deps.deepRun !== 'function' || active || !deep() || held() || await busy()) return;
+    if (typeof deps.deepRun !== 'function' || active || !deep() || held() || await heavyHeld() || await busy()) return;
     if (typeof deps.deepReady === 'function' && !safe('analise', deps.deepReady, false)) return; // sem a janela, a carga da placa de vídeo não acontece
     const c = config();
     if (c.permission === 'observar' || activeToday() >= MAX_ACTIVE) return;
@@ -932,7 +1050,7 @@ function createCortex(deps = {}) {
   }
   /** Testar um item do plano no lab (profundo, risco baixo, a permissão da pessoa). */
   async function proposalInstrument() {
-    if (active || !deep() || held() || await busy()) return;
+    if (active || !deep() || held() || await heavyHeld() || await busy()) return;
     const c = config();
     if (c.permission === 'observar' || activeToday() >= MAX_ACTIVE) return;
     if (proposalCuts() >= CUTS_PER_DAY) return; // cortado 3 vezes hoje: só amanhã
@@ -1036,12 +1154,265 @@ function createCortex(deps = {}) {
     }, { at: null, items: [] });
   }
 
+  /* ---------- Laboratório (sala do Cortex): a memória do lab na memória eterna ---------- */
+
+  /*
+   * A memória do laboratório (evidência por ajuste, valores recusados e rodadas) mora nos registros 'laboratorio' e
+   * 'rodada', só de acréscimo. O motor do lab (o da pessoa e o do otimizador) lê labMemory() antes de rodar e
+   * labRemember() grava o que a rodada mudou; o resultado concluído vira prova experimental no mapa (ajuste → teste,
+   * com o valor e o efeito medido). Recomeçar do zero é um registro de recomeço: o motor esquece, nada é apagado.
+   */
+  /*
+   * Antes da migração do 'nexo-lab-v1' dar certo (meta 'cortex.lab.migrado'), a memória eterna do lab NÃO vale: o
+   * labMemory() responde ok:false (migrated:false) e o motor segue com a cópia local que a tela manda, como antes da
+   * fusão; o labRemember não grava delta nem rodada (eles seriam calculados contra um estado vazio). O labForRun, no
+   * começo de cada rodada, tenta migrar a cópia local primeiro.
+   */
+  const LAB_RUNS_SHOWN = 15;
+  const labMigrated = () => !!safe('laboratorio', () => memory.getMeta('cortex.lab.migrado'), null);
+  let labCache = null;
+  function labMemory() {
+    if (labCache) return labCache;
+    const data = safe('laboratorio', () => {
+      const migrated = labMigrated();
+      const folded = Salas.labFold(memory.list('laboratorio', { limit: 100000 }));
+      const clean = Lab.sanitizeMemory(folded.evidence, folded.tabu);
+      const runs = memory.list('rodada', { limit: LAB_RUNS_SHOWN }).reverse().map((r) => ({ ...r.data, at: finite(r.data && r.data.at) ? r.data.at : r.at }));
+      const marks = memory.list('laboratorio', { since: runs.length ? runs[runs.length - 1].at : 0, limit: 50 }).filter((r) => r.data && r.data.recomeco).map((r) => ({ at: r.at, recomeco: true }));
+      const merged = [...runs, ...marks].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, LAB_RUNS_SHOWN);
+      const totalRuns = memory.list('rodada', { limit: 100000 }).length;
+      return migrated ? { ok: true, migrated: true, evidence: clean.evidence, tabu: clean.tabu, runs: merged, totalRuns }
+        : { ok: false, migrated: false, evidence: {}, tabu: [], runs: merged, totalRuns };
+    }, null);
+    if (data && data.migrated) labCache = data;
+    return data || { ok: false, migrated: false, evidence: {}, tabu: [], runs: [], totalRuns: 0 };
+  }
+  /** A memória para uma rodada: a eterna (migrando antes a cópia local, se preciso) ou, sem migração, a cópia local. */
+  function labForRun(local) {
+    const l = local && typeof local === 'object' ? local : {};
+    if (!labMigrated()) migrateLab({ evidence: l.evidence, tabu: l.tabu, runs: l.runs });
+    const stored = labMemory();
+    if (stored.ok && stored.migrated) return { evidence: stored.evidence, tabu: stored.tabu, eternal: true };
+    const clean = Lab.sanitizeMemory(l.evidence, l.tabu);
+    return { evidence: clean.evidence, tabu: clean.tabu, eternal: false };
+  }
+  /** Grava o que uma rodada mudou (delta), a linha do histórico (só a do laboratório da pessoa) e a prova no mapa. */
+  function labRemember(before, result, origem = 'pessoa') {
+    return safe('laboratorio', () => {
+      if (!result || typeof result !== 'object') return false;
+      const clean = Lab.sanitizeMemory(result.evidence, result.tabu);
+      const delta = Salas.labDelta(before, clean);
+      const run = Salas.labRun(result, origem);
+      if (labMigrated()) { // sem a migração, a cópia local (que a tela guarda) é a única memória do lab
+        memory.batch(() => {
+          if (delta && !(memory.record('laboratorio', { data: { origem, ...delta } }) > 0)) throw new Error('a memória do laboratório não gravou');
+          if (origem === 'pessoa' && !(memory.record('rodada', { data: run }) > 0)) throw new Error('a rodada não gravou');
+        });
+      }
+      labCache = null;
+      if (result.status === 'completed') {
+        const arms = (Array.isArray(result.arms) ? result.arms : []).slice(0, 64).map((arm) => ({ knob: arm && arm.knob, value: arm && arm.value, verdict: arm && arm.verdict, compositeDelta: arm && finite(arm.compositeDelta) ? arm.compositeDelta : null,
+          results: Object.fromEntries(Object.entries((arm && arm.results) || {}).slice(0, 12).map(([b, r]) => [b, { verdict: r && r.verdict, confidence: r && r.confidence, deltaPct: r && finite(r.deltaPct) ? r.deltaPct : null }])) }));
+        const data = { origem, status: result.status, arms, verdict: run.verdict, goal: run.goal };
+        if (!(memory.addEvent({ kind: 'lab', at: now(), data }) > 0)) log('laboratorio', 'o evento do laboratório não gravou');
+        noteLab(data); // prova experimental: ajuste → teste, com o valor e o efeito medido
+      }
+      emit({ laboratorio: { origem, verdict: run.verdict } });
+      return true;
+    }, false);
+  }
+  function labRestart() {
+    return safe('laboratorio', () => {
+      const ok = memory.record('laboratorio', { data: { recomeco: true } }) > 0;
+      labCache = null;
+      if (!ok) log('laboratorio', 'o recomeço do laboratório não gravou');
+      return ok;
+    }, false);
+  }
+  /*
+   * Migração única do 'nexo-lab-v1' (evidência, bloqueios e até 15 rodadas), num lote atômico e idempotente. Junta,
+   * nunca regride: registros já gravados e a cópia local se combinam no labFold (por ajuste, vence quem tem mais testes;
+   * bloqueios em união). Um "Recomeçar do zero" feito antes da migração continua valendo: aí só as rodadas entram.
+   */
+  const MIGRATED_LAB = 'cortex.lab.migrado';
+  function migrateLab(local) {
+    try {
+      if (memory.getMeta(MIGRATED_LAB)) return { ok: true, migrated: 0 };
+      const l = local && typeof local === 'object' ? local : {};
+      const restarted = memory.list('laboratorio', { limit: 100000 }).some((r) => r.data && r.data.recomeco);
+      const clean = restarted ? { evidence: {}, tabu: [] } : Lab.sanitizeMemory(l.evidence, l.tabu);
+      const runs = (Array.isArray(l.runs) ? l.runs : []).slice(0, LAB_RUNS_SHOWN).filter((r) => r && typeof r === 'object' && finite(r.at));
+      memory.batch(() => {
+        if ((Object.keys(clean.evidence).length || clean.tabu.length) && !(memory.record('laboratorio', { data: { origem: 'migrada', evidence: clean.evidence, tabu: clean.tabu } }) > 0)) throw new Error('a memória do laboratório não gravou');
+        const known = new Set(memory.list('rodada', { limit: 100000 }).map((x) => x.data && x.data.at)); // já gravada pelo processo principal
+        for (const r of runs.slice().reverse()) { // da mais antiga para a mais nova: a lista sai na ordem certa
+          if (known.has(r.at)) continue;
+          const data = { at: r.at, headline: String(r.headline || '').slice(0, 200), verdict: String(r.verdict || '').slice(0, 20), arms: finite(r.arms) ? r.arms : 0, combos: finite(r.combos) ? r.combos : 0,
+            autonomy: r.autonomy === 'autonomo' ? 'autonomo' : 'assistido', adopted: r.adopted === true, origem: 'migrada' };
+          if (!(memory.record('rodada', { data }) > 0)) throw new Error('a rodada migrada não gravou');
+        }
+        if (!memory.setMeta(MIGRATED_LAB, String(now()))) throw new Error('a marca da migração não gravou');
+      });
+      labCache = null;
+      return { ok: true, migrated: runs.length };
+    } catch (e) {
+      labCache = null;
+      log('laboratorio', `migração do laboratório: ${(e && e.message) || e}`);
+      return { ok: false, migrated: 0 };
+    }
+  }
+
+  /* ---------- Saúde (sala do Cortex): otimizar unidade e SFC como habilidades ---------- */
+
+  const health = deps.health && typeof deps.health === 'object' ? deps.health : null;
+  const healthPlatform = health && typeof health.platform === 'string' ? health.platform : platform;
+  let silentCache = null;
+  async function canSilent() {
+    if (silentCache !== null) return silentCache;
+    const v = await Promise.resolve().then(() => health.canElevateSilently && health.canElevateSilently()).catch(() => false);
+    silentCache = v === true;
+    return silentCache;
+  }
+  let windowsLastCache = null;
+  async function windowsLast() {
+    if (windowsLastCache && now() - windowsLastCache.at < DAY) return windowsLastCache.value;
+    const v = await Promise.resolve().then(() => health.windowsLast && health.windowsLast()).catch(() => ({}));
+    windowsLastCache = { at: now(), value: v && typeof v === 'object' ? v : {} };
+    return windowsLastCache.value;
+  }
+  const healthHistory = () => memory.events({ kind: 'manutencao', from: now() - 60 * DAY, limit: 500, order: 'desc' });
+  const lastDeep = () => memory.events({ kind: 'analise-profunda', from: now() - 60 * DAY, limit: 1, order: 'desc' })[0] || null;
+  /** Os trabalhos de saúde deste PC e quando cada um fica na hora (a sala mostra; o tique pega o primeiro vencido). */
+  let drivesCache = null; // as unidades mudam pouco: uma leitura por hora (o profundo tica a cada 15 s)
+  async function healthJobs() {
+    if (!drivesCache || now() - drivesCache.at >= 60 * MIN) drivesCache = { at: now(), value: await Promise.resolve().then(() => health.drives && health.drives()).catch(() => []) };
+    const drives = drivesCache.value;
+    const jobs = (Array.isArray(drives) ? drives : []).slice(0, 12).filter((d) => d && typeof d.letter === 'string' && d.letter).map((d) => ({ skill: 'otimizar-unidade', target: d.letter.slice(0, 120), media: d.media || null }));
+    if (healthPlatform === 'win32') jobs.push({ skill: 'sfc', target: null });
+    const history = healthHistory();
+    const win = await windowsLast();
+    const deepRow = lastDeep();
+    return jobs.map((j) => ({ ...j, ...Salas.healthDue({ skill: j.skill, target: j.target, now: now(), history, windowsLast: win, deep: deepRow }) }));
+  }
+  const HEALTH_TEXT = {
+    'otimizar-unidade': (target, admin) => {
+      const win = /^[A-Z]$/.test(target);
+      return `Quero otimizar a unidade ${target}${win ? ': (TRIM no SSD, desfragmentação no HD), como o Windows faz' : ' (TRIM pelo fstrim do sistema)'}${admin ? `. Ela pede permissão de administrador, então só faço com você aqui: ${win ? 'o Windows vai perguntar' : 'o sistema vai pedir a sua senha'}` : ' com o PC parado e sem jogo; paro na hora se você voltar'}.`;
+    },
+    sfc: (_target, admin) => `Quero conferir os arquivos do sistema (SFC do Windows, alguns minutos)${admin ? '. Ele pede permissão de administrador, então só faço com você aqui: o Windows vai perguntar' : ' com o PC parado e sem jogo; paro na hora se você voltar'}.`
+  };
+  const healthAction = (job, admin) => ({ type: 'manutencao', target: `${job.skill}:${job.target || ''}`, skill: job.skill, drive: job.target || null, ...(admin ? { needsAdmin: true } : {}) });
+  /** Resultado de uma habilidade (do Cortex ou da pessoa) na memória eterna. */
+  function recordHealth(r, origem) {
+    const skill = Salas.HEALTH_SKILLS.includes(r && r.skill) ? r.skill : null;
+    if (!skill) return false;
+    const status = r.status === 'cancelamento-pedido' ? 'cancelamento-pedido' : r.cortada ? 'cortada' : r.declined ? 'recusada' : r.ok === true ? 'concluida' : 'falhou';
+    const data = { skill, target: typeof r.target === 'string' ? r.target.slice(0, 120) : null, origem: origem === 'cortex' ? 'cortex' : 'pessoa', ok: r.ok === true, code: finite(r.code) ? r.code : null, status,
+      resumo: typeof r.resumo === 'string' ? r.resumo.slice(0, 400) : null, ...(r.declined ? { declined: true } : {}), ...(status === 'cortada' ? { cortada: true } : {}), ...(finite(r.ms) ? { ms: Math.round(r.ms) } : {}),
+      ...(origem === 'cortex' ? { modo: config().permission } : {}) };
+    const id = memory.addEvent({ kind: 'manutencao', at: now(), data });
+    if (!(id > 0)) log('saude', 'o resultado da manutenção não gravou');
+    emit({ saude: { ...data, id: id > 0 ? id : null, permission: config().permission } }); // o id e o modo real vão para o Diário (m-6)
+    return id > 0;
+  }
+  /** A pessoa rodou (botão da sala ou "Pode fazer" do cartão): entra na memória e fecha o pedido do mesmo alvo. */
+  function observeHealth(result, origem = 'pessoa') {
+    return safe('saude', () => {
+      const ok = recordHealth(result, origem);
+      if (ok && origem !== 'cortex') {
+        const key = `${result.skill}:${typeof result.target === 'string' ? result.target : ''}`;
+        consumeTool({ type: 'manutencao', target: key });
+        closeToolAsks((a) => a.type === 'manutencao' && a.target === key, 'resolvido'); // a pessoa fez: o cartão pendente fecha (m-8)
+      }
+      return ok;
+    }, false);
+  }
+  const HEALTH_PAUSE = { bateria: 'o PC foi para a bateria', ocupado: 'outro programa começou a usar o PC', voltou: 'você voltou ao PC' };
+  function watchHealth(run) {
+    const ms = finite(deps.watchMs) && deps.watchMs > 0 ? deps.watchMs : WATCH_MS;
+    let timer = null; let stopped = false;
+    const arm = () => { timer = setTimeout(check, ms); };
+    async function check() {
+      timer = null;
+      if (stopped || active !== run || run.interrupted) return;
+      const motivo = onBattery() ? 'bateria' : (await Promise.resolve().then(() => busy()).catch(() => false)) ? 'ocupado' : null;
+      if (stopped || active !== run || run.interrupted) return;
+      if (motivo) { run.cut = { motivo }; interruptActive(); return; }
+      arm();
+    }
+    arm();
+    return () => { stopped = true; if (timer) clearTimeout(timer); };
+  }
+  async function healthInstrument() {
+    if (!health || typeof health.run !== 'function' || active || !deep() || held() || await heavyHeld() || await busy()) return;
+    const c = config();
+    if (c.permission === 'observar' || activeToday() >= MAX_ACTIVE) return;
+    // O corte do SFC e da otimização não é garantido (o trabalho é de um serviço do Windows): só com uma janela parada
+    // longa, nunca logo depois da pessoa mexer (I-2).
+    const idle = Number(await Promise.resolve().then(idleSec).catch(() => Number.NaN));
+    if (!(Number.isFinite(idle) && idle >= HEALTH_IDLE_SEC)) return;
+    const day = today();
+    const jobs = (await healthJobs()).filter((j) => j.due && memory.getMeta(`cortex.saude.dia.${j.skill}`) !== day);
+    const job = jobs[0];
+    if (!job) return;
+    const silent = await canSilent();
+    const action = healthAction(job, !silent);
+    if (!silent) { // pede elevação e o app não consegue elevar em silêncio: nunca sozinho, vira um cartão
+      if (toolState(action) === null) askTool(action, HEALTH_TEXT[job.skill](job.target, true));
+      return;
+    }
+    if (c.permission === 'pedir') {
+      const st = toolState(action);
+      if (st !== 'sim') { if (st === null) askTool(action, HEALTH_TEXT[job.skill](job.target, false)); return; }
+    }
+    if (onBattery()) { holdFor('bateria'); return; }
+    try { await guardMeasure(); } catch (e) { log('saude', `manutenção adiada: ${e.message}`, 'aviso'); holdFor(e.motivo); return; }
+    if (active || !deep() || await busy()) return; // a leitura do sensor é assíncrona: algo pode ter começado
+    if (!memory.setMeta(`cortex.saude.dia.${job.skill}`, day)) { log('saude', 'não gravou o dia da manutenção'); return; }
+    const run = { type: 'saude', skill: job.skill, interrupted: false, cut: null };
+    active = run;
+    testRan = true;
+    const stopWatch = watchHealth(run);
+    const started = now();
+    try {
+      const result = await health.run(job.skill, job.target);
+      if (run.interrupted || (result && result.cortada)) {
+        const motivo = (run.cut && run.cut.motivo) || 'voltou';
+        const why = HEALTH_PAUSE[motivo] || HEALTH_PAUSE.voltou;
+        const what = job.skill === 'sfc' ? 'conferir os arquivos do sistema' : `otimizar a unidade ${job.target}`;
+        // Matar o cliente não garante que o serviço do Windows parou. O Cortex solta a vez na hora (a pessoa não espera)
+        // e não roda a conferência com ela de volta ao PC (n2-2): a espera, com o resultado pendente, segura o pesado até
+        // a primeira conferência no ritmo profundo (ou até o teto).
+        startWait(job.skill, { target: job.target, why, what, motivo });
+        if (run.cut) holdFor(run.cut.motivo);
+        return;
+      }
+      if (c.permission === 'pedir') consumeTool(action);
+      spendActive();
+      recordHealth({ ...(result || {}), skill: job.skill, target: job.target, ms: now() - started }, 'cortex');
+    } catch (e) {
+      spendActive(); // começou e falhou: o PC trabalhou
+      recordHealth({ skill: job.skill, target: job.target, ok: false, resumo: String((e && e.message) || e).slice(0, 300) }, 'cortex');
+      log('saude', e, 'aviso');
+    } finally { stopWatch(); active = null; }
+  }
+  /** A sala Saúde: o que foi feito (pelo Cortex ou pela pessoa) e quando cada habilidade volta a ficar na hora. */
+  async function healthView() {
+    try {
+      const items = healthHistory().slice(0, 8).map((e) => ({ id: e.id, at: e.at, ...e.data }));
+      const jobs = health ? await healthJobs() : [];
+      const c = config();
+      return { items, next: jobs.map((j) => ({ skill: j.skill, target: j.target, at: j.at, due: j.due, why: j.why })), permission: c.permission, needsAdmin: health ? !(await canSilent()) : null, ativo: Boolean(health) };
+    } catch (e) { log('saude', e); return { items: [], next: [], permission: config().permission, needsAdmin: null, ativo: false }; }
+  }
+
   /** Corta o que o Cortex estiver rodando (teste, lab ou análise). */
   function interruptActive() {
     if (!active) return false;
     active.interrupted = true;
     if (active.type === 'intervir' || active.type === 'proposta') safe('cancelar', () => deps.labCancel && deps.labCancel(), null);
     if (active.type === 'analise') safe('cancelar', () => deps.deepCancel && deps.deepCancel(), null);
+    if (active.type === 'saude') safe('cancelar', () => health && health.cancel && health.cancel(active.skill), null);
     return true;
   }
 
@@ -1086,8 +1457,11 @@ function createCortex(deps = {}) {
       return [{ kind: 'lentidao', symptom, at: to, window: { from, to }, data: { value, culprit: typeof data.culprit === 'string' ? data.culprit.slice(0, 80) : null, eventId: id } }];
     }
     if (kind === 'sessao') {
+      if (data.migrada) return []; // sessão antiga trazida do armazenamento local: fica na memória, não vira investigação agora
       const summary = { verdict: data.verdict, findings: (data.findings || []).map((f) => ({ id: f })) };
-      return symptomsOfSession(summary).map((symptom) => ({ kind: 'sessao', symptom, at: data.to, window: { from: data.from, to: data.to }, data: { session: data.id, verdict: data.verdict || null } }));
+      // P5 com a detecção de jogo do Cortex (I-3): o booleano 'jogo' do evento; eventos antigos usam o nome do jogo.
+      const game = typeof data.jogo === 'boolean' ? data.jogo : typeof data.game === 'string' && !!data.game;
+      return symptomsOfSession(summary, { game }).map((symptom) => ({ kind: 'sessao', symptom, at: data.to, window: { from: data.from, to: data.to }, data: { session: data.id, verdict: data.verdict || null, game } }));
     }
     return [];
   }
@@ -1158,23 +1532,122 @@ function createCortex(deps = {}) {
     }, null);
   }
 
+  /*
+   * Sessão gravada (sala Sessões): o evento 'sessao' leva o resumo eterno (Salas.sessionResumo: jogo, duração, médias,
+   * 1% piores, travadas, FPS e o que o Nexo notou); as séries pesadas vão para a câmera (amostras de 1 s na sessão `id`,
+   * linha do tempo e FPS por segundo em `id#serie`), com a poda de sempre. Sessão com travadas ou quadros caindo fora
+   * da carga normal do jogo vira anomalia pela fila de sempre (P5 em symptomsOfSession).
+   */
+  const SERIE = (id) => `${id}#serie`;
+  function putSerie(id, startedAt, record) {
+    const timeline = Array.isArray(record && record.timeline) ? record.timeline.slice(0, 2000) : [];
+    const fpsSeries = Array.isArray(record && record.fpsSeries) ? record.fpsSeries.slice(0, 7200).map((v) => (finite(v) ? Math.round(v * 10) / 10 : null)) : [];
+    if (!timeline.length && !fpsSeries.length) return;
+    memory.camera.put(SERIE(id), [{ t: finite(startedAt) ? startedAt : now(), timeline, fpsSeries }]);
+  }
+  /** O evento 'sessao' (o mesmo formato de antes, mais o jogo e o resumo eterno). */
+  function sessionEventData(id, summary, record, extra = {}) {
+    const resumo = record ? Salas.sessionResumo({ ...record, id }) : null;
+    if (resumo && record && record.focus && typeof record.focus === 'object') resumo.focus = { probes: finite(record.focus.probes) ? record.focus.probes : 0, nulo: finite(record.focus.nulo) ? record.focus.nulo : 0 };
+    const meta = (summary && summary.meta) || (resumo && resumo.report.meta) || {};
+    const to = finite(meta.endedAt) ? meta.endedAt : resumo && finite(resumo.endedAt) ? resumo.endedAt : now();
+    const from = finite(meta.startedAt) ? meta.startedAt : resumo && finite(resumo.startedAt) ? resumo.startedAt : to - 5 * MIN;
+    const b = (summary && summary.bottleneck) || (resumo && resumo.report.bottleneck) || {};
+    const findings = (summary && Array.isArray(summary.findings) ? summary.findings : resumo ? resumo.report.findings : []);
+    const fps = (summary && summary.fps) || (resumo && resumo.report.fps) || null;
+    const game = (summary && typeof summary.game === 'string' && summary.game) || (resumo && resumo.game) || null;
+    const jogo = Boolean(game) || (record ? Salas.sessionIsGame(record, isGame) : false);
+    return { id, from, to, name: typeof meta.name === 'string' ? meta.name.slice(0, 80) : null, game: game ? String(game).slice(0, 80) : null, jogo, verdict: b.verdict || (summary && summary.verdict) || null,
+      findings: findings.map((f) => f && f.id).filter((x) => typeof x === 'string').slice(0, 20), fps: fps && typeof fps === 'object' ? { avg: fps.avgFps ?? null, p1Low: fps.p1LowFps ?? null } : null,
+      ...(resumo ? { resumo } : {}), ...extra };
+  }
   function observeSession(s) {
     safe('sessao', () => {
       if (!s || typeof s !== 'object') return;
       const id = String(s.id || '').slice(0, 80);
       if (!id) return;
       const summary = s.summary && typeof s.summary === 'object' ? s.summary : {};
+      const record = s.record && typeof s.record === 'object' ? s.record : null;
       if (Array.isArray(s.samples) && s.samples.length) memory.camera.put(id, s.samples.slice(0, 20000));
-      const meta = summary.meta || {};
-      const to = finite(meta.endedAt) ? meta.endedAt : now();
-      const from = finite(meta.startedAt) ? meta.startedAt : to - 5 * MIN;
-      const b = summary.bottleneck || {};
-      const data = { id, from, to, name: typeof meta.name === 'string' ? meta.name.slice(0, 80) : null, verdict: b.verdict || summary.verdict || null,
-        findings: (Array.isArray(summary.findings) ? summary.findings : []).map((f) => f && f.id).filter((x) => typeof x === 'string').slice(0, 20), fps: summary.fps && typeof summary.fps === 'object' ? { avg: summary.fps.avgFps ?? null, p1Low: summary.fps.p1LowFps ?? null } : null };
+      const data = sessionEventData(id, summary, record);
+      if (record) putSerie(id, data.from, record);
+      const to = data.to;
       const eventId = memory.addEvent({ kind: 'sessao', at: to, data });
       if (eventId > 0) queueEvent(eventId, 'sessao', to, data);
       else { log('sessao', 'resumo da sessão não gravou'); anomaliesOf('sessao', to, data, null).forEach((an) => enqueue(an)); }
     }, null);
+  }
+
+  /*
+   * A lista da sala Sessões: TODAS as sessões da memória, das mais novas para as mais antigas, em páginas (cursor
+   * { at, id } da última mostrada; cada leitura tem limite pequeno, nunca a lista inteira). Sessão antiga do Cortex
+   * (só o resumo curto) que ganhou o resumo completo na migração vem junto do evento 'sessao-resumo' dela.
+   */
+  const PAGE_MAX = 50;
+  function sessionsPage({ before = null, limit = 12 } = {}) {
+    return safe('sessoes', () => {
+      const n = Math.max(1, Math.min(PAGE_MAX, Math.floor(Number(limit) || 12)));
+      const cur = before && finite(Number(before.at)) && finite(Number(before.id)) ? { at: Number(before.at), id: Number(before.id) } : null;
+      const rows = memory.events({ kind: 'sessao', to: cur ? cur.at : undefined, limit: n + 10, order: 'desc' })
+        .filter((e) => !cur || e.at < cur.at || e.id < cur.id).slice(0, n);
+      const bare = rows.filter((e) => !(e.data && e.data.resumo));
+      const extra = new Map();
+      if (bare.length) {
+        const ats = bare.map((e) => e.at);
+        for (const e of memory.events({ kind: 'sessao-resumo', from: Math.min(...ats), to: Math.max(...ats), limit: PAGE_MAX + 10 })) if (e.data && e.data.id) extra.set(e.data.id, e.data.resumo);
+      }
+      const items = rows.map((e) => Salas.sessionCard(e, extra.get(e.data && e.data.id) || null)).filter((c) => c.id);
+      const last = rows[rows.length - 1];
+      return { items, next: rows.length === n && last ? { at: last.at, id: last.id } : null, total: memory.countEvents('sessao') };
+    }, { items: [], next: null, total: 0 });
+  }
+  /** O relatório de uma sessão: o resumo eterno e, enquanto a câmera tiver, a linha do tempo e o FPS por segundo. */
+  function sessionGet(id) {
+    return safe('sessoes', () => {
+      const key = String(id || '').slice(0, 80);
+      if (!key) return null;
+      const ev = memory.findEvent('sessao', 'id', key);
+      if (!ev) return null;
+      const resumo = (ev.data && ev.data.resumo) || ((memory.findEvent('sessao-resumo', 'id', key) || {}).data || {}).resumo || null;
+      const serie = memory.camera.get(SERIE(key), { limit: 1 })[0] || null;
+      return { card: Salas.sessionCard(ev, resumo), resumo, timeline: serie && Array.isArray(serie.timeline) ? serie.timeline : [], fpsSeries: serie && Array.isArray(serie.fpsSeries) ? serie.fpsSeries : [], serieGone: !serie };
+    }, null);
+  }
+  /*
+   * Migração única das sessões do armazenamento local (até 10) para a memória eterna. Idempotente: a marca
+   * 'cortex.sessoes.migradas' e o id de cada sessão impedem duplicar; tudo num lote só (falha no meio não grava nada nem
+   * marca, e a tela tenta de novo na próxima abertura; o armazenamento local nunca é apagado aqui). Sessão que o Cortex
+   * já tinha só pela metade ganha um 'sessao-resumo'. Sessão migrada não abre investigação (é passado).
+   */
+  const MIGRATED_SESSIONS = 'cortex.sessoes.migradas';
+  function migrateSessions(list) {
+    try {
+      if (memory.getMeta(MIGRATED_SESSIONS)) return { ok: true, migrated: 0 };
+      const records = (Array.isArray(list) ? list : []).slice(0, 20).filter((r) => r && typeof r === 'object' && typeof r.id === 'string' && r.id && r.report && typeof r.report === 'object');
+      let migrated = 0;
+      memory.batch(() => {
+        for (const raw of records) {
+          const id = raw.id.slice(0, 80);
+          const have = memory.findEvent('sessao', 'id', id);
+          if (have && have.data && have.data.resumo) continue;
+          if (have) {
+            if (memory.findEvent('sessao-resumo', 'id', id)) continue;
+            const resumo = Salas.sessionResumo({ ...raw, id });
+            if (!(memory.addEvent({ kind: 'sessao-resumo', at: have.at, data: { id, resumo, migrada: true } }) > 0)) throw new Error('o resumo migrado não gravou');
+          } else {
+            const data = sessionEventData(id, null, raw, { migrada: true });
+            if (!(memory.addEvent({ kind: 'sessao', at: data.to, data }) > 0)) throw new Error('a sessão migrada não gravou');
+          }
+          putSerie(id, raw.startedAt, raw);
+          migrated += 1;
+        }
+        if (!memory.setMeta(MIGRATED_SESSIONS, String(now()))) throw new Error('a marca da migração não gravou');
+      });
+      return { ok: true, migrated };
+    } catch (e) {
+      log('sessoes', `migração das sessões locais: ${(e && e.message) || e}`);
+      return { ok: false, migrated: 0 };
+    }
   }
 
   function importLegacy(data) {
@@ -1349,6 +1822,7 @@ function createCortex(deps = {}) {
       if (!worked && !testRan) await call('referencia', buildReference, null);
       if (!worked && !testRan) await call('analise', deepInstrument, null);
       if (!worked && !testRan) await call('proposta', proposalInstrument, null);
+      if (!worked && !testRan) await call('saude', healthInstrument, null);
     } catch (e) {
       log('tique', e);
     } finally {
@@ -1437,6 +1911,7 @@ function createCortex(deps = {}) {
         return { ok: false, reason: 'Não consegui gravar a escolha agora.', settings: settings() };
       }
       stored = next;
+      if (permission === 'observar') safe('pedido', () => closeToolAsks((a) => a.type === 'manutencao', 'cancelado'), null); // "Só observar" não pede manutenção
       emit({ settings: settings() });
       return { ok: true, settings: settings() };
     }, { ok: false, reason: 'Não consegui gravar a escolha agora.' });
@@ -1579,6 +2054,7 @@ function createCortex(deps = {}) {
     observeMinute, observeEvent, observeSession, importLegacy, tick, checkRhythm, start, stop, cancelActive,
     settings, setSettings, approve, deny: (inv) => answer(inv, false), list, get, stats,
     observeDeep, observeQuick, views, toolAsk, answerTool, observePlan, observeOptimization, proposals,
+    sessionsPage, sessionGet, migrateSessions, labMemory, labForRun, labRemember, labRestart, migrateLab, observeHealth, healthView,
     rhythm: () => ({ state: rhythm.state(), reason: lastRhythm.reason, at: lastRhythm.at, testando: active ? active.type : null }),
     /** Só para os testes: a ação que o motor recebe. */
     _act: act
@@ -1596,6 +2072,12 @@ function disabled(reason) {
     approve: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), deny: () => false, list: () => [], get: () => null,
     observeDeep: () => false, observeQuick: () => ({ ok: false }), views: () => null, toolAsk: () => null,
     observePlan: () => false, observeOptimization: () => false, proposals: () => ({ at: null, items: [] }), answerTool: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
+    // Sem a memória, a sala Sessões mostra o armazenamento local (items null) e a migração espera a próxima abertura.
+    sessionsPage: () => ({ items: null, next: null, total: 0 }), sessionGet: () => null, migrateSessions: () => ({ ok: false, migrated: 0 }),
+    // Sem a memória, o laboratório usa a cópia local que a tela manda (como antes) e a migração espera.
+    labMemory: () => ({ ok: false, migrated: false, evidence: {}, tabu: [], runs: [], totalRuns: 0 }), labRemember: () => false,
+    labForRun: (local) => { const l = local && typeof local === 'object' ? local : {}; const c = Lab.sanitizeMemory(l.evidence, l.tabu); return { evidence: c.evidence, tabu: c.tabu, eternal: false }; }, labRestart: () => false, migrateLab: () => ({ ok: false, migrated: 0 }),
+    observeHealth: () => false, healthView: async () => ({ items: [], next: [], permission: 'observar', needsAdmin: null, ativo: false }),
     stats: () => ({ ativo: false, motivo: String(reason || 'memória indisponível') }),
     rhythm: () => ({ state: 'leve', reason: 'Cortex desligado', at: null, testando: null }),
     _act: async () => null

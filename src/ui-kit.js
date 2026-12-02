@@ -1,15 +1,22 @@
 /* Interface: navegação, confirmação, paleta de comandos, efeitos e céu animado. */
 (function () {
-  const TITLES = { home: 'Início', cortex: 'Cortex', sessions: 'Sessões', library: 'Biblioteca de jogos', drivers: 'Drivers', lab: 'Otimização extrema (beta)', atlas: 'Atlas de opções', hardware: 'Hardware', maintenance: 'Manutenção', activity: 'Atividade', updates: 'Atualizações', settings: 'Ajustes' };
+  const TITLES = { home: 'Início', cortex: 'Cortex', library: 'Biblioteca de jogos', drivers: 'Drivers', atlas: 'Atlas de opções', hardware: 'Hardware', activity: 'Atividade', updates: 'Atualizações', settings: 'Ajustes' };
 
   /*
-   * Páginas que mudaram de lugar: a antiga tela Otimizar foi para a Manutenção; a Análise e otimização virou uma parte
-   * do Cortex (todo go('analysis'), data-goto="analysis" e atalho antigo abre o Cortex já na parte de análise).
+   * Páginas que mudaram de lugar: viraram salas do Cortex. Todo go('<página antiga>'), data-goto e atalho antigo abre o
+   * Cortex já na sala certa: Análise e otimização → 'analise'; Sessões → 'sessoes'; Otimização extrema (laboratório)
+   * → 'laboratorio'; Manutenção (e a antiga tela Otimizar, que já morava nela) → 'saude'.
    */
-  const ALIASES = { optimize: { view: 'maintenance' }, analysis: { view: 'cortex', part: 'analise' } };
+  const ALIASES = {
+    analysis: { view: 'cortex', part: 'analise' }, sessions: { view: 'cortex', part: 'sessoes' }, lab: { view: 'cortex', part: 'laboratorio' },
+    maintenance: { view: 'cortex', part: 'saude' }, optimize: { view: 'cortex', part: 'saude' }
+  };
 
-  /** Troca de tela (marca o item da barra lateral e avisa quem precisa redesenhar). */
-  Nexo.go = function go(view) {
+  /**
+   * Troca de tela (marca o item da barra lateral e avisa quem precisa redesenhar). opts.anchor: id de uma seção dentro
+   * da sala do Cortex para onde rolar (em vez das abas), para atalhos como "Abrir o Raio-X" ou "Diagnosticar a rede".
+   */
+  Nexo.go = function go(view, opts = {}) {
     const alias = Object.hasOwn(ALIASES, view) ? ALIASES[view] : null;
     if (alias) view = alias.view;
     if (!Object.hasOwn(TITLES, view)) view = 'home';
@@ -25,7 +32,7 @@
     document.body.dataset.railTheme = window.NexoRailTheme ? window.NexoRailTheme.themeFor(view) : 'padrao'; // barra no tom da página (theme.css)
     $('#stage')?.scrollTo({ top: 0 });
     // Parte da página pedida pelo atalho (o Cortex mostra a aba e rola até ela); antes do 'view', para quem desenha já achar a parte aberta.
-    if (alias?.part) Nexo.showCortexPart?.(alias.part, { scroll: true });
+    if (alias?.part) Nexo.showCortexPart?.(alias.part, opts && typeof opts.anchor === 'string' ? { scroll: true, anchor: opts.anchor } : { scroll: true });
     Nexo.emit('view', view);
   };
 
@@ -79,12 +86,13 @@
 
 
   /* ---------- Diálogo rico: corpo atualizável, ações próprias, resultado por promessa ---------- */
-  Nexo.dialog = function dialog({ title, html = '', actions = [], dismissible = true, wide = false }) {
+  Nexo.dialog = function dialog({ title, html = '', actions = [], dismissible = true, wide = false, className = '' }) {
     const root = document.getElementById('modal-root');
     const cancel = () => api.close('dismiss', true);
     takeOver(cancel);
     const previousFocus = document.activeElement;
-    root.innerHTML = `<div class="modal-backdrop"><div class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><h3 id="dialog-title"></h3><div class="dialog-body"></div><div class="modal-actions"></div></div></div>`;
+    const extraClass = /^[a-z][a-z0-9-]{0,30}$/.test(className) ? ` ${className}` : ''; // só classes conhecidas (ex.: o traço do Cortex)
+    root.innerHTML = `<div class="modal-backdrop"><div class="modal${wide ? ' wide' : ''}${extraClass}" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><h3 id="dialog-title"></h3><div class="dialog-body"></div><div class="modal-actions"></div></div></div>`;
     const heading = $('#dialog-title', root);
     const body = $('.dialog-body', root);
     const bar = $('.modal-actions', root);

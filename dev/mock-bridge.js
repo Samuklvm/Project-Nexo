@@ -142,6 +142,21 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
       return { ok: true };
     };
     const RISKS = ['baixo', 'moderado', 'alto'];
+    // Sessões da memória do Cortex (30, em páginas de 12; as 6 mais antigas são de antes da memória completa).
+    const GAMES = ['Aurora Drift', 'Neon Tide', null, 'Aurora Drift', 'Lumen Vale'];
+    const MOCK_SESSIONS = Array.from({ length: 30 }, (_, n) => {
+      const game = GAMES[n % GAMES.length];
+      const at = now - (n * 1.7 + 0.2) * 86400e3;
+      const durationS = 1800 + (n % 5) * 900;
+      return { n, id: `mock-s${n}`, at, name: game || 'Render da tarde', game, startedAt: at - durationS * 1000, endedAt: at, durationS, profile: game ? 'jogos' : 'pesado', auto: n % 2 === 0, fpsAvg: game ? 88 + (n % 7) : null,
+        conclusion: n > 23 ? '' : game ? (n % 3 ? 'Os quadros variaram bastante.' : 'A placa de vídeo ficou no limite.') : 'O processador ficou saturado.',
+        findings: n > 23 ? [] : game ? [{ title: n % 3 ? 'Os quadros variaram bastante' : 'A placa de vídeo ficou no limite', severity: 'warn' }] : [{ title: 'O processador ficou saturado', severity: 'bad' }], verdict: game ? 'gpu' : 'cpu-total', hasResumo: n <= 23, migrada: n > 20 };
+    });
+    // Para as capturas: window.__cortexMockAsk('saude') troca o pedido aberto por uma manutenção que pede administrador.
+    window.__cortexMockAsk = (kind) => {
+      toolAsk = kind === 'saude' ? { id: 902, at: now - 10 * 60000, action: { type: 'manutencao', target: 'otimizar-unidade:C', skill: 'otimizar-unidade', drive: 'C', needsAdmin: true }, text: 'Quero otimizar a unidade C: (TRIM no SSD, desfragmentação no HD), como o Windows faz. Ela pede permissão de administrador, então só faço com você aqui: o Windows vai perguntar.' } : null;
+      emit({ instrumento: { id: 902 } });
+    };
     // Pedido de instrumento (fora das investigações): o Cortex quer fazer a verificação completa com o PC parado.
     let toolAsk = { id: 901, at: now - 40 * 60000, action: { type: 'analise', target: 'analise-profunda' }, text: 'Quero fazer a verificação completa do PC (cerca de 10 minutos de testes pesados) na próxima vez que ele ficar parado e sem jogo. Ela só mede, não muda nada, e eu paro na hora se você voltar.' };
     // Vistas da memória do Cortex (lentidões de 14 dias, quem mais atrapalha, rotina de 28 dias e observações).
@@ -172,8 +187,41 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
           evidence: ['Grava os últimos minutos do jogo o tempo todo, mesmo sem você pedir.', 'Você aplicou pelo plano (fica no Diário de alterações, com volta).'] }
       ] }),
       cortexQuick: async () => ({ ok: true, curiosidades: [] }),
+      /* ---------- Salas da fase 1 (Sessões, Laboratório e Saúde) com dados de exemplo ---------- */
+      cortexSessionsPage: async ({ before = null, limit = 12 } = {}) => {
+        const start = before ? MOCK_SESSIONS.findIndex((s) => s.at === before.at) + 1 : 0;
+        const items = MOCK_SESSIONS.slice(start, start + limit);
+        const last = items[items.length - 1];
+        return { items: JSON.parse(JSON.stringify(items)), next: start + limit < MOCK_SESSIONS.length && last ? { at: last.at, id: last.n } : null, total: MOCK_SESSIONS.length };
+      },
+      cortexSessionGet: async (id) => {
+        const card = MOCK_SESSIONS.find((s) => s.id === id);
+        if (!card) return null;
+        const old = card.n > 20;
+        const resumo = card.hasResumo ? { ...card, report: { meta: { durationS: card.durationS, hasFps: true, hasGpuSensor: true }, summary: { cpu: { avg: 38, max: 92 }, gpu: { avg: 86, max: 99 } }, game: card.game ? { name: card.game } : null,
+          foreground: [{ name: `${(card.game || 'programa').replace(/\s/g, '')}.exe`, seconds: card.durationS - 60, isGame: Boolean(card.game) }], background: { cpu: { name: 'MsMpEng.exe', avg: 9, presence: 0.4 } },
+          findings: card.findings.map((f) => ({ ...f, id: 'x', detail: 'O 1% baixo ficou bem abaixo da média, o que o olho percebe como engasgos mesmo com FPS médio alto.', evidence: ['FPS médio 92; 1% baixo 51; 0,1% baixo 33.', '14 quadro(s) lento(s).'], limits: [], confidence: 76 })),
+          fps: { avgFps: card.fpsAvg, p1LowFps: 51, p01LowFps: 33, frameMs: { p50: 10.6, p99: 24 }, stutterCount: 14, frames: 200000 }, overhead: { cpuAvg: 0.7, cpuMax: 1.8, memMB: 190, note: 'Inclui o Nexo, a sonda e o serviço WMI que responde a ela.' }, conclusion: card.conclusion, limits: 'Medições de sistema a 1 Hz e FPS do programa escolhido.' } } : null;
+        const timeline = old ? [] : Array.from({ length: 240 }, (_, k) => ({ s: k * 10, cpu: 30 + 20 * Math.sin(k / 9), maxCore: 60 + 25 * Math.sin(k / 7), mem: 52, gpu: 80 + 15 * Math.sin(k / 11), temp: 70, fps: 90 }));
+        return { card: { ...card }, resumo, timeline, fpsSeries: old ? [] : Array.from({ length: 400 }, (_, k) => 90 + 12 * Math.sin(k / 13)), serieGone: old };
+      },
+      cortexMigrateSessions: async () => ({ ok: true, migrated: 0 }),
+      cortexLabMemory: async () => ({ ok: true, evidence: { 'perfepp=20': { n: 3, mean: 4.2, wins: 3, losses: 0, guards: 0 }, 'minstate=100': { n: 2, mean: 0.4, wins: 0, losses: 0, guards: 0 }, 'idledisable=1': { n: 1, mean: 0, wins: 0, losses: 0, guards: 1 } }, tabu: ['idledisable=1'],
+        runs: [{ at: now - 2 * 86400e3, headline: 'Ganho real confirmado: +4,2%', verdict: 'melhorou', arms: 8, combos: 2, autonomy: 'assistido', adopted: false, origem: 'pessoa' }, { at: now - 9 * 86400e3, recomeco: true },
+          { at: now - 12 * 86400e3, headline: 'Nada mudou acima do ruído neste PC', verdict: 'sem-diferenca', arms: 8, combos: 2, autonomy: 'assistido', adopted: false, origem: 'migrada' }], totalRuns: 18 }),
+      cortexMigrateLab: async () => ({ ok: true, migrated: 0 }),
+      cortexLabRestart: async () => ({ ok: true }),
+      cortexHealth: async () => ({ permission: settings.permission, needsAdmin: true, ativo: true,
+        items: [{ at: now - 3 * 86400e3, skill: 'sfc', target: null, origem: 'pessoa', ok: true, code: 0, resumo: 'A Proteção de Recursos do Windows não encontrou nenhuma violação de integridade.' },
+          { at: now - 9 * 86400e3, skill: 'otimizar-unidade', target: 'C', origem: 'pessoa', ok: true, code: 0, resumo: 'concluída' },
+          { at: now - 10 * 86400e3, skill: 'otimizar-unidade', target: 'D', origem: 'pessoa', ok: false, declined: true, resumo: 'Você recusou a permissão do Windows; nada foi feito.' }],
+        next: [{ skill: 'otimizar-unidade', target: 'C', at: now - 2 * 86400e3, due: true, why: 'faz mais de uma semana que esta unidade não é otimizada' }, { skill: 'otimizar-unidade', target: 'D', at: now + 4 * 86400e3, due: false, why: '' }, { skill: 'sfc', target: null, at: now + 27 * 86400e3, due: false, why: '' }] }),
       cortexToolAsk: async () => (toolAsk ? { ...toolAsk } : null),
-      cortexToolAnswer: async (id) => { if (!toolAsk || toolAsk.id !== Number(id)) return { ok: false, reason: 'Esse pedido já não está mais aberto.' }; toolAsk = null; setTimeout(() => emit({ instrumento: { id } }), 50); return { ok: true }; },
+      cortexToolAnswer: async (id, yes) => {
+        if (!toolAsk || toolAsk.id !== Number(id)) return { ok: false, reason: 'Esse pedido já não está mais aberto.' };
+        const runNow = yes && toolAsk.action?.needsAdmin ? { skill: toolAsk.action.skill, target: toolAsk.action.drive || null } : undefined;
+        toolAsk = null; setTimeout(() => emit({ instrumento: { id } }), 50); return { ok: true, runNow };
+      },
       cortexMinute: async () => ({ ok: true }), cortexEvent: async () => ({ ok: true }), cortexSession: async () => ({ ok: true }),
       cortexImportLegacy: async () => ({ ok: true, imported: 0 }),
       cortexList: async () => all.map(head),
