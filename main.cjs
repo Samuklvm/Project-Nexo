@@ -2586,6 +2586,10 @@ const cortexInv = (inv) => { const n = Number(inv); if (!Number.isInteger(n) || 
 registerIpcHandler('cortex:minute', async (_event, minute) => { cortex.observeMinute(minute); return { ok: true }; });
 registerIpcHandler('cortex:event', async (_event, event) => { cortex.observeEvent(event); return { ok: true }; });
 registerIpcHandler('cortex:session', async (_event, session) => { cortex.observeSession(session); return { ok: true }; });
+// Sala Sessões: a lista vem da memória eterna em páginas; o relatório junta o resumo eterno e a câmera; a migração é única.
+registerIpcHandler('cortex:sessions-page', async (_event, options) => cortex.sessionsPage({ before: options?.before && typeof options.before === 'object' ? { at: Number(options.before.at), id: Number(options.before.id) } : null, limit: Number(options?.limit) || 12 }));
+registerIpcHandler('cortex:session-get', async (_event, id) => cortex.sessionGet(String(id || '').slice(0, 80)));
+registerIpcHandler('cortex:migrate-sessions', async (_event, list) => cortex.migrateSessions(Array.isArray(list) ? list.slice(0, 20) : []));
 registerIpcHandler('cortex:import-legacy', async (_event, data) => cortex.importLegacy(data));
 registerIpcHandler('cortex:list', async (_event, options) => cortex.list({ limit: Number(options?.limit) || 50 }));
 registerIpcHandler('cortex:get', async (_event, inv) => cortex.get(cortexInv(inv)));

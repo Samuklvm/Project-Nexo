@@ -146,9 +146,16 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
     setMeta: db.prepare('INSERT OR REPLACE INTO meta (key,value) VALUES (?,?)'),
   };
 
+  /*
+   * Uma transação. Aninhada (um lote que chama addEvent, camera.put, setMeta…) vale como parte da de fora: só a de fora
+   * faz COMMIT ou ROLLBACK, então um lote que falha no meio desfaz tudo o que ele gravou.
+   */
+  let profundidade = 0;
   function transacao(fn) {
+    if (profundidade > 0) return fn();
     db.exec('BEGIN');
-    try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { try { db.exec('ROLLBACK'); } catch { /* sem transação aberta */ } throw e; }
+    profundidade = 1;
+    try { const r = fn(); profundidade = 0; db.exec('COMMIT'); return r; } catch (e) { profundidade = 0; try { db.exec('ROLLBACK'); } catch { /* sem transação aberta */ } throw e; }
   }
 
   function inserirMinuto(m, origem) {
@@ -260,6 +267,10 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
       if (!Array.isArray(samples) || !samples.length) return;
       seguro(() => transacao(() => { for (const s of samples) sql.camera.run(String(sessionId), Number.isFinite(Number(s && s.t)) ? Number(s.t) : now(), JSON.stringify(s)); }), null);
     },
+    /** As amostras de uma sessão (em ordem), ou [] se a câmera já a podou. */
+    get(sessionId, { limit = 50000 } = {}) {
+      return leitura(() => db.prepare('SELECT data FROM camera WHERE session=? ORDER BY t LIMIT ?').all(String(sessionId), Math.max(1, Math.floor(limit))).map((r) => parse(r.data)), []);
+    },
     /** Copia o trecho da câmera para a memória eterna (registro 'trecho'): a câmera pode ser podada, o trecho não. */
     cite(sessionId, from, to) {
       const samples = leitura(() => db.prepare('SELECT data FROM camera WHERE session=? AND t>=? AND t<=? ORDER BY t').all(String(sessionId), from, to).map((r) => parse(r.data)), null);
@@ -283,6 +294,25 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
       seguro(() => transacao(() => { for (const id of sai) del.run(id); }), null);
     },
   };
+
+  /** Quantos eventos de um tipo (a sala Sessões mostra o total sem ler a lista inteira). */
+  function countEvents(kind) {
+    return leitura(() => Number(db.prepare('SELECT COUNT(*) AS n FROM eventos WHERE kind=?').get(String(kind)).n) || 0, 0);
+  }
+  /** O evento mais recente de um tipo com data.<campo> = valor (texto ou número), ou null. */
+  function findEvent(kind, field, value) {
+    if (!/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(String(field))) throw new Error(`campo inválido: ${field}`);
+    const r = leitura(() => db.prepare(`SELECT * FROM eventos WHERE kind=? AND json_extract(data, '$.${field}')=? ORDER BY id DESC LIMIT 1`).get(String(kind), value), null);
+    return r ? { id: r.id, at: r.at, kind: r.kind, data: parse(r.data) } : null;
+  }
+  /**
+   * Lote atômico: tudo o que `fn` grava (eventos, registros, câmera, meta) entra junto ou nada entra. `fn` lança para
+   * desfazer (as escritas soltas devolvem -1/false em vez de lançar: quem chama confere e lança).
+   */
+  function batch(fn) {
+    flush();
+    return transacao(fn);
+  }
 
   /** Cópia consistente (API de backup do SQLite) uma vez por dia; guarda só as 3 últimas. */
   async function backupDaily() {
@@ -357,7 +387,7 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
   return {
     ok: true,
     memory: {
-      addMinute, addEvent, addMachine, record, latest, list, minutes, minuteBuckets, events, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush,
+      addMinute, addEvent, addMachine, record, latest, list, minutes, minuteBuckets, events, countEvents, findEvent, batch, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush,
       setFlushMs(ms) { flushAtual = Math.max(1, Number(ms) || flushAtual); },
       getMeta(key) { const r = sql.getMeta.get(String(key)); return r ? r.value : null; },
       /** false se a gravação falhou (veja health()). */

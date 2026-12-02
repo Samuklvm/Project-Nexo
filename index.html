@@ -297,8 +297,9 @@
               <p class="notes-line" id="live-error" hidden></p>
             </div>
           </section>
-          <div class="section-head"><div><h2>Sessões salvas</h2><p>As 10 mais recentes ficam só neste computador.</p></div><button class="link" id="sess-clear" type="button">Apagar todas</button></div>
-          <div class="sess-list" id="sess-list"></div>
+          <div class="section-head"><div><h2>Sessões salvas</h2><p id="sess-count">Todas as sessões que o Cortex guardou, das mais recentes para as mais antigas. O resumo de cada uma fica para sempre, só neste computador; a linha do tempo detalhada fica 7 dias.</p></div></div>
+          <div class="sess-list" id="sess-list" aria-live="polite"></div>
+          <div class="sess-more"><button class="btn sm" id="sess-more" type="button" hidden>Mostrar mais sessões</button></div>
           <section class="sheet components">
             <div class="sheet-head"><div><h3>Componentes e diagnóstico</h3><p class="muted" data-only="linux">No Linux o FPS vem do MangoHud (licença MIT): o jogo grava um log e o Nexo só lê esse arquivo enquanto a sessão grava. A sonda lê o primeiro plano pelo xprop (X11 e XWayland).</p><p class="muted" data-only="win32">O FPS vem do PresentMon (Intel, licença MIT), que o Nexo executa só quando você pede. Ele exige que o seu usuário esteja no grupo “Performance Log Users” (ou seja administrador).</p></div></div>
             <div class="comp-row" data-only="linux"><div><strong>MangoHud (FPS no Linux)</strong><span class="muted" id="mango-status">Verificando…</span><code class="launch-opt" id="mango-launch"></code></div><div class="btn-row"><button class="btn sm" id="mango-copy" type="button">Copiar opção de inicialização</button></div></div>
