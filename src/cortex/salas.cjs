@@ -21,8 +21,9 @@
  *  Saúde (evento 'manutencao': { skill, target, origem, ok, code, resumo, declined?, cortada? })
  *   - healthDue({ skill, target, now, history, windowsLast, deep }): a habilidade está na hora? Otimizar unidade: no
  *     máximo 1x por semana por unidade e só se o Windows não otimizou nos últimos 7 dias. SFC: no máximo 1x por mês;
- *     com sinal (a verificação completa mais recente, depois do último SFC, viu travamentos ou erros de disco/sistema),
- *     no máximo 1x por semana. Recusar o UAC conta como tentativa: espera 7 dias na unidade e 30 dias no SFC (a
+ *     com sinal (a verificação completa mais recente, depois do último SFC, viu programas fechando sozinhos, telas azuis ou erros de disco/sistema),
+ *     no máximo 1x por semana (sinais: programas que fecharam sozinhos, telas azuis, erros de disco ou do sistema de
+ *     arquivos, atualizações falhando). Recusar o UAC conta como tentativa: espera 7 dias na unidade e 30 dias no SFC (a
  *     cadência de cada uma); o "Agora não" do cartão segura o pedido por 7 dias. Corte (ou cancelamento pedido) não conta
  *     como feita, mas espera 3 dias.
  *   - defragLast(eventos): a última otimização que o Windows fez em cada unidade (eventos 258 do Defrag; o texto muda com
@@ -196,7 +197,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const CUT_WAIT_MS = 3 * DAY_MS;
 const HEALTH_SKILLS = ['otimizar-unidade', 'sfc'];
 // Achados da verificação completa que pedem o SFC antes do mês (os mesmos que o plano liga a "Reparar o Windows").
-const SFC_SIGNALS = { crashes: 'travamentos do sistema', 'disco-ntfs': 'erros no sistema de arquivos', 'disco-erros': 'erros de disco', 'update-falhou': 'atualizações do Windows falhando' };
+// 'crashes' são programas que fecharam sozinhos (não travamentos do sistema); 'tela-azul' é o travamento do sistema.
+const SFC_SIGNALS = { crashes: 'programas que fecharam sozinhos', 'tela-azul': 'telas azuis', 'disco-ntfs': 'erros no sistema de arquivos', 'disco-erros': 'erros de disco', 'update-falhou': 'atualizações do Windows falhando' };
 const HEALTH_LABEL = { 'otimizar-unidade': 'Otimizar a unidade', sfc: 'Verificar os arquivos do sistema (SFC)' };
 function healthDue({ skill, target = null, now, history = [], windowsLast = {}, deep = null } = {}) {
   if (!HEALTH_SKILLS.includes(skill) || !finite(now)) return { due: false, at: null, why: '' };
@@ -237,7 +239,8 @@ function toolText(bytes) {
   const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(String(bytes ?? ''), 'utf8');
   let zeros = 0;
   for (let i = 1; i < Math.min(buf.length, 400); i += 2) if (buf[i] === 0) zeros += 1;
-  const raw = zeros > 20 || (buf.length < 40 && zeros > buf.length / 4) ? buf.toString('utf16le') : buf.toString('utf8');
+  // O SFC escreve em UTF-16; o resto do console vem em UTF-8 ou na página de código OEM (850 em português).
+  const raw = zeros > 20 || (buf.length < 40 && zeros > buf.length / 4) ? buf.toString('utf16le') : require('../../electron/console-text.cjs').decodeConsole(buf);
   const lines = raw.replace(/\r/g, '\n').split('\n').map((l) => l.replace(/[\u0000-\u001f]/g, '').trim()).filter((l) => l && !/^[\s.%\d]+$/.test(l));
   let out = '';
   for (let i = lines.length - 1; i >= 0 && out.length < 400; i -= 1) out = lines[i] + (out ? ` ${out}` : '');

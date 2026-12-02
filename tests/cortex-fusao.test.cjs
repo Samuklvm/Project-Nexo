@@ -175,8 +175,9 @@ test('m-7: os recursos da Análise só redesenham com a aba de análise aberta (
 
 test('m-8: vindo de um "Analisar", rola até as abas de novo depois que o topo do Cortex enche', () => {
   const src = read('src/view-cortex.js');
-  assert.match(src, /if \(scroll\) \{ scrollToParts\(\); scrollAfterRender = true; \}/);
-  assert.match(src, /renderAll\(\);\s*if \(scrollAfterRender\) \{ scrollAfterRender = false; requestAnimationFrame\(scrollToParts\); \}/);
+  // Fase 1 (m-1 da revisão): rola até a seção pedida pelo atalho, ou até as abas sem ela.
+  assert.match(src, /if \(scroll\) \{ scrollTarget = anchor \|\| null; scrollToTarget\(\); scrollAfterRender = true; \}/);
+  assert.match(src, /renderAll\(\);\s*if \(scrollAfterRender\) \{ scrollAfterRender = false; requestAnimationFrame\(scrollToTarget\); \}/);
 });
 
 test('I-3/m-2: o cartão da proposta avisa a volta que falhou, diz o resultado misto e quais ajustes ganharam (tudo escapado)', () => {

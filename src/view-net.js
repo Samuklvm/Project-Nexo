@@ -96,7 +96,7 @@
     const button = event.target.closest('[data-net-fix]');
     if (button) applyFix(button.dataset.netFix, button);
   });
-  Nexo.diagnoseNetwork = () => { Nexo.go('maintenance'); setTimeout(() => { document.getElementById('net-doctor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); diagnose(); }, 250); };
+  Nexo.diagnoseNetwork = () => { Nexo.go('maintenance', { anchor: 'net-doctor' }); setTimeout(diagnose, 250); };
   Nexo.netLast = () => last;
   /** O relatório da verificação completa usa as mesmas correções (com confirmação e Diário). */
   Nexo.applyNetworkFix = (fix, button, options) => applyFix(fix?.id, button, fix, options);

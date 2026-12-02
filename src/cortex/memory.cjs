@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS camera (session TEXT NOT NULL, t INTEGER NOT NULL, da
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE INDEX IF NOT EXISTS idx_registros ON registros (kind, inv, id);
 CREATE INDEX IF NOT EXISTS idx_eventos ON eventos (at);
+CREATE INDEX IF NOT EXISTS idx_eventos_kind ON eventos (kind, at, id);
 CREATE INDEX IF NOT EXISTS idx_camera ON camera (session, t);
 `;
 
@@ -123,13 +124,19 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
   let filaMaquina = [];
   // estado degradado: falhas de escrita (disco cheio, trava) não derrubam o app, ficam aqui para quem chama consultar
   const saude = { ok: true, lastError: null, lastErrorAt: null, failures: 0 };
+  let profundidade = 0; // > 0 com um lote (transação) aberto
   const FILA_MAX_MINUTOS = 20000; // ~2 semanas de minutos; passando disso descarta os mais antigos da fila
   const FILA_MAX_MAQUINA = 200;
   const falhou = (e) => { saude.ok = false; saude.failures += 1; saude.lastError = String((e && e.message) || e); saude.lastErrorAt = now(); };
   const deuCerto = () => { saude.ok = true; };
-  /** Roda uma escrita sem lançar: devolve `fallback` se falhar e registra o erro na saúde. */
+  /*
+   * Roda uma escrita sem lançar: devolve `fallback` se falhar e registra o erro na saúde. Dentro de um lote (transação
+   * aberta pelo batch), lança: o lote inteiro desfaz. E se o SQLite desfez a transação sozinho (disco cheio, erro de E/S),
+   * a próxima escrita do lote também lança, em vez de gravar solta em modo autocommit.
+   */
   function seguro(fn, fallback) {
-    try { const r = fn(); deuCerto(); return r; } catch (e) { falhou(e); return fallback; }
+    if (profundidade > 0 && db.isTransaction === false) { const e = new Error('a transação do lote caiu (o SQLite desfez tudo)'); falhou(e); throw e; }
+    try { const r = fn(); deuCerto(); return r; } catch (e) { falhou(e); if (profundidade > 0) throw e; return fallback; }
   }
   /** Leitura que não lança; não "cura" a saúde (só uma escrita que funciona faz isso). */
   function leitura(fn, fallback) {
@@ -152,7 +159,6 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
    * Uma transação. Aninhada (um lote que chama addEvent, camera.put, setMeta…) vale como parte da de fora: só a de fora
    * faz COMMIT ou ROLLBACK, então um lote que falha no meio desfaz tudo o que ele gravou.
    */
-  let profundidade = 0;
   function transacao(fn) {
     if (profundidade > 0) return fn();
     db.exec('BEGIN');
@@ -313,7 +319,11 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
    */
   function batch(fn) {
     flush();
-    return transacao(fn);
+    return transacao(() => {
+      const r = fn();
+      if (db.isTransaction === false) throw new Error('a transação do lote caiu (o SQLite desfez tudo)');
+      return r;
+    });
   }
 
   /** Cópia consistente (API de backup do SQLite) uma vez por dia; guarda só as 3 últimas. */

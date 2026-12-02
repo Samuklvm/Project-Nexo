@@ -92,7 +92,7 @@
   document.getElementById('erase-learning').addEventListener('click', async () => {
     const confirmed = await Nexo.confirm({
       title: 'Apagar o aprendizado e o histórico?',
-      body: 'O Nexo esquece a sua rotina, as lentidões registradas, os programas identificados, o histórico de 7 dias, as cópias locais das sessões de observação e do laboratório e as suas avaliações. Ele volta a aprender do zero. O Diário de alterações é mantido, porque é o que permite reverter. A memória do Cortex também fica, com o resumo das sessões, o que o laboratório aprendeu e as manutenções: ela é eterna, só vive neste PC e não tem botão de apagar (dá para exportar uma cópia).',
+      body: 'O Nexo esquece a sua rotina, as lentidões registradas, os programas identificados, o histórico de 7 dias, as cópias locais das sessões de observação e do laboratório e as suas avaliações. Ele volta a aprender do zero. O Diário de alterações é mantido, porque é o que permite reverter. A memória do Cortex também fica, com o resumo das sessões, o que o laboratório aprendeu e as manutenções: ela é eterna, só vive neste PC e não tem botão de apagar (dá para exportar uma cópia). Por isso o laboratório continua sabendo o que aprendeu, e a sala dele volta a mostrar isso quando é aberta.',
       confirmLabel: 'Apagar', tone: 'danger'
     });
     if (!confirmed) return;

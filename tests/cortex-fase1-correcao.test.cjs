@@ -337,14 +337,14 @@ test('m-1: atalho para uma seção dentro da sala rola até ela (e não volta pa
   const emitted = []; const parts = [];
   const context = {
     Nexo: { state: { view: 'home' }, emit: (n, v) => emitted.push([n, v]), showCortexPart: (part, opts) => parts.push([part, opts]) },
-    $$: () => [], $: () => ({ scrollTo() {} }), setText() {},
+    $$: () => [], $: (sel) => (sel === '#stage' ? { scrollTo() {} } : null), setText() {},
     document: { body: { dataset: {}, classList: { toggle() {} } }, getElementById: () => null, addEventListener() {}, activeElement: null },
     desktopBridge: null, localStorage: { getItem: () => null, setItem() {} }, escapeHtml: (s) => String(s), window: { NexoRailTheme: require('../src/rail-theme.js') }
   };
   vm.createContext(context);
   vm.runInContext(read('src/ui-kit.js'), context);
   context.Nexo.go('lab', { anchor: 'scan-sheet' });
-  assert.deepEqual(parts.at(-1), ['laboratorio', { scroll: true, anchor: 'scan-sheet' }]);
+  assert.equal(JSON.stringify(parts.at(-1)), JSON.stringify(['laboratorio', { scroll: true, anchor: 'scan-sheet' }]));
   const cortex = read('src/view-cortex.js');
   assert.match(cortex, /function scrollToTarget\(\)/);
   assert.match(cortex, /scrollTarget = anchor \|\| null/);
@@ -382,7 +382,7 @@ test('m-4/m-5/m-9: sinais do SFC com o nome certo; corte espera 3 dias; recusa e
   assert.equal(due({ skill: 'otimizar-unidade', target: 'C', history: [H('otimizar-unidade', 'C', T0 - 8 * DAY, { declined: true })] }), true, 'recusa na unidade: 7 dias');
   assert.equal(due({ skill: 'sfc', history: [H('sfc', null, T0 - 20 * DAY, { declined: true })] }), false, 'recusa no SFC: 30 dias');
   assert.equal(due({ skill: 'sfc', history: [H('sfc', null, T0 - 31 * DAY, { declined: true })] }), true);
-  assert.match(Salas.toolText(Buffer.from([0x4f, 0x74, 0x69, 0x6d, 0x69, 0x7a, 0x61, 0x87, 0x86, 0x6f])), /Otimização/);
+  assert.match(Salas.toolText(Buffer.from([0x4f, 0x74, 0x69, 0x6d, 0x69, 0x7a, 0x61, 0x87, 0xc6, 0x6f])), /Otimização/);
   assert.match(read('PRIVACIDADE.md'), /programas que fecharam sozinhos/);
   assert.doesNotMatch(read('PRIVACIDADE.md'), /viu travamentos/);
   assert.match(read('PRIVACY.md'), /programs that closed on their own/);
@@ -412,7 +412,7 @@ test('m-6/m-8: o aviso da manutenção leva o id e o modo; a tela põe no Diári
   assert.ok(items[0].id > 0, 'a sala recebe o id (a tela põe no Diário o que ficou para trás)');
   const page = read('src/view-cortex.js');
   assert.match(page, /HEALTH_JOURNAL_KEY = 'nexo-saude-diario-ate'/);
-  assert.match(page, /no modo "\$\{MODE_NAME\[h\.permission\] \|\| 'Testar sozinho com o PC parado'\}"/);
+  assert.match(page, /no modo "\$\{MODE_NAME\[h\.permission \|\| h\.modo\] \|\| 'Testar sozinho com o PC parado'\}"/);
   assert.match(page, /async function catchUpHealthJournal\(\)/);
 });
 

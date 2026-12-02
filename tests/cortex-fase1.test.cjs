@@ -424,7 +424,7 @@ test('cadência da saúde: otimizar unidade no máximo 1x por semana e só se o 
   const crash = { at: T0 - 2 * DAY, data: { findings: [{ id: 'crashes', severity: 'alta' }] } };
   const withSignal = due({ skill: 'sfc', history: [H('sfc', null, T0 - 10 * DAY)], deep: crash });
   assert.equal(withSignal.due, true, 'sinal: a verificação completa viu travamentos depois do último SFC');
-  assert.match(withSignal.why, /travamentos|erros/);
+  assert.match(withSignal.why, /programas que fecharam sozinhos|erros/);
   assert.equal(due({ skill: 'sfc', history: [H('sfc', null, T0 - 3 * DAY)], deep: crash }).due, false, 'com sinal, ainda no máximo 1x por semana');
   assert.equal(due({ skill: 'sfc', history: [H('sfc', null, T0 - 10 * DAY)], deep: { at: T0 - 20 * DAY, data: { findings: [{ id: 'crashes', severity: 'alta' }] } } }).due, false, 'sinal de antes do último SFC não vale');
   assert.deepEqual(Salas.defragLast([{ t: T0 - DAY, m: 'O otimizador de armazenamento concluiu o recorte em Windows (C:)' }, { t: T0 - 3 * DAY, m: 'The storage optimizer successfully completed retrim on Jogos (D:)' }, { t: T0 - 5 * DAY, m: 'x (C:)' }, { t: 'x', m: '(E:)' }]), { C: T0 - DAY, D: T0 - 3 * DAY });

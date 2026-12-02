@@ -1244,7 +1244,8 @@ function createCortex(deps = {}) {
     if (!skill) return false;
     const status = r.status === 'cancelamento-pedido' ? 'cancelamento-pedido' : r.cortada ? 'cortada' : r.declined ? 'recusada' : r.ok === true ? 'concluida' : 'falhou';
     const data = { skill, target: typeof r.target === 'string' ? r.target.slice(0, 120) : null, origem: origem === 'cortex' ? 'cortex' : 'pessoa', ok: r.ok === true, code: finite(r.code) ? r.code : null, status,
-      resumo: typeof r.resumo === 'string' ? r.resumo.slice(0, 400) : null, ...(r.declined ? { declined: true } : {}), ...(status === 'cortada' ? { cortada: true } : {}), ...(finite(r.ms) ? { ms: Math.round(r.ms) } : {}) };
+      resumo: typeof r.resumo === 'string' ? r.resumo.slice(0, 400) : null, ...(r.declined ? { declined: true } : {}), ...(status === 'cortada' ? { cortada: true } : {}), ...(finite(r.ms) ? { ms: Math.round(r.ms) } : {}),
+      ...(origem === 'cortex' ? { modo: config().permission } : {}) };
     const id = memory.addEvent({ kind: 'manutencao', at: now(), data });
     if (!(id > 0)) log('saude', 'o resultado da manutenção não gravou');
     emit({ saude: { ...data, id: id > 0 ? id : null, permission: config().permission } }); // o id e o modo real vão para o Diário (m-6)

@@ -6,7 +6,7 @@
    classe cx-a-<papel> na raiz; sem ela, tudo sai desenhado aqui (SVG em data:). Nada de animação de CSS em loop:
    o que se mexe anda no relógio único (Nexo.clock), só com a página aberta. */
 
-[data-view-panel="cortex"], .cx-first {
+[data-view-panel="cortex"], .cx-first, body[data-view="cortex"] .cx-modal {
   --ink: #0a090d; --ink-2: #13111a; --ink-3: #1c1925; --bone: #ece3cf; --bone-dim: #b9b0a0; --mist: #7f8796;
   --gold: #c9a35a; --gold-hi: #f0d48e; --silk: #b3202c; --silk-hi: #e2394a; --gild: 201, 163, 90;
   --display: "Cinzel Nexo", "Trajan Pro", Georgia, serif; --text: "Cormorant Nexo", "Cormorant Garamond", Georgia, serif;
@@ -470,6 +470,18 @@ body[data-view="cortex"] .titlebar { position: relative; z-index: 2; }
 [data-view-panel="cortex"] .cx-ask-tool { margin: 26px auto 0; max-width: 760px; padding: 20px 24px; text-align: center; border: 1px solid var(--silk-hi); background: linear-gradient(90deg, rgba(179, 32, 44, 0.14), rgba(10, 9, 13, 0.75), rgba(179, 32, 44, 0.14)); }
 [data-view-panel="cortex"] .cx-ask-tool strong { display: block; font: 600 12px/1 var(--display); letter-spacing: 0.3em; text-transform: uppercase; color: var(--silk-hi); }
 [data-view-panel="cortex"] .cx-ask-tool p { margin: 8px 0 12px; font: italic 500 18px/1.4 var(--text); color: var(--bone); }
+
+/* ---------- Relatório de sessão aberto no Cortex (o diálogo global, com o traço do Cortex) ---------- */
+body[data-view="cortex"] .modal.cx-modal { border-radius: 0; color: var(--bone); font-family: var(--text); border: 1px solid rgba(var(--gild), 0.45); -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: radial-gradient(70% 40% at 50% 0%, rgba(179, 32, 44, 0.14), transparent 70%), linear-gradient(180deg, rgba(25, 21, 31, 0.98), rgba(8, 7, 12, 0.98));
+  box-shadow: inset 0 0 0 4px rgba(8, 7, 12, 0.92), inset 0 0 0 5px rgba(var(--gild), 0.14), 0 28px 70px rgba(0, 0, 0, 0.72); }
+body[data-view="cortex"] .modal.cx-modal h3 { font: 700 18px/1.25 var(--display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--bone); }
+body[data-view="cortex"] .modal.cx-modal h4 { font: 600 11px/1.2 var(--display); letter-spacing: 0.24em; text-transform: uppercase; color: var(--gold); }
+body[data-view="cortex"] .modal.cx-modal p, body[data-view="cortex"] .modal.cx-modal li, body[data-view="cortex"] .modal.cx-modal td, body[data-view="cortex"] .modal.cx-modal th { font-family: var(--text); font-size: 15.5px; color: var(--bone-dim); }
+body[data-view="cortex"] .modal.cx-modal .verdict { font: italic 600 18px/1.35 var(--text); color: var(--bone); }
+body[data-view="cortex"] .modal.cx-modal .chip, body[data-view="cortex"] .modal.cx-modal .insight { border-radius: 0; border-color: rgba(var(--gild), 0.3); background: rgba(10, 9, 13, 0.6); color: var(--bone); }
+body[data-view="cortex"] .modal.cx-modal .btn { border-radius: 0; border: 1px solid rgba(var(--gild), 0.55); background: rgba(10, 9, 13, 0.6); color: var(--gold-hi); font-family: var(--display); font-size: 11.5px; letter-spacing: 0.16em; text-transform: uppercase; box-shadow: none; }
+body[data-view="cortex"] .modal.cx-modal .btn.primary { border-color: var(--silk-hi); color: var(--bone); background: linear-gradient(180deg, #8d1822, #5b0d14); }
 
 /* ---------- Janela da primeira escolha ---------- */
 .cx-first { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: rgba(6, 5, 9, 0.72); backdrop-filter: blur(6px); animation: cxFirstIn 0.4s ease-out both; }

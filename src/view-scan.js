@@ -167,5 +167,5 @@
     }
   });
   Nexo.on('scan-changed', () => { if (state.scan) scanNow(); });
-  Nexo.commands.push({ label: 'Raio-X do PC (registro e sistema)', hint: 'Otimização extrema', run: () => { Nexo.go('lab'); document.getElementById('scan-sheet')?.scrollIntoView({ behavior: 'smooth' }); scanNow(); } });
+  Nexo.commands.push({ label: 'Raio-X do PC (registro e sistema)', hint: 'Otimização extrema', run: () => { Nexo.go('lab', { anchor: 'scan-sheet' }); scanNow(); } });
 })();

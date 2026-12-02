@@ -393,7 +393,8 @@
     let record = load().find((session) => session.id === id) || null;
     if (!record && bridge?.cortexSessionGet) { try { record = recordFromMemory(await bridge.cortexSessionGet(id)); } catch { record = null; } }
     if (!record) { showToast('Não achei esta sessão.'); return; }
-    Nexo.dialog({ title: record.name, wide: true, html: reportHtml(record), actions: [
+    // Aberto no Cortex (a sala Sessões), o relatório ganha o traço dele (cortex.css: .cx-modal).
+    Nexo.dialog({ title: record.name, wide: true, className: Nexo.state.view === 'cortex' ? 'cx-modal' : '', html: reportHtml(record), actions: [
       { id: 'export', label: 'Exportar JSON', keepOpen: true, onClick: () => exportRecord(record) }, { id: 'close', label: 'Fechar', tone: 'primary' }] });
     requestAnimationFrame(() => drawReportCharts(record));
   }
