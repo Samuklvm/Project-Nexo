@@ -2229,9 +2229,10 @@ registerIpcHandler('lab:run', async (_event, options) => {
   if (await rebootTest.active()) throw new Error('Há um teste com reinício em andamento; termine ou cancele ele antes (as medidas se misturariam).');
   if (activeBench) throw new Error('Há um teste de desempenho em andamento.');
   if (deepAnalysis.isRunning()) throw new Error('A análise profunda está rodando; espere ela terminar.');
-  // O motor lê a memória do laboratório da memória eterna do Cortex (sem ela, a cópia local que a tela manda).
-  const stored = cortex.labMemory();
-  const memory = NexoLab.sanitizeMemory(stored.ok ? stored.evidence : options?.evidence, stored.ok ? stored.tabu : options?.tabu);
+  // O motor lê a memória do laboratório da memória eterna do Cortex, migrando antes a cópia local que a tela manda;
+  // enquanto a migração não der certo, usa a cópia local (como antes da fusão).
+  const source = cortex.labForRun({ evidence: options?.evidence, tabu: options?.tabu, runs: options?.runs });
+  const memory = NexoLab.sanitizeMemory(source.evidence, source.tabu);
   labState.running = true;
   labState.signal = { cancelled: false };
   try {
@@ -2768,8 +2769,9 @@ registerIpcHandler('opt:run', async (_event, options) => {
   const picked = new Set((Array.isArray(options?.selected) ? options.selected : []).slice(0, 400).map(String));
   const plan = { ...stored, steps: stored.steps.map((step) => ({ ...step, selected: picked.has(step.id) && !['manual', 'testar'].includes(step.method) && !step.blocked })) };
   const consent = { acknowledged: options?.consent?.acknowledged === true, phrase: String(options?.consent?.phrase || '').slice(0, 40) };
-  const storedLab = cortex.labMemory(); // o laboratório dentro da otimização lê e grava a mesma memória eterna
-  const memory = NexoLab.sanitizeMemory(storedLab.ok ? storedLab.evidence : options?.labMemory?.evidence, storedLab.ok ? storedLab.tabu : options?.labMemory?.tabu);
+  // O laboratório dentro da otimização lê e grava a mesma memória (eterna depois da migração; antes, a cópia local).
+  const sourceLab = cortex.labForRun({ evidence: options?.labMemory?.evidence, tabu: options?.labMemory?.tabu, runs: options?.labMemory?.runs });
+  const memory = NexoLab.sanitizeMemory(sourceLab.evidence, sourceLab.tabu);
   const allowRisk = ['baixo', 'moderado', 'alto'].includes(options?.allowRisk) ? options.allowRisk : 'moderado';
   const signal = { cancelled: false };
   optState.running = true;

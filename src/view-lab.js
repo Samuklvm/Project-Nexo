@@ -32,6 +32,8 @@
   async function refreshMirror() {
     if (!bridge?.cortexLabMemory) return null;
     try { labView = await bridge.cortexLabMemory(); } catch { labView = null; }
+    // O processo principal pode ter migrado no começo de uma rodada: a marca local segue a memória do Cortex.
+    if (labView?.migrated && !migrated()) { try { localStorage.setItem(MIGRATED_KEY, String(Date.now())); } catch { /* só nesta sessão */ } }
     if (labView?.ok && migrated()) writeJSON(KEY, { evidence: labView.evidence, tabu: labView.tabu, runs: labView.runs.filter((run) => !run.recomeco).slice(0, 15) });
     return labView;
   }
@@ -227,7 +229,7 @@
     renderSteps('preflight');
     let result = null;
     try {
-      result = await bridge.runLab({ ...options, wild: document.getElementById('lab-wild').checked, consent, requireRestorePoint: document.getElementById('lab-restore').checked, evidence: mem.evidence, tabu: mem.tabu });
+      result = await bridge.runLab({ ...options, wild: document.getElementById('lab-wild').checked, consent, requireRestorePoint: document.getElementById('lab-restore').checked, evidence: mem.evidence, tabu: mem.tabu, runs: mem.runs });
     } catch (error) {
       result = { status: 'aborted', reason: error.message || 'Falha inesperada.', arms: [], combos: [], log: [], riskSession: true, startedAt: Date.now(), evidence: mem.evidence, tabu: mem.tabu };
     } finally { setRisk(false); setAppStatus('Monitoramento ativo'); }
@@ -387,7 +389,8 @@
     let ok = false;
     try { ok = Boolean(bridge?.cortexLabRestart && (await bridge.cortexLabRestart())?.ok); } catch { ok = false; }
     if (ok) await refreshMirror();
-    else { const mem = memory(); saveMemory({ evidence: {}, tabu: [], runs: mem.runs }); } // sem o Cortex: só a cópia local, sem perder o histórico
+    // Antes da migração (ou sem o Cortex), a cópia local é a memória do motor: ela também recomeça, sem perder o histórico.
+    if (!migrated()) { const mem = memory(); saveMemory({ evidence: {}, tabu: [], runs: mem.runs }); }
     renderKnobs(); renderHistory();
     showToast('O laboratório recomeçou do zero; o histórico continua guardado.');
   });

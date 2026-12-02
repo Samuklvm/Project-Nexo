@@ -1069,20 +1069,39 @@ function createCortex(deps = {}) {
    * labRemember() grava o que a rodada mudou; o resultado concluído vira prova experimental no mapa (ajuste → teste,
    * com o valor e o efeito medido). Recomeçar do zero é um registro de recomeço: o motor esquece, nada é apagado.
    */
+  /*
+   * Antes da migração do 'nexo-lab-v1' dar certo (meta 'cortex.lab.migrado'), a memória eterna do lab NÃO vale: o
+   * labMemory() responde ok:false (migrated:false) e o motor segue com a cópia local que a tela manda, como antes da
+   * fusão; o labRemember não grava delta nem rodada (eles seriam calculados contra um estado vazio). O labForRun, no
+   * começo de cada rodada, tenta migrar a cópia local primeiro.
+   */
   const LAB_RUNS_SHOWN = 15;
+  const labMigrated = () => !!safe('laboratorio', () => memory.getMeta('cortex.lab.migrado'), null);
   let labCache = null;
   function labMemory() {
     if (labCache) return labCache;
     const data = safe('laboratorio', () => {
+      const migrated = labMigrated();
       const folded = Salas.labFold(memory.list('laboratorio', { limit: 100000 }));
       const clean = Lab.sanitizeMemory(folded.evidence, folded.tabu);
       const runs = memory.list('rodada', { limit: LAB_RUNS_SHOWN }).reverse().map((r) => ({ ...r.data, at: finite(r.data && r.data.at) ? r.data.at : r.at }));
       const marks = memory.list('laboratorio', { since: runs.length ? runs[runs.length - 1].at : 0, limit: 50 }).filter((r) => r.data && r.data.recomeco).map((r) => ({ at: r.at, recomeco: true }));
       const merged = [...runs, ...marks].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, LAB_RUNS_SHOWN);
-      return { ok: true, evidence: clean.evidence, tabu: clean.tabu, runs: merged, totalRuns: memory.list('rodada', { limit: 100000 }).length };
+      const totalRuns = memory.list('rodada', { limit: 100000 }).length;
+      return migrated ? { ok: true, migrated: true, evidence: clean.evidence, tabu: clean.tabu, runs: merged, totalRuns }
+        : { ok: false, migrated: false, evidence: {}, tabu: [], runs: merged, totalRuns };
     }, null);
-    if (data) labCache = data;
-    return data || { ok: false, evidence: {}, tabu: [], runs: [], totalRuns: 0 };
+    if (data && data.migrated) labCache = data;
+    return data || { ok: false, migrated: false, evidence: {}, tabu: [], runs: [], totalRuns: 0 };
+  }
+  /** A memória para uma rodada: a eterna (migrando antes a cópia local, se preciso) ou, sem migração, a cópia local. */
+  function labForRun(local) {
+    const l = local && typeof local === 'object' ? local : {};
+    if (!labMigrated()) migrateLab({ evidence: l.evidence, tabu: l.tabu, runs: l.runs });
+    const stored = labMemory();
+    if (stored.ok && stored.migrated) return { evidence: stored.evidence, tabu: stored.tabu, eternal: true };
+    const clean = Lab.sanitizeMemory(l.evidence, l.tabu);
+    return { evidence: clean.evidence, tabu: clean.tabu, eternal: false };
   }
   /** Grava o que uma rodada mudou (delta), a linha do histórico (só a do laboratório da pessoa) e a prova no mapa. */
   function labRemember(before, result, origem = 'pessoa') {
@@ -1091,10 +1110,12 @@ function createCortex(deps = {}) {
       const clean = Lab.sanitizeMemory(result.evidence, result.tabu);
       const delta = Salas.labDelta(before, clean);
       const run = Salas.labRun(result, origem);
-      memory.batch(() => {
-        if (delta && !(memory.record('laboratorio', { data: { origem, ...delta } }) > 0)) throw new Error('a memória do laboratório não gravou');
-        if (origem === 'pessoa' && !(memory.record('rodada', { data: run }) > 0)) throw new Error('a rodada não gravou');
-      });
+      if (labMigrated()) { // sem a migração, a cópia local (que a tela guarda) é a única memória do lab
+        memory.batch(() => {
+          if (delta && !(memory.record('laboratorio', { data: { origem, ...delta } }) > 0)) throw new Error('a memória do laboratório não gravou');
+          if (origem === 'pessoa' && !(memory.record('rodada', { data: run }) > 0)) throw new Error('a rodada não gravou');
+        });
+      }
       labCache = null;
       if (result.status === 'completed') {
         const arms = (Array.isArray(result.arms) ? result.arms : []).slice(0, 64).map((arm) => ({ knob: arm && arm.knob, value: arm && arm.value, verdict: arm && arm.verdict, compositeDelta: arm && finite(arm.compositeDelta) ? arm.compositeDelta : null,
@@ -1115,13 +1136,18 @@ function createCortex(deps = {}) {
       return ok;
     }, false);
   }
-  /** Migração única do 'nexo-lab-v1' (evidência, bloqueios e até 15 rodadas), num lote atômico e idempotente. */
+  /*
+   * Migração única do 'nexo-lab-v1' (evidência, bloqueios e até 15 rodadas), num lote atômico e idempotente. Junta,
+   * nunca regride: registros já gravados e a cópia local se combinam no labFold (por ajuste, vence quem tem mais testes;
+   * bloqueios em união). Um "Recomeçar do zero" feito antes da migração continua valendo: aí só as rodadas entram.
+   */
   const MIGRATED_LAB = 'cortex.lab.migrado';
   function migrateLab(local) {
     try {
       if (memory.getMeta(MIGRATED_LAB)) return { ok: true, migrated: 0 };
       const l = local && typeof local === 'object' ? local : {};
-      const clean = Lab.sanitizeMemory(l.evidence, l.tabu);
+      const restarted = memory.list('laboratorio', { limit: 100000 }).some((r) => r.data && r.data.recomeco);
+      const clean = restarted ? { evidence: {}, tabu: [] } : Lab.sanitizeMemory(l.evidence, l.tabu);
       const runs = (Array.isArray(l.runs) ? l.runs : []).slice(0, LAB_RUNS_SHOWN).filter((r) => r && typeof r === 'object' && finite(r.at));
       memory.batch(() => {
         if ((Object.keys(clean.evidence).length || clean.tabu.length) && !(memory.record('laboratorio', { data: { origem: 'migrada', evidence: clean.evidence, tabu: clean.tabu } }) > 0)) throw new Error('a memória do laboratório não gravou');
@@ -1918,7 +1944,7 @@ function createCortex(deps = {}) {
     observeMinute, observeEvent, observeSession, importLegacy, tick, checkRhythm, start, stop, cancelActive,
     settings, setSettings, approve, deny: (inv) => answer(inv, false), list, get, stats,
     observeDeep, observeQuick, views, toolAsk, answerTool, observePlan, observeOptimization, proposals,
-    sessionsPage, sessionGet, migrateSessions, labMemory, labRemember, labRestart, migrateLab, observeHealth, healthView,
+    sessionsPage, sessionGet, migrateSessions, labMemory, labForRun, labRemember, labRestart, migrateLab, observeHealth, healthView,
     rhythm: () => ({ state: rhythm.state(), reason: lastRhythm.reason, at: lastRhythm.at, testando: active ? active.type : null }),
     /** Só para os testes: a ação que o motor recebe. */
     _act: act
@@ -1939,7 +1965,8 @@ function disabled(reason) {
     // Sem a memória, a sala Sessões mostra o armazenamento local (items null) e a migração espera a próxima abertura.
     sessionsPage: () => ({ items: null, next: null, total: 0 }), sessionGet: () => null, migrateSessions: () => ({ ok: false, migrated: 0 }),
     // Sem a memória, o laboratório usa a cópia local que a tela manda (como antes) e a migração espera.
-    labMemory: () => ({ ok: false, evidence: {}, tabu: [], runs: [], totalRuns: 0 }), labRemember: () => false, labRestart: () => false, migrateLab: () => ({ ok: false, migrated: 0 }),
+    labMemory: () => ({ ok: false, migrated: false, evidence: {}, tabu: [], runs: [], totalRuns: 0 }), labRemember: () => false,
+    labForRun: (local) => { const l = local && typeof local === 'object' ? local : {}; const c = Lab.sanitizeMemory(l.evidence, l.tabu); return { evidence: c.evidence, tabu: c.tabu, eternal: false }; }, labRestart: () => false, migrateLab: () => ({ ok: false, migrated: 0 }),
     observeHealth: () => false, healthView: async () => ({ items: [], next: [], permission: 'observar', needsAdmin: null, ativo: false }),
     stats: () => ({ ativo: false, motivo: String(reason || 'memória indisponível') }),
     rhythm: () => ({ state: 'leve', reason: 'Cortex desligado', at: null, testando: null }),

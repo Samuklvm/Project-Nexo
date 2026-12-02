@@ -13,7 +13,9 @@
  *   - labDelta(antes, depois): o que uma rodada mudou na memória do lab (evidência por ajuste que mudou ou é nova, e os
  *     valores novos que o PC recusou); null se nada mudou.
  *   - labFold(registros): a memória que o motor lê. Começa depois do último recomeço ({ recomeco: true }); o que veio do
- *     armazenamento local (origem 'migrada') é a base, e os deltas por cima, na ordem em que foram gravados.
+ *     armazenamento local (origem 'migrada') é a base, e os deltas por cima, na ordem em que foram gravados. Por ajuste,
+ *     vence a entrada com mais testes (n): a contagem só cresce de uma rodada para outra, então isso é o "último grava"
+ *     de sempre, e um delta antigo calculado contra um estado vazio nunca regride a evidência migrada (n:9 → n:1).
  *   - labHeadline(resultado) / labRun(resultado, origem): a linha do histórico de cada rodada (o mesmo texto da sala).
  *
  *  Saúde (evento 'manutencao': { skill, target, origem, ok, code, resumo, declined?, cortada? })
@@ -133,8 +135,9 @@ function labFold(records) {
   const ordered = [...live.filter((r) => r.data.origem === 'migrada'), ...live.filter((r) => r.data.origem !== 'migrada')];
   const evidence = {};
   const tabu = [];
+  const n = (e) => (obj(e) && finite(e.n) ? e.n : 0);
   for (const r of ordered) {
-    Object.assign(evidence, obj(r.data.evidence) || {});
+    for (const [key, value] of Object.entries(obj(r.data.evidence) || {})) if (!(key in evidence) || n(value) >= n(evidence[key])) evidence[key] = value;
     for (const key of Array.isArray(r.data.tabu) ? r.data.tabu : []) if (typeof key === 'string' && !tabu.includes(key)) tabu.push(key);
   }
   return { evidence, tabu };

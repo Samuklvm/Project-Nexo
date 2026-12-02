@@ -315,6 +315,7 @@ test('memória do laboratório: delta só do que mudou, dobra na ordem, recomeç
 
 test('rodada do laboratório: o que ele aprendeu entra na memória (só acréscimo) e vira prova experimental no mapa, com o efeito medido', async () => {
   const t = setup();
+  assert.deepEqual(t.cortex.migrateLab({}), { ok: true, migrated: 0 }); // correção I-1: a memória do lab só vale depois da migração
   const start = t.cortex.labMemory();
   assert.deepEqual(start.evidence, {});
   const result = labResult({ evidence: { 'minstate=100': ev(1, 4.2) }, tabu: ['boostmode=2'] });
@@ -372,6 +373,7 @@ test('migração única do laboratório (nexo-lab-v1): idempotente, as 15 rodada
 
 test('recomeçar o laboratório do zero: o motor esquece, a memória não apaga nada', () => {
   const t = setup();
+  t.cortex.migrateLab({});
   t.cortex.labRemember(t.cortex.labMemory(), labResult({ evidence: { 'minstate=100': ev(1, 4.2) }, tabu: ['boostmode=2'] }), 'pessoa');
   const before = t.memory.list('laboratorio', { limit: 100 }).length + t.memory.list('rodada', { limit: 100 }).length;
   assert.equal(t.cortex.labRestart(), true);
@@ -385,7 +387,8 @@ test('recomeçar o laboratório do zero: o motor esquece, a memória não apaga 
 
 test('o laboratório da pessoa e o do otimizador leem e gravam na memória do Cortex; a sala não apaga nada', () => {
   const main = read('main.cjs');
-  assert.match(main, /const stored = cortex\.labMemory\(\);\s*const memory = NexoLab\.sanitizeMemory\(stored\.ok \? stored\.evidence : options\?\.evidence, stored\.ok \? stored\.tabu : options\?\.tabu\);/);
+  // Correção I-1: labForRun migra antes e, sem migração, usa a cópia local (o teste novo confere o texto exato).
+  assert.match(main, /cortex\.labForRun\(/);
   assert.equal((main.match(/cortex\.labRemember\(memory, /g) || []).length, 2, 'lab:run e opt:run');
   assert.match(main, /registerIpcHandler\('cortex:lab-memory', async \(\) => cortex\.labMemory\(\)\)/);
   assert.match(main, /registerIpcHandler\('cortex:migrate-lab', async \(_event, local\) => cortex\.migrateLab\(/);

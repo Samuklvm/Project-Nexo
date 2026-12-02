@@ -149,7 +149,7 @@
     let result = null;
     try {
       const memory = Nexo.labMemory?.() || { evidence: {}, tabu: [], runs: [] };
-      result = await bridge.runOptimization({ selected: steps.filter((step) => step.selected).map((step) => step.id), consent: { acknowledged: ack, phrase }, allowRisk: state.allowRisk, labMemory: { evidence: memory.evidence, tabu: memory.tabu } });
+      result = await bridge.runOptimization({ selected: steps.filter((step) => step.selected).map((step) => step.id), consent: { acknowledged: ack, phrase }, allowRisk: state.allowRisk, labMemory: { evidence: memory.evidence, tabu: memory.tabu, runs: memory.runs } });
     } catch (error) {
       result = { status: 'aborted', reason: error.message || 'A otimização parou.', steps: {}, records: [], comparison: {}, summary: { headline: 'A otimização parou', lines: [error.message || ''] } };
     } finally {
