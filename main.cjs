@@ -2575,10 +2575,7 @@ const SalasRules = require('./src/cortex/salas.cjs');
 const cortexHealthRun = { child: null, cancelled: false };
 const cortexHealth = {
   platform: process.platform,
-  drives: async () => {
-    const snap = await getSystemSnapshot().catch(() => null);
-    return (snap?.drives || []).filter((d) => d && d.driveLetter && d.bus !== 'USB').map((d) => ({ letter: String(d.driveLetter), media: d.media || null }));
-  },
+  drives: async () => (await getCachedDrives().catch(() => [])).filter((d) => d && d.driveLetter && d.bus !== 'USB').map((d) => ({ letter: String(d.driveLetter), media: d.media || null })),
   windowsLast: async () => {
     if (process.platform !== 'win32') return {};
     const script = "$e = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Microsoft-Windows-Defrag'; Id=258} -MaxEvents 60 -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ t = [int64]([DateTimeOffset]$_.TimeCreated).ToUnixTimeMilliseconds(); m = [string]$_.Message } }; @($e) | ConvertTo-Json -Compress";

@@ -1164,8 +1164,10 @@ function createCortex(deps = {}) {
   const healthHistory = () => memory.events({ kind: 'manutencao', from: now() - 60 * DAY, limit: 500, order: 'desc' });
   const lastDeep = () => memory.events({ kind: 'analise-profunda', from: now() - 60 * DAY, limit: 1, order: 'desc' })[0] || null;
   /** Os trabalhos de saúde deste PC e quando cada um fica na hora (a sala mostra; o tique pega o primeiro vencido). */
+  let drivesCache = null; // as unidades mudam pouco: uma leitura por hora (o profundo tica a cada 15 s)
   async function healthJobs() {
-    const drives = await Promise.resolve().then(() => health.drives && health.drives()).catch(() => []);
+    if (!drivesCache || now() - drivesCache.at >= 60 * MIN) drivesCache = { at: now(), value: await Promise.resolve().then(() => health.drives && health.drives()).catch(() => []) };
+    const drives = drivesCache.value;
     const jobs = (Array.isArray(drives) ? drives : []).slice(0, 12).filter((d) => d && typeof d.letter === 'string' && d.letter).map((d) => ({ skill: 'otimizar-unidade', target: d.letter.slice(0, 120), media: d.media || null }));
     if (healthPlatform === 'win32') jobs.push({ skill: 'sfc', target: null });
     const history = healthHistory();
@@ -1174,7 +1176,10 @@ function createCortex(deps = {}) {
     return jobs.map((j) => ({ ...j, ...Salas.healthDue({ skill: j.skill, target: j.target, now: now(), history, windowsLast: win, deep: deepRow }) }));
   }
   const HEALTH_TEXT = {
-    'otimizar-unidade': (target, admin) => `Quero otimizar a unidade ${target}${/^[A-Z]$/.test(target) ? ':' : ''} (TRIM no SSD, desfragmentação no HD), como o Windows faz${admin ? '. Ela pede permissão de administrador, então só faço com você aqui: o Windows vai perguntar' : ' com o PC parado e sem jogo; paro na hora se você voltar'}.`,
+    'otimizar-unidade': (target, admin) => {
+      const win = /^[A-Z]$/.test(target);
+      return `Quero otimizar a unidade ${target}${win ? ': (TRIM no SSD, desfragmentação no HD), como o Windows faz' : ' (TRIM pelo fstrim do sistema)'}${admin ? `. Ela pede permissão de administrador, então só faço com você aqui: ${win ? 'o Windows vai perguntar' : 'o sistema vai pedir a sua senha'}` : ' com o PC parado e sem jogo; paro na hora se você voltar'}.`;
+    },
     sfc: (_target, admin) => `Quero conferir os arquivos do sistema (SFC do Windows, alguns minutos)${admin ? '. Ele pede permissão de administrador, então só faço com você aqui: o Windows vai perguntar' : ' com o PC parado e sem jogo; paro na hora se você voltar'}.`
   };
   const healthAction = (job, admin) => ({ type: 'manutencao', target: `${job.skill}:${job.target || ''}`, skill: job.skill, drive: job.target || null, ...(admin ? { needsAdmin: true } : {}) });
