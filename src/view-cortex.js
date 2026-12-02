@@ -447,7 +447,9 @@
     host.hidden = !toolAsk;
     if (!toolAsk) { host.innerHTML = ''; return; }
     const text = toolAsk.text || (toolAsk.action?.type === 'analise' ? 'Quero fazer a verificação completa do PC com ele parado.' : `Quero testar “${label(toolAsk.action?.target)}” com o PC parado e medir a diferença. No fim, ele volta ao original.`);
-    host.innerHTML = `<strong>O Cortex pede</strong><p>${escapeHtml(text)}</p><div class="cx-actions"><button type="button" class="cx-btn" data-tool="yes" data-id="${Number(toolAsk.id)}">Pode fazer</button> <button type="button" class="cx-btn ghost" data-tool="no" data-id="${Number(toolAsk.id)}">Agora não</button></div>`;
+    // Manutenção que pede administrador: o "sim" roda agora, com você aqui (o Windows mostra o pedido de permissão).
+    const yesLabel = toolAsk.action?.type === 'manutencao' && toolAsk.action?.needsAdmin ? 'Fazer agora' : 'Pode fazer';
+    host.innerHTML = `<strong>O Cortex pede</strong><p>${escapeHtml(text)}</p><div class="cx-actions"><button type="button" class="cx-btn" data-tool="yes" data-id="${Number(toolAsk.id)}">${yesLabel}</button> <button type="button" class="cx-btn ghost" data-tool="no" data-id="${Number(toolAsk.id)}">Agora não</button></div>`;
   }
   /* ---------- Propostas do Cortex (o plano do otimizador com a evidência dele) ---------- */
   const PROP_STATUS = { proposta: 'Proposta', provada: 'Provada neste PC', misto: 'Resultado misto', 'sem-ganho': 'Sem ganho neste PC', 'volta-falhou': 'A volta falhou', aplicada: 'Aplicada por você', desfeita: 'Desfeita' };
@@ -489,11 +491,19 @@
     if (!button || button.disabled || !has('cortexToolAnswer')) return;
     const yes = button.dataset.tool === 'yes';
     setButtonBusy(button, true, yes ? 'Combinado…' : 'Tudo bem…');
+    let runNow = null;
     try {
       const result = await bridge.cortexToolAnswer(Number(button.dataset.id), yes);
-      showToast(result?.ok ? (yes ? 'Combinado: o Cortex faz isso quando o PC estiver parado e sem jogo.' : 'Tudo bem: o Cortex não pede isso de novo por uma semana.') : result?.reason || 'Esse pedido já não está mais aberto.');
+      runNow = result?.ok ? result?.runNow || null : null;
+      if (!runNow) showToast(result?.ok ? (yes ? 'Combinado: o Cortex faz isso quando o PC estiver parado e sem jogo.' : 'Tudo bem: o Cortex não pede isso de novo por uma semana.') : result?.reason || 'Esse pedido já não está mais aberto.');
     } catch (error) { showToast(error.message || 'Não consegui responder ao pedido agora.'); }
     await refresh();
+    // Manutenção com administrador: roda agora, pela sala Saúde, com a pessoa na frente (o pedido já foi a confirmação).
+    if (runNow) {
+      if (runNow.skill === 'sfc') await Nexo.health?.runSfc?.({ skipConfirm: true });
+      else await Nexo.health?.optimizeDrive?.(runNow.target, { skipConfirm: true });
+      await refresh();
+    }
   });
 
   /* ---------- Salas (abas): Investigações | Análise e otimização | Sessões | Laboratório | Saúde ---------- */
@@ -1076,9 +1086,23 @@
   Nexo.on('effects', () => { if (still()) settle(); wake(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   reduce.addEventListener?.('change', () => { if (still()) settle(); wake(); });
+  const HEALTH_TITLE = { 'otimizar-unidade': 'Otimizar a unidade', sfc: 'Verificar arquivos do sistema (SFC)' };
+  /** O Cortex fez uma manutenção sozinho: Diário de alterações (sem volta: é a ferramenta do sistema) e Atividade. */
+  function noteCortexHealth(h) {
+    const title = `${HEALTH_TITLE[h.skill] || 'Manutenção'}${h.skill === 'otimizar-unidade' && h.target ? ` ${String(h.target)}${/^[A-Z]$/.test(String(h.target)) ? ':' : ''}` : ''}`;
+    const detail = h.cortada ? 'cortada pelo Cortex (você voltou, bateria ou PC ocupado)' : `${h.ok ? 'concluída' : 'não concluída'} pelo Cortex com o PC parado${h.resumo ? ` · ${String(h.resumo).slice(0, 160)}` : ''}`;
+    recordActivity(title, detail);
+    if (!h.cortada) {
+      Nexo.journal?.record?.({ actionId: h.skill === 'sfc' ? 'sfc-scan' : 'drive-optimize', title, risk: 'baixo', reversible: false, authorization: 'o Cortex, no modo "Testar sozinho com o PC parado"', detail });
+      Nexo.emit?.('journal');
+    }
+  }
   if (has('onCortexUpdate')) bridge.onCortexUpdate((payload) => {
     if (payload?.settings) settings = payload.settings;
     if (payload?.lab) noteCortexLab(payload.lab);
+    // Saúde: o que o Cortex fez sozinho (otimizar unidade, SFC) vai para o Diário de alterações e para a Atividade.
+    if (payload?.saude && payload.saude.origem === 'cortex') noteCortexHealth(payload.saude);
+    if (payload?.saude) Nexo.emit?.('cortex-saude', payload.saude);
     // A verificação do Cortex foi pausada no meio (bateria, calor, PC ocupado ou você voltou): fica na Atividade.
     if (payload?.pausa?.instrumento === 'analise') recordActivity('Verificação completa', String(payload.pausa.text || 'pausada pelo Cortex').slice(0, 200));
     // A análise profunda (do Cortex ou da pessoa) entrou na memória: a parte de análise relê o relatório.

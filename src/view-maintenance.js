@@ -63,11 +63,14 @@
     hydrate();
   }
 
-  /** Otimiza a unidade escolhida (TRIM em SSD, desfragmentação em HD) com a ferramenta do sistema e registra no Diário. */
-  async function optimizeDrive() {
-    const drive = selectedDrive();
+  /**
+   * Otimiza a unidade escolhida (TRIM em SSD, desfragmentação em HD) com a ferramenta do sistema e registra no Diário.
+   * Com `letter`, essa unidade (o cartão do Cortex); com skipConfirm, o cartão já foi a confirmação.
+   */
+  async function optimizeDrive(letter = null, { skipConfirm = false } = {}) {
+    const drive = (letter && Nexo.state.snapshot?.drives?.find((item) => item.driveLetter === letter)) || (letter ? { driveLetter: letter } : selectedDrive());
     if (!drive || !desktopBridge?.optimizeDrive) return;
-    const confirmed = await Nexo.confirm({
+    const confirmed = skipConfirm || await Nexo.confirm({
       title: `Otimizar a unidade ${drive.driveLetter}:?`,
       body: 'O Windows vai usar a ferramenta nativa de otimização (TRIM em SSD, desfragmentação em HD).',
       items: ['O Windows pode pedir permissão de administrador.', 'Você pode continuar usando o computador durante o processo.'],
@@ -81,6 +84,7 @@
       showToast(`O Windows concluiu a otimização de ${drive.driveLetter}:.`);
       recordActivity('Otimização de unidade', `${drive.driveLetter}:`);
       Nexo.journal.record({ actionId: 'drive-optimize', title: `Otimizar a unidade ${drive.driveLetter}:`, risk: 'baixo', reversible: false, detail: 'concluída pelo Windows' });
+      renderHealth();
       Nexo.emit('journal');
     } catch (error) {
       showToast(error.message || 'Não foi possível otimizar a unidade.');
@@ -91,10 +95,10 @@
     }
   }
 
-  /** Roda a verificação dos arquivos do sistema (SFC) depois da confirmação e registra o resultado. */
-  async function runRepair() {
+  /** Roda a verificação dos arquivos do sistema (SFC) depois da confirmação (ou do cartão do Cortex) e registra o resultado. */
+  async function runRepair({ skipConfirm = false } = {}) {
     if (!desktopBridge?.repairSystemFiles) { showToast('A verificação SFC está disponível no aplicativo desktop.'); return; }
-    const confirmed = await Nexo.confirm({
+    const confirmed = skipConfirm || await Nexo.confirm({
       title: 'Verificar os arquivos do Windows?',
       body: 'O Windows executará sfc /scannow para conferir os arquivos protegidos do sistema.',
       items: ['Pode levar vários minutos.', 'O Windows pode pedir permissão de administrador.'],
@@ -111,6 +115,7 @@
       showToast(clean ? 'O Windows concluiu a verificação SFC sem problemas.' : 'O Windows terminou a verificação e encontrou algo. O detalhe fica em C:\\Windows\\Logs\\CBS\\CBS.log; rodar de novo depois de reiniciar costuma resolver o que ficou pendente.');
       recordActivity('Verificação SFC', clean ? 'concluída' : `concluída com avisos (código ${result.code})`);
       Nexo.journal.record({ actionId: 'sfc-scan', title: 'Verificar arquivos do sistema (SFC)', risk: 'baixo', reversible: false, detail: clean ? 'concluída pelo Windows' : `concluída pelo Windows com avisos (código ${result.code})` });
+      renderHealth();
       Nexo.emit('journal');
     } catch (error) {
       setText('repair-status', 'Não concluída');
@@ -121,10 +126,40 @@
     }
   }
 
+  /* ---------- O que o Cortex cuidou (memória eterna) e quando volta a olhar ---------- */
+  const HEALTH_TITLE = { 'otimizar-unidade': 'Otimizar a unidade', sfc: 'Verificar os arquivos do sistema' };
+  const day = (at) => new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const unit = (target) => (target ? ` ${target}${/^[A-Z]$/.test(String(target)) ? ':' : ''}` : '');
+  const MODE_NOTE = {
+    observar: 'No modo "Só observar", o Cortex não roda nem pede manutenção: só guarda o que você faz aqui.',
+    pedir: 'No modo "Pedir antes de testar", o Cortex pede num cartão antes de cada manutenção.',
+    sozinho: 'No modo "Testar sozinho", o Cortex faz com o PC parado, sem jogo, na tomada e sem calor, e para na hora se você voltar.'
+  };
+  async function renderHealth() {
+    const host = document.getElementById('cx-health');
+    if (!host || !desktopBridge?.cortexHealth) return;
+    let view = null;
+    try { view = await desktopBridge.cortexHealth(); } catch { view = null; }
+    if (!view) { host.hidden = true; return; }
+    host.hidden = false;
+    const item = (h) => `<li class="cx-health-item" data-ok="${h.ok !== false || h.cortada ? 'true' : 'false'}"><small>${escapeHtml(h.origem === 'cortex' ? 'O Cortex fez' : 'Você fez')} · ${escapeHtml(day(h.at))}</small>
+      <strong>${escapeHtml(`${HEALTH_TITLE[h.skill] || 'Manutenção'}${unit(h.target)}`)}</strong><p>${escapeHtml(h.cortada ? 'Cortada no meio: fica para outro dia.' : h.declined ? 'A permissão do Windows foi recusada; nada mudou.' : h.ok ? (h.resumo || 'Concluída.') : (h.resumo || 'Não concluída.'))}</p></li>`;
+    const next = (n) => `<li class="cx-health-item"><small>${escapeHtml(n.due ? 'Na hora' : `A partir de ${day(n.at)}`)}</small><strong>${escapeHtml(`${HEALTH_TITLE[n.skill] || 'Manutenção'}${unit(n.target)}`)}</strong><p>${escapeHtml(n.why ? `${n.why.charAt(0).toUpperCase()}${n.why.slice(1)}.` : 'Ainda não está na hora.')}</p></li>`;
+    const admin = view.needsAdmin ? ' Como estas ferramentas pedem permissão de administrador, o Cortex nunca as roda sozinho: ele pede num cartão, e você faz com um clique (o Windows pergunta).' : '';
+    host.innerHTML = `<header class="cx-head"><h3 id="cx-health-t">O que o Cortex cuidou</h3></header>
+      <p class="cx-flavor">${escapeHtml((MODE_NOTE[view.permission] || '') + admin)} Otimizar uma unidade, no máximo uma vez por semana e só se o Windows não fez; conferir os arquivos do sistema, no máximo uma vez por mês, ou antes se a verificação completa vir sinal.</p>
+      ${view.items.length ? `<ul class="cx-health-list">${view.items.map(item).join('')}</ul>` : '<p class="cx-empty">Nada guardado ainda: cada manutenção (sua ou do Cortex) fica aqui e na memória dele para sempre.</p>'}
+      ${view.next.length ? `<h4 class="cx-health-next">Quando o Cortex volta a olhar</h4><ul class="cx-health-list">${view.next.map(next).join('')}</ul>` : ''}`;
+  }
+
   select.addEventListener('change', hydrate);
-  optimizeButton.addEventListener('click', optimizeDrive);
-  repairButton.addEventListener('click', runRepair);
+  optimizeButton.addEventListener('click', () => optimizeDrive());
+  repairButton.addEventListener('click', () => runRepair());
   optimizeButton.disabled = true;
+  // O cartão do Cortex (manutenção que pede administrador) roda pelos mesmos caminhos dos botões.
+  Nexo.health = { runSfc: (opts) => runRepair(opts), optimizeDrive: (letter, opts) => optimizeDrive(letter, opts) };
+  Nexo.on('sala', (part) => { if (part === 'saude') renderHealth(); });
+  Nexo.on('cortex-saude', () => { if (Nexo.inSala?.('saude')) renderHealth(); });
   Nexo.on('snapshot', syncOptions);
   // A temperatura do disco chega pelos sensores (a cada poucos segundos): atualiza só esse campo.
   Nexo.on?.('sensors', () => { if (Nexo.inSala?.('saude')) hydrate(); });

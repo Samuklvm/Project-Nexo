@@ -15,6 +15,15 @@
  *   - labFold(registros): a memória que o motor lê. Começa depois do último recomeço ({ recomeco: true }); o que veio do
  *     armazenamento local (origem 'migrada') é a base, e os deltas por cima, na ordem em que foram gravados.
  *   - labHeadline(resultado) / labRun(resultado, origem): a linha do histórico de cada rodada (o mesmo texto da sala).
+ *
+ *  Saúde (evento 'manutencao': { skill, target, origem, ok, code, resumo, declined?, cortada? })
+ *   - healthDue({ skill, target, now, history, windowsLast, deep }): a habilidade está na hora? Otimizar unidade: no
+ *     máximo 1x por semana por unidade e só se o Windows não otimizou nos últimos 7 dias. SFC: no máximo 1x por mês;
+ *     com sinal (a verificação completa mais recente, depois do último SFC, viu travamentos ou erros de disco/sistema),
+ *     no máximo 1x por semana. Recusar o UAC ou o cartão conta como tentativa (espera uma semana); corte não conta.
+ *   - defragLast(eventos): a última otimização que o Windows fez em cada unidade (eventos 258 do Defrag; o texto muda com
+ *     o idioma, mas a letra vem sempre como "(C:)").
+ *   - toolText(bytes): a saída de uma ferramenta do sistema resumida (o SFC escreve em UTF-16), no máximo 400 letras.
  */
 'use strict';
 
@@ -149,4 +158,52 @@ function labRun(result, origem) {
     restoreFailed: r.restoreFailed === true, goal: text(r.goal, 20), origem: text(origem, 20) || 'pessoa' };
 }
 
-module.exports = { sessionResumo, sessionCard, labDelta, labFold, labHeadline, labRun };
+/* ======================= Saúde ======================= */
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HEALTH_SKILLS = ['otimizar-unidade', 'sfc'];
+// Achados da verificação completa que pedem o SFC antes do mês (os mesmos que o plano liga a "Reparar o Windows").
+const SFC_SIGNALS = { crashes: 'travamentos do sistema', 'disco-ntfs': 'erros no sistema de arquivos', 'disco-erros': 'erros de disco', 'update-falhou': 'atualizações do Windows falhando' };
+const HEALTH_LABEL = { 'otimizar-unidade': 'Otimizar a unidade', sfc: 'Verificar os arquivos do sistema (SFC)' };
+function healthDue({ skill, target = null, now, history = [], windowsLast = {}, deep = null } = {}) {
+  if (!HEALTH_SKILLS.includes(skill) || !finite(now)) return { due: false, at: null, why: '' };
+  const mine = (Array.isArray(history) ? history : []).filter((e) => e && obj(e.data) && e.data.skill === skill && (skill !== 'otimizar-unidade' || e.data.target === target) && !e.data.cortada && finite(e.at));
+  const last = mine.reduce((m, e) => Math.max(m, e.at), -Infinity);
+  if (skill === 'otimizar-unidade') {
+    const win = obj(windowsLast) && finite(windowsLast[target]) ? windowsLast[target] : -Infinity;
+    const at = Math.max(last, win) + 7 * DAY_MS;
+    const why = win > last && win > -Infinity ? 'o Windows otimizou esta unidade há pouco' : '';
+    return { due: at <= now, at: Number.isFinite(at) ? at : now, why: at <= now ? 'faz mais de uma semana que esta unidade não é otimizada' : why };
+  }
+  const monthly = last + 30 * DAY_MS;
+  const d = obj(deep) && finite(deep.at) && deep.at > last ? deep : null;
+  const signals = d ? list(d.data && d.data.findings, 200).filter((f) => obj(f) && SFC_SIGNALS[f.id] && f.severity !== 'ok' && f.severity !== 'info').map((f) => SFC_SIGNALS[f.id]) : [];
+  if (signals.length) {
+    const at = last + 7 * DAY_MS;
+    return { due: at <= now, at: Number.isFinite(at) ? at : now, why: `a verificação completa viu ${[...new Set(signals)].join(' e ')}` };
+  }
+  return { due: monthly <= now, at: Number.isFinite(monthly) ? monthly : now, why: monthly <= now ? (last > -Infinity ? 'faz mais de um mês desde a última verificação' : 'os arquivos do sistema ainda não foram conferidos') : '' };
+}
+function defragLast(events) {
+  const out = {};
+  for (const e of Array.isArray(events) ? events : []) {
+    if (!e || !finite(e.t) || typeof e.m !== 'string') continue;
+    const m = /\(([A-Za-z]):\)/.exec(e.m);
+    if (!m) continue;
+    const letter = m[1].toUpperCase();
+    if (!(letter in out) || e.t > out[letter]) out[letter] = e.t;
+  }
+  return out;
+}
+function toolText(bytes) {
+  const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(String(bytes ?? ''), 'utf8');
+  let zeros = 0;
+  for (let i = 1; i < Math.min(buf.length, 400); i += 2) if (buf[i] === 0) zeros += 1;
+  const raw = zeros > 20 || (buf.length < 40 && zeros > buf.length / 4) ? buf.toString('utf16le') : buf.toString('utf8');
+  const lines = raw.replace(/\r/g, '\n').split('\n').map((l) => l.replace(/[\u0000-\u001f]/g, '').trim()).filter((l) => l && !/^[\s.%\d]+$/.test(l));
+  let out = '';
+  for (let i = lines.length - 1; i >= 0 && out.length < 400; i -= 1) out = lines[i] + (out ? ` ${out}` : '');
+  return out.slice(-400);
+}
+
+module.exports = { sessionResumo, sessionCard, labDelta, labFold, labHeadline, labRun, HEALTH_SKILLS, HEALTH_LABEL, SFC_SIGNALS, healthDue, defragLast, toolText };

@@ -873,7 +873,26 @@ registerIpcHandler('system:task-manager', async () => {
 
 registerIpcHandler('drives:list', listDrives);
 
+/* A pessoa otimiza uma unidade ou roda o SFC (sala Saúde): o Cortex larga o que estiver rodando, e o resultado (com o
+   "recusou o UAC") vai para a memória eterna dele. */
+const healthState = { running: false };
+async function personHealth(skill, target, fn) {
+  healthState.running = true;
+  try {
+    const result = await fn();
+    cortex.observeHealth({ skill, target, ok: result?.ok !== false && !result?.code, code: Number.isFinite(result?.code) ? result.code : 0, resumo: result?.detail || (result?.code ? `concluída com avisos (código ${result.code})` : 'concluída') }, 'pessoa');
+    return result;
+  } catch (error) {
+    const declined = /recusou a permissão/i.test(String(error?.message || ''));
+    cortex.observeHealth({ skill, target, ok: false, declined, resumo: String(error?.message || error).slice(0, 300) }, 'pessoa');
+    throw error;
+  } finally { healthState.running = false; }
+}
 registerIpcHandler('drives:optimize', async (_event, driveLetter) => {
+  await yieldCortex();
+  return personHealth('otimizar-unidade', typeof driveLetter === 'string' ? driveLetter.toUpperCase().slice(0, 120) : null, () => optimizeDriveNow(driveLetter));
+});
+async function optimizeDriveNow(driveLetter) {
   if (IS_LINUX) {
     const drive = (await linux.drives()).find((item) => item.driveLetter === driveLetter);
     if (!drive) throw new Error('Unidade inválida.');
@@ -896,7 +915,7 @@ registerIpcHandler('drives:optimize', async (_event, driveLetter) => {
   if (result.code === 1223) throw new Error('Você recusou a permissão do Windows; nada foi feito.');
   if (result.code !== 0) throw new Error(`O Windows não concluiu a otimização de ${letter}: (código ${result.code}). A unidade pode não aceitar otimização.`);
   return { ok: true, driveLetter: letter };
-});
+}
 
 registerIpcHandler('cleanup:scan', async () => {
   const categories = [];
@@ -966,14 +985,16 @@ registerIpcHandler('cleanup:run', async (_event, ids) => {
 });
 
 registerIpcHandler('system:repair', async () => {
+  await yieldCortex();
   if (process.platform !== 'win32') {
     throw new Error('O SFC é do Windows. No Linux, a verificação do sistema de arquivos é feita pelo próprio sistema na inicialização (fsck).');
   }
-
-  const result = await runPowerShellCode(toolLauncher('sfc'), 60 * 60 * 1000);
-  if (result.code === 1223) throw new Error('Você recusou a permissão do Windows; nada foi feito.');
-  // O SFC devolve código diferente de 0 quando encontra (e às vezes corrige) problemas: não é falha do Nexo.
-  return { ok: true, code: result.code };
+  return personHealth('sfc', null, async () => {
+    const result = await runPowerShellCode(toolLauncher('sfc'), 60 * 60 * 1000);
+    if (result.code === 1223) throw new Error('Você recusou a permissão do Windows; nada foi feito.');
+    // O SFC devolve código diferente de 0 quando encontra (e às vezes corrige) problemas: não é falha do Nexo.
+    return { ok: true, code: result.code };
+  });
 });
 
 const downloadedStatus = () => ({ state: 'downloaded', version: updateAvailableVersion, currentVersion: app.getVersion(), releaseName: updateReleaseInfo?.releaseName, releaseDate: updateReleaseInfo?.releaseDate, releaseNotes: updateReleaseInfo?.releaseNotes });
@@ -2543,7 +2564,56 @@ async function cortexLabRun(options) {
 /** Lab da pessoa, teste de desempenho, análise profunda, teste com reinício, sessão gravando ou FPS medindo: o Cortex não pesa junto. */
 const { createBusy, createGameInForeground } = require('./electron/cortex-host.cjs');
 const cortexBusy = createBusy({ labRunning: () => labState.running, optRunning: () => optState.running, benchActive: () => Boolean(activeBench), benchOwner: () => activeBench?.owner || null, deepRunning: () => deepAnalysis.isRunning(), rebootActive: () => rebootTest.active(),
-  probeRunning: () => probe.isRunning(), fpsRunning: () => fpsRunner.isRunning() });
+  probeRunning: () => probe.isRunning(), fpsRunning: () => fpsRunner.isRunning(), healthRunning: () => healthState.running });
+/*
+ * Saúde como habilidade do Cortex: otimizar unidade e SFC. Só roda sozinho se o app consegue elevar SEM perguntar (já
+ * está como administrador no Windows, ou é root no Linux); nesse caso a ferramenta do sistema roda direto (caminho
+ * completo em System32, argumentos fixos) e pode ser cortada. Sem isso, o Cortex só pede (cartão), e a pessoa roda pelo
+ * botão, com o UAC na frente dela. Nunca abre o UAC com a pessoa longe.
+ */
+const SalasRules = require('./src/cortex/salas.cjs');
+const cortexHealthRun = { child: null, cancelled: false };
+const cortexHealth = {
+  platform: process.platform,
+  drives: async () => {
+    const snap = await getSystemSnapshot().catch(() => null);
+    return (snap?.drives || []).filter((d) => d && d.driveLetter && d.bus !== 'USB').map((d) => ({ letter: String(d.driveLetter), media: d.media || null }));
+  },
+  windowsLast: async () => {
+    if (process.platform !== 'win32') return {};
+    const script = "$e = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Microsoft-Windows-Defrag'; Id=258} -MaxEvents 60 -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ t = [int64]([DateTimeOffset]$_.TimeCreated).ToUnixTimeMilliseconds(); m = [string]$_.Message } }; @($e) | ConvertTo-Json -Compress";
+    const { code, stdout } = await runPowerShellCode(script, 30000);
+    if (code !== 0 || !stdout.trim()) return {};
+    try { const parsed = JSON.parse(stdout); return SalasRules.defragLast(Array.isArray(parsed) ? parsed : [parsed]); } catch { return {}; }
+  },
+  canElevateSilently: async () => {
+    if (IS_LINUX) return typeof process.getuid === 'function' && process.getuid() === 0;
+    if (process.platform !== 'win32') return false;
+    const { code, stdout } = await runPowerShellCode('[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)', 15000);
+    return code === 0 && /true/i.test(stdout);
+  },
+  run: (skill, target) => new Promise((resolve) => {
+    let file; let args;
+    if (skill === 'sfc' && process.platform === 'win32') { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'sfc.exe'); args = ['/scannow']; }
+    else if (skill === 'otimizar-unidade' && process.platform === 'win32' && /^[A-Z]$/i.test(String(target || ''))) { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'defrag.exe'); args = [`${String(target).toUpperCase()}:`, '/O', '/U', '/V']; }
+    else if (skill === 'otimizar-unidade' && IS_LINUX && /^\/[\w\-./ @+]*$/.test(String(target || '')) && !String(target).includes('..')) { file = '/sbin/fstrim'; args = ['-v', String(target)]; }
+    else { resolve({ ok: false, resumo: 'habilidade indisponível neste sistema' }); return; }
+    cortexHealthRun.cancelled = false;
+    const chunks = [];
+    let child;
+    try { child = spawn(file, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (error) { resolve({ ok: false, resumo: String(error?.message || error).slice(0, 300) }); return; }
+    cortexHealthRun.child = child;
+    child.stdout.on('data', (b) => { if (chunks.length < 400) chunks.push(b); });
+    child.stderr.on('data', (b) => { if (chunks.length < 400) chunks.push(b); });
+    child.once('error', (error) => { cortexHealthRun.child = null; resolve({ ok: false, resumo: String(error?.message || error).slice(0, 300) }); });
+    child.once('close', (code) => {
+      cortexHealthRun.child = null;
+      if (cortexHealthRun.cancelled) { resolve({ ok: false, cortada: true }); return; }
+      resolve({ ok: code === 0, code: typeof code === 'number' ? code : null, resumo: SalasRules.toolText(Buffer.concat(chunks)) });
+    });
+  }),
+  cancel: () => { cortexHealthRun.cancelled = true; try { cortexHealthRun.child?.kill(); } catch { /* já saiu */ } }
+};
 /** No Linux o teste do lab só tem single/multi/burst: os outros não são medidos (em vez de medir outro no lugar). */
 const cortexBench = (mode) => (IS_LINUX && !['single', 'multi', 'burst'].includes(mode) ? Promise.reject(new Error(`o teste "${mode}" não existe no Linux`)) : labSystem.bench(mode));
 /** Uma consulta do primeiro plano, com o mesmo detector das sessões; erro lança (o Cortex registra e conta como "não sei"). */
@@ -2574,6 +2644,8 @@ async function startCortex() {
     deepReady: () => Boolean(mainWindow && !mainWindow.isDestroyed()),
     // Calor no meio da verificação: os mesmos sensores que ela lê (Tj máx. quando o sensor diz), sem o sample() a cada 5 s.
     deepHeat: async () => ({ ...require('./src/cortex/skills.cjs').heatOf(await getHardwareSensors()), cpuModel: os.cpus()[0]?.model || null, baseMHz: os.cpus()[0]?.speed || null }),
+    // Saúde: otimizar unidade e SFC como habilidades (sozinho só com elevação silenciosa; senão, um cartão).
+    health: cortexHealth,
     emit: (channel, payload) => sendToWindow(channel, payload), log: (entry) => errorLog.record(entry)
   });
   await cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
@@ -2597,6 +2669,7 @@ registerIpcHandler('cortex:session-get', async (_event, id) => cortex.sessionGet
 registerIpcHandler('cortex:lab-memory', async () => cortex.labMemory());
 registerIpcHandler('cortex:migrate-lab', async (_event, local) => cortex.migrateLab(local && typeof local === 'object' ? local : null));
 registerIpcHandler('cortex:lab-restart', async () => ({ ok: cortex.labRestart() }));
+registerIpcHandler('cortex:health', async () => cortex.healthView());
 registerIpcHandler('cortex:migrate-sessions', async (_event, list) => cortex.migrateSessions(Array.isArray(list) ? list.slice(0, 20) : []));
 registerIpcHandler('cortex:import-legacy', async (_event, data) => cortex.importLegacy(data));
 registerIpcHandler('cortex:list', async (_event, options) => cortex.list({ limit: Number(options?.limit) || 50 }));

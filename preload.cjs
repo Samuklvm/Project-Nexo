@@ -141,6 +141,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   cortexLabMemory: () => call('cortex:lab-memory'),
   cortexMigrateLab: (local) => call('cortex:migrate-lab', local),
   cortexLabRestart: () => call('cortex:lab-restart'),
+  cortexHealth: () => call('cortex:health'),
   cortexImportLegacy: (data) => call('cortex:import-legacy', data),
   cortexList: (options) => call('cortex:list', options),
   cortexGet: (inv) => call('cortex:get', inv),
