@@ -184,6 +184,8 @@ async function cutRun(t) {
   t.env.idle = 0;
   await t.cortex.checkRhythm(); // a pessoa voltou
   await ticking;
+  // A conferência roda em segundo plano (rodada 2, n-2): espera o resultado gravar.
+  assert.ok(await until(() => t.memory.events({ kind: 'manutencao' }).length > 0), 'a conferência gravou o resultado');
 }
 
 test('I-2: corte conferido: o Windows parou mesmo, grava "cortada" e narra que parou', async () => {
@@ -215,7 +217,7 @@ test('I-2: corte sem confirmação: grava "cancelamento-pedido", narra a verdade
   assert.match(thought.data.text, /Pedi para o Windows parar; ele pode levar alguns minutos para encerrar/);
   // Enquanto o trabalho do Windows continua, nada pesado do Cortex começa (nem a verificação completa).
   t.memory.setMeta('cortex.analise.dia', null);
-  t.clock.t += DAY; // dia seguinte: a verificação completa e as referências estariam livres
+  t.clock.t += 10 * MIN; // ainda dentro do teto (rodada 2, N-1: 90 min no SFC); a verificação completa estaria livre
   for (const b of ['single', 'multi', 'burst', 'memory', 'latency', 'timer', 'disk']) t.memory.setMeta(`cortex.ref.${b}`, JSON.stringify({ values: [100, 100, 100, 100, 100], median: 100, at: t.clock.t }));
   dailyDone(t);
   await goDeep(t, 1300);
@@ -223,7 +225,7 @@ test('I-2: corte sem confirmação: grava "cancelamento-pedido", narra a verdade
   assert.equal(t.env.deepRuns, 0, 'o Windows ainda está terminando: o Cortex espera');
   assert.equal(t.env.health.runs.length, 1);
   still = false;
-  t.clock.t += MIN; // passou a espera entre conferências
+  t.clock.t += 6 * MIN; // passou a espera entre conferências (5 min, só no profundo)
   await t.cortex.tick();
   assert.equal(t.env.deepRuns, 1, 'o Windows terminou: o Cortex volta a trabalhar');
 });
@@ -294,7 +296,7 @@ test('I-4: no Linux o ponto de montagem fica como é; o "Fazer agora" gasta a ap
   assert.equal(ask.action.target, 'otimizar-unidade:/home');
   const answer = t.cortex.answerTool(ask.id, true);
   assert.deepEqual(answer.runNow, { skill: 'otimizar-unidade', target: '/home' });
-  assert.ok(Number(t.memory.getMeta('cortex.instrumento.usado')) >= ask.id, 'aprovação gasta no "Fazer agora"');
+  assert.ok(Number(t.memory.getMeta('cortex.instrumento.usado.manutencao:otimizar-unidade:/home')) >= ask.id, 'aprovação gasta no "Fazer agora" (a desta ferramenta, rodada 2 n-1)');
   // A tela fechou antes de rodar: no dia seguinte o cartão volta (nada fica preso em "sim").
   t.clock.t += DAY;
   dailyDone(t);

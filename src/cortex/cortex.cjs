@@ -286,24 +286,7 @@ function createCortex(deps = {}) {
   const rhythm = deps.rhythm || Rhythm.createRhythm();
   // Sem a dependência: o mais conservador (ocupado não, pessoa presente, jogo "não sei", sem lab nem benchmark).
   const rawBusy = typeof deps.busy === 'function' ? deps.busy : () => false;
-  /*
-   * Depois de um corte de manutenção que o Windows não confirmou (I-2), o trabalho dele (TrustedInstaller/defragsvc) pode
-   * continuar: enquanto health.stillRunning disser que sim (conferido no máximo a cada LINGER_CHECK_MS), o Cortex se vê
-   * ocupado e não começa nada pesado.
-   */
-  let linger = null; // { skill, checkedAt }
-  const LINGER_CHECK_MS = 30000;
-  async function lingerBusy() {
-    if (!linger) return false;
-    if (now() - linger.checkedAt >= LINGER_CHECK_MS) {
-      linger.checkedAt = now();
-      const h = deps.health && typeof deps.health.stillRunning === 'function' ? deps.health : null;
-      const still = h ? await Promise.resolve().then(() => h.stillRunning(linger.skill)).catch(() => true) : false;
-      if (!still) linger = null;
-    }
-    return !!linger;
-  }
-  const busy = async (opts) => (await lingerBusy()) || rawBusy(opts);
+  const busy = rawBusy;
   const idleSec = typeof deps.idleSec === 'function' ? deps.idleSec : () => Number.NaN;
   const gameInForeground = typeof deps.gameInForeground === 'function' ? deps.gameInForeground : async () => null;
   const bench = typeof deps.bench === 'function' ? deps.bench : async () => { throw new Error('sem benchmark'); };
@@ -376,6 +359,49 @@ function createCortex(deps = {}) {
 
   let active = null; // { type, interrupted } da ação pesada em andamento
   const deep = () => rhythm.state() === 'profundo';
+
+  /*
+   * Espera "o Windows ainda está terminando" (I-2/N-1): depois de um corte de manutenção que o Windows não confirmou, o
+   * trabalho dele (TrustedInstaller/TiWorker, defragsvc) pode continuar. Enquanto a espera vale, só o trabalho PESADO
+   * do Cortex fica parado (medir, intervir, referências, verificação completa, propostas e manutenção); as
+   * investigações, a fila, as correlações e a cópia de segurança diária seguem. A espera:
+   *  - fica no meta 'cortex.saude.espera' (reabrir o app não a apaga);
+   *  - tem teto: WAIT_CAP_MS depois do corte (90 min no SFC, 30 min na unidade), e ao vencer é narrada uma vez;
+   *  - só confere no ritmo profundo, no máximo a cada WAIT_CHECK_MS (5 min): nada de PowerShell com a pessoa usando o PC;
+   *  - health.stillRunning mede a CPU que o trabalho do Windows usou no intervalo; leitura que falha é "não sei", e
+   *    WAIT_FAILS (3) falhas seguidas soltam a espera.
+   */
+  const WAIT_KEY = 'cortex.saude.espera';
+  const WAIT_CAP_MS = { sfc: 90 * MIN, 'otimizar-unidade': 30 * MIN };
+  const WAIT_CHECK_MS = 5 * MIN;
+  const WAIT_FAILS = 3;
+  const WAIT_WHAT = { sfc: 'conferir os arquivos do sistema', 'otimizar-unidade': 'otimizar a unidade' };
+  function readWait() { try { const w = JSON.parse(memory.getMeta(WAIT_KEY) || 'null'); return w && finite(w.since) && typeof w.skill === 'string' ? w : null; } catch (_) { return null; } }
+  function writeWait(w) { if (!memory.setMeta(WAIT_KEY, w ? JSON.stringify(w) : null)) log('saude', 'a espera da manutenção não gravou'); }
+  function startWait(skill) { writeWait({ skill, since: now(), checkedAt: now(), fails: 0 }); }
+  async function heavyHeld() {
+    const w = readWait();
+    if (!w) return false;
+    const cap = WAIT_CAP_MS[w.skill] || 30 * MIN;
+    if (now() - w.since >= cap) {
+      writeWait(null);
+      const text = `Esperei ${Math.round(cap / MIN)} min o Windows terminar de ${WAIT_WHAT[w.skill] || 'trabalhar'} depois que eu pedi para ele parar. Não sei se ele terminou, mas volto ao meu trabalho.`;
+      if (!(memory.record('pensamento', { data: { step: { type: 'espera-fim', instrumento: 'saude', motivo: 'teto' }, text } }) > 0)) log('saude', 'o fim da espera não gravou');
+      log('saude', text, 'aviso');
+      return false;
+    }
+    if (!deep() || now() - (finite(w.checkedAt) ? w.checkedAt : 0) < WAIT_CHECK_MS) return true;
+    w.checkedAt = now();
+    const h = deps.health && typeof deps.health.stillRunning === 'function' ? deps.health : null;
+    let still = null;
+    if (h) { try { still = await h.stillRunning(w.skill); } catch (_) { still = null; } } else still = false;
+    if (still === false) { writeWait(null); return false; }
+    if (still === true) { w.fails = 0; writeWait(w); return true; }
+    w.fails = (finite(w.fails) ? w.fails : 0) + 1;
+    if (w.fails >= WAIT_FAILS) { writeWait(null); log('saude', `não consegui ler o trabalho do Windows ${WAIT_FAILS} vezes seguidas; paro de esperar`, 'aviso'); return false; }
+    writeWait(w);
+    return true;
+  }
 
   function anomalyOf(inv) {
     const row = memory.list('investigacao', { limit: 1000 }).find((r) => r.id === inv);
@@ -545,7 +571,7 @@ function createCortex(deps = {}) {
    * referência), e esperar por ela prendia a referência para sempre quando a investigação só esperava.
    */
   async function buildReference() {
-    if (active || !deep() || held() || await busy()) return;
+    if (active || !deep() || held() || await heavyHeld() || await busy()) return;
     const day = today();
     const mode = measurable().find((b) => !freshRef(readRef(b), b) && memory.getMeta(`cortex.ref-falhou.${b}`) !== day);
     if (!mode) return;
@@ -658,6 +684,7 @@ function createCortex(deps = {}) {
     if (a.type !== 'medir' && a.type !== 'intervir') throw new Error(`ação desconhecida: ${a.type}`);
     if (a.type === 'intervir' && config().permission === 'observar') throw new Error('só observar: o Cortex não mexe em ajustes');
     if (!deep()) return { observed: 'interrompido' }; // teste pesado só no profundo (Review Focus 4)
+    if (await heavyHeld()) return { observed: 'interrompido', motivo: 'ocupado', reason: 'o Windows ainda está terminando uma manutenção' };
     if (active) throw new Error('já há um teste do Cortex rodando');
     active = { type: a.type, interrupted: false };
     testRan = true;
@@ -686,7 +713,7 @@ function createCortex(deps = {}) {
    * mesmo pedido por 7 dias. Aprovado e já usado: meta 'cortex.instrumento.usado' = o maior id de pedido consumido.
    */
   const TOOL_DENY_MS = 7 * DAY;
-  const TOOL_APPROVED_TTL = 3 * DAY; // aprovação do "Pode fazer" que nenhuma janela parada usou vence (e pode ser pedida de novo)
+  const TOOL_APPROVED_TTL = 3 * DAY; // aprovação de manutenção que nenhuma janela parada usou vence (e pode ser pedida de novo)
   const TOOL_ASK_TTL = 3 * DAY; // pedido sem resposta vence (e pode ser feito de novo)
   const openAsk = (a) => !a.answer && now() - a.at < TOOL_ASK_TTL;
   function toolAsks() {
@@ -695,14 +722,20 @@ function createCortex(deps = {}) {
     return rows.filter((r) => r.ref == null).map((r) => ({ id: r.id, at: r.at, action: r.data.action, answer: answers.get(r.id) || null }));
   }
   const toolKey = (a) => `${a && a.type}:${a && a.target}`;
-  const usedTool = () => Number(memory.getMeta('cortex.instrumento.usado')) || 0;
+  /*
+   * Aprovação gasta por ferramenta (n-1): meta 'cortex.instrumento.usado.<tipo>:<alvo>'. O contador único antigo
+   * ('cortex.instrumento.usado') só vale para quem ainda não tem o próprio.
+   */
+  const usedKey = (action) => `cortex.instrumento.usado.${toolKey(action)}`;
+  const usedTool = (action) => { const own = memory.getMeta(usedKey(action)); return own != null ? Number(own) || 0 : Number(memory.getMeta('cortex.instrumento.usado')) || 0; };
   /** 'sim' (aprovado e ainda não usado) | 'esperando' (pedido aberto) | 'nao' (negado há menos de 7 dias) | null. */
   function toolState(action) {
     const mine = toolAsks().filter((a) => toolKey(a.action) === toolKey(action));
     const last = mine[mine.length - 1];
     if (!last) return null;
     if (!last.answer) return openAsk(last) ? 'esperando' : null;
-    if (last.answer.data.status === 'aprovado') return last.id > usedTool() && now() - last.answer.at < TOOL_APPROVED_TTL ? 'sim' : null;
+    // O prazo de 3 dias só vale para as ferramentas da Saúde (n-3): verificação e propostas aprovadas esperam a janela.
+    if (last.answer.data.status === 'aprovado') return last.id > usedTool(action) && (action.type !== 'manutencao' || now() - last.answer.at < TOOL_APPROVED_TTL) ? 'sim' : null;
     return now() - last.answer.at < TOOL_DENY_MS ? 'nao' : null;
   }
   /** Pede (uma vez por dia por tipo, um aberto por tipo: a verificação não bloqueia as propostas). */
@@ -726,7 +759,7 @@ function createCortex(deps = {}) {
   function consumeTool(action) {
     const mine = toolAsks().filter((a) => toolKey(a.action) === toolKey(action) && a.answer && a.answer.data.status === 'aprovado');
     const last = mine[mine.length - 1];
-    if (last && last.id > usedTool()) memory.setMeta('cortex.instrumento.usado', String(last.id));
+    if (last && last.id > usedTool(action)) memory.setMeta(usedKey(action), String(last.id));
   }
   /** O pedido aberto, para a página ({ id, at, action, text }) ou null. */
   function toolAsk() {
@@ -824,7 +857,7 @@ function createCortex(deps = {}) {
   }
   /** A análise profunda como instrumento: no profundo, no máximo 1 por dia sozinho, com todas as travas (antes e durante). */
   async function deepInstrument() {
-    if (typeof deps.deepRun !== 'function' || active || !deep() || held() || await busy()) return;
+    if (typeof deps.deepRun !== 'function' || active || !deep() || held() || await heavyHeld() || await busy()) return;
     if (typeof deps.deepReady === 'function' && !safe('analise', deps.deepReady, false)) return; // sem a janela, a carga da placa de vídeo não acontece
     const c = config();
     if (c.permission === 'observar' || activeToday() >= MAX_ACTIVE) return;
@@ -986,7 +1019,7 @@ function createCortex(deps = {}) {
   }
   /** Testar um item do plano no lab (profundo, risco baixo, a permissão da pessoa). */
   async function proposalInstrument() {
-    if (active || !deep() || held() || await busy()) return;
+    if (active || !deep() || held() || await heavyHeld() || await busy()) return;
     const c = config();
     if (c.permission === 'observar' || activeToday() >= MAX_ACTIVE) return;
     if (proposalCuts() >= CUTS_PER_DAY) return; // cortado 3 vezes hoje: só amanhã
@@ -1280,7 +1313,7 @@ function createCortex(deps = {}) {
     return () => { stopped = true; if (timer) clearTimeout(timer); };
   }
   async function healthInstrument() {
-    if (!health || typeof health.run !== 'function' || active || !deep() || held() || await busy()) return;
+    if (!health || typeof health.run !== 'function' || active || !deep() || held() || await heavyHeld() || await busy()) return;
     const c = config();
     if (c.permission === 'observar' || activeToday() >= MAX_ACTIVE) return;
     // O corte do SFC e da otimização não é garantido (o trabalho é de um serviço do Windows): só com uma janela parada
@@ -1316,14 +1349,19 @@ function createCortex(deps = {}) {
         const motivo = (run.cut && run.cut.motivo) || 'voltou';
         const why = HEALTH_PAUSE[motivo] || HEALTH_PAUSE.voltou;
         const what = job.skill === 'sfc' ? 'conferir os arquivos do sistema' : `otimizar a unidade ${job.target}`;
-        // Matar o cliente não garante que o serviço do Windows parou: confere antes de dizer que parou.
-        const stopped = typeof health.verifyStopped === 'function' ? await Promise.resolve().then(() => health.verifyStopped(job.skill)).catch(() => false) === true : false;
-        if (!stopped) linger = { skill: job.skill, checkedAt: now() };
-        recordHealth(stopped ? { skill: job.skill, target: job.target, ok: false, cortada: true, resumo: `Cortada: ${why}.` }
-          : { skill: job.skill, target: job.target, ok: false, status: 'cancelamento-pedido', resumo: `Cancelamento pedido (${why}); o Windows pode levar alguns minutos para encerrar.` }, 'cortex');
-        const text = stopped ? `Parei de ${what}: ${why}. Tento de novo outro dia.`
-          : `Ao ${what}, ${why}. Pedi para o Windows parar; ele pode levar alguns minutos para encerrar, e eu não começo nada pesado até ele terminar.`;
-        if (!(memory.record('pensamento', { data: { step: { type: 'pausa', instrumento: 'saude', motivo, parou: stopped }, text } }) > 0)) log('saude', 'a pausa da manutenção não gravou');
+        // Matar o cliente não garante que o serviço do Windows parou. A conferência roda em segundo plano (n-2): o Cortex
+        // solta a vez na hora (a pessoa não espera), e a espera do N-1 segura o pesado enquanto ela não termina.
+        startWait(job.skill);
+        const verifying = typeof health.verifyStopped === 'function' ? Promise.resolve().then(() => health.verifyStopped(job.skill)).catch(() => false) : Promise.resolve(false);
+        verifying.then((answer) => safe('saude', () => {
+          const stopped = answer === true;
+          if (stopped) writeWait(null);
+          recordHealth(stopped ? { skill: job.skill, target: job.target, ok: false, cortada: true, resumo: `Cortada: ${why}.` }
+            : { skill: job.skill, target: job.target, ok: false, status: 'cancelamento-pedido', resumo: `Cancelamento pedido (${why}); o Windows pode levar alguns minutos para encerrar.` }, 'cortex');
+          const text = stopped ? `Parei de ${what}: ${why}. Tento de novo outro dia.`
+            : `Ao ${what}, ${why}. Pedi para o Windows parar; ele pode levar alguns minutos para encerrar, e eu não começo nada pesado até ele terminar.`;
+          if (!(memory.record('pensamento', { data: { step: { type: 'pausa', instrumento: 'saude', motivo, parou: stopped }, text } }) > 0)) log('saude', 'a pausa da manutenção não gravou');
+        }, null));
         if (run.cut) holdFor(run.cut.motivo);
         return;
       }

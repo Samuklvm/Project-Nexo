@@ -551,6 +551,7 @@ test('Saúde: a pessoa voltando (ou a bateria) corta na hora; o corte não gasta
   await t.cortex.checkRhythm();
   await ticking;
   assert.equal(t.env.health.cancels, 1);
+  assert.ok(await until(() => t.memory.events({ kind: 'manutencao' }).length > 0), 'a conferência (em segundo plano) gravou');
   const ev = t.memory.events({ kind: 'manutencao' })[0];
   assert.equal(ev.data.cortada, true);
   assert.equal(t.cortex.stats().ativosHoje, 0);

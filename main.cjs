@@ -2578,15 +2578,27 @@ const SalasRules = require('./src/cortex/salas.cjs');
 const cortexHealthRun = { child: null, cancelled: false };
 /** O fstrim do sistema (o caminho muda entre distribuições: /usr/sbin, ou /sbin sem o /usr mesclado). */
 const fstrimPath = () => ['/usr/sbin/fstrim', '/sbin/fstrim'].find((file) => { try { return require('fs').existsSync(file); } catch { return false; } }) || null;
-/** O trabalho do Windows (ou do fstrim) ainda roda? SFC: o sfc.exe ou o TiWorker (TrustedInstaller); unidade: o defrag.exe ou o defragsvc. */
+/*
+ * O trabalho do Windows (ou do fstrim) ainda está acontecendo? Mede a CPU que ele usou em 5 s, não só se o processo
+ * existe (o TiWorker também é do Windows Update e o defragsvc pode ficar ligado parado). SFC: sfc, TiWorker e
+ * TrustedInstaller; unidade: defrag e o processo do serviço defragsvc. Leitura que falha lança ("não sei"): quem chama
+ * decide (a espera do Cortex solta depois de 3 falhas seguidas).
+ */
 async function healthWorkRunning(skill) {
-  if (IS_LINUX) return (await runCode('pgrep', ['-x', 'fstrim'], 5000)).code === 0;
+  if (IS_LINUX) {
+    const { code } = await runCode('pgrep', ['-x', 'fstrim'], 5000);
+    if (code === 0) return true;
+    if (code === 1) return false;
+    throw new Error('não consegui ler o trabalho do Windows');
+  }
   if (process.platform !== 'win32') return false;
-  const script = skill === 'sfc'
-    ? "[bool](@(Get-Process -Name sfc,TiWorker -ErrorAction SilentlyContinue).Count)"
-    : "[bool](@(Get-Process -Name defrag -ErrorAction SilentlyContinue).Count -or ((Get-Service defragsvc -ErrorAction SilentlyContinue).Status -eq 'Running'))";
-  const { code, stdout } = await runPowerShellCode(script, 15000);
-  return code !== 0 || /true/i.test(stdout); // leitura que falha conta como "ainda rodando": melhor esperar
+  const names = skill === 'sfc' ? "'sfc','TiWorker','TrustedInstaller'" : "'defrag'";
+  const service = skill === 'sfc' ? '' : "$id = (Get-CimInstance Win32_Service -Filter \"Name='defragsvc'\" -ErrorAction SilentlyContinue).ProcessId; if ($id) { $p = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($p) { $t += [double]$p.CPU } };";
+  const script = `function NexoCpu { $t = 0.0; foreach ($p in @(Get-Process -Name ${names} -ErrorAction SilentlyContinue)) { $t += [double]$p.CPU }; ${service} $t }; $a = NexoCpu; Start-Sleep -Seconds 5; $b = NexoCpu; [math]::Round($b - $a, 2)`;
+  const { code, stdout } = await runPowerShellCode(script, 30000);
+  const used = Number(String(stdout).trim().split(/\r?\n/).pop().replace(',', '.'));
+  if (code !== 0 || !Number.isFinite(used)) throw new Error('não consegui ler o trabalho do Windows');
+  return used > 0.5; // mais de meio segundo de CPU em 5 s: ainda trabalhando
 }
 const cortexHealth = {
   platform: process.platform,
@@ -2634,16 +2646,18 @@ const cortexHealth = {
   }),
   // Matar o cliente não cancela o serviço: no defrag, pede ao defragsvc para parar (o Nexo está elevado neste caminho);
   // no SFC, nunca mata o TrustedInstaller no meio de um reparo.
-  cancel: (skill) => {
+  // O "parar" só mira o que o próprio Cortex começou (n-2): sem um processo dele, ou com a pessoa rodando pela sala, nada.
+  cancel: async (skill) => {
+    const started = cortexHealthRun.child;
     cortexHealthRun.cancelled = true;
-    try { cortexHealthRun.child?.kill(); } catch { /* já saiu */ }
-    if (skill !== 'sfc' && process.platform === 'win32') runCode('sc.exe', ['stop', 'defragsvc'], 15000).catch(() => {});
+    try { started?.kill(); } catch { /* já saiu */ }
+    if (skill !== 'sfc' && process.platform === 'win32' && started && !healthState.running) await runCode('sc.exe', ['stop', 'defragsvc'], 15000).catch(() => {});
   },
   // Depois do corte: o trabalho parou mesmo? Olha por até ~10 s (a cada 2 s).
   verifyStopped: async (skill) => {
-    for (let i = 0; i < 5; i += 1) {
-      if (!(await healthWorkRunning(skill))) return true;
-      await new Promise((resolve) => { setTimeout(resolve, 2000); });
+    for (let i = 0; i < 3; i += 1) {
+      const running = await healthWorkRunning(skill).catch(() => true); // não sei: não diz que parou
+      if (!running) return true;
     }
     return false;
   },
