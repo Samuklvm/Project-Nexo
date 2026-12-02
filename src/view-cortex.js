@@ -263,8 +263,8 @@
   /* ---------- Permissão ---------- */
   const PACTS = [
     { id: 'observar', icon: 'i-eye', title: 'Só observar', text: 'Olha, lembra e investiga, e não muda nada no PC; com o PC parado e sem jogo, faz medições curtas para comparar (no máximo 3 testes por dia, além de medições de referência ocasionais).' },
-    { id: 'pedir', icon: 'i-shield', title: 'Pedir antes de testar', text: 'Quando um teste puder provar a causa, antes da verificação completa ou de testar um item do seu plano, o Cortex pede aqui e espera a sua resposta.' },
-    { id: 'sozinho', icon: 'i-flask', title: 'Testar sozinho com o PC parado', text: 'Só ajustes de risco baixo, só com o PC parado e sem jogo, sempre de volta ao original, no máximo 3 testes por dia (a verificação completa conta como um, no máximo 1 por dia), além de medições de referência ocasionais.' }
+    { id: 'pedir', icon: 'i-shield', title: 'Pedir antes de testar', text: 'Quando um teste puder provar a causa, antes da verificação completa, de testar um item do seu plano ou de uma manutenção (otimizar unidade, conferir os arquivos do sistema), o Cortex pede aqui e espera a sua resposta.' },
+    { id: 'sozinho', icon: 'i-flask', title: 'Testar sozinho com o PC parado', text: 'Só ajustes de risco baixo, só com o PC parado e sem jogo, sempre de volta ao original, no máximo 3 testes por dia (a verificação completa e cada manutenção contam como um), além de medições de referência ocasionais. O que pede permissão de administrador ele só pede, nunca com você longe.' }
   ];
   const RISK_LABEL = { baixo: 'Só baixo', moderado: 'Até moderado', alto: 'Até alto' };
   function renderPacts() {

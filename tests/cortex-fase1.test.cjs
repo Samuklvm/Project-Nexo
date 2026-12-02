@@ -583,3 +583,13 @@ test('a sala Saúde e o processo principal: a pessoa corta o Cortex, o resultado
   assert.match(read('index.html'), /id="cx-health"/);
   assert.match(read('src/cortex/cortex.cjs'), /kind: 'manutencao'/);
 });
+
+test('privacidade (PT e EN): o que a memória passa a guardar das sessões, do laboratório e da saúde, e o que o Cortex roda sozinho em cada modo', () => {
+  const pt = read('PRIVACIDADE.md');
+  const en = read('PRIVACY.md');
+  for (const re of [/\*\*Sessões:\*\* o resumo de cada sessão gravada/, /câmera/, /\*\*Laboratório:\*\* a evidência de cada ajuste/, /Recomeçar do zero/, /\*\*Saúde:\*\* cada otimização de unidade e cada verificação dos arquivos do sistema/,
+    /Não roda nem pede manutenção/, /cada manutenção \(otimizar unidade, SFC\) esperam o seu OK/, /nunca abre a janela de permissão do Windows \(UAC\) com você longe/, /cópias locais das sessões/]) assert.match(pt, re);
+  for (const re of [/\*\*Sessions:\*\* the summary of each recorded session/, /camera/, /\*\*Lab:\*\* the evidence of each tested setting/, /Start over/, /\*\*Health:\*\* each drive optimization and each system file check/,
+    /neither runs nor asks for maintenance/, /each maintenance task \(drive optimization, SFC\) wait for your OK/, /never opens the Windows permission prompt \(UAC\) while you are away/, /local copies of the sessions/]) assert.match(en, re);
+  assert.match(read('src/view-settings.js'), /cópias locais das sessões de observação e do laboratório/);
+});
