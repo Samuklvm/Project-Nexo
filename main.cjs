@@ -890,7 +890,9 @@ async function personHealth(skill, target, fn) {
 }
 registerIpcHandler('drives:optimize', async (_event, driveLetter) => {
   await yieldCortex();
-  return personHealth('otimizar-unidade', typeof driveLetter === 'string' ? driveLetter.toUpperCase().slice(0, 120) : null, () => optimizeDriveNow(driveLetter));
+  // Só a letra do Windows vira maiúscula; o ponto de montagem do Linux fica exatamente como é (I-4).
+  const target = typeof driveLetter === 'string' ? (/^[A-Z]$/i.test(driveLetter) ? driveLetter.toUpperCase() : driveLetter).slice(0, 120) : null;
+  return personHealth('otimizar-unidade', target, () => optimizeDriveNow(driveLetter));
 });
 async function optimizeDriveNow(driveLetter) {
   if (IS_LINUX) {
@@ -2574,10 +2576,30 @@ const cortexBusy = createBusy({ labRunning: () => labState.running, optRunning: 
  */
 const SalasRules = require('./src/cortex/salas.cjs');
 const cortexHealthRun = { child: null, cancelled: false };
+/** O fstrim do sistema (o caminho muda entre distribuições: /usr/sbin, ou /sbin sem o /usr mesclado). */
+const fstrimPath = () => ['/usr/sbin/fstrim', '/sbin/fstrim'].find((file) => { try { return require('fs').existsSync(file); } catch { return false; } }) || null;
+/** O trabalho do Windows (ou do fstrim) ainda roda? SFC: o sfc.exe ou o TiWorker (TrustedInstaller); unidade: o defrag.exe ou o defragsvc. */
+async function healthWorkRunning(skill) {
+  if (IS_LINUX) return (await runCode('pgrep', ['-x', 'fstrim'], 5000)).code === 0;
+  if (process.platform !== 'win32') return false;
+  const script = skill === 'sfc'
+    ? "[bool](@(Get-Process -Name sfc,TiWorker -ErrorAction SilentlyContinue).Count)"
+    : "[bool](@(Get-Process -Name defrag -ErrorAction SilentlyContinue).Count -or ((Get-Service defragsvc -ErrorAction SilentlyContinue).Status -eq 'Running'))";
+  const { code, stdout } = await runPowerShellCode(script, 15000);
+  return code !== 0 || /true/i.test(stdout); // leitura que falha conta como "ainda rodando": melhor esperar
+}
 const cortexHealth = {
   platform: process.platform,
-  drives: async () => (await getCachedDrives().catch(() => [])).filter((d) => d && d.driveLetter && d.bus !== 'USB').map((d) => ({ letter: String(d.driveLetter), media: d.media || null })),
+  // HD fica de fora no Linux (o fstrim só serve para SSD); USB nunca.
+  drives: async () => (await getCachedDrives().catch(() => [])).filter((d) => d && d.driveLetter && d.bus !== 'USB' && !(IS_LINUX && d.media === 'HDD')).map((d) => ({ letter: String(d.driveLetter), media: d.media || null })),
   windowsLast: async () => {
+    if (IS_LINUX) { // o fstrim.timer do sistema conta como a otimização feita (todas as montagens)
+      const enabled = (await runCode('systemctl', ['is-enabled', 'fstrim.timer'], 5000)).code === 0;
+      if (!enabled) return {};
+      const at = SalasRules.systemdLast((await runCode('systemctl', ['show', 'fstrim.timer', '-p', 'LastTriggerUSec', '--value'], 5000)).stdout.trim());
+      if (!at) return {};
+      return Object.fromEntries((await getCachedDrives().catch(() => [])).filter((d) => d && d.driveLetter).map((d) => [String(d.driveLetter), at]));
+    }
     if (process.platform !== 'win32') return {};
     const script = "$e = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Microsoft-Windows-Defrag'; Id=258} -MaxEvents 60 -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ t = [int64]([DateTimeOffset]$_.TimeCreated).ToUnixTimeMilliseconds(); m = [string]$_.Message } }; @($e) | ConvertTo-Json -Compress";
     const { code, stdout } = await runPowerShellCode(script, 30000);
@@ -2594,7 +2616,7 @@ const cortexHealth = {
     let file; let args;
     if (skill === 'sfc' && process.platform === 'win32') { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'sfc.exe'); args = ['/scannow']; }
     else if (skill === 'otimizar-unidade' && process.platform === 'win32' && /^[A-Z]$/i.test(String(target || ''))) { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'defrag.exe'); args = [`${String(target).toUpperCase()}:`, '/O', '/U', '/V']; }
-    else if (skill === 'otimizar-unidade' && IS_LINUX && /^\/[\w\-./ @+]*$/.test(String(target || '')) && !String(target).includes('..')) { file = '/sbin/fstrim'; args = ['-v', String(target)]; }
+    else if (skill === 'otimizar-unidade' && IS_LINUX && fstrimPath() && /^\/[\w\-./ @+]*$/.test(String(target || '')) && !String(target).includes('..')) { file = fstrimPath(); args = ['-v', String(target)]; }
     else { resolve({ ok: false, resumo: 'habilidade indisponível neste sistema' }); return; }
     cortexHealthRun.cancelled = false;
     const chunks = [];
@@ -2610,7 +2632,22 @@ const cortexHealth = {
       resolve({ ok: code === 0, code: typeof code === 'number' ? code : null, resumo: SalasRules.toolText(Buffer.concat(chunks)) });
     });
   }),
-  cancel: () => { cortexHealthRun.cancelled = true; try { cortexHealthRun.child?.kill(); } catch { /* já saiu */ } }
+  // Matar o cliente não cancela o serviço: no defrag, pede ao defragsvc para parar (o Nexo está elevado neste caminho);
+  // no SFC, nunca mata o TrustedInstaller no meio de um reparo.
+  cancel: (skill) => {
+    cortexHealthRun.cancelled = true;
+    try { cortexHealthRun.child?.kill(); } catch { /* já saiu */ }
+    if (skill !== 'sfc' && process.platform === 'win32') runCode('sc.exe', ['stop', 'defragsvc'], 15000).catch(() => {});
+  },
+  // Depois do corte: o trabalho parou mesmo? Olha por até ~10 s (a cada 2 s).
+  verifyStopped: async (skill) => {
+    for (let i = 0; i < 5; i += 1) {
+      if (!(await healthWorkRunning(skill))) return true;
+      await new Promise((resolve) => { setTimeout(resolve, 2000); });
+    }
+    return false;
+  },
+  stillRunning: async (skill) => healthWorkRunning(skill)
 };
 /** No Linux o teste do lab só tem single/multi/burst: os outros não são medidos (em vez de medir outro no lugar). */
 const cortexBench = (mode) => (IS_LINUX && !['single', 'multi', 'burst'].includes(mode) ? Promise.reject(new Error(`o teste "${mode}" não existe no Linux`)) : labSystem.bench(mode));

@@ -22,7 +22,9 @@
  *   - healthDue({ skill, target, now, history, windowsLast, deep }): a habilidade está na hora? Otimizar unidade: no
  *     máximo 1x por semana por unidade e só se o Windows não otimizou nos últimos 7 dias. SFC: no máximo 1x por mês;
  *     com sinal (a verificação completa mais recente, depois do último SFC, viu travamentos ou erros de disco/sistema),
- *     no máximo 1x por semana. Recusar o UAC ou o cartão conta como tentativa (espera uma semana); corte não conta.
+ *     no máximo 1x por semana. Recusar o UAC conta como tentativa: espera 7 dias na unidade e 30 dias no SFC (a
+ *     cadência de cada uma); o "Agora não" do cartão segura o pedido por 7 dias. Corte (ou cancelamento pedido) não conta
+ *     como feita, mas espera 3 dias.
  *   - defragLast(eventos): a última otimização que o Windows fez em cada unidade (eventos 258 do Defrag; o texto muda com
  *     o idioma, mas a letra vem sempre como "(C:)").
  *   - toolText(bytes): a saída de uma ferramenta do sistema resumida (o SFC escreve em UTF-16), no máximo 400 letras.
@@ -115,6 +117,33 @@ function sessionCard(event, extra = null) {
   };
 }
 
+/*
+ * A sessão foi de jogo? A mesma detecção do Cortex (isGame = createIsGame: biblioteca pelo nome do executável,
+ * classifyForeground e os nomes que a sonda já aprendeu em 'cortex.jogos-vistos'), mais: o relatório nomeou o jogo,
+ * a sessão automática do observador de jogos (gameId), programa em tela cheia ou janela sem borda que não é player nem
+ * ferramenta conhecida, e primeiro plano nulo (regra global: nulo = jogo), inclusive sem amostra nenhuma de primeiro
+ * plano (sonda desligada). `focus` = { probes, nulo, telaCheia: [{ name, n }] }, contado pela sala na gravação.
+ */
+let SessionRules = null;
+function sessionIsGame(record, isGame = () => false) {
+  const r = obj(record) || {};
+  const rep = obj(r.report) || {};
+  if (obj(rep.game) && rep.game.name) return true;
+  if (typeof r.gameId === 'string' && r.gameId) return true;
+  const fg = list(rep.foreground, 20).filter((x) => obj(x) && typeof x.name === 'string');
+  const total = fg.reduce((s, x) => s + (finite(x.seconds) ? x.seconds : 0), 0);
+  const safeIsGame = (name) => { try { return Boolean(isGame(name)); } catch { return false; } };
+  if (fg.some((x) => x.isGame === true || ((finite(x.seconds) ? x.seconds : 0) >= 0.2 * total && safeIsGame(x.name)))) return true;
+  const focus = obj(r.focus);
+  if (focus && finite(focus.probes) && focus.probes > 0) {
+    if (finite(focus.nulo) && focus.nulo >= 0.5 * focus.probes) return true;
+    if (!SessionRules) SessionRules = require('../session.js');
+    if (list(focus.telaCheia, 20).some((x) => obj(x) && typeof x.name === 'string' && finite(x.n) && x.n >= 0.3 * focus.probes && SessionRules.classifyForeground({ name: x.name, path: null, fullscreen: true }).isGame)) return true;
+    return false;
+  }
+  return fg.length === 0; // sem nenhuma amostra de primeiro plano: conta como jogo (nulo = jogo)
+}
+
 /* ======================= Laboratório ======================= */
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -164,14 +193,20 @@ function labRun(result, origem) {
 /* ======================= Saúde ======================= */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const CUT_WAIT_MS = 3 * DAY_MS;
 const HEALTH_SKILLS = ['otimizar-unidade', 'sfc'];
 // Achados da verificação completa que pedem o SFC antes do mês (os mesmos que o plano liga a "Reparar o Windows").
 const SFC_SIGNALS = { crashes: 'travamentos do sistema', 'disco-ntfs': 'erros no sistema de arquivos', 'disco-erros': 'erros de disco', 'update-falhou': 'atualizações do Windows falhando' };
 const HEALTH_LABEL = { 'otimizar-unidade': 'Otimizar a unidade', sfc: 'Verificar os arquivos do sistema (SFC)' };
 function healthDue({ skill, target = null, now, history = [], windowsLast = {}, deep = null } = {}) {
   if (!HEALTH_SKILLS.includes(skill) || !finite(now)) return { due: false, at: null, why: '' };
-  const mine = (Array.isArray(history) ? history : []).filter((e) => e && obj(e.data) && e.data.skill === skill && (skill !== 'otimizar-unidade' || e.data.target === target) && !e.data.cortada && finite(e.at));
+  const all = (Array.isArray(history) ? history : []).filter((e) => e && obj(e.data) && e.data.skill === skill && (skill !== 'otimizar-unidade' || e.data.target === target) && finite(e.at));
+  const isCut = (e) => e.data.cortada === true || e.data.status === 'cortada' || e.data.status === 'cancelamento-pedido';
+  const mine = all.filter((e) => !isCut(e));
   const last = mine.reduce((m, e) => Math.max(m, e.at), -Infinity);
+  // Cortada (ou cancelamento pedido): não conta como feita, mas espera CUT_WAIT antes de tentar de novo (m-5).
+  const lastCut = all.filter(isCut).reduce((m, e) => Math.max(m, e.at), -Infinity);
+  if (lastCut > -Infinity && lastCut + CUT_WAIT_MS > now && lastCut >= last) return { due: false, at: lastCut + CUT_WAIT_MS, why: 'foi cortada há pouco; espero uns dias antes de tentar de novo' };
   if (skill === 'otimizar-unidade') {
     const win = obj(windowsLast) && finite(windowsLast[target]) ? windowsLast[target] : -Infinity;
     const at = Math.max(last, win) + 7 * DAY_MS;
@@ -209,4 +244,13 @@ function toolText(bytes) {
   return out.slice(-400);
 }
 
-module.exports = { sessionResumo, sessionCard, labDelta, labFold, labHeadline, labRun, HEALTH_SKILLS, HEALTH_LABEL, SFC_SIGNALS, healthDue, defragLast, toolText };
+/** Data do systemd ("Tue 2026-12-01 00:12:03 -03") em ms, ou null ("n/a", vazio). */
+function systemdLast(textValue) {
+  const m = /(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})(?: ([+-]\d{2})(\d{2})?)?/.exec(String(textValue || ''));
+  if (!m) return null;
+  const tz = m[3] ? `${m[3]}:${m[4] || '00'}` : '';
+  const t = new Date(`${m[1]}T${m[2]}${tz}`).getTime();
+  return Number.isFinite(t) ? t : null;
+}
+
+module.exports = { systemdLast, sessionIsGame, sessionResumo, sessionCard, labDelta, labFold, labHeadline, labRun, HEALTH_SKILLS, HEALTH_LABEL, SFC_SIGNALS, healthDue, defragLast, toolText };

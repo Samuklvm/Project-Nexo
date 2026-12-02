@@ -58,7 +58,7 @@ function setup({ clock = { t: T0 }, permission = 'sozinho', isGame, extra = {} }
   return { cortex, memory: result.memory, clock, env };
 }
 async function goDeep(t) {
-  t.env.idle = 700; t.env.game = false;
+  t.env.idle = 1300; t.env.game = false; // 20 min parado: a manutenção sozinha só começa assim (correção I-2)
   await t.cortex.checkRhythm(); await t.cortex.checkRhythm();
   assert.equal(t.cortex.rhythm().state, 'profundo');
 }
@@ -417,7 +417,7 @@ test('cadência da saúde: otimizar unidade no máximo 1x por semana e só se o 
   assert.equal(due({ skill: 'otimizar-unidade', target: 'D', history: [H('otimizar-unidade', 'C', T0 - 3 * DAY)] }).due, true, 'por unidade');
   assert.equal(due({ skill: 'otimizar-unidade', target: 'C', history: [H('otimizar-unidade', 'C', T0 - 8 * DAY)], windowsLast: { C: T0 - 9 * DAY } }).due, true);
   assert.equal(due({ skill: 'otimizar-unidade', target: 'C', history: [H('otimizar-unidade', 'C', T0 - 2 * DAY, { ok: false, declined: true })] }).due, false, 'recusou: espera uma semana');
-  assert.equal(due({ skill: 'otimizar-unidade', target: 'C', history: [H('otimizar-unidade', 'C', T0 - 2 * DAY, { ok: false, cortada: true })] }).due, true, 'cortada não conta como feita');
+  assert.equal(due({ skill: 'otimizar-unidade', target: 'C', history: [H('otimizar-unidade', 'C', T0 - 4 * DAY, { ok: false, cortada: true })] }).due, true, 'cortada não conta como feita (depois da espera de 3 dias)');
   assert.equal(due({ skill: 'sfc' }).due, true);
   assert.equal(due({ skill: 'sfc', history: [H('sfc', null, T0 - 10 * DAY)] }).due, false);
   assert.equal(due({ skill: 'sfc', history: [H('sfc', null, T0 - 31 * DAY)] }).due, true);
@@ -447,7 +447,8 @@ function healthEnv(env, { silent = true, drives = [{ letter: 'C', media: 'SSD' }
         if (env.health.hold) await env.health.hold;
         return env.health.result;
       },
-      cancel: () => { env.health.cancels += 1; if (env.health.release) env.health.release(); }
+      cancel: () => { env.health.cancels += 1; if (env.health.release) env.health.release(); },
+      verifyStopped: async () => true // o Windows parou mesmo (o caso contrário está no teste da correção I-2)
     },
     watchMs: 5
   };

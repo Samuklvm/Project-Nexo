@@ -253,6 +253,20 @@
     Nexo.emit('session-state');
   }
 
+  /**
+   * O foco da sessão para a regra do jogo do Cortex: quantas leituras da sonda, quantas sem primeiro plano (nulo = jogo)
+   * e quais programas ficaram em tela cheia ou janela sem borda (só nome e contagem).
+   */
+  function focusOf(probes) {
+    const full = new Map();
+    let nulo = 0;
+    for (const probe of probes) {
+      if (!probe.fg) { nulo += 1; continue; }
+      if (probe.fg.fullscreen === true && probe.fg.name) full.set(probe.fg.name, (full.get(probe.fg.name) || 0) + 1);
+    }
+    return { probes: probes.length, nulo, telaCheia: [...full].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, n]) => ({ name: String(name).slice(0, 80), n })) };
+  }
+
   /** Para a gravação, analisa e guarda o relatório da sessão. */
   async function stop() {
     if (!rec) return;
@@ -274,7 +288,7 @@
       overhead, hasGpuSensor: finished.samples.some((sample) => Number.isFinite(sample.gpu)), forcedGame: finished.forcedGame, refreshHz: Nexo.refreshHz?.() ?? null });
     const label = finished.name || (report.game ? `${report.game.name}` : `Sessão de ${when(finished.startedAt)}`);
     const probeGame = (() => { const counts = new Map(); for (const probe of finished.probes) if (probe.fg?.gameId) { counts.set(probe.fg.gameId, (counts.get(probe.fg.gameId) || 0) + 1); } return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || null; })();
-    const record = { id: finished.id, name: label, startedAt: finished.startedAt, endedAt, profile: finished.profile, report, auto: finished.auto, gameId: finished.gameId || probeGame,
+    const record = { id: finished.id, name: label, startedAt: finished.startedAt, endedAt, profile: finished.profile, report, auto: finished.auto, gameId: finished.gameId || probeGame, focus: focusOf(finished.probes),
       // Linha do tempo com no máximo ~600 pontos (sessão longa fica com pontos de 10 s, 20 s…), para caber no orçamento.
       timeline: NexoSession.compactTimeline(finished.samples, finished.startedAt, Math.max(5, Math.ceil((endedAt - finished.startedAt) / 1000 / 600))), fpsSeries: fpsResult?.series?.slice(0, 2000) || null };
     // Cortex: a sessão entra inteira na memória (o resumo eterno, a linha do tempo e as amostras para a câmera).
