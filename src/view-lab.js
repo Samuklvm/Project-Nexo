@@ -1,4 +1,4 @@
-/* Otimização extrema (beta): o laboratório autônomo. Sessões de risco são marcadas em todo o app enquanto rodam. */
+/* Laboratório (sala do Cortex, a antiga Otimização extrema, beta). Sessões de risco são marcadas em todo o app enquanto rodam. */
 (function () {
   const bridge = desktopBridge;
   const KEY = 'nexo-lab-v1';
@@ -372,8 +372,8 @@
     Nexo.emit('journal');
     showToast('O Nexo encontrou um teste interrompido e voltou ao seu plano original.');
   });
-  Nexo.on('view', (view) => { if (view === 'lab') { refreshStatus(); renderHistory(); } });
-  Nexo.commands.push({ label: 'Abrir a Otimização extrema (beta)', hint: 'Laboratório', run: () => Nexo.go('lab') });
+  Nexo.on('sala', (part) => { if (part === 'laboratorio') { refreshStatus(); renderHistory(); } });
+  Nexo.commands.push({ label: 'Abrir o Laboratório (Otimização extrema, beta)', hint: 'Cortex', run: () => Nexo.go('lab') });
   renderKnobs();
   renderHistory();
   updateForm();

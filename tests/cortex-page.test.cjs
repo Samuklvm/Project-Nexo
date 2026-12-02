@@ -99,7 +99,7 @@ test('costura da tela: botão, página com a parte de análise, estilo e scripts
   assert.match(html, /<button class="rail-item[^"]*" type="button" data-view="cortex">/);
   assert.match(html, /<section class="view[^"]*" data-view-panel="cortex">/);
   // A Análise e otimização mora dentro do Cortex (o antigo cartão "Abrir o Cortex" da Análise saiu junto com a página).
-  const cortex = html.slice(html.indexOf('data-view-panel="cortex"'), html.indexOf('data-view-panel="sessions"'));
+  const cortex = html.slice(html.indexOf('data-view-panel="cortex"'), html.indexOf('data-view-panel="library"'));
   assert.match(cortex, /id="cx-analise"/);
   assert.doesNotMatch(html, /id="cortex-teaser"/);
   assert.match(html, /<link rel="stylesheet" href="cortex\.css" \/>/);

@@ -6,9 +6,9 @@
  *  - diário de investigações por estado, com a página aberta (pergunta, hipóteses com fio de confiança, testes, provas
  *    com o trecho guardado e a linha do tempo dos pensamentos; "Pode testar" / "Agora não" quando aguarda você);
  *  - diário de causas (criaturas: sombra enquanto é suspeita, cor quando um teste prova) e instrumentos que faltaram;
- *  - duas partes em abas logo abaixo do topo: Investigações (o que está acima) e Análise e otimização (a antiga página
- *    da Análise, com os mesmos ids e handlers de view-analysis/view-deep/view-optimizer; Nexo.go('analysis') abre o
- *    Cortex já nessa parte, pelo Nexo.showCortexPart);
+ *  - salas em abas logo abaixo do topo: Investigações (o que está acima), Análise e otimização, Sessões, Laboratório e
+ *    Saúde (as antigas páginas, com os mesmos ids e handlers dos módulos delas; Nexo.go('<página antiga>') abre o
+ *    Cortex já na sala, pelo Nexo.showCortexPart). A sala aberta é anunciada pelo evento 'sala' e Nexo.inSala(id);
  *  - o ponto na barra quando o Cortex espera você e a janela da primeira escolha (uma vez por abertura, até a pessoa escolher).
  * Tudo o que vem da memória passa por escapeHtml. As regras puras ficam em src/cortex/page.js.
  * Arte opcional em assets/arte/cortex/ (manifest.json): cada arquivo é conferido antes; sem ele, tudo é desenhado.
@@ -496,34 +496,53 @@
     await refresh();
   });
 
-  /* ---------- Partes da página (abas): Investigações | Análise e otimização ---------- */
-  const PARTS = ['investigacoes', 'analise'];
+  /* ---------- Salas (abas): Investigações | Análise e otimização | Sessões | Laboratório | Saúde ---------- */
+  const PARTS = ['investigacoes', 'analise', 'sessoes', 'laboratorio', 'saude'];
   let part = 'investigacoes';
-  /** Mostra uma parte; com scroll, rola até as abas (vindo de um botão "Analisar" de outra página). */
-  let scrollAfterRender = false; // vindo de um "Analisar": rola de novo depois que o topo encher (m-8)
+  /** Mostra uma sala; com scroll, rola até as abas (vindo de um atalho de outra página: "Analisar", "Ver sessão"…). */
+  let scrollAfterRender = false; // vindo de um atalho: rola de novo depois que o topo encher (m-8)
   function scrollToParts() {
     const nav = $id('cx-parts');
     const stage = $id('stage');
     if (nav && stage) stage.scrollTo({ top: Math.max(0, stage.scrollTop + nav.getBoundingClientRect().top - stage.getBoundingClientRect().top - 12), behavior: 'auto' });
+  }
+  /*
+   * A sala aberta é anunciada uma vez por troca (evento 'sala'), para os módulos que moram nela acordarem: o Nexo.go de
+   * um atalho troca a página e a aba no mesmo instante, então os dois pedidos viram um só (microtarefa).
+   */
+  let announcing = false;
+  function announce() {
+    if (announcing) return;
+    announcing = true;
+    queueMicrotask(() => { announcing = false; if (Nexo.state.view === 'cortex') Nexo.emit?.('sala', part); });
+  }
+  /** A barra lateral no tom da sala (o Laboratório leva a seda vermelha do risco). */
+  function railTone() {
+    if (Nexo.state.view === 'cortex' && window.NexoRailTheme) document.body.dataset.railTheme = window.NexoRailTheme.themeFor('cortex', part);
   }
   function showPart(next, { scroll = false, focus = false } = {}) {
     if (!PARTS.includes(next)) return;
     part = next;
     for (const id of PARTS) {
       const tabEl = $id(`cx-part-${id}`);
-      const box = $id(id === 'analise' ? 'cx-analise' : 'cx-investigacoes');
+      const box = $id(`cx-${id}`);
       const on = id === part;
       tabEl?.setAttribute('aria-selected', String(on));
       tabEl?.setAttribute('tabindex', on ? '0' : '-1');
       if (box) box.hidden = !on;
     }
     panel.dataset.part = part;
+    railTone();
     if (focus) $id(`cx-part-${part}`)?.focus();
+    if (focus || scroll) $id(`cx-part-${part}`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); // aba fora da faixa (abas com rolagem)
     if (scroll) { scrollToParts(); scrollAfterRender = true; }
     Nexo.emit?.('cortex-part', part);
+    announce();
   }
   Nexo.showCortexPart = showPart;
   Nexo.cortexPart = () => part;
+  Nexo.inSala = (id) => Nexo.state.view === 'cortex' && part === id;
+  Nexo.on?.('view', (view) => { if (view === 'cortex') { railTone(); announce(); } });
   $id('cx-parts')?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-cx-part]');
     if (button) showPart(button.dataset.cxPart);
@@ -565,8 +584,8 @@
 
   panel.addEventListener('click', async (event) => {
     const target = event.target.closest('button');
-    // A parte de análise tem os próprios botões (view-analysis, view-deep, view-optimizer): data-risk lá é o risco do plano.
-    if (!target || target.disabled || target.closest('#cx-analise, #cx-parts')) return;
+    // As salas têm os próprios botões (análise, sessões, laboratório, saúde): data-risk lá é o risco do plano ou do lab.
+    if (!target || target.disabled || target.closest('.cx-sala, #cx-parts')) return;
     if (target.dataset.pact) { pickPact(target.dataset.pact); return; }
     if (target.dataset.risk) { pickRisk(target.dataset.risk); return; }
     if (target.hasAttribute('data-consent-cancel')) { pendingRisk = null; pactNote = ''; renderPacts(); return; }
@@ -592,7 +611,7 @@
   });
   panel.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && event.target.id === 'cx-consent') { event.preventDefault(); panel.querySelector('[data-consent-go]')?.click(); return; }
-    if (event.target.closest?.('#cx-analise')) return;
+    if (event.target.closest?.('.cx-sala')) return;
     const pact = event.target.closest?.('.cx-pact');
     if (!pact || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();

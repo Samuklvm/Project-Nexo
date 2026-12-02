@@ -427,10 +427,10 @@
   bridge?.onFpsError?.((error) => { fps.active = false; if (rec) { rec.useFps = false; } showLiveError(error.message); showToast('A medição de FPS não pôde ser feita. Veja a explicação na sessão.'); });
   bridge?.onFpsEnded?.(async () => { fps.active = false; if (rec && !rec.fpsResult) { try { rec.fpsResult = await bridge.stopFps(); } catch { /* o resumo final tenta de novo */ } } });
 
-  Nexo.on('view', (view) => { if (view === 'sessions') { refreshFps(); renderList(); } });
+  Nexo.on('sala', (part) => { if (part === 'sessoes') { refreshFps(); renderList(); } });
   Nexo.commands.push(
-    { label: 'Iniciar sessão de observação', hint: 'Sessões', run: () => { Nexo.go('sessions'); if (!rec) start(); } },
-    { label: 'Parar a sessão e ver o relatório', hint: 'Sessões', run: () => { if (rec) stop(); else showToast('Nenhuma sessão em andamento.'); } }
+    { label: 'Iniciar sessão de observação', hint: 'Sessões (Cortex)', run: () => { Nexo.go('sessions'); if (!rec) start(); } },
+    { label: 'Parar a sessão e ver o relatório', hint: 'Sessões (Cortex)', run: () => { if (rec) stop(); else showToast('Nenhuma sessão em andamento.'); } }
   );
   renderRec();
   renderList();

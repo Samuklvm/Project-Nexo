@@ -72,16 +72,16 @@
     if (!parallaxFrame) parallaxFrame = requestAnimationFrame(parallaxStep);
   }, { passive: true });
 
-  /* Faixa de perigo da Otimização extrema: anda no relógio único, só com a tela aberta e em foco. */
+  /* Faixa de perigo do Laboratório (sala do Cortex): anda no relógio único, só com a sala aberta e em foco. */
   const tape = document.querySelector('.hazard-tape');
   let tapeOn = false;
   function tapeStep(now) {
-    if (Nexo.state.view !== 'lab' || still() || document.hidden || Nexo.isIdle?.()) { tapeOn = false; return false; }
+    if (!Nexo.inSala?.('laboratorio') || still() || document.hidden || Nexo.isIdle?.()) { tapeOn = false; return false; }
     tape.style.setProperty('--tape', `${((now / 1600) % 1 * 45.25).toFixed(2)}px`);
     return true;
   }
-  const tapeWake = () => { if (tape && !tapeOn && Nexo.state.view === 'lab' && !still() && !Nexo.isIdle?.()) { tapeOn = true; Nexo.clock.add(tapeStep); } };
-  Nexo.on('view', tapeWake);
+  const tapeWake = () => { if (tape && !tapeOn && Nexo.inSala?.('laboratorio') && !still() && !Nexo.isIdle?.()) { tapeOn = true; Nexo.clock.add(tapeStep); } };
+  Nexo.on('sala', tapeWake);
   Nexo.on('idle', (idle) => { if (!idle) tapeWake(); });
   Nexo.on('effects', tapeWake);
 

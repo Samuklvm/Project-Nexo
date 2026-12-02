@@ -46,7 +46,8 @@ test('Nexo.go: "analysis" abre o Cortex já na parte de análise; "cortex" não 
   Nexo.go('cortex');
   assert.equal(parts.length, before, 'pela barra, fica a parte que estava aberta');
   Nexo.go('optimize');
-  assert.equal(Nexo.state.view, 'maintenance');
+  assert.equal(Nexo.state.view, 'cortex', 'a antiga tela Otimizar mora na sala Saúde do Cortex (fase 1)');
+  assert.equal(parts.at(-1)[0], 'saude');
   Nexo.go('constructor');
   assert.equal(Nexo.state.view, 'home', 'só chaves próprias');
 });
@@ -56,11 +57,11 @@ test('página única: a Análise sai da barra e vira a aba "Análise e otimizaç
   assert.doesNotMatch(html, /data-view="analysis"/, 'sem item na barra');
   assert.doesNotMatch(html, /data-view-panel="analysis"/, 'sem página própria');
   assert.doesNotMatch(read('src/ui-kit.js').match(/const TITLES = \{[^}]+\}/)[0], /analysis/);
-  const cortex = html.slice(html.indexOf('data-view-panel="cortex"'), html.indexOf('<!-- SESSÕES -->'));
-  assert.match(cortex, /role="tablist"[^>]*aria-label="Partes do Cortex"|aria-label="Partes do Cortex"[^>]*role="tablist"/);
+  const cortex = html.slice(html.indexOf('data-view-panel="cortex"'), html.indexOf('<!-- JOGOS -->'));
+  assert.match(cortex, /role="tablist"[^>]*aria-label="Salas do Cortex"|aria-label="Salas do Cortex"[^>]*role="tablist"/);
   assert.match(cortex, /role="tab"[^>]*data-cx-part="investigacoes"[^>]*aria-controls="cx-investigacoes"/);
   assert.match(cortex, /role="tab"[^>]*data-cx-part="analise"[^>]*aria-controls="cx-analise"/);
-  const ana = cortex.slice(cortex.indexOf('id="cx-analise"'));
+  const ana = cortex.slice(cortex.indexOf('id="cx-analise"'), cortex.indexOf('id="cx-sessoes"'));
   for (const id of ['run-quick', 'run-diagnosis', 'opt-afterboot', 'deep-panel', 'deep-opt', 'learn-strip', 'insight-list', 'episode-list', 'ledger-list', 'habit-grid', 'process-insights-list', 'refresh-processes']) {
     assert.match(ana, new RegExp(`id="${id}"`), `${id} mora na parte de análise`);
   }
@@ -87,10 +88,12 @@ test('nenhum handler perdido: cada id que view-analysis, view-deep, view-optimiz
   }
 });
 
-test('a página do Cortex não trata os botões da parte de análise como dela (data-risk do plano não muda a permissão)', () => {
+test('a página do Cortex não trata os botões das salas como dela (data-risk do plano não muda a permissão)', () => {
   const src = read('src/view-cortex.js');
-  assert.match(src, /target\.closest\('#cx-analise, #cx-parts'\)\) return;/);
-  assert.match(src, /event\.target\.closest\?\.\('#cx-analise'\)\) return;/);
+  // Fase 1: todas as salas (análise, sessões, laboratório, saúde) têm a classe cx-sala e os próprios botões.
+  assert.match(src, /target\.closest\('\.cx-sala, #cx-parts'\)\) return;/);
+  assert.match(src, /event\.target\.closest\?\.\('\.cx-sala'\)\) return;/);
+  assert.match(read('index.html'), /class="cx-part cx-sala cx-analise" id="cx-analise"/);
   assert.match(src, /Nexo\.showCortexPart = showPart/);
 });
 
@@ -100,7 +103,7 @@ test('telemetria, tema da barra e recursos aceitam o alias', () => {
   assert.equal(Object.hasOwn(Rail.BY_VIEW, 'analysis'), false, 'não é mais página: o go resolve antes');
   assert.match(read('src/telemetry.js'), /'analysis'/, 'dias antigos com "analysis" continuam válidos');
   const features = read('src/features.js');
-  assert.match(features, /const HOSTED = \{ cortex: 'analysis' \}/);
+  assert.match(features, /const HOSTED = \{ analise: 'analysis'/);
   assert.match(features, /data-feats-host="\$\{view\}"/);
   for (const file of ['src/feats-1.js', 'src/feats-4.js']) assert.match(read(file), /'analysis'/, `${file}: os atalhos antigos seguem pelo alias`);
 });
@@ -165,7 +168,8 @@ test('m-6: sem CSS morto da antiga página da Análise', () => {
 
 test('m-7: os recursos da Análise só redesenham com a aba de análise aberta (e redesenham ao trocar de aba)', () => {
   const src = read('src/features.js');
-  assert.match(src, /const hostedOpen = \(view\) => view !== 'cortex' \|\| !Nexo\.cortexPart \|\| Nexo\.cortexPart\(\) === 'analise'/);
+  // Fase 1: o mapa sala → recursos; fora das salas que hospedam recursos, nada redesenha.
+  assert.match(src, /if \(view !== 'cortex'\) return view;\s*const sala = Nexo\.cortexPart \? Nexo\.cortexPart\(\) : 'analise';\s*return Object\.hasOwn\(HOSTED, sala\) \? HOSTED\[sala\] : null;/);
   assert.match(src, /Nexo\.on\('cortex-part'/);
 });
 

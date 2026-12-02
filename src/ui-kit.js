@@ -1,12 +1,16 @@
 /* Interface: navegação, confirmação, paleta de comandos, efeitos e céu animado. */
 (function () {
-  const TITLES = { home: 'Início', cortex: 'Cortex', sessions: 'Sessões', library: 'Biblioteca de jogos', drivers: 'Drivers', lab: 'Otimização extrema (beta)', atlas: 'Atlas de opções', hardware: 'Hardware', maintenance: 'Manutenção', activity: 'Atividade', updates: 'Atualizações', settings: 'Ajustes' };
+  const TITLES = { home: 'Início', cortex: 'Cortex', library: 'Biblioteca de jogos', drivers: 'Drivers', atlas: 'Atlas de opções', hardware: 'Hardware', activity: 'Atividade', updates: 'Atualizações', settings: 'Ajustes' };
 
   /*
-   * Páginas que mudaram de lugar: a antiga tela Otimizar foi para a Manutenção; a Análise e otimização virou uma parte
-   * do Cortex (todo go('analysis'), data-goto="analysis" e atalho antigo abre o Cortex já na parte de análise).
+   * Páginas que mudaram de lugar: viraram salas do Cortex. Todo go('<página antiga>'), data-goto e atalho antigo abre o
+   * Cortex já na sala certa: Análise e otimização → 'analise'; Sessões → 'sessoes'; Otimização extrema (laboratório)
+   * → 'laboratorio'; Manutenção (e a antiga tela Otimizar, que já morava nela) → 'saude'.
    */
-  const ALIASES = { optimize: { view: 'maintenance' }, analysis: { view: 'cortex', part: 'analise' } };
+  const ALIASES = {
+    analysis: { view: 'cortex', part: 'analise' }, sessions: { view: 'cortex', part: 'sessoes' }, lab: { view: 'cortex', part: 'laboratorio' },
+    maintenance: { view: 'cortex', part: 'saude' }, optimize: { view: 'cortex', part: 'saude' }
+  };
 
   /** Troca de tela (marca o item da barra lateral e avisa quem precisa redesenhar). */
   Nexo.go = function go(view) {

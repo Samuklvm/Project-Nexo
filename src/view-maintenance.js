@@ -1,4 +1,4 @@
-/* Manutenção: otimização de unidades e verificação de arquivos do sistema (SFC). */
+/* Saúde (sala do Cortex, a antiga Manutenção): otimização de unidades e verificação de arquivos do sistema (SFC). */
 (function () {
   const select = document.getElementById('drive-select');
   const optimizeButton = document.getElementById('drive-optimize');
@@ -127,5 +127,5 @@
   optimizeButton.disabled = true;
   Nexo.on('snapshot', syncOptions);
   // A temperatura do disco chega pelos sensores (a cada poucos segundos): atualiza só esse campo.
-  Nexo.on?.('sensors', () => { if (Nexo.state.view === 'maintenance') hydrate(); });
+  Nexo.on?.('sensors', () => { if (Nexo.inSala?.('saude')) hydrate(); });
 })();

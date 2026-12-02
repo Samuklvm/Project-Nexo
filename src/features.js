@@ -10,12 +10,15 @@
   const PIN_KEY = 'nexo-feats-pins';
   const FILTER_KEY = 'nexo-feats-filter';
   const KINDS = { leitura: 'Leitura', ferramenta: 'Ferramenta', acao: 'Ação' };
-  // Recursos que moram dentro de outra página: os da Análise e otimização ficam na parte de análise do Cortex.
-  const HOSTED = { cortex: 'analysis' };
-  // Só com a aba de análise aberta: na aba de investigações os cartões ficam escondidos e não precisam redesenhar.
-  const hostedOpen = (view) => view !== 'cortex' || !Nexo.cortexPart || Nexo.cortexPart() === 'analise';
-  const regOf = (view) => (Object.hasOwn(HOSTED, view) ? (hostedOpen(view) ? HOSTED[view] : null) : view);
-  const VIEW_TITLE = { home: 'do Início', analysis: 'da Análise e otimização', hardware: 'do Hardware', maintenance: 'da Manutenção', drivers: 'dos Drivers', sessions: 'das Sessões', library: 'dos Jogos', atlas: 'do Atlas', lab: 'do Extremo', activity: 'da Atividade', settings: 'dos Ajustes', updates: 'das Atualizações' };
+  // Recursos que moram dentro do Cortex: os de cada antiga página ficam na sala dela (sala → recursos).
+  const HOSTED = { analise: 'analysis', sessoes: 'sessions', laboratorio: 'lab', saude: 'maintenance' };
+  // Só a sala aberta: nas outras salas os cartões ficam escondidos e não precisam redesenhar.
+  const regOf = (view) => {
+    if (view !== 'cortex') return view;
+    const sala = Nexo.cortexPart ? Nexo.cortexPart() : 'analise';
+    return Object.hasOwn(HOSTED, sala) ? HOSTED[sala] : null;
+  };
+  const VIEW_TITLE = { home: 'do Início', analysis: 'da Análise e otimização', hardware: 'do Hardware', maintenance: 'da Saúde', drivers: 'dos Drivers', sessions: 'das Sessões', library: 'dos Jogos', atlas: 'do Atlas', lab: 'do Laboratório', activity: 'da Atividade', settings: 'dos Ajustes', updates: 'das Atualizações' };
 
   /* ---------- Formatos e contas ---------- */
   const fin = Number.isFinite;
