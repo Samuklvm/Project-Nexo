@@ -8,6 +8,13 @@
  *     FPS por segundo) não entram: vão para a câmera, que a poda de sempre limpa.
  *   - sessionCard(evento, resumoExtra): o cartão da lista da sala a partir do evento 'sessao' (e do 'sessao-resumo' das
  *     sessões antigas que o Cortex só tinha pela metade).
+ *
+ *  Laboratório (registros 'laboratorio' e 'rodada', só de acréscimo)
+ *   - labDelta(antes, depois): o que uma rodada mudou na memória do lab (evidência por ajuste que mudou ou é nova, e os
+ *     valores novos que o PC recusou); null se nada mudou.
+ *   - labFold(registros): a memória que o motor lê. Começa depois do último recomeço ({ recomeco: true }); o que veio do
+ *     armazenamento local (origem 'migrada') é a base, e os deltas por cima, na ordem em que foram gravados.
+ *   - labHeadline(resultado) / labRun(resultado, origem): a linha do histórico de cada rodada (o mesmo texto da sala).
  */
 'use strict';
 
@@ -97,4 +104,49 @@ function sessionCard(event, extra = null) {
   };
 }
 
-module.exports = { sessionResumo, sessionCard };
+/* ======================= Laboratório ======================= */
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function labDelta(before, after) {
+  const b = obj(before) || {};
+  const a = obj(after) || {};
+  const ev = {};
+  for (const [key, value] of Object.entries(obj(a.evidence) || {})) if (!same(value, (obj(b.evidence) || {})[key])) ev[key] = value;
+  const had = new Set(Array.isArray(b.tabu) ? b.tabu : []);
+  const tabu = (Array.isArray(a.tabu) ? a.tabu : []).filter((key) => typeof key === 'string' && !had.has(key));
+  return Object.keys(ev).length || tabu.length ? { evidence: ev, tabu } : null;
+}
+function labFold(records) {
+  const rows = (Array.isArray(records) ? records : []).filter((r) => r && obj(r.data)).sort((x, y) => x.id - y.id);
+  let start = 0;
+  rows.forEach((r, i) => { if (r.data.recomeco) start = i + 1; });
+  const live = rows.slice(start);
+  const ordered = [...live.filter((r) => r.data.origem === 'migrada'), ...live.filter((r) => r.data.origem !== 'migrada')];
+  const evidence = {};
+  const tabu = [];
+  for (const r of ordered) {
+    Object.assign(evidence, obj(r.data.evidence) || {});
+    for (const key of Array.isArray(r.data.tabu) ? r.data.tabu : []) if (typeof key === 'string' && !tabu.includes(key)) tabu.push(key);
+  }
+  return { evidence, tabu };
+}
+const signedPct = (v) => (finite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(1).replace('.', ',')}%` : '—');
+/** A frase da rodada (a mesma do resultado na sala Laboratório). */
+function labHeadline(result) {
+  const r = obj(result) || {};
+  if (r.restoreFailed) return 'Não consegui voltar ao plano original';
+  if (r.status === 'cancelled') return 'Cancelado por você; tudo voltou ao original';
+  if (r.status === 'aborted') return `Interrompido: ${text(r.reason, 160) || 'motivo desconhecido'}`;
+  if (obj(r.combination) && r.combination.verdict === 'melhorou') return `Ganho real confirmado: ${signedPct(r.combination.compositeDelta)}`;
+  if (list(r.arms, 64).some((arm) => obj(arm) && arm.verdict === 'melhorou')) return 'Houve sinal de ganho, mas a confirmação não sustentou';
+  return 'Nada mudou acima do ruído neste PC';
+}
+/** A linha do histórico de uma rodada (sem o registro completo, sem caminhos). */
+function labRun(result, origem) {
+  const r = obj(result) || {};
+  return { at: finite(r.startedAt) ? r.startedAt : null, headline: labHeadline(r), verdict: (obj(r.combination) && text(r.combination.verdict, 20)) || (r.status === 'completed' ? 'sem-diferenca' : 'inconclusivo'),
+    arms: list(r.arms, 64).length, combos: list(r.combos, 16).length, autonomy: r.autonomy === 'autonomo' ? 'autonomo' : 'assistido', adopted: Boolean(r.adopted), status: text(r.status, 20),
+    restoreFailed: r.restoreFailed === true, goal: text(r.goal, 20), origem: text(origem, 20) || 'pessoa' };
+}
+
+module.exports = { sessionResumo, sessionCard, labDelta, labFold, labHeadline, labRun };

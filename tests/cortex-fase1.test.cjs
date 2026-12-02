@@ -281,3 +281,123 @@ test('a sala Sessões lê da memória (páginas, relatório e migração única)
   const preload = read('preload.cjs');
   for (const name of ['cortexSessionsPage', 'cortexSessionGet', 'cortexMigrateSessions']) assert.match(preload, new RegExp(`${name}: `));
 });
+
+/* ======================= Laboratório ======================= */
+
+const Lab = require('../src/lab.js');
+const ev = (n, mean, extra = {}) => ({ n, mean, wins: mean > 0 ? n : 0, losses: mean < 0 ? n : 0, guards: 0, lastAt: T0, lastVerdict: mean > 0 ? 'melhorou' : 'piorou', ...extra });
+function labResult({ status = 'completed', evidence = {}, tabu = [], arms = null, startedAt = T0 - 10 * MIN, combination = null, restoreFailed = false, adopted = null } = {}) {
+  return { status, reason: status === 'aborted' ? 'O processador chegou a 90 °C.' : null, startedAt, endedAt: startedAt + 9 * MIN, autonomy: 'assistido', goal: 'jogos', restoreFailed, adopted,
+    arms: arms || [{ key: 'minstate=100', knob: 'minstate', value: 100, label: 'Estado mínimo', verdict: 'melhorou', compositeDelta: 4.2, results: { burst: { verdict: 'melhorou', confidence: 'alta', deltaPct: 4.2, noisePct: 1 } } }],
+    combos: [], combination, evidence, tabu, log: [] };
+}
+
+test('memória do laboratório: delta só do que mudou, dobra na ordem, recomeço zera e o migrado é a base', () => {
+  const before = { evidence: { 'minstate=100': ev(2, 3), 'perfepp=20': ev(1, -1) }, tabu: ['boostmode=2'] };
+  const after = { evidence: { 'minstate=100': ev(3, 3.5), 'perfepp=20': ev(1, -1), 'idledisable=1': ev(1, 2) }, tabu: ['boostmode=2', 'mincores=100'] };
+  const delta = Salas.labDelta(before, after);
+  assert.deepEqual(Object.keys(delta.evidence).sort(), ['idledisable=1', 'minstate=100']);
+  assert.deepEqual(delta.tabu, ['mincores=100']);
+  assert.equal(Salas.labDelta(after, after), null, 'nada mudou: nada a gravar');
+  const rec = (id, data) => ({ id, data });
+  const folded = Salas.labFold([rec(5, { origem: 'pessoa', ...delta }), rec(2, { origem: 'migrada', evidence: before.evidence, tabu: before.tabu })]);
+  assert.equal(folded.evidence['minstate=100'].n, 3, 'o delta vence a base migrada');
+  assert.deepEqual(folded.tabu.sort(), ['boostmode=2', 'mincores=100']);
+  const late = Salas.labFold([rec(5, { origem: 'pessoa', ...delta }), rec(9, { origem: 'migrada', evidence: before.evidence, tabu: before.tabu })]);
+  assert.equal(late.evidence['minstate=100'].n, 3, 'a base migrada nunca passa por cima do que veio depois');
+  const restarted = Salas.labFold([rec(2, { origem: 'migrada', evidence: before.evidence, tabu: before.tabu }), rec(5, { origem: 'pessoa', ...delta }), rec(7, { recomeco: true }), rec(8, { origem: 'pessoa', evidence: { 'perfepp=20': ev(1, 1) }, tabu: [] })]);
+  assert.deepEqual(Object.keys(restarted.evidence), ['perfepp=20']);
+  assert.deepEqual(restarted.tabu, []);
+  assert.equal(Salas.labHeadline(labResult({ combination: { verdict: 'melhorou', compositeDelta: 3.2 } })), 'Ganho real confirmado: +3,2%');
+  assert.equal(Salas.labHeadline(labResult({ status: 'cancelled' })), 'Cancelado por você; tudo voltou ao original');
+  assert.equal(Salas.labHeadline(labResult({ restoreFailed: true })), 'Não consegui voltar ao plano original');
+});
+
+test('rodada do laboratório: o que ele aprendeu entra na memória (só acréscimo) e vira prova experimental no mapa, com o efeito medido', async () => {
+  const t = setup();
+  const start = t.cortex.labMemory();
+  assert.deepEqual(start.evidence, {});
+  const result = labResult({ evidence: { 'minstate=100': ev(1, 4.2) }, tabu: ['boostmode=2'] });
+  assert.equal(t.cortex.labRemember(start, result, 'pessoa'), true);
+  const mem = t.cortex.labMemory();
+  assert.equal(mem.evidence['minstate=100'].mean, 4.2);
+  assert.deepEqual(mem.tabu, ['boostmode=2']);
+  assert.equal(mem.runs.length, 1);
+  assert.equal(mem.runs[0].headline, 'Houve sinal de ganho, mas a confirmação não sustentou');
+  assert.equal(mem.runs[0].origem, 'pessoa');
+  assert.equal(mem.totalRuns, 1);
+  const rel = t.memory.list('relacao', { limit: 50 }).map((r) => r.data);
+  const proof = rel.find((r) => r.edgeId === 'ajuste:minstate>bench:burst');
+  assert.equal(proof.kind, 'experimento-a-favor', 'prova experimental (a que leva a "apoiada")');
+  assert.equal(proof.value, 100);
+  assert.equal(proof.deltaPct, 4.2);
+  assert.equal(proof.origem, 'laboratorio');
+  assert.equal(t.memory.events({ kind: 'lab' }).length, 1);
+  await t.cortex.tick();
+  assert.equal(t.cortex.list({ limit: 10 }).length, 0, 'resultado do lab não abre investigação');
+  // Sessão cancelada: o aprendizado (bloqueios por guarda) fica; prova do mapa não (só sessão concluída prova).
+  const cancelled = labResult({ status: 'cancelled', evidence: { ...mem.evidence, 'perfepp=20': ev(1, 0, { guards: 1 }) }, tabu: [...mem.tabu, 'perfepp=20'] });
+  t.cortex.labRemember(mem, cancelled, 'pessoa');
+  assert.ok(t.cortex.labMemory().tabu.includes('perfepp=20'));
+  assert.equal(t.memory.list('relacao', { limit: 50 }).length, rel.length, 'cancelada não prova nada');
+  // Do otimizador: aprende, mas não vira rodada da sala (como antes).
+  t.cortex.labRemember(t.cortex.labMemory(), labResult({ evidence: { ...t.cortex.labMemory().evidence, 'idledisable=1': ev(1, 1) } }), 'otimizador');
+  assert.ok(t.cortex.labMemory().evidence['idledisable=1']);
+  assert.equal(t.cortex.labMemory().runs.length, 2);
+});
+
+test('migração única do laboratório (nexo-lab-v1): idempotente, as 15 rodadas entram e o motor passa a ler da memória', () => {
+  const t = setup();
+  const local = { evidence: { 'minstate=100': ev(3, 4), 'combo:minstate=100+perfepp=20': ev(1, 2), 'lixo=1': ev(1, 1) }, tabu: ['boostmode=2', 'nada'],
+    runs: Array.from({ length: 15 }, (_, i) => ({ at: T0 - (i + 1) * DAY, headline: `Rodada ${i}`, verdict: i % 3 ? 'sem-diferenca' : 'melhorou', arms: 4, combos: 1, autonomy: 'assistido', adopted: false })) };
+  assert.deepEqual(t.cortex.migrateLab(local), { ok: true, migrated: 15 });
+  const mem = t.cortex.labMemory();
+  assert.deepEqual(Object.keys(mem.evidence).sort(), ['combo:minstate=100+perfepp=20', 'minstate=100'], 'só o que o motor aceita (sanitizeMemory)');
+  assert.deepEqual(mem.tabu, ['boostmode=2']);
+  assert.equal(mem.runs.length, 15);
+  assert.equal(mem.runs[0].headline, 'Rodada 0', 'a mais recente primeiro');
+  assert.deepEqual(t.cortex.migrateLab(local), { ok: true, migrated: 0 });
+  assert.equal(t.memory.list('rodada', { limit: 100 }).length, 15, 'rodar duas vezes não duplica');
+  assert.equal(t.memory.list('laboratorio', { limit: 100 }).length, 1);
+  const t2 = setup();
+  const original = t2.memory.record;
+  let n = 0;
+  t2.memory.record = (kind, opts) => { n += 1; return n === 5 ? -1 : original(kind, opts); };
+  assert.deepEqual(t2.cortex.migrateLab(local), { ok: false, migrated: 0 });
+  t2.memory.record = original;
+  assert.equal(t2.memory.list('rodada', { limit: 100 }).length, 0, 'nada pela metade');
+  assert.equal(t2.memory.getMeta('cortex.lab.migrado'), null);
+  assert.deepEqual(t2.cortex.migrateLab(local), { ok: true, migrated: 15 });
+});
+
+test('recomeçar o laboratório do zero: o motor esquece, a memória não apaga nada', () => {
+  const t = setup();
+  t.cortex.labRemember(t.cortex.labMemory(), labResult({ evidence: { 'minstate=100': ev(1, 4.2) }, tabu: ['boostmode=2'] }), 'pessoa');
+  const before = t.memory.list('laboratorio', { limit: 100 }).length + t.memory.list('rodada', { limit: 100 }).length;
+  assert.equal(t.cortex.labRestart(), true);
+  const mem = t.cortex.labMemory();
+  assert.deepEqual(mem.evidence, {});
+  assert.deepEqual(mem.tabu, []);
+  assert.equal(mem.runs.length, 2, 'a rodada continua no histórico e o recomeço aparece nele');
+  assert.equal(mem.runs[0].recomeco, true);
+  assert.equal(t.memory.list('laboratorio', { limit: 100 }).length + t.memory.list('rodada', { limit: 100 }).length, before + 1, 'só acréscimo');
+});
+
+test('o laboratório da pessoa e o do otimizador leem e gravam na memória do Cortex; a sala não apaga nada', () => {
+  const main = read('main.cjs');
+  assert.match(main, /const stored = cortex\.labMemory\(\);\s*const memory = NexoLab\.sanitizeMemory\(stored\.ok \? stored\.evidence : options\?\.evidence, stored\.ok \? stored\.tabu : options\?\.tabu\);/);
+  assert.equal((main.match(/cortex\.labRemember\(memory, /g) || []).length, 2, 'lab:run e opt:run');
+  assert.match(main, /registerIpcHandler\('cortex:lab-memory', async \(\) => cortex\.labMemory\(\)\)/);
+  assert.match(main, /registerIpcHandler\('cortex:migrate-lab', async \(_event, local\) => cortex\.migrateLab\(/);
+  assert.match(main, /registerIpcHandler\('cortex:lab-restart', async \(\) => \(\{ ok: cortex\.labRestart\(\) \}\)\)/);
+  const preload = read('preload.cjs');
+  for (const name of ['cortexLabMemory', 'cortexMigrateLab', 'cortexLabRestart']) assert.match(preload, new RegExp(`${name}: `));
+  const src = read('src/view-lab.js');
+  assert.match(src, /bridge\.cortexLabMemory\(\)/);
+  assert.match(src, /bridge\.cortexMigrateLab\(/);
+  assert.match(src, /bridge\.cortexLabRestart\(\)/);
+  assert.doesNotMatch(src, /function feedCortexLab/, 'o processo principal grava o resultado (sem duplicar pela tela)');
+  assert.doesNotMatch(src, /saveMemory\(\{ evidence: \{\}, tabu: \[\], runs: \[\] \}\)/, 'recomeçar não apaga nada');
+  assert.match(read('index.html'), /id="lab-forget" type="button">Recomeçar do zero</);
+  assert.ok(require('../src/cortex/memory.cjs').KINDS.includes('laboratorio') && require('../src/cortex/memory.cjs').KINDS.includes('rodada'));
+});

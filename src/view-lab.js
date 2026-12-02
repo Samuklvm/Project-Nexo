@@ -1,7 +1,15 @@
-/* Laboratório (sala do Cortex, a antiga Otimização extrema, beta). Sessões de risco são marcadas em todo o app enquanto rodam. */
+/*
+ * Laboratório (sala do Cortex, a antiga Otimização extrema, beta). Sessões de risco são marcadas em todo o app enquanto
+ * rodam. A memória do laboratório (evidência por ajuste, valores que o PC recusou e rodadas) mora na memória eterna do
+ * Cortex: o processo principal lê dela antes de rodar e grava nela o que a rodada aprendeu. O 'nexo-lab-v1' do
+ * armazenamento local foi migrado uma vez e depois vira só um espelho (para os recursos, a telemetria e a análise
+ * profunda, que leem dele). "Recomeçar do zero" faz o motor esquecer sem apagar nada.
+ */
 (function () {
   const bridge = desktopBridge;
   const KEY = 'nexo-lab-v1';
+  const MIGRATED_KEY = 'nexo-lab-migrado-v1';
+  let labView = null; // a memória do lab vinda do Cortex: { ok, evidence, tabu, runs (com os recomeços), totalRuns }
   const STAGES = [['preflight', 'Pré-checagem'], ['ponto', 'Ponto de restauração'], ['preparar', 'Ambiente de testes'], ['aquecer', 'Aquecimento'], ['testar', 'Testando ideias'], ['combinar', 'Combinações inéditas'], ['confirmar', 'Confirmação'], ['restaurar', 'Restauração']];
   // Nome curto de cada teste do laboratório (cabeçalho da tabela de resultados). Precisa ter TODOS os de NexoLab.BENCHES:
   // faltavam os 4 testes que entraram na 0.8.0 e a tabela mostrava "undefined" (o teste confere).
@@ -16,9 +24,29 @@
 
   const memory = () => { const stored = readJSON(KEY, null); return { evidence: stored?.evidence || {}, tabu: Array.isArray(stored?.tabu) ? stored.tabu : [], runs: Array.isArray(stored?.runs) ? stored.runs : [] }; };
   const saveMemory = (value) => writeJSON(KEY, { evidence: value.evidence, tabu: value.tabu, runs: value.runs.slice(0, 15) });
-  // A otimização do PC roda o laboratório também: lê e guarda a mesma memória (o que já foi testado neste PC).
+  const migrated = () => { try { return Boolean(localStorage.getItem(MIGRATED_KEY)); } catch { return false; } };
+  /**
+   * Relê a memória do lab no Cortex e atualiza o espelho local. Só depois da migração: antes dela, o armazenamento local
+   * ainda é o original e não pode ser trocado.
+   */
+  async function refreshMirror() {
+    if (!bridge?.cortexLabMemory) return null;
+    try { labView = await bridge.cortexLabMemory(); } catch { labView = null; }
+    if (labView?.ok && migrated()) writeJSON(KEY, { evidence: labView.evidence, tabu: labView.tabu, runs: labView.runs.filter((run) => !run.recomeco).slice(0, 15) });
+    return labView;
+  }
+  /** Migração única: o 'nexo-lab-v1' entra na memória do Cortex (lá não duplica); o local não é apagado. */
+  async function migrateOnce() {
+    try {
+      if (migrated() || !bridge?.cortexMigrateLab) return;
+      const result = await bridge.cortexMigrateLab(readJSON(KEY, null) || {});
+      if (result?.ok === true) localStorage.setItem(MIGRATED_KEY, String(Date.now()));
+    } catch { /* tenta de novo na próxima abertura */ }
+  }
+  // A otimização do PC roda o laboratório também: lê e guarda a mesma memória (o que já foi testado neste PC). O
+  // processo principal já gravou na memória do Cortex; aqui só o espelho local é atualizado.
   Nexo.labMemory = () => memory();
-  Nexo.labSaveMemory = saveMemory;
+  Nexo.labSaveMemory = (value) => { if (labView?.ok && migrated()) { refreshMirror().then(() => { renderKnobs(); renderHistory(); }); } else saveMemory(value); };
   const temp = (value) => (Number.isFinite(value) ? `${value > 0 ? '+' : ''}${value.toFixed(1).replace('.', ',')} °C` : '—');
   const signed = (value) => (Number.isFinite(value) ? `${value > 0 ? '+' : ''}${value.toFixed(1).replace('.', ',')}%` : '—');
   const when = (at) => new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -77,13 +105,15 @@
   }
 
   function renderHistory() {
-    const { runs } = memory();
+    const runs = labView?.ok ? labView.runs : memory().runs;
     const box = document.getElementById('lab-history');
     const historyItem = (run) => {
+      if (run.recomeco) return `<li class="risk-run"><span class="badge sm">RECOMEÇO</span><div><strong>O laboratório recomeçou do zero</strong><span class="muted">${when(run.at)} · a evidência e os bloqueios de antes continuam na memória do Cortex, mas o motor não usa mais</span></div></li>`;
       const combos = run.combos ? ` e ${run.combos} combinação(ões) inédita(s)` : '';
-      return `<li class="risk-run"><span class="badge risk sm">RISCO</span><div><strong>${escapeHtml(run.headline)}</strong><span class="muted">${when(run.at)} · ${run.arms} ideia(s)${combos} testada(s) · modo ${run.autonomy === 'autonomo' ? 'autônomo' : 'assistido'}${run.adopted ? ' · adotado' : ''}</span></div>${verdictChip(run.verdict)}</li>`;
+      return `<li class="risk-run"><span class="badge risk sm">RISCO</span><div><strong>${escapeHtml(run.headline)}</strong><span class="muted">${when(run.at)} · ${Number(run.arms) || 0} ideia(s)${combos} testada(s) · modo ${run.autonomy === 'autonomo' ? 'autônomo' : 'assistido'}${run.adopted ? ' · adotado' : ''}</span></div>${verdictChip(run.verdict)}</li>`;
     };
-    box.innerHTML = runs.length ? runs.map(historyItem).join('')
+    const more = labView?.ok && labView.totalRuns > runs.filter((run) => !run.recomeco).length ? `<li class="empty">Mais ${labView.totalRuns - runs.filter((run) => !run.recomeco).length} rodada(s) antigas guardadas na memória do Cortex.</li>` : '';
+    box.innerHTML = runs.length ? runs.map(historyItem).join('') + more
       : '<li class="empty">Nenhuma sessão de risco ainda.</li>';
   }
 
@@ -214,26 +244,18 @@
   }
 
   /**
-   * Cortex: o resultado vira eventos do mapa (ajuste → teste). Só o que o Cortex lê: ajuste, teste, veredito e confiança.
-   * Só sessão concluída: cancelada ou interrompida no meio não prova nada.
+   * Fecha a sessão de risco: registra no Diário e mostra o resultado. O que ela aprendeu o processo principal já gravou
+   * na memória do Cortex (e, concluída, como prova experimental no mapa); aqui o espelho local é atualizado. Sem o
+   * Cortex (memória que não abriu), guarda no armazenamento local como antes.
    */
-  function feedCortexLab(result) {
-    if (result?.status !== 'completed') return;
-    try {
-      const arms = (Array.isArray(result?.arms) ? result.arms : []).map((arm) => ({ knob: arm.knob, value: arm.value, verdict: arm.verdict, compositeDelta: arm.compositeDelta ?? null,
-        results: Object.fromEntries(Object.entries(arm.results || {}).map(([bench, r]) => [bench, { verdict: r?.verdict, confidence: r?.confidence, deltaPct: r?.deltaPct ?? null }])) }));
-      const verdict = result?.combination?.verdict || (result?.status === 'completed' ? 'sem-diferenca' : 'inconclusivo');
-      Promise.resolve(bridge?.cortexEvent?.({ kind: 'lab', at: Date.now(), data: { status: result?.status || null, arms, verdict, goal: options.goal } })).catch(() => {});
-    } catch { /* sem ponte: nada acontece */ }
-  }
-
-  /** Fecha a sessão de risco: guarda a evidência, registra no Diário e mostra o resultado. */
   function finishRun(result, mem) {
     live = null;
-    feedCortexLab(result);
     result.combos = Array.isArray(result.combos) ? result.combos : [];
-    const runs = [{ at: result.startedAt || Date.now(), headline: headlineOf(result), verdict: result.combination?.verdict || (result.status === 'completed' ? 'sem-diferenca' : 'inconclusivo'), arms: result.arms.length, combos: result.combos.length, autonomy: result.autonomy, adopted: Boolean(result.adopted) }, ...mem.runs];
-    saveMemory({ evidence: result.evidence || mem.evidence, tabu: result.tabu || mem.tabu, runs });
+    if (labView?.ok && migrated()) refreshMirror().then(() => { renderKnobs(); renderHistory(); });
+    else {
+      const runs = [{ at: result.startedAt || Date.now(), headline: headlineOf(result), verdict: result.combination?.verdict || (result.status === 'completed' ? 'sem-diferenca' : 'inconclusivo'), arms: result.arms.length, combos: result.combos.length, autonomy: result.autonomy, adopted: Boolean(result.adopted) }, ...mem.runs];
+      saveMemory({ evidence: result.evidence || mem.evidence, tabu: result.tabu || mem.tabu, runs });
+    }
     const deltaSuffix = (item) => (Number.isFinite(item.compositeDelta) ? `, ${signed(item.compositeDelta)}` : '');
     const tested = [...result.arms.map((arm) => `${arm.label}: ${arm.fromLabel} → ${arm.valueLabel} (${VERDICT[arm.verdict]?.[0] || arm.verdict}${deltaSuffix(arm)})`),
       ...result.combos.map((combo) => `combinação inédita ${combo.label} (${VERDICT[combo.verdict]?.[0] || combo.verdict}${deltaSuffix(combo)})`)];
@@ -361,10 +383,13 @@
   document.getElementById('lab-check').addEventListener('click', check);
   document.getElementById('lab-cancel').addEventListener('click', async () => { setText('lab-run-detail', 'Cancelando e restaurando…'); await bridge.cancelLab(); });
   document.getElementById('lab-forget').addEventListener('click', async () => {
-    if (!await Nexo.confirm({ title: 'Esquecer o que o laboratório aprendeu?', body: 'A evidência por ajuste, os bloqueios por guarda e o histórico de sessões de risco serão apagados. Planos adotados continuam (reverta pelo Diário).', confirmLabel: 'Esquecer', tone: 'danger' })) return;
-    saveMemory({ evidence: {}, tabu: [], runs: [] });
+    if (!await Nexo.confirm({ title: 'Recomeçar o laboratório do zero?', body: 'O laboratório volta a testar como se fosse a primeira vez neste PC: esquece a evidência por ajuste e os bloqueios por guarda. Nada é apagado: as rodadas continuam no histórico e tudo segue na memória do Cortex. Planos adotados continuam (reverta pelo Diário).', confirmLabel: 'Recomeçar', tone: 'danger' })) return;
+    let ok = false;
+    try { ok = Boolean(bridge?.cortexLabRestart && (await bridge.cortexLabRestart())?.ok); } catch { ok = false; }
+    if (ok) await refreshMirror();
+    else { const mem = memory(); saveMemory({ evidence: {}, tabu: [], runs: mem.runs }); } // sem o Cortex: só a cópia local, sem perder o histórico
     renderKnobs(); renderHistory();
-    showToast('Aprendizado do laboratório apagado.');
+    showToast('O laboratório recomeçou do zero; o histórico continua guardado.');
   });
   bridge?.onLabEvent?.(onEvent);
   bridge?.onLabRecovered?.((info) => {
@@ -372,9 +397,10 @@
     Nexo.emit('journal');
     showToast('O Nexo encontrou um teste interrompido e voltou ao seu plano original.');
   });
-  Nexo.on('sala', (part) => { if (part === 'laboratorio') { refreshStatus(); renderHistory(); } });
+  Nexo.on('sala', (part) => { if (part === 'laboratorio') { refreshStatus(); refreshMirror().then(() => { renderKnobs(); renderHistory(); }); } });
   Nexo.commands.push({ label: 'Abrir o Laboratório (Otimização extrema, beta)', hint: 'Cortex', run: () => Nexo.go('lab') });
   renderKnobs();
   renderHistory();
   updateForm();
+  migrateOnce().then(refreshMirror).then(() => { renderKnobs(); renderHistory(); });
 })();

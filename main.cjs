@@ -2208,7 +2208,9 @@ registerIpcHandler('lab:run', async (_event, options) => {
   if (await rebootTest.active()) throw new Error('Há um teste com reinício em andamento; termine ou cancele ele antes (as medidas se misturariam).');
   if (activeBench) throw new Error('Há um teste de desempenho em andamento.');
   if (deepAnalysis.isRunning()) throw new Error('A análise profunda está rodando; espere ela terminar.');
-  const memory = NexoLab.sanitizeMemory(options?.evidence, options?.tabu);
+  // O motor lê a memória do laboratório da memória eterna do Cortex (sem ela, a cópia local que a tela manda).
+  const stored = cortex.labMemory();
+  const memory = NexoLab.sanitizeMemory(stored.ok ? stored.evidence : options?.evidence, stored.ok ? stored.tabu : options?.tabu);
   labState.running = true;
   labState.signal = { cancelled: false };
   try {
@@ -2229,6 +2231,8 @@ registerIpcHandler('lab:run', async (_event, options) => {
     if (result.status === 'aborted') noteInterruption('laboratorio', result.reason, { guarda: result.guard || 'erro', ajustes: result.arms.length, aquecimento: result.thermal?.idle ?? null, referencia: Math.max(0, ...Object.values(result.thermal?.reference || {}).filter(Number.isFinite)) || null });
     if (result.restoreFailed) noteInterruption('laboratorio', 'não consegui voltar ao plano de energia original (a recuperação tenta de novo na próxima abertura)', { etapa: 'restaurar' });
     if (result.noisy) crumb('lab', 'medicoes-ruidosas', String(result.noisy));
+    // O que a rodada aprendeu vai para a memória eterna (só acréscimo) e, concluída, vira prova experimental no mapa.
+    cortex.labRemember(memory, result, 'pessoa');
     return result;
   } finally { labState.running = false; labState.signal = null; }
 });
@@ -2589,6 +2593,10 @@ registerIpcHandler('cortex:session', async (_event, session) => { cortex.observe
 // Sala Sessões: a lista vem da memória eterna em páginas; o relatório junta o resumo eterno e a câmera; a migração é única.
 registerIpcHandler('cortex:sessions-page', async (_event, options) => cortex.sessionsPage({ before: options?.before && typeof options.before === 'object' ? { at: Number(options.before.at), id: Number(options.before.id) } : null, limit: Number(options?.limit) || 12 }));
 registerIpcHandler('cortex:session-get', async (_event, id) => cortex.sessionGet(String(id || '').slice(0, 80)));
+// Sala Laboratório: a memória do lab (evidência, bloqueios e rodadas) mora na memória eterna; recomeçar não apaga nada.
+registerIpcHandler('cortex:lab-memory', async () => cortex.labMemory());
+registerIpcHandler('cortex:migrate-lab', async (_event, local) => cortex.migrateLab(local && typeof local === 'object' ? local : null));
+registerIpcHandler('cortex:lab-restart', async () => ({ ok: cortex.labRestart() }));
 registerIpcHandler('cortex:migrate-sessions', async (_event, list) => cortex.migrateSessions(Array.isArray(list) ? list.slice(0, 20) : []));
 registerIpcHandler('cortex:import-legacy', async (_event, data) => cortex.importLegacy(data));
 registerIpcHandler('cortex:list', async (_event, options) => cortex.list({ limit: Number(options?.limit) || 50 }));
@@ -2690,7 +2698,8 @@ registerIpcHandler('opt:run', async (_event, options) => {
   const picked = new Set((Array.isArray(options?.selected) ? options.selected : []).slice(0, 400).map(String));
   const plan = { ...stored, steps: stored.steps.map((step) => ({ ...step, selected: picked.has(step.id) && !['manual', 'testar'].includes(step.method) && !step.blocked })) };
   const consent = { acknowledged: options?.consent?.acknowledged === true, phrase: String(options?.consent?.phrase || '').slice(0, 40) };
-  const memory = NexoLab.sanitizeMemory(options?.labMemory?.evidence, options?.labMemory?.tabu);
+  const storedLab = cortex.labMemory(); // o laboratório dentro da otimização lê e grava a mesma memória eterna
+  const memory = NexoLab.sanitizeMemory(storedLab.ok ? storedLab.evidence : options?.labMemory?.evidence, storedLab.ok ? storedLab.tabu : options?.labMemory?.tabu);
   const allowRisk = ['baixo', 'moderado', 'alto'].includes(options?.allowRisk) ? options.allowRisk : 'moderado';
   const signal = { cancelled: false };
   optState.running = true;
@@ -2711,11 +2720,13 @@ registerIpcHandler('opt:run', async (_event, options) => {
       labState.signal = signal;
       try {
         const labRunner = { ...labSystem, createRestorePoint: async () => restore || { ok: false, created: false, note: 'criado só quando há ajustes de sistema' } };
-        return await NexoLab.run(labRunner, {
+        const labResult = await NexoLab.run(labRunner, {
           consent: labOptions.consent, autonomy: 'autonomo', allowRisk: labOptions.allowRisk, maxArms: labOptions.maxArms, goal: labOptions.goal, combos: 1, wild: false,
           limits: { budgetMs: labOptions.budgetMin * 60 * 1000 }, requireRestorePoint: false, evidence: memory.evidence, tabu: memory.tabu, signal,
           emit: (event) => sendToWindow('opt:event', { type: 'lab', event: event.type === 'done' ? { type: 'done' } : event })
         });
+        cortex.labRemember(memory, labResult, 'otimizador');
+        return labResult;
       } finally { labState.running = false; labState.signal = null; }
     }
   };
