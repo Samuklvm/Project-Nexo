@@ -6,6 +6,18 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## Português
 
+### 0.11.9: as salas do Cortex (primeira parte)
+- Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
+- Aviso: primeira parte de uma atualização grande do Cortex, lançada em partes menores; as próximas vêm em seguida.
+- Novo: o Cortex ganha salas (Investigações, Análise e otimização, Sessões, Laboratório, Saúde); as páginas Análise e otimização, Sessões, Otimização extrema e Manutenção saem da barra lateral, e os caminhos antigos levam à sala certa.
+- Novo: cada sala é uma câmara com cenário próprio em camadas com paralaxe (Biblioteca, Observatório, Câmara dos Registros, Câmara de Alquimia, Santuário), linha "agora" escrita pelo Cortex, a vigília (lanternas na lateral) e as "Habilidades desta câmara" no lugar das grades "Recursos".
+- Novo: o Cortex faz a análise profunda sozinho (no máximo 1 vez por dia, PC livre, na tomada, frio e sem jogo; pergunta no modo Pedir; não roda no Só observar), respeita o calor normal de cada peça (para só com calor de verdade por 15 s), transforma os achados em pistas e mostra painéis e propostas a partir da memória; ajustes de energia de risco baixo são provados no laboratório antes de recomendar.
+- Novo: sessões para sempre na memória do Cortex (sem o limite de 10, migração única; problema real pode abrir investigação), laboratório que passa o aprendizado para a memória, e Saúde com otimizar unidade e SFC como habilidades do Cortex (sozinho só com o PC parado há 20 min; administrador só com o seu "Fazer agora").
+- Novo: modo extremo dentro do Cortex, na sala Laboratório (desligado por padrão; ENTENDO O RISCO; sozinho com ponto de restauração de 24 h ou só no "Testar agora"; mesmas travas).
+- Mudança: saem os botões de apagar sessões; "Esquecer o aprendizado" vira "Recomeçar do zero" (o histórico fica); o teto de risco sai do "Pedir antes de testar" (quem tinha teto moderado ou alto passa ao modo extremo "só quando eu apertar").
+- Correção: teste de desempenho travado não fica mais "em andamento" para sempre; ajustes visuais do Cortex (letras soltas, ícones, letra do texto corrido, largura e o selo "Recomendado").
+- Melhoria: política de privacidade com o que as salas e a memória guardam, o que o Cortex faz sozinho em cada modo e o modo extremo; revisão do SonarCloud em src/cortex/skills.cjs.
+
 ### 0.11.8: o Cortex depois do primeiro teste de campo
 - Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
 - Melhoria: o Cortex não investiga mais a carga do próprio jogo (processador ou memória cheios jogando) nem curiosidades como "a placa de vídeo sobe quando o processador sobe"; só pergunta quando o sintoma é problema. As investigações já abertas por isso são arquivadas como "não é problema", sem apagar nada.
@@ -172,6 +184,18 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 ---
 
 ## English
+
+### 0.11.9: Cortex's rooms (first part)
+- Notice: this version is not digitally signed yet; the signature arrives in a future update. The notice and the steps to open Nexo stay in the notes and in the README.
+- Notice: first part of a big Cortex update, released in smaller parts; the next ones come soon.
+- New: Cortex gets rooms (Investigations, Analysis and optimization, Sessions, Lab, Health); the Analysis and optimization, Sessions, Extreme optimization and Maintenance pages leave the sidebar, and old paths lead to the right room.
+- New: each room is a chamber with its own layered parallax scene (Library, Observatory, Chamber of Records, Alchemy Chamber, Sanctuary), a "now" line written by Cortex, the vigil (lanterns on the side) and "Skills of this chamber" replacing the "Resources" grids.
+- New: Cortex runs the deep analysis on its own (at most once a day, PC free, plugged in, cool and with no game; asks in Ask mode; never in Only observe), respects each part's normal heat (only stops on real heat for 15 s), turns findings into clues and shows panels and proposals from its memory; low-risk power tweaks are proven in the lab before being recommended.
+- New: sessions kept forever in Cortex's memory (no limit of 10, one-time migration; a real problem can open an investigation), a lab whose learning moves into the memory, and Health with drive optimization and SFC as Cortex skills (on its own only after 20 min idle; administrator only with your "Do it now").
+- New: extreme mode inside Cortex, in the Lab room (off by default; ENTENDO O RISCO; on its own with a 24 h restore point or only on "Test now"; same safeguards).
+- Change: the session delete buttons are gone; "Forget learning" becomes "Start over" (history is kept); the risk cap leaves "Ask before testing" (a moderate or high cap moves to extreme mode "only when I press").
+- Fix: a stuck performance test no longer stays "in progress" forever; Cortex visual fixes (stray letters, icons, body typeface, width and the "Recommended" badge).
+- Improvement: privacy policy with what the rooms and memory keep, what Cortex does on its own in each mode and extreme mode; SonarCloud review in src/cortex/skills.cjs.
 
 ### 0.11.8: Cortex after its first field test
 - Notice: this version is not digitally signed yet; the signature arrives in a future update. The notice and the steps to open Nexo stay in the notes and in the README.
