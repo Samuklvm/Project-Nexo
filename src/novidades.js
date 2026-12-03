@@ -8,6 +8,30 @@
   root.NexoNovidades = {
     versions: [
       {
+        version: '0.11.9', date: '2026-12-03', emoji: '🏛️', title: 'As salas do Cortex',
+        tagline: 'A primeira parte de uma atualização grande: o Cortex virou o coração do Nexo, com salas, câmaras e uma vigília que mostra o que ele está fazendo.',
+        sections: [
+          { emoji: '📣', title: 'Uma atualização em partes', tone: 'new', items: [
+            { emoji: '🧩', title: 'Esta é a primeira parte', text: 'Eu estava planejando uma atualização grande para melhorar o Cortex e as funções dele. Em vez de esperar tudo ficar pronto, resolvi lançar em partes menores, e esta é a primeira. As próximas vêm em seguida.' }
+          ] },
+          { emoji: '✨', title: 'Novidades', tone: 'new', items: [
+            { emoji: '🏛️', title: 'As salas do Cortex', text: 'Análise e otimização, Sessões, Laboratório (antiga Otimização extrema) e Saúde (antiga Manutenção) agora são salas do Cortex. Os caminhos antigos levam direto para a sala certa.' },
+            { emoji: '🌌', title: 'Câmaras e a vigília', text: 'Cada sala tem o próprio cenário, que se mexe com o mouse, e uma linha dizendo o que o Cortex está fazendo. Na lateral, lanternas acendem com o que ele está fazendo ou vigiando.' },
+            { emoji: '🔭', title: 'Análise sozinho, com cuidado', text: 'O Cortex roda a análise profunda sozinho, no máximo 1 vez por dia, só com o PC livre, na tomada e sem jogo. O que ele acha vira pista, e os ajustes de energia de risco baixo são provados antes de ele recomendar.' },
+            { emoji: '⚗️', title: 'Modo extremo dentro do Cortex', text: 'Na sala Laboratório, uma chave desligada por padrão libera testes de risco moderado e alto, com ponto de restauração e as travas de sempre.' }
+          ] },
+          { emoji: '⚡', title: 'Melhorias', tone: 'up', items: [
+            { emoji: '📜', title: 'Sessões que não se perdem', text: 'Cada sessão fica para sempre na memória do Cortex, sem o limite de 10. Uma sessão com problema de verdade pode abrir uma investigação.' },
+            { emoji: '🕯️', title: 'Saúde do PC', text: 'Otimizar unidade e verificar arquivos do sistema viraram habilidades do Cortex. Quando precisa de administrador, ele pede para você aprovar em vez de abrir a janela sozinho.' },
+            { emoji: '🔏', title: 'Assinatura digital a caminho', text: 'A assinatura do Nexo chega numa atualização futura. Até lá, o Windows pode avisar ao instalar; as notas da versão explicam como abrir.' }
+          ] },
+          { emoji: '🛠️', title: 'Correções', tone: 'fix', items: [
+            { emoji: '⏱️', title: 'Teste que sempre termina', text: 'Um teste de desempenho que travava no meio não fica mais "em andamento" para sempre.' },
+            { emoji: '🖋️', title: 'Visual do Cortex', text: 'Sem letras soltas nos títulos, ícones na lista de testes, texto numa letra mais legível e página mais larga em telas grandes.' }
+          ] }
+        ]
+      },
+      {
         version: '0.11.8', date: '2026-11-25', emoji: '🔎', title: 'Um Cortex mais esperto',
         tagline: 'Depois do primeiro teste de campo, o Cortex só investiga o que é problema e testa de verdade com o PC parado.',
         sections: [

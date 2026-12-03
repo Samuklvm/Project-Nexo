@@ -61,7 +61,7 @@ function deepEvent(report, origem) {
   const findings = (Array.isArray(r.findings) ? r.findings : []).slice(0, 120)
     .filter((f) => f && typeof f.id === 'string' && /^[a-z0-9-]{1,60}$/.test(f.id))
     .map((f) => ({ id: f.id, area: text(f.area, 30), severity: text(f.severity, 10), confidence: text(f.confidence, 10) }));
-  const signals = [...new Set(findings.filter((f) => PROBLEM.has(f.severity)).map((f) => findingRule(f.id)?.signal).filter(Boolean))].sort();
+  const signals = [...new Set(findings.filter((f) => PROBLEM.has(f.severity)).map((f) => findingRule(f.id)?.signal).filter(Boolean))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)); // mesma ordem do sort() padrão
   return { origem: origem === 'cortex' ? 'cortex' : 'pessoa', reportAt: finite(r.at) ? r.at : null, findings, signals };
 }
 
@@ -255,7 +255,7 @@ function heatOf(snapshot) {
   const gpuTemps = temps(sensorsOf(/^gpu/i));
   const hot = gpuTemps.filter((x) => GPU_HOT_NAME.test(String(x.name || '')));
   const rest = gpuTemps.filter((x) => !GPU_HOT_NAME.test(String(x.name || '')));
-  const core = rest.filter((x) => /core|gpu$/i.test(String(x.name || '')));
+  const core = rest.filter((x) => /(?:core)|(?:gpu$)/i.test(String(x.name || '')));
   return { cpu: maxOf(temps(cpuAll)), cpuTjMax: tj ? tj.value : null, cpuClock: clocks.length ? Math.round(clocks.reduce((a, v) => a + v, 0) / clocks.length) : null,
     gpu: maxOf(core.length ? core : rest), gpuHot: maxOf(hot) };
 }
@@ -314,7 +314,10 @@ function scrub(value, game, { title = false } = {}) {
   if (exe.length >= 4) out = swapToken(out, exe, 'executável do jogo');
   if (name && title && out.startsWith(`${name}: `)) out = `o seu jogo: ${out.slice(name.length + 2)}`; // o título do otimizador
   if (name.length >= 4 && !COMMON.has(name.toLowerCase())) out = swapToken(out, name, 'o seu jogo');
-  out = out.replace(/\s*Placa: [^\n]*$/, '');
+  { // tira o " Placa: …" da última linha (com os espaços antes) sem regex com retrocesso
+    const at = out.indexOf('Placa: ', out.lastIndexOf('\n') + 1);
+    if (at >= 0) out = out.slice(0, at).trimEnd();
+  }
   return out.charAt(0).toUpperCase() + out.slice(1);
 }
 /** O plano do otimizador reduzido ao que a memória guarda: ids, títulos, categoria, método, risco e ajustes do lab. */
