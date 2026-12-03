@@ -1,0 +1,296 @@
+{
+  "versao": 1,
+  "nome": "O Observatório",
+  "largura": 2400,
+  "altura": 1350,
+  "camadas": [
+    {
+      "id": "ceu",
+      "arquivo": "ceu.webp",
+      "profundidade": 0.04,
+      "qualidade": 90,
+      "fundo": {
+        "gradiente": [
+          "#06080d",
+          "#111722"
+        ]
+      },
+      "brilhos": [
+        {
+          "x": 1200,
+          "y": 420,
+          "r": 1000,
+          "cor": "#8fb4c9",
+          "forca": 0.24,
+          "achatar": 0.8
+        },
+        {
+          "x": 1200,
+          "y": 330,
+          "r": 420,
+          "cor": "#dfeef6",
+          "forca": 0.5
+        },
+        {
+          "x": 1200,
+          "y": -180,
+          "r": 760,
+          "cor": "#b3202c",
+          "forca": 0.16,
+          "achatar": 0.6
+        },
+        {
+          "x": 1200,
+          "y": 1300,
+          "r": 900,
+          "cor": "#c9a35a",
+          "forca": 0.12,
+          "achatar": 0.4
+        }
+      ],
+      "pecas": [
+        {
+          "peca": "Cogwork Core/cog_bg_tiny.png",
+          "x": 1200,
+          "y": -60,
+          "escala": 9.5,
+          "brilho": 70,
+          "saturacao": 70,
+          "opacidade": 0.7
+        },
+        {
+          "peca": "Cogwork Core/cog_bg_light.png",
+          "x": 1200,
+          "y": 120,
+          "escala": 3.4,
+          "brilho": 110
+        }
+      ],
+      "pos": {
+        "desfoque": 1.6
+      }
+    },
+    {
+      "id": "fundo",
+      "arquivo": "fundo.webp",
+      "profundidade": 0.12,
+      "pecas": [
+        {
+          "peca": "Cogwork Core/cog_core_mid__0000_frame.png",
+          "x": 1200,
+          "y": 60,
+          "escala": 1.6,
+          "brilho": 80
+        },
+        {
+          "peca": "Cogwork Core/cog_core_railing_hazard_0005_1.png",
+          "x": 330,
+          "y": 90,
+          "escala": 2.3,
+          "brilho": 60,
+          "simetria": true
+        },
+        {
+          "peca": "Cogwork Core/cog_core_automaton_shelves_0003_1.png",
+          "x": 600,
+          "y": 260,
+          "escala": 1.55,
+          "brilho": 65,
+          "simetria": true
+        }
+      ],
+      "neblinas": [
+        {
+          "y": 940,
+          "altura": 420,
+          "cor": "#8fb4c9",
+          "forca": 0.13
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#111722",
+          28
+        ],
+        "desfoque": 1.2
+      }
+    },
+    {
+      "id": "meio",
+      "arquivo": "meio.webp",
+      "profundidade": 0.3,
+      "pecas": [
+        {
+          "peca": "Cogwork Core/cog_core_mid__0001_frame.png",
+          "x": 1200,
+          "y": 150,
+          "escala": 1.75,
+          "brilho": 125
+        },
+        {
+          "peca": "Cogwork Core/Cog_Choir__0002_tall_front.png",
+          "x": 820,
+          "y": 1180,
+          "escala": 1.7,
+          "base": true,
+          "brilho": 90,
+          "simetria": true
+        },
+        {
+          "peca": "Cogwork Core/Cog_Choir__0004_short_front.png",
+          "x": 560,
+          "y": 1185,
+          "escala": 1.55,
+          "base": true,
+          "brilho": 80,
+          "simetria": true
+        },
+        {
+          "peca": "Cogwork Core/Cog_Choir_cylinder_brace__0001_1.png",
+          "x": 1200,
+          "y": 1250,
+          "escala": 1.6,
+          "base": true,
+          "brilho": 75
+        }
+      ],
+      "neblinas": [
+        {
+          "y": 1220,
+          "altura": 260,
+          "cor": "#0a0d13",
+          "forca": 0.5
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#0a090d",
+          16
+        ],
+        "desfoque": 0.4
+      }
+    },
+    {
+      "id": "luzes",
+      "arquivo": "luzes.webp",
+      "profundidade": 0.3,
+      "brilhos": [
+        {
+          "x": 1200,
+          "y": 470,
+          "r": 420,
+          "cor": "#dfeef6",
+          "forca": 0.5
+        },
+        {
+          "x": 1200,
+          "y": 560,
+          "r": 300,
+          "cor": "#dfeef6",
+          "forca": 0.42
+        },
+        {
+          "x": 880,
+          "y": 430,
+          "r": 170,
+          "cor": "#cfe3ef",
+          "forca": 0.5
+        },
+        {
+          "x": 1520,
+          "y": 430,
+          "r": 170,
+          "cor": "#cfe3ef",
+          "forca": 0.5
+        }
+      ],
+      "pecas": [
+        {
+          "peca": "Cogwork Core/cog_core_mid__0002_lamp.png",
+          "x": 880,
+          "y": -20,
+          "escala": 1.35,
+          "brilho": 120,
+          "simetria": true
+        },
+        {
+          "peca": "Menu/Curse_BEAM.png",
+          "x": 1120,
+          "y": -340,
+          "escala": 2.7,
+          "tinta": [
+            "#cfe3ef",
+            60
+          ],
+          "opacidade": 0.34
+        },
+        {
+          "peca": "Menu/Curse_BEAM.png",
+          "x": 1300,
+          "y": -300,
+          "escala": 2.3,
+          "espelho": true,
+          "tinta": [
+            "#cfe3ef",
+            60
+          ],
+          "opacidade": 0.26
+        }
+      ]
+    },
+    {
+      "id": "perto",
+      "arquivo": "perto.webp",
+      "profundidade": 0.6,
+      "pecas": [
+        {
+          "peca": "Cogwork Core/cog_core_railing_hazard_0003_1.png",
+          "x": 130,
+          "y": 1440,
+          "escala": 3.2,
+          "base": true,
+          "brilho": 60,
+          "simetria": true
+        },
+        {
+          "peca": "Cogwork Core/cog__0003_1.png",
+          "x": 40,
+          "y": 1460,
+          "escala": 2.0,
+          "base": true,
+          "brilho": 55,
+          "simetria": true
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#0a090d",
+          38
+        ],
+        "desfoque": 1.4
+      }
+    },
+    {
+      "id": "frente",
+      "arquivo": "frente.webp",
+      "profundidade": 1.0,
+      "pecas": [
+        {
+          "peca": "Cogwork Core/cog_core_mid__0005_1.png",
+          "x": 260,
+          "y": -520,
+          "escala": 0.85,
+          "brilho": 55,
+          "desfoque": 8,
+          "simetria": true
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#0a090d",
+          40
+        ]
+      }
+    }
+  ]
+}

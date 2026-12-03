@@ -1,0 +1,273 @@
+{
+  "versao": 1,
+  "nome": "A Câmara dos Registros",
+  "largura": 2400,
+  "altura": 1350,
+  "camadas": [
+    {
+      "id": "ceu",
+      "arquivo": "ceu.webp",
+      "profundidade": 0.04,
+      "qualidade": 90,
+      "fundo": {
+        "gradiente": [
+          "#0a090b",
+          "#1a130e"
+        ]
+      },
+      "brilhos": [
+        {
+          "x": 1200,
+          "y": 520,
+          "r": 1000,
+          "cor": "#e0a35e",
+          "forca": 0.22,
+          "achatar": 0.8
+        },
+        {
+          "x": 1200,
+          "y": 470,
+          "r": 460,
+          "cor": "#f6d6a0",
+          "forca": 0.42
+        },
+        {
+          "x": 1200,
+          "y": -160,
+          "r": 760,
+          "cor": "#b3202c",
+          "forca": 0.14,
+          "achatar": 0.6
+        }
+      ],
+      "pecas": [
+        {
+          "peca": "Memorium/arborium_glass_0001_1.png",
+          "x": 1200,
+          "y": -360,
+          "escala": 2.3,
+          "brilho": 55,
+          "opacidade": 0.55
+        },
+        {
+          "peca": "Memorium/arborium_dome_large_window.png",
+          "x": 1200,
+          "y": 90,
+          "escala": 2.1,
+          "brilho": 85
+        }
+      ],
+      "pos": {
+        "desfoque": 1.6
+      }
+    },
+    {
+      "id": "fundo",
+      "arquivo": "fundo.webp",
+      "profundidade": 0.12,
+      "pecas": [
+        {
+          "peca": "Memorium/hanging_garden__0020_arch_long_frame_top.png",
+          "x": 1200,
+          "y": -40,
+          "escala": 1.9,
+          "brilho": 70
+        },
+        {
+          "peca": "Memorium/hanging_garden_far_windows_0000_1.png",
+          "x": 520,
+          "y": 150,
+          "escala": 1.4,
+          "brilho": 70,
+          "simetria": true
+        },
+        {
+          "peca": "Memorium/hanging_garden_far_windows_0000_1.png",
+          "x": 220,
+          "y": 240,
+          "escala": 1.15,
+          "brilho": 55,
+          "simetria": true
+        }
+      ],
+      "neblinas": [
+        {
+          "y": 960,
+          "altura": 420,
+          "cor": "#e0a35e",
+          "forca": 0.12
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#1a130e",
+          30
+        ],
+        "desfoque": 1.1
+      }
+    },
+    {
+      "id": "meio",
+      "arquivo": "meio.webp",
+      "profundidade": 0.3,
+      "pecas": [
+        {
+          "peca": "Memorium/hanging_garden__0021_arch_long.png",
+          "x": 640,
+          "y": -40,
+          "escala": 1.55,
+          "brilho": 85,
+          "simetria": true
+        },
+        {
+          "peca": "Memorium/hanging_garden__0015_grate_wall_short_glass_round.png",
+          "x": 470,
+          "y": 1170,
+          "escala": 1.4,
+          "base": true,
+          "brilho": 85,
+          "simetria": true
+        },
+        {
+          "peca": "Memorium/hanging_garden__0001_plat_large_core1_fountain_back.png",
+          "x": 1200,
+          "y": 1170,
+          "escala": 1.75,
+          "base": true,
+          "brilho": 100
+        },
+        {
+          "peca": "Memorium/hanging_garden__0013_fence_mid.png",
+          "x": 800,
+          "y": 1200,
+          "escala": 1.45,
+          "base": true,
+          "brilho": 80,
+          "simetria": true
+        }
+      ],
+      "neblinas": [
+        {
+          "y": 1230,
+          "altura": 260,
+          "cor": "#0d0a08",
+          "forca": 0.5
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#0a090d",
+          14
+        ],
+        "desfoque": 0.4
+      }
+    },
+    {
+      "id": "luzes",
+      "arquivo": "luzes.webp",
+      "profundidade": 0.3,
+      "brilhos": [
+        {
+          "x": 1200,
+          "y": 760,
+          "r": 380,
+          "cor": "#f6c27a",
+          "forca": 0.45
+        },
+        {
+          "x": 470,
+          "y": 520,
+          "r": 140,
+          "cor": "#f6d6a0",
+          "forca": 0.35
+        },
+        {
+          "x": 1930,
+          "y": 520,
+          "r": 140,
+          "cor": "#f6d6a0",
+          "forca": 0.35
+        }
+      ],
+      "pecas": [
+        {
+          "peca": "Menu/Curse_BEAM.png",
+          "x": 1080,
+          "y": -330,
+          "escala": 2.8,
+          "tinta": [
+            "#f6c27a",
+            60
+          ],
+          "opacidade": 0.38
+        },
+        {
+          "peca": "Menu/Curse_BEAM.png",
+          "x": 1320,
+          "y": -300,
+          "escala": 2.4,
+          "espelho": true,
+          "tinta": [
+            "#f6c27a",
+            60
+          ],
+          "opacidade": 0.3
+        }
+      ]
+    },
+    {
+      "id": "perto",
+      "arquivo": "perto.webp",
+      "profundidade": 0.6,
+      "pecas": [
+        {
+          "peca": "Memorium/hanging_garden_inner_pillar.png",
+          "x": 110,
+          "y": 1460,
+          "escala": 2.7,
+          "base": true,
+          "brilho": 55,
+          "simetria": true
+        },
+        {
+          "peca": "Memorium/hanging_garden_inner_wall_0000_1.png",
+          "x": 330,
+          "y": 1440,
+          "escala": 2.0,
+          "base": true,
+          "brilho": 45,
+          "simetria": true
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#0a090d",
+          40
+        ],
+        "desfoque": 1.4
+      }
+    },
+    {
+      "id": "frente",
+      "arquivo": "frente.webp",
+      "profundidade": 1.0,
+      "pecas": [
+        {
+          "peca": "Memorium/hanging_garden__0020_arch_long_frame_fg.png",
+          "x": 300,
+          "y": -170,
+          "escala": 2.9,
+          "brilho": 38,
+          "desfoque": 8,
+          "simetria": true
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#0a090d",
+          40
+        ]
+      }
+    }
+  ]
+}
