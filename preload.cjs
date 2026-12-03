@@ -149,6 +149,8 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   cortexSettings: () => call('cortex:settings'),
   cortexSetSettings: (patch) => call('cortex:set-settings', patch),
   cortexApprove: (inv) => call('cortex:approve', inv),
+  cortexArmExtremo: () => call('cortex:arm-extremo'),
+  cortexTestNow: (inv) => call('cortex:test-now', inv),
   cortexDeny: (inv) => call('cortex:deny', inv),
   cortexRhythm: () => call('cortex:rhythm'),
   cortexToolAsk: () => call('cortex:tool-ask'),

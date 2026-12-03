@@ -157,7 +157,9 @@ const MAX_ACTIVE = 3; // testes ativos por dia (o mesmo teto do planejador)
 const WATCH_MS = 5000;
 const HEALTH_IDLE_SEC = 1200; // a manutenção sozinha só começa com o PC parado há 20 min (o corte dela não é garantido) // a verificação do Cortex olha bateria, calor e PC ocupado nesse intervalo (como as rodadas do benchmark)
 const RISKS = ['baixo', 'moderado', 'alto'];
-const DEFAULT_CONFIG = { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', iaLocal: false };
+const EXTREMO_MODOS = ['sozinho', 'botao'];
+const EXTREMO_OFF = Object.freeze({ on: false, modo: 'botao' });
+const DEFAULT_CONFIG = { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', iaLocal: false, extremo: { ...EXTREMO_OFF } };
 const riskRank = (r) => RISKS.indexOf(r);
 const HOT_C = 80; // o mesmo limite da pré-checagem do laboratório: processador mais quente que isso, espera esfriar
 const POINT_MAX_AGE = DAY; // o ponto de restauração criado no "Pode testar" vale por 24 h
@@ -309,7 +311,18 @@ function createCortex(deps = {}) {
     let c = null;
     try { c = JSON.parse(memory.getMeta('cortex.config') || 'null'); } catch (_) { c = null; }
     if (!c || !PERMISSIONS.includes(c.permission) || c.chosen === false) return null;
-    return { permission: c.permission, maxRisk: c.permission === 'sozinho' ? 'baixo' : RISKS.includes(c.maxRisk) ? c.maxRisk : 'baixo', chosen: true };
+    return { permission: c.permission, extremo: readExtremo(c), chosen: true };
+  }
+  /*
+   * Modo extremo guardado. A escolha antiga "pedir com teto acima de baixo" (antes da fase 1.5) já era "o Cortex pode
+   * pedir ajustes arriscados com você na frente": vira o modo extremo "só quando eu apertar".
+   */
+  function readExtremo(c) {
+    if (c.permission === 'observar') return { ...EXTREMO_OFF };
+    const e = c.extremo;
+    if (e && typeof e === 'object') return { on: e.on === true, modo: EXTREMO_MODOS.includes(e.modo) ? e.modo : 'botao' };
+    if (c.permission === 'pedir' && riskRank(c.maxRisk) > riskRank('baixo')) return { on: true, modo: 'botao' };
+    return { ...EXTREMO_OFF };
   }
   let stored = safe('config', readStored, null);
   const iaLocal = () => safe('config', () => { const v = memory.getMeta('ia-local.aceita'); return !!v && v !== '0' && v !== 'false'; }, false);
@@ -317,8 +330,10 @@ function createCortex(deps = {}) {
   function config() {
     const ia = iaLocal();
     const recommended = ia ? 'sozinho' : 'observar';
-    const base = stored || { permission: recommended, maxRisk: 'baixo', chosen: false };
-    return { ...base, maxRisk: base.permission === 'sozinho' ? 'baixo' : base.maxRisk, recommended, iaLocal: ia };
+    const base = stored || { permission: recommended, extremo: { ...EXTREMO_OFF }, chosen: false };
+    // Teto de risco efetivo: só a chave do modo extremo passa do baixo (e nunca no "Só observar").
+    const extremo = base.permission === 'observar' ? { ...EXTREMO_OFF } : base.extremo;
+    return { ...base, extremo, maxRisk: extremo.on ? 'alto' : 'baixo', recommended, iaLocal: ia };
   }
 
   const pad = (n) => String(n).padStart(2, '0');
@@ -681,8 +696,8 @@ function createCortex(deps = {}) {
     const info = Lab.knob(knob);
     if (!info) throw noCost(`ajuste fora do espaço do laboratório: ${knob}`);
     if (!knobsHere.includes(knob)) throw noCost(`o ajuste "${info.label || knob}" não existe neste sistema`);
-    const allowRisk = c.permission === 'sozinho' ? 'baixo' : c.maxRisk;
-    if (RISKS.indexOf(info.risk) > RISKS.indexOf(allowRisk)) throw noCost('ajuste acima do risco liberado');
+    const allowRisk = c.maxRisk; // baixo, ou alto com o modo extremo ligado
+    if (RISKS.indexOf(info.risk) > RISKS.indexOf(allowRisk)) throw noCost('ajuste acima do risco liberado (o modo extremo está desligado)');
     if (onBattery()) throw noCost('na bateria o Cortex não mexe em ajustes', 'bateria');
     // Acima do risco baixo: só com o ponto de restauração criado quando a pessoa autorizou (ela estava presente; o
     // Cortex nunca abre o UAC com o PC desacompanhado). No risco baixo, nenhum ponto é criado.
@@ -714,10 +729,11 @@ function createCortex(deps = {}) {
     if (a.type === 'esperar') return null;
     if (a.type !== 'medir' && a.type !== 'intervir') throw new Error(`ação desconhecida: ${a.type}`);
     if (a.type === 'intervir' && config().permission === 'observar') throw new Error('só observar: o Cortex não mexe em ajustes');
-    if (!deep()) return { observed: 'interrompido' }; // teste pesado só no profundo (Review Focus 4)
+    // Teste pesado só no profundo (Review Focus 4), menos o "Testar agora" da pessoa naquela investigação.
+    if (!deep() && !(forcing != null && forcing === inv)) return { observed: 'interrompido' };
     if (await heavyHeld()) return { observed: 'interrompido', motivo: 'ocupado', reason: 'o Windows ainda está terminando uma manutenção' };
     if (active) throw new Error('já há um teste do Cortex rodando');
-    active = { type: a.type, interrupted: false };
+    active = { type: a.type, risk: a.type === 'intervir' ? (Lab.knob(String(a.target).replace(/^ajuste:/, '')) || {}).risk || a.risk : null, interrupted: false };
     testRan = true;
     try {
       const o = a.type === 'medir' ? await measure(a.target) : await intervene(a);
@@ -1407,6 +1423,37 @@ function createCortex(deps = {}) {
   }
 
   /** Corta o que o Cortex estiver rodando (teste, lab ou análise). */
+  /*
+   * "Testar agora" (modo extremo "só quando eu apertar", na sala Laboratório): a pessoa está na frente do PC e manda o
+   * pedido aberto daquela investigação rodar já, mesmo no ritmo leve. Travas de sempre: nenhum teste do Cortex
+   * rodando, nada pesado ocupando o PC (lab, benchmark, análise), nenhum jogo em primeiro plano e na tomada (calor e
+   * carga o lab confere antes de medir). Passou: aprova (o ponto de restauração é criado agora, com a pessoa ali) e dá
+   * um passo forçado só nesta investigação. Travado: nada muda e o pedido continua aberto. -> { ok, reason?, status? }
+   */
+  let forcing = null;
+  async function testNow(inv) {
+    const id = Number(inv);
+    try {
+      if (statusOf(id).status !== 'aguardando') return { ok: false, reason: 'Esse pedido já não está mais aberto.' };
+      if (active || ticking) return { ok: false, reason: 'O Cortex já está no meio de um teste. Espere ele terminar.' };
+      if (await busy()) return { ok: false, reason: 'Tem outro teste ou programa pesado rodando agora. Tente de novo quando ele terminar.' };
+      if (onBattery()) return { ok: false, reason: 'Na bateria o Cortex não testa ajustes. Ligue na tomada e tente de novo.' };
+      let game = null;
+      try { game = await gameInForeground(); } catch (_) { game = null; }
+      if (game === true) return { ok: false, reason: 'Tem um jogo aberto na frente. Feche o jogo e tente de novo: o teste mede o PC parado.' };
+      const approved = await approve(id);
+      if (!approved.ok) return approved;
+      ticking = true;
+      forcing = id;
+      let status = null;
+      try { status = await engine.step(id); } finally { forcing = null; ticking = false; emit({ inv: id }); }
+      return { ok: true, status };
+    } catch (e) {
+      log('testar-agora', e);
+      return { ok: false, reason: 'Não consegui começar o teste agora.' };
+    }
+  }
+
   function interruptActive() {
     if (!active) return false;
     active.interrupted = true;
@@ -1421,7 +1468,7 @@ function createCortex(deps = {}) {
   const changed = new Set();
   const engine = Engine.createEngine({
     store: memory, map, act, now,
-    ctx: () => ({ ...pick(config()), activeToday: activeToday(), deep: deep(), onBattery: onBattery(), hold: held(), knobs: knobsHere, benches: benchesHere }),
+    ctx: () => ({ ...pick(config()), activeToday: activeToday(), deep: deep() || forcing != null, onBattery: onBattery(), hold: held(), knobs: knobsHere, benches: benchesHere }),
     onThought: (_text, meta) => { if (meta && meta.inv != null) changed.add(meta.inv); }
   });
 
@@ -1891,30 +1938,80 @@ function createCortex(deps = {}) {
     }, { ativo: true, ritmo: rhythm.state(), motivo: lastRhythm.reason, erro: 'não consegui ler a memória agora' });
   }
 
-  const pick = (c) => ({ permission: c.permission, maxRisk: c.maxRisk });
-  function settings() { const c = config(); return { permission: c.permission, maxRisk: c.maxRisk, chosen: c.chosen, recommended: c.recommended, iaLocal: c.iaLocal }; }
+  /*
+   * O que o motor recebe. confirmKnobs: ajustes que pedem reinício ou não têm volta garantida no catálogo; mesmo no
+   * modo extremo "sozinho" eles esperam a pessoa (hoje o catálogo do lab não tem nenhum: todos vivem num plano de
+   * energia temporário e voltam na hora).
+   */
+  const CONFIRM_KNOBS = [...Lab.SPACE || [], ...Lab.LINUX_SPACE || []].filter((k) => k && (k.reboot === true || k.revert === false)).map((k) => k.id);
+  const pick = (c) => ({ permission: c.permission, maxRisk: c.maxRisk, extremo: { ...c.extremo }, confirmKnobs: CONFIRM_KNOBS });
+  function settings() { const c = config(); return { permission: c.permission, maxRisk: c.maxRisk, chosen: c.chosen, recommended: c.recommended, iaLocal: c.iaLocal, extremo: { ...c.extremo } }; }
 
-  /** Escolha da pessoa na tela. A frase só é pedida para subir o teto do "pedir" acima de baixo. */
+  /*
+   * Escolha da pessoa na tela: { permission?, extremo?: { on, modo }, consent? }. Ligar o modo extremo pede a frase
+   * (NexoLab.CONSENT_PHRASE) e uma permissão que mexe ("Só observar" nunca mexe, então desliga a chave). Trocar o jeito
+   * com a chave já ligada, ou desligar, não pede nada. O patch antigo { permission: 'pedir', maxRisk: 'moderado'|'alto' }
+   * (antes da chave) liga o modo extremo "só quando eu apertar", com a mesma frase.
+   * Mudou a chave ou o jeito no meio de um teste arriscado do Cortex: o teste é cortado (e volta ao original).
+   */
   function setSettings(patch = {}) {
     return safe('config', () => {
       const p = patch && typeof patch === 'object' ? patch : {};
       const cur = config();
       const permission = PERMISSIONS.includes(p.permission) ? p.permission : cur.permission;
-      const maxRisk = permission === 'sozinho' ? 'baixo' : RISKS.includes(p.maxRisk) ? p.maxRisk : cur.permission === 'sozinho' ? 'baixo' : cur.maxRisk;
-      const already = cur.chosen && cur.permission === 'pedir' && riskRank(cur.maxRisk) >= riskRank(maxRisk);
-      if (permission === 'pedir' && riskRank(maxRisk) > riskRank('baixo') && !already && String(p.consent || '').trim().toUpperCase() !== Lab.CONSENT_PHRASE) {
-        return { ok: false, reason: `Para o Cortex pedir ajustes de risco ${maxRisk}, digite "${Lab.CONSENT_PHRASE}".`, settings: settings() };
+      let extremo = { ...cur.extremo };
+      if (p.extremo && typeof p.extremo === 'object') {
+        extremo = { on: p.extremo.on === true || (p.extremo.on === undefined && cur.extremo.on), modo: EXTREMO_MODOS.includes(p.extremo.modo) ? p.extremo.modo : cur.extremo.modo };
+      } else if (RISKS.includes(p.maxRisk) && permission === 'pedir') { // o teto antigo só valia no "pedir"; no "sozinho" era sempre baixo
+        extremo = riskRank(p.maxRisk) > riskRank('baixo') ? { on: true, modo: cur.extremo.on ? cur.extremo.modo : 'botao' } : { ...cur.extremo, on: false };
       }
-      const next = { permission, maxRisk, chosen: true };
+      const wantsOn = extremo.on && !(cur.chosen && cur.extremo.on);
+      if (extremo.on && permission === 'observar') {
+        if (p.extremo) return { ok: false, reason: 'No "Só observar" o Cortex não mexe em nada. Para ligar o modo extremo, escolha antes "Pedir antes de testar" ou "Testar sozinho".', settings: settings() };
+        extremo = { ...extremo, on: false };
+      }
+      if (wantsOn && extremo.on && String(p.consent || '').trim().toUpperCase() !== Lab.CONSENT_PHRASE) {
+        return { ok: false, reason: `Para ligar o modo extremo, digite "${Lab.CONSENT_PHRASE}".`, settings: settings() };
+      }
+      const next = { permission, extremo, chosen: true };
       if (!(memory.record('ajuste', { data: { origem: 'cortex.config', config: next } }) > 0) || !memory.setMeta('cortex.config', JSON.stringify(next))) {
         log('config', 'a configuração não gravou');
         return { ok: false, reason: 'Não consegui gravar a escolha agora.', settings: settings() };
       }
       stored = next;
+      const after = config().extremo;
+      // Teste arriscado em andamento e a chave mudou (desligou ou trocou de jeito): corta e volta ao original.
+      if (active && active.type === 'intervir' && riskRank(active.risk) > riskRank('baixo') && (!after.on || after.modo !== cur.extremo.modo)) safe('cancelar', interruptActive, null);
       if (permission === 'observar') safe('pedido', () => closeToolAsks((a) => a.type === 'manutencao', 'cancelado'), null); // "Só observar" não pede manutenção
       emit({ settings: settings() });
       return { ok: true, settings: settings() };
     }, { ok: false, reason: 'Não consegui gravar a escolha agora.' });
+  }
+
+  /*
+   * Armar o modo extremo "sozinho": cria agora, com a pessoa na frente do PC (a janela de permissão do Windows pode
+   * aparecer), o ponto de restauração que deixa o Cortex testar ajustes arriscados sozinho pelas próximas 24 h. O
+   * Cortex nunca cria esse ponto sozinho; vencido, ele volta a pedir pelo cartão de sempre. -> { ok, reason? }
+   */
+  async function armExtremo() {
+    const c = config();
+    if (!c.extremo.on) return { ok: false, reason: 'O modo extremo está desligado.' };
+    return createPoint('arriscado');
+  }
+  async function createPoint(risk) {
+    let p = null;
+    try { p = typeof deps.restorePoint === 'function' ? await deps.restorePoint() : null; } catch (e) { p = { ok: false, note: String((e && e.message) || e) }; }
+    if (!p || p.ok !== true) {
+      const note = p && p.note ? ` (${String(p.note).slice(0, 160)})` : '';
+      log('ponto', `ponto de restauração não criado${note}`, 'aviso');
+      return { ok: false, reason: `Não consegui criar o ponto de restauração do sistema${note}. Sem ele, o Cortex não testa ajustes de risco ${risk}.` };
+    }
+    if (!memory.setMeta('cortex.ponto', JSON.stringify({ at: now(), note: typeof p.note === 'string' ? p.note.slice(0, 160) : null }))) {
+      log('ponto', 'o ponto de restauração foi criado, mas a marca dele não gravou');
+      return { ok: false, reason: 'Não consegui gravar a resposta agora.' };
+    }
+    emit({ ponto: true });
+    return { ok: true };
   }
 
   function answer(inv, yes) {
@@ -1941,17 +2038,8 @@ function createCortex(deps = {}) {
       const point = info && info.risk !== 'baixo' ? readPoint() : null;
       // Sem ponto, ou com ele vencendo em menos de 2 h (o teste pode demorar a achar o PC parado): cria agora.
       if (info && info.risk !== 'baixo' && (!point || point.at + POINT_MAX_AGE - now() < POINT_RENEW_MS)) {
-        let p = null;
-        try { p = typeof deps.restorePoint === 'function' ? await deps.restorePoint() : null; } catch (e) { p = { ok: false, note: String((e && e.message) || e) }; }
-        if (!p || p.ok !== true) {
-          const note = p && p.note ? ` (${String(p.note).slice(0, 160)})` : '';
-          log('ponto', `ponto de restauração não criado${note}`, 'aviso');
-          return { ok: false, reason: `Não consegui criar o ponto de restauração do sistema${note}. Sem ele, o Cortex não testa ajustes de risco ${info.risk}.` };
-        }
-        if (!memory.setMeta('cortex.ponto', JSON.stringify({ at: now(), note: typeof p.note === 'string' ? p.note.slice(0, 160) : null }))) {
-          log('ponto', 'o ponto de restauração foi criado, mas a marca dele não gravou');
-          return { ok: false, reason: 'Não consegui gravar a resposta agora.' };
-        }
+        const made = await createPoint(info.risk);
+        if (!made.ok) return made;
       }
       return answer(id, true) ? { ok: true } : closed;
     } catch (e) {
@@ -2052,7 +2140,7 @@ function createCortex(deps = {}) {
   return {
     ativo: true,
     observeMinute, observeEvent, observeSession, importLegacy, tick, checkRhythm, start, stop, cancelActive,
-    settings, setSettings, approve, deny: (inv) => answer(inv, false), list, get, stats,
+    settings, setSettings, armExtremo, testNow, approve, deny: (inv) => answer(inv, false), list, get, stats,
     observeDeep, observeQuick, views, toolAsk, answerTool, observePlan, observeOptimization, proposals,
     sessionsPage, sessionGet, migrateSessions, labMemory, labForRun, labRemember, labRestart, migrateLab, observeHealth, healthView,
     rhythm: () => ({ state: rhythm.state(), reason: lastRhythm.reason, at: lastRhythm.at, testando: active ? active.type : null }),
@@ -2069,7 +2157,8 @@ function disabled(reason) {
     observeMinute: nothing, observeEvent: nothing, observeSession: nothing, importLegacy: () => ({ ok: false }),
     tick: async () => {}, checkRhythm: async () => ({ state: 'leve', changed: false, reason: 'Cortex desligado' }), start: async () => {}, stop: nothing, cancelActive: () => false,
     settings: () => ({ ...DEFAULT_CONFIG, ativo: false }), setSettings: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
-    approve: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), deny: () => false, list: () => [], get: () => null,
+    approve: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), deny: () => false,
+    armExtremo: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), testNow: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), list: () => [], get: () => null,
     observeDeep: () => false, observeQuick: () => ({ ok: false }), views: () => null, toolAsk: () => null,
     observePlan: () => false, observeOptimization: () => false, proposals: () => ({ at: null, items: [] }), answerTool: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
     // Sem a memória, a sala Sessões mostra o armazenamento local (items null) e a migração espera a próxima abertura.

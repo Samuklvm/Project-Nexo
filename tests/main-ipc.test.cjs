@@ -60,8 +60,8 @@ test('registra todos os canais esperados', () => {
   }
 });
 
-test('Cortex: os 12 canais existem e cortex:stats responde', async () => {
-  for (const channel of ['cortex:minute', 'cortex:event', 'cortex:session', 'cortex:import-legacy', 'cortex:list', 'cortex:get', 'cortex:stats', 'cortex:settings', 'cortex:set-settings', 'cortex:approve', 'cortex:deny', 'cortex:rhythm']) {
+test('Cortex: os 14 canais existem e cortex:stats responde', async () => {
+  for (const channel of ['cortex:minute', 'cortex:event', 'cortex:session', 'cortex:import-legacy', 'cortex:list', 'cortex:get', 'cortex:stats', 'cortex:settings', 'cortex:set-settings', 'cortex:approve', 'cortex:deny', 'cortex:rhythm', 'cortex:arm-extremo', 'cortex:test-now']) {
     assert.ok(handlers.has(channel), `faltou ${channel}`);
   }
   const stats = await call('cortex:stats');

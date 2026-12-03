@@ -109,6 +109,19 @@
     return (near.length >= 2 ? near : rows.slice(0, 2)).map((r) => r.key);
   }
 
+  /*
+   * O ajuste espera a pessoa? Sempre no "pedir". Com o modo extremo (ctx.extremo = { on, modo }): acima do risco baixo,
+   * no "só quando eu apertar" (modo 'botao') todo ajuste espera o "Testar agora"; no "sozinho", só os que pedem reinício
+   * ou não têm volta garantida (ctx.confirmKnobs).
+   */
+  function needsPerson(action, c) {
+    if (action.type !== 'intervir') return false;
+    if (c.permission === 'pedir') return true;
+    if (RISK_ORDER[action.risk] <= RISK_ORDER.baixo) return false;
+    const confirm = Array.isArray(c.confirmKnobs) && c.confirmKnobs.includes(String(action.target).replace(/^ajuste:/, ''));
+    return confirm || !(c.extremo && c.extremo.on && c.extremo.modo === 'sozinho');
+  }
+
   /** -> { action, needsApproval } | { need: { between, reason } } | { stop: 'ritmo'|'espera'|'orcamento'|'bateria' } */
   function choose(hyps, beliefs, ctx) {
     const c = ctx || {};
@@ -149,7 +162,7 @@
       } else if (better(score, RISK_ORDER[a.risk], id, best)) best = { action: a, score, risk: RISK_ORDER[a.risk], id };
     }
     // Uma ação permitida e útil (ganho >= MIN_GAIN) roda antes de pausar por outra mais forte que está bloqueada por ora.
-    if (best) return { action: best.action, needsApproval: best.action.type === 'intervir' && c.permission === 'pedir' };
+    if (best) return { action: best.action, needsApproval: needsPerson(best.action, c) };
     // Há passo útil, só que não agora: espera, em vez de dar a investigação por não resolvida.
     if (blocked) return { stop: blocked.why };
     return { need: { between: tied(hyps, bel), reason: 'Nenhum passo permitido separa estas explicações; falta um dado novo (ou liberar uma medição) para decidir entre elas.' } };
