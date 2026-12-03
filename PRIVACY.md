@@ -88,6 +88,8 @@ To measure FPS, Nexo can run **PresentMon** (Intel, MIT license) as a separate p
 
 ## The Cortex (eternal memory)
 
+**Extreme mode (Lab room).** Off by default. Turning it on requires the phrase ENTENDO O RISCO and only works with "Ask before testing" or "Test on my own". When on, the Cortex may test moderate- and high-risk lab tweaks in one of two ways you pick: on its own while the PC is idle (only with a restore point you created when turning it on, valid for 24 h; once it expires it asks again and never opens the Windows permission prompt by itself), or only when you press "Test now". The usual safeguards still apply: idle PC, no game, plugged in, at most 3 tests a day, everything goes back to its original value and is logged in the change journal; a tweak that needs a restart only runs with your confirmation; touching the switch stops the test at once. Nothing leaves your PC.
+
 The Cortex is Nexo's brain: it keeps a memory of how your PC behaves and investigates what makes the PC slow.
 
 - **Where it lives:** the Cortex memory (measured minutes, events, machine snapshots, the results of the deep analysis and the quick analysis — only the code and severity of each finding and the names of the heaviest programs —, the items of the optimization plan, without the game or network adapter name, and its hypotheses, proofs and conclusions) stays **only on this PC**, in the `cortex` folder of the app data, **forever**. It is not sent anywhere: not to the Nexo server, not to GitHub, not to any other service.

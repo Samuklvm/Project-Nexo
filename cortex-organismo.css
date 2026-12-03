@@ -1,0 +1,105 @@
+/* ===================== Cortex: o organismo (fase 1.5) =====================
+   Câmara da sala aberta + vigília (barra lateral de lanternas) ao lado. Texto corrido em EB Garamond reta (OFL);
+   itálico só para o pensamento do Cortex. Cor de cada câmara por --tom. Sem animação de CSS em laço. */
+@font-face { font-family: "EB Garamond Nexo"; src: url("assets/fonts/EBGaramond-latin-Variable.woff2") format("woff2"); font-weight: 400 800; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "EB Garamond Nexo"; src: url("assets/fonts/EBGaramond-latin-ext-Variable.woff2") format("woff2"); font-weight: 400 800; font-display: swap;
+  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "EB Garamond Nexo"; src: url("assets/fonts/EBGaramond-cyrillic-Variable.woff2") format("woff2"); font-weight: 400 800; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+
+.view.cortex { max-width: 1680px; }
+[data-view-panel="cortex"] { --body: "EB Garamond Nexo", Georgia, serif; --tom: #d9b56a; --tom-rgb: 217, 181, 106; }
+[data-view-panel="cortex"][data-part="analise"] { --tom: #a9c8d8; --tom-rgb: 169, 200, 216; }
+[data-view-panel="cortex"][data-part="sessoes"] { --tom: #e8b16a; --tom-rgb: 232, 177, 106; }
+[data-view-panel="cortex"][data-part="laboratorio"] { --tom: #e2394a; --tom-rgb: 226, 57, 74; }
+[data-view-panel="cortex"][data-part="saude"] { --tom: #9ccaa5; --tom-rgb: 156, 202, 165; }
+
+/* Legibilidade: corpo reto e com contraste; itálico só no pensamento e nas citações. */
+[data-view-panel="cortex"] :is(.cx-flavor, .cx-sub, .cx-skills, .cx-pact p, .cx-page p, .cx-page li span, .cx-ask p, .cx-pact-extra p, .cx-rhythm small,
+  .cx-sala .muted, .cx-sala p.empty, .cx-sala .section-head p, .cx-sala .section-divider p, .cx-sala .learn span, .cx-beast p, .cx-needs p, .cx-list li span, .cx-list small) {
+  font-family: var(--body); font-style: normal; font-weight: 450; color: #d6ccb8; letter-spacing: 0; }
+[data-view-panel="cortex"] .cx-flavor { font-size: 17px; line-height: 1.55; }
+[data-view-panel="cortex"] .cx-thought, [data-view-panel="cortex"] blockquote { font-style: italic; }
+/* Capitulares: nada de primeira letra vermelha solta nem letra gigante flutuando sozinha. */
+[data-view-panel="cortex"] :is(.cx-head h3, .cx-ana-head h3, .cx-sala .sheet-head h3, .cx-sala .section-divider h3, .cx-sala .section-head h2, .cx-laboratorio .cx-ana-head h3)::first-letter { color: inherit; }
+[data-view-panel="cortex"] .cx-story::first-letter { float: none; padding: 0; font: inherit; color: inherit; text-shadow: none; }
+[data-view-panel="cortex"] .cx-step svg { width: 16px; height: 16px; }
+[data-view-panel="cortex"] .cx-stats { overflow: visible; height: auto; }
+
+/* Selo coerente: "Padrão sem a IA" é discreto; a escolha da pessoa fica evidente. */
+[data-view-panel="cortex"] .cx-reco.padrao { background: transparent; border: 1px solid rgba(var(--gild), 0.45); color: var(--bone-dim); }
+[data-view-panel="cortex"] .cx-chosen { position: absolute; right: 12px; top: 10px; font: 600 10px/1 var(--display); letter-spacing: 0.16em; color: var(--gold-hi); }
+[data-view-panel="cortex"] .cx-pact[aria-checked="true"] { border-color: var(--gold-hi); box-shadow: 0 0 0 1px var(--gold-hi), 0 0 34px rgba(var(--gild), 0.25); }
+
+/* ---------- O organismo: câmara + vigília ---------- */
+[data-view-panel="cortex"] .cx-organismo { display: grid; grid-template-columns: minmax(0, 1fr) 62px; gap: 26px; align-items: start; }
+[data-view-panel="cortex"] .cx-camara { min-width: 0; }
+[data-view-panel="cortex"] .cx-camara-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 28px; margin: 6px 0 28px; padding: 26px 30px 22px;
+  border-top: 1px solid rgba(var(--tom-rgb), 0.6); border-bottom: 1px solid rgba(var(--tom-rgb), 0.18); background: linear-gradient(180deg, rgba(10, 9, 13, 0.78), rgba(10, 9, 13, 0.42)); }
+[data-view-panel="cortex"] .cx-camara-papel { display: block; font: 600 12px/1 var(--display); letter-spacing: 0.18em; color: var(--tom); }
+[data-view-panel="cortex"] .cx-camara-id h3 { margin: 8px 0 6px; font: 700 clamp(26px, 2.5vw, 38px)/1.1 var(--display); letter-spacing: 0.05em; color: var(--bone); text-shadow: 0 0 26px rgba(var(--tom-rgb), 0.3); }
+[data-view-panel="cortex"] .cx-camara-id p { margin: 0; max-width: 64ch; font: 450 17px/1.5 var(--body); color: #cfc5b0; }
+[data-view-panel="cortex"] .cx-agora { grid-column: 1 / -1; display: flex; gap: 12px; align-items: baseline; margin: 6px 0 0; font: 500 18px/1.45 var(--body); color: var(--bone); }
+[data-view-panel="cortex"] .cx-agora-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--tom); box-shadow: 0 0 12px var(--tom); transform: translateY(-1px); }
+[data-view-panel="cortex"] .cx-hab { position: relative; grid-column: 2; grid-row: 1; align-self: start; }
+[data-view-panel="cortex"] .cx-hab summary { cursor: pointer; list-style: none; padding: 9px 14px; border: 1px solid rgba(var(--tom-rgb), 0.45); font: 600 11px/1 var(--display); letter-spacing: 0.14em; color: var(--bone); background: rgba(10, 9, 13, 0.6); }
+[data-view-panel="cortex"] .cx-hab summary::-webkit-details-marker { display: none; }
+[data-view-panel="cortex"] .cx-hab summary span { color: var(--tom); margin-left: 6px; }
+[data-view-panel="cortex"] .cx-hab ul { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 330px; max-height: 60vh; overflow: auto; margin: 0; padding: 6px; list-style: none;
+  border: 1px solid rgba(var(--tom-rgb), 0.4); background: rgba(12, 10, 16, 0.97); }
+[data-view-panel="cortex"] .cx-hab button { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 9px 10px; border: 0; background: transparent; color: var(--bone); text-align: left; font: 450 15px/1.3 var(--body); cursor: pointer; }
+[data-view-panel="cortex"] .cx-hab button:hover, [data-view-panel="cortex"] .cx-hab button:focus-visible { background: rgba(var(--tom-rgb), 0.12); outline: none; }
+[data-view-panel="cortex"] .cx-hab button svg { width: 18px; height: 18px; color: var(--tom); }
+[data-view-panel="cortex"] .cx-hab button em { font: 600 10px/1 var(--display); letter-spacing: 0.12em; color: var(--gold-hi); font-style: normal; }
+/* O título antigo de cada sala sai: o cabeçalho da câmara diz o nome; os botões dela ficam. */
+[data-view-panel="cortex"] .cx-sala > .cx-ana-head > div:first-child { display: none; }
+[data-view-panel="cortex"] .cx-sala > .cx-ana-head { justify-content: flex-end; margin-top: -10px; }
+[data-view-panel="cortex"] .cx-sala { padding-top: 0; }
+
+/* Vigília: lanternas penduradas numa corrente, ao lado da câmara. */
+[data-view-panel="cortex"] .cx-vigilia { position: sticky; top: 12px; padding-top: 6px; }
+[data-view-panel="cortex"] .cx-vigilia::before { content: ""; position: absolute; left: 50%; top: -18px; bottom: 0; width: 1px; background: linear-gradient(180deg, transparent, rgba(var(--gild), 0.5) 12%, rgba(var(--gild), 0.2) 85%, transparent); }
+[data-view-panel="cortex"] .cx-vig-list { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0; padding: 0; list-style: none; }
+[data-view-panel="cortex"] .cx-vig { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; color: var(--bone-dim);
+  border: 1px solid rgba(var(--gild), 0.3); background: radial-gradient(circle at 50% 40%, #1c1925, #0a090d 75%); transition: color 0.3s, border-color 0.3s, box-shadow 0.3s; }
+[data-view-panel="cortex"] .cx-vig svg { width: 20px; height: 20px; }
+[data-view-panel="cortex"] .cx-vig[data-estado="ativo"] { color: #fff1cc; border-color: var(--gold-hi); box-shadow: 0 0 calc(10px + var(--pulse, 0.5) * 18px) rgba(240, 212, 142, calc(0.3 + var(--pulse, 0.5) * 0.35)); }
+[data-view-panel="cortex"] .cx-vig[data-estado="espera"] { color: var(--gold-hi); border-color: rgba(240, 212, 142, 0.7); }
+[data-view-panel="cortex"] .cx-vig[data-estado="risco"] { color: #ff8a96; border-color: var(--silk-hi); box-shadow: 0 0 16px rgba(226, 57, 74, 0.4); }
+[data-view-panel="cortex"] .cx-vig[data-tone="warn"], [data-view-panel="cortex"] .cx-vig[data-tone="bad"] { color: #f3a3ab; }
+[data-view-panel="cortex"] .cx-vig:hover, [data-view-panel="cortex"] .cx-vig:focus-visible { border-color: var(--gold-hi); color: var(--bone); outline: none; }
+[data-view-panel="cortex"] .cx-vig-sep { width: 16px; height: 1px; margin: 2px 0; background: rgba(var(--gild), 0.5); }
+[data-view-panel="cortex"] .cx-vig-tip { position: absolute; z-index: 40; width: 300px; padding: 12px 15px; pointer-events: none; border: 1px solid rgba(var(--gild), 0.5); background: rgba(12, 10, 16, 0.97); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); }
+[data-view-panel="cortex"] .cx-vig-tip strong { display: block; margin-bottom: 5px; font: 600 12px/1.3 var(--display); letter-spacing: 0.08em; color: var(--gold-hi); }
+[data-view-panel="cortex"] .cx-vig-tip span { font: 450 15px/1.45 var(--body); color: var(--bone); }
+[data-view-panel="cortex"] .cx-vig-tip[data-estado="risco"] { border-color: var(--silk-hi); }
+
+/* Modo extremo (Laboratório). */
+[data-view-panel="cortex"] .cx-extremo { margin: 0 0 30px; padding: 24px 28px; border: 1px solid rgba(226, 57, 74, 0.45); background: linear-gradient(180deg, rgba(60, 7, 13, 0.55), rgba(10, 9, 13, 0.6)); }
+[data-view-panel="cortex"] .cx-extremo[data-on="true"] { border-color: var(--silk-hi); box-shadow: 0 0 40px rgba(179, 32, 44, 0.25); }
+[data-view-panel="cortex"] .cx-ext-head { display: flex; justify-content: space-between; gap: 20px; align-items: center; }
+[data-view-panel="cortex"] .cx-ext-head h3 { margin: 0; font: 700 22px/1.2 var(--display); letter-spacing: 0.06em; color: var(--bone); }
+[data-view-panel="cortex"] .cx-ext-head p, [data-view-panel="cortex"] .cx-ext-blocked, [data-view-panel="cortex"] .cx-ext-rules li, [data-view-panel="cortex"] .cx-ext-asks p { font: 450 16px/1.5 var(--body); color: #d6ccb8; margin: 6px 0 0; }
+[data-view-panel="cortex"] .cx-ext-rules { margin: 14px 0 0; padding-left: 20px; }
+[data-view-panel="cortex"] .cx-switch { display: flex; align-items: center; gap: 10px; padding: 6px; border: 0; background: none; color: var(--bone); font: 600 12px/1 var(--display); letter-spacing: 0.12em; cursor: pointer; }
+[data-view-panel="cortex"] .cx-switch i { position: relative; width: 46px; height: 24px; border-radius: 12px; border: 1px solid rgba(var(--gild), 0.5); background: #14111a; }
+[data-view-panel="cortex"] .cx-switch i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--bone-dim); transition: transform 0.2s; }
+[data-view-panel="cortex"] .cx-switch[aria-checked="true"] i { background: #6e1019; border-color: var(--silk-hi); }
+[data-view-panel="cortex"] .cx-switch[aria-checked="true"] i::after { transform: translateX(22px); background: #ffd9dd; }
+[data-view-panel="cortex"] .cx-switch:disabled { opacity: 0.45; cursor: not-allowed; }
+[data-view-panel="cortex"] .cx-ext-modos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+[data-view-panel="cortex"] .cx-ext-modos button { padding: 14px 16px; text-align: left; border: 1px solid rgba(var(--gild), 0.3); background: rgba(10, 9, 13, 0.55); color: var(--bone); cursor: pointer; }
+[data-view-panel="cortex"] .cx-ext-modos button[aria-checked="true"] { border-color: var(--silk-hi); box-shadow: inset 0 0 0 1px var(--silk-hi); }
+[data-view-panel="cortex"] .cx-ext-modos strong { display: block; font: 600 13px/1.3 var(--display); letter-spacing: 0.06em; }
+[data-view-panel="cortex"] .cx-ext-modos span { display: block; margin-top: 6px; font: 450 15px/1.45 var(--body); color: #cfc5b0; }
+[data-view-panel="cortex"] .cx-ext-asks { margin: 18px 0 0; padding: 0; list-style: none; }
+[data-view-panel="cortex"] .cx-ext-asks li { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid rgba(226, 57, 74, 0.25); }
+[data-view-panel="cortex"] .cx-ext-risk { font: 600 10px/1 var(--display); letter-spacing: 0.12em; color: #ff8a96; }
+
+@media (max-width: 900px) {
+  [data-view-panel="cortex"] .cx-organismo { grid-template-columns: 1fr; }
+  [data-view-panel="cortex"] .cx-vigilia { position: static; order: -1; }
+  [data-view-panel="cortex"] .cx-vigilia::before { display: none; }
+  [data-view-panel="cortex"] .cx-vig-list { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  [data-view-panel="cortex"] .cx-ext-modos { grid-template-columns: 1fr; }
+}

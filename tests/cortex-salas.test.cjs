@@ -164,15 +164,18 @@ test('telemetria e busca: os nomes antigos seguem válidos; a busca acha o Corte
   assert.match(app, /\['maintenance', 'Saúde \(Manutenção\)'\]/);
 });
 
-test('recursos: cada sala hospeda os recursos da antiga página e só redesenha com a sala aberta', () => {
+test('recursos: as salas não têm grade; a vigília lê as leituras e a câmara oferece as ações como habilidades', () => {
   const features = read('src/features.js');
   assert.match(features, /const HOSTED = \{ analise: 'analysis', sessoes: 'sessions', laboratorio: 'lab', saude: 'maintenance' \}/);
+  assert.match(features, /function forSala\(sala\)/);
+  assert.match(features, /async function runSkill\(sala, id\)/);
   const html = read('index.html');
-  for (const [part, host] of [['analise', 'analysis'], ['sessoes', 'sessions'], ['laboratorio', 'lab'], ['saude', 'maintenance']]) {
-    const start = html.indexOf(`id="cx-${part}" role="tabpanel"`);
-    const end = html.indexOf('role="tabpanel"', start + 30) > 0 ? html.indexOf('role="tabpanel"', start + 30) : html.indexOf('class="cx-foot"');
-    assert.match(html.slice(start, end), new RegExp(`data-feats-host="${host}"`), `${part} hospeda ${host}`);
-  }
+  assert.doesNotMatch(html, /data-feats-host=/);
+  assert.match(html, /id="cx-vigilia"/);
+  assert.match(html, /id="cx-camara-head"/);
+  const view = read('src/view-cortex.js');
+  assert.match(view, /NexoFeatures\?\.forSala/);
+  assert.match(view, /NexoFeatures\?\.runSkill/);
 });
 
 test('módulos das salas acordam com a sala (evento "sala"), não com a página antiga', () => {

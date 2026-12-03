@@ -44,6 +44,7 @@
       "theme.css",
       "santuario.css",
       "cortex.css",
+      "cortex-organismo.css",
       "app.js",
       "main.cjs",
       "preload.cjs",

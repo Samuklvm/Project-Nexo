@@ -211,5 +211,82 @@
     return Math.max(1, Math.ceil((now - since) / DAY));
   }
 
-  return { group, hypothesisState, belief, creatureOf, bestiary, instruments, needsPhrase, firstRun, canShowFirst, labEntry, parallax, heartLayout, seal, AMBIENT, ambientNext, question, memoryDays };
+  /*
+   * Vigília: a barra lateral do Cortex. Cada entrada é uma coisa que ele está fazendo ou vigiando agora, com ícone e o
+   * que significa (o balão ao passar o mouse). estado: 'ativo' (acontecendo: acende e pulsa), 'espera' (esperando a
+   * pessoa), 'risco' (modo extremo), 'olho' (só de olho). sala: para onde o clique leva. Só fatos que o Cortex
+   * devolveu: sem dado, a entrada não aparece.
+   */
+  const ACTION = { medir: 'Medindo', intervir: 'Testando um ajuste', analise: 'Fazendo a verificação completa', proposta: 'Testando uma proposta', saude: 'Cuidando da saúde do PC' };
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  function vigilia(input) {
+    const i = input || {};
+    const stats = i.stats || null;
+    const out = [];
+    if (!stats || stats.ativo === false) {
+      out.push({ id: 'desligado', icon: 'lock', estado: 'olho', label: 'Cortex desligado', text: (stats && stats.motivo) || 'Não consegui ler o Cortex agora.', sala: 'investigacoes' });
+      return out;
+    }
+    const state = (i.rhythm && i.rhythm.state) || stats.ritmo || 'leve';
+    const reason = (i.rhythm && i.rhythm.reason) || stats.motivo || '';
+    const testando = (i.rhythm && i.rhythm.testando) || stats.testando || null;
+    if (testando) out.push({ id: 'testando', icon: 'flask', estado: 'ativo', label: ACTION[testando] || 'Testando', text: `${ACTION[testando] || 'Testando'} agora, com o PC parado. Se você voltar a usar o PC, eu paro na hora e volto tudo ao original.`, sala: testando === 'saude' ? 'saude' : 'laboratorio' });
+    out.push(state === 'profundo'
+      ? { id: 'ritmo', icon: 'moon', estado: 'ativo', label: 'Trabalhando com o PC parado', text: `Ritmo profundo${reason ? `: ${reason}` : ''}. É quando eu meço, testo e penso mais fundo.`, sala: 'investigacoes' }
+      : { id: 'ritmo', icon: 'eye', estado: 'olho', label: 'De olho, sem pesar', text: `Ritmo leve${reason ? `: ${reason}` : ''}. Só observo e anoto; o trabalho pesado espera o PC ficar parado.`, sala: 'investigacoes' });
+    const inv = stats.investigacoes || {};
+    if (inv.aguardando > 0) out.push({ id: 'aguardando', icon: 'user', estado: 'espera', label: 'Esperando você', text: `${plural(inv.aguardando, 'pedido espera', 'pedidos esperam')} a sua resposta na câmara das investigações.`, sala: 'investigacoes' });
+    if (i.toolAsk && i.toolAsk.action) out.push({ id: 'pedido', icon: 'bolt', estado: 'espera', label: 'Um pedido meu', text: i.toolAsk.text || 'Tenho um pedido para você.', sala: i.toolAsk.action.type === 'manutencao' ? 'saude' : 'analise' });
+    if (inv.abertas > 0) out.push({ id: 'investigando', icon: 'search', estado: 'olho', label: `Investigando ${inv.abertas}`, text: `${plural(inv.abertas, 'investigação aberta', 'investigações abertas')}: junto provas, espero repetir e testo quando der.`, sala: 'investigacoes' });
+    const e = i.settings && i.settings.extremo;
+    if (e && e.on) out.push({ id: 'extremo', icon: 'fire', estado: 'risco', label: 'Modo extremo ligado', text: e.modo === 'sozinho' ? 'Posso testar ajustes de risco moderado e alto sozinho, com o PC parado, sempre voltando ao original.' : 'Ajustes de risco moderado e alto só rodam quando você aperta "Testar agora" no Laboratório.', sala: 'laboratorio' });
+    if (finite(stats.ativosHoje)) out.push({ id: 'orcamento', icon: 'timer', estado: 'olho', label: `${stats.ativosHoje} de 3 testes hoje`, text: `Faço no máximo 3 testes por dia sozinho. Hoje já foram ${stats.ativosHoje}.`, sala: 'laboratorio' });
+    if (stats.memoria && finite(stats.memoria.bytes)) {
+      const days = memoryDays(stats.desde, i.now || Date.now());
+      out.push({ id: 'memoria', icon: 'book', estado: 'olho', label: 'Memória', text: `${days ? `${plural(days, 'dia', 'dias')} de memória` : 'Memória começando'}, ${(stats.memoria.bytes / 1048576).toFixed(1).replace('.', ',')} MB, só neste PC. Nada é apagado.`, sala: 'investigacoes' });
+    }
+    return out;
+  }
+
+  /** A linha "agora" no alto de cada câmara: o que o Cortex faz ali neste momento, dito por ele. */
+  function agora(sala, input) {
+    const i = input || {};
+    const stats = i.stats || {};
+    const inv = stats.investigacoes || {};
+    const testando = (i.rhythm && i.rhythm.testando) || stats.testando || null;
+    const e = (i.settings && i.settings.extremo) || { on: false };
+    if (stats.ativo === false) return 'Estou desligado: a minha memória não abriu.';
+    if (sala === 'investigacoes') {
+      if (inv.aguardando > 0) return `Tenho ${plural(inv.aguardando, 'pedido', 'pedidos')} esperando a sua resposta aqui embaixo.`;
+      if (testando === 'medir' || testando === 'intervir') return 'Estou testando agora, com o PC parado, para separar uma explicação da outra.';
+      if (inv.abertas > 0) return `Estou com ${plural(inv.abertas, 'investigação aberta', 'investigações abertas')}. Junto as provas e espero o problema repetir.`;
+      return 'Nada em aberto agora. Continuo de olho e só abro investigação quando algo foge do normal deste PC.';
+    }
+    if (sala === 'analise') {
+      if (testando === 'analise') return 'Estou fazendo a verificação completa agora. Paro na hora se você voltar.';
+      if (i.toolAsk && i.toolAsk.action && i.toolAsk.action.type === 'analise') return 'Quero fazer a verificação completa na próxima vez que o PC ficar parado. Responda o pedido aqui embaixo.';
+      const items = (i.proposals && Array.isArray(i.proposals.items)) ? i.proposals.items : [];
+      const proved = items.filter((p) => p.status === 'provada').length;
+      if (items.length) return `Tenho ${plural(items.length, 'proposta', 'propostas')} para este PC${proved ? `, ${proved} já ${proved === 1 ? 'provada' : 'provadas'} no laboratório` : ''}.`;
+      return 'Analiso as peças e o sistema sozinho, no máximo uma vez por dia, com o PC parado.';
+    }
+    if (sala === 'sessoes') return i.recording ? 'Estou gravando a sessão agora. Leio cada minuto quando ela terminar.' : 'Guardo cada sessão para sempre e leio cada uma em busca de travadas e quedas de FPS.';
+    if (sala === 'laboratorio') {
+      if (testando === 'intervir' || testando === 'proposta') return 'Estou testando um ajuste agora. No fim, ele volta ao valor original.';
+      const risky = i.riskyAsks || 0;
+      if (e.on && e.modo === 'botao' && risky) return `${plural(risky, 'teste arriscado espera', 'testes arriscados esperam')} você apertar "Testar agora".`;
+      if (e.on && e.modo === 'sozinho') return 'Modo extremo ligado: testo ajustes arriscados sozinho com o PC parado, sempre com volta ao original.';
+      if (e.on) return 'Modo extremo ligado: os ajustes arriscados esperam o seu "Testar agora".';
+      return 'Testo só ajustes de risco baixo. Para ir mais fundo, ligue o modo extremo aqui.';
+    }
+    if (sala === 'saude') {
+      const due = i.health && Array.isArray(i.health.next) ? i.health.next.filter((n) => n.due) : [];
+      if (testando === 'saude') return 'Estou cuidando do PC agora (otimizando uma unidade ou verificando o sistema). Paro se você voltar.';
+      if (due.length) return `Tenho ${plural(due.length, 'cuidado', 'cuidados')} na fila para a próxima vez que o PC ficar parado.`;
+      return 'Cuido dos discos e do sistema sozinho, com o PC parado. Nada na fila agora.';
+    }
+    return '';
+  }
+
+  return { group, hypothesisState, belief, creatureOf, bestiary, instruments, needsPhrase, firstRun, canShowFirst, labEntry, parallax, heartLayout, seal, AMBIENT, ambientNext, question, memoryDays, vigilia, agora };
 });

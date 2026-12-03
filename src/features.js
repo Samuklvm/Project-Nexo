@@ -457,6 +457,42 @@
     }
   }
 
+  /*
+   * Salas do Cortex: sem grade de cartões. As leituras da antiga página viram o que a vigília do Cortex mostra (ícone,
+   * valor e o que significa) e as ações e ferramentas viram habilidades da câmara, oferecidas num menu discreto.
+   * forSala(sala) -> { readings: [{ id, icon, title, value, detail, tone }], skills: [{ id, icon, title, label, hint, kind }] }
+   */
+  function forSala(sala) {
+    const view = Object.hasOwn(HOSTED, sala) ? HOSTED[sala] : null;
+    if (!view || !REG[view]) return { readings: [], skills: [] };
+    const defs = forView(view);
+    for (const name of new Set(defs.flatMap((def) => def.needs || []))) source(name);
+    const ctx = makeContext();
+    const readings = [];
+    const skills = [];
+    for (const def of defs) {
+      let out = null;
+      try { out = def.compute(ctx); } catch (error) { console.error(`[recurso ${def.view}/${def.id}]`, error); health.crashed.add(`${def.view}.${def.id}`); }
+      const empty = !out || out.value === undefined || out.value === null || out.value === '';
+      if (def.kind === 'leitura' && !empty) readings.push({ id: def.id, icon: def.icon, title: def.title, value: `${out.value}${out.unit ? ` ${out.unit}` : ''}`, detail: out.detail || def.hint || '', tone: out.tone || '' });
+      const hidden = def.action && def.action.when && !def.action.when(ctx, out);
+      if (def.action && !hidden) skills.push({ id: def.id, icon: def.icon, title: def.title, label: typeof def.action.label === 'function' ? def.action.label(ctx, out) : def.action.label, hint: def.hint || '', kind: def.kind });
+    }
+    return { readings, skills };
+  }
+  /** Usa uma habilidade da câmara (a mesma ação do antigo cartão). -> mensagem para o aviso, ou null. */
+  async function runSkill(sala, id) {
+    const view = Object.hasOwn(HOSTED, sala) ? HOSTED[sala] : null;
+    const def = view ? forView(view).find((item) => item.id === id) : null;
+    if (!def?.action) return null;
+    Nexo.emit('feat-use', { kind: 'acao', view, id: def.id });
+    try {
+      const message = await def.action.run(makeContext(), null);
+      for (const name of def.action.invalidates || def.needs || []) invalidate(name);
+      return message || null;
+    } catch (error) { return error?.message || 'Não deu certo.'; }
+  }
+
   /* ---------- Ritmo: só a tela aberta, no máximo a cada 3 s, nada com o app sem foco ---------- */
   let timer = null;
   let lastAt = 0;
@@ -480,7 +516,7 @@
   Nexo.on('learned', () => schedule(true));
   Nexo.on('idle', (idle) => { if (!idle) schedule(true); });
 
-  window.NexoFeatures = { add, forView, render, refresh, helpers: H, icon, sources: SOURCES, makeContext, all: () => REG, invalidate,
+  window.NexoFeatures = { add, forView, forSala, runSkill, render, refresh, helpers: H, icon, sources: SOURCES, makeContext, all: () => REG, invalidate,
     /** Para a telemetria: fontes (certas, falhas, ms), cartões vistos e vazios por tela, e ids de cartões que quebraram. */
     health: () => ({ sources: JSON.parse(JSON.stringify(health.sources)), tiles: { ...health.tiles }, crashed: [...health.crashed] }) };
 })();

@@ -98,7 +98,9 @@
   const chipText = (item) => (item.status === 'concluida' ? VERDICT[item.verdict?.status] || 'Concluída' : STATUS[item.status] || 'Investigando');
   const HSTATE = { apoiada: 'Provada por teste', correlacionada: 'Aparece junto', suspeita: 'Suspeita', derrubada: 'Derrubada' };
   const VERB = { lembrar: 'Conferi no histórico', esperar: 'Fiquei de olho na repetição', medir: 'Medi', intervir: 'Testei o ajuste' };
-  const STEP_MARK = { lembrar: 'L', esperar: 'E', medir: 'M', intervir: 'T' };
+  // Ícone de cada tipo de passo (antes eram letras soltas: "L", "M", "E" pareciam defeito).
+  const STEP_ICON = { lembrar: 'history', esperar: 'clock', medir: 'chart', intervir: 'flask' };
+  const stepMark = (type) => window.NexoFeatures?.icon?.(STEP_ICON[type] || 'spark') || '';
   const SEEN = { sobe: 'subiu', desce: 'caiu', igual: 'ficou igual', presente: 'apareceu', ausente: 'não apareceu', antes: 'começou a subir antes do sintoma', depois: 'só subiu depois do sintoma, ou junto' };
   const question = (item) => Page.question(item.symptom, item.anomaly?.at ?? item.at, label(item.symptom));
 
@@ -272,28 +274,15 @@
     const s = settings || { permission: 'observar', maxRisk: 'baixo', recommended: 'observar' };
     const off = !settings || stats?.ativo === false;
     host.innerHTML = PACTS.map((pact) => `<button type="button" class="cx-pact" role="radio" data-pact="${pact.id}" aria-checked="${s.permission === pact.id}"${off ? ' disabled' : ''}>
-        ${corners()}<i class="cx-pick" aria-hidden="true"></i>${pact.id === s.recommended ? '<span class="cx-reco">Recomendado</span>' : ''}
+        ${corners()}<i class="cx-pick" aria-hidden="true"></i>${pact.id === s.recommended ? `<span class="cx-reco${s.recommended === 'sozinho' ? '' : ' padrao'}">${s.recommended === 'sozinho' ? 'Recomendado' : 'Padrão sem a IA'}</span>` : ''}${s.permission === pact.id && s.chosen ? '<span class="cx-chosen">Sua escolha</span>' : ''}
         <span class="cx-sigil"><svg aria-hidden="true"><use href="#${pact.icon}"/></svg></span>
         <strong>${pact.title}</strong><p>${pact.text}</p></button>`).join('');
     let extra = host.parentElement.querySelector('.cx-pact-extra');
-    if (s.permission !== 'pedir' || off) { extra?.remove(); return; }
+    if (s.permission === 'observar' || off) { extra?.remove(); return; }
+    // O teto de risco agora é a chave do modo extremo, na câmara do Laboratório.
     if (!extra) { extra = document.createElement('div'); extra.className = 'cx-pact-extra'; host.after(extra); }
-    const shown = pendingRisk || s.maxRisk;
-    const phrase = pendingRisk && Page.needsPhrase(s, { permission: 'pedir', maxRisk: pendingRisk });
-    // A página redesenha a cada atualização do Cortex: o que a pessoa já digitou e o foco ficam; o foco só vai para o
-    // campo na primeira vez (sem rolar a página nas outras).
-    const before = extra.querySelector('#cx-consent');
-    const typed = before ? before.value : '';
-    const hadFocus = Boolean(before) && document.activeElement === before;
-    extra.innerHTML = `<p>Teto de risco dos ajustes que o Cortex pode pedir para testar.</p>
-      <div class="cx-risks" role="group" aria-label="Teto de risco">${Object.entries(RISK_LABEL).map(([risk, text]) => `<button type="button" data-risk="${risk}" aria-pressed="${shown === risk}">${text}</button>`).join('')}</div>
-      ${phrase ? `<div class="cx-consent"><label>Para liberar o teto ${escapeHtml(pendingRisk)}, digite <strong>ENTENDO O RISCO</strong><input id="cx-consent" type="text" maxlength="30" autocomplete="off" spellcheck="false" /></label><button type="button" class="cx-btn" data-consent-go>Liberar</button><button type="button" class="cx-btn ghost" data-consent-cancel>Cancelar</button></div>` : ''}
-      ${pactNote ? `<p class="cx-note">${escapeHtml(pactNote)}</p>` : ''}`;
-    const input = phrase ? extra.querySelector('#cx-consent') : null;
-    if (!input) return;
-    input.value = typed;
-    if (!before) input.focus();
-    else if (hadFocus) { input.focus({ preventScroll: true }); input.setSelectionRange(typed.length, typed.length); }
+    const ext = s.extremo || { on: false };
+    extra.innerHTML = `<p>${ext.on ? `Modo extremo ligado (${ext.modo === 'sozinho' ? 'testa o arriscado sozinho, com o PC parado' : 'o arriscado espera o seu “Testar agora”'}).` : 'Ajustes de risco moderado e alto ficam no modo extremo.'}</p><button type="button" class="cx-btn ghost" data-goto-sala="laboratorio">${ext.on ? 'Ver o modo extremo' : 'Ligar no Laboratório'}</button>${pactNote ? `<p class="cx-note">${escapeHtml(pactNote)}</p>` : ''}`;
   }
 
   async function choose(patch, success) {
@@ -366,7 +355,7 @@
         <span class="cx-thread" data-css="--b:${(b * 100).toFixed(1)}%"><i></i><b>${percent(b)}</b></span></li>`;
     };
     const tests = experimentRows(d.experimentos || []);
-    const testRow = (e) => `<li><span class="cx-step" aria-hidden="true">${STEP_MARK[e.action?.type] || '·'}</span><div><strong>${escapeHtml(`${VERB[e.action?.type] || 'Passo'}: “${label(e.action?.target)}”`)}</strong><span>${escapeHtml(experimentResult(e))}</span></div><time>${escapeHtml(stamp(e.at))}</time></li>`;
+    const testRow = (e) => `<li><span class="cx-step" aria-hidden="true">${stepMark(e.action?.type)}</span><div><strong>${escapeHtml(`${VERB[e.action?.type] || 'Passo'}: “${label(e.action?.target)}”`)}</strong><span>${escapeHtml(experimentResult(e))}</span></div><time>${escapeHtml(stamp(e.at))}</time></li>`;
     const proofRow = (p) => {
       const text = p.kind === 'repeticao' ? 'O sintoma aconteceu de novo.' : p.outcome ? `“${label(p.outcome.target)}” ${SEEN[p.outcome.observed] || 'mudou'}.` : 'Prova guardada.';
       return `<li><span class="cx-step" aria-hidden="true">✦</span><div><strong>${escapeHtml(text)}</strong>${snippet(p.anomaly)}</div><time>${escapeHtml(stamp(p.at))}</time></li>`;
@@ -551,9 +540,11 @@
     }
     panel.dataset.part = part;
     railTone();
+    try { if (scene.on) setSceneRoom(part); } catch { /* o cenário ainda não foi criado (abertura da página) */ }
     if (focus) $id(`cx-part-${part}`)?.focus();
     if (focus || scroll) $id(`cx-part-${part}`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); // aba fora da faixa (abas com rolagem)
     if (scroll) { scrollTarget = anchor || null; scrollToTarget(); scrollAfterRender = true; }
+    try { renderCamara(); renderVigilia(); } catch { /* a página ainda está abrindo */ }
     Nexo.emit?.('cortex-part', part);
     announce();
   }
@@ -573,7 +564,143 @@
     showPart(PARTS[next], { focus: true });
   });
 
+  /* ---------- O organismo: cabeçalho da câmara, vigília e modo extremo ----------
+     Cada sala é uma câmara do mesmo Cortex: o cabeçalho diz o nome dela, o que ela é e o que o Cortex faz ali agora
+     (Page.agora); a vigília, ao lado, mostra com ícones o que ele está fazendo e vigiando (Page.vigilia + as leituras
+     da sala); as ações das antigas grades de recursos viram as habilidades da câmara, num menu discreto. */
+  const SALAS = {
+    investigacoes: { nome: 'A Biblioteca', papel: 'Investigações', texto: 'Onde o Cortex guarda cada pergunta, cada prova e cada causa que já descobriu neste PC.' },
+    analise: { nome: 'O Observatório', papel: 'Análise e otimização', texto: 'Onde o Cortex estuda as peças e o sistema e decide o que vale mudar, sempre com prova.' },
+    sessoes: { nome: 'A Câmara dos Registros', papel: 'Sessões', texto: 'Cada jogo e cada trabalho gravado fica aqui para sempre, lido minuto a minuto.' },
+    laboratorio: { nome: 'A Câmara de Alquimia', papel: 'Laboratório', texto: 'Onde o Cortex testa ajustes com o PC parado e volta tudo ao original no fim.' },
+    saude: { nome: 'O Santuário', papel: 'Saúde', texto: 'Onde o Cortex cuida dos discos e do sistema para o PC durar anos.' }
+  };
+  let health = null; let healthAt = 0;
+  const icon = (name) => window.NexoFeatures?.icon?.(name) || '';
+  const riskyAsks = () => items.filter((item) => item.status === 'aguardando' && item.pedido?.type === 'intervir' && (KNOBS.get(String(item.pedido.target).replace(/^ajuste:/, ''))?.risk || 'baixo') !== 'baixo');
+  const recording = () => Boolean(document.getElementById('rec-live') && !document.getElementById('rec-live').hidden);
+  function renderCamara() {
+    const host = $id('cx-camara-head');
+    if (!host) return;
+    const sala = SALAS[part] || SALAS.investigacoes;
+    if (part === 'saude' && has('cortexHealth') && Date.now() - healthAt > 60000) { healthAt = Date.now(); bridge.cortexHealth().then((h) => { health = h; renderCamara(); }).catch(() => {}); }
+    const now = Page.agora(part, { stats, settings, rhythm, toolAsk, proposals, health, recording: recording(), riskyAsks: riskyAsks().length });
+    const skills = window.NexoFeatures?.forSala?.(part)?.skills || [];
+    const open = host.querySelector('.cx-hab')?.open;
+    host.dataset.sala = part;
+    host.innerHTML = `<div class="cx-camara-id"><span class="cx-camara-papel">${escapeHtml(sala.papel)}</span><h3>${escapeHtml(sala.nome)}</h3><p>${escapeHtml(sala.texto)}</p></div>
+      <p class="cx-agora"><i class="cx-agora-dot" aria-hidden="true"></i>${escapeHtml(now)}</p>
+      ${skills.length ? `<details class="cx-hab"${open ? ' open' : ''}><summary>Habilidades desta câmara <span>${skills.length}</span></summary><ul>${skills.map((k) => `<li><button type="button" data-skill="${escapeHtml(k.id)}" title="${escapeHtml(k.hint)}">${icon(k.icon)}<span>${escapeHtml(k.title)}</span><em>${escapeHtml(k.label || '')}</em></button></li>`).join('')}</ul></details>` : ''}`;
+  }
+  function renderVigilia() {
+    const list = $id('cx-vig-list');
+    if (!list) return;
+    const now = Page.vigilia({ stats, settings, rhythm, toolAsk });
+    const readings = (window.NexoFeatures?.forSala?.(part)?.readings || []).slice(0, 8);
+    const row = (e) => `<li><button type="button" class="cx-vig" data-estado="${e.estado}" data-vig-sala="${e.sala || ''}" aria-label="${escapeHtml(`${e.label}: ${e.text}`)}" data-tip-t="${escapeHtml(e.label)}" data-tip="${escapeHtml(e.text)}">${icon(e.icon)}</button></li>`;
+    const read = (r) => `<li><button type="button" class="cx-vig" data-estado="olho" data-tone="${escapeHtml(r.tone)}" aria-label="${escapeHtml(`${r.title}: ${r.value}`)}" data-tip-t="${escapeHtml(`${r.title}: ${r.value}`)}" data-tip="${escapeHtml(r.detail)}">${icon(r.icon)}</button></li>`;
+    list.innerHTML = now.map(row).join('') + (readings.length ? `<li class="cx-vig-sep" aria-hidden="true"></li>${readings.map(read).join('')}` : '');
+  }
+  /* Balão da vigília: ao passar o mouse (ou focar pelo teclado), diz o que o ícone significa e o que ele está fazendo. */
+  const tip = document.createElement('div');
+  tip.className = 'cx-vig-tip';
+  tip.setAttribute('role', 'tooltip');
+  tip.hidden = true;
+  panel.append(tip);
+  function showTip(button) {
+    if (!button?.dataset.tipT) { tip.hidden = true; return; }
+    tip.innerHTML = `<strong>${escapeHtml(button.dataset.tipT)}</strong>${button.dataset.tip ? `<span>${escapeHtml(button.dataset.tip)}</span>` : ''}`;
+    tip.dataset.estado = button.dataset.estado || '';
+    tip.hidden = false;
+    const b = button.getBoundingClientRect();
+    const p = panel.getBoundingClientRect();
+    const w = tip.offsetWidth;
+    tip.style.left = `${Math.max(8, b.left - p.left - w - 14)}px`;
+    tip.style.top = `${Math.max(0, b.top - p.top + b.height / 2 - tip.offsetHeight / 2)}px`;
+  }
+  const vig = $id('cx-vigilia');
+  vig?.addEventListener('pointerover', (event) => showTip(event.target.closest('.cx-vig')));
+  vig?.addEventListener('pointerleave', () => { tip.hidden = true; });
+  vig?.addEventListener('focusin', (event) => showTip(event.target.closest('.cx-vig')));
+  vig?.addEventListener('focusout', () => { tip.hidden = true; });
+  vig?.addEventListener('click', (event) => { const b = event.target.closest('[data-vig-sala]'); if (b?.dataset.vigSala) showPart(b.dataset.vigSala, { scroll: true }); });
+  $id('cx-camara-head')?.addEventListener('click', async (event) => {
+    const b = event.target.closest('[data-skill]');
+    if (!b || b.disabled) return;
+    b.disabled = true;
+    try { const message = await window.NexoFeatures?.runSkill?.(part, b.dataset.skill); if (message) showToast(message); } finally { b.disabled = false; renderCamara(); }
+  });
+
+  /* Modo extremo (sala Laboratório): a chave, o jeito (sozinho com o PC parado ou só no botão) e os testes arriscados
+     que esperam o "Testar agora". Ligar pede a frase; no "sozinho", o ponto de restauração é criado na hora, com você
+     aqui (o Windows pode pedir permissão). */
+  let extPending = null; let extNote = '';
+  function renderExtremo() {
+    const host = $id('cx-extremo');
+    if (!host) return;
+    const s = settings || { permission: 'observar', extremo: { on: false, modo: 'botao' } };
+    const e = s.extremo || { on: false, modo: 'botao' };
+    const off = !settings || stats?.ativo === false;
+    const blocked = s.permission === 'observar';
+    const modo = extPending?.modo || e.modo;
+    const typed = host.querySelector('#cx-ext-consent')?.value || '';
+    const asks = riskyAsks();
+    const why = (item) => { const q = question(item); return q ? `Para responder “${q}”` : 'Para separar as explicações'; };
+    host.dataset.on = String(e.on);
+    host.innerHTML = `<header class="cx-ext-head"><div><h3 id="cx-extremo-t">Modo extremo</h3><p>${e.on ? 'Ligado: o Cortex pode ir mais fundo, nos ajustes de risco moderado e alto.' : 'Desligado: o Cortex só testa ajustes de risco baixo.'}</p></div>
+      <button type="button" class="cx-switch" role="switch" aria-checked="${e.on || Boolean(extPending)}" data-ext="toggle"${off || blocked ? ' disabled' : ''}><i aria-hidden="true"></i><span>${e.on ? 'Ligado' : extPending ? 'Ligando…' : 'Desligado'}</span></button></header>
+      ${blocked ? '<p class="cx-ext-blocked">No “Só observar” o Cortex não mexe em nada. Para ligar, escolha “Pedir antes de testar” ou “Testar sozinho” na câmara das investigações.</p>' : ''}
+      <ul class="cx-ext-rules"><li>Só com o PC parado, sem jogo aberto e na tomada.</li><li>Tudo volta ao valor original no fim; se a volta falhar, o ajuste nunca é recomendado.</li><li>Ajuste que pede reinício só roda com você confirmando.</li><li>No máximo 3 testes por dia, e mexer na chave corta o teste na hora.</li></ul>
+      ${(e.on || extPending) && !blocked ? `<div class="cx-ext-modos" role="radiogroup" aria-label="Como o Cortex testa o arriscado">
+        <button type="button" role="radio" data-ext-modo="sozinho" aria-checked="${modo === 'sozinho'}"><strong>Testar sozinho com o PC parado</strong><span>Ele testa quando você não está usando o PC. O ponto de restauração é criado agora e vale 24 h; depois ele pede de novo.</span></button>
+        <button type="button" role="radio" data-ext-modo="botao" aria-checked="${modo === 'botao'}"><strong>Só quando eu apertar</strong><span>Cada teste arriscado espera aqui o seu “Testar agora”.</span></button></div>` : ''}
+      ${extPending ? `<div class="cx-consent"><label>Para ligar, digite <strong>ENTENDO O RISCO</strong><input id="cx-ext-consent" type="text" maxlength="30" autocomplete="off" spellcheck="false" /></label><button type="button" class="cx-btn" data-ext="go">Ligar</button><button type="button" class="cx-btn ghost" data-ext="cancel">Cancelar</button></div>` : ''}
+      ${extNote ? `<p class="cx-note">${escapeHtml(extNote)}</p>` : ''}
+      ${e.on && asks.length ? `<ol class="cx-ext-asks">${asks.map((item) => { const k = KNOBS.get(String(item.pedido.target).replace(/^ajuste:/, '')) || {}; return `<li><div><strong>${escapeHtml(k.label || label(item.pedido.target))}</strong> <span class="cx-ext-risk">risco ${escapeHtml(k.risk || '?')}</span><p>${escapeHtml(why(item))} (investigação nº ${item.inv}).</p></div><button type="button" class="cx-btn" data-ext-now="${item.inv}">Testar agora</button></li>`; }).join('')}</ol>` : ''}`;
+    const input = host.querySelector('#cx-ext-consent');
+    if (input) { input.value = typed; if (!typed) input.focus({ preventScroll: true }); }
+  }
+  async function extChoose(patch, ok) {
+    if (!has('cortexSetSettings')) return false;
+    try {
+      const result = await bridge.cortexSetSettings(patch);
+      if (result?.settings) settings = result.settings;
+      if (!result?.ok) { extNote = result?.reason || 'Não consegui guardar a escolha agora.'; return false; }
+      extNote = ''; extPending = null;
+      if (settings?.extremo?.on && settings.extremo.modo === 'sozinho' && has('cortexArmExtremo')) {
+        const armed = await bridge.cortexArmExtremo();
+        extNote = armed?.ok ? 'Ponto de restauração criado: por 24 h o Cortex pode testar o arriscado sozinho, com o PC parado.' : armed?.reason || '';
+      }
+      if (ok) showToast(ok);
+      return true;
+    } catch (error) { extNote = error.message || 'Não consegui guardar a escolha agora.'; return false; }
+    finally { renderExtremo(); renderPacts(); renderVigilia(); renderCamara(); }
+  }
+  $id('cx-extremo')?.addEventListener('click', async (event) => {
+    const b = event.target.closest('button');
+    if (!b || b.disabled) return;
+    const e = settings?.extremo || { on: false, modo: 'botao' };
+    if (b.dataset.ext === 'toggle') {
+      if (e.on) { await extChoose({ extremo: { on: false } }, 'Modo extremo desligado: o Cortex volta a testar só o risco baixo.'); return; }
+      extPending = extPending ? null : { modo: e.modo || 'botao' }; extNote = ''; renderExtremo(); return;
+    }
+    if (b.dataset.ext === 'cancel') { extPending = null; extNote = ''; renderExtremo(); return; }
+    if (b.dataset.ext === 'go') { const phrase = $id('cx-ext-consent')?.value || ''; await extChoose({ extremo: { on: true, modo: extPending?.modo || 'botao' }, consent: phrase }, 'Modo extremo ligado.'); return; }
+    if (b.dataset.extModo) { if (extPending) { extPending.modo = b.dataset.extModo; renderExtremo(); } else await extChoose({ extremo: { on: true, modo: b.dataset.extModo } }); return; }
+    if (b.dataset.extNow) {
+      setButtonBusy(b, true, 'Testando…');
+      try {
+        const r = await bridge.cortexTestNow(Number(b.dataset.extNow));
+        showToast(r?.ok ? 'Testei com você aqui. O resultado está na investigação e o ajuste voltou ao original.' : r?.reason || 'Não consegui testar agora.');
+      } catch (error) { showToast(error.message || 'Não consegui testar agora.'); }
+      details.delete(Number(b.dataset.extNow));
+      await refresh();
+    }
+  });
+  $id('cx-extremo')?.addEventListener('keydown', (event) => { if (event.key === 'Enter' && event.target.id === 'cx-ext-consent') { event.preventDefault(); $id('cx-extremo').querySelector('[data-ext="go"]')?.click(); } });
+
   function renderAll() {
+    renderCamara(); renderVigilia(); renderExtremo();
     renderBanner(); renderState(); renderStats(); renderPacts(); renderTabs(); renderList(); renderPage(); renderBestiary(); renderNeeds(); renderDot(); renderToolAsk(); renderProposals();
   }
 
@@ -604,6 +731,7 @@
     const target = event.target.closest('button');
     // As salas têm os próprios botões (análise, sessões, laboratório, saúde): data-risk lá é o risco do plano ou do lab.
     if (!target || target.disabled || target.closest('.cx-sala, #cx-parts')) return;
+    if (target.dataset.gotoSala) { showPart(target.dataset.gotoSala, { scroll: true }); return; }
     if (target.dataset.pact) { pickPact(target.dataset.pact); return; }
     if (target.dataset.risk) { pickRisk(target.dataset.risk); return; }
     if (target.hasAttribute('data-consent-cancel')) { pendingRisk = null; pactNote = ''; renderPacts(); return; }
@@ -651,9 +779,77 @@
     { id: 'perto', file: 'perto.webp', depth: 0.6 },
     { id: 'frente', file: 'frente.webp', depth: 1 }
   ];
+  /*
+   * Cada outra câmara tem o próprio cenário, com as mesmas camadas (sem o globo, que é o coração da biblioteca), em
+   * assets/arte/cortex/cenario/<sala>/ (scripts/cenarios/<sala>.json): Análise = observatório, Sessões = câmara dos
+   * registros, Laboratório = câmara de alquimia, Saúde = santuário. Carrega na primeira visita àquela sala; só o
+   * cenário da sala aberta se mexe.
+   */
+  const ROOM_SCENE = [
+    { id: 'ceu', file: 'ceu.webp', depth: 0.04 },
+    { id: 'fundo', file: 'fundo.webp', depth: 0.12 },
+    { id: 'meio', file: 'meio.webp', depth: 0.3 },
+    { id: 'luzes', file: 'luzes.webp', depth: 0.3 },
+    { id: 'perto', file: 'perto.webp', depth: 0.6 },
+    { id: 'frente', file: 'frente.webp', depth: 1 }
+  ];
+  const ROOM_SCENES = ['analise', 'sessoes', 'laboratorio', 'saude'];
   const sceneHost = $id('cx-scene');
   const stageEl = $id('stage');
-  const scene = { ready: null, on: false, layers: [], globe: null, glow: null, core: null, pointer: { x: 0, y: 0 }, target: null, lastMove: 0, flash: 0 };
+  const scene = { ready: null, on: false, layers: [], globe: null, glow: null, core: null, pointer: { x: 0, y: 0 }, target: null, lastMove: 0, flash: 0,
+    groups: new Map(), room: 'investigacoes', loading: new Map() };
+  /** Grupo de camadas de uma câmara (div dentro do cenário); a troca de sala troca o grupo visível. */
+  function sceneGroup(sala) {
+    let el = scene.groups.get(sala);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'cx-room-scene';
+      el.dataset.sala = sala;
+      el.hidden = true;
+      sceneHost.append(el);
+      scene.groups.set(sala, el);
+    }
+    return el;
+  }
+  /** Carrega as camadas de uma câmara; arquivo faltando = a câmara fica com o cenário que já estava. */
+  function loadLayers(list, base) {
+    return Promise.all(list.map((layer) => new Promise((resolve) => {
+      const img = new Image();
+      img.decoding = 'async'; img.alt = ''; img.draggable = false;
+      img.onload = () => resolve({ layer, img });
+      img.onerror = () => resolve(null);
+      img.src = base + layer.file;
+    })));
+  }
+  function ensureRoomScene(sala) {
+    if (!ROOM_SCENES.includes(sala) || !sceneHost) return Promise.resolve(false);
+    if (!scene.loading.has(sala)) {
+      scene.loading.set(sala, loadLayers(ROOM_SCENE, `${SCENE_BASE}${sala}/`).then((loaded) => {
+        if (loaded.some((entry) => !entry)) return false;
+        const group = sceneGroup(sala);
+        for (const { layer, img } of loaded) {
+          const el = document.createElement('div');
+          el.className = 'cx-layer';
+          el.dataset.l = layer.id;
+          el.append(img);
+          group.append(el);
+          scene.layers.push({ el, depth: layer.depth, box: null, group: sala });
+        }
+        return true;
+      }));
+    }
+    return scene.loading.get(sala);
+  }
+  /** Mostra o cenário da sala (com uma passagem em degradê pelo CSS); sem o dela, fica o da biblioteca. */
+  async function setSceneRoom(sala) {
+    const target = ROOM_SCENES.includes(sala) && (await ensureRoomScene(sala)) ? sala : 'investigacoes';
+    if (part !== sala && sala !== 'investigacoes') return; // a pessoa já trocou de sala enquanto carregava
+    scene.room = target;
+    sceneHost.dataset.sala = target;
+    for (const [id, el] of scene.groups) {
+      if (id === target) { el.hidden = false; requestAnimationFrame(() => el.classList.add('on')); } else { el.classList.remove('on'); setTimeout(() => { if (scene.room !== id) el.hidden = true; }, 700); }
+    }
+  }
   /** Carrega as camadas na primeira visita à página. Sem o céu (ou sem qualquer camada), fica o fundo de antes. */
   function ensureScene() {
     if (scene.ready || !sceneHost) return scene.ready || Promise.resolve();
@@ -667,6 +863,9 @@
       img.src = SCENE_BASE + layer.file;
     }))).then((loaded) => {
       if (loaded.some((entry) => !entry)) return; // cenário pela metade não monta: fica o fundo antigo
+      const library = sceneGroup('investigacoes');
+      library.hidden = false;
+      library.classList.add('on');
       for (const { layer, img } of loaded) {
         const el = document.createElement('div');
         el.className = 'cx-layer';
@@ -683,10 +882,11 @@
           continue;
         }
         el.append(img);
-        sceneHost.append(el);
-        scene.layers.push({ el, depth: layer.depth, box: null });
+        library.append(el);
+        scene.layers.push({ el, depth: layer.depth, box: null, group: 'investigacoes' });
       }
       scene.on = true;
+      if (part !== 'investigacoes') setSceneRoom(part);
       sceneHost.classList.add('on');
       panel.classList.add('cx-scene-on');
       placeGlobe();
@@ -723,6 +923,7 @@
     scene.pointer.y += (goal.y - scene.pointer.y) * k;
     const scroll = stageEl?.scrollTop || 0;
     for (const layer of scene.layers) {
+      if (layer.group && layer.group !== scene.room) continue; // só o cenário da sala aberta se mexe
       // Camadas fixas sobem devagar com a rolagem. O globo (no fluxo da página) só balança com o ponteiro: atraso na
       // rolagem soltaria o fio da borda do salão.
       const { x, y } = Page.parallax({ depth: layer.depth, pointer: scene.pointer, scroll: layer.inPage ? 0 : scroll, max: 30, scrollMax: 120 });
@@ -735,6 +936,7 @@
     scene.flash = Math.max(0, scene.flash - dt * 0.7);
     const glow = 0.55 + (deep ? 0.2 : 0) + pulse * (deep ? 0.3 : 0.18) + scene.flash * 0.6;
     if (scene.glow) { scene.glow.style.opacity = Math.min(1, glow).toFixed(3); scene.glow.style.transform = `scale(${(1 + pulse * 0.06 + scene.flash * 0.35).toFixed(3)})`; }
+    $id('cx-vigilia')?.style.setProperty('--pulse', (thinking ? pulse : 0.4).toFixed(2)); // lanternas acesas respiram no relógio único
     if (scene.core) scene.core.style.opacity = Math.min(1, 0.32 + pulse * 0.3 + scene.flash * 0.7).toFixed(3);
     // Evento opcional: se falhar, encerra o evento e sorteia outro depois; o brilho, a paralaxe e a poeira seguem.
     try {
@@ -752,7 +954,8 @@
   const sceneRect = () => sceneHost.getBoundingClientRect();
   /** Ponto da cena (2400 × 1350) na tela, pela camada do meio (mesma conta do object-fit: cover, com o deslocamento). */
   function toScreen(x, y) {
-    const layer = scene.layers.find((entry) => !entry.inPage && entry.depth >= 0.3) || scene.layers[0];
+    const here = scene.layers.filter((entry) => !entry.inPage && (!entry.group || entry.group === scene.room));
+    const layer = here.find((entry) => entry.depth >= 0.3) || here[0] || scene.layers[0];
     const box = layer.el.getBoundingClientRect();
     const host = sceneRect();
     const k = Math.max(box.width / 2400, box.height / 1350);

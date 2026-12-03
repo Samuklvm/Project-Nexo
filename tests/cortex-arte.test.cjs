@@ -96,7 +96,7 @@ test('cenário: cena.json (no app) só tem as camadas; a composição com as pe�
   }
   for (const id of ['ceu', 'fundo', 'meio', 'perto', 'frente', 'globo', 'luzes']) assert.ok(cena.camadas.some((l) => l.id === id), `falta a camada ${id}`);
   let total = 0;
-  for (const name of fs.readdirSync(sceneDir)) {
+  for (const name of fs.readdirSync(sceneDir).filter((n) => fs.statSync(path.join(sceneDir, n)).isFile())) {
     assert.ok(files.has(name), `${name} não está na cena`);
     total += fs.statSync(path.join(sceneDir, name)).size;
   }
@@ -128,4 +128,21 @@ test('o script que gera a arte existe e não roda no build', () => {
   assert.ok(!pkg.build.files.some((f) => f.startsWith('scripts')), 'scripts/ fora do instalador');
   assert.ok(!pkg.build.files.some((f) => /^\*\*|^\*$/.test(f)), 'nenhum padrão que pegue scripts/ junto');
   assert.match(read('scripts/cenario-cortex.cjs'), /cenario-cortex\.json/, 'o script lê a composição de scripts/');
+});
+
+test('cenários das câmaras: cada sala tem as 6 camadas webp da tela, sem dizer de onde veio a arte, e todos juntos cabem em 10 MB', () => {
+  const view = read('src/view-cortex.js');
+  let total = 0;
+  for (const sala of ['analise', 'sessoes', 'laboratorio', 'saude']) {
+    const d = path.join(dir, 'cenario', sala);
+    const cena = JSON.parse(fs.readFileSync(path.join(d, 'cena.json'), 'utf8'));
+    assert.doesNotMatch(fs.readFileSync(path.join(d, 'cena.json'), 'utf8'), ORIGIN_NAMES, `${sala}/cena.json diz de onde veio a arte`);
+    for (const layer of cena.camadas) {
+      assert.match(view, new RegExp(`id: '${layer.id}', file: '${layer.arquivo.replace('.', '\\.')}', depth: ${layer.profundidade}\\b`), `${sala}: camada ${layer.id} na tela`);
+      const file = path.join(d, layer.arquivo);
+      assert.equal(fs.readFileSync(file).subarray(8, 12).toString('latin1'), 'WEBP', `${sala}/${layer.arquivo}`);
+      total += fs.statSync(file).size;
+    }
+  }
+  assert.ok(total < 10 * 1024 * 1024, `${total} bytes`);
 });
