@@ -65,7 +65,8 @@ test('página única: a Análise sai da barra e vira a aba "Análise e otimizaç
   for (const id of ['run-quick', 'run-diagnosis', 'opt-afterboot', 'deep-panel', 'deep-opt', 'learn-strip', 'insight-list', 'episode-list', 'ledger-list', 'habit-grid', 'process-insights-list', 'refresh-processes']) {
     assert.match(ana, new RegExp(`id="${id}"`), `${id} mora na parte de análise`);
   }
-  assert.match(ana, /data-feats-host="analysis"/, 'os recursos da Análise ficam na parte de análise');
+  // Fase 1.5: sem grade de cartões na sala; as leituras vão para a vigília e as ações viram habilidades da câmara.
+  assert.doesNotMatch(ana, /data-feats-host=/, 'a sala não tem mais grade de recursos');
   // Texto curto no topo: vigia, investiga, analisa e otimiza.
   const top = cortex.slice(0, cortex.indexOf('cx-stats'));
   assert.match(top, /class="cx-skills"/);
@@ -104,7 +105,7 @@ test('telemetria, tema da barra e recursos aceitam o alias', () => {
   assert.match(read('src/telemetry.js'), /'analysis'/, 'dias antigos com "analysis" continuam válidos');
   const features = read('src/features.js');
   assert.match(features, /const HOSTED = \{ analise: 'analysis'/);
-  assert.match(features, /data-feats-host="\$\{view\}"/);
+  assert.match(features, /function forSala\(sala\)/);
   for (const file of ['src/feats-1.js', 'src/feats-4.js']) assert.match(read(file), /'analysis'/, `${file}: os atalhos antigos seguem pelo alias`);
 });
 

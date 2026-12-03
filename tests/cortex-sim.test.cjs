@@ -7,8 +7,8 @@ const E = require('../src/cortex/engine.js');
 const R = require('../src/cortex/relations.js');
 const { makePCs, SEEDS, memoryStore } = require('./fixtures/pcs-simulados/index.cjs');
 
-// Ritmo profundo, pessoa liberou tudo, orçamento do dia zerado (Ruling R5).
-const CTX = () => ({ permission: 'sozinho', maxRisk: 'alto', activeToday: 0, deep: true, onBattery: false, done: [] });
+// Ritmo profundo, pessoa liberou tudo (modo extremo ligado no "sozinho"), orçamento do dia zerado (Ruling R5).
+const CTX = () => ({ permission: 'sozinho', maxRisk: 'alto', extremo: { on: true, modo: 'sozinho' }, activeToday: 0, deep: true, onBattery: false, done: [] });
 const MAX_STEPS = 300;
 
 async function investigate(pc) {

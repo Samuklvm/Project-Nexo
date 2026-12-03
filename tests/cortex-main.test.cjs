@@ -161,21 +161,21 @@ test('evento do lab não abre investigação: cada braço medido vira evento do 
   assert.ok(rel.some((e) => e.edgeId === 'ajuste:minstate>bench:latency' && e.kind === 'experimento-contra'), JSON.stringify(rel));
 });
 
-test('permissão: sem a IA local aceita, padrão "observar" (ainda não escolhido); "sozinho" sem frase vale com teto baixo; "pedir" acima de baixo exige a frase', () => {
+test('permissão: sem a IA local aceita, padrão "observar" (ainda não escolhido); "sozinho" sem frase vale com teto baixo; subir o teto (modo extremo) exige a frase', () => {
   const t = setup();
-  assert.deepEqual(t.cortex.settings(), { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', iaLocal: false });
+  assert.deepEqual(t.cortex.settings(), { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', iaLocal: false, extremo: { on: false, modo: 'botao' } });
   // Ligar os testes sozinho é um clique explícito da pessoa: sem frase, e sempre no risco baixo.
   const auto = t.cortex.setSettings({ permission: 'sozinho', maxRisk: 'alto' });
   assert.equal(auto.ok, true);
   assert.deepEqual([t.cortex.settings().permission, t.cortex.settings().maxRisk, t.cortex.settings().chosen], ['sozinho', 'baixo', true]);
-  // "Pedir" com risco acima do baixo: a frase continua obrigatória.
+  // "Pedir" com risco acima do baixo (o patch antigo, que agora liga o modo extremo): a frase continua obrigatória.
   const refused = t.cortex.setSettings({ permission: 'pedir', maxRisk: 'alto' });
   assert.equal(refused.ok, false);
   assert.equal(t.cortex.settings().permission, 'sozinho');
   assert.equal(t.cortex.setSettings({ permission: 'pedir', maxRisk: 'alto', consent: 'entendo' }).ok, false);
   assert.equal(t.cortex.setSettings({ permission: 'pedir', maxRisk: 'baixo' }).ok, true);
   assert.equal(t.cortex.setSettings({ permission: 'pedir', maxRisk: 'moderado', consent: Lab.CONSENT_PHRASE }).ok, true);
-  assert.deepEqual([t.cortex.settings().permission, t.cortex.settings().maxRisk], ['pedir', 'moderado']);
+  assert.deepEqual([t.cortex.settings().permission, t.cortex.settings().maxRisk, t.cortex.settings().extremo.on], ['pedir', 'alto', true]);
   // Baixar o teto não pede frase; voltar a subir pede.
   assert.equal(t.cortex.setSettings({ maxRisk: 'baixo' }).ok, true);
   assert.equal(t.cortex.setSettings({ maxRisk: 'moderado' }).ok, false);
@@ -196,7 +196,7 @@ test('IA local aceita: padrão "sozinho" com teto baixo e recomendação "sozinh
   const pre = createMemory({ dir, now: () => T0 });
   pre.memory.setMeta('ia-local.aceita', String(T0));
   const t = setup({ memory: pre });
-  assert.deepEqual(t.cortex.settings(), { permission: 'sozinho', maxRisk: 'baixo', chosen: false, recommended: 'sozinho', iaLocal: true });
+  assert.deepEqual(t.cortex.settings(), { permission: 'sozinho', maxRisk: 'baixo', chosen: false, recommended: 'sozinho', iaLocal: true, extremo: { on: false, modo: 'botao' } });
   const action = { type: 'intervir', target: 'ajuste:minstate', cost: 3, risk: 'baixo' };
   // Leve: nada.
   assert.equal((await t.cortex._act(action, { inv: 1, symptom: 'bench:burst' })).observed, 'interrompido');
@@ -446,7 +446,7 @@ test('intervir: o lab vira braço só do ajuste pedido, sem combinações e sem 
   assert.equal(opts.maxArms, 1);
   assert.equal(opts.combos, 0);
   assert.equal(opts.autonomy, 'assistido');
-  assert.equal(opts.allowRisk, 'moderado');
+  assert.equal(opts.allowRisk, 'alto'); // modo extremo ligado: o teto efetivo é o alto
   assert.equal(opts.requireRestorePoint, false);
   assert.equal(opts.consent.acknowledged, true);
   assert.equal(String(opts.consent.phrase).toUpperCase(), Lab.CONSENT_PHRASE);
@@ -468,7 +468,7 @@ test('intervir: o lab vira braço só do ajuste pedido, sem combinações e sem 
   await assert.rejects(() => t.cortex._act({ ...action, target: 'ajuste:boostmode', risk: 'moderado' }, { inv: 1, symptom: 'bench:burst' }), /não testou/);
   assert.equal(t.env.lab[1].requireRestorePoint, true);
   assert.equal(t.env.lab[1].restorePoint.ok, true);
-  assert.equal(t.env.lab[1].allowRisk, 'moderado');
+  assert.equal(t.env.lab[1].allowRisk, 'alto');
   // Ponto com mais de 24 h não vale.
   t.clock.t += 25 * 60 * MIN;
   assert.equal((await t.cortex._act({ ...action, target: 'ajuste:boostmode', risk: 'moderado' }, { inv: 1, symptom: 'bench:burst' })).motivo, 'ponto');

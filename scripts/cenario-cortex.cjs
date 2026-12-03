@@ -6,7 +6,11 @@
  * assets/arte/cortex/cenario/cena.json que vai no app: só id, arquivo, profundidade e recorte de cada camada (de onde
  * veio cada peça fica só aqui em scripts/, que não vai no instalador).
  *
- *   node scripts/cenario-cortex.cjs [pasta-dos-originais]
+ *   node scripts/cenario-cortex.cjs [pasta-dos-originais] [--sala <id>]
+ *
+ * Sem --sala: a biblioteca (sala Investigações), de scripts/cenario-cortex.json para assets/arte/cortex/cenario/.
+ * Com --sala: a câmara daquela sala do Cortex, de scripts/cenarios/<id>.json para assets/arte/cortex/cenario/<id>/
+ * (analise = observatório, sessoes = câmara de registros, laboratorio = alquimia, saude = santuário).
  *
  * A pasta padrão é assets/artes/. Num ramo sem ela, extraia do main antes (o caminho tem espaços: use aspas):
  *   git archive origin/main "assets/artes/Architecture & Environment-…/Architecture & Environment/Whispering Vaults" \
@@ -29,9 +33,14 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const root = path.join(__dirname, '..');
-const src = path.resolve(process.argv[2] || path.join(root, 'assets', 'artes'));
-const out = path.join(root, 'assets', 'arte', 'cortex', 'cenario');
-const cena = JSON.parse(fs.readFileSync(path.join(__dirname, 'cenario-cortex.json'), 'utf8'));
+const argv = process.argv.slice(2);
+const salaAt = argv.indexOf('--sala');
+const sala = salaAt >= 0 ? argv.splice(salaAt, 2)[1] : null;
+if (sala !== null && !/^[a-z]+$/.test(String(sala))) throw new Error(`sala inválida: ${sala}`);
+const src = path.resolve(argv[0] || path.join(root, 'assets', 'artes'));
+const out = sala ? path.join(root, 'assets', 'arte', 'cortex', 'cenario', sala) : path.join(root, 'assets', 'arte', 'cortex', 'cenario');
+const cena = JSON.parse(fs.readFileSync(sala ? path.join(__dirname, 'cenarios', `${sala}.json`) : path.join(__dirname, 'cenario-cortex.json'), 'utf8'));
+fs.mkdirSync(out, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-cena-'));
 const W = cena.largura;
 const H = cena.altura;
@@ -125,7 +134,7 @@ function main() {
   if (!fs.existsSync(src)) throw new Error(`pasta dos originais não existe: ${src}`);
   const only = process.env.CAMADA ? new Set(process.env.CAMADA.split(',')) : null; // CAMADA=meio,globo para testar uma só
   const keep = new Set(['cena.json', ...cena.camadas.map((l) => l.arquivo)]);
-  if (!only) for (const name of fs.readdirSync(out)) if (!keep.has(name)) fs.rmSync(path.join(out, name));
+  if (!only) for (const name of fs.readdirSync(out)) if (!keep.has(name) && fs.statSync(path.join(out, name)).isFile()) fs.rmSync(path.join(out, name));
   for (const layer of cena.camadas) {
     if (only && !only.has(layer.id)) continue;
     const t = Date.now();
@@ -136,7 +145,7 @@ function main() {
   const slim = { versao: cena.versao, nome: cena.nome, largura: W, altura: H, gerado_por: 'scripts/cenario-cortex.cjs',
     camadas: cena.camadas.map((l) => ({ id: l.id, arquivo: l.arquivo, profundidade: l.profundidade, ...(l.recorte ? { recorte: l.recorte } : {}) })) };
   fs.writeFileSync(path.join(out, 'cena.json'), `${JSON.stringify(slim, null, 2)}\n`);
-  const total = fs.readdirSync(out).reduce((sum, name) => sum + fs.statSync(path.join(out, name)).size, 0);
+  const total = fs.readdirSync(out).filter((name) => fs.statSync(path.join(out, name)).isFile()).reduce((sum, name) => sum + fs.statSync(path.join(out, name)).size, 0);
   console.log(`cenário: ${(total / 1048576).toFixed(2)} MB`);
   if (total > 10 * 1024 * 1024) throw new Error('passou do teto de 10 MB do cenário');
 }

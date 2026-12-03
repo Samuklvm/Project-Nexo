@@ -2740,8 +2740,13 @@ registerIpcHandler('cortex:get', async (_event, inv) => cortex.get(cortexInv(inv
 registerIpcHandler('cortex:stats', async () => cortex.stats());
 registerIpcHandler('cortex:settings', async () => cortex.settings());
 registerIpcHandler('cortex:set-settings', async (_event, patch) => cortex.setSettings({
-  permission: String(patch?.permission || '').slice(0, 20), maxRisk: String(patch?.maxRisk || '').slice(0, 20), consent: String(patch?.consent || '').slice(0, 40)
+  permission: String(patch?.permission || '').slice(0, 20), maxRisk: String(patch?.maxRisk || '').slice(0, 20), consent: String(patch?.consent || '').slice(0, 40),
+  ...(patch?.extremo && typeof patch.extremo === 'object' ? { extremo: { ...(typeof patch.extremo.on === 'boolean' ? { on: patch.extremo.on } : {}), modo: String(patch.extremo.modo || '').slice(0, 10) } } : {})
 }));
+// Modo extremo: o ponto de restauração que deixa o Cortex testar o arriscado sozinho por 24 h (criado com a pessoa ali)
+// e o "Testar agora" do Laboratório (um pedido aberto roda já, com as travas de sempre).
+registerIpcHandler('cortex:arm-extremo', async () => cortex.armExtremo());
+registerIpcHandler('cortex:test-now', async (_event, inv) => cortex.testNow(cortexInv(inv)));
 registerIpcHandler('cortex:approve', async (_event, inv) => cortex.approve(cortexInv(inv)));
 registerIpcHandler('cortex:deny', async (_event, inv) => ({ ok: cortex.deny(cortexInv(inv)) }));
 registerIpcHandler('cortex:rhythm', async () => cortex.rhythm());

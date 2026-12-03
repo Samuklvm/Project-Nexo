@@ -1,0 +1,269 @@
+{
+  "versao": 1,
+  "nome": "A Câmara de Alquimia",
+  "largura": 2400,
+  "altura": 1350,
+  "camadas": [
+    {
+      "id": "ceu",
+      "arquivo": "ceu.webp",
+      "profundidade": 0.04,
+      "qualidade": 90,
+      "fundo": {
+        "gradiente": [
+          "#0b0608",
+          "#1d0b10"
+        ]
+      },
+      "brilhos": [
+        {
+          "x": 1200,
+          "y": 600,
+          "r": 1000,
+          "cor": "#b3202c",
+          "forca": 0.3,
+          "achatar": 0.8
+        },
+        {
+          "x": 1200,
+          "y": 640,
+          "r": 440,
+          "cor": "#e2394a",
+          "forca": 0.38
+        },
+        {
+          "x": 1200,
+          "y": -160,
+          "r": 700,
+          "cor": "#c9a35a",
+          "forca": 0.08,
+          "achatar": 0.6
+        }
+      ],
+      "pecas": [
+        {
+          "peca": "Lifeblood, plasmium/abyss_0007_blue_root_07.png",
+          "x": 330,
+          "y": -260,
+          "escala": 1.7,
+          "matiz": 186,
+          "saturacao": 75,
+          "brilho": 55,
+          "opacidade": 0.75,
+          "simetria": true
+        },
+        {
+          "peca": "Lifeblood, plasmium/abyss_0001_blue_root_10.png",
+          "x": 720,
+          "y": -320,
+          "escala": 1.4,
+          "matiz": 186,
+          "saturacao": 70,
+          "brilho": 45,
+          "opacidade": 0.6,
+          "simetria": true
+        }
+      ],
+      "pos": {
+        "desfoque": 1.6
+      }
+    },
+    {
+      "id": "fundo",
+      "arquivo": "fundo.webp",
+      "profundidade": 0.12,
+      "pecas": [
+        {
+          "peca": "Lifeblood, plasmium/abyss_0004_blue_plinth_tall.png",
+          "x": 600,
+          "y": 1150,
+          "escala": 2.2,
+          "base": true,
+          "matiz": 186,
+          "saturacao": 60,
+          "brilho": 55,
+          "simetria": true
+        },
+        {
+          "peca": "Lifeblood, plasmium/Blue_Health_Cart_0020_Layer-7.png",
+          "x": 420,
+          "y": 1110,
+          "escala": 1.35,
+          "base": true,
+          "brilho": 60,
+          "simetria": true
+        }
+      ],
+      "neblinas": [
+        {
+          "y": 960,
+          "altura": 420,
+          "cor": "#b3202c",
+          "forca": 0.14
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#1d0b10",
+          28
+        ],
+        "desfoque": 1.2
+      }
+    },
+    {
+      "id": "meio",
+      "arquivo": "meio.webp",
+      "profundidade": 0.3,
+      "pecas": [
+        {
+          "peca": "Lifeblood, plasmium/Blue_Health_Cart_0014_Layer-13.png",
+          "x": 1060,
+          "y": 1180,
+          "escala": 1.25,
+          "base": true,
+          "matiz": 186,
+          "saturacao": 85,
+          "brilho": 95
+        },
+        {
+          "peca": "Lifeblood, plasmium/Blue_Health_Cart_0001_Layer-26.png",
+          "x": 600,
+          "y": 1180,
+          "escala": 1.0,
+          "base": true,
+          "matiz": 186,
+          "saturacao": 80,
+          "brilho": 90,
+          "simetria": true
+        },
+        {
+          "peca": "Lifeblood, plasmium/Blue_Health_Cart_0000_Layer-27.png",
+          "x": 780,
+          "y": -30,
+          "escala": 1.15,
+          "matiz": 186,
+          "brilho": 85,
+          "simetria": true
+        },
+        {
+          "peca": "Lifeblood, plasmium/abyss_0011_root_floor_01_overhang.png",
+          "x": 1200,
+          "y": -60,
+          "escala": 2.2,
+          "matiz": 186,
+          "saturacao": 70,
+          "brilho": 70
+        }
+      ],
+      "neblinas": [
+        {
+          "y": 1230,
+          "altura": 260,
+          "cor": "#0c0608",
+          "forca": 0.5
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#0a090d",
+          14
+        ],
+        "desfoque": 0.4
+      }
+    },
+    {
+      "id": "luzes",
+      "arquivo": "luzes.webp",
+      "profundidade": 0.3,
+      "brilhos": [
+        {
+          "x": 1200,
+          "y": 820,
+          "r": 360,
+          "cor": "#ff5a6a",
+          "forca": 0.45
+        },
+        {
+          "x": 800,
+          "y": 860,
+          "r": 180,
+          "cor": "#ff5a6a",
+          "forca": 0.32
+        },
+        {
+          "x": 1600,
+          "y": 860,
+          "r": 180,
+          "cor": "#ff5a6a",
+          "forca": 0.32
+        },
+        {
+          "x": 1200,
+          "y": 300,
+          "r": 300,
+          "cor": "#ff8a96",
+          "forca": 0.3,
+          "achatar": 1.8
+        }
+      ],
+      "pecas": []
+    },
+    {
+      "id": "perto",
+      "arquivo": "perto.webp",
+      "profundidade": 0.6,
+      "pecas": [
+        {
+          "peca": "Lifeblood, plasmium/health_plant_020010.png",
+          "x": 320,
+          "y": 1400,
+          "escala": 1.9,
+          "base": true,
+          "matiz": 186,
+          "brilho": 95,
+          "simetria": true
+        },
+        {
+          "peca": "Lifeblood, plasmium/health_plant_020016.png",
+          "x": 120,
+          "y": 1440,
+          "escala": 2.2,
+          "base": true,
+          "matiz": 186,
+          "brilho": 80,
+          "simetria": true
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#0a090d",
+          32
+        ],
+        "desfoque": 1.4
+      }
+    },
+    {
+      "id": "frente",
+      "arquivo": "frente.webp",
+      "profundidade": 1.0,
+      "pecas": [
+        {
+          "peca": "Lifeblood, plasmium/Blue_Health_Cart_0006_Layer-21.png",
+          "x": 250,
+          "y": -140,
+          "escala": 2.6,
+          "matiz": 186,
+          "brilho": 40,
+          "desfoque": 8,
+          "simetria": true
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#0a090d",
+          40
+        ]
+      }
+    }
+  ]
+}

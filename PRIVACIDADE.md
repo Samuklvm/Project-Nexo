@@ -86,6 +86,8 @@ Para medir FPS, o Nexo pode executar o **PresentMon** (Intel, licença MIT) como
 
 ## O Cortex (memória eterna)
 
+**Modo extremo (sala Laboratório).** Desligado por padrão. Ligar pede a frase ENTENDO O RISCO e só funciona com "Pedir antes de testar" ou "Testar sozinho". Ligado, o Cortex pode testar ajustes de risco moderado e alto do laboratório, de dois jeitos que você escolhe: sozinho com o PC parado (só com um ponto de restauração que você criou ao ligar, válido por 24 h; vencido, ele pede de novo e nunca abre a janela de permissão do Windows sozinho) ou só quando você apertar "Testar agora". Valem as travas de sempre: PC parado, sem jogo, na tomada, máximo de 3 testes por dia, tudo volta ao valor original e fica no Diário de alterações; ajuste que pede reinício só roda com você confirmando; mexer na chave corta o teste na hora. Nada sai do PC.
+
 O Cortex é o cérebro do Nexo: ele guarda uma memória de como o seu PC se comporta e investiga o que deixa o PC lento.
 
 - **Onde fica:** a memória do Cortex (minutos medidos, eventos, retratos da máquina, os resultados da análise profunda e da análise rápida — só o código e a gravidade de cada achado e o nome dos programas mais pesados —, os itens do plano de otimização, sem o nome do jogo nem da placa de rede, e as hipóteses, provas e conclusões dele) fica **só neste PC**, na pasta `cortex` dos dados do app, **para sempre**. Não é enviada a lugar nenhum: nem para o servidor do Nexo, nem para o GitHub, nem para qualquer outro serviço.

@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="theme.css" />
   <link rel="stylesheet" href="santuario.css" />
   <link rel="stylesheet" href="cortex.css" />
+  <link rel="stylesheet" href="cortex-organismo.css" />
 </head>
 <body>
   <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
@@ -179,6 +180,10 @@
         </nav>
         <!-- Pedido de instrumento (verificação completa, teste de uma proposta, manutenção): visível em todas as salas. -->
         <div class="cx-ask-tool" id="cx-tool-ask" hidden aria-live="polite"></div>
+        <!-- O organismo: a câmara da sala aberta (cabeçalho único com o que o Cortex faz ali agora) e a vigília ao lado. -->
+        <div class="cx-organismo" id="cx-organismo">
+        <div class="cx-camara">
+        <header class="cx-camara-head" id="cx-camara-head" aria-live="polite"></header>
         <div class="cx-part" id="cx-investigacoes" role="tabpanel" aria-labelledby="cx-part-investigacoes">
           <section class="cx-sec" aria-labelledby="cx-pact-t">
             <header class="cx-head"><h3 id="cx-pact-t">Até onde o Cortex pode ir</h3></header>
@@ -264,7 +269,6 @@
             <p class="muted">Amostra local de CPU e memória por programa (leva cerca de um segundo). Nada é enviado e o Nexo nunca encerra programas por conta própria.</p>
             <div id="process-insights-list" class="process-list" aria-live="polite"><p class="empty">Use “Medir agora” para ver quais programas estão usando mais recursos.</p></div>
           </section>
-          <div class="cx-feats" data-feats-host="analysis"></div>
         </div>
         <div class="cx-part cx-sala cx-sessoes" id="cx-sessoes" role="tabpanel" aria-labelledby="cx-part-sessoes" hidden>
           <header class="cx-ana-head">
@@ -307,9 +311,9 @@
             <div class="comp-row" data-only="win32"><div><strong>Acesso ao FPS</strong><span class="muted" id="fps-access-text">Verificando o grupo “Performance Log Users”…</span></div><div class="btn-row"><button class="btn sm primary" id="fps-grant" type="button" hidden>Liberar automaticamente</button><button class="btn sm ghost" id="fps-revoke" type="button" hidden>Tirar do grupo</button></div></div>
             <div class="comp-row"><div><strong>Sonda de programas</strong><span class="muted" id="probe-result">Lê o programa em primeiro plano e o uso de CPU e GPU por programa. Teste para ver se funciona neste PC.</span></div><div class="btn-row"><button class="btn sm" id="probe-test" type="button">Testar sonda</button></div></div>
           </section>
-          <div class="cx-feats" data-feats-host="sessions"></div>
         </div>
         <div class="cx-part cx-sala cx-laboratorio cx-risco lab-view" id="cx-laboratorio" role="tabpanel" aria-labelledby="cx-part-laboratorio" hidden>
+          <section class="cx-extremo" id="cx-extremo" aria-labelledby="cx-extremo-t"></section>
           <header class="cx-ana-head">
             <div><h3>Laboratório</h3><p class="cx-flavor">A antiga Otimização extrema. O Nexo testa ajustes escondidos neste PC e mede contra o ruído. O que o laboratório aprende (a evidência de cada ajuste, os valores que o PC recusou e cada rodada) fica para sempre na memória do Cortex, que usa os resultados como prova experimental. O modo de risco continua opcional e marcado.</p></div>
           </header>
@@ -363,7 +367,6 @@
             <div id="scan-body"><p class="muted">Ainda não varrido. A leitura não muda nada e não pede permissão.</p></div>
             <div class="reboot-test" id="reboot-test" hidden></div>
           </section>
-          <div class="cx-feats" data-feats-host="lab"></div>
         </div>
         <div class="cx-part cx-sala cx-saude" id="cx-saude" role="tabpanel" aria-labelledby="cx-part-saude" hidden>
           <header class="cx-ana-head">
@@ -402,7 +405,9 @@
               <button class="btn primary" id="net-run" type="button">Diagnosticar a rede</button></div>
             <div id="net-result"><p class="muted">Leva uns 15 segundos e não muda nada no PC.</p></div>
           </section>
-          <div class="cx-feats" data-feats-host="maintenance"></div>
+        </div>
+        </div>
+        <aside class="cx-vigilia" id="cx-vigilia" aria-label="O que o Cortex está fazendo e vigiando agora"><ol class="cx-vig-list" id="cx-vig-list"></ol></aside>
         </div>
         <p class="cx-foot">Tudo o que o Cortex lembra fica só neste computador.</p>
       </section>

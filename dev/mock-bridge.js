@@ -52,7 +52,7 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     const ia = /[?&]ia\b/.test(location.search);
     const listeners = new Set();
     const emit = (payload) => listeners.forEach((cb) => { try { cb(payload); } catch (error) { console.error(error); } });
-    const settings = { permission: ia ? 'sozinho' : 'observar', maxRisk: 'baixo', chosen: false, recommended: ia ? 'sozinho' : 'observar', iaLocal: ia };
+    const settings = { permission: ia ? 'sozinho' : 'observar', maxRisk: 'baixo', chosen: false, recommended: ia ? 'sozinho' : 'observar', iaLocal: ia, extremo: { on: false, modo: 'botao' } };
     let testando = null;
     let ativosHoje = 1;
     const t1 = now - 3 * DAY - 5 * 3600e3;
@@ -232,15 +232,19 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
       cortexSettings: async () => ({ ...settings }),
       cortexSetSettings: async (patch = {}) => {
         const permission = ['observar', 'pedir', 'sozinho'].includes(patch.permission) ? patch.permission : settings.permission;
-        const maxRisk = permission === 'sozinho' ? 'baixo' : RISKS.includes(patch.maxRisk) ? patch.maxRisk : settings.maxRisk;
-        const already = settings.chosen && settings.permission === 'pedir' && RISKS.indexOf(settings.maxRisk) >= RISKS.indexOf(maxRisk);
-        if (permission === 'pedir' && maxRisk !== 'baixo' && !already && String(patch.consent || '').trim().toUpperCase() !== 'ENTENDO O RISCO') {
-          return { ok: false, reason: `Para o Cortex pedir ajustes de risco ${maxRisk}, digite "ENTENDO O RISCO".`, settings: { ...settings } };
+        let extremo = { ...settings.extremo };
+        if (patch.extremo) extremo = { on: patch.extremo.on ?? extremo.on, modo: ['sozinho', 'botao'].includes(patch.extremo.modo) ? patch.extremo.modo : extremo.modo };
+        if (extremo.on && permission === 'observar') {
+          if (patch.extremo) return { ok: false, reason: 'No "Só observar" o Cortex não mexe em nada. Para ligar o modo extremo, escolha antes "Pedir antes de testar" ou "Testar sozinho".', settings: { ...settings } };
+          extremo.on = false;
         }
-        Object.assign(settings, { permission, maxRisk, chosen: true });
+        if (extremo.on && !settings.extremo.on && String(patch.consent || '').trim().toUpperCase() !== 'ENTENDO O RISCO') return { ok: false, reason: 'Para ligar o modo extremo, digite "ENTENDO O RISCO".', settings: { ...settings } };
+        Object.assign(settings, { permission, extremo, maxRisk: extremo.on ? 'alto' : 'baixo', chosen: true });
         emit({ settings: { ...settings } });
-        return { ok: true, settings: { ...settings } };
+        return { ok: true, settings: { ...settings, extremo: { ...extremo } } };
       },
+      cortexArmExtremo: async () => ({ ok: true }),
+      cortexTestNow: async (inv) => { const r = await answer(inv, true); return r?.ok ? { ok: true, status: 'continua' } : r; },
       cortexExport: async () => ({ ok: true, file: 'nexo-cortex-memoria-demo.db' }),
       cortexApprove: async (inv) => answer(inv, true), cortexDeny: async (inv) => answer(inv, false),
       cortexRhythm: async () => ({ state: deep ? 'profundo' : 'leve', reason: deep ? 'o PC está parado há 12 min e sem jogo' : 'você está usando o PC', at: now, testando }),

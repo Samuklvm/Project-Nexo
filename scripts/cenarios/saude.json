@@ -1,0 +1,281 @@
+{
+  "versao": 1,
+  "nome": "O Santuário",
+  "largura": 2400,
+  "altura": 1350,
+  "camadas": [
+    {
+      "id": "ceu",
+      "arquivo": "ceu.webp",
+      "profundidade": 0.04,
+      "qualidade": 90,
+      "fundo": {
+        "gradiente": [
+          "#060a08",
+          "#0f1813"
+        ]
+      },
+      "brilhos": [
+        {
+          "x": 1200,
+          "y": 520,
+          "r": 1000,
+          "cor": "#8fbf9a",
+          "forca": 0.22,
+          "achatar": 0.8
+        },
+        {
+          "x": 1200,
+          "y": 560,
+          "r": 400,
+          "cor": "#f0d48e",
+          "forca": 0.34
+        },
+        {
+          "x": 1200,
+          "y": -160,
+          "r": 700,
+          "cor": "#b3202c",
+          "forca": 0.1,
+          "achatar": 0.6
+        }
+      ],
+      "pecas": [
+        {
+          "peca": "Moss Grotto/Moss_clump_set.png",
+          "x": 620,
+          "y": 830,
+          "escala": 2.5,
+          "brilho": 45,
+          "opacidade": 0.6,
+          "simetria": true
+        }
+      ],
+      "pos": {
+        "desfoque": 1.6
+      }
+    },
+    {
+      "id": "fundo",
+      "arquivo": "fundo.webp",
+      "profundidade": 0.12,
+      "pecas": [
+        {
+          "peca": "Moss Grotto/Mosstown_statue.png",
+          "x": 540,
+          "y": 1160,
+          "escala": 1.35,
+          "base": true,
+          "brilho": 65,
+          "simetria": true
+        },
+        {
+          "peca": "Moss Grotto/moss__0021_stalacmoss.png",
+          "x": 420,
+          "y": -50,
+          "escala": 2.1,
+          "brilho": 60,
+          "simetria": true
+        }
+      ],
+      "neblinas": [
+        {
+          "y": 1000,
+          "altura": 420,
+          "cor": "#8fbf9a",
+          "forca": 0.13
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#0f1813",
+          28
+        ],
+        "desfoque": 1.2
+      }
+    },
+    {
+      "id": "meio",
+      "arquivo": "meio.webp",
+      "profundidade": 0.3,
+      "pecas": [
+        {
+          "peca": "Moss Grotto/moss__0015_bmoss.png",
+          "x": 1200,
+          "y": 1245,
+          "escala": 1.7,
+          "base": true,
+          "brilho": 90
+        },
+        {
+          "peca": "Benches/SC_0004_bell_bench.png",
+          "x": 1200,
+          "y": 1185,
+          "escala": 0.78,
+          "base": true,
+          "brilho": 100
+        },
+        {
+          "peca": "Benches/SC_0005_bell_bench.png",
+          "x": 1200,
+          "y": 1110,
+          "escala": 0.78,
+          "brilho": 100
+        },
+        {
+          "peca": "Benches/SC_0002_bell_bench.png",
+          "x": 1200,
+          "y": 470,
+          "escala": 1.0,
+          "brilho": 110
+        },
+        {
+          "peca": "Moss Grotto/Moss_Thick_Vine_standard0000.png",
+          "x": 760,
+          "y": -30,
+          "escala": 1.45,
+          "brilho": 85,
+          "simetria": true
+        },
+        {
+          "peca": "Moss Grotto/moss__0007_bmoss.png",
+          "x": 700,
+          "y": 1230,
+          "escala": 1.5,
+          "base": true,
+          "brilho": 80,
+          "simetria": true
+        }
+      ],
+      "neblinas": [
+        {
+          "y": 1240,
+          "altura": 240,
+          "cor": "#060a08",
+          "forca": 0.5
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#0a090d",
+          12
+        ],
+        "desfoque": 0.4
+      }
+    },
+    {
+      "id": "luzes",
+      "arquivo": "luzes.webp",
+      "profundidade": 0.3,
+      "brilhos": [
+        {
+          "x": 1200,
+          "y": 880,
+          "r": 340,
+          "cor": "#f6e3a8",
+          "forca": 0.45
+        },
+        {
+          "x": 1200,
+          "y": 520,
+          "r": 160,
+          "cor": "#f6e3a8",
+          "forca": 0.4
+        },
+        {
+          "x": 700,
+          "y": 900,
+          "r": 200,
+          "cor": "#8fbf9a",
+          "forca": 0.25
+        },
+        {
+          "x": 1700,
+          "y": 900,
+          "r": 200,
+          "cor": "#8fbf9a",
+          "forca": 0.25
+        }
+      ],
+      "pecas": [
+        {
+          "peca": "Menu/Curse_BEAM.png",
+          "x": 1140,
+          "y": -340,
+          "escala": 2.7,
+          "tinta": [
+            "#f6e3a8",
+            60
+          ],
+          "opacidade": 0.42
+        },
+        {
+          "peca": "Menu/Curse_BEAM.png",
+          "x": 1270,
+          "y": -300,
+          "escala": 2.2,
+          "espelho": true,
+          "tinta": [
+            "#f6e3a8",
+            60
+          ],
+          "opacidade": 0.3
+        }
+      ]
+    },
+    {
+      "id": "perto",
+      "arquivo": "perto.webp",
+      "profundidade": 0.6,
+      "pecas": [
+        {
+          "peca": "Moss Grotto/moss_wall_front_simple.png",
+          "x": 150,
+          "y": 1440,
+          "escala": 1.9,
+          "base": true,
+          "brilho": 55,
+          "simetria": true
+        },
+        {
+          "peca": "Moss Grotto/moss__0011_bmoss.png",
+          "x": 440,
+          "y": 1420,
+          "escala": 1.6,
+          "base": true,
+          "brilho": 50,
+          "simetria": true
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#0a090d",
+          34
+        ],
+        "desfoque": 1.4
+      }
+    },
+    {
+      "id": "frente",
+      "arquivo": "frente.webp",
+      "profundidade": 1.0,
+      "pecas": [
+        {
+          "peca": "Moss Grotto/moss__0058_mh.png",
+          "x": 170,
+          "y": -220,
+          "escala": 3.0,
+          "brilho": 38,
+          "desfoque": 8,
+          "simetria": true
+        }
+      ],
+      "pos": {
+        "tinta": [
+          "#0a090d",
+          40
+        ]
+      }
+    }
+  ]
+}
