@@ -361,6 +361,22 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
   // Contas: Steam encontrada neste PC; "Entrar com a Steam" simula o login oficial.
   const conn = { steam: { installed: true, connected: false, steamId: null, personaName: null, avatar: null, hasKey: false, owned: null, signedIn: false, visible: null, loginAvailable: true,
     detected: [{ steamId: '76561198000000001', personaName: 'Viajante', avatar: null, mostRecent: true }] }, xbox: { configured: false, connected: false }, discord: { configured: true, enabled: false, showGame: true, showNexo: false, ready: false } };
+  // IA na nuvem (OpenRouter): conectar simula o navegador; "Testar" responde depois de um instante.
+  const iaState = { connected: false, source: null, persistent: true, vault: true, invalid: false, key: null, recommended: null, alternatives: [], freeCount: 0, modelsAt: null, changed: null, exhaustedUntil: 0, usedToday: 0,
+    paid: { on: false, capUsd: 0 }, paidNotice: 'Chaves e modelos pagos ainda estão em construção: essa parte deve mudar nas próximas versões. O que você configurar aqui continua funcionando.' };
+  const iaOn = () => Object.assign(iaState, { connected: true, source: 'oauth', key: { freeTier: true, daily: { used: 3, limit: 50, remaining: 47 }, usageMonthly: 0, limitRemaining: null },
+    recommended: { id: 'nvidia/nemotron-3-super-120b-a12b:free', name: 'NVIDIA: Nemotron 3 Super (free)', reasons: ['usa ferramentas', 'responde em JSON estrito', 'contexto de 262 mil tokens', '120 bilhões de parâmetros'] },
+    alternatives: [{ id: 'google/gemma-4-31b-it:free', name: 'Google: Gemma 4 31B (free)' }, { id: 'qwen/qwen3-coder:free', name: 'Qwen3 Coder (free)' }], freeCount: 23, modelsAt: Date.now() });
+  Object.assign(window.nexoDesktop, {
+    iaGet: async () => JSON.parse(JSON.stringify(iaState)),
+    iaConnect: async () => { await wait(900); iaOn(); return JSON.parse(JSON.stringify(iaState)); },
+    iaSetKey: async () => { await wait(400); iaOn(); iaState.source = 'manual'; return JSON.parse(JSON.stringify(iaState)); },
+    iaDisconnect: async () => { Object.assign(iaState, { connected: false, source: null, key: null }); return JSON.parse(JSON.stringify(iaState)); },
+    iaSetPaid: async (p) => { iaState.paid = { on: p.on ?? iaState.paid.on, capUsd: Number.isFinite(p.capUsd) ? p.capUsd : iaState.paid.capUsd }; return JSON.parse(JSON.stringify(iaState)); },
+    iaRefreshModels: async () => { await wait(500); iaState.modelsAt = Date.now(); return JSON.parse(JSON.stringify(iaState)); },
+    iaDismissChange: async () => { iaState.changed = null; return JSON.parse(JSON.stringify(iaState)); },
+    iaTest: async () => { await wait(1200); iaState.usedToday += 1; iaState.key.daily.used += 1; return { text: 'Conexão funcionando: estou pronto para ajudar a cuidar do seu PC.', model: iaState.recommended.id, via: 'gratis', ms: 1180, state: JSON.parse(JSON.stringify(iaState)) }; }
+  });
   Object.assign(window.nexoDesktop, {
     getConnections: async () => JSON.parse(JSON.stringify(conn)),
     connectSteam: async (id) => { Object.assign(conn.steam, { connected: true, steamId: id, personaName: 'Viajante' }); return JSON.parse(JSON.stringify(conn)); },

@@ -6,7 +6,7 @@
 (function () {
   const host = document.getElementById('privacy-map');
   if (!host) return;
-  const state = { cloud: null, account: null, connections: null };
+  const state = { cloud: null, account: null, connections: null, ia: null };
   const checked = (id) => Boolean(document.getElementById(id)?.checked);
 
   const FLOWS = [
@@ -17,6 +17,7 @@
     { id: 'sync', label: 'Sincronização', on: () => Boolean(state.cloud?.connected), what: (on) => (on ? 'Uma cópia criptografada deste PC no servidor do Nexo.' : 'Fechado: nada é copiado.'), target: () => document.getElementById('cloud-sheet') },
     { id: 'google', label: 'Google', on: () => Boolean(state.account?.profile), what: (on) => (on ? 'Só no login: o Google confirma quem é você.' : 'Fechado: sem conta Google no Nexo.'), target: () => document.getElementById('account-sheet') },
     { id: 'steam', label: 'Steam', on: () => Boolean(state.connections?.steam?.signedIn || state.connections?.steam?.hasKey) || checked('set-covers'), what: (on) => (on ? 'Consultas de jogos, conquistas e capas oficiais.' : 'Fechado: só o que a Steam já guarda no PC.'), target: () => document.querySelector('.conn-card[data-brand="steam"]') },
+    { id: 'ia', label: 'OpenRouter (IA)', on: () => Boolean(state.ia?.connected), what: (on) => (on ? 'Só o que você pede à IA, sem nome de usuário, e-mails, IPs nem chaves.' : 'Fechado: sem IA na nuvem.'), target: () => document.getElementById('ia-sheet') },
     { id: 'discord', label: 'Discord', on: () => Boolean(state.connections?.discord?.enabled && state.connections?.discord?.configured), what: (on) => (on ? 'O jogo de agora, pelo Discord aberto no PC.' : 'Fechado: nada no seu perfil.'), target: () => document.querySelector('.conn-card[data-brand="discord"]') }
   ];
 
@@ -83,8 +84,9 @@
   Nexo.on('cloud-status', (value) => { state.cloud = value; render(); });
   Nexo.on('account', (value) => { state.account = value; render(); });
   Nexo.on('connections', (value) => { state.connections = value; render(); });
+  Nexo.on('ia', (value) => { state.ia = value; render(); });
   document.addEventListener('change', (event) => { if (event.target.closest?.('.privacy-sheet, #set-covers, #conn-grid')) render(); });
-  Nexo.on('view', (view) => { if (view === 'settings') { desktopBridge?.getConnections?.().then((value) => { state.connections = value; render(); }).catch(() => {}); render(); } });
+  Nexo.on('view', (view) => { if (view === 'settings') { desktopBridge?.getConnections?.().then((value) => { state.connections = value; render(); }).catch(() => {}); desktopBridge?.iaGet?.().then((value) => { state.ia = value; render(); }).catch(() => {}); render(); } });
 
   /* As luzinhas andam pelos fios abertos no relógio único (30 quadros), só com a tela aberta, em foco e à vista. */
   const lengths = new Map();
