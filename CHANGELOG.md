@@ -6,6 +6,15 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## Português
 
+### 0.11.10: a ponte para a IA (segunda parte)
+- Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
+- Aviso: segunda parte da atualização grande do Cortex, lançada em partes menores.
+- Novo: IA na nuvem (opcional) em Ajustes → Conexões, com a sua própria conta do OpenRouter (pelo navegador ou colando uma chave; chave cifrada no PC), sempre o melhor modelo grátis com os motivos, cota grátis à vista, rodízio quando um modelo está lotado, botão "Testar a IA" e modelos pagos opcionais (desligados, com teto por mês).
+- Melhoria: "Testar agora" corta ao abrir um jogo ou tirar da tomada (e não corta mais ao mexer no mouse); trocar para "Pedir antes de testar" no meio de um teste arriscado também corta; cancelar a análise profunda para a rede na hora.
+- Correção: o Cortex não fica mais preso no modo de trabalho pesado quando o sistema não informa a ociosidade; no Linux, o disco do sistema aparece com NVMe sem partição, LVM e disco criptografado.
+- Acessibilidade: efeitos decorativos do Cortex e do Santuário escondidos dos leitores de tela; a vigília respeita "reduzir movimento".
+- Privacidade: dados pessoais somem antes de qualquer texto sair para a IA; mapa de dados e política de privacidade com o OpenRouter.
+
 ### 0.11.9: as salas do Cortex (primeira parte)
 - Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
 - Aviso: primeira parte de uma atualização grande do Cortex, lançada em partes menores; as próximas vêm em seguida.
@@ -184,6 +193,15 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 ---
 
 ## English
+
+### 0.11.10: the bridge to AI (second part)
+- Notice: this version is not digitally signed yet; the signature arrives in a future update. The notice and the steps to open Nexo stay in the notes and in the README.
+- Notice: second part of the big Cortex update, released in smaller parts.
+- New: optional cloud AI in Settings → Connections, with your own OpenRouter account (through the browser or by pasting a key; key encrypted on the PC), always the best free model with its reasons, free quota in sight, rotation when a model is busy, a "Test the AI" button and optional paid models (off, with a monthly cap).
+- Improvement: "Test now" stops when a game opens or the PC is unplugged (and no longer stops when the mouse moves); switching to "Ask before testing" during a risky test also stops it; cancelling the deep analysis stops the network part immediately.
+- Fix: Cortex no longer gets stuck in heavy-work mode when the system doesn't report idle time; on Linux, the system disk shows with unpartitioned NVMe, LVM and encrypted disks.
+- Accessibility: Cortex's and the Sanctuary's decorative effects hidden from screen readers; the vigil respects "reduce motion".
+- Privacy: personal data is removed before any text goes to the AI; data map and privacy policy include OpenRouter.
 
 ### 0.11.9: Cortex's rooms (first part)
 - Notice: this version is not digitally signed yet; the signature arrives in a future update. The notice and the steps to open Nexo stay in the notes and in the README.

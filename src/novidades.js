@@ -8,6 +8,30 @@
   root.NexoNovidades = {
     versions: [
       {
+        version: '0.11.10', date: '2026-12-04', emoji: '🌉', title: 'A ponte para a IA',
+        tagline: 'A segunda parte da atualização do Cortex: uma conexão opcional com uma IA na nuvem, sempre no melhor modelo grátis, e um Cortex mais seguro.',
+        sections: [
+          { emoji: '📣', title: 'Segunda parte', tone: 'new', items: [
+            { emoji: '🧩', title: 'A série do Cortex continua', text: 'Esta é a segunda parte da atualização grande do Cortex, que estou lançando em partes menores. Ela prepara o terreno para a IA e corrige o que apareceu depois da primeira.' }
+          ] },
+          { emoji: '✨', title: 'Novidades', tone: 'new', items: [
+            { emoji: '☁️', title: 'IA na nuvem (opcional)', text: 'Em Ajustes → Conexões, conecte a sua própria conta do OpenRouter pelo navegador ou colando uma chave. A chave fica cifrada neste PC.' },
+            { emoji: '🏆', title: 'Sempre o melhor modelo grátis', text: 'O Nexo escolhe o modelo grátis mais capaz, mostra por quê e confere a cada uso se ele continua grátis. Se deixar de ser, troca e avisa.' },
+            { emoji: '⏳', title: 'Cota grátis à vista', text: 'Quantas perguntas grátis já foram usadas hoje, e a hora em que a cota volta. Modelo lotado? Ele passa para o próximo sem gastar a cota à toa.' }
+          ] },
+          { emoji: '⚡', title: 'Melhorias', tone: 'up', items: [
+            { emoji: '🧪', title: '"Testar agora" mais seguro', text: 'Abrir um jogo ou tirar da tomada corta o teste na hora e o ajuste volta ao original. Mexer no mouse não corta mais.' },
+            { emoji: '🛡️', title: 'Privacidade', text: 'Antes de qualquer texto sair do PC, somem nome de usuário, pastas pessoais, e-mails, chaves, IPs e endereços MAC.' },
+            { emoji: '🔏', title: 'Assinatura digital a caminho', text: 'A assinatura do Nexo chega numa atualização futura. Até lá, o Windows pode avisar ao instalar; as notas da versão explicam como abrir.' }
+          ] },
+          { emoji: '🛠️', title: 'Correções', tone: 'fix', items: [
+            { emoji: '💤', title: 'Sem ficar preso no modo pesado', text: 'Se o sistema não disser há quanto tempo o PC está parado, o Cortex volta ao modo leve em vez de ficar preso.' },
+            { emoji: '🐧', title: 'Disco no Linux', text: 'O uso do disco do sistema aparece com NVMe sem partição, LVM e disco criptografado.' },
+            { emoji: '♿', title: 'Acessibilidade', text: 'Efeitos decorativos escondidos dos leitores de tela, e a vigília respeita "reduzir movimento".' }
+          ] }
+        ]
+      },
+      {
         version: '0.11.9', date: '2026-12-03', emoji: '🏛️', title: 'As salas do Cortex',
         tagline: 'A primeira parte de uma atualização grande: o Cortex virou o coração do Nexo, com salas, câmaras e uma vigília que mostra o que ele está fazendo.',
         sections: [
