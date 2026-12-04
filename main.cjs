@@ -2322,15 +2322,20 @@ async function deepNetQuality({ signal, onProgress } = {}) {
       const us = await connectTime(host, port);
       if (Number.isFinite(us)) values.push(us / 1000); else lost += 1;
       if (label && i % 10 === 0) say(`medindo a rede: ${i} de ${count} pacotes até ${label}…`);
-      // eslint-disable-next-line no-await-in-loop -- pausa entre as tentativas, como num jogo
-      await new Promise((resolve) => { setTimeout(resolve, gapMs); });
+      // eslint-disable-next-line no-await-in-loop -- pausa entre as tentativas, como num jogo (cancelar acorda na hora)
+      await new Promise((resolve) => {
+        const timer = setTimeout(done, gapMs);
+        function done() { clearTimeout(timer); signal?.removeEventListener?.('abort', done); resolve(); }
+        signal?.addEventListener?.('abort', done, { once: true });
+      });
     }
     return Deep.summarizePings(values, lost);
   };
   const internetHost = await (async () => {
     for (const [host, port] of [['1.1.1.1', 443], ['8.8.8.8', 443]]) { // NOSONAR: DNS públicos (Cloudflare e Google) só para medir o ping até a internet
       // eslint-disable-next-line no-await-in-loop -- tenta o segundo só se o primeiro não respondeu
-      for (let attempt = 0; attempt < 3; attempt += 1) if (Number.isFinite(await connectTime(host, port))) return [host, port];
+      for (let attempt = 0; attempt < 3 && !signal?.aborted; attempt += 1) if (Number.isFinite(await connectTime(host, port))) return [host, port];
+      if (signal?.aborted) return null;
     }
     return null;
   })();

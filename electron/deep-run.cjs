@@ -579,10 +579,31 @@ function publicTests(tests) {
   };
 }
 
+/**
+ * O disco do sistema como o /proc/diskstats chama: partição vira o disco (sda2 → sda, nvme0n1p2 → nvme0n1, mmcblk0p2
+ * → mmcblk0); volume do LVM/criptografia (/dev/mapper/x) vira o dm-N dele, que tem linha própria no diskstats.
+ * Sem /sys (ou sem achar), cai no corte pelo nome, que já acerta os casos comuns.
+ */
+async function rootDiskName(fs, mounts) {
+  const dev = String((String(mounts || '').split('\n').find((line) => line.split(' ')[1] === '/') || '').split(' ')[0] || '');
+  if (!dev.startsWith('/dev/')) return ''; // overlay, zfs, rede: não é um disco que o diskstats mostre
+  const byName = (name) => name.replace(/^(nvme\d+n\d+|mmcblk\d+)p\d+$/, '$1').replace(/^((?:[shv]|xv)d[a-z]+)\d+$/, '$1');
+  let name = dev.slice('/dev/'.length);
+  try { name = String(await fs.realpath(dev)).split('/').pop() || name; } catch { /* sem o nó em /dev: fica o nome do mounts */ }
+  try {
+    const sys = String(await fs.realpath(`/sys/class/block/${name}`));
+    const partition = await fs.readFile(`${sys}/partition`, 'utf8').then(() => true, () => false);
+    return partition ? sys.split('/').slice(-2, -1)[0] || byName(name) : name;
+  } catch {
+    return byName(name);
+  }
+}
+
 /** Linha do /proc/stat e afins para a observação no Linux. */
 function createLinuxSystemReader({ fs }) {
   let previousFaults = null;
   let previousDisk = null;
+  let rootDev = null; // o disco do sistema não muda com o app aberto: descobre uma vez
   return async function read() {
     const [stat, meminfo, vmstat, diskstats, mounts] = await Promise.all(['/proc/stat', '/proc/meminfo', '/proc/vmstat', '/proc/diskstats', '/proc/mounts'].map((file) => fs.readFile(file, 'utf8').catch(() => '')));
     const cpuLine = stat.split('\n').find((line) => line.startsWith('cpu '));
@@ -594,7 +615,7 @@ function createLinuxSystemReader({ fs }) {
     let majorFaults = null;
     if (previousFaults && Number.isFinite(faults)) majorFaults = Math.max(0, (faults - previousFaults.value) / Math.max(0.5, (at - previousFaults.at) / 1000));
     if (Number.isFinite(faults)) previousFaults = { value: faults, at };
-    const rootDev = String((mounts.split('\n').find((line) => line.split(' ')[1] === '/') || '').split(' ')[0] || '').replace('/dev/', '').replace(/p?\d{1,4}$/, '');
+    if (rootDev === null && mounts) rootDev = await rootDiskName(fs, mounts).catch(() => '');
     const diskLine = diskstats.split('\n').map((line) => line.trim().split(/\s+/)).find((parts) => parts[2] === rootDev);
     let diskBusy = null;
     if (diskLine) {
@@ -612,4 +633,4 @@ function createLinuxSystemReader({ fs }) {
   };
 }
 
-module.exports = { createDeepAnalysis, createLinuxSystemReader, publicProfile, publicHealth, publicTests, HISTORY_LIMIT, MEMTEST_MS, GPU_STRESS_MS };
+module.exports = { createDeepAnalysis, createLinuxSystemReader, rootDiskName, publicProfile, publicHealth, publicTests, HISTORY_LIMIT, MEMTEST_MS, GPU_STRESS_MS };

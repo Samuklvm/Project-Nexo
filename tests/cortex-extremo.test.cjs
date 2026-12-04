@@ -31,12 +31,12 @@ function labResult() {
   return { status: 'completed', arms: [arm], combos: [], combination: null, adopted: null, baseline: 1 };
 }
 
-function setup({ memory } = {}) {
+function setup({ memory, watchMs } = {}) {
   const clock = { t: T0 };
   const opened = memory || createMemory({ dir: tmp(), now: () => clock.t });
   const env = { idle: 0, game: false, battery: false, busy: false, lab: [], cancels: 0, logs: [], emits: [], points: 0, point: { ok: true, created: true, note: 'criado' }, onLab: null };
   const cortex = Cortex.createCortex({
-    memory: opened, platform: 'win32',
+    memory: opened, platform: 'win32', watchMs,
     sample: async () => ({ tempC: 50, onBattery: env.battery, cpuLoad: 5 }),
     restorePoint: async () => { env.points += 1; return env.point; },
     rhythm: createRhythm(), now: () => clock.t, idleSec: () => env.idle,
@@ -228,4 +228,28 @@ test('só quando eu apertar: o arriscado nunca roda sem o botão; "Testar agora"
   assert.equal(t.env.lab[0].onlyKnobs[0], 'boostmode');
   // Pedido que não está aberto: o botão não faz nada.
   assert.equal((await t.cortex.testNow(9999)).ok, false);
+});
+
+test('Testar agora (fase 0): abrir um jogo no meio corta o teste; voltar a mexer no PC não corta', async () => {
+  const t = setup({ watchMs: 10 });
+  t.cortex.setSettings({ permission: 'sozinho' });
+  t.cortex.setSettings({ extremo: { on: true, modo: 'botao' }, consent: PHRASE });
+  const inv = askingInvestigation(t);
+  // O jogo abre enquanto o laboratório mede: o vigia do "Testar agora" corta (o ritmo já estava no leve e não mudaria).
+  t.env.onLab = async () => { t.env.game = true; await new Promise((r) => setTimeout(r, 80)); };
+  const go = await t.cortex.testNow(inv);
+  assert.equal(go.ok, true, JSON.stringify(go));
+  assert.ok(t.env.cancels >= 1, 'o jogo abriu e o teste seguiu');
+
+  // Sem jogo: a pessoa mexendo no PC (o ritmo sai do profundo) não corta o teste que ela mesma pediu.
+  const u = setup({ watchMs: 10 });
+  u.cortex.setSettings({ permission: 'sozinho' });
+  u.cortex.setSettings({ extremo: { on: true, modo: 'botao' }, consent: PHRASE });
+  await goDeep(u);
+  const inv2 = askingInvestigation(u);
+  u.env.onLab = async () => { u.env.idle = 2; await u.cortex.checkRhythm(); await new Promise((r) => setTimeout(r, 60)); };
+  const go2 = await u.cortex.testNow(inv2);
+  assert.equal(go2.ok, true, JSON.stringify(go2));
+  assert.equal(u.cortex.rhythm().state, 'leve');
+  assert.equal(u.env.cancels, 0, 'voltar a mexer cortou o teste pedido pela pessoa');
 });
