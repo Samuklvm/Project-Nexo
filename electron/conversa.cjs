@@ -120,7 +120,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
     c.at = started;
     c.msgs = c.msgs.slice(-Conversa.LIMITS.stored);
     sortConvs();
-    save();
+    void save();
     let reply;
     try {
       if (typeof onStep === 'function') try { onStep({ step: 'juntando' }); } catch { /* a tela é opcional */ }

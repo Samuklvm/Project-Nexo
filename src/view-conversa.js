@@ -235,36 +235,36 @@
 
   input.addEventListener('input', () => { grow(); if (!busy) send.disabled = !input.value.trim(); });
   input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); ask(input.value); }
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); void ask(input.value); }
   });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (busy) { if (has('conversaCancel')) bridge.conversaCancel().catch(() => {}); return; }
-    ask(input.value);
+    void ask(input.value);
   });
   search.addEventListener('input', renderList);
   list.addEventListener('keydown', (event) => {
     const field = event.target.closest('[data-cv-rename]');
     if (!field) return;
     if (event.key === 'Escape') { editing = null; renderList(); }
-    if (event.key === 'Enter') { event.preventDefault(); const id = field.dataset.cvRename; editing = null; if (field.value.trim()) act(bridge.conversaRename(id, field.value)); else renderList(); }
+    if (event.key === 'Enter') { event.preventDefault(); const id = field.dataset.cvRename; editing = null; if (field.value.trim()) void act(bridge.conversaRename(id, field.value)); else renderList(); }
   });
   list.addEventListener('focusout', (event) => { if (event.target.closest('[data-cv-rename]') && editing) { editing = null; setTimeout(renderList, 0); } });
   box.addEventListener('click', (event) => {
     const idea = event.target.closest('[data-cv-idea]');
-    if (idea) { ask(idea.dataset.cvIdea); return; }
+    if (idea) { void ask(idea.dataset.cvIdea); return; }
     const open = event.target.closest('[data-cv-open]');
-    if (open) { if (!busy && open.dataset.cvOpen !== data.conv?.id) { pack.hidden = true; act(bridge.conversaGet(open.dataset.cvOpen)); } return; }
+    if (open) { if (!busy && open.dataset.cvOpen !== data.conv?.id) { pack.hidden = true; void act(bridge.conversaGet(open.dataset.cvOpen)); } return; }
     const edit = event.target.closest('[data-cv-edit]');
     if (edit) { editing = edit.dataset.cvEdit; renderList(); return; }
     const del = event.target.closest('[data-cv-del]');
     if (del) {
       const id = del.dataset.cvDel;
-      if (armedDelete && armedDelete.id === id && armedDelete.until > Date.now()) { armedDelete = null; act(bridge.conversaDelete(id)); } else { armedDelete = { id, until: Date.now() + 4000 }; renderList(); setTimeout(renderList, 4100); }
+      if (armedDelete && armedDelete.id === id && armedDelete.until > Date.now()) { armedDelete = null; void act(bridge.conversaDelete(id)); } else { armedDelete = { id, until: Date.now() + 4000 }; renderList(); setTimeout(renderList, 4100); }
       return;
     }
     const retry = event.target.closest('[data-cv-retry]');
-    if (retry) { ask(msgs()[Number(retry.dataset.cvRetry)]?.text); return; }
+    if (retry) { void ask(msgs()[Number(retry.dataset.cvRetry)]?.text); return; }
     const copy = event.target.closest('[data-cv-copy]');
     if (copy) {
       navigator.clipboard?.writeText(msgs()[Number(copy.dataset.cvCopy)]?.text || '').then(() => {
@@ -277,18 +277,18 @@
     if (rate && has('conversaRate') && data.conv?.id) {
       const i = Number(rate.dataset.cvRate);
       const voto = msgs()[i]?.voto === rate.dataset.voto ? null : rate.dataset.voto;
-      act(bridge.conversaRate(data.conv.id, i, voto));
+      void act(bridge.conversaRate(data.conv.id, i, voto));
       return;
     }
     const action = event.target.closest('[data-cv]')?.dataset.cv;
     if (action === 'conectar') Nexo.spotlight?.(document.getElementById('ia-sheet'));
-    if (action === 'pack') togglePack();
-    if (action === 'nova' && !busy) { pack.hidden = true; act(bridge.conversaNew()).then(() => input.focus()); }
+    if (action === 'pack') void togglePack();
+    if (action === 'nova' && !busy) { pack.hidden = true; void act(bridge.conversaNew()).then(() => input.focus()); }
   });
 
   if (has('onConversaStep')) bridge.onConversaStep((s) => { if (busy && s && typeof s.step === 'string') { step = s; render(); tell(); } });
   Nexo.on?.('ia', (s) => { iaState = s; const was = connected; connected = Boolean(s?.connected); if (was !== connected) { render(); tell(); } });
-  Nexo.on?.('cortex-part', (p) => { if (p !== 'conversa') return; if (loaded) render({ scroll: true }); else load(); });
-  if (Nexo.cortexPart?.() === 'conversa') load();
+  Nexo.on?.('cortex-part', (p) => { if (p !== 'conversa') return; if (loaded) render({ scroll: true }); else void load(); });
+  if (Nexo.cortexPart?.() === 'conversa') void load();
   render();
 })();
