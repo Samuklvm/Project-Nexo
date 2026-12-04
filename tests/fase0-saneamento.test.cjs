@@ -42,7 +42,13 @@ function setup() {
     emit: () => {},
     log: (entry) => env.logs.push(entry)
   });
-  const close = () => { try { opened.close?.(); } catch { /* já fechado */ } fs.rmSync(dir, { recursive: true, force: true }); };
+  // Windows não apaga um banco SQLite aberto (EPERM): para o Cortex, fecha a memória de verdade e, se o arquivo ainda
+  // estiver preso por um instante, apagar a pasta tenta de novo.
+  const close = () => {
+    try { cortex.stop?.(); } catch { /* já parado */ }
+    try { opened.memory?.close(); } catch { /* já fechada */ } // createMemory devolve { ok, memory }
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  };
   return { cortex, env, close };
 }
 
