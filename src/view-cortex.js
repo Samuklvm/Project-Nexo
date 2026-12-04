@@ -795,7 +795,7 @@
     { id: 'perto', file: 'perto.webp', depth: 0.6 },
     { id: 'frente', file: 'frente.webp', depth: 1 }
   ];
-  const ROOM_SCENES = ['analise', 'sessoes', 'laboratorio', 'saude'];
+  const ROOM_SCENES = ['analise', 'sessoes', 'laboratorio', 'saude', 'conversa'];
   const sceneHost = $id('cx-scene');
   const stageEl = $id('stage');
   const scene = { ready: null, on: false, layers: [], globe: null, glow: null, core: null, pointer: { x: 0, y: 0 }, target: null, lastMove: 0, flash: 0,
@@ -823,6 +823,24 @@
       img.src = base + layer.file;
     })));
   }
+  /*
+   * A sala Conversa ("O Campo do Sonho"): a base pintada vem da fábrica como a das outras câmaras (peças do acervo,
+   * assets/arte/cortex/cenario/conversa/); src/cortex/sonho.js encaixa por cima, entre as camadas, a parte viva (estrelas,
+   * flores e capim do acervo balançando, vagalumes), com a mesma paralaxe e parada no modo Leve e com "menos movimento".
+   */
+  let dream = null;
+  let dreamReady = null;
+  function ensureDream() {
+    if (dreamReady) return dreamReady;
+    if (!window.NexoSonho || !sceneHost) return Promise.resolve(false);
+    dreamReady = window.NexoSonho.create(sceneGroup('conversa'), { base: `${SCENE_BASE}conversa/`, still: still() }).then((d) => {
+      dream = d;
+      for (const { el, depth } of d.layers) scene.layers.push({ el, depth, box: null, group: 'conversa' });
+      return true;
+    }).catch((error) => { console.error(error); return false; });
+    return dreamReady;
+  }
+  addEventListener('resize', () => { if (dream) { dream.resize(); if (still() || part !== 'conversa') dream.still(); } });
   function ensureRoomScene(sala) {
     if (!ROOM_SCENES.includes(sala) || !sceneHost) return Promise.resolve(false);
     if (!scene.loading.has(sala)) {
@@ -845,6 +863,7 @@
   /** Mostra o cenário da sala (com uma passagem em degradê pelo CSS); sem o dela, fica o da biblioteca. */
   async function setSceneRoom(sala) {
     const target = ROOM_SCENES.includes(sala) && (await ensureRoomScene(sala)) ? sala : 'investigacoes';
+    if (target === 'conversa') await ensureDream();
     if (part !== sala && sala !== 'investigacoes') return; // a pessoa já trocou de sala enquanto carregava
     scene.room = target;
     sceneHost.dataset.sala = target;
@@ -924,6 +943,7 @@
     scene.pointer.x += (goal.x - scene.pointer.x) * k;
     scene.pointer.y += (goal.y - scene.pointer.y) * k;
     const scroll = stageEl?.scrollTop || 0;
+    if (dream && scene.room === 'conversa') dream.step(t, dt);
     for (const layer of scene.layers) {
       if (layer.group && layer.group !== scene.room) continue; // só o cenário da sala aberta se mexe
       // Camadas fixas sobem devagar com a rolagem. O globo (no fluxo da página) só balança com o ponteiro: atraso na
@@ -1148,6 +1168,7 @@
     if (!scene.on) return;
     sceneHost.classList.remove('moving');
     for (const layer of scene.layers) layer.el.style.transform = '';
+    dream?.still();
     if (scene.glow) { scene.glow.style.opacity = ''; scene.glow.style.transform = ''; }
     if (scene.core) scene.core.style.opacity = '';
   }

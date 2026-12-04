@@ -3,33 +3,69 @@
  * Cortex sabe, histórico, HTML) ficam em src/ia/conversa.js; a ida até o modelo é o ia.ask do electron/ia.cjs (rodízio
  * dos grátis, redator, cota).
  *
- *  - Histórico em conversa.json (pasta de dados do app), no máximo 200 falas. Fica só neste PC. Cada pergunta leva as
- *    últimas falas (sem as linhas de erro) e o pacote de AGORA: a memória continua fora do modelo.
- *  - Uma pergunta por vez: outra enquanto a primeira não voltou é recusada. cancel() corta a que está no ar.
- *  - Erro vira uma linha 'erro' no histórico (a tela mostra), com o mesmo texto do ia.cjs; ela nunca vai para o modelo.
+ *  - Várias conversas (como no app do Claude): conversa.json (pasta de dados do app) guarda até 60 conversas, cada uma
+ *    com até 200 falas, e qual está aberta. Fica só neste PC. O arquivo da versão de uma conversa só (v1, { msgs }) vira
+ *    a primeira conversa sozinho.
+ *  - Cada pergunta leva as últimas falas DAQUELA conversa (sem as linhas de erro) e o pacote de AGORA: a memória continua
+ *    fora do modelo.
+ *  - Uma pergunta por vez no app inteiro: outra enquanto a primeira não voltou é recusada. cancel() corta a que está no ar.
+ *  - Erro vira uma linha 'erro' na conversa (a tela mostra), com o mesmo texto do ia.cjs; ela nunca vai para o modelo.
+ *  - O título nasce da primeira pergunta; renomear troca. Apagar some com a conversa.
+ *  - rate(id, i, voto): 'bom' | 'ruim' | null numa resposta do Cortex (o 👍/👎 da tela). Fica no histórico; as fases
+ *    seguintes usam isso para o Cortex aprender com as respostas ruins.
  *  - preview(): o pacote exato que iria agora, para a pessoa ver o que sai do PC antes de perguntar.
  *
+ * Quase toda chamada devolve a mesma visão: { atual, convs: [{ id, titulo, at, n }], conv: { id, titulo, msgs }, busy }.
  * context(): o que o Cortex sabe agora, no formato do packText (main.cjs junta). Leitura que falha manda o que deu.
  */
 'use strict';
 
 const Conversa = require('../src/ia/conversa.js');
 
+const MAX_CONVS = 60;
+const TITLE_MAX = 80;
+
 function createConversa({ fs, path, dir, ia, context = async () => ({}), now = Date.now, log = () => {} }) {
   const FILE = () => path.join(dir, 'conversa.json');
-  let msgs = [];
+  let convs = []; // mais recente primeiro
+  let atual = null;
   let loaded = false;
-  let busy = null; // AbortController da pergunta no ar
+  let busy = null; // { controller, id }
+  let seq = 0;
   let writing = Promise.resolve();
+
+  const clip = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const titleFrom = (q) => { const t = clip(q, TITLE_MAX); return t.length < String(q || '').trim().length ? `${t.slice(0, TITLE_MAX - 1)}…` : t; };
+  const newId = () => { seq += 1; return `c${now().toString(36)}${seq.toString(36)}`; };
+  const cleanConv = (c) => {
+    if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !/^[a-z0-9]{2,40}$/i.test(c.id)) return null;
+    const msgs = Conversa.cleanHistory(c.msgs);
+    return { id: c.id, titulo: clip(c.titulo, TITLE_MAX) || 'Conversa', criada: Number.isFinite(c.criada) ? c.criada : 0, at: Number.isFinite(c.at) ? c.at : 0, msgs };
+  };
+  const find = (id) => convs.find((c) => c.id === id) || null;
+  const sortConvs = () => { convs.sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1)); };
 
   async function load() {
     if (loaded) return;
     loaded = true;
-    try { msgs = Conversa.cleanHistory(JSON.parse(await fs.readFile(FILE(), 'utf8')).msgs); } catch { msgs = []; }
+    let data = null;
+    try { data = JSON.parse(await fs.readFile(FILE(), 'utf8')); } catch { data = null; }
+    if (data && Array.isArray(data.convs)) {
+      convs = data.convs.map(cleanConv).filter(Boolean).slice(0, MAX_CONVS);
+      atual = typeof data.atual === 'string' && find(data.atual) ? data.atual : null;
+    } else if (data && Array.isArray(data.msgs)) { // v1: uma conversa só
+      const msgs = Conversa.cleanHistory(data.msgs);
+      if (msgs.length) {
+        const first = msgs.find((m) => m.role === 'user');
+        convs = [{ id: newId(), titulo: titleFrom(first ? first.text : 'Conversa'), criada: msgs[0].at || 0, at: msgs[msgs.length - 1].at || 0, msgs }];
+        atual = convs[0].id;
+      }
+    }
+    sortConvs();
   }
   /** Grava em fila (duas gravações nunca se cruzam) e por arquivo temporário (queda no meio não estraga o histórico). */
   function save() {
-    const data = JSON.stringify({ v: 1, msgs });
+    const data = JSON.stringify({ v: 2, atual, convs });
     writing = writing.then(async () => {
       const tmp = `${FILE()}.tmp`;
       await fs.writeFile(tmp, data, 'utf8');
@@ -37,7 +73,15 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
     }).catch((e) => log('conversa', `não gravou o histórico: ${e && e.message}`, 'aviso'));
     return writing;
   }
-  const view = () => ({ msgs: msgs.slice(), busy: Boolean(busy) });
+  function view() {
+    const c = find(atual);
+    return {
+      atual,
+      convs: convs.map((x) => ({ id: x.id, titulo: x.titulo, at: x.at, n: x.msgs.length })),
+      conv: c ? { id: c.id, titulo: c.titulo, msgs: c.msgs.slice() } : { id: null, titulo: 'Nova conversa', msgs: [] },
+      busy: busy ? busy.id : null
+    };
+  }
 
   async function pack() {
     let ctx = {};
@@ -45,20 +89,37 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
     return Conversa.packText(ctx);
   }
 
-  async function get() { await load(); return view(); }
+  /** Abre uma conversa (sem id: a que estava aberta). */
+  async function get(id) {
+    await load();
+    if (typeof id === 'string' && find(id)) { atual = id; await save(); }
+    return view();
+  }
 
-  /** Uma pergunta. -> { ...view, reply } com a fala nova (assistant ou erro). onStep: o que a tela mostra enquanto espera. */
-  async function send(text, { onStep = null } = {}) {
+  /** Nova conversa: só abre uma em branco (ela nasce de verdade na primeira pergunta, como no Claude). */
+  async function nova() { await load(); atual = null; await save(); return view(); }
+
+  /** Uma pergunta na conversa id (sem id ou id desconhecido: começa uma nova). -> { ...view, reply } */
+  async function send(id, text, { onStep = null } = {}) {
     await load();
     const question = String(text || '').trim().slice(0, Conversa.LIMITS.question);
     if (!question) throw new Error('Escreva uma pergunta.');
     if (busy) throw new Error('Ainda estou respondendo a pergunta anterior.');
-    const controller = new AbortController();
-    busy = controller;
     const started = now();
-    const history = msgs.slice();
-    msgs.push({ role: 'user', text: question, at: started });
-    msgs = msgs.slice(-Conversa.LIMITS.stored);
+    let c = typeof id === 'string' ? find(id) : null;
+    if (!c) {
+      c = { id: newId(), titulo: titleFrom(question), criada: started, at: started, msgs: [] };
+      convs.unshift(c);
+      if (convs.length > MAX_CONVS) convs = convs.slice(0, MAX_CONVS);
+    }
+    atual = c.id;
+    const controller = new AbortController();
+    busy = { controller, id: c.id };
+    const history = c.msgs.slice();
+    c.msgs.push({ role: 'user', text: question, at: started });
+    c.at = started;
+    c.msgs = c.msgs.slice(-Conversa.LIMITS.stored);
+    sortConvs();
     save();
     let reply;
     try {
@@ -70,31 +131,58 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
       const cut = controller.signal.aborted;
       reply = { role: 'erro', text: cut ? 'Pergunta cancelada.' : String((e && e.message) || 'A IA não respondeu agora.').slice(0, 300), at: now(), kind: cut ? 'cancelada' : String((e && e.kind) || 'erro') };
     } finally {
-      if (busy === controller) busy = null;
+      if (busy && busy.controller === controller) busy = null;
     }
-    msgs.push(reply);
-    msgs = Conversa.cleanHistory(msgs);
+    const still = find(c.id); // pode ter sido apagada enquanto esperava
+    if (still) {
+      still.msgs.push(reply);
+      still.msgs = Conversa.cleanHistory(still.msgs);
+      still.at = reply.at;
+      sortConvs();
+    }
     await save();
     return { ...view(), reply: Conversa.cleanHistory([reply])[0] };
   }
 
   function cancel() {
     if (!busy) return false;
-    busy.abort();
+    busy.controller.abort();
     return true;
   }
 
-  async function clear() {
+  async function apagar(id) {
     await load();
-    cancel();
-    msgs = [];
+    if (busy && busy.id === id) cancel();
+    convs = convs.filter((c) => c.id !== id);
+    if (atual === id) atual = null;
+    await save();
+    return view();
+  }
+
+  async function renomear(id, titulo) {
+    await load();
+    const c = find(id);
+    const t = clip(titulo, TITLE_MAX);
+    if (!c) throw new Error('Essa conversa não existe mais.');
+    if (!t) throw new Error('Escreva um nome.');
+    c.titulo = t;
+    await save();
+    return view();
+  }
+
+  async function rate(id, index, voto) {
+    await load();
+    const c = find(id);
+    const i = Number(index);
+    if (!c || !Number.isInteger(i) || i < 0 || i >= c.msgs.length || c.msgs[i].role !== 'assistant') throw new Error('Essa resposta não existe mais.');
+    if (voto === 'bom' || voto === 'ruim') c.msgs[i].voto = voto; else delete c.msgs[i].voto;
     await save();
     return view();
   }
 
   async function preview() { return { pack: await pack(), identity: Conversa.IDENTITY }; }
 
-  return { get, send, cancel, clear, preview };
+  return { get, nova, send, cancel, apagar, renomear, rate, preview };
 }
 
 module.exports = { createConversa };

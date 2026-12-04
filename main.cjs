@@ -3064,13 +3064,16 @@ const conversa = createConversa({
   fs, path, dir: app.getPath('userData'), ia, context: conversaContext,
   log: (etapa, message, level = 'aviso') => { try { errorLog.record({ source: 'principal', level, message: `Conversa: ${String(message).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
 });
-registerIpcHandler('conversa:get', async () => conversa.get());
-registerIpcHandler('conversa:send', async (event, text) => conversa.send(String(text || '').slice(0, 4000), {
+registerIpcHandler('conversa:get', async (_event, id) => conversa.get(typeof id === 'string' ? id.slice(0, 40) : undefined));
+registerIpcHandler('conversa:new', async () => conversa.nova());
+registerIpcHandler('conversa:send', async (event, id, text) => conversa.send(typeof id === 'string' ? id.slice(0, 40) : null, String(text || '').slice(0, 4000), {
   onStep: (step) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:step', { step: String(step?.step || ''), model: step?.model ? String(step.model).slice(0, 120) : null, via: step?.via || null }); } catch { /* janela fechou */ } }
 }));
 registerIpcHandler('conversa:cancel', async () => ({ ok: conversa.cancel() }));
-registerIpcHandler('conversa:clear', async () => conversa.clear());
+registerIpcHandler('conversa:delete', async (_event, id) => conversa.apagar(String(id || '').slice(0, 40)));
+registerIpcHandler('conversa:rename', async (_event, id, titulo) => conversa.renomear(String(id || '').slice(0, 40), String(titulo || '').slice(0, 200)));
 registerIpcHandler('conversa:preview', async () => conversa.preview());
+registerIpcHandler('conversa:rate', async (_event, id, index, voto) => conversa.rate(String(id || '').slice(0, 40), Number(index), voto === 'bom' || voto === 'ruim' ? voto : null));
 registerIpcHandler('steam:connect', async (_event, steamId) => {
   const detected = await steamAccount.detect(library.steamRoot());
   const user = detected.users.find((item) => item.steamId === String(steamId));

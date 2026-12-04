@@ -377,23 +377,32 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     iaDismissChange: async () => { iaState.changed = null; return JSON.parse(JSON.stringify(iaState)); },
     iaTest: async () => { await wait(1200); iaState.usedToday += 1; iaState.key.daily.used += 1; return { text: 'Conexão funcionando: estou pronto para ajudar a cuidar do seu PC.', model: iaState.recommended.id, via: 'gratis', ms: 1180, state: JSON.parse(JSON.stringify(iaState)) }; }
   });
-  // Sala Conversa: responde depois de um instante, mostrando os passos (juntando → perguntando → trocando de modelo).
-  const conv = { msgs: [], busy: false };
+  // Sala Conversa: várias conversas; responde depois de um instante, mostrando os passos (juntando → perguntando → trocando).
+  const conv = { convs: [], atual: null, busy: null, seq: 0 };
   const stepHandlers = new Set();
   const stepTo = (s) => { for (const fn of stepHandlers) fn(s); };
+  const cview = () => { const c = conv.convs.find((x) => x.id === conv.atual); return { atual: conv.atual, convs: conv.convs.map((x) => ({ id: x.id, titulo: x.titulo, at: x.at, n: x.msgs.length })), conv: c ? { id: c.id, titulo: c.titulo, msgs: c.msgs.slice() } : { id: null, titulo: 'Nova conversa', msgs: [] }, busy: conv.busy }; };
+  const seedAt = Date.now();
+  conv.convs.push({ id: 'cmock1', titulo: 'Por que o jogo travou ontem à noite?', at: seedAt - 86400000, msgs: [{ role: 'user', text: 'Por que o jogo travou ontem à noite?', at: seedAt - 86400000 }, { role: 'assistant', text: 'Ainda é **suspeita**: o disco estava cheio na hora.', at: seedAt - 86390000, model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis', ms: 4100 }] });
+  conv.convs.push({ id: 'cmock2', titulo: 'Vale trocar o plano de energia?', at: seedAt - 3 * 86400000, msgs: [{ role: 'user', text: 'Vale trocar o plano de energia?', at: seedAt - 3 * 86400000 }] });
   Object.assign(window.nexoDesktop, {
-    conversaGet: async () => ({ msgs: conv.msgs.slice(), busy: conv.busy }),
-    conversaSend: async (text) => {
-      conv.busy = true; const at = Date.now(); conv.msgs.push({ role: 'user', text, at });
+    conversaGet: async (id) => { if (id && conv.convs.some((c) => c.id === id)) conv.atual = id; return cview(); },
+    conversaNew: async () => { conv.atual = null; return cview(); },
+    conversaSend: async (id, text) => {
+      let c = conv.convs.find((x) => x.id === id);
+      if (!c) { conv.seq += 1; c = { id: `cnovo${conv.seq}`, titulo: text.slice(0, 80), at: Date.now(), msgs: [] }; conv.convs.unshift(c); }
+      conv.atual = c.id; conv.busy = c.id; const at = Date.now(); c.msgs.push({ role: 'user', text, at }); c.at = at;
       stepTo({ step: 'juntando' }); await wait(500);
       stepTo({ step: 'perguntando', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis' }); await wait(900);
       stepTo({ step: 'trocando', model: 'google/gemma-4-31b-it:free', via: 'gratis' }); await wait(900);
       const reply = { role: 'assistant', at: Date.now(), model: 'google/gemma-4-31b-it:free', via: 'gratis', ms: Date.now() - at,
         text: 'Até agora eu tenho **2 investigações** neste PC:\n\n- Lentidão do processador na terça: **provado** por teste que era o plano de energia.\n- Memória cheia à noite: ainda é **suspeita** (o Chrome aparece junto, mas não testei).\n\nSe quiser, a sala `Laboratório` pode testar a segunda com o PC parado. <script>alert(1)</script>' };
-      conv.msgs.push(reply); conv.busy = false; return { msgs: conv.msgs.slice(), busy: false, reply };
+      c.msgs.push(reply); conv.busy = null; return { ...cview(), reply };
     },
     conversaCancel: async () => ({ ok: false }),
-    conversaClear: async () => { conv.msgs = []; return { msgs: [], busy: false }; },
+    conversaDelete: async (id) => { conv.convs = conv.convs.filter((c) => c.id !== id); if (conv.atual === id) conv.atual = null; return cview(); },
+    conversaRename: async (id, t) => { const c = conv.convs.find((x) => x.id === id); if (c) c.titulo = t; return cview(); },
+    conversaRate: async (id, i, voto) => { const c = conv.convs.find((x) => x.id === id); if (c?.msgs[i]) { if (voto) c.msgs[i].voto = voto; else delete c.msgs[i].voto; } return cview(); },
     conversaPreview: async () => ({ pack: 'PC: sistema Windows_NT 10.0.26100, processador AMD Ryzen 7 5800X3D (16 threads), 32 GB de RAM.\nAgora: processador 12%, memória 48%.\nCortex: memória desde 01/11; 28 dias observando; 1 relação provada por teste.', identity: '' }),
     onConversaStep: (fn) => { stepHandlers.add(fn); return () => stepHandlers.delete(fn); }
   });

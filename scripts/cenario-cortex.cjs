@@ -22,9 +22,15 @@
  *
  * Campos de uma peça: peca, x (centro), y (topo; com "base": true, y é a base), escala, espelho, simetria (repete
  * espelhada do outro lado do centro), brilho e saturacao (% do -modulate), matiz (100 = igual), tinta [cor, %]
- * (puxa a cor para a da tinta), desfoque (px), opacidade (0–1), recorte [l, t, w, h] (antes de escalar).
+ * (puxa a cor para a da tinta), desfoque (px), opacidade (0–1), recorte [l, t, w, h] (antes de escalar), vinheta (bordas
+ * esfumadas em elipse, para texturas quadradas).
  * Camada: fundo { gradiente [cima, baixo] } (camada opaca), brilhos [{ x, y, r, cor, forca, achatar }],
  * neblinas [{ y, altura, cor, forca }], pecas [...], pos { tinta [cor, %], desfoque, brilho }, qualidade.
+ * Chão (camada.chao, opcional; desenhado antes das peças): { y (altura média do topo), ondas [[amplitude, período,
+ * fase], …] (o topo ondula com a soma), cores [cima, baixo] (gradiente), borda { cor, largura } (o fio de luz no topo) }.
+ * Toda sala precisa de chão: sem ele, as peças flutuam.
+ * Sprites (opcional, cena.sprites): peças soltas que o app anima por cima das camadas (capim balançando, flores
+ * piscando): { id, peca, escala, tinta, brilho, ... } → sprite-<id>.webp, listadas no cena.json com largura e altura.
  */
 'use strict';
 const fs = require('node:fs');
@@ -55,6 +61,11 @@ const dirOf = (prefix, sub) => {
 };
 /** Caminho do original de uma peça ("Região/arquivo.png"). */
 function original(piece) {
+  if (!piece.includes('/')) { // peça solta na raiz de "Architecture & Environment" (ex.: flower0000.png)
+    const loose = path.join(dirOf('Architecture & Environment', 'Architecture & Environment'), piece);
+    if (!fs.existsSync(loose)) throw new Error(`falta a peça ${piece}`);
+    return loose;
+  }
   const [region, file] = piece.split('/');
   const base = CATEGORY.has(region) ? dirOf(region, region) : path.join(dirOf('Architecture & Environment', 'Architecture & Environment'), region);
   const full = path.join(base, file);
@@ -76,6 +87,13 @@ function prepare(p, mirrored) {
   if (p.desfoque) args.push('-bordercolor', 'none', '-border', `${Math.ceil(p.desfoque * 3)}`, '-channel', 'RGBA', '-blur', `0x${p.desfoque}`, '+channel');
   if (p.opacidade !== undefined && p.opacidade < 1) args.push('-channel', 'A', '-evaluate', 'multiply', String(p.opacidade), '+channel');
   im(...args, file);
+  if (p.vinheta) {
+    // Bordas esfumadas em elipse: texturas quadradas (névoa, poeira de luz) viram nuvem, sem canto reto.
+    const [vw, vh] = size(file);
+    const mask = path.join(tmp, `v${seq}.png`);
+    im('-size', `${vw}x${vh}`, 'radial-gradient:white-black', '-evaluate', 'pow', '1.4', mask);
+    im(file, '(', '+clone', '-alpha', 'extract', mask, '-compose', 'Multiply', '-composite', ')', '-alpha', 'off', '-compose', 'CopyOpacity', '-composite', file);
+  }
   const pad = p.desfoque ? Math.ceil(p.desfoque * 3) : 0;
   return { file, pad };
 }
@@ -89,6 +107,25 @@ function glow(g) {
   im('-size', `${r * 2}x${r * 2}`, 'radial-gradient:white-black', '-evaluate', 'pow', '1.8', '-evaluate', 'multiply', String(g.forca), mask);
   im('-size', `${r * 2}x${r * 2}`, `xc:${g.cor}`, mask, '-alpha', 'off', '-compose', 'CopyOpacity', '-composite', '-resize', `${r * 2}x${Math.round(r * 2 * flat)}!`, file);
   return { file, x: Math.round(g.x - r), y: Math.round(g.y - r * flat) };
+}
+
+/** Chão: um terreno com o topo ondulado (soma de senos), gradiente de cima para baixo e um fio de luz na borda. */
+function ground(c) {
+  const file = path.join(tmp, `c${(seq += 1)}.png`);
+  const mask = path.join(tmp, `cm${seq}.png`);
+  const top = (x) => (c.ondas || []).reduce((y, [amp, period, phase = 0]) => y + amp * Math.sin((x / period) * 2 * Math.PI + phase), c.y);
+  const pts = [];
+  for (let x = 0; x <= W; x += 12) pts.push(`${x},${top(x).toFixed(1)}`);
+  const poly = `polygon ${pts.join(' ')} ${W},${H} 0,${H}`;
+  im('-size', `${W}x${H}`, 'xc:black', '-fill', 'white', '-draw', poly, '-blur', '0x1.2', mask);
+  const [a, b] = c.cores || ['#0b1a26', '#03080d'];
+  im('-size', `${W}x${H}`, `gradient:${a}-${b}`, mask, '-alpha', 'off', '-compose', 'CopyOpacity', '-composite', file);
+  if (c.borda) {
+    const rim = path.join(tmp, `cr${seq}.png`);
+    im('-size', `${W}x${H}`, 'xc:none', '-fill', 'none', '-stroke', c.borda.cor, '-strokewidth', String(c.borda.largura || 3), '-draw', `polyline ${pts.join(' ')}`, '-channel', 'RGBA', '-blur', '0x2', '+channel', rim);
+    im(file, rim, '-compose', 'Over', '-composite', file);
+  }
+  return file;
 }
 
 /** Faixa de névoa: transparente → cor → transparente, na altura pedida. */
@@ -107,6 +144,7 @@ function buildLayer(layer) {
   else im('-size', `${W}x${H}`, 'xc:none', canvas);
   const over = (file, x, y, compose = 'Over') => im(canvas, file, '-geometry', `${x >= 0 ? '+' : ''}${x}${y >= 0 ? '+' : ''}${y}`, '-compose', compose, '-composite', canvas);
   for (const g of layer.brilhos || []) { const glowed = glow(g); over(glowed.file, glowed.x, glowed.y, layer.fundo ? 'Screen' : 'Over'); }
+  if (layer.chao) over(ground(layer.chao), 0, 0);
   for (const p of layer.pecas || []) {
     for (const mirrored of p.simetria ? [false, true] : [false]) {
       const prepared = prepare(p, mirrored);
@@ -133,7 +171,8 @@ function buildLayer(layer) {
 function main() {
   if (!fs.existsSync(src)) throw new Error(`pasta dos originais não existe: ${src}`);
   const only = process.env.CAMADA ? new Set(process.env.CAMADA.split(',')) : null; // CAMADA=meio,globo para testar uma só
-  const keep = new Set(['cena.json', ...cena.camadas.map((l) => l.arquivo)]);
+  const sprites = Array.isArray(cena.sprites) ? cena.sprites : [];
+  const keep = new Set(['cena.json', ...cena.camadas.map((l) => l.arquivo), ...sprites.map((sp) => `sprite-${sp.id}.webp`)]);
   if (!only) for (const name of fs.readdirSync(out)) if (!keep.has(name) && fs.statSync(path.join(out, name)).isFile()) fs.rmSync(path.join(out, name));
   for (const layer of cena.camadas) {
     if (only && !only.has(layer.id)) continue;
@@ -142,8 +181,18 @@ function main() {
     const bytes = fs.statSync(path.join(out, layer.arquivo)).size;
     console.log(`${layer.id.padEnd(7)} ${String(Math.round(bytes / 1024)).padStart(5)} KB  ${((Date.now() - t) / 1000).toFixed(1)} s`);
   }
+  const spriteList = [];
+  for (const sp of sprites) {
+    if (!/^[a-z0-9-]+$/.test(String(sp.id))) throw new Error(`sprite com id inválido: ${sp.id}`);
+    const prepared = prepare(sp, false);
+    const file = `sprite-${sp.id}.webp`;
+    im(prepared.file, '-quality', '92', '-define', 'webp:alpha-quality=95', '-define', 'webp:method=6', path.join(out, file));
+    const [w, h] = size(path.join(out, file));
+    spriteList.push({ id: sp.id, arquivo: file, largura: w, altura: h });
+  }
   const slim = { versao: cena.versao, nome: cena.nome, largura: W, altura: H, gerado_por: 'scripts/cenario-cortex.cjs',
-    camadas: cena.camadas.map((l) => ({ id: l.id, arquivo: l.arquivo, profundidade: l.profundidade, ...(l.recorte ? { recorte: l.recorte } : {}) })) };
+    camadas: cena.camadas.map((l) => ({ id: l.id, arquivo: l.arquivo, profundidade: l.profundidade, ...(l.recorte ? { recorte: l.recorte } : {}) })),
+    ...(spriteList.length ? { sprites: spriteList } : {}) };
   fs.writeFileSync(path.join(out, 'cena.json'), `${JSON.stringify(slim, null, 2)}\n`);
   const total = fs.readdirSync(out).filter((name) => fs.statSync(path.join(out, name)).isFile()).reduce((sum, name) => sum + fs.statSync(path.join(out, name)).size, 0);
   console.log(`cenário: ${(total / 1048576).toFixed(2)} MB`);

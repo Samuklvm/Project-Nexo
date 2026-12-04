@@ -410,21 +410,36 @@
         </div>
         <div class="cx-part cx-sala cx-conversa" id="cx-conversa" role="tabpanel" aria-labelledby="cx-part-conversa" hidden>
           <div class="cv-off" id="cv-off" hidden></div>
-          <div class="cv-room" id="cv-room">
-            <ol class="cv-log" id="cv-log" aria-live="polite" aria-label="Conversa com o Cortex"></ol>
-            <form class="cv-form" id="cv-form">
-              <label class="sr-only" for="cv-input">Pergunta para o Cortex</label>
-              <textarea id="cv-input" rows="1" maxlength="2000" placeholder="Pergunte ao Cortex sobre este PC…"></textarea>
-              <div class="cv-actions"><span class="cv-model" id="cv-model">Cortex · IA na nuvem</span><button class="cv-send" id="cv-send" type="submit" aria-label="Perguntar" title="Perguntar (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-            </form>
-            <div class="cv-ideas" id="cv-ideas" aria-label="Sugestões de pergunta"></div>
-            <footer class="cv-foot">
-              <p class="cv-disclaimer">O Cortex pode errar. Confira antes de mudar algo no PC.</p>
-              <div class="cv-foot-links">
-                <details class="cv-pack" id="cv-pack"><summary>O que vai junto com a pergunta</summary><div class="cv-pack-body" id="cv-pack-body"><p class="cv-note">Abrindo…</p></div></details>
-                <button class="cv-clear" id="cv-clear" type="button">Limpar conversa</button>
+          <div class="cv-app" id="cv-room">
+            <aside class="cv-side" aria-label="Conversas com o Cortex">
+              <button class="cv-side-btn" type="button" data-cv="nova"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Nova conversa</button>
+              <label class="cv-side-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 16l4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span class="sr-only">Procurar conversas</span><input id="cv-search" type="search" placeholder="Procurar" autocomplete="off" /></label>
+              <p class="cv-side-head">Conversas</p>
+              <ol class="cv-side-list" id="cv-list"></ol>
+            </aside>
+            <section class="cv-main" aria-label="Conversa aberta">
+              <header class="cv-top"><nav class="cv-crumb" aria-label="Onde você está"><span>Cortex</span><i aria-hidden="true">/</i><strong id="cv-title">Nova conversa</strong></nav><span class="cv-chip" id="cv-chip"><i aria-hidden="true"></i><span id="cv-chip-text">IA na nuvem</span></span></header>
+              <div class="cv-scroll" id="cv-scroll"><ol class="cv-log" id="cv-log" aria-live="polite" aria-label="Conversa com o Cortex"></ol></div>
+              <div class="cv-dock" id="cv-dock">
+                <section class="cv-pack" id="cv-pack" hidden aria-labelledby="cv-pack-t">
+                  <header><strong id="cv-pack-t">O que vai junto com a pergunta</strong><button class="cv-icon" type="button" data-cv="pack" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></header>
+                  <div class="cv-pack-body" id="cv-pack-body"></div>
+                </section>
+                <form class="cv-form" id="cv-form">
+                  <label class="sr-only" for="cv-input">Pergunta para o Cortex</label>
+                  <textarea id="cv-input" rows="1" maxlength="2000" placeholder="Pergunte ao Cortex sobre este PC"></textarea>
+                  <button class="cv-send" id="cv-send" type="submit" aria-label="Perguntar" title="Perguntar (Enter)"></button>
+                </form>
+                <div class="cv-bar">
+                  <div class="cv-bar-side">
+                    <button class="cv-icon" id="cv-pack-btn" type="button" data-cv="pack" aria-label="O que vai junto com a pergunta" title="O que vai junto com a pergunta" aria-expanded="false" aria-controls="cv-pack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.6 6.5-9.5 6.5S2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+                  </div>
+                  <p class="cv-disclaimer">O Cortex é uma IA e pode cometer erros.</p>
+                  <div class="cv-bar-side end"><span class="cv-model" id="cv-model">Cortex</span><span class="cv-tier" id="cv-tier">Grátis</span></div>
+                </div>
+                <div class="cv-ideas" id="cv-ideas" aria-label="Sugestões de pergunta"></div>
               </div>
-            </footer>
+            </section>
           </div>
         </div>
         </div>
@@ -743,6 +758,7 @@
   <script src="src/view-home.js"></script>
   <script src="src/orbit.js"></script>
   <script src="src/view-analysis.js"></script>
+  <script src="src/cortex/sonho.js"></script>
   <script src="src/view-cortex.js"></script>
   <script src="src/view-deep.js"></script>
   <script src="src/view-optimizer.js"></script>

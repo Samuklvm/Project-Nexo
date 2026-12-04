@@ -109,7 +109,7 @@ function memFs() {
   };
 }
 
-test('conversa: grava o histórico, manda identidade + pacote de agora, uma pergunta por vez, erro vira linha que não volta ao modelo', async () => {
+test('conversa: grava, manda identidade + pacote de agora, título da 1ª pergunta, uma pergunta por vez, erro não volta ao modelo', async () => {
   const disk = memFs();
   const asked = [];
   let answer = (messages) => ({ text: ' Resposta do Cortex. ', model: 'big/nemotron-120b:free', via: 'gratis', messages });
@@ -117,39 +117,69 @@ test('conversa: grava o histórico, manda identidade + pacote de agora, uma perg
   let t = NOW;
   const conv = createConversa({ fs: disk, path, dir: '/dados', ia, context: async () => CTX, now: () => (t += 1000) });
   const steps = [];
-  const out = await conv.send('  O que você sabe?  ', { onStep: (s) => steps.push(s.step) });
+  const out = await conv.send(null, '  O que você sabe?  ', { onStep: (s) => steps.push(s.step) });
   assert.equal(out.reply.role, 'assistant');
   assert.equal(out.reply.text, 'Resposta do Cortex.');
-  assert.equal(out.reply.via, 'gratis');
   assert.deepEqual(steps, ['juntando', 'perguntando']);
-  assert.equal(asked[0].messages[0].role, 'system');
+  assert.equal(out.convs.length, 1);
+  assert.equal(out.conv.titulo, 'O que você sabe?');
+  assert.equal(out.atual, out.conv.id);
+  const id = out.conv.id;
   assert.match(asked[0].messages[0].content, /PROVADO por teste/);
   assert.deepEqual(asked[0].messages.at(-1), { role: 'user', content: 'O que você sabe?' });
   assert.equal(asked[0].opts.maxTokens, 800);
   assert.ok(asked[0].opts.signal instanceof AbortSignal);
   const saved = JSON.parse(disk.files.get(path.join('/dados', 'conversa.json')));
-  assert.deepEqual(saved.msgs.map((m) => m.role), ['user', 'assistant']);
+  assert.equal(saved.v, 2);
+  assert.deepEqual(saved.convs[0].msgs.map((m) => m.role), ['user', 'assistant']);
 
-  // Erro: vira linha 'erro' com o texto do ia.cjs; na pergunta seguinte ela não vai junto.
   answer = () => { throw Object.assign(new Error('A cota grátis de hoje no OpenRouter acabou.'), { kind: 'cota-diaria' }); };
-  const bad = await conv.send('E agora?');
+  const bad = await conv.send(id, 'E agora?');
   assert.equal(bad.reply.role, 'erro'); assert.equal(bad.reply.kind, 'cota-diaria');
   answer = (messages) => ({ text: 'voltei', model: 'm', via: 'gratis', messages });
-  await conv.send('Tenta de novo');
+  await conv.send(id, 'Tenta de novo');
   const third = asked.at(-1).messages;
   assert.ok(!third.some((m) => /cota grátis/.test(m.content)), 'a linha de erro foi para o modelo');
   assert.deepEqual(third.slice(1).map((m) => m.role), ['user', 'assistant', 'user', 'user']);
 
-  // Abre de novo (outra execução do app): o histórico volta do disco.
+  // Outra conversa: começa limpa (o histórico da primeira não vai junto) e fica no topo da lista.
+  await conv.nova();
+  const other = await conv.send(null, 'Outra coisa: e a placa de vídeo, como está agora?');
+  assert.equal(asked.at(-1).messages.length, 2, 'a conversa nova levou falas da outra');
+  assert.equal(other.convs.length, 2);
+  assert.equal(other.convs[0].id, other.conv.id);
+  // Voltar para a primeira, renomear, votar, apagar.
+  const back = await conv.get(id);
+  assert.equal(back.conv.id, id);
+  assert.equal(back.conv.msgs.length, 6);
+  assert.equal((await conv.renomear(id, '  Travadas do PC  ')).conv.titulo, 'Travadas do PC');
+  await assert.rejects(conv.renomear(id, '   '), /Escreva um nome/);
+  const voted = await conv.rate(id, 1, 'bom');
+  assert.equal(voted.conv.msgs[1].voto, 'bom');
+  assert.equal((await conv.rate(id, 1, null)).conv.msgs[1].voto, undefined);
+  await assert.rejects(conv.rate(id, 0, 'bom'), /não existe/);
+
+  // Abre de novo (outra execução do app): as conversas voltam do disco, com a aberta.
   const again = createConversa({ fs: disk, path, dir: '/dados', ia, context: async () => CTX });
   const got = await again.get();
-  assert.deepEqual(got.msgs.map((m) => m.role), ['user', 'assistant', 'user', 'erro', 'user', 'assistant']);
-  assert.equal(got.busy, false);
+  assert.equal(got.convs.length, 2);
+  assert.equal(got.atual, id);
+  assert.equal(got.conv.titulo, 'Travadas do PC');
+  const gone = await again.apagar(id);
+  assert.equal(gone.convs.length, 1);
+  assert.equal(gone.atual, null);
+  assert.deepEqual(gone.conv.msgs, []);
+  await assert.rejects(again.send(null, '   '), /Escreva uma pergunta/);
+});
 
-  const cleared = await again.clear();
-  assert.deepEqual(cleared.msgs, []);
-  assert.deepEqual(JSON.parse(disk.files.get(path.join('/dados', 'conversa.json'))).msgs, []);
-  await assert.rejects(again.send('   '), /Escreva uma pergunta/);
+test('conversa: o histórico da versão de uma conversa só vira a primeira conversa', async () => {
+  const disk = memFs();
+  disk.files.set(path.join('/d', 'conversa.json'), JSON.stringify({ v: 1, msgs: [{ role: 'user', text: 'Pergunta antiga', at: 5 }, { role: 'assistant', text: 'resposta', at: 6 }] }));
+  const conv = createConversa({ fs: disk, path, dir: '/d', ia: { ask: async () => ({ text: 'ok', model: 'm', via: 'gratis' }) } });
+  const v = await conv.get();
+  assert.equal(v.convs.length, 1);
+  assert.equal(v.conv.titulo, 'Pergunta antiga');
+  assert.deepEqual(v.conv.msgs.map((m) => m.text), ['Pergunta antiga', 'resposta']);
 });
 
 test('conversa: segunda pergunta no meio é recusada; cancelar corta a que está no ar; contexto que falha não impede', async () => {
@@ -159,16 +189,17 @@ test('conversa: segunda pergunta no meio é recusada; cancelar corta a que está
     signal.addEventListener('abort', () => reject(new Error('This operation was aborted')));
   }) };
   const conv = createConversa({ fs: memFs(), path, dir: '/d', ia, context: async () => { throw new Error('memória fechada'); }, log: () => {} });
-  const first = conv.send('primeira');
+  const first = conv.send(null, 'primeira');
   await new Promise((r) => setImmediate(r));
-  assert.equal((await conv.get()).busy, true);
-  await assert.rejects(conv.send('segunda'), /pergunta anterior/);
+  const mid = await conv.get();
+  assert.equal(mid.busy, mid.conv.id);
+  await assert.rejects(conv.send(mid.conv.id, 'segunda'), /pergunta anterior/);
   assert.equal(conv.cancel(), true);
   const out = await first;
   assert.equal(out.reply.role, 'erro'); assert.equal(out.reply.kind, 'cancelada'); assert.equal(out.reply.text, 'Pergunta cancelada.');
-  assert.equal(out.busy, false);
+  assert.equal(out.busy, null);
   assert.equal(conv.cancel(), false);
-  const next = conv.send('de novo');
+  const next = conv.send(out.conv.id, 'de novo');
   await new Promise((r) => setImmediate(r));
   release();
   assert.equal((await next).reply.text, 'ok');
@@ -212,13 +243,13 @@ test('costura: aba, painel, scripts na ordem certa, canais no preload e no princ
   assert.match(html, /id="cx-part-conversa" data-cx-part="conversa" aria-controls="cx-conversa"/);
   assert.match(html, /id="cx-conversa" role="tabpanel" aria-labelledby="cx-part-conversa" hidden/);
   assert.match(html, /<symbol id="i-chat"/);
-  const order = ['src/cortex/page.js', 'src/view-cortex.js', 'src/ia/conversa.js', 'src/view-conversa.js'].map((s) => html.indexOf(`<script src="${s}">`));
+  const order = ['src/cortex/page.js', 'src/cortex/sonho.js', 'src/view-cortex.js', 'src/ia/conversa.js', 'src/view-conversa.js'].map((s) => html.indexOf(`<script src="${s}">`));
   assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), 'scripts fora de ordem');
   assert.match(html, /a única exceção é a sala Conversa/);
   assert.match(read('src/view-cortex.js'), /const PARTS = \['investigacoes', 'conversa',/);
   const preload = read('preload.cjs');
   const main = read('main.cjs');
-  for (const ch of ['conversa:get', 'conversa:send', 'conversa:cancel', 'conversa:clear', 'conversa:preview']) {
+  for (const ch of ['conversa:get', 'conversa:new', 'conversa:send', 'conversa:cancel', 'conversa:delete', 'conversa:rename', 'conversa:preview', 'conversa:rate']) {
     assert.ok(preload.includes(`'${ch}'`), `preload sem ${ch}`);
     assert.ok(main.includes(`registerIpcHandler('${ch}'`), `principal sem ${ch}`);
   }
@@ -232,4 +263,22 @@ test('costura: aba, painel, scripts na ordem certa, canais no preload e no princ
   assert.ok(!/\$\{m\.text\}/.test(view), 'texto da IA entrou na tela sem escapar');
   assert.match(read('PRIVACIDADE.md'), /sala \*\*Conversa\*\* do Cortex/);
   assert.match(read('PRIVACY.md'), /\*\*Conversation\*\* room/);
+});
+
+test('O Campo do Sonho: sementes fixas, de trás para a frente, maiores perto; arte do Silksong na pasta da câmara', () => {
+  const S = require('../src/cortex/sonho.js');
+  const a = S.plan(); const b = S.plan();
+  assert.deepEqual(a.far.slice(0, 5), b.far.slice(0, 5), 'o campo muda a cada abertura');
+  for (const list of [a.far, a.near]) for (let i = 1; i < list.length; i += 1) assert.ok(list[i].y >= list[i - 1].y, 'fora da ordem de profundidade');
+  const avg = (l) => l.reduce((n, x) => n + x.k, 0) / l.length;
+  assert.ok(avg(a.near) > avg(a.far) * 2, 'perto não ficou maior que longe');
+  assert.ok(a.stars.every((s) => s.y <= 640), 'estrela no campo');
+  assert.ok(Math.abs(S.wind(1, 100)) <= 1.01);
+  const dir = path.join(ROOT, 'assets', 'arte', 'cortex', 'cenario', 'conversa');
+  const cena = JSON.parse(fs.readFileSync(path.join(dir, 'cena.json'), 'utf8'));
+  assert.deepEqual(cena.camadas.map((l) => l.id), ['ceu', 'fundo', 'meio', 'luzes', 'perto', 'frente']);
+  const need = [...Array.from({ length: 6 }, (_, i) => `flor-${i}`), ...Array.from({ length: 8 }, (_, i) => `capim-${i}`), 'rosa-a', 'rosa-b', 'rosa-c', 'rosa-d', 'luz'];
+  for (const id of need) assert.ok(fs.existsSync(path.join(dir, `sprite-${id}.webp`)), `falta o sprite ${id}`);
+  const recipe = JSON.parse(read('scripts/cenarios/conversa.json'));
+  assert.ok(recipe.camadas.filter((l) => l.chao).length >= 3, 'o campo precisa de chão');
 });

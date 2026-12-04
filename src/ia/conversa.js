@@ -123,6 +123,7 @@
         if (str(m.model, 120)) out.model = str(m.model, 120);
         if (m.via === 'pago' || m.via === 'gratis') out.via = m.via;
         if (finite(m.ms)) out.ms = Math.round(m.ms);
+        if (m.voto === 'bom' || m.voto === 'ruim') out.voto = m.voto;
       }
       if (m.role === 'erro' && str(m.kind, 30)) out.kind = str(m.kind, 30);
       return out;
