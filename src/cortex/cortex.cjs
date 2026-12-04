@@ -1446,12 +1446,35 @@ function createCortex(deps = {}) {
       ticking = true;
       forcing = id;
       let status = null;
-      try { status = await engine.step(id); } finally { forcing = null; ticking = false; emit({ inv: id }); }
+      const stopWatch = watchForced();
+      try { status = await engine.step(id); } finally { stopWatch(); forcing = null; ticking = false; emit({ inv: id }); }
       return { ok: true, status };
     } catch (e) {
       log('testar-agora', e);
       return { ok: false, reason: 'Não consegui começar o teste agora.' };
     }
+  }
+
+  /*
+   * Enquanto o "Testar agora" roda no ritmo leve, o ritmo não vê um jogo abrindo (ele já está no leve, nada muda).
+   * Este vigia olha a cada WATCH_MS: jogo em primeiro plano ou tirar da tomada cortam o teste e o ajuste volta.
+   */
+  function watchForced() {
+    const ms = finite(deps.watchMs) && deps.watchMs > 0 ? deps.watchMs : WATCH_MS;
+    let timer = null;
+    let on = true;
+    const look = async () => {
+      if (!on) return;
+      let game = null;
+      try { game = await gameInForeground(); } catch (_) { game = null; }
+      if (!on) return;
+      if (game === true || safe('bateria', onBattery, false)) { safe('cancelar', interruptActive, null); return; }
+      timer = setTimeout(look, ms);
+      timer.unref?.();
+    };
+    timer = setTimeout(look, ms);
+    timer.unref?.();
+    return () => { on = false; clearTimeout(timer); };
   }
 
   function interruptActive() {
@@ -1715,7 +1738,8 @@ function createCortex(deps = {}) {
   let leveBackoffUntil = 0;
   async function checkRhythm() {
     try {
-      const idle = Number(await idleSec());
+      // Leitura que falha vira "sem leitura": o ritmo cai para o leve (nunca fica preso no profundo).
+      const idle = Number(await Promise.resolve().then(idleSec).catch(() => Number.NaN));
       const validIdle = Number.isFinite(idle) && idle >= 0;
       // Com a pessoa usando o PC (leve e pouco parado) nem consulta o primeiro plano: o ritmo fica leve de todo jeito.
       let game = false;
@@ -1734,12 +1758,26 @@ function createCortex(deps = {}) {
       return r;
     } catch (e) {
       log('ritmo', e);
-      return { state: rhythm.state(), changed: false, reason: lastRhythm.reason };
+      // Erro no meio do tique: na dúvida, a pessoa está presente. Sai do profundo em vez de manter o trabalho pesado.
+      try {
+        const r = rhythm.check({ idleSec: Number.NaN, gameInForeground: null });
+        lastRhythm = { state: r.state, reason: r.reason, at: now() };
+        if (r.changed) onRhythmChange(r);
+        return r;
+      } catch (e2) {
+        log('ritmo', e2);
+        return { state: rhythm.state(), changed: false, reason: lastRhythm.reason };
+      }
     }
   }
 
   function onRhythmChange(r) {
-    if (r.state === 'leve') interruptActive();
+    if (r.state === 'leve') {
+      // No "Testar agora" a pessoa está na frente do PC de propósito: voltar a mexer não corta o teste dela. Jogo
+      // aberto (ou não dar para saber) corta, como sempre.
+      if (forcing != null) Promise.resolve().then(gameInForeground).then((g) => { if (g !== false) interruptActive(); }, () => interruptActive());
+      else interruptActive();
+    }
     safe('ritmo', () => memory.setFlushMs(FLUSH_MS[r.state] || FLUSH_MS.leve), null);
     const step = { type: 'ritmo', state: r.state, reason: r.reason };
     if (!(memory.record('pensamento', { data: { step, text: Narrate.say(step) } }) > 0)) log('ritmo', 'pensamento do ritmo não gravou');
@@ -1981,7 +2019,9 @@ function createCortex(deps = {}) {
       stored = next;
       const after = config().extremo;
       // Teste arriscado em andamento e a chave mudou (desligou ou trocou de jeito): corta e volta ao original.
-      if (active && active.type === 'intervir' && riskRank(active.risk) > riskRank('baixo') && (!after.on || after.modo !== cur.extremo.modo)) safe('cancelar', interruptActive, null);
+      if (active && active.type === 'intervir' && riskRank(active.risk) > riskRank('baixo') && forcing == null
+        && (!after.on || after.modo !== cur.extremo.modo || (cur.permission === 'sozinho' && permission !== 'sozinho'))) safe('cancelar', interruptActive, null);
+      else if (active && active.type === 'intervir' && riskRank(active.risk) > riskRank('baixo') && forcing != null && !after.on) safe('cancelar', interruptActive, null);
       if (permission === 'observar') safe('pedido', () => closeToolAsks((a) => a.type === 'manutencao', 'cancelado'), null); // "Só observar" não pede manutenção
       emit({ settings: settings() });
       return { ok: true, settings: settings() };

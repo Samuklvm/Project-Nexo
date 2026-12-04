@@ -103,3 +103,6 @@
   [data-view-panel="cortex"] .cx-vig-list { flex-direction: row; flex-wrap: wrap; justify-content: center; }
   [data-view-panel="cortex"] .cx-ext-modos { grid-template-columns: 1fr; }
 }
+@media (prefers-reduced-motion: reduce) {
+  [data-view-panel="cortex"] .cx-vig, [data-view-panel="cortex"] .cx-switch i::after { transition: none; }
+}

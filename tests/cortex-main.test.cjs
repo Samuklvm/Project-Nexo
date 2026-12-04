@@ -824,7 +824,7 @@ test('cópia de segurança também sem profundo: ~2 min depois de abrir, se a ú
   await c.start();
   // A cópia (API de backup do SQLite + troca de nome) é assíncrona e, no Windows, bem mais lenta que no Linux:
   // espera ela terminar de verdade (até 10 s) em vez de um tempo fixo.
-  for (let waited = 0; t.memory.lastBackupAt() === null && waited < 10000; waited += 20) await new Promise((r) => setTimeout(r, 20));
+  for (const end = performance.now() + 10000; t.memory.lastBackupAt() === null && performance.now() < end;) await new Promise((r) => setTimeout(r, 20));
   c.stop();
   assert.equal(t.memory.lastBackupAt(), T0, `não fez a cópia ao abrir (${JSON.stringify(t.env.logs.map((l) => l.message))})`);
   assert.equal(fs.readdirSync(path.join(dir, 'backups')).length, 1);
@@ -1137,7 +1137,7 @@ test('E3: a cópia de ~2 min depois de abrir espera o PC livre: nada com a pesso
   await wait(60);
   assert.equal(copies, 0, 'consulta que falha conta como "pode ser jogo"');
   s.game = false;
-  for (let waited = 0; copies === 0 && waited < 2000; waited += 10) await wait(10);
+  for (const end = performance.now() + 2000; copies === 0 && performance.now() < end;) await wait(10);
   c.stop();
   assert.equal(copies, 1);
   const calls = s.gameCalls;
@@ -1334,7 +1334,7 @@ test('I4: primeiro plano "não sei" (null) não deixa copiar com a pessoa por pe
   await wait(80);
   assert.equal(copies, 0, 'copiou com o primeiro plano desconhecido e a pessoa por perto');
   s.idle = 600;
-  for (let waited = 0; copies === 0 && waited < 2000; waited += 10) await wait(10);
+  for (const end = performance.now() + 2000; copies === 0 && performance.now() < end;) await wait(10);
   c.stop();
   assert.equal(copies, 1);
 });
