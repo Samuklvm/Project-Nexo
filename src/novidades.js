@@ -8,6 +8,25 @@
   root.NexoNovidades = {
     versions: [
       {
+        version: '0.11.11', date: '2026-12-04', emoji: '💬', title: 'A sala Conversa',
+        tagline: 'Converse com o Cortex: pergunte sobre lentidões, travadas, as peças do PC ou o que ele já investigou.',
+        sections: [
+          { emoji: '📣', title: 'O resto da segunda parte', tone: 'new', items: [
+            { emoji: '🧩', title: 'Completa a segunda parte', text: 'A sala Conversa era para ter vindo junto com a 0.11.10, a segunda parte da atualização do Cortex. Ela chega agora e completa essa parte.' }
+          ] },
+          { emoji: '✨', title: 'Novidades', tone: 'new', items: [
+            { emoji: '💬', title: 'Converse com o Cortex', text: 'Na nova sala Conversa, ele responde com o que sabe deste PC e diz quando algo é só suspeita. Por enquanto ele só conversa: mudar algo continua pelos botões do Nexo.' },
+            { emoji: '🗂️', title: 'Várias conversas', text: 'Nova conversa, busca, renomear e apagar. Em cada resposta: copiar, 👍/👎 e gerar de novo.' },
+            { emoji: '🌌', title: 'O Campo do Sonho', text: 'Um cenário novo com flores que brilham, vagalumes e estrelas cadentes, e as cores do Cortex passam para tons de luar.' }
+          ] },
+          { emoji: '⚡', title: 'Melhorias', tone: 'up', items: [
+            { emoji: '🔤', title: 'Mais fácil de ler', text: 'A letra de livro de histórias ficou só nos títulos e nos pensamentos do Cortex; o resto usa a fonte normal do app.' },
+            { emoji: '🛡️', title: 'Privacidade', text: 'O botão de olho mostra o que vai junto com cada pergunta. As conversas ficam só no PC.' },
+            { emoji: '🔏', title: 'Assinatura digital a caminho', text: 'A assinatura do Nexo chega numa atualização futura. Até lá, o Windows pode avisar ao instalar; as notas da versão explicam como abrir.' }
+          ] }
+        ]
+      },
+      {
         version: '0.11.10', date: '2026-12-04', emoji: '🌉', title: 'A ponte para a IA',
         tagline: 'A segunda parte da atualização do Cortex: uma conexão opcional com uma IA na nuvem, sempre no melhor modelo grátis, e um Cortex mais seguro.',
         sections: [

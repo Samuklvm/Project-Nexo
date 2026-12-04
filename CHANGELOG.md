@@ -6,6 +6,14 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## Português
 
+### 0.11.11: a sala Conversa (fim da segunda parte)
+- Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
+- Aviso: a sala Conversa completa a segunda parte da atualização do Cortex (era para ter vindo na 0.11.10).
+- Novo: sala Conversa ("A Câmara dos Ecos") para conversar com o Cortex pela IA na nuvem, com várias conversas (nova, busca, renomear, apagar), copiar, 👍/👎, gerar de novo, parar no meio, sugestões de pergunta e o passo a passo do que ele está fazendo; a memória fica fora do modelo.
+- Novo: cenário "O Campo do Sonho" com animação (respeita "reduzir movimento"), paleta de luar na Conversa e chão em todas as câmaras.
+- Mudança: a letra de livro de histórias fica só no diário, nos títulos e nos pensamentos do Cortex; o resto usa a fonte normal do app.
+- Privacidade: resumo do PC sem o nome do PC e sem dados pessoais, botão "O que vai junto com a pergunta", conversas só no PC; política de privacidade atualizada.
+
 ### 0.11.10: a ponte para a IA (segunda parte)
 - Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
 - Aviso: segunda parte da atualização grande do Cortex, lançada em partes menores.
@@ -194,6 +202,14 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 ---
 
 ## English
+
+### 0.11.11: the Conversation room (end of the second part)
+- Notice: this version is not digitally signed yet; the signature arrives in a future update. The notice and the steps to open Nexo stay in the notes and in the README.
+- Notice: the Conversation room completes the second part of the Cortex update (it was meant to ship in 0.11.10).
+- New: Conversation room ("The Chamber of Echoes") to talk to Cortex through the cloud AI, with several conversations (new, search, rename, delete), copy, 👍/👎, regenerate, stop midway, suggested questions and a step-by-step of what it is doing; the memory stays outside the model.
+- New: animated "Dream Field" scene (respects "reduce motion"), moonlight palette in the Conversation and floors in every chamber.
+- Change: the storybook typeface stays only in the journal, titles and Cortex's thoughts; everything else uses the app's normal font.
+- Privacy: PC summary without the PC's name or personal data, "What goes with the question" button, conversations only on the PC; privacy policy updated.
 
 ### 0.11.10: the bridge to AI (second part)
 - Notice: this version is not digitally signed yet; the signature arrives in a future update. The notice and the steps to open Nexo stay in the notes and in the README.
