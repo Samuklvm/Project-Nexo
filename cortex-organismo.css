@@ -108,67 +108,126 @@
 }
 
 /* ---------- Sala Conversa: "A Câmara dos Ecos" (IA na nuvem, fatia 2) ----------
-   O Cortex fala em pergaminho escuro preso por um fio de ouro (a linha da esquerda); a pessoa, em seda vermelha à
-   direita. Enquanto pensa, três contas correm pelo fio. Sem IA: a câmara em silêncio, com o caminho até a conexão. */
+   O chat tem a cara do chat do Claude: um painel preto SÓ na coluna da conversa, por cima do cenário do Cortex (que
+   continua visível em volta). Dentro: a fala da pessoa em balão cinza quente à direita, a resposta do Cortex em texto
+   corrido sem balão (com "Copiar" embaixo), a caixa de escrever arredondada que cresce, e o botão de enviar
+   quadradinho que vira "parar" enquanto ele pensa. O sigilo do Cortex entra no lugar da marca do Claude. */
+[data-view-panel="cortex"] .cx-conversa {
+  --cv-bg: rgba(14, 13, 12, 0.94); --cv-line: rgba(250, 249, 245, 0.09); --cv-ink: #f5f4ef; --cv-dim: #a6a39a; --cv-faint: #7d7a72;
+  --cv-user: #2b2a27; --cv-box: #262523; --cv-box-line: rgba(250, 249, 245, 0.14); --cv-accent: #c96442; --cv-accent-hi: #d97757;
+  display: block;
+}
+[data-view-panel="cortex"] .cx-conversa[hidden], [data-view-panel="cortex"] .cv-room[hidden], [data-view-panel="cortex"] .cv-off[hidden] { display: none; }
 [data-view-panel="cortex"] .cx-part-tab.cx-part-conversa svg { color: var(--gold-hi); }
-[data-view-panel="cortex"] .cx-conversa { display: grid; gap: 14px; }
-[data-view-panel="cortex"] .cx-conversa[hidden] { display: none; }
-[data-view-panel="cortex"] .cv-room { display: grid; gap: 14px; }
-[data-view-panel="cortex"] .cv-room[hidden], [data-view-panel="cortex"] .cv-off[hidden] { display: none; }
-[data-view-panel="cortex"] .cv-log { list-style: none; margin: 0; padding: 18px 6px 6px; display: flex; flex-direction: column; gap: 16px; max-height: min(62vh, 640px); overflow-y: auto; scrollbar-gutter: stable; }
-[data-view-panel="cortex"] .cv-msg { display: grid; gap: 5px; max-width: min(760px, 92%); }
-[data-view-panel="cortex"] .cv-msg small { font: 500 11.5px/1.2 var(--font); color: var(--mist); letter-spacing: 0.02em; }
-[data-view-panel="cortex"] .cv-cortex { grid-template-columns: 34px 1fr; align-self: flex-start; }
-[data-view-panel="cortex"] .cv-cortex small { grid-column: 2; }
-[data-view-panel="cortex"] .cv-sigil { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(var(--gild), 0.55); background: radial-gradient(circle at 50% 40%, #2b1c24, var(--ink)); color: var(--gold-hi); box-shadow: 0 0 14px rgba(var(--gild), 0.18); }
-[data-view-panel="cortex"] .cv-sigil svg { width: 18px; height: 18px; }
-[data-view-panel="cortex"] .cv-sigil.big { width: 64px; height: 64px; margin: 0 auto 6px; }
-[data-view-panel="cortex"] .cv-sigil.big svg { width: 30px; height: 30px; }
-[data-view-panel="cortex"] .cv-cortex .cv-bubble { position: relative; padding: 12px 16px 12px 18px; border: 1px solid rgba(var(--gild), 0.28); border-radius: 2px 10px 10px 10px; background: linear-gradient(180deg, rgba(28, 25, 37, 0.94), rgba(13, 11, 18, 0.96)); color: var(--bone); font: 500 17px/1.55 var(--text); }
-[data-view-panel="cortex"] .cv-cortex .cv-bubble::before { content: ""; position: absolute; left: -1px; top: 8px; bottom: 8px; width: 2px; background: linear-gradient(180deg, transparent, var(--gold), transparent); }
-[data-view-panel="cortex"] .cv-bubble p { margin: 0 0 8px; }
-[data-view-panel="cortex"] .cv-bubble p:last-child, [data-view-panel="cortex"] .cv-bubble ul:last-child, [data-view-panel="cortex"] .cv-bubble ol:last-child { margin-bottom: 0; }
-[data-view-panel="cortex"] .cv-bubble :is(ul, ol) { margin: 0 0 8px; padding-left: 22px; }
-[data-view-panel="cortex"] .cv-bubble li { margin: 2px 0; }
-[data-view-panel="cortex"] .cv-bubble strong { color: var(--gold-hi); font-weight: 700; }
-[data-view-panel="cortex"] .cv-bubble code { font: 13px/1.3 ui-monospace, Consolas, monospace; padding: 1px 5px; border-radius: 4px; background: rgba(var(--gild), 0.1); color: var(--gold-hi); }
-[data-view-panel="cortex"] .cv-you { align-self: flex-end; justify-items: end; }
-[data-view-panel="cortex"] .cv-you .cv-bubble { padding: 10px 15px; border: 1px solid rgba(226, 57, 74, 0.38); border-radius: 10px 2px 10px 10px; background: linear-gradient(180deg, rgba(64, 14, 22, 0.75), rgba(26, 10, 15, 0.85)); color: var(--bone); font: 500 14.5px/1.5 var(--font); white-space: pre-wrap; overflow-wrap: anywhere; }
-[data-view-panel="cortex"] .cv-erro { align-self: center; }
-[data-view-panel="cortex"] .cv-erro .cv-bubble { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 9px 14px; border: 1px dashed rgba(226, 57, 74, 0.45); border-radius: 8px; background: rgba(20, 9, 13, 0.7); color: var(--bone-dim); font: 500 13.5px/1.45 var(--font); }
-[data-view-panel="cortex"] .cv-erro svg { width: 16px; height: 16px; color: var(--silk-hi); flex: none; }
-[data-view-panel="cortex"] .cv-erro p { margin: 0; flex: 1 1 240px; }
-[data-view-panel="cortex"] .cv-welcome .cv-bubble { border-style: dashed; }
-[data-view-panel="cortex"] .cv-thinking .cv-bubble { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; font-size: 15.5px; color: var(--bone-dim); }
-[data-view-panel="cortex"] .cv-thinking .cv-bubble p { margin: 0; flex: 1 1 200px; font-style: italic; }
-[data-view-panel="cortex"] .cv-thread { position: relative; width: 64px; height: 12px; flex: none; }
-[data-view-panel="cortex"] .cv-thread::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(var(--gild), 0.55); }
-[data-view-panel="cortex"] .cv-thread i { position: absolute; top: 50%; left: 0; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--gold-hi); box-shadow: 0 0 8px rgba(240, 212, 142, 0.8); animation: cv-bead 1.8s ease-in-out infinite; }
-[data-view-panel="cortex"] .cv-thread i:nth-child(2) { animation-delay: 0.3s; opacity: 0.75; }
-[data-view-panel="cortex"] .cv-thread i:nth-child(3) { animation-delay: 0.6s; opacity: 0.5; }
-@keyframes cv-bead { 0% { transform: translateX(0); } 50% { transform: translateX(57px); } 100% { transform: translateX(0); } }
-[data-view-panel="cortex"] .cv-ideas { display: flex; flex-wrap: wrap; gap: 8px; }
-[data-view-panel="cortex"] .cv-ideas[hidden] { display: none; }
-[data-view-panel="cortex"] .cv-idea { padding: 7px 13px; border: 1px solid rgba(var(--gild), 0.35); border-radius: 999px; background: rgba(13, 11, 18, 0.7); color: var(--bone-dim); font: 500 13px/1.2 var(--font); cursor: pointer; transition: border-color 0.2s, color 0.2s, background 0.2s; }
-[data-view-panel="cortex"] .cv-idea:hover, [data-view-panel="cortex"] .cv-idea:focus-visible { border-color: var(--gold); color: var(--gold-hi); background: rgba(43, 28, 36, 0.85); }
-[data-view-panel="cortex"] .cv-form { display: grid; gap: 8px; padding: 12px; border: 1px solid rgba(var(--gild), 0.35); border-radius: 10px; background: rgba(10, 9, 13, 0.82); }
-[data-view-panel="cortex"] .cv-form:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(var(--gild), 0.12); }
-[data-view-panel="cortex"] .cv-form textarea { width: 100%; min-height: 52px; max-height: 200px; resize: vertical; border: 0; outline: 0; background: transparent; color: var(--bone); font: 500 15px/1.5 var(--font); }
-[data-view-panel="cortex"] .cv-form textarea::placeholder { color: var(--mist); }
+
+/* O painel preto: só a coluna do chat, centrado; o cenário aparece dos lados. */
+[data-view-panel="cortex"] .cv-room {
+  display: flex; flex-direction: column; gap: 0; width: min(100%, 860px); margin: 4px auto 0; padding: 8px 0 18px;
+  border: 1px solid var(--cv-line); border-radius: 18px; background: var(--cv-bg); color: var(--cv-ink);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.4); backdrop-filter: blur(6px);
+}
+[data-view-panel="cortex"] .cv-log { list-style: none; margin: 0; padding: 22px 34px 8px; display: flex; flex-direction: column; gap: 22px; max-height: min(60vh, 640px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(250, 249, 245, 0.18) transparent; }
+[data-view-panel="cortex"] .cv-msg { margin: 0; }
+
+/* A pessoa: balão cinza quente à direita. */
+[data-view-panel="cortex"] .cv-you { align-self: flex-end; max-width: 78%; }
+[data-view-panel="cortex"] .cv-you .cv-bubble { padding: 10px 16px; border-radius: 16px; background: var(--cv-user); color: var(--cv-ink); font: 400 15px/1.55 var(--font); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* O Cortex: texto corrido, sem balão, na fonte normal do app (nada de serifa no chat). */
+[data-view-panel="cortex"] .cv-cortex { align-self: stretch; }
+[data-view-panel="cortex"] .cv-text { color: var(--cv-ink); font: 400 15.5px/1.7 var(--font); overflow-wrap: anywhere; }
+[data-view-panel="cortex"] .cv-text p { margin: 0 0 12px; }
+[data-view-panel="cortex"] .cv-text :is(ul, ol) { margin: 0 0 12px; padding-left: 24px; }
+[data-view-panel="cortex"] .cv-text ul { list-style: disc; }
+[data-view-panel="cortex"] .cv-text ol { list-style: decimal; }
+[data-view-panel="cortex"] .cv-text li { display: list-item; margin: 4px 0; padding-left: 2px; }
+[data-view-panel="cortex"] .cv-text li::marker { color: var(--cv-dim); }
+[data-view-panel="cortex"] .cv-text > :last-child { margin-bottom: 0; }
+[data-view-panel="cortex"] .cv-text strong { font-weight: 700; color: #fff; }
+[data-view-panel="cortex"] .cv-text code { font: 13.5px/1.4 ui-monospace, "Cascadia Code", Consolas, monospace; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--cv-line); background: rgba(250, 249, 245, 0.06); color: #f0b49e; }
+[data-view-panel="cortex"] .cv-tools { display: flex; align-items: center; gap: 10px; margin-top: 8px; opacity: 0.0; transition: opacity 0.15s; }
+[data-view-panel="cortex"] .cv-cortex:hover .cv-tools, [data-view-panel="cortex"] .cv-cortex:focus-within .cv-tools, [data-view-panel="cortex"] .cv-cortex:last-child .cv-tools { opacity: 1; }
+[data-view-panel="cortex"] .cv-tools small { font: 400 12px/1.2 var(--font); color: var(--cv-faint); }
+[data-view-panel="cortex"] .cv-tool { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--cv-dim); font: 500 12.5px/1 var(--font); cursor: pointer; }
+[data-view-panel="cortex"] .cv-tool svg { width: 15px; height: 15px; }
+[data-view-panel="cortex"] .cv-tool:hover, [data-view-panel="cortex"] .cv-tool:focus-visible { background: rgba(250, 249, 245, 0.08); color: var(--cv-ink); }
+[data-view-panel="cortex"] .cv-tool.is-done { color: #8fc79a; }
+
+/* Erro: uma linha discreta, sem drama. */
+[data-view-panel="cortex"] .cv-erro { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 10px 14px; border: 1px solid rgba(217, 119, 87, 0.35); border-radius: 12px; background: rgba(201, 100, 66, 0.08); color: var(--cv-dim); font: 400 14px/1.5 var(--font); }
+[data-view-panel="cortex"] .cv-erro svg { width: 16px; height: 16px; flex: none; color: var(--cv-accent-hi); }
+[data-view-panel="cortex"] .cv-erro p { margin: 0; flex: 1 1 260px; }
+
+/* O sigilo do Cortex (no lugar da marca do Claude): pulsa enquanto ele pensa. */
+[data-view-panel="cortex"] .cv-sigil { width: 30px; height: 30px; flex: none; display: inline-grid; place-items: center; color: var(--cv-accent-hi); }
+[data-view-panel="cortex"] .cv-sigil svg { width: 24px; height: 24px; }
+[data-view-panel="cortex"] .cv-thinking { display: flex; align-items: center; gap: 10px; }
+[data-view-panel="cortex"] .cv-thinking .cv-sigil { animation: cv-pulse 1.6s ease-in-out infinite; }
+[data-view-panel="cortex"] .cv-shimmer { margin: 0; font: 400 15px/1.5 var(--font); color: var(--cv-faint);
+  background: linear-gradient(90deg, var(--cv-faint) 0%, var(--cv-faint) 40%, var(--cv-ink) 50%, var(--cv-faint) 60%, var(--cv-faint) 100%); background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: cv-shine 2.2s linear infinite; }
+@keyframes cv-pulse { 0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.85; } 50% { transform: scale(1.12) rotate(8deg); opacity: 1; } }
+@keyframes cv-shine { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+
+/* Conversa vazia: saudação no meio, como a tela inicial do Claude. */
+[data-view-panel="cortex"] .cv-hello { align-self: center; max-width: 560px; margin: 26px auto 6px; text-align: center; }
+[data-view-panel="cortex"] .cv-hello .cv-sigil { width: 44px; height: 44px; }
+[data-view-panel="cortex"] .cv-hello .cv-sigil svg { width: 36px; height: 36px; }
+[data-view-panel="cortex"] .cv-hello h3 { margin: 8px 0 10px; font: 500 26px/1.3 var(--font); color: var(--cv-ink); letter-spacing: -0.01em; text-transform: none; }
+[data-view-panel="cortex"] .cv-hello h3::first-letter { color: inherit; }
+[data-view-panel="cortex"] .cv-hello p { margin: 0; font: 400 14.5px/1.6 var(--font); color: var(--cv-dim); }
+
+/* A caixa de escrever. */
+[data-view-panel="cortex"] .cv-form { display: grid; gap: 4px; margin: 14px 24px 0; padding: 12px 12px 10px 16px; border: 1px solid var(--cv-box-line); border-radius: 20px; background: var(--cv-box); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); transition: border-color 0.15s; }
+[data-view-panel="cortex"] .cv-form:focus-within { border-color: rgba(250, 249, 245, 0.26); }
+[data-view-panel="cortex"] .cv-form textarea, [data-view-panel="cortex"] .cv-form textarea:focus, [data-view-panel="cortex"] .cv-form textarea:hover { display: block; width: 100%; min-height: 26px; max-height: 220px; padding: 2px 0; resize: none; border: 0; border-radius: 0; outline: 0; box-shadow: none; background: transparent; color: var(--cv-ink); font: 400 15.5px/1.55 var(--font); -webkit-appearance: none; appearance: none; }
+[data-view-panel="cortex"] .cv-form textarea::placeholder { color: var(--cv-faint); }
 [data-view-panel="cortex"] .cv-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-[data-view-panel="cortex"] .cv-hint { font: 500 12px/1.2 var(--font); color: var(--mist); }
-[data-view-panel="cortex"] .cv-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
-[data-view-panel="cortex"] .cv-foot .link[hidden] { display: none; }
-[data-view-panel="cortex"] .cv-pack { flex: 1 1 320px; color: var(--bone-dim); font: 500 13px/1.45 var(--font); }
-[data-view-panel="cortex"] .cv-pack summary { cursor: pointer; color: var(--gold); }
-[data-view-panel="cortex"] .cv-pack pre { margin: 8px 0 0; padding: 10px 12px; max-height: 260px; overflow: auto; white-space: pre-wrap; border: 1px solid rgba(var(--gild), 0.2); border-radius: 6px; background: rgba(10, 9, 13, 0.85); color: var(--bone-dim); font: 12.5px/1.5 ui-monospace, Consolas, monospace; }
-[data-view-panel="cortex"] .cv-silence { max-width: 560px; margin: 26px auto; padding: 26px 28px; text-align: center; border: 1px solid rgba(var(--gild), 0.3); border-radius: 12px; background: radial-gradient(ellipse at 50% 0%, rgba(43, 28, 36, 0.9), rgba(10, 9, 13, 0.92)); color: var(--bone-dim); }
-[data-view-panel="cortex"] .cv-silence h3 { margin: 4px 0 10px; font: 600 22px/1.2 var(--display); color: var(--gold-hi); letter-spacing: 0.04em; }
-[data-view-panel="cortex"] .cv-silence p { margin: 0 0 10px; font: 500 16px/1.5 var(--text); }
-[data-view-panel="cortex"] .cv-silence .btn { margin-top: 8px; }
+[data-view-panel="cortex"] .cv-model { font: 400 12.5px/1 var(--font); color: var(--cv-faint); }
+[data-view-panel="cortex"] .cv-send { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 9px; background: var(--cv-accent); color: #fff; cursor: pointer; transition: background 0.15s, opacity 0.15s; }
+[data-view-panel="cortex"] .cv-send svg { width: 18px; height: 18px; }
+[data-view-panel="cortex"] .cv-send:hover:not(:disabled) { background: var(--cv-accent-hi); }
+[data-view-panel="cortex"] .cv-send:disabled { opacity: 0.4; cursor: default; }
+[data-view-panel="cortex"] .cv-send.is-stop { background: #3a3936; color: var(--cv-ink); }
+[data-view-panel="cortex"] .cv-send.is-stop:hover { background: #4a4844; }
+[data-view-panel="cortex"] .cv-room.is-empty .cv-log { max-height: none; }
+
+/* Sugestões: pílulas abaixo da caixa, só com a conversa vazia. */
+[data-view-panel="cortex"] .cv-ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 12px 24px 0; }
+[data-view-panel="cortex"] .cv-ideas[hidden] { display: none; }
+[data-view-panel="cortex"] .cv-idea { padding: 7px 13px; border: 1px solid var(--cv-line); border-radius: 10px; background: rgba(250, 249, 245, 0.03); color: var(--cv-dim); font: 400 13px/1.2 var(--font); cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+[data-view-panel="cortex"] .cv-idea:hover, [data-view-panel="cortex"] .cv-idea:focus-visible { background: rgba(250, 249, 245, 0.08); border-color: var(--cv-box-line); color: var(--cv-ink); }
+
+/* Rodapé: o aviso de que pode errar e os dois links pequenos. */
+[data-view-panel="cortex"] .cv-foot { display: grid; gap: 8px; margin: 10px 24px 0; }
+[data-view-panel="cortex"] .cv-disclaimer { margin: 0; text-align: center; font: 400 12px/1.4 var(--font); color: var(--cv-faint); }
+[data-view-panel="cortex"] .cv-foot-links { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+[data-view-panel="cortex"] .cv-pack { flex: 1 1 320px; color: var(--cv-dim); font: 400 12.5px/1.5 var(--font); }
+[data-view-panel="cortex"] .cv-pack summary { cursor: pointer; color: var(--cv-dim); width: fit-content; }
+[data-view-panel="cortex"] .cv-pack summary:hover { color: var(--cv-ink); }
+[data-view-panel="cortex"] .cv-pack .cv-note { color: var(--cv-faint); margin: 8px 0 0; font: 400 12.5px/1.5 var(--font); }
+[data-view-panel="cortex"] .cv-pack pre { margin: 8px 0 0; padding: 12px 14px; max-height: 260px; overflow: auto; white-space: pre-wrap; border: 1px solid var(--cv-line); border-radius: 10px; background: #0b0b0a; color: var(--cv-dim); font: 12.5px/1.55 ui-monospace, "Cascadia Code", Consolas, monospace; }
+[data-view-panel="cortex"] .cv-clear { padding: 0; border: 0; background: none; color: var(--cv-faint); font: 400 12.5px/1.5 var(--font); cursor: pointer; }
+[data-view-panel="cortex"] .cv-clear:hover { color: var(--cv-accent-hi); }
+[data-view-panel="cortex"] .cv-clear[hidden] { display: none; }
+
+/* Sem IA conectada: a mesma moldura preta, em silêncio. */
+[data-view-panel="cortex"] .cv-silence { width: min(100%, 620px); margin: 10px auto; padding: 34px 34px 30px; text-align: center; border: 1px solid rgba(250, 249, 245, 0.09); border-radius: 18px; background: rgba(14, 13, 12, 0.94); color: #a6a39a; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); }
+[data-view-panel="cortex"] .cv-silence .cv-sigil { width: 48px; height: 48px; color: #d97757; }
+[data-view-panel="cortex"] .cv-silence .cv-sigil svg { width: 34px; height: 34px; }
+[data-view-panel="cortex"] .cv-silence h3 { margin: 8px 0 12px; font: 500 22px/1.3 var(--font); color: #f5f4ef; text-transform: none; letter-spacing: -0.01em; }
+[data-view-panel="cortex"] .cv-silence h3::first-letter { color: inherit; }
+[data-view-panel="cortex"] .cv-silence p { margin: 0 0 10px; font: 400 14.5px/1.6 var(--font); }
+[data-view-panel="cortex"] .cv-silence .cv-note { color: #7d7a72; font-size: 13.5px; }
+[data-view-panel="cortex"] .cv-silence .cv-go { margin-top: 10px; padding: 10px 18px; border: 0; border-radius: 10px; background: #c96442; color: #fff; font: 500 14px/1 var(--font); cursor: pointer; }
+[data-view-panel="cortex"] .cv-silence .cv-go:hover { background: #d97757; }
+
+@media (max-width: 900px) {
+  [data-view-panel="cortex"] .cv-log { padding: 18px 18px 6px; }
+  [data-view-panel="cortex"] .cv-form, [data-view-panel="cortex"] .cv-ideas, [data-view-panel="cortex"] .cv-foot { margin-left: 14px; margin-right: 14px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  [data-view-panel="cortex"] .cv-thread i { animation: none; }
-  [data-view-panel="cortex"] .cv-thread i:nth-child(2) { transform: translateX(28px); }
-  [data-view-panel="cortex"] .cv-thread i:nth-child(3) { transform: translateX(57px); }
-  [data-view-panel="cortex"] .cv-idea { transition: none; }
+  [data-view-panel="cortex"] .cv-thinking .cv-sigil, [data-view-panel="cortex"] .cv-shimmer { animation: none; }
+  [data-view-panel="cortex"] .cv-shimmer { -webkit-text-fill-color: var(--cv-dim); background: none; }
+  [data-view-panel="cortex"] :is(.cv-tools, .cv-send, .cv-idea, .cv-form) { transition: none; }
 }
