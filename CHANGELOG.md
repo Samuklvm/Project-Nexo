@@ -14,6 +14,7 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Correção: o Cortex não fica mais preso no modo de trabalho pesado quando o sistema não informa a ociosidade; no Linux, o disco do sistema aparece com NVMe sem partição, LVM e disco criptografado.
 - Acessibilidade: efeitos decorativos do Cortex e do Santuário escondidos dos leitores de tela; a vigília respeita "reduzir movimento".
 - Privacidade: dados pessoais somem antes de qualquer texto sair para a IA; mapa de dados e política de privacidade com o OpenRouter.
+- Segurança: ferramentas de build atualizadas (cross-spawn 7.1.2, tar 8.1.2, minimatch 11.0.10), zerando os alertas do Dependabot e do npm audit; avisos do SonarCloud corrigidos (função de pausa do Cortex, promessa solta em Ajustes → Conexões, canvases decorativos fora do foco do teclado).
 
 ### 0.11.9: as salas do Cortex (primeira parte)
 - Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
@@ -202,6 +203,7 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Fix: Cortex no longer gets stuck in heavy-work mode when the system doesn't report idle time; on Linux, the system disk shows with unpartitioned NVMe, LVM and encrypted disks.
 - Accessibility: Cortex's and the Sanctuary's decorative effects hidden from screen readers; the vigil respects "reduce motion".
 - Privacy: personal data is removed before any text goes to the AI; data map and privacy policy include OpenRouter.
+- Security: build tools updated (cross-spawn 7.1.2, tar 8.1.2, minimatch 11.0.10), clearing the Dependabot and npm audit alerts; SonarCloud warnings fixed (Cortex pause function, unhandled promise in Settings → Connections, decorative canvases out of keyboard focus).
 
 ### 0.11.9: Cortex's rooms (first part)
 - Notice: this version is not digitally signed yet; the signature arrives in a future update. The notice and the steps to open Nexo stay in the notes and in the README.

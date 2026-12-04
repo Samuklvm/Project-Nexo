@@ -22,8 +22,10 @@
     "url": "https://github.com/Samuklvm/Project-Nexo.git"
   },
   "overrides": {
-    "minimatch": "^11.0.5",
-    "http-cache-semantics": "^4.3.0"
+    "minimatch": "^11.0.10",
+    "http-cache-semantics": "^4.3.0",
+    "cross-spawn": "^7.1.2",
+    "tar": "^8.1.2"
   },
   "devDependencies": {
     "electron": "45.2.3",

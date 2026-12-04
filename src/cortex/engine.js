@@ -344,12 +344,11 @@
 
     function pause(s, why) {
       const last = store.latest('pensamento', { inv: s.inv });
-      if (last && last.data && last.data.pause === why) return 'pausada';
+      if (last && last.data && last.data.pause === why) return;
       // Toda pausa do planejador é "Pausei: …": a do ritmo vem com o PC já no leve (o ritmo não mudou agora; quem narra a
       // mudança de ritmo é o cortex.cjs), e bateria e orçamento também não mudam o ritmo.
       const step = { type: 'pausa', reason: PAUSE[why] || why };
       think(s.inv, step, { pause: why });
-      return 'pausada';
     }
 
     function ask(s, a) {
@@ -381,7 +380,7 @@
       const c = planCtx(s);
       const choice = Planner.choose(s.hyps, s.beliefs, c);
       if (choice.need) return giveUp(s, choice.need);
-      if (choice.stop) return pause(s, choice.stop);
+      if (choice.stop) { pause(s, choice.stop); return 'pausada'; }
       const a = choice.action;
       if (choice.needsApproval && !s.approved.has(idOf(a.type, a.target))) return ask(s, a);
       return run(s, a);

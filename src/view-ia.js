@@ -100,6 +100,6 @@
     try { state = await bridge.iaSetPaid({ on: event.target.checked }); render(); }
     catch (error) { event.target.checked = !event.target.checked; showToast(why(error)); }
   });
-  Nexo.on('view', (view) => { if (view === 'settings') refresh(); });
+  Nexo.on('view', (view) => { if (view === 'settings') refresh().catch((error) => showToast(why(error))); });
   render();
 })();

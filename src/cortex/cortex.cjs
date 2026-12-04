@@ -291,6 +291,8 @@ function createCortex(deps = {}) {
   const busy = rawBusy;
   const idleSec = typeof deps.idleSec === 'function' ? deps.idleSec : () => Number.NaN;
   const gameInForeground = typeof deps.gameInForeground === 'function' ? deps.gameInForeground : async () => null;
+  // Jogo na frente: true, false ou null ("não dá para saber"); qualquer outra resposta conta como null.
+  const asGame = (g) => (g === true || g === false ? g : null);
   const bench = typeof deps.bench === 'function' ? deps.bench : async () => { throw new Error('sem benchmark'); };
   const labRun = typeof deps.labRun === 'function' ? deps.labRun : async () => { throw new Error('sem laboratório'); };
   // O que existe neste sistema: ajustes (Lab.spaceFor) e testes. Ajuste do Windows no Linux nem vira hipótese.
@@ -1775,7 +1777,7 @@ function createCortex(deps = {}) {
     if (r.state === 'leve') {
       // No "Testar agora" a pessoa está na frente do PC de propósito: voltar a mexer não corta o teste dela. Jogo
       // aberto (ou não dar para saber) corta, como sempre.
-      if (forcing != null) Promise.resolve().then(gameInForeground).then((g) => { if (g !== false) interruptActive(); }, () => interruptActive());
+      if (forcing != null) Promise.resolve().then(gameInForeground).then((g) => { if (asGame(g) !== false) interruptActive(); }, () => interruptActive());
       else interruptActive();
     }
     safe('ritmo', () => memory.setFlushMs(FLUSH_MS[r.state] || FLUSH_MS.leve), null);
