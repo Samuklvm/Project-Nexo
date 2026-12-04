@@ -222,8 +222,11 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
   /*
    * Uma pergunta, sem streaming (a retomada no meio da frase é a fatia 3). -> { text, model, via, tried }
    * messages: [{ role, content }] — o conteúdo passa pelo redator antes de sair do PC.
+ * onStep({ step: 'perguntando' | 'trocando' | 'pago', model, via, n }): avisa cada modelo tentado (a sala Conversa
+ * mostra isso enquanto espera).
    */
-  async function ask(messages, { signal, maxTokens = 400 } = {}) {
+  async function ask(messages, { signal, maxTokens = 400, onStep = null } = {}) {
+    const step = (data) => { if (typeof onStep === 'function') try { onStep(data); } catch { /* a tela é opcional */ } };
     await load();
     if (!secret) throw iaError('Conecte o OpenRouter primeiro.', 'desconectado');
     const clean = (Array.isArray(messages) ? messages : []).slice(-30).map((m) => ({ role: ['system', 'user', 'assistant'].includes(m && m.role) ? m.role : 'user', content: redact(String((m && m.content) || '')).slice(0, 12000) }));
@@ -234,6 +237,9 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     const body = (model) => ({ model, messages: clean, max_tokens: Math.max(16, Math.min(4000, Math.round(maxTokens))), stream: false });
     const attempt = async (model, via) => {
       tried.push(model);
+      let kind = tried.length > 1 ? 'trocando' : 'perguntando';
+      if (via === 'pago') kind = 'pago';
+      step({ step: kind, model, via, n: tried.length });
       const r = await request('/chat/completions', { method: 'POST', body: body(model), signal });
       if (r.ok) {
         const text = r.json && r.json.choices && r.json.choices[0] && r.json.choices[0].message ? String(r.json.choices[0].message.content || '') : '';

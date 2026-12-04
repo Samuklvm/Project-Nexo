@@ -100,6 +100,23 @@
       "profundidade": 0.3,
       "pecas": [
         {
+          "peca": "Moss Grotto/Moss_clump_front.png",
+          "x": 260,
+          "y": 1000,
+          "base": true,
+          "escala": 1.0,
+          "brilho": 60,
+          "simetria": true
+        },
+        {
+          "peca": "Moss Grotto/Moss_clump_set.png",
+          "x": 1200,
+          "y": 985,
+          "base": true,
+          "escala": 1.1,
+          "brilho": 55
+        },
+        {
           "peca": "Moss Grotto/moss__0015_bmoss.png",
           "x": 1200,
           "y": 1245,
@@ -161,6 +178,29 @@
           12
         ],
         "desfoque": 0.4
+      },
+      "chao": {
+        "y": 935,
+        "ondas": [
+          [
+            4,
+            900,
+            1.9
+          ],
+          [
+            3,
+            260,
+            0.6
+          ]
+        ],
+        "cores": [
+          "#26402c",
+          "#050a06"
+        ],
+        "borda": {
+          "cor": "rgba(156,202,165,0.4)",
+          "largura": 2
+        }
       }
     },
     {
@@ -195,6 +235,14 @@
           "r": 200,
           "cor": "#8fbf9a",
           "forca": 0.25
+        },
+        {
+          "x": 1200,
+          "y": 985,
+          "r": 950,
+          "cor": "#a8e0b2",
+          "forca": 0.2,
+          "achatar": 0.16
         }
       ],
       "pecas": [

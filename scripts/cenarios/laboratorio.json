@@ -116,6 +116,36 @@
       "profundidade": 0.3,
       "pecas": [
         {
+          "peca": "Lifeblood, plasmium/abyss_0011_root_floor_01.png",
+          "x": 320,
+          "y": 910,
+          "escala": 1.6,
+          "brilho": 58
+        },
+        {
+          "peca": "Lifeblood, plasmium/abyss_0010_root_floor_02.png",
+          "x": 940,
+          "y": 910,
+          "escala": 1.6,
+          "brilho": 58,
+          "espelho": true
+        },
+        {
+          "peca": "Lifeblood, plasmium/abyss_0011_root_floor_01.png",
+          "x": 1560,
+          "y": 910,
+          "escala": 1.6,
+          "brilho": 58,
+          "espelho": true
+        },
+        {
+          "peca": "Lifeblood, plasmium/abyss_0010_root_floor_02.png",
+          "x": 2180,
+          "y": 910,
+          "escala": 1.6,
+          "brilho": 58
+        },
+        {
           "peca": "Lifeblood, plasmium/Blue_Health_Cart_0014_Layer-13.png",
           "x": 1060,
           "y": 1180,
@@ -148,7 +178,7 @@
         {
           "peca": "Lifeblood, plasmium/abyss_0011_root_floor_01_overhang.png",
           "x": 1200,
-          "y": -60,
+          "y": -135,
           "escala": 2.2,
           "matiz": 186,
           "saturacao": 70,
@@ -169,6 +199,29 @@
           14
         ],
         "desfoque": 0.4
+      },
+      "chao": {
+        "y": 935,
+        "ondas": [
+          [
+            4,
+            900,
+            0.2
+          ],
+          [
+            2,
+            260,
+            1.7
+          ]
+        ],
+        "cores": [
+          "#4d1a25",
+          "#0b0305"
+        ],
+        "borda": {
+          "cor": "rgba(226,57,74,0.4)",
+          "largura": 2
+        }
       }
     },
     {
@@ -204,6 +257,14 @@
           "cor": "#ff8a96",
           "forca": 0.3,
           "achatar": 1.8
+        },
+        {
+          "x": 1200,
+          "y": 985,
+          "r": 950,
+          "cor": "#ff6b7c",
+          "forca": 0.2,
+          "achatar": 0.16
         }
       ],
       "pecas": []

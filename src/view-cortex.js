@@ -6,8 +6,8 @@
  *  - diário de investigações por estado, com a página aberta (pergunta, hipóteses com fio de confiança, testes, provas
  *    com o trecho guardado e a linha do tempo dos pensamentos; "Pode testar" / "Agora não" quando aguarda você);
  *  - diário de causas (criaturas: sombra enquanto é suspeita, cor quando um teste prova) e instrumentos que faltaram;
- *  - salas em abas logo abaixo do topo: Investigações (o que está acima), Análise e otimização, Sessões, Laboratório e
- *    Saúde (as antigas páginas, com os mesmos ids e handlers dos módulos delas; Nexo.go('<página antiga>') abre o
+ *  - salas em abas logo abaixo do topo: Investigações (o que está acima), Conversa (src/view-conversa.js), Análise e
+ *    otimização, Sessões, Laboratório e Saúde (as antigas páginas, com os mesmos ids e handlers dos módulos delas; Nexo.go('<página antiga>') abre o
  *    Cortex já na sala, pelo Nexo.showCortexPart). A sala aberta é anunciada pelo evento 'sala' e Nexo.inSala(id);
  *  - o ponto na barra quando o Cortex espera você e a janela da primeira escolha (uma vez por abertura, até a pessoa escolher).
  * Tudo o que vem da memória passa por escapeHtml. As regras puras ficam em src/cortex/page.js.
@@ -496,7 +496,7 @@
   });
 
   /* ---------- Salas (abas): Investigações | Análise e otimização | Sessões | Laboratório | Saúde ---------- */
-  const PARTS = ['investigacoes', 'analise', 'sessoes', 'laboratorio', 'saude'];
+  const PARTS = ['investigacoes', 'conversa', 'analise', 'sessoes', 'laboratorio', 'saude'];
   let part = 'investigacoes';
   /** Mostra uma sala; com scroll, rola até as abas (vindo de um atalho de outra página: "Analisar", "Ver sessão"…). */
   let scrollAfterRender = false; // vindo de um atalho: rola de novo depois que o topo encher (m-8)
@@ -552,6 +552,7 @@
   Nexo.cortexPart = () => part;
   Nexo.inSala = (id) => Nexo.state.view === 'cortex' && part === id;
   Nexo.on?.('view', (view) => { if (view === 'cortex') { railTone(); announce(); } });
+  Nexo.on?.('conversa', () => { if (part === 'conversa') { try { renderCamara(); } catch { /* a página ainda está abrindo */ } } });
   $id('cx-parts')?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-cx-part]');
     if (button) showPart(button.dataset.cxPart);
@@ -573,7 +574,8 @@
     analise: { nome: 'O Observatório', papel: 'Análise e otimização', texto: 'Onde o Cortex estuda as peças e o sistema e decide o que vale mudar, sempre com prova.' },
     sessoes: { nome: 'A Câmara dos Registros', papel: 'Sessões', texto: 'Cada jogo e cada trabalho gravado fica aqui para sempre, lido minuto a minuto.' },
     laboratorio: { nome: 'A Câmara de Alquimia', papel: 'Laboratório', texto: 'Onde o Cortex testa ajustes com o PC parado e volta tudo ao original no fim.' },
-    saude: { nome: 'O Santuário', papel: 'Saúde', texto: 'Onde o Cortex cuida dos discos e do sistema para o PC durar anos.' }
+    saude: { nome: 'O Santuário', papel: 'Saúde', texto: 'Onde o Cortex cuida dos discos e do sistema para o PC durar anos.' },
+    conversa: { nome: 'A Câmara dos Ecos', papel: 'Conversa', texto: 'Onde você fala com o Cortex. Ele responde com o que já sabe deste PC e diz quando ainda é só suspeita.' }
   };
   let health = null; let healthAt = 0;
   const icon = (name) => window.NexoFeatures?.icon?.(name) || '';
@@ -584,7 +586,7 @@
     if (!host) return;
     const sala = SALAS[part] || SALAS.investigacoes;
     if (part === 'saude' && has('cortexHealth') && Date.now() - healthAt > 60000) { healthAt = Date.now(); bridge.cortexHealth().then((h) => { health = h; renderCamara(); }).catch(() => {}); }
-    const now = Page.agora(part, { stats, settings, rhythm, toolAsk, proposals, health, recording: recording(), riskyAsks: riskyAsks().length });
+    const now = Page.agora(part, { stats, settings, rhythm, toolAsk, proposals, health, recording: recording(), riskyAsks: riskyAsks().length, conversa: window.NexoConversaView?.status?.() || null });
     const skills = window.NexoFeatures?.forSala?.(part)?.skills || [];
     const open = host.querySelector('.cx-hab')?.open;
     host.dataset.sala = part;
@@ -793,7 +795,7 @@
     { id: 'perto', file: 'perto.webp', depth: 0.6 },
     { id: 'frente', file: 'frente.webp', depth: 1 }
   ];
-  const ROOM_SCENES = ['analise', 'sessoes', 'laboratorio', 'saude'];
+  const ROOM_SCENES = ['analise', 'sessoes', 'laboratorio', 'saude', 'conversa'];
   const sceneHost = $id('cx-scene');
   const stageEl = $id('stage');
   const scene = { ready: null, on: false, layers: [], globe: null, glow: null, core: null, pointer: { x: 0, y: 0 }, target: null, lastMove: 0, flash: 0,
@@ -821,6 +823,24 @@
       img.src = base + layer.file;
     })));
   }
+  /*
+   * A sala Conversa ("O Campo do Sonho"): a base pintada vem da fábrica como a das outras câmaras (peças do acervo,
+   * assets/arte/cortex/cenario/conversa/); src/cortex/sonho.js encaixa por cima, entre as camadas, a parte viva (estrelas,
+   * flores e capim do acervo balançando, vagalumes), com a mesma paralaxe e parada no modo Leve e com "menos movimento".
+   */
+  let dream = null;
+  let dreamReady = null;
+  function ensureDream() {
+    if (dreamReady) return dreamReady;
+    if (!window.NexoSonho || !sceneHost) return Promise.resolve(false);
+    dreamReady = window.NexoSonho.create(sceneGroup('conversa'), { base: `${SCENE_BASE}conversa/`, still: still() }).then((d) => {
+      dream = d;
+      for (const { el, depth } of d.layers) scene.layers.push({ el, depth, box: null, group: 'conversa' });
+      return true;
+    }).catch((error) => { console.error(error); return false; });
+    return dreamReady;
+  }
+  addEventListener('resize', () => { if (dream) { dream.resize(); if (still() || part !== 'conversa') dream.still(); } });
   function ensureRoomScene(sala) {
     if (!ROOM_SCENES.includes(sala) || !sceneHost) return Promise.resolve(false);
     if (!scene.loading.has(sala)) {
@@ -843,6 +863,7 @@
   /** Mostra o cenário da sala (com uma passagem em degradê pelo CSS); sem o dela, fica o da biblioteca. */
   async function setSceneRoom(sala) {
     const target = ROOM_SCENES.includes(sala) && (await ensureRoomScene(sala)) ? sala : 'investigacoes';
+    if (target === 'conversa') await ensureDream();
     if (part !== sala && sala !== 'investigacoes') return; // a pessoa já trocou de sala enquanto carregava
     scene.room = target;
     sceneHost.dataset.sala = target;
@@ -922,6 +943,7 @@
     scene.pointer.x += (goal.x - scene.pointer.x) * k;
     scene.pointer.y += (goal.y - scene.pointer.y) * k;
     const scroll = stageEl?.scrollTop || 0;
+    if (dream && scene.room === 'conversa') dream.step(t, dt);
     for (const layer of scene.layers) {
       if (layer.group && layer.group !== scene.room) continue; // só o cenário da sala aberta se mexe
       // Camadas fixas sobem devagar com a rolagem. O globo (no fluxo da página) só balança com o ponteiro: atraso na
@@ -1146,6 +1168,7 @@
     if (!scene.on) return;
     sceneHost.classList.remove('moving');
     for (const layer of scene.layers) layer.el.style.transform = '';
+    dream?.still();
     if (scene.glow) { scene.glow.style.opacity = ''; scene.glow.style.transform = ''; }
     if (scene.core) scene.core.style.opacity = '';
   }

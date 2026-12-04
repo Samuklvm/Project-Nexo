@@ -1,0 +1,155 @@
+{
+  "versao": 1,
+  "nome": "O Campo do Sonho",
+  "largura": 2400,
+  "altura": 1350,
+  "gerado_por": "scripts/cenario-cortex.cjs",
+  "camadas": [
+    {
+      "id": "ceu",
+      "arquivo": "ceu.webp",
+      "profundidade": 0.04
+    },
+    {
+      "id": "fundo",
+      "arquivo": "fundo.webp",
+      "profundidade": 0.12
+    },
+    {
+      "id": "meio",
+      "arquivo": "meio.webp",
+      "profundidade": 0.3
+    },
+    {
+      "id": "luzes",
+      "arquivo": "luzes.webp",
+      "profundidade": 0.3
+    },
+    {
+      "id": "perto",
+      "arquivo": "perto.webp",
+      "profundidade": 0.6
+    },
+    {
+      "id": "frente",
+      "arquivo": "frente.webp",
+      "profundidade": 1
+    }
+  ],
+  "sprites": [
+    {
+      "id": "flor-0",
+      "arquivo": "sprite-flor-0.webp",
+      "largura": 25,
+      "altura": 25
+    },
+    {
+      "id": "flor-1",
+      "arquivo": "sprite-flor-1.webp",
+      "largura": 26,
+      "altura": 25
+    },
+    {
+      "id": "flor-2",
+      "arquivo": "sprite-flor-2.webp",
+      "largura": 26,
+      "altura": 25
+    },
+    {
+      "id": "flor-3",
+      "arquivo": "sprite-flor-3.webp",
+      "largura": 26,
+      "altura": 25
+    },
+    {
+      "id": "flor-4",
+      "arquivo": "sprite-flor-4.webp",
+      "largura": 26,
+      "altura": 25
+    },
+    {
+      "id": "flor-5",
+      "arquivo": "sprite-flor-5.webp",
+      "largura": 25,
+      "altura": 25
+    },
+    {
+      "id": "rosa-a",
+      "arquivo": "sprite-rosa-a.webp",
+      "largura": 60,
+      "altura": 95
+    },
+    {
+      "id": "rosa-b",
+      "arquivo": "sprite-rosa-b.webp",
+      "largura": 98,
+      "altura": 80
+    },
+    {
+      "id": "rosa-c",
+      "arquivo": "sprite-rosa-c.webp",
+      "largura": 165,
+      "altura": 106
+    },
+    {
+      "id": "rosa-d",
+      "arquivo": "sprite-rosa-d.webp",
+      "largura": 188,
+      "altura": 101
+    },
+    {
+      "id": "capim-0",
+      "arquivo": "sprite-capim-0.webp",
+      "largura": 147,
+      "altura": 153
+    },
+    {
+      "id": "capim-1",
+      "arquivo": "sprite-capim-1.webp",
+      "largura": 119,
+      "altura": 186
+    },
+    {
+      "id": "capim-2",
+      "arquivo": "sprite-capim-2.webp",
+      "largura": 146,
+      "altura": 309
+    },
+    {
+      "id": "capim-3",
+      "arquivo": "sprite-capim-3.webp",
+      "largura": 48,
+      "altura": 144
+    },
+    {
+      "id": "capim-4",
+      "arquivo": "sprite-capim-4.webp",
+      "largura": 62,
+      "altura": 129
+    },
+    {
+      "id": "capim-5",
+      "arquivo": "sprite-capim-5.webp",
+      "largura": 42,
+      "altura": 245
+    },
+    {
+      "id": "capim-6",
+      "arquivo": "sprite-capim-6.webp",
+      "largura": 52,
+      "altura": 139
+    },
+    {
+      "id": "capim-7",
+      "arquivo": "sprite-capim-7.webp",
+      "largura": 44,
+      "altura": 142
+    },
+    {
+      "id": "luz",
+      "arquivo": "sprite-luz.webp",
+      "largura": 35,
+      "altura": 35
+    }
+  ]
+}

@@ -103,7 +103,7 @@ const SLOW_IPC_MS = {
   'system:snapshot': 15000, 'sensors:snapshot': 15000, 'watch:current': 5000, 'cloud:status': 8000, 'app:self-metrics': 5000, 'settings:get': 5000, 'privacy:get': 5000,
   'window:minimize': 3000, 'window:toggle-maximize': 3000, 'window:close': 3000, 'window:get-state': 3000, 'games:scan': 120000, 'games:fetch-art': 90000, 'scan:run': 120000,
   'cleanup:scan': 120000, 'cleanup:preview': 90000, 'net:diagnose': 90000, 'lab:preflight': 60000, 'updates:check': 60000, 'session:probe-test': 60000, 'steam:connect': 60000, 'opt:plan': 120000, 'opt:games': 60000, 'drivers:scan': 150000, 'drivers:icons': 60000,
-  'ia:connect': 330000, 'ia:test': 150000, 'ia:set-key': 30000, 'ia:refresh-models': 90000
+  'ia:connect': 330000, 'ia:test': 150000, 'ia:set-key': 30000, 'ia:refresh-models': 90000, 'conversa:send': 240000
 };
 for (const channel of ['analysis:deep-run', 'opt:after-boot-run', 'bench:cpu', 'lab:run', 'lab:adopt', 'lab:recover', 'reboot:start', 'reboot:continue', 'reboot:restart', 'account:sign-in', 'steam:sign-in', 'xbox:sign-in', 'cloud:connect', 'net:fix', 'scan:apply',
   'cleanup:run', 'drives:optimize', 'system:repair', 'opt:run', 'opt:fix', 'opt:revert', 'system:restart', 'updates:download', 'updates:install', 'sensors:service-install', 'fps:access', 'fps:choose', 'app:uninstall', 'account:import-config', 'integrations:import', 'games:add', 'games:set-cover']) SLOW_IPC_MS[channel] = Infinity;
@@ -3026,6 +3026,54 @@ registerIpcHandler('ia:test', async () => {
   const out = await ia.test();
   return { text: String(out.text).slice(0, 600), model: out.model, via: out.via, ms: out.ms, state: out.state };
 });
+// ---- IA na nuvem (fatia 2: a sala Conversa do Cortex; electron/conversa.cjs + src/ia/conversa.js) ----
+// O pacote do que o Cortex sabe AGORA: só os resumos que a memória já guarda, com rótulos de gente. Nunca o nome do PC.
+const ConversaSignals = require('./src/cortex/relations.js').SIGNALS || {};
+const ConversaKnobs = new Map([...(require('./src/lab.js').SPACE || []), ...(require('./src/lab.js').LINUX_SPACE || [])].map((k) => [k.id, k]));
+function conversaLabel(id) {
+  const raw = String(id || '').split('>')[0];
+  if (raw === 'rotina') return 'a variação normal deste PC';
+  if (raw === 'desconhecida') return 'algo que o Nexo ainda não mede';
+  if (raw.startsWith('ajuste:')) return `o ajuste ${ConversaKnobs.get(raw.slice(7))?.label || raw.slice(7)}`;
+  return ConversaSignals[raw]?.label || raw;
+}
+function hottest(readings) {
+  let max = null;
+  for (const group of Object.values(readings || {})) {
+    for (const r of Array.isArray(group) ? group : []) if (Number.isFinite(r?.celsius) && (max === null || r.celsius > max)) max = r.celsius;
+  }
+  return max;
+}
+async function conversaContext() {
+  const snap = await getSystemSnapshot().catch(() => null);
+  const stats = cortex.stats() || {};
+  const views = cortex.views() || {};
+  const inv = stats.investigacoes || {};
+  return {
+    pc: snap ? { os: snap.operatingSystem, cpu: snap.cpuModel, threads: snap.logicalCpuCount, ramGb: snap.memoryTotalBytes / 1073741824, cpuUse: snap.cpuUsage, memUse: snap.memoryPercent, tempMax: hottest(snap.temperatureReadings) } : {},
+    stats: { desde: stats.desde, provadas: stats.provadas, abertas: inv.abertas, aguardando: inv.aguardando, concluidas: inv.concluidas, permission: stats.config?.permission },
+    investigacoes: (cortex.list({ limit: 10 }) || []).map((i) => ({ at: i.at, sintoma: conversaLabel(i.symptom), status: i.status, veredito: i.verdict?.status, vencedor: i.verdict?.winner ? conversaLabel(i.verdict.winner) : null, pensamento: i.pensamento })),
+    culpados: views.ledger || [],
+    propostas: (cortex.proposals()?.items || []).map((p) => ({ title: p.title, status: p.status })),
+    analise: views.deep ? { at: views.deep.at, sinais: (views.deep.signals || []).map(conversaLabel) } : null,
+    aprendizado: views.learning ? { days: views.learning.days, episodes: views.learning.episodes } : null
+  };
+}
+const { createConversa } = require('./electron/conversa.cjs');
+const conversa = createConversa({
+  fs, path, dir: app.getPath('userData'), ia, context: conversaContext,
+  log: (etapa, message, level = 'aviso') => { try { errorLog.record({ source: 'principal', level, message: `Conversa: ${String(message).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
+});
+registerIpcHandler('conversa:get', async (_event, id) => conversa.get(typeof id === 'string' ? id.slice(0, 40) : undefined));
+registerIpcHandler('conversa:new', async () => conversa.nova());
+registerIpcHandler('conversa:send', async (event, id, text) => conversa.send(typeof id === 'string' ? id.slice(0, 40) : null, String(text || '').slice(0, 4000), {
+  onStep: (step) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:step', { step: String(step?.step || ''), model: step?.model ? String(step.model).slice(0, 120) : null, via: step?.via || null }); } catch { /* janela fechou */ } }
+}));
+registerIpcHandler('conversa:cancel', async () => ({ ok: conversa.cancel() }));
+registerIpcHandler('conversa:delete', async (_event, id) => conversa.apagar(String(id || '').slice(0, 40)));
+registerIpcHandler('conversa:rename', async (_event, id, titulo) => conversa.renomear(String(id || '').slice(0, 40), String(titulo || '').slice(0, 200)));
+registerIpcHandler('conversa:preview', async () => conversa.preview());
+registerIpcHandler('conversa:rate', async (_event, id, index, voto) => conversa.rate(String(id || '').slice(0, 40), Number(index), voto === 'bom' || voto === 'ruim' ? voto : null));
 registerIpcHandler('steam:connect', async (_event, steamId) => {
   const detected = await steamAccount.detect(library.steamRoot());
   const user = detected.users.find((item) => item.steamId === String(steamId));

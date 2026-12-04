@@ -112,6 +112,36 @@
       "profundidade": 0.3,
       "pecas": [
         {
+          "peca": "Memorium/hanging_garden__0003_plat_floor_mid.png",
+          "x": 300,
+          "y": 920,
+          "escala": 1.4,
+          "brilho": 62
+        },
+        {
+          "peca": "Memorium/hanging_garden__0003_plat_floor_mid.png",
+          "x": 910,
+          "y": 920,
+          "escala": 1.4,
+          "brilho": 62,
+          "espelho": true
+        },
+        {
+          "peca": "Memorium/hanging_garden__0003_plat_floor_mid.png",
+          "x": 1520,
+          "y": 920,
+          "escala": 1.4,
+          "brilho": 62
+        },
+        {
+          "peca": "Memorium/hanging_garden__0003_plat_floor_mid.png",
+          "x": 2130,
+          "y": 920,
+          "escala": 1.4,
+          "brilho": 62,
+          "espelho": true
+        },
+        {
           "peca": "Memorium/hanging_garden__0021_arch_long.png",
           "x": 640,
           "y": -40,
@@ -160,6 +190,29 @@
           14
         ],
         "desfoque": 0.4
+      },
+      "chao": {
+        "y": 935,
+        "ondas": [
+          [
+            3,
+            900,
+            1.3
+          ],
+          [
+            2,
+            260,
+            0.4
+          ]
+        ],
+        "cores": [
+          "#433326",
+          "#090705"
+        ],
+        "borda": {
+          "cor": "rgba(246,194,122,0.4)",
+          "largura": 2
+        }
       }
     },
     {
@@ -187,6 +240,14 @@
           "r": 140,
           "cor": "#f6d6a0",
           "forca": 0.35
+        },
+        {
+          "x": 1200,
+          "y": 985,
+          "r": 950,
+          "cor": "#f6c27a",
+          "forca": 0.2,
+          "achatar": 0.16
         }
       ],
       "pecas": [
