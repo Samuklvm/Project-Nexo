@@ -12,7 +12,7 @@ const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
-const SALAS = ['investigacoes', 'analise', 'sessoes', 'laboratorio', 'saude'];
+const SALAS = ['investigacoes', 'conversa', 'analise', 'sessoes', 'laboratorio', 'saude'];
 
 /** Roda o ui-kit.js com um DOM mínimo e devolve o Nexo (para chamar o Nexo.go de verdade). */
 function loadUiKit() {
@@ -64,13 +64,13 @@ test('barra e páginas: Sessões, Extremo e Manutenção saem da barra e não s�
   assert.deepEqual(titles(), ['home', 'cortex', 'library', 'drivers', 'atlas', 'hardware', 'activity', 'updates', 'settings']);
 });
 
-test('salas do Cortex: cinco abas com roving tabindex e aria, cada uma com o seu painel', () => {
+test('salas do Cortex: seis abas com roving tabindex e aria, cada uma com o seu painel', () => {
   const html = read('index.html');
   const cortex = html.slice(html.indexOf('data-view-panel="cortex"'), html.indexOf('<!-- JOGOS -->'));
   const nav = cortex.slice(cortex.indexOf('id="cx-parts"'), cortex.indexOf('</nav>', cortex.indexOf('id="cx-parts"')));
   assert.match(nav, /role="tablist"/);
   const tabs = [...nav.matchAll(/<button[^>]*role="tab"[^>]*>/g)].map((m) => m[0]);
-  assert.deepEqual(tabs.map((t) => t.match(/data-cx-part="([a-z]+)"/)[1]), SALAS, 'ordem: Investigações · Análise e otimização · Sessões · Laboratório · Saúde');
+  assert.deepEqual(tabs.map((t) => t.match(/data-cx-part="([a-z]+)"/)[1]), SALAS, 'ordem: Investigações · Conversa · Análise e otimização · Sessões · Laboratório · Saúde');
   tabs.forEach((tab, i) => {
     const part = SALAS[i];
     assert.match(tab, new RegExp(`id="cx-part-${part}"`));
@@ -79,9 +79,9 @@ test('salas do Cortex: cinco abas com roving tabindex e aria, cada uma com o seu
     if (i > 0) assert.match(tab, /tabindex="-1"/, `${part}: fora da ordem do Tab até ser escolhida`);
     assert.match(cortex, new RegExp(`id="cx-${part}" role="tabpanel" aria-labelledby="cx-part-${part}"`), `${part}: painel`);
   });
-  // O Laboratório leva a marca de risco; sem abas vazias de fases futuras.
+  // O Laboratório leva a marca de risco; sem abas vazias de fases futuras (a Conversa entrou de verdade na fatia 2 da IA).
   assert.match(nav, /data-cx-part="laboratorio"[^>]*class="[^"]*cx-risco|class="[^"]*cx-risco[^"]*"[^>]*data-cx-part="laboratorio"/);
-  assert.doesNotMatch(nav, /conversa|oficina|data-cx-part="memoria"/i);
+  assert.doesNotMatch(nav, /oficina|forja|data-cx-part="memoria"/i);
   // A página não usa nomes do jogo do cenário.
   assert.doesNotMatch(cortex, /Silksong|Hollow|Hallownest|Pharloom/i);
 });

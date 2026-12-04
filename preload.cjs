@@ -183,6 +183,13 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   iaRefreshModels: () => call('ia:refresh-models'),
   iaDismissChange: () => call('ia:dismiss-change'),
   iaTest: () => call('ia:test'),
+  // Sala Conversa do Cortex (IA na nuvem, fatia 2)
+  conversaGet: () => call('conversa:get'),
+  conversaSend: (text) => call('conversa:send', text),
+  conversaCancel: () => call('conversa:cancel'),
+  conversaClear: () => call('conversa:clear'),
+  conversaPreview: () => call('conversa:preview'),
+  onConversaStep: subscribe('conversa:step'),
   connectSteam: (steamId) => call('steam:connect', steamId),
   disconnectSteam: () => call('steam:disconnect'),
   setSteamKey: (key) => call('steam:set-key', key),

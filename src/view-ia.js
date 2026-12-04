@@ -48,7 +48,7 @@
         <div class="btn-row"><button class="link" type="button" data-ia="keys">Onde pego a minha chave?</button></div></details>`;
 
     const body = s.connected
-      ? `<p class="muted">Conectado ${s.source === 'oauth' ? 'pelo navegador (uma chave criada só para o Nexo)' : 'com a sua chave'}. Por enquanto dá para testar a conexão aqui; a conversa com a IA dentro do Cortex chega numa próxima atualização.</p>
+      ? `<p class="muted">Conectado ${s.source === 'oauth' ? 'pelo navegador (uma chave criada só para o Nexo)' : 'com a sua chave'}. Converse com ela no Cortex, na sala <button class="link" type="button" data-ia="conversa">Conversa</button>.</p>
         ${invalid}${vault}${changed}${model}${quota(s)}${tested}
         <div class="btn-row"><button class="btn primary sm" type="button" data-ia="test">Testar a IA</button><button class="btn sm ghost" type="button" data-ia="models">Atualizar modelos</button><button class="btn sm ghost" type="button" data-ia="off">Desconectar</button></div>
         ${paid}`
@@ -69,6 +69,7 @@
     const button = event.target.closest('[data-ia]');
     if (!button) return;
     const action = button.dataset.ia;
+    if (action === 'conversa') { Nexo.go('cortex'); Nexo.showCortexPart?.('conversa', { scroll: true }); return; }
     try {
       if (action === 'connect') {
         setButtonBusy(button, true, 'Esperando o OpenRouter…');

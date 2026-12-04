@@ -17,7 +17,7 @@
     { id: 'sync', label: 'Sincronização', on: () => Boolean(state.cloud?.connected), what: (on) => (on ? 'Uma cópia criptografada deste PC no servidor do Nexo.' : 'Fechado: nada é copiado.'), target: () => document.getElementById('cloud-sheet') },
     { id: 'google', label: 'Google', on: () => Boolean(state.account?.profile), what: (on) => (on ? 'Só no login: o Google confirma quem é você.' : 'Fechado: sem conta Google no Nexo.'), target: () => document.getElementById('account-sheet') },
     { id: 'steam', label: 'Steam', on: () => Boolean(state.connections?.steam?.signedIn || state.connections?.steam?.hasKey) || checked('set-covers'), what: (on) => (on ? 'Consultas de jogos, conquistas e capas oficiais.' : 'Fechado: só o que a Steam já guarda no PC.'), target: () => document.querySelector('.conn-card[data-brand="steam"]') },
-    { id: 'ia', label: 'OpenRouter (IA)', on: () => Boolean(state.ia?.connected), what: (on) => (on ? 'Só o que você pede à IA, sem nome de usuário, e-mails, IPs nem chaves.' : 'Fechado: sem IA na nuvem.'), target: () => document.getElementById('ia-sheet') },
+    { id: 'ia', label: 'OpenRouter (IA)', on: () => Boolean(state.ia?.connected), what: (on) => (on ? 'Só o que você pergunta (na Conversa, com um resumo do que o Cortex sabe), sem nome de usuário, e-mails, IPs nem chaves.' : 'Fechado: sem IA na nuvem.'), target: () => document.getElementById('ia-sheet') },
     { id: 'discord', label: 'Discord', on: () => Boolean(state.connections?.discord?.enabled && state.connections?.discord?.configured), what: (on) => (on ? 'O jogo de agora, pelo Discord aberto no PC.' : 'Fechado: nada no seu perfil.'), target: () => document.querySelector('.conn-card[data-brand="discord"]') }
   ];
 

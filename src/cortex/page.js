@@ -270,6 +270,12 @@
       if (items.length) return `Tenho ${plural(items.length, 'proposta', 'propostas')} para este PC${proved ? `, ${proved} já ${proved === 1 ? 'provada' : 'provadas'} no laboratório` : ''}.`;
       return 'Analiso as peças e o sistema sozinho, no máximo uma vez por dia, com o PC parado.';
     }
+    if (sala === 'conversa') {
+      const c = i.conversa || {};
+      if (c.busy) return c.model ? `Pensando na sua pergunta, com a ajuda do ${c.model}.` : 'Pensando na sua pergunta.';
+      if (c.connected === false) return 'Para conversar comigo, conecte a IA na nuvem em Ajustes, Conexões. É grátis e opcional.';
+      return 'Pergunte o que quiser sobre este PC. Respondo com o que já sei e digo quando ainda é só suspeita.';
+    }
     if (sala === 'sessoes') return i.recording ? 'Estou gravando a sessão agora. Leio cada minuto quando ela terminar.' : 'Guardo cada sessão para sempre e leio cada uma em busca de travadas e quedas de FPS.';
     if (sala === 'laboratorio') {
       if (testando === 'intervir' || testando === 'proposta') return 'Estou testando um ajuste agora. No fim, ele volta ao valor original.';
