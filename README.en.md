@@ -16,48 +16,17 @@
 <h3 align="center">Care for your PC under the stars.</h3>
 
 <p align="center">
-  Nexo measures your computer, explains what is slowing it down and only changes<br>
-  something after you confirm. Everything stays on your PC, and almost everything can be undone.
+  Nexo Device Care is a free Brazilian project for Windows and Linux. Record a gaming session, see what limited frame delivery and use Cortex to investigate recurring slowdowns on your own PC.
 </p>
 
 <p align="center">
-  <b>Free</b> · <b>no required account</b> · <b>nothing changes without your OK</b> · <b>no “+50 FPS” promises</b>
+  <a href="https://github.com/Samuklvm/Project-Nexo/releases/latest"><b>Download Nexo</b></a> ·
+  <a href="https://nexodevicecare.vercel.app/">Official website</a> ·
+  <a href="#contribute">Test or contribute</a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/Samuklvm/Project-Nexo/releases/latest"><b>⬇️ Download the latest version</b></a>
-</p>
-
-<!-- aviso-assinatura: tirar quando a versão assinada sair -->
-> [!WARNING]
-> **Temporary notice: Windows may block Nexo.** Nexo does not have a digital signature yet. Because of that, Windows 11 may show **"Smart App Control has blocked part of this app"** or the blue **"Windows protected your PC"** screen. The signature has been requested and arrives **in a future update**; until then, see below how to use Nexo, if you want to.
-
-<details>
-<summary><b>How to open Nexo until the signed version is out</b></summary>
-
-**Blue "Windows protected your PC" screen (SmartScreen):** click **More info** and then **Run anyway**. This only allows Nexo.
-
-**"Smart App Control has blocked…":** this control does not accept an exception for a single app. Your options are:
-
-- **Wait for the signed version**, which arrives in a future update and is not blocked.
-- **Or turn off Smart App Control**, if you decide it is worth it:
-  1. Open the Start menu and search for **Windows Security**.
-  2. Go to **App & browser control**.
-  3. Click **Smart App Control settings**.
-  4. Choose **Off**.
-  5. Open the Nexo installer again.
-
-**What changes when you turn it off:** Windows stops blocking unknown or unsigned programs **on the whole PC**, not only Nexo. The Windows antivirus (Microsoft Defender) stays on and working. To go back, follow the same steps and choose **On**; on up-to-date Windows 11 (since April 2026) you can turn it back on without reinstalling Windows, as long as optional diagnostic data is on.
-
-**Why you can trust Nexo:**
-- It is an **independent project made by a single person**, and a digital signature is paid and bureaucratic; that is why it does not exist yet. It is not a sign of anything hidden.
-- The code is **open source** (GPL-3.0 license): anyone can read everything Nexo does, right here in this repository.
-- The installers are built **automatically by GitHub** from that public code, and the logs of every build are open in the Actions tab.
-- Nexo **does not break into or access** other computers, **does not turn off** antivirus or any Windows protection, and every change to the PC asks for your confirmation and can be undone.
-- Download **only from the [official releases page](https://github.com/Samuklvm/Project-Nexo/releases)**. Copies from other sites are not from the project.
-
-</details>
-<!-- /aviso-assinatura -->
+> [!NOTE]
+> The Windows installers for 0.11.11 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
 
 <p align="center">
   <img src="docs/images/home.jpg" alt="Nexo home screen: Nexo Index, live readings and system map" width="92%">
@@ -67,13 +36,34 @@
 
 ---
 
+## What's new in 0.11.11
+
+**Conversation, the Chamber of Echoes.** Open the Conversation room in Cortex and ask about a finding on your PC. You can preview the PC summary before sending a question, stop a reply, regenerate it or copy it. Create separate conversations for different investigations, then find, rename or delete them later. The animated Dream Field follows your reduced-motion preference.
+
+| Version | What changed |
+|---|---|
+| 0.10.0 | A customizable night sky, accent colors and searchable feature cards with favorites. |
+| 0.11.0–0.11.3 | Steam sign-in, network diagnostics and lighter animations. Session reports identify frame limits, and deep analysis connects hardware readings, recent system events and a short load test to a plan for the machine. |
+| 0.11.4–0.11.6 | Driver tools gained manufacturer sources, installation with signature checks, sequential updates and driver backup and restore on Windows. |
+| 0.11.7–0.11.9 | Cortex gained persistent local investigations, better handling of normal game load and dedicated rooms for investigations, analysis, sessions, the lab and health. |
+| 0.11.10–0.11.11 | Optional OpenRouter support arrived first, followed by the Conversation room that uses it. Linux system-drive detection also improved for NVMe, LVM and encrypted drives. |
+
+[Version 0.11.11](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.11) · [Full version history](CHANGELOG.md#english)
+
+## Using Cortex for the first time
+
+1. Start in **Observe only**, the default. Record a session while playing, then check its frame times and 1% low alongside CPU, GPU and memory readings.
+2. Open **Investigations** to see whether a symptom has repeated, which explanations fit and what evidence is missing. The journal keeps the observations and the reasoning behind each conclusion on this PC.
+3. To try changes, select **Ask before testing**, or allow low-risk tests while the PC is idle. The lab compares results against a baseline. Extreme mode is a separate opt-in.
+4. To discuss a finding, connect your own OpenRouter account under **Settings → Connections**, then open **Conversation**. The room can explain a finding. System changes are handled separately by the testing tools.
+
 ## ✨ Why Nexo is different
 
 | | |
 |---|---|
 | 📏 **Measures before it touches** | Every tweak can be measured before and after. If there is no real gain, Nexo tells you. |
 | ↩️ **Reversible** | Every change goes into a Journal with the previous value and, when it can be undone, a **Revert** button. What cannot be undone (like emptying the Recycle Bin) warns you first. |
-| 🔒 **Stays on your PC** | No required account. The analysis runs on your computer; on the Nexo server, sync and telemetry are optional and start off, and error reports start on, with nothing personal, and can be turned off. |
+| 🔒 **Privacy controls** | The Cortex journal stays on this PC. Sync, telemetry and cloud AI are optional. Error reporting starts on and can be disabled in Settings. |
 | 🧭 **Honest** | No “speed up your PC by 300%”. Nexo shows the evidence and the limits of every conclusion. |
 | 🌌 **Beautiful and light** | A living sky with fireflies and shooting stars, seven accent colors and more than 30 features on every screen, without weighing down your PC. |
 
@@ -114,7 +104,6 @@
 - **Deep analysis:** in at least 60 seconds, it understands the PC part by part (the chipset and what it allows, the processor generation, each memory stick's rated speed from its part number, the PCIe link of the graphics card and the SSD, the monitor's port and refresh rate), reads 30 days of events, shows what weighs behind the game (never blaming the game, the launchers or Nexo itself), runs a short load test and builds a plan for that PC.
 - **Smart analysis:** compares the current moment with your routine and points to the likely cause **with the evidence**: slowdowns, the programs that get in the way most, a forecast of when your disk fills up and heat-related clock drops.
 
-> **About the “learning”:** it is not AI. Nexo keeps averages for every hour of the week, detects sustained episodes (high CPU, memory at its limit, heat), records who was consuming resources and adjusts its confidence in each suggestion based on your feedback. Simple and verifiable.
 
 ## 🐧 Windows and Linux
 
@@ -141,7 +130,6 @@ The same screens on both systems. On Linux, Nexo uses `/proc` and kernel sensors
    - **Linux:** `Nexo-*-x86_64.AppImage` (any distribution) or `Nexo-*-amd64.deb` (Debian, Ubuntu, Mint, Pop!_OS).
 2. Open it and follow the installer. Updates arrive through the app itself, and you choose when to download them.
 
-> **“Windows protected your PC”?** Nexo does not have a code-signing certificate yet (it is expensive for a free project), so SmartScreen warns the first time. Click **More info → Run anyway**. The installer is built automatically by GitHub from this code, and each release lists the published files.
 
 **Linux, recommended packages:** `power-profiles-daemon`, `mangohud`, `x11-utils`, `lm-sensors`. On GNOME, the tray icon needs the AppIndicator extension.
 
@@ -152,12 +140,19 @@ The same screens on both systems. On Linux, Nexo uses `/proc` and kernel sensors
 - Nexo has a server to **sync your account between PCs, collect errors and telemetry**. Sync and telemetry are optional and **off by default**. Telemetry is one anonymous summary per day (hardware, how heavy Nexo is, daily averages, what limited the PC, screens and features used and what failed in the app), with nothing personal; please leave it on so the app can improve on other machines.
 - **Error reports start on** and can be turned off in Settings. They help problems get fixed: the error message and the app's last steps before it, without your user name, your folders or anything you typed. The email of the Google account signed in to Nexo goes along so the creator can tell you when it is fixed, and you can untick it in Settings (it is also removed from reports already sent).
 - Sync uses your Google sign-in as the key, stores each PC encrypted and only brings data from another PC when you choose which PC and what.
-- The other external connections are only the ones you use: update checks on GitHub, game covers and data from the official stores, and the accounts you connect (Google, Steam, Discord).
+- **Optional cloud AI.** When you ask a question, OpenRouter and the selected model provider receive the question, recent messages and a filtered PC summary. Preview the summary with **O que vai junto com a pergunta**. Conversation history is stored locally. Provider retention depends on the model and your OpenRouter settings. Paid models are off by default and have a configurable monthly cap.
+- Additional connections include GitHub update checks, game stores and accounts you connect (Google, Steam and Discord).
 - Nexo **never ends processes on its own** and does not read game memory.
 - On Windows, the processor temperature needs a driver: with your permission, Nexo installs **PawnIO** (signed and open source, the same one LibreHardwareMonitor uses) and a service that only reads sensors. Both are removed when you uninstall.
 - Your data can be exported or deleted in **Ajustes** (Settings).
 
 Full inventory: [PRIVACY.md](PRIVACY.md) (the Portuguese [PRIVACIDADE.md](PRIVACIDADE.md) is the reference text).
+
+## Contribute
+
+- **Try a release on your PC.** A useful first test is to check whether Nexo identifies your CPU and GPU correctly. In an [issue](https://github.com/Samuklvm/Project-Nexo/issues), include the Nexo version, OS, expected hardware name and what actually appeared. Portuguese and English are welcome.
+- **Report a performance problem.** Include the game, the steps that trigger the slowdown, and whether it happens with Nexo open or during a recorded session. Crop screenshots to the relevant readings.
+- **Contribute code or docs.** Check existing issues for related work and follow the [development guide](docs/DEVELOPMENT.md) to run the app. In your pull request, describe what changed and which OS you tested on.
 
 ## 📄 License
 
@@ -165,7 +160,7 @@ Nexo Device Care is **free and open source software**, under the **GPL-3.0**. Yo
 
 ## 📚 More
 
-- [What changed in each version](CHANGELOG.md) (0.8.1: temperature, lab, Atlas and Maintenance fixes; 0.8.0: extreme optimization with 702 options, a registry X-ray, the reboot test and real-time readings) · [Release notes](docs/releases/)
+- [What changed in each version](CHANGELOG.md) · [Release notes](docs/releases/)
 - [For developers](docs/DEVELOPMENT.md): run, test, build installers and publish versions
 - [Architecture](docs/ARQUITETURA.md) · [Game connections](docs/CONEXOES.md) · [Security](SECURITY.md)
 

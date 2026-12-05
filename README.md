@@ -1,5 +1,3 @@
-> [!WARNING]
-> O read me do repositorio está abandonado e não está mais sendo usado. Ao inves do read me, agora usamos o nosso site https://nexodevicecare-8t4odutnx-project-nexo.vercel.app/
 <p align="center">
   <img src="docs/images/banner.png" alt="Nexo Device Care" width="100%">
 </p>
@@ -18,48 +16,17 @@
 <h3 align="center">Cuide do seu PC sob as estrelas.</h3>
 
 <p align="center">
-  O Nexo mede o seu computador, explica o que está pesando e só mexe em algo<br>
-  com a sua confirmação. Tudo fica no seu PC, e quase tudo pode ser desfeito.
+  O Nexo Device Care é um projeto brasileiro gratuito para Windows e Linux. Grave uma sessão de jogo, veja o que limitou a entrega dos quadros e use o Cortex para investigar travadas que se repetem no seu PC.
 </p>
 
 <p align="center">
-  <b>Grátis</b> · <b>sem conta obrigatória</b> · <b>nada muda sem você confirmar</b> · <b>sem promessa de “+50 FPS”</b>
+  <a href="https://github.com/Samuklvm/Project-Nexo/releases/latest"><b>Baixar o Nexo</b></a> ·
+  <a href="https://nexodevicecare.vercel.app/">Site oficial</a> ·
+  <a href="#contribuir">Testar ou contribuir</a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/Samuklvm/Project-Nexo/releases/latest"><b>⬇️ Baixar a última versão</b></a>
-</p>
-
-<!-- aviso-assinatura: tirar quando a versão assinada sair -->
-> [!WARNING]
-> **Aviso temporário: o Windows pode bloquear o Nexo.** O Nexo ainda não tem assinatura digital. Por isso o Windows 11 pode mostrar **"O Controle Inteligente de Aplicativos bloqueou parte deste aplicativo"** ou a tela azul **"O Windows protegeu o computador"**. A assinatura já foi pedida e chega **numa atualização futura**; até lá, veja abaixo como usar o Nexo, se quiser.
-
-<details>
-<summary><b>Como abrir o Nexo até a versão assinada sair</b></summary>
-
-**Tela azul "O Windows protegeu o computador" (SmartScreen):** clique em **Mais informações** e depois em **Executar assim mesmo**. Isso libera só o Nexo.
-
-**"O Controle Inteligente de Aplicativos bloqueou…":** esse controle não aceita exceção para um app só. As opções são:
-
-- **Esperar a versão assinada**, que chega numa atualização futura e não é bloqueada.
-- **Ou desligar o Controle Inteligente de Aplicativos**, se você decidir que vale a pena:
-  1. Abra o menu Iniciar e procure **Segurança do Windows**.
-  2. Entre em **Controle de aplicativos e do navegador**.
-  3. Clique em **Configurações do Controle Inteligente de Aplicativos**.
-  4. Escolha **Desativado**.
-  5. Abra o instalador do Nexo de novo.
-
-**O que muda ao desligar:** o Windows deixa de barrar programas desconhecidos ou sem assinatura **no PC inteiro**, não só no Nexo. O antivírus do Windows (Microsoft Defender) continua ligado e funcionando. Para voltar, siga os mesmos passos e escolha **Ativado**; nas versões atualizadas do Windows 11 (desde abril de 2026) dá para religar sem reinstalar o Windows, desde que os dados de diagnóstico opcionais estejam ligados.
-
-**Por que dá para confiar no Nexo:**
-- É um projeto **independente, feito por uma pessoa só**, e a assinatura digital é paga e burocrática; por isso ela ainda não existe. Não é um sinal de nada escondido.
-- O código é **aberto** (licença GPL-3.0): qualquer pessoa pode ler tudo o que o Nexo faz, aqui neste repositório.
-- Os instaladores são gerados **automaticamente pelo GitHub** a partir desse código público, e os registros de cada build ficam abertos na aba Actions.
-- O Nexo **não invade nem acessa** outros computadores, **não desliga** antivírus nem nenhuma proteção do Windows, e toda mudança no PC pede a sua confirmação e pode ser desfeita.
-- Baixe **só da [página de releases oficial](https://github.com/Samuklvm/Project-Nexo/releases)**. Cópias de outros sites não são do projeto.
-
-</details>
-<!-- /aviso-assinatura -->
+> [!NOTE]
+> Os instaladores de Windows da 0.11.11 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
 
 <p align="center">
   <img src="docs/images/home.jpg" alt="Tela inicial do Nexo: Índice Nexo, medições ao vivo e mapa do sistema" width="92%">
@@ -67,13 +34,34 @@
 
 ---
 
+## Novidades da 0.11.11
+
+**Conversa, a Câmara dos Ecos.** Entre na sala Conversa do Cortex e pergunte sobre um achado no seu PC. Antes de enviar a pergunta, dá para conferir o resumo da máquina que vai acompanhá-la. Você pode interromper, gerar de novo ou copiar a resposta. Crie conversas separadas para investigações diferentes e depois busque, renomeie ou apague cada uma. O cenário animado Campo do Sonho respeita a preferência de reduzir movimento.
+
+| Versão | O que mudou |
+|---|---|
+| 0.10.0 | Céu noturno personalizável, cores de destaque e cartões de recursos com busca e favoritos. |
+| 0.11.0–0.11.3 | Login com a Steam, diagnóstico de rede e animações mais leves. O relatório de sessão identifica limites de FPS, e a análise profunda cruza leituras de hardware, eventos recentes do sistema e um teste de carga para propor um plano para a máquina. |
+| 0.11.4–0.11.6 | A área de drivers ganhou fontes dos fabricantes, instalação com verificação de assinatura, atualização em sequência e backup e restauração de drivers no Windows. |
+| 0.11.7–0.11.9 | O Cortex ganhou investigações persistentes neste PC, passou a reconhecer melhor a carga normal de um jogo e recebeu salas de Investigações, Análise e otimização, Sessões, Laboratório e Saúde. |
+| 0.11.10–0.11.11 | Primeiro chegou a conexão opcional ao OpenRouter e depois a sala Conversa, que usa essa conexão. No Linux, melhorou também a identificação do disco do sistema com NVMe, LVM e unidades criptografadas. |
+
+[Versão 0.11.11](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.11) · [Histórico completo](CHANGELOG.md#português)
+
+## Primeiros passos com o Cortex
+
+1. Comece em **Só observar**, o modo padrão. Grave uma sessão enquanto joga e depois confira os tempos de quadro e o 1% baixo junto das leituras de CPU, GPU e memória.
+2. Abra **Investigações** para ver se um sintoma se repetiu, quais causas explicariam o problema e o que ainda falta medir. O diário guarda neste PC as observações e o raciocínio por trás de cada conclusão.
+3. Para experimentar ajustes, escolha **Pedir antes de testar** ou permita testes de baixo risco enquanto o PC estiver parado. O Laboratório compara os resultados com uma medição de referência. O modo extremo é habilitado separadamente.
+4. Para conversar sobre um achado, conecte sua conta do OpenRouter em **Ajustes → Conexões** e abra **Conversa**. A sala explica os achados. As alterações no sistema passam pelas ferramentas de teste.
+
 ## ✨ Por que o Nexo é diferente
 
 | | |
 |---|---|
 | 📏 **Mede antes de mexer** | Cada ajuste pode ser medido antes e depois. Se não houver ganho real, o Nexo diz isso. |
 | ↩️ **Reversível** | Cada mudança vai para um Diário, com o valor anterior e, quando dá para desfazer, um botão **Reverter**. O que não tem volta (como esvaziar a Lixeira) avisa antes. |
-| 🔒 **Fica no seu PC** | Sem conta obrigatória. A análise acontece no seu computador; do servidor do Nexo, a sincronização e a telemetria são opcionais e começam desligadas, e os relatórios de erro vêm ligados, sem nada pessoal, e também desligam. |
+| 🔒 **Controles de privacidade** | O diário do Cortex fica neste PC. Sincronização, telemetria e IA na nuvem são opcionais. Os relatórios de erro vêm ligados e podem ser desligados em Ajustes. |
 | 🧭 **Honesto** | Nada de “acelere seu PC em 300%”. O Nexo mostra a evidência e os limites de cada conclusão. |
 | 🌌 **Bonito e leve** | Céu vivo com vagalumes e estrelas cadentes, sete cores de destaque e mais de 30 recursos em cada tela. As animações rodam a no máximo 30 quadros e param quando o app sai da frente. |
 
@@ -114,7 +102,6 @@
 - **Análise profunda:** em no mínimo 60 segundos, entende o PC peça por peça (chipset e o que ele permite, geração do processador, velocidade de cada pente pelo código, link PCIe da placa de vídeo e do SSD, porta e taxa do monitor), lê 30 dias de eventos, mostra o que pesa por trás do jogo (sem culpar o jogo, os launchers nem o próprio Nexo), faz um teste de carga curto e monta um plano para aquele PC.
 - **Análise inteligente:** compara o momento atual com a sua rotina e aponta a causa provável **com a evidência**: lentidões, programas que mais atrapalham, previsão de disco cheio e queda de clock por calor.
 
-> **Sobre o “aprendizado”:** não é IA. O Nexo guarda médias de cada hora da semana, detecta episódios sustentados (CPU alta, memória no limite, calor), registra quem estava consumindo e ajusta a confiança de cada sugestão pelo seu feedback. Simples e verificável.
 
 ## 🐧 Windows e Linux
 
@@ -141,7 +128,6 @@ As mesmas telas nos dois sistemas. No Linux, o Nexo usa `/proc` e os sensores do
    - **Linux:** `Nexo-*-x86_64.AppImage` (qualquer distribuição) ou `Nexo-*-amd64.deb` (Debian, Ubuntu, Mint, Pop!_OS).
 2. Abra e siga o instalador. As atualizações chegam pelo próprio app, e você escolhe quando baixar.
 
-> **“O Windows protegeu o seu PC”?** O Nexo ainda não tem certificado de assinatura digital (custa caro para um projeto gratuito), então o SmartScreen avisa na primeira vez. Clique em **Mais informações → Executar assim mesmo**. O instalador é gerado automaticamente pelo GitHub a partir deste código, e cada release lista os arquivos publicados.
 
 **Linux, pacotes recomendados:** `power-profiles-daemon`, `mangohud`, `x11-utils`, `lm-sensors`. No GNOME, o ícone da bandeja precisa da extensão AppIndicator.
 
@@ -152,12 +138,19 @@ As mesmas telas nos dois sistemas. No Linux, o Nexo usa `/proc` e os sensores do
 - O Nexo tem um servidor para **sincronizar a conta entre PCs, coletar erros e telemetria**. A sincronização e a telemetria são opcionais e **vêm desligadas**. A telemetria é um resumo anônimo por dia (hardware, quanto o Nexo pesa, médias do dia, o que limitou o PC, telas e recursos usados e o que falhou no app), sem nada pessoal; peço que você deixe ligada para o app melhorar em outras máquinas.
 - Os **relatórios de erro vêm ligados** e dá para desligar em Ajustes. Eles servem para os problemas serem corrigidos: a mensagem do erro e os últimos passos do app antes dele, sem o seu nome de usuário, as suas pastas ou o que você digitou. O e-mail da conta Google entrada no Nexo vai junto para o criador avisar quando corrigir, e dá para desmarcar em Ajustes (sai também dos relatórios que já foram).
 - A sincronização usa o seu login do Google como chave de acesso, guarda cada PC criptografado e só traz dados de outro PC quando você escolhe qual PC e o quê.
-- As outras conexões externas são só as que você usa: verificação de atualizações no GitHub, capas e dados de jogos das lojas oficiais e as contas que você conectar (Google, Steam, Discord).
+- **IA na nuvem opcional.** Ao fazer uma pergunta, o OpenRouter e o provedor do modelo recebem a pergunta, as falas recentes e um resumo filtrado do PC. Confira o resumo em **O que vai junto com a pergunta**. O histórico de conversas fica salvo localmente. A retenção pelo provedor depende do modelo e das configurações da sua conta no OpenRouter. Modelos pagos vêm desligados e têm teto mensal configurável.
+- Outras conexões incluem a verificação de atualizações no GitHub, as lojas de jogos e as contas que você conectar (Google, Steam e Discord).
 - O Nexo **nunca encerra processos sozinho** e não lê a memória dos jogos.
 - No Windows, a temperatura do processador precisa de um driver: com a sua permissão, o Nexo instala o **PawnIO** (assinado e de código aberto, o mesmo do LibreHardwareMonitor) e um serviço que só lê sensores. Tudo sai junto na desinstalação.
 - Os seus dados podem ser exportados ou apagados em **Ajustes**.
 
 Inventário completo: [PRIVACIDADE.md](PRIVACIDADE.md).
+
+## Contribuir
+
+- **Teste uma versão no seu PC.** Um bom primeiro teste é conferir se o Nexo identifica sua CPU e GPU. Em uma [issue](https://github.com/Samuklvm/Project-Nexo/issues), informe a versão do Nexo, o sistema, o nome esperado da peça e o que apareceu. Pode escrever em português ou inglês.
+- **Relate uma queda de desempenho.** Inclua o jogo, os passos para reproduzir a travada e se ela acontece com o Nexo aberto ou durante a gravação de uma sessão. Recorte as capturas para mostrar as leituras relevantes.
+- **Contribua com código ou documentação.** Confira as issues existentes e siga o [guia de desenvolvimento](docs/DESENVOLVIMENTO.md) para rodar o app. No pull request, descreva a mudança e em qual sistema você testou.
 
 ## 📄 Licença
 
@@ -165,11 +158,13 @@ O Nexo Device Care é **software livre e de código aberto**, sob a **GPL-3.0**.
 
 ## 📚 Mais
 
-- [Novidades de cada versão](CHANGELOG.md) (0.8.1: correções de temperatura, laboratório, Atlas e Manutenção; 0.8.0: otimização extrema com 702 opções, Raio-X do registro, teste com reinício e leituras em tempo real) · [Notas das releases](docs/releases/)
+- [Novidades de cada versão](CHANGELOG.md) · [Notas das releases](docs/releases/)
 - [Para desenvolvedores](docs/DESENVOLVIMENTO.md): rodar, testar, gerar instaladores e publicar versões
 - [Arquitetura](docs/ARQUITETURA.md) · [Conexões de jogos](docs/CONEXOES.md) · [Segurança](SECURITY.md)
 
 <p align="center"><sub>Feito no Brasil · As recomendações são heurísticas e não garantem ganho de desempenho em todos os PCs.</sub></p>
+
+<a href="https://peerpush.com/p/nexo-device-care-project-nexo">
   <img
     src="https://peerpush.com/p/nexo-device-care-project-nexo/badge.png"
     alt="Nexo device care (Project nexo) on PeerPush"
