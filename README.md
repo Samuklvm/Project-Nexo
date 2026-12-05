@@ -21,15 +21,13 @@
 
 <p align="center">
   <a href="https://github.com/Samuklvm/Project-Nexo/releases/latest"><b>Baixar o Nexo</b></a> ·
-  <a href="https://nexodevicecare.vercel.app/">Site oficial</a> ·
+  <a href="https://nexodevicecare.vercel.app/">Site oficial · nexodevicecare.vercel.app</a> ·
   <a href="#contribuir">Testar ou contribuir</a>
 </p>
 
-> [!NOTE]
-> Os instaladores de Windows da 0.11.11 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
-
 <p align="center">
-  <img src="docs/images/home.jpg" alt="Tela inicial do Nexo: Índice Nexo, medições ao vivo e mapa do sistema" width="92%">
+  <img src="docs/images/0.11.11/home.webp" alt="Tela inicial com Índice Nexo de 90 e leituras de uso do PC" width="92%"><br>
+  <em>O mapa do sistema reúne as leituras de processador, memória, armazenamento, placa de vídeo e temperatura.</em>
 </p>
 
 ---
@@ -48,7 +46,27 @@
 
 [Versão 0.11.11](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.11) · [Histórico completo](CHANGELOG.md#português)
 
+## 📥 Instalação
+
+> [!NOTE]
+> Os instaladores de Windows da 0.11.11 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
+
+1. Baixe na [última release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
+   - **Windows:** `Nexo-Instalador-*.exe` (instalador visual) ou `Nexo-Setup-*.exe`.
+   - **Linux:** `Nexo-*-x86_64.AppImage` (qualquer distribuição) ou `Nexo-*-amd64.deb` (Debian, Ubuntu, Mint, Pop!_OS).
+2. Abra e siga o instalador. As atualizações chegam pelo próprio app, e você escolhe quando baixar.
+
+
+**Linux, pacotes recomendados:** `power-profiles-daemon`, `mangohud`, `x11-utils`, `lm-sensors`. No GNOME, o ícone da bandeja precisa da extensão AppIndicator.
+
+**Desinstalar** remove o programa, os dados, os caches, os atalhos e as configurações que o Nexo criou. Pelo app (**Ajustes → Desinstalar o Nexo**), ele também apaga os rastros que o Windows guarda sobre ele e mostra o que não conseguiu remover.
+
 ## Primeiros passos com o Cortex
+
+<p align="center">
+  <img src="docs/images/0.11.11/cortex.webp" alt="Visão geral do Cortex com atividade, memória local e salas" width="92%"><br>
+  <em>O Cortex mostra o ritmo atual, os dias de memória e quantos testes fez sozinho hoje.</em>
+</p>
 
 1. Comece em **Só observar**, o modo padrão. Grave uma sessão enquanto joga e depois confira os tempos de quadro e o 1% baixo junto das leituras de CPU, GPU e memória.
 2. Abra **Investigações** para ver se um sintoma se repetiu, quais causas explicariam o problema e o que ainda falta medir. O diário guarda neste PC as observações e o raciocínio por trás de cada conclusão.
@@ -69,7 +87,7 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/library.jpg" alt="Biblioteca de jogos"></td>
+    <td width="50%"><img src="docs/images/0.11.11/library.webp" alt="Biblioteca de jogos"><br><em>DELTARUNE na biblioteca, com opções para jogar ou gravar uma sessão.</em></td>
     <td width="50%"><img src="docs/images/game.jpg" alt="Página do jogo com conquistas"></td>
   </tr>
   <tr>
@@ -103,6 +121,13 @@
 - **Análise inteligente:** compara o momento atual com a sua rotina e aponta a causa provável **com a evidência**: lentidões, programas que mais atrapalham, previsão de disco cheio e queda de clock por calor.
 
 
+## Drivers
+
+<p align="center">
+  <img src="docs/images/0.11.11/drivers.webp" alt="Drivers instalados de vídeo AMD, rede e áudio" width="92%"><br>
+  <em>Confira a versão instalada de cada dispositivo e acesse o instalador ou o suporte do fabricante.</em>
+</p>
+
 ## 🐧 Windows e Linux
 
 <table>
@@ -121,19 +146,12 @@ As mesmas telas nos dois sistemas. No Linux, o Nexo usa `/proc` e os sensores do
 | **Energia** | Planos do Windows | power-profiles-daemon |
 | **Biblioteca** | Steam, Epic, GOG, Xbox, EA, Ubisoft, Battle.net, Riot, Rockstar | Steam (nativa, Flatpak, Snap) e Heroic |
 
-## 📥 Instalação
-
-1. Baixe na [última release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
-   - **Windows:** `Nexo-Instalador-*.exe` (instalador visual) ou `Nexo-Setup-*.exe`.
-   - **Linux:** `Nexo-*-x86_64.AppImage` (qualquer distribuição) ou `Nexo-*-amd64.deb` (Debian, Ubuntu, Mint, Pop!_OS).
-2. Abra e siga o instalador. As atualizações chegam pelo próprio app, e você escolhe quando baixar.
-
-
-**Linux, pacotes recomendados:** `power-profiles-daemon`, `mangohud`, `x11-utils`, `lm-sensors`. No GNOME, o ícone da bandeja precisa da extensão AppIndicator.
-
-**Desinstalar** remove o programa, os dados, os caches, os atalhos e as configurações que o Nexo criou. Pelo app (**Ajustes → Desinstalar o Nexo**), ele também apaga os rastros que o Windows guarda sobre ele e mostra o que não conseguiu remover.
-
 ## 🔒 Privacidade
+
+<p align="center">
+  <img src="docs/images/0.11.11/settings.webp" alt="Santuário dos Ajustes com a aba Encantos e os atalhos de conexões e privacidade" width="92%"><br>
+  <em>O Santuário reúne os perfis de aparência e desempenho e dá acesso às opções de conta, conexões e privacidade.</em>
+</p>
 
 - O Nexo tem um servidor para **sincronizar a conta entre PCs, coletar erros e telemetria**. A sincronização e a telemetria são opcionais e **vêm desligadas**. A telemetria é um resumo anônimo por dia (hardware, quanto o Nexo pesa, médias do dia, o que limitou o PC, telas e recursos usados e o que falhou no app), sem nada pessoal; peço que você deixe ligada para o app melhorar em outras máquinas.
 - Os **relatórios de erro vêm ligados** e dá para desligar em Ajustes. Eles servem para os problemas serem corrigidos: a mensagem do erro e os últimos passos do app antes dele, sem o seu nome de usuário, as suas pastas ou o que você digitou. O e-mail da conta Google entrada no Nexo vai junto para o criador avisar quando corrigir, e dá para desmarcar em Ajustes (sai também dos relatórios que já foram).

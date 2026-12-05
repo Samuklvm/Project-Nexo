@@ -21,15 +21,13 @@
 
 <p align="center">
   <a href="https://github.com/Samuklvm/Project-Nexo/releases/latest"><b>Download Nexo</b></a> ·
-  <a href="https://nexodevicecare.vercel.app/">Official website</a> ·
+  <a href="https://nexodevicecare.vercel.app/">Official website · nexodevicecare.vercel.app</a> ·
   <a href="#contribute">Test or contribute</a>
 </p>
 
-> [!NOTE]
-> The Windows installers for 0.11.11 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
-
 <p align="center">
-  <img src="docs/images/home.jpg" alt="Nexo home screen: Nexo Index, live readings and system map" width="92%">
+  <img src="docs/images/0.11.11/home.webp" alt="Home dashboard showing a Nexo Index of 90 and live resource readings" width="92%"><br>
+  <em>The system map shows CPU, memory, storage, GPU and temperature readings at a glance.</em>
 </p>
 
 <p align="center"><sub>Screenshots show the app in Portuguese.</sub></p>
@@ -50,7 +48,27 @@
 
 [Version 0.11.11](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.11) · [Full version history](CHANGELOG.md#english)
 
+## 📥 Installation
+
+> [!NOTE]
+> The Windows installers for 0.11.11 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
+
+1. Download from the [latest release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
+   - **Windows:** `Nexo-Instalador-*.exe` (visual installer) or `Nexo-Setup-*.exe`.
+   - **Linux:** `Nexo-*-x86_64.AppImage` (any distribution) or `Nexo-*-amd64.deb` (Debian, Ubuntu, Mint, Pop!_OS).
+2. Open it and follow the installer. Updates arrive through the app itself, and you choose when to download them.
+
+
+**Linux, recommended packages:** `power-profiles-daemon`, `mangohud`, `x11-utils`, `lm-sensors`. On GNOME, the tray icon needs the AppIndicator extension.
+
+**Uninstalling** removes the program, its data, caches, shortcuts and the settings Nexo created. From the app (**Ajustes → Desinstalar o Nexo**, that is, Settings → Uninstall Nexo), it also clears the traces Windows keeps about it and shows anything it could not remove.
+
 ## Using Cortex for the first time
+
+<p align="center">
+  <img src="docs/images/0.11.11/cortex.webp" alt="Cortex overview with activity, local memory and rooms" width="92%"><br>
+  <em>Cortex shows its current pace, how many days it remembers and how many tests it ran today.</em>
+</p>
 
 1. Start in **Observe only**, the default. Record a session while playing, then check its frame times and 1% low alongside CPU, GPU and memory readings.
 2. Open **Investigations** to see whether a symptom has repeated, which explanations fit and what evidence is missing. The journal keeps the observations and the reasoning behind each conclusion on this PC.
@@ -71,7 +89,7 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/library.jpg" alt="Game library"></td>
+    <td width="50%"><img src="docs/images/0.11.11/library.webp" alt="Game library"><br><em>DELTARUNE in the library, with options to play or record a session.</em></td>
     <td width="50%"><img src="docs/images/game.jpg" alt="Game page with achievements"></td>
   </tr>
   <tr>
@@ -105,6 +123,13 @@
 - **Smart analysis:** compares the current moment with your routine and points to the likely cause **with the evidence**: slowdowns, the programs that get in the way most, a forecast of when your disk fills up and heat-related clock drops.
 
 
+## Drivers
+
+<p align="center">
+  <img src="docs/images/0.11.11/drivers.webp" alt="Installed AMD graphics, network and audio drivers" width="92%"><br>
+  <em>Check the installed version by device and open the manufacturer’s installer or support page.</em>
+</p>
+
 ## 🐧 Windows and Linux
 
 <table>
@@ -123,19 +148,12 @@ The same screens on both systems. On Linux, Nexo uses `/proc` and kernel sensors
 | **Power** | Windows power plans | power-profiles-daemon |
 | **Library** | Steam, Epic, GOG, Xbox, EA, Ubisoft, Battle.net, Riot, Rockstar | Steam (native, Flatpak, Snap) and Heroic |
 
-## 📥 Installation
-
-1. Download from the [latest release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
-   - **Windows:** `Nexo-Instalador-*.exe` (visual installer) or `Nexo-Setup-*.exe`.
-   - **Linux:** `Nexo-*-x86_64.AppImage` (any distribution) or `Nexo-*-amd64.deb` (Debian, Ubuntu, Mint, Pop!_OS).
-2. Open it and follow the installer. Updates arrive through the app itself, and you choose when to download them.
-
-
-**Linux, recommended packages:** `power-profiles-daemon`, `mangohud`, `x11-utils`, `lm-sensors`. On GNOME, the tray icon needs the AppIndicator extension.
-
-**Uninstalling** removes the program, its data, caches, shortcuts and the settings Nexo created. From the app (**Ajustes → Desinstalar o Nexo**, that is, Settings → Uninstall Nexo), it also clears the traces Windows keeps about it and shows anything it could not remove.
-
 ## 🔒 Privacy
+
+<p align="center">
+  <img src="docs/images/0.11.11/settings.webp" alt="Settings Sanctuary with presets and navigation to connections and privacy" width="92%"><br>
+  <em>The Sanctuary groups visual and performance presets alongside account, connection and privacy controls.</em>
+</p>
 
 - Nexo has a server to **sync your account between PCs, collect errors and telemetry**. Sync and telemetry are optional and **off by default**. Telemetry is one anonymous summary per day (hardware, how heavy Nexo is, daily averages, what limited the PC, screens and features used and what failed in the app), with nothing personal; please leave it on so the app can improve on other machines.
 - **Error reports start on** and can be turned off in Settings. They help problems get fixed: the error message and the app's last steps before it, without your user name, your folders or anything you typed. The email of the Google account signed in to Nexo goes along so the creator can tell you when it is fixed, and you can untick it in Settings (it is also removed from reports already sent).
