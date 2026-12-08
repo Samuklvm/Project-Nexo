@@ -164,7 +164,7 @@ test('evento do lab não abre investigação: cada braço medido vira evento do 
 
 test('permissão: o padrão é observar; "sozinho" sem frase vale com teto baixo; subir o teto (modo extremo) exige a frase', () => {
   const t = setup();
-  assert.deepEqual(t.cortex.settings(), { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', emUso: false, extremo: { on: false, modo: 'botao' } });
+  assert.deepEqual(t.cortex.settings(), { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', emUso: false, extremo: { on: false, modo: 'botao' }, semInterrupcoes: { on: false, desde: null, ultimo: null } });
   // Ligar os testes sozinho é um clique explícito da pessoa: sem frase, e sempre no risco baixo.
   const auto = t.cortex.setSettings({ permission: 'sozinho', maxRisk: 'alto' });
   assert.equal(auto.ok, true);
@@ -192,12 +192,33 @@ test('permissão: o padrão é observar; "sozinho" sem frase vale com teto baixo
   assert.equal(again.cortex.settings().chosen, true);
 });
 
+test('Sem interrupções (fatia 4): chave só da pessoa, fora da permissão; lembra o último período e sobrevive a reiniciar', () => {
+  const t = setup();
+  const on = t.cortex.setSettings({ semInterrupcoes: true });
+  assert.equal(on.ok, true);
+  const s = t.cortex.settings();
+  assert.deepEqual([s.semInterrupcoes.on, s.semInterrupcoes.desde, s.chosen, s.permission], [true, T0, false, 'observar'], 'ligar não conta como escolher a permissão');
+  assert.equal(t.env.emits.some((e) => e.payload && e.payload.settings && e.payload.settings.semInterrupcoes.on === true), true, 'a tela fica sabendo');
+  assert.equal(t.memory.list('ajuste', { limit: 10 }).filter((r) => r.data.origem === 'cortex.silencio').length, 1);
+  // Repetir o mesmo valor não grava de novo.
+  assert.equal(t.cortex.setSettings({ semInterrupcoes: true }).ok, true);
+  assert.equal(t.memory.list('ajuste', { limit: 10 }).filter((r) => r.data.origem === 'cortex.silencio').length, 1);
+  // Um Cortex novo com a mesma memória continua calado.
+  assert.equal(setup({ memory: { ok: true, memory: t.memory }, clock: t.clock }).cortex.settings().semInterrupcoes.on, true);
+  t.clock.t = T0 + 90 * MIN;
+  assert.equal(t.cortex.setSettings({ semInterrupcoes: false }).ok, true);
+  assert.deepEqual(t.cortex.settings().semInterrupcoes, { on: false, desde: null, ultimo: { desde: T0, ate: T0 + 90 * MIN } }, 'o resumo sabe o período em que ficou calado');
+  // Junto com a permissão, as duas coisas valem (e aí sim é uma escolha).
+  assert.equal(t.cortex.setSettings({ permission: 'pedir', semInterrupcoes: true }).ok, true);
+  assert.deepEqual([t.cortex.settings().permission, t.cortex.settings().chosen, t.cortex.settings().semInterrupcoes.on], ['pedir', true, true]);
+});
+
 test('flag legada de IA local não muda a permissão nem o recomendado', async () => {
   const dir = tmp();
   const pre = createMemory({ dir, now: () => T0 });
   pre.memory.setMeta('ia-local.aceita', String(T0));
   const t = setup({ memory: pre });
-  assert.deepEqual(t.cortex.settings(), { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', emUso: false, extremo: { on: false, modo: 'botao' } });
+  assert.deepEqual(t.cortex.settings(), { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', emUso: false, extremo: { on: false, modo: 'botao' }, semInterrupcoes: { on: false, desde: null, ultimo: null } });
   assert.equal(t.cortex.setSettings({ permission: 'sozinho' }).ok, true);
   assert.deepEqual([t.cortex.settings().permission, t.cortex.settings().recommended, t.cortex.settings().chosen], ['sozinho', 'observar', true]);
 });
@@ -205,7 +226,7 @@ test('flag legada de IA local não muda a permissão nem o recomendado', async (
 test('IA na nuvem conectada: o recomendado é "Testar sozinho" e, sem escolha da pessoa, já é o que vale', () => {
   let conectada = true;
   const t = setup({ iaConnected: () => conectada });
-  assert.deepEqual(t.cortex.settings(), { permission: 'sozinho', maxRisk: 'baixo', chosen: false, recommended: 'sozinho', emUso: false, extremo: { on: false, modo: 'botao' } });
+  assert.deepEqual(t.cortex.settings(), { permission: 'sozinho', maxRisk: 'baixo', chosen: false, recommended: 'sozinho', emUso: false, extremo: { on: false, modo: 'botao' }, semInterrupcoes: { on: false, desde: null, ultimo: null } });
   conectada = false; // desconectou antes de escolher: volta a só observar
   assert.deepEqual([t.cortex.settings().permission, t.cortex.settings().recommended], ['observar', 'observar']);
   conectada = true;

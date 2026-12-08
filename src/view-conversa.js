@@ -86,6 +86,7 @@
     const name = s?.model ? C.modelName(s.model) : '';
     if (s?.step === 'cortex-test') return 'Executando um teste local do Cortex…';
     if (s?.step === 'cortex-idle') return 'Voltando à espera do PC ocioso…';
+    if (s?.step === 'cortex-quiet') return 'Combinando com o Cortex…';
     if (s?.step === 'cortex-in-use') return 'Combinando com o Cortex para testar mesmo com você no PC…';
     if (s?.step === 'cpu-bench') return 'Medindo o processador localmente…';
     if (s?.step === 'local-bench') return 'Medindo a memória ou o disco localmente…';
@@ -252,6 +253,18 @@
       const switched = patch.permission ? 'Você estava em “Só observar”, então passei para “Testar sozinho” (só ajustes de risco baixo). ' : '';
       return `${switched}Combinado: vou continuar testando mesmo com você usando o PC. Cada ajuste volta ao original no fim, e eu ainda paro com jogo aberto, na bateria, com o PC quente ou com outro programa pesado rodando. A verificação completa e as manutenções continuam esperando o PC parado. As medições com você no PC podem variar mais, então só chamo de “provado” o que passar da margem de ruído. Para voltar ao normal, é só dizer “espere o PC ficar parado”.`;
     }
+    if (command === 'quiet-on' || command === 'quiet-off') {
+      // "Sem interrupções" (fatia 4): o pedido em frase livre vira a chave local do Cortex.
+      if (!has('cortexSettings') || !has('cortexSetSettings')) return 'Não consegui acessar o controle local do Cortex agora. Nada mudou.';
+      const on = command === 'quiet-on';
+      const before = await bridge.cortexSettings();
+      const was = before?.semInterrupcoes?.on === true;
+      if (was === on) return on ? 'O “Sem interrupções” já está ligado: não chamo a sua atenção sozinho. Para voltar ao normal, é só dizer “pode voltar a me avisar”.' : 'O “Sem interrupções” já está desligado: eu aviso quando valer a pena, nunca no meio de um jogo.';
+      const result = await bridge.cortexSetSettings({ semInterrupcoes: on });
+      if (!result?.ok) return `Não consegui mudar: ${result?.reason || 'o Cortex não aceitou a mudança agora.'}`;
+      if (on) return 'Combinado: “Sem interrupções” ligado. Não chamo a sua atenção sozinho: nada de bolinha no menu, pedidos ou notificação no começo do jogo. O que já estava autorizado continua, e o que eu achar fica guardado para um resumo. Um pedido guardado nunca vale como “sim”. Você ainda pode me perguntar o que quiser aqui. Para voltar, diga “pode voltar a me avisar” ou use a chave no topo do Cortex.';
+      return 'Pronto, voltei a avisar, só quando valer mais do que atrapalhar (nunca no meio de um jogo). O resumo do que guardei enquanto você estava sem interrupções está no topo do Cortex.';
+    }
     if (command === 'idle-only') {
       const stopped = has('cortexCancelActive') ? (await bridge.cortexCancelActive())?.ok === true : false;
       let wasInUse = false;
@@ -304,7 +317,7 @@
     if (!q || busy || (!has('conversaSend') && !has('conversaControl'))) return;
     const command = C.commandOf?.(q);
     const runLocal = Boolean(command && has('conversaControl'));
-    busy = true; live = ''; localAction = runLocal ? command : null; step = { step: runLocal ? (command === 'test-now' ? 'cortex-test' : command === 'idle-only' ? 'cortex-idle' : command === 'in-use' ? 'cortex-in-use' : command.startsWith('cpu-bench-') ? 'cpu-bench' : 'local-bench') : 'juntando' }; pendingQuestion = q;
+    busy = true; live = ''; localAction = runLocal ? command : null; step = { step: runLocal ? (command === 'test-now' ? 'cortex-test' : command === 'idle-only' ? 'cortex-idle' : command === 'in-use' ? 'cortex-in-use' : command.startsWith('quiet-') ? 'cortex-quiet' : command.startsWith('cpu-bench-') ? 'cpu-bench' : 'local-bench') : 'juntando' }; pendingQuestion = q;
     input.value = '';
     grow();
     render({ scroll: true }); tell();

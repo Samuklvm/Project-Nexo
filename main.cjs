@@ -2217,7 +2217,9 @@ const watcher = (IS_LINUX ? (options) => createLinuxWatcher({ linux, ...options 
   onProblem: (kind, reason) => noteInterruption('observador-de-jogos', `${kind}: ${reason}`, { motivo: kind }, kind === 'desistiu' ? 'erro' : 'aviso'),
   onStart: (game) => {
     sendToWindow('watch:game', { type: 'start', name: game.name, gameId: game.gameId, pid: game.pid });
-    if (!mainWindow?.isVisible() && Notification.isSupported()) new Notification({ title: `Gravando a sessão de ${game.name}`, body: 'O Nexo começou a observar o desempenho. O relatório fica pronto quando o jogo fechar.', icon: path.join(__dirname, 'assets', 'icon.png') }).show();
+    // "Sem interrupções" (Cortex): nada de notificação no começo do jogo; a sessão é gravada do mesmo jeito.
+    const quiet = (() => { try { return cortex.settings()?.semInterrupcoes?.on === true; } catch { return false; } })();
+    if (!quiet && !mainWindow?.isVisible() && Notification.isSupported()) new Notification({ title: `Gravando a sessão de ${game.name}`, body: 'O Nexo começou a observar o desempenho. O relatório fica pronto quando o jogo fechar.', icon: path.join(__dirname, 'assets', 'icon.png') }).show();
   },
   onEnd: (game) => sendToWindow('watch:game', { type: 'end', name: game.name, gameId: game.gameId, pid: game.pid })
 });
@@ -2782,6 +2784,7 @@ registerIpcHandler('cortex:settings', async () => cortex.settings());
 registerIpcHandler('cortex:set-settings', async (_event, patch) => cortex.setSettings({
   permission: String(patch?.permission || '').slice(0, 20), maxRisk: String(patch?.maxRisk || '').slice(0, 20), consent: String(patch?.consent || '').slice(0, 40),
   ...(typeof patch?.emUso === 'boolean' ? { emUso: patch.emUso } : {}),
+  ...(typeof patch?.semInterrupcoes === 'boolean' ? { semInterrupcoes: patch.semInterrupcoes } : {}),
   ...(patch?.extremo && typeof patch.extremo === 'object' ? { extremo: { ...(typeof patch.extremo.on === 'boolean' ? { on: patch.extremo.on } : {}), modo: String(patch.extremo.modo || '').slice(0, 10) } } : {})
 }));
 // Modo extremo: o ponto de restauração que deixa o Cortex testar o arriscado sozinho por 24 h (criado com a pessoa ali)

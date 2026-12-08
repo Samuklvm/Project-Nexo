@@ -114,6 +114,13 @@ test('"continue testando mesmo comigo usando o PC": frases livres ligam; negaç�
   }
 });
 
+test('comandos locais: Sem interrupções liga e desliga só com pedido claro (fatia 4)', () => {
+  for (const q of ['não me interrompa', 'liga o sem interrupções', 'modo não perturbe', 'sem interrupções', "don't interrupt me", 'para de me avisar']) assert.equal(C.commandOf(q), 'quiet-on', q);
+  for (const q of ['pode voltar a me avisar', 'desliga o modo sem interrupções']) assert.equal(C.commandOf(q), 'quiet-off', q);
+  for (const q of ['o que é o sem interrupções?']) assert.equal(C.commandOf(q), null, q);
+  assert.match(read('src/view-conversa.js'), /semInterrupcoes/);
+});
+
 test('nome do modelo para gente', () => {
   assert.equal(C.modelName('nvidia/nemotron-3-ultra-550b-a55b:free'), 'Nemotron 3 Ultra 550B A55B');
   assert.equal(C.modelName('google/gemma-4-31b-it:free'), 'Gemma 4 31B');

@@ -52,7 +52,8 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     const ia = /[?&]ia\b/.test(location.search);
     const listeners = new Set();
     const emit = (payload) => listeners.forEach((cb) => { try { cb(payload); } catch (error) { console.error(error); } });
-    const settings = { permission: ia ? 'sozinho' : 'observar', maxRisk: 'baixo', chosen: false, recommended: ia ? 'sozinho' : 'observar', iaLocal: ia, extremo: { on: false, modo: 'botao' } };
+    const settings = { permission: ia ? 'sozinho' : 'observar', maxRisk: 'baixo', chosen: false, recommended: ia ? 'sozinho' : 'observar', iaLocal: ia, extremo: { on: false, modo: 'botao' },
+      semInterrupcoes: { on: false, desde: null, ultimo: /[?&]resumo\b/.test(location.search) ? { desde: Date.now() - 2.5 * 3600e3, ate: Date.now() - 60e3 } : null } };
     let testando = null;
     let ativosHoje = 1;
     const t1 = now - 3 * DAY - 5 * 3600e3;
@@ -231,6 +232,12 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
         ativosHoje, testesHoje: ativosHoje, testando, config: { ...settings }, desde: now - 9.3 * DAY, provadas: 1 }),
       cortexSettings: async () => ({ ...settings }),
       cortexSetSettings: async (patch = {}) => {
+        if (typeof patch.semInterrupcoes === 'boolean' && Object.keys(patch).length === 1) {
+          const q = settings.semInterrupcoes;
+          if (q.on !== patch.semInterrupcoes) settings.semInterrupcoes = patch.semInterrupcoes ? { on: true, desde: Date.now(), ultimo: q.ultimo } : { on: false, desde: null, ultimo: { desde: q.desde || Date.now(), ate: Date.now() } };
+          emit({ settings: { ...settings } });
+          return { ok: true, settings: { ...settings } };
+        }
         const permission = ['observar', 'pedir', 'sozinho'].includes(patch.permission) ? patch.permission : settings.permission;
         let extremo = { ...settings.extremo };
         if (patch.extremo) extremo = { on: patch.extremo.on ?? extremo.on, modo: ['sozinho', 'botao'].includes(patch.extremo.modo) ? patch.extremo.modo : extremo.modo };

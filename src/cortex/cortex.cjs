@@ -40,6 +40,10 @@
  * da pessoa (setSettings vem da tela ou de um pedido claro na Conversa: chosen = true). Antes da primeira escolha, o
  * padrão segue o recomendado: IA na nuvem conectada (deps.iaConnected) → 'sozinho' (teto baixo, já testando, decisão
  * do Samuel em 08/12/2026); senão → 'observar'. A flag legada 'ia-local.aceita' não muda nada.
+ * Sem interrupções (fatia 4, ideia 1): chave da pessoa, separada da permissão ('cortex.silencio' na memória). Ligada, o
+ * Cortex não chama a atenção sozinho (a tela passa os avisos por src/cortex/portao.js e guarda tudo para um resumo);
+ * o trabalho já autorizado continua, e um pedido guardado nunca vale como "sim". settings().semInterrupcoes =
+ * { on, desde, ultimo: { desde, ate } | null } (o último período, para o resumo de quando ela volta).
  * emUso (só fora do "Só observar"): a pessoa pediu na Conversa para o Cortex continuar testando mesmo com ela usando o
  * PC. O ritmo deixa de exigir o PC parado (a ociosidade conta como suficiente), mas jogo em primeiro plano, bateria,
  * calor, outro programa pesado e o lab/benchmark/análise da pessoa continuam bloqueando e cortando. A verificação
@@ -329,6 +333,27 @@ function createCortex(deps = {}) {
     return { ...EXTREMO_OFF };
   }
   let stored = safe('config', readStored, null);
+  /** Sem interrupções: { on, desde, ultimo }. Fica fora do 'cortex.config' (ligar não conta como escolher a permissão). */
+  function readQuiet() {
+    let q = null;
+    try { q = JSON.parse(memory.getMeta('cortex.silencio') || 'null'); } catch (_) { q = null; }
+    const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
+    const ultimo = q && q.ultimo && num(q.ultimo.desde) && num(q.ultimo.ate) ? { desde: num(q.ultimo.desde), ate: num(q.ultimo.ate) } : null;
+    return q && q.on === true ? { on: true, desde: num(q.desde) || now(), ultimo } : { on: false, desde: null, ultimo };
+  }
+  let quiet = safe('silencio', readQuiet, { on: false, desde: null, ultimo: null });
+  function setQuiet(on) {
+    const cur = quiet;
+    if (cur.on === on) return { ok: true, settings: settings() };
+    const next = on ? { on: true, desde: now(), ultimo: cur.ultimo } : { on: false, desde: null, ultimo: { desde: cur.desde || now(), ate: now() } };
+    if (!(memory.record('ajuste', { data: { origem: 'cortex.silencio', on } }) > 0) || !memory.setMeta('cortex.silencio', JSON.stringify(next))) {
+      log('silencio', 'a chave Sem interrupções não gravou');
+      return { ok: false, reason: 'Não consegui gravar a escolha agora.', settings: settings() };
+    }
+    quiet = next;
+    emit({ settings: settings() });
+    return { ok: true, settings: settings() };
+  }
   /** IA na nuvem conectada: o recomendado vira "Testar sozinho" (e, sem escolha da pessoa, é o que vale). */
   const iaReady = () => safe('config', () => typeof deps.iaConnected === 'function' && deps.iaConnected() === true, false);
   function config() {
@@ -1720,12 +1745,14 @@ function createCortex(deps = {}) {
   safe('ritmo', () => memory.setFlushMs(FLUSH_MS.leve), null);
 
   let lastGame = { value: null, at: -Infinity };
+  let lastIdle = { sec: null, at: 0 }; // a última leitura de ociosidade (a tela usa no portão de interrupção)
   let leveBackoffUntil = 0;
   async function checkRhythm() {
     try {
       // Leitura que falha vira "sem leitura": o ritmo cai para o leve (nunca fica preso no profundo).
       const raw = Number(await Promise.resolve().then(idleSec).catch(() => Number.NaN));
       const validIdle = Number.isFinite(raw) && raw >= 0;
+      lastIdle = { sec: validIdle ? raw : null, at: now() };
       // "Testar mesmo com você usando" (pedido na Conversa): a ociosidade conta como suficiente; o jogo continua mandando.
       const emUso = validIdle && safe('config', () => config().emUso, false);
       const idle = emUso ? Math.max(raw, ENTER_IDLE_SEC) : raw;
@@ -1914,7 +1941,7 @@ function createCortex(deps = {}) {
 
   function statusOf(inv) {
     const end = memory.latest('conclusao', { inv });
-    if (end) return { status: 'concluida', verdict: end.data.verdict };
+    if (end) return { status: 'concluida', verdict: end.data.verdict, fimAt: end.at };
     const asks = memory.list('pedido', { inv, limit: 1000 });
     const answered = new Set(asks.filter((r) => r.ref != null).map((r) => r.ref));
     const ask = asks.filter((r) => r.ref == null && !answered.has(r.id)).pop();
@@ -1977,7 +2004,11 @@ function createCortex(deps = {}) {
    */
   const CONFIRM_KNOBS = [...Lab.SPACE || [], ...Lab.LINUX_SPACE || []].filter((k) => k && (k.reboot === true || k.revert === false)).map((k) => k.id);
   const pick = (c) => ({ permission: c.permission, maxRisk: c.maxRisk, extremo: { ...c.extremo }, confirmKnobs: CONFIRM_KNOBS });
-  function settings() { const c = config(); return { permission: c.permission, maxRisk: c.maxRisk, chosen: c.chosen, recommended: c.recommended, emUso: c.emUso, extremo: { ...c.extremo } }; }
+  function settings() {
+    const c = config();
+    return { permission: c.permission, maxRisk: c.maxRisk, chosen: c.chosen, recommended: c.recommended, emUso: c.emUso, extremo: { ...c.extremo },
+      semInterrupcoes: { on: quiet.on, desde: quiet.desde, ultimo: quiet.ultimo ? { ...quiet.ultimo } : null } };
+  }
 
   /*
    * Escolha da pessoa na tela: { permission?, extremo?: { on, modo }, consent? }. Ligar o modo extremo pede a frase
@@ -1989,6 +2020,10 @@ function createCortex(deps = {}) {
   function setSettings(patch = {}) {
     return safe('config', () => {
       const p = patch && typeof patch === 'object' ? patch : {};
+      // Só a chave Sem interrupções: não mexe na permissão (nem marca a permissão como escolhida).
+      const keys = Object.keys(p).filter((k) => p[k] !== undefined && p[k] !== null && p[k] !== '');
+      if (typeof p.semInterrupcoes === 'boolean' && keys.length === 1) return setQuiet(p.semInterrupcoes);
+      if (typeof p.semInterrupcoes === 'boolean') { const q = setQuiet(p.semInterrupcoes); if (!q.ok) return q; }
       const cur = config();
       const permission = PERMISSIONS.includes(p.permission) ? p.permission : cur.permission;
       let extremo = { ...cur.extremo };
@@ -2178,7 +2213,7 @@ function createCortex(deps = {}) {
     settings, setSettings, armExtremo, testNow, approve, deny: (inv) => answer(inv, false), list, get, stats,
     observeDeep, observeQuick, views, toolAsk, answerTool, observePlan, observeOptimization, proposals,
     sessionsPage, sessionGet, migrateSessions, labMemory, labForRun, labRemember, labRestart, migrateLab, observeHealth, healthView,
-    rhythm: () => ({ state: rhythm.state(), reason: lastRhythm.reason, at: lastRhythm.at, testando: active ? active.type : null }),
+    rhythm: () => ({ state: rhythm.state(), reason: lastRhythm.reason, at: lastRhythm.at, testando: active ? active.type : null, ociosoSeg: lastIdle.sec === null ? null : Math.round(lastIdle.sec), ociosoAt: lastIdle.at || null }),
     /** Só para os testes: a ação que o motor recebe. */
     _act: act
   };
@@ -2191,7 +2226,7 @@ function disabled(reason) {
     ativo: false,
     observeMinute: nothing, observeEvent: nothing, observeSession: nothing, importLegacy: () => ({ ok: false }),
     tick: async () => {}, checkRhythm: async () => ({ state: 'leve', changed: false, reason: 'Cortex desligado' }), start: async () => {}, stop: nothing, cancelActive: () => false,
-    settings: () => ({ ...DEFAULT_CONFIG, ativo: false }), setSettings: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
+    settings: () => ({ ...DEFAULT_CONFIG, ativo: false, semInterrupcoes: { on: false, desde: null, ultimo: null } }), setSettings: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
     approve: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), deny: () => false,
     armExtremo: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), testNow: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), list: () => [], get: () => null,
     observeDeep: () => false, observeQuick: () => ({ ok: false }), views: () => null, toolAsk: () => null,
