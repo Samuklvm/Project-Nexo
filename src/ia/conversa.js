@@ -232,6 +232,12 @@
         if (m.via === 'pago' || m.via === 'gratis' || m.via === 'local') out.via = m.via;
         if (finite(m.ms)) out.ms = Math.round(m.ms);
         if (m.voto === 'bom' || m.voto === 'ruim') out.voto = m.voto;
+        // Fatia 3: quem escreveu (troca de modelo no meio), resposta parada pela pessoa ou que ficou pela metade.
+        const writers = arr(m.writers, 4).map((w) => str(w, 120)).filter(Boolean);
+        if (writers.length > 1) out.writers = writers;
+        if (finite(m.resumed) && m.resumed > 0) out.resumed = Math.min(9, Math.round(m.resumed));
+        if (m.parada === true) out.parada = true;
+        if (m.incompleta === true) out.incompleta = true;
       }
       if (m.role === 'erro' && str(m.kind, 30)) out.kind = str(m.kind, 30);
       return out;

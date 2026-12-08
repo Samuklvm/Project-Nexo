@@ -209,6 +209,15 @@
 [data-view-panel="cortex"] :is(.cv-tool, .cv-icon).is-on { color: var(--cv-accent-hi); }
 [data-view-panel="cortex"] .cv-tool.is-done { color: #8fd6a4; }
 
+/* Ao vivo (fatia 3): a resposta sendo escrita, com uma brasa pulsando no fim (o cursor); troca de modelo no meio vira uma linha discreta. */
+[data-view-panel="cortex"] .cv-live .cv-text > :last-child::after { content: ""; display: inline-block; width: 0.52em; height: 0.52em; margin-left: 6px; vertical-align: 0.04em; border-radius: 50%; background: var(--cv-accent-hi); box-shadow: 0 0 10px 1px var(--cv-accent-hi); animation: cv-ember 1.1s ease-in-out infinite; }
+[data-view-panel="cortex"] .cv-live .cv-text > :is(ul, ol):last-child::after { display: none; }
+[data-view-panel="cortex"] .cv-live .cv-text > :is(ul, ol):last-child > li:last-child::after { content: ""; display: inline-block; width: 0.52em; height: 0.52em; margin-left: 6px; vertical-align: 0.04em; border-radius: 50%; background: var(--cv-accent-hi); box-shadow: 0 0 10px 1px var(--cv-accent-hi); animation: cv-ember 1.1s ease-in-out infinite; }
+[data-view-panel="cortex"] .cv-cut { margin: 10px 0 0; font: 400 13px/1.5 var(--font); color: var(--cv-faint); }
+[data-view-panel="cortex"] .cv-cut .cv-link { font-size: 13px; }
+[data-view-panel="cortex"] .cv-cut-soft { font-size: 12px; opacity: 0.8; }
+@keyframes cv-ember { 0%, 100% { opacity: 0.35; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1); } }
+
 /* Erro: uma linha discreta. */
 [data-view-panel="cortex"] .cv-erro { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 10px 14px; border: 1px solid rgba(255, 140, 110, 0.28); border-radius: 12px; background: rgba(255, 120, 90, 0.07); color: var(--cv-dim); font: 400 14px/1.5 var(--font); }
 [data-view-panel="cortex"] .cv-erro svg { width: 16px; height: 16px; flex: none; color: #ff9a80; }
@@ -310,6 +319,7 @@
 @media (prefers-reduced-motion: reduce) {
   [data-view-panel="cortex"] { transition: none; }
   [data-view-panel="cortex"] .cv-thinking .cv-sigil, [data-view-panel="cortex"] .cv-shimmer { animation: none; }
+  [data-view-panel="cortex"] .cv-live .cv-text :is(*)::after { animation: none; }
   [data-view-panel="cortex"] .cv-shimmer { -webkit-text-fill-color: var(--cv-dim); background: none; }
   [data-view-panel="cortex"] :is(.cv-tools, .cv-tools small, .cv-send, .cv-idea, .cv-form, .cv-tool, .cv-icon) { transition: none; }
 }

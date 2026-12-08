@@ -201,6 +201,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   conversaPreview: () => call('conversa:preview'),
   conversaRate: (id, index, voto) => call('conversa:rate', id, index, voto),
   onConversaStep: subscribe('conversa:step'),
+  onConversaDelta: subscribe('conversa:delta'),
   connectSteam: (steamId) => call('steam:connect', steamId),
   disconnectSteam: () => call('steam:disconnect'),
   setSteamKey: (key) => call('steam:set-key', key),

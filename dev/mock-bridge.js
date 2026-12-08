@@ -381,6 +381,7 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
   // Sala Conversa: várias conversas; responde depois de um instante, mostrando os passos (juntando → perguntando → trocando).
   const conv = { convs: [], atual: null, busy: null, seq: 0 };
   const stepHandlers = new Set();
+  const deltaHandlers = new Set();
   const stepTo = (s) => { for (const fn of stepHandlers) fn(s); };
   const cview = () => { const c = conv.convs.find((x) => x.id === conv.atual); return { atual: conv.atual, convs: conv.convs.map((x) => ({ id: x.id, titulo: x.titulo, at: x.at, n: x.msgs.length })), conv: c ? { id: c.id, titulo: c.titulo, msgs: c.msgs.slice() } : { id: null, titulo: 'Nova conversa', msgs: [] }, busy: conv.busy }; };
   const seedAt = Date.now();
@@ -394,10 +395,18 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
       if (!c) { conv.seq += 1; c = { id: `cnovo${conv.seq}`, titulo: text.slice(0, 80), at: Date.now(), msgs: [] }; conv.convs.unshift(c); }
       conv.atual = c.id; conv.busy = c.id; const at = Date.now(); c.msgs.push({ role: 'user', text, at }); c.at = at;
       stepTo({ step: 'juntando' }); await wait(500);
-      stepTo({ step: 'perguntando', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis' }); await wait(900);
-      stepTo({ step: 'trocando', model: 'google/gemma-4-31b-it:free', via: 'gratis' }); await wait(900);
-      const reply = { role: 'assistant', at: Date.now(), model: 'google/gemma-4-31b-it:free', via: 'gratis', ms: Date.now() - at,
-        text: 'Até agora eu tenho **2 investigações** neste PC:\n\n- Lentidão do processador na terça: **provado** por teste que era o plano de energia.\n- Memória cheia à noite: ainda é **suspeita** (o Chrome aparece junto, mas não testei).\n\nSe quiser, a sala `Laboratório` pode testar a segunda com o PC parado. <script>alert(1)</script>' };
+      stepTo({ step: 'perguntando', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis' }); await wait(700);
+      stepTo({ step: 'pensando', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis' }); await wait(700);
+      // Fatia 3: a resposta chega palavra por palavra; no meio o Nemotron "cai" e o Gemma continua da mesma frase.
+      const full = 'Até agora eu tenho **2 investigações** neste PC:\n\n- Lentidão do processador na terça: **provado** por teste que era o plano de energia.\n- Memória cheia à noite: ainda é **suspeita** (o Chrome aparece junto, mas não testei).\n\nSe quiser, a sala `Laboratório` pode testar a segunda com o PC parado. <script>alert(1)</script>';
+      const words = full.split(/(?=\s)/);
+      const cut = Math.floor(words.length * 0.45);
+      for (let i = 0; i < words.length; i += 1) {
+        if (i === cut) { stepTo({ step: 'retomando', model: 'google/gemma-4-31b-it:free', via: 'gratis' }); await wait(window.__mockSwapMs ?? 1400); }
+        for (const fn of deltaHandlers) fn({ add: words[i] });
+        await wait(window.__mockWordMs ?? 45);
+      }
+      const reply = { role: 'assistant', at: Date.now(), model: 'google/gemma-4-31b-it:free', via: 'gratis', ms: Date.now() - at, writers: ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free'], resumed: 1, text: full };
       c.msgs.push(reply); conv.busy = null; return { ...cview(), reply };
     },
     conversaControl: async (id, text, answer) => {
@@ -411,7 +420,8 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     conversaRename: async (id, t) => { const c = conv.convs.find((x) => x.id === id); if (c) c.titulo = t; return cview(); },
     conversaRate: async (id, i, voto) => { const c = conv.convs.find((x) => x.id === id); if (c?.msgs[i]) { if (voto) c.msgs[i].voto = voto; else delete c.msgs[i].voto; } return cview(); },
     conversaPreview: async () => ({ pack: 'PC: sistema Windows_NT 10.0.26100, processador AMD Ryzen 7 5800X3D (16 threads), 32 GB de RAM.\nAgora: processador 12%, memória 48%.\nCortex: memória desde 01/11; 28 dias observando; 1 relação provada por teste.', identity: '' }),
-    onConversaStep: (fn) => { stepHandlers.add(fn); return () => stepHandlers.delete(fn); }
+    onConversaStep: (fn) => { stepHandlers.add(fn); return () => stepHandlers.delete(fn); },
+    onConversaDelta: (fn) => { deltaHandlers.add(fn); return () => deltaHandlers.delete(fn); }
   });
   Object.assign(window.nexoDesktop, {
     getConnections: async () => JSON.parse(JSON.stringify(conn)),

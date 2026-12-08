@@ -14,6 +14,10 @@
  *  - rate(id, i, voto): 'bom' | 'ruim' | null numa resposta do Cortex (o 👍/👎 da tela). Fica no histórico; as fases
  *    seguintes usam isso para o Cortex aprender com as respostas ruins.
  *  - preview(): o pacote exato que iria agora, para a pessoa ver o que sai do PC antes de perguntar.
+ *  - Ao vivo (fatia 3): send(..., { onDelta }) repassa cada pedaço da resposta enquanto ela é escrita. Se um modelo cai
+ *    no meio, o próximo continua da mesma frase; a fala guarda quem escreveu (writers) e onde trocou (resumed). Parar no
+ *    meio guarda o que já tinha chegado (parada: true); todos os modelos caindo no meio guardam a parte escrita
+ *    (incompleta: true). Nada do que a pessoa já leu some.
  *
  * Quase toda chamada devolve a mesma visão: { atual, convs: [{ id, titulo, at, n }], conv: { id, titulo, msgs }, busy }.
  * context(): o que o Cortex sabe agora, no formato do packText (main.cjs junta). Leitura que falha manda o que deu.
@@ -100,7 +104,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
   async function nova() { await load(); atual = null; await save(); return view(); }
 
   /** Uma pergunta na conversa id (sem id ou id desconhecido: começa uma nova). -> { ...view, reply } */
-  async function send(id, text, { onStep = null } = {}) {
+  async function send(id, text, { onStep = null, onDelta = null } = {}) {
     await load();
     const question = String(text || '').trim().slice(0, Conversa.LIMITS.question);
     if (!question) throw new Error('Escreva uma pergunta.');
@@ -125,11 +129,16 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
     try {
       if (typeof onStep === 'function') try { onStep({ step: 'juntando' }); } catch { /* a tela é opcional */ }
       const messages = Conversa.buildMessages({ pack: await pack(), history, question });
-      const out = await ia.ask(messages, { signal: controller.signal, maxTokens: 800, onStep });
+      const out = await ia.ask(messages, { signal: controller.signal, maxTokens: 800, onStep, onDelta });
       reply = { role: 'assistant', text: String(out.text).trim().slice(0, Conversa.LIMITS.answer), at: now(), model: out.model, via: out.via, ms: now() - started };
+      if (Array.isArray(out.writers) && out.writers.length > 1) reply.writers = out.writers.slice(0, 4);
+      if (Array.isArray(out.resumed) && out.resumed.length) reply.resumed = out.resumed.length;
+      if (out.incomplete) reply.incompleta = true;
     } catch (e) {
       const cut = controller.signal.aborted;
-      reply = { role: 'erro', text: cut ? 'Pergunta cancelada.' : String((e && e.message) || 'A IA não respondeu agora.').slice(0, 300), at: now(), kind: cut ? 'cancelada' : String((e && e.kind) || 'erro') };
+      const partial = cut && e && typeof e.partial === 'string' ? e.partial.trim() : '';
+      if (partial) reply = { role: 'assistant', text: partial.slice(0, Conversa.LIMITS.answer), at: now(), parada: true, ms: now() - started };
+      else reply = { role: 'erro', text: cut ? 'Pergunta cancelada.' : String((e && e.message) || 'A IA não respondeu agora.').slice(0, 300), at: now(), kind: cut ? 'cancelada' : String((e && e.kind) || 'erro') };
     } finally {
       if (busy && busy.controller === controller) busy = null;
     }
