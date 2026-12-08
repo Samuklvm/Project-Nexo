@@ -7,6 +7,8 @@
    o que se mexe anda no relógio único (Nexo.clock), só com a página aberta. */
 
 [data-view-panel="cortex"], .cx-first, body[data-view="cortex"] .cx-modal {
+  --font-app: "Inter Nexo", "Segoe UI Variable Display", "Segoe UI", "Cantarell", "Noto Sans", system-ui, sans-serif;
+  --font: "Alegreya Sans Nexo", var(--font-app); font-variant-numeric: lining-nums; /* @font-face em cortex-organismo.css */
   --ink: #0a090d; --ink-2: #13111a; --ink-3: #1c1925; --bone: #ece3cf; --bone-dim: #b9b0a0; --mist: #7f8796;
   --gold: #c9a35a; --gold-hi: #f0d48e; --silk: #b3202c; --silk-hi: #e2394a; --gild: 201, 163, 90;
   --display: "Cinzel Nexo", "Trajan Pro", Georgia, serif; --text: "Cormorant Nexo", "Cormorant Garamond", Georgia, serif;
@@ -21,7 +23,8 @@ body[data-view="cortex"] .aurora::before { content: ""; position: absolute; inse
 
 [data-view-panel="cortex"] { position: relative; isolation: isolate; color: var(--bone); font-family: var(--font); padding-bottom: 30px; }
 /* Fontes do Cortex: a letra de diário (Cormorant) fica só nos diários (investigações e causas), no subtítulo e no
-   último pensamento; os títulos seguem na Cinzel. Todo o resto usa a fonte do app (Inter), para dar contraste. */
+   último pensamento; os títulos seguem na Cinzel. O resto usa a Alegreya Sans (--font acima), e o chat da sala
+   Conversa continua na fonte do app (Inter), como o Samuel pediu. */
 [data-view-panel="cortex"] .cx-journal, [data-view-panel="cortex"] .cx-bestiary, [data-view-panel="cortex"] .cx-sub, [data-view-panel="cortex"] .cx-thought { font-family: var(--text); }
 [data-view-panel="cortex"] ::selection { background: var(--silk); color: var(--bone); }
 
