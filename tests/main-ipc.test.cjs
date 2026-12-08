@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const Module = require('node:module');
+const { fitWorkArea } = require('../electron/window-bounds.cjs');
 const netCalls = [];
 
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-ipc-'));
@@ -60,8 +61,15 @@ test('registra todos os canais esperados', () => {
   }
 });
 
+test('janelas do app respeitam workArea em telas pequenas e preservam limites em telas maiores', () => {
+  assert.deepEqual(fitWorkArea({ width: 800, height: 600 }), { width: 800, height: 600, minWidth: 800, minHeight: 600 });
+  assert.deepEqual(fitWorkArea({ width: 1920, height: 1080 }), { width: 1500, height: 980, minWidth: 1100, minHeight: 700 });
+  assert.deepEqual(fitWorkArea({ width: 1024, height: 768 }), { width: 1024, height: 768, minWidth: 1024, minHeight: 700 });
+  assert.deepEqual(fitWorkArea({ width: 0, height: -1 }), { width: 1500, height: 980, minWidth: 1100, minHeight: 700 });
+});
+
 test('Cortex: os 14 canais existem e cortex:stats responde', async () => {
-  for (const channel of ['cortex:minute', 'cortex:event', 'cortex:session', 'cortex:import-legacy', 'cortex:list', 'cortex:get', 'cortex:stats', 'cortex:settings', 'cortex:set-settings', 'cortex:approve', 'cortex:deny', 'cortex:rhythm', 'cortex:arm-extremo', 'cortex:test-now']) {
+  for (const channel of ['cortex:minute', 'cortex:event', 'cortex:session', 'cortex:import-legacy', 'cortex:list', 'cortex:get', 'cortex:stats', 'cortex:settings', 'cortex:set-settings', 'cortex:approve', 'cortex:deny', 'cortex:rhythm', 'cortex:arm-extremo', 'cortex:test-now', 'cortex:cancel-active']) {
     assert.ok(handlers.has(channel), `faltou ${channel}`);
   }
   const stats = await call('cortex:stats');
@@ -78,7 +86,7 @@ test('Cortex: o que a pessoa começa (lab, benchmark, análise, otimização, co
     const next = main.indexOf('registerIpcHandler(', at + 10);
     return main.slice(at, next < 0 ? undefined : next);
   };
-  for (const channel of ['lab:run', 'bench:cpu', 'analysis:deep-run', 'opt:run', 'opt:fix', 'opt:after-boot-run', 'reboot:start']) {
+  for (const channel of ['lab:run', 'bench:cpu', 'bench:local', 'analysis:deep-run', 'opt:run', 'opt:fix', 'opt:after-boot-run', 'reboot:start']) {
     assert.match(bodyOf(channel), /await yieldCortex\(\)/, `${channel} não corta o teste do Cortex`);
   }
   assert.match(main, /createBusy\(\{[^}]*optRunning: \(\) => optState\.running/, 'a otimização não conta como ocupado');
@@ -177,6 +185,22 @@ test('benchmark de CPU: valida o modo, mede em um e vários núcleos e pode ser 
   await call('bench:cancel');
   await assert.rejects(() => pending, /cancelado/);
   assert.deepEqual(await call('system:power-source'), { onBattery: false });
+});
+
+test('benchmark local de memória e disco valida os modos, mede e limpa o arquivo temporário', async () => {
+  await assert.rejects(() => call('bench:local', { mode: 'network' }), /inválido/);
+  const memory = await call('bench:local', { mode: 'memory', ms: 200 });
+  assert.equal(memory.mode, 'memory');
+  assert.ok(memory.detail.readsPerUs > 0);
+  const disk = await call('bench:local', { mode: 'disk', ms: 200 });
+  assert.equal(disk.mode, 'disk');
+  assert.ok(disk.detail.samples > 0);
+  assert.deepEqual(fs.readdirSync(path.join(userData, 'lab')).filter((name) => /^disk-probe-.*\.bin$/.test(name)), []);
+  const pending = call('bench:local', { mode: 'disk', ms: 2000 });
+  await new Promise((resolve) => { setTimeout(resolve, 120); });
+  await call('bench:cancel');
+  await assert.rejects(() => pending, /cancelado/);
+  assert.deepEqual(fs.readdirSync(path.join(userData, 'lab')).filter((name) => /^disk-probe-.*\.bin$/.test(name)), []);
 });
 
 test('sessão: amostra do sistema por núcleo, sonda e FPS têm retorno seguro fora do Windows', async () => {

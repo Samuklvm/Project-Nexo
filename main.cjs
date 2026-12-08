@@ -1,13 +1,15 @@
-const { app, BrowserWindow, ipcMain, shell, Menu, powerMonitor, dialog, Tray, Notification, nativeImage, net, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, powerMonitor, dialog, Tray, Notification, nativeImage, net, safeStorage, screen } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const { execFile, spawn } = require('child_process');
 const fs = require('fs/promises');
+const crypto = require('crypto');
 const os = require('os');
 const path = require('path');
 const { promisify } = require('util');
 const { pathToFileURL } = require('url');
 const readline = require('readline');
 const { Worker } = require('worker_threads');
+const { fitWorkArea } = require('./electron/window-bounds.cjs');
 const { createProbe } = require('./electron/probe.cjs');
 const { createFpsRunner } = require('./electron/fps-runner.cjs');
 const { createElevator, toolLauncher, PAWNIO } = require('./electron/elevate.cjs');
@@ -51,6 +53,7 @@ const DRIVE_CACHE_TTL_MS = 30 * 1000;
 const TEMPERATURE_CACHE_TTL_MS = 15 * 1000;
 const trustedDocumentUrl = pathToFileURL(path.join(__dirname, 'index.html')).href;
 let mainWindow;
+let installUiLanguage = null;
 
 // ---- Registro de erros local (fica neste PC; enviar é escolha da pessoa) ----
 const { createErrorLog } = require('./electron/error-log.cjs');
@@ -86,6 +89,19 @@ errorLog.record = (entry = {}) => {
   }
   return recordRaw(entry);
 };
+const UI_LANGUAGES = new Set(['en', 'pt-BR', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh-CN', 'ru']);
+async function readInstalledUiLanguage() {
+  if (process.platform !== 'win32') return null;
+  try {
+    const reg = path.join(process.env.SystemRoot || process.env.windir || 'C:\\Windows', 'System32', 'reg.exe');
+    const { stdout } = await execFileAsync(reg, ['query', 'HKCU\\Software\\NexoDeviceCare', '/v', 'InterfaceLanguage'], { windowsHide: true, timeout: 3000 });
+    const match = String(stdout || '').match(/InterfaceLanguage\s+REG_SZ\s+([A-Za-z-]+)/i);
+    return UI_LANGUAGES.has(match?.[1]) ? match[1] : null;
+  } catch (error) {
+    if (error?.code !== 1) errorLog.record({ source: 'principal', level: 'aviso', message: `Não consegui ler o idioma salvo pelo instalador (${error?.code || 'registro'}).`, context: { etapa: 'idioma-instalador' } });
+    return null;
+  }
+}
 /** Interrupção que não foi a pessoa que pediu (guarda, prazo, falha de serviço): vai para o registro como erro. */
 const INTERRUPTION_LABEL = { laboratorio: 'Otimização extrema', 'teste-com-reinicio': 'Teste com reinício', sensores: 'Leitura de sensores', powershell: 'Comando do Windows', atualizacao: 'Atualização do app', 'observador-de-jogos': 'Observador de jogos' };
 function noteInterruption(what, reason, context = {}, level = 'erro') {
@@ -105,7 +121,7 @@ const SLOW_IPC_MS = {
   'cleanup:scan': 120000, 'cleanup:preview': 90000, 'net:diagnose': 90000, 'lab:preflight': 60000, 'updates:check': 60000, 'session:probe-test': 60000, 'steam:connect': 60000, 'opt:plan': 120000, 'opt:games': 60000, 'drivers:scan': 150000, 'drivers:icons': 60000,
   'ia:connect': 330000, 'ia:test': 150000, 'ia:set-key': 30000, 'ia:refresh-models': 90000, 'conversa:send': 240000
 };
-for (const channel of ['analysis:deep-run', 'opt:after-boot-run', 'bench:cpu', 'lab:run', 'lab:adopt', 'lab:recover', 'reboot:start', 'reboot:continue', 'reboot:restart', 'account:sign-in', 'steam:sign-in', 'xbox:sign-in', 'cloud:connect', 'net:fix', 'scan:apply',
+for (const channel of ['analysis:deep-run', 'opt:after-boot-run', 'bench:cpu', 'bench:local', 'lab:run', 'lab:adopt', 'lab:recover', 'reboot:start', 'reboot:continue', 'reboot:restart', 'account:sign-in', 'steam:sign-in', 'xbox:sign-in', 'cloud:connect', 'net:fix', 'scan:apply',
   'cleanup:run', 'drives:optimize', 'system:repair', 'opt:run', 'opt:fix', 'opt:revert', 'system:restart', 'updates:download', 'updates:install', 'sensors:service-install', 'fps:access', 'fps:choose', 'app:uninstall', 'account:import-config', 'integrations:import', 'games:add', 'games:set-cover']) SLOW_IPC_MS[channel] = Infinity;
 const slowSeen = new Map();
 function noteSlowIpc(channel, ms) {
@@ -764,11 +780,9 @@ autoUpdater.on('error', (error) => publishUpdateStatus('error', {
 }));
 
 function createWindow() {
+  const workArea = screen?.getPrimaryDisplay?.().workAreaSize;
   mainWindow = new BrowserWindow({
-    width: 1500,
-    height: 980,
-    minWidth: 1100,
-    minHeight: 700,
+    ...fitWorkArea(workArea),
     frame: false,
     show: false,
     backgroundColor: '#060919',
@@ -780,11 +794,13 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      additionalArguments: installUiLanguage ? [`--nexo-ui-language=${installUiLanguage}`] : [],
       // Sessões e laboratório medem a 1 Hz mesmo com um jogo em tela cheia por cima da janela.
       backgroundThrottling: false
     }
   });
 
+  if (typeof mainWindow.maximize === 'function') mainWindow.maximize();
   mainWindow.once('ready-to-show', () => { if (!startHidden) mainWindow?.show(); });
   mainWindow.webContents.on('will-navigate', (event, url) => {
     if (url !== trustedDocumentUrl) event.preventDefault();
@@ -1211,6 +1227,7 @@ async function runLabBench(mode, ms) {
   if (activeBench) throw new Error('Já existe um teste em andamento.');
   const state = { workers: [], cancelled: false };
   activeBench = state;
+  let diskProbeFile = null;
   try {
     if (mode === 'latency') {
       const buffer = new SharedArrayBuffer(8);
@@ -1242,6 +1259,7 @@ async function runLabBench(mode, ms) {
         if (Number.isFinite(value)) times.push(value);
         await new Promise((resolve) => { setTimeout(resolve, 120); });
       }
+      if (state.cancelled) throw new Error('Teste cancelado.');
       times.sort((a, b) => a - b);
       if (times.length < 3) throw new Error('O roteador parou de responder.');
       const p50 = times[Math.floor(times.length / 2)];
@@ -1250,11 +1268,14 @@ async function runLabBench(mode, ms) {
     }
     const dir = path.join(app.getPath('userData'), 'lab');
     await fs.mkdir(dir, { recursive: true });
-    const result = await runWorker(DISK_WORKER, { file: path.join(dir, 'disk-probe.bin'), ms }, state);
+    diskProbeFile = path.join(dir, `disk-probe-${crypto.randomUUID()}.bin`);
+    const result = await runWorker(DISK_WORKER, { file: diskProbeFile, ms }, state);
     return { mode, threads: 1, ms, mopsPerSec: 1e6 / Math.max(1, result.meanUs), detail: result };
   } finally {
-    activeBench = null;
-    for (const worker of state.workers) worker.terminate();
+    try {
+      await Promise.all(state.workers.map((worker) => worker.terminate()));
+      if (diskProbeFile) await fs.rm(diskProbeFile, { force: true });
+    } finally { activeBench = null; }
   }
 }
 
@@ -1297,6 +1318,14 @@ registerIpcHandler('bench:cpu', async (_event, options) => {
   if (labState.running) throw new Error('O laboratório está medindo agora; espere ele terminar.');
   const ms = Math.min(3000, Math.max(200, Math.round(Number(options.ms) || 1200)));
   return runCpuBench(mode, ms);
+});
+registerIpcHandler('bench:local', async (_event, options) => {
+  const mode = options?.mode;
+  if (!['memory', 'disk'].includes(mode)) throw new Error('Modo de teste inválido.');
+  await yieldCortex();
+  if (labState.running) throw new Error('O laboratório está medindo agora; espere ele terminar.');
+  const ms = Math.min(2000, Math.max(200, Math.round(Number(options.ms) || 1000)));
+  return runLabBench(mode, ms);
 });
 registerIpcHandler('bench:cancel', async () => {
   if (activeBench) {
@@ -1578,8 +1607,9 @@ function openAmdSite(id, plan, auto) {
   const ses = session.fromPartition('nexo-amd-site');
   AmdSite.lockSession(ses);
   const video = AmdSite.hiddenFor(id);
+  const bounds = fitWorkArea(screen?.getDisplayMatching?.(mainWindow?.getBounds?.() || {})?.workAreaSize, { width: 1180, height: 820, minWidth: 640, minHeight: 480 });
   const win = new BrowserWindow({
-    show: !video, parent: mainWindow || undefined, width: 1180, height: 820, backgroundColor: '#0b1020', autoHideMenuBar: true,
+    show: !video, parent: mainWindow || undefined, ...bounds, backgroundColor: '#0b1020', autoHideMenuBar: true,
     title: 'Site da AMD: o Nexo instala o driver que você baixar aqui',
     webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false, spellcheck: false }
   });
@@ -2216,7 +2246,7 @@ const labState = { running: false, signal: null };
 const LAB_BENCH_MS = { disk: 2400, network: 2400, frames: 1500, memory: 1000 };
 const labBench = (mode) => runLabBench(mode, LAB_BENCH_MS[mode] || 1200);
 const labBenchSupport = async () => ({ network: Boolean(await findGateway().catch(() => null)) });
-const labSystem = IS_LINUX ? createLinuxLabSystem({ linux, run: runCode, bench: (mode) => runCpuBench(['single', 'multi', 'burst'].includes(mode) ? mode : 'burst', 1200), readTemp: () => readCpuTemperature(), cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()), fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : createLabSystem({
+const labSystem = IS_LINUX ? createLinuxLabSystem({ linux, run: runCode, bench: labBench, readTemp: () => readCpuTemperature(), cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()), fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : createLabSystem({
   run: runCode, runPowerShell: runPowerShellCode,
   bench: labBench, isHybrid: isHybridCpu, benchSupport: labBenchSupport,
   readTemp: readCpuTemperature, cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()),
@@ -2685,8 +2715,8 @@ const cortexHealth = {
   verifyStopped: async (skill) => !(await healthWorkRunning(skill).catch(() => true)),
   stillRunning: async (skill) => healthWorkRunning(skill)
 };
-/** No Linux o teste do lab só tem single/multi/burst: os outros não são medidos (em vez de medir outro no lugar). */
-const cortexBench = (mode) => (IS_LINUX && !['single', 'multi', 'burst'].includes(mode) ? Promise.reject(new Error(`o teste "${mode}" não existe no Linux`)) : labSystem.bench(mode));
+/** O Linux mede CPU, quadros, latência, timer, memória e disco; rede fica restrita ao Windows, que detecta o roteador. */
+const cortexBench = (mode) => labSystem.bench(mode);
 /** Uma consulta do primeiro plano, com o mesmo detector das sessões; erro lança (o Cortex registra e conta como "não sei"). */
 async function cortexQueryForeground() {
   if (IS_LINUX) return foregroundIsGame({ fg: await linux.foreground() }, probeMatch, cortexIsGame.learn);
@@ -2755,6 +2785,7 @@ registerIpcHandler('cortex:set-settings', async (_event, patch) => cortex.setSet
 // e o "Testar agora" do Laboratório (um pedido aberto roda já, com as travas de sempre).
 registerIpcHandler('cortex:arm-extremo', async () => cortex.armExtremo());
 registerIpcHandler('cortex:test-now', async (_event, inv) => cortex.testNow(cortexInv(inv)));
+registerIpcHandler('cortex:cancel-active', async () => ({ ok: cortex.cancelActive() }));
 registerIpcHandler('cortex:approve', async (_event, inv) => cortex.approve(cortexInv(inv)));
 registerIpcHandler('cortex:deny', async (_event, inv) => ({ ok: cortex.deny(cortexInv(inv)) }));
 registerIpcHandler('cortex:rhythm', async () => cortex.rhythm());
@@ -3069,6 +3100,11 @@ registerIpcHandler('conversa:new', async () => conversa.nova());
 registerIpcHandler('conversa:send', async (event, id, text) => conversa.send(typeof id === 'string' ? id.slice(0, 40) : null, String(text || '').slice(0, 4000), {
   onStep: (step) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:step', { step: String(step?.step || ''), model: step?.model ? String(step.model).slice(0, 120) : null, via: step?.via || null }); } catch { /* janela fechou */ } }
 }));
+registerIpcHandler('conversa:control', async (_event, id, text, answer) => conversa.local(
+  typeof id === 'string' ? id.slice(0, 40) : null,
+  String(text || '').slice(0, 2000),
+  String(answer || '').slice(0, 6000)
+));
 registerIpcHandler('conversa:cancel', async () => ({ ok: conversa.cancel() }));
 registerIpcHandler('conversa:delete', async (_event, id) => conversa.apagar(String(id || '').slice(0, 40)));
 registerIpcHandler('conversa:rename', async (_event, id, titulo) => conversa.renomear(String(id || '').slice(0, 40), String(titulo || '').slice(0, 200)));
@@ -3460,7 +3496,11 @@ $dir = ${psQuote(installDir)}
 $un = ${psQuote(uninstaller)}
 $env:NEXO_PURGE = '1'
 Remove-Item -LiteralPath 'Env:\NEXO_KEEP' -ErrorAction SilentlyContinue
-if (Test-Path -LiteralPath $un) { Start-Process -FilePath $un -ArgumentList '/S', ('_?=' + $dir) -Wait }
+if (Test-Path -LiteralPath $un) {
+  $uninstallArgs = '"_?=' + $dir.Replace('"', '""') + '"'
+  $uninstall = Start-Process -FilePath $un -ArgumentList $uninstallArgs -Wait -PassThru
+  if ($uninstall.ExitCode -ne 0) { exit }
+}
 Remove-Item -LiteralPath $un -Force
 if ($dir.Length -gt 15) { Remove-Item -LiteralPath $dir -Recurse -Force }
 
@@ -3563,6 +3603,7 @@ if (!app.requestSingleInstanceLock()) {
     if (process.argv.includes('--lab-recover')) { app.quit(); return; }
     // Aberto pelo RunOnce de um teste que já terminou ou foi cancelado: não há o que fazer, fecha quieto.
     if (process.argv.includes('--reboot-test') && (await rebootTest.status().catch(() => null))?.state?.status !== 'running') { app.quit(); return; }
+    installUiLanguage = await readInstalledUiLanguage();
     await loadSettings();
     await loadConnections();
     createWindow();

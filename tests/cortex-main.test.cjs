@@ -161,9 +161,9 @@ test('evento do lab não abre investigação: cada braço medido vira evento do 
   assert.ok(rel.some((e) => e.edgeId === 'ajuste:minstate>bench:latency' && e.kind === 'experimento-contra'), JSON.stringify(rel));
 });
 
-test('permissão: sem a IA local aceita, padrão "observar" (ainda não escolhido); "sozinho" sem frase vale com teto baixo; subir o teto (modo extremo) exige a frase', () => {
+test('permissão: o padrão é observar; "sozinho" sem frase vale com teto baixo; subir o teto (modo extremo) exige a frase', () => {
   const t = setup();
-  assert.deepEqual(t.cortex.settings(), { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', iaLocal: false, extremo: { on: false, modo: 'botao' } });
+  assert.deepEqual(t.cortex.settings(), { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', extremo: { on: false, modo: 'botao' } });
   // Ligar os testes sozinho é um clique explícito da pessoa: sem frase, e sempre no risco baixo.
   const auto = t.cortex.setSettings({ permission: 'sozinho', maxRisk: 'alto' });
   assert.equal(auto.ok, true);
@@ -191,39 +191,14 @@ test('permissão: sem a IA local aceita, padrão "observar" (ainda não escolhid
   assert.equal(again.cortex.settings().chosen, true);
 });
 
-test('IA local aceita: padrão "sozinho" com teto baixo e recomendação "sozinho"; testa no profundo, nunca no leve, ocupado ou com jogo', async () => {
+test('flag legada de IA local não muda a permissão: autonomia exige escolha explícita', async () => {
   const dir = tmp();
   const pre = createMemory({ dir, now: () => T0 });
   pre.memory.setMeta('ia-local.aceita', String(T0));
   const t = setup({ memory: pre });
-  assert.deepEqual(t.cortex.settings(), { permission: 'sozinho', maxRisk: 'baixo', chosen: false, recommended: 'sozinho', iaLocal: true, extremo: { on: false, modo: 'botao' } });
-  const action = { type: 'intervir', target: 'ajuste:minstate', cost: 3, risk: 'baixo' };
-  // Leve: nada.
-  assert.equal((await t.cortex._act(action, { inv: 1, symptom: 'bench:burst' })).observed, 'interrompido');
-  // Jogo em primeiro plano com o PC parado: continua leve, nada de lab.
-  t.env.idle = 1200; t.env.game = true;
-  for (let i = 0; i < 3; i++) await t.cortex.checkRhythm();
-  assert.equal(t.cortex.rhythm().state, 'leve');
-  assert.equal((await t.cortex._act(action, { inv: 1, symptom: 'bench:burst' })).observed, 'interrompido');
-  // Ocupado: o tique não age.
-  t.env.busy = true;
-  t.cortex.observeEvent(lentidao(T0));
-  await t.cortex.tick();
-  assert.equal(t.memory.list('investigacao', { limit: 10 }).length, 0);
-  assert.deepEqual(t.env.lab, []);
-  // Profundo: o lab roda, só no risco baixo. (Depois de "tem jogo", o primeiro plano só é consultado de novo em 10 min.)
-  t.env.busy = false;
-  t.clock.t += 10 * MIN;
-  await goDeep(t);
-  const o = await t.cortex._act(action, { inv: 1, symptom: 'bench:burst' });
-  assert.equal(o.observed, 'sobe');
-  assert.equal(t.env.lab.length, 1);
-  assert.equal(t.env.lab[0].allowRisk, 'baixo');
-  await assert.rejects(() => t.cortex._act({ ...action, target: 'ajuste:boostmode', risk: 'moderado' }, { inv: 1, symptom: 'bench:burst' }), /risco/);
-  assert.equal(t.env.lab.length, 1);
-  // A escolha da pessoa vale sobre a recomendação.
-  assert.equal(t.cortex.setSettings({ permission: 'observar' }).ok, true);
-  assert.deepEqual([t.cortex.settings().permission, t.cortex.settings().recommended, t.cortex.settings().chosen], ['observar', 'sozinho', true]);
+  assert.deepEqual(t.cortex.settings(), { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', extremo: { on: false, modo: 'botao' } });
+  assert.equal(t.cortex.setSettings({ permission: 'sozinho' }).ok, true);
+  assert.deepEqual([t.cortex.settings().permission, t.cortex.settings().recommended, t.cortex.settings().chosen], ['sozinho', 'observar', true]);
 });
 
 test('busy(): com o lab da pessoa, a análise profunda ou um benchmark rodando, o tique não faz nada', async () => {
@@ -335,14 +310,14 @@ test('medir compara com a referência guardada do teste: sem referência (ou vel
   assert.equal(o.observed, 'desce');
   assert.equal(o.significant, true);
   // A medição que virou referência não gasta o orçamento (as referências não contam nele); a comparação gasta.
-  assert.equal(t.cortex.stats().ativosHoje, 1);
+  assert.equal(t.cortex.stats().testesHoje, 1);
   // Reiniciou o app: o contador continua.
   const again = setup({ memory: { ok: true, memory: t.memory }, clock });
-  assert.equal(again.cortex.stats().ativosHoje, 1);
+  assert.equal(again.cortex.stats().testesHoje, 1);
   // Meia-noite local: zera.
   const next = new Date(T0); next.setDate(next.getDate() + 1); next.setHours(0, 5, 0, 0);
   clock.t = next.getTime();
-  assert.equal(again.cortex.stats().ativosHoje, 0);
+  assert.equal(again.cortex.stats().testesHoje, 0);
   // Referência com mais de 30 dias: refeita do mesmo jeito (e de novo não vale como evidência).
   clock.t = T0 + 31 * DAY;
   await goDeep(again);
@@ -505,15 +480,18 @@ test('"Pode testar" de um ajuste moderado cria o ponto de restauração na hora 
   assert.equal(t.env.points, 2);
 });
 
-test('plataforma: no Linux, ajuste do Windows e teste que não existe aqui nem viram previsão, nem rodam, nem gastam o orçamento', async () => {
+test('plataforma: no Linux, ajuste do Windows e rede sem suporte não viram previsão nem rodam; os outros testes são locais', async () => {
   const t = setup({ platform: 'linux' });
   t.cortex.setSettings({ permission: 'pedir', maxRisk: 'baixo' });
   await goDeep(t);
   await assert.rejects(() => t.cortex._act({ type: 'intervir', target: 'ajuste:minstate', cost: 3, risk: 'baixo' }, { inv: 1, symptom: 'bench:burst' }), /não existe neste sistema/);
-  await assert.rejects(() => t.cortex._act({ type: 'medir', target: 'bench:disk', cost: 1, risk: 'nenhum' }, { inv: 1, symptom: 'disk' }), /não existe neste sistema/);
+  await assert.rejects(() => t.cortex._act({ type: 'medir', target: 'bench:network', cost: 1, risk: 'nenhum' }, { inv: 1, symptom: 'network' }), /não existe neste sistema/);
   assert.deepEqual(t.env.lab, []);
   assert.deepEqual(t.env.bench, []);
   assert.equal(t.cortex.stats().ativosHoje, 0);
+  const beforeDisk = t.env.bench.length;
+  assert.equal((await t.cortex._act({ type: 'medir', target: 'bench:disk', cost: 1, risk: 'nenhum' }, { inv: 1, symptom: 'disk' })).observed, 'sem-referencia');
+  assert.deepEqual(t.env.bench.slice(beforeDisk), Array(5).fill('disk'));
   // As hipóteses de uma investigação só preveem ajustes e testes deste sistema.
   t.cortex.observeEvent(lentidao(T0, 'cpu'));
   t.cortex.observeEvent({ kind: 'lentidao', at: T0, data: { kind: 'memory', start: T0 - 10 * MIN, end: T0, peak: 95 } });
@@ -523,14 +501,14 @@ test('plataforma: no Linux, ajuste do Windows e teste que não existe aqui nem v
   assert.ok(preds.length > 0);
   for (const p of preds) {
     if (p.action === 'intervir') assert.ok(linux.has(p.target), `ajuste de outro sistema: ${p.target}`);
-    if (p.action === 'medir') assert.ok(['bench:single', 'bench:multi', 'bench:burst'].includes(p.target), `teste que não existe no Linux: ${p.target}`);
+    if (p.action === 'medir') assert.ok(['bench:single', 'bench:multi', 'bench:burst', 'bench:frames', 'bench:latency', 'bench:timer', 'bench:memory', 'bench:disk'].includes(p.target), `teste que não existe no Linux: ${p.target}`);
   }
   // Referências: só dos testes que existem aqui (e nenhuma marca de "falhou").
   const u = setup({ platform: 'linux' });
   await goDeep(u);
   for (let i = 0; i < 6; i++) await u.cortex.tick();
   assert.ok(u.env.bench.length > 0, 'nenhuma referência');
-  assert.ok(u.env.bench.every((m) => ['single', 'multi', 'burst'].includes(m)), `mediu ${[...new Set(u.env.bench)]}`);
+  assert.ok(u.env.bench.every((m) => ['single', 'multi', 'burst', 'frames', 'latency', 'timer', 'memory', 'disk'].includes(m)), `mediu ${[...new Set(u.env.bench)]}`);
   assert.ok(!['disk', 'memory', 'frames'].some((b) => u.memory.getMeta(`cortex.ref-falhou.${b}`)));
 });
 
@@ -908,9 +886,9 @@ test('P3: no profundo todas as referências que faltam são feitas, uma por tiqu
   const t = setup();
   t.cortex.observeEvent(lentidao(T0)); // investigação de cpu (prevê medir bench:multi e bench:single)
   assert.ok(await tickUntil(t, () => experiments(t.memory).some((e) => e.data.status === 'esperando')), 'não chegou a esperar a repetição');
-  // Orçamento do dia já gasto: a investigação não mede; só as referências (que não contam no orçamento) andam.
+  // Mesmo com contagem alta, as referências e a investigação continuam sujeitas apenas às guardas atuais.
   const d = new Date(T0);
-  t.memory.setMeta('cortex.ativos', JSON.stringify({ dia: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, n: 3 }));
+  t.memory.setMeta('cortex.testes', JSON.stringify({ dia: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, n: 100 }));
   await goDeep(t);
   const want = ['single', 'multi', 'burst', 'latency', 'timer', 'memory', 'disk'];
   const has = (b) => !!t.memory.getMeta(`cortex.ref.${b}`);
@@ -920,12 +898,12 @@ test('P3: no profundo todas as referências que faltam são feitas, uma por tiqu
   assert.ok(perTick.every((n) => n <= 5), `mais de uma referência num tique: ${perTick}`);
   // Ritmo de quadros é da abertura (não vira referência de 30 dias); a rede depende do roteador, não do PC parado.
   assert.ok(!has('frames') && !has('network'), 'guardou referência de quadros ou de rede');
-  assert.ok(!experiments(t.memory).some((e) => e.data.action.type === 'medir'), 'mediu com o orçamento gasto');
-  // No Linux só os testes de processador.
+  assert.ok(experiments(t.memory).some((e) => e.data.action.type === 'medir'), 'a contagem diária não bloqueia um teste útil');
+  // No Linux: CPU, quadros, latência, timer, memória e disco; sem referência de quadros (só vale nesta abertura).
   const u = setup({ platform: 'linux' });
   await goDeep(u);
   for (let i = 0; i < 10; i++) { u.clock.t += 15000; await u.cortex.tick(); }
-  assert.deepEqual(Lab.BENCHES.filter((b) => u.memory.getMeta(`cortex.ref.${b}`)).sort(), ['burst', 'multi', 'single']);
+  assert.deepEqual(Lab.BENCHES.filter((b) => u.memory.getMeta(`cortex.ref.${b}`)).sort(), ['burst', 'disk', 'latency', 'memory', 'multi', 'single', 'timer']);
 });
 
 test('P3: referência recusada (quente, bateria, processador ocupado) vai para o registro com source cortex, no máximo 1 vez por dia por motivo', async () => {

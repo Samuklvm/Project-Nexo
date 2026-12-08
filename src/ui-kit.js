@@ -1,6 +1,12 @@
 /* Interface: navegação, confirmação, paleta de comandos, efeitos e céu animado. */
 (function () {
   const TITLES = { home: 'Início', cortex: 'Cortex', library: 'Biblioteca de jogos', drivers: 'Drivers', atlas: 'Atlas de opções', hardware: 'Hardware', activity: 'Atividade', updates: 'Atualizações', settings: 'Ajustes' };
+  const localizedTitle = (view) => {
+    const page = Object.hasOwn(TITLES, view) ? view : 'home';
+    return window.NexoI18n?.t(`page.${page}`, TITLES[page]) || TITLES[page];
+  };
+  const updatePageTitle = () => setText('page-title', localizedTitle(Nexo.state.view));
+  document.addEventListener('nexo:language-changed', updatePageTitle);
 
   /*
    * Páginas que mudaram de lugar: viraram salas do Cortex. Todo go('<página antiga>'), data-goto e atalho antigo abre o
@@ -27,7 +33,7 @@
       button.setAttribute('aria-current', active ? 'page' : 'false');
     });
     $$('.view').forEach((panel) => panel.classList.toggle('active', panel.dataset.viewPanel === view));
-    setText('page-title', TITLES[view]);
+    setText('page-title', localizedTitle(view));
     document.body.dataset.view = view;
     document.body.dataset.railTheme = window.NexoRailTheme ? window.NexoRailTheme.themeFor(view) : 'padrao'; // barra no tom da página (theme.css)
     $('#stage')?.scrollTo({ top: 0 });
@@ -57,8 +63,7 @@
       const itemHtml = (item) => `<li>${escapeHtml(item)}</li>`;
       const listHtml = items.length ? `<ul>${items.map(itemHtml).join('')}</ul>` : '';
       root.innerHTML = `<div class="modal-backdrop"><div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modal-title">
-        <h3 id="modal-title">${escapeHtml(title)}</h3>${bodyHtml}
-        ${listHtml}
+        <h3 id="modal-title">${escapeHtml(title)}</h3><div class="modal-body">${bodyHtml}${listHtml}</div>
         <div class="modal-actions"><button class="btn" data-answer="no" type="button">${escapeHtml(cancelLabel)}</button><button class="btn ${tone === 'danger' ? 'danger' : 'primary'}" data-answer="yes" type="button">${escapeHtml(confirmLabel)}</button></div></div></div>`;
       function finish(answer, replaced = false) {
         if (settled) return;

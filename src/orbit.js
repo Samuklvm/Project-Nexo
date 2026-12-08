@@ -5,16 +5,20 @@
   if (!canvas) return;
   const context = canvas.getContext('2d');
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const t = (key) => globalThis.NexoI18n?.t(key) || key;
 
   const PLANETS = [
-    { key: 'cpu', name: 'Processador', note: 'carga atual', orbit: 0.3, speed: 0.9, color: 'cpu' },
-    { key: 'mem', name: 'Memória', note: 'em uso', orbit: 0.46, speed: 0.7, color: 'mem' },
-    { key: 'disk', name: 'Armazenamento', note: 'ocupado', orbit: 0.62, speed: 0.12, color: 'disk', slow: true },
-    { key: 'gpu', name: 'Vídeo', note: 'uso da GPU', orbit: 0.78, speed: 0.55, color: 'gpu' },
-    { key: 'temp', name: 'Temperatura', note: 'maior sensor', orbit: 0.94, speed: 0.4, color: 'acpi', hot: true }
+    { key: 'cpu', nameKey: 'home.cpu', noteKey: 'home.currentLoad', orbit: 0.3, speed: 0.9, color: 'cpu' },
+    { key: 'mem', nameKey: 'home.memory', noteKey: 'home.inUse', orbit: 0.46, speed: 0.7, color: 'mem' },
+    { key: 'disk', nameKey: 'home.storage', noteKey: 'home.occupied', orbit: 0.62, speed: 0.12, color: 'disk', slow: true },
+    { key: 'gpu', nameKey: 'home.video', noteKey: 'home.gpuUsage', orbit: 0.78, speed: 0.55, color: 'gpu' },
+    { key: 'temp', nameKey: 'home.temperature', noteKey: 'home.highestSensor', orbit: 0.94, speed: 0.4, color: 'acpi', hot: true }
   ].map((planet, index) => ({ ...planet, angle: (index / 5) * Math.PI * 2 + 0.6, value: null, shown: 0, trail: [] }));
 
-  if (legend) legend.innerHTML = PLANETS.map((planet) => `<li data-key="${planet.key}"><i data-css="color:var(--c-${planet.color === 'acpi' ? 'acpi' : planet.color === 'mem' ? 'mem' : planet.color})"></i><span>${planet.name} · ${planet.note}</span><b>--</b></li>`).join('');
+  function renderLegend() {
+    if (legend) legend.innerHTML = PLANETS.map((planet) => `<li data-key="${planet.key}"><i data-css="color:var(--c-${planet.color === 'acpi' ? 'acpi' : planet.color === 'mem' ? 'mem' : planet.color})"></i><span>${t(planet.nameKey)} · ${t(planet.noteKey)}</span><b>${planet.label || '--'}</b></li>`).join('');
+  }
+  renderLegend();
 
   let width = 0;
   let height = 0;
@@ -47,8 +51,8 @@
     };
     const labels = {
       cpu: `${Math.round(snapshot.cpuUsage)}%`, mem: `${Math.round(snapshot.memoryPercent)}%`,
-      disk: Number.isFinite(values.disk) ? `${Math.round(values.disk)}%` : '--', gpu: values.gpu === null ? 'sem sensor' : `${Math.round(values.gpu)}%`,
-      temp: Number.isFinite(hot) ? `${Math.round(hot)} °C` : 'sem sensor'
+      disk: Number.isFinite(values.disk) ? `${Math.round(values.disk)}%` : '--', gpu: values.gpu === null ? t('home.noCompatibleSensor') : `${Math.round(values.gpu)}%`,
+      temp: Number.isFinite(hot) ? `${Math.round(hot)} °C` : t('home.noCompatibleSensor')
     };
     for (const planet of PLANETS) {
       planet.value = values[planet.key];
@@ -123,7 +127,7 @@
       if (front && planet.label) {
         context.globalAlpha = dim * 0.95; context.font = '600 11.5px "Segoe UI", system-ui, sans-serif'; context.fillStyle = '#e4eaff'; context.textBaseline = 'middle';
         context.shadowColor = 'rgba(2,4,16,0.9)'; context.shadowBlur = 6;
-        context.fillText(`${planet.name} ${planet.label}`, x + radius + 8, y - radius - 2);
+        context.fillText(`${t(planet.nameKey)} ${planet.label}`, x + radius + 8, y - radius - 2);
       }
       context.restore();
     };
@@ -161,5 +165,6 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
   Nexo.on('idle', (idle) => { if (!idle) start(); });
   Nexo.on('effects', () => { if (Nexo.state.view === 'home') start(); });
+  document.addEventListener('nexo:language-changed', renderLegend);
   addEventListener('resize', () => { if (visible()) start(); });
 })();

@@ -80,6 +80,16 @@ test('insights: culpado recorrente e confiança ajustada por feedback', () => {
   assert.ok(lowered.confidence < base.confidence);
 });
 
+test('insights use translated copy when available and keep Portuguese fallbacks otherwise', () => {
+  const ctx = { snapshot: { cpuUsage: 96 }, t: (key, fallback) => key === 'insight.cpu.title' ? 'Processor overload' : fallback, locale: 'en' };
+  const translated = Brain.buildInsights(ctx).find((insight) => insight.id === 'cpu-now');
+  const fallback = Brain.buildInsights({ snapshot: { cpuUsage: 96 } }).find((insight) => insight.id === 'cpu-now');
+
+  assert.equal(translated.title, 'Processor overload');
+  assert.equal(translated.evidence[0], 'Uso agora: 96%.');
+  assert.equal(fallback.title, 'O processador está sobrecarregado');
+});
+
 test('limpa o estado com reset', () => {
   const { brain, end } = simulate();
   brain.reset();

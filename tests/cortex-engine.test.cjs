@@ -250,7 +250,7 @@ test('P2: em espera e no profundo, um teste ativo útil roda na mesma investiga�
   assert.equal(engine.attach(anomaly()), null);
 });
 
-test('P2: em espera, sem teste ativo útil (orçamento gasto), só espera: nada de lembrar nem pausa narrada', async () => {
+test('P2: a contagem diária não bloqueia uma ação nem pausa por cota', async () => {
   const store = memoryStore();
   const act = heatAct({ 'esperar:clock_queda': null });
   let ctx = deep({ deep: false });
@@ -258,11 +258,9 @@ test('P2: em espera, sem teste ativo útil (orçamento gasto), só espera: nada 
   const inv = await engine.open(anomaly());
   await untilDone(engine, inv);
   const calls = act.calls.length;
-  const thoughts = kinds(store, 'pensamento', inv).length;
-  ctx = deep({ activeToday: 3 });
-  assert.equal(await engine.step(inv), 'esperando-repetir');
-  assert.equal(act.calls.length, calls);
-  assert.equal(kinds(store, 'pensamento', inv).length, thoughts);
+  ctx = deep({ activeToday: 100 });
+  assert.equal(await engine.step(inv), 'concluida');
+  assert.ok(act.calls.length > calls, 'a contagem diária não limita os testes úteis');
 });
 
 test('planejador pausa (ritmo leve): pausada, um pensamento só, e continua quando o PC fica livre', async () => {
@@ -523,8 +521,8 @@ test('medir sem referência ainda: experimento invalido que NÃO conta como feit
   for (const b of ['bench:single', 'bench:multi']) assert.ok(act2.calls.filter((c) => c === `medir:${b}`).length <= 1, act2.calls.join(', '));
 });
 
-test('pausa por ritmo, bateria ou orçamento vira passo "pausa" ("Pausei: …"): o ritmo não mudou, ele já era o leve (P6)', async () => {
-  for (const [extra, why, type] of [[{ deep: false }, 'ritmo', 'pausa'], [{ activeToday: 3 }, 'orcamento', 'pausa']]) {
+test('pausa por ritmo vira passo "pausa" ("Pausei: …"): o ritmo não mudou, ele já era o leve (P6)', async () => {
+  for (const [extra, why, type] of [[{ deep: false }, 'ritmo', 'pausa']]) {
     const store = memoryStore();
     const engine = E.createEngine({ store, map: heatMap(), act: heatAct(), ctx: deep(extra), now: () => T0 });
     const inv = await engine.open(anomaly());

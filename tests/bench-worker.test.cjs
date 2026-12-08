@@ -8,7 +8,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { Worker } = require('node:worker_threads');
 const { workerResult, runWorkers } = require('../electron/bench-worker.cjs');
 
 function fakeWorker() {
@@ -57,6 +59,22 @@ test('vários workers: um que morre faz o teste inteiro falhar, e todos entram e
   await assert.rejects(p, (e) => e.benchFailed === true);
   assert.equal(state.workers.length, 3);
   for (const w of state.workers) w.terminate(); // como o finally do runCpuBench: o que sobrou sai e o vigia desliga
+});
+
+test('o teste de disco apaga o arquivo de sonda ao terminar', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-disk-bench-'));
+  const file = path.join(dir, 'disk-probe.bin');
+  try {
+    const worker = new Worker(path.join(__dirname, '../electron/workers/disk.cjs'), { workerData: { file, ms: 100 } });
+    let result = null;
+    await new Promise((resolve, reject) => {
+      worker.on('message', (value) => { result = value; });
+      worker.once('error', reject);
+      worker.once('exit', (code) => code === 0 ? resolve() : reject(new Error(`worker saiu com ${code}`)));
+    });
+    assert.ok(result && result.samples > 0);
+    assert.equal(fs.existsSync(file), false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('main.cjs: o teste de processador e os do laboratório usam o worker que sempre termina, e o dono sai no finally', () => {

@@ -127,7 +127,7 @@ test('Steam API client sends the pass and reports network and HTTP errors', asyn
     serverUrl: SERVER_URL,
     pass: 'steam-pass',
     route: '/v1/steam/me',
-    version: '0.11.12',
+    version: '0.11.13',
     fetchImpl: async (url, init) => {
       request = { url, init };
       return Response.json({ steamId: STEAM_ID });
@@ -136,7 +136,7 @@ test('Steam API client sends the pass and reports network and HTTP errors', asyn
   assert.deepEqual(data, { steamId: STEAM_ID });
   assert.equal(request.url, `${SERVER_URL}/v1/steam/me`);
   assert.equal(request.init.headers.authorization, 'Bearer steam-pass');
-  assert.equal(request.init.headers['user-agent'], 'NexoDeviceCare/0.11.12');
+  assert.equal(request.init.headers['user-agent'], 'NexoDeviceCare/0.11.13');
 
   await assert.rejects(SteamLogin.api({
     serverUrl: SERVER_URL, pass: 'steam-pass', route: '/v1/steam/me',

@@ -337,4 +337,12 @@
   drawRelic();
   drawChips();
   sizeCanvas();
+  document.addEventListener('nexo:language-changed', () => {
+    for (const section of sections) section.title = section.element.querySelector('.sanct-sec-head h3')?.textContent.trim() || section.id;
+    drawLanterns();
+    drawChips();
+    const active = current;
+    current = null;
+    if (active) setCurrent(active);
+  });
 })();

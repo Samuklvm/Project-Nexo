@@ -40,6 +40,7 @@
   let loaded = false;
   let connected = null; // null = ainda não sei
   let busy = false;
+  let localAction = false;
   let step = null; // { step, model, via }
   let pendingQuestion = '';
   let iaState = null;
@@ -52,6 +53,14 @@
   const pad = (n) => String(n).padStart(2, '0');
   const hm = (t) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const toHtml = (text) => C.toHtml(text, escapeHtml);
+  async function localMeasurement(run) {
+    try { return await run(); }
+    catch (error) {
+      if (/teste cancelado/i.test(why(error))) return { cancelled: true };
+      throw error;
+    }
+  }
+  const cancelledMeasurement = 'Medição cancelada a seu pedido. Nenhum ajuste foi alterado.';
 
   const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const I = {
@@ -70,6 +79,10 @@
 
   function stepText(s) {
     const name = s?.model ? C.modelName(s.model) : '';
+    if (s?.step === 'cortex-test') return 'Executando um teste local do Cortex…';
+    if (s?.step === 'cortex-idle') return 'Voltando à espera do PC ocioso…';
+    if (s?.step === 'cpu-bench') return 'Medindo o processador localmente…';
+    if (s?.step === 'local-bench') return 'Medindo a memória ou o disco localmente…';
     if (!s || s.step === 'juntando') return 'Juntando o que eu sei deste PC…';
     if (s.step === 'trocando') return `O modelo anterior estava ocupado. Tentando o ${name}…`;
     if (s.step === 'pago') return `Os modelos grátis não deram conta. Usando o modelo pago ${name}, dentro do seu teto…`;
@@ -83,7 +96,7 @@
       const retry = m.kind !== 'desconectado' && all[i - 1]?.role === 'user' ? `<button class="cv-link" type="button" data-cv-retry="${i - 1}">Perguntar de novo</button>` : '';
       return `<li class="cv-msg cv-erro">${I.alert}<p>${escapeHtml(m.text)}</p>${retry}</li>`;
     }
-    const meta = [m.model ? C.modelName(m.model) : '', m.via === 'pago' ? 'modelo pago' : '', Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(' · ');
+    const meta = [m.model ? C.modelName(m.model) : '', m.via === 'local' ? 'ação local' : m.via === 'pago' ? 'modelo pago' : '', Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(' · ');
     let prevUser = -1;
     for (let k = i - 1; k >= 0; k -= 1) if (all[k].role === 'user') { prevUser = k; break; }
     return `<li class="cv-msg cv-cortex"><div class="cv-text">${toHtml(m.text)}</div>
@@ -94,7 +107,7 @@
     if (h < 12) return 'Bom dia';
     return h < 18 ? 'Boa tarde' : 'Boa noite';
   }
-  const welcome = () => `<li class="cv-hello">${SIGIL}<h3>${greet()}. O que você quer saber deste PC?</h3><p>Respondo com o que a minha memória guarda e digo quando algo ainda é só suspeita. Nesta versão eu só converso: mudar alguma coisa continua sendo pelos botões do Nexo.</p></li>`;
+  const welcome = () => `<li class="cv-hello">${SIGIL}<h3>${greet()}. O que você quer saber deste PC?</h3><p>Respondo com o que a minha memória guarda e digo quando algo ainda é só suspeita. Se você pedir claramente “teste agora”, o Nexo pode executar um único pedido já aguardando no Cortex; os demais ajustes continuam nos controles do app.</p></li>`;
 
   /* ---------- A barra das conversas ---------- */
   function when(t) {
@@ -153,8 +166,8 @@
     // O botão de enviar vira "parar" enquanto o Cortex pensa (como no chat do Claude).
     send.innerHTML = busy ? I.stop : I.enter;
     send.classList.toggle('is-stop', busy);
-    send.setAttribute('aria-label', busy ? 'Parar a resposta' : 'Perguntar');
-    send.title = busy ? 'Parar' : 'Perguntar (Enter)';
+    send.setAttribute('aria-label', busy ? (localAction === 'test-now' ? 'Parar o teste do Cortex' : localAction?.endsWith('-bench') ? 'Parar a medição local' : localAction ? 'Cancelar ação local' : 'Parar a resposta') : 'Perguntar');
+    send.title = busy ? (localAction?.endsWith('-bench') ? 'Parar medição' : localAction ? 'Parar teste' : 'Parar') : 'Perguntar (Enter)';
     send.disabled = !busy && !input.value.trim();
     input.disabled = busy;
     input.placeholder = all.length ? 'Responder' : 'Pergunte ao Cortex sobre este PC';
@@ -162,7 +175,7 @@
     const model = lastReply?.model || iaState?.recommended?.id;
     const name = model ? C.modelName(model) : 'Cortex';
     $('cv-model').textContent = name;
-    $('cv-tier').textContent = lastReply?.via === 'pago' ? 'Pago' : 'Grátis';
+    $('cv-tier').textContent = lastReply?.via === 'local' ? 'Local' : lastReply?.via === 'pago' ? 'Pago' : 'Grátis';
     $('cv-chip-text').textContent = busy ? 'Pensando…' : name;
     $('cv-chip').classList.toggle('is-busy', busy);
     renderList();
@@ -173,6 +186,54 @@
   window.NexoConversaView = { status };
   const tell = () => Nexo.emit?.('conversa', status());
   const take = (out) => { if (out && Array.isArray(out.convs)) data = out; };
+
+  async function runCommand(command) {
+    if (command.startsWith('cpu-bench-')) {
+      if (!has('runCpuBench')) return 'Esta versão do Nexo não oferece a medição de CPU pelo chat.';
+      const mode = command.slice('cpu-bench-'.length);
+      const result = await localMeasurement(() => bridge.runCpuBench({ mode, ms: 800 }));
+      if (result?.cancelled) return cancelledMeasurement;
+      if (!Number.isFinite(result?.mopsPerSec) || result.mopsPerSec < 0) throw new Error('A medição de CPU terminou sem um resultado válido.');
+      const modeName = { single: 'single-core', multi: 'multi-core', burst: 'burst' }[mode] || mode;
+      return `Medi a CPU no modo ${modeName}: ${result.mopsPerSec.toFixed(2)} M operações por segundo, usando ${result.threads} ${result.threads === 1 ? 'thread' : 'threads'}. Foi uma medição curta; a carga do processador pode subir durante o teste.`;
+    }
+    if (command === 'memory-bench' || command === 'disk-bench') {
+      if (!has('runLocalBench')) return 'Esta versão do Nexo não oferece essa medição local pelo chat.';
+      const mode = command.slice(0, command.indexOf('-bench'));
+      const result = await localMeasurement(() => bridge.runLocalBench({ mode, ms: 800 }));
+      if (result?.cancelled) return cancelledMeasurement;
+      if (!Number.isFinite(result?.mopsPerSec) || result.mopsPerSec <= 0) throw new Error('A medição terminou sem um resultado válido.');
+      if (mode === 'memory') {
+        const reads = Number(result.detail?.readsPerUs);
+        if (!Number.isFinite(reads) || reads <= 0) throw new Error('A medição de memória terminou sem um resultado válido.');
+        return `Medi a latência da memória: ${reads.toFixed(2)} leituras dependentes por microssegundo. É uma verificação curta, não um teste de estabilidade da RAM.`;
+      }
+      const { samples, p50 } = result.detail || {};
+      if (!Number.isFinite(samples) || samples < 1 || !Number.isFinite(p50) || p50 < 0) throw new Error('A medição de disco terminou sem um resultado válido.');
+      return `Medi a gravação aleatória no disco: mediana de ${p50.toFixed(0)} µs em ${samples} gravações. O Nexo usou e removeu um arquivo temporário de 4 MiB.`;
+    }
+    if (command === 'idle-only') {
+      const stopped = has('cortexCancelActive') ? (await bridge.cortexCancelActive())?.ok === true : false;
+      return `${stopped ? 'Interrompi o trabalho ativo do Cortex. ' : ''}Combinado: os testes automáticos continuam aguardando o PC ficar ocioso e sem jogo. O pedido “teste agora” vale apenas para uma ação e não muda essa regra.`;
+    }
+    if (!has('cortexSettings') || !has('cortexList') || !has('cortexGet') || !has('cortexTestNow')) {
+      return 'Não consegui acessar o controle local do Cortex agora. Nenhum teste foi iniciado.';
+    }
+    const [settings, investigations] = await Promise.all([bridge.cortexSettings(), bridge.cortexList({ limit: 50 })]);
+    const waiting = (Array.isArray(investigations) ? investigations : []).filter((item) => item?.status === 'aguardando');
+    if (!waiting.length) return 'Não há um pedido de teste aguardando no Cortex. Não iniciei uma ação nova.';
+    if (waiting.length > 1) {
+      const items = waiting.slice(0, 5).map((item) => `#${item.inv}: ${item.symptom || 'investigação'}`).join('; ');
+      return `Há mais de um pedido aguardando (${items}). Não escolhi por você; abra Cortex → Investigações e decida qual testar.`;
+    }
+    if (settings?.permission === 'observar') {
+      const detail = await bridge.cortexGet(waiting[0].inv);
+      if (detail?.pedido?.type !== 'medir') return 'O Cortex está em “Só observar” e este pedido mudaria um ajuste. Escolha primeiro “Pedir antes de testar” ou “Testar sozinho” na página do Cortex.';
+    }
+    const result = await bridge.cortexTestNow(waiting[0].inv);
+    if (!result?.ok) return `Não iniciei o teste: ${result?.reason || 'o Cortex recusou o pedido pelas travas de segurança.'}`;
+    return `O Cortex executou o próximo passo que estava aguardando na investigação #${waiting[0].inv}. Confira o resultado em Cortex → Investigações. A permissão automática não foi alterada.`;
+  }
 
   async function load() {
     if (!has('conversaGet')) { render(); return; }
@@ -195,20 +256,25 @@
 
   async function ask(text) {
     const q = String(text || '').trim();
-    if (!q || busy || !has('conversaSend')) return;
-    busy = true; step = { step: 'juntando' }; pendingQuestion = q;
+    if (!q || busy || (!has('conversaSend') && !has('conversaControl'))) return;
+    const command = C.commandOf?.(q);
+    const runLocal = Boolean(command && has('conversaControl'));
+    busy = true; localAction = runLocal ? command : null; step = { step: runLocal ? (command === 'test-now' ? 'cortex-test' : command === 'idle-only' ? 'cortex-idle' : command.startsWith('cpu-bench-') ? 'cpu-bench' : 'local-bench') : 'juntando' }; pendingQuestion = q;
     input.value = '';
     grow();
     render({ scroll: true }); tell();
     const id = data.conv?.id || null;
     try {
-      take(await bridge.conversaSend(id, q));
+      if (runLocal) {
+        const answer = await runCommand(command);
+        take(await bridge.conversaControl(id, q, answer));
+      } else take(await bridge.conversaSend(id, q));
       const reply = msgs()[msgs().length - 1];
       if (reply?.role === 'erro' && reply.kind === 'desconectado') connected = false;
     } catch (error) {
       data = { ...data, conv: { ...data.conv, msgs: [...msgs(), { role: 'user', text: q, at: Date.now() }, { role: 'erro', text: why(error), at: Date.now() }] } };
     } finally {
-      busy = false; step = null; pendingQuestion = '';
+      busy = false; localAction = null; step = null; pendingQuestion = '';
       render({ scroll: true }); tell();
       if (!input.disabled && Nexo.inSala?.('conversa')) input.focus();
     }
@@ -239,7 +305,13 @@
   });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (busy) { if (has('conversaCancel')) bridge.conversaCancel().catch(() => {}); return; }
+    if (busy) {
+      if (localAction === 'test-now' && has('cortexCancelActive')) bridge.cortexCancelActive().catch(() => {});
+      else if (localAction?.startsWith('cpu-bench-') && has('cancelCpuBench')) bridge.cancelCpuBench().catch(() => {});
+      else if ((localAction === 'memory-bench' || localAction === 'disk-bench') && has('cancelLocalBench')) bridge.cancelLocalBench().catch(() => {});
+      else if (!localAction && has('conversaCancel')) bridge.conversaCancel().catch(() => {});
+      return;
+    }
     void ask(input.value);
   });
   search.addEventListener('input', renderList);

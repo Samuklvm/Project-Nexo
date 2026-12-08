@@ -3,7 +3,7 @@
 const { parentPort, workerData } = require('worker_threads');
 const fs = require('fs');
 const SIZE = 4 * 1024 * 1024;
-const fd = fs.openSync(workerData.file, fs.existsSync(workerData.file) ? 'r+' : 'w+');
+const fd = fs.openSync(workerData.file, 'wx+');
 try {
   if (fs.fstatSync(fd).size < SIZE) fs.ftruncateSync(fd, SIZE);
   const block = Buffer.alloc(4096, 7);
@@ -25,4 +25,7 @@ try {
   times.sort((a, b) => a - b);
   const mean = times.reduce((sum, value) => sum + value, 0) / Math.max(1, times.length);
   parentPort.postMessage({ samples: times.length, meanUs: mean, p50: times[Math.floor(times.length / 2)] || 0 });
-} finally { fs.closeSync(fd); }
+} finally {
+  fs.closeSync(fd);
+  fs.rmSync(workerData.file, { force: true });
+}

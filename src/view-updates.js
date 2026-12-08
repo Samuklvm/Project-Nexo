@@ -206,4 +206,7 @@
 
   Nexo.checkForUpdates = checkForUpdates;
   Nexo.commands.push({ label: 'Verificar atualizações', hint: 'Atualizações', run: () => { Nexo.go('updates'); checkUpdatesButton.click(); } });
+
+  setTimeout(checkForUpdates, 10000);
+  setInterval(checkForUpdates, 5 * 60 * 1000);
 })();

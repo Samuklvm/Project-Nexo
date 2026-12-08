@@ -1,0 +1,70 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const i18n = require('../src/i18n.js');
+
+test('all supported locales define the same shell and navigation messages', () => {
+  const expectedKeys = Object.keys(i18n.MESSAGES[i18n.DEFAULT]).sort();
+  for (const locale of i18n.LANGUAGES) {
+    assert.deepEqual(Object.keys(i18n.MESSAGES[locale]).sort(), expectedKeys, locale);
+    for (const key of ['app.nav', 'app.search', 'app.searchCommands', 'app.installUpdate', 'window.controls', 'window.minimize', 'window.maximize', 'window.close']) {
+      assert.ok(i18n.MESSAGES[locale][key].trim(), `${locale}: ${key} is empty`);
+    }
+  }
+});
+
+test('every translated attribute used by the app exists in every supported locale', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const keys = [...html.matchAll(/\bdata-i18n(?:-(?:placeholder|aria-label|title))?="([^"]+)"/g)].map((match) => match[1]);
+  assert.ok(keys.length > 0);
+  for (const locale of i18n.LANGUAGES) {
+    for (const key of keys) assert.ok(i18n.MESSAGES[locale][key]?.trim(), `${locale}: ${key}`);
+  }
+});
+
+test('the app and installer expose the same ten interface languages', () => {
+  const installerHtml = fs.readFileSync(path.join(__dirname, '..', 'installer-launcher', 'index.html'), 'utf8');
+  const options = [...installerHtml.matchAll(/<option value="([^"]+)">/g)].map((match) => match[1]);
+  assert.deepEqual(options.sort(), [...i18n.LANGUAGES].sort());
+});
+
+test('language changes update translated title attributes', () => {
+  i18n.setLanguage('ja');
+  const titleElement = {
+    dataset: { i18nTitle: 'window.close' },
+    title: 'Fechar',
+    getAttribute(name) { return name === 'title' ? this.title : null; },
+    setAttribute(name, value) { if (name === 'title') this.title = value; }
+  };
+  const target = { querySelectorAll(selector) { return selector === '[data-i18n-title]' ? [titleElement] : []; } };
+
+  i18n.apply(target);
+
+  assert.equal(titleElement.title, '閉じる');
+  i18n.setLanguage(i18n.DEFAULT);
+});
+
+test('screen translations preserve dynamic placeholders in every locale', () => {
+  const keys = [
+    'home.factorCpu', 'home.factorMemory', 'home.factorDisk', 'home.factorDiskForecast',
+    'home.factorTemp', 'home.factorThrottle', 'home.factorSlow', 'home.factorUptime',
+    'home.heaviest', 'home.averagePeak', 'home.since', 'home.insightConfidence', 'home.insightVotes',
+    'features.more', 'features.pinAria', 'features.unpinAria',
+    'insight.cpu.summary.lead', 'insight.cpu.evidence.now', 'insight.cpu.evidence.expected', 'insight.cpu.evidence.lead',
+    'insight.memory.evidence.usage', 'insight.memory.evidence.lead', 'insight.disk.evidence.usage', 'insight.disk.evidence.forecast', 'insight.disk.evidence.cleanup',
+    'insight.throttle.evidence.count', 'insight.throttle.evidence.clock', 'insight.culprit.title', 'insight.culprit.evidence',
+    'insight.habit.title', 'insight.habit.evidence', 'insight.uptime.evidence', 'insight.power.summary', 'insight.power.evidence',
+    'insight.session.evidence.count',
+    'analysis.learningStatus', 'analysis.memoryDays', 'analysis.memoryDaysPlural', 'analysis.coverageHigh'
+  ];
+  const placeholders = (message) => [...message.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort();
+
+  for (const key of keys) {
+    const expected = placeholders(i18n.MESSAGES[i18n.DEFAULT][key]);
+    assert.ok(expected.length > 0, `${key} should contain dynamic values`);
+    for (const locale of i18n.LANGUAGES) {
+      assert.deepEqual(placeholders(i18n.MESSAGES[locale][key]), expected, `${locale}: ${key}`);
+    }
+  }
+});

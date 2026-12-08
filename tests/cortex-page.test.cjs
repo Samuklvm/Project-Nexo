@@ -145,6 +145,28 @@ test('view-cortex.js: só papéis do manifesto, nada de nome de jogo na tela e t
   assert.doesNotMatch(view, / style="/, 'use data-css');
 });
 
+test('contador diário da tela usa apenas o total de testes executados', () => {
+  const view = read('src/view-cortex.js');
+  const core = read('src/cortex/cortex.cjs');
+  const page = read('src/cortex/page.js');
+  assert.match(view, /Number\.isFinite\(stats\.testesHoje\)/);
+  assert.match(view, /testes executados hoje/);
+  assert.match(view, /nexo:language-changed[\s\S]*?Nexo\.state\?\.view === 'cortex'[\s\S]*?renderAll\(\)/);
+  assert.match(page, /finite\(stats\.testesHoje\)/);
+  assert.match(page, /plural\(stats\.testesHoje, 'teste hoje', 'testes hoje'\)/);
+  assert.doesNotMatch(page, /stats\.ativosHoje/);
+  assert.doesNotMatch(view, /stats\.ativosHoje/);
+  assert.match(core, /memory\.getMeta\('cortex\.testes'\)/);
+  assert.doesNotMatch(core, /function activeToday\(/);
+});
+
+test('vigília mostra o total real de hoje com pluralização correta', () => {
+  const today = (testesHoje) => Page.vigilia({ stats: { ativo: true, testesHoje } }).find((entry) => entry.id === 'testes-hoje');
+  assert.deepEqual([today(1).label, today(1).text], ['1 teste hoje', 'Total de hoje: 1. Não há limite diário; cada teste ainda respeita as travas de segurança.']);
+  assert.deepEqual([today(2).label, today(2).text], ['2 testes hoje', 'Total de hoje: 2. Não há limite diário; cada teste ainda respeita as travas de segurança.']);
+  assert.equal(Page.vigilia({ stats: { ativo: true, ativosHoje: 9 } }).some((entry) => entry.id === 'testes-hoje'), false);
+});
+
 test('primeira escolha: só mostra agora com a janela visível, sem outra janela aberta, sem escolha feita e sem já estar aberta', () => {
   const s = { chosen: false, recommended: 'observar' };
   assert.equal(Page.canShowFirst({ hidden: true, modalOpen: false, settings: s, showing: false }), false, 'janela escondida (aberto na bandeja)');
@@ -286,7 +308,7 @@ test('eventos de ambiente: chaves herdadas (constructor, toString, __proto__) s�
   assert.match(step, /try \{\s*ambientStep\(t, dt\);\s*\} catch \{\s*endEvent\(\);\s*amb\.next = null;\s*\}/, 'ambientStep protegido por try/catch');
 });
 
-test('textos dos modos dizem a verdade e são iguais em PT e EN: "só observar" mede com o PC parado, referências além dos 3 testes, IA integrada ainda não disponível', () => {
+test('textos do Cortex refletem a IA na nuvem opcional e não anunciam um limite diário inexistente', () => {
   const view = read('src/view-cortex.js');
   const html = read('index.html');
   const pt = read('PRIVACIDADE.md');
@@ -294,13 +316,14 @@ test('textos dos modos dizem a verdade e são iguais em PT e EN: "só observar" 
   assert.doesNotMatch(view, /Nunca mexe em nada no PC|investiga com o que já mediu/);
   assert.match(view, /não muda nada no PC; com o PC parado e sem jogo, faz medições curtas para comparar/);
   for (const [name, text] of [['view-cortex.js', view], ['index.html', html], ['PRIVACIDADE.md', pt]]) {
-    assert.match(text, /no máximo 3 testes por dia, além de medições de referência ocasionais/i, name);
-    assert.doesNotMatch(text, /padrão com a IA integrada(?! opcional for aceita)/, `${name}: "padrão com a IA integrada"`);
+    assert.match(text, /sem limite diário/i, name);
+    assert.doesNotMatch(text, /no máximo 3 testes por dia/i, `${name}: limite diário antigo`);
+    assert.doesNotMatch(text, /IA integrada opcional/i, `${name}: IA local indisponível`);
   }
-  for (const text of [html, pt]) assert.match(text, /padrão quando a IA integrada opcional for aceita \(ainda não disponível\)/);
-  assert.match(en, /at most 3 tests per day, plus occasional reference measurements/i);
-  assert.match(en, /default once the optional integrated AI is accepted \(not available yet\)/);
-  assert.doesNotMatch(en, /default with the (optional )?integrated AI/);
+  assert.match(view, /A conversa com a IA na nuvem já está disponível quando conectada/);
+  assert.doesNotMatch(html, /IA integrada opcional/);
+  assert.doesNotMatch(pt, /IA integrada opcional/);
+  assert.doesNotMatch(en, /optional integrated AI|at most 3 tests per day/i);
 });
 
 test('teste do Cortex no laboratório: entrada do Diário de alterações e aviso quando a volta ao original falha', () => {

@@ -130,11 +130,10 @@ test('onBattery nunca devolve intervir', () => {
   assert.deepEqual(P.choose(hs, priors(hs), ctx({ onBattery: true })), { stop: 'bateria' });
 });
 
-test('activeToday = 3 não devolve medir nem intervir', () => {
+test('activeToday não impõe um limite diário a medir nem intervir', () => {
   const hs = dois();
-  const r = P.choose(hs, priors(hs), ctx({ activeToday: 3 }));
-  assert.ok(!r.action || !['medir', 'intervir'].includes(r.action.type));
-  assert.deepEqual(r, { stop: 'orcamento' });
+  const r = P.choose(hs, priors(hs), ctx({ activeToday: 100 }));
+  assert.equal(r.action.type, 'medir');
 });
 
 test('nada que separe devolve need com as hipóteses empatadas', () => {
@@ -159,21 +158,21 @@ test('pedir + intervir exige aprovação; sozinho não', () => {
   assert.equal(P.choose(hs, priors(hs), ctx()).needsApproval, false);
 });
 
-test('sem ação permitida e orçamento do dia gasto devolve stop orcamento', () => {
+test('sem ação que separe continua aguardando mesmo após vários testes no dia', () => {
   const hs = [hyp('A>s', 0.5, [pred('medir', 'bench:b', 'desce')]), hyp('B>s', 0.5, [pred('medir', 'bench:b', 'igual')])];
-  assert.deepEqual(P.choose(hs, priors(hs), ctx({ activeToday: 3 })), { stop: 'orcamento' });
+  assert.ok(P.choose(hs, priors(hs), ctx({ activeToday: 100, done: ['medir:bench:b'] })).need);
 });
 
-test('só intervir útil: activeToday 3 espera (orcamento); observar não espera (need)', () => {
+test('intervenção útil continua elegível sem limite diário; observar continua sem intervir', () => {
   const hs = [hyp('A>s', 0.5, [pred('intervir', 'ajuste:perfepp', 'sobe')]), hyp('B>s', 0.5, [pred('intervir', 'ajuste:perfepp', 'igual')])];
-  assert.deepEqual(P.choose(hs, priors(hs), ctx({ activeToday: 3 })), { stop: 'orcamento' });
+  assert.equal(P.choose(hs, priors(hs), ctx({ activeToday: 100 })).action.type, 'intervir');
   assert.ok(P.choose(hs, priors(hs), ctx({ permission: 'observar', deep: false })).need);
 });
 
-test('ritmo vence bateria e orçamento no empate; ganho maior decide o motivo', () => {
+test('ritmo vence bateria no empate', () => {
   const hs = [hyp('A>s', 0.5, [pred('intervir', 'ajuste:perfepp', 'sobe')]), hyp('B>s', 0.5, [pred('intervir', 'ajuste:perfepp', 'igual')])];
-  assert.deepEqual(P.choose(hs, priors(hs), ctx({ deep: false, onBattery: true, activeToday: 3 })), { stop: 'ritmo' });
-  assert.deepEqual(P.choose(hs, priors(hs), ctx({ onBattery: true, activeToday: 3 })), { stop: 'bateria' });
+  assert.deepEqual(P.choose(hs, priors(hs), ctx({ deep: false, onBattery: true })), { stop: 'ritmo' });
+  assert.deepEqual(P.choose(hs, priors(hs), ctx({ onBattery: true })), { stop: 'bateria' });
 });
 
 test('permissão ausente, nula ou desconhecida nunca deixa intervir passar; só sozinho é autônomo', () => {

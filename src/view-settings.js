@@ -108,7 +108,7 @@
   document.getElementById('uninstall-app').addEventListener('click', async () => {
     const confirmed = await Nexo.confirm({
       title: 'Desinstalar o Nexo completamente?',
-      body: 'O Nexo vai fechar e remover tudo em poucos segundos. Uma mensagem final mostrará se algo não pôde ser apagado.',
+      body: 'O Nexo vai fechar e abrir o desinstalador do Windows. Siga as etapas na janela que aparecer; se cancelar, o programa continuará instalado.',
       items: ['O programa e todos os arquivos da instalação.', 'Seus dados e preferências: histórico, aprendizado, sessões, capas de jogos, conta, papel de parede.', 'Atalhos, entradas do Registro (inclusive iniciar com o Windows) e o cache de atualizações.', 'Planos de energia criados pelo laboratório (o Windows volta ao Equilibrado se um deles estiver ativo).', 'O serviço de sensores e o driver PawnIO, se foi o Nexo que instalou (o Windows pede permissão para remover).', 'Rastros que o Windows guarda sobre o Nexo (MuiCache, UserAssist e Recentes).', 'Nada além disso: outros programas, arquivos pessoais e pontos de restauração do Windows não são tocados.', 'Se você usa a sincronização, as cópias no servidor do Nexo ficam lá: para apagar, use antes “Apagar meus dados do servidor”, na seção Conta, no topo dos Ajustes.'],
       confirmLabel: 'Desinstalar', tone: 'danger'
     });

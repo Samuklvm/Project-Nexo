@@ -171,7 +171,7 @@
       return ending(`Voltei ao ritmo leve${why}`);
     },
 
-    // Pausa que não é de ritmo (bateria, orçamento do dia): a investigação espera, o ritmo não mudou.
+    // Pausa que não é de ritmo (bateria ou espera de segurança): a investigação espera, o ritmo não mudou.
     pausa(s) {
       return ending(`Pausei${s.reason ? `: ${str(s.reason)}` : ''}`);
     },

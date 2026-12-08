@@ -286,6 +286,7 @@
     bridge.cloudStatus().catch(() => view.status).then((status) => {
       view.status = status;
       try { render(); } catch (error) { console.error('[privacidade] não desenhou', error); }
+      if (account?.profile && status?.connected && status?.sync) return pushNow();
       return status;
     }).catch((error) => console.error('[privacidade] estado da conta', error));
   });

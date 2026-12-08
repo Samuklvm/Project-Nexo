@@ -1,6 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const call = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
+const UI_LANGUAGES = new Set(['en', 'pt-BR', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh-CN', 'ru']);
+const uiLanguageArg = process.argv.find(arg => arg.startsWith('--nexo-ui-language='));
+const installedUiLanguage = uiLanguageArg?.slice('--nexo-ui-language='.length);
 const subscribe = (channel) => (callback) => {
   const listener = (_event, payload) => callback(payload);
   ipcRenderer.on(channel, listener);
@@ -8,6 +11,7 @@ const subscribe = (channel) => (callback) => {
 };
 
 contextBridge.exposeInMainWorld('nexoDesktop', {
+  installedUiLanguage: UI_LANGUAGES.has(installedUiLanguage) ? installedUiLanguage : null,
   // Janela
   minimizeWindow: () => call('window:minimize'),
   toggleMaximizeWindow: () => call('window:toggle-maximize'),
@@ -70,7 +74,9 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   openWindowsSettings: (page) => call('system:open-settings', page),
   // Experimento A/B
   runCpuBench: (options) => call('bench:cpu', options),
+  runLocalBench: (options) => call('bench:local', options),
   cancelCpuBench: () => call('bench:cancel'),
+  cancelLocalBench: () => call('bench:cancel'),
   getPowerSource: () => call('system:power-source'),
   // Sessões de observação
   sampleSession: () => call('session:sample'),
@@ -151,6 +157,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   cortexApprove: (inv) => call('cortex:approve', inv),
   cortexArmExtremo: () => call('cortex:arm-extremo'),
   cortexTestNow: (inv) => call('cortex:test-now', inv),
+  cortexCancelActive: () => call('cortex:cancel-active'),
   cortexDeny: (inv) => call('cortex:deny', inv),
   cortexRhythm: () => call('cortex:rhythm'),
   cortexToolAsk: () => call('cortex:tool-ask'),
@@ -187,6 +194,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   conversaGet: (id) => call('conversa:get', id),
   conversaNew: () => call('conversa:new'),
   conversaSend: (id, text) => call('conversa:send', id, text),
+  conversaControl: (id, text, answer) => call('conversa:control', id, text, answer),
   conversaCancel: () => call('conversa:cancel'),
   conversaDelete: (id) => call('conversa:delete', id),
   conversaRename: (id, titulo) => call('conversa:rename', id, titulo),

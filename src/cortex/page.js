@@ -240,7 +240,7 @@
     if (inv.abertas > 0) out.push({ id: 'investigando', icon: 'search', estado: 'olho', label: `Investigando ${inv.abertas}`, text: `${plural(inv.abertas, 'investigação aberta', 'investigações abertas')}: junto provas, espero repetir e testo quando der.`, sala: 'investigacoes' });
     const e = i.settings && i.settings.extremo;
     if (e && e.on) out.push({ id: 'extremo', icon: 'fire', estado: 'risco', label: 'Modo extremo ligado', text: e.modo === 'sozinho' ? 'Posso testar ajustes de risco moderado e alto sozinho, com o PC parado, sempre voltando ao original.' : 'Ajustes de risco moderado e alto só rodam quando você aperta "Testar agora" no Laboratório.', sala: 'laboratorio' });
-    if (finite(stats.ativosHoje)) out.push({ id: 'orcamento', icon: 'timer', estado: 'olho', label: `${stats.ativosHoje} de 3 testes hoje`, text: `Faço no máximo 3 testes por dia sozinho. Hoje já foram ${stats.ativosHoje}.`, sala: 'laboratorio' });
+    if (finite(stats.testesHoje)) out.push({ id: 'testes-hoje', icon: 'timer', estado: 'olho', label: plural(stats.testesHoje, 'teste hoje', 'testes hoje'), text: `Total de hoje: ${stats.testesHoje}. Não há limite diário; cada teste ainda respeita as travas de segurança.`, sala: 'laboratorio' });
     if (stats.memoria && finite(stats.memoria.bytes)) {
       const days = memoryDays(stats.desde, i.now || Date.now());
       out.push({ id: 'memoria', icon: 'book', estado: 'olho', label: 'Memória', text: `${days ? `${plural(days, 'dia', 'dias')} de memória` : 'Memória começando'}, ${(stats.memoria.bytes / 1048576).toFixed(1).replace('.', ',')} MB, só neste PC. Nada é apagado.`, sala: 'investigacoes' });

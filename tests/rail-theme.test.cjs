@@ -46,3 +46,13 @@ test('CSS dos temas: cada tema (menos o padrão) tem regra normal e do modo Leve
   const html = read('index.html');
   assert.ok(html.indexOf('src/rail-theme.js') > 0 && html.indexOf('src/rail-theme.js') < html.indexOf('src/ui-kit.js'), 'o mapa carrega antes do ui-kit');
 });
+
+test('barra expandida sobrepõe o conteúdo sem redimensionar a página', () => {
+  const css = read('style.css');
+  assert.match(css, /\.app \{[^}]*padding-left: var\(--rail-w\)/);
+  assert.match(css, /\.rail:hover, \.rail:has\(:focus-visible\) \{ width: 232px;/);
+  assert.doesNotMatch(css, /\.app:has\([^}]*rail/);
+  const railZ = Number(css.match(/\.rail \{[^}]*z-index:\s*(\d+)/)?.[1]);
+  const settingsNavZ = Number(read('santuario.css').match(/\.sanct-bar \{[^}]*z-index:\s*(\d+)/)?.[1]);
+  assert.ok(railZ > settingsNavZ, 'a navegação fixa de Ajustes deve ficar atrás da barra lateral expandida');
+});

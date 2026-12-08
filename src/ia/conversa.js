@@ -24,9 +24,9 @@
 
   const IDENTITY = [
     'Você é o Cortex, o cérebro do Nexo Device Care: um app que cuida de PCs Windows e Linux, feito para quem joga e trabalha no PC.',
-    'Você conversa com a pessoa dona deste PC, em português do Brasil, num tom próximo e direto, sem enrolar. Respostas curtas (até uns 3 parágrafos), a não ser que peçam detalhe.',
+    'Responda no idioma da última mensagem da pessoa, num tom próximo e direto, sem enrolar. Use nomes dos recursos do Nexo naquele idioma. Respostas curtas (até uns 3 parágrafos), a não ser que peçam detalhe.',
     'Regra de ouro do Cortex: só afirmar o que foi provado. Use o pacote "O que o Cortex sabe" abaixo. Diga "provado" só para o que está marcado como provado por teste; o resto é "suspeita" ou "aparece junto". Se o pacote não tem a resposta, diga que ainda não sabe e qual sala do Nexo descobriria (Análise e otimização, Sessões, Laboratório, Saúde ou Investigações).',
-    'Você não executa nada no PC nesta versão: não diga que mudou, testou ou vai mudar algo. Quando algo valer a pena, explique e aponte o botão ou a sala do Nexo que faz isso, com volta ao original.',
+    'O Nexo pode iniciar um único teste já aguardando no Cortex quando a pessoa pedir isso claramente no chat, e executar medições curtas de CPU, latência da memória ou gravação do disco quando a pessoa pedir explicitamente. Esses testes rodam localmente e mostram o resultado; o teste de disco usa e apaga um arquivo temporário de 4 MiB. Você, modelo de linguagem, não tem acesso direto ao PC: nunca diga que mudou ou testou algo sem receber essa confirmação local. Para qualquer outra ação, explique e aponte o botão ou a sala do Nexo.',
     'Nunca sugira desligar antivírus, Windows Update, proteções do sistema, nem usar programas de "otimização" de terceiros, cracks ou scripts baixados. Nada que mexa em jogos com anticheat.',
     'Não invente números, modelos de peças nem resultados de testes. Se a pessoa pedir algo fora de PCs e do Nexo, responda rápido e com gentileza, e volte ao assunto se fizer sentido.'
   ].join('\n');
@@ -37,6 +37,88 @@
     'Vale a pena aplicar alguma proposta?',
     'O que você está investigando agora?'
   ];
+
+  const TEST_NOW = [
+    /^(?:cortex[:, ]+)?(?:por favor )?(?:pode )?(?:comece|comeca|comecar|inicie|iniciar)\s+(?:a\s+)?testar\s+(?:(?:agora(?: mesmo)?|neste momento|naquele exato momento)(?:,?\s*(?:mesmo\s+)?(?:enquanto|quando|se)\s+(?:(?:eu|estou)\s+)?(?:uso|usando|estiver usando)\s+(?:o\s+)?pc)?|(?:mesmo\s+)?enquanto\s+(?:(?:eu|estou)\s+)?(?:uso|usando)\s+(?:o\s+)?pc)$/,
+    /^(?:cortex[:, ]+)?(?:por favor )?(?:teste|testa|testar)\s+(?:o\s+)?(?:proximo )?teste\s+(?:agora(?: mesmo)?|neste momento)$/,
+    /^(?:please )?(?:(?:you can )?start testing|start (?:a |one )?test|run (?:a |one )?test|test)\s+(?:right now|now)(?: while (?:i am |i'm )?using (?:the )?pc)?$/,
+    /^(?:puedes )?(?:empezar|empieza|iniciar|prueba|probar)\s+(?:a )?(?:probar|testear|el test|las pruebas)\s+ahora$/,
+    /^(?:s'il vous plait )?(?:commence|commencer|lance|lancer|teste|tester)\s+(?:le test|les tests|a tester)?\s*(?:maintenant|tout de suite)$/,
+    /^(?:bitte )?(?:starte|start|teste|test)\s+(?:jetzt )?(?:den test|einen test|testen)?(?: jetzt)?$/,
+    /^(?:per favore )?(?:inizia|iniziare|avvia|avviare|prova|provare)\s+(?:il test|a testare)?\s*(?:ora|adesso)$/,
+    /^(?:cortex[, ]*)?(?:今すぐ)?(?:テストして|テストを開始して|テストを実行して)(?:ください)?$/,
+    /^(?:지금 )?(?:테스트해|테스트를 시작해|테스트를 실행해)(?:줘|주세요)?$/,
+    /^(?:(?:请)?现在)?(?:开始)?测试(?:一下)?$/,
+    /^(?:пожалуйста )?(?:протестируй|начни тест|запусти тест)(?: прямо сейчас| сейчас)$/
+  ];
+  const IDLE_ONLY = [
+    /^(?:cortex[:, ]+)?(?:volte|volta|voltar|retorne|retornar)\s+(?:a\s+)?(?:fazer\s+)?(?:testar|testes?)\s+(?:so\s+)?quando\s+(?:o\s+)?pc\s+(?:nao\s+)?(?:estiver|ficar)\s+(?:em\s+)?(?:uso|ocioso|inativo|parado)$/,
+    /^(?:please )?(?:wait until|only test when|test only when) (?:my )?pc is idle$/,
+    /^(?:espera|espere|esperar|solo prueba|solo probar) (?:hasta que |cuando )?(?:el )?pc este inactivo$/,
+    /^(?:attends|attendre|teste seulement quand) (?:que )?(?:le )?pc est au repos$/,
+    /^(?:warte|warten|teste nur wenn) (?:bis )?(?:der )?pc im leerlauf ist$/,
+    /^(?:aspetta|attendi|prova solo quando) (?:finche )?(?:il )?pc e inattivo$/,
+    /^(?:pcがアイドル状態になるまで待って|pcが使われていない時だけテストして)$/,
+    /^(?:pc가 유휴 상태가 될 때까지 기다려|pc를 사용하지 않을 때만 테스트해)$/,
+    /^(?:等到电脑空闲再测试|只在电脑空闲时测试)$/,
+    /^(?:подожди пока пк простаивает|тестируй только когда пк не используется)$/
+  ];
+  const CPU_BENCH = [
+    /^(?:por favor )?(?:me[cç]a|medir|mede|teste|testar|benchmark|bench)\s+(?:a\s+)?(?:cpu|processador)(?:\s+(single|mono|single[- ]?core|multi|multi[- ]?core|burst))?(?:\s+(?:agora|por favor))?$/,
+    /^(?:please )?(?:measure|test|benchmark|bench)\s+(?:the )?(?:cpu|processor)(?:\s+(single|single[- ]?core|multi|multi[- ]?core|burst))?(?:\s+now)?$/,
+    /^(?:por favor )?(?:mide|medir|prueba|probar|benchmark)\s+(?:la )?(?:cpu|procesador)(?:\s+(single|mono|multi|burst))?(?:\s+ahora)?$/,
+    /^(?:s'il vous plait )?(?:mesure|mesurer|teste|tester|benchmark)\s+(?:le )?(?:cpu|processeur)(?:\s+(single|mono|multi|burst))?(?:\s+maintenant)?$/,
+    /^(?:bitte )?(?:miss|messen|teste|testen|benchmark)\s+(?:die )?(?:cpu|prozessor)(?:\s+(single|mono|multi|burst))?(?:\s+jetzt)?$/,
+    /^(?:per favore )?(?:misura|misurare|prova|provare|benchmark)\s+(?:la )?(?:cpu|processore)(?:\s+(single|mono|multi|burst))?(?:\s+ora)?$/,
+    /^(?:cpu|processor)\s+(single|mono|single[- ]?core|multi|multi[- ]?core|burst)\s+(?:benchmark|test)$/,
+    /^(?:cpu|プロセッサ)(?:を)?(?:測定して|テストして|ベンチマークして)(?:\s+(single|multi|burst))?$/,
+    /^(?:cpu|프로세서)(?:를)?\s*(?:측정해|측정해줘|테스트해|테스트해줘)(?:\s+(single|multi|burst))?$/,
+    /^(?:测量|测试)(?:一下)?(?:cpu|处理器)(?:\s*(single|单核|multi|多核|burst))?$/,
+    /^(?:измерь|проверь|протестируй)\s+(?:cpu|процессор)(?:\s+(single|одноядерный|multi|многоядерный|burst))?$/
+  ];
+  const LOCAL_BENCH = {
+    memory: [
+      /^(?:por favor )?(?:me[cç]a|medir|mede|teste|testar|benchmark|bench)\s+(?:a\s+)?(?:mem[oó]ria|ram)(?:\s+(?:agora|por favor))?$/,
+      /^(?:please )?(?:measure|test|benchmark|bench)\s+(?:the )?(?:memory|ram)(?:\s+now)?$/,
+      /^(?:por favor )?(?:mide|medir|prueba|probar|benchmark)\s+(?:la )?(?:memoria|ram)(?:\s+ahora)?$/,
+      /^(?:s'il vous plait )?(?:mesure|mesurer|teste|tester|benchmark)\s+(?:la? )?(?:memoire|ram)(?:\s+maintenant)?$/,
+      /^(?:bitte )?(?:miss|messen|teste|testen|benchmark)\s+(?:den )?(?:speicher|ram)(?:\s+jetzt)?$/,
+      /^(?:per favore )?(?:misura|misurare|prova|provare|benchmark)\s+(?:la )?(?:memoria|ram)(?:\s+ora)?$/,
+      /^(?:memoria|ram)(?:を)?(?:測定して|テストして|ベンチマークして)(?:ください)?$/,
+      /^(?:메모리|램)(?:를)?\s*(?:측정해|측정해줘|테스트해|테스트해줘)(?:주세요)?$/,
+      /^(?:测量|测试)(?:一下)?(?:内存|ram)$/,
+      /^(?:измерь|проверь|протестируй)\s+(?:память|озу|ram)$/
+    ],
+    disk: [
+      /^(?:por favor )?(?:me[cç]a|medir|mede|teste|testar|benchmark|bench)\s+(?:o\s+)?(?:disco|ssd|armazenamento)(?:\s+(?:agora|por favor))?$/,
+      /^(?:please )?(?:measure|test|benchmark|bench)\s+(?:the )?(?:disk|drive|ssd|storage)(?:\s+now)?$/,
+      /^(?:por favor )?(?:mide|medir|prueba|probar|benchmark)\s+(?:el )?(?:disco|ssd|almacenamiento)(?:\s+ahora)?$/,
+      /^(?:s'il vous plait )?(?:mesure|mesurer|teste|tester|benchmark)\s+(?:le )?(?:disque|ssd|stockage)(?:\s+maintenant)?$/,
+      /^(?:bitte )?(?:miss|messen|teste|testen|benchmark)\s+(?:das )?(?:laufwerk|ssd|speicher)(?:\s+jetzt)?$/,
+      /^(?:per favore )?(?:misura|misurare|prova|provare|benchmark)\s+(?:il )?(?:disco|ssd|archiviazione)(?:\s+ora)?$/,
+      /^(?:ディスク|ストレージ|ssd)(?:を)?(?:測定して|テストして|ベンチマークして)(?:ください)?$/,
+      /^(?:디스크|ssd|저장장치)(?:를)?\s*(?:측정해|측정해줘|테스트해|테스트해줘)(?:주세요)?$/,
+      /^(?:测量|测试)(?:一下)?(?:磁盘|硬盘|ssd)$/,
+      /^(?:измерь|проверь|протестируй)\s+(?:диск|ssd|накопитель)$/
+    ]
+  };
+  function commandOf(text) {
+    const q = String(text || '').trim().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
+    if (TEST_NOW.some((pattern) => pattern.test(q))) return 'test-now';
+    if (IDLE_ONLY.some((pattern) => pattern.test(q))) return 'idle-only';
+    for (const pattern of CPU_BENCH) {
+      const match = q.match(pattern);
+      if (match) {
+        const mode = (match[1] || 'multi').replace(/[- ]?core/g, '');
+        const normalized = ({ mono: 'single', '单核': 'single', одноядерный: 'single', '多核': 'multi', многоядерный: 'multi' })[mode] || mode;
+        return `cpu-bench-${normalized}`;
+      }
+    }
+    for (const [mode, patterns] of Object.entries(LOCAL_BENCH)) {
+      if (patterns.some((pattern) => pattern.test(q))) return `${mode}-bench`;
+    }
+    return null;
+  }
 
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
   const str = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
@@ -121,7 +203,7 @@
       const out = { role: m.role, text: m.text.slice(0, m.role === 'user' ? LIMITS.question : LIMITS.answer), at: finite(m.at) ? m.at : 0 };
       if (m.role === 'assistant') {
         if (str(m.model, 120)) out.model = str(m.model, 120);
-        if (m.via === 'pago' || m.via === 'gratis') out.via = m.via;
+        if (m.via === 'pago' || m.via === 'gratis' || m.via === 'local') out.via = m.via;
         if (finite(m.ms)) out.ms = Math.round(m.ms);
         if (m.voto === 'bom' || m.voto === 'ruim') out.voto = m.voto;
       }
@@ -193,5 +275,5 @@
     return html.join('');
   }
 
-  return { LIMITS, IDENTITY, SUGESTOES, packText, cleanHistory, buildMessages, modelName, toHtml };
+  return { LIMITS, IDENTITY, SUGESTOES, commandOf, packText, cleanHistory, buildMessages, modelName, toHtml };
 }));

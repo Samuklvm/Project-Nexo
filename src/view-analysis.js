@@ -6,14 +6,29 @@
  */
 (function () {
   const bridge = desktopBridge;
+  const t = (key, fallback = key) => window.NexoI18n?.t(key, fallback) || fallback;
+  const message = (key, values, fallback) => Object.entries(values).reduce(
+    (text, [name, value]) => text.replaceAll(`{${name}}`, value),
+    t(key, fallback)
+  );
+  const locale = () => window.NexoI18n?.locale || 'pt-BR';
+  const relativeTime = (timestamp) => {
+    const delta = (timestamp - Date.now()) / 1000;
+    const formatter = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' });
+    if (Math.abs(delta) < 60) return formatter.format(Math.round(delta), 'second');
+    if (Math.abs(delta) < 3600) return formatter.format(Math.round(delta / 60), 'minute');
+    if (Math.abs(delta) < 86400) return formatter.format(Math.round(delta / 3600), 'hour');
+    return formatter.format(Math.round(delta / 86400), 'day');
+  };
+  const durationMinutes = (value) => new Intl.NumberFormat(locale(), { style: 'unit', unit: 'minute', unitDisplay: 'short' }).format(value);
   let memory = null; // vistas da memória do Cortex (ou null)
   async function loadMemory() {
     if (typeof bridge?.cortexViews !== 'function') { memory = null; return; }
     try { memory = await bridge.cortexViews(); } catch { memory = null; }
   }
-  const KIND_LABEL = { cpu: 'Processador sobrecarregado', memory: 'Memória no limite', thermal: 'Temperatura alta', throttle: 'Queda de clock por calor' };
+  const KIND_KEYS = { cpu: 'insight.cpu.title', memory: 'insight.memory.title', thermal: 'insight.thermal.title', throttle: 'insight.throttle.title' };
   const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
-  const DAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const dayShort = () => Array.from({ length: 7 }, (_, day) => new Intl.DateTimeFormat(window.NexoI18n?.locale || 'pt-BR', { weekday: 'short' }).format(new Date(2024, 0, 7 + day)));
   let habitMetric = 'cpu';
 
   /** Mostra os programas que mais usam processador e memória agora. */
@@ -32,12 +47,12 @@
     }
     const rows = [...byId.values()].sort((a, b) => Math.max(b.cpuPercent, b.memoryPercent) - Math.max(a.cpuPercent, a.memoryPercent)).slice(0, 6);
     const seen = new Map((memory?.ledger || []).map((row) => [String(row.name).toLowerCase(), row]));
-    const memoryNote = (name) => { const row = seen.get(String(name).replace(/\.exe$/i, '').toLowerCase()) || seen.get(String(name).toLowerCase()); return row ? ` · em ${Number(row.events)} ${row.events === 1 ? 'lentidão guardada' : 'lentidões guardadas'}` : ''; };
+    const memoryNote = (name) => { const row = seen.get(String(name).replace(/\.exe$/i, '').toLowerCase()) || seen.get(String(name).toLowerCase()); return row ? ` · ${Number(row.events)} ${t(row.events === 1 ? 'analysis.savedSlowdown' : 'analysis.savedSlowdowns')}` : ''; };
     list.innerHTML = rows.length ? rows.map((p) => `<div class="process-row">
       <div class="process-identity"><strong>${escapeHtml(p.name)}</strong><small>PID ${p.processId}${escapeHtml(memoryNote(p.name))}</small></div>
       <div class="process-metric"><span>CPU ${Math.round(p.cpuPercent)}%</span><span class="process-track"><i data-css="width:${Math.min(100, p.cpuPercent)}%"></i></span></div>
       <div class="process-metric"><span>RAM ${formatBytes(p.memoryBytes)}</span><span class="process-track memory-track"><i data-css="width:${Math.min(100, p.memoryPercent)}%"></i></span></div></div>`).join('')
-      : '<p class="empty">Nenhum programa em destaque nesta amostra.</p>';
+      : `<p class="empty">${escapeHtml(t('analysis.noProcesses'))}</p>`;
   }
 
   function renderLearning() {
@@ -48,7 +63,11 @@
     setText('learn-coverage', `${pick('coverage')}%`);
     setText('learn-episodes', String(pick('episodes')));
     setText('learn-culprits', String(pick('culprits')));
-    setText('diagnosis-learning-status', `${Nexo.store.history().length.toLocaleString('pt-BR')} amostras locais e ${Nexo.store.feedback().length} avaliações${mem ? `; a memória do Cortex guarda ${mem.days} ${mem.days === 1 ? 'dia' : 'dias'} deste PC` : ''}. Os dados não saem deste computador.`);
+    const locale = window.NexoI18n?.locale || 'pt-BR';
+    const memoryNote = mem ? t(mem.days === 1 ? 'analysis.memoryDays' : 'analysis.memoryDaysPlural').replace('{days}', String(mem.days)) : '';
+    setText('diagnosis-learning-status', message('analysis.learningStatus', {
+      samples: Nexo.store.history().length.toLocaleString(locale), feedback: Nexo.store.feedback().length.toLocaleString(locale), memory: memoryNote
+    }));
   }
 
   function renderEpisodes() {
@@ -56,20 +75,21 @@
     const live = Nexo.store.brain.recentEpisodes(14 * 24 * 3600e3);
     const fromMemory = (memory?.episodes || []).map((e) => ({ kind: e.kind, start: e.start, peak: e.peak, minutes: Number.isFinite(e.minutes) ? e.minutes : Math.max(1, Math.round((e.end - e.start) / 60000)), culprit: e.culprit, ongoing: false }));
     const episodes = (memory ? [...live.filter((e) => e.ongoing), ...fromMemory] : live).slice(0, 8);
+    const weekdays = dayShort();
     const episodeItem = (e) => {
-      const peak = (e.peak ?? null) !== null ? `${e.kind === 'throttle' ? 'mínimo' : 'pico'} ${Math.round(e.peak)}${e.kind === 'thermal' ? ' °C' : '%'} · ` : '';
+      const peak = (e.peak ?? null) !== null ? `${t(e.kind === 'throttle' ? 'analysis.minimum' : 'analysis.peak')} ${Math.round(e.peak)}${e.kind === 'thermal' ? ' °C' : '%'} · ` : '';
       const culprit = e.culprit ? ` · ${escapeHtml(e.culprit)}` : '';
-      return `<li data-kind="${escapeHtml(e.kind)}"><i class="dot"></i><div><strong>${escapeHtml(KIND_LABEL[e.kind] || e.kind)}${e.ongoing ? ' · em andamento' : ''}</strong><small>${peak}${e.minutes} min${culprit}</small></div><time>${formatRelative(e.start)}</time></li>`;
+      return `<li data-kind="${escapeHtml(e.kind)}"><i class="dot"></i><div><strong>${escapeHtml(t(KIND_KEYS[e.kind], e.kind))}${e.ongoing ? ` · ${escapeHtml(t('analysis.ongoing'))}` : ''}</strong><small>${peak}${durationMinutes(e.minutes)}${culprit}</small></div><time>${escapeHtml(relativeTime(e.start))}</time></li>`;
     };
     document.getElementById('episode-list').innerHTML = episodes.length ? episodes.map(episodeItem).join('')
-      : `<li class="empty-art">${Nexo.constellation()}<span>Nenhuma lentidão sustentada registrada. Quando houver, ela aparece aqui com o programa que mais pesou.</span></li>`;
+      : `<li class="empty-art">${Nexo.constellation()}<span>${escapeHtml(t('analysis.noEpisodes'))}</span></li>`;
   }
 
   function renderLedger() {
     const ledger = (memory?.ledger?.length ? memory.ledger : Nexo.store.brain.ledger()).slice(0, 6);
     const top = ledger[0]?.minutes || 1;
-    document.getElementById('ledger-list').innerHTML = ledger.length ? ledger.map((e) => `<li><div class="row"><strong>${escapeHtml(e.name)}</strong><span>${e.events} episódio${e.events > 1 ? 's' : ''} · ${e.minutes} min</span></div><div class="bar"><i data-css="width:${Math.max(6, (e.minutes / top) * 100)}%"></i></div></li>`).join('')
-      : `<li class="empty-art">${Nexo.constellation()}<span>Ainda não identifiquei programas recorrentes. Isso depende de acontecerem lentidões enquanto o Nexo observa.</span></li>`;
+    document.getElementById('ledger-list').innerHTML = ledger.length ? ledger.map((e) => `<li><div class="row"><strong>${escapeHtml(e.name)}</strong><span>${e.events.toLocaleString(locale())} ${escapeHtml(t('analysis.episodesCount'))} · ${durationMinutes(e.minutes)}</span></div><div class="bar"><i data-css="width:${Math.max(6, (e.minutes / top) * 100)}%"></i></div></li>`).join('')
+      : `<li class="empty-art">${Nexo.constellation()}<span>${escapeHtml(t('analysis.noLedger'))}</span></li>`;
   }
 
   /** Desenha o mapa de uso médio por dia da semana e hora. */
@@ -79,25 +99,24 @@
     const fromMemory = memory?.habit?.[habitMetric];
     const useMemory = fromMemory && fromMemory.coverage >= Nexo.store.brain.learning().coverage;
     const { grid, max } = useMemory ? fromMemory : fromBrain;
+    const weekdays = dayShort();
     const rgb = habitMetric === 'cpu' ? '90, 215, 255' : '160, 140, 255';
     const now = new Date();
     const hourLabel = (_, hour) => `<span class="h-hour">${hour % 3 === 0 ? hour : ''}</span>`;
     let html = `<span></span>${Array.from({ length: 24 }, hourLabel).join('')}`;
     for (const day of DAY_ORDER) {
-      html += `<span class="h-label">${DAY_SHORT[day]}</span>`;
+      html += `<span class="h-label">${weekdays[day]}</span>`;
       for (let hour = 0; hour < 24; hour += 1) {
         const value = grid[day][hour];
         const isNow = day === now.getDay() && hour === now.getHours();
         const alpha = value === null ? 0.05 : 0.14 + Math.min(1, value / Math.max(40, max)) * 0.78;
-        const average = value === null ? 'sem dados ainda' : `média ${Math.round(value)}%`;
-        html += `<span class="cell${isNow ? ' now' : ''}" data-css="background:rgba(${rgb},${alpha.toFixed(2)})" title="${DAY_SHORT[day]} ${String(hour).padStart(2, '0')}h — ${average}"></span>`;
+        const average = value === null ? t('analysis.noData') : `${t('analysis.avg')} ${Math.round(value)}%`;
+        html += `<span class="cell${isNow ? ' now' : ''}" data-css="background:rgba(${rgb},${alpha.toFixed(2)})" title="${weekdays[day]} ${String(hour).padStart(2, '0')}h — ${average}"></span>`;
       }
     }
     document.getElementById('habit-grid').innerHTML = html;
     const info = useMemory ? { coverage: fromMemory.coverage } : Nexo.store.brain.learning();
-    setText('habit-caption', info.coverage < 5
-      ? 'O mapa se completa conforme o Nexo observa o uso do computador. A cada minuto ele aprende um pouco mais sobre a sua rotina.'
-      : `Cada quadrado é o uso médio nessa hora da semana (${info.coverage}% da semana já conhecida). O contorno marca o momento atual. Lentidões não entram na média, para não virarem “normal”.`);
+    setText('habit-caption', message(info.coverage < 5 ? 'analysis.coverageLow' : 'analysis.coverageHigh', { coverage: info.coverage }));
   }
 
   /** Observações da memória do Cortex (quem mais atrapalha, a verificação completa) junto com as do cérebro. */
@@ -123,15 +142,15 @@
 
   /** Mede os programas que mais pesam, a pedido (botão "Medir agora"). */
   async function measureProcesses(button) {
-    if (!desktopBridge?.getTopProcesses) { showToast('A leitura de processos está disponível no aplicativo desktop.'); return null; }
-    setButtonBusy(button, true, 'Medindo…');
+    if (!desktopBridge?.getTopProcesses) { showToast(t('analysis.desktopOnly', 'A leitura de processos está disponível no aplicativo desktop.')); return null; }
+    setButtonBusy(button, true, t('analysis.measuring', 'Medindo…'));
     try {
       const result = await desktopBridge.getTopProcesses();
       Nexo.state.processes = result;
       renderProcesses(result);
       return result;
     } catch (error) {
-      showToast(error.message || 'Não foi possível ler os processos.');
+      showToast(error.message || t('analysis.measureFailed', 'Não foi possível ler os processos.'));
       return null;
     } finally { setButtonBusy(button, false); }
   }
@@ -178,4 +197,9 @@
   Nexo.on('cortex-part', () => { if (open()) renderAll(); });
   Nexo.on('learned', () => { if (open()) renderAll(); });
   Nexo.on('processes', (result) => { renderProcesses(result); if (open()) renderInsights(); });
+  document.addEventListener('nexo:language-changed', () => { if (open()) renderNow(); });
+  document.addEventListener('nexo:language-changed', () => {
+    const buttons = document.querySelectorAll('[data-habit]');
+    buttons.forEach((button) => { button.textContent = t(button.dataset.habit === 'cpu' ? 'analysis.cpu' : 'analysis.memory'); });
+  });
 })();

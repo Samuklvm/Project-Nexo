@@ -14,6 +14,7 @@ let win, installing = false, lastExe = null;
 // um "use a escolhida", nunca um caminho que vá direto para a linha de comando do instalador.
 let pickedDir = null;
 const SYSTEM32 = path.join(process.env.SystemRoot || process.env.windir || 'C:\\Windows', 'System32');
+const APP_LANGUAGES = new Set(['en', 'pt-BR', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh-CN', 'ru']);
 /** Pasta de instalação segura para ir no /D= do NSIS: absoluta, local (C:\…), sem aspas nem caracteres de controle. */
 function safeInstallDir(dir) {
   if (typeof dir !== 'string' || dir.length < 4 || dir.length > 240) return null;
@@ -66,7 +67,20 @@ const readCount = () => new Promise(r => { execFile(path.join(SYSTEM32, 'reg.exe
   ['query', 'HKCU\\Software\\NexoDeviceCare\\Privacy', '/v', 'CountOptIn'],
   { windowsHide: true, timeout: 3000 }, (err, out) => r(err ? true : !/CountOptIn\s+REG_DWORD\s+0x0\b/i.test(String(out)))); });
 
-ipcMain.handle('info', async () => ({ defaultDir: DEFAULT_DIR, version: app.getVersion(), countOn: await readCount() }));
+const readInstallLanguage = () => new Promise(r => { execFile(path.join(SYSTEM32, 'reg.exe'),
+  ['query', 'HKCU\\Software\\NexoDeviceCare', '/v', 'InterfaceLanguage'],
+  { windowsHide: true, timeout: 3000 }, (_err, out) => {
+    const match = String(out || '').match(/InterfaceLanguage\s+REG_SZ\s+([A-Za-z-]+)/i);
+    r(APP_LANGUAGES.has(match?.[1]) ? match[1] : null);
+  }); });
+const setInstallLanguage = language => new Promise((resolve, reject) => {
+  if (!APP_LANGUAGES.has(language)) { reject(new TypeError('Idioma do Nexo inválido.')); return; }
+  execFile(path.join(SYSTEM32, 'reg.exe'),
+    ['add', 'HKCU\\Software\\NexoDeviceCare', '/v', 'InterfaceLanguage', '/t', 'REG_SZ', '/d', language, '/f'],
+    { windowsHide: true, timeout: 3000 }, error => error ? reject(new Error(`Não consegui salvar o idioma escolhido (${error.code || 'registro'}).`)) : resolve());
+});
+
+ipcMain.handle('info', async () => ({ defaultDir: DEFAULT_DIR, version: app.getVersion(), countOn: await readCount(), language: await readInstallLanguage() }));
 
 ipcMain.handle('pick-dir', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], defaultPath: path.dirname(DEFAULT_DIR) });
@@ -80,6 +94,7 @@ ipcMain.handle('pick-dir', async () => {
 
 ipcMain.handle('install', async (_e, input) => {
   const o = input && typeof input === 'object' ? input : {};
+  if (!APP_LANGUAGES.has(o.language)) return { ok: false, code: 'Idioma do Nexo inválido.' };
   const setup = setupPath();
   if (!fs.existsSync(setup)) return { ok: false, code: 'setup ausente' };
   // Só a pasta que o próprio processo principal guardou (pick-dir); qualquer outro texto vindo da tela é ignorado.
@@ -93,6 +108,7 @@ ipcMain.handle('install', async (_e, input) => {
   let code;
   // Qualquer falha no meio (o instalador não abrir, por exemplo) solta a trava de "instalando" e o relógio do progresso.
   try {
+    await setInstallLanguage(o.language);
     await setTelemetry(o.telemetry === true); // só um "sim" explícito liga
     await setCount(o.count !== false); // ligada por padrão: só um "não" explícito desliga
 

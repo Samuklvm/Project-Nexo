@@ -32,9 +32,9 @@
 
 ---
 
-## Novidades da 0.11.12
+## Novidades da 0.11.13
 
-**Login Steam mais confiável.** Se o navegador não puder abrir durante o login, o Nexo agora mostra a falha imediatamente em vez de deixar a tentativa esperando até cinco minutos. A sala Conversa do Cortex, lançada na 0.11.11, permite perguntar sobre achados no seu PC e conferir o resumo da máquina antes de enviar.
+**Mais liberdade para testar com o Cortex.** Não há limite diário de testes e o contador mostra quantos rodaram de fato. Na Conversa, você pode pedir uma medição permitida agora ou voltar a esperar o PC ficar ocioso. O instalador também oferece dez opções de idioma inicial, embora a tradução completa das telas fique para uma atualização futura.
 
 | Versão | O que mudou |
 |---|---|
@@ -43,13 +43,14 @@
 | 0.11.4–0.11.6 | A área de drivers ganhou fontes dos fabricantes, instalação com verificação de assinatura, atualização em sequência e backup e restauração de drivers no Windows. |
 | 0.11.7–0.11.9 | O Cortex ganhou investigações persistentes neste PC, passou a reconhecer melhor a carga normal de um jogo e recebeu salas de Investigações, Análise e otimização, Sessões, Laboratório e Saúde. |
 | 0.11.10–0.11.12 | Primeiro chegou a conexão opcional ao OpenRouter e depois a sala Conversa, que usa essa conexão. No Linux, melhorou também a identificação do disco do sistema com NVMe, LVM e unidades criptografadas. A 0.11.12 corrige a espera longa quando o navegador não abre no login Steam. |
+| 0.11.13 | Testes sem teto diário, novas medições locais, janelas responsivas, abertura maximizada, atualização periódica, sincronização após login quando ativada e correções no desinstalador e nas dependências do instalador. |
 
-[Versão 0.11.12](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.12) · [Histórico completo](CHANGELOG.md#português)
+[Versão 0.11.13](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.13) · [Notas detalhadas](docs/releases/v0.11.13.md) · [Histórico completo](CHANGELOG.md#português)
 
 ## 📥 Instalação
 
 > [!NOTE]
-> Os instaladores de Windows da 0.11.12 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
+> Os instaladores de Windows da 0.11.13 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
 
 1. Baixe na [última release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
    - **Windows:** `Nexo-Instalador-*.exe` (instalador visual) ou `Nexo-Setup-*.exe`.

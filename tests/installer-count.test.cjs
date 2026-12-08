@@ -43,6 +43,15 @@ test('installer.nsh: caixinha marcada, avisos no instalar/atualizar e no desinst
   assert.ok(uninstall.indexOf('-Event desinstalou') < uninstall.indexOf('DeleteRegKey HKCU "Software\\NexoDeviceCare"'), 'aviso antes de apagar o Registro');
 });
 
+test('desinstalação do app abre o assistente NSIS visível e preserva instalação se houver cancelamento', () => {
+  const main = read('main.cjs');
+  const body = main.slice(main.indexOf('function buildRemovalScript'), main.indexOf("registerIpcHandler('app:uninstall'"));
+  assert.match(body, /Start-Process -FilePath \$un -ArgumentList \$uninstallArgs -Wait -PassThru/);
+  assert.match(body, /if \(\$uninstall\.ExitCode -ne 0\) \{ exit \}/);
+  assert.match(body, /\$dir\.Replace\('"', '""'\)/, 'o caminho de instalação com espaços é preservado como um argumento');
+  assert.doesNotMatch(body, /ArgumentList '\/S'/, 'a interface não deve iniciar o modo silencioso');
+});
+
 test('o build leva o count.ps1 para resources e o instalador visual tem a opção', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.ok(pkg.build.extraResources.some((item) => item.from === 'installer/count.ps1' && item.to === 'count.ps1'));
@@ -76,4 +85,17 @@ test('instalador visual: a caixinha da contagem começa como a escolha já grava
   assert.match(main, /reg\.exe'\),\s*\['query', 'HKCU\\\\Software\\\\NexoDeviceCare\\\\Privacy', '\/v', 'CountOptIn'/);
   assert.match(main, /countOn/);
   assert.match(read('installer-launcher/renderer.js'), /\$\('#o-count'\)\.checked = i\.countOn !== false/);
+});
+
+test('instalador visual: oferece os dez idiomas, salva a escolha e o app a usa como idioma inicial', () => {
+  const languages = ['pt-BR', 'en', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh-CN', 'ru'];
+  const html = read('installer-launcher/index.html');
+  const options = [...html.matchAll(/<option value="([^"]+)">/g)].map((match) => match[1]);
+  assert.deepEqual(options, languages);
+  const launcher = read('installer-launcher/main.cjs');
+  assert.match(launcher, /setInstallLanguage\(o\.language\)/);
+  assert.match(launcher, /'InterfaceLanguage', '\/t', 'REG_SZ', '\/d', language/);
+  assert.match(read('main.cjs'), /readInstalledUiLanguage\(\)/);
+  assert.match(read('preload.cjs'), /installedUiLanguage/);
+  assert.match(read('src/i18n.js'), /supported\(installed\) \? installed/);
 });

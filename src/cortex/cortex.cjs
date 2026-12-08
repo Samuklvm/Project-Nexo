@@ -33,16 +33,16 @@
  * quente, outro programa usando o processador, teste que falhou) vai para o registro, no máximo 1 vez por dia por motivo
  * (meta 'cortex.ref-recusa.<motivo>'). Medir = 5 rodadas contra a referência; sem referência (ou com mais
  * de 30 dias) as rodadas viram a referência e o resultado é 'sem-referencia' (o motor grava 'invalido', sem prova, e
- * não conta como feito: o mesmo teste é refeito depois, já com a referência; como referência, não gasta o orçamento).
+ * não conta como feito: o mesmo teste é refeito depois, já com a referência; referências não contam como teste concluído).
  * cancelActive(): o lab/benchmark/análise da pessoa corta o teste do Cortex. A fila de anomalias de eventos gravados
  * sobrevive a reiniciar (meta 'cortex.ultima-anomalia').
  * Configuração { permission, maxRisk, chosen } em memory.setMeta('cortex.config') e num registro 'ajuste' a cada escolha
  * da pessoa (setSettings vem sempre da tela: chosen = true). Antes da primeira escolha, o padrão segue a IA local
  * (meta 'ia-local.aceita', parte 3): aceita → 'sozinho' (teto baixo); senão → 'observar'. 'sozinho' é sempre teto baixo
  * e não pede a frase; a frase (NexoLab.CONSENT_PHRASE) só é exigida para 'pedir' com teto acima de baixo.
- * Orçamento: testes ativos concluídos no dia (hora local) em memory meta 'cortex.ativos', para reiniciar não zerar.
- * Falha antes de medir ou de mexer (bateria, processador quente, ajuste/teste que não existe neste sistema, sem ponto de
- * restauração, guarda da pré-checagem do lab) não gasta. As referências não contam no orçamento.
+ * Contagem: medições e experimentos de ajuste executados no dia (hora local) em memory meta 'cortex.testes', para exibição;
+ * análises e manutenções não contam como testes, e a contagem não limita quantos podem ser feitos. Falha antes de medir ou de mexer (bateria, processador quente,
+ * ajuste/teste que não existe neste sistema, sem ponto de restauração, guarda da pré-checagem do lab) não conta.
  * Bloqueio passageiro (bateria, processador quente, outro programa usando o processador, guarda do lab antes de medir por
  * bateria/calor/carga, ponto de restauração vencido) não é falha: a ação volta ao motor como 'interrompido' com o motivo
  * (não conta como feita) e, menos o do ponto (que pede a autorização de novo), segura testes e referências por
@@ -61,7 +61,7 @@
  * Habilidades da Análise e otimização (regras puras em skills.cjs):
  *   deepRun  () => Promise<relatório> (opcional): a análise profunda como instrumento. No profundo, num tique sem outro
  *            passo nem referência a fazer, sem análise nas últimas 24 h, no máximo 1 por dia sozinho (meta
- *            'cortex.analise.dia', marcado antes de rodar), dentro do orçamento de testes ativos (conta 1), na tomada e
+ *            'cortex.analise.dia', marcado antes de rodar), na tomada e
  *            com o processador abaixo de HOT_C. 'observar' não roda (são ~10 min de carga, não uma medição curta);
  *            'pedir' pede antes (pedido sem investigação, origem 'instrumento'); 'sozinho' roda. A pessoa voltar (ritmo
  *            leve), ou o lab/benchmark/análise dela, corta pelo deepCancel.
@@ -94,10 +94,8 @@
  *            'sozinho' testa, 'pedir' pede antes, 'observar' não; um por tique, cada ajuste no máximo 1 vez em 30 dias,
  *            dentro do orçamento (conta 1). O resultado é o registro 'proposta' (e o evento 'lab', que a tela põe no
  *            Diário de alterações), com restoreFailed quando a volta ao original falhou (o cartão avisa e nunca
- *            recomenda aplicar). Teste cortado (a pessoa voltou) não gasta o orçamento nem a autorização, como nas
- *            investigações, mas conta no limite de CUTS_PER_DAY cortes de propostas por dia (meta
- *            'cortex.proposta.cortes' = { dia, n }): no 3º, as propostas param até o dia seguinte (a mesma regra de
- *            interrupções seguidas do holdFor). "Provada" só quando algum ajuste ganhou e nenhum testado piorou.
+ *            recomenda aplicar). Teste cortado (a pessoa voltou) não conta como concluído nem gasta a autorização,
+ *            como nas investigações. "Provada" só quando algum ajuste ganhou e nenhum testado piorou.
  *            Aplicar de vez continua sendo da pessoa (botão do plano, com Diário e volta).
  *   Lentidão de processador com culprit que não é jogo vira 'visto' em programa_pesado>cpu (com o nome); lembrar
  *   programa_pesado devolve o culpado mais frequente; a rotina, com pouco histórico de lentidões, olha a grade da
@@ -109,13 +107,13 @@
  *   Laboratório: labMemory/labRemember/labRestart/migrateLab (registros 'laboratorio' e 'rodada').
  *   Saúde: otimizar unidade e o SFC como habilidades. health = { platform, drives(), windowsLast(),
  *            canElevateSilently(), run(skill, alvo), cancel() } (opcional). No profundo, num tique sem outro passo,
- *            com a cadência de Salas.healthDue, um por tique, dentro do orçamento (conta 1), na tomada, abaixo de HOT_C,
+ *            com a cadência de Salas.healthDue, um por tique, na tomada, abaixo de HOT_C,
  *            sem jogo e com o PC livre. 'observar' não roda nem pede; 'pedir' pede num cartão; 'sozinho' roda. Se a
  *            operação pede elevação e o app não consegue elevar sem perguntar (canElevateSilently falso), o Cortex
  *            nunca roda sozinho: vira um cartão (needsAdmin) mesmo em 'sozinho', e o "Pode fazer" devolve runNow para a
  *            tela rodar na hora, com a pessoa na frente (o UAC aparece para ela). O dia de cada habilidade é marcado
  *            antes de rodar (meta 'cortex.saude.dia.<skill>'); a pessoa voltando, a bateria ou o PC ocupado (vigia a
- *            cada WATCH_MS) cortam na hora (health.cancel): o corte não gasta o orçamento e vira uma pausa narrada.
+ *            cada WATCH_MS) cortam na hora (health.cancel): o corte não conta como teste concluído e vira uma pausa narrada.
  *            Cada resultado (do Cortex ou da pessoa, observeHealth) vira o evento kind: 'manutencao'.
  */
 'use strict';
@@ -153,22 +151,20 @@ const BACKUP_RETRY_MS = 10 * MIN; // PC ocupado ou com jogo na hora da cópia: t
 const QUEUE_MAX = 50;
 const LOG_QUIET_MS = 10 * MIN; // o mesmo erro da mesma etapa não enche o registro (o profundo checa a cada 5 s)
 const PERMISSIONS = ['observar', 'pedir', 'sozinho'];
-const MAX_ACTIVE = 3; // testes ativos por dia (o mesmo teto do planejador)
 const WATCH_MS = 5000;
 const HEALTH_IDLE_SEC = 1200; // a manutenção sozinha só começa com o PC parado há 20 min (o corte dela não é garantido) // a verificação do Cortex olha bateria, calor e PC ocupado nesse intervalo (como as rodadas do benchmark)
 const RISKS = ['baixo', 'moderado', 'alto'];
 const EXTREMO_MODOS = ['sozinho', 'botao'];
 const EXTREMO_OFF = Object.freeze({ on: false, modo: 'botao' });
-const DEFAULT_CONFIG = { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', iaLocal: false, extremo: { ...EXTREMO_OFF } };
+const DEFAULT_CONFIG = { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', extremo: { ...EXTREMO_OFF } };
 const riskRank = (r) => RISKS.indexOf(r);
 const HOT_C = 80; // o mesmo limite da pré-checagem do laboratório: processador mais quente que isso, espera esfriar
 const POINT_MAX_AGE = DAY; // o ponto de restauração criado no "Pode testar" vale por 24 h
 const POINT_RENEW_MS = 2 * 60 * MIN; // no "Pode testar", ponto que vence em menos de 2 h é refeito
 const HOLD_MAX_MS = 120 * MIN; // teto da espera crescente depois de bloqueios seguidos
-const CUTS_PER_DAY = 3; // interrupções passageiras da mesma ação no dia; a próxima tentativa fica para o dia seguinte
 const HOLD_MS = 10 * MIN; // depois de um bloqueio passageiro, testes e referências esperam isso antes de tentar de novo
 const LAB_PASSING_GUARDS = new Set(['bateria', 'quente', 'ocupado']); // guardas do lab (antes de medir) que passam sozinhas
-const PLATFORM_BENCHES = { linux: ['single', 'multi', 'burst'] }; // no Linux o lab só tem os testes de processador
+const PLATFORM_BENCHES = { linux: ['single', 'multi', 'burst', 'frames', 'latency', 'timer', 'memory', 'disk'] }; // rede depende de um roteador acessível e continua indisponível no Linux
 // Ritmo de quadros: o trabalho por quadro é calibrado a cada abertura do app (main.cjs), então a referência dele só vale
 // na mesma abertura (e não entra nas referências guardadas por 30 dias).
 const RUN_SCOPED = new Set(['frames']);
@@ -306,7 +302,7 @@ function createCortex(deps = {}) {
   const call = async (etapa, fn, fallback) => { try { return await fn(); } catch (e) { log(etapa, e); return fallback; } };
   const safe = (etapa, fn, fallback) => { try { return fn(); } catch (e) { log(etapa, e); return fallback; } };
 
-  // ---------- configuração e orçamento ----------
+  // ---------- configuração e contagem diária ----------
 
   /** A escolha guardada da pessoa (null = ainda não escolheu). */
   function readStored() {
@@ -327,27 +323,25 @@ function createCortex(deps = {}) {
     return { ...EXTREMO_OFF };
   }
   let stored = safe('config', readStored, null);
-  const iaLocal = () => safe('config', () => { const v = memory.getMeta('ia-local.aceita'); return !!v && v !== '0' && v !== 'false'; }, false);
-  /** O que vale agora: a escolha da pessoa, ou o padrão recomendado (que muda se a IA local for aceita depois). */
+  /** A IA da conversa é opcional e não altera as permissões locais do Cortex. */
   function config() {
-    const ia = iaLocal();
-    const recommended = ia ? 'sozinho' : 'observar';
+    const recommended = 'observar';
     const base = stored || { permission: recommended, extremo: { ...EXTREMO_OFF }, chosen: false };
     // Teto de risco efetivo: só a chave do modo extremo passa do baixo (e nunca no "Só observar").
     const extremo = base.permission === 'observar' ? { ...EXTREMO_OFF } : base.extremo;
-    return { ...base, extremo, maxRisk: extremo.on ? 'alto' : 'baixo', recommended, iaLocal: ia };
+    return { ...base, extremo, maxRisk: extremo.on ? 'alto' : 'baixo', recommended };
   }
 
   const pad = (n) => String(n).padStart(2, '0');
   const today = () => { const d = new Date(now()); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-  function activeToday() {
+  function testsToday() {
     try {
-      const v = JSON.parse(memory.getMeta('cortex.ativos') || 'null');
+      const v = JSON.parse(memory.getMeta('cortex.testes') || 'null');
       return v && v.dia === today() && finite(v.n) ? v.n : 0;
     } catch (_) { return 0; }
   }
-  function spendActive() {
-    if (!memory.setMeta('cortex.ativos', JSON.stringify({ dia: today(), n: activeToday() + 1 }))) log('orcamento', 'não gravou o orçamento do dia');
+  function recordTest() {
+    if (!memory.setMeta('cortex.testes', JSON.stringify({ dia: today(), n: testsToday() + 1 }))) log('contagem', 'não gravou a contagem diária de testes');
   }
 
   // ---------- mapa de relações (semente + o que a memória já provou) ----------
@@ -546,7 +540,7 @@ function createCortex(deps = {}) {
   }
   /**
    * Antes de medir: na tomada e com o processador abaixo do limite quente do lab. Nada mediu ainda, então a falha não
-   * gasta o orçamento (e a referência só espera, sem marcar o dia como falho).
+   * conta como teste concluído (e a referência só espera, sem marcar o dia como falho).
    */
   async function guardMeasure() {
     if (onBattery()) throw noCost('na bateria o Cortex não mede: espero o PC voltar para a tomada', 'bateria');
@@ -640,24 +634,15 @@ function createCortex(deps = {}) {
   let hold = null;
   const held = () => (hold && now() < hold.until ? hold.motivo : null);
   /**
-   * Cada bloqueio seguido do mesmo motivo espera o dobro (10 min, 20, 40... até 2 h); a 3ª interrupção da mesma ação no
-   * dia pausa os testes até o dia seguinte. Um teste que roda de verdade zera a sequência.
+   * Cada bloqueio seguido do mesmo motivo espera o dobro (10 min, 20, 40... até 2 h). Um teste que roda de verdade
+   * zera a sequência.
    */
   const holdStreak = new Map();
-  const cuts = { day: null, n: new Map() };
-  function holdFor(motivo, actionId) {
+  function holdFor(motivo) {
     if (!motivo || motivo === 'ponto') return;
     const n = holdStreak.get(motivo) || 0;
     holdStreak.set(motivo, n + 1);
-    let ms = Math.min(HOLD_MS * 2 ** n, HOLD_MAX_MS);
-    if (actionId) {
-      const day = today();
-      if (cuts.day !== day) { cuts.day = day; cuts.n.clear(); }
-      const c = (cuts.n.get(actionId) || 0) + 1;
-      cuts.n.set(actionId, c);
-      if (c >= CUTS_PER_DAY) { const d = new Date(now()); d.setHours(24, 0, 0, 0); ms = Math.max(ms, d.getTime() - now()); }
-    }
-    hold = { motivo, until: now() + ms };
+    hold = { motivo, until: now() + Math.min(HOLD_MS * 2 ** n, HOLD_MAX_MS) };
   }
 
   /** O ponto de restauração criado no "Pode testar" (meta 'cortex.ponto' = { at, note }), se ainda vale (24 h). */
@@ -740,14 +725,14 @@ function createCortex(deps = {}) {
     try {
       const o = a.type === 'medir' ? await measure(a.target) : await intervene(a);
       // Interrompido não mediu; 'sem-referencia' virou a referência do teste (referências não contam no orçamento).
-      if (o && o.observed !== 'interrompido' && o.observed !== 'sem-referencia') { spendActive(); holdStreak.clear(); }
+      if (o && o.observed !== 'interrompido' && o.observed !== 'sem-referencia') { recordTest(); holdStreak.clear(); }
       return o;
     } catch (e) {
-      if (!active.interrupted && !(e && e.semCusto)) spendActive(); // falhou depois de começar: o PC trabalhou
+      if (!active.interrupted && !(e && e.semCusto)) recordTest(); // falhou depois de começar: o teste foi executado
       log(a.type, e, 'aviso'); // o motor registra 'falhou' (ou 'interrompido', se passageiro); aqui fica o porquê
       // Bloqueio passageiro: não é falha, a ação continua na investigação (e testes esperam HOLD_MS).
       if (e && e.semCusto && e.motivo && !active.interrupted) {
-        holdFor(e.motivo, `${a.type}:${a.target}`);
+        holdFor(e.motivo);
         return { observed: 'interrompido', motivo: e.motivo, reason: String(e.message || e.motivo).slice(0, 200) };
       }
       throw e;
@@ -909,7 +894,7 @@ function createCortex(deps = {}) {
     if (typeof deps.deepRun !== 'function' || active || !deep() || held() || await heavyHeld() || await busy()) return;
     if (typeof deps.deepReady === 'function' && !safe('analise', deps.deepReady, false)) return; // sem a janela, a carga da placa de vídeo não acontece
     const c = config();
-    if (c.permission === 'observar' || activeToday() >= MAX_ACTIVE) return;
+    if (c.permission === 'observar') return;
     const day = today();
     const prevDay = memory.getMeta('cortex.analise.dia');
     if (prevDay === day) return;
@@ -933,7 +918,6 @@ function createCortex(deps = {}) {
         return;
       }
       if (c.permission === 'pedir') consumeTool(DEEP_TOOL);
-      spendActive();
       observeDeep(report, 'cortex');
     } catch (e) {
       if (/já está rodando/i.test(String((e && e.message) || e))) { memory.setMeta('cortex.analise.dia', prevDay); holdFor('ocupado'); } // a da pessoa começou antes: o dia não se perde
@@ -1057,21 +1041,11 @@ function createCortex(deps = {}) {
     for (const step of plan.data.steps || []) for (const knob of lowKnobs(step)) if (!tested.has(knob)) return { step, knob };
     return null;
   }
-  /** Cortes de testes de proposta hoje (meta 'cortex.proposta.cortes' = { dia, n }: sobrevive a reabrir o app). */
-  function proposalCuts() {
-    try { const v = JSON.parse(memory.getMeta('cortex.proposta.cortes') || 'null'); return v && v.dia === today() && finite(v.n) ? v.n : 0; } catch (_) { return 0; }
-  }
-  function noteProposalCut() {
-    const n = proposalCuts() + 1;
-    if (!memory.setMeta('cortex.proposta.cortes', JSON.stringify({ dia: today(), n }))) log('proposta', 'não gravou o corte da proposta');
-    if (n >= CUTS_PER_DAY) log('proposta', `os testes das propostas foram cortados ${n} vezes hoje; ficam para amanhã`, 'aviso');
-  }
   /** Testar um item do plano no lab (profundo, risco baixo, a permissão da pessoa). */
   async function proposalInstrument() {
     if (active || !deep() || held() || await heavyHeld() || await busy()) return;
     const c = config();
-    if (c.permission === 'observar' || activeToday() >= MAX_ACTIVE) return;
-    if (proposalCuts() >= CUTS_PER_DAY) return; // cortado 3 vezes hoje: só amanhã
+    if (c.permission === 'observar') return;
     const next = nextProposalKnob();
     if (!next) return;
     const action = { type: 'proposta', target: `ajuste:${next.knob}` };
@@ -1097,8 +1071,7 @@ function createCortex(deps = {}) {
       const data = { stepId: next.step.id, knob: next.knob, status: result ? result.status : null, verdict: arm ? arm.verdict : null, compositeDelta: arm && finite(arm.compositeDelta) ? arm.compositeDelta : null, benches,
         guard: result && result.guard ? String(result.guard) : null, restoreFailed };
       const save = () => { if (!(memory.record('proposta', { data }) > 0)) log('proposta', 'o resultado da proposta não gravou'); emit({ propostas: true }); };
-      if (run.interrupted || (result && result.status === 'cancelled')) { // a pessoa voltou: não vale, não gasta; conta no limite de cortes
-        noteProposalCut();
+      if (run.interrupted || (result && result.status === 'cancelled')) { // a pessoa voltou: não conta como teste concluído
         if (restoreFailed) save(); // a volta que falhou nunca se perde (e o ajuste não é testado de novo por 30 dias)
         return;
       }
@@ -1108,7 +1081,7 @@ function createCortex(deps = {}) {
         return;
       }
       if (c.permission === 'pedir') consumeTool(action); // só um teste que terminou gasta a autorização
-      if (began) spendActive();
+      if (began) recordTest();
       save();
     } finally { active = null; }
   }
@@ -1364,7 +1337,7 @@ function createCortex(deps = {}) {
   async function healthInstrument() {
     if (!health || typeof health.run !== 'function' || active || !deep() || held() || await heavyHeld() || await busy()) return;
     const c = config();
-    if (c.permission === 'observar' || activeToday() >= MAX_ACTIVE) return;
+    if (c.permission === 'observar') return;
     // O corte do SFC e da otimização não é garantido (o trabalho é de um serviço do Windows): só com uma janela parada
     // longa, nunca logo depois da pessoa mexer (I-2).
     const idle = Number(await Promise.resolve().then(idleSec).catch(() => Number.NaN));
@@ -1406,10 +1379,8 @@ function createCortex(deps = {}) {
         return;
       }
       if (c.permission === 'pedir') consumeTool(action);
-      spendActive();
       recordHealth({ ...(result || {}), skill: job.skill, target: job.target, ms: now() - started }, 'cortex');
     } catch (e) {
-      spendActive(); // começou e falhou: o PC trabalhou
       recordHealth({ skill: job.skill, target: job.target, ok: false, resumo: String((e && e.message) || e).slice(0, 300) }, 'cortex');
       log('saude', e, 'aviso');
     } finally { stopWatch(); active = null; }
@@ -1493,7 +1464,7 @@ function createCortex(deps = {}) {
   const changed = new Set();
   const engine = Engine.createEngine({
     store: memory, map, act, now,
-    ctx: () => ({ ...pick(config()), activeToday: activeToday(), deep: deep() || forcing != null, onBattery: onBattery(), hold: held(), knobs: knobsHere, benches: benchesHere }),
+    ctx: () => ({ ...pick(config()), activeToday: testsToday(), deep: deep() || forcing != null, onBattery: onBattery(), hold: held(), knobs: knobsHere, benches: benchesHere }),
     onThought: (_text, meta) => { if (meta && meta.inv != null) changed.add(meta.inv); }
   });
 
@@ -1972,8 +1943,9 @@ function createCortex(deps = {}) {
       const provadas = map.edges().filter((e) => map.state(e.id) === 'apoiada').length;
       // Uso total em disco (o banco, o -wal e as cópias de segurança), não só o arquivo vivo.
       const bytes = typeof memory.diskBytes === 'function' ? memory.diskBytes() : memory.sizeBytes();
+      const tests = testsToday();
       return { ativo: true, ritmo: rhythm.state(), motivo: lastRhythm.reason, memoria: { bytes, saude: memory.health() },
-        investigacoes: { abertas, aguardando, concluidas }, ativosHoje: activeToday(), testando: active ? active.type : null, config: settings(),
+        investigacoes: { abertas, aguardando, concluidas }, ativosHoje: tests, testesHoje: tests, testando: active ? active.type : null, config: settings(),
         desde: first && finite(first.t) ? first.t : null, provadas };
     }, { ativo: true, ritmo: rhythm.state(), motivo: lastRhythm.reason, erro: 'não consegui ler a memória agora' });
   }
@@ -1985,7 +1957,7 @@ function createCortex(deps = {}) {
    */
   const CONFIRM_KNOBS = [...Lab.SPACE || [], ...Lab.LINUX_SPACE || []].filter((k) => k && (k.reboot === true || k.revert === false)).map((k) => k.id);
   const pick = (c) => ({ permission: c.permission, maxRisk: c.maxRisk, extremo: { ...c.extremo }, confirmKnobs: CONFIRM_KNOBS });
-  function settings() { const c = config(); return { permission: c.permission, maxRisk: c.maxRisk, chosen: c.chosen, recommended: c.recommended, iaLocal: c.iaLocal, extremo: { ...c.extremo } }; }
+  function settings() { const c = config(); return { permission: c.permission, maxRisk: c.maxRisk, chosen: c.chosen, recommended: c.recommended, extremo: { ...c.extremo } }; }
 
   /*
    * Escolha da pessoa na tela: { permission?, extremo?: { on, modo }, consent? }. Ligar o modo extremo pede a frase

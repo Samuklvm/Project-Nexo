@@ -120,7 +120,7 @@ test('rotina pela grade: hora da semana habitualmente pesada → presente; hora 
 
 /* ---------- análise profunda como instrumento ---------- */
 
-test('análise profunda como instrumento: no profundo, "sozinho" roda 1 vez por dia; os achados viram evento e relações; gasta 1 do orçamento', async () => {
+test('análise profunda como instrumento: no profundo, "sozinho" roda 1 vez por dia; os achados viram evento e relações sem contar como teste', async () => {
   const t = setup();
   await goDeep(t);
   await t.cortex.tick();
@@ -132,7 +132,7 @@ test('análise profunda como instrumento: no profundo, "sozinho" roda 1 vez por 
   const rels = t.memory.list('relacao', { limit: 100 }).map((r) => r.data);
   assert.ok(rels.some((r) => r.edgeId === 'driver_antigo>travadas' && r.edge));
   assert.ok(rels.every((r) => !String(r.kind).startsWith('experimento')), 'a análise só observa: nada vira "apoiada"');
-  assert.equal(t.cortex.stats().ativosHoje, 1);
+  assert.equal(t.cortex.stats().testesHoje, 0);
   await t.cortex.tick(); await t.cortex.tick();
   assert.equal(t.env.deepRuns, 1, 'uma por dia');
   t.clock.t += DAY + 5 * MIN;
@@ -141,7 +141,7 @@ test('análise profunda como instrumento: no profundo, "sozinho" roda 1 vez por 
   assert.equal(t.env.deepRuns, 2, 'no dia seguinte, de novo');
 });
 
-test('instrumento: nunca no leve, com jogo, ocupado, na bateria, quente, em "observar" nem sem orçamento', async () => {
+test('instrumento: nunca no leve, com jogo, ocupado, na bateria ou quente, nem em "observar"; sem teto diário', async () => {
   const leve = setup();
   await leve.cortex.tick();
   assert.equal(leve.env.deepRuns, 0, 'leve');
@@ -160,9 +160,10 @@ test('instrumento: nunca no leve, com jogo, ocupado, na bateria, quente, em "obs
   await goDeep(obs); await obs.cortex.tick();
   assert.equal(obs.env.deepRuns, 0, 'observar');
   const spent = setup();
-  spent.memory.setMeta('cortex.ativos', JSON.stringify({ dia: '2026-11-24', n: 3 }));
+  const d = new Date(T0);
+  spent.memory.setMeta('cortex.testes', JSON.stringify({ dia: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, n: 3 }));
   await goDeep(spent); await spent.cortex.tick();
-  assert.equal(spent.env.deepRuns, 0, 'orçamento do dia');
+  assert.equal(spent.env.deepRuns, 1, 'a contagem diária não bloqueia a análise');
 });
 
 test('instrumento: com uma análise da pessoa nas últimas 24 h, o Cortex não repete; a da pessoa entra na memória (uma vez)', async () => {
@@ -576,18 +577,14 @@ test('I-1: a pessoa voltando também fica registrada como pausa', { timeout: 200
   assert.equal(pauses(t.memory)[0].data.step.motivo, 'voltou');
 });
 
-test('I-2: teste de proposta cortado não roda sem limite: no máximo 3 cortes por dia; no dia seguinte volta', async () => {
+test('I-2: teste de proposta cortado pode ser tentado de novo no mesmo dia', async () => {
   let t = null;
   t = setup({ labReturn: async () => { t.env.idle = 2; await t.cortex.checkRhythm(); return { status: 'cancelled', baseline: 100, arms: [] }; } });
   t.cortex.observeDeep(REPORT(T0 - 60 * MIN), 'pessoa');
   t.cortex.observePlan(PLAN);
   for (let i = 0; i < 8; i++) { await goDeep(t); await t.cortex.tick(); }
-  assert.equal(t.env.lab.length, 3);
+  assert.equal(t.env.lab.length, 8);
   assert.equal(t.cortex.stats().ativosHoje, 0, 'cortado não gasta o orçamento (a regra das investigações)');
-  t.clock.t += DAY;
-  await goDeep(t); await t.cortex.tick(); // no dia novo, a verificação do dia vem primeiro
-  await t.cortex.tick();
-  assert.equal(t.env.lab.length, 4);
 });
 
 test('I-2/m-3: com "pedir", um teste cortado não gasta a autorização', async () => {

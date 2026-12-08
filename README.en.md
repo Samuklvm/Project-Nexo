@@ -34,9 +34,9 @@
 
 ---
 
-## What's new in 0.11.12
+## What's new in 0.11.13
 
-**More reliable Steam sign-in.** If the browser cannot open during sign-in, Nexo now reports the failure immediately instead of leaving the attempt waiting for up to five minutes. The Cortex Conversation room, released in 0.11.11, lets you ask about findings on your PC and preview the machine summary before sending.
+**More freedom to test with Cortex.** There is no daily test cap, and the counter shows how many tests actually ran. In Conversation, you can request an eligible measurement now or return to waiting until the PC is idle. The installer also offers ten initial language choices, although full screen localization is deferred to a future update.
 
 | Version | What changed |
 |---|---|
@@ -45,13 +45,14 @@
 | 0.11.4–0.11.6 | Driver tools gained manufacturer sources, installation with signature checks, sequential updates and driver backup and restore on Windows. |
 | 0.11.7–0.11.9 | Cortex gained persistent local investigations, better handling of normal game load and dedicated rooms for investigations, analysis, sessions, the lab and health. |
 | 0.11.10–0.11.12 | Optional OpenRouter support arrived first, followed by the Conversation room that uses it. Linux system-drive detection also improved for NVMe, LVM and encrypted drives. 0.11.12 fixes the long wait when the browser cannot open during Steam sign-in. |
+| 0.11.13 | No daily test cap, new local measurements, responsive pop-ups, maximized startup, periodic update checks, sync after sign-in when enabled, and fixes for uninstall and installer dependencies. |
 
-[Version 0.11.12](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.12) · [Full version history](CHANGELOG.md#english)
+[Version 0.11.13](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.13) · [Detailed notes](docs/releases/v0.11.13.md) · [Full version history](CHANGELOG.md#english)
 
 ## 📥 Installation
 
 > [!NOTE]
-> The Windows installers for 0.11.12 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
+> The Windows installers for 0.11.13 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
 
 1. Download from the [latest release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
    - **Windows:** `Nexo-Instalador-*.exe` (visual installer) or `Nexo-Setup-*.exe`.

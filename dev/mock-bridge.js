@@ -228,7 +228,7 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
       cortexGet: async (inv) => { const d = all.find((x) => x.inv === Number(inv)); return d ? JSON.parse(JSON.stringify({ ...d, ...head(d) })) : null; },
       cortexStats: async () => ({ ativo: true, ritmo: deep ? 'profundo' : 'leve', motivo: deep ? 'o PC está parado há 12 min e sem jogo' : 'você está usando o PC',
         memoria: { bytes: 3.4e6, saude: { ok: true } }, investigacoes: { abertas: all.filter((d) => d.status !== 'concluida' && d.status !== 'aguardando').length, aguardando: all.filter((d) => d.status === 'aguardando').length, concluidas: all.filter((d) => d.status === 'concluida').length },
-        ativosHoje, testando, config: { ...settings }, desde: now - 9.3 * DAY, provadas: 1 }),
+        ativosHoje, testesHoje: ativosHoje, testando, config: { ...settings }, desde: now - 9.3 * DAY, provadas: 1 }),
       cortexSettings: async () => ({ ...settings }),
       cortexSetSettings: async (patch = {}) => {
         const permission = ['observar', 'pedir', 'sozinho'].includes(patch.permission) ? patch.permission : settings.permission;

@@ -459,7 +459,7 @@ async function until(cond, max = 2000) { for (let i = 0; i < max && !cond(); i +
 /** O trabalho de uma vez por dia (correlações e cópia de segurança) já feito hoje: o tique vai direto ao que interessa. */
 function dailyDone(t) { const d = new Date(t.clock.t); const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; t.memory.setMeta('cortex.correlacoes', day); t.memory.setMeta('cortex.manutencao', day); }
 
-test('Saúde sozinha: no profundo, com tudo livre, otimiza a unidade e faz o SFC (um por tique), grava na memória e conta no orçamento', async () => {
+test('Saúde sozinha: no profundo, com tudo livre, otimiza a unidade e faz o SFC (um por tique), grava na memória sem contar como teste', async () => {
   const t = setup({ extra: (env) => healthEnv(env) });
   await t.cortex.tick();
   assert.equal(t.env.health.runs.length, 0, 'no ritmo leve, nada');
@@ -471,7 +471,7 @@ test('Saúde sozinha: no profundo, com tudo livre, otimiza a unidade e faz o SFC
   assert.equal(evs[0].data.origem, 'cortex');
   assert.equal(evs[0].data.ok, true);
   assert.equal(evs[0].data.resumo, 'concluído');
-  assert.equal(t.cortex.stats().ativosHoje, 2, 'conta no orçamento de testes ativos');
+  assert.equal(t.cortex.stats().testesHoje, 0, 'manutenção não conta como teste');
   assert.ok(t.env.emits.some((e) => e.payload && e.payload.saude && e.payload.saude.skill === 'sfc'), 'avisa a tela (Diário e Atividade)');
   await deepTicks(t, 3);
   assert.equal(t.env.health.runs.length, 2, 'cadência: não repete');
@@ -480,13 +480,12 @@ test('Saúde sozinha: no profundo, com tudo livre, otimiza a unidade e faz o SFC
   assert.ok(view.next.some((n) => n.skill === 'sfc' && n.at > T0 + 20 * DAY), 'o próximo SFC só daqui a um mês');
 });
 
-test('Saúde: nunca com jogo, na bateria, quente, com o PC ocupado, sem orçamento ou em "só observar"', async () => {
+test('Saúde: respeita jogo, bateria, calor, ocupação e "só observar", sem teto diário de testes', async () => {
   const cases = [
     ['jogo', async (t) => { t.env.game = true; t.clock.t += 31000; await t.cortex.checkRhythm(); assert.equal(t.cortex.rhythm().state, 'leve'); }],
     ['bateria', async (t) => { t.env.battery = true; }],
     ['quente', async (t) => { t.env.tempC = 85; }],
-    ['ocupado', async (t) => { t.env.busy = true; }],
-    ['orçamento', async (t) => { t.memory.setMeta('cortex.ativos', JSON.stringify({ dia: `${new Date(T0).getFullYear()}-12-01`, n: 3 })); }]
+    ['ocupado', async (t) => { t.env.busy = true; }]
   ];
   for (const [name, block] of cases) {
     const t = setup({ extra: (env) => healthEnv(env) });
@@ -500,6 +499,11 @@ test('Saúde: nunca com jogo, na bateria, quente, com o PC ocupado, sem orçamen
   await deepTicks(obs, 3);
   assert.equal(obs.env.health.runs.length, 0, 'só observar não roda');
   assert.equal(obs.cortex.toolAsk(), null, 'nem pede');
+  const unlimited = setup({ extra: (env) => healthEnv(env) });
+  unlimited.memory.setMeta('cortex.testes', JSON.stringify({ dia: `${new Date(T0).getFullYear()}-${String(new Date(T0).getMonth() + 1).padStart(2, '0')}-${String(new Date(T0).getDate()).padStart(2, '0')}`, n: 3 }));
+  await goDeep(unlimited);
+  await deepTicks(unlimited, 3);
+  assert.equal(unlimited.env.health.runs.length, 2, 'a contagem diária não bloqueia os testes');
 });
 
 test('Saúde com administrador: sem elevar em silêncio, nem o "sozinho" dispara o UAC; vira um cartão e a pessoa faz na hora', async () => {

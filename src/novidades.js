@@ -8,6 +8,26 @@
   root.NexoNovidades = {
     versions: [
       {
+        version: '0.11.13', date: '2026-12-08', emoji: '🧪', title: 'Mais liberdade para testar com o Cortex',
+        tagline: 'O Cortex conta os testes feitos no dia sem impor um teto, ganhou novos instrumentos e agora pode seguir seus pedidos de testar já ou esperar o PC ficar ocioso.',
+        sections: [
+          { emoji: '✨', title: 'Novidades', tone: 'new', items: [
+            { emoji: '🧪', title: 'Sem limite diário de testes', text: 'O Cortex não para depois de uma quantidade fixa. O contador mostra quantos testes realmente foram executados hoje; cada um ainda passa pelas mesmas verificações de segurança.' },
+            { emoji: '🧠', title: 'Você escolhe quando testar', text: 'Na Conversa, peça para iniciar um teste permitido agora ou diga para voltar a esperar o PC ficar ocioso. O pedido vale para a ação indicada; jogos, calor, bateria e outras medições ainda têm suas travas.' },
+            { emoji: '📏', title: 'Mais formas de medir', text: 'O Cortex ganhou medições locais de latência da memória e gravação no disco, além de testes adicionais de quadros, latência e timer no Linux.' }
+          ] },
+          { emoji: '⚡', title: 'Melhorias', tone: 'up', items: [
+            { emoji: '🪟', title: 'Janelas que cabem na tela', text: 'O Nexo abre maximizado e ajusta janelas auxiliares e pop-ups à área disponível. Conteúdo longo rola dentro da janela, sem cortar os botões.' },
+            { emoji: '🔄', title: 'Atualizações e contas mais automáticas', text: 'O app procura atualizações ao abrir e periodicamente. Quando a sincronização já está ativada, conectar a conta atualiza os dados sem pedir outro clique.' },
+            { emoji: '🌍', title: 'Escolha o idioma no instalador', text: 'Escolha um dos dez idiomas como preferência inicial do app. Algumas áreas já estão traduzidas; a tradução completa das telas e mensagens fica para uma próxima atualização.' }
+          ] },
+          { emoji: '🛠️', title: 'Correções e segurança', tone: 'fix', items: [
+            { emoji: '🗑️', title: 'Desinstalação abre o desinstalador', text: 'O botão agora abre o desinstalador do Windows e espera a conclusão; se você cancelar, o Nexo continua instalado.' },
+            { emoji: '🧹', title: 'Medições canceladas limpam a sonda', text: 'O teste de disco usa um arquivo temporário exclusivo, não sobrescreve outro arquivo e o remove mesmo quando a medição é cancelada.' }
+          ] }
+        ]
+      },
+      {
         version: '0.11.12', date: '2026-12-08', emoji: '🎮', title: 'Login Steam mais confiável',
         tagline: 'Se o navegador não abrir durante o login Steam, o Nexo avisa na hora em vez de deixar a tentativa esperando.',
         sections: [

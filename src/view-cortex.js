@@ -201,13 +201,13 @@
     const mb = on && Number.isFinite(stats.memoria?.bytes) ? stats.memoria.bytes / 1048576 : NaN;
     const days = on ? Page.memoryDays(stats.desde, Date.now()) : NaN;
     const proven = on && Number.isFinite(stats.provadas) ? stats.provadas : NaN;
-    const tests = on && Number.isFinite(stats.ativosHoje) ? stats.ativosHoje : NaN;
+    const tests = on && Number.isFinite(stats.testesHoje) ? stats.testesHoje : NaN;
     const num = (v, digits = 0) => (Number.isFinite(v) ? v.toFixed(digits).replace('.', ',') : '--');
     host.innerHTML = `${corners()}
       <div class="cx-stat"><b>${num(mb, mb < 10 ? 1 : 0)}<small> MB</small></b><span>no disco, com as cópias</span></div>
       <div class="cx-stat"><b>${num(days)}</b><span>${days === 1 ? 'dia de memória' : 'dias de memória'}</span></div>
       <div class="cx-stat"><b>${num(proven)}</b><span>${proven === 1 ? 'relação provada neste PC' : 'relações provadas neste PC'}</span></div>
-      <div class="cx-stat"><b>${num(tests)}<small> / 3</small></b><span>testes sozinho hoje</span></div>
+      <div class="cx-stat"><b>${num(tests)}</b><span>${window.NexoI18n?.t('cortex.testsToday', 'testes executados hoje') || 'testes executados hoje'}</span><small>${window.NexoI18n?.t('cortex.noDailyLimit', 'sem limite diário') || 'sem limite diário'}</small></div>
       ${on && has('cortexExport') ? '<button type="button" class="cx-btn ghost" data-cx-export title="Salva uma cópia da memória do Cortex, só neste PC, no lugar que você escolher">Exportar memória do Cortex</button>' : ''}`;
   }
 
@@ -264,9 +264,9 @@
 
   /* ---------- Permissão ---------- */
   const PACTS = [
-    { id: 'observar', icon: 'i-eye', title: 'Só observar', text: 'Olha, lembra e investiga, e não muda nada no PC; com o PC parado e sem jogo, faz medições curtas para comparar (no máximo 3 testes por dia, além de medições de referência ocasionais).' },
+    { id: 'observar', icon: 'i-eye', title: 'Só observar', text: 'Olha, lembra e investiga, e não muda nada no PC; com o PC parado e sem jogo, faz medições curtas para comparar, sem limite diário.' },
     { id: 'pedir', icon: 'i-shield', title: 'Pedir antes de testar', text: 'Quando um teste puder provar a causa, antes da verificação completa, de testar um item do seu plano ou de uma manutenção (otimizar unidade, conferir os arquivos do sistema), o Cortex pede aqui e espera a sua resposta.' },
-    { id: 'sozinho', icon: 'i-flask', title: 'Testar sozinho com o PC parado', text: 'Só ajustes de risco baixo, só com o PC parado e sem jogo, sempre de volta ao original, no máximo 3 testes por dia (a verificação completa e cada manutenção contam como um), além de medições de referência ocasionais. O que pede permissão de administrador ele só pede, nunca com você longe.' }
+    { id: 'sozinho', icon: 'i-flask', title: 'Testar sozinho com o PC parado', text: 'Só ajustes de risco baixo, só com o PC parado e sem jogo; cada ajuste volta ao original no fim. Sem limite diário de testes. Verificações e manutenções seguem os intervalos próprios. O que pede permissão de administrador ele só pede, nunca com você longe.' }
   ];
   const RISK_LABEL = { baixo: 'Só baixo', moderado: 'Até moderado', alto: 'Até alto' };
   function renderPacts() {
@@ -597,7 +597,16 @@
   function renderVigilia() {
     const list = $id('cx-vig-list');
     if (!list) return;
-    const now = Page.vigilia({ stats, settings, rhythm, toolAsk });
+    const now = Page.vigilia({ stats, settings, rhythm, toolAsk }).map((entry) => {
+      if (entry.id !== 'testes-hoje') return entry;
+      const count = String(stats.testesHoje);
+      const t = (key, fallback) => window.NexoI18n?.t(key, fallback) || fallback;
+      return {
+        ...entry,
+        label: t('cortex.todayTestsLabel', 'Tests today'),
+        text: t('cortex.todayTestsDetail', 'Today’s total: {count}. There is no daily limit; each test still follows safety checks.').replace('{count}', count)
+      };
+    });
     const readings = (window.NexoFeatures?.forSala?.(part)?.readings || []).slice(0, 8);
     const row = (e) => `<li><button type="button" class="cx-vig" data-estado="${e.estado}" data-vig-sala="${e.sala || ''}" aria-label="${escapeHtml(`${e.label}: ${e.text}`)}" data-tip-t="${escapeHtml(e.label)}" data-tip="${escapeHtml(e.text)}">${icon(e.icon)}</button></li>`;
     const read = (r) => `<li><button type="button" class="cx-vig" data-estado="olho" data-tone="${escapeHtml(r.tone)}" aria-label="${escapeHtml(`${r.title}: ${r.value}`)}" data-tip-t="${escapeHtml(`${r.title}: ${r.value}`)}" data-tip="${escapeHtml(r.detail)}">${icon(r.icon)}</button></li>`;
@@ -652,7 +661,7 @@
     host.innerHTML = `<header class="cx-ext-head"><div><h3 id="cx-extremo-t">Modo extremo</h3><p>${e.on ? 'Ligado: o Cortex pode ir mais fundo, nos ajustes de risco moderado e alto.' : 'Desligado: o Cortex só testa ajustes de risco baixo.'}</p></div>
       <button type="button" class="cx-switch" role="switch" aria-checked="${e.on || Boolean(extPending)}" data-ext="toggle"${off || blocked ? ' disabled' : ''}><i aria-hidden="true"></i><span>${e.on ? 'Ligado' : extPending ? 'Ligando…' : 'Desligado'}</span></button></header>
       ${blocked ? '<p class="cx-ext-blocked">No “Só observar” o Cortex não mexe em nada. Para ligar, escolha “Pedir antes de testar” ou “Testar sozinho” na câmara das investigações.</p>' : ''}
-      <ul class="cx-ext-rules"><li>Só com o PC parado, sem jogo aberto e na tomada.</li><li>Tudo volta ao valor original no fim; se a volta falhar, o ajuste nunca é recomendado.</li><li>Ajuste que pede reinício só roda com você confirmando.</li><li>No máximo 3 testes por dia, e mexer na chave corta o teste na hora.</li></ul>
+      <ul class="cx-ext-rules"><li>Só com o PC parado, sem jogo aberto e na tomada.</li><li>Tudo volta ao valor original no fim; se a volta falhar, o ajuste nunca é recomendado.</li><li>Ajuste que pede reinício só roda com você confirmando.</li><li>Sem limite diário; mexer na chave corta o teste na hora.</li></ul>
       ${(e.on || extPending) && !blocked ? `<div class="cx-ext-modos" role="radiogroup" aria-label="Como o Cortex testa o arriscado">
         <button type="button" role="radio" data-ext-modo="sozinho" aria-checked="${modo === 'sozinho'}"><strong>Testar sozinho com o PC parado</strong><span>Ele testa quando você não está usando o PC. O ponto de restauração é criado agora e vale 24 h; depois ele pede de novo.</span></button>
         <button type="button" role="radio" data-ext-modo="botao" aria-checked="${modo === 'botao'}"><strong>Só quando eu apertar</strong><span>Cada teste arriscado espera aqui o seu “Testar agora”.</span></button></div>` : ''}
@@ -705,6 +714,9 @@
     renderCamara(); renderVigilia(); renderExtremo();
     renderBanner(); renderState(); renderStats(); renderPacts(); renderTabs(); renderList(); renderPage(); renderBestiary(); renderNeeds(); renderDot(); renderToolAsk(); renderProposals();
   }
+  document.addEventListener('nexo:language-changed', () => {
+    if (Nexo.state?.view === 'cortex') renderAll();
+  });
 
   /* ---------- Atualização ---------- */
   let loading = null; let again = false; let lastTesting = null;
@@ -1397,7 +1409,7 @@
     const back = document.createElement('div');
     back.className = ['cx-first', ...artClasses()].join(' ');
     const on = plan.recommendedOn;
-    const why = current.iaLocal ? 'Recomendado ligado, porque a IA integrada opcional do Nexo foi aceita neste PC.' : 'Sem a IA integrada opcional (ainda não disponível), o padrão é desligado. Dá para ligar agora ou quando quiser.';
+    const why = 'A conversa com a IA na nuvem já está disponível quando conectada e é opcional: ela não é necessária para o Cortex executar estes testes locais.';
     const reco = '<span class="cx-reco">Recomendado</span>';
     back.innerHTML = `<div class="cx-first-card" role="dialog" aria-modal="true" aria-labelledby="cx-first-t" aria-describedby="cx-first-d">${corners()}
       <button type="button" class="cx-first-close" data-first="close" aria-label="Fechar sem escolher">×</button>
@@ -1406,7 +1418,7 @@
       <h2 id="cx-first-t">Deixar o Nexo testar ajustes sozinho?</h2>
       <i class="cx-first-orn" aria-hidden="true"></i>
       <div id="cx-first-d"><p class="cx-first-lead">O Cortex investiga por que o PC fica lento. Às vezes, para provar uma causa, ele precisa testar um ajuste e medir a diferença.</p>
-      <ul><li>Só ajustes de risco baixo.</li><li>Só com o PC parado e sem jogo aberto.</li><li>Sempre volta ao valor original no fim.</li><li>No máximo 3 testes por dia, além de medições de referência ocasionais.</li></ul>
+      <ul><li>Só ajustes de risco baixo.</li><li>Os testes automáticos só começam com o PC parado e sem jogo; se você voltar, o Cortex interrompe.</li><li>Ao terminar, o ajuste volta ao original; se a restauração falhar, o Nexo avisa.</li><li>Sem limite diário de testes. Verificações profundas e manutenções seguem os próprios intervalos.</li></ul>
       <p class="cx-first-why">${why}</p></div>
       <div class="cx-first-actions"><span class="cx-choice">${on ? '' : reco}<button type="button" class="cx-btn${on ? ' ghost' : ''}" data-first="off">Deixar desligado</button></span><span class="cx-choice">${on ? reco : ''}<button type="button" class="cx-btn${on ? '' : ' ghost'}" data-first="on">Deixar ligado</button></span></div>
       <p class="cx-first-foot">Dá para mudar a qualquer hora na página do Cortex.</p></div>`;

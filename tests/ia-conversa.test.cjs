@@ -10,6 +10,7 @@ const C = require('../src/ia/conversa.js');
 const Page = require('../src/cortex/page.js');
 const { createConversa } = require('../electron/conversa.cjs');
 const { createIa } = require('../electron/ia.cjs');
+const I18n = require('../src/i18n.js');
 
 const NOW = Date.UTC(2026, 11, 4, 18, 0, 0);
 const KEY = 'sk-or-v1-0123456789abcdef0123456789abcdef';
@@ -99,6 +100,94 @@ test('nome do modelo para gente', () => {
   assert.equal(C.modelName(''), 'o modelo');
 });
 
+test('comandos locais só reconhecem pedidos explícitos de teste imediato ou de espera até o PC ficar ocioso', () => {
+  for (const q of [
+    'Comece a testar agora mesmo enquanto estou usando o PC.',
+    'Teste o próximo teste agora!',
+    'Please start testing right now while I am using the PC.',
+    '测试',
+    '지금 테스트해'
+  ]) assert.equal(C.commandOf(q), 'test-now', q);
+  for (const q of [
+    'Volte a testar só quando o PC não estiver em uso.',
+    'Wait until my PC is idle.',
+    '等到电脑空闲再测试'
+  ]) assert.equal(C.commandOf(q), 'idle-only', q);
+  for (const q of ['Como o Cortex pode testar agora?', 'Acho que você deveria testar amanhã.', 'Can you explain the test?']) {
+    assert.equal(C.commandOf(q), null, q);
+  }
+});
+
+test('comandos locais reconhecem medições explícitas de CPU sem confundir perguntas', () => {
+  for (const [q, expected] of [
+    ['Meça a CPU single-core agora.', 'cpu-bench-single'],
+    ['Medir processador multi', 'cpu-bench-multi'],
+    ['benchmark CPU burst', 'cpu-bench-burst'],
+    ['Please benchmark the CPU single-core now', 'cpu-bench-single'],
+    ['CPU single-core benchmark', 'cpu-bench-single'],
+    ['测量CPU单核', 'cpu-bench-single'],
+    ['CPUを測定して', 'cpu-bench-multi'],
+    ['プロセッサを測定して', 'cpu-bench-multi'],
+    ['프로세서를 측정해줘', 'cpu-bench-multi'],
+    ['измерь процессор многоядерный', 'cpu-bench-multi']
+  ]) assert.equal(C.commandOf(q), expected, q);
+  for (const q of ['A CPU está em 20%.', 'Como funciona o benchmark da CPU?', 'Can you explain single-core performance?']) {
+    assert.equal(C.commandOf(q), null, q);
+  }
+});
+
+test('comandos locais reconhecem medições explícitas de memória e disco sem confundir perguntas', () => {
+  for (const [q, expected] of [
+    ['Teste a memória agora.', 'memory-bench'],
+    ['Measure RAM now', 'memory-bench'],
+    ['测试一下内存', 'memory-bench'],
+    ['измерь память', 'memory-bench'],
+    ['Meça o disco agora.', 'disk-bench'],
+    ['Benchmark the SSD now', 'disk-bench'],
+    ['ディスクをテストして', 'disk-bench'],
+    ['протестируй накопитель', 'disk-bench']
+  ]) assert.equal(C.commandOf(q), expected, q);
+  for (const q of ['A memória está em 40%.', 'Como testar o disco?', 'Explain memory latency']) assert.equal(C.commandOf(q), null, q);
+});
+
+test('idiomas disponíveis traduzem os controles localizados e mantêm fallback', () => {
+  assert.deepEqual(I18n.LANGUAGES, ['en', 'pt-BR', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh-CN', 'ru']);
+  const keys = Object.keys(I18n.MESSAGES[I18n.DEFAULT]);
+  for (const locale of I18n.LANGUAGES) {
+    assert.ok(I18n.MESSAGES[locale], locale);
+    for (const key of keys) assert.equal(typeof I18n.MESSAGES[locale][key], 'string', `${locale}: ${key}`);
+  }
+  I18n.setLanguage('ja');
+  assert.equal(I18n.t('nav.settings'), '設定');
+  assert.equal(I18n.t('page.settings'), '設定');
+  assert.equal(I18n.t('page.library'), 'ゲームライブラリ');
+  assert.equal(I18n.t('unknown.key', 'fallback'), 'fallback');
+  assert.throws(() => I18n.setLanguage('xx'), RangeError);
+  I18n.setLanguage(I18n.DEFAULT);
+});
+
+test('idioma escolhido no instalador é o padrão inicial, mas uma escolha salva no app prevalece', () => {
+  const modulePath = require.resolve('../src/i18n.js');
+  delete require.cache[modulePath];
+  const localized = require(modulePath);
+  const previousStorage = global.localStorage;
+  const values = new Map();
+  global.localStorage = { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value) };
+  const doc = { defaultView: { nexoDesktop: { installedUiLanguage: 'ja' } }, documentElement: {}, querySelectorAll: () => [], getElementById: () => null };
+  try {
+    localized.init(doc);
+    assert.equal(localized.locale, 'ja');
+    assert.equal(doc.documentElement.lang, 'ja');
+    assert.equal(values.get('nexo.ui.language'), 'ja');
+    values.set('nexo.ui.language', 'fr');
+    localized.init(doc);
+    assert.equal(localized.locale, 'fr');
+  } finally {
+    if (previousStorage === undefined) delete global.localStorage;
+    else global.localStorage = previousStorage;
+  }
+});
+
 function memFs() {
   const files = new Map();
   return {
@@ -182,6 +271,21 @@ test('conversa: o histórico da versão de uma conversa só vira a primeira conv
   assert.deepEqual(v.conv.msgs.map((m) => m.text), ['Pergunta antiga', 'resposta']);
 });
 
+test('conversa: ações locais ficam registradas no histórico sem chamar o provedor de IA', async () => {
+  const disk = memFs();
+  let calls = 0;
+  const conv = createConversa({ fs: disk, path, dir: '/dados', ia: { ask: async () => { calls += 1; return { text: 'remoto' }; } }, now: () => NOW });
+  const out = await conv.local(null, 'Teste agora', 'O Cortex executou o pedido local.');
+  assert.equal(calls, 0);
+  assert.equal(out.reply.via, 'local');
+  assert.equal(out.reply.model, 'Nexo');
+  assert.deepEqual(out.conv.msgs.map((message) => message.role), ['user', 'assistant']);
+  const saved = JSON.parse(disk.files.get(path.join('/dados', 'conversa.json')));
+  assert.equal(saved.convs[0].msgs[1].via, 'local');
+  const restored = createConversa({ fs: disk, path, dir: '/dados', ia: { ask: async () => ({ text: 'remoto' }) } });
+  assert.equal((await restored.get()).conv.msgs[1].via, 'local');
+});
+
 test('conversa: segunda pergunta no meio é recusada; cancelar corta a que está no ar; contexto que falha não impede', async () => {
   let release;
   const ia = { ask: (_m, { signal }) => new Promise((resolve, reject) => {
@@ -245,11 +349,11 @@ test('costura: aba, painel, scripts na ordem certa, canais no preload e no princ
   assert.match(html, /<symbol id="i-chat"/);
   const order = ['src/cortex/page.js', 'src/cortex/sonho.js', 'src/view-cortex.js', 'src/ia/conversa.js', 'src/view-conversa.js'].map((s) => html.indexOf(`<script src="${s}">`));
   assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), 'scripts fora de ordem');
-  assert.match(html, /a única exceção é a sala Conversa/);
+  assert.match(html, /a única exceção é a sala Conversa/i);
   assert.match(read('src/view-cortex.js'), /const PARTS = \['investigacoes', 'conversa',/);
   const preload = read('preload.cjs');
   const main = read('main.cjs');
-  for (const ch of ['conversa:get', 'conversa:new', 'conversa:send', 'conversa:cancel', 'conversa:delete', 'conversa:rename', 'conversa:preview', 'conversa:rate']) {
+  for (const ch of ['conversa:get', 'conversa:new', 'conversa:send', 'conversa:control', 'conversa:cancel', 'conversa:delete', 'conversa:rename', 'conversa:preview', 'conversa:rate']) {
     assert.ok(preload.includes(`'${ch}'`), `preload sem ${ch}`);
     assert.ok(main.includes(`registerIpcHandler('${ch}'`), `principal sem ${ch}`);
   }

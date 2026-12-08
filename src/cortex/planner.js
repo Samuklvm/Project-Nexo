@@ -20,9 +20,8 @@
 })(typeof self !== 'undefined' ? self : this, function (loadSpace) {
   const COST = { lembrar: 0.05, esperar: 0.3, medir: 1, intervir: 3 };
   const MIN_GAIN = 0.05;
-  const MAX_ACTIVE_PER_DAY = 3;
   const RISK_ORDER = { nenhum: 0, baixo: 1, moderado: 2, alto: 3 };
-  const STOP_RANK = { ritmo: 0, espera: 1, bateria: 2, orcamento: 3 }; // precedência quando o ganho empata
+  const STOP_RANK = { ritmo: 0, espera: 1, bateria: 2 }; // precedência quando o ganho empata
   // Só estas duas permissões liberam intervir; ausente, nula ou desconhecida valem como 'observar' (nunca abre sozinho).
   const AUTONOMY = new Set(['pedir', 'sozinho']);
   const TIE = 0.05; // diferença de crença abaixo da qual duas hipóteses contam como empatadas
@@ -122,13 +121,12 @@
     return confirm || !(c.extremo && c.extremo.on && c.extremo.modo === 'sozinho');
   }
 
-  /** -> { action, needsApproval } | { need: { between, reason } } | { stop: 'ritmo'|'espera'|'orcamento'|'bateria' } */
+  /** -> { action, needsApproval } | { need: { between, reason } } | { stop: 'ritmo'|'espera'|'bateria' } */
   function choose(hyps, beliefs, ctx) {
     const c = ctx || {};
     const bel = beliefs || {};
     const done = new Set(c.done || []);
     const maxRisk = RISK_ORDER[c.maxRisk] !== undefined ? RISK_ORDER[c.maxRisk] : RISK_ORDER.baixo;
-    const spent = (c.activeToday || 0) >= MAX_ACTIVE_PER_DAY;
     // O que este sistema tem (Windows ou Linux): ajuste ou teste fora disso não existe aqui. Sem a lista, vale tudo.
     const types = Array.isArray(c.types) ? new Set(c.types) : null;
     const knobsHere = Array.isArray(c.knobs) ? new Set(c.knobs) : null;
@@ -137,7 +135,7 @@
       : a.type === 'medir' ? !benchesHere || benchesHere.has(String(a.target).replace(/^bench:/, '')) : true);
 
     let best = null;
-    let blocked = null; // melhor ação útil bloqueada só por ora (ritmo, bateria ou orçamento do dia)
+    let blocked = null; // melhor ação útil bloqueada só por ora (ritmo, bateria ou espera de segurança)
     // Empate de ganho/custo: risco menor primeiro (entre 40 ajustes empatados, os de risco baixo vêm antes), depois o id.
     const better = (score, risk, id, cur) => {
       if (!cur || score > cur.score + 1e-12) return true;
@@ -154,7 +152,7 @@
       const gain = expectedGain(a, hyps, bel);
       if (gain < MIN_GAIN) continue;
       const heavy = a.type === 'medir' || a.type === 'intervir';
-      const why = heavy && !c.deep ? 'ritmo' : heavy && c.hold ? 'espera' : a.type === 'intervir' && c.onBattery ? 'bateria' : heavy && spent ? 'orcamento' : null;
+      const why = heavy && !c.deep ? 'ritmo' : heavy && c.hold ? 'espera' : a.type === 'intervir' && c.onBattery ? 'bateria' : null;
       const score = gain / a.cost;
       if (why) {
         const rank = STOP_RANK[why];

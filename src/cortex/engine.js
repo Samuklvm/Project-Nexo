@@ -18,7 +18,7 @@
  *   prova         { outcome, anomaly? } (ref = experimento) ou { kind: 'repeticao', anomaly } (a lentidão repetiu)
  *   pedido        { action, status: 'pendente' }; a resposta é outro pedido { action, status: aprovado|negado }, ref = pedido
  *   pensamento    { step, text, pause? }                    frase do narrador (passos no formato do narrate.js; pausa do
- *                                                           planejador (ritmo, bateria, orçamento) = passo 'pausa')
+ *                                                           planejador (ritmo, bateria, espera) = passo 'pausa')
  *   necessidade   { goal, between, reason, missing, outside } goal 'separar' (nada separa as explicações) ou
  *                                                           'apoiada' (há vencedora correlacionada, falta a prova);
  *                                                           missing = causas ou testes ainda não olhados; outside = o
@@ -27,7 +27,7 @@
  *   relacao       EdgeEvent { edgeId, kind, at, inv }       o motor só grava; quem chama aplica no mapa (map.apply)
  *
  * Esperar a lentidão repetir não prende a investigação: enquanto espera, cada passo ainda procura um teste ativo útil
- * (medir/intervir com ganho >= MIN_GAIN, dentro do ritmo, da permissão e do orçamento) e o faz sem cancelar a espera.
+ * (medir/intervir com ganho >= MIN_GAIN, dentro do ritmo e da permissão) e o faz sem cancelar a espera.
  * No profundo o tempo do PC parado é o recurso escasso; no leve o teste fica bloqueado e a investigação só espera.
  *
  * act devolve { observed: 'interrompido' } quando a pessoa voltou, e { observed: 'interrompido', motivo, reason } num
@@ -36,7 +36,7 @@
  * de novo (o "Pode testar" cria um ponto novo). Quem chama segura os testes por um tempo com ctx.hold (pausa 'espera').
  *
  * step(inv) → 'continua' | 'aguardando' (pedido de autorização) | 'esperando-repetir' (esperar sem resultado ainda) |
- *             'pausada' (o planejador mandou esperar: ritmo leve, bateria, orçamento) | 'concluida' |
+ *             'pausada' (o planejador mandou esperar: ritmo leve, bateria, segurança) | 'concluida' |
  *             'falha-gravacao' (a loja não gravou: o passo para ali, sem gravar mais nada; tenta de novo depois).
  *
  * Gravação que falha ou app que fecha no meio de um passo: cada gravação é conferida (id > 0) e o passo para na
@@ -64,7 +64,6 @@
     ritmo: 'o próximo passo é um teste pesado, e esse eu só faço com o computador parado',
     bateria: 'o computador está na bateria, então o ajuste fica para depois',
     espera: 'o computador ainda não está pronto para um teste pesado (quente, ocupado ou na bateria); tento de novo daqui a pouco',
-    orcamento: 'já fiz os testes ativos de hoje; o próximo fica para amanhã'
   };
 
   const idOf = (type, target) => `${type}:${target}`;
@@ -346,7 +345,7 @@
       const last = store.latest('pensamento', { inv: s.inv });
       if (last && last.data && last.data.pause === why) return;
       // Toda pausa do planejador é "Pausei: …": a do ritmo vem com o PC já no leve (o ritmo não mudou agora; quem narra a
-      // mudança de ritmo é o cortex.cjs), e bateria e orçamento também não mudam o ritmo.
+      // mudança de ritmo é o cortex.cjs), e bateria/espera também não mudam o ritmo.
       const step = { type: 'pausa', reason: PAUSE[why] || why };
       think(s.inv, step, { pause: why });
     }
@@ -393,7 +392,7 @@
 
     /**
      * Em espera: só um teste ativo útil (a espera continua de pé e o resultado dela chega pelo attach). Sem teste
-     * possível agora (leve, bateria, orçamento) ou que valha a pena, só espera, sem narrar pausa nem desistir.
+     * possível agora (leve, bateria, espera de segurança) ou que valha a pena, só espera, sem narrar pausa nem desistir.
      */
     async function testWhileWaiting(s) {
       const w = s.waiting.data.action;

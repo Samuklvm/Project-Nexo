@@ -9,7 +9,12 @@
   const REG = {};
   const PIN_KEY = 'nexo-feats-pins';
   const FILTER_KEY = 'nexo-feats-filter';
-  const KINDS = { leitura: 'Leitura', ferramenta: 'Ferramenta', acao: 'Ação' };
+  const t = (key, fallback = key) => window.NexoI18n?.t(key, fallback) || fallback;
+  const message = (key, values, fallback) => Object.entries(values).reduce(
+    (text, [name, value]) => text.replaceAll(`{${name}}`, value),
+    t(key, fallback)
+  );
+  const KINDS = { leitura: 'features.kindReading', ferramenta: 'features.kindTool', acao: 'features.kindAction' };
   // Recursos que moram dentro do Cortex: os de cada antiga página ficam na sala dela (sala → recursos).
   const HOSTED = { analise: 'analysis', sessoes: 'sessions', laboratorio: 'lab', saude: 'maintenance' };
   // Só a sala aberta: nas outras salas os cartões ficam escondidos e não precisam redesenhar.
@@ -18,14 +23,13 @@
     const sala = Nexo.cortexPart ? Nexo.cortexPart() : 'analise';
     return Object.hasOwn(HOSTED, sala) ? HOSTED[sala] : null;
   };
-  const VIEW_TITLE = { home: 'do Início', analysis: 'da Análise e otimização', hardware: 'do Hardware', maintenance: 'da Saúde', drivers: 'dos Drivers', sessions: 'das Sessões', library: 'dos Jogos', atlas: 'do Atlas', lab: 'do Laboratório', activity: 'da Atividade', settings: 'dos Ajustes', updates: 'das Atualizações' };
 
   /* ---------- Formatos e contas ---------- */
   const fin = Number.isFinite;
   const H = {
     fin,
     // Arredonda antes de formatar: -0,04 vira "0,0", nunca "-0,0".
-    nf: (value, digits = 0) => { if (!fin(value)) { return '--'; } let v = Number(Number(value).toFixed(digits)); if (v === 0) { v = 0; } return v.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits }); },
+    nf: (value, digits = 0) => { if (!fin(value)) { return '--'; } let v = Number(Number(value).toFixed(digits)); if (v === 0) { v = 0; } return v.toLocaleString(window.NexoI18n?.locale || 'pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits }); },
     /** Programas (processos de mesmo nome somados), do serviço se ele já mandar, senão agrupados aqui. */
     programs(result, by = 'cpu') {
       const ready = by === 'cpu' ? result?.programsByCpu : result?.programsByMemory;
@@ -64,7 +68,7 @@
       if (s < 86400) return `há ${Math.round(s / 3600)} h`;
       const d = Math.round(s / 86400); return d === 1 ? 'ontem' : `há ${d} dias`;
     },
-    when: (ts) => (fin(ts) ? new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '--'),
+    when: (ts) => (fin(ts) ? new Date(ts).toLocaleString(window.NexoI18n?.locale || 'pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '--'),
     vals: (list, key) => (list || []).map((item) => (typeof key === 'function' ? key(item) : item?.[key])).filter(fin),
     avg: (list) => (list.length ? list.reduce((a, v) => a + v, 0) / list.length : null),
     max: (list) => (list.length ? Math.max(...list) : null),
@@ -258,7 +262,11 @@
   const savePins = (value) => { try { localStorage.setItem(PIN_KEY, JSON.stringify(value)); } catch { /* só nesta sessão */ } };
   const filterOf = (view) => { try { return JSON.parse(localStorage.getItem(FILTER_KEY) || '{}')[view] || 'todos'; } catch { return 'todos'; } };
   // Grupos da tela de recursos: cada um mostra duas linhas de cartões e guarda (por tela) quais estão abertos.
-  const GROUPS = [['leitura', 'Leituras', 'O que o Nexo mede agora e no seu histórico.'], ['ferramenta', 'Ferramentas', 'Atalhos para ver ou ajustar algo, sempre com confirmação.'], ['acao', 'Ações', 'Fazem algo na hora; quando mexem no PC, pedem confirmação antes.']];
+  const GROUPS = [
+    ['leitura', 'features.readings', 'features.readingsDescription'],
+    ['ferramenta', 'features.tools', 'features.toolsDescription'],
+    ['acao', 'features.actions', 'features.actionsDescription']
+  ];
   const OPEN_KEY = 'nexo-feats-open';
   const expandedOf = (view) => { try { const v = JSON.parse(localStorage.getItem(OPEN_KEY) || '{}')[view]; return Array.isArray(v) ? v : []; } catch { return []; } };
   const saveExpanded = (view, value) => { try { const all = JSON.parse(localStorage.getItem(OPEN_KEY) || '{}'); all[view] = value; localStorage.setItem(OPEN_KEY, JSON.stringify(all)); } catch { /* só nesta sessão */ } };
@@ -283,7 +291,7 @@
     const empty = !out || out.value === undefined || out.value === null || out.value === '';
     // Só conta como "sem dado" quando as fontes do cartão já responderam (carregando não é falta de dado).
     if (!empty || !(def.needs || []).some((name) => !cache[name] || cache[name].loading)) health.tiles[`${def.view}.${def.id}`] = empty ? 0 : 1;
-    const value = empty ? (def.empty || 'Ainda sem dados') : out.value;
+    const value = empty ? (def.empty || t('features.noData')) : out.value;
     const isText = empty || out.text || (typeof value === 'string' && value.length > 9 && !out.unit);
     const tone = empty ? '' : out.tone || '';
     const actionLabel = def.action ? (typeof def.action.label === 'function' ? def.action.label(ctx, out) : def.action.label) : null;
@@ -298,10 +306,10 @@
     const action = def.action && !actionHidden ? `<button class="feat-action" type="button" data-act="${def.id}">${escapeHtml(actionLabel)}</button>` : '';
     const detail = escapeHtml(empty ? (def.emptyDetail || def.hint || '') : (out.detail || def.hint || ''));
     return `<article class="feat${pinned ? ' pinned' : ''}" data-id="${def.id}" data-kind="${def.kind}"${toneAttr}${empty ? ' data-state="empty"' : ''}>
-      <div class="feat-top"><span class="feat-icon">${icon(def.icon)}</span><span class="feat-title">${escapeHtml(def.title)}</span><button class="feat-pin" type="button" data-pin="${def.id}" aria-pressed="${pinned}" title="${pinned ? 'Desafixar' : 'Fixar no topo'}" aria-label="${pinned ? 'Desafixar' : 'Fixar'} ${escapeHtml(def.title)}">★</button></div>
+      <div class="feat-top"><span class="feat-icon">${icon(def.icon)}</span><span class="feat-title">${escapeHtml(def.title)}</span><button class="feat-pin" type="button" data-pin="${def.id}" aria-pressed="${pinned}" title="${escapeHtml(t(pinned ? 'features.unpin' : 'features.pin'))}" aria-label="${escapeHtml(message(pinned ? 'features.unpinAria' : 'features.pinAria', { title: def.title }))}">★</button></div>
       <div class="feat-value${isText ? ' text' : ''}">${escapeHtml(String(value))}${unit}</div>
       <div class="feat-body">${spark}${bar}<div class="feat-detail">${detail}</div>${list}</div>
-      <div class="feat-foot"><span class="feat-kind">${KINDS[def.kind] || ''}</span>${action}</div>
+      <div class="feat-foot"><span class="feat-kind">${escapeHtml(t(KINDS[def.kind], ''))}</span>${action}</div>
     </article>`;
   }
 
@@ -314,11 +322,11 @@
     section = document.createElement('section');
     section.className = 'feats';
     section.dataset.feats = view;
-    const filterButton = ([id, label]) => `<button type="button" data-filter="${id}" aria-pressed="false">${label}</button>`;
-    const filters = [['todos', 'Todos'], ['leitura', 'Leituras'], ['ferramenta', 'Ferramentas'], ['acao', 'Ações'], ['fixados', 'Fixados']].map(filterButton).join('');
-    section.innerHTML = `<header class="feats-head"><div><h2>Recursos ${VIEW_TITLE[view] || ''} <span class="feats-count"></span></h2><p>Leituras, ferramentas e atalhos desta tela. Fixe os seus favoritos com a estrela.</p></div>
-      <div class="feats-tools"><div class="segmented sm" role="group" aria-label="Filtrar recursos">${filters}</div>
-      <input type="search" placeholder="Buscar recurso" aria-label="Buscar recurso" data-feat-search /></div></header>
+    const filterButton = ([id, key]) => `<button type="button" data-filter="${id}" aria-pressed="false">${escapeHtml(t(key))}</button>`;
+    const filters = [['todos', 'features.all'], ['leitura', 'features.readings'], ['ferramenta', 'features.tools'], ['acao', 'features.actions'], ['fixados', 'features.pinned']].map(filterButton).join('');
+    section.innerHTML = `<header class="feats-head"><div><h2>${escapeHtml(t('features.resources'))} <span class="feats-count"></span></h2><p>${escapeHtml(t('features.description'))}</p></div>
+      <div class="feats-tools"><div class="segmented sm" role="group" aria-label="${escapeHtml(t('features.filter'))}">${filters}</div>
+      <input type="search" placeholder="${escapeHtml(t('features.search'))}" aria-label="${escapeHtml(t('features.search'))}" data-feat-search /></div></header>
       <div class="feats-body"></div>`;
     panel.append(section);
     section.addEventListener('click', (event) => onClick(view, event));
@@ -356,7 +364,7 @@
     const htmlOf = new Map(list.map((def) => [def.id, tileHtml(def, ctx, pinned.includes(def.id)).trim()]));
     const grid = (defs2) => `<div class="feats-grid" role="list">${defs2.map((def) => htmlOf.get(def.id)).join('')}</div>`;
     if (!list.length) {
-      body.innerHTML = `<div class="feats-empty">${filter === 'fixados' ? 'Nenhum recurso fixado nesta tela. Passe o mouse num cartão e clique na estrela.' : 'Nenhum recurso com esse nome.'}</div>`;
+      body.innerHTML = `<div class="feats-empty">${escapeHtml(t(filter === 'fixados' ? 'features.noPinned' : 'features.noMatch'))}</div>`;
     } else if (filter !== 'todos' || query) {
       // Filtro ou busca: tudo o que bate, numa grade só.
       body.innerHTML = grid(list);
@@ -366,17 +374,18 @@
       // Duas linhas cheias, quantas colunas couberem (3 numa tela comum, 4 numa larga).
       const width = body.clientWidth || section.clientWidth;
       const GROUP_LIMIT = width ? Math.max(2, Math.floor((width + 16) / (290 + 16))) * 2 : 6;
-      const groups = [['fixados', 'Fixados', 'Os seus favoritos desta tela.', list.filter((def) => pinned.includes(def.id))]]
-        .concat(GROUPS.map(([kind, title, text]) => [kind, title, text, list.filter((def) => def.kind === kind && !pinned.includes(def.id))]))
+      const groups = [['fixados', 'features.pinned', 'features.pinnedDescription', list.filter((def) => pinned.includes(def.id))]]
+        .concat(GROUPS.map(([kind, titleKey, textKey]) => [kind, titleKey, textKey, list.filter((def) => def.kind === kind && !pinned.includes(def.id))]))
         .filter(([, , , defs2]) => defs2.length);
-      body.innerHTML = groups.map(([kind, title, text, defs2]) => {
+      body.innerHTML = groups.map(([kind, titleKey, textKey, defs2]) => {
         const all = kind === 'fixados' || open.includes(kind) || defs2.length <= GROUP_LIMIT + 2;
         const shown = all ? defs2 : defs2.slice(0, GROUP_LIMIT);
         const rest = defs2.length - GROUP_LIMIT;
-        const moreLabel = all ? 'Mostrar menos' : `Ver mais ${rest} ${title.toLowerCase()}`;
+        const title = t(titleKey);
+        const moreLabel = all ? t('features.showLess') : message('features.more', { count: rest, group: title.toLocaleLowerCase(window.NexoI18n?.locale || 'pt-BR') });
         const more = defs2.length > GROUP_LIMIT + 2 && kind !== 'fixados'
-          ? `<button class="feats-more-btn" type="button" data-more="${kind}" aria-expanded="${String(all)}">${moreLabel}</button>` : '';
-        return `<div class="feats-group" data-group="${kind}"><div class="feats-group-head"><h3>${title} <span>${defs2.length}</span></h3><p>${text}</p></div>${grid(shown)}${more}</div>`;
+          ? `<button class="feats-more-btn" type="button" data-more="${kind}" aria-expanded="${String(all)}">${escapeHtml(moreLabel)}</button>` : '';
+        return `<div class="feats-group" data-group="${kind}"><div class="feats-group-head"><h3>${escapeHtml(title)} <span>${defs2.length}</span></h3><p>${escapeHtml(t(textKey))}</p></div>${grid(shown)}${more}</div>`;
       }).join('');
     }
     body.querySelectorAll('.feat').forEach((tile) => { const html = htmlOf.get(tile.dataset.id); if (html) lastHtml.set(tile, html); });
@@ -515,6 +524,10 @@
   Nexo.on('sensors', () => schedule());
   Nexo.on('learned', () => schedule(true));
   Nexo.on('idle', (idle) => { if (!idle) schedule(true); });
+  document.addEventListener('nexo:language-changed', () => {
+    const view = regOf(Nexo.state.view);
+    if (REG[view]) render(view);
+  });
 
   window.NexoFeatures = { add, forView, forSala, runSkill, render, refresh, helpers: H, icon, sources: SOURCES, makeContext, all: () => REG, invalidate,
     /** Para a telemetria: fontes (certas, falhas, ms), cartões vistos e vazios por tela, e ids de cartões que quebraram. */

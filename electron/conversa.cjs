@@ -144,6 +144,30 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
     return { ...view(), reply: Conversa.cleanHistory([reply])[0] };
   }
 
+  async function local(id, text, answer) {
+    await load();
+    const question = String(text || '').trim().slice(0, Conversa.LIMITS.question);
+    const response = String(answer || '').trim().slice(0, Conversa.LIMITS.answer);
+    if (!question) throw new Error('Escreva uma solicitação.');
+    if (!response) throw new Error('A resposta local não pode ficar vazia.');
+    if (busy) throw new Error('Ainda estou respondendo à pergunta anterior.');
+    const started = now();
+    let c = typeof id === 'string' ? find(id) : null;
+    if (!c) {
+      c = { id: newId(), titulo: titleFrom(question), criada: started, at: started, msgs: [] };
+      convs.unshift(c);
+      if (convs.length > MAX_CONVS) convs = convs.slice(0, MAX_CONVS);
+    }
+    atual = c.id;
+    const reply = { role: 'assistant', text: response, at: now(), model: 'Nexo', via: 'local' };
+    c.msgs.push({ role: 'user', text: question, at: started }, reply);
+    c.msgs = Conversa.cleanHistory(c.msgs);
+    c.at = reply.at;
+    sortConvs();
+    await save();
+    return { ...view(), reply: Conversa.cleanHistory([reply])[0] };
+  }
+
   function cancel() {
     if (!busy) return false;
     busy.controller.abort();
@@ -182,7 +206,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
 
   async function preview() { return { pack: await pack(), identity: Conversa.IDENTITY }; }
 
-  return { get, nova, send, cancel, apagar, renomear, rate, preview };
+  return { get, nova, send, local, cancel, apagar, renomear, rate, preview };
 }
 
 module.exports = { createConversa };

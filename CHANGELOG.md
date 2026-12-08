@@ -6,6 +6,18 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## Português
 
+### 0.11.13: Cortex sem teto diário, janelas responsivas e instalador reforçado
+- Novo: o Cortex pode executar quantos testes forem necessários; o contador mostra quantos testes de fato rodaram hoje. A análise profunda automática continua com a própria cadência e as travas de segurança permanecem.
+- Novo: no chat, a pessoa pode pedir para começar um teste permitido naquele momento ou voltar a esperar o PC ficar ocioso. O pedido vale para a ação indicada; jogos em primeiro plano, bateria, calor excessivo e outros trabalhos pesados continuam bloqueando ou interrompendo medições quando necessário.
+- Novo: mais instrumentos locais para o Cortex, incluindo medições de latência da memória e gravação no disco; no Linux, ficam disponíveis também testes de quadros, latência, timer, memória e disco.
+- Melhoria: as medições locais podem ser canceladas sem serem apresentadas como falha; o teste de disco cria um arquivo exclusivo e confirma a limpeza mesmo após cancelamento, sem sobrescrever uma sonda anterior.
+- Melhoria: a janela principal abre maximizada e respeita a área de trabalho disponível; janelas auxiliares e pop-ups limitam o tamanho à tela, com rolagem no conteúdo em vez de barras cortadas.
+- Melhoria: o instalador visual permite escolher o idioma inicial entre os dez idiomas do app. Algumas áreas já têm tradução; a localização integral de todas as telas e textos dinâmicos foi adiada para uma atualização futura e não está incluída nesta versão.
+- Melhoria: as atualizações são verificadas após a abertura e novamente a cada cinco minutos; se a sincronização da conta já estiver ativada, conectar a conta atualiza os dados sem exigir um segundo clique.
+- Correção: o comando de desinstalação agora abre o desinstalador do Windows, aguarda o resultado e preserva a instalação caso a pessoa cancele.
+- Segurança: dependências de build e do instalador atualizadas e fixadas com lockfile; `npm audit` do app e do launcher não reporta vulnerabilidades. A sonda de disco usa criação exclusiva para não tocar em arquivos existentes.
+- Testes: suíte completa — 1.096 aprovados, zero falhas e um ignorado.
+
 ### 0.11.12: login Steam mais confiável
 - Correção: quando o navegador não podia abrir no início do login Steam, a falha síncrona escapava do tratamento e deixava a tentativa pendente até cinco minutos; agora o erro é tratado imediatamente e o servidor local é fechado.
 - Testes: cobertura de login Steam no cliente para retorno válido, estado antigo, passe inválido, timeout, falha ao abrir o navegador e respostas da API.
@@ -206,6 +218,18 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 ---
 
 ## English
+
+### 0.11.13: no daily Cortex test cap, responsive windows and a hardened installer
+- New: Cortex can run as many tests as needed; the counter reports how many tests actually ran today. Automatic deep analysis keeps its separate schedule and all safety checks remain in place.
+- New: in chat, people can ask Cortex to start an eligible test now or return to waiting until the PC is idle. The request applies to that action; foreground games, battery power, excess heat and other heavy work still block or interrupt measurements when needed.
+- New: more local instruments for Cortex, including memory-latency and disk-write measurements; Linux also exposes frame, latency, timer, memory and disk tests.
+- Improvement: local measurements can be cancelled without being shown as failures; the disk test creates a unique probe file and verifies cleanup after cancellation without overwriting an earlier probe.
+- Improvement: the main window opens maximized within the available work area; auxiliary windows and pop-ups fit the screen and scroll their content instead of clipping.
+- Improvement: the visual installer lets people choose the app’s initial language from its ten available interface languages. Some areas are translated; full localization of every screen and dynamic message is deferred to a future update and is not included in this release.
+- Improvement: update checks run after startup and every five minutes; when account sync is already enabled, connecting an account refreshes its data without requiring another click.
+- Fix: the uninstall command now opens the Windows uninstaller, waits for its result and leaves the installation in place if the user cancels.
+- Security: build and installer dependencies updated and pinned with a lockfile; `npm audit` reports no vulnerabilities for the app or launcher. The disk probe uses exclusive file creation so existing files are not touched.
+- Tests: full suite — 1,096 passed, no failures and one skipped.
 
 ### 0.11.12: more reliable Steam sign-in
 - Fix: when the browser could not open at the start of Steam sign-in, a synchronous failure escaped handling and left the attempt pending for up to five minutes; the error is now handled immediately and the local server is closed.

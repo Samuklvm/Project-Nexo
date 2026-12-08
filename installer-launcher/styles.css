@@ -33,6 +33,10 @@ button:focus-visible,.sw input:focus-visible+i{outline:2px solid #8fe3ff;outline
 .card h2{margin:0 0 .6em;font-size:1.15em}
 .path{display:flex;gap:.6em;align-items:center;margin:.2em 0 .8em}
 .path code{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.6em .8em;border-radius:.6em;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);font:inherit;font-size:.85em}
+.language-choice{display:flex;align-items:center;justify-content:space-between;gap:.8em;margin:.65em 0;font-size:.9em}
+.language-choice small{display:block;opacity:.65;font-size:.78em}
+.language-choice select{width:min(15em,55%);min-width:0;padding:.5em .7em;border:1px solid rgba(255,255,255,.22);border-radius:.6em;background:#111a35;color:inherit;font:inherit}
+.language-choice select:focus-visible{outline:2px solid #8fe3ff;outline-offset:3px}
 .sw{display:flex;align-items:center;gap:.7em;margin:.6em 0;cursor:pointer;position:relative}
 .sw input{position:absolute;opacity:0}
 .sw i{flex:none;width:2.5em;height:1.4em;border-radius:99px;background:rgba(255,255,255,.2);position:relative;transition:.2s}

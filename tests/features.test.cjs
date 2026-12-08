@@ -72,7 +72,7 @@ function load(platform, { full = false } = {}) {
     console, Date, Math, JSON, Intl, Promise, Map, Set, URL, Blob: class {}, setTimeout: () => 0, clearTimeout() {}, requestAnimationFrame() {}, performance: { now: () => Date.now() },
     localStorage: ls, navigator: { userAgent: 'Mozilla/5.0 Chrome/140.0.0.0 Electron/38.0.0', language: 'pt-BR', clipboard: { writeText: async () => {} } },
     screen: { width: 2560, height: 1440 }, devicePixelRatio: 1.25, innerWidth: 1600, innerHeight: 900,
-    matchMedia: () => ({ matches: false }), document: { querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, body: { dataset: {} } },
+    matchMedia: () => ({ matches: false }), document: { querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, addEventListener() {}, body: { dataset: {} } },
     escapeHtml: (v) => String(v), showToast() {}, readJSON: (k, f) => { try { const v = ls.getItem(k); return v === null ? f : JSON.parse(v); } catch { return f; } },
     desktopBridge: bridge, NexoAtlas: require('../src/atlas.js'), NexoBrain: brainLib, NexoProfiles: require('../src/profiles.js'),
     NexoLab: { BENCHES: ['single', 'multi'], GOALS: { geral: { label: 'Geral' } } }
