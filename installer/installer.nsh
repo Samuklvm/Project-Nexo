@@ -150,6 +150,11 @@ FunctionEnd
     nsExec::Exec `${NEXO_COUNT} -Version ${VERSION} -Event optout`
     Pop $0
   ${EndIf}
+  ; Ícone e nome na barra de tarefas: renova o cache de ícones do Windows, que guardava o ícone em branco
+  ; (ou o "Electron") de versões antigas mesmo depois de desinstalar e instalar de novo.
+  nsExec::Exec '"$SYSDIR\ie4uinit.exe" -show'
+  Pop $0
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 !endif
 

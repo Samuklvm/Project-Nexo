@@ -779,6 +779,20 @@ autoUpdater.on('error', (error) => publishUpdateStatus('error', {
   canRetry: Boolean(updateAvailableVersion)
 }));
 
+// Mesmo appId do electron-builder (package.json > build.appId): é o que liga a janela ao atalho do Menu Iniciar.
+const APP_USER_MODEL_ID = 'com.samuklvm.nexo';
+
+// Barra de tarefas do Windows: grava na própria janela o ID, o ícone (do .exe instalado) e o nome. Assim o Windows
+// não depende do cache de ícones nem de um atalho antigo (que mostrava "Electron" ou um ícone em branco).
+function pinTaskbarIdentity(win) {
+  if (process.platform !== 'win32' || !app.isPackaged || typeof win?.setAppDetails !== 'function') return;
+  try {
+    win.setAppDetails({ appId: APP_USER_MODEL_ID, appIconPath: process.execPath, appIconIndex: 0, relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: 'Nexo Device Care' });
+  } catch (error) {
+    console.error('[barra de tarefas]', error);
+  }
+}
+
 function createWindow() {
   const workArea = screen?.getPrimaryDisplay?.().workAreaSize;
   mainWindow = new BrowserWindow({
@@ -787,7 +801,8 @@ function createWindow() {
     show: false,
     backgroundColor: '#060919',
     title: 'Nexo Device Care',
-    icon: path.join(__dirname, 'assets', 'icon.png'),
+    // No Windows o .ico (16 a 256 px) dá o ícone nítido na barra de tarefas; o PNG fica para o Linux.
+    icon: path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -799,6 +814,7 @@ function createWindow() {
       backgroundThrottling: false
     }
   });
+  pinTaskbarIdentity(mainWindow);
 
   if (typeof mainWindow.maximize === 'function') mainWindow.maximize();
   mainWindow.once('ready-to-show', () => { if (!startHidden) mainWindow?.show(); });
@@ -3600,7 +3616,9 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     // Suspender/voltar, bloquear, bateria: entram na trilha (explicam muitos erros "do nada" depois de dormir).
     try { for (const name of ['suspend', 'resume', 'lock-screen', 'unlock-screen', 'on-ac', 'on-battery', 'shutdown']) powerMonitor.on(name, () => crumb('energia', name)); } catch { /* sem powerMonitor */ }
-    if (process.platform === 'win32') app.setAppUserModelId('com.samuklvm.nexo');
+    // Rodando do código (npm start) usa outro ID: senão o Windows grava "Electron" e o ícone do electron.exe
+    // no cache do ID do app instalado, e a barra de tarefas mostra isso mesmo depois de reinstalar.
+    if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? APP_USER_MODEL_ID : `${APP_USER_MODEL_ID}.dev`);
     Menu.setApplicationMenu(null);
     // Se um teste do laboratório ficou pela metade (queda de energia, travamento), volta ao plano original antes de tudo.
     const recovered = await labSystem.recover().catch(() => ({ recovered: false }));
