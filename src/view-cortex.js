@@ -274,6 +274,17 @@
     } catch (error) { showToast(error.message || 'Não consegui recuperar agora.'); }
   }
   function noteCortexLab(lab) {
+    // O modo extremo manteve a combinação confirmada: entra no Diário como troca de plano, com volta em um clique.
+    if (lab?.adotado && Nexo.journal) {
+      const names = (Array.isArray(lab.knobs) ? lab.knobs : []).map((key) => KNOBS.get(String(key).split('=')[0])?.label).filter(Boolean);
+      const delta = Number.isFinite(lab.compositeDelta) ? ` (${lab.compositeDelta > 0 ? '+' : ''}${lab.compositeDelta.toFixed(1).replace('.', ',')}%)` : '';
+      Nexo.journal.record({ actionId: 'power-plan-switch', title: 'Plano ajustado pelo Cortex (modo extremo)', risk: 'moderado', reversible: true, riskSession: true,
+        authorization: 'modo extremo do Cortex, testando sozinho com o PC parado', before: lab.adotado.before, after: { guid: lab.adotado.guid, name: lab.adotado.name },
+        detail: `Ganhou na confirmação${delta}${names.length ? `: ${names.join(', ')}` : ''}. Para desfazer, use “Reverter”.` });
+      Nexo.emit?.('journal');
+      showToast(`O Cortex manteve o que ganhou no teste${delta}. Dá para desfazer no Diário de alterações.`);
+      return;
+    }
     const { entry, warn } = Page.labEntry(lab, { knob: KNOBS.get(String(lab?.knob || '')), permission: settings?.permission });
     if (entry && Nexo.journal) { Nexo.journal.record(entry); Nexo.emit?.('journal'); }
     if (!warn) return;
@@ -789,7 +800,7 @@
     host.innerHTML = `<header class="cx-ext-head"><div><h3 id="cx-extremo-t">Modo extremo</h3><p>${e.on ? (e.auto ? 'Ligado com a IA: o Cortex testa sozinho, com o PC parado, também os ajustes de risco moderado e alto.' : 'Ligado: o Cortex pode ir mais fundo, nos ajustes de risco moderado e alto.') : 'Desligado: o Cortex só testa ajustes de risco baixo.'}</p></div>
       <button type="button" class="cx-switch" role="switch" aria-checked="${e.on || Boolean(extPending)}" data-ext="toggle"${off || blocked ? ' disabled' : ''}><i aria-hidden="true"></i><span>${e.on ? 'Ligado' : extPending ? 'Ligando…' : 'Desligado'}</span></button></header>
       ${blocked ? '<p class="cx-ext-blocked">No “Só observar” o Cortex não mexe em nada. Para ligar, escolha “Pedir antes de testar” ou “Testar sozinho” na câmara das investigações.</p>' : ''}
-      <ul class="cx-ext-rules"><li>Só com o PC parado, sem jogo aberto e na tomada.</li><li>Tudo volta ao valor original no fim; se a volta falhar, o ajuste nunca é recomendado.</li><li>Ajuste que pede reinício só roda com você confirmando.</li><li>Sem limite diário; mexer na chave corta o teste na hora.</li></ul>
+      <ul class="cx-ext-rules"><li>Só com o PC parado, sem jogo aberto e na tomada.</li><li>No “sozinho”, testa vários ajustes por rodada e as combinações entre os que ganharem. O que ganhar de novo na confirmação fica, com volta em um clique no Diário de alterações; o resto volta ao original no fim.</li><li>Ajuste que pede reinício só roda com você confirmando.</li><li>Sem limite diário; mexer na chave corta o teste na hora.</li></ul>
       ${(e.on || extPending) && !blocked ? `<div class="cx-ext-modos" role="radiogroup" aria-label="Como o Cortex testa o arriscado">
         <button type="button" role="radio" data-ext-modo="sozinho" aria-checked="${modo === 'sozinho'}"><strong>Testar sozinho com o PC parado</strong><span>Ele testa quando você não está usando o PC. O ponto de restauração é criado agora e vale 24 h; depois ele pede de novo.</span></button>
         <button type="button" role="radio" data-ext-modo="botao" aria-checked="${modo === 'botao'}"><strong>Só quando eu apertar</strong><span>Cada teste arriscado espera aqui o seu “Testar agora”.</span></button></div>` : ''}

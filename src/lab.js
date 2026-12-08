@@ -261,7 +261,7 @@
    * Executa uma sessão de risco. `system` é o adaptador do Windows (ou um simulado nos testes).
    * options: consent, autonomy ('assistido' | 'autonomo'), goal (jogos | geral | pesado | resposta), maxArms, combos,
    *          wild (exploração radical), limits, evidence, tabu, allowRisk, requireRestorePoint, signal ({ cancelled }), emit(event),
-   *          onlyKnobs (só esses ajustes viram braços e nenhuma combinação é sorteada: é o lab como braço do Cortex)
+   *          onlyKnobs (só esses ajustes viram braços: é o lab como braço do Cortex; combinação só com combos explícito, a rodada do modo extremo)
    *
    * Etapas: pré-checagem → ponto de restauração → clone do plano → aquecimento → triagem (2 pares; quem promete ganha
    * mais pares) → combinações inéditas → confirmação (5 pares) → restauração. Guardas depois de cada medição.
@@ -279,7 +279,8 @@
     const startedAt = now();
     const random = rng(startedAt || 1);
     const only = Array.isArray(options.onlyKnobs) ? options.onlyKnobs.map(String) : null;
-    const comboCount = only ? 0 : Math.max(0, Math.min(8, Number.isInteger(options.combos) ? options.combos : 2));
+    // Com onlyKnobs (o Cortex), combinação só quando ele pede (rodada do modo extremo); um ajuste por vez, nenhuma.
+    const comboCount = Math.max(0, Math.min(8, Number.isInteger(options.combos) ? options.combos : only ? 0 : 2));
     const result = { riskSession: true, startedAt, endedAt: null, status: 'running', reason: null, autonomy: options.autonomy === 'autonomo' ? 'autonomo' : 'assistido', goal,
       restorePoint: null, baseline: null, arms: [], combos: [], combination: null, adopted: null, evidence: { ...(options.evidence || {}) }, tabu: [...(options.tabu || [])], log: [], restoreFailed: false, budgetHit: false, stats: null };
     const say = (message) => { const entry = { t: now(), message }; result.log.push(entry); emit({ type: 'log', ...entry }); };

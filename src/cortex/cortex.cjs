@@ -702,18 +702,29 @@ function createCortex(deps = {}) {
    * (Diário de alterações e volta que falhou) e alimenta o mapa.
    */
   async function labArm(knob, allowRisk, needsPoint, point, extra = {}) {
+    const knobs = Array.isArray(knob) ? knob : [knob];
+    const { combos = 0, autonomy = 'assistido', ...tag } = extra;
     let result;
     try {
-      result = await labRun({ onlyKnobs: [knob], maxArms: 1, combos: 0, autonomy: 'assistido', allowRisk,
+      result = await labRun({ onlyKnobs: knobs, maxArms: knobs.length, combos, autonomy, allowRisk,
         consent: { acknowledged: true, phrase: Lab.CONSENT_PHRASE }, requireRestorePoint: needsPoint,
         restorePoint: point ? { ok: true, created: false, note: 'criado quando você autorizou o teste' } : null });
     } catch (e) { if (e && typeof e === 'object') e.semCusto = true; throw e; } // o lab nem começou (ex.: já estava rodando)
     safe('lab-mapa', () => {
-      const arm = (result && Array.isArray(result.arms) ? result.arms : []).find((x) => x && x.knob === knob) || null;
-      const slim = { origem: 'cortex', knob, status: result && result.status, verdict: arm ? arm.verdict : null, compositeDelta: arm ? arm.compositeDelta ?? null : null,
-        restoreFailed: !!(result && result.restoreFailed), comecou: !!(result && result.baseline != null), ...extra };
-      memory.addEvent({ kind: 'lab', at: now(), data: slim });
-      emit({ lab: slim }); // a tela (em qualquer página) registra no Diário de alterações e avisa se a volta falhou
+      for (const k of knobs) {
+        const arm = (result && Array.isArray(result.arms) ? result.arms : []).find((x) => x && x.knob === k) || null;
+        const slim = { origem: 'cortex', knob: k, status: result && result.status, verdict: arm ? arm.verdict : null, compositeDelta: arm ? arm.compositeDelta ?? null : null,
+          restoreFailed: !!(result && result.restoreFailed), comecou: !!(result && result.baseline != null), ...(tag.rodada ? tag.rodada[k] || {} : tag) };
+        memory.addEvent({ kind: 'lab', at: now(), data: slim });
+        emit({ lab: slim }); // a tela (em qualquer página) registra no Diário de alterações e avisa se a volta falhou
+      }
+      // O modo extremo manteve a combinação confirmada: a tela põe no Diário de alterações, com volta em um clique.
+      if (result && result.adopted) {
+        const adotado = { origem: 'cortex', adotado: { name: String(result.adopted.name || 'Nexo — Ajustado').slice(0, 80), guid: result.adopted.guid || null, before: result.adopted.before || null },
+          knobs: (result.combination && Array.isArray(result.combination.knobs) ? result.combination.knobs : []).slice(0, 8), compositeDelta: result.combination && finite(result.combination.compositeDelta) ? result.combination.compositeDelta : null };
+        memory.addEvent({ kind: 'lab', at: now(), data: { origem: 'cortex', adotado: adotado.adotado.name, knobs: adotado.knobs, compositeDelta: adotado.compositeDelta } });
+        emit({ lab: adotado });
+      }
       noteLab(result);
     }, null);
     return result;
@@ -1078,28 +1089,48 @@ function createCortex(deps = {}) {
 
   const lastPlan = () => (memory.events({ kind: 'plano-otimizador', from: now() - 60 * DAY, limit: 1, order: 'desc' })[0] || null);
   /** Ajustes do lab de risco baixo, deste sistema, de um passo de laboratório do plano. */
-  const lowKnobs = (step) => (step && step.method === 'medir' && Array.isArray(step.knobs) ? step.knobs : []).filter((k) => { const info = Lab.knob(k); return info && info.risk === 'baixo' && knobsHere.includes(k); });
+  const lowKnobs = (step, maxRisk = 'baixo') => (step && step.method === 'medir' && Array.isArray(step.knobs) ? step.knobs : []).filter((k) => {
+    const info = Lab.knob(k);
+    return info && knobsHere.includes(k) && RISKS.indexOf(info.risk) <= RISKS.indexOf(maxRisk);
+  });
+  /** Rodada do modo extremo: até 6 ajustes de uma vez, com combinações entre os que ganharem (e tudo volta no fim). */
+  const EXTREMO_ROUND = 6;
+  const EXTREMO_COMBOS = 3;
   const PROPOSAL_AGAIN_MS = 30 * DAY;
   /*
    * O próximo ajuste a provar, sem teste do Cortex nos últimos 30 dias: primeiro os do último plano (risco baixo);
    * depois os que a IA achou na internet para este PC e que o Laboratório já sabe testar (descobertas), dentro do
    * risco liberado. Arriscado só com o ponto de restauração válido; ajuste que pede reinício nunca vem por aqui.
    */
-  function nextProposalKnob() {
-    const plan = lastPlan();
-    const tested = new Set(memory.list('proposta', { since: now() - PROPOSAL_AGAIN_MS, limit: 2000 }).map((r) => r.data && r.data.knob));
-    if (plan && plan.data) for (const step of plan.data.steps || []) for (const knob of lowKnobs(step)) if (!tested.has(knob)) return { step, knob, risk: 'baixo' };
+  function nextProposalKnobs(max = 1) {
     const c = config();
+    // Arriscado só com o extremo no "sozinho" (no "só quando eu apertar", o arriscado espera o "Testar agora").
+    const extremo = c.extremo.on && c.extremo.modo === 'sozinho' && c.maxRisk !== 'baixo';
+    const point = extremo ? readPoint() : null;
+    const tested = new Set(memory.list('proposta', { since: now() - PROPOSAL_AGAIN_MS, limit: 2000 }).map((r) => r.data && r.data.knob));
+    const out = [];
+    const take = (entry) => { if (!tested.has(entry.knob) && !out.some((x) => x.knob === entry.knob)) out.push(entry); return out.length >= max; };
+    const allowed = (knob, risk) => risk === 'baixo' || (extremo && point && !CONFIRM_KNOBS.includes(knob) && RISKS.indexOf(risk) <= RISKS.indexOf(c.maxRisk));
+    const plan = lastPlan();
+    // O plano primeiro (no extremo, também os itens arriscados dele); depois o que a IA achou na internet.
+    if (plan && plan.data) {
+      for (const step of plan.data.steps || []) {
+        for (const knob of lowKnobs(step, extremo ? c.maxRisk : 'baixo')) {
+          const risk = (Lab.knob(knob) || {}).risk || 'baixo';
+          if (allowed(knob, risk) && take({ step, knob, risk })) return out;
+        }
+      }
+    }
     for (const idea of readDiscoveries().ideas) {
       const knob = idea && idea.ajuste;
       const info = knob ? Lab.knob(knob) : null;
-      if (!info || !knobsHere.includes(knob) || tested.has(knob)) continue;
-      if (RISKS.indexOf(info.risk) > RISKS.indexOf(c.maxRisk)) continue;
-      if (info.risk !== 'baixo' && (CONFIRM_KNOBS.includes(knob) || !readPoint())) continue;
-      return { step: { id: `descoberta:${idea.key}` }, knob, risk: info.risk, idea };
+      if (!info || !knobsHere.includes(knob)) continue;
+      if (!allowed(knob, info.risk)) continue;
+      if (take({ step: { id: `descoberta:${idea.key}` }, knob, risk: info.risk, idea })) return out;
     }
-    return null;
+    return out;
   }
+  const nextProposalKnob = () => nextProposalKnobs(1)[0] || null;
 
   /* ---------- Descobertas na internet (rodada 0.11.14; src/cortex/descoberta.js) ---------- */
   const DESCOBERTA_EVERY = DAY;
@@ -1151,12 +1182,19 @@ function createCortex(deps = {}) {
       return { at: d.at || null, tried: d.tried || null, ativo: iaReady() && typeof deps.discover === 'function', items };
     }, { at: null, tried: null, ativo: false, items: [] });
   }
-  /** Testar um item do plano no lab (profundo, risco baixo, a permissão da pessoa). */
+  /**
+   * Testar itens do plano (e as descobertas) no lab: profundo, a permissão da pessoa. Normalmente um ajuste de risco
+   * baixo por vez; no modo extremo com "sozinho", uma rodada de até 6 ajustes (os arriscados com o ponto de restauração)
+   * com combinações entre os que ganharem. Sempre "assistido": no fim, tudo volta ao original.
+   */
   async function proposalInstrument() {
     if (active || !deep() || held() || await heavyHeld() || await busy()) return;
     const c = config();
     if (c.permission === 'observar') return;
-    const next = nextProposalKnob();
+    // Modo extremo no "sozinho": rodada de vários ajustes com combinações, e a combinação confirmada fica (com volta no Diário).
+    const round = c.permission === 'sozinho' && c.extremo.on && c.extremo.modo === 'sozinho' && c.maxRisk !== 'baixo';
+    const batch = nextProposalKnobs(round ? EXTREMO_ROUND : 1);
+    const next = batch[0];
     if (!next) return;
     const action = { type: 'proposta', target: `ajuste:${next.knob}` };
     if (c.permission === 'pedir') {
@@ -1169,25 +1207,38 @@ function createCortex(deps = {}) {
     }
     if (onBattery()) { holdFor('bateria'); return; }
     // Risco acima do baixo (só com o modo extremo): o ponto de restauração criado com a pessoa presente (24 h).
-    const needsPoint = next.risk !== 'baixo';
+    const needsPoint = batch.some((b) => b.risk !== 'baixo');
     const point = needsPoint ? readPoint() : null;
     if (needsPoint && !point) return;
+    const knobs = batch.map((b) => b.knob);
+    const tagOf = (b) => ({ proposta: b.step.id, ...(b.idea ? { descoberta: b.idea.key } : {}), ...(round ? { extremo: true } : {}) });
     const run = { type: 'proposta', interrupted: false };
     active = run;
     testRan = true;
     let result = null;
     try {
-      result = await labArm(next.knob, needsPoint ? c.maxRisk : 'baixo', needsPoint, point, { proposta: next.step.id, ...(next.idea ? { descoberta: next.idea.key } : {}) });
+      const extra = batch.length > 1
+        ? { combos: EXTREMO_COMBOS, rodada: Object.fromEntries(batch.map((b) => [b.knob, tagOf(b)])) }
+        : tagOf(next);
+      if (round) extra.autonomy = 'autonomo';
+      result = await labArm(batch.length > 1 ? knobs : next.knob, needsPoint ? c.maxRisk : 'baixo', needsPoint, point, extra);
     } catch (e) { log('proposta', e, 'aviso'); active = null; return; }
     try {
       const began = !!(result && result.baseline != null);
       const restoreFailed = !!(result && result.restoreFailed);
-      const arm = (result && Array.isArray(result.arms) ? result.arms : []).find((x) => x && x.knob === next.knob) || null;
-      const benches = {};
-      for (const [b, r] of Object.entries((arm && arm.results) || {}).slice(0, 12)) if (r) benches[b] = { verdict: r.verdict || null, deltaPct: finite(r.deltaPct) ? r.deltaPct : null, confidence: r.confidence || null };
-      const data = { stepId: next.step.id, knob: next.knob, ...(next.idea ? { origem: 'descoberta', fonte: next.idea.fonte || null, risco: next.risk } : {}), status: result ? result.status : null, verdict: arm ? arm.verdict : null, compositeDelta: arm && finite(arm.compositeDelta) ? arm.compositeDelta : null, benches,
-        guard: result && result.guard ? String(result.guard) : null, restoreFailed };
-      const save = () => { if (!(memory.record('proposta', { data }) > 0)) log('proposta', 'o resultado da proposta não gravou'); emit({ propostas: true }); };
+      const arms = result && Array.isArray(result.arms) ? result.arms : [];
+      const dataOf = (b) => {
+        const arm = arms.find((x) => x && x.knob === b.knob) || null;
+        const benches = {};
+        for (const [k, r] of Object.entries((arm && arm.results) || {}).slice(0, 12)) if (r) benches[k] = { verdict: r.verdict || null, deltaPct: finite(r.deltaPct) ? r.deltaPct : null, confidence: r.confidence || null };
+        return { stepId: b.step.id, knob: b.knob, ...(b.idea ? { origem: 'descoberta', fonte: b.idea.fonte || null } : {}), ...(b.risk !== 'baixo' || b.idea ? { risco: b.risk } : {}), ...(round ? { extremo: true } : {}),
+          status: result ? result.status : null, verdict: arm ? arm.verdict : null, compositeDelta: arm && finite(arm.compositeDelta) ? arm.compositeDelta : null, benches,
+          guard: result && result.guard ? String(result.guard) : null, restoreFailed };
+      };
+      const save = () => {
+        for (const b of batch) if (!(memory.record('proposta', { data: dataOf(b) }) > 0)) log('proposta', 'o resultado da proposta não gravou');
+        emit({ propostas: true });
+      };
       if (run.interrupted || (result && result.status === 'cancelled')) { // a pessoa voltou: não conta como teste concluído
         if (restoreFailed) save(); // a volta que falhou nunca se perde (e o ajuste não é testado de novo por 30 dias)
         return;

@@ -819,7 +819,7 @@ test('descobertas: o ajuste achado entra no lab (só ele, volta ao original); o 
   t.memory.setMeta('cortex.descobertas', JSON.stringify({ at: T0, tried: T0, ideas: IDEAS(T0) }));
   await goDeep(t);
   await t.cortex.tick();
-  assert.deepEqual(t.env.lab.map((o) => [o.onlyKnobs[0], o.allowRisk, o.requireRestorePoint]), [['perfcheck', 'baixo', false]]);
+  assert.deepEqual(t.env.lab.map((o) => [o.onlyKnobs.join(), o.allowRisk, o.requireRestorePoint]), [['perfcheck', 'baixo', false]]);
   assert.equal(t.cortex.discoveries().items.find((i) => i.key === 'ajuste:perfcheck').status, 'testado');
   const rec = t.memory.list('proposta', { limit: 5 })[0];
   assert.deepEqual([rec.data.origem, rec.data.fonte, rec.data.stepId], ['descoberta', 'https://superuser.com/q/111', 'descoberta:ajuste:perfcheck']);
@@ -833,7 +833,36 @@ test('descobertas: o ajuste achado entra no lab (só ele, volta ao original); o 
   assert.deepEqual(t.env.lab.map((o) => o.onlyKnobs[0]), ['perfcheck', 'boostmode']);
   const risky = t.env.lab[1];
   assert.deepEqual([risky.allowRisk, risky.requireRestorePoint, Boolean(risky.restorePoint)], ['alto', true, true]);
-  assert.ok(!risky.autonomy || risky.autonomy === 'assistido', 'nunca adota sozinho');
+});
+
+test('modo extremo "sozinho": rodada de vários ajustes com combinações; a combinação confirmada fica e vai para o Diário', async () => {
+  const PLAN_X = { steps: [{ id: 'energia-x', category: 'energia', kind: 'lab', method: 'medir', risk: 'alto', title: 'Lab', why: 'x', knobs: ['perfepp', 'minstate', 'boostmode', 'idledisable', 'mincores'] }] };
+  const adopted = (opts) => ({ ...labWin(opts), autonomy: opts.autonomy, combination: { knobs: ['perfepp=2', 'boostmode=2'], verdict: 'melhorou', compositeDelta: 5.5, replicates: 5 },
+    adopted: opts.autonomy === 'autonomo' ? { name: 'Nexo — Ajustado', guid: 'g-1', before: { guid: 'g-0', name: 'Equilibrado' } } : null });
+  const t = discoverySetup({ labReturn: adopted });
+  assert.equal(t.cortex.setSettings({ permission: 'sozinho' }).ok, true);
+  t.cortex.observePlan(PLAN_X);
+  assert.equal((await t.cortex.armExtremo()).ok, true);
+  t.memory.setMeta('cortex.descobertas', JSON.stringify({ at: T0, tried: T0, ideas: IDEAS(T0) }));
+  await goDeep(t); await t.cortex.tick();
+  assert.equal(t.env.lab.length, 1, 'uma rodada só');
+  const r = t.env.lab[0];
+  assert.deepEqual(r.onlyKnobs, ['perfepp', 'minstate', 'boostmode', 'idledisable', 'mincores', 'perfcheck'], 'o plano inteiro (até o alto) e depois a descoberta');
+  assert.deepEqual([r.maxArms, r.combos, r.autonomy, r.allowRisk, r.requireRestorePoint], [6, 3, 'autonomo', 'alto', true]);
+  const kept = t.env.emits.find((e) => e.payload && e.payload.lab && e.payload.lab.adotado);
+  assert.deepEqual(kept.payload.lab.adotado, { name: 'Nexo — Ajustado', guid: 'g-1', before: { guid: 'g-0', name: 'Equilibrado' } });
+  assert.equal(kept.payload.lab.compositeDelta, 5.5);
+  assert.equal(t.memory.list('proposta', { limit: 20 }).length, 6, 'cada ajuste da rodada fica registrado (não repete por 30 dias)');
+  assert.ok(t.memory.list('proposta', { limit: 20 }).every((p) => p.data.extremo === true));
+
+  // "Só quando eu apertar": nada de rodada, nada mantido, e o arriscado espera o botão.
+  const btn = discoverySetup({ labReturn: adopted });
+  assert.equal(btn.cortex.setSettings({ permission: 'sozinho', extremo: { on: true, modo: 'botao' } }).ok, true);
+  btn.cortex.observePlan(PLAN_X);
+  assert.equal((await btn.cortex.armExtremo()).ok, true);
+  await goDeep(btn); await btn.cortex.tick();
+  assert.deepEqual(btn.env.lab.map((o) => [o.onlyKnobs.join(), o.autonomy, o.allowRisk]), [['perfepp', 'assistido', 'baixo']]);
+  assert.ok(!btn.env.emits.some((e) => e.payload && e.payload.lab && e.payload.lab.adotado));
 });
 
 test('descobertas com "pedir": o pedido conta que a dica veio da internet; "observar" mostra e não testa', async () => {
