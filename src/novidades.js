@@ -8,6 +8,18 @@
   root.NexoNovidades = {
     versions: [
       {
+        version: '0.11.12', date: '2026-12-08', emoji: '🎮', title: 'Login Steam mais confiável',
+        tagline: 'Se o navegador não abrir durante o login Steam, o Nexo avisa na hora em vez de deixar a tentativa esperando.',
+        sections: [
+          { emoji: '🛠️', title: 'Correções', tone: 'fix', items: [
+            { emoji: '🌐', title: 'Login Steam sem espera desnecessária', text: 'Se o navegador não puder abrir, o Nexo encerra a tentativa e mostra o erro na hora; antes, ela podia ficar esperando até cinco minutos.' }
+          ] },
+          { emoji: '⚡', title: 'Melhorias', tone: 'up', items: [
+            { emoji: '🔏', title: 'Assinatura digital a caminho', text: 'A assinatura do Nexo chega numa atualização futura. Até lá, o Windows pode avisar ao instalar; as notas da versão explicam como abrir.' }
+          ] }
+        ]
+      },
+      {
         version: '0.11.11', date: '2026-12-04', emoji: '💬', title: 'A sala Conversa',
         tagline: 'Converse com o Cortex: pergunte sobre lentidões, travadas, as peças do PC ou o que ele já investigou.',
         sections: [

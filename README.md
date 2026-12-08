@@ -32,9 +32,9 @@
 
 ---
 
-## Novidades da 0.11.11
+## Novidades da 0.11.12
 
-**Conversa, a Câmara dos Ecos.** Entre na sala Conversa do Cortex e pergunte sobre um achado no seu PC. Antes de enviar a pergunta, dá para conferir o resumo da máquina que vai acompanhá-la. Você pode interromper, gerar de novo ou copiar a resposta. Crie conversas separadas para investigações diferentes e depois busque, renomeie ou apague cada uma. O cenário animado Campo do Sonho respeita a preferência de reduzir movimento.
+**Login Steam mais confiável.** Se o navegador não puder abrir durante o login, o Nexo agora mostra a falha imediatamente em vez de deixar a tentativa esperando até cinco minutos. A sala Conversa do Cortex, lançada na 0.11.11, permite perguntar sobre achados no seu PC e conferir o resumo da máquina antes de enviar.
 
 | Versão | O que mudou |
 |---|---|
@@ -42,14 +42,14 @@
 | 0.11.0–0.11.3 | Login com a Steam, diagnóstico de rede e animações mais leves. O relatório de sessão identifica limites de FPS, e a análise profunda cruza leituras de hardware, eventos recentes do sistema e um teste de carga para propor um plano para a máquina. |
 | 0.11.4–0.11.6 | A área de drivers ganhou fontes dos fabricantes, instalação com verificação de assinatura, atualização em sequência e backup e restauração de drivers no Windows. |
 | 0.11.7–0.11.9 | O Cortex ganhou investigações persistentes neste PC, passou a reconhecer melhor a carga normal de um jogo e recebeu salas de Investigações, Análise e otimização, Sessões, Laboratório e Saúde. |
-| 0.11.10–0.11.11 | Primeiro chegou a conexão opcional ao OpenRouter e depois a sala Conversa, que usa essa conexão. No Linux, melhorou também a identificação do disco do sistema com NVMe, LVM e unidades criptografadas. |
+| 0.11.10–0.11.12 | Primeiro chegou a conexão opcional ao OpenRouter e depois a sala Conversa, que usa essa conexão. No Linux, melhorou também a identificação do disco do sistema com NVMe, LVM e unidades criptografadas. A 0.11.12 corrige a espera longa quando o navegador não abre no login Steam. |
 
-[Versão 0.11.11](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.11) · [Histórico completo](CHANGELOG.md#português)
+[Versão 0.11.12](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.12) · [Histórico completo](CHANGELOG.md#português)
 
 ## 📥 Instalação
 
 > [!NOTE]
-> Os instaladores de Windows da 0.11.11 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
+> Os instaladores de Windows da 0.11.12 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
 
 1. Baixe na [última release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
    - **Windows:** `Nexo-Instalador-*.exe` (instalador visual) ou `Nexo-Setup-*.exe`.

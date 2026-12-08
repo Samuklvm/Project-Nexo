@@ -34,9 +34,9 @@
 
 ---
 
-## What's new in 0.11.11
+## What's new in 0.11.12
 
-**Conversation, the Chamber of Echoes.** Open the Conversation room in Cortex and ask about a finding on your PC. You can preview the PC summary before sending a question, stop a reply, regenerate it or copy it. Create separate conversations for different investigations, then find, rename or delete them later. The animated Dream Field follows your reduced-motion preference.
+**More reliable Steam sign-in.** If the browser cannot open during sign-in, Nexo now reports the failure immediately instead of leaving the attempt waiting for up to five minutes. The Cortex Conversation room, released in 0.11.11, lets you ask about findings on your PC and preview the machine summary before sending.
 
 | Version | What changed |
 |---|---|
@@ -44,14 +44,14 @@
 | 0.11.0–0.11.3 | Steam sign-in, network diagnostics and lighter animations. Session reports identify frame limits, and deep analysis connects hardware readings, recent system events and a short load test to a plan for the machine. |
 | 0.11.4–0.11.6 | Driver tools gained manufacturer sources, installation with signature checks, sequential updates and driver backup and restore on Windows. |
 | 0.11.7–0.11.9 | Cortex gained persistent local investigations, better handling of normal game load and dedicated rooms for investigations, analysis, sessions, the lab and health. |
-| 0.11.10–0.11.11 | Optional OpenRouter support arrived first, followed by the Conversation room that uses it. Linux system-drive detection also improved for NVMe, LVM and encrypted drives. |
+| 0.11.10–0.11.12 | Optional OpenRouter support arrived first, followed by the Conversation room that uses it. Linux system-drive detection also improved for NVMe, LVM and encrypted drives. 0.11.12 fixes the long wait when the browser cannot open during Steam sign-in. |
 
-[Version 0.11.11](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.11) · [Full version history](CHANGELOG.md#english)
+[Version 0.11.12](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.12) · [Full version history](CHANGELOG.md#english)
 
 ## 📥 Installation
 
 > [!NOTE]
-> The Windows installers for 0.11.11 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
+> The Windows installers for 0.11.12 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
 
 1. Download from the [latest release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
    - **Windows:** `Nexo-Instalador-*.exe` (visual installer) or `Nexo-Setup-*.exe`.

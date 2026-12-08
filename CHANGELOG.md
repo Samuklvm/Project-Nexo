@@ -6,6 +6,10 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## Português
 
+### 0.11.12: login Steam mais confiável
+- Correção: quando o navegador não podia abrir no início do login Steam, a falha síncrona escapava do tratamento e deixava a tentativa pendente até cinco minutos; agora o erro é tratado imediatamente e o servidor local é fechado.
+- Testes: cobertura de login Steam no cliente para retorno válido, estado antigo, passe inválido, timeout, falha ao abrir o navegador e respostas da API.
+
 ### 0.11.11: a sala Conversa (fim da segunda parte)
 - Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
 - Aviso: a sala Conversa completa a segunda parte da atualização do Cortex (era para ter vindo na 0.11.10).
@@ -202,6 +206,10 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 ---
 
 ## English
+
+### 0.11.12: more reliable Steam sign-in
+- Fix: when the browser could not open at the start of Steam sign-in, a synchronous failure escaped handling and left the attempt pending for up to five minutes; the error is now handled immediately and the local server is closed.
+- Tests: client Steam sign-in coverage for valid callbacks, stale state, invalid passes, timeout, browser-launch errors and API responses.
 
 ### 0.11.11: the Conversation room (end of the second part)
 - Notice: this version is not digitally signed yet; the signature arrives in a future update. The notice and the steps to open Nexo stay in the notes and in the README.

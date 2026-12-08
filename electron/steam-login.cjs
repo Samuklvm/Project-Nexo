@@ -51,7 +51,7 @@ function signIn({ serverUrl, createServer, openExternal, randomBytes = crypto.ra
     server.on('error', (error) => done(error));
     server.listen(0, '127.0.0.1', () => {
       const url = `${serverUrl}/v1/steam/start?${new URLSearchParams({ port: String(server.address().port), state })}`;
-      Promise.resolve(openExternal(url)).catch((error) => done(error));
+      Promise.resolve().then(() => openExternal(url)).catch((error) => done(error));
     });
   });
 }
