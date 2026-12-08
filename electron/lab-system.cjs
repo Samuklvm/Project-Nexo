@@ -111,7 +111,7 @@ function interpretRestorePoint(elevated) {
 const settingArgs = (knob) => (knob.alias ? [knob.sub, knob.setting] : [knob.subGuid, knob.guid]);
 
 function createLabSystem(deps) {
-  const { run, runPowerShell, bench, readTemp, cpuLoad, onBattery, isHybrid = async () => null, benchSupport = async () => null, elevate, fs, path, dir, exePath, isPackaged, platform = process.platform, now = Date.now, sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) } = deps;
+  const { run, runPowerShell, bench, readTemp, cpuLoad, onBattery, isHybrid = async () => null, benchSupport = async () => null, envTag = async () => null, elevate, fs, path, dir, exePath, isPackaged, platform = process.platform, now = Date.now, sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) } = deps;
   const lockFile = path.join(dir, 'lab-lock.json');
   let session = null;
 
@@ -167,8 +167,9 @@ function createLabSystem(deps) {
     async preflight() {
       if (platform !== 'win32') return { platform, knobs: {} };
       const scheme = await active();
-      const [tempC, load, battery, pending, hybrid, benches] = await Promise.all([readTemp(), cpuLoad(), onBattery(), system.hasPendingLock(), Promise.resolve(isHybrid()).catch(() => null), Promise.resolve(benchSupport()).catch(() => null)]);
-      return { platform, activeGuid: scheme, tempC, cpuLoad: load, onBattery: battery, pending, hybrid, benches, knobs: await readKnobs(scheme) };
+      const [tempC, load, battery, pending, hybrid, benches, env] = await Promise.all([readTemp(), cpuLoad(), onBattery(), system.hasPendingLock(), Promise.resolve(isHybrid()).catch(() => null), Promise.resolve(benchSupport()).catch(() => null), Promise.resolve(envTag()).catch(() => null)]);
+      // env: Windows + driver de vídeo; o TPE do laboratório dá mais peso ao que foi medido neste mesmo ambiente.
+      return { platform, activeGuid: scheme, tempC, cpuLoad: load, onBattery: battery, pending, hybrid, benches, env: typeof env === 'string' ? env.slice(0, 80) : null, knobs: await readKnobs(scheme) };
     },
     async createRestorePoint() {
       return interpretRestorePoint(await elevate('restore-point', { description: 'Nexo - antes do laboratório' }).catch((error) => ({ result: { ok: false, note: error.message } })));

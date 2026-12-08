@@ -2265,9 +2265,19 @@ const labState = { running: false, signal: null };
 const LAB_BENCH_MS = { disk: 2400, network: 2400, frames: 1500, memory: 1000 };
 const labBench = (mode) => runLabBench(mode, LAB_BENCH_MS[mode] || 1200);
 const labBenchSupport = async () => ({ network: Boolean(await findGateway().catch(() => null)) });
+/** Ambiente do laboratório para o TPE (0.11.15): versão do Windows + driver de vídeo (classe de vídeo, 0000), lido a cada 10 min. */
+let labEnvCache = null;
+async function labEnvTag() {
+  if (labEnvCache && Date.now() - labEnvCache.at < 10 * 60 * 1000) return labEnvCache.value;
+  const result = await runCode('reg', ['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0000', '/v', 'DriverVersion'], 5000).catch(() => null);
+  const gpu = (/DriverVersion\s+REG_SZ\s+([^\r\n]+)/i.exec(result?.stdout || '') || [])[1]?.trim() || '';
+  const value = `win ${os.release()}${gpu ? ` | video ${gpu.slice(0, 40)}` : ''}`;
+  labEnvCache = { at: Date.now(), value };
+  return value;
+}
 const labSystem = IS_LINUX ? createLinuxLabSystem({ linux, run: runCode, bench: labBench, readTemp: () => readCpuTemperature(), cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()), fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : createLabSystem({
   run: runCode, runPowerShell: runPowerShellCode,
-  bench: labBench, isHybrid: isHybridCpu, benchSupport: labBenchSupport,
+  bench: labBench, isHybrid: isHybridCpu, benchSupport: labBenchSupport, envTag: labEnvTag,
   readTemp: readCpuTemperature, cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()),
   elevate, fs, path, dir: path.join(app.getPath('userData'), 'lab'), exePath: process.execPath, isPackaged: app.isPackaged
 });

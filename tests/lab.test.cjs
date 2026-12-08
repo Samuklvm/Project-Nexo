@@ -116,7 +116,7 @@ test('chooseCandidates prioriza o inédito, espalha por ajustes e respeita tabu 
   assert.ok(!tabu.some((arm) => arm.key === 'perfepp=0'));
 });
 
-test('UCB: depois de tudo testado, o melhor ganho médio vem primeiro', () => {
+test('TPE: depois de tudo testado, o melhor ganho médio vem primeiro', () => {
   const baseline = { cooling: 1, perfepp: 33 };
   let evidence = {};
   const keys = ['cooling=0', ...Lab.knob('perfepp').values.filter((value) => value !== 33).map((value) => `perfepp=${value}`)];
@@ -432,4 +432,104 @@ test('run com onlyKnobs de 1 ajuste: 1 braço e nenhuma combinação (sozinho n�
   assert.equal(result.adopted, null);
   assert.ok(state.restored && state.finished);
   assert.ok(state.applied.every((step) => /^PROCTHROTTLEMIN=\d+$/.test(step)), state.applied.join(', '));
+});
+
+/* ---------- 0.11.15: Algoritmo 2 dos Blueprints (A/B/B/A, normalização térmica, bootstrap, TPE + eliminação sucessiva) ---------- */
+
+test('A/B/B/A: pares sempre em número par, blocos completos e ordem base→cand, cand→base', async () => {
+  assert.equal(Lab.DEFAULT_LIMITS.pairs % 2, 0);
+  assert.equal(Lab.DEFAULT_LIMITS.confirmPairs % 2, 0);
+  assert.equal(Lab.DEFAULT_LIMITS.screenPairs % 2, 0);
+  const sides = [];
+  const { system } = fakeSystem();
+  const apply = system.apply;
+  system.apply = async (changes) => { sides.push(changes.some((change) => change.id === 'minstate' && change.value === 100) ? 'B' : 'A'); return apply(changes); };
+  const result = await Lab.run(system, { consent: CONSENT, maxArms: 1, onlyKnobs: ['minstate'], allowRisk: 'baixo', limits: { screenPairs: 3, pairs: 3 } });
+  const arm = result.arms[0];
+  assert.equal(arm.pairsDone % 2, 0, 'pedido ímpar vira bloco completo');
+  assert.equal(arm.blocks, arm.pairsDone / 2);
+  // Só troca de configuração quando o lado muda: A B (B) A → aplica B, depois A.
+  assert.deepEqual(sides.slice(0, 2), ['B', 'A']);
+});
+
+test('bootstrap circular por blocos: bloco do Blueprint, adaptado a poucas medições, IC reproduzível', () => {
+  assert.equal(Lab.bootstrapBlock(1000, { bootstrapMinBlock: 4, bootstrapAdaptive: true }), 10);
+  assert.equal(Lab.bootstrapBlock(64, { bootstrapMinBlock: 4, bootstrapAdaptive: true }), 4);
+  assert.equal(Lab.bootstrapBlock(6, { bootstrapMinBlock: 4, bootstrapAdaptive: true }), 3, 'adaptado: no máximo n/2');
+  assert.equal(Lab.bootstrapBlock(6, { bootstrapMinBlock: 4, bootstrapAdaptive: false }), 4, 'Blueprint puro: mínimo 4');
+  const values = [0.05, 0.07, 0.06, 0.08, 0.04, 0.06];
+  const a = Lab.blockBootstrap(values);
+  const b = Lab.blockBootstrap(values);
+  assert.deepEqual(a, b, 'mesma medição, mesmo intervalo');
+  assert.equal(a.resamples, 2000);
+  assert.ok(a.low > 0 && a.low <= 6 && a.high >= 6, JSON.stringify(a));
+  const mixed = Lab.blockBootstrap([0.09, 0.08, -0.07, -0.06]);
+  assert.ok(mixed.low < 0 && mixed.high > 0, 'sinais trocados: o IC cruza o zero');
+});
+
+test('judge: "melhorou" exige o IC inferior do bootstrap acima de zero', () => {
+  const clear = Lab.judge([100, 101, 99, 100], [108, 109, 107, 108]);
+  assert.equal(clear.verdict, 'melhorou');
+  assert.ok(clear.ciLow > 0);
+  // Mediana alta, mas um par contrário: consistência 3/4 passa, o bootstrap segura.
+  const shaky = Lab.judge([100, 100, 100, 100], [112, 112, 112, 90], { ...Lab.DEFAULT_LIMITS, maxNoisePct: 50 });
+  assert.notEqual(shaky.verdict, 'piorou');
+  assert.ok(Number.isFinite(shaky.ciLow) && Number.isFinite(shaky.ciHigh));
+});
+
+test('TPE: esquecimento e ambiente atual pesam mais que medição velha ou de outro driver', () => {
+  const now = 1e12;
+  const day = 24 * 60 * 60 * 1000;
+  const evidence = {
+    'perfepp=0': { n: 6, mean: 5, lastAt: now - day, env: 'drv-2' },
+    'minstate=100': { n: 6, mean: 5, lastAt: now - 200 * day, env: 'drv-2' },
+    'boostmode=2': { n: 6, mean: 5, lastAt: now - day, env: 'drv-1' },
+    'cooling=0': { n: 6, mean: -1, lastAt: now - day, env: 'drv-2' },
+    'incpol=1': { n: 6, mean: -2, lastAt: now - day, env: 'drv-2' },
+    'boostpol=100': { n: 6, mean: -3, lastAt: now - day, env: 'drv-2' }
+  };
+  const scores = Lab.tpeScores(evidence, { envTag: 'drv-2', now });
+  assert.ok(scores.get('perfepp=0') > scores.get('minstate=100'), 'medição recente pesa mais');
+  assert.ok(scores.get('perfepp=0') > scores.get('boostmode=2'), 'medição do driver atual pesa mais');
+  assert.ok(scores.get('perfepp=0') > scores.get('boostpol=100'));
+  // Multivariado: a combinação boa dá crédito aos ajustes que estavam juntos nela.
+  const combo = Lab.tpeScores({ ...evidence, 'combo:cooling=0+incpol=1': { n: 6, mean: 9, lastAt: now, env: 'drv-2' } }, { envTag: 'drv-2', now });
+  assert.ok(combo.get('cooling=0') > scores.get('cooling=0'));
+  const clean = Lab.sanitizeMemory({ 'perfepp=0': { n: 2, mean: 1, env: 'drv-2' } }, []);
+  assert.equal(clean.evidence['perfepp=0'].env, 'drv-2');
+  assert.equal(Lab.updateEvidence({}, 'perfepp=0', { delta: 1, verdict: 'sem-diferenca', env: 'x' })['perfepp=0'].env, 'x');
+});
+
+test('eliminação sucessiva: só o melhor terço dos que prometem ganha mais pares', async () => {
+  const { system } = fakeSystem();
+  const result = await Lab.run(system, { consent: CONSENT, maxArms: 7, allowRisk: 'baixo', combos: 0 });
+  const promoted = result.arms.filter((arm) => arm.pairsDone > Lab.DEFAULT_LIMITS.screenPairs);
+  const screened = result.arms.filter((arm) => arm.verdict !== 'recusado');
+  assert.ok(promoted.length >= 1);
+  assert.ok(promoted.length <= Math.max(1, Math.floor(screened.length / 3)), `${promoted.length} de ${screened.length}`);
+  assert.ok(promoted.every((arm) => arm.rung >= 1));
+  assert.ok(result.log.some((entry) => /Eliminação sucessiva/.test(entry.message)));
+});
+
+test('normalização térmica: espera voltar à base; sem assentar, o lado conta como ruidoso (ou para, no Blueprint puro)', async () => {
+  // Temperatura que nunca para de oscilar (1,5 °C/s): cada lado espera os 2 min e conta como ruidoso.
+  const hot = fakeSystem();
+  let calls = 0;
+  hot.system.sample = async () => { calls += 1; return { tempC: calls % 2 ? 50 : 53, onBattery: false, cpuLoad: 10 }; };
+  const result = await Lab.run(hot.system, { consent: CONSENT, maxArms: 1, onlyKnobs: ['minstate'], allowRisk: 'baixo', limits: { maxTempRiseC: 99 } });
+  assert.equal(result.status, 'completed');
+  assert.ok(result.thermal.unsettled >= 1);
+  assert.equal(result.arms[0].verdict, 'inconclusivo');
+  const strict = fakeSystem();
+  calls = 0;
+  strict.system.sample = hot.system.sample;
+  const aborted = await Lab.run(strict.system, { consent: CONSENT, maxArms: 1, onlyKnobs: ['minstate'], allowRisk: 'baixo', limits: { maxTempRiseC: 99, thermalAbort: true } });
+  assert.equal(aborted.status, 'aborted');
+  assert.equal(aborted.guard, 'termica-instavel');
+  assert.equal(strict.state.restored, true, 'volta ao plano original mesmo parando');
+  // Estável: a base é registrada e nada conta como ruidoso.
+  const calm = fakeSystem();
+  const ok = await Lab.run(calm.system, { consent: CONSENT, maxArms: 1, onlyKnobs: ['minstate'], allowRisk: 'baixo' });
+  assert.equal(ok.thermal.target, 50);
+  assert.equal(ok.thermal.unsettled, 0);
 });
