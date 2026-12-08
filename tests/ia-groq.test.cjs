@@ -148,7 +148,7 @@ test('fila no meio da resposta: o OpenRouter cai depois de escrever e o Groq con
     safeStorage: { isEncryptionAvailable: () => false },
     fetch: async (url, init = {}) => {
       const body = init.body ? JSON.parse(init.body) : null;
-      const groq = url.startsWith('https://api.groq.com');
+      const groq = new URL(url).host === 'api.groq.com';
       if (url.endsWith('/models') && groq) return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ data: GROQ_MODELS }) };
       if (url.endsWith('/models')) return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ data: [{ id: 'a/m-70b:free', name: 'm', pricing: { prompt: '0', completion: '0' } }], links: {} }) };
       if (url.endsWith('/key')) return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ data: {} }) };
