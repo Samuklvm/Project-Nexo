@@ -37,8 +37,10 @@
  * cancelActive(): o lab/benchmark/análise da pessoa corta o teste do Cortex. A fila de anomalias de eventos gravados
  * sobrevive a reiniciar (meta 'cortex.ultima-anomalia').
  * Configuração { permission, maxRisk, chosen } em memory.setMeta('cortex.config') e num registro 'ajuste' a cada escolha
- * da pessoa (setSettings vem sempre da tela: chosen = true). Antes da primeira escolha, o padrão segue a IA local
- * (meta 'ia-local.aceita', parte 3): aceita → 'sozinho' (teto baixo); senão → 'observar'. 'sozinho' é sempre teto baixo
+ * da pessoa (setSettings vem sempre da tela: chosen = true). Antes da primeira escolha, o Cortex só observa; o modo
+ * RECOMENDADO (o selo e o botão já marcado na primeira escolha) segue a IA na nuvem: conectada (deps.iaConnected) →
+ * 'sozinho' (teto baixo); senão → 'observar'. Autonomia exige sempre o clique da pessoa; a flag legada
+ * 'ia-local.aceita' não muda nada. 'sozinho' é sempre teto baixo
  * e não pede a frase; a frase (NexoLab.CONSENT_PHRASE) só é exigida para 'pedir' com teto acima de baixo.
  * Contagem: medições e experimentos de ajuste executados no dia (hora local) em memory meta 'cortex.testes', para exibição;
  * análises e manutenções não contam como testes, e a contagem não limita quantos podem ser feitos. Falha antes de medir ou de mexer (bateria, processador quente,
@@ -323,10 +325,11 @@ function createCortex(deps = {}) {
     return { ...EXTREMO_OFF };
   }
   let stored = safe('config', readStored, null);
-  /** A IA da conversa é opcional e não altera as permissões locais do Cortex. */
+  /** IA na nuvem conectada: o recomendado vira "Testar sozinho". Só recomenda; testar sozinho continua exigindo a escolha da pessoa. */
+  const iaReady = () => safe('config', () => typeof deps.iaConnected === 'function' && deps.iaConnected() === true, false);
   function config() {
-    const recommended = 'observar';
-    const base = stored || { permission: recommended, extremo: { ...EXTREMO_OFF }, chosen: false };
+    const recommended = iaReady() ? 'sozinho' : 'observar';
+    const base = stored || { permission: 'observar', extremo: { ...EXTREMO_OFF }, chosen: false };
     // Teto de risco efetivo: só a chave do modo extremo passa do baixo (e nunca no "Só observar").
     const extremo = base.permission === 'observar' ? { ...EXTREMO_OFF } : base.extremo;
     return { ...base, extremo, maxRisk: extremo.on ? 'alto' : 'baixo', recommended };

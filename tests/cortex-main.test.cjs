@@ -30,7 +30,7 @@ function labResult(verdict = 'melhorou', status = 'completed') {
   return { status, reason: status === 'aborted' ? 'O processador chegou a 90 °C.' : null, arms: status === 'completed' ? [arm] : [], combos: [], combination: null, adopted: null };
 }
 
-function setup({ dir = tmp(), clock = { t: T0 }, memory, labReturn, platform = 'win32', restorePoint, isGame } = {}) {
+function setup({ dir = tmp(), clock = { t: T0 }, memory, labReturn, platform = 'win32', restorePoint, isGame, iaConnected } = {}) {
   const opened = memory || createMemory({ dir, now: () => clock.t });
   const env = { idle: 0, game: false, battery: false, busy: false, bench: [], lab: [], cancels: 0, logs: [], emits: [], gameCalls: 0, onBench: null, score: () => 100,
     tempC: 50, points: 0, point: { ok: true, created: true, note: 'criado' } };
@@ -38,6 +38,7 @@ function setup({ dir = tmp(), clock = { t: T0 }, memory, labReturn, platform = '
     memory: opened,
     platform,
     isGame,
+    iaConnected,
     sample: async () => ({ tempC: env.tempC, onBattery: env.battery, cpuLoad: 5 }),
     restorePoint: restorePoint || (async () => { env.points += 1; return env.point; }),
     rhythm: createRhythm(),
@@ -199,6 +200,20 @@ test('flag legada de IA local não muda a permissão: autonomia exige escolha ex
   assert.deepEqual(t.cortex.settings(), { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', extremo: { on: false, modo: 'botao' } });
   assert.equal(t.cortex.setSettings({ permission: 'sozinho' }).ok, true);
   assert.deepEqual([t.cortex.settings().permission, t.cortex.settings().recommended, t.cortex.settings().chosen], ['sozinho', 'observar', true]);
+});
+
+test('IA na nuvem conectada: o recomendado vira "Testar sozinho", mas sem escolha o Cortex continua só observando', () => {
+  let conectada = true;
+  const t = setup({ iaConnected: () => conectada });
+  assert.deepEqual(t.cortex.settings(), { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'sozinho', extremo: { on: false, modo: 'botao' } });
+  conectada = false;
+  assert.equal(t.cortex.settings().recommended, 'observar');
+  conectada = true;
+  assert.equal(t.cortex.setSettings({ permission: 'pedir' }).ok, true);
+  assert.deepEqual([t.cortex.settings().permission, t.cortex.settings().recommended, t.cortex.settings().chosen], ['pedir', 'sozinho', true]);
+  // Um iaConnected que quebra não derruba o Cortex: só volta ao recomendado sem IA.
+  const broken = setup({ iaConnected: () => { throw new Error('ia fora'); } });
+  assert.equal(broken.cortex.settings().recommended, 'observar');
 });
 
 test('busy(): com o lab da pessoa, a análise profunda ou um benchmark rodando, o tique não faz nada', async () => {

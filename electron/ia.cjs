@@ -314,7 +314,13 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
 
   async function dismissChange() { await load(); pub.changed = null; await savePublic(); return state(); }
 
-  return { state, connectOAuth, setKey, disconnect, setPaid, refreshModels: async (force) => { await refreshModels(force === true); return state(); }, ask, test, dismissChange, _redact: redact };
+  /** Resposta na hora (sem rede) para o Cortex: há uma chave guardada e o OpenRouter não a recusou. Na 1ª vez só começa a ler. */
+  function connectedNow() {
+    if (!loaded) { load().catch((e) => log('ia', e)); return false; }
+    return Boolean(secret) && !(keyInfo && keyInfo.invalid);
+  }
+
+  return { state, connectedNow, connectOAuth, setKey, disconnect, setPaid, refreshModels: async (force) => { await refreshModels(force === true); return state(); }, ask, test, dismissChange, _redact: redact };
 }
 
 module.exports = { createIa, KEY_RE, PAID_NOTICE };

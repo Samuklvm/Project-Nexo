@@ -194,3 +194,18 @@ test('lista real (dez/2026): apelidos, modelos de música e modelos minúsculos 
   assert.deepEqual(ranked.map((m) => m.id), ['google/gemma-4-31b-it:free', 'liquid/lfm-3-1.7b:free']);
   assert.ok(ranked[1].reasons.some((r) => /modelo pequeno \(1,7 bilhões/.test(r)));
 });
+
+test('connectedNow (para o Cortex): sem rede, responde na hora; segue a chave conectada e desconectada', async () => {
+  const h = harness();
+  assert.equal(h.ia.connectedNow(), false); // 1ª chamada só começa a ler o que está guardado
+  await h.ia.setKey(KEY);
+  assert.equal(h.ia.connectedNow(), true);
+  await h.ia.disconnect();
+  assert.equal(h.ia.connectedNow(), false);
+  await h.ia.setKey(KEY);
+  const reopened = harness(); for (const [k, v] of h.files) reopened.files.set(k, v);
+  reopened.ia.connectedNow();
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(reopened.ia.connectedNow(), true, 'a chave guardada cifrada não foi lida');
+});
