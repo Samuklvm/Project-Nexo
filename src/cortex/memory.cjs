@@ -21,7 +21,7 @@ const CAMERA_MAX_AGE_MS = 7 * 24 * 60 * MIN; // sessão inteira com mais de 7 di
 // 'proposta': o teste que o Cortex fez de um item do plano do otimizador (o que provou, antes de recomendar aplicar).
 // 'laboratorio': o que uma rodada do laboratório mudou na memória dele (evidência por ajuste, valores recusados) ou um
 // recomeço; 'rodada': a linha do histórico de cada rodada da sala Laboratório (fase 1).
-const KINDS = ['investigacao', 'hipotese', 'crenca', 'experimento', 'prova', 'conclusao', 'relacao', 'pensamento', 'necessidade', 'trecho', 'pedido', 'ajuste', 'proposta', 'laboratorio', 'rodada'];
+const KINDS = ['investigacao', 'hipotese', 'crenca', 'experimento', 'prova', 'conclusao', 'relacao', 'pensamento', 'necessidade', 'trecho', 'pedido', 'ajuste', 'proposta', 'laboratorio', 'rodada', 'descoberta'];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS minutos (t INTEGER PRIMARY KEY, cpu, mem, disk, gpu, temp, cpuTemp, clock, clockRatio, culprit, origem TEXT DEFAULT 'vivo');

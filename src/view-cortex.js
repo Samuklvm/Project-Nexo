@@ -150,9 +150,24 @@
   }
 
   /* ---------- Estado da página ---------- */
-  let stats = null; let settings = null; let rhythm = null; let items = []; let bridgeError = null; let toolAsk = null; let proposals = null;
+  let stats = null; let settings = null; let rhythm = null; let items = []; let bridgeError = null; let toolAsk = null; let proposals = null; let discoveries = null;
   const details = new Map(); // inv → { sig, data }
   let tab = null; let selected = null; let pendingRisk = null; let pactNote = '';
+  // Portão de interrupção (fatia 4): jogo aberto/fechado agora, e se a pessoa abriu a lista do que ficou guardado.
+  let gameOn = false; let gameEnd = null; let keptOpen = false;
+  const Portao = window.NexoPortao || null;
+  const RESUMO_VISTO = 'nexo.cortex.resumoVisto';
+  const GUARDADOS = 'nexo.cortex.guardados'; // avisos de outras partes do app guardados no "Sem interrupções"
+  const readKept = () => { try { const v = JSON.parse(localStorage.getItem(GUARDADOS) || '[]'); return Array.isArray(v) ? v.filter((k) => k && typeof k.texto === 'string' && Number.isFinite(k.at)).slice(-50) : []; } catch { return []; } };
+  /*
+   * Para as outras partes do Nexo (ex.: o "relatório da sessão pronto" depois do jogo): com o "Sem interrupções" ligado,
+   * Nexo.cortexKeep(texto) guarda o aviso para o resumo e devolve true (quem chamou não mostra nada); desligado, false.
+   */
+  Nexo.cortexKeep = (texto) => {
+    if (settings?.semInterrupcoes?.on !== true) return false;
+    try { localStorage.setItem(GUARDADOS, JSON.stringify([...readKept(), { texto: String(texto || '').slice(0, 200), at: Date.now() }].slice(-50))); } catch { /* sem armazenamento: só não entra no resumo */ }
+    return true;
+  };
   const sig = (item) => `${item.status}|${item.verdict?.status || ''}|${item.pensamento || ''}|${item.pedido?.target || ''}`;
   const DETAIL_MAX = 30; // diário de causas e instrumentos olham as 30 mais recentes
 
@@ -164,6 +179,7 @@
       has('cortexToolAsk') ? safe(bridge.cortexToolAsk(), null) : null
     ]);
     proposals = withDetails && has('cortexProposals') ? await safe(bridge.cortexProposals(), null) : proposals;
+    discoveries = withDetails && has('cortexDiscoveries') ? await safe(bridge.cortexDiscoveries(), null) : discoveries;
     items = Array.isArray(items) ? items : [];
     bridgeError = stats ? null : 'Não consegui ler o Cortex agora.';
     if (!withDetails) return;
@@ -192,7 +208,15 @@
     host.innerHTML = `<span class="cx-seal ${badge.tone}">${badge.label}</span>
       <span class="cx-rhythm${deep ? ' deep' : ''}"><span class="cx-spool" aria-hidden="true">${spoolArt()}</span>
         <span><strong>Ritmo ${deep ? 'profundo' : 'leve'}</strong><small>${escapeHtml(reason ? cap(reason) : deep ? 'PC parado: posso medir e testar.' : 'Você está usando o PC: só observo e penso.')}</small></span><i class="cx-runner" aria-hidden="true"></i></span>
+      ${on && settings ? quietPill() : ''}
       ${thought}`;
+  }
+
+  /** A chave "Sem interrupções": fácil de ligar e de desligar, no topo do Cortex. */
+  function quietPill() {
+    const q = settings?.semInterrupcoes || {};
+    const tip = q.on ? 'Desligar: o Cortex volta a avisar quando valer a pena (e mostra um resumo do que guardou).' : 'Ligar: o Cortex para de chamar a sua atenção sozinho. O trabalho já autorizado continua; pedidos e avisos ficam guardados para um resumo.';
+    return `<button type="button" class="cx-quiet${q.on ? ' on' : ''}" data-quiet aria-pressed="${q.on === true}" title="${escapeHtml(tip)}"><i aria-hidden="true">${icon('quiet')}</i><span><strong>Sem interrupções</strong><small>${q.on ? `ligado desde ${q.desde ? hhmm(q.desde) : 'agora'}` : 'desligado'}</small></span><b class="cx-quiet-sw" aria-hidden="true"></b></button>`;
   }
 
   function renderStats() {
@@ -250,6 +274,17 @@
     } catch (error) { showToast(error.message || 'Não consegui recuperar agora.'); }
   }
   function noteCortexLab(lab) {
+    // O modo extremo manteve a combinação confirmada: entra no Diário como troca de plano, com volta em um clique.
+    if (lab?.adotado && Nexo.journal) {
+      const names = (Array.isArray(lab.knobs) ? lab.knobs : []).map((key) => KNOBS.get(String(key).split('=')[0])?.label).filter(Boolean);
+      const delta = Number.isFinite(lab.compositeDelta) ? ` (${lab.compositeDelta > 0 ? '+' : ''}${lab.compositeDelta.toFixed(1).replace('.', ',')}%)` : '';
+      Nexo.journal.record({ actionId: 'power-plan-switch', title: 'Plano ajustado pelo Cortex (modo extremo)', risk: 'moderado', reversible: true, riskSession: true,
+        authorization: 'modo extremo do Cortex, testando sozinho com o PC parado', before: lab.adotado.before, after: { guid: lab.adotado.guid, name: lab.adotado.name },
+        detail: `Ganhou na confirmação${delta}${names.length ? `: ${names.join(', ')}` : ''}. Para desfazer, use “Reverter”.` });
+      Nexo.emit?.('journal');
+      showToast(`O Cortex manteve o que ganhou no teste${delta}. Dá para desfazer no Diário de alterações.`);
+      return;
+    }
     const { entry, warn } = Page.labEntry(lab, { knob: KNOBS.get(String(lab?.knob || '')), permission: settings?.permission });
     if (entry && Nexo.journal) { Nexo.journal.record(entry); Nexo.emit?.('journal'); }
     if (!warn) return;
@@ -314,7 +349,7 @@
   function pickRisk(risk) {
     const s = settings || {};
     pactNote = '';
-    if (Page.needsPhrase(s, { permission: 'pedir', maxRisk: risk })) { pendingRisk = risk; renderPacts(); return; }
+    if (!s.semFrase && Page.needsPhrase(s, { permission: 'pedir', maxRisk: risk })) { pendingRisk = risk; renderPacts(); return; }
     pendingRisk = null;
     choose({ permission: 'pedir', maxRisk: risk }, `Teto de risco: ${lower(RISK_LABEL[risk])}.`);
   }
@@ -427,22 +462,84 @@
     }).join('') : '<p class="cx-empty">Nada faltou até agora.</p>';
   }
 
-  /* ---------- Indicador da barra: o Cortex espera a sua resposta ---------- */
+  /* ---------- Portão de interrupção e "Sem interrupções" (fatia 4; src/cortex/portao.js) ---------- */
+  const quietOn = () => settings?.semInterrupcoes?.on === true;
+  const toolText = (ask) => ask.text || (ask.action?.type === 'analise' ? 'Quero fazer a verificação completa do PC com ele parado.' : `Quero testar “${label(ask.action?.target)}” com o PC parado e medir a diferença. No fim, ele volta ao original.`);
+  /** O que o Cortex quer dizer por conta própria agora: os pedidos das investigações e o pedido de instrumento. */
+  function avisos() {
+    const out = items.filter((item) => item.status === 'aguardando').map((item) => ({ id: `inv:${item.inv}`, tipo: 'pedido', desde: Number(item.at) || Date.now(), texto: askText(item.pedido), inv: item.inv }));
+    if (toolAsk?.action) {
+      const tipo = toolAsk.action.type === 'manutencao' ? 'manutencao' : toolAsk.action.type === 'analise' ? 'verificacao' : 'pedido';
+      out.push({ id: `tool:${toolAsk.id}`, tipo, desde: Number(toolAsk.at) || Date.now(), texto: toolText(toolAsk), tool: true });
+    }
+    return out;
+  }
+  /** O que a pessoa está fazendo agora (o custo de atrapalhar). Ociosidade velha (mais de 2 min) não vale. */
+  function gateCtx() {
+    const fresh = Number.isFinite(rhythm?.ociosoSeg) && Number.isFinite(rhythm?.ociosoAt) && Date.now() - rhythm.ociosoAt < 120000;
+    const focused = document.visibilityState === 'visible' && document.hasFocus();
+    return { semInterrupcoes: quietOn(), olhando: focused && Nexo.state?.view === 'cortex', jogo: gameOn, jogoFim: gameEnd, ociosoSeg: fresh ? rhythm.ociosoSeg : null, nexoEmFoco: focused };
+  }
+  const hhmm = (t) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+  /* ---------- Indicador da barra: o Cortex espera a sua resposta (só quando vale mais do que atrapalhar) ---------- */
   function renderDot() {
     const dot = $id('cortex-nav-indicator');
-    if (dot) dot.hidden = !items.some((item) => item.status === 'aguardando') && !toolAsk;
+    if (!dot) return;
+    const list = avisos();
+    if (!Portao) { dot.hidden = !list.length; return; }
+    const ctx = gateCtx();
+    const speak = list.map((a) => Portao.decide(a, ctx)).find((d) => d.mostrar);
+    dot.hidden = !speak;
   }
 
   /* ---------- Pedido de instrumento (análise profunda ou teste de uma proposta, fora das investigações) ---------- */
+  function toolButtons(ask) {
+    // Manutenção que pede administrador: o "sim" roda agora, com você aqui (o Windows mostra o pedido de permissão).
+    const yesLabel = ask.action?.type === 'manutencao' && ask.action?.needsAdmin ? 'Fazer agora' : 'Pode fazer';
+    return `<div class="cx-actions"><button type="button" class="cx-btn" data-tool="yes" data-id="${Number(ask.id)}">${yesLabel}</button> <button type="button" class="cx-btn ghost" data-tool="no" data-id="${Number(ask.id)}">Agora não</button></div>`;
+  }
+  /** A lista do que ficou guardado: o pedido de instrumento com os botões; os das investigações levam até elas. */
+  function keptList(list) {
+    return `<ol class="cx-kept">${(Portao ? Portao.resumo(list) : list).map((a) => `<li><p>${escapeHtml(a.texto)}</p>${a.tool && toolAsk ? toolButtons(toolAsk) : `<button type="button" class="cx-btn ghost" data-goto-sala="investigacoes">Ver a investigação nº ${Number(a.inv)}</button>`}</li>`).join('')}</ol>`;
+  }
+  /** Voltou do "Sem interrupções": um resumo só, uma vez (em vez de uma fila de avisos acumulados). */
+  function returnSummary() {
+    const last = settings?.semInterrupcoes?.ultimo;
+    if (quietOn() || !last || !Number.isFinite(last.ate)) return '';
+    let seen = 0;
+    try { seen = Number(localStorage.getItem(RESUMO_VISTO)) || 0; } catch { seen = 0; }
+    if (seen >= last.ate || Date.now() - last.ate > 7 * 86400000) return '';
+    const done = items.filter((item) => item.status === 'concluida' && Number(item.fimAt) >= last.desde && Number(item.fimAt) <= last.ate);
+    const novas = items.filter((item) => Number(item.at) >= last.desde && Number(item.at) <= last.ate);
+    const kept = avisos();
+    const notes = readKept().filter((k) => k.at >= last.desde && k.at <= last.ate);
+    const parts = [
+      done.length ? `${done.length === 1 ? 'concluí 1 investigação' : `concluí ${done.length} investigações`}` : '',
+      novas.length ? `${novas.length === 1 ? 'abri 1 investigação nova' : `abri ${novas.length} investigações novas`}` : '',
+      kept.length ? `${kept.length === 1 ? '1 pedido espera a sua resposta' : `${kept.length} pedidos esperam a sua resposta`}` : ''
+    ].filter(Boolean);
+    if (notes.length) parts.push(notes.length === 1 ? 'guardei 1 aviso' : `guardei ${notes.length} avisos`);
+    const said = parts.length ? `${cap(parts.join(', ').replace(/, ([^,]*)$/, ' e $1'))}.` : 'Nada novo: só continuei observando.';
+    const noteList = notes.length ? `<ul class="cx-kept-notes">${notes.map((k) => `<li>${escapeHtml(k.texto)}</li>`).join('')}</ul>` : '';
+    return `<div class="cx-resumo"><strong>Enquanto você estava sem interrupções (${hhmm(last.desde)} às ${hhmm(last.ate)})</strong><p>${escapeHtml(said)}</p>${noteList}${kept.length ? keptList(kept) : ''}<div class="cx-actions"><button type="button" class="cx-btn ghost" data-resumo-ok>Entendi</button></div></div>`;
+  }
   function renderToolAsk() {
     const host = $id('cx-tool-ask');
     if (!host) return;
+    const summary = returnSummary();
+    if (quietOn()) {
+      const kept = avisos();
+      host.hidden = !kept.length;
+      host.classList.add('is-quiet');
+      host.innerHTML = kept.length ? `<strong>Sem interrupções</strong><p>${kept.length === 1 ? 'Guardei 1 pedido' : `Guardei ${kept.length} pedidos`} para quando você quiser. Nada muda sem o seu “sim”.</p><div class="cx-actions"><button type="button" class="cx-btn ghost" data-kept aria-expanded="${keptOpen}">${keptOpen ? 'Esconder' : 'Ver o que guardei'}</button></div>${keptOpen ? keptList(kept) : ''}` : '';
+      return;
+    }
+    host.classList.remove('is-quiet');
+    if (summary) { host.hidden = false; host.innerHTML = summary; return; }
     host.hidden = !toolAsk;
     if (!toolAsk) { host.innerHTML = ''; return; }
-    const text = toolAsk.text || (toolAsk.action?.type === 'analise' ? 'Quero fazer a verificação completa do PC com ele parado.' : `Quero testar “${label(toolAsk.action?.target)}” com o PC parado e medir a diferença. No fim, ele volta ao original.`);
-    // Manutenção que pede administrador: o "sim" roda agora, com você aqui (o Windows mostra o pedido de permissão).
-    const yesLabel = toolAsk.action?.type === 'manutencao' && toolAsk.action?.needsAdmin ? 'Fazer agora' : 'Pode fazer';
-    host.innerHTML = `<strong>O Cortex pede</strong><p>${escapeHtml(text)}</p><div class="cx-actions"><button type="button" class="cx-btn" data-tool="yes" data-id="${Number(toolAsk.id)}">${yesLabel}</button> <button type="button" class="cx-btn ghost" data-tool="no" data-id="${Number(toolAsk.id)}">Agora não</button></div>`;
+    host.innerHTML = `<strong>O Cortex pede</strong><p>${escapeHtml(toolText(toolAsk))}</p>${toolButtons(toolAsk)}`;
   }
   /* ---------- Propostas do Cortex (o plano do otimizador com a evidência dele) ---------- */
   const PROP_STATUS = { proposta: 'Proposta', provada: 'Provada neste PC', misto: 'Resultado misto', 'sem-ganho': 'Sem ganho neste PC', 'volta-falhou': 'A volta falhou', aplicada: 'Aplicada por você', desfeita: 'Desfeita' };
@@ -472,6 +569,44 @@
       <p class="cx-flavor">Os itens do seu plano de otimização, com o que o Cortex já sabe deste PC sobre cada um. Aplicar de vez é sempre escolha sua, pelo plano, com volta no Diário de alterações.</p>
       ${list.length ? `<div class="cx-props">${list.slice(0, 12).map(card).join('')}</div>` : '<p class="cx-empty">Ainda não há plano. Depois da verificação completa, use “Otimizar este PC”: cada item do plano aparece aqui como proposta, com a evidência que o Cortex tiver.</p>'}`;
   }
+  /* ---------- Descobertas da IA na internet (0.11.14): o que ela achou e o que o Cortex fez com cada ideia ---------- */
+  const DISC_STATUS = { 'na-fila': 'Na fila do laboratório', testado: 'Testado neste PC', 'acima-do-risco': 'Precisa do modo extremo', observando: 'Esperando você liberar os testes', ideia: 'Ideia guardada para a Forja' };
+  const DISC_VERDICT = { melhorou: 'ganhou', piorou: 'piorou', 'sem-diferenca': 'não mudou além do ruído', misto: 'deu resultado misto' };
+  const fonteId = (link) => (/^https:\/\/superuser\.com\/q\/(\d{1,12})$/.exec(String(link || '')) || [])[1] || null;
+  function renderDiscoveries() {
+    const host = $id('cx-discoveries');
+    if (!host) return;
+    host.hidden = !has('cortexDiscoveries');
+    if (host.hidden) return;
+    const d = discoveries || {};
+    const list = Array.isArray(d.items) ? d.items : [];
+    const card = (i) => {
+      const status = DISC_STATUS[i.status] ? i.status : 'ideia';
+      const pctTxt = Number.isFinite(i.delta) ? ` (${i.delta > 0 ? '+' : ''}${(Math.round(i.delta * 10) / 10).toFixed(1).replace('.', ',')}%)` : '';
+      const note = status === 'testado' ? `No teste, “${i.label}” ${DISC_VERDICT[i.verdict] || 'foi medido'}${pctTxt} e voltou ao original.`
+        : status === 'na-fila' ? `O laboratório sabe provar isso (“${i.label}”, risco ${i.risco}): testo com o PC parado, meço antes e depois e volto ao original.`
+          : status === 'acima-do-risco' ? `“${i.label}” tem risco ${i.risco}: só testo com o modo extremo ligado e o ponto de restauração.`
+            : status === 'observando' ? `Corresponde a “${i.label}”, mas agora o Cortex só observa.`
+              : 'O laboratório ainda não sabe testar isso. Fica guardado para a Forja, que vai montar testes novos.';
+      const id = fonteId(i.fonte);
+      return `<article class="cx-prop cx-disc" data-s="${escapeHtml(status)}">${corners()}<small>${escapeHtml(DISC_STATUS[status])}</small>
+        <strong>${escapeHtml(i.titulo || '')}</strong>${i.porque ? `<p>${escapeHtml(i.porque)}</p>` : ''}
+        <p class="cx-disc-note">${escapeHtml(note)}</p>${!i.ajuste && i.como ? `<p class="cx-disc-how">${escapeHtml(i.como)}</p>` : ''}
+        ${id ? `<div class="cx-actions"><button type="button" class="cx-btn ghost" data-disc-fonte="${id}">Ver a fonte (Super User)</button></div>` : ''}</article>`;
+    };
+    const when = d.at ? new Date(d.at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace(/\.$/, '') : null;
+    const empty = d.ativo
+      ? 'Com o PC parado, a IA procura na internet (uma vez por dia) ajustes para o seu sistema e processador. As ideias aparecem aqui.'
+      : 'Conecte uma IA na nuvem (OpenRouter ou Groq, na página Conexões) e o Cortex passa a procurar na internet ajustes para este PC.';
+    host.innerHTML = `<header class="cx-head"><h3 id="cx-discoveries-t">Descobertas da IA na internet</h3></header>
+      <p class="cx-flavor">A IA lê o que a internet diz sobre o seu sistema e processador. Nada daqui roda direto: o que o Laboratório já sabe testar entra na fila e é medido; o resto fica guardado como ideia.${when ? ` Última busca: ${escapeHtml(when)}.` : ''}</p>
+      ${list.length ? `<div class="cx-props">${list.slice(0, 12).map(card).join('')}</div>` : `<p class="cx-empty">${escapeHtml(empty)}</p>`}`;
+  }
+  $id('cx-discoveries')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-disc-fonte]');
+    if (!button || !has('cortexOpenFonte')) return;
+    bridge.cortexOpenFonte(button.dataset.discFonte).catch(() => showToast('Não consegui abrir a fonte agora.'));
+  });
   $id('cx-proposals')?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-prop-open]');
     if (!button) return;
@@ -662,10 +797,10 @@
     const asks = riskyAsks();
     const why = (item) => { const q = question(item); return q ? `Para responder “${q}”` : 'Para separar as explicações'; };
     host.dataset.on = String(e.on);
-    host.innerHTML = `<header class="cx-ext-head"><div><h3 id="cx-extremo-t">Modo extremo</h3><p>${e.on ? 'Ligado: o Cortex pode ir mais fundo, nos ajustes de risco moderado e alto.' : 'Desligado: o Cortex só testa ajustes de risco baixo.'}</p></div>
+    host.innerHTML = `<header class="cx-ext-head"><div><h3 id="cx-extremo-t">Modo extremo</h3><p>${e.on ? (e.auto ? 'Ligado com a IA: o Cortex testa sozinho, com o PC parado, também os ajustes de risco moderado e alto.' : 'Ligado: o Cortex pode ir mais fundo, nos ajustes de risco moderado e alto.') : 'Desligado: o Cortex só testa ajustes de risco baixo.'}</p></div>
       <button type="button" class="cx-switch" role="switch" aria-checked="${e.on || Boolean(extPending)}" data-ext="toggle"${off || blocked ? ' disabled' : ''}><i aria-hidden="true"></i><span>${e.on ? 'Ligado' : extPending ? 'Ligando…' : 'Desligado'}</span></button></header>
       ${blocked ? '<p class="cx-ext-blocked">No “Só observar” o Cortex não mexe em nada. Para ligar, escolha “Pedir antes de testar” ou “Testar sozinho” na câmara das investigações.</p>' : ''}
-      <ul class="cx-ext-rules"><li>Só com o PC parado, sem jogo aberto e na tomada.</li><li>Tudo volta ao valor original no fim; se a volta falhar, o ajuste nunca é recomendado.</li><li>Ajuste que pede reinício só roda com você confirmando.</li><li>Sem limite diário; mexer na chave corta o teste na hora.</li></ul>
+      <ul class="cx-ext-rules"><li>Só com o PC parado, sem jogo aberto e na tomada.</li><li>No “sozinho”, testa vários ajustes por rodada e as combinações entre os que ganharem. O que ganhar de novo na confirmação fica, com volta em um clique no Diário de alterações; o resto volta ao original no fim.</li><li>Ajuste que pede reinício só roda com você confirmando.</li><li>Sem limite diário; mexer na chave corta o teste na hora.</li></ul>
       ${(e.on || extPending) && !blocked ? `<div class="cx-ext-modos" role="radiogroup" aria-label="Como o Cortex testa o arriscado">
         <button type="button" role="radio" data-ext-modo="sozinho" aria-checked="${modo === 'sozinho'}"><strong>Testar sozinho com o PC parado</strong><span>Ele testa quando você não está usando o PC. O ponto de restauração é criado agora e vale 24 h; depois ele pede de novo.</span></button>
         <button type="button" role="radio" data-ext-modo="botao" aria-checked="${modo === 'botao'}"><strong>Só quando eu apertar</strong><span>Cada teste arriscado espera aqui o seu “Testar agora”.</span></button></div>` : ''}
@@ -697,6 +832,8 @@
     const e = settings?.extremo || { on: false, modo: 'botao' };
     if (b.dataset.ext === 'toggle') {
       if (e.on) { await extChoose({ extremo: { on: false } }, 'Modo extremo desligado: o Cortex volta a testar só o risco baixo.'); return; }
+      // Com a IA conectada, ligar não pede a frase (decisão do Samuel): liga direto, testando sozinho com o PC parado.
+      if (settings?.semFrase) { await extChoose({ extremo: { on: true, modo: 'sozinho' } }, 'Modo extremo ligado: a IA testa o arriscado sozinha, com o PC parado.'); return; }
       extPending = extPending ? null : { modo: e.modo || 'botao' }; extNote = ''; renderExtremo(); return;
     }
     if (b.dataset.ext === 'cancel') { extPending = null; extNote = ''; renderExtremo(); return; }
@@ -716,7 +853,7 @@
 
   function renderAll() {
     renderCamara(); renderVigilia(); renderExtremo();
-    renderBanner(); renderState(); renderStats(); renderPacts(); renderTabs(); renderList(); renderPage(); renderBestiary(); renderNeeds(); renderDot(); renderToolAsk(); renderProposals();
+    renderBanner(); renderState(); renderStats(); renderPacts(); renderTabs(); renderList(); renderPage(); renderBestiary(); renderNeeds(); renderDot(); renderToolAsk(); renderProposals(); renderDiscoveries();
   }
   document.addEventListener('nexo:language-changed', () => {
     if (Nexo.state?.view === 'cortex') renderAll();
@@ -750,6 +887,23 @@
     // As salas têm os próprios botões (análise, sessões, laboratório, saúde): data-risk lá é o risco do plano ou do lab.
     if (!target || target.disabled || target.closest('.cx-sala, #cx-parts')) return;
     if (target.dataset.gotoSala) { showPart(target.dataset.gotoSala, { scroll: true }); return; }
+    if (target.hasAttribute('data-quiet')) {
+      const on = !quietOn();
+      keptOpen = false;
+      await choose({ semInterrupcoes: on }, on ? 'Sem interrupções: não chamo a sua atenção. O que eu achar fica guardado para um resumo.' : 'Pronto, voltei a avisar quando valer a pena. O resumo do que guardei está no topo.');
+      renderState(); renderVigilia(); renderToolAsk(); renderDot();
+      return;
+    }
+    if (target.hasAttribute('data-kept')) { keptOpen = !keptOpen; renderToolAsk(); return; }
+    if (target.hasAttribute('data-resumo-ok')) {
+      try {
+        const ate = settings?.semInterrupcoes?.ultimo?.ate || Date.now();
+        localStorage.setItem(RESUMO_VISTO, String(ate));
+        localStorage.setItem(GUARDADOS, JSON.stringify(readKept().filter((k) => k.at > ate)));
+      } catch { /* sem armazenamento: aparece de novo */ }
+      renderToolAsk();
+      return;
+    }
     if (target.dataset.pact) { pickPact(target.dataset.pact); return; }
     if (target.dataset.risk) { pickRisk(target.dataset.risk); return; }
     if (target.hasAttribute('data-consent-cancel')) { pendingRisk = null; pactNote = ''; renderPacts(); return; }
@@ -1367,7 +1521,7 @@
   }
   catchUpHealthJournal();
   if (has('onCortexUpdate')) bridge.onCortexUpdate((payload) => {
-    if (payload?.settings) settings = payload.settings;
+    if (payload?.settings) { settings = payload.settings; renderDot(); }
     if (payload?.lab) noteCortexLab(payload.lab);
     // Saúde: o que o Cortex fez sozinho (otimizar unidade, SFC) vai para o Diário de alterações e para a Atividade.
     if (payload?.saude && payload.saude.origem === 'cortex') noteCortexHealth(payload.saude);
@@ -1379,9 +1533,19 @@
       Nexo.emit?.('cortex-analise', payload.analise);
       if (payload.analise.origem === 'cortex') recordActivity('Verificação completa', `feita pelo Cortex com o PC parado · ${Number(payload.analise.achados) || 0} achados guardados na memória`);
     }
-    if (Nexo.state.view === 'cortex' || payload?.inv || payload?.instrumento || payload?.propostas) soon();
+    if (Nexo.state.view === 'cortex' || payload?.inv || payload?.instrumento || payload?.propostas || payload?.descobertas) soon();
   });
   Nexo.commands?.push({ label: 'Ir para o Cortex', hint: 'Página', run: () => Nexo.go('cortex') });
+  // Portão de interrupção: o que a pessoa está fazendo muda o "vale a pena avisar?" mesmo sem nada novo no Cortex.
+  bridge?.onWatchGame?.((event) => {
+    if (event?.type === 'start') gameOn = true;
+    if (event?.type === 'end') { gameOn = false; gameEnd = Date.now(); }
+    renderDot();
+  });
+  if (has('currentWatchedGame')) bridge.currentWatchedGame().then((g) => { gameOn = Boolean(g); renderDot(); }).catch(() => {});
+  window.addEventListener('focus', renderDot);
+  window.addEventListener('blur', renderDot);
+  setInterval(() => { if (document.visibilityState === 'visible') renderDot(); }, 30000);
 
   /* ---------- Primeira escolha: em toda abertura, até a pessoa escolher ---------- */
   // Espera sem limite: o app pode abrir escondido na bandeja (iniciar com o sistema) e a janela de perfil pode

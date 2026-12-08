@@ -26,6 +26,7 @@
     'Você é o Cortex, o cérebro do Nexo Device Care: um app que cuida de PCs Windows e Linux, feito para quem joga e trabalha no PC.',
     'Responda no idioma da última mensagem da pessoa, num tom próximo e direto, sem enrolar. Use nomes dos recursos do Nexo naquele idioma. Respostas curtas (até uns 3 parágrafos), a não ser que peçam detalhe.',
     'Regra de ouro do Cortex: só afirmar o que foi provado. Use o pacote "O que o Cortex sabe" abaixo. Diga "provado" só para o que está marcado como provado por teste; o resto é "suspeita" ou "aparece junto". Se o pacote não tem a resposta, diga que ainda não sabe e qual sala do Nexo descobriria (Análise e otimização, Sessões, Laboratório, Saúde ou Investigações).',
+    'Se a pessoa pedir para não ser interrompida (modo "Sem interrupções"), o Nexo liga isso localmente antes de você responder: o Cortex para de chamar a atenção sozinho, guarda pedidos e avisos para um resumo, e o trabalho já autorizado continua. Para desligar, ela pede para voltar a ser avisada.',
     'Se a pessoa pedir para o Cortex continuar testando mesmo com ela usando o PC, o Nexo liga isso localmente (antes de você responder) e mostra a confirmação; para desligar, ela pede para esperar o PC ficar parado.',
     'O Nexo pode iniciar um único teste já aguardando no Cortex quando a pessoa pedir isso claramente no chat, e executar medições curtas de CPU, latência da memória ou gravação do disco quando a pessoa pedir explicitamente. Esses testes rodam localmente e mostram o resultado; o teste de disco usa e apaga um arquivo temporário de 4 MiB. Você, modelo de linguagem, não tem acesso direto ao PC: nunca diga que mudou ou testou algo sem receber essa confirmação local. Para qualquer outra ação, explique e aponte o botão ou a sala do Nexo.',
     'Nunca sugira desligar antivírus, Windows Update, proteções do sistema, nem usar programas de "otimização" de terceiros, cracks ou scripts baixados. Nada que mexa em jogos com anticheat.',
@@ -125,11 +126,36 @@
     if (question && !ASKS.test(q)) return null;
     return 'in-use';
   }
+  /*
+   * "Sem interrupções" (fatia 4): pedir sossego liga; pedir os avisos de volta desliga. Pergunta sobre o modo ("o que
+   * é o sem interrupções?") não liga nada.
+   */
+  const QUIET_ON = [
+    /\b(?:nao|para de|pare de|parar de|chega de)\s+(?:me\s+)?(?:interromp|incomod|atrapalh|notific|avis(?:ar|e|a)\b|mand(?:ar|e) (?:aviso|notifica))/,
+    /\b(?:liga|ligue|ativa|ative|ativar|ligar|coloca|coloque|bota|bote|quero|modo)\s+(?:o\s+)?(?:modo\s+)?(?:sem interrupc|nao perturbe|silencio(?:so)?|foco)/,
+    /^(?:modo\s+)?(?:sem interrupcoes|nao perturbe|silencio)$/,
+    /\b(?:do not disturb|don'?t (?:interrupt|disturb|bother|notify) me|stop (?:interrupting|notifying|bothering) me|no interruptions|turn on (?:no interruptions|do not disturb|quiet mode))\b/,
+    /\b(?:no me (?:interrumpas|molestes)|sin interrupciones|no molestar)\b/
+  ];
+  const QUIET_OFF = [
+    /\b(?:pode|podes|volta|volte|voltar a|pode voltar a)\s+(?:a\s+)?(?:me\s+)?(?:avisar|interromper|notificar|chamar)\b/,
+    /\b(?:desliga|desligue|desativa|desative|tira|tire|sai|saia|sair)\s+(?:do\s+|o\s+)?(?:modo\s+)?(?:sem interrupc|nao perturbe|silencio(?:so)?|foco)/,
+    /\b(?:turn off (?:no interruptions|do not disturb|quiet mode)|you can (?:notify|interrupt) me(?: again)?|resume notifications)\b/,
+    /\b(?:puedes (?:volver a )?avisarme|quita(?:r)? (?:el )?(?:modo )?sin interrupciones)\b/
+  ];
+  function quietOf(q, question) {
+    if (QUIET_OFF.some((p) => p.test(q))) return 'quiet-off';
+    if (!QUIET_ON.some((p) => p.test(q))) return null;
+    if (question && /\b(?:o que e|como funciona|what is|que es)\b/.test(q)) return null;
+    return 'quiet-on';
+  }
   function commandOf(text) {
     const raw = String(text || '').trim();
     const q = raw.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
     const inUse = inUseOf(q, /\?\s*$/.test(raw));
     if (inUse) return inUse;
+    const quiet = quietOf(q, /\?\s*$/.test(raw));
+    if (quiet) return quiet;
     if (TEST_NOW.some((pattern) => pattern.test(q))) return 'test-now';
     if (IDLE_ONLY.some((pattern) => pattern.test(q))) return 'idle-only';
     for (const pattern of CPU_BENCH) {
@@ -232,6 +258,12 @@
         if (m.via === 'pago' || m.via === 'gratis' || m.via === 'local') out.via = m.via;
         if (finite(m.ms)) out.ms = Math.round(m.ms);
         if (m.voto === 'bom' || m.voto === 'ruim') out.voto = m.voto;
+        // Fatia 3: quem escreveu (troca de modelo no meio), resposta parada pela pessoa ou que ficou pela metade.
+        const writers = arr(m.writers, 4).map((w) => str(w, 120)).filter(Boolean);
+        if (writers.length > 1) out.writers = writers;
+        if (finite(m.resumed) && m.resumed > 0) out.resumed = Math.min(9, Math.round(m.resumed));
+        if (m.parada === true) out.parada = true;
+        if (m.incompleta === true) out.incompleta = true;
       }
       if (m.role === 'erro' && str(m.kind, 30)) out.kind = str(m.kind, 30);
       return out;

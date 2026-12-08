@@ -422,7 +422,7 @@ test('chooseCandidates com `only`: só os ajustes pedidos viram braços (o Corte
   assert.deepEqual(Lab.chooseCandidates({ baseline, count: 4, allowRisk: 'moderado' }).map((arm) => arm.key), Lab.chooseCandidates({ baseline, count: 4, allowRisk: 'moderado', only: null }).map((arm) => arm.key));
 });
 
-test('run com onlyKnobs: 1 braço do ajuste pedido e nenhuma combinação, mesmo pedindo combinações', async () => {
+test('run com onlyKnobs de 1 ajuste: 1 braço e nenhuma combinação (sozinho não há com quem combinar), mesmo pedindo combinações', async () => {
   const { system, state } = fakeSystem();
   const result = await Lab.run(system, { consent: CONSENT, autonomy: 'assistido', onlyKnobs: ['minstate'], maxArms: 1, combos: 3, wild: true, allowRisk: 'baixo' });
   assert.equal(result.status, 'completed');

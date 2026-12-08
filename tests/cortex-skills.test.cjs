@@ -763,3 +763,120 @@ test('r3-2: leitura que falhou não zera os 15 s de calor (só uma leitura váli
   const cool = await heatRun((n) => heat({ gpu: n % 2 ? 70 : 99 })());
   assert.equal(cool.cut, false);
 });
+
+/* ---------- descobertas na internet (0.11.14, "versão segura"): o Cortex só agenda o que o Laboratório sabe testar ---------- */
+
+const IDEAS = (at) => [
+  { key: 'ajuste:perfcheck', titulo: 'Checar o desempenho mais vezes', porque: 'p', ajuste: 'perfcheck', como: '', fonte: 'https://superuser.com/q/111', at },
+  { key: 'ajuste:boostmode', titulo: 'Turbo agressivo', porque: 'p', ajuste: 'boostmode', como: '', fonte: 'https://superuser.com/q/222', at },
+  { key: 'ideia:cache de shaders', titulo: 'Cache de shaders', porque: 'p', ajuste: null, como: 'aumentar no driver', fonte: 'https://superuser.com/q/333', at }
+];
+function discoverySetup({ ia = true, labReturn = labWin } = {}) {
+  const calls = [];
+  const t = setup({ permission: null, labReturn, extra: (env) => ({
+    iaConnected: () => ia,
+    restorePoint: async () => { env.points = (env.points || 0) + 1; return { ok: true, created: true }; },
+    discover: async (o) => { calls.push(o); return { ok: true, ideas: IDEAS(T0), via: 'groq' }; }
+  }) });
+  t.calls = calls;
+  t.cortex.observeDeep(REPORT(T0 - 60 * MIN), 'pessoa'); // a verificação completa não entra no caminho
+  return t;
+}
+
+test('descobertas: com a IA e o PC parado, a busca roda no máximo 1 vez por dia e guarda as ideias (sem IA, nunca)', async () => {
+  const t = discoverySetup();
+  await t.cortex.tick();
+  assert.equal(t.calls.length, 0, 'no leve, não busca');
+  await goDeep(t);
+  await t.cortex.tick();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(t.calls.length, 1);
+  assert.ok(t.calls[0].knobs.some((k) => k.id === 'perfcheck' && k.risk === 'baixo'), 'a IA recebe o catálogo deste sistema');
+  const d = t.cortex.discoveries();
+  assert.equal(d.ativo, true);
+  assert.deepEqual(d.items.map((i) => i.key).sort(), ['ajuste:boostmode', 'ajuste:perfcheck', 'ideia:cache de shaders']);
+  assert.equal(d.items.find((i) => i.key === 'ideia:cache de shaders').status, 'ideia', 'o que o lab não sabe testar fica para a Forja');
+  assert.ok(t.env.emits.some((e) => e.payload && e.payload.descobertas));
+  assert.equal(t.memory.list('descoberta', { limit: 5 }).length, 1);
+  await t.cortex.tick(); await new Promise((r) => setImmediate(r));
+  assert.equal(t.calls.length, 1, 'uma vez por dia');
+  t.clock.t += DAY + MIN;
+  await goDeep(t);
+  // Num tique com teste no lab a busca espera (nada de rede no meio da medição): vem num tique sem teste.
+  for (let i = 0; i < 6 && t.calls.length < 2; i++) { await t.cortex.tick(); await new Promise((r) => setImmediate(r)); }
+  assert.equal(t.calls.length, 2, 'no dia seguinte, de novo');
+
+  const off = discoverySetup({ ia: false });
+  await goDeep(off); await off.cortex.tick(); await off.cortex.tick(); await new Promise((r) => setImmediate(r));
+  assert.equal(off.calls.length, 0);
+  assert.equal(off.cortex.discoveries().ativo, false);
+});
+
+test('descobertas: o ajuste achado entra no lab (só ele, volta ao original); o arriscado só com o ponto de restauração criado com a pessoa', async () => {
+  const t = discoverySetup();
+  assert.equal(t.cortex.setSettings({ permission: 'sozinho' }).ok, true);
+  assert.equal(t.cortex.settings().maxRisk, 'alto', 'com a IA o modo extremo já vem ligado');
+  t.memory.setMeta('cortex.descobertas', JSON.stringify({ at: T0, tried: T0, ideas: IDEAS(T0) }));
+  await goDeep(t);
+  await t.cortex.tick();
+  assert.deepEqual(t.env.lab.map((o) => [o.onlyKnobs.join(), o.allowRisk, o.requireRestorePoint]), [['perfcheck', 'baixo', false]]);
+  assert.equal(t.cortex.discoveries().items.find((i) => i.key === 'ajuste:perfcheck').status, 'testado');
+  const rec = t.memory.list('proposta', { limit: 5 })[0];
+  assert.deepEqual([rec.data.origem, rec.data.fonte, rec.data.stepId], ['descoberta', 'https://superuser.com/q/111', 'descoberta:ajuste:perfcheck']);
+  await t.cortex.tick();
+  assert.equal(t.env.lab.length, 1, 'boostmode é moderado: sem ponto de restauração, não testa');
+  assert.equal(t.cortex.discoveries().items.find((i) => i.key === 'ajuste:boostmode').status, 'na-fila');
+  // A pessoa ligou o modo extremo na tela: o ponto é criado com ela ali e vale por 24 h.
+  assert.equal((await t.cortex.armExtremo()).ok, true);
+  t.clock.t += MIN;
+  await goDeep(t); await t.cortex.tick();
+  assert.deepEqual(t.env.lab.map((o) => o.onlyKnobs[0]), ['perfcheck', 'boostmode']);
+  const risky = t.env.lab[1];
+  assert.deepEqual([risky.allowRisk, risky.requireRestorePoint, Boolean(risky.restorePoint)], ['alto', true, true]);
+});
+
+test('modo extremo "sozinho": rodada de vários ajustes com combinações; a combinação confirmada fica e vai para o Diário', async () => {
+  const PLAN_X = { steps: [{ id: 'energia-x', category: 'energia', kind: 'lab', method: 'medir', risk: 'alto', title: 'Lab', why: 'x', knobs: ['perfepp', 'minstate', 'boostmode', 'idledisable', 'mincores'] }] };
+  const adopted = (opts) => ({ ...labWin(opts), autonomy: opts.autonomy, combination: { knobs: ['perfepp=2', 'boostmode=2'], verdict: 'melhorou', compositeDelta: 5.5, replicates: 5 },
+    adopted: opts.autonomy === 'autonomo' ? { name: 'Nexo — Ajustado', guid: 'g-1', before: { guid: 'g-0', name: 'Equilibrado' } } : null });
+  const t = discoverySetup({ labReturn: adopted });
+  assert.equal(t.cortex.setSettings({ permission: 'sozinho' }).ok, true);
+  t.cortex.observePlan(PLAN_X);
+  assert.equal((await t.cortex.armExtremo()).ok, true);
+  t.memory.setMeta('cortex.descobertas', JSON.stringify({ at: T0, tried: T0, ideas: IDEAS(T0) }));
+  await goDeep(t); await t.cortex.tick();
+  assert.equal(t.env.lab.length, 1, 'uma rodada só');
+  const r = t.env.lab[0];
+  assert.deepEqual(r.onlyKnobs, ['perfepp', 'minstate', 'boostmode', 'idledisable', 'mincores', 'perfcheck'], 'o plano inteiro (até o alto) e depois a descoberta');
+  assert.deepEqual([r.maxArms, r.combos, r.autonomy, r.allowRisk, r.requireRestorePoint], [6, 3, 'autonomo', 'alto', true]);
+  const kept = t.env.emits.find((e) => e.payload && e.payload.lab && e.payload.lab.adotado);
+  assert.deepEqual(kept.payload.lab.adotado, { name: 'Nexo — Ajustado', guid: 'g-1', before: { guid: 'g-0', name: 'Equilibrado' } });
+  assert.equal(kept.payload.lab.compositeDelta, 5.5);
+  assert.equal(t.memory.list('proposta', { limit: 20 }).length, 6, 'cada ajuste da rodada fica registrado (não repete por 30 dias)');
+  assert.ok(t.memory.list('proposta', { limit: 20 }).every((p) => p.data.extremo === true));
+
+  // "Só quando eu apertar": nada de rodada, nada mantido, e o arriscado espera o botão.
+  const btn = discoverySetup({ labReturn: adopted });
+  assert.equal(btn.cortex.setSettings({ permission: 'sozinho', extremo: { on: true, modo: 'botao' } }).ok, true);
+  btn.cortex.observePlan(PLAN_X);
+  assert.equal((await btn.cortex.armExtremo()).ok, true);
+  await goDeep(btn); await btn.cortex.tick();
+  assert.deepEqual(btn.env.lab.map((o) => [o.onlyKnobs.join(), o.autonomy, o.allowRisk]), [['perfepp', 'assistido', 'baixo']]);
+  assert.ok(!btn.env.emits.some((e) => e.payload && e.payload.lab && e.payload.lab.adotado));
+});
+
+test('descobertas com "pedir": o pedido conta que a dica veio da internet; "observar" mostra e não testa', async () => {
+  const ask = discoverySetup();
+  assert.equal(ask.cortex.setSettings({ permission: 'pedir' }).ok, true);
+  ask.memory.setMeta('cortex.descobertas', JSON.stringify({ at: T0, tried: T0, ideas: IDEAS(T0) }));
+  await goDeep(ask); await ask.cortex.tick();
+  assert.equal(ask.env.lab.length, 0);
+  assert.match(ask.cortex.toolAsk().text, /Achei na internet uma dica para este PC \(“Checar o desempenho mais vezes”\)/);
+
+  const obs = discoverySetup();
+  assert.equal(obs.cortex.setSettings({ permission: 'observar' }).ok, true);
+  obs.memory.setMeta('cortex.descobertas', JSON.stringify({ at: T0, tried: T0, ideas: IDEAS(T0) }));
+  await goDeep(obs); await obs.cortex.tick(); await obs.cortex.tick();
+  assert.equal(obs.env.lab.length, 0);
+  assert.equal(obs.cortex.discoveries().items.find((i) => i.key === 'ajuste:perfcheck').status, 'observando');
+});

@@ -235,8 +235,14 @@
       ? { id: 'ritmo', icon: 'moon', estado: 'ativo', label: 'Trabalhando com o PC parado', text: `Ritmo profundo${reason ? `: ${reason}` : ''}. É quando eu meço, testo e penso mais fundo.`, sala: 'investigacoes' }
       : { id: 'ritmo', icon: 'eye', estado: 'olho', label: 'De olho, sem pesar', text: `Ritmo leve${reason ? `: ${reason}` : ''}. Só observo e anoto; o trabalho pesado espera o PC ficar parado.`, sala: 'investigacoes' });
     const inv = stats.investigacoes || {};
-    if (inv.aguardando > 0) out.push({ id: 'aguardando', icon: 'user', estado: 'espera', label: 'Esperando você', text: `${plural(inv.aguardando, 'pedido espera', 'pedidos esperam')} a sua resposta na câmara das investigações.`, sala: 'investigacoes' });
-    if (i.toolAsk && i.toolAsk.action) out.push({ id: 'pedido', icon: 'bolt', estado: 'espera', label: 'Um pedido meu', text: i.toolAsk.text || 'Tenho um pedido para você.', sala: i.toolAsk.action.type === 'manutencao' ? 'saude' : 'analise' });
+    // Sem interrupções (fatia 4): os pedidos não chamam atenção; viram uma entrada só, discreta, com o que ficou guardado.
+    const quiet = i.settings && i.settings.semInterrupcoes && i.settings.semInterrupcoes.on === true;
+    if (quiet) {
+      const kept = (inv.aguardando > 0 ? inv.aguardando : 0) + (i.toolAsk && i.toolAsk.action ? 1 : 0);
+      out.push({ id: 'silencio', icon: 'quiet', estado: 'olho', label: 'Sem interrupções', text: kept ? `Não chamo a sua atenção agora. ${plural(kept, 'pedido ficou guardado', 'pedidos ficaram guardados')} para quando você quiser; nada muda sem o seu "sim".` : 'Não chamo a sua atenção agora. O que já estava autorizado continua; o resto eu guardo para um resumo.', sala: 'investigacoes' });
+    }
+    if (!quiet && inv.aguardando > 0) out.push({ id: 'aguardando', icon: 'user', estado: 'espera', label: 'Esperando você', text: `${plural(inv.aguardando, 'pedido espera', 'pedidos esperam')} a sua resposta na câmara das investigações.`, sala: 'investigacoes' });
+    if (!quiet && i.toolAsk && i.toolAsk.action) out.push({ id: 'pedido', icon: 'bolt', estado: 'espera', label: 'Um pedido meu', text: i.toolAsk.text || 'Tenho um pedido para você.', sala: i.toolAsk.action.type === 'manutencao' ? 'saude' : 'analise' });
     if (inv.abertas > 0) out.push({ id: 'investigando', icon: 'search', estado: 'olho', label: `Investigando ${inv.abertas}`, text: `${plural(inv.abertas, 'investigação aberta', 'investigações abertas')}: junto provas, espero repetir e testo quando der.`, sala: 'investigacoes' });
     const e = i.settings && i.settings.extremo;
     if (e && e.on) out.push({ id: 'extremo', icon: 'fire', estado: 'risco', label: 'Modo extremo ligado', text: e.modo === 'sozinho' ? 'Posso testar ajustes de risco moderado e alto sozinho, com o PC parado, sempre voltando ao original.' : 'Ajustes de risco moderado e alto só rodam quando você aperta "Testar agora" no Laboratório.', sala: 'laboratorio' });

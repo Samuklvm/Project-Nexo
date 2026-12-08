@@ -52,7 +52,8 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     const ia = /[?&]ia\b/.test(location.search);
     const listeners = new Set();
     const emit = (payload) => listeners.forEach((cb) => { try { cb(payload); } catch (error) { console.error(error); } });
-    const settings = { permission: ia ? 'sozinho' : 'observar', maxRisk: 'baixo', chosen: false, recommended: ia ? 'sozinho' : 'observar', iaLocal: ia, extremo: { on: false, modo: 'botao' } };
+    const settings = { permission: ia ? 'sozinho' : 'observar', maxRisk: 'baixo', chosen: false, recommended: ia ? 'sozinho' : 'observar', iaLocal: ia, extremo: { on: false, modo: 'botao' },
+      semInterrupcoes: { on: false, desde: null, ultimo: /[?&]resumo\b/.test(location.search) ? { desde: Date.now() - 2.5 * 3600e3, ate: Date.now() - 60e3 } : null } };
     let testando = null;
     let ativosHoje = 1;
     const t1 = now - 3 * DAY - 5 * 3600e3;
@@ -186,6 +187,14 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
         { id: 'raiox-gamedvr', title: 'Desligar a gravação em segundo plano', category: 'windows', method: 'aplicar', risk: 'baixo', status: 'aplicada', testable: false, willTest: false,
           evidence: ['Grava os últimos minutos do jogo o tempo todo, mesmo sem você pedir.', 'Você aplicou pelo plano (fica no Diário de alterações, com volta).'] }
       ] }),
+      // Descobertas da IA na internet (0.11.14): uma testada, uma na fila, uma acima do risco e uma ideia para a Forja.
+      cortexDiscoveries: async () => ({ at: now - 5 * 3600e3, tried: now - 5 * 3600e3, ativo: true, items: [
+        { key: 'ajuste:mincores', titulo: 'Desligar o estacionamento de núcleos em jogos', porque: 'Várias respostas contam que núcleos “dormindo” atrasam a resposta em jogos com picos de carga.', fonte: 'https://superuser.com/q/1745210', at: now - 5 * 3600e3, ajuste: 'mincores', label: 'Mínimo de núcleos não estacionados', risco: 'baixo', status: 'testado', verdict: 'melhorou', delta: 2.7 },
+        { key: 'ajuste:perfcheck', titulo: 'Checar o desempenho com mais frequência', porque: 'Um intervalo menor faz o processador subir de frequência mais rápido quando o jogo pede.', fonte: 'https://superuser.com/q/1650388', at: now - 5 * 3600e3, ajuste: 'perfcheck', label: 'Intervalo de checagem de desempenho', risco: 'baixo', status: 'na-fila', verdict: null, delta: null },
+        { key: 'ajuste:boostmode', titulo: 'Trocar o modo de turbo para “agressivo”', porque: 'Em processadores parecidos com o seu, o modo agressivo segura o turbo por mais tempo.', fonte: 'https://superuser.com/q/1543902', at: now - 5 * 3600e3, ajuste: 'boostmode', label: 'Modo de aceleração (boost)', risco: 'moderado', status: 'acima-do-risco', verdict: null, delta: null },
+        { key: 'ideia:shader cache maior', titulo: 'Aumentar o cache de shaders do driver de vídeo', porque: 'Menos travadinhas na primeira vez que um efeito aparece no jogo.', como: 'Aumentar o tamanho do cache de shaders no painel do driver de vídeo e medir os travamentos nas primeiras partidas.', fonte: 'https://superuser.com/q/1802231', at: now - 5 * 3600e3, ajuste: null, label: null, risco: null, status: 'ideia', verdict: null, delta: null }
+      ] }),
+      cortexOpenFonte: async () => ({ ok: true }),
       cortexQuick: async () => ({ ok: true, curiosidades: [] }),
       /* ---------- Salas da fase 1 (Sessões, Laboratório e Saúde) com dados de exemplo ---------- */
       cortexSessionsPage: async ({ before = null, limit = 12 } = {}) => {
@@ -231,6 +240,12 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
         ativosHoje, testesHoje: ativosHoje, testando, config: { ...settings }, desde: now - 9.3 * DAY, provadas: 1 }),
       cortexSettings: async () => ({ ...settings }),
       cortexSetSettings: async (patch = {}) => {
+        if (typeof patch.semInterrupcoes === 'boolean' && Object.keys(patch).length === 1) {
+          const q = settings.semInterrupcoes;
+          if (q.on !== patch.semInterrupcoes) settings.semInterrupcoes = patch.semInterrupcoes ? { on: true, desde: Date.now(), ultimo: q.ultimo } : { on: false, desde: null, ultimo: { desde: q.desde || Date.now(), ate: Date.now() } };
+          emit({ settings: { ...settings } });
+          return { ok: true, settings: { ...settings } };
+        }
         const permission = ['observar', 'pedir', 'sozinho'].includes(patch.permission) ? patch.permission : settings.permission;
         let extremo = { ...settings.extremo };
         if (patch.extremo) extremo = { on: patch.extremo.on ?? extremo.on, modo: ['sozinho', 'botao'].includes(patch.extremo.modo) ? patch.extremo.modo : extremo.modo };
@@ -364,23 +379,34 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     detected: [{ steamId: '76561198000000001', personaName: 'Viajante', avatar: null, mostRecent: true }] }, xbox: { configured: false, connected: false }, discord: { configured: true, enabled: false, showGame: true, showNexo: false, ready: false } };
   // IA na nuvem (OpenRouter): conectar simula o navegador; "Testar" responde depois de um instante.
   const iaState = { connected: false, source: null, persistent: true, vault: true, invalid: false, key: null, recommended: null, alternatives: [], freeCount: 0, modelsAt: null, changed: null, exhaustedUntil: 0, usedToday: 0,
-    paid: { on: false, capUsd: 0 }, paidNotice: 'Chaves e modelos pagos ainda estão em construção: essa parte deve mudar nas próximas versões. O que você configurar aqui continua funcionando.' };
+    paid: { on: false, capUsd: 0 }, paidNotice: 'Chaves e modelos pagos ainda estão em construção: essa parte deve mudar nas próximas versões. O que você configurar aqui continua funcionando.',
+    ready: false, groq: { connected: false, persistent: true, invalid: false, model: null, alternatives: [], modelCount: 0, limitedUntil: 0, usedToday: 0 } };
+  const iaReady = () => { iaState.ready = iaState.connected || iaState.groq.connected; };
   const iaOn = () => Object.assign(iaState, { connected: true, source: 'oauth', key: { freeTier: true, daily: { used: 3, limit: 50, remaining: 47 }, usageMonthly: 0, limitRemaining: null },
     recommended: { id: 'nvidia/nemotron-3-super-120b-a12b:free', name: 'NVIDIA: Nemotron 3 Super (free)', reasons: ['usa ferramentas', 'responde em JSON estrito', 'contexto de 262 mil tokens', '120 bilhões de parâmetros'] },
     alternatives: [{ id: 'google/gemma-4-31b-it:free', name: 'Google: Gemma 4 31B (free)' }, { id: 'qwen/qwen3-coder:free', name: 'Qwen3 Coder (free)' }], freeCount: 23, modelsAt: Date.now() });
   Object.assign(window.nexoDesktop, {
     iaGet: async () => JSON.parse(JSON.stringify(iaState)),
-    iaConnect: async () => { await wait(900); iaOn(); return JSON.parse(JSON.stringify(iaState)); },
-    iaSetKey: async () => { await wait(400); iaOn(); iaState.source = 'manual'; return JSON.parse(JSON.stringify(iaState)); },
-    iaDisconnect: async () => { Object.assign(iaState, { connected: false, source: null, key: null }); return JSON.parse(JSON.stringify(iaState)); },
+    iaConnect: async () => { await wait(900); iaOn(); iaReady(); return JSON.parse(JSON.stringify(iaState)); },
+    iaSetKey: async () => { await wait(400); iaOn(); iaReady(); iaState.source = 'manual'; return JSON.parse(JSON.stringify(iaState)); },
+    iaDisconnect: async () => { Object.assign(iaState, { connected: false, source: null, key: null }); iaReady(); return JSON.parse(JSON.stringify(iaState)); },
+    iaSetGroqKey: async (key) => {
+      await wait(400);
+      if (!/^gsk_[A-Za-z0-9]{20,200}$/.test(String(key || '').trim())) throw new Error('Isso não parece uma chave do Groq (ela começa com "gsk_").');
+      Object.assign(iaState.groq, { connected: true, model: { id: 'openai/gpt-oss-120b', name: 'openai/gpt-oss-120b', reasons: ['120 bilhões de parâmetros', 'contexto de 131 mil tokens', 'muito rápido (hardware próprio do Groq)'] },
+        alternatives: [{ id: 'qwen/qwen3.8-27b', name: 'qwen/qwen3.8-27b' }, { id: 'openai/gpt-oss-20b', name: 'openai/gpt-oss-20b' }], modelCount: 3 });
+      iaReady(); return JSON.parse(JSON.stringify(iaState));
+    },
+    iaDisconnectGroq: async () => { Object.assign(iaState.groq, { connected: false, model: null, alternatives: [], modelCount: 0 }); iaReady(); return JSON.parse(JSON.stringify(iaState)); },
     iaSetPaid: async (p) => { iaState.paid = { on: p.on ?? iaState.paid.on, capUsd: Number.isFinite(p.capUsd) ? p.capUsd : iaState.paid.capUsd }; return JSON.parse(JSON.stringify(iaState)); },
     iaRefreshModels: async () => { await wait(500); iaState.modelsAt = Date.now(); return JSON.parse(JSON.stringify(iaState)); },
     iaDismissChange: async () => { iaState.changed = null; return JSON.parse(JSON.stringify(iaState)); },
-    iaTest: async () => { await wait(1200); iaState.usedToday += 1; iaState.key.daily.used += 1; return { text: 'Conexão funcionando: estou pronto para ajudar a cuidar do seu PC.', model: iaState.recommended.id, via: 'gratis', ms: 1180, state: JSON.parse(JSON.stringify(iaState)) }; }
+    iaTest: async () => { await wait(1200); const viaGroq = !iaState.connected; if (iaState.key) { iaState.usedToday += 1; iaState.key.daily.used += 1; } else iaState.groq.usedToday += 1; return { text: 'Conexão funcionando: estou pronto para ajudar a cuidar do seu PC.', model: viaGroq ? iaState.groq.model.id : iaState.recommended.id, via: viaGroq ? 'groq' : 'gratis', ms: 1180, state: JSON.parse(JSON.stringify(iaState)) }; }
   });
   // Sala Conversa: várias conversas; responde depois de um instante, mostrando os passos (juntando → perguntando → trocando).
   const conv = { convs: [], atual: null, busy: null, seq: 0 };
   const stepHandlers = new Set();
+  const deltaHandlers = new Set();
   const stepTo = (s) => { for (const fn of stepHandlers) fn(s); };
   const cview = () => { const c = conv.convs.find((x) => x.id === conv.atual); return { atual: conv.atual, convs: conv.convs.map((x) => ({ id: x.id, titulo: x.titulo, at: x.at, n: x.msgs.length })), conv: c ? { id: c.id, titulo: c.titulo, msgs: c.msgs.slice() } : { id: null, titulo: 'Nova conversa', msgs: [] }, busy: conv.busy }; };
   const seedAt = Date.now();
@@ -394,10 +420,18 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
       if (!c) { conv.seq += 1; c = { id: `cnovo${conv.seq}`, titulo: text.slice(0, 80), at: Date.now(), msgs: [] }; conv.convs.unshift(c); }
       conv.atual = c.id; conv.busy = c.id; const at = Date.now(); c.msgs.push({ role: 'user', text, at }); c.at = at;
       stepTo({ step: 'juntando' }); await wait(500);
-      stepTo({ step: 'perguntando', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis' }); await wait(900);
-      stepTo({ step: 'trocando', model: 'google/gemma-4-31b-it:free', via: 'gratis' }); await wait(900);
-      const reply = { role: 'assistant', at: Date.now(), model: 'google/gemma-4-31b-it:free', via: 'gratis', ms: Date.now() - at,
-        text: 'Até agora eu tenho **2 investigações** neste PC:\n\n- Lentidão do processador na terça: **provado** por teste que era o plano de energia.\n- Memória cheia à noite: ainda é **suspeita** (o Chrome aparece junto, mas não testei).\n\nSe quiser, a sala `Laboratório` pode testar a segunda com o PC parado. <script>alert(1)</script>' };
+      stepTo({ step: 'perguntando', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis' }); await wait(700);
+      stepTo({ step: 'pensando', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis' }); await wait(700);
+      // Fatia 3: a resposta chega palavra por palavra; no meio o Nemotron "cai" e o Gemma continua da mesma frase.
+      const full = 'Até agora eu tenho **2 investigações** neste PC:\n\n- Lentidão do processador na terça: **provado** por teste que era o plano de energia.\n- Memória cheia à noite: ainda é **suspeita** (o Chrome aparece junto, mas não testei).\n\nSe quiser, a sala `Laboratório` pode testar a segunda com o PC parado. <script>alert(1)</script>';
+      const words = full.split(/(?=\s)/);
+      const cut = Math.floor(words.length * 0.45);
+      for (let i = 0; i < words.length; i += 1) {
+        if (i === cut) { stepTo({ step: 'retomando', model: 'google/gemma-4-31b-it:free', via: 'gratis' }); await wait(window.__mockSwapMs ?? 1400); }
+        for (const fn of deltaHandlers) fn({ add: words[i] });
+        await wait(window.__mockWordMs ?? 45);
+      }
+      const reply = { role: 'assistant', at: Date.now(), model: 'google/gemma-4-31b-it:free', via: 'gratis', ms: Date.now() - at, writers: ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free'], resumed: 1, text: full };
       c.msgs.push(reply); conv.busy = null; return { ...cview(), reply };
     },
     conversaControl: async (id, text, answer) => {
@@ -411,7 +445,8 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     conversaRename: async (id, t) => { const c = conv.convs.find((x) => x.id === id); if (c) c.titulo = t; return cview(); },
     conversaRate: async (id, i, voto) => { const c = conv.convs.find((x) => x.id === id); if (c?.msgs[i]) { if (voto) c.msgs[i].voto = voto; else delete c.msgs[i].voto; } return cview(); },
     conversaPreview: async () => ({ pack: 'PC: sistema Windows_NT 10.0.26100, processador AMD Ryzen 7 5800X3D (16 threads), 32 GB de RAM.\nAgora: processador 12%, memória 48%.\nCortex: memória desde 01/11; 28 dias observando; 1 relação provada por teste.', identity: '' }),
-    onConversaStep: (fn) => { stepHandlers.add(fn); return () => stepHandlers.delete(fn); }
+    onConversaStep: (fn) => { stepHandlers.add(fn); return () => stepHandlers.delete(fn); },
+    onConversaDelta: (fn) => { deltaHandlers.add(fn); return () => deltaHandlers.delete(fn); }
   });
   Object.assign(window.nexoDesktop, {
     getConnections: async () => JSON.parse(JSON.stringify(conn)),

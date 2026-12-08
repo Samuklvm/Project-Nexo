@@ -114,6 +114,13 @@ test('"continue testando mesmo comigo usando o PC": frases livres ligam; negaç�
   }
 });
 
+test('comandos locais: Sem interrupções liga e desliga só com pedido claro (fatia 4)', () => {
+  for (const q of ['não me interrompa', 'liga o sem interrupções', 'modo não perturbe', 'sem interrupções', "don't interrupt me", 'para de me avisar']) assert.equal(C.commandOf(q), 'quiet-on', q);
+  for (const q of ['pode voltar a me avisar', 'desliga o modo sem interrupções']) assert.equal(C.commandOf(q), 'quiet-off', q);
+  for (const q of ['o que é o sem interrupções?']) assert.equal(C.commandOf(q), null, q);
+  assert.match(read('src/view-conversa.js'), /semInterrupcoes/);
+});
+
 test('nome do modelo para gente', () => {
   assert.equal(C.modelName('nvidia/nemotron-3-ultra-550b-a55b:free'), 'Nemotron 3 Ultra 550B A55B');
   assert.equal(C.modelName('google/gemma-4-31b-it:free'), 'Gemma 4 31B');
@@ -416,4 +423,40 @@ test('O Campo do Sonho: sementes fixas, de trás para a frente, maiores perto; a
   for (const id of need) assert.ok(fs.existsSync(path.join(dir, `sprite-${id}.webp`)), `falta o sprite ${id}`);
   const recipe = JSON.parse(read('scripts/cenarios/conversa.json'));
   assert.ok(recipe.camadas.filter((l) => l.chao).length >= 3, 'o campo precisa de chão');
+});
+
+test('conversa ao vivo (fatia 3): repassa os pedaços; parar no meio guarda o que chegou; troca de modelo fica registrada', async () => {
+  const disk = memFs();
+  const ia = { ask: async (_m, { signal, onDelta }) => {
+    onDelta?.('Primeira parte');
+    onDelta?.(' da resposta');
+    if (/pare/.test(_m[_m.length - 1].content)) {
+      await new Promise((_r, reject) => signal.addEventListener('abort', () => reject(Object.assign(new Error('Cancelado.'), { kind: 'cancelado', partial: 'Primeira parte da resposta' }))));
+    }
+    if (/metade/.test(_m[_m.length - 1].content)) return { text: 'Primeira parte da resposta', model: 'b:free', via: 'gratis', writers: ['a:free', 'b:free'], resumed: [{}], incomplete: true };
+    return { text: 'Primeira parte da resposta.', model: 'b:free', via: 'gratis', writers: ['a:free', 'b:free'], resumed: [{ from: 'a:free', to: 'b:free', at: 14 }] };
+  } };
+  const conv = createConversa({ fs: disk, path, dir: '/d', ia, context: async () => CTX, log: () => {} });
+  const seen = [];
+  const ok = await conv.send(null, 'oi', { onDelta: (d) => seen.push(d) });
+  assert.deepEqual(seen, ['Primeira parte', ' da resposta']);
+  assert.deepEqual(ok.reply.writers, ['a:free', 'b:free']);
+  assert.equal(ok.reply.resumed, 1);
+  const half = await conv.send(ok.conv.id, 'metade');
+  assert.equal(half.reply.incompleta, true);
+  const p = conv.send(ok.conv.id, 'pare', { onDelta: () => {} });
+  await new Promise((r) => setImmediate(r));
+  conv.cancel();
+  const stopped = await p;
+  assert.equal(stopped.reply.role, 'assistant');
+  assert.equal(stopped.reply.parada, true);
+  assert.equal(stopped.reply.text, 'Primeira parte da resposta');
+  // Sobrevive a fechar e abrir o app.
+  const again = createConversa({ fs: disk, path, dir: '/d', ia, context: async () => CTX });
+  const msgs = (await again.get(ok.conv.id)).conv.msgs;
+  assert.deepEqual(msgs.filter((m) => m.role === 'assistant').map((m) => [Boolean(m.writers), Boolean(m.incompleta), Boolean(m.parada)]), [[true, false, false], [true, true, false], [false, false, true]]);
+  const view = read('src/view-conversa.js');
+  assert.match(read('preload.cjs'), /onConversaDelta: subscribe\('conversa:delta'\)/);
+  assert.match(read('main.cjs'), /send\('conversa:delta'/);
+  assert.match(view, /toHtml\(live\)/, 'o texto ao vivo entrou na tela sem escapar');
 });

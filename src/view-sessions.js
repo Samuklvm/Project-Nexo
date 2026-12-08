@@ -300,7 +300,8 @@
     setAppStatus('Monitoramento ativo');
     Nexo.emit('learned');
     Nexo.emit('session-state');
-    if (finished.auto) showToast(`Relatório da sessão de ${label} pronto.`, { label: 'Ver', run: () => { Nexo.go('sessions'); openReport(record.id); } });
+    // "Sem interrupções" (Cortex): o aviso pós-partida fica guardado para o resumo em vez de aparecer.
+    if (finished.auto && !Nexo.cortexKeep?.(`O relatório da sessão de ${label} ficou pronto (Cortex → Sessões).`)) showToast(`Relatório da sessão de ${label} pronto.`, { label: 'Ver', run: () => { Nexo.go('sessions'); openReport(record.id); } });
     else openReport(record.id);
   }
 

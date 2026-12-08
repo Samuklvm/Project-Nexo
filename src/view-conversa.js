@@ -12,6 +12,9 @@
  *    à esquerda, o aviso no meio e o modelo à direita. Conversa vazia: saudação no meio e sugestões.
  * Enquanto espera: o sigilo do Cortex pulsando e o passo de verdade (juntando a memória, qual modelo, troca de modelo
  * ocupado, modelo pago dentro do teto), pelo evento 'conversa:step' do processo principal.
+ * Ao vivo (fatia 3): a resposta aparece palavra por palavra ('conversa:delta'), com um cursor no fim. Se o modelo cai
+ * no meio, uma linha discreta diz que outro modelo continua de onde parou, e o texto segue sem perder nada. Parar no
+ * meio guarda o que já tinha chegado.
  * A resposta passa por NexoIaConversa.toHtml (escapa tudo antes; só negrito, código, listas e parágrafos).
  * NexoConversaView.status() conta à câmara (view-cortex) se está conectado e pensando.
  */
@@ -43,6 +46,8 @@
   let localAction = null;
   let step = null; // { step, model, via }
   let pendingQuestion = '';
+  let live = ''; // a resposta chegando ao vivo
+  let liveFrame = 0;
   let iaState = null;
   let editing = null; // id da conversa sendo renomeada
   let armedDelete = null; // { id, until }
@@ -81,11 +86,15 @@
     const name = s?.model ? C.modelName(s.model) : '';
     if (s?.step === 'cortex-test') return 'Executando um teste local do Cortex…';
     if (s?.step === 'cortex-idle') return 'Voltando à espera do PC ocioso…';
+    if (s?.step === 'cortex-quiet') return 'Combinando com o Cortex…';
     if (s?.step === 'cortex-in-use') return 'Combinando com o Cortex para testar mesmo com você no PC…';
     if (s?.step === 'cpu-bench') return 'Medindo o processador localmente…';
     if (s?.step === 'local-bench') return 'Medindo a memória ou o disco localmente…';
     if (!s || s.step === 'juntando') return 'Juntando o que eu sei deste PC…';
+    if (s.via === 'groq' && (s.step === 'trocando' || s.step === 'perguntando')) return s.step === 'trocando' ? `Os modelos grátis estavam ocupados. Tentando o ${name} pelo Groq…` : `Perguntando ao ${name} pelo Groq…`;
     if (s.step === 'trocando') return `O modelo anterior estava ocupado. Tentando o ${name}…`;
+    if (s.step === 'pensando') return `O ${name} está raciocinando antes de responder…`;
+    if (s.step === 'retomando') return `O modelo anterior caiu no meio da resposta. O ${name} continua de onde parou…`;
     if (s.step === 'pago') return `Os modelos grátis não deram conta. Usando o modelo pago ${name}, dentro do seu teto…`;
     return `Perguntando ao ${name}…`;
   }
@@ -97,10 +106,15 @@
       const retry = m.kind !== 'desconectado' && all[i - 1]?.role === 'user' ? `<button class="cv-link" type="button" data-cv-retry="${i - 1}">Perguntar de novo</button>` : '';
       return `<li class="cv-msg cv-erro">${I.alert}<p>${escapeHtml(m.text)}</p>${retry}</li>`;
     }
-    const meta = [m.model ? C.modelName(m.model) : '', m.via === 'local' ? 'ação local' : m.via === 'pago' ? 'modelo pago' : '', Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(' · ');
+    const who = Array.isArray(m.writers) && m.writers.length > 1 ? m.writers.map((w) => C.modelName(w)).join(' + ') : m.model ? C.modelName(m.model) : '';
+    const meta = [who, m.via === 'local' ? 'ação local' : m.via === 'pago' ? 'modelo pago' : m.via === 'groq' ? 'pelo Groq' : '', Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(' · ');
     let prevUser = -1;
     for (let k = i - 1; k >= 0; k -= 1) if (all[k].role === 'user') { prevUser = k; break; }
-    return `<li class="cv-msg cv-cortex"><div class="cv-text">${toHtml(m.text)}</div>
+    let note = '';
+    if (m.parada) note = '<p class="cv-cut">Você parou a resposta aqui.</p>';
+    else if (m.incompleta) note = `<p class="cv-cut">A resposta parou no meio: os modelos grátis caíram. ${prevUser < 0 ? '' : `<button class="cv-link" type="button" data-cv-retry="${prevUser}">Gerar de novo</button>`}</p>`;
+    else if (m.resumed) note = `<p class="cv-cut cv-cut-soft" title="Um modelo caiu no meio da resposta e outro continuou da mesma frase.">${m.resumed > 1 ? `Continuada ${m.resumed} vezes` : 'Continuada'} por outro modelo, sem perder o começo.</p>`;
+    return `<li class="cv-msg cv-cortex"><div class="cv-text">${toHtml(m.text)}</div>${note}
       <div class="cv-tools">${tool(`data-cv-copy="${i}"`, I.copy, 'Copiar')}${tool(`data-cv-rate="${i}" data-voto="bom"`, I.up, 'Boa resposta', m.voto === 'bom')}${tool(`data-cv-rate="${i}" data-voto="ruim"`, I.down, 'Resposta ruim', m.voto === 'ruim')}${prevUser < 0 ? '' : tool(`data-cv-retry="${prevUser}"`, I.again, 'Gerar de novo')}<small>${escapeHtml(meta)}</small></div></li>`;
   }
   function greet(h = new Date().getHours()) {
@@ -156,7 +170,7 @@
     const items = all.map((m, i) => row(m, i, all));
     if (busy) {
       if (pendingQuestion) items.push(row({ role: 'user', text: pendingQuestion, at: Date.now() }, -1, all));
-      items.push(`<li class="cv-msg cv-cortex cv-thinking">${SIGIL}<p class="cv-shimmer">${escapeHtml(stepText(step))}</p></li>`);
+      items.push(live ? liveRow() : `<li class="cv-msg cv-cortex cv-thinking">${SIGIL}<p class="cv-shimmer">${escapeHtml(stepText(step))}</p></li>`);
     }
     const empty = !all.length && !busy;
     room.classList.toggle('is-empty', empty);
@@ -177,13 +191,30 @@
     const name = model ? C.modelName(model) : 'Cortex';
     $('cv-model').textContent = name;
     $('cv-tier').textContent = lastReply?.via === 'local' ? 'Local' : lastReply?.via === 'pago' ? 'Pago' : 'Grátis';
-    $('cv-chip-text').textContent = busy ? 'Pensando…' : name;
+    $('cv-chip-text').textContent = busy ? (live ? 'Escrevendo…' : 'Pensando…') : name;
     $('cv-chip').classList.toggle('is-busy', busy);
     renderList();
     if (scroll) requestAnimationFrame(scrollToEnd);
   }
 
-  const status = () => ({ connected, busy, model: busy && step?.model ? C.modelName(step.model) : null });
+  /** A resposta sendo escrita: o texto até agora com um cursor no fim e, se o modelo trocou no meio, o aviso. */
+  function liveRow() {
+    const swap = step?.step === 'retomando' ? `<p class="cv-cut cv-shimmer">${escapeHtml(stepText(step))}</p>` : '';
+    return `<li class="cv-msg cv-cortex cv-live" aria-live="off"><div class="cv-text">${toHtml(live)}</div>${swap}</li>`;
+  }
+  const nearEnd = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
+  /** Atualiza só a linha ao vivo (uma vez por quadro), sem redesenhar a conversa inteira a cada palavra. */
+  function paintLive() {
+    liveFrame = 0;
+    if (!busy || !live) return;
+    const row = log.querySelector('.cv-live');
+    if (!row) { render({ scroll: true }); return; }
+    const follow = nearEnd();
+    row.outerHTML = liveRow();
+    if (follow) scroller.scrollTop = scroller.scrollHeight;
+  }
+
+  const status = () => ({ connected, busy, writing: Boolean(busy && live), model: busy && step?.model ? C.modelName(step.model) : null });
   window.NexoConversaView = { status };
   const tell = () => Nexo.emit?.('conversa', status());
   const take = (out) => { if (out && Array.isArray(out.convs)) data = out; };
@@ -223,6 +254,18 @@
       const switched = patch.permission ? 'Você estava em “Só observar”, então passei para “Testar sozinho” (só ajustes de risco baixo). ' : '';
       return `${switched}Combinado: vou continuar testando mesmo com você usando o PC. Cada ajuste volta ao original no fim, e eu ainda paro com jogo aberto, na bateria, com o PC quente ou com outro programa pesado rodando. A verificação completa e as manutenções continuam esperando o PC parado. As medições com você no PC podem variar mais, então só chamo de “provado” o que passar da margem de ruído. Para voltar ao normal, é só dizer “espere o PC ficar parado”.`;
     }
+    if (command === 'quiet-on' || command === 'quiet-off') {
+      // "Sem interrupções" (fatia 4): o pedido em frase livre vira a chave local do Cortex.
+      if (!has('cortexSettings') || !has('cortexSetSettings')) return 'Não consegui acessar o controle local do Cortex agora. Nada mudou.';
+      const on = command === 'quiet-on';
+      const before = await bridge.cortexSettings();
+      const was = before?.semInterrupcoes?.on === true;
+      if (was === on) return on ? 'O “Sem interrupções” já está ligado: não chamo a sua atenção sozinho. Para voltar ao normal, é só dizer “pode voltar a me avisar”.' : 'O “Sem interrupções” já está desligado: eu aviso quando valer a pena, nunca no meio de um jogo.';
+      const result = await bridge.cortexSetSettings({ semInterrupcoes: on });
+      if (!result?.ok) return `Não consegui mudar: ${result?.reason || 'o Cortex não aceitou a mudança agora.'}`;
+      if (on) return 'Combinado: “Sem interrupções” ligado. Não chamo a sua atenção sozinho: nada de bolinha no menu, pedidos ou notificação no começo do jogo. O que já estava autorizado continua, e o que eu achar fica guardado para um resumo. Um pedido guardado nunca vale como “sim”. Você ainda pode me perguntar o que quiser aqui. Para voltar, diga “pode voltar a me avisar” ou use a chave no topo do Cortex.';
+      return 'Pronto, voltei a avisar, só quando valer mais do que atrapalhar (nunca no meio de um jogo). O resumo do que guardei enquanto você estava sem interrupções está no topo do Cortex.';
+    }
     if (command === 'idle-only') {
       const stopped = has('cortexCancelActive') ? (await bridge.cortexCancelActive())?.ok === true : false;
       let wasInUse = false;
@@ -255,7 +298,7 @@
     if (!has('conversaGet')) { render(); return; }
     try {
       const [ia, conv] = await Promise.all([has('iaGet') ? bridge.iaGet().catch(() => null) : null, bridge.conversaGet()]);
-      if (ia) { iaState = ia; connected = Boolean(ia.connected); }
+      if (ia) { iaState = ia; connected = Boolean(ia.ready ?? ia.connected); }
       take(conv);
       busy = Boolean(conv.busy) || busy;
       loaded = true;
@@ -275,7 +318,7 @@
     if (!q || busy || (!has('conversaSend') && !has('conversaControl'))) return;
     const command = C.commandOf?.(q);
     const runLocal = Boolean(command && has('conversaControl'));
-    busy = true; localAction = runLocal ? command : null; step = { step: runLocal ? (command === 'test-now' ? 'cortex-test' : command === 'idle-only' ? 'cortex-idle' : command === 'in-use' ? 'cortex-in-use' : command.startsWith('cpu-bench-') ? 'cpu-bench' : 'local-bench') : 'juntando' }; pendingQuestion = q;
+    busy = true; live = ''; localAction = runLocal ? command : null; step = { step: runLocal ? (command === 'test-now' ? 'cortex-test' : command === 'idle-only' ? 'cortex-idle' : command === 'in-use' ? 'cortex-in-use' : command.startsWith('quiet-') ? 'cortex-quiet' : command.startsWith('cpu-bench-') ? 'cpu-bench' : 'local-bench') : 'juntando' }; pendingQuestion = q;
     input.value = '';
     grow();
     render({ scroll: true }); tell();
@@ -290,7 +333,7 @@
     } catch (error) {
       data = { ...data, conv: { ...data.conv, msgs: [...msgs(), { role: 'user', text: q, at: Date.now() }, { role: 'erro', text: why(error), at: Date.now() }] } };
     } finally {
-      busy = false; localAction = null; step = null; pendingQuestion = '';
+      busy = false; localAction = null; step = null; pendingQuestion = ''; live = '';
       render({ scroll: true }); tell();
       if (!input.disabled && Nexo.inSala?.('conversa')) input.focus();
     }
@@ -375,7 +418,14 @@
   });
 
   if (has('onConversaStep')) bridge.onConversaStep((s) => { if (busy && s && typeof s.step === 'string') { step = s; render(); tell(); } });
-  Nexo.on?.('ia', (s) => { iaState = s; const was = connected; connected = Boolean(s?.connected); if (was !== connected) { render(); tell(); } });
+  if (has('onConversaDelta')) bridge.onConversaDelta((d) => {
+    if (!busy || localAction || !d || typeof d.add !== 'string' || !d.add) return;
+    const first = !live;
+    live += d.add;
+    if (first) { render({ scroll: true }); tell(); return; }
+    if (!liveFrame) liveFrame = requestAnimationFrame(paintLive);
+  });
+  Nexo.on?.('ia', (s) => { iaState = s; const was = connected; connected = Boolean(s?.ready ?? s?.connected); if (was !== connected) { render(); tell(); } });
   Nexo.on?.('cortex-part', (p) => { if (p !== 'conversa') return; if (loaded) render({ scroll: true }); else void load(); });
   if (Nexo.cortexPart?.() === 'conversa') void load();
   render();

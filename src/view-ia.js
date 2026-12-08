@@ -3,6 +3,8 @@
  * grátis que o Nexo escolheu (e por quê), a cota grátis de hoje, testar e desconectar. Modelos pagos ficam num canto,
  * desligados por padrão, com teto do mês e o aviso de que essa parte ainda vai mudar.
  * A chave nunca chega aqui: a tela só recebe "conectado" e os números da conta.
+ * Fatia 5: o Groq, o primeiro provedor grátis além do OpenRouter (chave colada; entra quando os grátis do OpenRouter
+ * não respondem, ou sozinho).
  */
 (() => {
   const bridge = window.nexoDesktop;
@@ -23,6 +25,27 @@
       return `<p class="muted">Cota grátis de hoje: <b>${d.used} de ${d.limit}</b> perguntas usadas${d.limit <= 50 ? ' (com US$ 10 em créditos comprados uma vez, o OpenRouter libera 1000 por dia)' : ''}.</p>`;
     }
     return s.usedToday ? `<p class="muted">Perguntas feitas hoje pelo Nexo: <b>${s.usedToday}</b>.</p>` : '';
+  }
+
+  /** O cartão do Groq: grátis, opcional, o próximo da fila depois do OpenRouter. */
+  function groqCard(s) {
+    const g = s.groq || { connected: false };
+    const label = g.connected ? (g.invalid ? 'chave recusada' : 'conectado') : 'desconectado';
+    const model = g.model
+      ? `<div class="ia-model"><small>Modelo do Groq escolhido pelo Nexo</small><b>${escapeHtml(g.model.name)}</b><ul class="conn-brings">${g.model.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>${g.alternatives.length ? `<small>Se ele chegar no limite: ${g.alternatives.map((m) => escapeHtml(m.name)).join(', ')}.</small>` : ''}</div>`
+      : g.limitedUntil ? `<p class="notes-line warn">Os modelos grátis do Groq chegaram no limite. O primeiro volta às ${escapeHtml(time(g.limitedUntil))}.</p>`
+        : g.connected ? '<p class="muted">A lista de modelos do Groq ainda não foi baixada.</p>' : '';
+    const body = g.connected
+      ? `<p class="muted">Conectado com a sua chave. ${s.connected ? 'O Groq entra quando os modelos grátis do OpenRouter estão ocupados ou a cota do dia acabou, continuando da mesma frase se a resposta tiver caído no meio.' : 'Sem o OpenRouter, a Conversa usa só o Groq.'}</p>
+        ${g.invalid ? '<p class="notes-line warn">O Groq não aceitou mais a chave. Cole uma chave nova.</p>' : ''}
+        ${!g.persistent ? '<p class="notes-line warn">Este sistema não tem cofre de senhas disponível: a chave vale só até fechar o Nexo e não fica salva no disco.</p>' : ''}
+        ${model}${g.usedToday ? `<p class="muted">Respostas do Groq hoje: <b>${g.usedToday}</b>.</p>` : ''}
+        ${!s.connected && lastTest ? `<blockquote class="ia-test"><p>${escapeHtml(lastTest.text)}</p><small>${escapeHtml(lastTest.model)} · ${(lastTest.ms / 1000).toFixed(1)} s</small></blockquote>` : ''}
+        <div class="btn-row">${s.connected ? '' : '<button class="btn primary sm" type="button" data-ia="test">Testar a IA</button>'}<button class="btn sm ghost" type="button" data-ia="groq-off">Desconectar o Groq</button></div>`
+      : `<p class="muted">Um segundo provedor <b>grátis</b> e opcional, sem cartão. Ele entra quando os modelos grátis do OpenRouter estão ocupados ou a cota do dia acabou (e funciona sozinho, se você não usar o OpenRouter). Cada modelo do Groq tem o próprio limite grátis por dia: quando um chega no limite, o Nexo passa para o próximo. Por padrão, o Groq não guarda o que você manda.</p>
+        <label class="field"><span>Cole a chave do Groq (começa com “gsk_”). Ela fica cifrada neste PC e só é usada para falar com o Groq.</span><div class="key-row"><input id="ia-groq-key" type="password" autocomplete="off" placeholder="gsk_…" /><button class="btn sm" type="button" data-ia="groq-key">Usar chave</button></div></label>
+        <div class="btn-row"><button class="link" type="button" data-ia="groq-keys">Criar uma chave grátis no Groq</button></div>`;
+    return `<article class="conn-card" data-brand="ia"><header><span class="conn-mark" data-mark="ia" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg></span><div><h4>Groq</h4><ul class="conn-brings"><li>Grátis, sem cartão</li><li>Respostas muito rápidas</li></ul></div>${status(g.connected && !g.invalid, label)}</header>${body}</article>`;
   }
 
   function render() {
@@ -56,7 +79,7 @@
         <p class="muted">Conectar abre o site do OpenRouter no navegador; lá você entra (ou cria uma conta grátis) e autoriza o Nexo. O Nexo nunca vê a sua senha.</p>
         <div class="btn-row"><button class="btn primary sm" type="button" data-ia="connect">Conectar com o OpenRouter</button></div>
         ${keyBlock}`;
-    host.innerHTML = `<article class="conn-card" data-brand="ia"><header><span class="conn-mark" data-mark="ia" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><div><h4>OpenRouter</h4><ul class="conn-brings"><li>Modelos grátis</li><li>Sua própria conta</li></ul></div>${status(s.connected && !s.invalid, s.connected ? (s.invalid ? 'chave recusada' : 'conectado') : 'desconectado')}</header>${body}</article>`;
+    host.innerHTML = `<article class="conn-card" data-brand="ia"><header><span class="conn-mark" data-mark="ia" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><div><h4>OpenRouter</h4><ul class="conn-brings"><li>Modelos grátis</li><li>Sua própria conta</li></ul></div>${status(s.connected && !s.invalid, s.connected ? (s.invalid ? 'chave recusada' : 'conectado') : 'desconectado')}</header>${body}</article>${groqCard(s)}`;
   }
 
   async function refresh() {
@@ -81,6 +104,15 @@
         try { state = await bridge.iaSetKey(document.getElementById('ia-key').value); lastTest = null; showToast('Chave aceita pelo OpenRouter.'); } finally { setButtonBusy(button, false); }
       }
       if (action === 'keys') bridge.openLink('openrouterkeys');
+      if (action === 'groq-keys') bridge.openLink('groqkeys');
+      if (action === 'groq-key') {
+        setButtonBusy(button, true, 'Conferindo…');
+        try { state = await bridge.iaSetGroqKey(document.getElementById('ia-groq-key').value); showToast('Chave aceita pelo Groq.'); } finally { setButtonBusy(button, false); }
+      }
+      if (action === 'groq-off') {
+        state = await bridge.iaDisconnectGroq();
+        showToast('Groq desconectado. A chave continua na sua conta do Groq; dá para apagá-la em “API Keys” no site.', { label: 'Abrir', run: () => bridge.openLink('groqkeys') });
+      }
       if (action === 'off') {
         state = await bridge.iaDisconnect(); lastTest = null;
         showToast('Desconectado. A chave continua na sua conta do OpenRouter; dá para apagá-la em “Chaves” no site.', { label: 'Abrir', run: () => bridge.openLink('openrouterkeys') });

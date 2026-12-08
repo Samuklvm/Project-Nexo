@@ -119,7 +119,7 @@ const SLOW_IPC_MS = {
   'system:snapshot': 15000, 'sensors:snapshot': 15000, 'watch:current': 5000, 'cloud:status': 8000, 'app:self-metrics': 5000, 'settings:get': 5000, 'privacy:get': 5000,
   'window:minimize': 3000, 'window:toggle-maximize': 3000, 'window:close': 3000, 'window:get-state': 3000, 'games:scan': 120000, 'games:fetch-art': 90000, 'scan:run': 120000,
   'cleanup:scan': 120000, 'cleanup:preview': 90000, 'net:diagnose': 90000, 'lab:preflight': 60000, 'updates:check': 60000, 'session:probe-test': 60000, 'steam:connect': 60000, 'opt:plan': 120000, 'opt:games': 60000, 'drivers:scan': 150000, 'drivers:icons': 60000,
-  'ia:connect': 330000, 'ia:test': 150000, 'ia:set-key': 30000, 'ia:refresh-models': 90000, 'conversa:send': 240000
+  'ia:connect': 330000, 'ia:test': 150000, 'ia:set-key': 30000, 'ia:set-groq-key': 30000, 'ia:refresh-models': 90000, 'conversa:send': 420000
 };
 for (const channel of ['analysis:deep-run', 'opt:after-boot-run', 'bench:cpu', 'bench:local', 'lab:run', 'lab:adopt', 'lab:recover', 'reboot:start', 'reboot:continue', 'reboot:restart', 'account:sign-in', 'steam:sign-in', 'xbox:sign-in', 'cloud:connect', 'net:fix', 'scan:apply',
   'cleanup:run', 'drives:optimize', 'system:repair', 'opt:run', 'opt:fix', 'opt:revert', 'system:restart', 'updates:download', 'updates:install', 'sensors:service-install', 'fps:access', 'fps:choose', 'app:uninstall', 'account:import-config', 'integrations:import', 'games:add', 'games:set-cover']) SLOW_IPC_MS[channel] = Infinity;
@@ -1768,6 +1768,7 @@ const EXTERNAL_LINKS = {
   steamkey: 'https://steamcommunity.com/dev/apikey',
   steamprivacy: 'https://steamcommunity.com/my/edit/settings',
   openrouterkeys: 'https://openrouter.ai/settings/keys',
+  groqkeys: 'https://console.groq.com/keys',
   openrouterprivacy: 'https://openrouter.ai/settings/privacy',
   privacy: 'https://github.com/Samuklvm/Project-Nexo/blob/main/PRIVACIDADE.md',
   creator: 'https://github.com/Samuklvm',
@@ -2233,7 +2234,9 @@ const watcher = (IS_LINUX ? (options) => createLinuxWatcher({ linux, ...options 
   onProblem: (kind, reason) => noteInterruption('observador-de-jogos', `${kind}: ${reason}`, { motivo: kind }, kind === 'desistiu' ? 'erro' : 'aviso'),
   onStart: (game) => {
     sendToWindow('watch:game', { type: 'start', name: game.name, gameId: game.gameId, pid: game.pid });
-    if (!mainWindow?.isVisible() && Notification.isSupported()) new Notification({ title: `Gravando a sessão de ${game.name}`, body: 'O Nexo começou a observar o desempenho. O relatório fica pronto quando o jogo fechar.', icon: path.join(__dirname, 'assets', 'icon.png') }).show();
+    // "Sem interrupções" (Cortex): nada de notificação no começo do jogo; a sessão é gravada do mesmo jeito.
+    const quiet = (() => { try { return cortex.settings()?.semInterrupcoes?.on === true; } catch { return false; } })();
+    if (!quiet && !mainWindow?.isVisible() && Notification.isSupported()) new Notification({ title: `Gravando a sessão de ${game.name}`, body: 'O Nexo começou a observar o desempenho. O relatório fica pronto quando o jogo fechar.', icon: path.join(__dirname, 'assets', 'icon.png') }).show();
   },
   onEnd: (game) => sendToWindow('watch:game', { type: 'end', name: game.name, gameId: game.gameId, pid: game.pid })
 });
@@ -2743,6 +2746,17 @@ async function cortexQueryForeground() {
   return foregroundIsGame(line ? JSON.parse(line) : null, probeMatch, cortexIsGame.learn);
 }
 const cortexGameInForeground = createGameInForeground({ lastProbe: () => lastProbeSample, query: cortexQueryForeground });
+let cortexDescobertaRunner = null;
+function cortexDescoberta() {
+  if (!cortexDescobertaRunner) {
+    cortexDescobertaRunner = require('./electron/descoberta.cjs').createDescoberta({
+      fetch: (url, init) => net.fetch(url, init), ia,
+      context: async () => { const snap = await getSystemSnapshot().catch(() => null); return snap ? { os: snap.operatingSystem, cpu: snap.cpuModel } : {}; },
+      log: (etapa, e) => { try { errorLog.record({ source: 'principal', level: 'aviso', message: `Descobertas: ${String((e && e.message) || e).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
+    });
+  }
+  return cortexDescobertaRunner;
+}
 async function startCortex() {
   const opened = createCortexMemory({ dir: path.join(app.getPath('userData'), 'cortex') });
   cortexMemory = opened.ok ? opened.memory : null;
@@ -2765,6 +2779,9 @@ async function startCortex() {
     health: cortexHealth,
     // IA na nuvem conectada: o modo recomendado do Cortex vira "Testar sozinho" (a escolha da pessoa continua valendo).
     iaConnected: () => { try { return ia.connectedNow(); } catch { return false; } },
+    // Descobertas na internet (0.11.14): busca aberta com o nome do sistema e do processador, a IA lê e o Cortex só
+    // agenda o que o Laboratório já sabe testar. Nada da internet roda direto (src/cortex/descoberta.js).
+    discover: (options) => cortexDescoberta().run(options),
     emit: (channel, payload) => sendToWindow(channel, payload), log: (entry) => errorLog.record(entry)
   });
   await cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
@@ -2798,6 +2815,7 @@ registerIpcHandler('cortex:settings', async () => cortex.settings());
 registerIpcHandler('cortex:set-settings', async (_event, patch) => cortex.setSettings({
   permission: String(patch?.permission || '').slice(0, 20), maxRisk: String(patch?.maxRisk || '').slice(0, 20), consent: String(patch?.consent || '').slice(0, 40),
   ...(typeof patch?.emUso === 'boolean' ? { emUso: patch.emUso } : {}),
+  ...(typeof patch?.semInterrupcoes === 'boolean' ? { semInterrupcoes: patch.semInterrupcoes } : {}),
   ...(patch?.extremo && typeof patch.extremo === 'object' ? { extremo: { ...(typeof patch.extremo.on === 'boolean' ? { on: patch.extremo.on } : {}), modo: String(patch.extremo.modo || '').slice(0, 10) } } : {})
 }));
 // Modo extremo: o ponto de restauração que deixa o Cortex testar o arriscado sozinho por 24 h (criado com a pessoa ali)
@@ -2813,6 +2831,14 @@ registerIpcHandler('cortex:tool-ask', async () => cortex.toolAsk());
 registerIpcHandler('cortex:quick', async (_event, data) => cortex.observeQuick(data, await getSystemSnapshot().catch(() => null)));
 registerIpcHandler('cortex:views', async () => cortex.views());
 registerIpcHandler('cortex:proposals', async () => cortex.proposals());
+registerIpcHandler('cortex:discoveries', async () => cortex.discoveries());
+// A fonte de uma descoberta: só uma pergunta do Super User pelo número (nunca um endereço livre vindo da IA).
+registerIpcHandler('cortex:open-fonte', async (_event, id) => {
+  const n = String(id || '');
+  if (!/^\d{1,12}$/.test(n)) throw new Error('Link não permitido.');
+  await shell.openExternal(`https://superuser.com/q/${n}`);
+  return { ok: true };
+});
 registerIpcHandler('cortex:tool-answer', async (_event, options) => cortex.answerTool(cortexInv(options?.id), options?.yes === true));
 // Cópia da memória do Cortex: a pessoa escolhe onde salvar; a memória viva nunca é sobrescrita.
 registerIpcHandler('cortex:export', async () => {
@@ -3070,6 +3096,8 @@ registerIpcHandler('ia:get', async () => ia.state());
 registerIpcHandler('ia:connect', async () => ia.connectOAuth());
 registerIpcHandler('ia:set-key', async (_event, key) => ia.setKey(String(key || '').slice(0, 300)));
 registerIpcHandler('ia:disconnect', async () => ia.disconnect());
+registerIpcHandler('ia:set-groq-key', async (_event, key) => ia.setGroqKey(String(key || '').slice(0, 300)));
+registerIpcHandler('ia:disconnect-groq', async () => ia.disconnectGroq());
 registerIpcHandler('ia:set-paid', async (_event, patch) => ia.setPaid({ on: patch?.on === true ? true : patch?.on === false ? false : undefined, capUsd: Number(patch?.capUsd) }));
 registerIpcHandler('ia:refresh-models', async () => ia.refreshModels(true));
 registerIpcHandler('ia:dismiss-change', async () => ia.dismissChange());
@@ -3118,7 +3146,9 @@ const conversa = createConversa({
 registerIpcHandler('conversa:get', async (_event, id) => conversa.get(typeof id === 'string' ? id.slice(0, 40) : undefined));
 registerIpcHandler('conversa:new', async () => conversa.nova());
 registerIpcHandler('conversa:send', async (event, id, text) => conversa.send(typeof id === 'string' ? id.slice(0, 40) : null, String(text || '').slice(0, 4000), {
-  onStep: (step) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:step', { step: String(step?.step || ''), model: step?.model ? String(step.model).slice(0, 120) : null, via: step?.via || null }); } catch { /* janela fechou */ } }
+  onStep: (step) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:step', { step: String(step?.step || ''), model: step?.model ? String(step.model).slice(0, 120) : null, via: step?.via || null }); } catch { /* janela fechou */ } },
+  // Fatia 3: a resposta chegando ao vivo (só o que entra a mais; a tela junta).
+  onDelta: (add) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:delta', { add: String(add || '').slice(0, 4000) }); } catch { /* janela fechou */ } }
 }));
 registerIpcHandler('conversa:control', async (_event, id, text, answer) => conversa.local(
   typeof id === 'string' ? id.slice(0, 40) : null,
