@@ -226,7 +226,8 @@ test('flag legada de IA local não muda a permissão nem o recomendado', async (
 test('IA na nuvem conectada: o recomendado é "Testar sozinho" e, sem escolha da pessoa, já é o que vale', () => {
   let conectada = true;
   const t = setup({ iaConnected: () => conectada });
-  assert.deepEqual(t.cortex.settings(), { permission: 'sozinho', maxRisk: 'baixo', chosen: false, recommended: 'sozinho', emUso: false, extremo: { on: false, modo: 'botao' }, semInterrupcoes: { on: false, desde: null, ultimo: null } });
+  // Com a IA, o modo extremo "sozinho" já vem ligado (decisão do Samuel, 08/12/2026).
+  assert.deepEqual(t.cortex.settings(), { permission: 'sozinho', maxRisk: 'alto', chosen: false, recommended: 'sozinho', emUso: false, extremo: { on: true, modo: 'sozinho', auto: true }, semFrase: true, semInterrupcoes: { on: false, desde: null, ultimo: null } });
   conectada = false; // desconectou antes de escolher: volta a só observar
   assert.deepEqual([t.cortex.settings().permission, t.cortex.settings().recommended], ['observar', 'observar']);
   conectada = true;
@@ -235,6 +236,28 @@ test('IA na nuvem conectada: o recomendado é "Testar sozinho" e, sem escolha da
   // Um iaConnected que quebra não derruba o Cortex: só volta ao recomendado sem IA.
   const broken = setup({ iaConnected: () => { throw new Error('ia fora'); } });
   assert.deepEqual([broken.cortex.settings().permission, broken.cortex.settings().recommended], ['observar', 'observar']);
+});
+
+test('IA conectada liga o modo extremo sozinho sem a frase; desligar na mão vale; sem IA a frase volta a ser pedida e o automático some', () => {
+  let conectada = true;
+  const t = setup({ iaConnected: () => conectada });
+  // Mudar a permissão não grava o extremo automático: desconectou a IA, ele some.
+  assert.equal(t.cortex.setSettings({ permission: 'pedir' }).ok, true);
+  assert.deepEqual(t.cortex.settings().extremo, { on: true, modo: 'sozinho', auto: true });
+  conectada = false;
+  assert.deepEqual([t.cortex.settings().extremo.on, t.cortex.settings().maxRisk], [false, 'baixo']);
+  assert.equal(t.cortex.setSettings({ extremo: { on: true, modo: 'sozinho' } }).ok, false, 'sem IA a frase continua obrigatória');
+  conectada = true;
+  // A pessoa desligou na mão: a escolha dela fica, mesmo com a IA.
+  assert.equal(t.cortex.setSettings({ extremo: { on: false } }).ok, true);
+  assert.equal(t.cortex.settings().extremo.on, false);
+  assert.equal(JSON.parse(t.memory.getMeta('cortex.config')).extremoEscolhido, true);
+  // Religar com a IA não pede a frase.
+  assert.equal(t.cortex.setSettings({ extremo: { on: true, modo: 'botao' } }).ok, true);
+  assert.deepEqual(t.cortex.settings().extremo, { on: true, modo: 'botao' });
+  // "Só observar" nunca mexe, com ou sem IA.
+  assert.equal(t.cortex.setSettings({ permission: 'observar' }).ok, true);
+  assert.equal(t.cortex.settings().extremo.on, false);
 });
 
 test('"testar mesmo com você usando": só fora do "Só observar", guardado, e o ritmo deixa de exigir o PC parado (jogo continua mandando)', async () => {

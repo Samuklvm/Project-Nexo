@@ -187,6 +187,14 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
         { id: 'raiox-gamedvr', title: 'Desligar a gravação em segundo plano', category: 'windows', method: 'aplicar', risk: 'baixo', status: 'aplicada', testable: false, willTest: false,
           evidence: ['Grava os últimos minutos do jogo o tempo todo, mesmo sem você pedir.', 'Você aplicou pelo plano (fica no Diário de alterações, com volta).'] }
       ] }),
+      // Descobertas da IA na internet (0.11.14): uma testada, uma na fila, uma acima do risco e uma ideia para a Forja.
+      cortexDiscoveries: async () => ({ at: now - 5 * 3600e3, tried: now - 5 * 3600e3, ativo: true, items: [
+        { key: 'ajuste:mincores', titulo: 'Desligar o estacionamento de núcleos em jogos', porque: 'Várias respostas contam que núcleos “dormindo” atrasam a resposta em jogos com picos de carga.', fonte: 'https://superuser.com/q/1745210', at: now - 5 * 3600e3, ajuste: 'mincores', label: 'Mínimo de núcleos não estacionados', risco: 'baixo', status: 'testado', verdict: 'melhorou', delta: 2.7 },
+        { key: 'ajuste:perfcheck', titulo: 'Checar o desempenho com mais frequência', porque: 'Um intervalo menor faz o processador subir de frequência mais rápido quando o jogo pede.', fonte: 'https://superuser.com/q/1650388', at: now - 5 * 3600e3, ajuste: 'perfcheck', label: 'Intervalo de checagem de desempenho', risco: 'baixo', status: 'na-fila', verdict: null, delta: null },
+        { key: 'ajuste:boostmode', titulo: 'Trocar o modo de turbo para “agressivo”', porque: 'Em processadores parecidos com o seu, o modo agressivo segura o turbo por mais tempo.', fonte: 'https://superuser.com/q/1543902', at: now - 5 * 3600e3, ajuste: 'boostmode', label: 'Modo de aceleração (boost)', risco: 'moderado', status: 'acima-do-risco', verdict: null, delta: null },
+        { key: 'ideia:shader cache maior', titulo: 'Aumentar o cache de shaders do driver de vídeo', porque: 'Menos travadinhas na primeira vez que um efeito aparece no jogo.', como: 'Aumentar o tamanho do cache de shaders no painel do driver de vídeo e medir os travamentos nas primeiras partidas.', fonte: 'https://superuser.com/q/1802231', at: now - 5 * 3600e3, ajuste: null, label: null, risco: null, status: 'ideia', verdict: null, delta: null }
+      ] }),
+      cortexOpenFonte: async () => ({ ok: true }),
       cortexQuick: async () => ({ ok: true, curiosidades: [] }),
       /* ---------- Salas da fase 1 (Sessões, Laboratório e Saúde) com dados de exemplo ---------- */
       cortexSessionsPage: async ({ before = null, limit = 12 } = {}) => {

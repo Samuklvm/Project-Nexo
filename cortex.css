@@ -467,6 +467,11 @@ body[data-view="cortex"] .titlebar { position: relative; z-index: 2; }
 
 /* Propostas do Cortex (os itens do plano de otimização, com a evidência que ele tem e o que já provou). */
 [data-view-panel="cortex"] .cx-proposals { margin: 0 0 30px; }
+[data-view-panel="cortex"] .cx-discoveries { margin: 0 0 30px; }
+[data-view-panel="cortex"] .cx-disc[data-s="testado"] { border-color: rgba(var(--gild), 0.6); }
+[data-view-panel="cortex"] .cx-disc[data-s="ideia"] { border-style: dashed; }
+[data-view-panel="cortex"] .cx-disc .cx-disc-note { color: var(--bone); }
+[data-view-panel="cortex"] .cx-disc .cx-disc-how { font-size: 13px; font-style: italic; }
 [data-view-panel="cortex"] .cx-props { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
 [data-view-panel="cortex"] .cx-prop { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 22px 22px 18px; border: 1px solid rgba(var(--gild), 0.24); background: linear-gradient(180deg, rgba(24, 21, 31, 0.92), rgba(10, 9, 13, 0.95)); }
 [data-view-panel="cortex"] .cx-prop[data-s="provada"] { border-color: rgba(var(--gild), 0.6); box-shadow: 0 0 26px rgba(240, 212, 142, 0.08); }

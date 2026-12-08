@@ -134,6 +134,7 @@ const Experiment = require('../experiment.js');
 const Skills = require('./skills.cjs');
 const Salas = require('./salas.cjs');
 const Lab = require('../lab.js');
+const Descoberta = require('./descoberta.js');
 
 const MIN = 60000;
 const DAY = 1440 * MIN;
@@ -319,7 +320,7 @@ function createCortex(deps = {}) {
     let c = null;
     try { c = JSON.parse(memory.getMeta('cortex.config') || 'null'); } catch (_) { c = null; }
     if (!c || !PERMISSIONS.includes(c.permission) || c.chosen === false) return null;
-    return { permission: c.permission, extremo: readExtremo(c), chosen: true, emUso: c.emUso === true };
+    return { permission: c.permission, extremo: readExtremo(c), chosen: true, emUso: c.emUso === true, ...(c.extremoEscolhido === true ? { extremoEscolhido: true } : {}) };
   }
   /*
    * Modo extremo guardado. A escolha antiga "pedir com teto acima de baixo" (antes da fase 1.5) já era "o Cortex pode
@@ -356,13 +357,22 @@ function createCortex(deps = {}) {
   }
   /** IA na nuvem conectada: o recomendado vira "Testar sozinho" (e, sem escolha da pessoa, é o que vale). */
   const iaReady = () => safe('config', () => typeof deps.iaConnected === 'function' && deps.iaConnected() === true, false);
+  /*
+   * Com a IA conectada (decisão do Samuel, 08/12/2026): o modo extremo "sozinho" já vem ligado, sem a frase. Vale
+   * enquanto a pessoa não mexeu na chave do modo extremo; se ela desligou (ou escolheu "só quando eu apertar"), a
+   * escolha dela fica. As travas continuam: PC parado, tomada, volta ao original, ponto de restauração criado com a
+   * pessoa presente e ajuste que pede reinício esperando a confirmação dela.
+   */
+  const IA_EXTREMO = Object.freeze({ on: true, modo: 'sozinho' });
   function config() {
-    const recommended = iaReady() ? 'sozinho' : 'observar';
+    const ia = iaReady();
+    const recommended = ia ? 'sozinho' : 'observar';
     const base = stored || { permission: recommended, extremo: { ...EXTREMO_OFF }, chosen: false, emUso: false };
+    const auto = ia && !base.extremoEscolhido && !(base.extremo && base.extremo.on);
     // Teto de risco efetivo: só a chave do modo extremo passa do baixo (e nunca no "Só observar").
-    const extremo = base.permission === 'observar' ? { ...EXTREMO_OFF } : base.extremo;
+    const extremo = base.permission === 'observar' ? { ...EXTREMO_OFF } : auto ? { ...IA_EXTREMO } : base.extremo;
     const emUso = base.permission !== 'observar' && base.emUso === true;
-    return { ...base, extremo, emUso, maxRisk: extremo.on ? 'alto' : 'baixo', recommended };
+    return { ...base, extremo, emUso, maxRisk: extremo.on ? 'alto' : 'baixo', recommended, ...(auto && base.permission !== 'observar' ? { extremoAuto: true } : {}) };
   }
 
   const pad = (n) => String(n).padStart(2, '0');
@@ -1070,13 +1080,76 @@ function createCortex(deps = {}) {
   /** Ajustes do lab de risco baixo, deste sistema, de um passo de laboratório do plano. */
   const lowKnobs = (step) => (step && step.method === 'medir' && Array.isArray(step.knobs) ? step.knobs : []).filter((k) => { const info = Lab.knob(k); return info && info.risk === 'baixo' && knobsHere.includes(k); });
   const PROPOSAL_AGAIN_MS = 30 * DAY;
-  /** O próximo ajuste a provar: do último plano, de risco baixo, sem teste do Cortex nos últimos 30 dias. */
+  /*
+   * O próximo ajuste a provar, sem teste do Cortex nos últimos 30 dias: primeiro os do último plano (risco baixo);
+   * depois os que a IA achou na internet para este PC e que o Laboratório já sabe testar (descobertas), dentro do
+   * risco liberado. Arriscado só com o ponto de restauração válido; ajuste que pede reinício nunca vem por aqui.
+   */
   function nextProposalKnob() {
     const plan = lastPlan();
-    if (!plan || !plan.data) return null;
     const tested = new Set(memory.list('proposta', { since: now() - PROPOSAL_AGAIN_MS, limit: 2000 }).map((r) => r.data && r.data.knob));
-    for (const step of plan.data.steps || []) for (const knob of lowKnobs(step)) if (!tested.has(knob)) return { step, knob };
+    if (plan && plan.data) for (const step of plan.data.steps || []) for (const knob of lowKnobs(step)) if (!tested.has(knob)) return { step, knob, risk: 'baixo' };
+    const c = config();
+    for (const idea of readDiscoveries().ideas) {
+      const knob = idea && idea.ajuste;
+      const info = knob ? Lab.knob(knob) : null;
+      if (!info || !knobsHere.includes(knob) || tested.has(knob)) continue;
+      if (RISKS.indexOf(info.risk) > RISKS.indexOf(c.maxRisk)) continue;
+      if (info.risk !== 'baixo' && (CONFIRM_KNOBS.includes(knob) || !readPoint())) continue;
+      return { step: { id: `descoberta:${idea.key}` }, knob, risk: info.risk, idea };
+    }
     return null;
+  }
+
+  /* ---------- Descobertas na internet (rodada 0.11.14; src/cortex/descoberta.js) ---------- */
+  const DESCOBERTA_EVERY = DAY;
+  function readDiscoveries() {
+    try {
+      const v = JSON.parse(memory.getMeta('cortex.descobertas') || 'null');
+      return v && Array.isArray(v.ideas) ? v : { at: 0, tried: 0, ideas: [] };
+    } catch (_) { return { at: 0, tried: 0, ideas: [] }; }
+  }
+  let discovering = false;
+  /** Com a IA conectada e o PC parado, no máximo uma vez por dia: busca, a IA lê e as ideias ficam guardadas. */
+  async function discoveryInstrument() {
+    if (discovering || active || typeof deps.discover !== 'function' || !iaReady() || !deep() || held() || await busy()) return;
+    const cur = readDiscoveries();
+    if (now() - (Number(cur.tried) || 0) < DESCOBERTA_EVERY) return;
+    discovering = true;
+    try {
+      memory.setMeta('cortex.descobertas', JSON.stringify({ ...cur, tried: now() })); // uma tentativa por dia, mesmo se falhar
+      const knobs = knobsHere.map((id) => { const k = Lab.knob(id) || {}; return { id, label: k.label || id, risk: k.risk || 'baixo' }; });
+      const out = await deps.discover({ knobs });
+      if (!out || !out.ok) { log('descoberta', (out && out.reason) || 'sem resultado', 'aviso'); return; }
+      const fresh = Array.isArray(out.ideas) ? out.ideas : [];
+      const ideas = Descoberta.merge(cur.ideas, fresh);
+      if (!memory.setMeta('cortex.descobertas', JSON.stringify({ at: now(), tried: now(), ideas }))) { log('descoberta', 'as descobertas não gravaram'); return; }
+      if (fresh.length) memory.record('descoberta', { data: { ideias: fresh.map((i) => ({ titulo: i.titulo, ajuste: i.ajuste, fonte: i.fonte })), via: out.via || null } });
+      emit({ descobertas: true });
+    } catch (e) { log('descoberta', e, 'aviso'); } finally { discovering = false; }
+  }
+  /** As descobertas para a página: cada ideia com o que o Cortex fez com ela. */
+  function discoveries() {
+    return safe('descobertas', () => {
+      const d = readDiscoveries();
+      const c = config();
+      const tests = memory.list('proposta', { limit: 2000 });
+      const items = d.ideas.map((i) => {
+        const info = i.ajuste ? Lab.knob(i.ajuste) : null;
+        let status = 'ideia';
+        let verdict = null;
+        let delta = null;
+        if (info && knobsHere.includes(i.ajuste)) {
+          const t = tests.filter((r) => r.data && r.data.knob === i.ajuste).pop();
+          if (t) { status = 'testado'; verdict = t.data.verdict || null; delta = finite(t.data.compositeDelta) ? t.data.compositeDelta : null; }
+          else if (RISKS.indexOf(info.risk) > RISKS.indexOf(c.maxRisk)) status = 'acima-do-risco';
+          else if (c.permission === 'observar') status = 'observando';
+          else status = 'na-fila';
+        }
+        return { key: i.key, titulo: i.titulo, porque: i.porque, como: i.como, fonte: i.fonte, at: i.at, ajuste: info ? i.ajuste : null, label: info ? info.label || i.ajuste : null, risco: info ? info.risk : null, status, verdict, delta };
+      });
+      return { at: d.at || null, tried: d.tried || null, ativo: iaReady() && typeof deps.discover === 'function', items };
+    }, { at: null, tried: null, ativo: false, items: [] });
   }
   /** Testar um item do plano no lab (profundo, risco baixo, a permissão da pessoa). */
   async function proposalInstrument() {
@@ -1089,15 +1162,22 @@ function createCortex(deps = {}) {
     if (c.permission === 'pedir') {
       const st = toolState(action);
       const name = (Lab.knob(next.knob) || {}).label || next.knob;
-      if (st !== 'sim') { if (st === null) askTool({ ...action, step: next.step.id }, `Quero testar “${name}”, um item do seu plano de otimização, com o PC parado: mede antes e depois e volta ao original no fim. Assim eu só recomendo aplicar o que ganhar de verdade neste PC.`); return; }
+      const ask = next.idea
+        ? `Achei na internet uma dica para este PC (“${next.idea.titulo}”) e o laboratório sabe provar: quero testar “${name}” com o PC parado, medindo antes e depois e voltando ao original no fim.`
+        : `Quero testar “${name}”, um item do seu plano de otimização, com o PC parado: mede antes e depois e volta ao original no fim. Assim eu só recomendo aplicar o que ganhar de verdade neste PC.`;
+      if (st !== 'sim') { if (st === null) askTool({ ...action, step: next.step.id }, ask); return; }
     }
     if (onBattery()) { holdFor('bateria'); return; }
+    // Risco acima do baixo (só com o modo extremo): o ponto de restauração criado com a pessoa presente (24 h).
+    const needsPoint = next.risk !== 'baixo';
+    const point = needsPoint ? readPoint() : null;
+    if (needsPoint && !point) return;
     const run = { type: 'proposta', interrupted: false };
     active = run;
     testRan = true;
     let result = null;
     try {
-      result = await labArm(next.knob, 'baixo', false, null, { proposta: next.step.id });
+      result = await labArm(next.knob, needsPoint ? c.maxRisk : 'baixo', needsPoint, point, { proposta: next.step.id, ...(next.idea ? { descoberta: next.idea.key } : {}) });
     } catch (e) { log('proposta', e, 'aviso'); active = null; return; }
     try {
       const began = !!(result && result.baseline != null);
@@ -1105,7 +1185,7 @@ function createCortex(deps = {}) {
       const arm = (result && Array.isArray(result.arms) ? result.arms : []).find((x) => x && x.knob === next.knob) || null;
       const benches = {};
       for (const [b, r] of Object.entries((arm && arm.results) || {}).slice(0, 12)) if (r) benches[b] = { verdict: r.verdict || null, deltaPct: finite(r.deltaPct) ? r.deltaPct : null, confidence: r.confidence || null };
-      const data = { stepId: next.step.id, knob: next.knob, status: result ? result.status : null, verdict: arm ? arm.verdict : null, compositeDelta: arm && finite(arm.compositeDelta) ? arm.compositeDelta : null, benches,
+      const data = { stepId: next.step.id, knob: next.knob, ...(next.idea ? { origem: 'descoberta', fonte: next.idea.fonte || null, risco: next.risk } : {}), status: result ? result.status : null, verdict: arm ? arm.verdict : null, compositeDelta: arm && finite(arm.compositeDelta) ? arm.compositeDelta : null, benches,
         guard: result && result.guard ? String(result.guard) : null, restoreFailed };
       const save = () => { if (!(memory.record('proposta', { data }) > 0)) log('proposta', 'o resultado da proposta não gravou'); emit({ propostas: true }); };
       if (run.interrupted || (result && result.status === 'cancelled')) { // a pessoa voltou: não conta como teste concluído
@@ -1928,6 +2008,8 @@ function createCortex(deps = {}) {
       if (!worked && !testRan) await call('analise', deepInstrument, null);
       if (!worked && !testRan) await call('proposta', proposalInstrument, null);
       if (!worked && !testRan) await call('saude', healthInstrument, null);
+      // A busca na internet não ocupa o PC (só rede e a IA na nuvem): corre por fora, no máximo uma vez por dia.
+      if (!testRan) discoveryInstrument().catch((e) => log('descoberta', e, 'aviso'));
     } catch (e) {
       log('tique', e);
     } finally {
@@ -2006,7 +2088,7 @@ function createCortex(deps = {}) {
   const pick = (c) => ({ permission: c.permission, maxRisk: c.maxRisk, extremo: { ...c.extremo }, confirmKnobs: CONFIRM_KNOBS });
   function settings() {
     const c = config();
-    return { permission: c.permission, maxRisk: c.maxRisk, chosen: c.chosen, recommended: c.recommended, emUso: c.emUso, extremo: { ...c.extremo },
+    return { permission: c.permission, maxRisk: c.maxRisk, chosen: c.chosen, recommended: c.recommended, emUso: c.emUso, extremo: { ...c.extremo, ...(c.extremoAuto ? { auto: true } : {}) }, ...(iaReady() ? { semFrase: true } : {}),
       semInterrupcoes: { on: quiet.on, desde: quiet.desde, ultimo: quiet.ultimo ? { ...quiet.ultimo } : null } };
   }
 
@@ -2032,7 +2114,7 @@ function createCortex(deps = {}) {
       } else if (RISKS.includes(p.maxRisk) && permission === 'pedir') { // o teto antigo só valia no "pedir"; no "sozinho" era sempre baixo
         extremo = riskRank(p.maxRisk) > riskRank('baixo') ? { on: true, modo: cur.extremo.on ? cur.extremo.modo : 'botao' } : { ...cur.extremo, on: false };
       }
-      const wantsOn = extremo.on && !(cur.chosen && cur.extremo.on);
+      const wantsOn = extremo.on && !(cur.chosen && cur.extremo.on) && !iaReady(); // com a IA, ligar não pede a frase
       if (extremo.on && permission === 'observar') {
         if (p.extremo) return { ok: false, reason: 'No "Só observar" o Cortex não mexe em nada. Para ligar o modo extremo, escolha antes "Pedir antes de testar" ou "Testar sozinho".', settings: settings() };
         extremo = { ...extremo, on: false };
@@ -2041,7 +2123,11 @@ function createCortex(deps = {}) {
         return { ok: false, reason: `Para ligar o modo extremo, digite "${Lab.CONSENT_PHRASE}".`, settings: settings() };
       }
       const emUso = permission !== 'observar' && (typeof p.emUso === 'boolean' ? p.emUso : cur.emUso === true);
-      const next = { permission, extremo, chosen: true, emUso };
+      // A pessoa mexeu na chave do modo extremo: daqui em diante vale a escolha dela, com ou sem IA.
+      const extremoEscolhido = Boolean(stored && stored.extremoEscolhido) || Boolean(p.extremo && typeof p.extremo === 'object') || RISKS.includes(p.maxRisk);
+      // Sem a pessoa mexer na chave, o extremo automático da IA não é gravado: desconectou a IA, ele some.
+      const keep = !extremoEscolhido && cur.extremoAuto ? (stored && stored.extremo ? { ...stored.extremo } : { ...EXTREMO_OFF }) : extremo;
+      const next = { permission, extremo: keep, chosen: true, emUso, ...(extremoEscolhido ? { extremoEscolhido: true } : {}) };
       if (!(memory.record('ajuste', { data: { origem: 'cortex.config', config: next } }) > 0) || !memory.setMeta('cortex.config', JSON.stringify(next))) {
         log('config', 'a configuração não gravou');
         return { ok: false, reason: 'Não consegui gravar a escolha agora.', settings: settings() };
@@ -2211,7 +2297,7 @@ function createCortex(deps = {}) {
     ativo: true,
     observeMinute, observeEvent, observeSession, importLegacy, tick, checkRhythm, start, stop, cancelActive,
     settings, setSettings, armExtremo, testNow, approve, deny: (inv) => answer(inv, false), list, get, stats,
-    observeDeep, observeQuick, views, toolAsk, answerTool, observePlan, observeOptimization, proposals,
+    observeDeep, observeQuick, views, toolAsk, answerTool, observePlan, observeOptimization, proposals, discoveries,
     sessionsPage, sessionGet, migrateSessions, labMemory, labForRun, labRemember, labRestart, migrateLab, observeHealth, healthView,
     rhythm: () => ({ state: rhythm.state(), reason: lastRhythm.reason, at: lastRhythm.at, testando: active ? active.type : null, ociosoSeg: lastIdle.sec === null ? null : Math.round(lastIdle.sec), ociosoAt: lastIdle.at || null }),
     /** Só para os testes: a ação que o motor recebe. */
@@ -2230,7 +2316,7 @@ function disabled(reason) {
     approve: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), deny: () => false,
     armExtremo: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), testNow: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), list: () => [], get: () => null,
     observeDeep: () => false, observeQuick: () => ({ ok: false }), views: () => null, toolAsk: () => null,
-    observePlan: () => false, observeOptimization: () => false, proposals: () => ({ at: null, items: [] }), answerTool: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
+    observePlan: () => false, observeOptimization: () => false, proposals: () => ({ at: null, items: [] }), discoveries: () => ({ at: null, tried: null, ativo: false, items: [] }), answerTool: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
     // Sem a memória, a sala Sessões mostra o armazenamento local (items null) e a migração espera a próxima abertura.
     sessionsPage: () => ({ items: null, next: null, total: 0 }), sessionGet: () => null, migrateSessions: () => ({ ok: false, migrated: 0 }),
     // Sem a memória, o laboratório usa a cópia local que a tela manda (como antes) e a migração espera.

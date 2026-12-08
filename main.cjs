@@ -2730,6 +2730,17 @@ async function cortexQueryForeground() {
   return foregroundIsGame(line ? JSON.parse(line) : null, probeMatch, cortexIsGame.learn);
 }
 const cortexGameInForeground = createGameInForeground({ lastProbe: () => lastProbeSample, query: cortexQueryForeground });
+let cortexDescobertaRunner = null;
+function cortexDescoberta() {
+  if (!cortexDescobertaRunner) {
+    cortexDescobertaRunner = require('./electron/descoberta.cjs').createDescoberta({
+      fetch: (url, init) => net.fetch(url, init), ia,
+      context: async () => { const snap = await getSystemSnapshot().catch(() => null); return snap ? { os: snap.operatingSystem, cpu: snap.cpuModel } : {}; },
+      log: (etapa, e) => { try { errorLog.record({ source: 'principal', level: 'aviso', message: `Descobertas: ${String((e && e.message) || e).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
+    });
+  }
+  return cortexDescobertaRunner;
+}
 async function startCortex() {
   const opened = createCortexMemory({ dir: path.join(app.getPath('userData'), 'cortex') });
   cortexMemory = opened.ok ? opened.memory : null;
@@ -2752,6 +2763,9 @@ async function startCortex() {
     health: cortexHealth,
     // IA na nuvem conectada: o modo recomendado do Cortex vira "Testar sozinho" (a escolha da pessoa continua valendo).
     iaConnected: () => { try { return ia.connectedNow(); } catch { return false; } },
+    // Descobertas na internet (0.11.14): busca aberta com o nome do sistema e do processador, a IA lê e o Cortex só
+    // agenda o que o Laboratório já sabe testar. Nada da internet roda direto (src/cortex/descoberta.js).
+    discover: (options) => cortexDescoberta().run(options),
     emit: (channel, payload) => sendToWindow(channel, payload), log: (entry) => errorLog.record(entry)
   });
   await cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
@@ -2801,6 +2815,14 @@ registerIpcHandler('cortex:tool-ask', async () => cortex.toolAsk());
 registerIpcHandler('cortex:quick', async (_event, data) => cortex.observeQuick(data, await getSystemSnapshot().catch(() => null)));
 registerIpcHandler('cortex:views', async () => cortex.views());
 registerIpcHandler('cortex:proposals', async () => cortex.proposals());
+registerIpcHandler('cortex:discoveries', async () => cortex.discoveries());
+// A fonte de uma descoberta: só uma pergunta do Super User pelo número (nunca um endereço livre vindo da IA).
+registerIpcHandler('cortex:open-fonte', async (_event, id) => {
+  const n = String(id || '');
+  if (!/^\d{1,12}$/.test(n)) throw new Error('Link não permitido.');
+  await shell.openExternal(`https://superuser.com/q/${n}`);
+  return { ok: true };
+});
 registerIpcHandler('cortex:tool-answer', async (_event, options) => cortex.answerTool(cortexInv(options?.id), options?.yes === true));
 // Cópia da memória do Cortex: a pessoa escolhe onde salvar; a memória viva nunca é sobrescrita.
 registerIpcHandler('cortex:export', async () => {
