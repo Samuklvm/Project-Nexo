@@ -378,6 +378,18 @@ test('O Campo do Sonho: sementes fixas, de trás para a frente, maiores perto; a
   assert.ok(avg(a.near) > avg(a.far) * 2, 'perto não ficou maior que longe');
   assert.ok(a.stars.every((s) => s.y <= 640), 'estrela no campo');
   assert.ok(Math.abs(S.wind(1, 100)) <= 1.01);
+  // Brilho das flores acesas: algumas só, cada uma no seu momento, apagado metade do ciclo e sem pulo na volta.
+  const lit = [...a.far, ...a.near].filter((it) => it.lit !== undefined);
+  assert.ok(lit.length >= 10 && lit.length < (a.far.length + a.near.length) * 0.15, `flores acesas: ${lit.length}`);
+  assert.ok(new Set(lit.map((it) => it.lit.toFixed(2))).size > lit.length / 2, 'as flores acendem todas juntas');
+  assert.equal(S.swell(S.CICLO * 0.75, 0), 0);
+  assert.ok(Math.abs(S.swell(S.CICLO * 0.25, 0) - 1) < 1e-9);
+  assert.ok(Math.abs(S.swell(0, 0.3) - S.swell(S.CICLO, 0.3)) < 1e-9, 'o ciclo não emenda');
+  // Poeira em três profundidades: perto é maior e mais rápida que o meio, que é maior e mais rápido que longe.
+  const mean = (l, k) => l.reduce((n, x) => n + x[k], 0) / l.length;
+  assert.ok(mean(a.dust.perto, 'r') > mean(a.dust.meio, 'r') && mean(a.dust.meio, 'r') > mean(a.dust.longe, 'r'));
+  assert.ok(mean(a.dust.perto, 'vx') > mean(a.dust.meio, 'vx') && mean(a.dust.meio, 'vx') > mean(a.dust.longe, 'vx'));
+  assert.ok(Object.values(a.dust).flat().every((p) => p.vx > 0 && p.vy < 0), 'poeira fora do rumo (direita, subindo)');
   const dir = path.join(ROOT, 'assets', 'arte', 'cortex', 'cenario', 'conversa');
   const cena = JSON.parse(fs.readFileSync(path.join(dir, 'cena.json'), 'utf8'));
   assert.deepEqual(cena.camadas.map((l) => l.id), ['ceu', 'fundo', 'meio', 'luzes', 'perto', 'frente']);

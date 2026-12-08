@@ -8,6 +8,11 @@
  *              título, miúdos no horizonte                                            (depois do chão do meio)
  *   perto      flores maiores, rosas de Cradle com cabo e capim alto, balançando     (depois do chão de perto)
  *   vagalumes  luzinhas douradas subindo devagar                                      (antes dos caniços da frente)
+ *   poeira     grãos de luz atravessando o campo da esquerda para a direita, subindo de leve, em três
+ *              profundidades: longe (miúdos e lentos), meio e perto (manchas grandes e desfocadas, mais rápidas,
+ *              na frente dos caniços)
+ * Algumas flores "acendem": um brilho que cresce e apaga devagar, uma vez a cada CICLO segundos, cada uma no seu
+ * momento (nunca todas juntas). O brilho fica atrás e em volta da flor, então o desenho das pétalas continua à vista.
  * Tudo em coordenadas da pintura (2400 × 1350) e levado para a tela com o mesmo "cover" das imagens (50% 30%).
  *
  * create(group, { base, still }) → Promise<{ layers: [{ el, depth }], step(t, dt), resize(), still() }>
@@ -24,6 +29,12 @@
   const FLOR = 6; // quadros da florzinha-estrela
   const CAPIM = 8;
   const ROSAS = ['rosa-a', 'rosa-b', 'rosa-c', 'rosa-d'];
+  const CICLO = 4; // segundos entre um acender e o próximo da mesma flor (a prévia aprovada)
+  const POEIRA = { // em coordenadas da pintura: quantos, raio, velocidade (unidades/s), brilho máximo
+    longe: { n: 46, r: [1.4, 2.6], v: [16, 28], a: 0.75, y: [760, 1010] },
+    meio: { n: 30, r: [3.2, 5.5], v: [38, 60], a: 0.7, y: [780, 1200] },
+    perto: { n: 8, r: [22, 40], v: [95, 140], a: 0.32, y: [700, 1300] }
+  };
 
   /** Gerador pseudoaleatório com semente (mulberry32): o mesmo campo a cada abertura. */
   function rng(seed) {
@@ -63,7 +74,24 @@
     const byY = (a, b) => a.y - b.y;
     far.sort(byY); near.sort(byY);
     const flies = Array.from({ length: 80 }, () => ({ x: r() * IW, y: 740 + r() * 560, vx: (r() - 0.5) * 14, vy: -(6 + r() * 16), s: 0.5 + r() * 0.9, p: r() * 6.283, f: 0.7 + r() * 1.8 }));
-    return { stars, dots, far, near, flies };
+    // Brilho e poeira com outra semente: o campo (posições, tamanhos) continua o mesmo de antes.
+    const q = rng(seed + 101);
+    for (const it of far) if (it.kind === 'flor' && q() < 0.07) it.lit = q();
+    for (const it of near) if (it.kind !== 'capim' && q() < 0.12) it.lit = q();
+    const dust = {};
+    for (const [id, d] of Object.entries(POEIRA)) {
+      dust[id] = Array.from({ length: d.n }, () => {
+        const v = d.v[0] + q() * (d.v[1] - d.v[0]);
+        return { x: q() * IW, y: d.y[0] + q() * (d.y[1] - d.y[0]), r: d.r[0] + q() * (d.r[1] - d.r[0]), vx: v, vy: -v * (0.08 + q() * 0.14), p: q() * 6.283, gold: q() < 0.55 };
+      });
+    }
+    return { stars, dots, far, near, flies, dust };
+  }
+
+  /** Quanto uma flor acesa brilha no instante t (0 a 1): sobe e desce suave na 1ª metade do ciclo, apagada na outra. */
+  function swell(t, phase) {
+    const u = (((t / CICLO + phase) % 1) + 1) % 1;
+    return u < 0.5 ? Math.pow(Math.sin(Math.PI * u * 2), 2) : 0;
   }
 
   /** Vento: uma onda lenta que atravessa o campo da esquerda para a direita, com rajadas suaves. */
@@ -97,6 +125,20 @@
       g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
     }
 
+    // Grão de poeira pronto, dourado e ciano; o de perto é mais espalhado (parece fora de foco).
+    function dot(rgb, soft) {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      if (soft) { grad.addColorStop(0, `rgba(${rgb}, 0.55)`); grad.addColorStop(0.55, `rgba(${rgb}, 0.22)`); } else { grad.addColorStop(0, `rgba(${rgb}, 1)`); grad.addColorStop(0.35, `rgba(${rgb}, 0.45)`); }
+      grad.addColorStop(1, `rgba(${rgb}, 0)`);
+      g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+      return c;
+    }
+    const GOLD = '255, 214, 140'; const CYAN = '150, 235, 255';
+    const DOT = { gold: dot(GOLD), cyan: dot(CYAN), goldSoft: dot(GOLD, true), cyanSoft: dot(CYAN, true) };
+
     function layer(id, depth, after) {
       const el = document.createElement('div');
       el.className = `cx-layer cx-sonho-${id}`;
@@ -111,7 +153,10 @@
     const L = { estrelas: layer('estrelas', 0.06, 'ceu') };
     L.longe = layer('longe', 0.3, 'luzes');
     L.perto = layer('perto', 0.6, 'perto');
+    L.poeiraLonge = layer('poeira-longe', 0.3, 'sonho-longe');
     L.vagalumes = layer('vagalumes', 0.8, 'sonho-perto');
+    L.poeiraMeio = layer('poeira-meio', 0.65, 'sonho-perto');
+    L.poeiraPerto = layer('poeira-perto', 1.15, 'frente');
 
     let map = { s: 1, ox: 0, oy: 0, w: 0, h: 0 };
     function resize() {
@@ -161,13 +206,16 @@
       if (!img) return;
       const w = img.width * it.k; const h = img.height * it.k;
       const sway = (wind(t, it.x) * (0.1 + fieldK * 0.12) + Math.sin(t * 1.6 + it.p) * 0.035) * (it.kind === 'capim' ? 1.4 : 1);
+      const lit = it.lit === undefined ? 0 : swell(t, it.lit);
+      const hy = it.y - h * (it.kind === 'rosa' ? 0.8 : 0.5);
+      const hx = it.x + sway * h * 0.5;
       if (halo) {
+        // Atrás da flor: o brilho de sempre, um pouco mais calmo, e nas acesas ele cresce e some devagar.
         const pulse = 0.75 + 0.25 * Math.sin(t * 1.3 + it.p);
-        const r = Math.max(w, h) * (it.kind === 'rosa' ? 1.1 : 1.9) * pulse;
-        const hy = it.y - h * (it.kind === 'rosa' ? 0.8 : 0.5);
+        const r = Math.max(w, h) * (it.kind === 'rosa' ? 1.1 : 1.9) * pulse * (1 + 0.55 * lit);
         g.globalCompositeOperation = 'lighter';
-        g.globalAlpha = 0.9 * halo;
-        g.drawImage(glow, it.x + sway * h * 0.5 - r, hy - r, r * 2, r * 2);
+        g.globalAlpha = Math.min(1, (0.7 + 0.45 * lit) * halo);
+        g.drawImage(glow, hx - r, hy - r, r * 2, r * 2);
         g.globalAlpha = 1;
         g.globalCompositeOperation = 'source-over';
       }
@@ -177,6 +225,15 @@
       if (it.flip) g.scale(-1, 1);
       g.drawImage(img, -w / 2, -h, w, h);
       g.restore();
+      if (lit > 0.02) {
+        // Só um toque por cima, pequeno e fraco: a flor parece acesa por dentro sem as pétalas sumirem no branco.
+        const r = Math.max(w, h) * 0.45;
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = 0.22 * lit;
+        g.drawImage(glow, hx - r, hy - r, r * 2, r * 2);
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = 'source-over';
+      }
     }
     function drawField(l, items, t, fieldK, dots) {
       clear(l);
@@ -210,6 +267,23 @@
       }
       g.globalAlpha = 1;
     }
+    /** Poeira de uma profundidade: anda para a direita subindo de leve e cintila; quem sai de um lado volta do outro. */
+    function drawDust(l, id, t, dt) {
+      const g = l.g; const d = POEIRA[id]; const soft = id === 'perto';
+      clear(l);
+      g.globalCompositeOperation = 'lighter';
+      for (const p of P.dust[id]) {
+        if (dt) {
+          p.x += p.vx * dt; p.y += (p.vy + Math.sin(t * 0.8 + p.p) * p.vx * 0.12) * dt;
+          if (p.x > IW + p.r * 2 || p.y < d.y[0] - 120) { p.x = -p.r * 2; p.y = d.y[0] + Math.random() * (d.y[1] - d.y[0]); }
+        }
+        g.globalAlpha = d.a * (0.55 + 0.45 * Math.sin(t * 1.7 + p.p));
+        const img = p.gold ? (soft ? DOT.goldSoft : DOT.gold) : (soft ? DOT.cyanSoft : DOT.cyan);
+        g.drawImage(img, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+      }
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = 'source-over';
+    }
     function step(t, dt) {
       if (!map.w) resize();
       const s = Math.min(0.1, dt || 0.033); // t e dt em segundos (o relógio do sceneStep)
@@ -221,6 +295,9 @@
       drawField(L.longe, P.far, t, 0.4, P.dots);
       drawField(L.perto, P.near, t, 1);
       drawFlies(t, s);
+      drawDust(L.poeiraLonge, 'longe', t, s);
+      drawDust(L.poeiraMeio, 'meio', t, s);
+      drawDust(L.poeiraPerto, 'perto', t, s);
     }
     function paused() { if (!map.w) resize(); shot = null; step(3, 0); }
     resize();
@@ -228,5 +305,5 @@
     return { layers: Object.values(L).map(({ el, depth }) => ({ el, depth })), step, resize, still: paused };
   }
 
-  return { IW, IH, rng, plan, wind, create };
+  return { IW, IH, CICLO, POEIRA, rng, plan, wind, swell, create };
 }));
