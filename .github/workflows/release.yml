@@ -85,6 +85,8 @@ jobs:
             gh release create "$env:RELEASE_TAG" --title "Nexo Device Care $env:RELEASE_TAG" --notes-file "docs/releases/$env:RELEASE_TAG.md" --verify-tag
             if ($LASTEXITCODE -ne 0) { throw "Não foi possível criar a release $env:RELEASE_TAG." }
           }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and publish installer
         run: npm run release
