@@ -22,6 +22,7 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Melhoria: as atualizações são verificadas após a abertura e novamente a cada cinco minutos; se a sincronização da conta já estiver ativada, conectar a conta atualiza os dados sem exigir um segundo clique.
 - Correção: o comando de desinstalação agora abre o desinstalador do Windows, aguarda o resultado e preserva a instalação caso a pessoa cancele.
 - Segurança: dependências de build e do instalador atualizadas e fixadas com lockfile; `npm audit` do app e do launcher não reporta vulnerabilidades. A sonda de disco usa criação exclusiva para não tocar em arquivos existentes.
+- Segurança: 3 alertas do CodeQL fechados (dupla desescapagem nas páginas de drivers, regex com retrocesso exponencial no nome da GPU e checagem de URL por trecho num teste) e os 5 avisos abertos do SonarCloud zerados.
 - Bastidores: o build da release cria a release antes de enviar os arquivos em paralelo e retoma a publicação quando a tag já existe.
 - Testes: suíte completa — 1.101 aprovados, zero falhas e um ignorado.
 
@@ -242,6 +243,7 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Improvement: update checks run after startup and every five minutes; when account sync is already enabled, connecting an account refreshes its data without requiring another click.
 - Fix: the uninstall command now opens the Windows uninstaller, waits for its result and leaves the installation in place if the user cancels.
 - Security: build and installer dependencies updated and pinned with a lockfile; `npm audit` reports no vulnerabilities for the app or launcher. The disk probe uses exclusive file creation so existing files are not touched.
+- Security: 3 CodeQL alerts closed (double unescaping on driver pages, exponential-backtracking regex in the GPU name and a substring URL check in a test) and the 5 open SonarCloud issues cleared.
 - Behind the scenes: the release build creates the release before uploading files in parallel and resumes publishing when the tag already exists.
 - Tests: full suite: 1,101 passed, no failures and one skipped.
 
