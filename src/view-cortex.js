@@ -282,9 +282,13 @@
     // O teto de risco agora é a chave do modo extremo, na câmara do Laboratório.
     if (!extra) { extra = document.createElement('div'); extra.className = 'cx-pact-extra'; host.after(extra); }
     const ext = s.extremo || { on: false };
-    extra.innerHTML = `<p>${ext.on ? `Modo extremo ligado (${ext.modo === 'sozinho' ? 'testa o arriscado sozinho, com o PC parado' : 'o arriscado espera o seu “Testar agora”'}).` : 'Ajustes de risco moderado e alto ficam no modo extremo.'}</p><button type="button" class="cx-btn ghost" data-goto-sala="laboratorio">${ext.on ? 'Ver o modo extremo' : 'Ligar no Laboratório'}</button>${pactNote ? `<p class="cx-note">${escapeHtml(pactNote)}</p>` : ''}`;
+    const inUse = s.emUso ? '<p class="cx-note">Testando mesmo com você usando o PC (você pediu na Conversa). Jogo, bateria, calor e programas pesados ainda fazem o Cortex parar.</p><button type="button" class="cx-btn ghost" data-emuso-off>Voltar a esperar o PC parado</button>' : '';
+    extra.innerHTML = `${inUse}<p>${ext.on ? `Modo extremo ligado (${ext.modo === 'sozinho' ? 'testa o arriscado sozinho, com o PC parado' : 'o arriscado espera o seu “Testar agora”'}).` : 'Ajustes de risco moderado e alto ficam no modo extremo.'}</p><button type="button" class="cx-btn ghost" data-goto-sala="laboratorio">${ext.on ? 'Ver o modo extremo' : 'Ligar no Laboratório'}</button>${pactNote ? `<p class="cx-note">${escapeHtml(pactNote)}</p>` : ''}`;
   }
 
+  $id('cx-pacts')?.parentElement?.addEventListener('click', (event) => {
+    if (event.target.closest('[data-emuso-off]')) void choose({ emUso: false }, 'O Cortex volta a testar só com o PC parado.');
+  });
   async function choose(patch, success) {
     if (!has('cortexSetSettings')) return;
     try {
