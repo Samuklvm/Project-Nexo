@@ -2781,6 +2781,7 @@ registerIpcHandler('cortex:stats', async () => cortex.stats());
 registerIpcHandler('cortex:settings', async () => cortex.settings());
 registerIpcHandler('cortex:set-settings', async (_event, patch) => cortex.setSettings({
   permission: String(patch?.permission || '').slice(0, 20), maxRisk: String(patch?.maxRisk || '').slice(0, 20), consent: String(patch?.consent || '').slice(0, 40),
+  ...(typeof patch?.emUso === 'boolean' ? { emUso: patch.emUso } : {}),
   ...(patch?.extremo && typeof patch.extremo === 'object' ? { extremo: { ...(typeof patch.extremo.on === 'boolean' ? { on: patch.extremo.on } : {}), modo: String(patch.extremo.modo || '').slice(0, 10) } } : {})
 }));
 // Modo extremo: o ponto de restauração que deixa o Cortex testar o arriscado sozinho por 24 h (criado com a pessoa ali)

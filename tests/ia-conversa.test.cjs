@@ -93,6 +93,27 @@ test('resposta em HTML seguro: tudo escapado antes; só negrito, código, listas
   assert.equal(C.toHtml(''), '');
 });
 
+test('"continue testando mesmo comigo usando o PC": frases livres ligam; negação ou "espere o PC parado" desligam; pergunta sem pedido não liga', () => {
+  for (const q of [
+    'Comece a testar agora mesmo enquanto estou usando o PC.',
+    'pode continuar testando mesmo eu usando o pc',
+    'Cortex, quero que você teste mesmo enquanto eu estiver usando o computador',
+    'testa mesmo comigo no pc kkkk',
+    'Pode testar enquanto eu uso?',
+    'Please start testing right now while I am using the PC.',
+    'keep testing even when I am using the PC',
+    'puedes seguir probando mientras estoy usando la pc'
+  ]) assert.equal(C.commandOf(q), 'in-use', q);
+  for (const q of [
+    'não teste enquanto eu estiver usando o PC',
+    'para de testar enquanto eu uso o pc',
+    "don't test while I'm using the PC"
+  ]) assert.equal(C.commandOf(q), 'idle-only', q);
+  for (const q of ['O Cortex testa enquanto eu uso o PC?', 'Does it test while I am using the PC?', 'Meu PC fica lento quando eu uso o Chrome', 'testei o jogo ontem', 'tenho medo quando uso o pc', 'o pc trava quando eu mexer no mouse', 'tengo un problema mientras uso la pc']) {
+    assert.equal(C.commandOf(q), null, q);
+  }
+});
+
 test('nome do modelo para gente', () => {
   assert.equal(C.modelName('nvidia/nemotron-3-ultra-550b-a55b:free'), 'Nemotron 3 Ultra 550B A55B');
   assert.equal(C.modelName('google/gemma-4-31b-it:free'), 'Gemma 4 31B');
@@ -102,9 +123,7 @@ test('nome do modelo para gente', () => {
 
 test('comandos locais só reconhecem pedidos explícitos de teste imediato ou de espera até o PC ficar ocioso', () => {
   for (const q of [
-    'Comece a testar agora mesmo enquanto estou usando o PC.',
     'Teste o próximo teste agora!',
-    'Please start testing right now while I am using the PC.',
     '测试',
     '지금 테스트해'
   ]) assert.equal(C.commandOf(q), 'test-now', q);

@@ -239,7 +239,8 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
           extremo.on = false;
         }
         if (extremo.on && !settings.extremo.on && String(patch.consent || '').trim().toUpperCase() !== 'ENTENDO O RISCO') return { ok: false, reason: 'Para ligar o modo extremo, digite "ENTENDO O RISCO".', settings: { ...settings } };
-        Object.assign(settings, { permission, extremo, maxRisk: extremo.on ? 'alto' : 'baixo', chosen: true });
+        const emUso = permission !== 'observar' && (typeof patch.emUso === 'boolean' ? patch.emUso : settings.emUso === true);
+        Object.assign(settings, { permission, extremo, emUso, maxRisk: extremo.on ? 'alto' : 'baixo', chosen: true });
         emit({ settings: { ...settings } });
         return { ok: true, settings: { ...settings, extremo: { ...extremo } } };
       },
@@ -398,6 +399,12 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
       const reply = { role: 'assistant', at: Date.now(), model: 'google/gemma-4-31b-it:free', via: 'gratis', ms: Date.now() - at,
         text: 'Até agora eu tenho **2 investigações** neste PC:\n\n- Lentidão do processador na terça: **provado** por teste que era o plano de energia.\n- Memória cheia à noite: ainda é **suspeita** (o Chrome aparece junto, mas não testei).\n\nSe quiser, a sala `Laboratório` pode testar a segunda com o PC parado. <script>alert(1)</script>' };
       c.msgs.push(reply); conv.busy = null; return { ...cview(), reply };
+    },
+    conversaControl: async (id, text, answer) => {
+      let c = conv.convs.find((x) => x.id === id);
+      if (!c) { conv.seq += 1; c = { id: `cnovo${conv.seq}`, titulo: text.slice(0, 80), at: Date.now(), msgs: [] }; conv.convs.unshift(c); }
+      conv.atual = c.id; const at = Date.now(); const reply = { role: 'assistant', text: answer, at, model: 'Nexo', via: 'local' };
+      c.msgs.push({ role: 'user', text, at }, reply); c.at = at; return { ...cview(), reply };
     },
     conversaCancel: async () => ({ ok: false }),
     conversaDelete: async (id) => { conv.convs = conv.convs.filter((c) => c.id !== id); if (conv.atual === id) conv.atual = null; return cview(); },

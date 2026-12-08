@@ -26,6 +26,7 @@
     'Você é o Cortex, o cérebro do Nexo Device Care: um app que cuida de PCs Windows e Linux, feito para quem joga e trabalha no PC.',
     'Responda no idioma da última mensagem da pessoa, num tom próximo e direto, sem enrolar. Use nomes dos recursos do Nexo naquele idioma. Respostas curtas (até uns 3 parágrafos), a não ser que peçam detalhe.',
     'Regra de ouro do Cortex: só afirmar o que foi provado. Use o pacote "O que o Cortex sabe" abaixo. Diga "provado" só para o que está marcado como provado por teste; o resto é "suspeita" ou "aparece junto". Se o pacote não tem a resposta, diga que ainda não sabe e qual sala do Nexo descobriria (Análise e otimização, Sessões, Laboratório, Saúde ou Investigações).',
+    'Se a pessoa pedir para o Cortex continuar testando mesmo com ela usando o PC, o Nexo liga isso localmente (antes de você responder) e mostra a confirmação; para desligar, ela pede para esperar o PC ficar parado.',
     'O Nexo pode iniciar um único teste já aguardando no Cortex quando a pessoa pedir isso claramente no chat, e executar medições curtas de CPU, latência da memória ou gravação do disco quando a pessoa pedir explicitamente. Esses testes rodam localmente e mostram o resultado; o teste de disco usa e apaga um arquivo temporário de 4 MiB. Você, modelo de linguagem, não tem acesso direto ao PC: nunca diga que mudou ou testou algo sem receber essa confirmação local. Para qualquer outra ação, explique e aponte o botão ou a sala do Nexo.',
     'Nunca sugira desligar antivírus, Windows Update, proteções do sistema, nem usar programas de "otimização" de terceiros, cracks ou scripts baixados. Nada que mexa em jogos com anticheat.',
     'Não invente números, modelos de peças nem resultados de testes. Se a pessoa pedir algo fora de PCs e do Nexo, responda rápido e com gentileza, e volte ao assunto se fizer sentido.'
@@ -102,8 +103,33 @@
       /^(?:измерь|проверь|протестируй)\s+(?:диск|ssd|накопитель)$/
     ]
   };
+  /*
+   * "Continue testando mesmo comigo usando o PC" (primeira peça do Cortex como um Jarvis do PC): em vez de uma frase
+   * exata, junta três sinais numa frase livre: um verbo de testar, a ideia de "enquanto eu uso o PC" e, se houver, uma
+   * negação ("não teste enquanto eu uso" = voltar a esperar o PC parado). Pergunta sem pedido ("o Cortex testa enquanto
+   * eu uso o PC?") não liga nada: vira conversa com a IA.
+   */
+  const IN_USE_TEST = /\b(?:test(?:a|e|ar|ando|ando|es|s|ing)?|medir|mede|meca|medindo|experiment(?:a|e|ar|ando)|prueb(?:a|e|as|es)|prob(?:ar|ando|ando)|keep testing)\b/;
+  const IN_USE_WHILE = [
+    /(?:mesmo|enquanto|ainda que|durante|quando|com)\s+(?:que\s+)?(?:eu\s+|a gente\s+)?(?:estiver\s+|estou\s+|to\s+|ta\s+|esteja\s+|tiver\s+|for\s+)?(?:usando|uso|usar|use|mexendo|mexer|trabalhando|no pc|em uso)/,
+    /\b(?:eu|comigo|a gente)\s+(?:no pc|usando|mexendo)/,
+    /\b(?:pc|computador|maquina)\s+(?:em uso|sendo usad[oa])/,
+    /\b(?:while|even (?:if|when|though)|when)\s+(?:i(?:'?m| am)?\s+)?(?:using|use|on|working)\b/,
+    /\b(?:mientras|aunque|incluso (?:si|cuando))\s+(?:yo\s+)?(?:est[eo]y?\s+|este\s+)?(?:us\w*|trabaj\w*)/
+  ];
+  const IN_USE_NOT = /\b(?:nao|nunca|pare|para de|parar de|chega de|stop|don'?t|do not|never|no (?:pruebes|hagas))\b/;
+  const ASKS = /\b(?:pode|podes|poderia|consegue|da pra|quero|queria|can you|could you|would you|please|i want|puedes|podrias|quiero|por favor)\b/;
+  function inUseOf(q, question) {
+    if (!IN_USE_TEST.test(q) || !IN_USE_WHILE.some((pattern) => pattern.test(q))) return null;
+    if (IN_USE_NOT.test(q)) return 'idle-only';
+    if (question && !ASKS.test(q)) return null;
+    return 'in-use';
+  }
   function commandOf(text) {
-    const q = String(text || '').trim().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
+    const raw = String(text || '').trim();
+    const q = raw.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
+    const inUse = inUseOf(q, /\?\s*$/.test(raw));
+    if (inUse) return inUse;
     if (TEST_NOW.some((pattern) => pattern.test(q))) return 'test-now';
     if (IDLE_ONLY.some((pattern) => pattern.test(q))) return 'idle-only';
     for (const pattern of CPU_BENCH) {

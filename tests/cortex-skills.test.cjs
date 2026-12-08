@@ -166,6 +166,30 @@ test('instrumento: nunca no leve, com jogo, ocupado, na bateria ou quente, nem e
   assert.equal(spent.env.deepRuns, 1, 'a contagem diária não bloqueia a análise');
 });
 
+test('"testar mesmo usando" não vale para a verificação completa: com a pessoa no PC ela não começa, e a volta dela corta', async () => {
+  const t = setup();
+  assert.equal(t.cortex.setSettings({ emUso: true }).ok, true);
+  t.env.idle = 0; t.env.game = false;
+  await t.cortex.checkRhythm(); await t.cortex.checkRhythm();
+  assert.equal(t.cortex.rhythm().state, 'profundo', 'no "mesmo usando" o ritmo vai ao profundo com a pessoa presente');
+  await t.cortex.tick();
+  assert.equal(t.env.deepRuns, 0, 'a verificação completa não começa com a pessoa usando o PC');
+  // Com o PC parado de verdade ela começa; a pessoa voltando no meio corta (o ritmo não cai, quem corta é a volta).
+  let release = () => {};
+  const t2 = setup({ deepRun: () => new Promise((resolve) => { release = resolve; }) });
+  t2.env.onDeepCancel = () => release({ cancelled: true });
+  t2.cortex.setSettings({ emUso: true });
+  await goDeep(t2);
+  const running = t2.cortex.tick();
+  for (let i = 0; i < 400 && t2.env.deepRuns === 0; i += 1) await new Promise((r) => setTimeout(r, 5));
+  if (t2.env.deepRuns === 0) { release({ cancelled: true }); await running; }
+  assert.equal(t2.env.deepRuns, 1);
+  t2.env.idle = 0;
+  await t2.cortex.checkRhythm();
+  assert.equal(t2.env.deepCancels, 1, 'a volta da pessoa não cortou a verificação');
+  await running;
+});
+
 test('instrumento: com uma análise da pessoa nas últimas 24 h, o Cortex não repete; a da pessoa entra na memória (uma vez)', async () => {
   const t = setup();
   assert.equal(t.cortex.observeDeep(REPORT(T0 - 60 * MIN), 'pessoa'), true);

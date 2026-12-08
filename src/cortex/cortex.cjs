@@ -37,10 +37,13 @@
  * cancelActive(): o lab/benchmark/análise da pessoa corta o teste do Cortex. A fila de anomalias de eventos gravados
  * sobrevive a reiniciar (meta 'cortex.ultima-anomalia').
  * Configuração { permission, maxRisk, chosen } em memory.setMeta('cortex.config') e num registro 'ajuste' a cada escolha
- * da pessoa (setSettings vem sempre da tela: chosen = true). Antes da primeira escolha, o Cortex só observa; o modo
- * RECOMENDADO (o selo e o botão já marcado na primeira escolha) segue a IA na nuvem: conectada (deps.iaConnected) →
- * 'sozinho' (teto baixo); senão → 'observar'. Autonomia exige sempre o clique da pessoa; a flag legada
- * 'ia-local.aceita' não muda nada. 'sozinho' é sempre teto baixo
+ * da pessoa (setSettings vem da tela ou de um pedido claro na Conversa: chosen = true). Antes da primeira escolha, o
+ * padrão segue o recomendado: IA na nuvem conectada (deps.iaConnected) → 'sozinho' (teto baixo, já testando, decisão
+ * do Samuel em 08/12/2026); senão → 'observar'. A flag legada 'ia-local.aceita' não muda nada.
+ * emUso (só fora do "Só observar"): a pessoa pediu na Conversa para o Cortex continuar testando mesmo com ela usando o
+ * PC. O ritmo deixa de exigir o PC parado (a ociosidade conta como suficiente), mas jogo em primeiro plano, bateria,
+ * calor, outro programa pesado e o lab/benchmark/análise da pessoa continuam bloqueando e cortando. A verificação
+ * completa (~10 min de carga) e as manutenções seguem exigindo o PC parado de verdade. 'sozinho' é sempre teto baixo
  * e não pede a frase; a frase (NexoLab.CONSENT_PHRASE) só é exigida para 'pedir' com teto acima de baixo.
  * Contagem: medições e experimentos de ajuste executados no dia (hora local) em memory meta 'cortex.testes', para exibição;
  * análises e manutenções não contam como testes, e a contagem não limita quantos podem ser feitos. Falha antes de medir ou de mexer (bateria, processador quente,
@@ -130,6 +133,7 @@ const Lab = require('../lab.js');
 
 const MIN = 60000;
 const DAY = 1440 * MIN;
+const EXIT_IDLE_SEC = 5; // o mesmo limiar de saída do ritmo (rhythm.js): abaixo disso a pessoa está usando o PC
 const ENTER_IDLE_SEC = 600; // o mesmo limiar de entrada do ritmo (rhythm.js): abaixo disso nem olha o primeiro plano
 const RHYTHM_MS = { leve: 60000, profundo: 5000 };
 const TICK_MS = { leve: 60000, profundo: 15000 };
@@ -158,7 +162,7 @@ const HEALTH_IDLE_SEC = 1200; // a manutenção sozinha só começa com o PC par
 const RISKS = ['baixo', 'moderado', 'alto'];
 const EXTREMO_MODOS = ['sozinho', 'botao'];
 const EXTREMO_OFF = Object.freeze({ on: false, modo: 'botao' });
-const DEFAULT_CONFIG = { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', extremo: { ...EXTREMO_OFF } };
+const DEFAULT_CONFIG = { permission: 'observar', maxRisk: 'baixo', chosen: false, recommended: 'observar', emUso: false, extremo: { ...EXTREMO_OFF } };
 const riskRank = (r) => RISKS.indexOf(r);
 const HOT_C = 80; // o mesmo limite da pré-checagem do laboratório: processador mais quente que isso, espera esfriar
 const POINT_MAX_AGE = DAY; // o ponto de restauração criado no "Pode testar" vale por 24 h
@@ -311,7 +315,7 @@ function createCortex(deps = {}) {
     let c = null;
     try { c = JSON.parse(memory.getMeta('cortex.config') || 'null'); } catch (_) { c = null; }
     if (!c || !PERMISSIONS.includes(c.permission) || c.chosen === false) return null;
-    return { permission: c.permission, extremo: readExtremo(c), chosen: true };
+    return { permission: c.permission, extremo: readExtremo(c), chosen: true, emUso: c.emUso === true };
   }
   /*
    * Modo extremo guardado. A escolha antiga "pedir com teto acima de baixo" (antes da fase 1.5) já era "o Cortex pode
@@ -325,14 +329,15 @@ function createCortex(deps = {}) {
     return { ...EXTREMO_OFF };
   }
   let stored = safe('config', readStored, null);
-  /** IA na nuvem conectada: o recomendado vira "Testar sozinho". Só recomenda; testar sozinho continua exigindo a escolha da pessoa. */
+  /** IA na nuvem conectada: o recomendado vira "Testar sozinho" (e, sem escolha da pessoa, é o que vale). */
   const iaReady = () => safe('config', () => typeof deps.iaConnected === 'function' && deps.iaConnected() === true, false);
   function config() {
     const recommended = iaReady() ? 'sozinho' : 'observar';
-    const base = stored || { permission: 'observar', extremo: { ...EXTREMO_OFF }, chosen: false };
+    const base = stored || { permission: recommended, extremo: { ...EXTREMO_OFF }, chosen: false, emUso: false };
     // Teto de risco efetivo: só a chave do modo extremo passa do baixo (e nunca no "Só observar").
     const extremo = base.permission === 'observar' ? { ...EXTREMO_OFF } : base.extremo;
-    return { ...base, extremo, maxRisk: extremo.on ? 'alto' : 'baixo', recommended };
+    const emUso = base.permission !== 'observar' && base.emUso === true;
+    return { ...base, extremo, emUso, maxRisk: extremo.on ? 'alto' : 'baixo', recommended };
   }
 
   const pad = (n) => String(n).padStart(2, '0');
@@ -898,6 +903,10 @@ function createCortex(deps = {}) {
     if (typeof deps.deepReady === 'function' && !safe('analise', deps.deepReady, false)) return; // sem a janela, a carga da placa de vídeo não acontece
     const c = config();
     if (c.permission === 'observar') return;
+    if (c.emUso) { // "testar mesmo com você usando" não vale para os ~10 min de carga: só com o PC parado de verdade
+      const idle = Number(await Promise.resolve().then(idleSec).catch(() => Number.NaN));
+      if (!(Number.isFinite(idle) && idle >= ENTER_IDLE_SEC)) return;
+    }
     const day = today();
     const prevDay = memory.getMeta('cortex.analise.dia');
     if (prevDay === day) return;
@@ -1715,8 +1724,16 @@ function createCortex(deps = {}) {
   async function checkRhythm() {
     try {
       // Leitura que falha vira "sem leitura": o ritmo cai para o leve (nunca fica preso no profundo).
-      const idle = Number(await Promise.resolve().then(idleSec).catch(() => Number.NaN));
-      const validIdle = Number.isFinite(idle) && idle >= 0;
+      const raw = Number(await Promise.resolve().then(idleSec).catch(() => Number.NaN));
+      const validIdle = Number.isFinite(raw) && raw >= 0;
+      // "Testar mesmo com você usando" (pedido na Conversa): a ociosidade conta como suficiente; o jogo continua mandando.
+      const emUso = validIdle && safe('config', () => config().emUso, false);
+      const idle = emUso ? Math.max(raw, ENTER_IDLE_SEC) : raw;
+      // A verificação completa e as manutenções não entram no "mesmo usando": a pessoa voltar ainda corta as duas.
+      if (emUso && raw < EXIT_IDLE_SEC && active && (active.type === 'analise' || active.type === 'saude') && !active.interrupted) {
+        if (!active.cut) active.cut = { motivo: 'voltou' };
+        interruptActive();
+      }
       // Com a pessoa usando o PC (leve e pouco parado) nem consulta o primeiro plano: o ritmo fica leve de todo jeito.
       let game = false;
       if (!deep() && !(validIdle && idle >= ENTER_IDLE_SEC)) leveBackoffUntil = 0; // a pessoa mexeu: zera a espera
@@ -1960,7 +1977,7 @@ function createCortex(deps = {}) {
    */
   const CONFIRM_KNOBS = [...Lab.SPACE || [], ...Lab.LINUX_SPACE || []].filter((k) => k && (k.reboot === true || k.revert === false)).map((k) => k.id);
   const pick = (c) => ({ permission: c.permission, maxRisk: c.maxRisk, extremo: { ...c.extremo }, confirmKnobs: CONFIRM_KNOBS });
-  function settings() { const c = config(); return { permission: c.permission, maxRisk: c.maxRisk, chosen: c.chosen, recommended: c.recommended, extremo: { ...c.extremo } }; }
+  function settings() { const c = config(); return { permission: c.permission, maxRisk: c.maxRisk, chosen: c.chosen, recommended: c.recommended, emUso: c.emUso, extremo: { ...c.extremo } }; }
 
   /*
    * Escolha da pessoa na tela: { permission?, extremo?: { on, modo }, consent? }. Ligar o modo extremo pede a frase
@@ -1988,7 +2005,8 @@ function createCortex(deps = {}) {
       if (wantsOn && extremo.on && String(p.consent || '').trim().toUpperCase() !== Lab.CONSENT_PHRASE) {
         return { ok: false, reason: `Para ligar o modo extremo, digite "${Lab.CONSENT_PHRASE}".`, settings: settings() };
       }
-      const next = { permission, extremo, chosen: true };
+      const emUso = permission !== 'observar' && (typeof p.emUso === 'boolean' ? p.emUso : cur.emUso === true);
+      const next = { permission, extremo, chosen: true, emUso };
       if (!(memory.record('ajuste', { data: { origem: 'cortex.config', config: next } }) > 0) || !memory.setMeta('cortex.config', JSON.stringify(next))) {
         log('config', 'a configuração não gravou');
         return { ok: false, reason: 'Não consegui gravar a escolha agora.', settings: settings() };
