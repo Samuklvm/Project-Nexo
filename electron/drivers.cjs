@@ -200,7 +200,7 @@ function gameReadyOf(raw) {
   let rest = html.slice(at + key.length);
   const stops = ['</b>', '<br', '</p>', '. '].map((s) => rest.toLowerCase().indexOf(s)).filter((i) => i >= 0);
   if (stops.length) rest = rest.slice(0, Math.min(...stops));
-  const clean = rest.replace(/<[^>]{0,200}>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').slice(0, 400);
+  const clean = rest.replace(/<[^>]{0,200}>/g, ' ').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').slice(0, 400);
   // Separa por ", " e pelo último " & "/" and ", só quando os dois lados parecem nomes de jogo (começam com maiúscula ou
   // número e o da esquerda tem mais de uma palavra): "Ratchet & Clank" e "Indiana Jones and the Great Circle" ficam inteiros.
   const parts = clean.split(/,\s+/).map((p) => p.trim()).filter(Boolean);

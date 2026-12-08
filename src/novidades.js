@@ -8,22 +8,31 @@
   root.NexoNovidades = {
     versions: [
       {
-        version: '0.11.13', date: '2026-12-08', emoji: '🧪', title: 'Mais liberdade para testar com o Cortex',
-        tagline: 'O Cortex conta os testes feitos no dia sem impor um teto, ganhou novos instrumentos e agora pode seguir seus pedidos de testar já ou esperar o PC ficar ocioso.',
+        version: '0.11.13', date: '2026-12-08', emoji: '🧪', title: 'O Cortex mais autônomo',
+        tagline: 'Com a IA conectada, o Cortex já começa testando sozinho, não tem mais teto de testes por dia e segue os seus pedidos na Conversa.',
         sections: [
+          { emoji: '📣', title: 'A terceira parte', tone: 'new', items: [
+            { emoji: '🧩', title: 'Mais uma parte do Cortex', text: 'Esta é a terceira parte da atualização grande do Cortex, lançada em partes menores. As próximas vêm em seguida.' }
+          ] },
           { emoji: '✨', title: 'Novidades', tone: 'new', items: [
-            { emoji: '🧪', title: 'Sem limite diário de testes', text: 'O Cortex não para depois de uma quantidade fixa. O contador mostra quantos testes realmente foram executados hoje; cada um ainda passa pelas mesmas verificações de segurança.' },
-            { emoji: '🧠', title: 'Você escolhe quando testar', text: 'Na Conversa, peça para iniciar um teste permitido agora ou diga para voltar a esperar o PC ficar ocioso. O pedido vale para a ação indicada; jogos, calor, bateria e outras medições ainda têm suas travas.' },
-            { emoji: '📏', title: 'Mais formas de medir', text: 'O Cortex ganhou medições locais de latência da memória e gravação no disco, além de testes adicionais de quadros, latência e timer no Linux.' }
+            { emoji: '🤖', title: 'Começa testando sozinho com a IA', text: 'Com a IA na nuvem conectada, o modo recomendado vira "Testar sozinho com o PC parado" e já vale antes de você escolher. Sem IA, ele só observa. Dá para trocar quando quiser.' },
+            { emoji: '🧪', title: 'Sem limite diário de testes', text: 'O contador mostra quantos testes rodaram de fato hoje; cada um ainda passa pelas mesmas travas de segurança.' },
+            { emoji: '💬', title: 'Peça na Conversa', text: 'Diga "pode continuar testando mesmo eu usando o PC" e ele testa com você no PC; "espere o PC ficar parado" volta ao normal. Jogo, bateria, calor e programas pesados continuam parando os testes.' },
+            { emoji: '📏', title: 'Mais formas de medir', text: 'Latência da memória e gravação no disco, além de testes de quadros, latência e timer no Linux.' }
+          ] },
+          { emoji: '🎨', title: 'Visual', tone: 'up', items: [
+            { emoji: '🌸', title: 'Campo do Sonho mais vivo', text: 'Flores que acendem e apagam devagar e grãos de luz dourados e ciano em três profundidades.' },
+            { emoji: '✒️', title: 'Fonte nova no Cortex', text: 'O texto do Cortex usa a Alegreya Sans, que combina com os títulos e continua fácil de ler.' }
           ] },
           { emoji: '⚡', title: 'Melhorias', tone: 'up', items: [
             { emoji: '🪟', title: 'Janelas que cabem na tela', text: 'O Nexo abre maximizado e ajusta janelas auxiliares e pop-ups à área disponível. Conteúdo longo rola dentro da janela, sem cortar os botões.' },
-            { emoji: '🔄', title: 'Atualizações e contas mais automáticas', text: 'O app procura atualizações ao abrir e periodicamente. Quando a sincronização já está ativada, conectar a conta atualiza os dados sem pedir outro clique.' },
-            { emoji: '🌍', title: 'Escolha o idioma no instalador', text: 'Escolha um dos dez idiomas como preferência inicial do app. Algumas áreas já estão traduzidas; a tradução completa das telas e mensagens fica para uma próxima atualização.' }
+            { emoji: '🔄', title: 'Atualizações e conta mais automáticas', text: 'O app procura atualizações ao abrir e a cada cinco minutos. Com a sincronização ligada, conectar a conta atualiza os dados sem outro clique.' },
+            { emoji: '🌍', title: 'Escolha o idioma no instalador', text: 'Escolha um dos dez idiomas como preferência inicial. Algumas áreas já estão traduzidas; a tradução completa fica para uma próxima atualização.' }
           ] },
-          { emoji: '🛠️', title: 'Correções e segurança', tone: 'fix', items: [
-            { emoji: '🗑️', title: 'Desinstalação abre o desinstalador', text: 'O botão agora abre o desinstalador do Windows e espera a conclusão; se você cancelar, o Nexo continua instalado.' },
-            { emoji: '🧹', title: 'Medições canceladas limpam a sonda', text: 'O teste de disco usa um arquivo temporário exclusivo, não sobrescreve outro arquivo e o remove mesmo quando a medição é cancelada.' }
+          { emoji: '🛠️', title: 'Correções', tone: 'fix', items: [
+            { emoji: '🗑️', title: 'Desinstalação abre o desinstalador', text: 'O botão abre o desinstalador do Windows e espera a conclusão; se você cancelar, o Nexo continua instalado.' },
+            { emoji: '🧹', title: 'Medições canceladas sem susto', text: 'Parar uma medição não aparece mais como falha, e o teste de disco nunca sobrescreve um arquivo e sempre apaga o dele.' },
+            { emoji: '🔏', title: 'Assinatura digital a caminho', text: 'A assinatura do Nexo chega numa atualização futura. Até lá, o Windows pode avisar ao instalar; as notas da versão explicam como abrir.' }
           ] }
         ]
       },

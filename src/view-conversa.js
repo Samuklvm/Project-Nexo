@@ -40,7 +40,7 @@
   let loaded = false;
   let connected = null; // null = ainda não sei
   let busy = false;
-  let localAction = false;
+  let localAction = null;
   let step = null; // { step, model, via }
   let pendingQuestion = '';
   let iaState = null;
