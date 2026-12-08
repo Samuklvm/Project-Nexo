@@ -937,7 +937,7 @@
     if (gpu?.name) {
       let name = gpu.name.replace(/\((R|TM)\)/gi, '').replace(/\s*\(\d+\s*GB\)/i, '').replace(/^NVIDIA\s+/i, '').replace(/^GeForce\s+(?=RTX|GTX|GT|MX)/i, '')
         .replace(/^(AMD\s+)?Radeon\s+(?=RX|Pro|R\d|Vega|HD)/i, '').replace(/^AMD\s+(?=Radeon\s+VII)/i, '').replace(/^AMD\s+(?=Radeon\s+\d)/i, '').replace(/^(Intel|Qualcomm)\s+/i, '')
-        .replace(/(\s+(Laptop GPU|GPU|Graphics|Series|Ada Generation|Laptop))+$/i, '').replace(/\s+Graphics\b/i, '').replace(/\s+/g, ' ').trim();
+        .replace(/(?:\s+(?:Laptop GPU|Ada Generation|GPU|Graphics|Series|Laptop(?! GPU)))+$/i, '').replace(/\s+Graphics\b/i, '').replace(/\s+/g, ' ').trim();
       if (gpu.integrated && /^(AMD\s+)?Radeon$/i.test(name)) name = 'Radeon integrada';
       else if (gpu.integrated && /^(Arc|Graphics|)$/i.test(name)) name = gpu.vendor === 'Intel' ? 'vídeo Intel integrado' : 'vídeo integrado';
       if (/Custom GPU 0(405|932)/i.test(gpu.name)) name = 'vídeo do Steam Deck';

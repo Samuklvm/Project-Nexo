@@ -468,7 +468,7 @@ test('oem: lista remota inválida usa a local; "disabled" desliga a fonte', asyn
   const oem = (await full(off.svc)).latest.oem;
   assert.equal(oem.disabled, true);
   assert.deepEqual(oem.packages, []);
-  assert.equal(off.calls.net.filter((u) => u.includes('dell.com')).length, 0);
+  assert.equal(off.calls.net.filter((u) => /(^|\.)dell\.com$/i.test(new URL(u).hostname)).length, 0);
 });
 
 test('oem: erro de rede no índice vira erro com etapa e a leitura local continua inteira', async () => {
