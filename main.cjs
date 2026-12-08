@@ -119,7 +119,7 @@ const SLOW_IPC_MS = {
   'system:snapshot': 15000, 'sensors:snapshot': 15000, 'watch:current': 5000, 'cloud:status': 8000, 'app:self-metrics': 5000, 'settings:get': 5000, 'privacy:get': 5000,
   'window:minimize': 3000, 'window:toggle-maximize': 3000, 'window:close': 3000, 'window:get-state': 3000, 'games:scan': 120000, 'games:fetch-art': 90000, 'scan:run': 120000,
   'cleanup:scan': 120000, 'cleanup:preview': 90000, 'net:diagnose': 90000, 'lab:preflight': 60000, 'updates:check': 60000, 'session:probe-test': 60000, 'steam:connect': 60000, 'opt:plan': 120000, 'opt:games': 60000, 'drivers:scan': 150000, 'drivers:icons': 60000,
-  'ia:connect': 330000, 'ia:test': 150000, 'ia:set-key': 30000, 'ia:refresh-models': 90000, 'conversa:send': 420000
+  'ia:connect': 330000, 'ia:test': 150000, 'ia:set-key': 30000, 'ia:set-groq-key': 30000, 'ia:refresh-models': 90000, 'conversa:send': 420000
 };
 for (const channel of ['analysis:deep-run', 'opt:after-boot-run', 'bench:cpu', 'bench:local', 'lab:run', 'lab:adopt', 'lab:recover', 'reboot:start', 'reboot:continue', 'reboot:restart', 'account:sign-in', 'steam:sign-in', 'xbox:sign-in', 'cloud:connect', 'net:fix', 'scan:apply',
   'cleanup:run', 'drives:optimize', 'system:repair', 'opt:run', 'opt:fix', 'opt:revert', 'system:restart', 'updates:download', 'updates:install', 'sensors:service-install', 'fps:access', 'fps:choose', 'app:uninstall', 'account:import-config', 'integrations:import', 'games:add', 'games:set-cover']) SLOW_IPC_MS[channel] = Infinity;
@@ -1752,6 +1752,7 @@ const EXTERNAL_LINKS = {
   steamkey: 'https://steamcommunity.com/dev/apikey',
   steamprivacy: 'https://steamcommunity.com/my/edit/settings',
   openrouterkeys: 'https://openrouter.ai/settings/keys',
+  groqkeys: 'https://console.groq.com/keys',
   openrouterprivacy: 'https://openrouter.ai/settings/privacy',
   privacy: 'https://github.com/Samuklvm/Project-Nexo/blob/main/PRIVACIDADE.md',
   creator: 'https://github.com/Samuklvm',
@@ -3057,6 +3058,8 @@ registerIpcHandler('ia:get', async () => ia.state());
 registerIpcHandler('ia:connect', async () => ia.connectOAuth());
 registerIpcHandler('ia:set-key', async (_event, key) => ia.setKey(String(key || '').slice(0, 300)));
 registerIpcHandler('ia:disconnect', async () => ia.disconnect());
+registerIpcHandler('ia:set-groq-key', async (_event, key) => ia.setGroqKey(String(key || '').slice(0, 300)));
+registerIpcHandler('ia:disconnect-groq', async () => ia.disconnectGroq());
 registerIpcHandler('ia:set-paid', async (_event, patch) => ia.setPaid({ on: patch?.on === true ? true : patch?.on === false ? false : undefined, capUsd: Number(patch?.capUsd) }));
 registerIpcHandler('ia:refresh-models', async () => ia.refreshModels(true));
 registerIpcHandler('ia:dismiss-change', async () => ia.dismissChange());

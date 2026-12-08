@@ -91,6 +91,7 @@
     if (s?.step === 'cpu-bench') return 'Medindo o processador localmente…';
     if (s?.step === 'local-bench') return 'Medindo a memória ou o disco localmente…';
     if (!s || s.step === 'juntando') return 'Juntando o que eu sei deste PC…';
+    if (s.via === 'groq' && (s.step === 'trocando' || s.step === 'perguntando')) return s.step === 'trocando' ? `Os modelos grátis estavam ocupados. Tentando o ${name} pelo Groq…` : `Perguntando ao ${name} pelo Groq…`;
     if (s.step === 'trocando') return `O modelo anterior estava ocupado. Tentando o ${name}…`;
     if (s.step === 'pensando') return `O ${name} está raciocinando antes de responder…`;
     if (s.step === 'retomando') return `O modelo anterior caiu no meio da resposta. O ${name} continua de onde parou…`;
@@ -106,7 +107,7 @@
       return `<li class="cv-msg cv-erro">${I.alert}<p>${escapeHtml(m.text)}</p>${retry}</li>`;
     }
     const who = Array.isArray(m.writers) && m.writers.length > 1 ? m.writers.map((w) => C.modelName(w)).join(' + ') : m.model ? C.modelName(m.model) : '';
-    const meta = [who, m.via === 'local' ? 'ação local' : m.via === 'pago' ? 'modelo pago' : '', Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(' · ');
+    const meta = [who, m.via === 'local' ? 'ação local' : m.via === 'pago' ? 'modelo pago' : m.via === 'groq' ? 'pelo Groq' : '', Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(' · ');
     let prevUser = -1;
     for (let k = i - 1; k >= 0; k -= 1) if (all[k].role === 'user') { prevUser = k; break; }
     let note = '';
@@ -297,7 +298,7 @@
     if (!has('conversaGet')) { render(); return; }
     try {
       const [ia, conv] = await Promise.all([has('iaGet') ? bridge.iaGet().catch(() => null) : null, bridge.conversaGet()]);
-      if (ia) { iaState = ia; connected = Boolean(ia.connected); }
+      if (ia) { iaState = ia; connected = Boolean(ia.ready ?? ia.connected); }
       take(conv);
       busy = Boolean(conv.busy) || busy;
       loaded = true;
@@ -424,7 +425,7 @@
     if (first) { render({ scroll: true }); tell(); return; }
     if (!liveFrame) liveFrame = requestAnimationFrame(paintLive);
   });
-  Nexo.on?.('ia', (s) => { iaState = s; const was = connected; connected = Boolean(s?.connected); if (was !== connected) { render(); tell(); } });
+  Nexo.on?.('ia', (s) => { iaState = s; const was = connected; connected = Boolean(s?.ready ?? s?.connected); if (was !== connected) { render(); tell(); } });
   Nexo.on?.('cortex-part', (p) => { if (p !== 'conversa') return; if (loaded) render({ scroll: true }); else void load(); });
   if (Nexo.cortexPart?.() === 'conversa') void load();
   render();
