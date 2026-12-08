@@ -7,6 +7,19 @@
   unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "EB Garamond Nexo"; src: url("assets/fonts/EBGaramond-cyrillic-Variable.woff2") format("woff2"); font-weight: 400 800; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 
+/* Texto corrido do Cortex: Alegreya Sans (OFL), uma sem serifa humanista com traço de pena, que conversa com a Cinzel e a
+   Cormorant sem perder a leitura. size-adjust iguala a altura das minúsculas à da Inter (mesmos tamanhos de antes). */
+@font-face { font-family: "Alegreya Sans Nexo"; src: url("assets/fonts/AlegreyaSans-latin-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; size-adjust: 112%; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Alegreya Sans Nexo"; src: url("assets/fonts/AlegreyaSans-latin-500.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; size-adjust: 112%; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Alegreya Sans Nexo"; src: url("assets/fonts/AlegreyaSans-latin-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; size-adjust: 112%; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Alegreya Sans Nexo"; src: url("assets/fonts/AlegreyaSans-latin-ext-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; size-adjust: 112%; unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Alegreya Sans Nexo"; src: url("assets/fonts/AlegreyaSans-latin-ext-500.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; size-adjust: 112%; unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Alegreya Sans Nexo"; src: url("assets/fonts/AlegreyaSans-latin-ext-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; size-adjust: 112%; unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Alegreya Sans Nexo"; src: url("assets/fonts/AlegreyaSans-cyrillic-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; size-adjust: 112%; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Alegreya Sans Nexo"; src: url("assets/fonts/AlegreyaSans-cyrillic-500.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; size-adjust: 112%; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Alegreya Sans Nexo"; src: url("assets/fonts/AlegreyaSans-cyrillic-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; size-adjust: 112%; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Alegreya Sans Nexo"; src: url("assets/fonts/AlegreyaSans-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; size-adjust: 112%; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
 .view.cortex { max-width: 1680px; }
 [data-view-panel="cortex"] { --body: var(--font); --journal-body: "EB Garamond Nexo", Georgia, serif; --tom: #d9b56a; --tom-rgb: 217, 181, 106; }
 [data-view-panel="cortex"][data-part="analise"] { --tom: #a9c8d8; --tom-rgb: 169, 200, 216; }
@@ -124,6 +137,8 @@
 @media (max-width: 1100px) { [data-view-panel="cortex"] .cx-conversa { margin-right: 0; } }
 
 /* O app: barra das conversas + área principal, num painel translúcido. */
+/* O chat fica na fonte normal do app (Inter), não na Alegreya do resto do Cortex. */
+[data-view-panel="cortex"] .cx-conversa { --font: var(--font-app); font-variant-numeric: normal; }
 [data-view-panel="cortex"] .cv-app { display: grid; grid-template-columns: 264px minmax(0, 1fr); height: max(560px, calc(100vh - 150px)); border: 1px solid var(--cv-line); border-radius: 14px; overflow: hidden;
   background: var(--cv-main); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); color: var(--cv-ink); font-family: var(--font); }
 

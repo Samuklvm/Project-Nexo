@@ -2747,6 +2747,8 @@ async function startCortex() {
     deepHeat: async () => ({ ...require('./src/cortex/skills.cjs').heatOf(await getHardwareSensors()), cpuModel: os.cpus()[0]?.model || null, baseMHz: os.cpus()[0]?.speed || null }),
     // Saúde: otimizar unidade e SFC como habilidades (sozinho só com elevação silenciosa; senão, um cartão).
     health: cortexHealth,
+    // IA na nuvem conectada: o modo recomendado do Cortex vira "Testar sozinho" (a escolha da pessoa continua valendo).
+    iaConnected: () => { try { return ia.connectedNow(); } catch { return false; } },
     emit: (channel, payload) => sendToWindow(channel, payload), log: (entry) => errorLog.record(entry)
   });
   await cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
@@ -2779,6 +2781,7 @@ registerIpcHandler('cortex:stats', async () => cortex.stats());
 registerIpcHandler('cortex:settings', async () => cortex.settings());
 registerIpcHandler('cortex:set-settings', async (_event, patch) => cortex.setSettings({
   permission: String(patch?.permission || '').slice(0, 20), maxRisk: String(patch?.maxRisk || '').slice(0, 20), consent: String(patch?.consent || '').slice(0, 40),
+  ...(typeof patch?.emUso === 'boolean' ? { emUso: patch.emUso } : {}),
   ...(patch?.extremo && typeof patch.extremo === 'object' ? { extremo: { ...(typeof patch.extremo.on === 'boolean' ? { on: patch.extremo.on } : {}), modo: String(patch.extremo.modo || '').slice(0, 10) } } : {})
 }));
 // Modo extremo: o ponto de restauração que deixa o Cortex testar o arriscado sozinho por 24 h (criado com a pessoa ali)
@@ -3046,6 +3049,7 @@ const ia = createIa({
   home: os.homedir(), user: (() => { try { return os.userInfo().username; } catch { return ''; } })(),
   log: (etapa, e, level = 'erro') => { try { errorLog.record({ source: 'principal', level, message: `IA na nuvem: ${String((e && e.message) || e).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
 });
+ia.connectedNow(); // já lê a chave guardada, para o Cortex saber logo se há IA (o recomendado muda com ela)
 registerIpcHandler('ia:get', async () => ia.state());
 registerIpcHandler('ia:connect', async () => ia.connectOAuth());
 registerIpcHandler('ia:set-key', async (_event, key) => ia.setKey(String(key || '').slice(0, 300)));

@@ -81,6 +81,7 @@
     const name = s?.model ? C.modelName(s.model) : '';
     if (s?.step === 'cortex-test') return 'Executando um teste local do Cortex…';
     if (s?.step === 'cortex-idle') return 'Voltando à espera do PC ocioso…';
+    if (s?.step === 'cortex-in-use') return 'Combinando com o Cortex para testar mesmo com você no PC…';
     if (s?.step === 'cpu-bench') return 'Medindo o processador localmente…';
     if (s?.step === 'local-bench') return 'Medindo a memória ou o disco localmente…';
     if (!s || s.step === 'juntando') return 'Juntando o que eu sei deste PC…';
@@ -107,7 +108,7 @@
     if (h < 12) return 'Bom dia';
     return h < 18 ? 'Boa tarde' : 'Boa noite';
   }
-  const welcome = () => `<li class="cv-hello">${SIGIL}<h3>${greet()}. O que você quer saber deste PC?</h3><p>Respondo com o que a minha memória guarda e digo quando algo ainda é só suspeita. Se você pedir claramente “teste agora”, o Nexo pode executar um único pedido já aguardando no Cortex; os demais ajustes continuam nos controles do app.</p></li>`;
+  const welcome = () => `<li class="cv-hello">${SIGIL}<h3>${greet()}. O que você quer saber deste PC?</h3><p>Respondo com o que a minha memória guarda e digo quando algo ainda é só suspeita. Se você pedir claramente “teste agora”, o Nexo pode executar um único pedido já aguardando no Cortex, e você pode me pedir para continuar testando mesmo com você usando o PC; os demais ajustes continuam nos controles do app.</p></li>`;
 
   /* ---------- A barra das conversas ---------- */
   function when(t) {
@@ -212,9 +213,24 @@
       if (!Number.isFinite(samples) || samples < 1 || !Number.isFinite(p50) || p50 < 0) throw new Error('A medição de disco terminou sem um resultado válido.');
       return `Medi a gravação aleatória no disco: mediana de ${p50.toFixed(0)} µs em ${samples} gravações. O Nexo usou e removeu um arquivo temporário de 4 MiB.`;
     }
+    if (command === 'in-use') {
+      // Primeira peça do Cortex como um "Jarvis" do PC: o pedido em frase livre vira uma mudança local, com a volta dita.
+      if (!has('cortexSettings') || !has('cortexSetSettings')) return 'Não consegui acessar o controle local do Cortex agora. Nada mudou.';
+      const before = await bridge.cortexSettings();
+      const patch = before?.permission === 'observar' ? { permission: 'sozinho', emUso: true } : { emUso: true };
+      const result = await bridge.cortexSetSettings(patch);
+      if (!result?.ok) return `Não consegui ligar: ${result?.reason || 'o Cortex não aceitou a mudança agora.'}`;
+      const switched = patch.permission ? 'Você estava em “Só observar”, então passei para “Testar sozinho” (só ajustes de risco baixo). ' : '';
+      return `${switched}Combinado: vou continuar testando mesmo com você usando o PC. Cada ajuste volta ao original no fim, e eu ainda paro com jogo aberto, na bateria, com o PC quente ou com outro programa pesado rodando. A verificação completa e as manutenções continuam esperando o PC parado. As medições com você no PC podem variar mais, então só chamo de “provado” o que passar da margem de ruído. Para voltar ao normal, é só dizer “espere o PC ficar parado”.`;
+    }
     if (command === 'idle-only') {
       const stopped = has('cortexCancelActive') ? (await bridge.cortexCancelActive())?.ok === true : false;
-      return `${stopped ? 'Interrompi o trabalho ativo do Cortex. ' : ''}Combinado: os testes automáticos continuam aguardando o PC ficar ocioso e sem jogo. O pedido “teste agora” vale apenas para uma ação e não muda essa regra.`;
+      let wasInUse = false;
+      if (has('cortexSettings') && has('cortexSetSettings')) {
+        const cur = await bridge.cortexSettings();
+        if (cur?.emUso) { const out = await bridge.cortexSetSettings({ emUso: false }); wasInUse = out?.ok === true; }
+      }
+      return `${stopped ? 'Interrompi o trabalho ativo do Cortex. ' : ''}${wasInUse ? 'Parei de testar com você no PC. ' : ''}Combinado: os testes automáticos voltam a esperar o PC ficar parado e sem jogo. O pedido “teste agora” vale apenas para uma ação e não muda essa regra.`;
     }
     if (!has('cortexSettings') || !has('cortexList') || !has('cortexGet') || !has('cortexTestNow')) {
       return 'Não consegui acessar o controle local do Cortex agora. Nenhum teste foi iniciado.';
@@ -259,7 +275,7 @@
     if (!q || busy || (!has('conversaSend') && !has('conversaControl'))) return;
     const command = C.commandOf?.(q);
     const runLocal = Boolean(command && has('conversaControl'));
-    busy = true; localAction = runLocal ? command : null; step = { step: runLocal ? (command === 'test-now' ? 'cortex-test' : command === 'idle-only' ? 'cortex-idle' : command.startsWith('cpu-bench-') ? 'cpu-bench' : 'local-bench') : 'juntando' }; pendingQuestion = q;
+    busy = true; localAction = runLocal ? command : null; step = { step: runLocal ? (command === 'test-now' ? 'cortex-test' : command === 'idle-only' ? 'cortex-idle' : command === 'in-use' ? 'cortex-in-use' : command.startsWith('cpu-bench-') ? 'cpu-bench' : 'local-bench') : 'juntando' }; pendingQuestion = q;
     input.value = '';
     grow();
     render({ scroll: true }); tell();
