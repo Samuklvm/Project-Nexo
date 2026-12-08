@@ -6,7 +6,13 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## Português
 
-### 0.11.13: Cortex sem teto diário, janelas responsivas e instalador reforçado
+### 0.11.13: o Cortex mais autônomo (terceira parte)
+- Aviso: terceira parte da atualização grande do Cortex, lançada em partes menores.
+- Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
+- Novo: com a IA na nuvem conectada, o modo recomendado do Cortex vira "Testar sozinho com o PC parado" e já vale antes da pessoa escolher; sem IA, continua "Só observar".
+- Novo: pedido em frase livre na Conversa para o Cortex continuar testando com a pessoa usando o PC (e para voltar a esperar o PC parado), com o modo e um botão de voltar na página do Cortex. Jogo, bateria, calor e programas pesados continuam parando; verificação completa e manutenções seguem exigindo o PC parado.
+- Visual: Campo do Sonho com flores que acendem e apagam e poeira de luz em três profundidades (respeita "reduzir movimento"); texto corrido do Cortex na Alegreya Sans (o chat da Conversa segue na fonte do app).
+- Notas: aviso completo da assinatura nas notas da 0.11.12 e crédito "Inspirado em Hollow Knight: Silksong" nas notas da 0.11.9 e da 0.11.11.
 - Novo: o Cortex pode executar quantos testes forem necessários; o contador mostra quantos testes de fato rodaram hoje. A análise profunda automática continua com a própria cadência e as travas de segurança permanecem.
 - Novo: no chat, a pessoa pode pedir para começar um teste permitido naquele momento ou voltar a esperar o PC ficar ocioso. O pedido vale para a ação indicada; jogos em primeiro plano, bateria, calor excessivo e outros trabalhos pesados continuam bloqueando ou interrompendo medições quando necessário.
 - Novo: mais instrumentos locais para o Cortex, incluindo medições de latência da memória e gravação no disco; no Linux, ficam disponíveis também testes de quadros, latência, timer, memória e disco.
@@ -16,7 +22,8 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Melhoria: as atualizações são verificadas após a abertura e novamente a cada cinco minutos; se a sincronização da conta já estiver ativada, conectar a conta atualiza os dados sem exigir um segundo clique.
 - Correção: o comando de desinstalação agora abre o desinstalador do Windows, aguarda o resultado e preserva a instalação caso a pessoa cancele.
 - Segurança: dependências de build e do instalador atualizadas e fixadas com lockfile; `npm audit` do app e do launcher não reporta vulnerabilidades. A sonda de disco usa criação exclusiva para não tocar em arquivos existentes.
-- Testes: suíte completa — 1.096 aprovados, zero falhas e um ignorado.
+- Bastidores: o build da release cria a release antes de enviar os arquivos em paralelo e retoma a publicação quando a tag já existe.
+- Testes: suíte completa — 1.101 aprovados, zero falhas e um ignorado.
 
 ### 0.11.12: login Steam mais confiável
 - Correção: quando o navegador não podia abrir no início do login Steam, a falha síncrona escapava do tratamento e deixava a tentativa pendente até cinco minutos; agora o erro é tratado imediatamente e o servidor local é fechado.
@@ -219,7 +226,13 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## English
 
-### 0.11.13: no daily Cortex test cap, responsive windows and a hardened installer
+### 0.11.13: a more autonomous Cortex (third part)
+- Notice: third part of the big Cortex update, released in smaller pieces.
+- Notice: this version is not digitally signed yet; signing arrives in a future update. The warning and the steps to open Nexo remain in the notes and README.
+- New: with the cloud AI connected, Cortex's recommended mode becomes "Test on my own while the PC is idle" and applies before the user chooses; without AI it stays "Only observe".
+- New: free-text request in Conversation for Cortex to keep testing while the user uses the PC (and to go back to waiting for an idle PC), with the mode and a button to revert on the Cortex page. Games, battery, heat and heavy programs still stop tests; the full check and maintenance still require an idle PC.
+- Visuals: Dream Field flowers that glow and fade plus light motes at three depths (respects "reduce motion"); Cortex body text in Alegreya Sans (the Conversation chat keeps the app font).
+- Notes: full signing warning in the 0.11.12 notes and "Inspired by Hollow Knight: Silksong" credit in the 0.11.9 and 0.11.11 notes.
 - New: Cortex can run as many tests as needed; the counter reports how many tests actually ran today. Automatic deep analysis keeps its separate schedule and all safety checks remain in place.
 - New: in chat, people can ask Cortex to start an eligible test now or return to waiting until the PC is idle. The request applies to that action; foreground games, battery power, excess heat and other heavy work still block or interrupt measurements when needed.
 - New: more local instruments for Cortex, including memory-latency and disk-write measurements; Linux also exposes frame, latency, timer, memory and disk tests.
@@ -229,7 +242,8 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Improvement: update checks run after startup and every five minutes; when account sync is already enabled, connecting an account refreshes its data without requiring another click.
 - Fix: the uninstall command now opens the Windows uninstaller, waits for its result and leaves the installation in place if the user cancels.
 - Security: build and installer dependencies updated and pinned with a lockfile; `npm audit` reports no vulnerabilities for the app or launcher. The disk probe uses exclusive file creation so existing files are not touched.
-- Tests: full suite — 1,096 passed, no failures and one skipped.
+- Behind the scenes: the release build creates the release before uploading files in parallel and resumes publishing when the tag already exists.
+- Tests: full suite: 1,101 passed, no failures and one skipped.
 
 ### 0.11.12: more reliable Steam sign-in
 - Fix: when the browser could not open at the start of Steam sign-in, a synchronous failure escaped handling and left the attempt pending for up to five minutes; the error is now handled immediately and the local server is closed.
