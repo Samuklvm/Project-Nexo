@@ -6,6 +6,24 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## Português
 
+### 0.11.14: o Cortex ao vivo e sem interrupções (quarta parte)
+- Aviso: quarta parte da atualização grande do Cortex, lançada em partes menores.
+- Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
+- Novo: a Conversa responde ao vivo, palavra por palavra (sem meia palavra), com o selo "Escrevendo…"; se o modelo grátis cai no meio (erro, conexão cortada ou 30 s sem dados), outro modelo continua da mesma frase, sem repetir, com "Continuada por outro modelo" e os dois modelos ao passar o mouse.
+- Novo: Groq como segundo provedor de IA grátis (Ajustes → Conexões), usado quando o OpenRouter está ocupado ou sem cota, inclusive no meio de uma resposta, ou sozinho; chave cifrada no PC e mesmo filtro de privacidade; cada modelo do Groq com o próprio limite, passando ao próximo quando um esgota.
+- Novo: modo "Sem interrupções" (chave no topo do Cortex ou pedido na Conversa): sem bolinha no menu, cartão "O Cortex pede" e notificações de gravação/relatório do jogo; pedidos guardados nunca valem como "sim"; ao desligar, um resumo só do período.
+- Novo: o Cortex escolhe a hora de falar, pesando a importância do aviso contra o quanto atrapalha (espera com jogo aberto e 3 min depois de fechar; com o PC em uso, só o importante).
+- Novo: com a IA conectada, o modo extremo já vem ligado e testa os ajustes arriscados sozinho com o PC parado, mantendo as travas (volta ao original, ponto de restauração de 24 h criado com a pessoa presente, reinício sempre espera a pessoa).
+- Novo: o modo extremo testa em rodadas com vários ajustes e combinações; a combinação que vence de novo na confirmação fica ativa como o plano "Nexo — Ajustado", registrada no Diário de alterações com volta em um clique.
+- Novo: a IA descobre ajustes na internet (Super User, uma vez por dia com o PC parado; só o nome do sistema e do processador saem do PC); o que o Laboratório sabe testar é medido antes de recomendar, o resto vira ideia guardada; nada achado roda direto. Seção "Descobertas da IA na internet" na Análise do Cortex.
+- Melhoria: modelos que raciocinam mostram "raciocinando antes de responder", com o raciocínio escondido (inclusive `<think>` no meio do texto) e fora do histórico.
+- Melhoria: parar no meio guarda a parte já escrita ("Você parou a resposta aqui."); se todos os modelos caem, a parte escrita fica com "A resposta parou no meio" e Gerar de novo.
+- Melhoria: pedidos do Cortex que esperam há muito tempo ganham peso até aparecer.
+- Correção: o ícone e o nome do Nexo voltam a aparecer certos na barra de tarefas do Windows (antes podia ficar sem ícone ou como "Electron", mesmo reinstalando); a janela usa o ícone `.ico` nítido de 16 a 256 px e o instalador renova o cache de ícones do Windows.
+- Segurança: alerta do CodeQL no fetch falso do Groq dos testes (host conferido com `URL`); `npm audit` do app e do launcher sem vulnerabilidades.
+- Bastidores: rodar pelo código (`npm start`) usa o ID `com.samuklvm.nexo.dev`, para não misturar o cache de ícones com o app instalado.
+- Testes: suíte completa — 1.140 aprovados, zero falhas e um ignorado.
+
 ### 0.11.13: o Cortex mais autônomo (terceira parte)
 - Aviso: terceira parte da atualização grande do Cortex, lançada em partes menores.
 - Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
@@ -226,6 +244,24 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 ---
 
 ## English
+
+### 0.11.14: Cortex live and without interruptions (fourth part)
+- Notice: fourth part of the big Cortex update, released in smaller pieces.
+- Notice: this version is not digitally signed yet; the signature arrives in a future update. The notice and the steps to open Nexo remain in the notes and the README.
+- New: Conversation answers live, word by word (never half a word), with a "Writing…" badge; if the free model drops mid-answer (error, cut connection or 30 s without data), another model continues from the same sentence without repeating, with "Continued by another model" and both models on hover.
+- New: Groq as a second free AI provider (Settings → Connections), used when OpenRouter is busy or out of quota, even mid-answer, or on its own; key encrypted on the PC and the same privacy filter; each Groq model has its own limit, moving to the next one when one runs out.
+- New: "No interruptions" mode (switch at the top of Cortex or a request in Conversation): no menu dot, no "Cortex asks" card and no game recording/report notifications; kept requests never count as "yes"; turning it off shows a summary of just that period.
+- New: Cortex picks the right time to speak, weighing how much a notice matters against how much it disturbs (waits with a game open and 3 min after closing one; with the PC in use, only what matters).
+- New: with the AI connected, extreme mode comes on by default and tests risky tweaks on its own with the PC idle, keeping the safety checks (back to the original, 24 h restore point created with the person present, restarts always wait for the person).
+- New: extreme mode tests in rounds with several tweaks and combinations; the combination that wins again in the confirmation stays active as the "Nexo — Ajustado" plan, logged in the Change log with a one-click undo.
+- New: the AI finds tweaks on the internet (Super User, once a day with the PC idle; only the system and processor names leave the PC); what the Lab can test is measured before any recommendation, the rest is kept as an idea; nothing found runs directly. New "AI discoveries on the internet" section in Cortex's Analysis.
+- Improvement: reasoning models show "reasoning before answering", with the reasoning hidden (including `<think>` mid-text) and kept out of the history.
+- Improvement: stopping mid-answer keeps the written part ("You stopped the answer here."); if every model drops, the written part stays with "The answer stopped midway" and Regenerate.
+- Improvement: Cortex requests that have waited a long time gain weight until they show up.
+- Fix: Nexo's icon and name show up correctly on the Windows taskbar again (before it could have no icon or show as "Electron", even after reinstalling); the window uses the sharp `.ico` icon from 16 to 256 px and the installer refreshes the Windows icon cache.
+- Security: CodeQL alert in the tests' fake Groq fetch (host checked with `URL`); `npm audit` for the app and the launcher reports no vulnerabilities.
+- Behind the scenes: running from source (`npm start`) uses the `com.samuklvm.nexo.dev` ID, so it doesn't mix the icon cache with the installed app.
+- Tests: full suite — 1,140 passed, zero failures and one skipped.
 
 ### 0.11.13: a more autonomous Cortex (third part)
 - Notice: third part of the big Cortex update, released in smaller pieces.
