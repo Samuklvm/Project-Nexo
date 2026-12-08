@@ -74,6 +74,15 @@ jobs:
         env:
           NEXO_INTEGRATIONS_JSON: ${{ secrets.NEXO_INTEGRATIONS_JSON }}
 
+      - name: Ensure a single GitHub release exists
+        shell: pwsh
+        run: |
+          $releaseId = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$env:RELEASE_TAG" --jq .id
+          if ($LASTEXITCODE -ne 0) {
+            gh release create "$env:RELEASE_TAG" --title "Nexo Device Care $env:RELEASE_TAG" --notes-file "docs/releases/$env:RELEASE_TAG.md" --verify-tag
+            if ($LASTEXITCODE -ne 0) { throw "Não foi possível criar a release $env:RELEASE_TAG." }
+          }
+
       - name: Build and publish installer
         run: npm run release
         env:

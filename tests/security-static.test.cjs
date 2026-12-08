@@ -76,6 +76,7 @@ test('release workflow can resume an existing tag and update notes without recre
   assert.match(release, /RELEASE_TAG:\s+\$\{\{ inputs\.tag \|\| github\.ref_name \}\}/);
   assert.match(release, /--method PATCH/);
   assert.doesNotMatch(release, /gh release edit/);
+  assert.ok(release.indexOf('name: Ensure a single GitHub release exists') < release.indexOf('name: Build and publish installer'));
 });
 
 test('monitor do sistema no Linux: o primeiro instalado, por caminho fixo (nunca pelo PATH); sem nenhum, null', () => {
