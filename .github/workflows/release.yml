@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and publish
+        required: true
+        type: string
 
 # Nada de escrita no nível do workflow: cada job pede só o que usa (publicar a release).
 permissions:
@@ -12,11 +18,15 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     permissions:
       contents: write
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -33,8 +43,8 @@ jobs:
         shell: pwsh
         run: |
           $packageVersion = (Get-Content package.json | ConvertFrom-Json).version
-          if ($env:GITHUB_REF_NAME -ne "v$packageVersion") {
-            throw "Tag $env:GITHUB_REF_NAME must match package version v$packageVersion"
+          if ($env:RELEASE_TAG -ne "v$packageVersion") {
+            throw "Tag $env:RELEASE_TAG must match package version v$packageVersion"
           }
 
       - name: Install dependencies
@@ -75,8 +85,13 @@ jobs:
       - name: Set release notes
         shell: pwsh
         run: |
-          $notes = "docs/releases/$env:GITHUB_REF_NAME.md"
-          if (Test-Path $notes) { gh release edit "$env:GITHUB_REF_NAME" --title "Nexo Device Care $env:GITHUB_REF_NAME" --notes-file $notes }
+          $notes = "docs/releases/$env:RELEASE_TAG.md"
+          if (Test-Path $notes) {
+            $releaseId = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$env:RELEASE_TAG" --jq .id
+            if ($LASTEXITCODE -ne 0 -or -not $releaseId) { throw "Não foi possível encontrar a release $env:RELEASE_TAG." }
+            gh api --method PATCH "repos/$env:GITHUB_REPOSITORY/releases/$releaseId" -F "name=Nexo Device Care $env:RELEASE_TAG" -F "body=@$notes"
+            if ($LASTEXITCODE -ne 0) { throw "Não foi possível atualizar as notas de $env:RELEASE_TAG." }
+          }
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -96,7 +111,7 @@ jobs:
         shell: pwsh
         run: |
           $file = Get-ChildItem installer-launcher/dist/Nexo-Instalador-*.exe | Select-Object -First 1
-          gh release upload "$env:GITHUB_REF_NAME" $file.FullName --clobber
+          gh release upload "$env:RELEASE_TAG" $file.FullName --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -104,11 +119,15 @@ jobs:
   release-linux:
     needs: release
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     permissions:
       contents: write
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -119,7 +138,7 @@ jobs:
       - name: Verify tag matches package version
         run: |
           version=$(node -p "require('./package.json').version")
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then echo "Tag $GITHUB_REF_NAME must match v$version"; exit 1; fi
+          if [ "$RELEASE_TAG" != "v$version" ]; then echo "Tag $RELEASE_TAG must match v$version"; exit 1; fi
 
       - name: Install dependencies
         # Sem scripts de instalação dos pacotes (nenhum é necessário: o electron-builder baixa o Electron sozinho).

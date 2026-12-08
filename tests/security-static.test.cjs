@@ -70,6 +70,14 @@ test('workflows: token só de leitura no topo e instalação sem scripts', () =>
   assert.match(read('.github/workflows/codeql.yml'), /^permissions:\n {2}contents: read/m);
 });
 
+test('release workflow can resume an existing tag and update notes without recreating its release', () => {
+  const release = read('.github/workflows/release.yml');
+  assert.match(release, /workflow_dispatch:/);
+  assert.match(release, /RELEASE_TAG:\s+\$\{\{ inputs\.tag \|\| github\.ref_name \}\}/);
+  assert.match(release, /--method PATCH/);
+  assert.doesNotMatch(release, /gh release edit/);
+});
+
 test('monitor do sistema no Linux: o primeiro instalado, por caminho fixo (nunca pelo PATH); sem nenhum, null', () => {
   // Erro real do painel (assinatura 35fc9ecaa5d00da0): "O Gerenciador de Tarefas está disponível somente no Windows."
   const { systemMonitor } = require('../electron/system-path.cjs');
