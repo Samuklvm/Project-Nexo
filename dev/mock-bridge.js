@@ -195,6 +195,11 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
         { key: 'ideia:shader cache maior', titulo: 'Aumentar o cache de shaders do driver de vídeo', porque: 'Menos travadinhas na primeira vez que um efeito aparece no jogo.', como: 'Aumentar o tamanho do cache de shaders no painel do driver de vídeo e medir os travamentos nas primeiras partidas.', fonte: 'https://superuser.com/q/1802231', at: now - 5 * 3600e3, ajuste: null, label: null, risco: null, status: 'ideia', verdict: null, delta: null }
       ] }),
       cortexOpenFonte: async () => ({ ok: true }),
+      // Teste com reinício preparado pelo Cortex (0.11.15): serviços, com a guarda pré-voo conferida.
+      cortexRebootPlan: async () => ({ ativo: true, plan: { group: 'servicos', label: 'Serviços do Windows', changes: [
+        { id: 'svc-mapsbroker', label: 'Gerenciador de mapas baixados', before: [2], after: [3], beforeLabel: 'Automático (padrão)', afterLabel: 'Manual (abre só quando algum programa pede)', reboot: 'reiniciar', admin: true, risk: 'baixo' },
+        { id: 'svc-retaildemo', label: 'Modo de demonstração de loja', before: [2], after: [3], beforeLabel: 'Automático', afterLabel: 'Manual (abre só quando algum programa pede)', reboot: 'reiniciar', admin: true, risk: 'baixo' }
+      ] }, guard: { ok: true, bitlocker: 'ativo', secureBoot: 'ativo', bcd: 'nunca-gravado', motivo: 'BitLocker ou Secure Boot ativos: o teste só troca ajustes do registro e de serviços, nunca o boot.' } }),
       cortexQuick: async () => ({ ok: true, curiosidades: [] }),
       /* ---------- Salas da fase 1 (Sessões, Laboratório e Saúde) com dados de exemplo ---------- */
       cortexSessionsPage: async ({ before = null, limit = 12 } = {}) => {

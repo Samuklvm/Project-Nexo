@@ -304,7 +304,8 @@ function createCortex(deps = {}) {
   const labRun = typeof deps.labRun === 'function' ? deps.labRun : async () => { throw new Error('sem laboratório'); };
   // O que existe neste sistema: ajustes (Lab.spaceFor) e testes. Ajuste do Windows no Linux nem vira hipótese.
   const platform = typeof deps.platform === 'string' && deps.platform ? deps.platform : process.platform;
-  const knobsHere = Lab.spaceFor(platform).map((k) => k.id);
+  // Com o laboratório profundo (Windows), os ajustes do registro do Raio-X também são braços do Cortex.
+  const knobsHere = Lab.spaceFor(platform, { deep: true }).map((k) => k.id);
   const benchesHere = (PLATFORM_BENCHES[platform] || Lab.BENCHES).slice();
   const onBattery = () => !!(typeof deps.onBattery === 'function' && safe('bateria', deps.onBattery, false));
   const isGame = (name) => typeof name === 'string' && !!name && typeof deps.isGame === 'function' && !!safe('jogo', () => deps.isGame(name), false);
@@ -706,21 +707,25 @@ function createCortex(deps = {}) {
     const { combos = 0, autonomy = 'assistido', ...tag } = extra;
     let result;
     try {
-      result = await labRun({ onlyKnobs: knobs, maxArms: knobs.length, combos, autonomy, allowRisk,
+      // Pessoa presente (o "Testar agora"): o registro de administrador pode pedir o UAC a ela.
+      result = await labRun({ onlyKnobs: knobs, maxArms: knobs.length, combos, autonomy, allowRisk, presente: forcing !== null,
         consent: { acknowledged: true, phrase: Lab.CONSENT_PHRASE }, requireRestorePoint: needsPoint,
         restorePoint: point ? { ok: true, created: false, note: 'criado quando você autorizou o teste' } : null });
     } catch (e) { if (e && typeof e === 'object') e.semCusto = true; throw e; } // o lab nem começou (ex.: já estava rodando)
     safe('lab-mapa', () => {
       for (const k of knobs) {
         const arm = (result && Array.isArray(result.arms) ? result.arms : []).find((x) => x && x.knob === k) || null;
-        const slim = { origem: 'cortex', knob: k, status: result && result.status, verdict: arm ? arm.verdict : null, compositeDelta: arm ? arm.compositeDelta ?? null : null,
+        const info = Lab.knob(k) || {};
+        const slim = { origem: 'cortex', knob: k, ...(info.deep ? { label: info.label, risk: info.risk, profundo: true } : {}), status: result && result.status, verdict: arm ? arm.verdict : null, compositeDelta: arm ? arm.compositeDelta ?? null : null,
           restoreFailed: !!(result && result.restoreFailed), comecou: !!(result && result.baseline != null), ...(tag.rodada ? tag.rodada[k] || {} : tag) };
         memory.addEvent({ kind: 'lab', at: now(), data: slim });
         emit({ lab: slim }); // a tela (em qualquer página) registra no Diário de alterações e avisa se a volta falhou
       }
       // O modo extremo manteve a combinação confirmada: a tela põe no Diário de alterações, com volta em um clique.
       if (result && result.adopted) {
-        const adotado = { origem: 'cortex', adotado: { name: String(result.adopted.name || 'Nexo — Ajustado').slice(0, 80), guid: result.adopted.guid || null, before: result.adopted.before || null },
+        // Ajustes do registro mantidos (laboratório profundo): cada um com o valor de antes, para o Diário reverter.
+        const registry = (Array.isArray(result.adopted.registry) ? result.adopted.registry : []).slice(0, 16);
+        const adotado = { origem: 'cortex', adotado: { name: String(result.adopted.name || 'Nexo — Ajustado').slice(0, 80), guid: result.adopted.guid || null, before: result.adopted.before || null, registry },
           knobs: (result.combination && Array.isArray(result.combination.knobs) ? result.combination.knobs : []).slice(0, 8), compositeDelta: result.combination && finite(result.combination.compositeDelta) ? result.combination.compositeDelta : null };
         memory.addEvent({ kind: 'lab', at: now(), data: { origem: 'cortex', adotado: adotado.adotado.name, knobs: adotado.knobs, compositeDelta: adotado.compositeDelta } });
         emit({ lab: adotado });
@@ -1102,7 +1107,7 @@ function createCortex(deps = {}) {
    * depois os que a IA achou na internet para este PC e que o Laboratório já sabe testar (descobertas), dentro do
    * risco liberado. Arriscado só com o ponto de restauração válido; ajuste que pede reinício nunca vem por aqui.
    */
-  function nextProposalKnobs(max = 1) {
+  function nextProposalKnobs(max = 1, { admin = false } = {}) {
     const c = config();
     // Arriscado só com o extremo no "sozinho" (no "só quando eu apertar", o arriscado espera o "Testar agora").
     const extremo = c.extremo.on && c.extremo.modo === 'sozinho' && c.maxRisk !== 'baixo';
@@ -1127,6 +1132,16 @@ function createCortex(deps = {}) {
       if (!info || !knobsHere.includes(knob)) continue;
       if (!allowed(knob, info.risk)) continue;
       if (take({ step: { id: `descoberta:${idea.key}` }, knob, risk: info.risk, idea })) return out;
+    }
+    // Laboratório profundo (0.11.15), só no modo extremo: os ajustes do registro do Raio-X que valem na hora. Os de
+    // administrador (HKLM) só com o Nexo aberto como administrador: com o PC parado ninguém clicaria no UAC.
+    if (c.extremo.on) {
+      for (const knob of knobsHere) {
+        const info = Lab.knob(knob);
+        if (!info || !info.deep || (info.admin && !admin)) continue;
+        if (!allowed(knob, info.risk)) continue;
+        if (take({ step: { id: `profundo:${info.tweak || knob}` }, knob, risk: info.risk, deep: true })) return out;
+      }
     }
     return out;
   }
@@ -1193,14 +1208,16 @@ function createCortex(deps = {}) {
     if (c.permission === 'observar') return;
     // Modo extremo no "sozinho": rodada de vários ajustes com combinações, e a combinação confirmada fica (com volta no Diário).
     const round = c.permission === 'sozinho' && c.extremo.on && c.extremo.modo === 'sozinho' && c.maxRisk !== 'baixo';
-    const batch = nextProposalKnobs(round ? EXTREMO_ROUND : 1);
+    const batch = nextProposalKnobs(round ? EXTREMO_ROUND : 1, { admin: await canSilent() });
     const next = batch[0];
     if (!next) return;
     const action = { type: 'proposta', target: `ajuste:${next.knob}` };
     if (c.permission === 'pedir') {
       const st = toolState(action);
       const name = (Lab.knob(next.knob) || {}).label || next.knob;
-      const ask = next.idea
+      const ask = next.deep
+        ? `Quero testar “${name}”, um ajuste do registro do Windows (Raio-X), com o PC parado: mede antes e depois e volta ao valor de antes no fim.`
+        : next.idea
         ? `Achei na internet uma dica para este PC (“${next.idea.titulo}”) e o laboratório sabe provar: quero testar “${name}” com o PC parado, medindo antes e depois e voltando ao original no fim.`
         : `Quero testar “${name}”, um item do seu plano de otimização, com o PC parado: mede antes e depois e volta ao original no fim. Assim eu só recomendo aplicar o que ganhar de verdade neste PC.`;
       if (st !== 'sim') { if (st === null) askTool({ ...action, step: next.step.id }, ask); return; }
@@ -1231,7 +1248,7 @@ function createCortex(deps = {}) {
         const arm = arms.find((x) => x && x.knob === b.knob) || null;
         const benches = {};
         for (const [k, r] of Object.entries((arm && arm.results) || {}).slice(0, 12)) if (r) benches[k] = { verdict: r.verdict || null, deltaPct: finite(r.deltaPct) ? r.deltaPct : null, confidence: r.confidence || null };
-        return { stepId: b.step.id, knob: b.knob, ...(b.idea ? { origem: 'descoberta', fonte: b.idea.fonte || null } : {}), ...(b.risk !== 'baixo' || b.idea ? { risco: b.risk } : {}), ...(round ? { extremo: true } : {}),
+        return { stepId: b.step.id, knob: b.knob, ...(b.idea ? { origem: 'descoberta', fonte: b.idea.fonte || null } : {}), ...(b.deep ? { origem: 'profundo' } : {}), ...(b.risk !== 'baixo' || b.idea ? { risco: b.risk } : {}), ...(round ? { extremo: true } : {}),
           status: result ? result.status : null, verdict: arm ? arm.verdict : null, compositeDelta: arm && finite(arm.compositeDelta) ? arm.compositeDelta : null, benches,
           guard: result && result.guard ? String(result.guard) : null, restoreFailed };
       };

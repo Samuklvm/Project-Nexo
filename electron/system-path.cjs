@@ -7,7 +7,7 @@ const path = require('path');
 
 const WINDOWS_TOOLS = {
   powershell: ['WindowsPowerShell', 'v1.0', 'powershell.exe'], reg: ['reg.exe'], powercfg: ['powercfg.exe'], route: ['ROUTE.EXE'], taskmgr: ['Taskmgr.exe'],
-  shutdown: ['shutdown.exe'], sc: ['sc.exe'], netsh: ['netsh.exe'], ipconfig: ['ipconfig.exe'], cmd: ['cmd.exe'], schtasks: ['schtasks.exe'], wevtutil: ['wevtutil.exe'], defrag: ['Defrag.exe'], sfc: ['sfc.exe']
+  shutdown: ['shutdown.exe'], sc: ['sc.exe'], netsh: ['netsh.exe'], ipconfig: ['ipconfig.exe'], cmd: ['cmd.exe'], schtasks: ['schtasks.exe'], wevtutil: ['wevtutil.exe'], defrag: ['Defrag.exe'], sfc: ['sfc.exe'], whoami: ['whoami.exe'], net: ['net.exe']
 };
 const UNIX_TOOLS = { sh: '/bin/sh' };
 

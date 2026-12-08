@@ -759,6 +759,27 @@
     return { evidence: clean, tabu: (Array.isArray(tabu) ? tabu : []).filter(valid).slice(0, 256) };
   }
 
-  const spaceFor = (platform) => (platform === 'linux' ? LINUX_SPACE : SPACE);
-  return { SPACE, LINUX_SPACE, GROUPS, GOALS, spaceFor, BENCHES, BENCH_LABEL, DEFAULT_LIMITS, CONSENT_PHRASE, GuardError, validateStep, chooseCandidates, tpeScores, blockBootstrap, bootstrapBlock, supportedValues, spaceStats, updateEvidence, evaluateGuards, assertRunnable, judge, combine, run, armKey, comboKey, valueLabel, benchesOf, sanitizeMemory, knob: (id) => KNOB.get(id) || null };
+  /*
+   * Laboratório profundo (0.11.15): ajustes do registro do Raio-X que valem na hora viram braços do lab. Quem conhece
+   * o catálogo do Raio-X (o main, em Node) registra os braços aqui; a tela do laboratório da pessoa continua só com o
+   * plano de energia (spaceFor sem `deep`). Cada valor é o índice de uma opção do catálogo do Raio-X.
+   */
+  const DEEP = [];
+  function registerKnobs(list, groups = {}) {
+    for (const [id, group] of Object.entries(groups || {})) if (!GROUPS[id] && group && typeof group.label === 'string') GROUPS[id] = { label: group.label, hint: String(group.hint || '') };
+    let added = 0;
+    for (const knob of Array.isArray(list) ? list : []) {
+      if (!knob || typeof knob.id !== 'string' || KNOB.has(knob.id) || !/^[a-z0-9-]{2,48}$/.test(knob.id)) continue;
+      if (!Array.isArray(knob.values) || knob.values.length < 2 || !knob.values.every((value) => Number.isInteger(value) && value >= 0 && value <= 100)) continue;
+      if (!RISK_RANK[knob.risk] || !GROUPS[knob.group]) continue;
+      const frozen = Object.freeze({ ...knob, deep: true, values: Object.freeze([...knob.values]) });
+      DEEP.push(frozen);
+      ALL.push(frozen);
+      KNOB.set(frozen.id, frozen);
+      added += 1;
+    }
+    return added;
+  }
+  const spaceFor = (platform, { deep = false } = {}) => (platform === 'linux' ? LINUX_SPACE : deep ? [...SPACE, ...DEEP] : SPACE);
+  return { SPACE, LINUX_SPACE, GROUPS, GOALS, spaceFor, registerKnobs, deepKnobs: () => [...DEEP], BENCHES, BENCH_LABEL, DEFAULT_LIMITS, CONSENT_PHRASE, GuardError, validateStep, chooseCandidates, tpeScores, blockBootstrap, bootstrapBlock, supportedValues, spaceStats, updateEvidence, evaluateGuards, assertRunnable, judge, combine, run, armKey, comboKey, valueLabel, benchesOf, sanitizeMemory, knob: (id) => KNOB.get(id) || null };
 });

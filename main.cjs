@@ -18,7 +18,9 @@ const { systemTool, nvidiaSmi, systemMonitor } = require('./electron/system-path
 const { memoryAlarm, pulseRefused } = require('./electron/watch-main.cjs');
 const { createSensorService } = require('./electron/sensor-service.cjs');
 const { createLabSystem, parseList: parseLabPlanList } = require('./electron/lab-system.cjs');
-const { createSystemScan, validateChange: validateScanChange } = require('./electron/system-scan.cjs');
+const { createSystemScan, validateChange: validateScanChange, TWEAKS: SCAN_TWEAKS } = require('./electron/system-scan.cjs');
+const BootGuard = require('./electron/boot-guard.cjs');
+const Reinicio = require('./src/cortex/reinicio.cjs');
 const { createRebootTest } = require('./electron/reboot-test.cjs');
 const { DISK_MODEL_SCRIPT, parseDiskModels } = require('./electron/disk-models.cjs');
 const APP_LAUNCHED_AT = Date.now();
@@ -27,6 +29,10 @@ const { createLibrary } = require('./electron/games.cjs');
 const { createWatcher } = require('./electron/watcher.cjs');
 const Account = require('./electron/account.cjs');
 const NexoLab = require('./src/lab.js');
+/* Laboratório profundo (0.11.15): os ajustes do Raio-X que valem na hora viram braços do lab do Cortex (só no Windows). */
+const DeepLab = require('./electron/deep-lab.cjs');
+const AdminRelaunch = require('./electron/admin-relaunch.cjs');
+if (process.platform === 'win32') NexoLab.registerKnobs(DeepLab.deepKnobs(), DeepLab.GROUPS);
 const Steam = require('./electron/steam-account.cjs');
 const SteamLogin = require('./electron/steam-login.cjs');
 const Covers = require('./electron/covers.cjs');
@@ -2588,7 +2594,28 @@ registerIpcHandler('reboot:start', async (_event, options) => {
     before: Array.isArray(change?.before) ? change.before.slice(0, 8).map(cleanRebootValue) : [], after: Array.isArray(change?.after) ? change.after.slice(0, 8).map(cleanRebootValue) : [],
     reboot: ['nao', 'sessao', 'reiniciar'].includes(change?.reboot) ? change.reboot : 'reiniciar', admin: change?.admin === true
   }));
+  // Guarda pré-voo (0.11.15): BitLocker e Secure Boot lidos; nenhum ajuste do teste pode tocar no boot (BCD).
+  const guard = await BootGuard.check({ runPowerShell: runPowerShellCode, changes, tweaks: SCAN_TWEAKS });
+  if (!guard.ok) throw new Error(guard.motivo);
   return rebootTest.start({ changes, protocol: String(options?.protocol || 'completo'), goal: String(options?.goal || 'jogos'), auto: options?.auto === true });
+});
+/*
+ * O teste com reinício que o Cortex prepara (modo extremo, Windows): serviços, rede ou placa de vídeo, um grupo por vez,
+ * com a guarda pré-voo já conferida. Quem começa é a pessoa, na frente do PC (nunca reinicia sozinho).
+ */
+registerIpcHandler('cortex:reboot-plan', async () => {
+  if (process.platform !== 'win32') return { plan: null, guard: null, ativo: false };
+  const prefs = cortex.settings?.() || {};
+  if (!prefs.extremo?.on) return { plan: null, guard: null, ativo: false };
+  const status = await rebootTest.status().catch(() => null);
+  if (status?.state?.status === 'running') return { plan: null, guard: null, ativo: true, rodando: true };
+  const history = Array.isArray(status?.history) ? status.history : [];
+  const lastChange = history[0]?.changes?.[0];
+  const last = lastChange ? Reinicio.ORDER.find((group) => Reinicio.GROUPS[group].match({ id: lastChange.id, group: SCAN_TWEAKS.find((t) => t.id === lastChange.id)?.group })) || null : null;
+  const scanned = await systemScan.scan().catch(() => null);
+  const plan = Reinicio.pick(scanned?.items || [], { tested: Reinicio.testedIds(history, status?.state), maxRisk: prefs.maxRisk === 'alto' ? 'alto' : 'moderado', last });
+  const guard = plan ? await BootGuard.check({ runPowerShell: runPowerShellCode, changes: plan.changes, tweaks: SCAN_TWEAKS }) : null;
+  return { plan, guard, ativo: true };
 });
 registerIpcHandler('reboot:continue', async () => rebootTest.tick({}));
 registerIpcHandler('reboot:restart', async () => rebootTest.restart(15));
@@ -2614,6 +2641,20 @@ const { createRhythm } = require('./src/cortex/rhythm.js');
 let cortex = createCortex({ memory: { ok: false, error: 'o Cortex ainda está abrindo' } });
 let cortexMemory = null;
 const cortexLab = { signal: null };
+/** O Nexo já roda como administrador (o Windows não pergunta nada ao gravar em HKLM). Lido uma vez por abertura. */
+let nexoAdminCache = null;
+async function nexoIsAdmin() {
+  if (nexoAdminCache !== null) return nexoAdminCache;
+  if (IS_LINUX) { nexoAdminCache = typeof process.getuid === 'function' && process.getuid() === 0; return nexoAdminCache; }
+  if (process.platform !== 'win32') return false;
+  const { code, stdout } = await runPowerShellCode('[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)', 15000);
+  nexoAdminCache = code === 0 && /true/i.test(stdout);
+  return nexoAdminCache;
+}
+/** O laboratório com os braços do registro (Windows): HKLM só com o Nexo como administrador ou com a pessoa presente. */
+const deepLabSystem = (present = false) => (process.platform === 'win32' ? DeepLab.createDeepLabSystem({ base: labSystem, scan: systemScan, canElevateSilently: nexoIsAdmin, present, fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : labSystem);
+/** Recuperação do laboratório na abertura: o registro do laboratório profundo e o plano de energia. */
+const labRecover = () => deepLabSystem().recover();
 /** O lab como braço do Cortex: mesma trava do laboratório da pessoa (a saída do app espera a restauração). */
 async function cortexLabRun(options) {
   if (labState.running) throw new Error('O laboratório já está rodando.');
@@ -2623,8 +2664,8 @@ async function cortexLabRun(options) {
   try {
     // O Cortex nunca cria ponto de restauração aqui (o UAC abriria com o PC desacompanhado): acima do risco baixo ele
     // traz o ponto criado no "Pode testar"; no risco baixo segue sem ponto.
-    const { restorePoint, ...rest } = options || {};
-    const system = { ...labSystem, createRestorePoint: async () => restorePoint || { ok: false, created: false, note: 'o Cortex não cria ponto de restauração sem você presente' } };
+    const { restorePoint, presente, ...rest } = options || {};
+    const system = { ...deepLabSystem(presente === true), createRestorePoint: async () => restorePoint || { ok: false, created: false, note: 'o Cortex não cria ponto de restauração sem você presente' } };
     const result = await NexoLab.run(system, { ...rest, signal: labState.signal });
     if (result.status === 'aborted') noteInterruption('laboratorio', result.reason, { guarda: result.guard || 'erro', origem: 'cortex' });
     if (result.restoreFailed) noteInterruption('laboratorio', 'não consegui voltar ao plano de energia original (a recuperação tenta de novo na próxima abertura)', { etapa: 'restaurar', origem: 'cortex' });
@@ -2700,12 +2741,7 @@ const cortexHealth = {
     if (code !== 0 || !stdout.trim()) return {};
     try { const parsed = JSON.parse(stdout); return SalasRules.defragLast(Array.isArray(parsed) ? parsed : [parsed]); } catch { return {}; }
   },
-  canElevateSilently: async () => {
-    if (IS_LINUX) return typeof process.getuid === 'function' && process.getuid() === 0;
-    if (process.platform !== 'win32') return false;
-    const { code, stdout } = await runPowerShellCode('[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)', 15000);
-    return code === 0 && /true/i.test(stdout);
-  },
+  canElevateSilently: () => nexoIsAdmin(),
   run: (skill, target) => new Promise((resolve) => {
     let file; let args;
     if (skill === 'sfc' && process.platform === 'win32') { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'sfc.exe'); args = ['/scannow']; }
@@ -2867,7 +2903,7 @@ registerIpcHandler('cortex:export', async () => {
     return { ok: false, reason: `Não consegui salvar a cópia: ${error?.message || error}` };
   }
 });
-registerIpcHandler('lab:recover', async () => labSystem.recover());
+registerIpcHandler('lab:recover', async () => labRecover());
 registerIpcHandler('lab:adopt', async (_event, config) => {
   if (labState.running) throw new Error('O laboratório está rodando.');
   const clean = {};
@@ -3624,7 +3660,7 @@ registerIpcHandler('app:uninstall', async () => {
       process.env.APPIMAGE ? `rm -f ${quote(process.env.APPIMAGE)}` : '',
       removePackage ? removePackage.map(quote).join(' ') : ''].filter(Boolean).join('; ');
     spawn(systemTool('sh'), ['-c', script], { detached: true, stdio: 'ignore' }).unref();
-    await labSystem.recover().catch(() => {});
+    await labRecover().catch(() => {});
     setTimeout(() => app.quit(), 400);
     return { ok: true };
   }
@@ -3648,12 +3684,22 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', (_event, argv) => {
-    if (argv.includes('--lab-recover')) { labSystem.recover().catch(() => {}); return; }
+    if (argv.includes('--lab-recover')) { labRecover().catch(() => {}); return; }
     showWindow();
     if (argv.includes('--reboot-test')) resumeRebootTest(true, Date.now()).catch(() => {});
   });
 
   app.whenReady().then(async () => {
+    // Sempre como administrador (Windows instalado): sem admin numa conta administradora, reabre pedindo o UAC uma vez.
+    const adminCheck = await AdminRelaunch.shouldRelaunch({ isPackaged: app.isPackaged, argv: process.argv, run: (file, args) => runCode(file, args, 8000) }).catch(() => ({ relaunch: false, admin: null }));
+    if (adminCheck.admin !== null) nexoAdminCache = adminCheck.admin;
+    if (adminCheck.relaunch) {
+      const helper = spawn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', AdminRelaunch.relaunchScript(process.execPath, process.argv.slice(1))], { detached: true, stdio: 'ignore', windowsHide: true });
+      helper.unref();
+      app.releaseSingleInstanceLock();
+      app.exit(0);
+      return false;
+    }
     // Suspender/voltar, bloquear, bateria: entram na trilha (explicam muitos erros "do nada" depois de dormir).
     try { for (const name of ['suspend', 'resume', 'lock-screen', 'unlock-screen', 'on-ac', 'on-battery', 'shutdown']) powerMonitor.on(name, () => crumb('energia', name)); } catch { /* sem powerMonitor */ }
     // Rodando do código (npm start) usa outro ID: senão o Windows grava "Electron" e o ícone do electron.exe
@@ -3661,7 +3707,7 @@ if (!app.requestSingleInstanceLock()) {
     if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? APP_USER_MODEL_ID : `${APP_USER_MODEL_ID}.dev`);
     Menu.setApplicationMenu(null);
     // Se um teste do laboratório ficou pela metade (queda de energia, travamento), volta ao plano original antes de tudo.
-    const recovered = await labSystem.recover().catch(() => ({ recovered: false }));
+    const recovered = await labRecover().catch(() => ({ recovered: false }));
     if (process.argv.includes('--lab-recover')) { app.quit(); return; }
     // Aberto pelo RunOnce de um teste que já terminou ou foi cancelado: não há o que fazer, fecha quieto.
     if (process.argv.includes('--reboot-test') && (await rebootTest.status().catch(() => null))?.state?.status !== 'running') { app.quit(); return; }

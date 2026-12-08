@@ -850,7 +850,7 @@ test('modo extremo "sozinho": rodada de vários ajustes com combinações; a com
   assert.deepEqual(r.onlyKnobs, ['perfepp', 'minstate', 'boostmode', 'idledisable', 'mincores', 'perfcheck'], 'o plano inteiro (até o alto) e depois a descoberta');
   assert.deepEqual([r.maxArms, r.combos, r.autonomy, r.allowRisk, r.requireRestorePoint], [6, 3, 'autonomo', 'alto', true]);
   const kept = t.env.emits.find((e) => e.payload && e.payload.lab && e.payload.lab.adotado);
-  assert.deepEqual(kept.payload.lab.adotado, { name: 'Nexo — Ajustado', guid: 'g-1', before: { guid: 'g-0', name: 'Equilibrado' } });
+  assert.deepEqual(kept.payload.lab.adotado, { name: 'Nexo — Ajustado', guid: 'g-1', before: { guid: 'g-0', name: 'Equilibrado' }, registry: [] });
   assert.equal(kept.payload.lab.compositeDelta, 5.5);
   assert.equal(t.memory.list('proposta', { limit: 20 }).length, 6, 'cada ajuste da rodada fica registrado (não repete por 30 dias)');
   assert.ok(t.memory.list('proposta', { limit: 20 }).every((p) => p.data.extremo === true));
