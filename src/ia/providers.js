@@ -112,9 +112,16 @@
   const QUEUE = Object.freeze([GROQ, NVIDIA, CLOUDFLARE, GEMINI, MISTRAL, LOCAL]);
 
   /** O endereço da API do provedor com a chave dada (Cloudflare tem a conta no caminho; o local é o próprio endereço). */
+  /** Tira as barras do fim sem regex (a com `+$` volta atrás demais em texto longo). */
+  function trimSlashes(s) {
+    let end = s.length;
+    while (end > 0 && s[end - 1] === '/') end -= 1;
+    return s.slice(0, end);
+  }
+
   function apiOf(provider, key) {
     if (provider.id === 'cloudflare') return `${provider.api}/${String(key || '').split(':')[0]}/ai/v1`;
-    if (provider.local) return `${String(key || provider.api).replace(/\/+$/, '')}/v1`;
+    if (provider.local) return `${trimSlashes(String(key || provider.api))}/v1`;
     return provider.api;
   }
   /** O que vai no "Authorization: Bearer" (o local não usa). */

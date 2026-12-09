@@ -346,7 +346,12 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     await load();
     const p = providerOf(id);
     let key = String(value || '').trim();
-    if (p.local) key = key.replace(/\/+$/, '').replace(/\/v1$/, '');
+    if (p.local) {
+      let end = key.length;
+      while (end > 0 && key[end - 1] === '/') end -= 1;
+      key = key.slice(0, end);
+      if (key.endsWith('/v1')) key = key.slice(0, -3);
+    }
     if (!p.keyRe.test(key)) throw iaError(p.local ? 'Use o endereço do llama-server neste PC, como http://127.0.0.1:8080.' : `Isso não parece uma chave do ${p.name} (${p.keyHint}).`, 'chave');
     const models = await refreshProviderModels(p, true, key);
     if (models && models.failure) {
