@@ -17,9 +17,11 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Novo: raciocínio sem chute — sismógrafo da temperatura (t-digest + CUSUM, avisa mudança de patamar), surpresa bayesiana para ordenar observações e placar de acerto das previsões (Brier) que ajusta o tom da Conversa.
 - Novo: Imunidade na sala Saúde — saúde do SSD NVMe com estimativa de fim de vida, telas azuis (driver culpado, WHEA, repetição), drivers vulneráveis/sem assinatura e estado do HVCI (módulos que mancham o kernel no Linux), limpeza do cache de shader após troca de driver (5 aberturas de carência), causa da queda de clock da CPU e da GPU, calor subindo ao longo das semanas (+4 °C) e Windows Update marcado para a hora de jogo ("Concluir antes de jogar", "Adiar 2 horas"; nunca desliga o Windows Update).
 - Melhoria: a Conversa mostra o provedor de cada resposta; os avisos da Imunidade entram nos balões do Cortex com "Ver na sala Saúde"; o Laboratório anota o Windows e o driver de vídeo de cada medição.
-- Correção: nenhum bug de versões anteriores nesta parte (os achados durante o desenvolvimento foram corrigidos antes de sair).
+- Correção: o Nexo voltou a abrir depois de atualizar. Na primeira publicação da 0.11.15, o "abrir como administrador" fechava o app antes da janela e pedia a permissão por trás de tudo; agora a janela abre primeiro e o Windows pede a permissão na frente. Quem instalou a 0.11.15 antes deve instalar de novo por cima.
+- Correção: com o Nexo aberto como administrador na bandeja, clicar no atalho volta a mostrar a janela.
+- Correção: a janela abre na hora, sem esperar a conferência de administrador, e o Nexo não pede mais a permissão toda vez quando o serviço Servidor do Windows está parado.
 - Segurança: alerta do CodeQL no fetch falso de um teste dos provedores (host conferido com `URL`) e 6 avisos do SonarCloud no código novo (promessa sem tratamento, caminho fixo do `nvme`, regex com retrocesso, comparação exata de número e parâmetro padrão); `npm audit` do app e do launcher e Dependabot sem alertas.
-- Testes: suíte completa — 1.194 aprovados, zero falhas e um ignorado.
+- Testes: suíte completa — 1.197 aprovados, zero falhas e um ignorado.
 
 ### 0.11.14: o Cortex ao vivo e sem interrupções (quarta parte)
 - Aviso: quarta parte da atualização grande do Cortex, lançada em partes menores.
@@ -271,9 +273,11 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - New: reasoning without guessing — temperature seismograph (t-digest + CUSUM, warns on level shifts), Bayesian surprise to rank observations and a prediction hit-rate score (Brier) that tunes Conversation's tone.
 - New: Immunity in the Health room — NVMe SSD health with end-of-life estimate, blue screens (culprit driver, WHEA, repeats), vulnerable/unsigned drivers and HVCI state (kernel-tainting modules on Linux), shader cache cleanup after a driver change (5-launch grace), cause of CPU and GPU clock drops, heat rising over the weeks (+4 °C) and Windows Update scheduled at play time ("Finish before playing", "Postpone 2 hours"; never turns Windows Update off).
 - Improvement: Conversation shows each answer's provider; Immunity notices appear in Cortex bubbles with "See in the Health room"; the Lab records the Windows version and graphics driver of each measurement.
-- Fix: no bugs from previous versions in this part (issues found during development were fixed before release).
+- Fix: Nexo opens again after updating. In the first release of 0.11.15, "open as administrator" closed the app before its window and asked for permission behind everything; now the window opens first and Windows asks for permission in front. Anyone who installed 0.11.15 before should install it again over it.
+- Fix: with Nexo running as administrator in the tray, clicking the shortcut shows the window again.
+- Fix: the window opens right away, without waiting for the administrator check, and Nexo no longer asks for permission every time when the Windows Server service is stopped.
 - Security: CodeQL alert in a provider test's fake fetch (host checked with `URL`) and 6 SonarCloud findings in the new code (unhandled promise, fixed `nvme` path, backtracking regex, exact number comparison and default parameter); `npm audit` for the app and the launcher and Dependabot report no alerts.
-- Tests: full suite — 1,194 passed, zero failures and one skipped.
+- Tests: full suite — 1,197 passed, zero failures and one skipped.
 
 ### 0.11.14: Cortex live and without interruptions (fourth part)
 - Notice: fourth part of the big Cortex update, released in smaller pieces.
