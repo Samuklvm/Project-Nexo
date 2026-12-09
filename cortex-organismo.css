@@ -28,7 +28,7 @@
 [data-view-panel="cortex"][data-part="saude"] { --tom: #9ccaa5; --tom-rgb: 156, 202, 165; }
 
 /* Legibilidade: corpo reto e com contraste; itálico só no pensamento e nas citações. */
-[data-view-panel="cortex"] :is(.cx-flavor, .cx-sub, .cx-skills, .cx-pact p, .cx-page p, .cx-page li span, .cx-ask p, .cx-pact-extra p, .cx-rhythm small,
+[data-view-panel="cortex"] :is(.cx-flavor, .cx-sub, .cx-skills, .cx-pact .cx-pact-text, .cx-page p, .cx-page li span, .cx-ask p, .cx-pact-extra p, .cx-rhythm small,
   .cx-sala .muted, .cx-sala p.empty, .cx-sala .section-head p, .cx-sala .section-divider p, .cx-sala .learn span, .cx-beast p, .cx-needs p, .cx-list li span, .cx-list small) {
   font-family: var(--body); font-style: normal; font-weight: 450; color: #d6ccb8; letter-spacing: 0; }
 [data-view-panel="cortex"] .cx-flavor { font-size: 15px; line-height: 1.6; }

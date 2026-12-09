@@ -220,7 +220,7 @@ body[data-view="cortex"] .titlebar { position: relative; z-index: 2; }
 [data-view-panel="cortex"] .cx-pact[aria-checked="true"] .cx-sigil { box-shadow: 0 0 0 5px var(--ink), 0 0 0 6px var(--silk-hi), 0 0 26px rgba(226, 57, 74, 0.4); }
 [data-view-panel="cortex"] .cx-pact[aria-checked="true"] .cx-sigil svg { color: var(--gold-hi); }
 [data-view-panel="cortex"] .cx-pact strong { font: 600 14px/1.3 var(--display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--bone); }
-[data-view-panel="cortex"] .cx-pact p { font: 400 15px/1.4 var(--font); color: var(--bone-dim); }
+[data-view-panel="cortex"] .cx-pact .cx-pact-text { display: block; font: 400 15px/1.4 var(--font); color: var(--bone-dim); }
 [data-view-panel="cortex"] .cx-pick { position: absolute; left: 14px; top: 14px; width: 18px; height: 20px; opacity: 0; background: var(--silk-hi); -webkit-mask: var(--needle) center / contain no-repeat; mask: var(--needle) center / contain no-repeat; transition: opacity 0.3s; }
 [data-view-panel="cortex"].cx-a-cursor .cx-pick { width: 22px; height: 26px; background: var(--gold-hi); -webkit-mask-image: url("assets/arte/cortex/cursor.webp"); mask-image: url("assets/arte/cortex/cursor.webp"); }
 [data-view-panel="cortex"] .cx-pact[aria-checked="true"] .cx-pick { opacity: 1; }
@@ -540,6 +540,13 @@ body.lite [data-view-panel="cortex"] .cx-sessoes .rec-button.on, body.lite [data
   [data-view-panel="cortex"] .cx-pact, [data-view-panel="cortex"] .cx-entry, [data-view-panel="cortex"] .cx-thread i::before, [data-view-panel="cortex"] .cx-thread i::after, [data-view-panel="cortex"] .cx-part-tab { transition: none; }
   [data-view-panel="cortex"] .cx-sala .rec-button { transition: none; }
   .cx-first { animation: none; }
+  /* 0.11.16 (item 41): as transições curtas que sobravam (0,3–1,4 s: cantos, abas, pactos, bestiário, véu de entrada)
+     também param. Duração quase zero em vez de "none": quem espera o fim da transição (transitionend) ainda recebe. */
+  [data-view-panel="cortex"], [data-view-panel="cortex"] *, [data-view-panel="cortex"] *::before, [data-view-panel="cortex"] *::after,
+  .cx-first, .cx-first *, .cx-first *::before, .cx-first *::after {
+    transition-duration: 0.01ms !important; transition-delay: 0s !important;
+    animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  }
 }
 @media (max-width: 1180px) {
   [data-view-panel="cortex"] .cx-hall { grid-template-columns: 1fr; }

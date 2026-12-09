@@ -130,3 +130,69 @@ test('39: buracos e linha duplicada não deslocam o atraso (contado em minutos)'
   assert.equal(e.lag, 2);
   assert.ok(e.weight >= 0.9, `r=${e.weight} (contando linhas dava ~0,75)`);
 });
+
+/* ---------- 40: catálogo de ajustes que falha uma vez não fica "alto" para sempre ---------- */
+const vm = require('node:vm');
+
+test('40: sem catálogo vale "alto" só por enquanto; um minuto depois o catálogo é lido de novo', () => {
+  const clock = { t: 1000 };
+  const sandbox = { Date: { now: () => clock.t } };
+  sandbox.self = sandbox;
+  vm.runInNewContext(read('src/cortex/planner.js'), sandbox);
+  const P = sandbox.NexoPlanner;
+  assert.equal(P.knobRisk('ajuste:minstate'), 'alto', 'catálogo ainda não carregou');
+  sandbox.NexoLabSpace = require('../src/lab-space.js');
+  clock.t += 30000;
+  assert.equal(P.knobRisk('ajuste:minstate'), 'alto', 'antes de um minuto não tenta de novo');
+  clock.t += 31000;
+  assert.equal(P.knobRisk('ajuste:minstate'), 'baixo', 'leu o catálogo de novo');
+  assert.equal(P.knobRisk('ajuste:nao-existe'), 'alto', 'fora do catálogo continua alto');
+});
+
+/* ---------- 41: transições curtas respeitam "reduzir movimento" ---------- */
+
+test('41: com "reduzir movimento", toda transição e animação do Cortex fica instantânea', () => {
+  const css = read('cortex.css');
+  const block = css.slice(css.indexOf('item 41'));
+  assert.match(block, /\[data-view-panel="cortex"\] \*::after,\s*\n\s*\.cx-first, \.cx-first \*/);
+  assert.match(block, /transition-duration: 0\.01ms !important/);
+  assert.match(block, /animation-iteration-count: 1 !important/);
+  const before = css.slice(0, css.indexOf('item 41'));
+  const media = before.lastIndexOf('@media (prefers-reduced-motion: reduce) {\n');
+  assert.ok(media > 0 && !before.slice(media).includes('\n}\n'), 'dentro do bloco de menos movimento');
+});
+
+/* ---------- 42: setas do teclado nas salas e no pacto (roving tabindex) ---------- */
+
+test('42: pacto e modos do extremo com roving tabindex; salas já andam com as setas', () => {
+  const v = read('src/view-cortex.js');
+  assert.match(v, /function roving\(host, selector\)/);
+  assert.match(v, /roving\(host, '\.cx-pact'\);/);
+  assert.match(v, /roving\(host\.querySelector\('\.cx-ext-modos'\), '\[role="radio"\]'\);/);
+  assert.match(v, /closest\?\.\('\.cx-pact, \.cx-ext-modos \[role="radio"\]'\)/);
+  assert.match(v, /for \(const b of all\) b\.tabIndex = b === next \? 0 : -1;/);
+  assert.doesNotMatch(v, /<strong>\$\{pact\.title\}<\/strong><p>/, 'sem <p> dentro do botão');
+  assert.match(v, /tabEl\?\.setAttribute\('tabindex', on \? '0' : '-1'\)/, 'abas das salas');
+});
+
+/* ---------- 43: erro do ambiente do Cortex vai para o registro ---------- */
+
+test('43: o catch do ambientStep avisa no console vigiado (vira registro) em vez de engolir', () => {
+  const v = read('src/view-cortex.js');
+  const at = v.indexOf('ambientStep(t, dt);');
+  const block = v.slice(at, at + 400);
+  assert.match(block, /catch \(error\) \{/);
+  assert.match(block, /console\.warn\('\[Cortex\] evento de ambiente falhou:'/);
+  assert.match(read('src/core.js'), /\['warn', 'aviso'\]/, 'console.warn da tela vai para o registro');
+});
+
+/* ---------- 48: teste do laboratório não corre junto com benchmark, análise profunda ou reinício ---------- */
+
+test('48: o lab do Cortex confere lab, benchmark, análise profunda, reinício e otimização antes de começar', () => {
+  const main = read('main.cjs');
+  const fn = main.slice(main.indexOf('function cortexLabBlocker()'), main.indexOf('async function cortexLabRun'));
+  for (const check of ['labState.running', 'activeBench', 'deepAnalysis.isRunning()', 'rebootTest.active()', 'optState.running']) assert.ok(fn.includes(`if (${check})`), check);
+  const run = main.slice(main.indexOf('async function cortexLabRun'), main.indexOf('labState.signal = { cancelled: false };', main.indexOf('async function cortexLabRun')));
+  assert.match(run, /semCusto: true, motivo: 'ocupado'/, 'bloqueio passageiro: tenta de novo depois');
+  assert.match(run, /if \(blocker\) throw[^\n]*\n\s*labState\.running = true;/, 'confere e marca no mesmo passo');
+});

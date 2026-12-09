@@ -2667,8 +2667,22 @@ const deepLabSystem = (present = false) => (process.platform === 'win32' ? DeepL
 /** Recuperação do laboratório na abertura: o registro do laboratório profundo e o plano de energia. */
 const labRecover = () => deepLabSystem().recover();
 /** O lab como braço do Cortex: mesma trava do laboratório da pessoa (a saída do app espera a restauração). */
+/**
+ * O que impede o teste do laboratório do Cortex agora (0.11.16, item 48): outro lab, benchmark, análise profunda, teste
+ * com reinício ou otimização. Conferido e marcado no mesmo passo síncrono, então nada começa no meio.
+ */
+function cortexLabBlocker() {
+  if (labState.running) return 'O laboratório já está rodando.';
+  if (activeBench) return 'Um teste de desempenho está rodando.';
+  if (deepAnalysis.isRunning()) return 'A análise profunda está rodando.';
+  if (rebootTest.active()) return 'Um teste com reinício está em andamento.';
+  if (optState.running) return 'A otimização do PC está rodando.';
+  return null;
+}
 async function cortexLabRun(options) {
-  if (labState.running) throw new Error('O laboratório já está rodando.');
+  const blocker = cortexLabBlocker();
+  // Bloqueio passageiro (motivo 'ocupado'): o Cortex não conta como teste feito e tenta de novo depois.
+  if (blocker) throw Object.assign(new Error(blocker), { semCusto: true, motivo: 'ocupado' });
   labState.running = true;
   labState.signal = { cancelled: false };
   cortexLab.signal = labState.signal;
