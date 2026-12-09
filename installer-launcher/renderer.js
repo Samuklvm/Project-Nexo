@@ -42,6 +42,10 @@ const go = (n) => scr.forEach((s, i) => s.classList.toggle('on', i === n));
 let lastPct = 0;
 let errCode = null;
 const showError = () => {
+  if (errCode === 'uac') {
+    $('#st').textContent = lang === 'en' ? 'Nexo needs administrator permission to install. Click “Try again” and choose “Yes”.' : 'O Nexo precisa da permissão de administrador para instalar. Clique em “Tentar de novo” e escolha “Sim”.';
+    return;
+  }
   $('#st').textContent = lang === 'en' ? `Something went wrong during installation (code ${errCode}).` : `Algo deu errado na instalação (código ${errCode}).`;
 };
 const set = (p) => {
