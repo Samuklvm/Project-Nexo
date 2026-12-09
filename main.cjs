@@ -3739,6 +3739,8 @@ function handOffToAdmin() {
 }
 
 if (!gotSingleLock && !ADMIN_HANDOFF) {
+  // Com um Nexo elevado aberto, o aviso normal não chega nele (UIPI): o sinal por arquivo faz a janela dele aparecer.
+  if (process.platform === 'win32') AdminRelaunch.writeShowSignal({ dir: app.getPath('userData'), argv: process.argv, write: (file, text) => require('fs').writeFileSync(file, text) });
   app.quit();
 } else {
   app.on('second-instance', (_event, argv) => {
@@ -3778,6 +3780,7 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     await loadSettings();
     await loadConnections();
     createWindow();
+    if (process.platform === 'win32') AdminRelaunch.watchShowSignal({ dir: app.getPath('userData'), onShow: showWindow, watch: require('fs').watch, read: (file) => require('fs').readFileSync(file, 'utf8') });
     // A janela abre sempre primeiro (correção da 0.11.15); com ela na frente, pede o UAC para virar admin.
     if (adminCheck.relaunch && adminCheck.timing === 'depois') mainWindow.webContents.once('did-finish-load', () => { setTimeout(askForAdmin, 1200); });
     if (recovered.recovered) mainWindow.webContents.once('did-finish-load', () => sendToWindow('lab:recovered', recovered));

@@ -18,6 +18,8 @@
  * nem pelo RunOnce. E uma tarefa agendada com privilégio máximo apontando para a instalação por usuário (pasta
  * gravável) deixaria qualquer programa virar admin trocando o arquivo.
  */
+
+const path = require('path');
 const ADMINS_SID = 'S-1-5-32-544';
 /** Só estes argumentos passam para a cópia reaberta (nada vindo de fora vira linha de comando). */
 const PASS_ARGS = ['--hidden', '--reboot-test', '--lab-recover'];
@@ -86,4 +88,52 @@ async function waitForLock({ requestLock, sleep = (ms) => new Promise((resolve) 
   return false;
 }
 
-module.exports = { shouldRelaunch, relaunchScript, relaunchTiming, waitForLock, isAdminMember, PASS_ARGS, RELAUNCHED, NO_ADMIN, ADMINS_SID, HANDOFF_MS };
+/*
+ * Sinal de "abrir a janela" por arquivo. Com um Nexo elevado na bandeja, um clique no atalho abre uma cópia SEM admin:
+ * o aviso normal do Electron (WM_COPYDATA para a janela da outra cópia) é barrado pelo Windows (UIPI: um processo de
+ * nível médio não manda mensagem para um de nível alto), a cópia nova perde o lugar e fecha, e nada aparece. Para isso
+ * não virar outro "o app não abre", a cópia que perdeu o lugar também deixa um arquivo na pasta de dados, e a cópia
+ * aberta observa a pasta e mostra a janela. Se o aviso normal passou, a janela só é mostrada duas vezes (não faz mal).
+ */
+const SHOW_SIGNAL = 'abrir-janela.sinal';
+const SIGNAL_FRESH_MS = 15000;
+const NO_SIGNAL_ARGS = ['--hidden', '--lab-recover', '--reboot-test', RELAUNCHED];
+
+/** Só uma abertura que espera ver a janela deixa o sinal (escondida, recuperação e a cópia elevada não). */
+function wantsShowSignal(argv = []) {
+  return !argv.some((arg) => NO_SIGNAL_ARGS.includes(arg));
+}
+
+/** Deixa o sinal; nunca lança (a cópia está fechando de qualquer jeito). */
+function writeShowSignal({ dir, argv = [], now = Date.now(), write }) {
+  if (!dir || !wantsShowSignal(argv)) return false;
+  try { write(path.join(dir, SHOW_SIGNAL), JSON.stringify({ at: now })); return true; } catch { return false; }
+}
+
+/** O sinal é recente? Um arquivo velho (de outra abertura) não abre a janela sozinho. */
+function freshShowSignal(text, now = Date.now()) {
+  try {
+    const at = Number(JSON.parse(String(text)).at);
+    return Number.isFinite(at) && Math.abs(now - at) <= SIGNAL_FRESH_MS;
+  } catch { return false; }
+}
+
+/** Observa a pasta de dados e chama onShow a cada sinal recente. Devolve a função que para de observar. */
+function watchShowSignal({ dir, onShow, watch, read, now = Date.now }) {
+  let lastAt = 0;
+  let watcher = null;
+  try {
+    watcher = watch(dir, (_event, name) => {
+      if (name && String(name) !== SHOW_SIGNAL) return;
+      let text = '';
+      try { text = read(path.join(dir, SHOW_SIGNAL)); } catch { return; }
+      const at = now();
+      if (!freshShowSignal(text, at) || at - lastAt < 800) return;
+      lastAt = at;
+      onShow();
+    });
+  } catch { return () => {}; }
+  return () => { try { watcher?.close(); } catch { /* já fechado */ } };
+}
+
+module.exports = { shouldRelaunch, relaunchScript, relaunchTiming, waitForLock, isAdminMember, wantsShowSignal, writeShowSignal, freshShowSignal, watchShowSignal, PASS_ARGS, RELAUNCHED, NO_ADMIN, ADMINS_SID, HANDOFF_MS, SHOW_SIGNAL, SIGNAL_FRESH_MS };

@@ -186,3 +186,35 @@ test('correção da 0.11.15 (o app não abria): a janela abre antes do UAC e a c
   assert.match(main, /argv\.includes\(AdminRelaunch\.RELAUNCHED\)\) \{ handOffToAdmin\(\); return; \}/);
   assert.match(main, /!gotSingleLock && !ADMIN_HANDOFF/);
 });
+
+test('com um Nexo elevado na bandeja, clicar no atalho sem admin ainda mostra a janela (sinal por arquivo, o UIPI barra o aviso normal)', () => {
+  const files = new Map();
+  const write = (file, text) => files.set(file, text);
+  const dir = path.join('dados', 'Nexo');
+  assert.equal(AdminRelaunch.writeShowSignal({ dir, argv: ['nexo.exe'], now: 1000, write }), true);
+  assert.equal(AdminRelaunch.writeShowSignal({ dir, argv: ['nexo.exe', '--hidden'], now: 1000, write }), false, 'aberto escondido não puxa a janela');
+  assert.equal(AdminRelaunch.writeShowSignal({ dir, argv: ['nexo.exe', AdminRelaunch.RELAUNCHED], now: 1000, write }), false);
+  assert.equal(AdminRelaunch.writeShowSignal({ dir, argv: [], write: () => { throw new Error('sem permissão'); } }), false, 'nunca lança');
+  const signal = files.get(path.join(dir, AdminRelaunch.SHOW_SIGNAL));
+  assert.equal(AdminRelaunch.freshShowSignal(signal, 1000 + 2000), true);
+  assert.equal(AdminRelaunch.freshShowSignal(signal, 1000 + AdminRelaunch.SIGNAL_FRESH_MS + 1), false, 'sinal velho não abre a janela');
+  assert.equal(AdminRelaunch.freshShowSignal('lixo', 1000), false);
+  // A cópia aberta observa a pasta: sinal recente mostra a janela; outros arquivos e repetições coladas não.
+  let listener = null; let shown = 0; let clock = 1500; let closed = false;
+  const stop = AdminRelaunch.watchShowSignal({ dir, onShow: () => { shown += 1; }, now: () => clock, read: (file) => files.get(file), watch: (_dir, fn) => { listener = fn; return { close: () => { closed = true; } }; } });
+  listener('change', 'settings.json');
+  assert.equal(shown, 0);
+  listener('change', AdminRelaunch.SHOW_SIGNAL);
+  listener('change', AdminRelaunch.SHOW_SIGNAL);
+  assert.equal(shown, 1, 'o Windows avisa a mesma gravação duas vezes: mostra uma');
+  clock = 1000 + AdminRelaunch.SIGNAL_FRESH_MS + 5000;
+  listener('change', AdminRelaunch.SHOW_SIGNAL);
+  assert.equal(shown, 1);
+  stop();
+  assert.equal(closed, true);
+  assert.doesNotThrow(() => AdminRelaunch.watchShowSignal({ dir, onShow: () => {}, read: () => '', watch: () => { throw new Error('sem pasta'); } })());
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8').replace(/\r\n/g, '\n');
+  const lost = main.slice(main.indexOf('if (!gotSingleLock && !ADMIN_HANDOFF) {'), main.indexOf("app.on('second-instance'"));
+  assert.ok(lost.indexOf('writeShowSignal') > -1 && lost.indexOf('writeShowSignal') < lost.indexOf('app.quit()'), 'deixa o sinal antes de fechar');
+  assert.match(main, /AdminRelaunch\.watchShowSignal\(\{ dir: app\.getPath\('userData'\), onShow: showWindow/);
+});
