@@ -22,6 +22,9 @@
  *    próximo da fila: entra quando os grátis do OpenRouter não respondem (ou sozinho, sem OpenRouter), também no meio
  *    de uma resposta, continuando da mesma frase. O limite grátis do Groq é por modelo: um modelo no limite fica de lado
  *    até o retry-after e o próximo modelo do Groq tenta (src/ia/providers.js).
+ *  - 0.11.15: NVIDIA NIM, Google AI Studio (Gemini) e Mistral entram na mesma fila, nessa ordem depois do Groq (a ordem
+ *    do plano: os que não treinam com o que é enviado primeiro). Cada um tem a própria chave cifrada (ia-<id>.bin), os
+ *    próprios modelos e o próprio jeito de limitar (por modelo ou pela conta inteira).
  */
 const Models = require('../src/ia/models.js');
 const Stream = require('../src/ia/stream.js');
@@ -38,33 +41,45 @@ const MAX_PAGES = 6;
 const TRY_MODELS = 3; // modelos grátis tentados por pergunta antes de desistir
 const PAID_NOTICE = 'Chaves e modelos pagos ainda estão em construção: essa parte deve mudar nas próximas versões. O que você configurar aqui continua funcionando.';
 const HEADERS = { 'HTTP-Referer': 'https://nexodevicecare.vercel.app', 'X-Title': 'Nexo Device Care' };
-const GROQ = Providers.GROQ;
-const GROQ_TRY = 2; // modelos do Groq tentados por pergunta
+const QUEUE = Providers.QUEUE; // a fila depois do OpenRouter: Groq → NVIDIA → Gemini → Mistral
 
 function iaError(message, kind = 'erro') { return Object.assign(new Error(message), { kind }); }
 
 function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {} }) {
   const SECRET = () => path.join(dir, 'ia.bin');
   const PUBLIC = () => path.join(dir, 'ia.json');
-  const GROQ_SECRET = () => path.join(dir, 'ia-groq.bin');
+  const PROV_SECRET = (id) => path.join(dir, `ia-${id}.bin`);
   const baseRedact = makeRedactor({ home, user });
   const redact = (text) => baseRedact(text)
     .replace(/\bsk-or-[A-Za-z0-9_-]{8,}/g, '<chave oculta>')
     .replace(/\bgsk_[A-Za-z0-9]{8,}/g, '<chave oculta>')
+    .replace(/\bnvapi-[A-Za-z0-9_-]{8,}/g, '<chave oculta>')
+    .replace(/\bAIza[A-Za-z0-9_-]{20,}/g, '<chave oculta>')
     .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '<ip>')
     .replace(/\b[0-9A-F]{2}(?:[:-][0-9A-F]{2}){5}\b/gi, '<mac>');
 
   let secret = null; // { key, source, connectedAt }
   let persistent = false;
   let pub = { paid: { on: false, capUsd: 0 }, models: null, recommended: null, changed: null, exhaustedUntil: 0, count: { day: null, n: 0 }, groq: null };
-  let groq = null; // { key, connectedAt }: a chave do Groq (nunca sai do processo principal)
-  let groqPersistent = false;
-  let groqInvalid = false;
-  const groqPub = () => {
-    const g = pub.groq && typeof pub.groq === 'object' ? pub.groq : {};
-    pub.groq = { models: g.models && Array.isArray(g.models.list) ? g.models : null, limited: g.limited && typeof g.limited === 'object' ? g.limited : {}, count: g.count && g.count.day ? g.count : { day: null, n: 0 } };
-    return pub.groq;
+  // Os provedores da fila: a chave de cada um ({ key, connectedAt }) nunca sai do processo principal.
+  const keys = {};
+  const persistentOf = {};
+  const invalidOf = {};
+  /** O que é público de um provedor (lista de modelos, modelos no limite, pausa da conta, uso do dia), em pub[id]. */
+  const normalized = new WeakSet();
+  const provPub = (id) => {
+    if (pub[id] && normalized.has(pub[id])) return pub[id]; // o mesmo objeto: quem guardou a referência vê as mudanças
+    const g = pub[id] && typeof pub[id] === 'object' ? pub[id] : {};
+    pub[id] = {
+      models: g.models && Array.isArray(g.models.list) ? g.models : null,
+      limited: g.limited && typeof g.limited === 'object' ? g.limited : {},
+      pausedUntil: Number(g.pausedUntil) || 0,
+      count: g.count && g.count.day ? g.count : { day: null, n: 0 }
+    };
+    normalized.add(pub[id]);
+    return pub[id];
   };
+  const anyProvider = () => QUEUE.some((p) => keys[p.id]);
   let keyInfo = null; // { at, ... }
   let loaded = false;
   let connecting = false;
@@ -76,12 +91,15 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     loaded = true;
     try { pub = { ...pub, ...JSON.parse(await fs.readFile(PUBLIC(), 'utf8')) }; } catch { /* primeira vez */ }
     pub.paid = { on: pub.paid?.on === true, capUsd: Number.isFinite(Number(pub.paid?.capUsd)) ? Math.max(0, Math.min(1000, Number(pub.paid.capUsd))) : 0 };
-    groqPub();
+    for (const p of QUEUE) provPub(p.id);
     if (!vault()) return;
-    try {
-      const g = JSON.parse(safeStorage.decryptString(await fs.readFile(GROQ_SECRET())));
-      if (g && GROQ.keyRe.test(String(g.key || ''))) { groq = g; groqPersistent = true; }
-    } catch { /* sem Groq */ }
+    for (const p of QUEUE) {
+      try {
+        // eslint-disable-next-line no-await-in-loop -- poucos arquivos pequenos
+        const g = JSON.parse(safeStorage.decryptString(await fs.readFile(PROV_SECRET(p.id))));
+        if (g && p.keyRe.test(String(g.key || ''))) { keys[p.id] = g; persistentOf[p.id] = true; }
+      } catch { /* sem esse provedor */ }
+    }
     try {
       const raw = await fs.readFile(SECRET());
       const parsed = JSON.parse(safeStorage.decryptString(raw));
@@ -98,14 +116,14 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     persistent = true;
   }
 
-  async function saveGroq() {
-    if (!groq) { groqPersistent = false; await fs.rm(GROQ_SECRET(), { force: true }).catch(() => {}); return; }
-    if (!vault()) { groqPersistent = false; return; }
-    await fs.writeFile(GROQ_SECRET(), safeStorage.encryptString(JSON.stringify(groq)));
-    groqPersistent = true;
+  async function saveProvider(id) {
+    if (!keys[id]) { persistentOf[id] = false; await fs.rm(PROV_SECRET(id), { force: true }).catch(() => {}); return; }
+    if (!vault()) { persistentOf[id] = false; return; }
+    await fs.writeFile(PROV_SECRET(id), safeStorage.encryptString(JSON.stringify(keys[id])));
+    persistentOf[id] = true;
   }
 
-  /** to: o provedor (GROQ) ou nada (OpenRouter). O Groq não recebe os cabeçalhos de atribuição do OpenRouter. */
+  /** to: o provedor da fila ou nada (OpenRouter). Os outros não recebem os cabeçalhos de atribuição do OpenRouter. */
   async function request(pathname, { method = 'GET', body, signal, key = secret && secret.key, ms = timeoutMs, to = null } = {}) {
     const timeout = AbortSignal.timeout(ms);
     const sig = signal ? AbortSignal.any([signal, timeout]) : timeout;
@@ -140,7 +158,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     const total = setTimeout(() => { why = 'demorou'; local.abort(); }, attemptMs);
     const sig = signal ? AbortSignal.any([signal, local.signal]) : local.signal;
     const userCut = () => Boolean(signal && signal.aborted);
-    const headers = { ...(to ? {} : HEADERS), Authorization: `Bearer ${to ? groq.key : secret.key}`, 'Content-Type': 'application/json' };
+    const headers = { ...(to ? {} : HEADERS), Authorization: `Bearer ${to ? keys[to.id].key : secret.key}`, 'Content-Type': 'application/json' };
     try {
       arm(timeoutMs, 'sem-resposta');
       let response;
@@ -265,47 +283,69 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     return state();
   }
 
-  // ---------- Groq (fatia 5) ----------
+  // ---------- provedores da fila (Groq, NVIDIA, Gemini, Mistral) ----------
 
-  async function refreshGroqModels(force = false, key = groq && groq.key) {
-    const g = groqPub();
+  const providerOf = (id) => {
+    const p = Providers.byId(id);
+    if (!p) throw iaError('Provedor desconhecido.');
+    return p;
+  };
+
+  /** A lista de modelos do provedor (1 h). Cada provedor manda campos diferentes: guarda só o que o ranking usa. */
+  async function refreshProviderModels(p, force = false, key = keys[p.id] && keys[p.id].key) {
+    const g = provPub(p.id);
     if (!key) return g.models;
     if (!force && g.models && now() - g.models.at < MODELS_TTL) return g.models;
-    const r = await request('/models', { key, ms: 20000, to: GROQ });
+    const r = await request('/models', { key, ms: 20000, to: p });
     if (!r.ok) {
-      const f = Providers.classifyGroq({ status: r.status, headers: r.headers, body: r.json, timeout: r.timeout });
-      if (f.kind === 'chave') groqInvalid = true;
+      const f = Providers.classify(p, { status: r.status, headers: r.headers, body: r.json, timeout: r.timeout }, now());
+      if (f.kind === 'chave') invalidOf[p.id] = true;
       return { ...(g.models || {}), failure: f.kind };
     }
-    const list = r.json && Array.isArray(r.json.data) ? r.json.data.filter((m) => m && typeof m.id === 'string').map((m) => ({ id: m.id, active: m.active !== false, context_window: Number(m.context_window) || 0 })) : [];
-    groqInvalid = false;
+    const list = r.json && Array.isArray(r.json.data) ? r.json.data.filter((m) => m && typeof m.id === 'string').slice(0, 600).map((m) => ({
+      id: m.id,
+      active: m.active !== false,
+      context_window: Number(m.context_window) || 0,
+      ...(Number(m.max_context_length) ? { max_context_length: Number(m.max_context_length) } : {}),
+      ...(m.capabilities && typeof m.capabilities === 'object' ? { capabilities: { completion_chat: m.capabilities.completion_chat !== false, function_calling: m.capabilities.function_calling === true } } : {}),
+      ...(m.deprecation ? { deprecation: String(m.deprecation) } : {})
+    })) : [];
+    invalidOf[p.id] = false;
     g.models = { at: now(), list };
     return g.models;
   }
-  const groqRanked = () => Providers.rankGroq(groqPub().models ? groqPub().models.list : []);
+  const rankedOf = (p) => Providers.rank(p, provPub(p.id).models ? provPub(p.id).models.list : []);
+  const freeOf = (p) => {
+    const g = provPub(p.id);
+    if (g.pausedUntil > now()) return [];
+    return rankedOf(p).filter((m) => !(Number(g.limited[m.id]) > now()));
+  };
 
-  async function setGroqKey(value) {
+  async function setProviderKey(id, value) {
     await load();
+    const p = providerOf(id);
     const key = String(value || '').trim();
-    if (!GROQ.keyRe.test(key)) throw iaError('Isso não parece uma chave do Groq (ela começa com "gsk_").', 'chave');
-    const models = await refreshGroqModels(true, key);
+    if (!p.keyRe.test(key)) throw iaError(`Isso não parece uma chave do ${p.name} (ela ${p.keyHint}).`, 'chave');
+    const models = await refreshProviderModels(p, true, key);
     if (models && models.failure) {
-      if (models.failure === 'chave') throw iaError('O Groq não aceitou essa chave. Confira se ela foi copiada inteira ou crie outra.', 'chave');
-      throw iaError('Não consegui falar com o Groq agora. Tente de novo em instantes.', models.failure);
+      if (models.failure === 'chave') throw iaError(`O ${p.name} não aceitou essa chave. Confira se ela foi copiada inteira ou crie outra.`, 'chave');
+      throw iaError(`Não consegui falar com o ${p.name} agora. Tente de novo em instantes.`, models.failure);
     }
-    groq = { key, connectedAt: now() };
-    groqInvalid = false;
-    groqPub().limited = {};
-    await saveGroq();
+    keys[p.id] = { key, connectedAt: now() };
+    invalidOf[p.id] = false;
+    provPub(p.id).limited = {};
+    provPub(p.id).pausedUntil = 0;
+    await saveProvider(p.id);
     await savePublic();
     return state();
   }
 
-  async function disconnectGroq() {
+  async function disconnectProvider(id) {
     await load();
-    groq = null;
-    groqInvalid = false;
-    await saveGroq();
+    const p = providerOf(id);
+    delete keys[p.id];
+    invalidOf[p.id] = false;
+    await saveProvider(p.id);
     return state();
   }
 
@@ -373,7 +413,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
   const utcDay = (t) => new Date(t).toISOString().slice(0, 10);
   function countUse(to) {
     const day = utcDay(now());
-    if (to) { const g = groqPub(); g.count = g.count.day === day ? { day, n: g.count.n + 1 } : { day, n: 1 }; return; }
+    if (to) { const g = provPub(to.id); g.count = g.count.day === day ? { day, n: g.count.n + 1 } : { day, n: 1 }; return; }
     pub.count = pub.count && pub.count.day === day ? { day, n: pub.count.n + 1 } : { day, n: 1 };
   }
 
@@ -396,7 +436,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
   async function ask(messages, { signal, maxTokens = 400, onStep = null, onDelta = null } = {}) {
     const step = (data) => { if (typeof onStep === 'function') try { onStep(data); } catch { /* a tela é opcional */ } };
     await load();
-    if (!secret && !groq) throw iaError('Conecte o OpenRouter (ou o Groq) primeiro, em Ajustes, Conexões.', 'desconectado');
+    if (!secret && !anyProvider()) throw iaError('Conecte o OpenRouter (ou outro provedor grátis) primeiro, em Ajustes, Conexões.', 'desconectado');
     const clean = (Array.isArray(messages) ? messages : []).slice(-30).map((m) => ({ role: ['system', 'user', 'assistant'].includes(m && m.role) ? m.role : 'user', content: redact(String((m && m.content) || '')).slice(0, 12000) }));
     if (!clean.length) throw iaError('Pergunta vazia.');
     let ranked = [];
@@ -412,7 +452,8 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
       shown += add;
       if (typeof onDelta === 'function') try { onDelta(add); } catch { /* a tela é opcional */ }
     };
-    const body = (model, msgs) => ({ model, messages: msgs, max_tokens: Math.max(16, Math.min(4000, Math.round(maxTokens))), stream: true });
+    const tokens = Math.max(16, Math.min(4000, Math.round(maxTokens)));
+    const body = (model, msgs, to) => ({ model, messages: msgs, max_tokens: tokens, stream: true, ...Providers.extraBody(to, model, tokens) });
     const attempt = async (model, via, to) => {
       tried.push(model);
       const resuming = shown.length > 0;
@@ -447,7 +488,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
         if (think.thinking && !thinkingSaid && !wrote) { thinkingSaid = true; step({ step: 'pensando', model, via, n: tried.length }); }
         if (visible) push(visible);
       };
-      const r = await streamChat(body(model, resuming ? Stream.resumeMessages(clean, redact(before)) : clean), { signal, onContent, onHidden, to });
+      const r = await streamChat(body(model, resuming ? Stream.resumeMessages(clean, redact(before)) : clean, to), { signal, onContent, onHidden, to });
       if (r.ok) {
         push(think.flush(), true);
         if (shown.trim() && shown !== before) {
@@ -457,7 +498,8 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
         return { failure: { kind: 'ocupado', retryOther: true, stop: false } }; // resposta vazia: outro modelo
       }
       // Caiu: o pedaço que ainda estava segurado (meia palavra) fica de fora; o que a pessoa já viu continua.
-      const f = (to ? Providers.classifyGroq : Models.classifyFailure)({ status: r.status, headers: r.headers, body: r.json, timeout: r.timeout });
+      const input = { status: r.status, headers: r.headers, body: r.json, timeout: r.timeout };
+      const f = to ? Providers.classify(to, input, now()) : Models.classifyFailure(input);
       log('ia', `${to ? `${to.name} ` : ''}${model}: ${f.kind} (${r.status})${r.midStream ? ' no meio da resposta' : ''}`, 'aviso');
       return { failure: f };
     };
@@ -488,26 +530,32 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
       if (stop && stop.kind === 'cota-diaria') { pub.exhaustedUntil = Models.nextUtcMidnight(now()); await savePublic(); }
     } else if (secret) stop = { kind: 'cota-diaria' };
 
-    // 2) O próximo da fila: os grátis do Groq (cada modelo tem o próprio limite).
-    let groqStop = null;
-    if (groq && !groqInvalid) {
-      await refreshGroqModels(false).catch((e) => log('ia', e));
-      const g = groqPub();
-      const free = groqRanked().filter((m) => !(Number(g.limited[m.id]) > now()));
-      if (!free.length) groqStop = { kind: 'groq-limite' };
-      for (const m of free.slice(0, GROQ_TRY)) {
+    // 2) O resto da fila, na ordem do plano: Groq → NVIDIA NIM → Gemini → Mistral. Groq e Gemini limitam por modelo
+    // (o próximo modelo do mesmo provedor tenta); NVIDIA e Mistral limitam a conta (pausa o provedor inteiro).
+    const stops = {}; // id -> o motivo de ele não ter respondido
+    for (const p of QUEUE) {
+      if (!keys[p.id]) continue;
+      if (invalidOf[p.id]) { stops[p.id] = { kind: 'chave' }; continue; }
+      // eslint-disable-next-line no-await-in-loop -- um provedor por vez
+      await refreshProviderModels(p, false).catch((e) => log('ia', e));
+      const g = provPub(p.id);
+      const free = freeOf(p);
+      if (!free.length) { stops[p.id] = { kind: 'limite' }; continue; }
+      for (const m of free.slice(0, p.tries)) {
         // eslint-disable-next-line no-await-in-loop -- um modelo por vez
-        const out = await run(m.id, 'groq', GROQ);
-        if (out.done) return finish(out);
+        const out = await run(m.id, p.id, p);
+        if (out.done) { await savePublic(); return finish(out); }
         const f = out.failure;
         if (f.kind === 'limite-modelo') g.limited[m.id] = now() + Math.max(60000, f.waitMs);
+        if (f.kind === 'limite') g.pausedUntil = now() + Math.max(60000, f.waitMs);
         if (f.kind === 'modelo' && g.models) g.models = { ...g.models, at: 0 };
-        if (f.kind === 'chave') groqInvalid = true;
-        if (f.stop) { groqStop = f; break; }
-        if (f.kind === 'limite-modelo' || f.kind === 'ocupado' || f.kind === 'modelo') groqStop = { kind: 'groq-limite' };
+        if (f.kind === 'chave') invalidOf[p.id] = true;
+        stops[p.id] = f.stop ? f : { kind: 'limite' };
+        if (f.stop || f.kind === 'limite') break;
       }
-      await savePublic();
-    } else if (groq) groqStop = { kind: 'chave' };
+    }
+    await savePublic();
+    const asked = QUEUE.filter((p) => keys[p.id]);
 
     const partial = () => (shown.trim() ? finish({ via: lastVia, incomplete: true }) : null);
     if (stop && (stop.kind === 'chave' || stop.kind === 'sem-credito')) {
@@ -524,15 +572,22 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     }
     if (partial()) return partial();
     if (!secret) {
-      if (groqStop && groqStop.kind === 'chave') throw iaError('O Groq recusou a chave. Cole uma chave nova em Ajustes, Conexões.', 'chave');
-      if (!groqRanked().length) throw iaError('Não achei nenhum modelo de conversa no Groq agora. Tente de novo mais tarde.', 'sem-modelo');
-      throw iaError('Os modelos grátis do Groq estão ocupados ou no limite agora. Tente de novo em alguns minutos.', 'ocupado');
+      if (asked.length === 1) {
+        const p = asked[0];
+        if (stops[p.id] && stops[p.id].kind === 'chave') throw iaError(`O ${p.name} recusou a chave. Cole uma chave nova em Ajustes, Conexões.`, 'chave');
+        if (!rankedOf(p).length) throw iaError(`Não achei nenhum modelo de conversa no ${p.name} agora. Tente de novo mais tarde.`, 'sem-modelo');
+        throw iaError(`Os modelos grátis do ${p.name} estão ocupados ou no limite agora. Tente de novo em alguns minutos.`, 'ocupado');
+      }
+      const refused = asked.filter((p) => stops[p.id] && stops[p.id].kind === 'chave');
+      if (refused.length === asked.length) throw iaError(`${refused.map((p) => p.name).join(' e ')} recusaram a chave. Cole chaves novas em Ajustes, Conexões.`, 'chave');
+      throw iaError(`Os provedores grátis (${asked.map((p) => p.name).join(', ')}) estão ocupados ou no limite agora. Tente de novo em alguns minutos.`, 'ocupado');
     }
-    const alsoGroq = groq ? ' O Groq também não conseguiu responder agora.' : '';
-    if (stop && stop.kind === 'cota-diaria') throw iaError(`A cota grátis de hoje no OpenRouter acabou. Ela volta à meia-noite (horário universal, 21 h em Brasília).${alsoGroq}`, 'cota-diaria');
-    if (stop && stop.kind === 'por-minuto') throw iaError(`Muitas perguntas em pouco tempo. Espere um minuto e tente de novo.${alsoGroq}`, 'por-minuto');
-    if (!ranked.length && !groq) throw iaError('Não achei nenhum modelo grátis no OpenRouter agora. Tente de novo mais tarde.', 'sem-modelo');
-    throw iaError(`Os modelos grátis estão todos ocupados agora. Tente de novo em instantes.${groq ? ' (Tentei também o Groq.)' : ''}`, 'ocupado');
+    const names = asked.map((p) => p.name);
+    const alsoOthers = names.length ? ` ${names.length === 1 ? `O ${names[0]} também não conseguiu` : `${names.join(', ')} também não conseguiram`} responder agora.` : '';
+    if (stop && stop.kind === 'cota-diaria') throw iaError(`A cota grátis de hoje no OpenRouter acabou. Ela volta à meia-noite (horário universal, 21 h em Brasília).${alsoOthers}`, 'cota-diaria');
+    if (stop && stop.kind === 'por-minuto') throw iaError(`Muitas perguntas em pouco tempo. Espere um minuto e tente de novo.${alsoOthers}`, 'por-minuto');
+    if (!ranked.length && !names.length) throw iaError('Não achei nenhum modelo grátis no OpenRouter agora. Tente de novo mais tarde.', 'sem-modelo');
+    throw iaError(`Os modelos grátis estão todos ocupados agora. Tente de novo em instantes.${names.length ? ` (Tentei também: ${names.join(', ')}.)` : ''}`, 'ocupado');
   }
 
   async function test() {
@@ -544,27 +599,39 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     return { ...out, ms: now() - started, state: await state() };
   }
 
+  /** O resumo de um provedor da fila para a tela (sem a chave). */
+  function providerState(p) {
+    const g = provPub(p.id);
+    const ranked = rankedOf(p);
+    const free = freeOf(p);
+    const nextModel = ranked.map((m) => Number(g.limited[m.id]) || 0).filter((t) => t > now()).sort((a, b) => a - b)[0] || 0;
+    const paused = g.pausedUntil > now() ? g.pausedUntil : 0;
+    return {
+      id: p.id,
+      name: p.name,
+      keyHint: p.keyHint,
+      trains: p.trains,
+      connected: Boolean(keys[p.id]),
+      persistent: Boolean(keys[p.id]) && Boolean(persistentOf[p.id]),
+      invalid: Boolean(invalidOf[p.id]),
+      model: free[0] ? { id: free[0].id, name: free[0].name, reasons: free[0].reasons } : null,
+      alternatives: free.slice(1, 3).map((m) => ({ id: m.id, name: m.name })),
+      modelCount: ranked.length,
+      limitedUntil: paused || (ranked.length && !free.length ? nextModel : 0),
+      usedToday: g.count && g.count.day === utcDay(now()) ? g.count.n : 0
+    };
+  }
+
   async function state() {
     await load();
     if (secret) await refreshKeyInfo(false).catch(() => null);
-    if (groq) await refreshGroqModels(false).catch(() => null);
+    for (const p of QUEUE) if (keys[p.id]) await refreshProviderModels(p, false).catch(() => null); // eslint-disable-line no-await-in-loop
     const ranked = pub.models ? Models.rankFree(pub.models.list, now()) : [];
-    const g = groqPub();
-    const gRanked = groqRanked();
-    const gFree = gRanked.filter((m) => !(Number(g.limited[m.id]) > now()));
-    const gNext = gRanked.map((m) => Number(g.limited[m.id]) || 0).filter((t) => t > now()).sort((a, b) => a - b)[0] || 0;
+    const providers = QUEUE.map(providerState);
     return {
-      ready: Boolean(secret || groq),
-      groq: {
-        connected: Boolean(groq),
-        persistent: Boolean(groq) && groqPersistent,
-        invalid: groqInvalid,
-        model: gFree[0] ? { id: gFree[0].id, name: gFree[0].name, reasons: gFree[0].reasons } : null,
-        alternatives: gFree.slice(1, 3).map((m) => ({ id: m.id, name: m.name })),
-        modelCount: gRanked.length,
-        limitedUntil: gRanked.length && !gFree.length ? gNext : 0,
-        usedToday: g.count && g.count.day === utcDay(now()) ? g.count.n : 0
-      },
+      ready: Boolean(secret || anyProvider()),
+      groq: providers[0],
+      providers,
       connected: Boolean(secret),
       source: secret ? secret.source : null,
       persistent: Boolean(secret) && persistent,
@@ -588,10 +655,21 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
   /** Resposta na hora (sem rede) para o Cortex: há uma chave guardada e o OpenRouter não a recusou. Na 1ª vez só começa a ler. */
   function connectedNow() {
     if (!loaded) { load().catch((e) => log('ia', e)); return false; }
-    return (Boolean(secret) && !(keyInfo && keyInfo.invalid)) || (Boolean(groq) && !groqInvalid);
+    return (Boolean(secret) && !(keyInfo && keyInfo.invalid)) || QUEUE.some((p) => Boolean(keys[p.id]) && !invalidOf[p.id]);
   }
 
-  return { state, connectedNow, connectOAuth, setKey, disconnect, setPaid, setGroqKey, disconnectGroq, refreshModels: async (force) => { await refreshModels(force === true); if (groq) await refreshGroqModels(force === true).catch((e) => log('ia', e)); return state(); }, ask, test, dismissChange, _redact: redact };
+  const refreshAll = async (force) => {
+    await refreshModels(force === true);
+    for (const p of QUEUE) if (keys[p.id]) await refreshProviderModels(p, force === true).catch((e) => log('ia', e)); // eslint-disable-line no-await-in-loop
+    return state();
+  };
+  return {
+    state, connectedNow, connectOAuth, setKey, disconnect, setPaid,
+    setProviderKey, disconnectProvider,
+    setGroqKey: (value) => setProviderKey('groq', value),
+    disconnectGroq: () => disconnectProvider('groq'),
+    refreshModels: refreshAll, ask, test, dismissChange, _redact: redact
+  };
 }
 
 module.exports = { createIa, KEY_RE, PAID_NOTICE };

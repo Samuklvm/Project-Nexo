@@ -82,6 +82,9 @@
   };
   const SIGIL = '<span class="cv-sigil" aria-hidden="true"><svg><use href="#i-spool"/></svg></span>';
 
+  // Os provedores da fila depois do OpenRouter (o "via" de cada resposta) e o nome que a tela mostra.
+  const PROV_NAMES = { groq: 'Groq', nvidia: 'NVIDIA NIM', gemini: 'Google AI Studio', mistral: 'Mistral' };
+
   function stepText(s) {
     const name = s?.model ? C.modelName(s.model) : '';
     if (s?.step === 'cortex-test') return 'Executando um teste local do Cortex…';
@@ -91,7 +94,8 @@
     if (s?.step === 'cpu-bench') return 'Medindo o processador localmente…';
     if (s?.step === 'local-bench') return 'Medindo a memória ou o disco localmente…';
     if (!s || s.step === 'juntando') return 'Juntando o que eu sei deste PC…';
-    if (s.via === 'groq' && (s.step === 'trocando' || s.step === 'perguntando')) return s.step === 'trocando' ? `Os modelos grátis estavam ocupados. Tentando o ${name} pelo Groq…` : `Perguntando ao ${name} pelo Groq…`;
+    const prov = PROV_NAMES[s.via];
+    if (prov && (s.step === 'trocando' || s.step === 'perguntando')) return s.step === 'trocando' ? `Os modelos grátis estavam ocupados. Tentando o ${name} pelo ${prov}…` : `Perguntando ao ${name} pelo ${prov}…`;
     if (s.step === 'trocando') return `O modelo anterior estava ocupado. Tentando o ${name}…`;
     if (s.step === 'pensando') return `O ${name} está raciocinando antes de responder…`;
     if (s.step === 'retomando') return `O modelo anterior caiu no meio da resposta. O ${name} continua de onde parou…`;
@@ -107,7 +111,7 @@
       return `<li class="cv-msg cv-erro">${I.alert}<p>${escapeHtml(m.text)}</p>${retry}</li>`;
     }
     const who = Array.isArray(m.writers) && m.writers.length > 1 ? m.writers.map((w) => C.modelName(w)).join(' + ') : m.model ? C.modelName(m.model) : '';
-    const meta = [who, m.via === 'local' ? 'ação local' : m.via === 'pago' ? 'modelo pago' : m.via === 'groq' ? 'pelo Groq' : '', Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(' · ');
+    const meta = [who, m.via === 'local' ? 'ação local' : m.via === 'pago' ? 'modelo pago' : PROV_NAMES[m.via] ? `pelo ${PROV_NAMES[m.via]}` : '', Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(' · ');
     let prevUser = -1;
     for (let k = i - 1; k >= 0; k -= 1) if (all[k].role === 'user') { prevUser = k; break; }
     let note = '';

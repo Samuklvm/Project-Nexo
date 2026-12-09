@@ -385,8 +385,26 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
   // IA na nuvem (OpenRouter): conectar simula o navegador; "Testar" responde depois de um instante.
   const iaState = { connected: false, source: null, persistent: true, vault: true, invalid: false, key: null, recommended: null, alternatives: [], freeCount: 0, modelsAt: null, changed: null, exhaustedUntil: 0, usedToday: 0,
     paid: { on: false, capUsd: 0 }, paidNotice: 'Chaves e modelos pagos ainda estão em construção: essa parte deve mudar nas próximas versões. O que você configurar aqui continua funcionando.',
-    ready: false, groq: { connected: false, persistent: true, invalid: false, model: null, alternatives: [], modelCount: 0, limitedUntil: 0, usedToday: 0 } };
-  const iaReady = () => { iaState.ready = iaState.connected || iaState.groq.connected; };
+    ready: false, groq: null, providers: [] };
+  // A fila depois do OpenRouter (0.11.15): Groq → NVIDIA NIM → Google AI Studio → Mistral.
+  const MOCK_PROV = [
+    { id: 'groq', name: 'Groq', keyHint: 'começa com “gsk_”', trains: false, re: /^gsk_[A-Za-z0-9]{20,200}$/, model: { id: 'openai/gpt-oss-120b', name: 'openai/gpt-oss-120b', reasons: ['120 bilhões de parâmetros', 'contexto de 131 mil tokens', 'muito rápido (hardware próprio do Groq)'] }, alternatives: [{ id: 'qwen/qwen3.8-27b', name: 'qwen/qwen3.8-27b' }] },
+    { id: 'nvidia', name: 'NVIDIA NIM', keyHint: 'começa com “nvapi-”', trains: false, re: /^nvapi-[A-Za-z0-9_-]{20,200}$/, model: { id: 'nvidia/llama-3.1-nemotron-ultra-253b-v1', name: 'nvidia/llama-3.1-nemotron-ultra-253b-v1', reasons: ['253 bilhões de parâmetros', 'roda nos servidores da NVIDIA', 'a NVIDIA não treina com o que você manda'] }, alternatives: [{ id: 'meta/llama-3.3-70b-instruct', name: 'meta/llama-3.3-70b-instruct' }] },
+    { id: 'gemini', name: 'Google AI Studio', keyHint: 'começa com “AIza”', trains: true, re: /^AIza[A-Za-z0-9_-]{30,60}$/, model: { id: 'gemini-2.5-flash', name: 'gemini-2.5-flash', reasons: ['rápido e com cota grátis maior (Flash)', 'contexto de até 1 milhão de tokens'] }, alternatives: [{ id: 'gemini-2.5-flash-lite', name: 'gemini-2.5-flash-lite' }] },
+    { id: 'mistral', name: 'Mistral', keyHint: '32 letras e números', trains: true, re: /^[A-Za-z0-9]{32}$/, model: { id: 'mistral-medium-latest', name: 'mistral-medium-latest', reasons: ['contexto de 131 mil tokens', 'usa ferramentas', 'modelo europeu da Mistral'] }, alternatives: [{ id: 'mistral-small-latest', name: 'mistral-small-latest' }] }
+  ];
+  iaState.providers = MOCK_PROV.map(({ re, model, alternatives, ...p }) => ({ ...p, connected: false, persistent: true, invalid: false, model: null, alternatives: [], modelCount: 0, limitedUntil: 0, usedToday: 0 }));
+  iaState.groq = iaState.providers[0];
+  const iaReady = () => { iaState.ready = iaState.connected || iaState.providers.some((p) => p.connected); };
+  const provOn = async (id, key) => {
+    await wait(400);
+    const m = MOCK_PROV.find((p) => p.id === id);
+    const st = iaState.providers.find((p) => p.id === id);
+    if (!m || !m.re.test(String(key || '').trim())) throw new Error(`Isso não parece uma chave do ${m ? m.name : id} (ela ${m ? m.keyHint : ''}).`);
+    Object.assign(st, { connected: true, model: m.model, alternatives: m.alternatives, modelCount: 1 + m.alternatives.length });
+    iaReady(); return JSON.parse(JSON.stringify(iaState));
+  };
+  const provOff = (id) => { Object.assign(iaState.providers.find((p) => p.id === id), { connected: false, model: null, alternatives: [], modelCount: 0 }); iaReady(); return JSON.parse(JSON.stringify(iaState)); };
   const iaOn = () => Object.assign(iaState, { connected: true, source: 'oauth', key: { freeTier: true, daily: { used: 3, limit: 50, remaining: 47 }, usageMonthly: 0, limitRemaining: null },
     recommended: { id: 'nvidia/nemotron-3-super-120b-a12b:free', name: 'NVIDIA: Nemotron 3 Super (free)', reasons: ['usa ferramentas', 'responde em JSON estrito', 'contexto de 262 mil tokens', '120 bilhões de parâmetros'] },
     alternatives: [{ id: 'google/gemma-4-31b-it:free', name: 'Google: Gemma 4 31B (free)' }, { id: 'qwen/qwen3-coder:free', name: 'Qwen3 Coder (free)' }], freeCount: 23, modelsAt: Date.now() });
@@ -395,18 +413,19 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     iaConnect: async () => { await wait(900); iaOn(); iaReady(); return JSON.parse(JSON.stringify(iaState)); },
     iaSetKey: async () => { await wait(400); iaOn(); iaReady(); iaState.source = 'manual'; return JSON.parse(JSON.stringify(iaState)); },
     iaDisconnect: async () => { Object.assign(iaState, { connected: false, source: null, key: null }); iaReady(); return JSON.parse(JSON.stringify(iaState)); },
-    iaSetGroqKey: async (key) => {
-      await wait(400);
-      if (!/^gsk_[A-Za-z0-9]{20,200}$/.test(String(key || '').trim())) throw new Error('Isso não parece uma chave do Groq (ela começa com "gsk_").');
-      Object.assign(iaState.groq, { connected: true, model: { id: 'openai/gpt-oss-120b', name: 'openai/gpt-oss-120b', reasons: ['120 bilhões de parâmetros', 'contexto de 131 mil tokens', 'muito rápido (hardware próprio do Groq)'] },
-        alternatives: [{ id: 'qwen/qwen3.8-27b', name: 'qwen/qwen3.8-27b' }, { id: 'openai/gpt-oss-20b', name: 'openai/gpt-oss-20b' }], modelCount: 3 });
-      iaReady(); return JSON.parse(JSON.stringify(iaState));
-    },
-    iaDisconnectGroq: async () => { Object.assign(iaState.groq, { connected: false, model: null, alternatives: [], modelCount: 0 }); iaReady(); return JSON.parse(JSON.stringify(iaState)); },
+    iaSetGroqKey: (key) => provOn('groq', key),
+    iaDisconnectGroq: async () => provOff('groq'),
+    iaSetProviderKey: (id, key) => provOn(id, key),
+    iaDisconnectProvider: async (id) => provOff(id),
     iaSetPaid: async (p) => { iaState.paid = { on: p.on ?? iaState.paid.on, capUsd: Number.isFinite(p.capUsd) ? p.capUsd : iaState.paid.capUsd }; return JSON.parse(JSON.stringify(iaState)); },
     iaRefreshModels: async () => { await wait(500); iaState.modelsAt = Date.now(); return JSON.parse(JSON.stringify(iaState)); },
     iaDismissChange: async () => { iaState.changed = null; return JSON.parse(JSON.stringify(iaState)); },
-    iaTest: async () => { await wait(1200); const viaGroq = !iaState.connected; if (iaState.key) { iaState.usedToday += 1; iaState.key.daily.used += 1; } else iaState.groq.usedToday += 1; return { text: 'Conexão funcionando: estou pronto para ajudar a cuidar do seu PC.', model: viaGroq ? iaState.groq.model.id : iaState.recommended.id, via: viaGroq ? 'groq' : 'gratis', ms: 1180, state: JSON.parse(JSON.stringify(iaState)) }; }
+    iaTest: async () => {
+      await wait(1200);
+      const first = iaState.connected ? null : iaState.providers.find((p) => p.connected);
+      if (iaState.key) { iaState.usedToday += 1; iaState.key.daily.used += 1; } else if (first) first.usedToday += 1;
+      return { text: 'Conexão funcionando: estou pronto para ajudar a cuidar do seu PC.', model: first ? first.model.id : iaState.recommended.id, via: first ? first.id : 'gratis', ms: 1180, state: JSON.parse(JSON.stringify(iaState)) };
+    }
   });
   // Sala Conversa: várias conversas; responde depois de um instante, mostrando os passos (juntando → perguntando → trocando).
   const conv = { convs: [], atual: null, busy: null, seq: 0 };

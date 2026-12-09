@@ -185,9 +185,10 @@ test('costura: IPC, preload, link da chave, cartão nos Ajustes e o "pelo Groq" 
   assert.match(preload, /iaSetGroqKey: \(key\) => call\('ia:set-groq-key', key\)/);
   assert.match(preload, /iaDisconnectGroq: \(\) => call\('ia:disconnect-groq'\)/);
   const view = read('src/view-ia.js');
-  assert.match(view, /function groqCard/);
-  assert.match(view, /data-ia="groq-key"/);
+  assert.match(view, /const groqCard = /);
+  assert.match(view, /function providerCard/);
+  assert.match(view, /data-ia="prov-key" data-prov="\$\{id\}"/);
   const conv = read('src/view-conversa.js');
-  assert.match(conv, /pelo Groq/);
+  assert.match(conv, /pelo \$\{PROV_NAMES\[m\.via\]\}/);
   assert.match(conv, /ready \?\? /);
 });
