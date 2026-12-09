@@ -38,7 +38,9 @@
           ] },
           { emoji: '⚡', title: 'Melhorias', tone: 'up', items: [
             { emoji: '🏷️', title: 'Provedor à vista', text: 'A Conversa mostra por qual provedor veio cada resposta.' },
-            { emoji: '💬', title: 'Avisos nos balões', text: 'Os avisos da Imunidade aparecem nos balões do Cortex, com o botão "Ver na sala Saúde".' }
+            { emoji: '💬', title: 'Avisos nos balões', text: 'Os avisos da Imunidade aparecem nos balões do Cortex, com o botão "Ver na sala Saúde".' },
+            { emoji: '🔑', title: 'Administrador sem a tela do Windows', text: 'O Nexo fica em Arquivos de Programas e abre como administrador pelo atalho ou com o Windows, sem a tela de permissão. A troca de pasta pede a permissão uma vez e leva tudo junto.' },
+            { emoji: '🧰', title: 'O instalador conserta o Nexo', text: 'Rodar o instalador de novo por cima grava os arquivos do app de novo. Seus dados e ajustes ficam.' }
           ] },
           { emoji: '🛠️', title: 'Correções', tone: 'fix', items: [
             { emoji: '🚪', title: 'O Nexo voltou a abrir', text: 'A janela abre na hora e só então o Windows pede a permissão de administrador, na frente de tudo. Sem pedir de novo toda vez.' },
