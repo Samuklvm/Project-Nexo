@@ -292,7 +292,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
   const runScript = run || ((script, envExtra = {}, timeoutMs = 150000) => new Promise((resolve) => {
     let line = '';
     const s = streamScript({ spawnFn, script, env: envExtra, timeoutMs, onLine: (l) => { if (l.trim().startsWith('{')) line = l; } });
-    s.done.then(() => { try { resolve(JSON.parse(line)); } catch { resolve(null); } }, () => resolve(null));
+    s.done.then(() => { try { resolve(JSON.parse(line)); } catch { resolve(null); } }).catch(() => resolve(null));
   }));
 
   /** Caches de shader conhecidos deste sistema (caminho completo fica aqui; a tela recebe id, nome, tamanho). */
@@ -405,7 +405,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     } catch { /* sem /sys */ }
     const nvme = [];
     const smart = await new Promise((resolve) => {
-      const nvmeBin = ['/usr/sbin/nvme', '/usr/bin/nvme'].find((f) => { try { return fs.existsSync(f); } catch { return false; } });
+      const nvmeBin = ['/usr/sbin/nvme', '/usr/bin/nvme', '/sbin/nvme'].find((b) => { try { return fs.existsSync(b); } catch { return false; } });
       if (!nvmeBin) { resolve(null); return; }
       try { execFile(nvmeBin, ['smart-log', '/dev/nvme0', '-o', 'json'], { timeout: 8000 }, (e, out) => resolve(e ? null : out)); } catch { resolve(null); }
     });

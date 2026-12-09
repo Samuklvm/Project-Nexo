@@ -32,9 +32,9 @@
 
 ---
 
-## Novidades da 0.11.14
+## Novidades da 0.11.15
 
-**O Cortex ao vivo e sem interrupções.** A Conversa responde palavra por palavra e, se o modelo grátis cair no meio, outro continua da mesma frase. O Groq entra como segundo provedor de IA grátis. O modo "Sem interrupções" guarda os avisos para depois, e o Cortex escolhe a hora de falar. Com a IA conectada, o modo extremo já vem ligado, testa vários ajustes juntos, mantém a combinação que vencer e procura ideias novas na internet (medidas antes de qualquer recomendação).
+**Laboratório profundo e Imunidade.** O Cortex abre o Windows todo para testar (com volta automática e reinício sempre feito por você), o Nexo abre como administrador, a Conversa ganha NVIDIA NIM, Cloudflare, Google AI Studio, Mistral e IA local, o raciocínio para de chutar (sismógrafo da temperatura e placar de acerto) e a sala Saúde ganha a Imunidade: SSD, telas azuis, drivers, cache de shader, queda de clock, calor ao longo das semanas e Windows Update fora da hora de jogar.
 
 | Versão | O que mudou |
 |---|---|
@@ -45,13 +45,14 @@
 | 0.11.10–0.11.12 | Primeiro chegou a conexão opcional ao OpenRouter e depois a sala Conversa, que usa essa conexão. No Linux, melhorou também a identificação do disco do sistema com NVMe, LVM e unidades criptografadas. A 0.11.12 corrige a espera longa quando o navegador não abre no login Steam. |
 | 0.11.13 | Testes sem teto diário, novas medições locais, janelas responsivas, abertura maximizada, atualização periódica, sincronização após login quando ativada e correções no desinstalador e nas dependências do instalador. |
 | 0.11.14 | Respostas ao vivo na Conversa com retomada da mesma frase, Groq como segunda IA grátis, modo "Sem interrupções", modo extremo ligado com a IA e mantendo a combinação vencedora, descobertas de ajustes na internet e ícone certo na barra de tarefas do Windows. |
+| 0.11.15 | Laboratório profundo com o registro do Windows e testes com reinício, abertura como administrador, mais IAs grátis e locais, raciocínio sem chute e a Imunidade na sala Saúde. |
 
-[Versão 0.11.14](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.14) · [Notas detalhadas](docs/releases/v0.11.14.md) · [Histórico completo](CHANGELOG.md#português)
+[Versão 0.11.15](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.15) · [Notas detalhadas](docs/releases/v0.11.15.md) · [Histórico completo](CHANGELOG.md#português)
 
 ## 📥 Instalação
 
 > [!NOTE]
-> Os instaladores de Windows da 0.11.14 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
+> Os instaladores de Windows da 0.11.15 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
 
 1. Baixe na [última release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
    - **Windows:** `Nexo-Instalador-*.exe` (instalador visual) ou `Nexo-Setup-*.exe`.
