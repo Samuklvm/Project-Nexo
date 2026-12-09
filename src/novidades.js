@@ -41,6 +41,7 @@
             { emoji: '💬', title: 'Avisos nos balões', text: 'Os avisos da Imunidade aparecem nos balões do Cortex, com o botão "Ver na sala Saúde".' }
           ] },
           { emoji: '🛠️', title: 'Correções', tone: 'fix', items: [
+            { emoji: '🚪', title: 'O Nexo voltou a abrir', text: 'A janela abre primeiro e só então o Windows pede a permissão de administrador, na frente de tudo.' },
             { emoji: '🔏', title: 'Assinatura digital a caminho', text: 'A assinatura do Nexo chega numa atualização futura. Até lá, o Windows pode avisar ao instalar; as notas da versão explicam como abrir.' }
           ] }
         ]
