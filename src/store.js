@@ -337,12 +337,34 @@
       lastCaptureAt = 0;
       Nexo.state.processes = null;
       bnDays = {};
-      for (const key of [Nexo.keys.history, Nexo.keys.brain, Nexo.keys.feedback, BN_KEY]) { try { localStorage.removeItem(key); } catch { /* ignorado */ } }
+      for (const key of [Nexo.keys.history, Nexo.keys.brain, Nexo.keys.feedback, BN_KEY, 'nexo-imunidade-calor']) { try { localStorage.removeItem(key); } catch { /* ignorado */ } }
       Nexo.emit('learned');
     },
     /** O que limitou o PC num dia (resumo para a telemetria e para a tela). */
     bottleneck: (day) => bottleneckDay(day),
     bottleneckDays: () => Object.keys(bnDays).sort((a, b) => a.localeCompare(b)),
+    /** Os minutos com carga de um dia, como objetos (Imunidade: desembaralhador de throttling e deriva térmica). */
+    bottleneckRows: (day) => (bnDays[day]?.rows || []).map(([kind, cpu, maxCore, mem, gpu, gpuClockRatio, gpuPowerPct, vramPct, gpuTemp, cpuTemp, cpuClockRatio, gpu3d, thermal, power]) => ({
+      kind, cpu, maxCore, mem, gpu, gpuClockRatio, gpuPowerPct, vramPct, gpuTemp, cpuTemp, cpuClockRatio, gpu3d,
+      gpuLimits: thermal === undefined && power === undefined ? null : { thermal: thermal === 1, power: power === 1, hardware: false }
+    })),
+    /**
+     * Deriva térmica (Imunidade): a temperatura de cada dia numa carga de referência, guardada por até 120 dias (o "o que
+     * limitou" só guarda 8). Os dias de hoje e anteriores ainda presentes são recalculados; os antigos ficam como estavam.
+     */
+    calorDias() {
+      if (typeof NexoImunidade === 'undefined') return [];
+      const KEY = 'nexo-imunidade-calor';
+      const saved = readJSON(KEY, []);
+      const byDay = new Map((Array.isArray(saved) ? saved : []).filter((d) => d && typeof d.dia === 'string').map((d) => [d.dia, d]));
+      for (const day of Object.keys(bnDays)) {
+        const c = NexoImunidade.calorDia(Nexo.store.bottleneckRows(day));
+        if (c.cpu80 !== null || c.gpu80 !== null) byDay.set(day, { dia: day, cpu80: c.cpu80, gpu80: c.gpu80 });
+      }
+      const list = [...byDay.values()].sort((a, b) => a.dia.localeCompare(b.dia)).slice(-120);
+      writeJSON(KEY, list);
+      return list;
+    },
     exportAll() {
       return {
         exportedAt: new Date().toISOString(), app: 'Nexo Device Care',

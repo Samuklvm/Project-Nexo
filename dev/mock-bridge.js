@@ -195,6 +195,11 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
         { key: 'ideia:shader cache maior', titulo: 'Aumentar o cache de shaders do driver de vídeo', porque: 'Menos travadinhas na primeira vez que um efeito aparece no jogo.', como: 'Aumentar o tamanho do cache de shaders no painel do driver de vídeo e medir os travamentos nas primeiras partidas.', fonte: 'https://superuser.com/q/1802231', at: now - 5 * 3600e3, ajuste: null, label: null, risco: null, status: 'ideia', verdict: null, delta: null }
       ] }),
       cortexOpenFonte: async () => ({ ok: true }),
+      // Teste com reinício preparado pelo Cortex (0.11.15): serviços, com a guarda pré-voo conferida.
+      cortexRebootPlan: async () => ({ ativo: true, plan: { group: 'servicos', label: 'Serviços do Windows', changes: [
+        { id: 'svc-mapsbroker', label: 'Gerenciador de mapas baixados', before: [2], after: [3], beforeLabel: 'Automático (padrão)', afterLabel: 'Manual (abre só quando algum programa pede)', reboot: 'reiniciar', admin: true, risk: 'baixo' },
+        { id: 'svc-retaildemo', label: 'Modo de demonstração de loja', before: [2], after: [3], beforeLabel: 'Automático', afterLabel: 'Manual (abre só quando algum programa pede)', reboot: 'reiniciar', admin: true, risk: 'baixo' }
+      ] }, guard: { ok: true, bitlocker: 'ativo', secureBoot: 'ativo', bcd: 'nunca-gravado', motivo: 'BitLocker ou Secure Boot ativos: o teste só troca ajustes do registro e de serviços, nunca o boot.' } }),
       cortexQuick: async () => ({ ok: true, curiosidades: [] }),
       /* ---------- Salas da fase 1 (Sessões, Laboratório e Saúde) com dados de exemplo ---------- */
       cortexSessionsPage: async ({ before = null, limit = 12 } = {}) => {
@@ -225,6 +230,28 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
           { at: now - 9 * 86400e3, skill: 'otimizar-unidade', target: 'C', origem: 'pessoa', ok: true, code: 0, resumo: 'concluída' },
           { at: now - 10 * 86400e3, skill: 'otimizar-unidade', target: 'D', origem: 'pessoa', ok: false, declined: true, resumo: 'Você recusou a permissão do Windows; nada foi feito.' }],
         next: [{ skill: 'otimizar-unidade', target: 'C', at: now - 2 * 86400e3, due: true, why: 'faz mais de uma semana que esta unidade não é otimizada' }, { skill: 'otimizar-unidade', target: 'D', at: now + 4 * 86400e3, due: false, why: '' }, { skill: 'sfc', target: null, at: now + 27 * 86400e3, due: false, why: '' }] }),
+      // Imunidade (fase 3): um SSD com 512 bytes de saúde de verdade (formato NVMe), uma tela azul de vídeo e um WHEA.
+      imunidadeScan: async () => {
+        const log = new Array(512).fill(0);
+        const put = (o, v, n) => { for (let i = 0; i < n; i++) { log[o + i] = v % 256; v = Math.floor(v / 256); } };
+        log[0] = 0; put(1, 312, 2); log[3] = 100; log[4] = 10; log[5] = 23;
+        put(32, 41000000, 8); put(48, 52000000, 8); put(112, 1460, 8); put(128, 6120, 8); put(144, 61, 8); put(160, 0, 8); put(200, 318, 2);
+        const hex = log.map((b) => b.toString(16).padStart(2, '0')).join('');
+        const I = window.NexoImunidade;
+        return { at: Date.now(), platform: 'win32', admin: true,
+          nvme: [{ id: 'sdemo', nome: 'Samsung SSD 980 PRO 1TB', log: I ? I.nvmeLog(hex.match(/../g).map((h) => parseInt(h, 16))) : null, historico: [{ at: now - 60 * 86400e3, used: 19 }, { at: now - 30 * 86400e3, used: 21 }], err: null }],
+          dumps: [{ arquivo: '120826-9015-01.dmp', at: now - 2 * 86400e3, bugcheck: 0x116, modulos: [{ nome: 'nvlddmkm.sys', hits: 9 }, { nome: 'dxgkrnl.sys', hits: 4 }] },
+            { arquivo: '112926-8031-01.dmp', at: now - 11 * 86400e3, bugcheck: 0x116, modulos: [{ nome: 'nvlddmkm.sys', hits: 6 }] }],
+          eventos: { whea: [{ at: now - 20 * 86400e3, id: 19 }], tdr: [{ at: now - 2 * 86400e3 - 60000, driver: 'nvlddmkm' }], firmware37: 0 },
+          drivers: { platform: 'win32', drivers: [{ nome: 'PawnIO.sys', status: 'Valid', assinante: 'namazso' }, { nome: 'nvlddmkm.sys', status: 'Valid', assinante: 'NVIDIA' }, { nome: 'WinRing0x64.sys', status: 'Valid', assinante: 'Noriyuki MIYAZAKI' }],
+            hvci: { configured: true, running: true, emulado: false }, blocklist: true, certPadding: null, pawnio: { presente: true, assinado: true } },
+          gpus: [{ name: 'NVIDIA GeForce RTX 4070', ver: '32.0.15.6614' }], driverMudouEm: now - 3 * 86400e3, aberturasDesde: 2,
+          shaders: [{ id: 'd3d', nome: 'DirectX (D3DSCache)', bytes: 1.3e9, arquivos: 812 }, { id: 'nv-dx', nome: 'NVIDIA DXCache', bytes: 2.4e9, arquivos: 1900 }], discoLivreGB: 182,
+          windowsUpdate: { tarefas: [{ nome: 'Schedule Scan', proxima: Date.now() + 38 * 60000 }], servicing: { reinicioPendente: true, trabalhando: false }, waketimers: 1, pausadoAte: null, nexoPausou: false } };
+      },
+      imunidadeAdiar: async () => ({ ok: true, ate: Date.now() + 2 * 3600e3 }),
+      imunidadeDesfazer: async () => ({ ok: true }),
+      imunidadeLimparShader: async () => ({ ok: false, reason: 'O oráculo do cache de shader não libera a limpeza agora.' }),
       cortexToolAsk: async () => (toolAsk ? { ...toolAsk } : null),
       cortexToolAnswer: async (id, yes) => {
         if (!toolAsk || toolAsk.id !== Number(id)) return { ok: false, reason: 'Esse pedido já não está mais aberto.' };
@@ -380,8 +407,36 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
   // IA na nuvem (OpenRouter): conectar simula o navegador; "Testar" responde depois de um instante.
   const iaState = { connected: false, source: null, persistent: true, vault: true, invalid: false, key: null, recommended: null, alternatives: [], freeCount: 0, modelsAt: null, changed: null, exhaustedUntil: 0, usedToday: 0,
     paid: { on: false, capUsd: 0 }, paidNotice: 'Chaves e modelos pagos ainda estão em construção: essa parte deve mudar nas próximas versões. O que você configurar aqui continua funcionando.',
-    ready: false, groq: { connected: false, persistent: true, invalid: false, model: null, alternatives: [], modelCount: 0, limitedUntil: 0, usedToday: 0 } };
-  const iaReady = () => { iaState.ready = iaState.connected || iaState.groq.connected; };
+    ready: false, groq: null, providers: [] };
+  // A fila depois do OpenRouter (0.11.15): Groq → NVIDIA NIM → Google AI Studio → Mistral.
+  const MOCK_PROV = [
+    { id: 'groq', name: 'Groq', keyHint: 'começa com “gsk_”', trains: false, re: /^gsk_[A-Za-z0-9]{20,200}$/, model: { id: 'openai/gpt-oss-120b', name: 'openai/gpt-oss-120b', reasons: ['120 bilhões de parâmetros', 'contexto de 131 mil tokens', 'muito rápido (hardware próprio do Groq)'] }, alternatives: [{ id: 'qwen/qwen3.8-27b', name: 'qwen/qwen3.8-27b' }] },
+    { id: 'nvidia', name: 'NVIDIA NIM', keyHint: 'começa com “nvapi-”', trains: false, re: /^nvapi-[A-Za-z0-9_-]{20,200}$/, model: { id: 'nvidia/llama-3.1-nemotron-ultra-253b-v1', name: 'nvidia/llama-3.1-nemotron-ultra-253b-v1', reasons: ['253 bilhões de parâmetros', 'roda nos servidores da NVIDIA', 'a NVIDIA não treina com o que você manda'] }, alternatives: [{ id: 'meta/llama-3.3-70b-instruct', name: 'meta/llama-3.3-70b-instruct' }] },
+    { id: 'cloudflare', name: 'Cloudflare Workers AI', keyHint: 'o ID da conta e um token de API', trains: false, re: /^[a-f0-9]{32}:[A-Za-z0-9_-]{35,80}$/, model: { id: '@cf/openai/gpt-oss-120b', name: 'openai/gpt-oss-120b', reasons: ['120 bilhões de parâmetros', 'roda na rede da Cloudflare', 'a Cloudflare não treina com o que você manda'] }, alternatives: [{ id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', name: 'meta/llama-3.3-70b-instruct-fp8-fast' }] },
+    { id: 'gemini', name: 'Google AI Studio', keyHint: 'começa com “AIza”', trains: true, re: /^AIza[A-Za-z0-9_-]{30,60}$/, model: { id: 'gemini-2.5-flash', name: 'gemini-2.5-flash', reasons: ['rápido e com cota grátis maior (Flash)', 'contexto de até 1 milhão de tokens'] }, alternatives: [{ id: 'gemini-2.5-flash-lite', name: 'gemini-2.5-flash-lite' }] },
+    { id: 'mistral', name: 'Mistral', keyHint: '32 letras e números', trains: true, re: /^[A-Za-z0-9]{32}$/, model: { id: 'mistral-medium-latest', name: 'mistral-medium-latest', reasons: ['contexto de 131 mil tokens', 'usa ferramentas', 'modelo europeu da Mistral'] }, alternatives: [{ id: 'mistral-small-latest', name: 'mistral-small-latest' }] },
+    { id: 'llamacpp', name: 'llama.cpp no seu PC', keyHint: 'o endereço do llama-server, como http://127.0.0.1:8080', trains: false, re: /^http:\/\/(?:127\.0\.0\.1|localhost):\d{2,5}\/?$/, model: { id: 'qwen3-8b-q4_k_m.gguf', name: 'qwen3-8b-q4_k_m.gguf', reasons: ['roda no seu PC: nada sai dele', 'sem cota'] }, alternatives: [] }
+  ];
+  iaState.providers = MOCK_PROV.map(({ re, model, alternatives, ...p }) => ({ ...p, connected: false, persistent: true, invalid: false, model: null, alternatives: [], modelCount: 0, limitedUntil: 0, usedToday: 0 }));
+  iaState.groq = iaState.providers[0];
+  iaState.byok = { capUsd: 0, spentUsd: 0, month: new Date().toISOString().slice(0, 7) };
+  iaState.paidKeys = [
+    { id: 'openai', name: 'OpenAI', keyHint: 'começa com “sk-”', connected: false, persistent: true, invalid: false, model: 'gpt-6.2-sol', models: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', in: 2, out: 10 }, { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', in: 1, out: 5 }, { id: 'gpt-6-luna', label: 'GPT-6 Luna', in: 0.1, out: 0.5 }] },
+    { id: 'googlepago', name: 'Google (chave paga)', keyHint: 'começa com “AIza”, de um projeto com faturamento', connected: false, persistent: true, invalid: false, model: 'gemini-3.5-flash', models: [{ id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash', in: 1.5, out: 9 }, { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', in: 1.25, out: 10 }, { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', in: 0.3, out: 2.5 }] }
+  ];
+  const iaReady = () => { iaState.ready = iaState.connected || iaState.providers.some((p) => p.connected); };
+  const provOn = async (id, key) => {
+    await wait(400);
+    const paidKey = iaState.paidKeys.find((k) => k.id === id);
+    if (paidKey) { if (String(key || '').trim().length < 20) throw new Error('Chave curta demais.'); paidKey.connected = true; return JSON.parse(JSON.stringify(iaState)); }
+    const m = MOCK_PROV.find((p) => p.id === id);
+    const st = iaState.providers.find((p) => p.id === id);
+    if (!m || !m.re.test(String(key || '').trim())) throw new Error(`Isso não parece uma chave do ${m ? m.name : id} (ela ${m ? m.keyHint : ''}).`);
+    Object.assign(st, { connected: true, model: m.model, alternatives: m.alternatives, modelCount: 1 + m.alternatives.length });
+    iaReady(); return JSON.parse(JSON.stringify(iaState));
+  };
+  const provOff = (id) => { const pk = iaState.paidKeys.find((k) => k.id === id); if (pk) { pk.connected = false; return JSON.parse(JSON.stringify(iaState)); } return provOffQueue(id); };
+  const provOffQueue = (id) => { Object.assign(iaState.providers.find((p) => p.id === id), { connected: false, model: null, alternatives: [], modelCount: 0 }); iaReady(); return JSON.parse(JSON.stringify(iaState)); };
   const iaOn = () => Object.assign(iaState, { connected: true, source: 'oauth', key: { freeTier: true, daily: { used: 3, limit: 50, remaining: 47 }, usageMonthly: 0, limitRemaining: null },
     recommended: { id: 'nvidia/nemotron-3-super-120b-a12b:free', name: 'NVIDIA: Nemotron 3 Super (free)', reasons: ['usa ferramentas', 'responde em JSON estrito', 'contexto de 262 mil tokens', '120 bilhões de parâmetros'] },
     alternatives: [{ id: 'google/gemma-4-31b-it:free', name: 'Google: Gemma 4 31B (free)' }, { id: 'qwen/qwen3-coder:free', name: 'Qwen3 Coder (free)' }], freeCount: 23, modelsAt: Date.now() });
@@ -390,18 +445,20 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     iaConnect: async () => { await wait(900); iaOn(); iaReady(); return JSON.parse(JSON.stringify(iaState)); },
     iaSetKey: async () => { await wait(400); iaOn(); iaReady(); iaState.source = 'manual'; return JSON.parse(JSON.stringify(iaState)); },
     iaDisconnect: async () => { Object.assign(iaState, { connected: false, source: null, key: null }); iaReady(); return JSON.parse(JSON.stringify(iaState)); },
-    iaSetGroqKey: async (key) => {
-      await wait(400);
-      if (!/^gsk_[A-Za-z0-9]{20,200}$/.test(String(key || '').trim())) throw new Error('Isso não parece uma chave do Groq (ela começa com "gsk_").');
-      Object.assign(iaState.groq, { connected: true, model: { id: 'openai/gpt-oss-120b', name: 'openai/gpt-oss-120b', reasons: ['120 bilhões de parâmetros', 'contexto de 131 mil tokens', 'muito rápido (hardware próprio do Groq)'] },
-        alternatives: [{ id: 'qwen/qwen3.8-27b', name: 'qwen/qwen3.8-27b' }, { id: 'openai/gpt-oss-20b', name: 'openai/gpt-oss-20b' }], modelCount: 3 });
-      iaReady(); return JSON.parse(JSON.stringify(iaState));
-    },
-    iaDisconnectGroq: async () => { Object.assign(iaState.groq, { connected: false, model: null, alternatives: [], modelCount: 0 }); iaReady(); return JSON.parse(JSON.stringify(iaState)); },
+    iaSetGroqKey: (key) => provOn('groq', key),
+    iaDisconnectGroq: async () => provOff('groq'),
+    iaSetProviderKey: (id, key) => provOn(id, key),
+    iaDisconnectProvider: async (id) => provOff(id),
+    iaSetByok: async (patch) => { if (Number.isFinite(patch.capUsd)) iaState.byok.capUsd = patch.capUsd; for (const [k, v] of Object.entries(patch.model || {})) { const pk = iaState.paidKeys.find((x) => x.id === k); if (pk) pk.model = v; } return JSON.parse(JSON.stringify(iaState)); },
     iaSetPaid: async (p) => { iaState.paid = { on: p.on ?? iaState.paid.on, capUsd: Number.isFinite(p.capUsd) ? p.capUsd : iaState.paid.capUsd }; return JSON.parse(JSON.stringify(iaState)); },
     iaRefreshModels: async () => { await wait(500); iaState.modelsAt = Date.now(); return JSON.parse(JSON.stringify(iaState)); },
     iaDismissChange: async () => { iaState.changed = null; return JSON.parse(JSON.stringify(iaState)); },
-    iaTest: async () => { await wait(1200); const viaGroq = !iaState.connected; if (iaState.key) { iaState.usedToday += 1; iaState.key.daily.used += 1; } else iaState.groq.usedToday += 1; return { text: 'Conexão funcionando: estou pronto para ajudar a cuidar do seu PC.', model: viaGroq ? iaState.groq.model.id : iaState.recommended.id, via: viaGroq ? 'groq' : 'gratis', ms: 1180, state: JSON.parse(JSON.stringify(iaState)) }; }
+    iaTest: async () => {
+      await wait(1200);
+      const first = iaState.connected ? null : iaState.providers.find((p) => p.connected);
+      if (iaState.key) { iaState.usedToday += 1; iaState.key.daily.used += 1; } else if (first) first.usedToday += 1;
+      return { text: 'Conexão funcionando: estou pronto para ajudar a cuidar do seu PC.', model: first ? first.model.id : iaState.recommended.id, via: first ? first.id : 'gratis', ms: 1180, state: JSON.parse(JSON.stringify(iaState)) };
+    }
   });
   // Sala Conversa: várias conversas; responde depois de um instante, mostrando os passos (juntando → perguntando → trocando).
   const conv = { convs: [], atual: null, busy: null, seq: 0 };

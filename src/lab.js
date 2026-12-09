@@ -37,7 +37,17 @@
     pesado: { label: 'Trabalho pesado', weights: { multi: 0.5, single: 0.2, burst: 0.1, frames: 0.05, latency: 0.05, timer: 0.02, memory: 0.15, disk: 0.15, network: 0.05 } },
     resposta: { label: 'Resposta instantânea', weights: { burst: 0.3, latency: 0.35, timer: 0.15, frames: 0.15, single: 0.1, memory: 0.05, disk: 0.2, network: 0.2 } }
   };
-  const DEFAULT_LIMITS = { maxTempC: 88, maxTempRiseC: 12, minEffectPct: 3, maxNoisePct: 12, settleMs: 1500, screenPairs: 2, pairs: 3, confirmPairs: 5, budgetMs: 20 * 60 * 1000 };
+  /* Pares sempre em número par: cada dois pares formam um bloco A/B/B/A completo (0.11.15). Normalização térmica,
+     bootstrap circular por blocos e eliminação sucessiva seguem o Algoritmo 2 dos Blueprints (ver run e judge).
+     thermalAbort/bootstrapAdaptive: adaptação ao lab do Nexo (poucas medições por teste); os valores do Blueprint
+     puro são thermalAbort: true e bootstrapAdaptive: false. */
+  const DEFAULT_LIMITS = { maxTempC: 88, maxTempRiseC: 12, minEffectPct: 3, maxNoisePct: 12, settleMs: 1500, screenPairs: 2, pairs: 4, confirmPairs: 6, budgetMs: 20 * 60 * 1000,
+    thermalTolC: 1.5, thermalSlopeCps: 0.08, thermalWaitMs: 120 * 1000, thermalAbort: false, bootstrapResamples: 2000, bootstrapAlpha: 0.05, bootstrapMinBlock: 4, bootstrapAdaptive: true, eta: 3 };
+  /** TPE: fração das observações que conta como "boa" e meia-vida do esquecimento (medições antigas pesam menos). */
+  const TPE_GAMMA = 0.25;
+  const TPE_HALF_LIFE_MS = 30 * 24 * 60 * 60 * 1000;
+  /** Medição feita com outro driver/Windows pesa só isto (prioriza o que foi medido no ambiente atual). */
+  const TPE_OTHER_ENV = 0.25;
   const CONSENT_PHRASE = 'ENTENDO O RISCO';
 
   class GuardError extends Error {
@@ -76,16 +86,54 @@
   }
 
   /**
+   * TPE (Tree-structured Parzen Estimator) discreto e multivariado sobre a evidência guardada: cada observação é um
+   * ajuste sozinho ou uma combinação (que carrega vários ajustes juntos, daí o "multivariado"). As observações são
+   * ordenadas pelo ganho médio; o melhor quarto forma l(x) e o resto, g(x). Cada uma pesa pelo número de medições,
+   * pelo esquecimento (meia-vida de 30 dias) e por ter sido medida no ambiente atual (driver de vídeo e Windows):
+   * medição de outro driver pesa 1/4. Pontuação de um braço = log(l(x) / g(x)), com suavização de Laplace.
+   */
+  function tpeScores(evidence = {}, { envTag = null, now = Date.now() } = {}) {
+    const obs = [];
+    for (const [key, item] of Object.entries(evidence || {})) {
+      if (!item || !item.n || !finite(item.mean)) continue;
+      const arms = key.startsWith('combo:') ? key.slice(6).split('+') : [key];
+      const age = finite(item.lastAt) ? Math.max(0, now - item.lastAt) : TPE_HALF_LIFE_MS;
+      const env = envTag && item.env && item.env !== envTag ? TPE_OTHER_ENV : 1;
+      obs.push({ arms, mean: item.mean, weight: Math.min(item.n, 10) * 0.5 ** (age / TPE_HALF_LIFE_MS) * env });
+    }
+    const scores = new Map();
+    if (!obs.length) return scores;
+    obs.sort((a, b) => b.mean - a.mean);
+    const cut = Math.max(1, Math.ceil(obs.length * TPE_GAMMA));
+    const tally = (list) => {
+      const map = new Map();
+      let total = 0;
+      for (const item of list) { total += item.weight; for (const arm of item.arms) map.set(arm, (map.get(arm) || 0) + item.weight); }
+      return { map, total };
+    };
+    const good = tally(obs.slice(0, cut));
+    const bad = tally(obs.slice(cut));
+    const keys = new Set(obs.flatMap((item) => item.arms));
+    for (const key of keys) {
+      const l = ((good.map.get(key) || 0) + 1) / (good.total + keys.size);
+      const g = ((bad.map.get(key) || 0) + 1) / (bad.total + keys.size);
+      scores.set(key, Math.log(l / g));
+    }
+    return scores;
+  }
+
+  /**
    * Escolhe as próximas ideias: primeiro as nunca testadas aqui (menor risco e mais promissoras primeiro), espalhadas
-   * entre os grupos; depois UCB (ganho médio + bônus de incerteza). Tabu fica de fora.
+   * entre os grupos; depois pelo TPE (l(x)/g(x) da evidência, com esquecimento; o ganho médio desempata). Tabu fica de fora.
    * support: { id: { indexes | min/max } } lido do PC; hybrid: false tira os ajustes de núcleos de eficiência.
    * only: lista de ajustes (o Cortex pede um por vez); com ela, só esses viram braços. Sem ela (null), todos.
+   * envTag: o ambiente atual (driver de vídeo + Windows), para o TPE dar mais peso ao que foi medido nele.
    */
-  function chooseCandidates({ baseline = {}, evidence = {}, tabu = [], count = 4, allowRisk = 'moderado', support = null, hybrid = null, benchSupport = null, only = null } = {}) {
+  function chooseCandidates({ baseline = {}, evidence = {}, tabu = [], count = 4, allowRisk = 'moderado', support = null, hybrid = null, benchSupport = null, only = null, envTag = null, now = Date.now() } = {}) {
     const blocked = new Set(tabu);
     const wanted = Array.isArray(only) ? new Set(only.map(String)) : null;
     const maxRisk = RISK_RANK[allowRisk] || 1;
-    const total = Object.entries(evidence).filter(([key]) => !key.startsWith('combo:')).reduce((sum, [, item]) => sum + (item?.n || 0), 0);
+    const tpe = tpeScores(evidence, { envTag, now });
     const arms = [];
     for (const knob of ALL) {
       if (wanted && !wanted.has(knob.id)) continue;
@@ -101,9 +149,9 @@
         if (blocked.has(key)) return;
         const seen = evidence[key];
         const untested = !seen || !seen.n;
-        const bonus = untested ? 0 : 3 * Math.sqrt(Math.log(total + 1) / seen.n);
-        const score = untested ? 1000 - (RISK_RANK[knob.risk] || 1) * 10 + (knob.prior ?? PRIOR[knob.id] ?? 1) * 4 + (NOVELTY_BONUS[knob.novelty] || 0) - index * 0.5 : (seen.mean || 0) + bonus;
-        arms.push({ ...arm, key, untested, score, risk: knob.risk, group: knob.group, benches, novelty: untested ? 'inedito-aqui' : knob.novelty });
+        const tpeScore = untested ? null : (tpe.get(key) ?? 0);
+        const score = untested ? 1000 - (RISK_RANK[knob.risk] || 1) * 10 + (knob.prior ?? PRIOR[knob.id] ?? 1) * 4 + (NOVELTY_BONUS[knob.novelty] || 0) - index * 0.5 : tpeScore + (seen.mean || 0) * 0.01;
+        arms.push({ ...arm, key, untested, score, tpe: tpeScore === null ? null : round1(tpeScore), risk: knob.risk, group: knob.group, benches, novelty: untested ? 'inedito-aqui' : knob.novelty });
       });
     }
     arms.sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));
@@ -138,9 +186,10 @@
   }
 
   /** Média corrente do ganho composto por ajuste; guardas e pioras contam à parte. */
-  function updateEvidence(evidence, key, { delta = null, verdict = null, guard = false } = {}, now = Date.now()) {
+  function updateEvidence(evidence, key, { delta = null, verdict = null, guard = false, env = null } = {}, now = Date.now()) {
     const previous = evidence[key] || { n: 0, mean: 0, wins: 0, losses: 0, guards: 0 };
     const next = { ...previous, lastAt: now, lastVerdict: guard ? 'guarda' : verdict };
+    if (typeof env === 'string' && env) next.env = env.slice(0, 80);
     if (guard) next.guards += 1;
     if (finite(delta)) { next.n += 1; next.mean = previous.mean + (delta - previous.mean) / next.n; }
     if (verdict === 'melhorou') next.wins += 1;
@@ -175,8 +224,48 @@
   }
 
   /**
+   * Tamanho do bloco do bootstrap: raiz cúbica de n, mínimo 4 (Blueprints, Algoritmo 2). Adaptado ao lab (decisão de
+   * 08/12/2026): com poucas medições, no máximo n/2, para haver pelo menos dois blocos. Com bloco >= n todo sorteio
+   * repete a série inteira e o intervalo vira um ponto só.
+   */
+  function bootstrapBlock(n, limits = DEFAULT_LIMITS) {
+    const block = Math.max(finite(limits.bootstrapMinBlock) ? limits.bootstrapMinBlock : 4, Math.round(Math.cbrt(n)));
+    if (limits.bootstrapAdaptive === false) return Math.max(1, Math.min(block, n));
+    return Math.max(1, Math.min(block, Math.floor(n / 2)));
+  }
+
+  /**
+   * Bootstrap circular por blocos da mediana das razões por par (Blueprints, Algoritmo 2): sorteia o início de cada
+   * bloco, copia blocos seguidos dando a volta no fim da série, 2000 reamostras, IC de 95 %. Blocos preservam a
+   * dependência entre pares vizinhos (o PC esquenta e esfria aos poucos). A semente sai dos próprios dados: a mesma
+   * medição dá sempre o mesmo intervalo. Devolve o IC em %.
+   */
+  function blockBootstrap(values, limits = DEFAULT_LIMITS) {
+    const n = values.length;
+    const block = bootstrapBlock(n, limits);
+    const resamples = Math.max(100, Math.min(20000, Math.round(limits.bootstrapResamples || 2000)));
+    const alpha = finite(limits.bootstrapAlpha) && limits.bootstrapAlpha > 0 && limits.bootstrapAlpha < 1 ? limits.bootstrapAlpha : 0.05;
+    const random = rng(values.reduce((acc, value, index) => (acc * 31 + Math.round(value * 1e6) + index) % 2147483647, 7));
+    const stats = new Float64Array(resamples);
+    const buffer = new Array(n);
+    for (let r = 0; r < resamples; r += 1) {
+      let write = 0;
+      while (write < n) {
+        const start = Math.floor(random() * n);
+        for (let k = 0; k < block && write < n; k += 1) { buffer[write] = values[(start + k) % n]; write += 1; }
+      }
+      stats[r] = median(buffer);
+    }
+    stats.sort();
+    const low = stats[Math.floor((alpha / 2) * resamples)];
+    const high = stats[Math.min(resamples - 1, Math.floor((1 - alpha / 2) * resamples))];
+    return { low: round1(low * 100), high: round1(high * 100), block, resamples };
+  }
+
+  /**
    * Compara pares intercalados (base, candidato). Ganho = mediana das razões por par; ruído = meia amplitude da base.
-   * Exige consistência: a maioria dos pares precisa concordar com o sinal da mediana.
+   * Exige consistência: a maioria dos pares precisa concordar com o sinal da mediana. Desde a 0.11.15 também exige o
+   * bootstrap: "melhorou" só com o IC inferior > 0; "piorou" só com o IC superior < 0.
    */
   function judge(base, cand, limits = DEFAULT_LIMITS) {
     const pairs = [];
@@ -190,10 +279,14 @@
     const sign = Math.sign(deltaPct);
     const consistency = sign === 0 ? 0 : pairs.filter((value) => Math.sign(value) === sign).length / pairs.length;
     const threshold = Math.max(limits.minEffectPct, noisePct * 1.5);
+    const ci = blockBootstrap(pairs, limits);
     let verdict = 'sem-diferenca';
-    if (Math.abs(deltaPct) > threshold && consistency >= 2 / 3) verdict = deltaPct > 0 ? 'melhorou' : 'piorou';
+    if (Math.abs(deltaPct) > threshold && consistency >= 2 / 3) {
+      if (deltaPct > 0 && ci.low > 0) verdict = 'melhorou';
+      else if (deltaPct < 0 && ci.high < 0) verdict = 'piorou';
+    }
     const confidence = verdict === 'sem-diferenca' ? (pairs.length >= 5 ? 'media' : 'baixa') : pairs.length >= 5 && consistency === 1 ? 'alta' : 'media';
-    return { verdict, deltaPct: round1(deltaPct), noisePct: round1(noisePct), consistency: round1(consistency), confidence, pairs: pairs.length, threshold: round1(threshold) };
+    return { verdict, deltaPct: round1(deltaPct), noisePct: round1(noisePct), consistency: round1(consistency), confidence, pairs: pairs.length, threshold: round1(threshold), ciLow: ci.low, ciHigh: ci.high, block: ci.block };
   }
 
   /**
@@ -215,6 +308,11 @@
       weight += weightOf(bench);
     }
     const compositeDelta = weight > 0 ? round1(sum / weight) : null;
+    // Limite inferior composto (média ponderada dos IC inferiores do bootstrap): é por ele que a eliminação sucessiva ordena.
+    let lowSum = 0;
+    let lowWeight = 0;
+    for (const [bench, result] of entries) { if (finite(result.ciLow)) { lowSum += result.ciLow * weightOf(bench); lowWeight += weightOf(bench); } }
+    const compositeLow = lowWeight > 0 ? round1(lowSum / lowWeight) : null;
     const gains = entries.filter(([, result]) => result.verdict === 'melhorou').map(([bench]) => bench);
     const losses = entries.filter(([, result]) => result.verdict === 'piorou').map(([bench]) => bench);
     const share = (list) => (weight > 0 ? list.reduce((total, bench) => total + weightOf(bench), 0) / weight : 0);
@@ -227,7 +325,7 @@
       else verdict = 'misto';
     } else if (losses.length) verdict = composite < 0 ? 'piorou' : 'misto';
     else if (gains.length) verdict = composite > 0 ? 'melhorou' : 'sem-diferenca';
-    return { verdict, compositeDelta, gains, losses };
+    return { verdict, compositeDelta, compositeLow, gains, losses };
   }
 
   /** Gerador determinístico (a mesma sessão sorteia as mesmas combinações; nos testes, resultado reproduzível). */
@@ -263,8 +361,9 @@
    *          wild (exploração radical), limits, evidence, tabu, allowRisk, requireRestorePoint, signal ({ cancelled }), emit(event),
    *          onlyKnobs (só esses ajustes viram braços: é o lab como braço do Cortex; combinação só com combos explícito, a rodada do modo extremo)
    *
-   * Etapas: pré-checagem → ponto de restauração → clone do plano → aquecimento → triagem (2 pares; quem promete ganha
-   * mais pares) → combinações inéditas → confirmação (5 pares) → restauração. Guardas depois de cada medição.
+   * Etapas: pré-checagem → ponto de restauração → clone do plano → aquecimento e base térmica → triagem (um bloco
+   * A/B/B/A) → eliminação sucessiva (o melhor terço ganha mais pares) → combinações inéditas → confirmação (6 pares,
+   * 3 blocos) → restauração. Guardas depois de cada medição. envTag: o ambiente (driver de vídeo + Windows) para o TPE.
    */
   /* eslint-disable no-await-in-loop -- Sequencial de propósito: cada medição precisa da máquina só para ela (dois testes
      ao mesmo tempo disputariam o processador e o calor, e a comparação A/B perderia o sentido), e cada ajuste é aplicado,
@@ -288,6 +387,7 @@
     const checkCancel = () => { if (signal.cancelled) throw new GuardError('cancelado', 'Você cancelou o teste.'); };
     const overBudget = () => now() - startedAt > limits.budgetMs;
     let began = false;
+    let envTag = null;
     const current = {};
     /* Temperatura normal de cada teste no plano ORIGINAL (aquecimento + lado "base" dos pares). A guarda de aquecimento
        compara o candidato com ela — e não com a temperatura em repouso da pré-checagem, que fazia o teste abortar no
@@ -301,7 +401,10 @@
     let lastTemp = null;
     /* Erros do Windows contados por janela (desde a última conferência), para culpar o ajuste que estava ligado. */
     let errorCursor = startedAt;
-    result.thermal = { idle: null, reference: refTemp, spikes: 0, cooldowns: 0 };
+    result.thermal = { idle: null, reference: refTemp, spikes: 0, cooldowns: 0, target: null, unsettled: 0, rebased: 0 };
+    /* Base térmica da sessão (Algoritmo 2): a temperatura estável depois do aquecimento. Antes de cada lado do A/B/B/A
+       o lab espera voltar a ela, para o calor do lado anterior não pesar no seguinte. */
+    let thermalTarget = null;
 
     /* `checkErrors`: a consulta ao log do Windows (um PowerShell) roda uma vez por lado do par, depois do último teste
        — não no meio dos benchmarks, onde pesaria na medição seguinte. */
@@ -342,38 +445,92 @@
       }
     };
 
-    /** Pares intercalados (base, candidato). `previous` junta medições de uma rodada anterior do mesmo teste. */
-    const abTest = async (config, pairs, arm, benches, label, previous = null) => {
+    /** Espera a temperatura parar de mudar (inclinação <= 0,08 °C/s, até 2 min) e devolve a leitura estável. */
+    const stableTemp = async () => {
+      const deadline = now() + limits.thermalWaitMs;
+      let prev = await system.sample();
+      if (!finite(prev?.tempC)) return null;
+      for (;;) {
+        checkCancel();
+        await system.sleep(2000);
+        const curr = await system.sample();
+        if (!finite(curr?.tempC)) return prev.tempC;
+        if (Math.abs(curr.tempC - prev.tempC) / 2 <= limits.thermalSlopeCps || now() >= deadline) return curr.tempC;
+        prev = curr;
+      }
+    };
+    /**
+     * Normalização térmica (Blueprints, Algoritmo 2, waitForThermalBaseline): espera a temperatura voltar à base
+     * (±1,5 °C) e parar de mudar (<= 0,08 °C/s), por até 2 min. Adaptado (decisão de 08/12/2026): se não assentar, esse
+     * lado conta como ruidoso em vez de parar a sessão (thermalAbort: true volta ao Blueprint puro). Mais frio que a
+     * base e estável: a base do PC desceu (a sala esfriou) e passa a ser a nova base.
+     */
+    const thermalSettle = async () => {
+      if (!finite(thermalTarget)) return true;
+      const deadline = now() + limits.thermalWaitMs;
+      let prev = await system.sample();
+      if (!finite(prev?.tempC)) return true; // sem leitura, a guarda de temperatura já para o teste na medição
+      for (;;) {
+        checkCancel();
+        await system.sleep(2000);
+        const curr = await system.sample();
+        if (!finite(curr?.tempC)) return true;
+        lastTemp = curr.tempC;
+        if (Math.abs(curr.tempC - prev.tempC) / 2 <= limits.thermalSlopeCps) {
+          if (Math.abs(curr.tempC - thermalTarget) <= limits.thermalTolC) return true;
+          if (curr.tempC < thermalTarget - limits.thermalTolC) { thermalTarget = curr.tempC; result.thermal.target = round1(curr.tempC); result.thermal.rebased += 1; return true; }
+        }
+        prev = curr;
+        if (now() >= deadline) break;
+      }
+      result.thermal.unsettled += 1;
+      if (limits.thermalAbort) throw new GuardError('termica-instavel', `A temperatura não voltou à base (${Math.round(thermalTarget)} °C) em ${Math.round(limits.thermalWaitMs / 1000)} s; o teste parou.`);
+      return false;
+    };
+
+    /**
+     * Blocos A/B/B/A (base, candidato, candidato, base): cada dois pares formam um bloco contrabalanceado, e o número
+     * de pares é sempre par, para o aquecimento e a deriva ao longo do teste se anularem por inteiro. A temperatura
+     * volta à base sempre que o lado muda (antes de A1, B1 e A2, como no Algoritmo 2). `previous` junta medições de
+     * uma rodada anterior do mesmo teste (a eliminação sucessiva aumenta a fidelidade de quem sobrevive).
+     */
+    const abTest = async (config, requested, arm, benches, label, previous = null) => {
+      const pairs = Math.max(2, requested + (requested % 2));
       const base = previous?.raw.base || Object.fromEntries(benches.map((bench) => [bench, []]));
       const cand = previous?.raw.cand || Object.fromEntries(benches.map((bench) => [bench, []]));
       const temps = previous?.raw.temps || { base: [], cand: [] };
       const offset = previous?.pairsDone || 0;
       let noisy = previous?.noisy || 0;
       let sides = previous?.sides || 0;
+      let prevSide = null;
       for (let i = 0; i < pairs; i += 1) {
-        // Ordem alternada (base→candidato, candidato→base…): aquecimento e deriva ao longo do teste se anulam.
+        // Bloco A/B/B/A: par par = base→candidato, par ímpar = candidato→base.
         const order = (offset + i) % 2 === 0 ? ['base', 'cand'] : ['cand', 'base'];
         for (const side of order) {
           await applyConfig(system, current, side === 'base' ? result.baseline : config, result.baseline, side === 'cand' ? arm : null);
           await system.sleep(limits.settleMs);
           await coolDown();
-          // Outro programa pesando no processador estragaria a medição: espera ele sossegar (até alguns segundos).
           sides += 1;
-          if (typeof system.quiet === 'function') { const calm = await system.quiet(); if (calm && calm.ok === false) { noisy += 1; result.noisy = (result.noisy || 0) + 1; } }
+          let disturbed = false;
+          if (side !== prevSide && !(await thermalSettle())) disturbed = true;
+          prevSide = side;
+          // Outro programa pesando no processador estragaria a medição: espera ele sossegar (até alguns segundos).
+          if (typeof system.quiet === 'function') { const calm = await system.quiet(); if (calm && calm.ok === false) disturbed = true; }
+          if (disturbed) { noisy += 1; result.noisy = (result.noisy || 0) + 1; }
           for (const [index, bench] of benches.entries()) {
             const reading = await measure(bench, arm, side, index === benches.length - 1);
             (side === 'base' ? base : cand)[bench].push(reading.score);
             temps[side].push(reading.tempC);
           }
         }
-        emit({ type: 'trial', arm: label, pair: i + 1, pairs });
+        emit({ type: 'trial', arm: label, pair: i + 1, pairs, block: Math.floor((offset + i) / 2) + 1 });
       }
       const results = Object.fromEntries(benches.map((bench) => [bench, judge(base[bench], cand[bench], limits)]));
       // Mais da metade das medições com outro programa pesando: o resultado não vale (nem para o bem, nem para o mal).
-      if (noisy * 2 > sides) for (const bench of benches) results[bench] = { ...results[bench], verdict: 'inconclusivo', confidence: 'baixa', reason: 'outro programa usou o processador durante a medição' };
+      if (noisy * 2 > sides) for (const bench of benches) results[bench] = { ...results[bench], verdict: 'inconclusivo', confidence: 'baixa', reason: 'outro programa usou o processador ou a temperatura não voltou à base durante a medição' };
       // Diferença de temperatura do MESMO teste com e sem o ajuste (os dois lados já estão aquecidos).
       const tempDelta = finite(median(temps.cand)) && finite(median(temps.base)) ? round1(median(temps.cand) - median(temps.base)) : null;
-      return { results, tempDelta, noisy, ...combine(results, weights, limits.minEffectPct), raw: { base, cand, temps }, pairsDone: (previous?.pairsDone || 0) + pairs, sides, noisyRaw: noisy };
+      return { results, tempDelta, noisy, ...combine(results, weights, limits.minEffectPct), raw: { base, cand, temps }, pairsDone: offset + pairs, blocks: (offset + pairs) / 2, sides, noisyRaw: noisy };
     };
     const strip = ({ raw, noisyRaw, sides, ...rest }) => rest;
     const describe = (keys) => keys.map((key) => { const [id, value] = key.split('='); const knob = KNOB.get(id); return `${knob?.label || id} → ${knob ? valueLabel(knob, Number(value)) : value}`; }).join(' + ');
@@ -409,7 +566,9 @@
       result.stats = spaceStats({ baseline: result.baseline, support, hybrid: pre.hybrid ?? null, allowRisk: options.allowRisk || 'moderado', platform: pre.platform });
       say(`Ambiente de testes pronto: um clone do seu plano, que é apagado no fim. ${result.stats.knobs} ajustes e ${result.stats.options} opções liberados para este PC (cerca de 10^${result.stats.log10} combinações possíveis).`);
 
-      const candidates = chooseCandidates({ baseline: result.baseline, evidence: result.evidence, tabu: result.tabu, count: Math.max(1, Math.min(48, options.maxArms || 4)), allowRisk: options.allowRisk || 'moderado', support, hybrid: pre.hybrid ?? null, benchSupport, only });
+      envTag = typeof options.envTag === 'string' && options.envTag ? options.envTag.slice(0, 80) : typeof pre.env === 'string' && pre.env ? pre.env.slice(0, 80) : null;
+      result.env = envTag;
+      const candidates = chooseCandidates({ baseline: result.baseline, evidence: result.evidence, tabu: result.tabu, count: Math.max(1, Math.min(48, options.maxArms || 4)), allowRisk: options.allowRisk || 'moderado', support, hybrid: pre.hybrid ?? null, benchSupport, only, envTag, now: now() });
       const sessionBenches = [...new Set(candidates.flatMap((arm) => arm.benches))];
       stage('aquecer', 'Aquecendo para estabilizar a medição');
       // Aquecimento no plano original: só as guardas absolutas valem aqui; o que ele medir vira o "normal" de cada teste.
@@ -417,23 +576,32 @@
       for (const [index, bench] of warmBenches.entries()) await measure(bench, null, 'warm', index === warmBenches.length - 1);
       const warm = Object.values(refTemp).filter(finite);
       if (warm.length) say(`Aquecido: ${Math.round(Math.max(...warm))} °C nos testes com o plano original (em repouso estava ${Math.round(pre.tempC)} °C). A guarda de aquecimento compara cada ajuste com isso.`);
+      thermalTarget = await stableTemp();
+      result.thermal.target = finite(thermalTarget) ? round1(thermalTarget) : null;
+      if (finite(thermalTarget)) say(`Base térmica: ${Math.round(thermalTarget)} °C. Antes de cada lado do A/B/B/A, o laboratório espera a temperatura voltar a ela (±${String(limits.thermalTolC).replace('.', ',')} °C).`);
       const armLabel = (arm) => `${KNOB.get(arm.knob).label} → ${valueLabel(KNOB.get(arm.knob), arm.value)}${arm.untested ? ' (inédito aqui)' : ''}`;
       say(candidates.length ? `Ideias escolhidas para hoje: ${candidates.map(armLabel).join('; ')}.` : 'Nenhuma ideia nova: tudo o que o espaço permite já foi testado ou bloqueado.');
 
-      /* Triagem em duas etapas: todos ganham 2 pares; quem mostra sinal de ganho ganha mais pares antes do veredito. */
+      /*
+       * Eliminação sucessiva (Successive Halving, eta = 3) sobre as propostas do TPE (Blueprints, Laboratório Profundo):
+       * na rodada 0 todos ganham um bloco A/B/B/A (2 pares); a cada rodada só o melhor terço (pelo IC inferior do
+       * bootstrap, entre os que prometem ganho) segue, com a fidelidade multiplicada por eta até o teto de pares.
+       */
+      const screenPairs = Math.min(limits.screenPairs, limits.pairs);
+      const eta = Math.max(2, Math.round(limits.eta || 3));
+      const screened = [];
       for (const arm of candidates) {
         if (overBudget()) { result.budgetHit = true; say('Tempo máximo da sessão atingido; o restante fica para a próxima.'); break; }
         const knob = KNOB.get(arm.knob);
         stage('testar', `${knob.label}: ${valueLabel(knob, result.baseline[arm.knob])} → ${valueLabel(knob, arm.value)}`);
         const config = { ...result.baseline, [arm.knob]: arm.value };
-        const screenPairs = Math.min(limits.screenPairs, limits.pairs);
         let outcome;
         try { outcome = await abTest(config, screenPairs, arm, arm.benches, arm.key); }
         catch (error) {
           if (!(error instanceof GuardError) || error.code !== 'recusado') throw error;
           // O PC recusou o valor: vira tabu e a sessão segue com a próxima ideia (o plano volta ao original antes).
           if (!result.tabu.includes(arm.key)) result.tabu.push(arm.key);
-          result.evidence = updateEvidence(result.evidence, arm.key, { guard: true }, now());
+          result.evidence = updateEvidence(result.evidence, arm.key, { guard: true, env: envTag }, now());
           const refused = { key: arm.key, knob: arm.knob, group: knob.group, value: arm.value, from: result.baseline[arm.knob], label: knob.label, valueLabel: valueLabel(knob, arm.value), fromLabel: valueLabel(knob, result.baseline[arm.knob]), risk: knob.risk, novelty: arm.novelty, benches: arm.benches, verdict: 'recusado', compositeDelta: null, tempDelta: null, results: {}, reason: error.message };
           result.arms.push(refused);
           emit({ type: 'arm', arm: refused });
@@ -441,14 +609,37 @@
           await applyConfig(system, current, result.baseline, result.baseline);
           continue;
         }
-        const promising = outcome.verdict === 'melhorou' || (finite(outcome.compositeDelta) && outcome.compositeDelta > limits.minEffectPct / 2 && outcome.verdict !== 'piorou');
-        if (promising && limits.pairs > screenPairs && !overBudget()) outcome = await abTest(config, limits.pairs - screenPairs, arm, arm.benches, arm.key, outcome);
-        const record = { key: arm.key, knob: arm.knob, group: knob.group, value: arm.value, from: result.baseline[arm.knob], label: knob.label, valueLabel: valueLabel(knob, arm.value), fromLabel: valueLabel(knob, result.baseline[arm.knob]), risk: knob.risk, novelty: arm.novelty, benches: arm.benches, ...strip(outcome) };
+        screened.push({ arm, knob, config, outcome, rung: 0 });
+      }
+      const promising = (outcome) => outcome.verdict === 'melhorou' || (finite(outcome.compositeDelta) && outcome.compositeDelta > limits.minEffectPct / 2 && outcome.verdict !== 'piorou');
+      const rankOf = (outcome) => (finite(outcome.compositeLow) ? outcome.compositeLow : finite(outcome.compositeDelta) ? outcome.compositeDelta : -Infinity);
+      const maxRungs = Math.max(2, Math.floor(Math.log(Math.max(1, screened.length)) / Math.log(eta)) + 1);
+      let entered = screened.length;
+      let alive = screened;
+      for (let rung = 1; rung < maxRungs && alive.length && !overBudget(); rung += 1) {
+        const target = Math.min(limits.pairs, screenPairs * eta ** rung);
+        const keep = alive.filter((item) => promising(item.outcome) && item.outcome.pairsDone < target)
+          .sort((a, b) => rankOf(b.outcome) - rankOf(a.outcome))
+          .slice(0, Math.max(1, Math.floor(entered / eta)));
+        if (!keep.length) break;
+        say(`Eliminação sucessiva, rodada ${rung + 1}: ${keep.length} de ${entered} seguem${keep.length < entered ? ' (o melhor terço)' : ''}, agora com ${target + (target % 2)} pares.`);
+        for (const item of keep) {
+          if (overBudget()) { result.budgetHit = true; break; }
+          stage('testar', `${item.knob.label}: mais medições (rodada ${rung + 1})`);
+          item.outcome = await abTest(item.config, target - item.outcome.pairsDone, item.arm, item.arm.benches, item.arm.key, item.outcome);
+          item.rung = rung;
+        }
+        entered = keep.length;
+        alive = keep;
+      }
+      for (const { arm, knob, outcome, rung } of screened) {
+        const record = { key: arm.key, knob: arm.knob, group: knob.group, value: arm.value, from: result.baseline[arm.knob], label: knob.label, valueLabel: valueLabel(knob, arm.value), fromLabel: valueLabel(knob, result.baseline[arm.knob]), risk: knob.risk, novelty: arm.novelty, benches: arm.benches, rung, ...strip(outcome) };
         result.arms.push(record);
-        result.evidence = updateEvidence(result.evidence, arm.key, { delta: outcome.compositeDelta, verdict: outcome.verdict }, now());
+        result.evidence = updateEvidence(result.evidence, arm.key, { delta: outcome.compositeDelta, verdict: outcome.verdict, env: envTag }, now());
         emit({ type: 'arm', arm: record });
         const pairsText = outcome.pairsDone > screenPairs ? `, com ${outcome.pairsDone} pares` : '';
-        say(`${knob.label} → ${record.valueLabel}: ${outcome.verdict}${deltaText(outcome)}${pairsText}.`);
+        const ciText = finite(outcome.compositeLow) && outcome.verdict === 'melhorou' ? `; pior caso provável ${outcome.compositeLow > 0 ? '+' : ''}${outcome.compositeLow}%` : '';
+        say(`${knob.label} → ${record.valueLabel}: ${outcome.verdict}${deltaText(outcome)}${pairsText}${ciText}.`);
       }
 
       const winners = new Map();
@@ -462,7 +653,7 @@
       /* Combinações inéditas: ajustes que, sozinhos, deram sinal de ganho (ou ficaram neutros) podem render juntos.
          Na exploração radical, entram também ajustes que ninguém testou neste PC, de grupos diferentes. */
       const pool = result.arms.filter((arm) => ['melhorou', 'sem-diferenca'].includes(arm.verdict) && finite(arm.compositeDelta) && arm.compositeDelta > 0).sort((a, b) => b.compositeDelta - a.compositeDelta);
-      const wildPool = options.wild && !only ? chooseCandidates({ baseline: result.baseline, evidence: result.evidence, tabu: result.tabu, count: 24, allowRisk: options.allowRisk || 'moderado', support, hybrid: pre.hybrid ?? null, benchSupport }).filter((arm) => arm.untested) : [];
+      const wildPool = options.wild && !only ? chooseCandidates({ baseline: result.baseline, evidence: result.evidence, tabu: result.tabu, count: 24, allowRisk: options.allowRisk || 'moderado', support, hybrid: pre.hybrid ?? null, benchSupport, envTag, now: now() }).filter((arm) => arm.untested) : [];
       const tried = new Set([...Object.keys(result.evidence).filter((key) => key.startsWith('combo:') && result.evidence[key]?.n), ...result.tabu]);
       const chosenKey = chosen.length > 1 ? comboKey(chosen.map((arm) => arm.key)) : null;
       const novel = [];
@@ -488,7 +679,7 @@
         const outcome = await abTest(configOf(combo.keys), limits.pairs, { knob: 'combo', value: 0, comboKey: combo.key }, benchesFor(combo.keys), 'combinacao');
         const record = { key: combo.key, keys: combo.keys, wild: combo.wild, label: describe(combo.keys), ...strip(outcome) };
         result.combos.push(record);
-        result.evidence = updateEvidence(result.evidence, combo.key, { delta: outcome.compositeDelta, verdict: outcome.verdict }, now());
+        result.evidence = updateEvidence(result.evidence, combo.key, { delta: outcome.compositeDelta, verdict: outcome.verdict, env: envTag }, now());
         emit({ type: 'combo', combo: record });
         say(`Combinação inédita ${describe(combo.keys)}: ${outcome.verdict}${deltaText(outcome)}.`);
       }
@@ -503,8 +694,8 @@
         const what = finalist.keys.length > 1 ? `a combinação (${finalist.keys.length} ajustes)` : 'o melhor ajuste';
         stage('confirmar', `Confirmando ${what} com ${limits.confirmPairs} repetições`);
         const outcome = strip(await abTest(configOf(finalist.keys), limits.confirmPairs, null, benchesFor(finalist.keys), 'combinacao'));
-        const confirmed = { config: configOf(finalist.keys), knobs: finalist.keys, replicates: limits.confirmPairs, ...outcome };
-        if (finalist.keys.length > 1) result.evidence = updateEvidence(result.evidence, comboKey(finalist.keys), { delta: outcome.compositeDelta, verdict: outcome.verdict }, now());
+        const confirmed = { config: configOf(finalist.keys), knobs: finalist.keys, replicates: outcome.pairsDone, ...outcome };
+        if (finalist.keys.length > 1) result.evidence = updateEvidence(result.evidence, comboKey(finalist.keys), { delta: outcome.compositeDelta, verdict: outcome.verdict, env: envTag }, now());
         emit({ type: 'combination', combination: confirmed });
         say(`Confirmação de ${describe(finalist.keys)}: ${outcome.verdict}${deltaText(outcome)}.`);
         const better = !result.combination || (confirmed.verdict === 'melhorou' && (result.combination.verdict !== 'melhorou' || confirmed.compositeDelta > result.combination.compositeDelta));
@@ -518,7 +709,7 @@
         result.guard = error.code;
         if (error.arm) {
           const key = error.arm.comboKey || armKey(error.arm);
-          result.evidence = updateEvidence(result.evidence, key, { guard: true }, now());
+          result.evidence = updateEvidence(result.evidence, key, { guard: true, env: envTag }, now());
           if (!result.tabu.includes(key)) result.tabu.push(key);
           say(`Guarda disparada durante ${error.arm.comboKey ? 'uma combinação' : key}: ${error.message} ${error.arm.comboKey ? 'Essa combinação' : 'Esse ajuste'} não será mais tentado neste PC.`);
         } else say(error.message);
@@ -563,11 +754,32 @@
     for (const [key, item] of Object.entries(evidence && typeof evidence === 'object' ? evidence : {})) {
       if (!valid(key) || !item || typeof item !== 'object') continue;
       clean[key] = { n: Math.max(0, Math.min(1000, Math.floor(item.n) || 0)), mean: finite(item.mean) ? Math.max(-100, Math.min(100, item.mean)) : 0,
-        wins: Math.max(0, Math.floor(item.wins) || 0), losses: Math.max(0, Math.floor(item.losses) || 0), guards: Math.max(0, Math.floor(item.guards) || 0), lastAt: finite(item.lastAt) ? item.lastAt : null, lastVerdict: typeof item.lastVerdict === 'string' ? item.lastVerdict.slice(0, 20) : null };
+        wins: Math.max(0, Math.floor(item.wins) || 0), losses: Math.max(0, Math.floor(item.losses) || 0), guards: Math.max(0, Math.floor(item.guards) || 0), lastAt: finite(item.lastAt) ? item.lastAt : null, lastVerdict: typeof item.lastVerdict === 'string' ? item.lastVerdict.slice(0, 20) : null, ...(typeof item.env === 'string' && item.env ? { env: item.env.slice(0, 80) } : {}) };
     }
     return { evidence: clean, tabu: (Array.isArray(tabu) ? tabu : []).filter(valid).slice(0, 256) };
   }
 
-  const spaceFor = (platform) => (platform === 'linux' ? LINUX_SPACE : SPACE);
-  return { SPACE, LINUX_SPACE, GROUPS, GOALS, spaceFor, BENCHES, BENCH_LABEL, DEFAULT_LIMITS, CONSENT_PHRASE, GuardError, validateStep, chooseCandidates, supportedValues, spaceStats, updateEvidence, evaluateGuards, assertRunnable, judge, combine, run, armKey, comboKey, valueLabel, benchesOf, sanitizeMemory, knob: (id) => KNOB.get(id) || null };
+  /*
+   * Laboratório profundo (0.11.15): ajustes do registro do Raio-X que valem na hora viram braços do lab. Quem conhece
+   * o catálogo do Raio-X (o main, em Node) registra os braços aqui; a tela do laboratório da pessoa continua só com o
+   * plano de energia (spaceFor sem `deep`). Cada valor é o índice de uma opção do catálogo do Raio-X.
+   */
+  const DEEP = [];
+  function registerKnobs(list, groups = {}) {
+    for (const [id, group] of Object.entries(groups || {})) if (!GROUPS[id] && group && typeof group.label === 'string') GROUPS[id] = { label: group.label, hint: String(group.hint || '') };
+    let added = 0;
+    for (const knob of Array.isArray(list) ? list : []) {
+      if (!knob || typeof knob.id !== 'string' || KNOB.has(knob.id) || !/^[a-z0-9-]{2,48}$/.test(knob.id)) continue;
+      if (!Array.isArray(knob.values) || knob.values.length < 2 || !knob.values.every((value) => Number.isInteger(value) && value >= 0 && value <= 100)) continue;
+      if (!RISK_RANK[knob.risk] || !GROUPS[knob.group]) continue;
+      const frozen = Object.freeze({ ...knob, deep: true, values: Object.freeze([...knob.values]) });
+      DEEP.push(frozen);
+      ALL.push(frozen);
+      KNOB.set(frozen.id, frozen);
+      added += 1;
+    }
+    return added;
+  }
+  const spaceFor = (platform, { deep = false } = {}) => (platform === 'linux' ? LINUX_SPACE : deep ? [...SPACE, ...DEEP] : SPACE);
+  return { SPACE, LINUX_SPACE, GROUPS, GOALS, spaceFor, registerKnobs, deepKnobs: () => [...DEEP], BENCHES, BENCH_LABEL, DEFAULT_LIMITS, CONSENT_PHRASE, GuardError, validateStep, chooseCandidates, tpeScores, blockBootstrap, bootstrapBlock, supportedValues, spaceStats, updateEvidence, evaluateGuards, assertRunnable, judge, combine, run, armKey, comboKey, valueLabel, benchesOf, sanitizeMemory, knob: (id) => KNOB.get(id) || null };
 });

@@ -18,7 +18,9 @@ const { systemTool, nvidiaSmi, systemMonitor } = require('./electron/system-path
 const { memoryAlarm, pulseRefused } = require('./electron/watch-main.cjs');
 const { createSensorService } = require('./electron/sensor-service.cjs');
 const { createLabSystem, parseList: parseLabPlanList } = require('./electron/lab-system.cjs');
-const { createSystemScan, validateChange: validateScanChange } = require('./electron/system-scan.cjs');
+const { createSystemScan, validateChange: validateScanChange, TWEAKS: SCAN_TWEAKS } = require('./electron/system-scan.cjs');
+const BootGuard = require('./electron/boot-guard.cjs');
+const Reinicio = require('./src/cortex/reinicio.cjs');
 const { createRebootTest } = require('./electron/reboot-test.cjs');
 const { DISK_MODEL_SCRIPT, parseDiskModels } = require('./electron/disk-models.cjs');
 const APP_LAUNCHED_AT = Date.now();
@@ -27,6 +29,12 @@ const { createLibrary } = require('./electron/games.cjs');
 const { createWatcher } = require('./electron/watcher.cjs');
 const Account = require('./electron/account.cjs');
 const NexoLab = require('./src/lab.js');
+/* Laboratório profundo (0.11.15): os ajustes do Raio-X que valem na hora viram braços do lab do Cortex (só no Windows). */
+const DeepLab = require('./electron/deep-lab.cjs');
+const AdminRelaunch = require('./electron/admin-relaunch.cjs');
+const { createImunidade } = require('./electron/imunidade.cjs');
+const Imunidade = require('./src/cortex/imunidade.js');
+if (process.platform === 'win32') NexoLab.registerKnobs(DeepLab.deepKnobs(), DeepLab.GROUPS);
 const Steam = require('./electron/steam-account.cjs');
 const SteamLogin = require('./electron/steam-login.cjs');
 const Covers = require('./electron/covers.cjs');
@@ -119,7 +127,8 @@ const SLOW_IPC_MS = {
   'system:snapshot': 15000, 'sensors:snapshot': 15000, 'watch:current': 5000, 'cloud:status': 8000, 'app:self-metrics': 5000, 'settings:get': 5000, 'privacy:get': 5000,
   'window:minimize': 3000, 'window:toggle-maximize': 3000, 'window:close': 3000, 'window:get-state': 3000, 'games:scan': 120000, 'games:fetch-art': 90000, 'scan:run': 120000,
   'cleanup:scan': 120000, 'cleanup:preview': 90000, 'net:diagnose': 90000, 'lab:preflight': 60000, 'updates:check': 60000, 'session:probe-test': 60000, 'steam:connect': 60000, 'opt:plan': 120000, 'opt:games': 60000, 'drivers:scan': 150000, 'drivers:icons': 60000,
-  'ia:connect': 330000, 'ia:test': 150000, 'ia:set-key': 30000, 'ia:set-groq-key': 30000, 'ia:refresh-models': 90000, 'conversa:send': 420000
+  'ia:connect': 330000, 'ia:test': 150000, 'ia:set-key': 30000, 'ia:set-groq-key': 30000, 'ia:set-provider-key': 30000, 'ia:refresh-models': 90000, 'conversa:send': 420000,
+  'imunidade:scan': 180000, 'imunidade:adiar': 40000, 'imunidade:desfazer': 40000, 'imunidade:limpar-shader': 180000
 };
 for (const channel of ['analysis:deep-run', 'opt:after-boot-run', 'bench:cpu', 'bench:local', 'lab:run', 'lab:adopt', 'lab:recover', 'reboot:start', 'reboot:continue', 'reboot:restart', 'account:sign-in', 'steam:sign-in', 'xbox:sign-in', 'cloud:connect', 'net:fix', 'scan:apply',
   'cleanup:run', 'drives:optimize', 'system:repair', 'opt:run', 'opt:fix', 'opt:revert', 'system:restart', 'updates:download', 'updates:install', 'sensors:service-install', 'fps:access', 'fps:choose', 'app:uninstall', 'account:import-config', 'integrations:import', 'games:add', 'games:set-cover']) SLOW_IPC_MS[channel] = Infinity;
@@ -1769,6 +1778,12 @@ const EXTERNAL_LINKS = {
   steamprivacy: 'https://steamcommunity.com/my/edit/settings',
   openrouterkeys: 'https://openrouter.ai/settings/keys',
   groqkeys: 'https://console.groq.com/keys',
+  nvidiakeys: 'https://build.nvidia.com/settings/api-keys',
+  geminikeys: 'https://aistudio.google.com/apikey',
+  mistralkeys: 'https://console.mistral.ai/api-keys',
+  cloudflarekeys: 'https://dash.cloudflare.com/profile/api-tokens',
+  llamacpp: 'https://github.com/ggml-org/llama.cpp/tree/master/tools/server',
+  openaikeys: 'https://platform.openai.com/api-keys',
   openrouterprivacy: 'https://openrouter.ai/settings/privacy',
   privacy: 'https://github.com/Samuklvm/Project-Nexo/blob/main/PRIVACIDADE.md',
   creator: 'https://github.com/Samuklvm',
@@ -2265,9 +2280,19 @@ const labState = { running: false, signal: null };
 const LAB_BENCH_MS = { disk: 2400, network: 2400, frames: 1500, memory: 1000 };
 const labBench = (mode) => runLabBench(mode, LAB_BENCH_MS[mode] || 1200);
 const labBenchSupport = async () => ({ network: Boolean(await findGateway().catch(() => null)) });
+/** Ambiente do laboratório para o TPE (0.11.15): versão do Windows + driver de vídeo (classe de vídeo, 0000), lido a cada 10 min. */
+let labEnvCache = null;
+async function labEnvTag() {
+  if (labEnvCache && Date.now() - labEnvCache.at < 10 * 60 * 1000) return labEnvCache.value;
+  const result = await runCode('reg', ['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0000', '/v', 'DriverVersion'], 5000).catch(() => null);
+  const gpu = (/DriverVersion\s+REG_SZ\s+([^\r\n]+)/i.exec(result?.stdout || '') || [])[1]?.trim() || '';
+  const value = `win ${os.release()}${gpu ? ` | video ${gpu.slice(0, 40)}` : ''}`;
+  labEnvCache = { at: Date.now(), value };
+  return value;
+}
 const labSystem = IS_LINUX ? createLinuxLabSystem({ linux, run: runCode, bench: labBench, readTemp: () => readCpuTemperature(), cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()), fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : createLabSystem({
   run: runCode, runPowerShell: runPowerShellCode,
-  bench: labBench, isHybrid: isHybridCpu, benchSupport: labBenchSupport,
+  bench: labBench, isHybrid: isHybridCpu, benchSupport: labBenchSupport, envTag: labEnvTag,
   readTemp: readCpuTemperature, cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()),
   elevate, fs, path, dir: path.join(app.getPath('userData'), 'lab'), exePath: process.execPath, isPackaged: app.isPackaged
 });
@@ -2578,7 +2603,28 @@ registerIpcHandler('reboot:start', async (_event, options) => {
     before: Array.isArray(change?.before) ? change.before.slice(0, 8).map(cleanRebootValue) : [], after: Array.isArray(change?.after) ? change.after.slice(0, 8).map(cleanRebootValue) : [],
     reboot: ['nao', 'sessao', 'reiniciar'].includes(change?.reboot) ? change.reboot : 'reiniciar', admin: change?.admin === true
   }));
+  // Guarda pré-voo (0.11.15): BitLocker e Secure Boot lidos; nenhum ajuste do teste pode tocar no boot (BCD).
+  const guard = await BootGuard.check({ runPowerShell: runPowerShellCode, changes, tweaks: SCAN_TWEAKS });
+  if (!guard.ok) throw new Error(guard.motivo);
   return rebootTest.start({ changes, protocol: String(options?.protocol || 'completo'), goal: String(options?.goal || 'jogos'), auto: options?.auto === true });
+});
+/*
+ * O teste com reinício que o Cortex prepara (modo extremo, Windows): serviços, rede ou placa de vídeo, um grupo por vez,
+ * com a guarda pré-voo já conferida. Quem começa é a pessoa, na frente do PC (nunca reinicia sozinho).
+ */
+registerIpcHandler('cortex:reboot-plan', async () => {
+  if (process.platform !== 'win32') return { plan: null, guard: null, ativo: false };
+  const prefs = cortex.settings?.() || {};
+  if (!prefs.extremo?.on) return { plan: null, guard: null, ativo: false };
+  const status = await rebootTest.status().catch(() => null);
+  if (status?.state?.status === 'running') return { plan: null, guard: null, ativo: true, rodando: true };
+  const history = Array.isArray(status?.history) ? status.history : [];
+  const lastChange = history[0]?.changes?.[0];
+  const last = lastChange ? Reinicio.ORDER.find((group) => Reinicio.GROUPS[group].match({ id: lastChange.id, group: SCAN_TWEAKS.find((t) => t.id === lastChange.id)?.group })) || null : null;
+  const scanned = await systemScan.scan().catch(() => null);
+  const plan = Reinicio.pick(scanned?.items || [], { tested: Reinicio.testedIds(history, status?.state), maxRisk: prefs.maxRisk === 'alto' ? 'alto' : 'moderado', last });
+  const guard = plan ? await BootGuard.check({ runPowerShell: runPowerShellCode, changes: plan.changes, tweaks: SCAN_TWEAKS }) : null;
+  return { plan, guard, ativo: true };
 });
 registerIpcHandler('reboot:continue', async () => rebootTest.tick({}));
 registerIpcHandler('reboot:restart', async () => rebootTest.restart(15));
@@ -2604,6 +2650,20 @@ const { createRhythm } = require('./src/cortex/rhythm.js');
 let cortex = createCortex({ memory: { ok: false, error: 'o Cortex ainda está abrindo' } });
 let cortexMemory = null;
 const cortexLab = { signal: null };
+/** O Nexo já roda como administrador (o Windows não pergunta nada ao gravar em HKLM). Lido uma vez por abertura. */
+let nexoAdminCache = null;
+async function nexoIsAdmin() {
+  if (nexoAdminCache !== null) return nexoAdminCache;
+  if (IS_LINUX) { nexoAdminCache = typeof process.getuid === 'function' && process.getuid() === 0; return nexoAdminCache; }
+  if (process.platform !== 'win32') return false;
+  const { code, stdout } = await runPowerShellCode('[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)', 15000);
+  nexoAdminCache = code === 0 && /true/i.test(stdout);
+  return nexoAdminCache;
+}
+/** O laboratório com os braços do registro (Windows): HKLM só com o Nexo como administrador ou com a pessoa presente. */
+const deepLabSystem = (present = false) => (process.platform === 'win32' ? DeepLab.createDeepLabSystem({ base: labSystem, scan: systemScan, canElevateSilently: nexoIsAdmin, present, fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : labSystem);
+/** Recuperação do laboratório na abertura: o registro do laboratório profundo e o plano de energia. */
+const labRecover = () => deepLabSystem().recover();
 /** O lab como braço do Cortex: mesma trava do laboratório da pessoa (a saída do app espera a restauração). */
 async function cortexLabRun(options) {
   if (labState.running) throw new Error('O laboratório já está rodando.');
@@ -2613,8 +2673,8 @@ async function cortexLabRun(options) {
   try {
     // O Cortex nunca cria ponto de restauração aqui (o UAC abriria com o PC desacompanhado): acima do risco baixo ele
     // traz o ponto criado no "Pode testar"; no risco baixo segue sem ponto.
-    const { restorePoint, ...rest } = options || {};
-    const system = { ...labSystem, createRestorePoint: async () => restorePoint || { ok: false, created: false, note: 'o Cortex não cria ponto de restauração sem você presente' } };
+    const { restorePoint, presente, ...rest } = options || {};
+    const system = { ...deepLabSystem(presente === true), createRestorePoint: async () => restorePoint || { ok: false, created: false, note: 'o Cortex não cria ponto de restauração sem você presente' } };
     const result = await NexoLab.run(system, { ...rest, signal: labState.signal });
     if (result.status === 'aborted') noteInterruption('laboratorio', result.reason, { guarda: result.guard || 'erro', origem: 'cortex' });
     if (result.restoreFailed) noteInterruption('laboratorio', 'não consegui voltar ao plano de energia original (a recuperação tenta de novo na próxima abertura)', { etapa: 'restaurar', origem: 'cortex' });
@@ -2690,12 +2750,7 @@ const cortexHealth = {
     if (code !== 0 || !stdout.trim()) return {};
     try { const parsed = JSON.parse(stdout); return SalasRules.defragLast(Array.isArray(parsed) ? parsed : [parsed]); } catch { return {}; }
   },
-  canElevateSilently: async () => {
-    if (IS_LINUX) return typeof process.getuid === 'function' && process.getuid() === 0;
-    if (process.platform !== 'win32') return false;
-    const { code, stdout } = await runPowerShellCode('[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)', 15000);
-    return code === 0 && /true/i.test(stdout);
-  },
+  canElevateSilently: () => nexoIsAdmin(),
   run: (skill, target) => new Promise((resolve) => {
     let file; let args;
     if (skill === 'sfc' && process.platform === 'win32') { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'sfc.exe'); args = ['/scannow']; }
@@ -2806,6 +2861,24 @@ registerIpcHandler('cortex:lab-memory', async () => cortex.labMemory());
 registerIpcHandler('cortex:migrate-lab', async (_event, local) => cortex.migrateLab(local && typeof local === 'object' ? local : null));
 registerIpcHandler('cortex:lab-restart', async () => ({ ok: cortex.labRestart() }));
 registerIpcHandler('cortex:health', async () => cortex.healthView());
+/*
+ * Imunidade (fase 3): coleta só de leitura (NVMe, telas azuis, drivers, cache de shader, Windows Update); a análise é a
+ * pura (src/cortex/imunidade.js), na tela. Ações a pedido: adiar o Windows Update (com volta) e limpar os arquivos de
+ * dentro de um cache de shader quando o oráculo libera.
+ */
+const imunidade = createImunidade({
+  platform: IS_LINUX ? 'linux' : process.platform, userData: app.getPath('userData'),
+  gameSessionsSince: (t) => cortex.gameSessionsSince?.(t) ?? null, gameRunning: () => cortexGameInForeground()
+});
+registerIpcHandler('imunidade:scan', async (_event, options) => imunidade.scan({ force: options?.force === true }));
+registerIpcHandler('imunidade:adiar', async (_event, horas) => imunidade.adiar(Number(horas) || 2));
+registerIpcHandler('imunidade:desfazer', async () => imunidade.desfazer());
+registerIpcHandler('imunidade:limpar-shader', async (_event, id) => {
+  const data = await imunidade.scan();
+  // O oráculo roda de novo aqui (não vale o que a tela diz): carência pós-driver e jogo aberto.
+  const oraculo = Imunidade.shader(data.shaders, { driverMudouEm: data.driverMudouEm, aberturasDesde: data.aberturasDesde });
+  return imunidade.limparShader(String(id || '').slice(0, 20), { pode: oraculo.podeLimpar });
+});
 registerIpcHandler('cortex:migrate-sessions', async (_event, list) => cortex.migrateSessions(Array.isArray(list) ? list.slice(0, 20) : []));
 registerIpcHandler('cortex:import-legacy', async (_event, data) => cortex.importLegacy(data));
 registerIpcHandler('cortex:list', async (_event, options) => cortex.list({ limit: Number(options?.limit) || 50 }));
@@ -2857,7 +2930,7 @@ registerIpcHandler('cortex:export', async () => {
     return { ok: false, reason: `Não consegui salvar a cópia: ${error?.message || error}` };
   }
 });
-registerIpcHandler('lab:recover', async () => labSystem.recover());
+registerIpcHandler('lab:recover', async () => labRecover());
 registerIpcHandler('lab:adopt', async (_event, config) => {
   if (labState.running) throw new Error('O laboratório está rodando.');
   const clean = {};
@@ -3098,6 +3171,9 @@ registerIpcHandler('ia:set-key', async (_event, key) => ia.setKey(String(key || 
 registerIpcHandler('ia:disconnect', async () => ia.disconnect());
 registerIpcHandler('ia:set-groq-key', async (_event, key) => ia.setGroqKey(String(key || '').slice(0, 300)));
 registerIpcHandler('ia:disconnect-groq', async () => ia.disconnectGroq());
+registerIpcHandler('ia:set-provider-key', async (_event, id, key) => ia.setProviderKey(String(id || '').slice(0, 20), String(key || '').slice(0, 300)));
+registerIpcHandler('ia:disconnect-provider', async (_event, id) => ia.disconnectProvider(String(id || '').slice(0, 20)));
+registerIpcHandler('ia:set-byok', async (_event, patch) => ia.setByok({ capUsd: Number(patch?.capUsd), model: patch?.model && typeof patch.model === 'object' ? Object.fromEntries(Object.entries(patch.model).slice(0, 4).map(([k, v]) => [String(k).slice(0, 20), String(v).slice(0, 60)])) : undefined }));
 registerIpcHandler('ia:set-paid', async (_event, patch) => ia.setPaid({ on: patch?.on === true ? true : patch?.on === false ? false : undefined, capUsd: Number(patch?.capUsd) }));
 registerIpcHandler('ia:refresh-models', async () => ia.refreshModels(true));
 registerIpcHandler('ia:dismiss-change', async () => ia.dismissChange());
@@ -3130,7 +3206,7 @@ async function conversaContext() {
   const inv = stats.investigacoes || {};
   return {
     pc: snap ? { os: snap.operatingSystem, cpu: snap.cpuModel, threads: snap.logicalCpuCount, ramGb: snap.memoryTotalBytes / 1073741824, cpuUse: snap.cpuUsage, memUse: snap.memoryPercent, tempMax: hottest(snap.temperatureReadings) } : {},
-    stats: { desde: stats.desde, provadas: stats.provadas, abertas: inv.abertas, aguardando: inv.aguardando, concluidas: inv.concluidas, permission: stats.config?.permission },
+    stats: { desde: stats.desde, provadas: stats.provadas, abertas: inv.abertas, aguardando: inv.aguardando, concluidas: inv.concluidas, permission: stats.config?.permission, calibracao: stats.calibracao && stats.calibracao.n >= 5 ? { n: stats.calibracao.n, taxa: stats.calibracao.taxa, brier: stats.calibracao.brier, fala70: stats.calibracao.fala70 } : null },
     investigacoes: (cortex.list({ limit: 10 }) || []).map((i) => ({ at: i.at, sintoma: conversaLabel(i.symptom), status: i.status, veredito: i.verdict?.status, vencedor: i.verdict?.winner ? conversaLabel(i.verdict.winner) : null, pensamento: i.pensamento })),
     culpados: views.ledger || [],
     propostas: (cortex.proposals()?.items || []).map((p) => ({ title: p.title, status: p.status })),
@@ -3614,7 +3690,7 @@ registerIpcHandler('app:uninstall', async () => {
       process.env.APPIMAGE ? `rm -f ${quote(process.env.APPIMAGE)}` : '',
       removePackage ? removePackage.map(quote).join(' ') : ''].filter(Boolean).join('; ');
     spawn(systemTool('sh'), ['-c', script], { detached: true, stdio: 'ignore' }).unref();
-    await labSystem.recover().catch(() => {});
+    await labRecover().catch(() => {});
     setTimeout(() => app.quit(), 400);
     return { ok: true };
   }
@@ -3638,12 +3714,22 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', (_event, argv) => {
-    if (argv.includes('--lab-recover')) { labSystem.recover().catch(() => {}); return; }
+    if (argv.includes('--lab-recover')) { labRecover().catch(() => {}); return; }
     showWindow();
     if (argv.includes('--reboot-test')) resumeRebootTest(true, Date.now()).catch(() => {});
   });
 
   app.whenReady().then(async () => {
+    // Sempre como administrador (Windows instalado): sem admin numa conta administradora, reabre pedindo o UAC uma vez.
+    const adminCheck = await AdminRelaunch.shouldRelaunch({ isPackaged: app.isPackaged, argv: process.argv, run: (file, args) => runCode(file, args, 8000) }).catch(() => ({ relaunch: false, admin: null }));
+    if (adminCheck.admin !== null) nexoAdminCache = adminCheck.admin;
+    if (adminCheck.relaunch) {
+      const helper = spawn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', AdminRelaunch.relaunchScript(process.execPath, process.argv.slice(1))], { detached: true, stdio: 'ignore', windowsHide: true });
+      helper.unref();
+      app.releaseSingleInstanceLock();
+      app.exit(0);
+      return false;
+    }
     // Suspender/voltar, bloquear, bateria: entram na trilha (explicam muitos erros "do nada" depois de dormir).
     try { for (const name of ['suspend', 'resume', 'lock-screen', 'unlock-screen', 'on-ac', 'on-battery', 'shutdown']) powerMonitor.on(name, () => crumb('energia', name)); } catch { /* sem powerMonitor */ }
     // Rodando do código (npm start) usa outro ID: senão o Windows grava "Electron" e o ícone do electron.exe
@@ -3651,7 +3737,7 @@ if (!app.requestSingleInstanceLock()) {
     if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? APP_USER_MODEL_ID : `${APP_USER_MODEL_ID}.dev`);
     Menu.setApplicationMenu(null);
     // Se um teste do laboratório ficou pela metade (queda de energia, travamento), volta ao plano original antes de tudo.
-    const recovered = await labSystem.recover().catch(() => ({ recovered: false }));
+    const recovered = await labRecover().catch(() => ({ recovered: false }));
     if (process.argv.includes('--lab-recover')) { app.quit(); return; }
     // Aberto pelo RunOnce de um teste que já terminou ou foi cancelado: não há o que fazer, fecha quieto.
     if (process.argv.includes('--reboot-test') && (await rebootTest.status().catch(() => null))?.state?.status !== 'running') { app.quit(); return; }

@@ -15,6 +15,10 @@
  *  - "Sem interrupções" ligado: nada fala sozinho (nem o "critico"). Os avisos ficam guardados para um resumo, e um
  *    convite guardado nunca vale como "sim".
  *
+ *  - surpresa (fase 3): um aviso pode trazer `surpresa` em bits (src/cortex/raciocinio.js, KL do posterior contra o
+ *    prior do costume do PC). O valor é multiplicado por 0,5 (rotina, ~0 bit) até 2 (muito novo, >= 3 bits); um aviso
+ *    "critico" nunca vale menos que o próprio valor. Sem surpresa informada, nada muda.
+ *
  * decide(aviso, ctx, agora) -> { mostrar, guardar, motivo, ganho, custo }
  * resumo(avisos, agora) -> os avisos guardados, do mais importante para o menos, sem repetir.
  */
@@ -29,6 +33,14 @@
   const PAUSA_SEG = 60;
 
   const valorDe = (tipo) => VALOR[tipo] || VALOR.info;
+  const SURPRESA_CHEIA = 3; // bits em que o aviso vale o dobro
+  /** O peso da novidade: 0,5 (rotina) a 2 (novo); o crítico nunca cai abaixo de 1. Sem surpresa: 1. */
+  function fatorSurpresa(aviso, tipo) {
+    const s = Number(aviso && aviso.surpresa);
+    if (!Number.isFinite(s) || s < 0) return 1;
+    const f = Math.min(2, 0.5 + 1.5 * Math.min(1, s / SURPRESA_CHEIA));
+    return tipo === 'critico' ? Math.max(1, f) : f;
+  }
 
   /** Quanto custa atrapalhar agora, e por quê (o motivo vira texto na tela). */
   function custo(ctx = {}, agora = Date.now()) {
@@ -63,7 +75,7 @@
       return { mostrar: false, guardar: true, motivo: MOTIVO['sem-interrupcoes'], ganho: 0, custo: Infinity };
     }
     const c = custo(ctx, agora);
-    const ganho = valorDe(tipo) + espera({ ...aviso, tipo }, agora);
+    const ganho = valorDe(tipo) * fatorSurpresa(aviso, tipo) + espera({ ...aviso, tipo }, agora);
     const mostrar = ganho > c.custo;
     return { mostrar, guardar: !mostrar, motivo: mostrar ? (c.onde === 'olhando' || c.onde === 'pausa' ? MOTIVO[c.onde] : 'importante o bastante para falar agora') : MOTIVO[c.onde], ganho, custo: c.custo };
   }
@@ -76,5 +88,5 @@
       .sort((a, b) => b.peso - a.peso || (Number(a.desde) || 0) - (Number(b.desde) || 0));
   }
 
-  return { VALOR, CUSTO, POS_JOGO_MS, PAUSA_SEG, custo, espera, decide, resumo };
+  return { VALOR, CUSTO, POS_JOGO_MS, PAUSA_SEG, SURPRESA_CHEIA, custo, espera, fatorSurpresa, decide, resumo };
 }));

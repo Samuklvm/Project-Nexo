@@ -150,7 +150,7 @@
   }
 
   /* ---------- Estado da página ---------- */
-  let stats = null; let settings = null; let rhythm = null; let items = []; let bridgeError = null; let toolAsk = null; let proposals = null; let discoveries = null;
+  let stats = null; let settings = null; let rhythm = null; let items = []; let bridgeError = null; let toolAsk = null; let proposals = null; let discoveries = null; let rebootPlan = null;
   const details = new Map(); // inv → { sig, data }
   let tab = null; let selected = null; let pendingRisk = null; let pactNote = '';
   // Portão de interrupção (fatia 4): jogo aberto/fechado agora, e se a pessoa abriu a lista do que ficou guardado.
@@ -180,6 +180,7 @@
     ]);
     proposals = withDetails && has('cortexProposals') ? await safe(bridge.cortexProposals(), null) : proposals;
     discoveries = withDetails && has('cortexDiscoveries') ? await safe(bridge.cortexDiscoveries(), null) : discoveries;
+    rebootPlan = withDetails && has('cortexRebootPlan') ? await safe(bridge.cortexRebootPlan(), null) : rebootPlan;
     items = Array.isArray(items) ? items : [];
     bridgeError = stats ? null : 'Não consegui ler o Cortex agora.';
     if (!withDetails) return;
@@ -219,6 +220,17 @@
     return `<button type="button" class="cx-quiet${q.on ? ' on' : ''}" data-quiet aria-pressed="${q.on === true}" title="${escapeHtml(tip)}"><i aria-hidden="true">${icon('quiet')}</i><span><strong>Sem interrupções</strong><small>${q.on ? `ligado desde ${q.desde ? hhmm(q.desde) : 'agora'}` : 'desligado'}</small></span><b class="cx-quiet-sw" aria-hidden="true"></b></button>`;
   }
 
+  /**
+   * Calibração (fase 3): quanto as previsões do Cortex antes de cada teste acertaram, a nota de Brier (0 = perfeita,
+   * 0,25 = moeda) e, com pares suficientes, a confiança real de quando ele diz 70%.
+   */
+  function calibStat(c, num) {
+    if (!c || !(c.n >= 5)) return `<div class="cx-stat cx-calib" title="Antes de cada teste o Cortex diz o quanto aposta no resultado; depois confere. Com 5 testes ou mais, a nota aparece aqui."><b>--</b><span>acerto das previsões</span><small>${c && c.n ? `${c.n} de 5 testes para a nota` : 'aprendendo a se calibrar'}</small></div>`;
+    const hit = Number.isFinite(c.taxa) ? c.taxa * 100 : NaN;
+    const real = Number.isFinite(c.fala70) ? ` · quando diz 70%, acerta ${num(c.fala70 * 100)}%` : '';
+    const tip = `Nota de Brier ${num(c.brier, 2)} (0 é perfeita; 0,25 é chutar com moeda). Confiabilidade ${num(c.confiabilidade, 3)}, resolução ${num(c.resolucao, 3)}, incerteza ${num(c.incerteza, 3)} (decomposição de Murphy), em ${c.n} testes.`;
+    return `<div class="cx-stat cx-calib" title="${escapeHtml(tip)}"><b>${num(hit)}<small>%</small></b><span>acerto das previsões</span><small>${escapeHtml(`Brier ${num(c.brier, 2)}${real}`)}</small></div>`;
+  }
   function renderStats() {
     const host = $id('cx-stats');
     const on = stats && stats.ativo !== false;
@@ -232,6 +244,7 @@
       <div class="cx-stat"><b>${num(days)}</b><span>${days === 1 ? 'dia de memória' : 'dias de memória'}</span></div>
       <div class="cx-stat"><b>${num(proven)}</b><span>${proven === 1 ? 'relação provada neste PC' : 'relações provadas neste PC'}</span></div>
       <div class="cx-stat"><b>${num(tests)}</b><span>${window.NexoI18n?.t('cortex.testsToday', 'testes executados hoje') || 'testes executados hoje'}</span><small>${window.NexoI18n?.t('cortex.noDailyLimit', 'sem limite diário') || 'sem limite diário'}</small></div>
+      ${calibStat(on ? stats.calibracao : null, num)}
       ${on && has('cortexExport') ? '<button type="button" class="cx-btn ghost" data-cx-export title="Salva uma cópia da memória do Cortex, só neste PC, no lugar que você escolher">Exportar memória do Cortex</button>' : ''}`;
   }
 
@@ -278,14 +291,23 @@
     if (lab?.adotado && Nexo.journal) {
       const names = (Array.isArray(lab.knobs) ? lab.knobs : []).map((key) => KNOBS.get(String(key).split('=')[0])?.label).filter(Boolean);
       const delta = Number.isFinite(lab.compositeDelta) ? ` (${lab.compositeDelta > 0 ? '+' : ''}${lab.compositeDelta.toFixed(1).replace('.', ',')}%)` : '';
-      Nexo.journal.record({ actionId: 'power-plan-switch', title: 'Plano ajustado pelo Cortex (modo extremo)', risk: 'moderado', reversible: true, riskSession: true,
+      if (lab.adotado.guid) Nexo.journal.record({ actionId: 'power-plan-switch', title: 'Plano ajustado pelo Cortex (modo extremo)', risk: 'moderado', reversible: true, riskSession: true,
         authorization: 'modo extremo do Cortex, testando sozinho com o PC parado', before: lab.adotado.before, after: { guid: lab.adotado.guid, name: lab.adotado.name },
         detail: `Ganhou na confirmação${delta}${names.length ? `: ${names.join(', ')}` : ''}. Para desfazer, use “Reverter”.` });
+      // Laboratório profundo: cada ajuste do registro mantido entra como no Raio-X, com o valor de antes para reverter.
+      for (const kept of Array.isArray(lab.adotado.registry) ? lab.adotado.registry.slice(0, 16) : []) {
+        if (!kept?.before?.id || !Array.isArray(kept.before.values) || !kept.after) continue;
+        Nexo.journal.record({ actionId: 'registry-tweak', title: String(kept.label || kept.id), risk: kept.risk || 'baixo', reversible: true, riskSession: true,
+          authorization: 'modo extremo do Cortex (laboratório profundo), testado com o PC parado', before: kept.before, after: kept.after,
+          detail: `${kept.before.label || 'antes'} → ${kept.after.label || 'novo'}. Ganhou na confirmação${delta}. Vale na hora; dá para reverter.` });
+      }
       Nexo.emit?.('journal');
       showToast(`O Cortex manteve o que ganhou no teste${delta}. Dá para desfazer no Diário de alterações.`);
       return;
     }
-    const { entry, warn } = Page.labEntry(lab, { knob: KNOBS.get(String(lab?.knob || '')), permission: settings?.permission });
+    // Ajuste do registro (laboratório profundo): o nome e o risco vêm no próprio evento, o catálogo da tela é o do plano.
+    const knobInfo = KNOBS.get(String(lab?.knob || '')) || (lab?.label ? { label: String(lab.label), risk: lab.risk || 'baixo' } : undefined);
+    const { entry, warn } = Page.labEntry(lab, { knob: knobInfo, permission: settings?.permission });
     if (entry && Nexo.journal) { Nexo.journal.record(entry); Nexo.emit?.('journal'); }
     if (!warn) return;
     try { localStorage.setItem(RESTORE_KEY, JSON.stringify({ text: warn, at: Date.now() })); } catch { /* o aviso fica só nesta sessão */ }
@@ -472,6 +494,8 @@
       const tipo = toolAsk.action.type === 'manutencao' ? 'manutencao' : toolAsk.action.type === 'analise' ? 'verificacao' : 'pedido';
       out.push({ id: `tool:${toolAsk.id}`, tipo, desde: Number(toolAsk.at) || Date.now(), texto: toolText(toolAsk), tool: true });
     }
+    // Imunidade (fase 3): SSD falhando, tela azul com padrão, driver vulnerável, Windows Update prestes a acordar.
+    try { out.push(...(window.NexoImunidadeView?.avisos?.() || [])); } catch { /* sem a sala Saúde carregada */ }
     return out;
   }
   /** O que a pessoa está fazendo agora (o custo de atrapalhar). Ociosidade velha (mais de 2 min) não vale. */
@@ -501,7 +525,7 @@
   }
   /** A lista do que ficou guardado: o pedido de instrumento com os botões; os das investigações levam até elas. */
   function keptList(list) {
-    return `<ol class="cx-kept">${(Portao ? Portao.resumo(list) : list).map((a) => `<li><p>${escapeHtml(a.texto)}</p>${a.tool && toolAsk ? toolButtons(toolAsk) : `<button type="button" class="cx-btn ghost" data-goto-sala="investigacoes">Ver a investigação nº ${Number(a.inv)}</button>`}</li>`).join('')}</ol>`;
+    return `<ol class="cx-kept">${(Portao ? Portao.resumo(list) : list).map((a) => `<li><p>${escapeHtml(a.texto)}</p>${a.tool && toolAsk ? toolButtons(toolAsk) : a.sala ? `<button type="button" class="cx-btn ghost" data-goto-sala="${escapeHtml(a.sala)}">Ver na sala Saúde</button>` : `<button type="button" class="cx-btn ghost" data-goto-sala="investigacoes">Ver a investigação nº ${Number(a.inv)}</button>`}</li>`).join('')}</ol>`;
   }
   /** Voltou do "Sem interrupções": um resumo só, uma vez (em vez de uma fila de avisos acumulados). */
   function returnSummary() {
@@ -602,6 +626,37 @@
       <p class="cx-flavor">A IA lê o que a internet diz sobre o seu sistema e processador. Nada daqui roda direto: o que o Laboratório já sabe testar entra na fila e é medido; o resto fica guardado como ideia.${when ? ` Última busca: ${escapeHtml(when)}.` : ''}</p>
       ${list.length ? `<div class="cx-props">${list.slice(0, 12).map(card).join('')}</div>` : `<p class="cx-empty">${escapeHtml(empty)}</p>`}`;
   }
+  /*
+   * Teste com reinício preparado pelo Cortex (modo extremo, Windows): serviços, rede ou placa de vídeo, com a guarda
+   * pré-voo conferida. Só começa com a pessoa: o botão monta o teste na tela do teste com reinício, que pede a confirmação.
+   */
+  const GUARD_TEXT = { ativo: 'ativo', desligado: 'desligado', suspenso: 'suspenso', desconhecido: 'não deu para ler' };
+  function renderRebootPlan() {
+    const host = $id('cx-reboot');
+    if (!host) return;
+    const r = rebootPlan || {};
+    host.hidden = !has('cortexRebootPlan') || !r.ativo;
+    if (host.hidden) return;
+    const plan = r.plan;
+    const guard = r.guard;
+    const head = `<header class="cx-head"><h3 id="cx-reboot-t">Teste com reinício (com você presente)</h3></header>
+      <p class="cx-flavor">Serviços, rede e placa de vídeo só valem depois de reiniciar. O Cortex escolhe o que testar e confere o boot; o teste só começa quando você mandar, porque o PC reinicia algumas vezes.</p>`;
+    if (r.rodando) { host.innerHTML = `${head}<p class="cx-empty">Há um teste com reinício em andamento. Ele continua sozinho depois de cada reinício.</p>`; return; }
+    if (!plan) { host.innerHTML = `${head}<p class="cx-empty">Nada novo para testar com reinício agora: o que cabe no risco liberado já foi testado ou não existe neste PC.</p>`; return; }
+    const lines = plan.changes.map((c) => `<li>${escapeHtml(c.label)}: ${escapeHtml(c.beforeLabel || 'atual')} → ${escapeHtml(c.afterLabel || '')}</li>`).join('');
+    const guardLine = guard ? `BitLocker: ${escapeHtml(GUARD_TEXT[guard.bitlocker] || guard.bitlocker)} · Secure Boot: ${escapeHtml(GUARD_TEXT[guard.secureBoot] || guard.secureBoot)} · Boot (BCD): o Nexo nunca mexe. ${escapeHtml(guard.motivo || '')}` : '';
+    host.innerHTML = `${head}<article class="cx-prop cx-disc cx-reboot-card" data-s="${guard && !guard.ok ? 'acima-do-risco' : 'na-fila'}">${corners()}<small>${escapeHtml(plan.label)}</small>
+      <strong>${plan.changes.length === 1 ? '1 ajuste' : `${plan.changes.length} ajustes`} pronto${plan.changes.length === 1 ? '' : 's'} para testar</strong><ul class="cx-reboot-list">${lines}</ul>
+      ${guardLine ? `<p class="cx-disc-note">${guardLine}</p>` : ''}
+      ${guard && !guard.ok ? '' : '<div class="cx-actions"><button type="button" class="cx-btn" data-reboot-compose>Montar o teste</button></div>'}</article>`;
+  }
+  $id('cx-reboot')?.addEventListener('click', (event) => {
+    if (!event.target.closest('[data-reboot-compose]')) return;
+    const plan = rebootPlan?.plan;
+    if (!plan || typeof Nexo.composeRebootTest !== 'function') { showToast('O teste com reinício funciona no aplicativo para Windows.'); return; }
+    Nexo.go?.('lab');
+    Nexo.composeRebootTest(plan.changes.map((c) => ({ item: { id: c.id, label: c.label, values: c.before, current: c.beforeLabel, reboot: c.reboot, admin: c.admin }, option: { values: c.after, label: c.afterLabel } })));
+  });
   $id('cx-discoveries')?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-disc-fonte]');
     if (!button || !has('cortexOpenFonte')) return;
@@ -853,8 +908,9 @@
 
   function renderAll() {
     renderCamara(); renderVigilia(); renderExtremo();
-    renderBanner(); renderState(); renderStats(); renderPacts(); renderTabs(); renderList(); renderPage(); renderBestiary(); renderNeeds(); renderDot(); renderToolAsk(); renderProposals(); renderDiscoveries();
+    renderBanner(); renderState(); renderStats(); renderPacts(); renderTabs(); renderList(); renderPage(); renderBestiary(); renderNeeds(); renderDot(); renderToolAsk(); renderProposals(); renderDiscoveries(); renderRebootPlan();
   }
+  Nexo.on?.('imunidade', () => renderDot());
   document.addEventListener('nexo:language-changed', () => {
     if (Nexo.state?.view === 'cortex') renderAll();
   });

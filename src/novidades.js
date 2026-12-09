@@ -8,6 +8,44 @@
   root.NexoNovidades = {
     versions: [
       {
+        version: '0.11.15', date: '2026-12-09', emoji: '🛡️', title: 'Laboratório profundo e Imunidade',
+        tagline: 'O Cortex abre o Windows todo para testar, ganha mais IAs grátis, para de chutar e vigia o SSD, as telas azuis, os drivers e o calor.',
+        sections: [
+          { emoji: '📣', title: 'A quinta parte', tone: 'new', items: [
+            { emoji: '🧩', title: 'Mais uma parte do Cortex', text: 'Esta é a quinta parte da atualização grande do Cortex, lançada em partes menores. As próximas vêm em seguida.' }
+          ] },
+          { emoji: '🧪', title: 'Laboratório profundo', tone: 'new', items: [
+            { emoji: '🗝️', title: 'O Windows todo para testar', text: 'Ajustes do registro viram testes do Laboratório. Cada um guarda o valor de antes e volta sozinho se algo der errado; o que ganhar fica, com volta em um clique no Diário.' },
+            { emoji: '🔁', title: 'Ajustes que pedem reinício', text: 'Serviços, rede e placa de vídeo: o Cortex prepara o teste, mas quem manda reiniciar é sempre você.' },
+            { emoji: '🛡️', title: 'Abre como administrador', text: 'O Windows pede a permissão uma vez ao abrir, e os ajustes de sistema rodam sem perguntar de novo. Quem recusar usa o app normalmente.' },
+            { emoji: '⚖️', title: 'Testes mais justos', text: 'Lados alternados, espera a temperatura voltar ao normal e só conta um ganho quando ele aparece com folga.' }
+          ] },
+          { emoji: '🤖', title: 'Mais IAs na Conversa', tone: 'new', items: [
+            { emoji: '➕', title: 'Mais provedores grátis', text: 'NVIDIA NIM, Cloudflare Workers AI, Google AI Studio e Mistral entram depois do OpenRouter e do Groq, cada um com a sua chave cifrada neste PC.' },
+            { emoji: '💻', title: 'IA no seu próprio PC', text: 'Ligue um llama.cpp que você já tenha rodando; ele fica no fim da fila.' },
+            { emoji: '💳', title: 'Chaves pagas com teto', text: 'OpenAI e Google pagos só depois de todos os grátis e até o teto do mês que você escolher.' }
+          ] },
+          { emoji: '🧠', title: 'Raciocínio sem chute', tone: 'new', items: [
+            { emoji: '🌡️', title: 'Sismógrafo da temperatura', text: 'Avisa quando o patamar da temperatura muda de verdade, não por um pico isolado.' },
+            { emoji: '🎯', title: 'Placar de acerto', text: 'Antes de cada teste o Cortex diz a chance de acertar e depois confere. A Conversa ajusta a certeza a esse placar.' }
+          ] },
+          { emoji: '🩺', title: 'Imunidade, na sala Saúde', tone: 'new', items: [
+            { emoji: '💾', title: 'Saúde do SSD', text: 'Desgaste, erros e temperatura do SSD NVMe, com a estimativa de fim da vida útil.' },
+            { emoji: '🟦', title: 'Telas azuis explicadas', text: 'Qual driver causou, se foi hardware e se está se repetindo.' },
+            { emoji: '🧰', title: 'Drivers e proteção', text: 'Drivers vulneráveis ou sem assinatura e o estado da proteção do Windows.' },
+            { emoji: '🔥', title: 'Calor e clock', text: 'Por que o clock caiu e se a temperatura subiu ao longo das semanas (poeira ou pasta).' },
+            { emoji: '🎮', title: 'Windows Update fora da partida', text: 'Avisa quando uma atualização está marcada para a hora em que você joga, com "Concluir antes de jogar" e "Adiar 2 horas".' }
+          ] },
+          { emoji: '⚡', title: 'Melhorias', tone: 'up', items: [
+            { emoji: '🏷️', title: 'Provedor à vista', text: 'A Conversa mostra por qual provedor veio cada resposta.' },
+            { emoji: '💬', title: 'Avisos nos balões', text: 'Os avisos da Imunidade aparecem nos balões do Cortex, com o botão "Ver na sala Saúde".' }
+          ] },
+          { emoji: '🛠️', title: 'Correções', tone: 'fix', items: [
+            { emoji: '🔏', title: 'Assinatura digital a caminho', text: 'A assinatura do Nexo chega numa atualização futura. Até lá, o Windows pode avisar ao instalar; as notas da versão explicam como abrir.' }
+          ] }
+        ]
+      },
+      {
         version: '0.11.14', date: '2026-12-08', emoji: '🌙', title: 'O Cortex ao vivo e sem interrupções',
         tagline: 'A Conversa responde ao vivo, o Cortex sabe a hora de falar (ou ficar quieto), ganha o Groq como segunda IA grátis e vai mais fundo na otimização.',
         sections: [
