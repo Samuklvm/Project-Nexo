@@ -136,6 +136,9 @@ const Skills = require('./skills.cjs');
 const Salas = require('./salas.cjs');
 const Lab = require('../lab.js');
 const Descoberta = require('./descoberta.js');
+const Lembrancas = require('./lembrancas.js');
+const Voz = require('./voz.js');
+const Replay = require('./replay.js');
 
 const MIN = 60000;
 const DAY = 1440 * MIN;
@@ -1113,7 +1116,9 @@ function createCortex(deps = {}) {
     // Arriscado só com o extremo no "sozinho" (no "só quando eu apertar", o arriscado espera o "Testar agora").
     const extremo = c.extremo.on && c.extremo.modo === 'sozinho' && c.maxRisk !== 'baixo';
     const point = extremo ? readPoint() : null;
-    const tested = new Set(memory.list('proposta', { since: now() - PROPOSAL_AGAIN_MS, limit: 2000 }).map((r) => r.data && r.data.knob));
+    // Retificação (ideia 4): ajuste que dependia de uma conclusão corrigida volta para a fila mesmo testado há pouco.
+    const retestar = new Set(readRetestar());
+    const tested = new Set(memory.list('proposta', { since: now() - PROPOSAL_AGAIN_MS, limit: 2000 }).map((r) => r.data && r.data.knob).filter((k) => !retestar.has(k)));
     const out = [];
     const take = (entry) => { if (!tested.has(entry.knob) && !out.some((x) => x.knob === entry.knob)) out.push(entry); return out.length >= max; };
     const allowed = (knob, risk) => risk === 'baixo' || (extremo && point && !CONFIRM_KNOBS.includes(knob) && RISKS.indexOf(risk) <= RISKS.indexOf(c.maxRisk));
@@ -1255,6 +1260,8 @@ function createCortex(deps = {}) {
       };
       const save = () => {
         for (const b of batch) if (!(memory.record('proposta', { data: dataOf(b) }) > 0)) log('proposta', 'o resultado da proposta não gravou');
+        const left = readRetestar().filter((k) => !batch.some((b) => b.knob === k));
+        if (left.length !== readRetestar().length && !memory.setMeta(RETESTAR_KEY, JSON.stringify(left))) log('retificar', 'a lista para retestar não gravou');
         emit({ propostas: true });
       };
       if (run.interrupted || (result && result.status === 'cancelled')) { // a pessoa voltou: não conta como teste concluído
@@ -1287,6 +1294,7 @@ function createCortex(deps = {}) {
       const applied = memory.events({ kind: 'otimizacao', from: plan.at - DAY, limit: 50, order: 'desc' });
       const afterBoot = memory.events({ kind: 'otimizacao-reinicio', from: plan.at - DAY, limit: 1, order: 'desc' })[0];
       const c = config();
+      let ctxUso = null;
       const items = (plan.data.steps || []).filter((s) => s.method !== 'manual').slice(0, 40).map((step) => {
         const evidence = [];
         if (step.why) evidence.push(step.why);
@@ -1315,6 +1323,15 @@ function createCortex(deps = {}) {
         else if (proved.length && !worse) status = 'provada';
         else if (proved.length) status = 'misto';
         else if (mine.length && knobs.every((k) => latest.has(k) && latest.get(k).verdict)) status = 'sem-ganho';
+        // Ideia 6: o que o ajuste que ganhou piorou, pesado pelo uso da pessoa (e pelas respostas que ela já deu).
+        let colateral = null;
+        for (const d of lastOf) {
+          if (!(d.verdict === 'melhorou' || d.verdict === 'misto') || d.restoreFailed || !d.benches) continue;
+          const col = colateralDe(d.knob, d.benches, ctxUso || (ctxUso = contextosAgora()));
+          for (const x of [...col.informar, ...col.usar]) evidence.push(x.texto);
+          if (col.evitar) status = 'evitar';
+          if (col.pergunta && !colateral) colateral = col.pergunta.texto;
+        }
         const untested = (Array.isArray(step.knobs) ? step.knobs : []).filter((k) => !latest.has(k)).length;
         const done = applied.flatMap((e) => (e.data && e.data.records) || []).filter((r) => r.stepId === step.id);
         if (done.length) {
@@ -1325,7 +1342,7 @@ function createCortex(deps = {}) {
         const testable = knobs.length > 0 && status !== 'aplicada' && status !== 'volta-falhou';
         const pendingKnobs = knobs.filter((k) => !mine.some((r) => r.data && r.data.knob === k && r.at >= t - PROPOSAL_AGAIN_MS));
         return { id: step.id, title: step.title, category: step.category, method: step.method, risk: step.risk, status, evidence: evidence.slice(0, 8),
-          proved, untested, restoreFailed, testable, willTest: testable && pendingKnobs.length > 0 && c.permission !== 'observar' };
+          proved, untested, restoreFailed, testable, willTest: testable && pendingKnobs.length > 0 && c.permission !== 'observar', ...(colateral ? { colateral } : {}) };
       });
       return { at: plan.at, items, permission: c.permission };
     }, { at: null, items: [] });
@@ -2068,6 +2085,7 @@ function createCortex(deps = {}) {
         if (status && status !== lastStatus.get(inv) && status !== 'falha-gravacao') changed.add(inv);
         if (status === 'falha-gravacao') log('passo', `a memória não gravou um passo (investigação ${inv})`);
         if (status === 'continua' || testRan) worked = true;
+        if (status === 'concluida' && lastStatus.get(inv) !== 'concluida') { safe('voz', () => sentirConclusao(inv), null); retificarSeReaberta(inv); }
         if (testRan) { if (status === 'concluida') lastStatus.delete(inv); else if (status) lastStatus.set(inv, status); break; } // um teste pesado por tique
         if (status === 'concluida') lastStatus.delete(inv);
         else if (status) lastStatus.set(inv, status);
@@ -2077,6 +2095,10 @@ function createCortex(deps = {}) {
       if (!worked && !testRan) await call('analise', deepInstrument, null);
       if (!worked && !testRan) await call('proposta', proposalInstrument, null);
       if (!worked && !testRan) await call('saude', healthInstrument, null);
+      // Fase 3 (0.11.16): aprender com o próprio erro e refletir são leituras da memória (baratos); o repouso usa a IA
+      // grátis por fora, só com o PC parado.
+      if (!worked && !testRan) { safe('replay', replayInstrument, null); safe('reflexao', refletirLocal, 0); }
+      if (!testRan) repousoInstrument().catch((e) => log('repouso', e, 'aviso'));
       // A busca na internet não ocupa o PC (só rede e a IA na nuvem): corre por fora, no máximo uma vez por dia.
       if (!testRan) discoveryInstrument().catch((e) => log('descoberta', e, 'aviso'));
     } catch (e) {
@@ -2086,6 +2108,284 @@ function createCortex(deps = {}) {
       for (const inv of changed) emit({ inv });
       changed.clear();
     }
+  }
+
+  // ---------- Cortex 2.0 (fase 3, 0.11.16): lembranças, reflexões, repouso, voz, replay, retificação, colateral ----------
+
+  const rotulo = (key) => { try { return typeof deps.rotulo === 'function' ? String(deps.rotulo(key) || key) : String(key); } catch (_) { return String(key); } };
+  const LEMBRAVEIS = ['conclusao', 'retificacao', 'replay', 'reflexao', 'colateral', 'lembranca', 'descoberta', 'pensamento'];
+  const REFLETE = ['conclusao', 'replay', 'retificacao', 'colateral', 'descoberta', 'pensamento'];
+  /** A conclusão não tem texto próprio: usa o motivo dela ou o último pensamento da investigação. */
+  function comTexto(r) {
+    if (!r || r.kind !== 'conclusao') return r;
+    const p = memory.latest('pensamento', { inv: r.inv });
+    const texto = (r.data && typeof r.data.reason === 'string' && r.data.reason) || (p && p.data && p.data.text) || '';
+    return { ...r, data: { ...(r.data || {}), texto } };
+  }
+  /**
+   * Memória ponderada (item 14): o que vai no pacote da Conversa para esta pergunta. Candidatos = o que a busca de texto
+   * completo acha (relevância) + o que é importante e recente (60 dias), e o Lembrancas.escolher pesa os três.
+   */
+  function lembrar(pergunta, { k = 6 } = {}) {
+    return safe('lembrar', () => {
+      const cands = new Map();
+      const q = typeof pergunta === 'string' ? pergunta.slice(0, 400) : '';
+      if (q && typeof memory.buscar === 'function') for (const r of memory.buscar(q, { limit: 30, kinds: LEMBRAVEIS })) cands.set(r.id, r);
+      for (const kind of ['conclusao', 'retificacao', 'replay', 'reflexao', 'colateral', 'lembranca']) {
+        for (const r of memory.list(kind, { since: now() - 60 * DAY, limit: 15 })) if (!cands.has(r.id)) cands.set(r.id, { ...r, rank: 0 });
+      }
+      return Lembrancas.escolher([...cands.values()].map(comTexto), { agora: now(), k: Math.max(1, Math.min(12, Number(k) || 6)) })
+        .map((l) => ({ at: l.at, kind: l.kind, texto: l.texto, importancia: l.importancia }));
+    }, []);
+  }
+
+  /* Voz com estado (item 17): o vetor PAD vive no meta 'cortex.pad' e volta sozinho ao temperamento. */
+  const VOZ_KEY = 'cortex.pad';
+  let voz = safe('voz', () => Voz.criar(JSON.parse(memory.getMeta(VOZ_KEY) || 'null'), now()), null) || Voz.criar(null, now());
+  function sentir(tipo) {
+    return safe('voz', () => {
+      if (!Object.prototype.hasOwnProperty.call(Voz.EMPURRAO, tipo)) return null;
+      voz = Voz.evento(voz, tipo, now());
+      if (!memory.setMeta(VOZ_KEY, JSON.stringify(voz))) log('voz', 'o humor do Cortex não gravou', 'aviso');
+      return Voz.tom(voz, now());
+    }, null);
+  }
+  const tom = () => safe('voz', () => Voz.tom(voz, now()), null);
+  /** O fim de uma investigação mexe no humor: causa provada anima, suspeita derrubada também ensina. */
+  function sentirConclusao(inv) {
+    const end = memory.latest('conclusao', { inv });
+    const v = end && end.data && end.data.verdict;
+    if (!v) return;
+    if (v.status === 'apoiada') sentir('provou');
+    else if (Array.isArray(v.refuted) && v.refuted.length) sentir('derrubou');
+  }
+
+  /* Reflexões (item 15): a importância somada desde a última passa de 150 = hora de pensar no que aprendeu. */
+  const REFLEXAO_KEY = 'cortex.reflexao.em';
+  function desdeReflexao() {
+    const desde = Number(memory.getMeta(REFLEXAO_KEY)) || 0;
+    const rows = REFLETE.flatMap((kind) => memory.list(kind, { since: desde + 1, limit: 200 })).sort((a, b) => a.id - b.id).map(comTexto);
+    return { desde, rows, ...Lembrancas.reflexaoDevida(rows, desde) };
+  }
+  function guardarReflexoes(lista, via) {
+    let n = 0;
+    for (const r of lista) if (memory.record('reflexao', { data: { texto: r.texto, refs: Array.isArray(r.refs) ? r.refs.slice(0, 12) : [], via, importancia: r.importancia || 6 } }) > 0) n += 1;
+    if (!memory.setMeta(REFLEXAO_KEY, String(now()))) log('reflexao', 'a marca da reflexão não gravou');
+    if (n) sentir('refletiu');
+    return n;
+  }
+  /** Sem IA (ou com a IA sem achar o PC parado há um dia), a reflexão local: o Cortex nunca fica sem pensar. */
+  let devidaDesde = null; // quando a reflexão ficou devida (nesta abertura): com a IA, o repouso tem um dia para fazê-la
+  function refletirLocal() {
+    const d = desdeReflexao();
+    if (!d.devida) { devidaDesde = null; return 0; }
+    if (devidaDesde == null) devidaDesde = now();
+    if (iaReady() && now() - devidaDesde < DAY) return 0;
+    const n = guardarReflexoes(Lembrancas.refletirLocal(d.rows), 'local');
+    if (n) emit({ repouso: true });
+    return n;
+  }
+
+  /*
+   * Pensamento contínuo (item 16): com o PC parado (10 min sem mexer), sem jogo, na tomada e sem teste do Cortex, ele
+   * pensa sozinho com a IA grátis (deps.pensar nunca usa chave paga): reflete sobre as lembranças e prepara a resposta
+   * da pergunta que a pessoa provavelmente fará. No máximo 6 por dia, 45 min entre um e outro.
+   */
+  const REPOUSO_KEY = 'cortex.repouso';
+  let repousando = false;
+  function readRepouso() { try { const r = JSON.parse(memory.getMeta(REPOUSO_KEY) || 'null'); return r && typeof r === 'object' ? r : {}; } catch (_) { return {}; } }
+  async function repousoInstrument() {
+    if (repousando || typeof deps.pensar !== 'function') return;
+    const st = readRepouso();
+    const feitosHoje = st.dia === today() ? Number(st.feitos) || 0 : 0;
+    // A ociosidade da última volta do ritmo; velha (mais de 2 min) ou ausente, lê de novo.
+    const idle = lastIdle.at && now() - lastIdle.at < 2 * MIN ? lastIdle.sec : safe('ocioso', () => Number(typeof deps.idleSec === 'function' ? deps.idleSec() : Number.NaN), Number.NaN);
+    const base = { iaConectada: iaReady(), idleSec: finite(idle) ? idle : null, bateria: onBattery(), testando: !!active || forcing != null, feitosHoje, ultimoEm: Number(st.ultimoEm) || 0, agora: now() };
+    if (!Lembrancas.repousoPode({ ...base, jogo: false }).pode) return; // o barato primeiro; o primeiro plano só se o resto deixar
+    const game = await Promise.resolve().then(gameInForeground).catch(() => true);
+    if (!Lembrancas.repousoPode({ ...base, jogo: asGame(game) !== false }).pode) return;
+    repousando = true;
+    try {
+      if (!memory.setMeta(REPOUSO_KEY, JSON.stringify({ dia: today(), feitos: feitosHoje + 1, ultimoEm: now() }))) { log('repouso', 'a cota do repouso não gravou', 'aviso'); return; }
+      const pacote = typeof deps.pacote === 'function' ? String(await Promise.resolve().then(deps.pacote).catch(() => '') || '') : '';
+      let pensou = 0;
+      const d = desdeReflexao();
+      if (d.devida && d.rows.length) {
+        const recentes = d.rows.slice(-30);
+        const texto = await deps.pensar(Lembrancas.pedidoReflexao(recentes, { pacote })).catch((e) => { log('repouso', e, 'aviso'); return ''; });
+        const daIa = Lembrancas.lerReflexao(texto, recentes);
+        pensou += guardarReflexoes(daIa.length ? daIa : Lembrancas.refletirLocal(recentes), daIa.length ? 'ia' : 'local');
+      }
+      const pergunta = Lembrancas.perguntaProvavel({
+        investigacoes: list({ limit: 10 }).map((i) => ({ sintoma: rotulo(i.symptom), status: i.status })),
+        propostas: proposals().items
+      });
+      const resposta = Lembrancas.lerPreparada(await deps.pensar(Lembrancas.pedidoPreparada(pergunta, pacote)).catch((e) => { log('repouso', e, 'aviso'); return ''; }));
+      if (resposta && memory.record('lembranca', { data: { tipo: 'preparada', pergunta, texto: resposta, importancia: 5 } }) > 0) pensou += 1;
+      if (!pensou) sentir('ocioso');
+      emit({ repouso: true });
+    } catch (e) { log('repouso', e, 'aviso'); } finally { repousando = false; }
+  }
+  /** O que o Cortex pensou sozinho (para a Conversa): reflexões e respostas preparadas dos últimos 3 dias. */
+  function repouso() {
+    return safe('repouso', () => {
+      const since = now() - 3 * DAY;
+      const itens = [...memory.list('reflexao', { since, limit: 12 }).map((r) => ({ at: r.at, tipo: 'reflexao', texto: r.data.texto, via: r.data.via || null })),
+        ...memory.list('lembranca', { since, limit: 12 }).filter((r) => r.data && r.data.tipo === 'preparada').map((r) => ({ at: r.at, tipo: 'preparada', pergunta: r.data.pergunta || null, texto: r.data.texto }))]
+        .filter((x) => typeof x.texto === 'string' && x.texto).sort((a, b) => b.at - a.at).slice(0, 6);
+      const st = readRepouso();
+      return { itens, humor: tom(), hoje: st.dia === today() ? Number(st.feitos) || 0 : 0, max: Lembrancas.MAX_POR_DIA, ativo: iaReady() && typeof deps.pensar === 'function' };
+    }, { itens: [], humor: null, hoje: 0, max: Lembrancas.MAX_POR_DIA, ativo: false });
+  }
+
+  /*
+   * Ideia 2 (item 18): uma previsão confiante que saiu errada é reinvestigada por replay, no máximo uma a cada 30 min.
+   * Quando a conclusão se apoiou nela, a investigação reabre e mede de novo (a anomalia leva { replay }).
+   */
+  const REPLAY_EVERY = 30 * MIN;
+  let replayAt = -Infinity;
+  function replayInstrument() {
+    if (now() - replayAt < REPLAY_EVERY) return null;
+    replayAt = now();
+    const feitos = new Set(memory.list('replay', { limit: 2000 }).map((r) => r.ref));
+    const previsoes = memory.list('previsao', { limit: 5000 });
+    const erro = Replay.errosParaReplay(previsoes, feitos).find((p) => memory.latest('conclusao', { inv: p.inv })); // aberta: o motor ainda corrige sozinho
+    if (!erro) return null;
+    const regs = ['hipotese', 'crenca', 'experimento', 'conclusao'].flatMap((kind) => memory.list(kind, { inv: erro.inv, limit: 500 }));
+    const caso = Replay.montarCaso(erro, regs);
+    const b = Raciocinio.brier(previsoes.map((r) => r.data).filter((x) => x && finite(x.p)));
+    const r = Replay.reavaliar(caso, { calibrar: (p) => (b.n >= 5 ? Raciocinio.calibrar(p, b) : p) });
+    const id = memory.record('replay', { inv: erro.inv, ref: erro.id, data: { texto: r.texto, conclusao: r.conclusao, remedir: r.remedir, pAntes: r.pAntes, pAgora: r.pAgora, proxima: r.proxima, de: caso.desfecho.conclusao ? caso.desfecho.conclusao.id : null } });
+    if (!(id > 0)) { log('replay', 'a reinvestigação não gravou'); return null; }
+    sentir('errou');
+    if (r.remedir) {
+      const anomaly = anomalyOf(erro.inv);
+      if (anomaly) enqueue({ ...anomaly, at: now(), data: { ...(anomaly.data || {}), replay: { previsao: erro.id, de: erro.inv, replay: id } } });
+    }
+    changed.add(erro.inv);
+    return r;
+  }
+
+  /*
+   * Ideia 4 (item 19): uma investigação reaberta (replay ou experimento contra) concluiu diferente da original. A
+   * original fica como era; a retificação diz o que mudou e marca para retestar o que dependia dela.
+   */
+  const RETESTAR_KEY = 'cortex.retestar';
+  function readRetestar() { try { const r = JSON.parse(memory.getMeta(RETESTAR_KEY) || '[]'); return Array.isArray(r) ? r.filter((k) => typeof k === 'string') : []; } catch (_) { return []; } }
+  function retificarSeReaberta(inv) {
+    return safe('retificar', () => {
+      const head = memory.list('investigacao', { limit: 1000 }).find((r) => r.id === inv);
+      const an = head && head.data && head.data.anomaly;
+      const origem = an && an.data && (an.data.replay || an.data.reaberta);
+      if (!origem) return null;
+      const deInv = origem.de != null ? origem.de : origem.inv;
+      const original = memory.latest('conclusao', { inv: deInv });
+      const nova = memory.latest('conclusao', { inv });
+      if (!original || !nova || original.id === nova.id || memory.latest('retificacao', { ref: original.id })) return null;
+      const dependentes = [
+        ...memory.list('proposta', { limit: 500 }).filter((r) => r.data && r.data.knob).map((r) => ({ id: r.id, kind: 'proposta', knob: r.data.knob })),
+        ...memory.list('ajuste', { limit: 500 }).filter((r) => r.data && r.data.knob).map((r) => ({ id: r.id, kind: 'ajuste', knob: r.data.knob }))
+      ];
+      const ret = Replay.retificar({ id: original.id, inv: deInv, verdict: original.data.verdict }, { id: nova.id, inv, verdict: nova.data.verdict }, dependentes, rotulo);
+      if (!ret) return null;
+      if (!(memory.record('retificacao', { inv, ref: original.id, data: { texto: ret.texto, de: ret.de, para: ret.para, acoes: ret.acoes.slice(0, 20) } }) > 0)) { log('retificar', 'a retificação não gravou'); return null; }
+      const knobs = [...new Set(ret.acoes.filter((a) => a.acao === 'retestar' && a.knob).map((a) => a.knob))];
+      if (knobs.length && !memory.setMeta(RETESTAR_KEY, JSON.stringify([...new Set([...readRetestar(), ...knobs])].slice(-40)))) log('retificar', 'a lista para retestar não gravou');
+      emit({ inv });
+      return ret;
+    }, null);
+  }
+
+  /*
+   * Ideia 6 (item 20): o ajuste ganhou no geral mas piorou algum teste. Contexto que a pessoa não usa só é informado;
+   * resposta anterior vale (até a perda dobrar); o resto vira UMA pergunta por ajuste.
+   */
+  function contextosAgora() {
+    const t = now();
+    const ledger = safe('colateral', () => Skills.ledger(memory.events({ kind: 'lentidao', from: t - 30 * DAY, to: t, limit: 2000, order: 'desc' }), isGame), []) || [];
+    const jogos = memory.events({ kind: 'sessao', from: t - 30 * DAY, limit: 1000 }).filter((e) => e && e.data && (e.data.jogo === true || (typeof e.data.game === 'string' && e.data.game))).length;
+    const programas = [...ledger.map((r) => r.name), ...(typeof deps.programas === 'function' ? safe('colateral', deps.programas, []) || [] : [])];
+    return Replay.contextosDaPessoa({ programas, jogos });
+  }
+  function colateralDe(knob, benches, contextos = contextosAgora()) {
+    const respostas = memory.list('colateral', { limit: 500 }).map((r) => r.data).filter((d) => d && d.knob === knob && d.resposta);
+    return Replay.colateral({ knob, label: (Lab.knob(knob) || {}).label || knob, benches, contextos, respostas });
+  }
+  /** As perguntas de efeito colateral em aberto (no máximo uma por ajuste), para a Conversa. */
+  function colateralPerguntas() {
+    const latest = new Map();
+    for (const r of memory.list('proposta', { limit: 2000 })) if (r.data && r.data.knob) latest.set(r.data.knob, r.data);
+    const ctx = contextosAgora();
+    const out = [];
+    for (const [knob, d] of latest) {
+      if (!(d.verdict === 'melhorou' || d.verdict === 'misto') || d.restoreFailed || !d.benches) continue;
+      const c = colateralDe(knob, d.benches, ctx);
+      if (c.pergunta) out.push(c.pergunta);
+    }
+    return out.slice(0, 3);
+  }
+  /** A resposta da pessoa ('tudo-bem' | 'importa') vale para cada contexto da pergunta, com a perda medida. */
+  function responderColateral(knob, resposta) {
+    return safe('colateral', () => {
+      if (typeof knob !== 'string' || !['tudo-bem', 'importa'].includes(resposta)) return { ok: false };
+      const q = colateralPerguntas().find((p) => p.knob === knob);
+      if (!q) return { ok: false, reason: 'Essa pergunta já foi respondida.' };
+      let ok = true;
+      for (const c of q.contextos) {
+        const texto = resposta === 'importa' ? `A pessoa disse que ${c.contexto} importa mais que o ganho de “${(Lab.knob(knob) || {}).label || knob}”.` : `A pessoa aceitou perder ${c.perdaPct.toFixed(1).replace('.', ',')}% em ${c.contexto} pelo ganho de “${(Lab.knob(knob) || {}).label || knob}”.`;
+        if (!(memory.record('colateral', { data: { knob, contexto: c.contexto, resposta, perdaPct: c.perdaPct, texto } }) > 0)) ok = false;
+      }
+      emit({ propostas: true, convites: true });
+      return { ok };
+    }, { ok: false });
+  }
+
+  /*
+   * Ideia 7 (item 29): o Cortex convida pela Conversa. Cada pedido aberto vira um convite com objetivo, alvo, duração,
+   * o que muda e como volta. "Testar agora" = approve + testNow; "Depois" esconde por 4 h; "Não" nega; "Parar" corta o
+   * teste (vira interrompido, não conta).
+   */
+  const ADIADOS_KEY = 'cortex.convites.adiados';
+  const ADIAR_MS = 4 * 60 * MIN;
+  function readAdiados() { try { const r = JSON.parse(memory.getMeta(ADIADOS_KEY) || '{}'); return r && typeof r === 'object' ? r : {}; } catch (_) { return {}; } }
+  function convites() {
+    return safe('convites', () => {
+      const adiados = readAdiados();
+      const out = [];
+      for (const r of memory.list('investigacao', { limit: 200 }).reverse()) {
+        const st = statusOf(r.id);
+        if (st.status !== 'aguardando' || (finite(adiados[r.id]) && adiados[r.id] > now())) continue;
+        const a = st.pedido || {};
+        const target = String(a.target || '');
+        const knob = target.startsWith('ajuste:') ? target.slice(7) : null;
+        const info = knob ? Lab.knob(knob) : null;
+        const name = info ? info.label || knob : rotulo(target.replace(/^[a-z]+:/, ''));
+        out.push({ id: `inv:${r.id}`, tipo: 'teste', inv: r.id, objetivo: `Descobrir a causa de “${rotulo(r.data.symptom)}”.`, alvo: name,
+          duracao: info ? 'cerca de 10 minutos' : 'de 1 a 3 minutos',
+          alteracoes: info ? `Muda “${name}” só durante o teste.` : 'Não muda nada no PC: só mede.',
+          volta: info ? 'Volta ao original no fim, mesmo se der errado (fica no Diário de alterações).' : 'Nada para voltar.',
+          risco: info ? info.risk || 'baixo' : 'baixo' });
+        if (out.length >= 5) break;
+      }
+      for (const q of colateralPerguntas()) out.push({ id: `colateral:${q.knob}`, tipo: 'colateral', knob: q.knob, texto: q.texto, contextos: q.contextos.map((c) => c.contexto) });
+      return { itens: out, testando: active ? { tipo: active.type, inv: forcing } : null };
+    }, { itens: [], testando: null });
+  }
+  /** -> { ok, reason? } escolha: 'agora' | 'depois' | 'nao' */
+  async function responderConvite(inv, escolha) {
+    const id = Number(inv);
+    if (!Number.isInteger(id) || id <= 0) return { ok: false, reason: 'Convite inválido.' };
+    if (escolha === 'agora') return testNow(id);
+    if (escolha === 'nao') return { ok: answer(id, false) };
+    if (escolha === 'depois') {
+      const a = readAdiados();
+      for (const k of Object.keys(a)) if (!(finite(a[k]) && a[k] > now())) delete a[k];
+      a[id] = now() + ADIAR_MS;
+      const ok = memory.setMeta(ADIADOS_KEY, JSON.stringify(a));
+      emit({ convites: true });
+      return { ok };
+    }
+    return { ok: false, reason: 'Escolha inválida.' };
   }
 
   // ---------- leitura para a tela ----------
@@ -2385,6 +2685,8 @@ function createCortex(deps = {}) {
     /** Imunidade (carência do cache de shader): sessões de jogo gravadas desde `t` (ms). */
     gameSessionsSince: (t) => safe('sessoes-desde', () => memory.events({ kind: 'sessao', from: Number(t) || 0, limit: 1000 }).filter((e) => e && e.data && e.data.game).length, null),
     labMemory, labForRun, labRemember, labRestart, migrateLab, observeHealth, healthView,
+    // Fase 3 (0.11.16): memória ponderada, voz, repouso, convites e efeitos colaterais.
+    lembrar, sentir, tom, repouso, convites, responderConvite, responderColateral,
     rhythm: () => ({ state: rhythm.state(), reason: lastRhythm.reason, at: lastRhythm.at, testando: active ? active.type : null, ociosoSeg: lastIdle.sec === null ? null : Math.round(lastIdle.sec), ociosoAt: lastIdle.at || null }),
     /** Só para os testes: a ação que o motor recebe. */
     _act: act
@@ -2410,6 +2712,8 @@ function disabled(reason) {
     labForRun: (local) => { const l = local && typeof local === 'object' ? local : {}; const c = Lab.sanitizeMemory(l.evidence, l.tabu); return { evidence: c.evidence, tabu: c.tabu, eternal: false }; }, labRestart: () => false, migrateLab: () => ({ ok: false, migrated: 0 }),
     observeHealth: () => false, healthView: async () => ({ items: [], next: [], permission: 'observar', needsAdmin: null, ativo: false }),
     stats: () => ({ ativo: false, motivo: String(reason || 'memória indisponível') }),
+    lembrar: () => [], sentir: () => null, tom: () => null, repouso: () => ({ itens: [], humor: null, hoje: 0, max: 0, ativo: false }),
+    convites: () => ({ itens: [], testando: null }), responderConvite: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), responderColateral: () => ({ ok: false }),
     rhythm: () => ({ state: 'leve', reason: 'Cortex desligado', at: null, testando: null }),
     _act: async () => null
   };

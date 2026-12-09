@@ -55,6 +55,7 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     const settings = { permission: ia ? 'sozinho' : 'observar', maxRisk: 'baixo', chosen: false, recommended: ia ? 'sozinho' : 'observar', iaLocal: ia, extremo: { on: false, modo: 'botao' },
       semInterrupcoes: { on: false, desde: null, ultimo: /[?&]resumo\b/.test(location.search) ? { desde: Date.now() - 2.5 * 3600e3, ate: Date.now() - 60e3 } : null } };
     let testando = null;
+    let mockInvites = [{ id: "inv:7", tipo: "teste", inv: 7, objetivo: "Descobrir a causa de “Processador quente”.", alvo: "Plano de energia equilibrado", duracao: "cerca de 10 minutos", alteracoes: "Muda “Plano de energia equilibrado” só durante o teste.", volta: "Volta ao original no fim, mesmo se der errado (fica no Diário de alterações).", risco: "baixo" }];
     let ativosHoje = 1;
     const t1 = now - 3 * DAY - 5 * 3600e3;
     const t2 = now - 26 * 3600e3;
@@ -287,6 +288,13 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
         return { ok: true, settings: { ...settings, extremo: { ...extremo } } };
       },
       cortexArmExtremo: async () => ({ ok: true }),
+      // Fase 3 (0.11.16): pensamento em repouso, humor e convites.
+      cortexRepouso: async () => ({ ativo: true, hoje: 2, max: 6, humor: { humor: 'curioso', instrucao: 'fale com entusiasmo curioso', intensidade: 0.4 }, itens: [
+        { at: now - 40 * 60000, tipo: 'reflexao', texto: '"Lentidão do processador" voltou 4 vezes desde a última vez que pensei nisso: é um padrão deste PC, não um acaso.' },
+        { at: now - 90 * 60000, tipo: 'preparada', pergunta: 'Como está o meu PC hoje?', texto: 'Tudo estável: a temperatura com carga ficou no patamar de sempre e nenhuma investigação nova abriu desde ontem.' }] }),
+      cortexConvites: async () => ({ testando: null, itens: mockInvites }),
+      cortexConvite: async (inv, escolha) => { mockInvites = mockInvites.filter((x) => x.inv !== inv); return escolha === 'agora' ? { ok: true, status: 'continua' } : { ok: true }; },
+      cortexColateral: async (knob) => { mockInvites = mockInvites.filter((x) => x.knob !== knob); return { ok: true }; },
       cortexTestNow: async (inv) => { const r = await answer(inv, true); return r?.ok ? { ok: true, status: 'continua' } : r; },
       cortexExport: async () => ({ ok: true, file: 'nexo-cortex-memoria-demo.db' }),
       cortexApprove: async (inv) => answer(inv, true), cortexDeny: async (inv) => answer(inv, false),

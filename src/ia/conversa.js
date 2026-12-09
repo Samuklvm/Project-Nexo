@@ -224,6 +224,14 @@
       out.push(`Calibração do Cortex: acertou ${Math.round(cal.taxa * 100)}% de ${Math.round(cal.n)} previsões feitas antes de testes (nota de Brier ${cal.brier.toFixed(2).replace('.', ',')}${real}). Ajuste o tom da certeza a isso.`);
     }
 
+    // Fase 3 (0.11.16): as lembranças que mais pesam para esta pergunta (recência × importância × relevância).
+    const LEMBRA = { conclusao: 'conclusão', retificacao: 'retificação', replay: 'aprendi com um erro', reflexao: 'reflexão', colateral: 'efeito colateral', lembranca: 'preparei', descoberta: 'descoberta', pensamento: 'pensamento' };
+    const lembr = arr(c.lembrancas, 8).filter((l) => l && str(l.texto, 300));
+    if (lembr.length) {
+      out.push('Lembranças do Cortex que mais pesam para esta pergunta:');
+      for (const l of lembr) out.push(`- ${finite(l.at) ? `${day(l.at)} ` : ''}(${LEMBRA[l.kind] || 'lembrança'}) ${str(l.texto, 300)}`);
+    }
+
     const invs = arr(c.investigacoes, 10);
     if (invs.length) {
       out.push('Investigações recentes:');
@@ -264,6 +272,9 @@
       out.push(`Verificação completa em ${day(a.at)}${sinais.length ? `: notou ${sinais.join(', ')}` : ': sem pontos fortes'}.`);
     }
     if (!out.length) return 'O Cortex ainda não tem memória deste PC (acabou de começar a observar).';
+    // Voz com estado (PAD): muda só o jeito de falar, nunca o que é fato, suspeita ou prova. Vai no começo (não é cortada).
+    const v = c.voz;
+    if (v && str(v.humor, 20) && str(v.instrucao, 200)) out.unshift(`Humor do Cortex agora: ${str(v.humor, 20)}. Jeito de falar: ${str(v.instrucao, 200)} (só o tom muda; os fatos continuam os mesmos).`);
     let text = '';
     for (const line of out) {
       if (text.length + line.length + 1 > LIMITS.packChars) { text += '\n(… mais coisas na memória, cortadas por tamanho)'; break; }

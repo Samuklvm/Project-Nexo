@@ -2839,6 +2839,10 @@ async function startCortex() {
     // Descobertas na internet (0.11.14): busca aberta com o nome do sistema e do processador, a IA lê e o Cortex só
     // agenda o que o Laboratório já sabe testar. Nada da internet roda direto (src/cortex/descoberta.js).
     discover: (options) => cortexDescoberta().run(options),
+    // Fase 3 (0.11.16): nomes legíveis, o pacote do que o Cortex sabe e o pensamento em repouso só com IA grátis.
+    rotulo: conversaLabel,
+    pacote: async () => require('./src/ia/conversa.js').packText(await conversaContext()),
+    pensar: async (messages) => (await ia.ask(messages, { maxTokens: 500, freeOnly: true })).text,
     emit: (channel, payload) => sendToWindow(channel, payload), log: (entry) => errorLog.record(entry)
   });
   await cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
@@ -2898,6 +2902,11 @@ registerIpcHandler('cortex:set-settings', async (_event, patch) => cortex.setSet
 registerIpcHandler('cortex:arm-extremo', async () => cortex.armExtremo());
 registerIpcHandler('cortex:test-now', async (_event, inv) => cortex.testNow(cortexInv(inv)));
 registerIpcHandler('cortex:cancel-active', async () => ({ ok: cortex.cancelActive() }));
+// Fase 3 (0.11.16): o que o Cortex pensou sozinho, os convites pela Conversa e as perguntas de efeito colateral.
+registerIpcHandler('cortex:repouso', async () => cortex.repouso());
+registerIpcHandler('cortex:convites', async () => cortex.convites());
+registerIpcHandler('cortex:convite', async (_event, inv, escolha) => cortex.responderConvite(cortexInv(inv), ['agora', 'depois', 'nao'].includes(escolha) ? escolha : null));
+registerIpcHandler('cortex:colateral', async (_event, knob, resposta) => cortex.responderColateral(String(knob || '').slice(0, 80), resposta === 'tudo-bem' || resposta === 'importa' ? resposta : null));
 registerIpcHandler('cortex:approve', async (_event, inv) => cortex.approve(cortexInv(inv)));
 registerIpcHandler('cortex:deny', async (_event, inv) => ({ ok: cortex.deny(cortexInv(inv)) }));
 registerIpcHandler('cortex:rhythm', async () => cortex.rhythm());
@@ -3227,7 +3236,10 @@ async function conversaContext(extra = {}) {
     aprendizado: views.learning ? { days: views.learning.days, episodes: views.learning.episodes } : null,
     // 0.11.16: a Imunidade (última leitura) e o sismógrafo da temperatura (vem da tela, onde ele mora).
     imunidade: conversaImunidade(),
-    sismografo: extra && extra.sismografo ? extra.sismografo : null
+    sismografo: extra && extra.sismografo ? extra.sismografo : null,
+    // Fase 3: as lembranças que mais pesam para esta pergunta (recência × importância × relevância) e o humor do Cortex.
+    lembrancas: cortex.lembrar(extra && typeof extra.pergunta === 'string' ? extra.pergunta : '') || [],
+    voz: cortex.tom()
   };
 }
 const { createConversa } = require('./electron/conversa.cjs');
@@ -3255,7 +3267,11 @@ registerIpcHandler('conversa:cancel', async () => ({ ok: conversa.cancel() }));
 registerIpcHandler('conversa:delete', async (_event, id) => conversa.apagar(String(id || '').slice(0, 40)));
 registerIpcHandler('conversa:rename', async (_event, id, titulo) => conversa.renomear(String(id || '').slice(0, 40), String(titulo || '').slice(0, 200)));
 registerIpcHandler('conversa:preview', async () => conversa.preview());
-registerIpcHandler('conversa:rate', async (_event, id, index, voto) => conversa.rate(String(id || '').slice(0, 40), Number(index), voto === 'bom' || voto === 'ruim' ? voto : null));
+registerIpcHandler('conversa:rate', async (_event, id, index, voto) => {
+  const out = await conversa.rate(String(id || '').slice(0, 40), Number(index), voto === 'bom' || voto === 'ruim' ? voto : null);
+  if (voto === 'bom' || voto === 'ruim') cortex.sentir(voto === 'bom' ? 'elogio' : 'critica'); // a voz do Cortex sente o 👍/👎
+  return out;
+});
 registerIpcHandler('conversa:pin', async (_event, id, on) => conversa.fixar(String(id || '').slice(0, 40), on === true));
 registerIpcHandler('conversa:model', async (_event, id, prefer) => conversa.escolher(typeof id === 'string' ? id.slice(0, 40) : null, String(prefer || '').slice(0, 30)));
 // Exportar a conversa em Markdown: a pessoa escolhe onde salvar.

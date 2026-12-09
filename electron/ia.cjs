@@ -540,7 +540,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
    * Se todos caírem depois de já ter texto, a resposta parcial volta com incomplete: true (nada do que a pessoa já leu
    * some). Cancelar: erro 'cancelado' com o texto que já tinha chegado em partial.
    */
-  async function ask(messages, { signal, maxTokens = 400, onStep = null, onDelta = null, onThought = null, prefer = null } = {}) {
+  async function ask(messages, { signal, maxTokens = 400, onStep = null, onDelta = null, onThought = null, prefer = null, freeOnly = false } = {}) {
     const step = (data) => { if (typeof onStep === 'function') try { onStep(data); } catch { /* a tela é opcional */ } };
     let reasoning = ''; // o raciocínio que a pessoa pode abrir depois ("Pensou por N s")
     let thinkAt = 0;
@@ -709,7 +709,8 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     };
 
     // 0) O provedor escolhido para esta conversa (0.11.16) vai primeiro; se ele não der conta, segue a fila de sempre.
-    const preferred = prefer ? QUEUE.find((p) => p.id === prefer) || PAID.find((p) => p.id === prefer) : null;
+    // freeOnly (0.11.16): o pensamento em repouso do Cortex nunca gasta chave paga (pula o preferido pago e os passos 3 e 4).
+    const preferred = prefer ? QUEUE.find((p) => p.id === prefer) || (freeOnly ? null : PAID.find((p) => p.id === prefer)) : null;
     if (preferred && keys[preferred.id]) {
       const out = QUEUE.includes(preferred) ? await tryQueue(preferred) : await tryPaid(preferred);
       if (out) return finish(out);
@@ -744,7 +745,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
       throw iaError(stop.kind === 'chave' ? 'O OpenRouter recusou a chave. Conecte de novo.' : 'A conta do OpenRouter está com crédito negativo, e isso bloqueia até os modelos grátis. Resolva no site do OpenRouter.', stop.kind);
     }
     // 3) Pago: só se a pessoa ligou, com teto, e se os grátis (OpenRouter e Groq) não deram conta.
-    if (secret && await paidAllowed().catch(() => false)) {
+    if (!freeOnly && secret && await paidAllowed().catch(() => false)) {
       const twin = ranked.map((m) => Models.paidTwin(pub.models.list, m.id)).find(Boolean);
       if (twin) {
         const out = await run(twin.id, 'pago');
@@ -752,7 +753,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
       }
     }
     // 4) As chaves pagas que ainda não foram (o preferido já foi).
-    for (const p of PAID) {
+    for (const p of freeOnly ? [] : PAID) {
       if (done.has(p.id)) continue;
       // eslint-disable-next-line no-await-in-loop -- um provedor por vez
       const out = await tryPaid(p);

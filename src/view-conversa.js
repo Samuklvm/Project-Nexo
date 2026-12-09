@@ -58,6 +58,9 @@
   let thinkEnd = 0; // quando o texto começou (o raciocínio parou)
   let thinkTick = 0;
   let redo = false; // editando a última pergunta: o envio troca ela e a resposta
+  let mind = null; // fase 3: o que o Cortex pensou sozinho com o PC parado ({ itens, humor, hoje, max })
+  let invites = null; // ideia 7 e 6: convites de teste e perguntas de efeito colateral ({ itens, testando })
+  let testingInv = null; // convite aceito: o teste está rodando (o "Parar" aparece)
   const openThinks = new Set(); // os "Pensou por" que a pessoa abriu (o redesenho não fecha)
   let armedLink = null; // { url, until }: o primeiro clique num link mostra o site, o segundo abre
   let iaState = null;
@@ -159,6 +162,68 @@
     if (h < 12) return 'Bom dia';
     return h < 18 ? 'Boa tarde' : 'Boa noite';
   }
+  /* ---------- Fase 3: pensamento em repouso, humor e convites ---------- */
+  const MOOD_ICON = { animado: '✦', curioso: '◇', tranquilo: '○', gentil: '◌', alerta: '△', preocupado: '◬', sério: '□', humilde: '▽' };
+  function mindHtml() {
+    const itens = Array.isArray(mind?.itens) ? mind.itens.slice(0, 4) : [];
+    if (!itens.length) return '';
+    const item = (x) => x.tipo === 'preparada'
+      ? `<li><small>Resposta preparada · ${escapeHtml(when(x.at))}</small><p><b>${escapeHtml(x.pergunta || 'Pergunta provável')}</b> ${escapeHtml(x.texto)}</p>${x.pergunta ? `<button type="button" class="cv-mind-ask" data-cv-idea="${escapeHtml(x.pergunta)}">Perguntar isso</button>` : ''}</li>`
+      : `<li><small>Reflexão · ${escapeHtml(when(x.at))}</small><p>${escapeHtml(x.texto)}</p></li>`;
+    return `<li class="cv-mind"><h4>Enquanto o PC estava parado, pensei…</h4><ul>${itens.map(item).join('')}</ul></li>`;
+  }
+  function renderMood() {
+    const el = $('cv-mood');
+    if (!el) return;
+    const h = mind?.humor;
+    el.hidden = !h || !h.humor;
+    if (el.hidden) return;
+    el.textContent = `${MOOD_ICON[h.humor] || '○'} ${h.humor}`;
+    el.title = `O humor do Cortex agora (muda o jeito de falar, nunca os fatos). Volta devagar ao temperamento calmo dele.`;
+  }
+  function renderInvites() {
+    const host = $('cv-invite');
+    if (!host) return;
+    const itens = Array.isArray(invites?.itens) ? invites.itens : [];
+    const testing = testingInv != null || invites?.testando;
+    host.hidden = !itens.length && !testing;
+    if (host.hidden) { host.innerHTML = ''; return; }
+    if (testing) {
+      host.innerHTML = `<div class="cv-inv is-running"><strong>O Cortex está testando agora</strong><p>Se você precisar do PC, pare: o teste volta tudo ao original e não conta como resultado.</p><div class="cv-inv-acts"><button type="button" class="cv-inv-btn" data-cv="parar-teste">Parar o teste</button></div></div>`;
+      return;
+    }
+    const x = itens[0];
+    const more = itens.length > 1 ? `<small class="cv-inv-more">+${itens.length - 1} ${itens.length === 2 ? 'outro pedido' : 'outros pedidos'}</small>` : '';
+    if (x.tipo === 'colateral') {
+      host.innerHTML = `<div class="cv-inv"><strong>Uma dúvida antes de recomendar</strong><p>${escapeHtml(x.texto)}</p><div class="cv-inv-acts"><button type="button" class="cv-inv-btn" data-cv-col="${escapeHtml(x.knob)}" data-resp="tudo-bem">Tudo bem</button><button type="button" class="cv-inv-btn ghost" data-cv-col="${escapeHtml(x.knob)}" data-resp="importa">Isso importa para mim</button>${more}</div></div>`;
+      return;
+    }
+    host.innerHTML = `<div class="cv-inv"><strong>Posso rodar um teste?</strong>
+      <dl><dt>Objetivo</dt><dd>${escapeHtml(x.objetivo)}</dd><dt>O que testo</dt><dd>${escapeHtml(x.alvo)}</dd><dt>Duração</dt><dd>${escapeHtml(x.duracao)}</dd><dt>O que muda</dt><dd>${escapeHtml(x.alteracoes)}</dd><dt>Volta</dt><dd>${escapeHtml(x.volta)}</dd></dl>
+      <div class="cv-inv-acts"><button type="button" class="cv-inv-btn" data-cv-inv="${Number(x.inv)}" data-esc="agora">Testar agora</button><button type="button" class="cv-inv-btn ghost" data-cv-inv="${Number(x.inv)}" data-esc="depois">Depois</button><button type="button" class="cv-inv-btn ghost" data-cv-inv="${Number(x.inv)}" data-esc="nao">Não</button>${more}</div></div>`;
+  }
+  let mindAt = 0;
+  async function loadMind() {
+    mindAt = Date.now();
+    const [m, c] = await Promise.all([has('cortexRepouso') ? bridge.cortexRepouso().catch(() => null) : null, has('cortexConvites') ? bridge.cortexConvites().catch(() => null) : null]);
+    if (m) mind = m;
+    if (c) invites = c;
+    renderMood(); renderInvites();
+    if (!msgs().length && !busy) render();
+  }
+  async function answerInvite(inv, escolha) {
+    if (escolha === 'agora') {
+      testingInv = inv; renderInvites();
+      try {
+        const r = await bridge.cortexConvite(inv, 'agora');
+        showToast?.(r?.ok ? 'Teste concluído. O resultado está na investigação, em Investigações.' : `Não testei agora: ${r?.reason || 'as travas de segurança não deixaram.'}`);
+      } catch (e) { showToast?.(why(e)); } finally { testingInv = null; void loadMind(); }
+      return;
+    }
+    try { const r = await bridge.cortexConvite(inv, escolha); if (r && r.ok === false && r.reason) showToast?.(r.reason); } catch (e) { showToast?.(why(e)); }
+    void loadMind();
+  }
+
   const welcome = () => `<li class="cv-hello">${SIGIL}<h3>${greet()}. O que você quer saber deste PC?</h3><p>Respondo com o que a minha memória guarda e digo quando algo ainda é só suspeita. Se você pedir claramente “teste agora”, o Nexo pode executar um único pedido já aguardando no Cortex, e você pode me pedir para continuar testando mesmo com você usando o PC; os demais ajustes continuam nos controles do app.</p></li>`;
 
   /* ---------- A barra das conversas ---------- */
@@ -213,7 +278,7 @@
     }
     const empty = !all.length && !busy;
     room.classList.toggle('is-empty', empty);
-    log.innerHTML = (empty ? welcome() : '') + items.join('');
+    log.innerHTML = (empty ? welcome() + mindHtml() : '') + items.join('');
     ideas.hidden = !empty;
     ideas.innerHTML = C.SUGESTOES.map((q) => `<button type="button" class="cv-idea" data-cv-idea="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join('');
     $('cv-title').textContent = data.conv?.id ? data.conv.titulo : 'Nova conversa';
@@ -544,7 +609,12 @@
       void act(bridge.conversaRate(data.conv.id, i, voto));
       return;
     }
+    const inv = event.target.closest('[data-cv-inv]');
+    if (inv && has('cortexConvite')) { void answerInvite(Number(inv.dataset.cvInv), inv.dataset.esc); return; }
+    const col = event.target.closest('[data-cv-col]');
+    if (col && has('cortexColateral')) { bridge.cortexColateral(col.dataset.cvCol, col.dataset.resp).catch((e) => showToast?.(why(e))).finally(() => { void loadMind(); }); return; }
     const action = event.target.closest('[data-cv]')?.dataset.cv;
+    if (action === 'parar-teste' && has('cortexCancelActive')) { bridge.cortexCancelActive().then(() => showToast?.('Parei o teste. Ele volta tudo ao original e não conta.')).catch((e) => showToast?.(why(e))); return; }
     if (action === 'conectar') Nexo.spotlight?.(document.getElementById('ia-sheet'));
     if (action === 'pack') void togglePack();
     if (action === 'nova' && !busy) { pack.hidden = true; redo = false; void act(bridge.conversaNew()).then(() => input.focus()); }
@@ -579,7 +649,12 @@
   }, true);
   scroller.addEventListener('scroll', () => { const btn = $('cv-end'); if (btn) btn.hidden = nearEnd(); }, { passive: true });
   $('cv-pick')?.addEventListener('change', (event) => { if (has('conversaModel')) void act(bridge.conversaModel(data.conv?.id || null, event.target.value)); });
-  Nexo.on?.('cortex-part', (p) => { if (p !== 'conversa') return; if (loaded) render({ scroll: true }); else void load(); });
-  if (Nexo.cortexPart?.() === 'conversa') void load();
+  Nexo.on?.('cortex-part', (p) => { if (p !== 'conversa') return; void loadMind(); if (loaded) render({ scroll: true }); else void load(); });
+  // O Cortex pensou sozinho, abriu um pedido ou mudou de humor: a Conversa relê (no máximo a cada 3 s).
+  if (has('onCortexUpdate')) bridge.onCortexUpdate((p) => {
+    if (!p || !(p.repouso || p.convites || p.inv != null || p.propostas) || !Nexo.inSala?.('conversa')) return;
+    if (Date.now() - mindAt > 3000) void loadMind();
+  });
+  if (Nexo.cortexPart?.() === 'conversa') { void load(); void loadMind(); }
   render();
 })();

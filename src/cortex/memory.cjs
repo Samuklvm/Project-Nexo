@@ -21,7 +21,34 @@ const CAMERA_MAX_AGE_MS = 7 * 24 * 60 * MIN; // sessão inteira com mais de 7 di
 // 'proposta': o teste que o Cortex fez de um item do plano do otimizador (o que provou, antes de recomendar aplicar).
 // 'laboratorio': o que uma rodada do laboratório mudou na memória dele (evidência por ajuste, valores recusados) ou um
 // recomeço; 'rodada': a linha do histórico de cada rodada da sala Laboratório (fase 1).
-const KINDS = ['investigacao', 'hipotese', 'crenca', 'experimento', 'prova', 'conclusao', 'relacao', 'pensamento', 'necessidade', 'trecho', 'pedido', 'ajuste', 'proposta', 'laboratorio', 'rodada', 'descoberta', 'previsao'];
+// 0.11.16 (fase 3, memória v2): 'lembranca' (o que o Cortex guarda com importância 1 a 10), 'reflexao' (o que ele
+// concluiu juntando lembranças, no repouso ou quando a importância somada passa do limiar), 'replay' (reinvestigar a
+// própria previsão errada), 'retificacao' (o que dependia de uma conclusão errada) e 'colateral' (o que um ajuste
+// pode prejudicar, medido ou respondido pela pessoa).
+const KINDS = ['investigacao', 'hipotese', 'crenca', 'experimento', 'prova', 'conclusao', 'relacao', 'pensamento', 'necessidade', 'trecho', 'pedido', 'ajuste', 'proposta', 'laboratorio', 'rodada', 'descoberta', 'previsao',
+  'lembranca', 'reflexao', 'replay', 'retificacao', 'colateral'];
+/*
+ * Memória v2: busca de texto completo (SQLite FTS5) sobre o que tem texto. O índice `busca` usa o id do registro como
+ * rowid; ele não faz parte da memória eterna (pode ser refeito a qualquer hora a partir dos registros). Sem FTS5 no
+ * SQLite, a busca cai para LIKE.
+ */
+const TEXTO_DE = {
+  lembranca: (d) => d.texto, reflexao: (d) => d.texto, replay: (d) => d.texto, retificacao: (d) => d.texto, colateral: (d) => d.texto,
+  pensamento: (d) => d.text,
+  descoberta: (d) => (Array.isArray(d.ideias) ? d.ideias.map((i) => `${i.titulo || ''} ${i.ajuste || ''}`).join('. ') : '')
+};
+function textoDe(kind, data) {
+  const f = TEXTO_DE[kind];
+  if (!f || !data || typeof data !== 'object') return '';
+  const t = f(data);
+  return typeof t === 'string' ? t.slice(0, 4000) : '';
+}
+/** A pergunta em termos do FTS5: palavras soltas (letras e números), cada uma entre aspas e com prefixo, unidas por OR. */
+function consultaFts(texto) {
+  const palavras = String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9]{2,}/g) || [];
+  const unicas = [...new Set(palavras)].slice(0, 24);
+  return unicas.length ? unicas.map((w) => `"${w}"*`).join(' OR ') : '';
+}
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS minutos (t INTEGER PRIMARY KEY, cpu, mem, disk, gpu, temp, cpuTemp, clock, clockRatio, culprit, origem TEXT DEFAULT 'vivo');
@@ -76,6 +103,7 @@ function abrir(file, busyMs) {
     db.exec(SCHEMA);
     db.exec(TRIGGERS);
     if (db.prepare('PRAGMA user_version').get().user_version < 1) db.exec('PRAGMA user_version = 1');
+    try { db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS busca USING fts5(texto, tokenize='unicode61 remove_diacritics 2')"); } catch { /* SQLite sem FTS5: a busca usa LIKE */ }
     const qc = db.prepare('PRAGMA quick_check').get();
     if (qc && Object.values(qc)[0] !== 'ok') { const err = new Error(`quick_check falhou: ${Object.values(qc)[0]}`); err.corrompido = true; throw err; }
   } catch (e) { try { db.close(); } catch { /* já estava ruim */ } throw e; }
@@ -154,6 +182,24 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
     getMeta: db.prepare('SELECT value FROM meta WHERE key=?'),
     setMeta: db.prepare('INSERT OR REPLACE INTO meta (key,value) VALUES (?,?)'),
   };
+  let fts = null;
+  try { fts = { put: db.prepare('INSERT OR REPLACE INTO busca (rowid,texto) VALUES (?,?)') }; } catch { fts = null; }
+  // O índice nasce dos registros que já existiam (uma vez); um índice faltando nunca impede a memória de abrir.
+  if (fts) {
+    try {
+      if (db.prepare("SELECT value FROM meta WHERE key='busca.v'").get()?.value !== '1') {
+        db.exec('BEGIN');
+        try {
+          for (const r of db.prepare(`SELECT id, kind, data FROM registros WHERE kind IN (${Object.keys(TEXTO_DE).map(() => '?').join(',')})`).iterate(...Object.keys(TEXTO_DE))) {
+            const t = textoDe(r.kind, parse(r.data));
+            if (t) fts.put.run(r.id, t);
+          }
+          db.prepare("INSERT OR REPLACE INTO meta (key,value) VALUES ('busca.v','1')").run();
+          db.exec('COMMIT');
+        } catch (e) { try { db.exec('ROLLBACK'); } catch { /* nada aberto */ } throw e; }
+      }
+    } catch { fts = null; }
+  }
 
   /*
    * Uma transação. Aninhada (um lote que chama addEvent, camera.put, setMeta…) vale como parte da de fora: só a de fora
@@ -225,7 +271,35 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
   /** Devolve o id, ou -1 se a gravação falhou (tipo desconhecido continua sendo erro de programação e lança). */
   function record(kind, { inv, ref, prev, data } = {}) {
     if (!KINDS.includes(kind)) throw new Error(`tipo de registro desconhecido: ${kind}`);
-    return seguro(() => Number(sql.registro.run(now(), kind, inv ?? null, ref ?? null, prev ?? null, JSON.stringify(data ?? {})).lastInsertRowid), -1);
+    return seguro(() => {
+      const id = Number(sql.registro.run(now(), kind, inv ?? null, ref ?? null, prev ?? null, JSON.stringify(data ?? {})).lastInsertRowid);
+      const t = fts ? textoDe(kind, data) : '';
+      if (t) { try { fts.put.run(id, t); } catch { /* o índice se refaz; o registro já está guardado */ } }
+      return id;
+    }, -1);
+  }
+
+  /**
+   * Busca de texto completo (memória v2): os registros com texto que mais combinam com `texto`, o melhor primeiro.
+   * -> [{ id, at, kind, inv, ref, prev, data, rank }] (rank: quanto maior, mais combina). kinds filtra os tipos.
+   */
+  function buscar(texto, { limit = 30, kinds = null } = {}) {
+    const lim = Math.max(1, Math.min(200, Math.floor(limit)));
+    const tipos = Array.isArray(kinds) && kinds.length ? kinds.filter((k) => KINDS.includes(k)) : null;
+    const filtro = tipos ? ` AND r.kind IN (${tipos.map(() => '?').join(',')})` : '';
+    return leitura(() => {
+      if (fts) {
+        const q = consultaFts(texto);
+        if (!q) return [];
+        return db.prepare(`SELECT r.*, bm25(busca) AS bm FROM busca JOIN registros r ON r.id = busca.rowid WHERE busca MATCH ?${filtro} ORDER BY bm LIMIT ?`)
+          .all(q, ...(tipos || []), lim).map((r) => ({ ...rowOf(r), rank: -Number(r.bm) }));
+      }
+      const palavras = (String(texto || '').toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).slice(0, 6);
+      if (!palavras.length) return [];
+      const like = palavras.map(() => 'LOWER(r.data) LIKE ?').join(' OR ');
+      return db.prepare(`SELECT r.* FROM registros r WHERE (${like})${filtro} ORDER BY r.id DESC LIMIT ?`).all(...palavras.map((w) => `%${w}%`), ...(tipos || []), lim)
+        .map((r) => ({ ...rowOf(r), rank: palavras.filter((w) => String(r.data).toLowerCase().includes(w)).length }));
+    }, []);
   }
 
   function latest(kind, { inv, ref } = {}) {
@@ -399,7 +473,7 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
   return {
     ok: true,
     memory: {
-      addMinute, addEvent, addMachine, record, latest, list, minutes, minuteBuckets, events, countEvents, findEvent, batch, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush,
+      addMinute, addEvent, addMachine, record, latest, list, buscar, temBusca: () => Boolean(fts), minutes, minuteBuckets, events, countEvents, findEvent, batch, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush,
       setFlushMs(ms) { flushAtual = Math.max(1, Number(ms) || flushAtual); },
       getMeta(key) { const r = sql.getMeta.get(String(key)); return r ? r.value : null; },
       /** false se a gravação falhou (veja health()). */
@@ -415,4 +489,4 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
   };
 }
 
-module.exports = { createMemory, KINDS, CAMERA_MAX_BYTES, CAMERA_MAX_AGE_MS };
+module.exports = { createMemory, KINDS, CAMERA_MAX_BYTES, CAMERA_MAX_AGE_MS, consultaFts, textoDe };
