@@ -603,7 +603,7 @@ function createCortex(deps = {}) {
   async function rounds(mode) {
     const quiet = typeof deps.quiet === 'function' ? deps.quiet : async () => ({ ok: true });
     const calm = await quiet();
-    if (calm && calm.ok === false) throw noCost('outro programa estava usando o processador; a medição fica para depois', 'ocupado');
+    if (calm && calm.ok === false) throw noCost(calm.motivo === 'disco' ? 'o disco estava ocupado (atualização, antivírus ou outro programa); a medição fica para depois' : 'outro programa estava usando o processador; a medição fica para depois', 'ocupado');
     const out = [];
     const cut = async () => active.interrupted || !deep() || onBattery() || !!(await busy());
     for (let i = 0; i < BENCH_ROUNDS; i++) {

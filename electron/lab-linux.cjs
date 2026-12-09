@@ -5,8 +5,9 @@
  * original e volta a ele. Erros graves: conta linhas de erro do kernel no journal desde o início (se o journal permitir).
  */
 const Lab = require('../src/lab.js');
+const { quietCheck } = require('./lab-system.cjs');
 
-function createLinuxLabSystem({ linux, run, bench, readTemp, cpuLoad, onBattery, fs, path, dir, now = Date.now, sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) }) {
+function createLinuxLabSystem({ linux, run, bench, readTemp, cpuLoad, onBattery, diskBusy = null, fs, path, dir, now = Date.now, sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) }) {
   const lockFile = path.join(dir, 'lab-lock.json');
   const order = linux.PROFILE_ORDER;
   let session = null;
@@ -38,6 +39,8 @@ function createLinuxLabSystem({ linux, run, bench, readTemp, cpuLoad, onBattery,
       }
     },
     bench: async (mode) => (await bench(mode)).mopsPerSec,
+    // Antes de medir: processador e disco calmos, a mesma regra do Windows (até ~6 s esperando).
+    quiet: () => quietCheck({ cpuLoad, diskBusy, sleep }),
     async sample() { const [tempC, battery, load] = await Promise.all([readTemp(), onBattery(), cpuLoad()]); return { tempC, onBattery: battery, cpuLoad: load }; },
     async errorEventsSince(since) {
       const result = await run('journalctl', ['-k', '-p', '3', `--since=@${Math.floor(Number(since) / 1000)}`, '-q', '-o', 'cat', '--no-pager']);

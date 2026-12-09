@@ -547,64 +547,16 @@ async function getSystemSnapshot() {
   };
 }
 
+// "Quem está usando mais agora" (0.11.16): PowerShell só lê números crus em prioridade baixa; a conta é feita aqui
+// (electron/top-processes.cjs), com uma leitura só para pedidos simultâneos.
+const winTopProcesses = require('./electron/top-processes.cjs').createTopProcesses({
+  run: async (script, timeout) => (await runPowerShell(script, timeout)).stdout,
+  totalMem: () => os.totalmem()
+});
 async function getTopProcesses() {
   if (IS_LINUX) return linux.topProcesses();
   if (process.platform !== 'win32') return { byCpu: [], byMemory: [] };
-
-  const script = String.raw`
-$cpuCount = [Math]::Max(1, [Environment]::ProcessorCount)
-$first = @{}
-Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
-  if ($null -ne $_.CPU) { $first[[int]$_.Id] = [double]$_.CPU }
-}
-Start-Sleep -Milliseconds 1000
-$samples = Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
-  $cpuSeconds = 0.0
-  if ($null -ne $_.CPU) { $cpuSeconds = [double]$_.CPU }
-  $previous = $first[[int]$_.Id]
-  $cpuPercent = 0.0
-  if ($null -ne $previous) { $cpuPercent = [Math]::Max(0, (($cpuSeconds - $previous) * 100 / $cpuCount)) }
-  [pscustomobject]@{
-    processId = [int]$_.Id
-    name = [string]$_.ProcessName
-    cpuPercent = [Math]::Round($cpuPercent, 1)
-    memoryBytes = [long]$_.WorkingSet64
-  }
-}
-$programs = @($samples | Group-Object name | ForEach-Object {
-  [pscustomobject]@{
-    name = [string]$_.Name
-    count = [int]$_.Count
-    cpuPercent = [Math]::Round([double](($_.Group | Measure-Object cpuPercent -Sum).Sum), 1)
-    memoryBytes = [long](($_.Group | Measure-Object memoryBytes -Sum).Sum)
-  }
-})
-$result = [pscustomobject]@{
-  byCpu = @($samples | Sort-Object cpuPercent -Descending | Select-Object -First 5)
-  byMemory = @($samples | Sort-Object memoryBytes -Descending | Select-Object -First 5)
-  programsByCpu = @($programs | Sort-Object cpuPercent -Descending | Select-Object -First 8)
-  programsByMemory = @($programs | Sort-Object memoryBytes -Descending | Select-Object -First 8)
-}
-$result | ConvertTo-Json -Depth 3 -Compress
-`;
-  const { stdout } = await runPowerShell(script, 15000);
-  const result = stdout.trim() ? JSON.parse(stdout) : {};
-  const normalize = (items) => (Array.isArray(items) ? items : items ? [items] : []).map((item) => ({
-    processId: Number(item.processId) || 0,
-    name: String(item.name || 'Processo'),
-    cpuPercent: Math.max(0, Number(item.cpuPercent) || 0),
-    memoryBytes: Math.max(0, Number(item.memoryBytes) || 0),
-    memoryPercent: os.totalmem() ? Math.round((Number(item.memoryBytes) || 0) / os.totalmem() * 100) : 0
-  }));
-
-  // Programas: todos os processos com o mesmo nome somados (o Chrome e o Discord abrem dezenas).
-  const programs = (items) => normalize(items).map((item, index) => ({ ...item, processId: 0, count: Math.max(1, Number((Array.isArray(items) ? items : [items])[index]?.count) || 1) }));
-  return {
-    byCpu: normalize(result.byCpu),
-    byMemory: normalize(result.byMemory),
-    programsByCpu: programs(result.programsByCpu),
-    programsByMemory: programs(result.programsByMemory)
-  };
+  return winTopProcesses();
 }
 
 const LOCAL_APPDATA = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
@@ -2324,8 +2276,10 @@ async function labEnvTag() {
   labEnvCache = { at: Date.now(), value };
   return value;
 }
-const labSystem = IS_LINUX ? createLinuxLabSystem({ linux, run: runCode, bench: labBench, readTemp: () => readCpuTemperature(), cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()), fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : createLabSystem({
-  run: runCode, runPowerShell: runPowerShellCode,
+// Disco ocupado também suja a referência de "PC parado" (0.11.16): o quiet() do lab olha processador e disco.
+const labDiskBusy = require('./electron/disk-busy.cjs').createDiskBusy({ platform: process.platform, runPowerShell: runPowerShellCode, fs });
+const labSystem = IS_LINUX ? createLinuxLabSystem({ linux, run: runCode, bench: labBench, readTemp: () => readCpuTemperature(), cpuLoad: getCpuUsage, diskBusy: labDiskBusy, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()), fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : createLabSystem({
+  run: runCode, runPowerShell: runPowerShellCode, diskBusy: labDiskBusy,
   bench: labBench, isHybrid: isHybridCpu, benchSupport: labBenchSupport, envTag: labEnvTag,
   readTemp: readCpuTemperature, cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()),
   elevate, fs, path, dir: path.join(app.getPath('userData'), 'lab'), exePath: process.execPath, isPackaged: app.isPackaged
