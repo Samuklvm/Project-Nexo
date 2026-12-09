@@ -83,7 +83,7 @@
   const SIGIL = '<span class="cv-sigil" aria-hidden="true"><svg><use href="#i-spool"/></svg></span>';
 
   // Os provedores da fila depois do OpenRouter (o "via" de cada resposta) e o nome que a tela mostra.
-  const PROV_NAMES = { groq: 'Groq', nvidia: 'NVIDIA NIM', gemini: 'Google AI Studio', mistral: 'Mistral' };
+  const PROV_NAMES = { groq: 'Groq', nvidia: 'NVIDIA NIM', cloudflare: 'Cloudflare', gemini: 'Google AI Studio', mistral: 'Mistral', llamacpp: 'llama.cpp local' };
 
   function stepText(s) {
     const name = s?.model ? C.modelName(s.model) : '';

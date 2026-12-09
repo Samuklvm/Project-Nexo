@@ -1778,6 +1778,9 @@ const EXTERNAL_LINKS = {
   nvidiakeys: 'https://build.nvidia.com/settings/api-keys',
   geminikeys: 'https://aistudio.google.com/apikey',
   mistralkeys: 'https://console.mistral.ai/api-keys',
+  cloudflarekeys: 'https://dash.cloudflare.com/profile/api-tokens',
+  llamacpp: 'https://github.com/ggml-org/llama.cpp/tree/master/tools/server',
+  openaikeys: 'https://platform.openai.com/api-keys',
   openrouterprivacy: 'https://openrouter.ai/settings/privacy',
   privacy: 'https://github.com/Samuklvm/Project-Nexo/blob/main/PRIVACIDADE.md',
   creator: 'https://github.com/Samuklvm',
@@ -3149,6 +3152,7 @@ registerIpcHandler('ia:set-groq-key', async (_event, key) => ia.setGroqKey(Strin
 registerIpcHandler('ia:disconnect-groq', async () => ia.disconnectGroq());
 registerIpcHandler('ia:set-provider-key', async (_event, id, key) => ia.setProviderKey(String(id || '').slice(0, 20), String(key || '').slice(0, 300)));
 registerIpcHandler('ia:disconnect-provider', async (_event, id) => ia.disconnectProvider(String(id || '').slice(0, 20)));
+registerIpcHandler('ia:set-byok', async (_event, patch) => ia.setByok({ capUsd: Number(patch?.capUsd), model: patch?.model && typeof patch.model === 'object' ? Object.fromEntries(Object.entries(patch.model).slice(0, 4).map(([k, v]) => [String(k).slice(0, 20), String(v).slice(0, 60)])) : undefined }));
 registerIpcHandler('ia:set-paid', async (_event, patch) => ia.setPaid({ on: patch?.on === true ? true : patch?.on === false ? false : undefined, capUsd: Number(patch?.capUsd) }));
 registerIpcHandler('ia:refresh-models', async () => ia.refreshModels(true));
 registerIpcHandler('ia:dismiss-change', async () => ia.dismissChange());

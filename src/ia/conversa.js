@@ -255,7 +255,7 @@
       const out = { role: m.role, text: m.text.slice(0, m.role === 'user' ? LIMITS.question : LIMITS.answer), at: finite(m.at) ? m.at : 0 };
       if (m.role === 'assistant') {
         if (str(m.model, 120)) out.model = str(m.model, 120);
-        if (['pago', 'gratis', 'local', 'groq', 'nvidia', 'gemini', 'mistral'].includes(m.via)) out.via = m.via;
+        if (['pago', 'gratis', 'local', 'groq', 'nvidia', 'cloudflare', 'gemini', 'mistral', 'llamacpp'].includes(m.via)) out.via = m.via;
         if (finite(m.ms)) out.ms = Math.round(m.ms);
         if (m.voto === 'bom' || m.voto === 'ruim') out.voto = m.voto;
         // Fatia 3: quem escreveu (troca de modelo no meio), resposta parada pela pessoa ou que ficou pela metade.

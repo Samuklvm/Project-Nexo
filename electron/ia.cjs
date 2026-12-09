@@ -41,7 +41,9 @@ const MAX_PAGES = 6;
 const TRY_MODELS = 3; // modelos grátis tentados por pergunta antes de desistir
 const PAID_NOTICE = 'Chaves e modelos pagos ainda estão em construção: essa parte deve mudar nas próximas versões. O que você configurar aqui continua funcionando.';
 const HEADERS = { 'HTTP-Referer': 'https://nexodevicecare.vercel.app', 'X-Title': 'Nexo Device Care' };
-const QUEUE = Providers.QUEUE; // a fila depois do OpenRouter: Groq → NVIDIA → Gemini → Mistral
+const QUEUE = Providers.QUEUE; // a fila depois do OpenRouter: Groq → NVIDIA → Cloudflare → Gemini → Mistral → llama.cpp
+const PAID = Providers.PAID; // chaves pagas de outros provedores, com teto local (só depois de todos os grátis)
+const ALL = [...QUEUE, ...PAID];
 
 function iaError(message, kind = 'erro') { return Object.assign(new Error(message), { kind }); }
 
@@ -54,6 +56,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     .replace(/\bsk-or-[A-Za-z0-9_-]{8,}/g, '<chave oculta>')
     .replace(/\bgsk_[A-Za-z0-9]{8,}/g, '<chave oculta>')
     .replace(/\bnvapi-[A-Za-z0-9_-]{8,}/g, '<chave oculta>')
+    .replace(/\bsk-(?!or-)[A-Za-z0-9_-]{16,}/g, '<chave oculta>')
     .replace(/\bAIza[A-Za-z0-9_-]{20,}/g, '<chave oculta>')
     .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '<ip>')
     .replace(/\b[0-9A-F]{2}(?:[:-][0-9A-F]{2}){5}\b/gi, '<mac>');
@@ -79,7 +82,20 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     normalized.add(pub[id]);
     return pub[id];
   };
-  const anyProvider = () => QUEUE.some((p) => keys[p.id]);
+  const anyProvider = () => QUEUE.some((p) => keys[p.id]) || (PAID.some((p) => keys[p.id]) && byok().capUsd > 0);
+  const monthOf = (t) => new Date(t).toISOString().slice(0, 7);
+  /** O teto local das chaves pagas: { capUsd, month, spentUsd, model: { id -> modelo } } (o gasto zera a cada mês, UTC). */
+  const byok = () => {
+    const b = pub.byok && typeof pub.byok === 'object' ? pub.byok : {};
+    const month = monthOf(now());
+    pub.byok = {
+      capUsd: Number.isFinite(Number(b.capUsd)) ? Math.max(0, Math.min(1000, Number(b.capUsd))) : 0,
+      month,
+      spentUsd: b.month === month && Number.isFinite(Number(b.spentUsd)) ? Math.max(0, Number(b.spentUsd)) : 0,
+      model: b.model && typeof b.model === 'object' ? b.model : {}
+    };
+    return pub.byok;
+  };
   let keyInfo = null; // { at, ... }
   let loaded = false;
   let connecting = false;
@@ -91,9 +107,9 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     loaded = true;
     try { pub = { ...pub, ...JSON.parse(await fs.readFile(PUBLIC(), 'utf8')) }; } catch { /* primeira vez */ }
     pub.paid = { on: pub.paid?.on === true, capUsd: Number.isFinite(Number(pub.paid?.capUsd)) ? Math.max(0, Math.min(1000, Number(pub.paid.capUsd))) : 0 };
-    for (const p of QUEUE) provPub(p.id);
+    for (const p of ALL) provPub(p.id);
     if (!vault()) return;
-    for (const p of QUEUE) {
+    for (const p of ALL) {
       try {
         // eslint-disable-next-line no-await-in-loop -- poucos arquivos pequenos
         const g = JSON.parse(safeStorage.decryptString(await fs.readFile(PROV_SECRET(p.id))));
@@ -124,13 +140,14 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
   }
 
   /** to: o provedor da fila ou nada (OpenRouter). Os outros não recebem os cabeçalhos de atribuição do OpenRouter. */
-  async function request(pathname, { method = 'GET', body, signal, key = secret && secret.key, ms = timeoutMs, to = null } = {}) {
+  async function request(pathname, { method = 'GET', body, signal, key = secret && secret.key, ms = timeoutMs, to = null, url = null } = {}) {
     const timeout = AbortSignal.timeout(ms);
     const sig = signal ? AbortSignal.any([signal, timeout]) : timeout;
-    const headers = { ...(to ? {} : HEADERS), ...(key ? { Authorization: `Bearer ${key}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) };
+    const token = to ? Providers.tokenOf(to, key) : key;
+    const headers = { ...(to ? {} : HEADERS), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) };
     let response;
     try {
-      response = await fetch(`${to ? to.api : API}${pathname}`, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: sig });
+      response = await fetch(url || `${to ? Providers.apiOf(to, key) : API}${pathname}`, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: sig });
     } catch (e) {
       if (signal && signal.aborted) throw iaError('Cancelado.', 'cancelado');
       return { ok: false, status: 0, headers: null, json: null, timeout: true, error: e };
@@ -158,12 +175,13 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     const total = setTimeout(() => { why = 'demorou'; local.abort(); }, attemptMs);
     const sig = signal ? AbortSignal.any([signal, local.signal]) : local.signal;
     const userCut = () => Boolean(signal && signal.aborted);
-    const headers = { ...(to ? {} : HEADERS), Authorization: `Bearer ${to ? keys[to.id].key : secret.key}`, 'Content-Type': 'application/json' };
+    const token = to ? Providers.tokenOf(to, keys[to.id].key) : secret.key;
+    const headers = { ...(to ? {} : HEADERS), ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' };
     try {
       arm(timeoutMs, 'sem-resposta');
       let response;
       try {
-        response = await fetch(`${to ? to.api : API}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal: sig });
+        response = await fetch(`${to ? Providers.apiOf(to, keys[to.id].key) : API}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal: sig });
       } catch (e) {
         if (userCut()) throw iaError('Cancelado.', 'cancelado');
         return { ok: false, status: 0, headers: null, json: null, timeout: true, error: e };
@@ -180,14 +198,16 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
           if (Array.isArray(msg.tool_calls) && msg.tool_calls.length) onHidden('ferramenta', JSON.stringify(msg.tool_calls).slice(0, 4000));
           onContent(String(msg.content || ''));
         }
-        return { ok, status: ok ? response.status : (response.ok ? Number(json.error.code) || 502 : response.status), headers: response.headers, json, finish: ok ? 'stop' : null };
+        return { ok, status: ok ? response.status : (response.ok ? Number(json.error.code) || 502 : response.status), headers: response.headers, json, finish: ok ? 'stop' : null, usage: ok && json && json.usage ? json.usage : null };
       }
       let error = null;
       let finish = null;
+      let usage = null;
       const parser = Stream.createSSEParser((ev) => {
         if (ev.done || !ev.json) return;
         const j = ev.json;
         if (j.error) { error = j.error; return; }
+        if (j.usage && typeof j.usage === 'object') usage = j.usage; // o último pedaço (com include_usage) traz os tokens
         const ch = Array.isArray(j.choices) && j.choices[0] ? j.choices[0] : null;
         if (!ch) return;
         const d = ch.delta || ch.message || {};
@@ -219,7 +239,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
       if (finish === 'error') return { ok: false, status: 502, headers: response.headers, json: null, finish, midStream: true };
       // Sem [DONE] e sem motivo de fim: a conexão caiu no meio.
       if (cut || (!parser.done && !finish)) return { ok: false, status: 0, headers: response.headers, json: null, timeout: true, cut: true, midStream: true };
-      return { ok: true, status: response.status, headers: response.headers, json: null, finish: finish || 'stop' };
+      return { ok: true, status: response.status, headers: response.headers, json: null, finish: finish || 'stop', usage };
     } finally {
       clearTimeout(timer);
       clearTimeout(total);
@@ -296,19 +316,20 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     const g = provPub(p.id);
     if (!key) return g.models;
     if (!force && g.models && now() - g.models.at < MODELS_TTL) return g.models;
-    const r = await request('/models', { key, ms: 20000, to: p });
+    const r = await request('/models', { key, ms: p.local ? 5000 : 20000, to: p, url: Providers.modelsUrl(p, key) });
     if (!r.ok) {
       const f = Providers.classify(p, { status: r.status, headers: r.headers, body: r.json, timeout: r.timeout }, now());
       if (f.kind === 'chave') invalidOf[p.id] = true;
       return { ...(g.models || {}), failure: f.kind };
     }
-    const list = r.json && Array.isArray(r.json.data) ? r.json.data.filter((m) => m && typeof m.id === 'string').slice(0, 600).map((m) => ({
+    const list = r.json ? Providers.modelsFrom(r.json).filter((m) => m && typeof m.id === 'string').slice(0, 600).map((m) => ({
       id: m.id,
       active: m.active !== false,
       context_window: Number(m.context_window) || 0,
       ...(Number(m.max_context_length) ? { max_context_length: Number(m.max_context_length) } : {}),
       ...(m.capabilities && typeof m.capabilities === 'object' ? { capabilities: { completion_chat: m.capabilities.completion_chat !== false, function_calling: m.capabilities.function_calling === true } } : {}),
-      ...(m.deprecation ? { deprecation: String(m.deprecation) } : {})
+      ...(m.deprecation ? { deprecation: String(m.deprecation) } : {}),
+      ...(m.task && typeof m.task === 'object' && m.task.name ? { task: { name: String(m.task.name) } } : {})
     })) : [];
     invalidOf[p.id] = false;
     g.models = { at: now(), list };
@@ -324,12 +345,13 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
   async function setProviderKey(id, value) {
     await load();
     const p = providerOf(id);
-    const key = String(value || '').trim();
-    if (!p.keyRe.test(key)) throw iaError(`Isso não parece uma chave do ${p.name} (ela ${p.keyHint}).`, 'chave');
+    let key = String(value || '').trim();
+    if (p.local) key = key.replace(/\/+$/, '').replace(/\/v1$/, '');
+    if (!p.keyRe.test(key)) throw iaError(p.local ? 'Use o endereço do llama-server neste PC, como http://127.0.0.1:8080.' : `Isso não parece uma chave do ${p.name} (${p.keyHint}).`, 'chave');
     const models = await refreshProviderModels(p, true, key);
     if (models && models.failure) {
       if (models.failure === 'chave') throw iaError(`O ${p.name} não aceitou essa chave. Confira se ela foi copiada inteira ou crie outra.`, 'chave');
-      throw iaError(`Não consegui falar com o ${p.name} agora. Tente de novo em instantes.`, models.failure);
+      throw iaError(p.local ? 'Não achei o llama-server nesse endereço. Confira se ele está rodando.' : `Não consegui falar com o ${p.name} agora. Tente de novo em instantes.`, models.failure);
     }
     keys[p.id] = { key, connectedAt: now() };
     invalidOf[p.id] = false;
@@ -492,7 +514,14 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
       if (r.ok) {
         push(think.flush(), true);
         if (shown.trim() && shown !== before) {
-          countUse(to); await savePublic();
+          countUse(to);
+          if (to && to.paid) {
+            const u = r.usage || {};
+            const spent = Providers.costUsd(to, model, { inTokens: Number.isFinite(u.prompt_tokens) ? u.prompt_tokens : undefined, outTokens: Number.isFinite(u.completion_tokens) ? u.completion_tokens : undefined, inChars: clean.reduce((n, m) => n + m.content.length, 0) + before.length, outChars: shown.length - before.length });
+            const b = byok();
+            b.spentUsd = Math.round((b.spentUsd + spent) * 1e6) / 1e6;
+          }
+          await savePublic();
           return { done: true, model, via, finish: r.finish };
         }
         return { failure: { kind: 'ocupado', retryOther: true, stop: false } }; // resposta vazia: outro modelo
@@ -570,6 +599,27 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
         if (out.done) return finish(out);
       }
     }
+    // 4) Chaves pagas de outros provedores (OpenAI, Google), só com o teto local do mês ainda com folga.
+    {
+      const b = byok();
+      for (const p of PAID) {
+        if (!keys[p.id] || invalidOf[p.id] || !(b.capUsd > 0)) continue;
+        const m = Providers.paidModel(p, b.model[p.id]);
+        const g = provPub(p.id);
+        if (!m || g.pausedUntil > now() || Number(g.limited[m.id]) > now()) continue;
+        // O pior caso desta resposta (tudo o que vai + o limite de saída) precisa caber no que sobra do teto.
+        const worst = Providers.costUsd(p, m.id, { inChars: clean.reduce((n, x) => n + x.content.length, 0) + shown.length, outTokens: tokens + 1536 });
+        if (b.spentUsd + worst > b.capUsd) continue;
+        // eslint-disable-next-line no-await-in-loop -- um provedor por vez
+        const out = await run(m.id, 'pago', p);
+        if (out.done) { await savePublic(); return finish(out); }
+        const f = out.failure;
+        if (f.kind === 'chave') invalidOf[p.id] = true;
+        if (f.kind === 'limite') g.pausedUntil = now() + Math.max(60000, f.waitMs);
+        if (f.kind === 'limite-modelo') g.limited[m.id] = now() + Math.max(60000, f.waitMs);
+      }
+      await savePublic();
+    }
     if (partial()) return partial();
     if (!secret) {
       if (asked.length === 1) {
@@ -628,10 +678,19 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     for (const p of QUEUE) if (keys[p.id]) await refreshProviderModels(p, false).catch(() => null); // eslint-disable-line no-await-in-loop
     const ranked = pub.models ? Models.rankFree(pub.models.list, now()) : [];
     const providers = QUEUE.map(providerState);
+    const b = byok();
+    const paidKeys = PAID.map((p) => ({
+      id: p.id, name: p.name, keyHint: p.keyHint,
+      connected: Boolean(keys[p.id]), persistent: Boolean(keys[p.id]) && Boolean(persistentOf[p.id]), invalid: Boolean(invalidOf[p.id]),
+      model: Providers.paidModel(p, b.model[p.id]).id,
+      models: p.models.map((m) => ({ id: m.id, label: m.label, in: m.in, out: m.out }))
+    }));
     return {
       ready: Boolean(secret || anyProvider()),
       groq: providers[0],
       providers,
+      paidKeys,
+      byok: { capUsd: b.capUsd, spentUsd: b.spentUsd, month: b.month },
       connected: Boolean(secret),
       source: secret ? secret.source : null,
       persistent: Boolean(secret) && persistent,
@@ -650,6 +709,22 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     };
   }
 
+  /** O teto local das chaves pagas e o modelo de cada uma. */
+  async function setByok(patch = {}) {
+    await load();
+    const b = byok();
+    const cap = Number(patch.capUsd);
+    if (Number.isFinite(cap)) b.capUsd = Math.max(0, Math.min(1000, Math.round(cap * 100) / 100));
+    if (patch.model && typeof patch.model === 'object') {
+      for (const p of PAID) {
+        const id = patch.model[p.id];
+        if (typeof id === 'string' && p.models.some((m) => m.id === id)) b.model[p.id] = id;
+      }
+    }
+    await savePublic();
+    return state();
+  }
+
   async function dismissChange() { await load(); pub.changed = null; await savePublic(); return state(); }
 
   /** Resposta na hora (sem rede) para o Cortex: há uma chave guardada e o OpenRouter não a recusou. Na 1ª vez só começa a ler. */
@@ -665,7 +740,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
   };
   return {
     state, connectedNow, connectOAuth, setKey, disconnect, setPaid,
-    setProviderKey, disconnectProvider,
+    setProviderKey, disconnectProvider, setByok,
     setGroqKey: (value) => setProviderKey('groq', value),
     disconnectGroq: () => disconnectProvider('groq'),
     refreshModels: refreshAll, ask, test, dismissChange, _redact: redact

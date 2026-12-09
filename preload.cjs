@@ -193,6 +193,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   iaDisconnectGroq: () => call('ia:disconnect-groq'),
   iaSetProviderKey: (id, key) => call('ia:set-provider-key', id, key),
   iaDisconnectProvider: (id) => call('ia:disconnect-provider', id),
+  iaSetByok: (patch) => call('ia:set-byok', patch),
   iaSetPaid: (patch) => call('ia:set-paid', patch),
   iaRefreshModels: () => call('ia:refresh-models'),
   iaDismissChange: () => call('ia:dismiss-change'),

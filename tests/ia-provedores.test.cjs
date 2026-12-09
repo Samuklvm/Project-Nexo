@@ -39,11 +39,11 @@ const MI_MODELS = [
 ];
 
 test('provedores: a fila na ordem do plano, os que treinam por último, e cada chave no seu formato', () => {
-  assert.deepEqual(P.QUEUE.map((p) => p.id), ['groq', 'nvidia', 'gemini', 'mistral']);
-  assert.deepEqual(P.QUEUE.map((p) => p.trains), [false, false, true, true]);
-  for (const p of P.QUEUE) {
+  assert.deepEqual(P.QUEUE.map((p) => p.id), ['groq', 'nvidia', 'cloudflare', 'gemini', 'mistral', 'llamacpp']);
+  assert.deepEqual(P.QUEUE.map((p) => p.trains), [false, false, false, true, true, false]);
+  for (const p of P.QUEUE.filter((x) => KEYS[x.id])) {
     assert.ok(p.keyRe.test(KEYS[p.id]), p.id);
-    for (const other of P.QUEUE) if (other !== p && other.id !== 'mistral') assert.ok(!other.keyRe.test(KEYS[p.id]) || p.id === 'mistral', `${other.id} aceitou ${p.id}`);
+    for (const other of P.QUEUE.filter((x) => KEYS[x.id])) if (other !== p && other.id !== 'mistral') assert.ok(!other.keyRe.test(KEYS[p.id]) || p.id === 'mistral', `${other.id} aceitou ${p.id}`);
   }
   assert.equal(P.NVIDIA.api, 'https://integrate.api.nvidia.com/v1');
   assert.equal(P.GEMINI.api, 'https://generativelanguage.googleapis.com/v1beta/openai');
@@ -145,7 +145,7 @@ test('chaves: cada provedor confere a sua, guarda cifrada à parte (ia-<id>.bin)
   }
   const s = await h.ia.state();
   assert.equal(s.ready, true);
-  assert.deepEqual(s.providers.map((p) => [p.id, p.connected]), [['groq', false], ['nvidia', true], ['gemini', true], ['mistral', true]]);
+  assert.deepEqual(s.providers.map((p) => [p.id, p.connected]), [['groq', false], ['nvidia', true], ['cloudflare', false], ['gemini', true], ['mistral', true], ['llamacpp', false]]);
   assert.equal(s.providers.find((p) => p.id === 'gemini').model.id, 'gemini-2.5-flash');
   assert.equal(s.providers.find((p) => p.id === 'gemini').trains, true);
   assert.ok(!String(h.files.get(path.join('/dados', 'ia.json'))).includes(KEYS.gemini), 'a chave vazou para o arquivo público');
@@ -199,6 +199,48 @@ test('só a Mistral conectada, e ela recusa a chave: a mensagem diz qual provedo
   assert.equal(h.ia.connectedNow(), false);
 });
 
+test('Cloudflare: a conta vai no caminho, o token no Bearer, a lista vem de /ai/models/search (com "name")', () => {
+  const key = `${'a1'.repeat(16)}:${'T'.repeat(40)}`;
+  assert.ok(P.CLOUDFLARE.keyRe.test(key));
+  assert.equal(P.apiOf(P.CLOUDFLARE, key), `https://api.cloudflare.com/client/v4/accounts/${'a1'.repeat(16)}/ai/v1`);
+  assert.equal(P.tokenOf(P.CLOUDFLARE, key), 'T'.repeat(40));
+  assert.match(P.modelsUrl(P.CLOUDFLARE, key), /\/ai\/models\/search\?task=Text%20Generation/);
+  const list = P.modelsFrom({ success: true, result: [{ name: '@cf/meta/llama-3.1-8b-instruct', task: { name: 'Text Generation' } }, { name: '@cf/openai/gpt-oss-120b', task: { name: 'Text Generation' } }, { name: '@cf/baai/bge-large-en-v1.5', task: { name: 'Text Embeddings' } }] });
+  assert.deepEqual(P.rankCloudflare(list).map((m) => m.id), ['@cf/openai/gpt-oss-120b', '@cf/meta/llama-3.1-8b-instruct']);
+  assert.equal(P.rankCloudflare(list)[0].name, 'openai/gpt-oss-120b');
+  // A cota do dia (neurons) volta à meia-noite UTC.
+  const f = P.classify('cloudflare', { status: 429, body: { success: false, errors: [{ code: 4006, message: 'you have used up your daily free allocation of 10,000 neurons' }] } }, NOW);
+  assert.equal(f.scope, 'provedor');
+  assert.equal(NOW + f.waitMs, Date.UTC(2026, 11, 10, 0, 0, 0));
+});
+
+test('llama.cpp local: só endereço do próprio PC, sem Bearer, e no fim da fila', async () => {
+  assert.ok(P.LOCAL.keyRe.test('http://127.0.0.1:8080'));
+  assert.ok(P.LOCAL.keyRe.test('http://localhost:11434'));
+  assert.ok(!P.LOCAL.keyRe.test('http://192.168.0.10:8080'), 'endereço de outra máquina');
+  assert.ok(!P.LOCAL.keyRe.test('https://exemplo.com:8080'));
+  assert.equal(P.apiOf(P.LOCAL, 'http://127.0.0.1:8080'), 'http://127.0.0.1:8080/v1');
+  assert.equal(P.tokenOf(P.LOCAL, 'http://127.0.0.1:8080'), null);
+  assert.equal(P.QUEUE.at(-1).id, 'llamacpp');
+  const seen = [];
+  const ia = createIa({
+    fs: { readFile: async () => { throw new Error('x'); }, writeFile: async () => {}, rm: async () => {} }, path, dir: '/d', now: () => NOW,
+    safeStorage: { isEncryptionAvailable: () => false },
+    fetch: async (url, init = {}) => {
+      seen.push({ url, auth: init.headers && init.headers.Authorization });
+      if (url === 'http://127.0.0.1:8080/v1/models') return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ data: [{ id: 'C:\\modelos\\qwen3-8b-q4.gguf' }] }) };
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ choices: [{ message: { content: 'Do PC.' } }] }) };
+    }
+  });
+  await assert.rejects(ia.setProviderKey('llamacpp', 'http://10.0.0.2:8080'), /neste PC/);
+  const s = await ia.setProviderKey('llamacpp', 'http://127.0.0.1:8080/v1/');
+  assert.equal(s.providers.at(-1).model.name, 'qwen3-8b-q4.gguf');
+  const out = await ia.ask([{ role: 'user', content: 'oi' }]);
+  assert.equal(out.text, 'Do PC.');
+  assert.equal(out.via, 'llamacpp');
+  assert.ok(seen.every((c) => c.auth === undefined), 'mandou Authorization para o llama-server');
+});
+
 test('redator: chaves da NVIDIA e do Google não saem do PC', () => {
   const h = harness();
   const out = h.ia._redact(`minha chave ${KEYS.nvidia} e ${KEYS.gemini}`);
@@ -209,15 +251,65 @@ test('costura: IPC, preload, links das chaves, cartões nos Ajustes, nomes na Co
   const main = read('main.cjs');
   assert.match(main, /registerIpcHandler\('ia:set-provider-key'/);
   assert.match(main, /registerIpcHandler\('ia:disconnect-provider'/);
-  for (const k of ['nvidiakeys', 'geminikeys', 'mistralkeys']) assert.match(main, new RegExp(`${k}: 'https://`));
+  for (const k of ['nvidiakeys', 'geminikeys', 'mistralkeys', 'cloudflarekeys', 'llamacpp']) assert.match(main, new RegExp(`${k}: 'https://`));
   const preload = read('preload.cjs');
   assert.match(preload, /iaSetProviderKey: \(id, key\) => call\('ia:set-provider-key', id, key\)/);
   assert.match(preload, /iaDisconnectProvider: \(id\) => call\('ia:disconnect-provider', id\)/);
   const view = read('src/view-ia.js');
-  for (const id of ['nvidia', 'gemini', 'mistral']) assert.match(view, new RegExp(`\\b${id}: \\{`));
+  for (const id of ['nvidia', 'cloudflare', 'gemini', 'mistral', 'llamacpp']) assert.match(view, new RegExp(`\\b${id}: \\{`));
   assert.match(view, /trainsNote/);
   const conv = read('src/view-conversa.js');
-  assert.match(conv, /PROV_NAMES = \{ groq: 'Groq', nvidia: 'NVIDIA NIM', gemini: 'Google AI Studio', mistral: 'Mistral' \}/);
-  assert.match(read('src/ia/conversa.js'), /'groq', 'nvidia', 'gemini', 'mistral'\]\.includes\(m\.via\)/);
+  assert.match(conv, /PROV_NAMES = \{ groq: 'Groq', nvidia: 'NVIDIA NIM', cloudflare: 'Cloudflare', gemini: 'Google AI Studio', mistral: 'Mistral', llamacpp: 'llama.cpp local' \}/);
+  assert.match(read('src/ia/conversa.js'), /'groq', 'nvidia', 'cloudflare', 'gemini', 'mistral', 'llamacpp'\]\.includes\(m\.via\)/);
   assert.match(read('dev/mock-bridge.js'), /iaSetProviderKey: \(id, key\) => provOn\(id, key\)/);
+});
+
+test('chaves pagas: só depois de todos os grátis, com o teto local do mês; o custo vem dos tokens do provedor', async () => {
+  const OPENAI_KEY = 'sk-proj-ABCDEFGHIJKLMNOPQRSTUVWXYZ012345';
+  assert.ok(P.OPENAI.keyRe.test(OPENAI_KEY));
+  assert.ok(!P.OPENAI.keyRe.test('sk-or-v1-0123456789abcdef0123456789abcdef'), 'a do OpenRouter não é da OpenAI');
+  assert.equal(P.costUsd(P.OPENAI, 'gpt-6.2-sol', { inTokens: 1e6, outTokens: 1e5 }), 3);
+  assert.equal(P.costUsd(P.OPENAI, 'gpt-6.2-sol', { inChars: 4000, outChars: 400 }), (1000 * 2 + 100 * 10) / 1e6);
+  assert.deepEqual(P.extraBody(P.OPENAI, 'gpt-6.2-sol', 400), { stream_options: { include_usage: true } });
+
+  const calls = [];
+  const sse = (events) => ({ ok: true, status: 200, headers: { get: (n) => (n.toLowerCase() === 'content-type' ? 'text/event-stream' : null) }, body: (async function* () { yield Buffer.from(events.map((e) => (e === '[DONE]' ? 'data: [DONE]\n\n' : `data: ${JSON.stringify(e)}\n\n`)).join('')); })(), json: async () => null });
+  const files = new Map();
+  const ia = createIa({
+    fs: { readFile: async (p) => { if (!files.has(p)) throw new Error('x'); return files.get(p); }, writeFile: async (p, v) => { files.set(p, v); }, rm: async (p) => { files.delete(p); } },
+    path, dir: '/d', now: () => NOW,
+    safeStorage: { isEncryptionAvailable: () => true, encryptString: (x) => Buffer.from(`enc:${x}`), decryptString: (b) => String(b).replace(/^enc:/, '') },
+    fetch: async (url, init = {}) => {
+      const body = init.body ? JSON.parse(init.body) : null;
+      calls.push({ url, body, auth: init.headers && init.headers.Authorization });
+      if (url.endsWith('/models')) return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ data: url.includes('groq') ? [{ id: 'openai/gpt-oss-120b', context_window: 131072 }] : [{ id: 'gpt-6.2-sol' }] }) };
+      if (url.startsWith('https://api.groq.com')) return { ok: false, status: 503, headers: { get: () => null }, json: async () => ({ error: { message: 'down' } }) };
+      return sse([{ choices: [{ delta: { content: 'Resposta paga.' } }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }, { choices: [], usage: { prompt_tokens: 100000, completion_tokens: 20000 } }, '[DONE]']);
+    }
+  });
+  await ia.setProviderKey('groq', KEYS.groq);
+  await ia.setProviderKey('openai', OPENAI_KEY);
+  // Sem teto: a chave paga nunca entra.
+  await assert.rejects(ia.ask([{ role: 'user', content: 'oi' }]), /Groq/);
+  assert.ok(!calls.some((c) => c.url === 'https://api.openai.com/v1/chat/completions'));
+  let s = await ia.setByok({ capUsd: 1 });
+  assert.equal(s.byok.capUsd, 1);
+  const out = await ia.ask([{ role: 'user', content: 'oi' }]);
+  assert.equal(out.text, 'Resposta paga.');
+  assert.equal(out.via, 'pago');
+  const chat = calls.find((c) => c.url === 'https://api.openai.com/v1/chat/completions');
+  assert.equal(chat.body.model, 'gpt-6.2-sol');
+  assert.deepEqual(chat.body.stream_options, { include_usage: true });
+  s = await ia.state();
+  assert.equal(s.byok.spentUsd, 0.4); // 100 mil × US$ 2/M + 20 mil × US$ 10/M
+  // Teto quase no fim: o pior caso da próxima resposta não cabe, e ela não é chamada.
+  await ia.setByok({ capUsd: 0.4005 });
+  calls.length = 0;
+  await assert.rejects(ia.ask([{ role: 'user', content: 'de novo' }]));
+  assert.ok(!calls.some((c) => c.url === 'https://api.openai.com/v1/chat/completions'), 'passou do teto');
+  // Trocar o modelo: só os da lista.
+  s = await ia.setByok({ model: { openai: 'gpt-6-luna', googlepago: 'inventado' } });
+  assert.equal(s.paidKeys.find((k) => k.id === 'openai').model, 'gpt-6-luna');
+  assert.equal(s.paidKeys.find((k) => k.id === 'googlepago').model, 'gemini-3.5-flash');
+  assert.ok(!ia._redact(`chave ${OPENAI_KEY}`).includes('sk-proj'), 'a chave da OpenAI vazou no redator');
 });
