@@ -323,17 +323,26 @@
     gl.viewport(0, 0, size, size);
     const time = gl.getUniformLocation(program, 't');
     const until = performance.now() + span;
-    const passes = span > 10000 ? 6 : 4;
+    // Lote por quadro: começa com 6 (ou 4) passadas e cai até 1 se um lote passar de LOTE_MS. Um lote longo demais na
+    // placa (ainda mais com a janela escondida, quando não há quadro de tela para dar folga) faz o Windows ou o
+    // Chromium acharem que a placa travou e derrubarem o processo de vídeo do Nexo (item 37 da 0.11.16).
+    const LOTE_MS = 120;
+    let passes = span > 10000 ? 6 : 4;
     let alive = true;
     const stop = () => { if (!alive) return; alive = false; gl.getExtension('WEBGL_lose_context')?.loseContext(); };
+    // Processo de vídeo caiu ou a placa foi reiniciada: a carga para por aqui (a leitura da análise segue sem ela).
+    canvas.addEventListener('webglcontextlost', () => { alive = false; }, { once: true });
     // Com a janela minimizada ou escondida não há quadros de tela (requestAnimationFrame para): aí o laço segue por
     // temporizador, e o gl.finish() garante que cada volta seja trabalho de verdade na placa.
     const next = () => { if (document.hidden) setTimeout(() => frame(performance.now()), 0); else requestAnimationFrame(frame); };
     const frame = (now) => {
-      if (!alive) return;
+      if (!alive || gl.isContextLost()) { alive = false; return; }
+      const started = performance.now();
       for (let i = 0; i < passes; i += 1) { gl.uniform1f(time, now / 1000 + i); gl.drawArrays(gl.TRIANGLES, 0, 3); }
       gl.finish();
-      if (now < until) next(); else stop();
+      if (performance.now() - started > LOTE_MS && passes > 1) passes -= 1;
+      // Escondida: uma folga curta entre lotes, para a placa nunca ficar presa num trabalho sem fim.
+      if (now < until) { if (document.hidden) setTimeout(() => frame(performance.now()), 4); else requestAnimationFrame(frame); } else stop();
     };
     gpuLoad = { stop };
     next();

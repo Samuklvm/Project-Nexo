@@ -172,17 +172,56 @@
     return { r: cov / Math.sqrt(va * vb), n };
   }
 
+  const MINUTE = 60000;
+  const MAX_SPAN = 60 * 1440; // 60 dias de minutos: além disso, relógio torto; fica na ordem das linhas
+
   /**
-   * Procura pares de sinais que andam juntos nos minutos guardados (Pearson >= minR em algum atraso 0..maxLag), exceto
-   * os que o mapa já conhece. "a → b com atraso k" = o que a fez aparece em b k minutos depois. Correlação não prova
+   * Uma série por minuto de relógio (0.11.16, item 39): o atraso é contado em minutos, não em linhas. Minuto sem linha
+   * fica vazio (NaN) e minuto com duas linhas fica com a média, então buraco ou duplicado não desloca os pares.
+   * Sem horário (t) em todas as linhas, ou com um intervalo absurdo, fica a ordem das linhas, como antes.
+   */
+  function byMinute(rows, value) {
+    const timed = rows.every((m) => finite(m.t));
+    if (timed) {
+      let lo = Infinity, hi = -Infinity;
+      for (const m of rows) { const k = Math.round(m.t / MINUTE); if (k < lo) lo = k; if (k > hi) hi = k; }
+      if (hi - lo + 1 <= MAX_SPAN) {
+        const sum = new Float64Array(hi - lo + 1);
+        const cnt = new Uint16Array(hi - lo + 1);
+        for (const m of rows) {
+          const v = value(m);
+          if (!finite(v)) continue;
+          const k = Math.round(m.t / MINUTE) - lo;
+          sum[k] += v;
+          if (cnt[k] < 65535) cnt[k] += 1;
+        }
+        return Array.from(sum, (v, i) => (cnt[i] ? v / cnt[i] : NaN));
+      }
+      return rows.slice().sort((x, y) => x.t - y.t).map(value);
+    }
+    return rows.map(value);
+  }
+
+  /**
+   * Diferença de um minuto para o anterior (0.11.16, item 38): duas séries lentas que só sobem juntas ao longo do dia
+   * (tendência comum) davam Pearson alto sem relação nenhuma; nas diferenças só conta mexer junto, minuto a minuto.
+   */
+  function differences(data) {
+    const out = new Array(data.length).fill(NaN);
+    for (let i = 1; i < data.length; i++) if (finite(data[i]) && finite(data[i - 1])) out[i] = data[i] - data[i - 1];
+    return out;
+  }
+
+  /**
+   * Procura pares de sinais que mexem juntos nos minutos guardados (Pearson das diferenças >= minR em algum atraso
+   * 0..maxLag minutos), exceto os que o mapa já conhece. "a → b com atraso k" = o que a fez aparece em b k minutos depois. Correlação não prova
    * causa: a aresta nasce 'correlacao', no degrau "correlacionada", e só um experimento a promove.
    */
   function mineCorrelations(minutes, known, opts = {}) {
     const { maxLag = 5, minN = 60, minR = 0.6 } = opts;
     const rows = (Array.isArray(minutes) ? minutes : []).filter((m) => m && typeof m === 'object');
     if (rows.length < minN) return [];
-    const sorted = rows.every((m) => finite(m.t)) ? rows.slice().sort((x, y) => x.t - y.t) : rows;
-    const series = COLUMNS.map((c) => ({ ...c, data: sorted.map((m) => (finite(m[c.col]) ? (c.invert ? 1 - m[c.col] : m[c.col]) : NaN)) }));
+    const series = COLUMNS.map((c) => ({ ...c, data: differences(byMinute(rows, (m) => (finite(m[c.col]) ? (c.invert ? 1 - m[c.col] : m[c.col]) : NaN))) }));
     const taken = new Set();
     for (const e of known || []) { taken.add(edgeId(e.from, e.to)); taken.add(edgeId(e.to, e.from)); }
 

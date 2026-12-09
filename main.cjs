@@ -158,6 +158,20 @@ try {
 process.on('uncaughtException', (error) => { errorLog.record({ source: 'principal', message: error?.message || String(error), stack: error?.stack }); });
 process.on('unhandledRejection', (reason) => { errorLog.record({ source: 'principal', message: reason?.message || String(reason), stack: reason?.stack }); });
 app.on('render-process-gone', (_event, _contents, details) => { diag.count('telaFechou'); errorLog.record({ source: 'processo', message: `A tela do Nexo fechou sozinha (${details?.reason || 'motivo desconhecido'})`, context: { codigo: details?.exitCode } }); });
+/*
+ * Processo de vídeo caiu (0.11.16, item 37): o Chromium sobe outro sozinho, mas a janela pode ficar com o quadro velho
+ * (ou em branco) até algo pedir para redesenhar. 1,5 s depois manda redesenhar; se a tela também caiu, recarrega.
+ */
+function recoverAfterGpuCrash() {
+  try {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const contents = mainWindow.webContents;
+    if (contents.isCrashed()) { crumb('gpu', 'recuperacao', 'recarregou a tela'); contents.reload(); return; }
+    contents.invalidate();
+    crumb('gpu', 'recuperacao', 'redesenhou');
+  } catch { /* a recuperação nunca derruba o processo principal */ }
+}
+app.on('child-process-gone', (_event, details) => { if (details?.type === 'GPU' && details?.reason !== 'clean-exit') setTimeout(recoverAfterGpuCrash, 1500); });
 app.on('child-process-gone', (_event, details) => { if (details?.reason !== 'clean-exit') { diag.count(details?.type === 'GPU' ? 'gpuCaiu' : 'processoCaiu'); } if (details?.reason !== 'clean-exit') errorLog.record({ source: 'processo', level: details?.type === 'GPU' ? 'aviso' : 'erro', message: `Processo ${details?.type || '?'} do Nexo caiu (${details?.reason || 'motivo desconhecido'})`, context: { codigo: details?.exitCode, nome: details?.name } }); });
 let updateDownloaded = false;
 let updateAvailableVersion = null;

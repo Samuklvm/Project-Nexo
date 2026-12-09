@@ -84,3 +84,49 @@ test('36: pedidos ao mesmo tempo dividem uma leitura e uma leitura recente é re
   await assert.rejects(falha());
   await assert.rejects(falha(), 'depois de falhar, tenta de novo (não fica preso)');
 });
+
+/* ---------- 37: o Nexo se recupera quando o processo de vídeo cai ---------- */
+
+test('37: processo de vídeo caído → redesenha a janela (ou recarrega se a tela caiu junto)', () => {
+  const main = read('main.cjs');
+  assert.match(main, /details\?\.type === 'GPU' && details\?\.reason !== 'clean-exit'\) setTimeout\(recoverAfterGpuCrash, 1500\)/);
+  const fn = main.slice(main.indexOf('function recoverAfterGpuCrash'), main.indexOf("app.on('child-process-gone'"));
+  assert.match(fn, /isCrashed\(\)\) \{[^}]*reload\(\)/);
+  assert.match(fn, /invalidate\(\)/);
+});
+
+test('37: a carga da placa da análise profunda vem em lotes curtos e para se o contexto cair', () => {
+  const deep = read('src/view-deep.js');
+  assert.match(deep, /const LOTE_MS = 120;/);
+  assert.match(deep, /performance\.now\(\) - started > LOTE_MS && passes > 1\) passes -= 1/);
+  assert.match(deep, /addEventListener\('webglcontextlost'/);
+  assert.match(deep, /gl\.isContextLost\(\)/);
+});
+
+/* ---------- 38 e 39: correlações nas diferenças, com atraso em minutos ---------- */
+const Rel = require('../src/cortex/relations.js');
+
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const MINUTO = 60000;
+const T_BASE = Date.UTC(2026, 11, 1);
+
+test('38: duas séries lentas que só sobem juntas (tendência comum) não viram relação', () => {
+  const rand = seeded(5);
+  const rows = Array.from({ length: 400 }, (_, i) => ({ t: T_BASE + i * MINUTO, mem: 20 + i * 0.15 + rand() * 4, disk: 10 + i * 0.12 + rand() * 4 }));
+  assert.deepEqual(Rel.mineCorrelations(rows, []), []);
+});
+
+test('39: buracos e linha duplicada não deslocam o atraso (contado em minutos)', () => {
+  const rand = seeded(11);
+  const gpu = Array.from({ length: 400 }, () => rand() * 100);
+  let rows = gpu.map((g, i) => ({ t: T_BASE + i * MINUTO, gpu: g, temp: (i >= 2 ? 0.9 * gpu[i - 2] : 50) + (rand() - 0.5) * 20 }));
+  rows = rows.filter((_, i) => i % 10 !== 5); // um minuto sem leitura a cada 10 (contando linhas, o atraso escorregava)
+  rows.splice(150, 0, { ...rows[150] }); // o mesmo minuto gravado duas vezes
+  const e = Rel.mineCorrelations(rows, []).find((x) => x.from === 'gpu' && x.to === 'temp');
+  assert.ok(e, 'achou gpu→temp');
+  assert.equal(e.lag, 2);
+  assert.ok(e.weight >= 0.9, `r=${e.weight} (contando linhas dava ~0,75)`);
+});
