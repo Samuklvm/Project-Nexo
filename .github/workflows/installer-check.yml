@@ -88,6 +88,12 @@ jobs:
           # Tarefas de admin sem UAC desta conta: as duas, com privilégio máximo, sem prazo e apontando para o Nexo instalado.
           $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
           $exe = Join-Path $dir 'Nexo Device Care.exe'
+          if (-not (Get-ScheduledTask -TaskPath '\NexoDeviceCare\' -ErrorAction SilentlyContinue)) {
+            # Diagnóstico: roda o mesmo script na mão para mostrar o motivo (o instalador roda escondido).
+            & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'resources\admin-task.ps1') -Action register -Exe $exe
+            Write-Output "admin-task.ps1 na mão saiu com $LASTEXITCODE"
+            throw 'O instalador não criou as tarefas de admin.'
+          }
           foreach ($name in @("Abrir-$sid", "Bandeja-$sid")) {
             $task = Get-ScheduledTask -TaskPath '\NexoDeviceCare\' -TaskName $name -ErrorAction SilentlyContinue
             if (-not $task) { throw "A tarefa $name não foi criada." }
