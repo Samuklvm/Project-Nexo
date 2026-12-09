@@ -225,7 +225,7 @@
             { emoji: '🔴', title: 'AMD com um clique', text: 'O botão "Instalar o mais novo da AMD" usa o instalador oficial da AMD e instala sem janela. Placa de vídeo sem driver agora é reconhecida pelo código da peça.' },
             { emoji: '🔄', title: 'Atualizar tudo e backup', text: 'Instala todas as atualizações na ordem certa, com ponto de restauração antes, e guarda um backup dos drivers para restaurar quando precisar.' },
             { emoji: '🌌', title: 'Constelação dos drivers', text: 'O topo da página de Drivers virou um céu, com uma estrela por driver. Tem também busca, filtro do que precisa de atenção, histórico de versões e "Bom para os seus jogos" na NVIDIA.' },
-            { emoji: '🏮', title: 'Ajustes: o Santuário', text: 'Um salão de fantasia sombria desenhado a pena, com lanternas, sinos, runas e brasas. Arte própria do Nexo, inspirada na ambientação de Hollow Knight: Silksong.' }
+            { emoji: '🏮', title: 'Ajustes: o Santuário', text: 'Um salão de fantasia sombria desenhado a pena, com lanternas, sinos, runas e brasas. Arte própria do Nexo, no clima de fantasia sombria desenhada à mão.' }
           ] },
           { emoji: '⚡', title: 'Melhorias', tone: 'up', items: [
             { emoji: '🔎', title: 'Achar qualquer ajuste', text: 'Barra fixa com as seções e uma busca de ajustes, também pelo Ctrl+K. Cada mudança tem "Desfazer" e cada seção, "Restaurar o padrão".' },

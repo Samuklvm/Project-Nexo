@@ -2,8 +2,8 @@
  * Santuário (a cara da página de Ajustes): um salão com lanternas de ferro penduradas em fios (cada uma leva a uma
  * seção), arcos em ruína desenhados a tinta, um círculo de runas inventadas girando devagar e brasas subindo.
  * Embaixo, a barra fixa com as seções e a busca de ajustes.
- * Estilo próprio do Nexo, inspirado no clima de fantasia sombria desenhada à mão (como Hollow Knight: Silksong e
- * Frieren); nenhum desenho, personagem ou peça desses jogos é usado.
+ * Estilo próprio do Nexo, no clima de fantasia sombria desenhada à mão; nenhum desenho, personagem ou peça de outro
+ * jogo é usado.
  * Desempenho: tudo o que se mexe anda no relógio único (Nexo.clock, 30 quadros), só com Ajustes aberto, em foco e com
  * o salão à vista; para no modo Leve e com "menos movimento" do sistema.
  */

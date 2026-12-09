@@ -231,3 +231,23 @@ Nexo.journal = NexoJournal.create({
   get: () => readJSON(Nexo.keys.journal, []),
   set: (entries) => { if (!writeJSON(Nexo.keys.journal, entries)) showToast('Não foi possível salvar o diário de alterações neste computador.'); }
 });
+/* O Cortex pesa os ajustes que o Diário mostra mexidos: cada registro (e cada reversão) vai também para a memória dele.
+   Mandou e esqueceu: sem ponte, ou com erro nela, o Diário continua igual. */
+{
+  const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '');
+  const toCortex = (entry, status) => {
+    if (!entry) return;
+    try {
+      const before = entry.before && typeof entry.before === 'object' ? entry.before : {};
+      const after = entry.after && typeof entry.after === 'object' ? entry.after : {};
+      const sent = desktopBridge?.cortexEvent?.({ kind: 'diario', at: Date.now(), data: {
+        actionId: text(entry.actionId, 40), title: text(entry.title, 160), detail: text(entry.detail, 400), status,
+        id: text(before.id, 60) || null, titles: Array.isArray(after.titles) ? after.titles.slice(0, 40).map((t) => text(t, 120)) : []
+      } });
+      if (sent && typeof sent.catch === 'function') sent.catch(() => {});
+    } catch { /* a ponte do Cortex nunca atrapalha o Diário */ }
+  };
+  const { record, markReverted } = Nexo.journal;
+  Nexo.journal.record = (input) => { const entry = record(input); toCortex(entry, entry && entry.status); return entry; };
+  Nexo.journal.markReverted = (id, note, now) => { const entry = markReverted(id, note, now); toCortex(entry, 'reverted'); return entry; };
+}

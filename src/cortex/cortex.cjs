@@ -1665,10 +1665,31 @@ function createCortex(deps = {}) {
 
   // ---------- motor ----------
 
+  /*
+   * Diário de alterações → ajustes mexidos (0.11.16): a tela manda cada registro do Diário como evento 'diario'
+   * ({ actionId, title, detail, status, id, titles }). Um ajuste conta quando o id do registro é o dele ou quando o nome
+   * dele (o mesmo do catálogo do laboratório) aparece no título, no detalhe ou na lista de títulos. Aplicado ou
+   * revertido nos últimos DIARIO_DIAS dias: os dois mudaram o PC. O forjador pesa mais esses ajustes, sem podar nenhum.
+   */
+  const DIARIO_DIAS = 30;
+  let mudadosCache = null;
+  function mudados() {
+    const t = now();
+    if (mudadosCache && t - mudadosCache.at < 5 * MIN) return mudadosCache.value;
+    const value = {};
+    for (const e of memory.events({ kind: 'diario', from: t - DIARIO_DIAS * DAY, limit: 300 })) {
+      const d = e.data || {};
+      if (d.status !== 'applied' && d.status !== 'reverted') continue;
+      for (const k of diarioKnobs(d, knobsHere)) value[k] = Math.max(value[k] || 0, e.at);
+    }
+    mudadosCache = { at: t, value };
+    return value;
+  }
+
   const changed = new Set();
   const engine = Engine.createEngine({
     store: memory, map, act, now,
-    ctx: () => ({ ...pick(config()), activeToday: testsToday(), deep: deep() || forcing != null, onBattery: onBattery(), hold: held(), knobs: knobsHere, benches: benchesHere }),
+    ctx: () => ({ ...pick(config()), activeToday: testsToday(), deep: deep() || forcing != null, onBattery: onBattery(), hold: held(), knobs: knobsHere, benches: benchesHere, mudados: safe('diario', mudados, {}) }),
     onThought: (_text, meta) => { if (meta && meta.inv != null) changed.add(meta.inv); }
   });
 
@@ -1776,6 +1797,7 @@ function createCortex(deps = {}) {
         const culprit = typeof data.culprit === 'string' ? data.culprit.slice(0, 80) : null;
         if (culprit && data.kind === 'cpu' && !isGame(culprit) && !(memory.record('relacao', { data: { edgeId: 'programa_pesado>cpu', kind: 'visto', at, culprit, origem: 'lentidao' } }) > 0)) log('evento', 'relação do culpado não gravou');
       } else if (kind === 'lab') noteLab(data); // um resultado do lab não abre investigação
+      else if (kind === 'diario') mudadosCache = null; // o Diário mudou: a próxima investigação relê os ajustes mexidos
     }, null);
   }
 
@@ -2750,4 +2772,31 @@ function disabled(reason) {
   };
 }
 
-module.exports = { createCortex, symptomOfEpisode, symptomsOfSession, machineOf, labOutcome, labMapEvents };
+/**
+ * Ajustes (ids do catálogo do laboratório, só os de `knobs`) que um registro do Diário mexeu: o id do registro, ou o
+ * nome do ajuste no título, no detalhe ou na lista de títulos (sem acento e sem maiúsculas; nome curto demais não vale,
+ * para "Boost" não casar com qualquer frase).
+ */
+const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const knobNameCache = new Map();
+function diarioKnobs(d, knobs) {
+  const out = new Set();
+  if (!d || typeof d !== 'object' || !Array.isArray(knobs)) return out;
+  if (typeof d.id === 'string' && knobs.includes(d.id)) out.add(d.id);
+  const text = semAcento([d.title, d.detail, ...(Array.isArray(d.titles) ? d.titles : [])].filter((x) => typeof x === 'string').join(' | '));
+  if (!text) return out;
+  const hits = [];
+  for (const id of knobs) {
+    if (!knobNameCache.has(id)) knobNameCache.set(id, semAcento((Lab.knob(id) || {}).label));
+    const name = knobNameCache.get(id);
+    if (name.length >= 8 && text.includes(name)) hits.push({ id, name });
+  }
+  // Nome que é pedaço de outro nome achado ("… dos núcleos" contém "…") só conta se aparecer sozinho no texto.
+  for (const h of hits) {
+    const longer = hits.filter((o) => o !== h && o.name.includes(h.name));
+    if (!longer.length || text.split(h.name).length - 1 > longer.reduce((n, o) => n + text.split(o.name).length - 1, 0)) out.add(h.id);
+  }
+  return out;
+}
+
+module.exports = { createCortex, symptomOfEpisode, symptomsOfSession, machineOf, labOutcome, labMapEvents, diarioKnobs };

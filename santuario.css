@@ -6,6 +6,8 @@
 
 @font-face { font-family: "Cinzel Nexo"; src: url("assets/fonts/Cinzel-Variable.woff2") format("woff2"); font-weight: 400 900; font-style: normal; font-display: swap; }
 @font-face { font-family: "Cormorant Nexo"; src: url("assets/fonts/CormorantGaramond-Italic-Variable.woff2") format("woff2"); font-weight: 300 700; font-style: italic; font-display: swap; }
+/* 0.11.16: a Cormorant regular (o texto corrido saía itálico porque só havia a itálica). Mesma licença OFL. */
+@font-face { font-family: "Cormorant Nexo"; src: url("assets/fonts/CormorantGaramond-Variable.woff2") format("woff2"); font-weight: 300 700; font-style: normal; font-display: swap; }
 @font-face { font-family: "Roboto Nexo"; src: url("assets/fonts/Roboto-Medium.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
 
 .santuario {

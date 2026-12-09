@@ -269,7 +269,7 @@
   async function askOnce(tries = 0) {
     if (!view.status?.configured || view.status.asked) return;
     // Não passa por cima de outra janela (escolha do perfil, tour, confirmações): espera ela fechar.
-    if (document.getElementById('modal-root')?.childElementCount || document.hidden) { if (tries < 40) { setTimeout(() => askOnce(tries + 1), 15000); } return; }
+    if (document.getElementById('modal-root')?.childElementCount || document.hidden) { setTimeout(() => askOnce(tries + 1), tries < 40 ? 15000 : 60000); return; } // nunca desiste: depois de 40 tentativas, espera mais entre elas
     const dialog = Nexo.dialog({ title: 'Ajudar a melhorar o Nexo?', html: `<p>${escapeHtml(POLICY)}</p><p class="muted">Ligar aqui liga a telemetria (um resumo anônimo por dia). Os relatórios de erro já vêm ligados, sem o seu nome de usuário nem as suas pastas; se você estiver com a conta Google entrada no Nexo, o e-mail dela vai junto para o criador avisar quando o erro for corrigido. Dá para mudar a telemetria, desligar os relatórios e tirar o e-mail quando quiser em Ajustes &gt; Privacidade e dados.</p>`,
       actions: [{ id: 'no', label: 'Agora não' }, { id: 'yes', label: 'Ligar a telemetria', tone: 'primary' }] });
     const choice = (await dialog.done) === 'yes';

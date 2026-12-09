@@ -15,7 +15,7 @@ async function investigate(pc) {
   const store = memoryStore();
   const map = R.createMap(R.seedEdges());
   const correlations = R.mineCorrelations(pc.minutes(), map.edges());
-  const engine = E.createEngine({ store, map, act: async (a) => pc.act(a), ctx: CTX, now: () => pc.anomaly.at, correlations: () => correlations });
+  const engine = E.createEngine({ store, map, act: async (a) => pc.act(a), ctx: () => ({ ...CTX(), mudados: pc.mudados }), now: () => pc.anomaly.at, correlations: () => correlations });
   const inv = await engine.open(pc.anomaly);
   let last = null;
   let steps = 0;
@@ -66,6 +66,12 @@ test('apoiada correta em >= 70% das máquinas com causa medível', async (t) => 
   const hits = all.filter((r) => r.status === 'apoiada' && r.winner === r.truth).length;
   t.diagnostic(`${hits}/${all.length} = ${pct(hits, all.length)}%`);
   assert.ok(hits / all.length >= 0.7, `${hits}/${all.length}`);
+});
+
+test('ajuste-latencia chega a "apoiada" pesando os ajustes pelo Diário de alterações', async () => {
+  const runsOf = (await runs).filter((r) => r.name === 'ajuste-latencia');
+  assert.equal(runsOf.length, SEEDS.length);
+  for (const r of runsOf) assert.deepEqual([r.status, r.winner], ['apoiada', r.truth], `semente ${r.seed}`);
 });
 
 test('zero apoiada na máquina só com ruído', async () => {
