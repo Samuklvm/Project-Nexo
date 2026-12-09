@@ -3201,7 +3201,18 @@ function hottest(readings) {
   }
   return max;
 }
-async function conversaContext() {
+/** A Imunidade em poucas linhas para a Conversa: só a última leitura (nunca coleta na hora da pergunta). */
+function conversaImunidade() {
+  const d = imunidade.peek?.();
+  if (!d || !d.at) return null;
+  try {
+    const nvme = (d.nvme || []).map((disk) => (disk.log ? { ...Imunidade.nvme(disk.log, disk.historico || []), id: disk.id, nome: disk.nome } : null)).filter(Boolean);
+    const r = { nvme, autopsia: d.platform === 'win32' ? Imunidade.autopsia(d.dumps || [], d.eventos || {}) : null, drivers: Imunidade.drivers(d.drivers || {}) };
+    const vida = nvme.filter((x) => Number.isFinite(x.vida)).map((x) => `${x.nome || 'SSD'} com ${x.vida}% de vida`);
+    return { at: d.at, avisos: Imunidade.avisos(r).map((a) => a.texto).slice(0, 4), ssd: vida.slice(0, 2), telasAzuis: r.autopsia ? r.autopsia.casos.length : null };
+  } catch { return null; }
+}
+async function conversaContext(extra = {}) {
   const snap = await getSystemSnapshot().catch(() => null);
   const stats = cortex.stats() || {};
   const views = cortex.views() || {};
@@ -3213,7 +3224,10 @@ async function conversaContext() {
     culpados: views.ledger || [],
     propostas: (cortex.proposals()?.items || []).map((p) => ({ title: p.title, status: p.status })),
     analise: views.deep ? { at: views.deep.at, sinais: (views.deep.signals || []).map(conversaLabel) } : null,
-    aprendizado: views.learning ? { days: views.learning.days, episodes: views.learning.episodes } : null
+    aprendizado: views.learning ? { days: views.learning.days, episodes: views.learning.episodes } : null,
+    // 0.11.16: a Imunidade (última leitura) e o sismógrafo da temperatura (vem da tela, onde ele mora).
+    imunidade: conversaImunidade(),
+    sismografo: extra && extra.sismografo ? extra.sismografo : null
   };
 }
 const { createConversa } = require('./electron/conversa.cjs');
@@ -3225,6 +3239,7 @@ registerIpcHandler('conversa:get', async (_event, id) => conversa.get(typeof id 
 registerIpcHandler('conversa:new', async () => conversa.nova());
 registerIpcHandler('conversa:send', async (event, id, text, options) => conversa.send(typeof id === 'string' ? id.slice(0, 40) : null, String(text || '').slice(0, 4000), {
   refazer: options?.refazer === true, // 0.11.16: editar a última pergunta
+  extra: options?.sismografo && typeof options.sismografo === 'object' ? { sismografo: options.sismografo } : null,
   onStep: (step) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:step', { step: String(step?.step || ''), model: step?.model ? String(step.model).slice(0, 120) : null, via: step?.via || null }); } catch { /* janela fechou */ } },
   // Fatia 3: a resposta chegando ao vivo (só o que entra a mais; a tela junta).
   onDelta: (add) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:delta', { add: String(add || '').slice(0, 4000) }); } catch { /* janela fechou */ } },

@@ -100,9 +100,9 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
     };
   }
 
-  async function pack() {
+  async function pack(extra = null) {
     let ctx = {};
-    try { ctx = (await context()) || {}; } catch (e) { log('conversa', `contexto: ${e && e.message}`, 'aviso'); }
+    try { ctx = (await context(extra || {})) || {}; } catch (e) { log('conversa', `contexto: ${e && e.message}`, 'aviso'); }
     return Conversa.packText(ctx);
   }
 
@@ -117,7 +117,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
   async function nova() { await load(); atual = null; preferNova = null; await save(); return view(); }
 
   /** Uma pergunta na conversa id (sem id ou id desconhecido: começa uma nova). -> { ...view, reply } */
-  async function send(id, text, { onStep = null, onDelta = null, onThought = null, refazer = false } = {}) {
+  async function send(id, text, { onStep = null, onDelta = null, onThought = null, refazer = false, extra = null } = {}) {
     await load();
     const question = String(text || '').trim().slice(0, Conversa.LIMITS.question);
     if (!question) throw new Error('Escreva uma pergunta.');
@@ -146,7 +146,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
     let reply;
     try {
       if (typeof onStep === 'function') try { onStep({ step: 'juntando' }); } catch { /* a tela é opcional */ }
-      const messages = Conversa.buildMessages({ pack: await pack(), history, question });
+      const messages = Conversa.buildMessages({ pack: await pack(extra), history, question });
       const out = await ia.ask(messages, { signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
       reply = { role: 'assistant', text: String(out.text).trim().slice(0, Conversa.LIMITS.answer), at: now(), model: out.model, via: out.via, ms: now() - started };
       // O raciocínio fica guardado só para a pessoa abrir ("Pensou por N s"); o buildMessages nunca o manda de volta.

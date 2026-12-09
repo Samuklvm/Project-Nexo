@@ -406,7 +406,12 @@
       if (runLocal) {
         const answer = await runCommand(command);
         take(await bridge.conversaControl(id, q, answer));
-      } else take(await bridge.conversaSend(id, q, replace ? { refazer: true } : undefined));
+      } else {
+        // O sismógrafo mora aqui na tela (src/brain.js): vai junto para o pacote da pergunta.
+        let sismografo = null;
+        try { const s = Nexo.store?.brain?.sismografo?.(); if (s?.temp) sismografo = { temp: s.temp, regimes: (s.regimes || []).slice(0, 1) }; } catch { sismografo = null; }
+        take(await bridge.conversaSend(id, q, { ...(replace ? { refazer: true } : {}), ...(sismografo ? { sismografo } : {}) }));
+      }
       const reply = msgs()[msgs().length - 1];
       if (reply?.role === 'erro' && reply.kind === 'desconectado') connected = false;
     } catch (error) {

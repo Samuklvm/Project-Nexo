@@ -173,6 +173,7 @@
   }
 
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+  const comma = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
   const str = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   const arr = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
   const pad = (n) => String(n).padStart(2, '0');
@@ -240,6 +241,22 @@
     if (props.length) {
       out.push('Propostas de otimização:');
       for (const p of props) out.push(`- ${str(p.title, 100)}: ${PROPOSAL[p.status] || 'proposta'}.`);
+    }
+    // 0.11.16: a Imunidade (o que costuma quebrar sem avisar) e o sismógrafo da temperatura com carga.
+    const im = c.imunidade;
+    if (im && finite(im.at)) {
+      const bits = [];
+      const ssd = arr(im.ssd, 2).map((x) => str(x, 60)).filter(Boolean);
+      if (ssd.length) bits.push(ssd.join(', '));
+      if (finite(im.telasAzuis)) bits.push(im.telasAzuis ? `${im.telasAzuis} ${im.telasAzuis === 1 ? 'tela azul' : 'telas azuis'} nos últimos 30 dias` : 'nenhuma tela azul nos últimos 30 dias');
+      const avisos = arr(im.avisos, 4).map((x) => str(x, 200)).filter(Boolean);
+      out.push(`Imunidade (lida em ${day(im.at)}): ${bits.length ? `${bits.join('; ')}. ` : ''}${avisos.length ? `Avisos: ${avisos.join(' ')}` : 'Sem avisos.'}`);
+    }
+    const sis = c.sismografo;
+    if (sis && sis.temp && finite(sis.temp.p50) && finite(sis.temp.p99)) {
+      const reg = arr(sis.regimes, 1)[0];
+      const mudou = reg && finite(reg.antes) && finite(reg.depois) && finite(reg.at) ? ` Mudança de patamar em ${day(reg.at)}: de ${comma(reg.antes)} °C para ${comma(reg.depois)} °C (${reg.dir === 'sobe' ? 'esquentando mais' : 'esfriando'}).` : '';
+      out.push(`Sismógrafo da temperatura com carga: metade do tempo até ${comma(sis.temp.p50)} °C, 99% até ${comma(sis.temp.p99)} °C (${Math.round(sis.temp.n || 0)} medições).${mudou}`);
     }
     const a = c.analise;
     if (a && finite(a.at)) {
