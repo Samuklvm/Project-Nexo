@@ -139,6 +139,7 @@ const Descoberta = require('./descoberta.js');
 const Lembrancas = require('./lembrancas.js');
 const Voz = require('./voz.js');
 const Replay = require('./replay.js');
+const CaixaPreta = require('./caixapreta.js');
 
 const MIN = 60000;
 const DAY = 1440 * MIN;
@@ -2388,6 +2389,33 @@ function createCortex(deps = {}) {
     return { ok: false, reason: 'Escolha inválida.' };
   }
 
+  /*
+   * Caixa-preta (fase 4, itens 22 a 28): o incidente (os últimos 2 minutos do anel) vira um evento 'incidente' com o
+   * que ele mostra, e as amostras vão para a câmera (podada com o tempo; o evento fica). ctx: { driverMudouEm,
+   * aberturasDesde } da Imunidade, para cruzar com o cache de shader.
+   */
+  function observeIncidente(inc, ctx = {}) {
+    return safe('incidente', () => {
+      if (!inc || !finite(inc.at) || !CaixaPreta.MOTIVO[inc.motivo]) return null;
+      const amostras = Array.isArray(inc.amostras) ? inc.amostras.slice(-1200) : [];
+      const sinais = CaixaPreta.analisar(amostras, inc, ctx || {}).map((x) => ({ id: x.id, nivel: x.nivel, texto: x.texto, valor: finite(x.valor) ? x.valor : null }));
+      const extra = {};
+      for (const k of ['de', 'para', 'quadroMs', 'silencioMs']) if (finite(inc[k])) extra[k] = Math.round(inc[k]);
+      const data = { motivo: inc.motivo, jogo: inc.jogo === true, sinais, n: amostras.length, ...extra };
+      const id = memory.addEvent({ kind: 'incidente', at: inc.at, data });
+      if (!(id > 0)) { log('incidente', 'o incidente da caixa-preta não gravou'); return null; }
+      if (amostras.length) memory.camera.put(`incidente:${id}`, amostras);
+      sentir('travou');
+      emit({ incidente: id });
+      return { id, at: inc.at, ...data };
+    }, null);
+  }
+  /** Os incidentes dos últimos 30 dias, do mais novo ao mais antigo (para a sala Sessões e a Conversa). */
+  function incidentes({ limit = 12 } = {}) {
+    return safe('incidente', () => memory.events({ kind: 'incidente', from: now() - 30 * DAY, limit: Math.max(1, Math.min(100, Number(limit) || 12)), order: 'desc' })
+      .map((e) => ({ id: e.id, at: e.at, motivo: e.data.motivo, porque: CaixaPreta.MOTIVO[e.data.motivo] || e.data.motivo, jogo: e.data.jogo === true, sinais: Array.isArray(e.data.sinais) ? e.data.sinais : [], n: e.data.n || 0 })), []);
+  }
+
   // ---------- leitura para a tela ----------
 
   function statusOf(inv) {
@@ -2687,6 +2715,8 @@ function createCortex(deps = {}) {
     labMemory, labForRun, labRemember, labRestart, migrateLab, observeHealth, healthView,
     // Fase 3 (0.11.16): memória ponderada, voz, repouso, convites e efeitos colaterais.
     lembrar, sentir, tom, repouso, convites, responderConvite, responderColateral,
+    // Fase 4 (0.11.16): a caixa-preta.
+    observeIncidente, incidentes,
     rhythm: () => ({ state: rhythm.state(), reason: lastRhythm.reason, at: lastRhythm.at, testando: active ? active.type : null, ociosoSeg: lastIdle.sec === null ? null : Math.round(lastIdle.sec), ociosoAt: lastIdle.at || null }),
     /** Só para os testes: a ação que o motor recebe. */
     _act: act
@@ -2713,6 +2743,7 @@ function disabled(reason) {
     observeHealth: () => false, healthView: async () => ({ items: [], next: [], permission: 'observar', needsAdmin: null, ativo: false }),
     stats: () => ({ ativo: false, motivo: String(reason || 'memória indisponível') }),
     lembrar: () => [], sentir: () => null, tom: () => null, repouso: () => ({ itens: [], humor: null, hoje: 0, max: 0, ativo: false }),
+    observeIncidente: () => null, incidentes: () => [],
     convites: () => ({ itens: [], testando: null }), responderConvite: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), responderColateral: () => ({ ok: false }),
     rhythm: () => ({ state: 'leve', reason: 'Cortex desligado', at: null, testando: null }),
     _act: async () => null

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, Menu, powerMonitor, dialog, Tray, Notification, nativeImage, net, safeStorage, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, powerMonitor, dialog, Tray, Notification, nativeImage, net, safeStorage, screen, globalShortcut } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const { execFile, spawn } = require('child_process');
 const fs = require('fs/promises');
@@ -1371,14 +1371,35 @@ const probeMatch = Object.assign((exePath) => library.matchPath(exePath), { byNa
 let lastProbeSample = null;
 // "O culprit é um jogo?" para o Cortex: a biblioteca pelo nome, a regra de session.js e os jogos que a sonda já viu.
 const cortexIsGame = require('./electron/cortex-host.cjs').createIsGame({ matchName: (name) => library.matchName(name), classify: (fg) => NexoSessionRules.classifyForeground(fg) });
+/*
+ * Caixa-preta (fase 4, 0.11.16): o anel pré-alocado recebe a sonda (4 s) e o FPS (1 s). Travada (FPS à metade, quadro
+ * de mais de 250 ms, PC que parou de responder) ou o "Travou agora!" viram um incidente guardado na memória do Cortex.
+ */
+const CaixaPreta = require('./src/cortex/caixapreta.js');
+const caixaPreta = CaixaPreta.criarCaixaPreta({ now: Date.now });
+function guardarIncidente(inc) {
+  if (!inc) return null;
+  const d = (() => { try { return imunidade.peek?.() || null; } catch { return null; } })();
+  return cortex.observeIncidente(inc, { driverMudouEm: d?.driverMudouEm ?? null, aberturasDesde: d?.aberturasDesde ?? null });
+}
+function travouAgora() {
+  const out = guardarIncidente(caixaPreta.marcar());
+  crumb('caixa-preta', 'travou-agora', out ? String(out.n) : 'sem-memoria');
+  return out ? { ok: true, id: out.id, n: out.n, sinais: out.sinais } : { ok: false, reason: 'Não consegui guardar agora: a memória do Cortex não está aberta.' };
+}
 const onProbeSample = (sample) => {
   lastProbeSample = { at: Date.now(), sample };
   if (sample?.fg?.isGame === true && sample.fg.name) cortexIsGame.learn(sample.fg.name);
+  try { guardarIncidente(caixaPreta.sonda(sample, { ocioso: powerMonitor?.getSystemIdleTime?.() })); } catch { /* a caixa-preta nunca derruba a sonda */ }
   sendToWindow('session:probe', sample);
 };
 const probe = IS_LINUX ? createLinuxProbe({ linux, emit: onProbeSample, match: probeMatch }) : createProbe({ emit: onProbeSample, match: probeMatch });
 const MANGO_DIR = () => path.join(app.getPath('userData'), 'mangohud');
-const fpsRunner = IS_LINUX ? createMangoRunner({ fs, path, dir: MANGO_DIR(), emit: (channel, payload) => sendToWindow(channel, payload) }) : createFpsRunner({ emit: (channel, payload) => sendToWindow(channel, payload) });
+const fpsEmit = (channel, payload) => {
+  if (channel === 'fps:update') { try { guardarIncidente(caixaPreta.fps(payload)); } catch { /* a caixa-preta nunca derruba o FPS */ } }
+  sendToWindow(channel, payload);
+};
+const fpsRunner = IS_LINUX ? createMangoRunner({ fs, path, dir: MANGO_DIR(), emit: fpsEmit }) : createFpsRunner({ emit: fpsEmit });
 
 let previousCores = null;
 /** Uso por núcleo desde a chamada anterior; a primeira chamada só marca o ponto de partida. */
@@ -1411,7 +1432,9 @@ registerIpcHandler('session:sample', async () => {
   };
 });
 registerIpcHandler('session:probe-start', async () => probe.start());
-registerIpcHandler('session:probe-stop', async () => probe.stop());
+registerIpcHandler('session:probe-stop', async () => { caixaPreta.pausar(); return probe.stop(); });
+registerIpcHandler('cortex:travou-agora', async () => travouAgora());
+registerIpcHandler('cortex:incidentes', async () => cortex.incidentes({ limit: 12 }));
 registerIpcHandler('session:probe-test', async () => probe.test());
 
 const PRESENTMON_PATH_FILE = () => path.join(app.getPath('userData'), 'presentmon.path');
@@ -1940,10 +1963,19 @@ function showWindow() {
   mainWindow.show();
   mainWindow.focus();
 }
+// "Travou agora!" (fase 4): um atalho do sistema todo, que funciona com o jogo na frente.
+const TRAVOU_ATALHO = 'Control+Alt+F11';
+function notifyTravou(r) {
+  try {
+    if (Notification.isSupported()) new Notification({ title: 'Nexo: caixa-preta guardada', body: r?.ok ? `Guardei os últimos 2 minutos${r.sinais?.length ? `: ${r.sinais[0].texto.slice(0, 120)}` : '. Veja em Cortex, Sessões.'}` : r?.reason || 'Não consegui guardar agora.', silent: true }).show();
+  } catch { /* sem notificação */ }
+  sendToWindow('cortex:update', { incidente: r?.id ?? null, travouAgora: true });
+}
 function buildTrayMenu() {
   return Menu.buildFromTemplate([
     { label: 'Abrir o Nexo', click: showWindow },
     { label: 'Gravar sessões de jogo sozinho', type: 'checkbox', checked: settings.autoSession, click: (item) => applySettings({ autoSession: item.checked }) },
+    { label: 'Travou agora! (guardar a caixa-preta)', accelerator: TRAVOU_ATALHO, click: () => { const r = travouAgora(); notifyTravou(r); } },
     { type: 'separator' },
     { label: 'Sair do Nexo', click: () => { app.isQuitting = true; app.quit(); } }
   ]);
@@ -3239,6 +3271,7 @@ async function conversaContext(extra = {}) {
     sismografo: extra && extra.sismografo ? extra.sismografo : null,
     // Fase 3: as lembranças que mais pesam para esta pergunta (recência × importância × relevância) e o humor do Cortex.
     lembrancas: cortex.lembrar(extra && typeof extra.pergunta === 'string' ? extra.pergunta : '') || [],
+    incidentes: (cortex.incidentes({ limit: 5 }) || []).map((i) => ({ at: i.at, porque: i.porque, jogo: i.jogo, sinais: i.sinais.map((x) => x.texto) })),
     voz: cortex.tom()
   };
 }
@@ -3880,6 +3913,9 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     }
     // Suspender/voltar, bloquear, bateria: entram na trilha (explicam muitos erros "do nada" depois de dormir).
     try { for (const name of ['suspend', 'resume', 'lock-screen', 'unlock-screen', 'on-ac', 'on-battery', 'shutdown']) powerMonitor.on(name, () => crumb('energia', name)); } catch { /* sem powerMonitor */ }
+    // O PC dormindo não é o PC congelado: a caixa-preta esquece o silêncio da sonda.
+    try { powerMonitor.on('suspend', () => caixaPreta.pausar()); powerMonitor.on('resume', () => caixaPreta.pausar()); } catch { /* sem powerMonitor */ }
+    try { if (!globalShortcut.register(TRAVOU_ATALHO, () => notifyTravou(travouAgora()))) crumb('caixa-preta', 'atalho-ocupado', TRAVOU_ATALHO); } catch { /* sem atalho global */ }
     // Rodando do código (npm start) usa outro ID: senão o Windows grava "Electron" e o ícone do electron.exe
     // no cache do ID do app instalado, e a barra de tarefas mostra isso mesmo depois de reinstalar.
     if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? APP_USER_MODEL_ID : `${APP_USER_MODEL_ID}.dev`);
@@ -3933,6 +3969,7 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => diag.flush());
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch { /* já liberado */ } });
 app.on('before-quit', (event) => {
   app.isQuitting = true;
   discord.close();

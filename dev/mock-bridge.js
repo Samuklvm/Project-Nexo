@@ -293,6 +293,10 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
         { at: now - 40 * 60000, tipo: 'reflexao', texto: '"Lentidão do processador" voltou 4 vezes desde a última vez que pensei nisso: é um padrão deste PC, não um acaso.' },
         { at: now - 90 * 60000, tipo: 'preparada', pergunta: 'Como está o meu PC hoje?', texto: 'Tudo estável: a temperatura com carga ficou no patamar de sempre e nenhuma investigação nova abriu desde ontem.' }] }),
       cortexConvites: async () => ({ testando: null, itens: mockInvites }),
+      cortexIncidentes: async () => [{ id: 1, at: now - 26 * 3600e3, motivo: 'fps', porque: 'o FPS caiu pela metade', jogo: true, n: 120, sinais: [
+        { id: 'vram', nivel: 'aviso', texto: 'A memória da placa de vídeo encheu e o jogo passou a usar a RAM do PC (a memória compartilhada subiu 1,2 GB). Isso trava: baixe a qualidade das texturas ou a resolução.' },
+        { id: 'shader', nivel: 'info', texto: 'O driver de vídeo mudou em 07/12 e esta é uma das primeiras aberturas de jogo depois disso: o jogo provavelmente estava recompilando o cache de shader.' }] }],
+      cortexTravouAgora: async () => ({ ok: true, id: 2, n: 30, sinais: [] }),
       cortexConvite: async (inv, escolha) => { mockInvites = mockInvites.filter((x) => x.inv !== inv); return escolha === 'agora' ? { ok: true, status: 'continua' } : { ok: true }; },
       cortexColateral: async (knob) => { mockInvites = mockInvites.filter((x) => x.knob !== knob); return { ok: true }; },
       cortexTestNow: async (inv) => { const r = await answer(inv, true); return r?.ok ? { ok: true, status: 'continua' } : r; },

@@ -232,6 +232,16 @@
       for (const l of lembr) out.push(`- ${finite(l.at) ? `${day(l.at)} ` : ''}(${LEMBRA[l.kind] || 'lembrança'}) ${str(l.texto, 300)}`);
     }
 
+    // Fase 4: os incidentes da caixa-preta (travadas guardadas) e o que cada um mostrou.
+    const incs = arr(c.incidentes, 5).filter((x) => x && finite(x.at));
+    if (incs.length) {
+      out.push('Caixa-preta (travadas guardadas nos últimos 30 dias):');
+      for (const x of incs) {
+        const sinais = arr(x.sinais, 3).map((t) => str(t, 200)).filter(Boolean);
+        out.push(`- ${day(x.at)}${x.jogo ? ' no jogo' : ''}: ${str(x.porque, 60) || 'travada'}.${sinais.length ? ` ${sinais.join(' ')}` : ' Nenhum sinal forte nos 2 minutos guardados.'}`);
+      }
+    }
+
     const invs = arr(c.investigacoes, 10);
     if (invs.length) {
       out.push('Investigações recentes:');

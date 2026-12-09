@@ -299,11 +299,15 @@
                 <div><span>Temperatura</span><strong id="live-temp">--</strong></div>
                 <div><span>FPS</span><strong id="live-fps">--</strong></div>
               </div>
-              <div class="live-fg"><span class="chip" id="live-fg">Aguardando o primeiro plano…</span><button class="btn sm ghost" id="live-mark-game" type="button" hidden>Marcar como jogo</button><button class="btn sm ghost" id="live-fps-now" type="button" hidden>Medir FPS deste programa</button></div>
+              <div class="live-fg"><span class="chip" id="live-fg">Aguardando o primeiro plano…</span><button class="btn sm ghost" id="live-mark-game" type="button" hidden>Marcar como jogo</button><button class="btn sm ghost" id="live-fps-now" type="button" hidden>Medir FPS deste programa</button><button class="btn sm ghost" id="live-froze" type="button" title="Guarda os últimos 2 minutos da caixa-preta. Atalho com o jogo na frente: Ctrl+Alt+F11">Travou agora!</button></div>
               <div class="chart-body live-chart" role="img" aria-label="Últimos dois minutos da sessão"><canvas id="live-chart"></canvas></div>
               <p class="muted" id="live-overhead">Custo do Nexo: medindo…</p>
               <p class="notes-line" id="live-error" hidden></p>
             </div>
+          </section>
+          <section class="sheet bb" id="bb-panel" hidden aria-labelledby="bb-t">
+            <div class="sheet-head"><div><h3 id="bb-t">Caixa-preta</h3><p class="muted">Enquanto a sessão grava, o Nexo guarda os últimos minutos num anel na memória. Quando o FPS despenca, um quadro trava ou o PC para de responder (ou você aperta “Travou agora!”, Ctrl+Alt+F11 mesmo com o jogo na frente), esses 2 minutos ficam guardados com o que eles mostram.</p></div></div>
+            <ol class="bb-list" id="bb-list"></ol>
           </section>
           <div class="section-head"><div><h2>Sessões salvas</h2><p id="sess-count">Todas as sessões que o Cortex guardou, das mais recentes para as mais antigas. O resumo de cada uma fica para sempre, só neste computador; a linha do tempo detalhada fica 7 dias.</p></div></div>
           <div class="sess-list" id="sess-list" aria-live="polite"></div>

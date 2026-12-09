@@ -163,6 +163,8 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   cortexTestNow: (inv) => call('cortex:test-now', inv),
   cortexCancelActive: () => call('cortex:cancel-active'),
   cortexRepouso: () => call('cortex:repouso'),
+  cortexTravouAgora: () => call('cortex:travou-agora'),
+  cortexIncidentes: () => call('cortex:incidentes'),
   cortexConvites: () => call('cortex:convites'),
   cortexConvite: (inv, escolha) => call('cortex:convite', inv, escolha),
   cortexColateral: (knob, resposta) => call('cortex:colateral', knob, resposta),
