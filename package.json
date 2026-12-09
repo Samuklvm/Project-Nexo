@@ -77,6 +77,10 @@
         "to": "admin-task.ps1"
       },
       {
+        "from": "installer/repair.ps1",
+        "to": "repair.ps1"
+      },
+      {
         "from": "third-party/bin",
         "to": "tools",
         "filter": [

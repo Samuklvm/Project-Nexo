@@ -308,3 +308,51 @@ test('instalador por máquina: pasta App (fora do serviço de sensores), tarefas
   const assigned = [...ps.matchAll(/^\s*\$(\w+)\s*=/gm)].map((m) => m[1].toLowerCase());
   assert.deepEqual(assigned.filter((name) => params.includes(name)), [], 'variável local com o nome de um parâmetro validado');
 });
+
+test('instalador de novo com o Nexo instalado = reparo: arquivos gravados de novo, serviço de sensores conferido, dados mantidos', () => {
+  const root = path.join(__dirname, '..');
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.ok(pkg.build.extraResources.some((item) => item.from === 'installer/repair.ps1' && item.to === 'repair.ps1'));
+  const nsh = fs.readFileSync(path.join(root, 'installer', 'installer.nsh'), 'utf8').replace(/\r\n/g, '\n');
+  const init = nsh.slice(nsh.indexOf('!macro customInit'), nsh.indexOf('!macroend', nsh.indexOf('!macro customInit')));
+  // Reparo = já havia um Nexo e não é a atualização automática; lido antes do desinstalador antigo rodar.
+  assert.ok(init.indexOf('StrCpy $NexoRepair $NexoWasInstalled') > init.lastIndexOf('StrCpy $NexoWasInstalled 1'));
+  assert.match(init.slice(init.indexOf('StrCpy $NexoRepair $NexoWasInstalled')), /\$\{If\} \$\{isUpdated\}\n\s+StrCpy \$NexoRepair 0/);
+  assert.match(init, /NEXO_KEEP", t "1"/, 'o desinstalador antigo não apaga os dados no reparo');
+  // A tela avisa que é um reparo (português e inglês).
+  assert.match(nsh, /LangString REPAIR_SUBTITLE 1046 "O Nexo já está instalado aqui/);
+  assert.match(nsh, /LangString REPAIR_SUBTITLE 1033 "Nexo is already installed here/);
+  assert.match(nsh, /\$\{If\} \$NexoRepair == 1\n\s+\$\{NSD_CreateLabel\} 0 15u 100% 13u "\$\(REPAIR_SUBTITLE\)"/);
+  // O serviço de sensores só é mexido no reparo.
+  const install = nsh.slice(nsh.indexOf('!macro customInstall'), nsh.indexOf('!macroend', nsh.indexOf('!macro customInstall')));
+  const repairCall = install.indexOf('resources\\repair.ps1" -Source "$INSTDIR\\resources\\sensor-host"');
+  assert.ok(repairCall > install.indexOf('${If} $NexoRepair == 1'));
+  // Desinstalador antigo estragado não para mais a instalação com "Falha ao desinstalar".
+  const check = nsh.slice(nsh.indexOf('!macro customUnInstallCheck\n'), nsh.indexOf('!macroend', nsh.indexOf('!macro customUnInstallCheck\n')));
+  assert.match(check, /\$\{If\} \$\{Errors\}\n\s+\$\{OrIf\} \$R0 != 0/);
+  assert.doesNotMatch(check, /Quit|Abort|SetErrorLevel/);
+  assert.ok(check.indexOf('${AndIf} ${FileExists} "$installationDir\\${APP_EXECUTABLE_FILENAME}"') < check.indexOf('RMDir /r "$installationDir\\resources"'), 'só limpa uma pasta que é do Nexo');
+  assert.match(nsh, /!macro customUnInstallCheckCurrentUser/);
+  // Um Nexo preso da 0.11.15 por usuário (escondido, admin, com a trava de instância) também é fechado: o padrão só
+  // olhava a pasta nova e o Nexo reparado não abriria.
+  const running = nsh.slice(nsh.indexOf('!macro customCheckAppRunning'), nsh.indexOf('!macroend', nsh.indexOf('!macro customCheckAppRunning')));
+  assert.ok(running.indexOf('!insertmacro _CHECK_APP_RUNNING') > running.indexOf('!insertmacro IS_POWERSHELL_AVAILABLE'), 'mantém o padrão');
+  assert.match(running, /\$\{AndIf\} \$NexoUserLocation != \$INSTDIR/);
+  assert.match(running, /StartsWith\('\$NexoUserLocation', 'CurrentCultureIgnoreCase'\)\} \| % \{ Stop-Process -Id \$\$_\.ProcessId -Force \}/);
+  assert.match(init, /ReadRegStr \$NexoUserLocation HKCU "\$\{INSTALL_REGISTRY_KEY\}" InstallLocation/);
+  assert.ok(nsh.indexOf('!macro customCheckAppRunning') < nsh.indexOf('!ifdef BUILD_UNINSTALLER'), 'só no instalador');
+  assert.ok(nsh.indexOf('!macro customUnInstallCheck\n') < nsh.indexOf('!ifdef BUILD_UNINSTALLER'), 'só no instalador');
+
+  const ps = fs.readFileSync(path.join(root, 'installer', 'repair.ps1'), 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(ps.indexOf("Get-Service -Name $serviceName") < ps.indexOf('exit 2'), 'sem serviço, nada a reparar');
+  assert.match(ps, /if \(-not \$service\) \{ exit 0 \}/);
+  assert.match(ps, /\$roots = @\(\$env:ProgramW6432, \$env:ProgramFiles, \$\{env:ProgramFiles\(x86\)\}\)/);
+  assert.match(ps, /\{ exit 2 \}/, 'origem fora de Arquivos de Programas é recusada');
+  assert.ok(ps.indexOf('Get-FileHash') < ps.indexOf('Stop-Service'), 'só para o serviço se algum arquivo mudou');
+  assert.ok(ps.indexOf('Stop-Service') < ps.indexOf('Copy-Item'));
+  assert.match(ps, /if \(-not \(Test-Path -LiteralPath \$regKey\)\) \{ New-Item -Path \$regKey -Force \| Out-Null \}/, 'não recria a chave (apagaria o PawnIOByNexo)');
+  assert.doesNotMatch(ps, /PawnIO_setup|-install/, 'o driver não é mexido');
+  // Strings das linhas de código só em ASCII (o Windows PowerShell 5.1 lê o arquivo sem BOM como ANSI).
+  const code = ps.split('\n').filter((line) => !line.trim().startsWith('#'));
+  assert.deepEqual(code.filter((line) => /[^\x00-\x7f]/.test(line.replace(/#.*$/, ''))), []);
+});

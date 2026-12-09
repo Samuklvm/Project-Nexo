@@ -9,6 +9,8 @@ LangString TELEMETRY_LABEL 1046 "Ajudar a melhorar o Nexo: telemetria diária an
 LangString TELEMETRY_LABEL 1033 "Help improve Nexo: anonymous daily telemetry"
 LangString COUNT_LABEL 1046 "Contar esta instalação nas estatísticas do Nexo (anônimo)"
 LangString COUNT_LABEL 1033 "Count this install in Nexo's statistics (anonymous)"
+LangString REPAIR_SUBTITLE 1046 "O Nexo já está instalado aqui: o instalador repara os arquivos do app e mantém os seus dados e ajustes."
+LangString REPAIR_SUBTITLE 1033 "Nexo is already installed here: the installer repairs the app files and keeps your data and settings."
 LangString PRIVACY_PROJECT 1046 "Projeto e política de privacidade no GitHub"
 LangString PRIVACY_PROJECT 1033 "Project and privacy policy on GitHub"
 LangString PRIVACY_CREATOR 1046 "Perfil do criador"
@@ -27,6 +29,8 @@ Var CountConsent
 Var CountBefore
 Var NexoWasInstalled
 Var NexoOldLocation
+Var NexoRepair
+Var NexoUserLocation
 
 !macro customInit
   ReadRegDWORD $DeveloperTelemetryConsent HKCU "Software\NexoDeviceCare\Privacy" "DeveloperTelemetryOptIn"
@@ -44,13 +48,20 @@ Var NexoOldLocation
   ${If} ${isUpdated}
     StrCpy $NexoWasInstalled 1
   ${EndIf}
-  ReadRegStr $NexoOldLocation HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
-  ${If} $NexoOldLocation != ""
+  ReadRegStr $NexoUserLocation HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+  ${If} $NexoUserLocation != ""
     StrCpy $NexoWasInstalled 1
   ${EndIf}
   ReadRegStr $NexoOldLocation HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
   ${If} $NexoOldLocation != ""
     StrCpy $NexoWasInstalled 1
+  ${EndIf}
+  ; Reparo: a pessoa rodou o instalador de novo com o Nexo já instalado (não é a atualização automática). Os arquivos
+  ; do app são gravados de novo de qualquer jeito; o reparo também confere o serviço de sensores e não para se o
+  ; desinstalador da versão instalada estiver estragado (customUnInstallCheck abaixo).
+  StrCpy $NexoRepair $NexoWasInstalled
+  ${If} ${isUpdated}
+    StrCpy $NexoRepair 0
   ${EndIf}
   ; Por máquina (Arquivos de Programas), o app vai para "Nexo Device Care\App": a pasta "Nexo Device Care" também guarda
   ; o serviço de sensores (SensorService), que roda o tempo todo. Dentro da pasta do app, a atualização não conseguiria
@@ -85,7 +96,11 @@ Function PrivacyPageCreate
 
   ${NSD_CreateLabel} 0 0 100% 14u "$(PRIVACY_TITLE)"
   Pop $0
-  ${NSD_CreateLabel} 0 15u 100% 13u "$(PRIVACY_SUBTITLE)"
+  ${If} $NexoRepair == 1
+    ${NSD_CreateLabel} 0 15u 100% 13u "$(REPAIR_SUBTITLE)"
+  ${Else}
+    ${NSD_CreateLabel} 0 15u 100% 13u "$(PRIVACY_SUBTITLE)"
+  ${EndIf}
   Pop $0
 
   ${NSD_CreateText} 0 31u 100% 63u "$(PRIVACY_DETAILS)"
@@ -167,11 +182,62 @@ FunctionEnd
     nsExec::Exec `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\resources\admin-task.ps1" -Action register -Exe "$INSTDIR\${APP_EXECUTABLE_FILENAME}"`
   ${EndIf}
   Pop $0
+  ; Reparo: o coletor do serviço de sensores mora fora da pasta do app (SensorService); o script confere os arquivos
+  ; e grava de novo o que faltar ou estiver diferente. Só age se o serviço existir; falha nenhuma trava a instalação.
+  ${If} $NexoRepair == 1
+    ${If} ${FileExists} "${NEXO_PS64}"
+      nsExec::Exec `"${NEXO_PS64}" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\resources\repair.ps1" -Source "$INSTDIR\resources\sensor-host"`
+    ${Else}
+      nsExec::Exec `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\resources\repair.ps1" -Source "$INSTDIR\resources\sensor-host"`
+    ${EndIf}
+    Pop $0
+  ${EndIf}
   ; Ícone e nome na barra de tarefas: renova o cache de ícones do Windows, que guardava o ícone em branco
   ; (ou o "Electron") de versões antigas mesmo depois de desinstalar e instalar de novo.
   nsExec::Exec '"$SYSDIR\ie4uinit.exe" -show'
   Pop $0
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+!macroend
+
+; Nexo aberto: o padrão do electron-builder só procura o app na pasta nova ($INSTDIR). Um Nexo preso da instalação
+; antiga por usuário (a 0.11.15 que não abria podia ficar escondido, como administrador, segurando a trava de uma
+; instância só) continuaria rodando, e o Nexo reparado não abriria. O instalador é admin: fecha também os Nexo que
+; rodam da pasta antiga desta conta.
+!macro customCheckAppRunning
+  !insertmacro IS_POWERSHELL_AVAILABLE
+  !insertmacro _CHECK_APP_RUNNING
+  ${If} $NexoUserLocation != ""
+  ${AndIf} $NexoUserLocation != $INSTDIR
+  ${AndIf} $IsPowerShellAvailable == 0
+    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "Get-CimInstance -ClassName Win32_Process | ? {$$_.Path -and $$_.Path.StartsWith('$NexoUserLocation', 'CurrentCultureIgnoreCase')} | % { Stop-Process -Id $$_.ProcessId -Force }"`
+    Pop $0
+    Sleep 500
+  ${EndIf}
+!macroend
+
+; Reparo: antes de gravar os arquivos, o instalador roda o desinstalador da versão instalada. Se ele estiver estragado
+; ou faltando, o padrão do electron-builder parava tudo com "Falha ao desinstalar". Aqui o instalador segue: limpa as
+; pastas do app (só se o Nexo.exe estiver nelas) e grava tudo de novo por cima. Os dados ficam (NEXO_KEEP=1).
+!macro customUnInstallCheck
+  ${If} ${Errors}
+  ${OrIf} $R0 != 0
+    DetailPrint `Reparo: o desinstalador da versao instalada falhou ($R0); os arquivos do app serao gravados de novo.`
+    ${If} $installationDir != ""
+    ${AndIf} ${FileExists} "$installationDir\${APP_EXECUTABLE_FILENAME}"
+      RMDir /r "$installationDir\resources"
+      RMDir /r "$installationDir\locales"
+    ${EndIf}
+    ClearErrors
+  ${EndIf}
+!macroend
+
+; A instalação antiga por usuário (antes da 0.11.16) mora em outra pasta: se o desinstalador dela falhar, só segue.
+!macro customUnInstallCheckCurrentUser
+  ${If} ${Errors}
+  ${OrIf} $R0 != 0
+    DetailPrint `Reparo: o desinstalador da instalacao antiga por usuario falhou ($R0); seguindo.`
+    ClearErrors
+  ${EndIf}
 !macroend
 !endif
 

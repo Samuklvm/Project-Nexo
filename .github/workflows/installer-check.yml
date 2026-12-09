@@ -111,6 +111,55 @@ jobs:
           $global:LASTEXITCODE = 0
           $count = (Get-ItemProperty 'HKCU:\Software\NexoDeviceCare\Privacy' -Name CountOptIn -ErrorAction Stop).CountOptIn
           if ($count -ne 1) { throw "CountOptIn deveria ser 1 (ligado por padrão), veio $count." }
+          # Reparo: estraga o app (apaga o app.asar e uma tarefa, troca o desinstalador por um que falha) e roda o
+          # instalador de novo. Ele tem que seguir (antes parava com "Falha ao desinstalar"), gravar tudo de novo e
+          # manter os dados da pessoa.
+          $data = Join-Path $env:APPDATA 'nexo-device-care'
+          New-Item -ItemType Directory -Force -Path $data | Out-Null
+          Set-Content -Path (Join-Path $data 'reparo.txt') -Value 'meus dados'
+          Remove-Item (Join-Path $dir 'resources\app.asar') -Force
+          Unregister-ScheduledTask -TaskPath '\NexoDeviceCare\' -TaskName "Abrir-$sid" -Confirm:$false
+          $uninstaller = Get-ChildItem $dir -Filter 'Uninstall*.exe' | Select-Object -First 1
+          $whoami = Join-Path $env:WINDIR 'System32\whoami.exe'
+          Copy-Item $whoami $uninstaller.FullName -Force
+          $watch = [Diagnostics.Stopwatch]::StartNew()
+          $proc = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -PassThru
+          if (-not $proc.WaitForExit(180000)) { $proc.Kill(); throw 'O reparo travou (mais de 3 min).' }
+          Write-Output "Reparou em $([int]$watch.Elapsed.TotalSeconds) s (código $($proc.ExitCode))"
+          if ($proc.ExitCode -ne 0) { throw "O reparo saiu com $($proc.ExitCode)." }
+          if (-not (Test-Path (Join-Path $dir 'resources\app.asar'))) { throw 'O reparo não gravou o app.asar de novo.' }
+          if ((Get-FileHash $uninstaller.FullName).Hash -eq (Get-FileHash $whoami).Hash) { throw 'O reparo não gravou o desinstalador de novo.' }
+          if (-not (Get-ScheduledTask -TaskPath '\NexoDeviceCare\' -TaskName "Abrir-$sid" -ErrorAction SilentlyContinue)) { throw 'O reparo não criou a tarefa de admin de novo.' }
+          if (-not (Test-Path (Join-Path $data 'reparo.txt'))) { throw 'O reparo apagou os dados da pessoa.' }
+          if ((Get-ItemProperty 'HKCU:\Software\NexoDeviceCare\Privacy' -Name CountOptIn).CountOptIn -ne 1) { throw 'O reparo mexeu nas escolhas de privacidade.' }
+          # Reparo do serviço de sensores: um coletor estragado na pasta do serviço volta igual ao do instalador, e a
+          # marca de que foi o Nexo que instalou o PawnIO continua no Registro.
+          $svcDir = Join-Path $env:ProgramFiles 'Nexo Device Care\SensorService\host'
+          New-Item -ItemType Directory -Force -Path $svcDir | Out-Null
+          Copy-Item (Join-Path $dir 'resources\sensor-host\*') $svcDir -Recurse -Force
+          $svcExe = Join-Path $svcDir 'Nexo.SensorHost.exe'
+          New-Service -Name 'NexoSensors' -BinaryPathName ('"' + $svcExe + '" --service') -StartupType Manual | Out-Null
+          New-Item -Path 'HKLM:\SOFTWARE\NexoDeviceCare\SensorService' -Force | Out-Null
+          New-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\NexoDeviceCare\SensorService' -Name 'PawnIOByNexo' -PropertyType DWord -Value 1 -Force | Out-Null
+          $victim = Get-ChildItem $svcDir -File | Where-Object { $_.Name -ne 'Nexo.SensorHost.exe' } | Select-Object -First 1
+          Set-Content -Path $victim.FullName -Value 'estragado'
+          powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'resources\repair.ps1') -Source (Join-Path $dir 'resources\sensor-host')
+          $repairCode = $LASTEXITCODE
+          $global:LASTEXITCODE = 0
+          Write-Output "repair.ps1 saiu com $repairCode; serviço: $((Get-Service NexoSensors).Status)"
+          if ((Get-FileHash $victim.FullName).Hash -ne (Get-FileHash (Join-Path $dir "resources\sensor-host\$($victim.Name)")).Hash) { throw 'O reparo não gravou o coletor de novo.' }
+          $svcReg = Get-ItemProperty 'HKLM:\SOFTWARE\NexoDeviceCare\SensorService'
+          if ($svcReg.PawnIOByNexo -ne 1) { throw 'O reparo apagou a marca PawnIOByNexo.' }
+          if (-not $svcReg.Version) { throw 'O reparo não gravou a versão do coletor.' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'resources\repair.ps1') -Source $env:TEMP
+          if ($LASTEXITCODE -ne 2) { throw "Com a origem fora de Arquivos de Programas o reparo deveria sair com 2, saiu com $LASTEXITCODE." }
+          $global:LASTEXITCODE = 0
+          Stop-Service NexoSensors -Force -ErrorAction SilentlyContinue
+          & sc.exe delete NexoSensors | Out-Null
+          $global:LASTEXITCODE = 0
+          Remove-Item 'HKLM:\SOFTWARE\NexoDeviceCare' -Recurse -Force
+          Start-Sleep -Seconds 2
+          Remove-Item (Join-Path $env:ProgramFiles 'Nexo Device Care\SensorService') -Recurse -Force -ErrorAction SilentlyContinue
           Get-Process -Name 'Nexo Device Care' -ErrorAction SilentlyContinue | Stop-Process -Force
           $env:NEXO_PURGE = '1'
           $uninstaller = Get-ChildItem $dir -Filter 'Uninstall*.exe' | Select-Object -First 1
