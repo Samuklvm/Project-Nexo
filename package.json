@@ -73,6 +73,10 @@
         "to": "count.ps1"
       },
       {
+        "from": "installer/admin-task.ps1",
+        "to": "admin-task.ps1"
+      },
+      {
         "from": "third-party/bin",
         "to": "tools",
         "filter": [
@@ -112,7 +116,7 @@
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": false,
+      "perMachine": true,
       "allowToChangeInstallationDirectory": true,
       "license": "installer/AVISOS.txt",
       "displayLanguageSelector": true,
@@ -128,6 +132,11 @@
       "deleteAppDataOnUninstall": false,
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false
     },
     "publish": {
       "provider": "github",

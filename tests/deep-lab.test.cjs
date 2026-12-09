@@ -147,7 +147,7 @@ test('sempre como administrador: reabre pedindo o UAC só numa conta administrad
   // whoami /groups: o rótulo de integridade diz se já está elevado (S-1-16-12288 alto, S-1-16-8192 médio).
   const run = (session, groups) => async () => ({ code: 0, stdout: `${groups} ${session === 0 ? 'S-1-16-12288' : 'S-1-16-8192'}` });
   const adminGroups = 'BUILTIN\\Administradores Alias S-1-5-32-544 Grupo usado somente para negação';
-  assert.deepEqual(await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: run(2, adminGroups) }), { relaunch: true, admin: false, reason: 'pedir-uac', timing: 'depois' });
+  assert.deepEqual(await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: run(2, adminGroups) }), { relaunch: true, admin: false, reason: 'pedir-uac', timing: 'depois', sid: null });
   assert.equal((await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: run(0, adminGroups) })).admin, true);
   assert.equal((await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: run(2, 'Usuários S-1-5-32-545') })).relaunch, false, 'conta padrão nunca');
   assert.equal((await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: ['--no-admin'], run: run(2, adminGroups) })).relaunch, false, 'recusou: não pede de novo');
@@ -170,7 +170,7 @@ test('correção da 0.11.15 (o app não abria): a janela abre antes do UAC e a c
   assert.equal(AdminRelaunch.relaunchTiming(['--hidden']), 'nunca');
   assert.equal(AdminRelaunch.relaunchTiming(['--hidden', '--reboot-test']), 'antes');
   assert.equal(AdminRelaunch.relaunchTiming(['--lab-recover']), 'antes');
-  assert.deepEqual(await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: ['--hidden'], run }), { relaunch: false, admin: false, reason: 'escondido', timing: 'nunca' }, 'na bandeja não pede: o UAC ficaria atrás de tudo');
+  assert.deepEqual(await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: ['--hidden'], run }), { relaunch: false, admin: false, reason: 'escondido', timing: 'nunca', sid: null }, 'na bandeja não pede: o UAC ficaria atrás de tudo');
   assert.equal((await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run })).timing, 'depois');
   // A cópia elevada tenta o "só uma cópia" até a janela sem admin fechar; no fim do prazo, desiste (a outra fica aberta).
   let t = 0; let tries = 0;
@@ -182,7 +182,7 @@ test('correção da 0.11.15 (o app não abria): a janela abre antes do UAC e a c
   // No main: a janela é criada antes de pedir o UAC, e o pedido normal não fecha o app (nada de app.exit antes da janela).
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8').replace(/\r\n/g, '\n');
   const ready = main.slice(main.indexOf('app.whenReady().then(async () => {'));
-  assert.ok(ready.indexOf('createWindow();') < ready.indexOf("setTimeout(askForAdmin"), 'pede o UAC só depois da janela');
+  assert.ok(ready.indexOf('createWindow();') < ready.indexOf('askForAdmin(adminCheck.sid)'), 'pede o UAC só depois da janela');
   assert.match(ready, /if \(AdminRelaunch\.relaunchTiming\(process\.argv\) === 'antes'\) \{\n      const adminCheck = await checkAdmin\(\);/);
   assert.match(ready, /adminCheck\.relaunch && await startDetached\(/, 'sem o PowerShell, não fecha sem ninguém para fazer o trabalho');
   assert.ok(ready.indexOf('createWindow();') < ready.indexOf('checkAdmin().then('), 'no normal, a conferência roda com a janela já aberta');
@@ -192,11 +192,11 @@ test('correção da 0.11.15 (o app não abria): a janela abre antes do UAC e a c
 
 test('já elevado pelo rótulo de integridade, não pelo net session (que falha com o serviço Servidor parado)', async () => {
   const elevated = async () => ({ code: 0, stdout: 'BUILTIN\\Administradores S-1-5-32-544 Rótulo Obrigatório\\Nível Obrigatório Alto S-1-16-12288' });
-  assert.deepEqual(await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: elevated }), { relaunch: false, admin: true, reason: 'ja-admin', timing: 'depois' });
+  assert.deepEqual(await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: elevated }), { relaunch: false, admin: true, reason: 'ja-admin', timing: 'depois', sid: null });
   assert.equal(AdminRelaunch.isElevated('S-1-16-8192'), false);
   assert.equal(AdminRelaunch.isElevated('s-1-16-16384'), true, 'sistema também conta');
   const failed = await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: async () => ({ code: 1, stdout: '' }) });
-  assert.deepEqual(failed, { relaunch: false, admin: null, reason: 'sem-resposta', timing: 'depois' }, 'sem resposta: não pede o UAC no escuro');
+  assert.deepEqual(failed, { relaunch: false, admin: null, reason: 'sem-resposta', timing: 'depois', sid: null }, 'sem resposta: não pede o UAC no escuro');
   let calls = 0;
   await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: async () => { calls += 1; return { code: 0, stdout: 'S-1-5-32-544 S-1-16-8192' }; } });
   assert.equal(calls, 1, 'um whoami só');
@@ -232,4 +232,75 @@ test('com um Nexo elevado na bandeja, clicar no atalho sem admin ainda mostra a 
   const lost = main.slice(main.indexOf('if (!gotSingleLock && !ADMIN_HANDOFF) {'), main.indexOf("app.on('second-instance'"));
   assert.ok(lost.indexOf('writeShowSignal') > -1 && lost.indexOf('writeShowSignal') < lost.indexOf('app.quit()'), 'deixa o sinal antes de fechar');
   assert.match(main, /AdminRelaunch\.watchShowSignal\(\{ dir: app\.getPath\('userData'\), onShow: showWindow/);
+});
+
+test('admin sem UAC (Arquivos de Programas): tarefa por conta, só em pasta protegida, e o Nexo tenta ela antes do UAC', async () => {
+  const AdminTask = require('../electron/admin-task.cjs');
+  const sid = 'S-1-5-21-1111111111-2222222222-3333333333-1001';
+  const whoami = `USER INFORMATION\nPC\\samuel ${sid}\nGROUP INFORMATION\nBUILTIN\\Administradores S-1-5-32-544\nDOMINIO\\Grupo S-1-5-21-9-9-9-513\nMandatory Label\\Medium S-1-16-8192`;
+  assert.equal(AdminTask.userSid(whoami), sid, 'o primeiro SID de conta é o da própria pessoa');
+  assert.equal(AdminTask.userSid('nada'), null);
+  assert.equal(AdminTask.taskName(sid, 'abrir'), `\\NexoDeviceCare\\Abrir-${sid}`);
+  assert.equal(AdminTask.taskName(sid, 'bandeja'), `\\NexoDeviceCare\\Bandeja-${sid}`);
+  assert.equal(AdminTask.taskName('S-1-5-32-544', 'abrir'), null, 'só SID de conta');
+  assert.equal(AdminTask.taskName(`${sid}" /XML x`, 'abrir'), null, 'nada de fora vira argumento');
+  // Pasta protegida: só dentro de Arquivos de Programas (e não numa pasta com nome parecido).
+  const env = { ProgramW6432: 'C:\\Program Files', ProgramFiles: 'C:\\Program Files (x86)' };
+  assert.equal(AdminTask.isProtectedInstall('C:\\Program Files\\Nexo Device Care\\App\\Nexo Device Care.exe', env), true);
+  assert.equal(AdminTask.isProtectedInstall('c:\\program files\\nexo device care\\app\\nexo device care.exe', env), true);
+  assert.equal(AdminTask.isProtectedInstall('C:\\Program Files Evil\\Nexo.exe', env), false);
+  assert.equal(AdminTask.isProtectedInstall('C:\\Users\\a\\AppData\\Local\\Programs\\Nexo Device Care\\Nexo Device Care.exe', env), false);
+  assert.equal(AdminTask.isProtectedInstall('C:\\Program Files\\..\\Users\\x.exe', env), false);
+  // schtasks pelo nome da conta; sem SID não chama nada.
+  const calls = [];
+  const run = async (file, args) => { calls.push([file, ...args]); return { code: 0 }; };
+  assert.equal(await AdminTask.runTask({ sid, kind: 'bandeja', run }), true);
+  assert.deepEqual(calls[0], ['schtasks', '/Run', '/TN', `\\NexoDeviceCare\\Bandeja-${sid}`]);
+  assert.equal(await AdminTask.runTask({ sid: null, kind: 'abrir', run }), false);
+  assert.equal(calls.length, 1);
+  assert.equal(await AdminTask.runTask({ sid, kind: 'abrir', run: async () => ({ code: 1 }) }), false, 'sem a tarefa: volta ao UAC');
+  // Já admin: cria só se faltar, só em pasta protegida.
+  const exePath = 'C:\\Program Files\\Nexo Device Care\\App\\Nexo Device Care.exe';
+  let ps = null;
+  const base = { sid, exePath, scriptPath: 'C:\\Program Files\\Nexo Device Care\\App\\resources\\admin-task.ps1', env, runPowerShell: async (args) => { ps = args; return { code: 0 }; } };
+  assert.equal(await AdminTask.ensureTasks({ ...base, run: async () => ({ code: 1 }) }), 'criou');
+  assert.deepEqual(ps.slice(-6), ['-File', base.scriptPath, '-Action', 'register', '-Exe', exePath]);
+  assert.equal(await AdminTask.ensureTasks({ ...base, run: async () => ({ code: 0 }) }), 'ja-existe');
+  assert.equal(await AdminTask.ensureTasks({ ...base, exePath: 'C:\\Users\\a\\Nexo.exe', run: async () => ({ code: 1 }) }), 'nao-protegido');
+  // A conferência devolve o SID; escondido numa conta padrão não tenta a tarefa.
+  const check = await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: ['--hidden'], run: async () => ({ code: 0, stdout: whoami }) });
+  assert.deepEqual(check, { relaunch: false, admin: false, reason: 'escondido', timing: 'nunca', sid });
+  const standard = await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: ['--hidden'], run: async () => ({ code: 0, stdout: `${sid} S-1-5-32-545 S-1-16-8192` }) });
+  assert.equal(standard.reason, 'conta-padrao');
+  // No main: a tarefa vem antes do UAC; escondido usa a da bandeja antes da janela; o caminho do início com o Windows é regravado.
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8').replace(/\r\n/g, '\n');
+  const ask = main.slice(main.indexOf('async function askForAdmin('), main.indexOf('/** A cópia elevada chegou'));
+  assert.ok(ask.indexOf("kind: 'abrir'") > -1 && ask.indexOf("kind: 'abrir'") < ask.indexOf('relaunchScript'), 'tenta a tarefa antes do UAC');
+  const ready = main.slice(main.indexOf('app.whenReady().then(async () => {'));
+  assert.ok(ready.indexOf("kind: 'bandeja'") > -1 && ready.indexOf("kind: 'bandeja'") < ready.indexOf('createWindow();'));
+  assert.ok(ready.indexOf("setLoginItemSettings({ openAtLogin: true") < ready.indexOf('createWindow();'));
+  assert.match(ready, /if \(adminCheck\.admin === true\) \{ ensureAdminTasks\(adminCheck\.sid\); return; \}/);
+});
+
+test('instalador por máquina: pasta App (fora do serviço de sensores), tarefas criadas e removidas, fusíveis do Electron', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  assert.equal(pkg.build.nsis.perMachine, true);
+  assert.ok(pkg.build.extraResources.some((item) => item.from === 'installer/admin-task.ps1' && item.to === 'admin-task.ps1'));
+  // Com admin sem UAC, variáveis de ambiente da conta não podem virar código como admin.
+  assert.deepEqual(pkg.build.electronFuses, { runAsNode: false, enableNodeOptionsEnvironmentVariable: false, enableNodeCliInspectArguments: false });
+  const nsh = fs.readFileSync(path.join(__dirname, '..', 'installer', 'installer.nsh'), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(nsh, /\$\{If\} \$INSTDIR == "\$PROGRAMFILES64\\\$\{APP_FILENAME\}"[\s\S]*?StrCpy \$INSTDIR "\$INSTDIR\\App"/);
+  const install = nsh.slice(nsh.indexOf('!macro customInstall'), nsh.indexOf('!macroend', nsh.indexOf('!macro customInstall')));
+  assert.match(install, /admin-task\.ps1" -Action register -Exe "\$INSTDIR\\\$\{APP_EXECUTABLE_FILENAME\}"/);
+  const uninstall = nsh.slice(nsh.indexOf('!macro customUnInstall'));
+  assert.match(uninstall, /admin-task\.ps1" -Action remove-all/);
+  assert.ok(uninstall.indexOf('SetShellVarContext current') < uninstall.indexOf('RMDir /r "$APPDATA\\nexo-device-care"'), 'dados da conta, não de Todos os Usuários');
+  assert.ok(uninstall.indexOf('ReadEnvStr $R0 "NEXO_KEEP"') < uninstall.indexOf('-Action remove-all'));
+  const ps = fs.readFileSync(path.join(__dirname, '..', 'installer', 'admin-task.ps1'), 'utf8');
+  assert.match(ps, /-RunLevel Highest/);
+  assert.match(ps, /-ExecutionTimeLimit \(\[TimeSpan\]::Zero\)/, 'sem o prazo de 72 h');
+  assert.match(ps, /-Priority 4/);
+  assert.match(ps, /exit 2/, 'recusa fora de Arquivos de Programas');
+  assert.match(ps, /Name = "Abrir-\$sid"; Args = '--admin-relaunch'/);
+  assert.match(ps, /Name = "Bandeja-\$sid"; Args = '--hidden --admin-relaunch'/);
 });
