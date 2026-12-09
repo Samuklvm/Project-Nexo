@@ -6,6 +6,28 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## Português
 
+### 0.11.16: o Cortex que pensa sem parar e a caixa-preta (sexta parte)
+- Aviso: sexta parte da atualização grande do Cortex, lançada em partes menores.
+- Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
+- Novo: a Conversa mostra "Pensando… N s" e depois "Pensou por N s", com o resumo do raciocínio (fica só com a pessoa; nunca volta para a IA). Vale para o raciocínio do OpenRouter, do Groq/DeepSeek e para as tags <think>.
+- Novo: pensamento contínuo — com o PC parado há 10 min, sem jogo, na tomada e sem teste, o Cortex reflete e prepara a próxima resposta com a IA grátis (nunca chave paga; no máximo 6 por dia), em "Enquanto o PC estava parado, pensei…" com "Perguntar isso".
+- Novo: Markdown nas respostas (títulos, tabelas, código com Copiar, links com confirmação), editar a última pergunta (lápis ou ↑), Esc para parar, provedor escolhido por conversa, exportar em Markdown, fixar conversas, "ir para o fim", custo e tokens das chaves pagas, Imunidade e sismógrafo no resumo do PC e atalhos para as salas citadas.
+- Novo: chave paga da Anthropic (Claude Haiku 5.5, Sonnet 5.5 e Opus 5.5) pelo SDK oficial, depois das grátis e até o teto do mês; cifrada no PC.
+- Novo: memória v2 com busca de texto completo (SQLite FTS5, sem acento e por prefixo), memória ponderada (recência × importância × relevância), reflexões quando a importância acumulada passa do limiar e voz com humor (estado afetivo PAD, meia-vida de 6 h; muda o tom, nunca os fatos).
+- Novo: o Cortex reinvestiga a própria previsão errada (replay), retifica a conclusão que dependia dela (os ajustes voltam para a fila) e pesa efeitos colaterais pelo que a pessoa usa, perguntando uma vez só na Conversa.
+- Novo: convites de teste pela Conversa (objetivo, duração, o que muda e como volta; "Testar agora", "Depois", "Não" e "Parar o teste").
+- Novo: caixa-preta — anel pré-alocado com os últimos minutos da sessão; FPS à metade, quadro acima de 250 ms ou PC sem responder viram incidente de 2 min; "Travou agora!" (botão, bandeja e Ctrl+Alt+F11); reconhece VRAM estourando, DWM, DPC/interrupções (áudio estalando), mouse 8 kHz e cache de shader após driver novo; incidentes no Cortex, em Sessões e na Conversa.
+- Melhoria: o forjador pesa os ajustes pelo Diário de alterações (mexidos nos últimos 30 dias, mais recentes pesam mais; nenhum é podado); o caso "ajuste de latência" chega a "apoiada" nos PCs simulados.
+- Melhoria: a referência de "PC parado" olha o disco além do processador (Windows e Linux); correlações usam diferenças de um minuto para o outro e atraso em minutos de relógio.
+- Melhoria: com "reduzir movimento", as transições curtas do Cortex param; setas, Home e End no pacto e nos modos do extremo (roving tabindex).
+- Correção: o chat passava por baixo dos botões da vigília e cortava o nome do modelo; topo fixo com a conversa vazia e barra de rolagem fina.
+- Correção: "Rotina" deixava de ganhar crédito a cada causa ausente (liderava em PC sem causa).
+- Correção: "Quem está usando mais agora" travava o processo principal por ~2 s (PowerShell em prioridade baixa, conta feita no Nexo, leitura compartilhada).
+- Correção: o Nexo redesenha (ou recarrega) a janela quando o processo de vídeo cai, e a carga da placa da análise profunda vem em lotes curtos.
+- Correção: o teste do laboratório do Cortex não começa junto com benchmark, análise profunda, teste com reinício ou otimização.
+- Correção: catálogo de ajustes que falhava uma vez deixava tudo "risco alto" até reiniciar; janelas de Novidades e Nuvem desistiam após 40 tentativas; texto do Santuário em itálico (Cormorant regular embutida) e nome de jogo nas novidades; testes do Cortex contados como ajuste de risco ativo; erro do ambiente do Cortex sumia sem registro.
+- Testes: suíte completa — 1.256 aprovados, zero falhas e um ignorado.
+
 ### 0.11.15: laboratório profundo, mais IAs, raciocínio sem chute e Imunidade (quinta parte)
 - Aviso: quinta parte da atualização grande do Cortex, lançada em partes menores.
 - Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
@@ -266,6 +288,28 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 ---
 
 ## English
+
+### 0.11.16: Cortex that never stops thinking and the black box (sixth part)
+- Notice: sixth part of the big Cortex update, released in smaller pieces.
+- Notice: this version is not digitally signed yet; the signature arrives in a future update. The notice and the steps to open Nexo remain in the notes and the README.
+- New: Conversation shows "Thinking… N s" and then "Thought for N s", with the reasoning summary (it stays with the person and never goes back to the AI). Works with OpenRouter and Groq/DeepSeek reasoning and with <think> tags.
+- New: continuous thinking — with the PC idle for 10 min, no game, plugged in and no test, Cortex reflects and prepares the next answer with the free AI (never a paid key; at most 6 a day), under "While the PC was idle, I thought…" with "Ask this".
+- New: Markdown in answers (headings, tables, code with Copy, links with confirmation), edit the last question (pencil or ↑), Esc to stop, provider chosen per conversation, export as Markdown, pinned conversations, "jump to the end", cost and tokens for paid keys, Immunity and the seismograph in the PC summary, and shortcuts to the rooms mentioned.
+- New: paid Anthropic key (Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5) through the official SDK, after the free ones and up to the monthly cap; encrypted on the PC.
+- New: memory v2 with full-text search (SQLite FTS5, accent-insensitive and by prefix), weighted memory (recency × importance × relevance), reflections when accumulated importance crosses the threshold, and a voice with mood (PAD affective state, 6 h half-life; changes the tone, never the facts).
+- New: Cortex re-investigates its own wrong prediction (replay), corrects the conclusion that depended on it (its tweaks go back to the queue) and weighs side effects by what the person uses, asking only once in Conversation.
+- New: test invitations in Conversation (goal, duration, what changes and how it rolls back; "Test now", "Later", "No" and "Stop the test").
+- New: black box — a preallocated ring with the last minutes of the session; FPS halved, a frame over 250 ms or an unresponsive PC become a 2-min incident; "It froze now!" (button, tray and Ctrl+Alt+F11); recognizes VRAM spilling, DWM, DPC/interrupts (crackling audio), 8 kHz mice and shader cache after a new driver; incidents in Cortex, Sessions and Conversation.
+- Improvement: the hypothesis forge weighs tweaks by the Change log (changed in the last 30 days, recent ones weigh more; none is pruned); the "latency tweak" case reaches "supported" on the simulated PCs.
+- Improvement: the "idle PC" baseline looks at the disk as well as the processor (Windows and Linux); correlations use minute-to-minute differences and a delay in clock minutes.
+- Improvement: with "reduce motion", Cortex's short transitions stop; arrows, Home and End in the pact and extreme-mode options (roving tabindex).
+- Fix: the chat went under the vigil buttons and cut off the model name; header stays at the top with an empty conversation and a thin scrollbar.
+- Fix: "Routine" no longer gains credit for every absent cause (it led on PCs with no cause).
+- Fix: "Who is using the most right now" froze the main process for ~2 s (PowerShell at low priority, the math done in Nexo, shared reading).
+- Fix: Nexo repaints (or reloads) the window when the graphics process crashes, and the deep analysis graphics load runs in short batches.
+- Fix: the Cortex lab test no longer starts together with a benchmark, the deep analysis, a restart test or the optimization.
+- Fix: a tweak catalog that failed once left everything "high risk" until restart; News and Cloud windows gave up after 40 tries; Sanctuary body text in italics (regular Cormorant now bundled) and a game name in the news; Cortex tests counted as active risky tweaks; Cortex ambient errors disappeared without a log entry.
+- Tests: full suite — 1,256 passed, zero failures and one skipped.
 
 ### 0.11.15: deep lab, more AIs, reasoning without guessing and Immunity (fifth part)
 - Notice: fifth part of the big Cortex update, released in smaller pieces.

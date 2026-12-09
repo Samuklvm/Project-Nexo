@@ -34,9 +34,9 @@
 
 ---
 
-## What's new in 0.11.15
+## What's new in 0.11.16
 
-**Deep Lab and Immunity.** Cortex opens up the whole of Windows for testing (with automatic rollback and restarts always done by you), Nexo opens as administrator, Conversation gains NVIDIA NIM, Cloudflare, Google AI Studio, Mistral and local AI, reasoning stops guessing (temperature seismograph and hit rate) and the Health room gains Immunity: SSD, blue screens, drivers, shader cache, clock drops, heat over the weeks and Windows Update kept away from play time.
+**The Cortex that never stops thinking.** Conversation shows its reasoning live and thinks on its own while the PC is idle, remembers what matters across conversations and learns from its own mistakes. Cortex now weighs the tweaks in the Change log when it investigates, and the Health room gains the black box, which keeps the last minutes before every stutter. A big batch of fixes comes along: Nexo stays light when the PC is busy, recovers when the graphics driver crashes, and the keyboard can move through the Cortex rooms.
 
 | Version | What changed |
 |---|---|
@@ -48,13 +48,14 @@
 | 0.11.13 | No daily test cap, new local measurements, responsive pop-ups, maximized startup, periodic update checks, sync after sign-in when enabled, and fixes for uninstall and installer dependencies. |
 | 0.11.14 | Live answers in Conversation that resume from the same sentence, Groq as a second free AI, "No interruptions" mode, extreme mode on with the AI and keeping the winning combination, tweak discoveries from the internet and the right icon on the Windows taskbar. |
 | 0.11.15 | Deep Lab with the Windows registry and restart tests, opening as administrator, more free and local AIs, reasoning without guessing and Immunity in the Health room. |
+| 0.11.16 | Conversation that shows its reasoning and thinks on its own while the PC is idle, memory across conversations, Cortex that weighs the Change log tweaks and the stutter black box. |
 
-[Version 0.11.15](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.15) · [Detailed notes](docs/releases/v0.11.15.md) · [Full version history](CHANGELOG.md#english)
+[Version 0.11.16](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.16) · [Detailed notes](docs/releases/v0.11.16.md) · [Full version history](CHANGELOG.md#english)
 
 ## 📥 Installation
 
 > [!NOTE]
-> The Windows installers for 0.11.15 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
+> The Windows installers for 0.11.16 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
 
 1. Download from the [latest release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
    - **Windows:** `Nexo-Instalador-*.exe` (visual installer) or `Nexo-Setup-*.exe`.
