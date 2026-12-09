@@ -47,7 +47,14 @@ const ALL = [...QUEUE, ...PAID];
 
 function iaError(message, kind = 'erro') { return Object.assign(new Error(message), { kind }); }
 
-function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {} }) {
+/** O cliente oficial da Anthropic (o pacote só é carregado quando alguém usa uma chave dela). */
+function anthropicSdk(options) {
+  const sdk = require('@anthropic-ai/sdk');
+  const Anthropic = sdk.default || sdk;
+  return new Anthropic(options);
+}
+
+function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, anthropic = anthropicSdk, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {} }) {
   const SECRET = () => path.join(dir, 'ia.bin');
   const PUBLIC = () => path.join(dir, 'ia.json');
   const PROV_SECRET = (id) => path.join(dir, `ia-${id}.bin`);
@@ -168,6 +175,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
    * Resposta que não é SSE (provedor que ignorou o stream) é lida inteira e entregue de uma vez.
    */
   async function streamChat(body, { signal, onContent, onHidden, to = null }) {
+    if (to && to.sdk === 'anthropic') return streamAnthropic(body, { signal, onContent, onHidden, to });
     const local = new AbortController();
     let why = null;
     let timer = null;
@@ -246,6 +254,63 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     }
   }
 
+  /*
+   * Anthropic (chave paga): vai pelo SDK oficial, com o mesmo fetch do resto do Nexo e sem as novas tentativas do SDK
+   * (quem troca de modelo ou de provedor é a fila do Nexo). Devolve o mesmo formato do streamChat: os pedaços de texto
+   * vão para onContent, o raciocínio (resumido) para onHidden, e os tokens no formato da OpenAI para o custo.
+   */
+  const anthropicClient = (key) => anthropic({ apiKey: key, fetch, maxRetries: 0, timeout: attemptMs });
+  /** Um erro do SDK no formato que o Providers.classify lê (status, cabeçalhos e o corpo { error }). */
+  const sdkFailure = (e) => {
+    const status = Number(e && e.status) || 0;
+    const json = e && e.error && typeof e.error === 'object' ? e.error : null;
+    return { ok: false, status, headers: (e && e.headers) || null, json, timeout: !status };
+  };
+  async function streamAnthropic(body, { signal, onContent, onHidden, to }) {
+    const local = new AbortController();
+    let why = null;
+    let timer = null;
+    const arm = (ms, reason) => { clearTimeout(timer); timer = setTimeout(() => { why = reason; local.abort(); }, ms); };
+    const total = setTimeout(() => { why = 'demorou'; local.abort(); }, attemptMs);
+    const sig = signal ? AbortSignal.any([signal, local.signal]) : local.signal;
+    const userCut = () => Boolean(signal && signal.aborted);
+    let wrote = false;
+    let finish = null;
+    const usage = { input: undefined, output: undefined };
+    try {
+      arm(timeoutMs, 'sem-resposta');
+      try {
+        const stream = anthropicClient(keys[to.id].key).messages.stream(Providers.anthropicBody(body.model, body.messages, body.max_tokens), { signal: sig });
+        for await (const ev of stream) {
+          arm(idleMs, 'parado');
+          if (ev.type === 'message_start' && ev.message && ev.message.usage) usage.input = ev.message.usage.input_tokens;
+          else if (ev.type === 'content_block_delta' && ev.delta) {
+            if (ev.delta.type === 'text_delta' && ev.delta.text) { wrote = true; onContent(ev.delta.text); }
+            else if (ev.delta.type === 'thinking_delta' && ev.delta.thinking) onHidden('raciocinio', ev.delta.thinking);
+          } else if (ev.type === 'message_delta') {
+            if (ev.delta && ev.delta.stop_reason) finish = Providers.anthropicFinish(ev.delta.stop_reason);
+            if (ev.usage) {
+              if (Number.isFinite(ev.usage.output_tokens)) usage.output = ev.usage.output_tokens;
+              if (Number.isFinite(ev.usage.input_tokens)) usage.input = ev.usage.input_tokens;
+            }
+          }
+        }
+      } catch (e) {
+        if (userCut()) throw iaError('Cancelado.', 'cancelado');
+        if (Number(e && e.status)) return { ...sdkFailure(e), finish: 'error', midStream: wrote };
+        // Sem status: a conexão caiu, passou do tempo ou veio um erro no meio do fluxo (sobrecarga): outro modelo tenta.
+        log('ia', `${body.model}: fluxo cortado (${why || (e && e.message) || 'rede'})`, 'aviso');
+        return { ok: false, status: 0, headers: null, json: null, timeout: true, cut: wrote, midStream: wrote };
+      }
+      if (userCut()) throw iaError('Cancelado.', 'cancelado');
+      if (!finish) return { ok: false, status: 0, headers: null, json: null, timeout: true, cut: true, midStream: true };
+      return { ok: true, status: 200, headers: null, json: null, finish, usage: { prompt_tokens: usage.input, completion_tokens: usage.output } };
+    } finally {
+      clearTimeout(timer);
+      clearTimeout(total);
+    }
+  }
+
   // ---------- conexão ----------
 
   async function adopt(key, source) {
@@ -316,6 +381,20 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     const g = provPub(p.id);
     if (!key) return g.models;
     if (!force && g.models && now() - g.models.at < MODELS_TTL) return g.models;
+    if (p.sdk === 'anthropic') {
+      // A lista fixa de modelos pagos já está no Nexo: aqui só confere se a chave é aceita (primeira página da lista).
+      try {
+        await anthropicClient(key).models.list({ limit: 1 }, { timeout: 20000 });
+      } catch (e) {
+        const r = sdkFailure(e);
+        const f = Providers.classify(p, { status: r.status, headers: r.headers, body: r.json, timeout: r.timeout }, now());
+        if (f.kind === 'chave') invalidOf[p.id] = true;
+        return { ...(g.models || {}), failure: f.kind };
+      }
+      invalidOf[p.id] = false;
+      g.models = { at: now(), list: [] };
+      return g.models;
+    }
     const r = await request('/models', { key, ms: p.local ? 5000 : 20000, to: p, url: Providers.modelsUrl(p, key) });
     if (!r.ok) {
       const f = Providers.classify(p, { status: r.status, headers: r.headers, body: r.json, timeout: r.timeout }, now());
@@ -599,7 +678,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
         if (out.done) return finish(out);
       }
     }
-    // 4) Chaves pagas de outros provedores (OpenAI, Google), só com o teto local do mês ainda com folga.
+    // 4) Chaves pagas de outros provedores (OpenAI, Google, Anthropic), só com o teto local do mês ainda com folga.
     {
       const b = byok();
       for (const p of PAID) {

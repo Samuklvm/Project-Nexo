@@ -139,13 +139,16 @@
    * que o provedor devolve, ou uma estimativa por caracteres) e para de usar quando o gasto do mês chega no teto. Só
    * entram depois de todos os grátis. Preços por 1 milhão de tokens (entrada/saída), conferidos em 09/12/2026 nas páginas
    * de preço da OpenAI e do Google: servem para o teto, não são a fatura.
-   * A Anthropic (Claude) fica para quando o Nexo trouxer o SDK oficial dela (o caminho certo para chamar o Claude).
+   * A Anthropic (Claude) não fala o formato da OpenAI: vai pelo SDK oficial dela (@anthropic-ai/sdk, no electron/ia.cjs).
+   * Preços conferidos em 09/12/2026 no catálogo de modelos da Anthropic (o Haiku 5.5 custa isso com até 100 mil tokens
+   * de entrada, sempre o caso aqui: a conversa vai com no máximo 30 mensagens). A Anthropic não treina com o que vai
+   * pela API.
    */
   const OPENAI = Object.freeze({
     id: 'openai',
     name: 'OpenAI',
     api: 'https://api.openai.com/v1',
-    keyRe: /^sk-(?!or-)[A-Za-z0-9_-]{20,300}$/,
+    keyRe: /^sk-(?!or-|ant-)[A-Za-z0-9_-]{20,300}$/,
     keyHint: 'começa com “sk-”',
     keysUrl: 'https://platform.openai.com/api-keys',
     paid: true,
@@ -175,7 +178,27 @@
       { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', in: 0.3, out: 2.5 }
     ])
   });
-  const PAID = Object.freeze([OPENAI, GOOGLE_PAID]);
+  const ANTHROPIC = Object.freeze({
+    id: 'anthropic',
+    name: 'Anthropic (Claude)',
+    api: 'https://api.anthropic.com',
+    sdk: 'anthropic',
+    keyRe: /^sk-ant-(?!oat)[A-Za-z0-9_-]{20,300}$/,
+    keyHint: 'começa com “sk-ant-”',
+    keysUrl: 'https://platform.claude.com/docs/pt-BR/get-api-key',
+    paid: true,
+    trains: false,
+    limitScope: 'provedor',
+    tries: 1,
+    // thinking: o que vai no pedido. O Haiku e o Sonnet respondem direto (sem pensar: a resposta da conversa é curta e o
+    // pensamento contaria no teto); o Opus 5.5 sempre pensa, então pensa pouco (effort low) e ganha folga no limite.
+    models: Object.freeze([
+      { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', in: 0.1, out: 0.5, thinking: { type: 'disabled' } },
+      { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', in: 2, out: 10, thinking: { type: 'between_tools' } },
+      { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', in: 4, out: 20, effort: 'low' }
+    ])
+  });
+  const PAID = Object.freeze([OPENAI, GOOGLE_PAID, ANTHROPIC]);
   const byId = (id) => QUEUE.find((p) => p.id === id) || PAID.find((p) => p.id === id) || null;
 
   /** O modelo pago escolhido (ou o primeiro da lista). */
@@ -445,5 +468,32 @@
     return usage;
   }
 
-  return { GROQ, NVIDIA, CLOUDFLARE, GEMINI, MISTRAL, LOCAL, QUEUE, OPENAI, GOOGLE_PAID, PAID, paidModel, costUsd, byId, apiOf, tokenOf, modelsUrl, modelsFrom, rank, rankGroq, rankNvidia, rankCloudflare, rankGemini, rankMistral, rankLocal, classify, classifyGroq, nextPacificMidnight, extraBody };
+  /*
+   * Anthropic: a conversa no formato da API de Mensagens. As mensagens "system" viram o campo system; as outras se
+   * alternam usuário/assistente (duas seguidas do mesmo lado viram uma) e começam pelo usuário.
+   */
+  function anthropicBody(model, messages, maxTokens) {
+    const m = paidModel(ANTHROPIC, model);
+    const system = [];
+    const turns = [];
+    for (const msg of Array.isArray(messages) ? messages : []) {
+      const content = String((msg && msg.content) || '');
+      if (!content) continue;
+      if (msg.role === 'system') { system.push(content); continue; }
+      const role = msg.role === 'assistant' ? 'assistant' : 'user';
+      const last = turns[turns.length - 1];
+      if (last && last.role === role) last.content += `\n\n${content}`;
+      else turns.push({ role, content });
+    }
+    if (!turns.length || turns[0].role !== 'user') turns.unshift({ role: 'user', content: '(continue)' });
+    const body = { model: m.id, max_tokens: m.effort ? maxTokens + 1536 : maxTokens, messages: turns };
+    if (system.length) body.system = system.join('\n\n');
+    if (m.thinking) body.thinking = { ...m.thinking };
+    if (m.effort) { body.output_config = { effort: m.effort }; body.thinking = { type: 'adaptive', display: 'summarized' }; }
+    return body;
+  }
+  /** O motivo de fim da Anthropic no vocabulário da OpenAI que o resto do Nexo usa. */
+  const anthropicFinish = (reason) => (reason === 'max_tokens' ? 'length' : reason === 'refusal' ? 'content_filter' : 'stop');
+
+  return { GROQ, NVIDIA, CLOUDFLARE, GEMINI, MISTRAL, LOCAL, QUEUE, OPENAI, GOOGLE_PAID, ANTHROPIC, PAID, anthropicBody, anthropicFinish, paidModel, costUsd, byId, apiOf, tokenOf, modelsUrl, modelsFrom, rank, rankGroq, rankNvidia, rankCloudflare, rankGemini, rankMistral, rankLocal, classify, classifyGroq, nextPacificMidnight, extraBody };
 });

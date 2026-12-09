@@ -96,7 +96,7 @@
     return `<article class="conn-card" data-brand="ia" data-prov-card="${id}"><header><span class="conn-mark" data-mark="ia" aria-hidden="true"><svg viewBox="0 0 24 24">${c.icon}</svg></span><div><h4>${name}</h4><ul class="conn-brings">${c.brings.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul></div>${status(g.connected && !g.invalid, label)}</header>${body}</article>`;
   }
   /*
-   * Chaves pagas de outros provedores (OpenAI, Google), com teto local do mês: só entram quando todos os grátis falham,
+   * Chaves pagas de outros provedores (OpenAI, Google, Anthropic), com teto local do mês: só entram quando todos os grátis falham,
    * e o Nexo soma o custo de cada resposta para nunca passar do teto. O aviso de "em construção" vale aqui também.
    */
   function byokCard(s) {
@@ -111,10 +111,10 @@
         ? `<div class="ia-paid-key"><p class="muted"><b>${name}</b>: conectado.${k.invalid ? ' <span class="warn">A chave foi recusada; cole uma nova.</span>' : ''}${!k.persistent ? ' A chave vale só até fechar o Nexo (sem cofre de senhas).' : ''}</p>
           <label class="field"><span>Modelo</span><select data-byok-model="${k.id}">${opts}</select></label>
           <div class="btn-row"><button class="btn sm ghost" type="button" data-ia="prov-off" data-prov="${k.id}">Desconectar ${name}</button></div></div>`
-        : `<div class="ia-paid-key"><label class="field"><span>Chave paga do ${name} (${escapeHtml(k.keyHint)}). Fica cifrada neste PC.</span><div class="key-row"><input id="ia-${k.id}-key" type="password" autocomplete="off" placeholder="${k.id === 'openai' ? 'sk-…' : 'AIza…'}" /><button class="btn sm" type="button" data-ia="prov-key" data-prov="${k.id}">Usar chave</button></div></label>
+        : `<div class="ia-paid-key"><label class="field"><span>Chave paga do ${name} (${escapeHtml(k.keyHint)}). Fica cifrada neste PC.</span><div class="key-row"><input id="ia-${k.id}-key" type="password" autocomplete="off" placeholder="${{ openai: 'sk-…', anthropic: 'sk-ant-…' }[k.id] || 'AIza…'}" /><button class="btn sm" type="button" data-ia="prov-key" data-prov="${k.id}">Usar chave</button></div></label>
           <div class="btn-row"><button class="link" type="button" data-ia="prov-keys" data-prov="${k.id}">Onde pego a chave?</button></div></div>`;
     }).join('');
-    return `<article class="conn-card" data-brand="ia" data-prov-card="pagos"><header><span class="conn-mark" data-mark="ia" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M14.8 9.3c-.5-.9-1.6-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2s1.2 1.7 2.8 2.1 2.8.9 2.8 2.1-1.2 2-2.8 2c-1.3 0-2.4-.5-2.9-1.5M12 6.5v11"/></svg></span><div><h4>Chaves pagas</h4><ul class="conn-brings"><li>OpenAI e Google</li><li>Com teto do mês</li></ul></div>${status(list.some((k) => k.connected) && b.capUsd > 0, b.capUsd > 0 ? `${money(b.spentUsd)} de ${money(b.capUsd)}` : 'sem teto')}</header>
+    return `<article class="conn-card" data-brand="ia" data-prov-card="pagos"><header><span class="conn-mark" data-mark="ia" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M14.8 9.3c-.5-.9-1.6-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2s1.2 1.7 2.8 2.1 2.8.9 2.8 2.1-1.2 2-2.8 2c-1.3 0-2.4-.5-2.9-1.5M12 6.5v11"/></svg></span><div><h4>Chaves pagas</h4><ul class="conn-brings"><li>OpenAI, Google e Anthropic</li><li>Com teto do mês</li></ul></div>${status(list.some((k) => k.connected) && b.capUsd > 0, b.capUsd > 0 ? `${money(b.spentUsd)} de ${money(b.capUsd)}` : 'sem teto')}</header>
       <p class="notes-line">${escapeHtml(s.paidNotice || '')}</p>
       <p class="muted">Use as suas chaves pagas só quando todos os grátis falharem. O Nexo soma o custo de cada resposta (pelos tokens que o provedor informa) e para quando o gasto do mês chega no teto. Sem teto, elas nunca são usadas. Os preços são os da página de cada provedor em dezembro de 2026; a fatura de verdade é a do provedor.</p>
       <label class="field"><span>Teto do mês para as chaves pagas (US$). Gasto neste mês: ${money(b.spentUsd)}.</span><div class="key-row"><input id="ia-byok-cap" type="number" min="0" max="1000" step="0.5" value="${Number(b.capUsd) || 0}" /><button class="btn sm" type="button" data-ia="byok-cap">Salvar teto</button></div></label>
@@ -191,7 +191,7 @@
       if (action === 'keys') bridge.openLink('openrouterkeys');
       const prov = button.dataset.prov;
       const provName = (state?.providers || []).find((p) => p.id === prov)?.name || prov;
-      const provLink = { openai: 'openaikeys', googlepago: 'geminikeys', groq: 'groqkeys', nvidia: 'nvidiakeys', cloudflare: 'cloudflarekeys', gemini: 'geminikeys', mistral: 'mistralkeys', llamacpp: 'llamacpp' }[prov];
+      const provLink = { openai: 'openaikeys', anthropic: 'anthropickeys', googlepago: 'geminikeys', groq: 'groqkeys', nvidia: 'nvidiakeys', cloudflare: 'cloudflarekeys', gemini: 'geminikeys', mistral: 'mistralkeys', llamacpp: 'llamacpp' }[prov];
       if (action === 'prov-keys' && provLink) bridge.openLink(provLink);
       if (action === 'prov-key') {
         setButtonBusy(button, true, 'Conferindo…');
