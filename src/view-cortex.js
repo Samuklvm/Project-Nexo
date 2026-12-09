@@ -220,6 +220,17 @@
     return `<button type="button" class="cx-quiet${q.on ? ' on' : ''}" data-quiet aria-pressed="${q.on === true}" title="${escapeHtml(tip)}"><i aria-hidden="true">${icon('quiet')}</i><span><strong>Sem interrupções</strong><small>${q.on ? `ligado desde ${q.desde ? hhmm(q.desde) : 'agora'}` : 'desligado'}</small></span><b class="cx-quiet-sw" aria-hidden="true"></b></button>`;
   }
 
+  /**
+   * Calibração (fase 3): quanto as previsões do Cortex antes de cada teste acertaram, a nota de Brier (0 = perfeita,
+   * 0,25 = moeda) e, com pares suficientes, a confiança real de quando ele diz 70%.
+   */
+  function calibStat(c, num) {
+    if (!c || !(c.n >= 5)) return `<div class="cx-stat cx-calib" title="Antes de cada teste o Cortex diz o quanto aposta no resultado; depois confere. Com 5 testes ou mais, a nota aparece aqui."><b>--</b><span>acerto das previsões</span><small>${c && c.n ? `${c.n} de 5 testes para a nota` : 'aprendendo a se calibrar'}</small></div>`;
+    const hit = Number.isFinite(c.taxa) ? c.taxa * 100 : NaN;
+    const real = Number.isFinite(c.fala70) ? ` · quando diz 70%, acerta ${num(c.fala70 * 100)}%` : '';
+    const tip = `Nota de Brier ${num(c.brier, 2)} (0 é perfeita; 0,25 é chutar com moeda). Confiabilidade ${num(c.confiabilidade, 3)}, resolução ${num(c.resolucao, 3)}, incerteza ${num(c.incerteza, 3)} (decomposição de Murphy), em ${c.n} testes.`;
+    return `<div class="cx-stat cx-calib" title="${escapeHtml(tip)}"><b>${num(hit)}<small>%</small></b><span>acerto das previsões</span><small>${escapeHtml(`Brier ${num(c.brier, 2)}${real}`)}</small></div>`;
+  }
   function renderStats() {
     const host = $id('cx-stats');
     const on = stats && stats.ativo !== false;
@@ -233,6 +244,7 @@
       <div class="cx-stat"><b>${num(days)}</b><span>${days === 1 ? 'dia de memória' : 'dias de memória'}</span></div>
       <div class="cx-stat"><b>${num(proven)}</b><span>${proven === 1 ? 'relação provada neste PC' : 'relações provadas neste PC'}</span></div>
       <div class="cx-stat"><b>${num(tests)}</b><span>${window.NexoI18n?.t('cortex.testsToday', 'testes executados hoje') || 'testes executados hoje'}</span><small>${window.NexoI18n?.t('cortex.noDailyLimit', 'sem limite diário') || 'sem limite diário'}</small></div>
+      ${calibStat(on ? stats.calibracao : null, num)}
       ${on && has('cortexExport') ? '<button type="button" class="cx-btn ghost" data-cx-export title="Salva uma cópia da memória do Cortex, só neste PC, no lugar que você escolher">Exportar memória do Cortex</button>' : ''}`;
   }
 
@@ -482,6 +494,8 @@
       const tipo = toolAsk.action.type === 'manutencao' ? 'manutencao' : toolAsk.action.type === 'analise' ? 'verificacao' : 'pedido';
       out.push({ id: `tool:${toolAsk.id}`, tipo, desde: Number(toolAsk.at) || Date.now(), texto: toolText(toolAsk), tool: true });
     }
+    // Imunidade (fase 3): SSD falhando, tela azul com padrão, driver vulnerável, Windows Update prestes a acordar.
+    try { out.push(...(window.NexoImunidadeView?.avisos?.() || [])); } catch { /* sem a sala Saúde carregada */ }
     return out;
   }
   /** O que a pessoa está fazendo agora (o custo de atrapalhar). Ociosidade velha (mais de 2 min) não vale. */
@@ -511,7 +525,7 @@
   }
   /** A lista do que ficou guardado: o pedido de instrumento com os botões; os das investigações levam até elas. */
   function keptList(list) {
-    return `<ol class="cx-kept">${(Portao ? Portao.resumo(list) : list).map((a) => `<li><p>${escapeHtml(a.texto)}</p>${a.tool && toolAsk ? toolButtons(toolAsk) : `<button type="button" class="cx-btn ghost" data-goto-sala="investigacoes">Ver a investigação nº ${Number(a.inv)}</button>`}</li>`).join('')}</ol>`;
+    return `<ol class="cx-kept">${(Portao ? Portao.resumo(list) : list).map((a) => `<li><p>${escapeHtml(a.texto)}</p>${a.tool && toolAsk ? toolButtons(toolAsk) : a.sala ? `<button type="button" class="cx-btn ghost" data-goto-sala="${escapeHtml(a.sala)}">Ver na sala Saúde</button>` : `<button type="button" class="cx-btn ghost" data-goto-sala="investigacoes">Ver a investigação nº ${Number(a.inv)}</button>`}</li>`).join('')}</ol>`;
   }
   /** Voltou do "Sem interrupções": um resumo só, uma vez (em vez de uma fila de avisos acumulados). */
   function returnSummary() {
@@ -896,6 +910,7 @@
     renderCamara(); renderVigilia(); renderExtremo();
     renderBanner(); renderState(); renderStats(); renderPacts(); renderTabs(); renderList(); renderPage(); renderBestiary(); renderNeeds(); renderDot(); renderToolAsk(); renderProposals(); renderDiscoveries(); renderRebootPlan();
   }
+  Nexo.on?.('imunidade', () => renderDot());
   document.addEventListener('nexo:language-changed', () => {
     if (Nexo.state?.view === 'cortex') renderAll();
   });

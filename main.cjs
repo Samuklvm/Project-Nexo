@@ -32,6 +32,8 @@ const NexoLab = require('./src/lab.js');
 /* Laboratório profundo (0.11.15): os ajustes do Raio-X que valem na hora viram braços do lab do Cortex (só no Windows). */
 const DeepLab = require('./electron/deep-lab.cjs');
 const AdminRelaunch = require('./electron/admin-relaunch.cjs');
+const { createImunidade } = require('./electron/imunidade.cjs');
+const Imunidade = require('./src/cortex/imunidade.js');
 if (process.platform === 'win32') NexoLab.registerKnobs(DeepLab.deepKnobs(), DeepLab.GROUPS);
 const Steam = require('./electron/steam-account.cjs');
 const SteamLogin = require('./electron/steam-login.cjs');
@@ -125,7 +127,8 @@ const SLOW_IPC_MS = {
   'system:snapshot': 15000, 'sensors:snapshot': 15000, 'watch:current': 5000, 'cloud:status': 8000, 'app:self-metrics': 5000, 'settings:get': 5000, 'privacy:get': 5000,
   'window:minimize': 3000, 'window:toggle-maximize': 3000, 'window:close': 3000, 'window:get-state': 3000, 'games:scan': 120000, 'games:fetch-art': 90000, 'scan:run': 120000,
   'cleanup:scan': 120000, 'cleanup:preview': 90000, 'net:diagnose': 90000, 'lab:preflight': 60000, 'updates:check': 60000, 'session:probe-test': 60000, 'steam:connect': 60000, 'opt:plan': 120000, 'opt:games': 60000, 'drivers:scan': 150000, 'drivers:icons': 60000,
-  'ia:connect': 330000, 'ia:test': 150000, 'ia:set-key': 30000, 'ia:set-groq-key': 30000, 'ia:set-provider-key': 30000, 'ia:refresh-models': 90000, 'conversa:send': 420000
+  'ia:connect': 330000, 'ia:test': 150000, 'ia:set-key': 30000, 'ia:set-groq-key': 30000, 'ia:set-provider-key': 30000, 'ia:refresh-models': 90000, 'conversa:send': 420000,
+  'imunidade:scan': 180000, 'imunidade:adiar': 40000, 'imunidade:desfazer': 40000, 'imunidade:limpar-shader': 180000
 };
 for (const channel of ['analysis:deep-run', 'opt:after-boot-run', 'bench:cpu', 'bench:local', 'lab:run', 'lab:adopt', 'lab:recover', 'reboot:start', 'reboot:continue', 'reboot:restart', 'account:sign-in', 'steam:sign-in', 'xbox:sign-in', 'cloud:connect', 'net:fix', 'scan:apply',
   'cleanup:run', 'drives:optimize', 'system:repair', 'opt:run', 'opt:fix', 'opt:revert', 'system:restart', 'updates:download', 'updates:install', 'sensors:service-install', 'fps:access', 'fps:choose', 'app:uninstall', 'account:import-config', 'integrations:import', 'games:add', 'games:set-cover']) SLOW_IPC_MS[channel] = Infinity;
@@ -2858,6 +2861,24 @@ registerIpcHandler('cortex:lab-memory', async () => cortex.labMemory());
 registerIpcHandler('cortex:migrate-lab', async (_event, local) => cortex.migrateLab(local && typeof local === 'object' ? local : null));
 registerIpcHandler('cortex:lab-restart', async () => ({ ok: cortex.labRestart() }));
 registerIpcHandler('cortex:health', async () => cortex.healthView());
+/*
+ * Imunidade (fase 3): coleta só de leitura (NVMe, telas azuis, drivers, cache de shader, Windows Update); a análise é a
+ * pura (src/cortex/imunidade.js), na tela. Ações a pedido: adiar o Windows Update (com volta) e limpar os arquivos de
+ * dentro de um cache de shader quando o oráculo libera.
+ */
+const imunidade = createImunidade({
+  platform: IS_LINUX ? 'linux' : process.platform, userData: app.getPath('userData'),
+  gameSessionsSince: (t) => cortex.gameSessionsSince?.(t) ?? null, gameRunning: () => cortexGameInForeground()
+});
+registerIpcHandler('imunidade:scan', async (_event, options) => imunidade.scan({ force: options?.force === true }));
+registerIpcHandler('imunidade:adiar', async (_event, horas) => imunidade.adiar(Number(horas) || 2));
+registerIpcHandler('imunidade:desfazer', async () => imunidade.desfazer());
+registerIpcHandler('imunidade:limpar-shader', async (_event, id) => {
+  const data = await imunidade.scan();
+  // O oráculo roda de novo aqui (não vale o que a tela diz): carência pós-driver e jogo aberto.
+  const oraculo = Imunidade.shader(data.shaders, { driverMudouEm: data.driverMudouEm, aberturasDesde: data.aberturasDesde });
+  return imunidade.limparShader(String(id || '').slice(0, 20), { pode: oraculo.podeLimpar });
+});
 registerIpcHandler('cortex:migrate-sessions', async (_event, list) => cortex.migrateSessions(Array.isArray(list) ? list.slice(0, 20) : []));
 registerIpcHandler('cortex:import-legacy', async (_event, data) => cortex.importLegacy(data));
 registerIpcHandler('cortex:list', async (_event, options) => cortex.list({ limit: Number(options?.limit) || 50 }));
@@ -3185,7 +3206,7 @@ async function conversaContext() {
   const inv = stats.investigacoes || {};
   return {
     pc: snap ? { os: snap.operatingSystem, cpu: snap.cpuModel, threads: snap.logicalCpuCount, ramGb: snap.memoryTotalBytes / 1073741824, cpuUse: snap.cpuUsage, memUse: snap.memoryPercent, tempMax: hottest(snap.temperatureReadings) } : {},
-    stats: { desde: stats.desde, provadas: stats.provadas, abertas: inv.abertas, aguardando: inv.aguardando, concluidas: inv.concluidas, permission: stats.config?.permission },
+    stats: { desde: stats.desde, provadas: stats.provadas, abertas: inv.abertas, aguardando: inv.aguardando, concluidas: inv.concluidas, permission: stats.config?.permission, calibracao: stats.calibracao && stats.calibracao.n >= 5 ? { n: stats.calibracao.n, taxa: stats.calibracao.taxa, brier: stats.calibracao.brier, fala70: stats.calibracao.fala70 } : null },
     investigacoes: (cortex.list({ limit: 10 }) || []).map((i) => ({ at: i.at, sintoma: conversaLabel(i.symptom), status: i.status, veredito: i.verdict?.status, vencedor: i.verdict?.winner ? conversaLabel(i.verdict.winner) : null, pensamento: i.pensamento })),
     culpados: views.ledger || [],
     propostas: (cortex.proposals()?.items || []).map((p) => ({ title: p.title, status: p.status })),

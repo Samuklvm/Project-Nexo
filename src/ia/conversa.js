@@ -216,6 +216,12 @@
     if (finite(s.abertas) || finite(s.concluidas)) mem.push(`investigações: ${s.abertas || 0} abertas, ${s.aguardando || 0} esperando a pessoa, ${s.concluidas || 0} concluídas`);
     if (str(s.permission, 20)) mem.push(`modo escolhido: ${{ observar: 'só observar', pedir: 'pedir antes de testar', sozinho: 'testar sozinho com o PC parado' }[s.permission] || s.permission}`);
     if (mem.length) out.push(`Cortex: ${mem.join('; ')}.`);
+    // Calibração (fase 3): a IA fala com a confiança que o Cortex mostrou ter, não com a que ele acha que tem.
+    const cal = s.calibracao;
+    if (cal && finite(cal.n) && cal.n >= 5 && finite(cal.taxa) && finite(cal.brier)) {
+      const real = finite(cal.fala70) ? `; quando ele diz 70%, acerta ${Math.round(cal.fala70 * 100)}%` : '';
+      out.push(`Calibração do Cortex: acertou ${Math.round(cal.taxa * 100)}% de ${Math.round(cal.n)} previsões feitas antes de testes (nota de Brier ${cal.brier.toFixed(2).replace('.', ',')}${real}). Ajuste o tom da certeza a isso.`);
+    }
 
     const invs = arr(c.investigacoes, 10);
     if (invs.length) {

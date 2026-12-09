@@ -127,6 +127,7 @@
  */
 'use strict';
 const Engine = require('./engine.js');
+const Raciocinio = require('./raciocinio.js');
 const Relations = require('./relations.js');
 const Rhythm = require('./rhythm.js');
 const Narrate = require('./narrate.js');
@@ -2126,6 +2127,20 @@ function createCortex(deps = {}) {
     }, null);
   }
 
+  /**
+   * Calibração (fase 3): a nota de Brier das previsões que o Cortex fez antes de cada teste, com a decomposição de
+   * Murphy. 'fala' = o quanto ele acerta de verdade quando diz ~70% (a confiança calibrada), para a tela e a Conversa.
+   */
+  function calibration() {
+    const pares = memory.list('previsao', { limit: 5000 }).map((r) => r.data).filter((d) => d && finite(d.p));
+    const b = Raciocinio.brier(pares);
+    if (!b.n) return { n: 0 };
+    const r3 = (v) => (finite(v) ? Math.round(v * 1000) / 1000 : null);
+    const fala70 = Raciocinio.calibrar(0.7, b);
+    return { n: b.n, brier: r3(b.brier), confiabilidade: r3(b.confiabilidade), resolucao: r3(b.resolucao), incerteza: r3(b.incerteza), taxa: r3(b.taxa),
+      fala70: fala70 === 0.7 ? null : r3(fala70), faixas: b.faixas.map((f) => ({ de: f.de, n: f.n, previsto: r3(f.previsto), observado: r3(f.observado) })) };
+  }
+
   function stats() {
     return safe('estatisticas', () => {
       const invs = memory.list('investigacao', { limit: 1000 });
@@ -2143,7 +2158,7 @@ function createCortex(deps = {}) {
       const tests = testsToday();
       return { ativo: true, ritmo: rhythm.state(), motivo: lastRhythm.reason, memoria: { bytes, saude: memory.health() },
         investigacoes: { abertas, aguardando, concluidas }, ativosHoje: tests, testesHoje: tests, testando: active ? active.type : null, config: settings(),
-        desde: first && finite(first.t) ? first.t : null, provadas };
+        desde: first && finite(first.t) ? first.t : null, provadas, calibracao: safe('calibracao', calibration, null) };
     }, { ativo: true, ritmo: rhythm.state(), motivo: lastRhythm.reason, erro: 'não consegui ler a memória agora' });
   }
 
@@ -2366,7 +2381,10 @@ function createCortex(deps = {}) {
     observeMinute, observeEvent, observeSession, importLegacy, tick, checkRhythm, start, stop, cancelActive,
     settings, setSettings, armExtremo, testNow, approve, deny: (inv) => answer(inv, false), list, get, stats,
     observeDeep, observeQuick, views, toolAsk, answerTool, observePlan, observeOptimization, proposals, discoveries,
-    sessionsPage, sessionGet, migrateSessions, labMemory, labForRun, labRemember, labRestart, migrateLab, observeHealth, healthView,
+    sessionsPage, sessionGet, migrateSessions,
+    /** Imunidade (carência do cache de shader): sessões de jogo gravadas desde `t` (ms). */
+    gameSessionsSince: (t) => safe('sessoes-desde', () => memory.events({ kind: 'sessao', from: Number(t) || 0, limit: 1000 }).filter((e) => e && e.data && e.data.game).length, null),
+    labMemory, labForRun, labRemember, labRestart, migrateLab, observeHealth, healthView,
     rhythm: () => ({ state: rhythm.state(), reason: lastRhythm.reason, at: lastRhythm.at, testando: active ? active.type : null, ociosoSeg: lastIdle.sec === null ? null : Math.round(lastIdle.sec), ociosoAt: lastIdle.at || null }),
     /** Só para os testes: a ação que o motor recebe. */
     _act: act
@@ -2386,7 +2404,7 @@ function disabled(reason) {
     observeDeep: () => false, observeQuick: () => ({ ok: false }), views: () => null, toolAsk: () => null,
     observePlan: () => false, observeOptimization: () => false, proposals: () => ({ at: null, items: [] }), discoveries: () => ({ at: null, tried: null, ativo: false, items: [] }), answerTool: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
     // Sem a memória, a sala Sessões mostra o armazenamento local (items null) e a migração espera a próxima abertura.
-    sessionsPage: () => ({ items: null, next: null, total: 0 }), sessionGet: () => null, migrateSessions: () => ({ ok: false, migrated: 0 }),
+    sessionsPage: () => ({ items: null, next: null, total: 0 }), sessionGet: () => null, gameSessionsSince: () => null, migrateSessions: () => ({ ok: false, migrated: 0 }),
     // Sem a memória, o laboratório usa a cópia local que a tela manda (como antes) e a migração espera.
     labMemory: () => ({ ok: false, migrated: false, evidence: {}, tabu: [], runs: [], totalRuns: 0 }), labRemember: () => false,
     labForRun: (local) => { const l = local && typeof local === 'object' ? local : {}; const c = Lab.sanitizeMemory(l.evidence, l.tabu); return { evidence: c.evidence, tabu: c.tabu, eternal: false }; }, labRestart: () => false, migrateLab: () => ({ ok: false, migrated: 0 }),

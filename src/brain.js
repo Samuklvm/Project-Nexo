@@ -8,9 +8,9 @@
  * Tudo roda e fica neste computador. Nenhum dado sai daqui.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.NexoBrain = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./cortex/raciocinio.js'));
+  else root.NexoBrain = factory(root.NexoRaciocinio);
+})(typeof self !== 'undefined' ? self : this, function (Raciocinio) {
   const MIN = 60 * 1000;
   const DAY = 24 * 60 * MIN;
   const BUCKETS = 168;
@@ -40,9 +40,13 @@
     return {
       v: 1, firstSeen: 0, minutes: 0, maxClock: null, clocks: [],
       buckets: Object.fromEntries(METRICS.map((m) => [m, grid()])),
-      episodes: [], ledger: {}
+      episodes: [], ledger: {},
+      // Sismógrafo (fase 3): quantis da temperatura com carga (t-digest) e mudança de patamar por hora (CUSUM).
+      sismo: { temp: null, cusum: null, hora: null, regimes: [] }
     };
   }
+  const SISMO_MIN_MINUTES = 10; // minutos com carga numa hora para a média da hora valer
+  const MAX_REGIMES = 20;
 
   /**
    * Cria o aprendizado local (médias por hora da semana, lentidões e programas recorrentes) a partir do que foi salvo.
@@ -62,6 +66,35 @@
       state.maxClock = null;
       state.episodes = Array.isArray(saved.episodes) ? saved.episodes.filter((e) => e && finite(e.start)).slice(-MAX_EPISODES) : [];
       state.ledger = saved.ledger && typeof saved.ledger === 'object' ? saved.ledger : {};
+      const sm = saved.sismo && typeof saved.sismo === 'object' ? saved.sismo : {};
+      state.sismo = { temp: sm.temp || null, cusum: sm.cusum || null, hora: sm.hora || null, regimes: Array.isArray(sm.regimes) ? sm.regimes.filter((r) => r && finite(r.at)).slice(-MAX_REGIMES) : [] };
+    }
+    const sismo = Raciocinio ? {
+      temp: Raciocinio.createDigest(100, state.sismo.temp),
+      cusum: Raciocinio.createCusum({ warmup: 24, saved: state.sismo.cusum })
+    } : null;
+    /** Uma hora com carga fechou: a média dela entra no CUSUM (uma hora quente solta não muda patamar; dias seguidos, sim). */
+    function closeHour(hora) {
+      if (!sismo || !hora || hora.n < SISMO_MIN_MINUTES) return;
+      const media = hora.sum / hora.n;
+      const alarm = sismo.cusum.push(media);
+      state.sismo.cusum = sismo.cusum.state();
+      if (alarm) {
+        state.sismo.regimes.push({ at: hora.end, metric: 'temp', dir: alarm.dir, antes: Math.round(alarm.antes * 10) / 10, depois: Math.round(media * 10) / 10 });
+        state.sismo.regimes = state.sismo.regimes.slice(-MAX_REGIMES);
+      }
+    }
+    function feedSismo(sample, cpuTemp) {
+      if (!sismo) return;
+      const loaded = (finite(sample.cpu) && sample.cpu >= 50) || (finite(sample.gpu) && sample.gpu >= 50);
+      const temp = finite(cpuTemp) && cpuTemp > 5 && cpuTemp < 125 ? cpuTemp : null;
+      if (!loaded || temp === null) return;
+      sismo.temp.add(temp);
+      state.sismo.temp = null; // serializa sob demanda (o digest guarda o estado)
+      const h = Math.floor(sample.t / (60 * MIN));
+      const cur = state.sismo.hora;
+      if (!cur || cur.h !== h) { if (cur) closeHour(cur); state.sismo.hora = { h, sum: 0, n: 0, end: sample.t }; }
+      state.sismo.hora.sum += temp; state.sismo.hora.n += 1; state.sismo.hora.end = sample.t;
     }
     const runtime = {}; // streaks e episódio aberto por tipo; vive só em memória
 
@@ -138,6 +171,7 @@
       if (!finite(sample?.t)) return;
       if (!state.firstSeen) state.firstSeen = sample.t;
       state.minutes += 1;
+      try { feedSismo(sample, finite(sample.cpuTemp) ? sample.cpuTemp : sample.temp); } catch { /* o sismógrafo nunca derruba o aprendizado */ }
       // Só minutos com carga entram na régua: o clock de "todos os núcleos ocupados" é o que importa para comparar.
       if (plausibleClock(sample.clock) && finite(sample.cpu) && sample.cpu >= 50) { state.clocks.push(Math.round(sample.clock)); if (state.clocks.length > CLOCK_WINDOW) state.clocks.splice(0, state.clocks.length - CLOCK_WINDOW); }
 
@@ -214,11 +248,35 @@
       const sorted = [...state.clocks].sort((a, b) => a - b);
       return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9))];
     }
+    /** Quantis da temperatura com carga e as mudanças de patamar (mais recentes primeiro). */
+    function sismografo() {
+      const q = (p) => { const v = sismo ? sismo.temp.quantile(p) : null; return finite(v) ? Math.round(v * 10) / 10 : null; };
+      return {
+        temp: sismo && sismo.temp.count() ? { p50: q(0.5), p90: q(0.9), p99: q(0.99), p999: q(0.999), n: sismo.temp.count() } : null,
+        regimes: state.sismo.regimes.slice().reverse()
+      };
+    }
+    /** Episódios por dia nos últimos `days` dias (o mais antigo primeiro) e hoje, para a surpresa bayesiana. */
+    function dailyCounts(kind, now = Date.now(), days = 30) {
+      const today = Math.floor(now / DAY);
+      const counts = Array(days).fill(0);
+      let hoje = 0;
+      const since = state.firstSeen ? Math.floor(state.firstSeen / DAY) : today;
+      for (const e of recentEpisodes(days * DAY + DAY, now, [kind])) {
+        const d = today - Math.floor(e.start / DAY);
+        if (d === 0) hoje += 1; else if (d > 0 && d <= days) counts[days - d] += 1;
+      }
+      return { historico: counts.slice(Math.max(0, days - (today - since))), hoje };
+    }
     return {
-      ingest, expected, zscore, recentEpisodes, ledger, habitGrid, learning, referenceClock,
+      ingest, expected, zscore, recentEpisodes, ledger, habitGrid, learning, referenceClock, sismografo, dailyCounts,
       clockRatio: (clock) => { const ref = referenceClock(); return ref && plausibleClock(clock) ? clamp(clock / ref, 0, 1.2) : null; },
-      serialize: () => JSON.parse(JSON.stringify(state)),
-      reset: () => { Object.assign(state, emptyState()); for (const k of Object.keys(runtime)) delete runtime[k]; }
+      serialize: () => { if (sismo) state.sismo.temp = sismo.temp.toJSON(); return JSON.parse(JSON.stringify(state)); },
+      reset: () => {
+        Object.assign(state, emptyState());
+        for (const k of Object.keys(runtime)) delete runtime[k];
+        if (sismo) { sismo.temp = Raciocinio.createDigest(100); sismo.cusum = Raciocinio.createCusum({ warmup: 24 }); }
+      }
     };
   }
 
@@ -441,8 +499,29 @@
           ], actions: [], confidence: clamp(48 + hits.length * 9, 48, 80) });
       }
     }
+    // Mudança de patamar (CUSUM sobre a média de cada hora com carga): o PC passou a esquentar mais (ou menos) que antes.
+    const regime = brain?.sismografo?.().regimes.find((r) => r.metric === 'temp' && r.dir === 'sobe' && now - r.at <= 7 * DAY);
+    if (regime) {
+      const q = brain.sismografo().temp;
+      push({ id: 'regime-temp', category: 'thermal', severity: 'warn', title: text('insight.regime.title', 'O processador passou a esquentar mais com carga'),
+        summary: text('insight.regime.summary', `A média das horas com carga mudou de patamar: de ${comma(regime.antes)} °C para ${comma(regime.depois)} °C. Não foi um pico solto: o aumento se manteve hora após hora. Poeira, ventoinha mais lenta ou pasta térmica envelhecendo costumam fazer isso.`, { antes: comma(regime.antes), depois: comma(regime.depois) }),
+        evidence: [
+          text('insight.regime.evidence.when', `Mudança notada em ${new Date(regime.at).toLocaleDateString(ctx.locale || 'pt-BR')}.`, { date: new Date(regime.at).toLocaleDateString(ctx.locale || 'pt-BR') }),
+          ...(q && q.p99 !== null ? [text('insight.regime.evidence.quantis', `Com carga: metade do tempo até ${comma(q.p50)} °C; 99% do tempo até ${comma(q.p99)} °C.`, { p50: comma(q.p50), p99: comma(q.p99) })] : [])
+        ], actions: [], confidence: 70, surprise: 3 });
+    }
+    // Surpresa bayesiana: o quanto o dia de hoje foge do costume deste PC (Gamma-Poisson sobre episódios por dia).
+    const KIND = { thermal: 'thermal', throttle: 'throttle', cpu: 'cpu', memory: 'memory' };
+    if (Raciocinio && brain?.dailyCounts) {
+      for (const item of out) {
+        if (finite(item.surprise) || !KIND[item.category]) continue;
+        const { historico, hoje } = brain.dailyCounts(KIND[item.category], now);
+        if (historico.length >= 3) item.surprise = Math.round(Raciocinio.surpresaContagem(historico, Math.max(1, hoje)) * 1000) / 1000;
+      }
+    }
     const boost = ctx.boost || {};
-    const priorityOf = (item) => item.confidence + (boost[item.category] || 0);
+    // A surpresa desempata dentro da mesma gravidade: o que é rotina deste PC desce, o que é novo sobe.
+    const priorityOf = (item) => item.confidence + (boost[item.category] || 0) + (finite(item.surprise) ? clamp(item.surprise, 0, 4) * 4 - 4 : 0);
     return out.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || priorityOf(b) - priorityOf(a));
   }
 

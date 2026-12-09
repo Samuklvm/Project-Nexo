@@ -49,9 +49,9 @@
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('./forge.js'), require('./planner.js'), require('./beliefs.js'), require('./narrate.js'));
-  } else root.NexoEngine = factory(root.NexoForge, root.NexoPlanner, root.NexoBeliefs, root.NexoNarrate);
-})(typeof self !== 'undefined' ? self : this, function (Forge, Planner, Beliefs, Narrate) {
+    module.exports = factory(require('./forge.js'), require('./planner.js'), require('./beliefs.js'), require('./narrate.js'), require('./raciocinio.js'));
+  } else root.NexoEngine = factory(root.NexoForge, root.NexoPlanner, root.NexoBeliefs, root.NexoNarrate, root.NexoRaciocinio);
+})(typeof self !== 'undefined' ? self : this, function (Forge, Planner, Beliefs, Narrate, Raciocinio) {
   const VOCAB = ['sobe', 'desce', 'igual', 'presente', 'ausente', 'antes', 'depois'];
   const SCAN = 1000; // investigações e conclusões recentes olhadas para achar as abertas
   const ALL = 100000; // teto de registros de um tipo lidos de uma investigação
@@ -250,6 +250,7 @@
       const inv = s.inv;
       const exp = put('experimento', { inv, prev, data: { action: slimAction(a), status: 'feito', outcome } });
       put('prova', { inv, ref: exp, data: anomaly ? { outcome, anomaly } : { outcome } });
+      forecast(s, a, outcome, exp);
       const beliefs = Beliefs.update(s.hyps, s.beliefs, outcome);
       s.crencaId = put('crenca', { inv, prev: s.crencaId, ref: exp, data: { beliefs } });
       think(inv, { type: 'resultado', outcome, prediction: predictionFor(s, a, outcome.observed) });
@@ -257,6 +258,20 @@
       s.outcomes.push(outcome);
       s.done.push(idOf(a.type, a.target));
       return settle(s) || 'continua';
+    }
+
+    /**
+     * Calibração (fase 3): antes de as crenças mudarem, o quanto o Cortex apostava no que a hipótese líder previa para
+     * este teste; com o resultado, vira um par (p, acertou) para a nota de Brier. Só medir/intervir. Falhar ao gravar
+     * não para a investigação (é estatística, não evidência).
+     */
+    function forecast(s, a, outcome, exp) {
+      if (!Raciocinio || (a.type !== 'medir' && a.type !== 'intervir')) return;
+      const f = Raciocinio.previsao(s.hyps, s.beliefs, { action: a.type, target: a.target });
+      if (!f || !Number.isFinite(f.p)) return;
+      try {
+        store.record('previsao', { inv: s.inv, ref: exp, data: { p: Math.round(f.p * 1000) / 1000, y: outcome.observed === f.expect ? 1 : 0, expect: f.expect, lider: f.lider, action: a.type, target: a.target } });
+      } catch { /* sem a previsão: a nota de Brier só fica com um par a menos */ }
     }
 
     function fail(s, a, status, detail) {

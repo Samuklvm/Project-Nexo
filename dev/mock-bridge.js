@@ -230,6 +230,28 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
           { at: now - 9 * 86400e3, skill: 'otimizar-unidade', target: 'C', origem: 'pessoa', ok: true, code: 0, resumo: 'concluída' },
           { at: now - 10 * 86400e3, skill: 'otimizar-unidade', target: 'D', origem: 'pessoa', ok: false, declined: true, resumo: 'Você recusou a permissão do Windows; nada foi feito.' }],
         next: [{ skill: 'otimizar-unidade', target: 'C', at: now - 2 * 86400e3, due: true, why: 'faz mais de uma semana que esta unidade não é otimizada' }, { skill: 'otimizar-unidade', target: 'D', at: now + 4 * 86400e3, due: false, why: '' }, { skill: 'sfc', target: null, at: now + 27 * 86400e3, due: false, why: '' }] }),
+      // Imunidade (fase 3): um SSD com 512 bytes de saúde de verdade (formato NVMe), uma tela azul de vídeo e um WHEA.
+      imunidadeScan: async () => {
+        const log = new Array(512).fill(0);
+        const put = (o, v, n) => { for (let i = 0; i < n; i++) { log[o + i] = v % 256; v = Math.floor(v / 256); } };
+        log[0] = 0; put(1, 312, 2); log[3] = 100; log[4] = 10; log[5] = 23;
+        put(32, 41000000, 8); put(48, 52000000, 8); put(112, 1460, 8); put(128, 6120, 8); put(144, 61, 8); put(160, 0, 8); put(200, 318, 2);
+        const hex = log.map((b) => b.toString(16).padStart(2, '0')).join('');
+        const I = window.NexoImunidade;
+        return { at: Date.now(), platform: 'win32', admin: true,
+          nvme: [{ id: 'sdemo', nome: 'Samsung SSD 980 PRO 1TB', log: I ? I.nvmeLog(hex.match(/../g).map((h) => parseInt(h, 16))) : null, historico: [{ at: now - 60 * 86400e3, used: 19 }, { at: now - 30 * 86400e3, used: 21 }], err: null }],
+          dumps: [{ arquivo: '120826-9015-01.dmp', at: now - 2 * 86400e3, bugcheck: 0x116, modulos: [{ nome: 'nvlddmkm.sys', hits: 9 }, { nome: 'dxgkrnl.sys', hits: 4 }] },
+            { arquivo: '112926-8031-01.dmp', at: now - 11 * 86400e3, bugcheck: 0x116, modulos: [{ nome: 'nvlddmkm.sys', hits: 6 }] }],
+          eventos: { whea: [{ at: now - 20 * 86400e3, id: 19 }], tdr: [{ at: now - 2 * 86400e3 - 60000, driver: 'nvlddmkm' }], firmware37: 0 },
+          drivers: { platform: 'win32', drivers: [{ nome: 'PawnIO.sys', status: 'Valid', assinante: 'namazso' }, { nome: 'nvlddmkm.sys', status: 'Valid', assinante: 'NVIDIA' }, { nome: 'WinRing0x64.sys', status: 'Valid', assinante: 'Noriyuki MIYAZAKI' }],
+            hvci: { configured: true, running: true, emulado: false }, blocklist: true, certPadding: null, pawnio: { presente: true, assinado: true } },
+          gpus: [{ name: 'NVIDIA GeForce RTX 4070', ver: '32.0.15.6614' }], driverMudouEm: now - 3 * 86400e3, aberturasDesde: 2,
+          shaders: [{ id: 'd3d', nome: 'DirectX (D3DSCache)', bytes: 1.3e9, arquivos: 812 }, { id: 'nv-dx', nome: 'NVIDIA DXCache', bytes: 2.4e9, arquivos: 1900 }], discoLivreGB: 182,
+          windowsUpdate: { tarefas: [{ nome: 'Schedule Scan', proxima: Date.now() + 38 * 60000 }], servicing: { reinicioPendente: true, trabalhando: false }, waketimers: 1, pausadoAte: null, nexoPausou: false } };
+      },
+      imunidadeAdiar: async () => ({ ok: true, ate: Date.now() + 2 * 3600e3 }),
+      imunidadeDesfazer: async () => ({ ok: true }),
+      imunidadeLimparShader: async () => ({ ok: false, reason: 'O oráculo do cache de shader não libera a limpeza agora.' }),
       cortexToolAsk: async () => (toolAsk ? { ...toolAsk } : null),
       cortexToolAnswer: async (id, yes) => {
         if (!toolAsk || toolAsk.id !== Number(id)) return { ok: false, reason: 'Esse pedido já não está mais aberto.' };
