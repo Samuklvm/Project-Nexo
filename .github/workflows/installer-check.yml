@@ -107,6 +107,8 @@ jobs:
           Set-Content -Path $outside -Value 'x'
           powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'resources\admin-task.ps1') -Action register -Exe $outside
           if ($LASTEXITCODE -ne 2) { throw "Fora de Arquivos de Programas o script deveria sair com 2, saiu com $LASTEXITCODE." }
+          # A saída 2 era a esperada; sem zerar, o passo terminaria com o código que sobrou do último programa.
+          $global:LASTEXITCODE = 0
           $count = (Get-ItemProperty 'HKCU:\Software\NexoDeviceCare\Privacy' -Name CountOptIn -ErrorAction Stop).CountOptIn
           if ($count -ne 1) { throw "CountOptIn deveria ser 1 (ligado por padrão), veio $count." }
           Get-Process -Name 'Nexo Device Care' -ErrorAction SilentlyContinue | Stop-Process -Force
