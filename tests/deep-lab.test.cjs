@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
+const fs = require('fs');
 const Lab = require('../src/lab.js');
 const DeepLab = require('../electron/deep-lab.cjs');
 const Scan = require('../electron/system-scan.cjs');
@@ -145,15 +146,43 @@ test('modo extremo: o laboratório inteiro com braço do registro mede, volta e 
 test('sempre como administrador: reabre pedindo o UAC só numa conta administradora, sem admin, instalado e uma vez', async () => {
   const run = (session, groups) => async (file) => (file === 'net' ? { code: session } : { code: 0, stdout: groups });
   const adminGroups = 'BUILTIN\\Administradores Alias S-1-5-32-544 Grupo usado somente para negação';
-  assert.deepEqual(await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: run(2, adminGroups) }), { relaunch: true, admin: false, reason: 'pedir-uac' });
+  assert.deepEqual(await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: run(2, adminGroups) }), { relaunch: true, admin: false, reason: 'pedir-uac', timing: 'depois' });
   assert.equal((await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: run(0, adminGroups) })).admin, true);
   assert.equal((await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: run(2, 'Usuários S-1-5-32-545') })).relaunch, false, 'conta padrão nunca');
   assert.equal((await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: ['--no-admin'], run: run(2, adminGroups) })).relaunch, false, 'recusou: não pede de novo');
   assert.equal((await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: false, argv: [], run: run(2, adminGroups) })).relaunch, false);
   assert.equal((await AdminRelaunch.shouldRelaunch({ platform: 'linux', isPackaged: true, argv: [], run: run(2, adminGroups) })).relaunch, false);
-  const script = AdminRelaunch.relaunchScript("C:\\Users\\a'b\\Nexo.exe", ['--hidden', '--evil', '--reboot-test']);
-  assert.match(script, /-Verb RunAs -ArgumentList @\('--hidden','--reboot-test','--admin-relaunch'\)/);
-  assert.match(script, /catch \{ Start-Process .* @\('--hidden','--reboot-test','--no-admin'\)/);
+  const script = AdminRelaunch.relaunchScript("C:\\Users\\a'b\\Nexo.exe", ['--hidden', '--evil', '--reboot-test'], { fallback: true });
+  assert.match(script, /-Verb RunAs -ArgumentList @\('--hidden','--reboot-test','--admin-relaunch'\); exit 0/);
+  assert.match(script, /catch \{ Start-Process .* @\('--hidden','--reboot-test','--no-admin'\); exit 1 \}/);
   assert.ok(script.includes("a''b"), 'aspas escapadas');
   assert.ok(!script.includes('--evil'));
+  // Sem reserva (o normal, com a janela já aberta): recusou, só avisa com o código 1 e o Nexo segue aberto sem admin.
+  const plain = AdminRelaunch.relaunchScript('C:\\Nexo.exe', []);
+  assert.match(plain, /catch \{ exit 1 \}$/);
+  assert.ok(!plain.includes('--no-admin'));
+});
+
+test('correção da 0.11.15 (o app não abria): a janela abre antes do UAC e a cópia elevada pega o lugar dela', async () => {
+  const run = async (file) => (file === 'net' ? { code: 2 } : { code: 0, stdout: 'S-1-5-32-544' });
+  assert.equal(AdminRelaunch.relaunchTiming([]), 'depois');
+  assert.equal(AdminRelaunch.relaunchTiming(['--hidden']), 'nunca');
+  assert.equal(AdminRelaunch.relaunchTiming(['--hidden', '--reboot-test']), 'antes');
+  assert.equal(AdminRelaunch.relaunchTiming(['--lab-recover']), 'antes');
+  assert.deepEqual(await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: ['--hidden'], run }), { relaunch: false, admin: false, reason: 'escondido', timing: 'nunca' }, 'na bandeja não pede: o UAC ficaria atrás de tudo');
+  assert.equal((await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run })).timing, 'depois');
+  // A cópia elevada tenta o "só uma cópia" até a janela sem admin fechar; no fim do prazo, desiste (a outra fica aberta).
+  let t = 0; let tries = 0;
+  const clock = { now: () => t, sleep: async (ms) => { t += ms; } };
+  assert.equal(await AdminRelaunch.waitForLock({ ...clock, requestLock: () => (tries += 1) >= 4 }), true);
+  assert.equal(tries, 4);
+  t = 0;
+  assert.equal(await AdminRelaunch.waitForLock({ ...clock, requestLock: () => false, timeoutMs: 2000 }), false);
+  // No main: a janela é criada antes de pedir o UAC, e o pedido normal não fecha o app (nada de app.exit antes da janela).
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8').replace(/\r\n/g, '\n');
+  const ready = main.slice(main.indexOf('app.whenReady().then(async () => {'));
+  assert.ok(ready.indexOf('createWindow();') < ready.indexOf("setTimeout(askForAdmin"), 'pede o UAC só depois da janela');
+  assert.match(ready, /adminCheck\.relaunch && adminCheck\.timing === 'antes'/);
+  assert.match(main, /argv\.includes\(AdminRelaunch\.RELAUNCHED\)\) \{ handOffToAdmin\(\); return; \}/);
+  assert.match(main, /!gotSingleLock && !ADMIN_HANDOFF/);
 });

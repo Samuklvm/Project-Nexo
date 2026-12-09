@@ -3710,24 +3710,57 @@ registerIpcHandler('app:uninstall', async () => {
   return { ok: true };
 });
 
-if (!app.requestSingleInstanceLock()) {
+// A cópia elevada (--admin-relaunch) pode nascer com a janela sem admin ainda aberta: ela espera o lugar em vez de fechar.
+const ADMIN_HANDOFF = process.argv.includes(AdminRelaunch.RELAUNCHED);
+const gotSingleLock = app.requestSingleInstanceLock();
+/** Esta abertura (sem admin) pediu o UAC e espera a cópia elevada chegar para entregar o lugar. */
+let adminElevationPending = false;
+let adminHandingOff = false;
+
+/** Pede o UAC com a janela já aberta e na frente (o UAC aparece na frente, não piscando atrás de tudo). */
+function askForAdmin() {
+  if (adminElevationPending || adminHandingOff) return;
+  adminElevationPending = true;
+  crumb('admin', 'pedindo UAC');
+  const helper = spawn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', AdminRelaunch.relaunchScript(process.execPath, process.argv.slice(1))], { stdio: 'ignore', windowsHide: true });
+  const failed = (why) => { adminElevationPending = false; crumb('admin', why); };
+  helper.on('error', () => failed('UAC não abriu'));
+  helper.on('exit', (code) => { if (code !== 0) failed('UAC recusado: segue sem admin'); });
+}
+
+/** A cópia elevada chegou: esta (sem admin) fecha e solta o lugar. Nunca no meio de um teste do laboratório. */
+function handOffToAdmin() {
+  if (!adminElevationPending || adminHandingOff || nexoAdminCache === true || labState.running) return;
+  adminHandingOff = true;
+  crumb('admin', 'entregando para a cópia elevada');
+  app.isQuitting = true;
+  try { mainWindow?.hide(); } catch { /* fechando */ }
+  app.quit();
+}
+
+if (!gotSingleLock && !ADMIN_HANDOFF) {
   app.quit();
 } else {
   app.on('second-instance', (_event, argv) => {
+    if (argv.includes(AdminRelaunch.RELAUNCHED)) { handOffToAdmin(); return; }
     if (argv.includes('--lab-recover')) { labRecover().catch(() => {}); return; }
     showWindow();
     if (argv.includes('--reboot-test')) resumeRebootTest(true, Date.now()).catch(() => {});
   });
 
   app.whenReady().then(async () => {
-    // Sempre como administrador (Windows instalado): sem admin numa conta administradora, reabre pedindo o UAC uma vez.
-    const adminCheck = await AdminRelaunch.shouldRelaunch({ isPackaged: app.isPackaged, argv: process.argv, run: (file, args) => runCode(file, args, 8000) }).catch(() => ({ relaunch: false, admin: null }));
+    // Cópia elevada: espera a janela sem admin fechar (ela fecha ao receber o aviso desta tentativa). Sem lugar no prazo,
+    // fecha quieta: a outra continua aberta.
+    if (!gotSingleLock && !(await AdminRelaunch.waitForLock({ requestLock: () => app.requestSingleInstanceLock() }))) { app.quit(); return false; }
+    // Sempre como administrador (Windows instalado): sem admin numa conta administradora, pede o UAC uma vez.
+    const adminCheck = await AdminRelaunch.shouldRelaunch({ isPackaged: app.isPackaged, argv: process.argv, run: (file, args) => runCode(file, args, 8000) }).catch(() => ({ relaunch: false, admin: null, timing: 'nunca' }));
     if (adminCheck.admin !== null) nexoAdminCache = adminCheck.admin;
-    if (adminCheck.relaunch) {
-      const helper = spawn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', AdminRelaunch.relaunchScript(process.execPath, process.argv.slice(1))], { detached: true, stdio: 'ignore', windowsHide: true });
+    if (adminCheck.relaunch && adminCheck.timing === 'antes') {
+      // Reinício de teste e recuperação do laboratório: o trabalho vem antes da janela. Recusou: reabre sem admin.
+      const helper = spawn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', AdminRelaunch.relaunchScript(process.execPath, process.argv.slice(1), { fallback: true })], { detached: true, stdio: 'ignore', windowsHide: true });
       helper.unref();
       app.releaseSingleInstanceLock();
-      app.exit(0);
+      setTimeout(() => app.exit(0), 400);
       return false;
     }
     // Suspender/voltar, bloquear, bateria: entram na trilha (explicam muitos erros "do nada" depois de dormir).
@@ -3745,6 +3778,8 @@ if (!app.requestSingleInstanceLock()) {
     await loadSettings();
     await loadConnections();
     createWindow();
+    // A janela abre sempre primeiro (correção da 0.11.15); com ela na frente, pede o UAC para virar admin.
+    if (adminCheck.relaunch && adminCheck.timing === 'depois') mainWindow.webContents.once('did-finish-load', () => { setTimeout(askForAdmin, 1200); });
     if (recovered.recovered) mainWindow.webContents.once('did-finish-load', () => sendToWindow('lab:recovered', recovered));
     if (process.platform === 'win32') mainWindow.webContents.once('did-finish-load', () => { setTimeout(() => resumeRebootTest(process.argv.includes('--reboot-test'), APP_LAUNCHED_AT).catch(() => {}), 1500); });
     applyTray();

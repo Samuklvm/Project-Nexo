@@ -1,47 +1,89 @@
 /*
  * O Nexo sempre como administrador (0.11.15, pedido do Samuel): aberto sem admin numa conta que É administradora (o
- * token filtrado do UAC), o Nexo se reabre pedindo o UAC uma vez. Quem abriu o app (ou acabou de entrar no Windows, no
- * início automático e no RunOnce) está na frente do PC, então o UAC aparece para alguém. Recusou: abre normal, sem
- * pedir de novo nesta abertura. Conta padrão (não administradora): nunca pede, porque o UAC pediria a senha de outra
- * conta e o Nexo passaria a rodar como ela (outra pasta de dados, outra biblioteca).
+ * token filtrado do UAC), o Nexo pede o UAC uma vez e passa a rodar como admin. Conta padrão (não administradora):
+ * nunca pede, porque o UAC pediria a senha de outra conta e o Nexo passaria a rodar como ela (outra pasta de dados,
+ * outra biblioteca).
+ *
+ * Correção da 0.11.15 ("o app não abre mais"): a primeira versão fechava o app ANTES de abrir a janela e deixava um
+ * PowerShell escondido pedindo o UAC. Pedido por um processo sem janela na frente, o Windows mostra o UAC piscando na
+ * barra de tarefas, atrás de tudo: para a pessoa, o Nexo simplesmente não abria. Agora a janela abre sempre primeiro,
+ * sem admin; com ela na frente, o Nexo pede o UAC. Aceitou: a cópia elevada avisa a janela aberta (o "second-instance"
+ * com --admin-relaunch), que entrega o lugar e fecha. Recusou ou não viu: o Nexo continua aberto, sem admin.
+ *
+ * Aberto escondido (início com o Windows, na bandeja): não pede, porque não há janela para o UAC aparecer na frente.
+ * Os testes que atravessam o reinício (--reboot-test) e a recuperação do laboratório (--lab-recover) pedem antes de
+ * tudo, como antes, e se o UAC for recusado reabrem sem admin para fazer o trabalho do mesmo jeito.
  *
  * Por que não o manifesto "requireAdministrator": o Windows não abre um app marcado assim pelo início automático (Run)
- * nem pelo RunOnce (recuperação do laboratório e teste com reinício). E uma tarefa agendada com privilégio máximo
- * apontando para a instalação por usuário (pasta gravável) deixaria qualquer programa virar admin trocando o arquivo.
+ * nem pelo RunOnce. E uma tarefa agendada com privilégio máximo apontando para a instalação por usuário (pasta
+ * gravável) deixaria qualquer programa virar admin trocando o arquivo.
  */
 const ADMINS_SID = 'S-1-5-32-544';
 /** Só estes argumentos passam para a cópia reaberta (nada vindo de fora vira linha de comando). */
 const PASS_ARGS = ['--hidden', '--reboot-test', '--lab-recover'];
 const RELAUNCHED = '--admin-relaunch';
 const NO_ADMIN = '--no-admin';
+/** Quanto a cópia elevada espera a janela sem admin fechar e soltar o "só uma cópia do Nexo". */
+const HANDOFF_MS = 30000;
 
 const psQuote = (value) => `'${String(value).replace(/'/g, "''")}'`;
 
 /** Membro do grupo Administradores (aparece no token mesmo filtrado, como "só para negar"). Independe do idioma. */
 const isAdminMember = (groupsText) => String(groupsText || '').toUpperCase().includes(ADMINS_SID);
 
-/** Script do relançamento: pede o UAC; recusado (ou falhou), abre de novo sem admin para o Nexo não sumir. */
-function relaunchScript(exePath, argv = []) {
-  const args = argv.filter((arg) => PASS_ARGS.includes(arg));
-  const list = (extra) => `@(${[...args, extra].map(psQuote).join(',')})`;
-  return `$ErrorActionPreference = 'Stop'; try { Start-Process -FilePath ${psQuote(exePath)} -Verb RunAs -ArgumentList ${list(RELAUNCHED)} } catch { Start-Process -FilePath ${psQuote(exePath)} -ArgumentList ${list(NO_ADMIN)} }`;
+/**
+ * Quando pedir o UAC nesta abertura:
+ *  - 'antes': reboot-test/lab-recover (abertos pelo RunOnce, com trabalho a fazer antes da janela);
+ *  - 'nunca': aberto escondido na bandeja (sem janela para o UAC aparecer na frente);
+ *  - 'depois': o normal, com a janela já aberta e na frente.
+ */
+function relaunchTiming(argv = []) {
+  if (argv.includes('--reboot-test') || argv.includes('--lab-recover')) return 'antes';
+  if (argv.includes('--hidden')) return 'nunca';
+  return 'depois';
 }
 
 /**
- * Decide se esta abertura deve se reabrir como administrador.
- * deps: platform, isPackaged, argv, run(file, args) -> { code, stdout } (whoami e net pelo caminho do System32).
- * -> { relaunch: boolean, admin: boolean|null, reason }
+ * Script do pedido de UAC. Sai com 0 quando a cópia elevada começou e 1 quando o UAC foi recusado ou falhou.
+ * fallback: recusado, abre de novo sem admin (só no pedido 'antes', em que esta cópia já fechou).
  */
-async function shouldRelaunch({ platform = process.platform, isPackaged, argv = [], run }) {
-  if (platform !== 'win32') return { relaunch: false, admin: null, reason: 'plataforma' };
-  if (!isPackaged) return { relaunch: false, admin: null, reason: 'desenvolvimento' };
-  // "net session" só funciona com o token elevado: código 0 = já é admin.
-  const session = await run('net', ['session']).catch(() => ({ code: 1 }));
-  if (session.code === 0) return { relaunch: false, admin: true, reason: 'ja-admin' };
-  if (argv.includes(RELAUNCHED) || argv.includes(NO_ADMIN)) return { relaunch: false, admin: false, reason: 'ja-tentou' };
-  const groups = await run('whoami', ['/groups']).catch(() => ({ code: 1, stdout: '' }));
-  if (groups.code !== 0 || !isAdminMember(groups.stdout)) return { relaunch: false, admin: false, reason: 'conta-padrao' };
-  return { relaunch: true, admin: false, reason: 'pedir-uac' };
+function relaunchScript(exePath, argv = [], { fallback = false } = {}) {
+  const args = argv.filter((arg) => PASS_ARGS.includes(arg));
+  const list = (extra) => `@(${[...args, extra].map(psQuote).join(',')})`;
+  const onFail = fallback ? `Start-Process -FilePath ${psQuote(exePath)} -ArgumentList ${list(NO_ADMIN)}; exit 1` : 'exit 1';
+  return `$ErrorActionPreference = 'Stop'; try { Start-Process -FilePath ${psQuote(exePath)} -Verb RunAs -ArgumentList ${list(RELAUNCHED)}; exit 0 } catch { ${onFail} }`;
 }
 
-module.exports = { shouldRelaunch, relaunchScript, isAdminMember, PASS_ARGS, RELAUNCHED, NO_ADMIN, ADMINS_SID };
+/**
+ * Decide se esta abertura deve pedir para virar administrador.
+ * deps: platform, isPackaged, argv, run(file, args) -> { code, stdout } (whoami e net pelo caminho do System32).
+ * -> { relaunch: boolean, admin: boolean|null, reason, timing }
+ */
+async function shouldRelaunch({ platform = process.platform, isPackaged, argv = [], run }) {
+  const timing = relaunchTiming(argv);
+  if (platform !== 'win32') return { relaunch: false, admin: null, reason: 'plataforma', timing };
+  if (!isPackaged) return { relaunch: false, admin: null, reason: 'desenvolvimento', timing };
+  // "net session" só funciona com o token elevado: código 0 = já é admin.
+  const session = await run('net', ['session']).catch(() => ({ code: 1 }));
+  if (session.code === 0) return { relaunch: false, admin: true, reason: 'ja-admin', timing };
+  if (argv.includes(RELAUNCHED) || argv.includes(NO_ADMIN)) return { relaunch: false, admin: false, reason: 'ja-tentou', timing };
+  if (timing === 'nunca') return { relaunch: false, admin: false, reason: 'escondido', timing };
+  const groups = await run('whoami', ['/groups']).catch(() => ({ code: 1, stdout: '' }));
+  if (groups.code !== 0 || !isAdminMember(groups.stdout)) return { relaunch: false, admin: false, reason: 'conta-padrao', timing };
+  return { relaunch: true, admin: false, reason: 'pedir-uac', timing };
+}
+
+/**
+ * A cópia elevada pega o lugar da janela sem admin: tenta o "só uma cópia" até a outra fechar (cada tentativa avisa a
+ * outra pelo second-instance). requestLock() -> boolean. -> true quando conseguiu, false no fim do prazo.
+ */
+async function waitForLock({ requestLock, sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }), now = Date.now, timeoutMs = HANDOFF_MS, stepMs = 250 }) {
+  const end = now() + timeoutMs;
+  while (now() < end) {
+    await sleep(stepMs); // eslint-disable-line no-await-in-loop
+    if (requestLock()) return true;
+  }
+  return false;
+}
+
+module.exports = { shouldRelaunch, relaunchScript, relaunchTiming, waitForLock, isAdminMember, PASS_ARGS, RELAUNCHED, NO_ADMIN, ADMINS_SID, HANDOFF_MS };
