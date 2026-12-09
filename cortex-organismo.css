@@ -135,6 +135,15 @@
 [data-view-panel="cortex"] .cx-conversa[hidden], [data-view-panel="cortex"] .cv-app[hidden], [data-view-panel="cortex"] .cv-off[hidden] { display: none; }
 [data-view-panel="cortex"] .cx-part-tab.cx-part-conversa svg { color: var(--silk-hi); }
 @media (max-width: 1100px) { [data-view-panel="cortex"] .cx-conversa { margin-right: 0; } }
+/* O chat passa por cima da coluna da vigília: com ele aberto, a coluna some (os botões grudados na tela ficavam
+   desenhados por cima e atrás do painel, e o nome do modelo saía cortado; print do Samuel, 09/12). */
+[data-view-panel="cortex"] .cx-organismo:has(.cv-app:not([hidden])) .cx-vigilia { visibility: hidden; pointer-events: none; }
+/* Barra de rolagem fina do próprio app (com scrollbar-width o Chromium do Windows desenha a nativa, com setas). */
+[data-view-panel="cortex"] :is(.cv-scroll, .cv-side-list, .cv-pack-body, .cv-think-body)::-webkit-scrollbar { width: 6px; height: 6px; }
+[data-view-panel="cortex"] :is(.cv-scroll, .cv-side-list, .cv-pack-body, .cv-think-body)::-webkit-scrollbar-thumb { border-radius: 6px; background: rgba(235, 232, 225, 0.16); }
+[data-view-panel="cortex"] :is(.cv-scroll, .cv-side-list, .cv-pack-body, .cv-think-body)::-webkit-scrollbar-thumb:hover { background: rgba(235, 232, 225, 0.28); }
+[data-view-panel="cortex"] :is(.cv-scroll, .cv-side-list, .cv-pack-body, .cv-think-body)::-webkit-scrollbar-track, [data-view-panel="cortex"] :is(.cv-scroll, .cv-side-list, .cv-pack-body, .cv-think-body)::-webkit-scrollbar-corner { background: transparent; }
+[data-view-panel="cortex"] :is(.cv-scroll, .cv-side-list, .cv-pack-body, .cv-think-body)::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 
 /* O app: barra das conversas + área principal, num painel translúcido. */
 /* O chat fica na fonte normal do app (Inter), não na Alegreya do resto do Cortex. */
@@ -153,7 +162,7 @@
 [data-view-panel="cortex"] .cv-side-search input, [data-view-panel="cortex"] .cv-side-search input:focus { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; box-shadow: none; background: transparent; color: var(--cv-ink); font: 450 14px/1.3 var(--font); }
 [data-view-panel="cortex"] .cv-side-search input::placeholder { color: var(--cv-ink); opacity: 0.92; }
 [data-view-panel="cortex"] .cv-side-head { margin: 16px 10px 6px; font: 500 12px/1.2 var(--font); color: var(--cv-faint); text-transform: none; letter-spacing: 0; }
-[data-view-panel="cortex"] .cv-side-list { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0 0 6px; scrollbar-width: thin; scrollbar-color: rgba(235, 232, 225, 0.15) transparent; }
+[data-view-panel="cortex"] .cv-side-list { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0 0 6px; }
 [data-view-panel="cortex"] .cv-side-item { position: relative; display: flex; align-items: center; border-radius: 8px; }
 [data-view-panel="cortex"] .cv-side-item:hover, [data-view-panel="cortex"] .cv-side-item:focus-within { background: var(--cv-hover); }
 [data-view-panel="cortex"] .cv-side-item.is-on { background: rgba(235, 232, 225, 0.11); }
@@ -176,10 +185,11 @@
 [data-view-panel="cortex"] .cv-crumb { display: flex; align-items: center; gap: 10px; min-width: 0; font: 400 14px/1.2 var(--font); color: var(--cv-dim); }
 [data-view-panel="cortex"] .cv-crumb i { font-style: normal; color: var(--cv-faint); }
 [data-view-panel="cortex"] .cv-crumb strong { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 450; color: var(--cv-ink); }
-[data-view-panel="cortex"] .cv-chip { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 5px 11px; border: 1px solid var(--cv-line); border-radius: 8px; background: rgba(235, 232, 225, 0.05); font: 450 12.5px/1 var(--font); color: var(--cv-ink); }
-[data-view-panel="cortex"] .cv-chip i { width: 7px; height: 7px; border-radius: 50%; background: #5fcf8a; }
+[data-view-panel="cortex"] .cv-chip { display: inline-flex; align-items: center; gap: 7px; flex: 0 1 auto; min-width: 0; max-width: 46%; padding: 5px 11px; border: 1px solid var(--cv-line); border-radius: 8px; background: rgba(235, 232, 225, 0.05); font: 450 12.5px/1 var(--font); color: var(--cv-ink); }
+[data-view-panel="cortex"] .cv-chip i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #5fcf8a; }
+[data-view-panel="cortex"] .cv-chip > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 [data-view-panel="cortex"] .cv-chip.is-busy i { background: var(--cv-accent-hi); animation: cv-pulse 1.4s ease-in-out infinite; }
-[data-view-panel="cortex"] .cv-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(235, 232, 225, 0.15) transparent; }
+[data-view-panel="cortex"] .cv-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 [data-view-panel="cortex"] .cv-log { list-style: none; width: min(100% - 48px, 760px); margin: 0 auto; padding: 30px 0 24px; display: flex; flex-direction: column; gap: 26px; }
 [data-view-panel="cortex"] .cv-msg { margin: 0; }
 
@@ -237,8 +247,9 @@
 @keyframes cv-shine { from { background-position: 100% 0; } to { background-position: 0% 0; } }
 
 /* Conversa vazia: saudação no meio e a caixa logo abaixo, como a tela inicial do Claude. */
-[data-view-panel="cortex"] .cv-app.is-empty .cv-main { justify-content: center; }
-[data-view-panel="cortex"] .cv-app.is-empty .cv-scroll { flex: 0 0 auto; }
+/* O topo fica no alto mesmo vazia (com o "justify-content: center" ele descia para o meio do painel). */
+[data-view-panel="cortex"] .cv-app.is-empty .cv-scroll { flex: 0 0 auto; margin-top: auto; }
+[data-view-panel="cortex"] .cv-app.is-empty .cv-dock { margin-bottom: auto; }
 [data-view-panel="cortex"] .cv-hello { align-self: center; max-width: 580px; margin: 0 auto; text-align: center; }
 [data-view-panel="cortex"] .cv-hello .cv-sigil { width: 46px; height: 46px; }
 [data-view-panel="cortex"] .cv-hello .cv-sigil svg { width: 38px; height: 38px; }
@@ -260,9 +271,9 @@
 [data-view-panel="cortex"] .cv-send.is-stop:hover { background: #4a4844; }
 [data-view-panel="cortex"] .cv-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-top: 6px; }
 [data-view-panel="cortex"] .cv-bar-side { display: flex; align-items: center; gap: 2px; }
-[data-view-panel="cortex"] .cv-bar-side.end { justify-content: flex-end; gap: 10px; }
+[data-view-panel="cortex"] .cv-bar-side.end { justify-content: flex-end; gap: 10px; min-width: 0; }
 [data-view-panel="cortex"] .cv-disclaimer { margin: 0; font: 400 12px/1.3 var(--font); color: var(--cv-faint); text-align: center; }
-[data-view-panel="cortex"] .cv-model { font: 600 12.5px/1 var(--font); color: var(--cv-dim); }
+[data-view-panel="cortex"] .cv-model { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 12.5px/1 var(--font); color: var(--cv-dim); }
 [data-view-panel="cortex"] .cv-tier { font: 400 12.5px/1 var(--font); color: var(--cv-faint); }
 
 /* O que vai junto: abre acima da caixa. */
