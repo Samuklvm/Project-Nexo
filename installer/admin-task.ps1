@@ -40,7 +40,7 @@ try {
 
   # Só em Arquivos de Programas (o 64 bits e o de 32, caso o Windows aponte para lá).
   $full = [IO.Path]::GetFullPath($Exe)
-  if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { [Console]::Error.WriteLine("admin-task: não achei $full"); exit 1 }
+  if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { [Console]::Error.WriteLine("admin-task: arquivo inexistente: $full"); exit 1 }
   $roots = @($env:ProgramW6432, $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ } | ForEach-Object { [IO.Path]::GetFullPath($_).TrimEnd('\') + '\' }
   if (-not ($roots | Where-Object { $full.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) })) { exit 2 }
 
