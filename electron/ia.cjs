@@ -39,6 +39,7 @@ const MODELS_TTL = 3600000; // a lista de modelos vale 1 h
 const KEY_INFO_TTL = 300000; // o resumo da chave (cota do dia, gasto) vale 5 min
 const MAX_PAGES = 6;
 const TRY_MODELS = 3; // modelos grátis tentados por pergunta antes de desistir
+const THOUGHT_MAX = 8000; // o raciocínio guardado por resposta (o "Pensou por N s" da Conversa)
 const PAID_NOTICE = 'Chaves e modelos pagos ainda estão em construção: essa parte deve mudar nas próximas versões. O que você configurar aqui continua funcionando.';
 const HEADERS = { 'HTTP-Referer': 'https://nexodevicecare.vercel.app', 'X-Title': 'Nexo Device Care' };
 const QUEUE = Providers.QUEUE; // a fila depois do OpenRouter: Groq → NVIDIA → Cloudflare → Gemini → Mistral → llama.cpp
@@ -202,7 +203,8 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
         const ok = response.ok && !(json && json.error);
         if (ok) {
           const msg = json && json.choices && json.choices[0] && json.choices[0].message ? json.choices[0].message : {};
-          if (msg.reasoning) onHidden('raciocinio', String(msg.reasoning));
+          const why = msg.reasoning || msg.reasoning_content;
+          if (why) onHidden('raciocinio', String(why));
           if (Array.isArray(msg.tool_calls) && msg.tool_calls.length) onHidden('ferramenta', JSON.stringify(msg.tool_calls).slice(0, 4000));
           onContent(String(msg.content || ''));
         }
@@ -219,7 +221,8 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
         const ch = Array.isArray(j.choices) && j.choices[0] ? j.choices[0] : null;
         if (!ch) return;
         const d = ch.delta || ch.message || {};
-        if (d.reasoning) onHidden('raciocinio', String(d.reasoning));
+        const why = d.reasoning || d.reasoning_content; // OpenRouter manda reasoning; Groq/DeepSeek, reasoning_content
+        if (why) onHidden('raciocinio', String(why));
         if (Array.isArray(d.tool_calls) && d.tool_calls.length) onHidden('ferramenta', JSON.stringify(d.tool_calls).slice(0, 4000));
         if (typeof d.content === 'string' && d.content) onContent(d.content);
         if (ch.finish_reason) finish = ch.finish_reason;
@@ -531,11 +534,26 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
    * onStep({ step: 'perguntando' | 'trocando' | 'pago' | 'pensando' | 'retomando', model, via, n }): avisa cada modelo
    * tentado, quando ele está raciocinando (antes do texto) e quando um modelo caiu no meio e o próximo vai continuar.
    * onDelta(texto): o que entra a mais na resposta visível (só palavras inteiras; nunca encolhe).
+   * prefer: id de um provedor conectado (groq, anthropic…) que a conversa escolheu; ele vai antes da fila de sempre.
+   * onThought(texto): o raciocínio que chega (do campo reasoning ou das tags <think>), para o "Pensando…" da tela.
+   *   Volta inteiro em reasoning (até THOUGHT_MAX) e o tempo pensando em thinkMs. Nunca entra na resposta visível.
    * Se todos caírem depois de já ter texto, a resposta parcial volta com incomplete: true (nada do que a pessoa já leu
    * some). Cancelar: erro 'cancelado' com o texto que já tinha chegado em partial.
    */
-  async function ask(messages, { signal, maxTokens = 400, onStep = null, onDelta = null } = {}) {
+  async function ask(messages, { signal, maxTokens = 400, onStep = null, onDelta = null, onThought = null, prefer = null } = {}) {
     const step = (data) => { if (typeof onStep === 'function') try { onStep(data); } catch { /* a tela é opcional */ } };
+    let reasoning = ''; // o raciocínio que a pessoa pode abrir depois ("Pensou por N s")
+    let thinkAt = 0;
+    let thinkEnd = 0;
+    const addThought = (add) => {
+      if (!add) return;
+      if (!thinkAt) thinkAt = now();
+      const room = THOUGHT_MAX - reasoning.length;
+      if (room <= 0) return;
+      const piece = add.slice(0, room);
+      reasoning += piece;
+      if (typeof onThought === 'function') try { onThought(piece); } catch { /* a tela é opcional */ }
+    };
     await load();
     if (!secret && !anyProvider()) throw iaError('Conecte o OpenRouter (ou outro provedor grátis) primeiro, em Ajustes, Conexões.', 'desconectado');
     const clean = (Array.isArray(messages) ? messages : []).slice(-30).map((m) => ({ role: ['system', 'user', 'assistant'].includes(m && m.role) ? m.role : 'user', content: redact(String((m && m.content) || '')).slice(0, 12000) }));
@@ -548,8 +566,11 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     let shown = ''; // a resposta visível até agora (só cresce)
     let lastVia = 'gratis';
     let thought = 0; // caracteres de raciocínio/ferramentas guardados no buffer invisível
+    let costUsd = 0; // o que esta resposta custou nas chaves pagas (0 nas grátis)
+    let tokensUsed = null; // { in, out } quando o provedor pago informa
     const emit = (add) => {
       if (!add) return;
+      if (thinkAt && !thinkEnd) thinkEnd = now();
       shown += add;
       if (typeof onDelta === 'function') try { onDelta(add); } catch { /* a tela é opcional */ }
     };
@@ -582,10 +603,13 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
       const onHidden = (type, text) => {
         thought += text.length;
         think.hide(text);
+        if (type === 'raciocinio') addThought(text);
         if (!thinkingSaid && !wrote) { thinkingSaid = true; step({ step: 'pensando', model, via, n: tried.length }); }
       };
       const onContent = (text) => {
+        const h0 = think.hidden.length;
         const visible = think.feed(text);
+        if (think.hidden.length > h0) addThought(think.hidden.slice(h0));
         if (think.thinking && !thinkingSaid && !wrote) { thinkingSaid = true; step({ step: 'pensando', model, via, n: tried.length }); }
         if (visible) push(visible);
       };
@@ -599,6 +623,11 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
             const spent = Providers.costUsd(to, model, { inTokens: Number.isFinite(u.prompt_tokens) ? u.prompt_tokens : undefined, outTokens: Number.isFinite(u.completion_tokens) ? u.completion_tokens : undefined, inChars: clean.reduce((n, m) => n + m.content.length, 0) + before.length, outChars: shown.length - before.length });
             const b = byok();
             b.spentUsd = Math.round((b.spentUsd + spent) * 1e6) / 1e6;
+            costUsd = Math.round((costUsd + spent) * 1e6) / 1e6;
+            if (Number.isFinite(u.prompt_tokens) || Number.isFinite(u.completion_tokens)) {
+              const t = tokensUsed || { in: 0, out: 0 };
+              tokensUsed = { in: t.in + (Number(u.prompt_tokens) || 0), out: t.out + (Number(u.completion_tokens) || 0) };
+            }
           }
           await savePublic();
           return { done: true, model, via, finish: r.finish };
@@ -611,19 +640,80 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
       log('ia', `${to ? `${to.name} ` : ''}${model}: ${f.kind} (${r.status})${r.midStream ? ' no meio da resposta' : ''}`, 'aviso');
       return { failure: f };
     };
-    const finish = (out) => ({ text: shown.trim(), model: writers.length ? writers[writers.length - 1] : out.model, via: out.via, tried: [...tried], writers: [...writers], resumed: [...resumed], thought, ...(out.incomplete ? { incomplete: true } : {}), ...(out.finish === 'length' ? { truncated: true } : {}) });
+    const finish = (out) => {
+      const thinkMs = thinkAt ? Math.max(0, (thinkEnd || now()) - thinkAt) : 0;
+      return {
+        text: shown.trim(), model: writers.length ? writers[writers.length - 1] : out.model, via: out.via, tried: [...tried], writers: [...writers], resumed: [...resumed], thought,
+        reasoning: reasoning.trim(), thinkMs,
+        ...(costUsd > 0 ? { costUsd } : {}), ...(tokensUsed ? { tokens: tokensUsed } : {}),
+        ...(out.incomplete ? { incomplete: true } : {}), ...(out.finish === 'length' ? { truncated: true } : {}),
+      };
+    };
     const run = async (model, via, to = null) => {
       lastVia = via;
       const had = shown.length;
       const lastWriter = writers[writers.length - 1];
       let out;
       try { out = await attempt(model, via, to); } catch (e) {
-        if (e && e.kind === 'cancelado') e.partial = shown.trim();
+        if (e && e.kind === 'cancelado') { e.partial = shown.trim(); e.reasoning = reasoning.trim(); e.thinkMs = thinkAt ? (thinkEnd || now()) - thinkAt : 0; }
         throw e;
       }
       if (had && (out.done || shown.length > had)) resumed.push({ from: lastWriter, to: model, at: had });
       return out;
     };
+
+    // 2) O resto da fila, na ordem do plano: Groq → NVIDIA NIM → Gemini → Mistral. Groq e Gemini limitam por modelo
+    // (o próximo modelo do mesmo provedor tenta); NVIDIA e Mistral limitam a conta (pausa o provedor inteiro).
+    const stops = {}; // id -> o motivo de ele não ter respondido
+    const done = new Set(); // provedores já tentados nesta pergunta (o preferido da conversa vai antes e não repete)
+    const tryQueue = async (p) => {
+      done.add(p.id);
+      if (!keys[p.id]) return null;
+      if (invalidOf[p.id]) { stops[p.id] = { kind: 'chave' }; return null; }
+      await refreshProviderModels(p, false).catch((e) => log('ia', e));
+      const g = provPub(p.id);
+      const free = freeOf(p);
+      if (!free.length) { stops[p.id] = { kind: 'limite' }; return null; }
+      for (const m of free.slice(0, p.tries)) {
+        // eslint-disable-next-line no-await-in-loop -- um modelo por vez
+        const out = await run(m.id, p.id, p);
+        if (out.done) { await savePublic(); return out; }
+        const f = out.failure;
+        if (f.kind === 'limite-modelo') g.limited[m.id] = now() + Math.max(60000, f.waitMs);
+        if (f.kind === 'limite') g.pausedUntil = now() + Math.max(60000, f.waitMs);
+        if (f.kind === 'modelo' && g.models) g.models = { ...g.models, at: 0 };
+        if (f.kind === 'chave') invalidOf[p.id] = true;
+        stops[p.id] = f.stop ? f : { kind: 'limite' };
+        if (f.stop || f.kind === 'limite') break;
+      }
+      return null;
+    };
+    // 4) Chaves pagas de outros provedores (OpenAI, Google, Anthropic), só com o teto local do mês ainda com folga.
+    const tryPaid = async (p) => {
+      done.add(p.id);
+      const b = byok();
+      if (!keys[p.id] || invalidOf[p.id] || !(b.capUsd > 0)) return null;
+      const m = Providers.paidModel(p, b.model[p.id]);
+      const g = provPub(p.id);
+      if (!m || g.pausedUntil > now() || Number(g.limited[m.id]) > now()) return null;
+      // O pior caso desta resposta (tudo o que vai + o limite de saída) precisa caber no que sobra do teto.
+      const worst = Providers.costUsd(p, m.id, { inChars: clean.reduce((n, x) => n + x.content.length, 0) + shown.length, outTokens: tokens + 1536 });
+      if (b.spentUsd + worst > b.capUsd) return null;
+      const out = await run(m.id, 'pago', p);
+      if (out.done) { await savePublic(); return out; }
+      const f = out.failure;
+      if (f.kind === 'chave') invalidOf[p.id] = true;
+      if (f.kind === 'limite') g.pausedUntil = now() + Math.max(60000, f.waitMs);
+      if (f.kind === 'limite-modelo') g.limited[m.id] = now() + Math.max(60000, f.waitMs);
+      return null;
+    };
+
+    // 0) O provedor escolhido para esta conversa (0.11.16) vai primeiro; se ele não der conta, segue a fila de sempre.
+    const preferred = prefer ? QUEUE.find((p) => p.id === prefer) || PAID.find((p) => p.id === prefer) : null;
+    if (preferred && keys[preferred.id]) {
+      const out = QUEUE.includes(preferred) ? await tryQueue(preferred) : await tryPaid(preferred);
+      if (out) return finish(out);
+    }
 
     // 1) Os grátis do OpenRouter (se conectado).
     let stop = null;
@@ -638,29 +728,12 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
       if (stop && stop.kind === 'cota-diaria') { pub.exhaustedUntil = Models.nextUtcMidnight(now()); await savePublic(); }
     } else if (secret) stop = { kind: 'cota-diaria' };
 
-    // 2) O resto da fila, na ordem do plano: Groq → NVIDIA NIM → Gemini → Mistral. Groq e Gemini limitam por modelo
-    // (o próximo modelo do mesmo provedor tenta); NVIDIA e Mistral limitam a conta (pausa o provedor inteiro).
-    const stops = {}; // id -> o motivo de ele não ter respondido
+    // 2) O resto da fila (o preferido já foi).
     for (const p of QUEUE) {
-      if (!keys[p.id]) continue;
-      if (invalidOf[p.id]) { stops[p.id] = { kind: 'chave' }; continue; }
+      if (done.has(p.id)) continue;
       // eslint-disable-next-line no-await-in-loop -- um provedor por vez
-      await refreshProviderModels(p, false).catch((e) => log('ia', e));
-      const g = provPub(p.id);
-      const free = freeOf(p);
-      if (!free.length) { stops[p.id] = { kind: 'limite' }; continue; }
-      for (const m of free.slice(0, p.tries)) {
-        // eslint-disable-next-line no-await-in-loop -- um modelo por vez
-        const out = await run(m.id, p.id, p);
-        if (out.done) { await savePublic(); return finish(out); }
-        const f = out.failure;
-        if (f.kind === 'limite-modelo') g.limited[m.id] = now() + Math.max(60000, f.waitMs);
-        if (f.kind === 'limite') g.pausedUntil = now() + Math.max(60000, f.waitMs);
-        if (f.kind === 'modelo' && g.models) g.models = { ...g.models, at: 0 };
-        if (f.kind === 'chave') invalidOf[p.id] = true;
-        stops[p.id] = f.stop ? f : { kind: 'limite' };
-        if (f.stop || f.kind === 'limite') break;
-      }
+      const out = await tryQueue(p);
+      if (out) return finish(out);
     }
     await savePublic();
     const asked = QUEUE.filter((p) => keys[p.id]);
@@ -678,27 +751,14 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
         if (out.done) return finish(out);
       }
     }
-    // 4) Chaves pagas de outros provedores (OpenAI, Google, Anthropic), só com o teto local do mês ainda com folga.
-    {
-      const b = byok();
-      for (const p of PAID) {
-        if (!keys[p.id] || invalidOf[p.id] || !(b.capUsd > 0)) continue;
-        const m = Providers.paidModel(p, b.model[p.id]);
-        const g = provPub(p.id);
-        if (!m || g.pausedUntil > now() || Number(g.limited[m.id]) > now()) continue;
-        // O pior caso desta resposta (tudo o que vai + o limite de saída) precisa caber no que sobra do teto.
-        const worst = Providers.costUsd(p, m.id, { inChars: clean.reduce((n, x) => n + x.content.length, 0) + shown.length, outTokens: tokens + 1536 });
-        if (b.spentUsd + worst > b.capUsd) continue;
-        // eslint-disable-next-line no-await-in-loop -- um provedor por vez
-        const out = await run(m.id, 'pago', p);
-        if (out.done) { await savePublic(); return finish(out); }
-        const f = out.failure;
-        if (f.kind === 'chave') invalidOf[p.id] = true;
-        if (f.kind === 'limite') g.pausedUntil = now() + Math.max(60000, f.waitMs);
-        if (f.kind === 'limite-modelo') g.limited[m.id] = now() + Math.max(60000, f.waitMs);
-      }
-      await savePublic();
+    // 4) As chaves pagas que ainda não foram (o preferido já foi).
+    for (const p of PAID) {
+      if (done.has(p.id)) continue;
+      // eslint-disable-next-line no-await-in-loop -- um provedor por vez
+      const out = await tryPaid(p);
+      if (out) return finish(out);
     }
+    await savePublic();
     if (partial()) return partial();
     if (!secret) {
       if (asked.length === 1) {

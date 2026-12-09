@@ -3223,10 +3223,13 @@ const conversa = createConversa({
 });
 registerIpcHandler('conversa:get', async (_event, id) => conversa.get(typeof id === 'string' ? id.slice(0, 40) : undefined));
 registerIpcHandler('conversa:new', async () => conversa.nova());
-registerIpcHandler('conversa:send', async (event, id, text) => conversa.send(typeof id === 'string' ? id.slice(0, 40) : null, String(text || '').slice(0, 4000), {
+registerIpcHandler('conversa:send', async (event, id, text, options) => conversa.send(typeof id === 'string' ? id.slice(0, 40) : null, String(text || '').slice(0, 4000), {
+  refazer: options?.refazer === true, // 0.11.16: editar a última pergunta
   onStep: (step) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:step', { step: String(step?.step || ''), model: step?.model ? String(step.model).slice(0, 120) : null, via: step?.via || null }); } catch { /* janela fechou */ } },
   // Fatia 3: a resposta chegando ao vivo (só o que entra a mais; a tela junta).
-  onDelta: (add) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:delta', { add: String(add || '').slice(0, 4000) }); } catch { /* janela fechou */ } }
+  onDelta: (add) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:delta', { add: String(add || '').slice(0, 4000) }); } catch { /* janela fechou */ } },
+  // 0.11.16: o raciocínio chegando ("Pensando… N s"), que a tela mostra recolhido.
+  onThought: (add) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:thought', { add: String(add || '').slice(0, 4000) }); } catch { /* janela fechou */ } }
 }));
 registerIpcHandler('conversa:control', async (_event, id, text, answer) => conversa.local(
   typeof id === 'string' ? id.slice(0, 40) : null,
@@ -3238,6 +3241,29 @@ registerIpcHandler('conversa:delete', async (_event, id) => conversa.apagar(Stri
 registerIpcHandler('conversa:rename', async (_event, id, titulo) => conversa.renomear(String(id || '').slice(0, 40), String(titulo || '').slice(0, 200)));
 registerIpcHandler('conversa:preview', async () => conversa.preview());
 registerIpcHandler('conversa:rate', async (_event, id, index, voto) => conversa.rate(String(id || '').slice(0, 40), Number(index), voto === 'bom' || voto === 'ruim' ? voto : null));
+registerIpcHandler('conversa:pin', async (_event, id, on) => conversa.fixar(String(id || '').slice(0, 40), on === true));
+registerIpcHandler('conversa:model', async (_event, id, prefer) => conversa.escolher(typeof id === 'string' ? id.slice(0, 40) : null, String(prefer || '').slice(0, 30)));
+// Exportar a conversa em Markdown: a pessoa escolhe onde salvar.
+registerIpcHandler('conversa:export', async (_event, id) => {
+  const { titulo, markdown } = await conversa.exportar(String(id || '').slice(0, 40));
+  const name = String(titulo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'conversa';
+  const picked = await dialog.showSaveDialog(mainWindow, {
+    title: 'Exportar a conversa', defaultPath: path.join(app.getPath('documents'), `cortex-${name}.md`),
+    filters: [{ name: 'Markdown', extensions: ['md'] }]
+  });
+  if (picked.canceled || !picked.filePath) return { ok: false, cancelled: true };
+  await fs.writeFile(picked.filePath, markdown, 'utf8');
+  return { ok: true, file: picked.filePath };
+});
+// Link de uma resposta da IA: só https, sem usuário/senha nem porta. A tela já mostrou o site e a pessoa clicou de novo.
+registerIpcHandler('conversa:open-link', async (_event, url) => {
+  if (typeof url !== 'string' || url.length > 2048) throw new Error('Link não permitido.');
+  let parsed;
+  try { parsed = new URL(url); } catch { throw new Error('Link não permitido.'); }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) throw new Error('Só abro links https comuns.');
+  await shell.openExternal(parsed.href); // NOSONAR: https conferido pela API de URL e confirmado pela pessoa (dois cliques); o app não faz o pedido
+  return { ok: true };
+});
 registerIpcHandler('steam:connect', async (_event, steamId) => {
   const detected = await steamAccount.detect(library.steamRoot());
   const user = detected.users.find((item) => item.steamId === String(steamId));

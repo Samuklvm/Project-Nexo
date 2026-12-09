@@ -276,6 +276,59 @@
 [data-view-panel="cortex"] .cv-model { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 12.5px/1 var(--font); color: var(--cv-dim); }
 [data-view-panel="cortex"] .cv-tier { font: 400 12.5px/1 var(--font); color: var(--cv-faint); }
 
+/* 0.11.16: o raciocínio recolhido ("Pensando… N s" ao vivo, "Pensou por N s" depois), que abre o resumo. */
+[data-view-panel="cortex"] .cv-main { position: relative; }
+[data-view-panel="cortex"] .cv-top .cv-crumb { flex: 1; }
+[data-view-panel="cortex"] .cv-think { margin: 0 0 12px; }
+[data-view-panel="cortex"] .cv-think summary { display: inline-flex; align-items: center; gap: 6px; padding: 3px 2px; list-style: none; cursor: pointer; font: 400 13.5px/1.3 var(--font); color: var(--cv-faint); border-radius: 6px; }
+[data-view-panel="cortex"] .cv-think summary::-webkit-details-marker { display: none; }
+[data-view-panel="cortex"] .cv-think summary::after { content: ""; width: 6px; height: 6px; margin-left: 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s; }
+[data-view-panel="cortex"] .cv-think[open] summary::after { transform: rotate(45deg); }
+[data-view-panel="cortex"] .cv-think summary:hover, [data-view-panel="cortex"] .cv-think summary:focus-visible { color: var(--cv-dim); }
+[data-view-panel="cortex"] .cv-think.is-live summary { background: linear-gradient(90deg, var(--cv-faint) 0%, var(--cv-ink) 50%, var(--cv-faint) 100%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: cv-shine 2.2s linear infinite; }
+[data-view-panel="cortex"] .cv-think.is-live summary::after { border-color: var(--cv-faint); }
+[data-view-panel="cortex"] .cv-think-body { max-height: 280px; overflow: auto; margin: 6px 0 0; padding: 4px 0 4px 14px; border-left: 2px solid var(--cv-line); color: var(--cv-faint); font: 400 13.5px/1.6 var(--font); overflow-wrap: anywhere; }
+[data-view-panel="cortex"] .cv-think-body p { margin: 0 0 8px; }
+@keyframes cv-shine { to { background-position: -200% 0; } }
+
+/* Texto melhor: títulos, tabelas, código com Copiar e links que mostram o site antes de abrir. */
+[data-view-panel="cortex"] .cv-text :is(h4, h5) { margin: 18px 0 8px; color: var(--cv-ink); font: 650 16.5px/1.35 var(--font); letter-spacing: -0.005em; text-transform: none; }
+[data-view-panel="cortex"] .cv-text h5 { font-size: 15.5px; }
+[data-view-panel="cortex"] .cv-text > :is(h4, h5):first-child { margin-top: 0; }
+[data-view-panel="cortex"] .cv-text :is(h4, h5)::first-letter { color: inherit; }
+[data-view-panel="cortex"] .cv-table { margin: 0 0 14px; overflow-x: auto; border: 1px solid var(--cv-line); border-radius: 10px; }
+[data-view-panel="cortex"] .cv-table table { width: 100%; border-collapse: collapse; font: 400 14px/1.45 var(--font); }
+[data-view-panel="cortex"] .cv-table :is(th, td) { padding: 7px 12px; text-align: left; border-bottom: 1px solid var(--cv-line); vertical-align: top; }
+[data-view-panel="cortex"] .cv-table th { font-weight: 600; color: var(--cv-ink); background: rgba(235, 232, 225, 0.05); }
+[data-view-panel="cortex"] .cv-table tr:last-child td { border-bottom: 0; }
+[data-view-panel="cortex"] .cv-code { margin: 0 0 14px; border: 1px solid var(--cv-line); border-radius: 10px; background: #0b0b0a; overflow: hidden; }
+[data-view-panel="cortex"] .cv-code-bar { display: flex; align-items: center; justify-content: space-between; padding: 5px 8px 5px 12px; border-bottom: 1px solid var(--cv-line); font: 400 12px/1.2 var(--font); color: var(--cv-faint); }
+[data-view-panel="cortex"] .cv-code-copy { padding: 4px 9px; border: 0; border-radius: 6px; background: transparent; color: var(--cv-dim); font: 450 12px/1 var(--font); cursor: pointer; }
+[data-view-panel="cortex"] .cv-code-copy:hover, [data-view-panel="cortex"] .cv-code-copy:focus-visible { background: rgba(235, 232, 225, 0.08); color: var(--cv-ink); }
+[data-view-panel="cortex"] .cv-code pre { margin: 0; padding: 12px 14px; overflow-x: auto; white-space: pre; }
+[data-view-panel="cortex"] .cv-code code, [data-view-panel="cortex"] .cv-text .cv-code code { padding: 0; border: 0; background: none; color: #d7e7ee; font: 13px/1.55 ui-monospace, "Cascadia Code", Consolas, monospace; }
+[data-view-panel="cortex"] .cv-a { color: #8fd3ea; text-decoration: underline; text-decoration-color: rgba(143, 211, 234, 0.4); text-underline-offset: 3px; overflow-wrap: anywhere; }
+[data-view-panel="cortex"] .cv-a:hover, [data-view-panel="cortex"] .cv-a:focus-visible { text-decoration-color: currentColor; }
+
+/* Atalhos para as salas citadas, editar a última pergunta, fixar, ir para o fim, o provedor da conversa. */
+[data-view-panel="cortex"] .cv-places { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
+[data-view-panel="cortex"] .cv-place { padding: 5px 11px; border: 1px solid var(--cv-line); border-radius: 999px; background: rgba(235, 232, 225, 0.04); color: var(--cv-dim); font: 450 12.5px/1.2 var(--font); cursor: pointer; transition: background 0.15s, color 0.15s; }
+[data-view-panel="cortex"] .cv-place:hover, [data-view-panel="cortex"] .cv-place:focus-visible { background: rgba(235, 232, 225, 0.1); color: var(--cv-ink); }
+[data-view-panel="cortex"] .cv-you-tools { display: flex; justify-content: flex-end; margin-top: 4px; opacity: 0; transition: opacity 0.15s; }
+[data-view-panel="cortex"] .cv-you:hover .cv-you-tools, [data-view-panel="cortex"] .cv-you:focus-within .cv-you-tools { opacity: 1; }
+[data-view-panel="cortex"] .cv-form.is-editing { border-color: rgba(127, 214, 234, 0.45); }
+[data-view-panel="cortex"] .cv-pin-mark { display: inline-flex; vertical-align: -2px; margin-right: 5px; color: var(--cv-faint); font-style: normal; }
+[data-view-panel="cortex"] .cv-pin-mark svg { width: 13px; height: 13px; }
+[data-view-panel="cortex"] .cv-side-acts .cv-tool.is-on[data-cv-pin] { color: var(--cv-ink); }
+[data-view-panel="cortex"] .cv-end { position: absolute; left: 50%; bottom: 150px; z-index: 2; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; transform: translateX(-50%); border: 1px solid var(--cv-box-line); border-radius: 50%; background: rgba(30, 30, 28, 0.95); color: var(--cv-ink); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); cursor: pointer; }
+[data-view-panel="cortex"] .cv-end[hidden] { display: none; }
+[data-view-panel="cortex"] .cv-end svg { width: 17px; height: 17px; }
+[data-view-panel="cortex"] .cv-end:hover, [data-view-panel="cortex"] .cv-end:focus-visible { background: rgba(48, 48, 46, 0.98); }
+[data-view-panel="cortex"] .cv-pick { max-width: 160px; min-width: 0; padding: 3px 6px; border: 1px solid var(--cv-line); border-radius: 7px; background: rgba(30, 30, 28, 0.9); color: var(--cv-dim); font: 450 12px/1.2 var(--font); cursor: pointer; }
+[data-view-panel="cortex"] .cv-pick[hidden] { display: none; }
+[data-view-panel="cortex"] .cv-pick:focus-visible { outline: 2px solid rgba(127, 214, 234, 0.6); outline-offset: 1px; }
+[data-view-panel="cortex"] .cv-top #cv-export[hidden] { display: none; }
+
 /* O que vai junto: abre acima da caixa. */
 [data-view-panel="cortex"] .cv-pack { margin-bottom: 10px; border: 1px solid var(--cv-line); border-radius: 12px; background: rgba(14, 14, 13, 0.97); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
 [data-view-panel="cortex"] .cv-pack[hidden] { display: none; }
@@ -332,7 +385,8 @@
   [data-view-panel="cortex"] .cv-thinking .cv-sigil, [data-view-panel="cortex"] .cv-shimmer { animation: none; }
   [data-view-panel="cortex"] .cv-live .cv-text :is(*)::after { animation: none; }
   [data-view-panel="cortex"] .cv-shimmer { -webkit-text-fill-color: var(--cv-dim); background: none; }
-  [data-view-panel="cortex"] :is(.cv-tools, .cv-tools small, .cv-send, .cv-idea, .cv-form, .cv-tool, .cv-icon) { transition: none; }
+  [data-view-panel="cortex"] :is(.cv-tools, .cv-tools small, .cv-send, .cv-idea, .cv-form, .cv-tool, .cv-icon, .cv-place, .cv-you-tools, .cv-think summary::after) { transition: none; }
+  [data-view-panel="cortex"] .cv-think.is-live summary { animation: none; -webkit-text-fill-color: var(--cv-dim); background: none; }
 }
 
 /* Sem interrupções (fatia 4): a chave no topo do Cortex, a faixa discreta do que ficou guardado e o resumo da volta. */

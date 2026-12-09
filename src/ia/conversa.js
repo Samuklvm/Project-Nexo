@@ -19,7 +19,7 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const LIMITS = { question: 2000, answer: 6000, stored: 200, historyMsgs: 12, historyChars: 6000, packChars: 5000 };
+  const LIMITS = { question: 2000, answer: 6000, stored: 200, historyMsgs: 12, historyChars: 6000, packChars: 5000, thought: 8000 };
   const ROLES = new Set(['user', 'assistant', 'erro']);
 
   const IDENTITY = [
@@ -270,6 +270,12 @@
         if (finite(m.resumed) && m.resumed > 0) out.resumed = Math.min(9, Math.round(m.resumed));
         if (m.parada === true) out.parada = true;
         if (m.incompleta === true) out.incompleta = true;
+        // 0.11.16: o raciocínio (só para a pessoa abrir, nunca volta para a IA), o custo e os tokens das chaves pagas.
+        const pensamento = typeof m.pensamento === 'string' ? m.pensamento.trim().slice(0, LIMITS.thought) : '';
+        if (pensamento) out.pensamento = pensamento; // com as quebras de linha (o str() juntaria tudo)
+        if (finite(m.pensouMs) && m.pensouMs > 0) out.pensouMs = Math.round(m.pensouMs);
+        if (finite(m.custoUsd) && m.custoUsd > 0) out.custoUsd = Math.round(m.custoUsd * 1e6) / 1e6;
+        if (m.tokens && finite(m.tokens.in) && finite(m.tokens.out)) out.tokens = { in: Math.max(0, Math.round(m.tokens.in)), out: Math.max(0, Math.round(m.tokens.out)) };
       }
       if (m.role === 'erro' && str(m.kind, 30)) out.kind = str(m.kind, 30);
       return out;
@@ -305,13 +311,30 @@
     return words.map((w) => (/^\d+(\.\d+)?[bmk]$/i.test(w) || /^a\d+b$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
   }
 
-  /** Negrito e código dentro de uma linha JÁ escapada. */
+  /**
+   * Dentro de uma linha JÁ escapada: `código` (nada dentro dele vira outra marca), links https ([texto](url) ou o
+   * endereço solto) e **negrito**. O link não abre direto: vira um botão (data-cv-link) que a tela confere e mostra o
+   * site antes de abrir no navegador.
+   */
   function inline(line) {
-    return line.replace(/\*\*([^*\n]{1,400})\*\*/g, '<strong>$1</strong>').replace(/`([^`\n]{1,200})`/g, '<code>$1</code>');
+    return line.split(/(`[^`\n]{1,200}`)/).map((part, i) => {
+      if (i % 2) return `<code>${part.slice(1, -1)}</code>`;
+      return part
+        .replace(/\[([^\]\n]{1,200})\]\((https:\/\/[^\s()<>]{1,500})\)|(https:\/\/[^\s<>]{1,500})/g, (_m, label, url, bare) => {
+          let href = url || bare;
+          let tail = '';
+          if (bare) { const cut = /(?:[.,;:!?)]|&#39;|&quot;)+$/.exec(href); if (cut) { tail = cut[0]; href = href.slice(0, -tail.length); } }
+          return `<a class="cv-a" href="#" data-cv-link="${href}" title="${href}">${label || href}</a>${tail}`;
+        })
+        .replace(/\*\*([^*\n]{1,400})\*\*/g, '<strong>$1</strong>');
+    }).join('');
   }
+  const TABLE_SEP = /^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/;
+  const cells = (line) => line.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
   /**
    * A resposta da IA em HTML seguro. escape(texto) é o escapeHtml do app: TUDO passa por ele antes; as marcas que
-   * sobram são só as que este código cria (strong, code, p, ul/ol/li, br).
+   * sobram são só as que este código cria (p, br, strong, code, ul/ol/li, h4/h5, table, pre e o link-botão cv-a).
+   * Bloco de código ``` ainda aberto (a resposta chegando) já aparece como código.
    */
   function toHtml(text, escape) {
     const esc = typeof escape === 'function' ? escape : (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -321,23 +344,93 @@
     let para = [];
     const flushPara = () => { if (para.length) { html.push(`<p>${para.join('<br>')}</p>`); para = []; } };
     const closeList = () => { if (list) { html.push(`</${list}>`); list = null; } };
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
+    const block = () => { flushPara(); closeList(); };
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i].trim();
+      const fence = /^```\s*([\w+#.-]{0,20})/.exec(line);
+      if (fence) {
+        block();
+        const code = [];
+        let j = i + 1;
+        while (j < lines.length && !/^```/.test(lines[j].trim())) { code.push(lines[j]); j += 1; }
+        i = j;
+        const lang = fence[1] ? `<span>${esc(fence[1])}</span>` : '<span>código</span>';
+        html.push(`<div class="cv-code"><div class="cv-code-bar">${lang}<button class="cv-code-copy" type="button" data-cv-code>Copiar</button></div><pre><code>${esc(code.join('\n'))}</code></pre></div>`);
+        continue;
+      }
+      if (/^\|.*\|$/.test(line) && i + 1 < lines.length && TABLE_SEP.test(lines[i + 1].trim())) {
+        block();
+        const head = cells(line);
+        const rows = [];
+        let j = i + 2;
+        while (j < lines.length && /^\|.*\|$/.test(lines[j].trim()) && rows.length < 40) { rows.push(cells(lines[j].trim())); j += 1; }
+        i = j - 1;
+        const td = (tag, row) => `<tr>${head.map((_, k) => `<${tag}>${inline(esc(row[k] || ''))}</${tag}>`).join('')}</tr>`;
+        html.push(`<div class="cv-table"><table><thead>${td('th', head)}</thead><tbody>${rows.map((r) => td('td', r)).join('')}</tbody></table></div>`);
+        continue;
+      }
+      const heading = /^(#{1,6})\s+(.*)$/.exec(line);
       const bullet = /^[-*•]\s+(.*)$/.exec(line);
       const number = /^\d{1,2}[.)]\s+(.*)$/.exec(line);
-      if (bullet || number) {
+      if (heading) {
+        block();
+        const tag = heading[1].length <= 2 ? 'h4' : 'h5';
+        html.push(`<${tag}>${inline(esc(heading[2]))}</${tag}>`);
+      } else if (bullet || number) {
         flushPara();
         const kind = bullet ? 'ul' : 'ol';
         if (list !== kind) { closeList(); html.push(`<${kind}>`); list = kind; }
         html.push(`<li>${inline(esc((bullet || number)[1]))}</li>`);
-      } else if (!line) { flushPara(); closeList(); } else {
+      } else if (!line) block();
+      else {
         closeList();
-        para.push(inline(esc(line.replace(/^#{1,6}\s+/, ''))));
+        para.push(inline(esc(line)));
       }
     }
-    flushPara(); closeList();
+    block();
     return html.join('');
   }
 
-  return { LIMITS, IDENTITY, SUGESTOES, commandOf, packText, cleanHistory, buildMessages, modelName, toHtml };
+  /*
+   * Atalhos para as salas (0.11.16): os lugares do app que a resposta cita pelo nome (com maiúscula, como o app
+   * escreve) viram botões embaixo dela. -> [{ kind: 'sala' | 'tela', id, label }], no máximo 3, sem repetir.
+   */
+  const PLACES = [
+    { re: /\bSaúde\b/, kind: 'sala', id: 'saude', label: 'Saúde' },
+    { re: /\bLaboratório\b/, kind: 'sala', id: 'laboratorio', label: 'Laboratório' },
+    { re: /\bSess(?:ão|ões)\b/, kind: 'sala', id: 'sessoes', label: 'Sessões' },
+    { re: /\bInvestigaç(?:ão|ões)\b/, kind: 'sala', id: 'investigacoes', label: 'Investigações' },
+    { re: /\bAnálise\b/, kind: 'sala', id: 'analise', label: 'Análise' },
+    { re: /\bDrivers\b/, kind: 'tela', id: 'drivers', label: 'Drivers' },
+    { re: /\bAtlas\b/, kind: 'tela', id: 'atlas', label: 'Atlas' },
+    { re: /\bHardware\b/, kind: 'tela', id: 'hardware', label: 'Hardware' },
+    { re: /\bAtividade\b/, kind: 'tela', id: 'activity', label: 'Atividade' },
+    { re: /\bAtualizações\b/, kind: 'tela', id: 'updates', label: 'Atualizações' },
+    { re: /\bAjustes\b/, kind: 'tela', id: 'settings', label: 'Ajustes' },
+    { re: /\bJogos\b/, kind: 'tela', id: 'library', label: 'Jogos' }
+  ];
+  function placesIn(text) {
+    const t = String(text || '').slice(0, LIMITS.answer);
+    return PLACES.map((p) => ({ p, at: t.search(p.re) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at).slice(0, 3).map(({ p }) => ({ kind: p.kind, id: p.id, label: p.label }));
+  }
+
+  /** A conversa em Markdown, para exportar (sem o raciocínio nem as linhas internas). */
+  function toMarkdown(conv, at = Date.now()) {
+    const p2 = (n) => String(n).padStart(2, '0');
+    const day = (t) => { const d = new Date(t); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+    const title = String((conv && conv.titulo) || 'Conversa').replace(/\s+/g, ' ').trim();
+    const out = [`# ${title}`, '', `_Conversa com o Cortex, exportada do Nexo Device Care em ${day(at)}._`, ''];
+    for (const m of cleanHistory(conv && conv.msgs)) {
+      if (m.role === 'user') out.push(`**Você**${m.at ? ` · ${day(m.at)}` : ''}`, '', m.text, '');
+      else if (m.role === 'assistant') {
+        const who = m.via === 'local' ? 'Nexo (ação local)' : `Cortex${m.model ? ` (${modelName(m.model)})` : ''}`;
+        out.push(`**${who}**${m.at ? ` · ${day(m.at)}` : ''}`, '', m.text, '');
+        if (m.parada) out.push('_(resposta parada no meio)_', '');
+        else if (m.incompleta) out.push('_(resposta incompleta)_', '');
+      } else out.push(`> ${m.text}`, '');
+    }
+    return `${out.join('\n').trim()}\n`;
+  }
+
+  return { LIMITS, IDENTITY, SUGESTOES, commandOf, packText, cleanHistory, buildMessages, modelName, toHtml, placesIn, toMarkdown };
 }));
