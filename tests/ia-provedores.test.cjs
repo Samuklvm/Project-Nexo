@@ -283,7 +283,7 @@ test('chaves pagas: só depois de todos os grátis, com o teto local do mês; o 
       const body = init.body ? JSON.parse(init.body) : null;
       calls.push({ url, body, auth: init.headers && init.headers.Authorization });
       if (url.endsWith('/models')) return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ data: url.includes('groq') ? [{ id: 'openai/gpt-oss-120b', context_window: 131072 }] : [{ id: 'gpt-6.2-sol' }] }) };
-      if (url.startsWith('https://api.groq.com')) return { ok: false, status: 503, headers: { get: () => null }, json: async () => ({ error: { message: 'down' } }) };
+      if (new URL(url).hostname === 'api.groq.com') return { ok: false, status: 503, headers: { get: () => null }, json: async () => ({ error: { message: 'down' } }) };
       return sse([{ choices: [{ delta: { content: 'Resposta paga.' } }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }, { choices: [], usage: { prompt_tokens: 100000, completion_tokens: 20000 } }, '[DONE]']);
     }
   });

@@ -6,6 +6,21 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## Português
 
+### 0.11.15: laboratório profundo, mais IAs, raciocínio sem chute e Imunidade (quinta parte)
+- Aviso: quinta parte da atualização grande do Cortex, lançada em partes menores.
+- Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
+- Novo: laboratório profundo — ajustes do registro que valem na hora (jogos e sistema) viram testes do Laboratório, com valor de antes guardado, volta automática se o app fechar no meio (recuperação na abertura) e o vencedor mantido no Diário de alterações com volta em um clique.
+- Novo: testes de serviços, rede e placa de vídeo que pedem reinício são preparados pelo Cortex com guarda pré-voo (BitLocker e Secure Boot lidos; o Nexo nunca mexe no BCD); só a pessoa, presente, manda reiniciar.
+- Novo: o Nexo abre como administrador em contas administradoras (UAC uma vez ao abrir; recusando, o app abre normal).
+- Novo: Laboratório mais justo — ordem A/B/B/A, espera a temperatura voltar à base, veredito por bootstrap circular por blocos (ganho só com o intervalo de 95 % todo acima de zero) e busca TPE com eliminação sucessiva, pesando mais as medições com o mesmo driver de vídeo e o mesmo Windows.
+- Novo: NVIDIA NIM, Cloudflare Workers AI, Google AI Studio e Mistral na fila da Conversa depois do OpenRouter e do Groq (chaves cifradas; os que podem treinar com os dados ficam por último e são avisados); llama.cpp local no fim da fila (só endereço do próprio PC); chaves pagas da OpenAI e do Google só depois dos grátis e até um teto mensal.
+- Novo: raciocínio sem chute — sismógrafo da temperatura (t-digest + CUSUM, avisa mudança de patamar), surpresa bayesiana para ordenar observações e placar de acerto das previsões (Brier) que ajusta o tom da Conversa.
+- Novo: Imunidade na sala Saúde — saúde do SSD NVMe com estimativa de fim de vida, telas azuis (driver culpado, WHEA, repetição), drivers vulneráveis/sem assinatura e estado do HVCI (módulos que mancham o kernel no Linux), limpeza do cache de shader após troca de driver (5 aberturas de carência), causa da queda de clock da CPU e da GPU, calor subindo ao longo das semanas (+4 °C) e Windows Update marcado para a hora de jogo ("Concluir antes de jogar", "Adiar 2 horas"; nunca desliga o Windows Update).
+- Melhoria: a Conversa mostra o provedor de cada resposta; os avisos da Imunidade entram nos balões do Cortex com "Ver na sala Saúde"; o Laboratório anota o Windows e o driver de vídeo de cada medição.
+- Correção: nenhum bug de versões anteriores nesta parte (os achados durante o desenvolvimento foram corrigidos antes de sair).
+- Segurança: alerta do CodeQL no fetch falso de um teste dos provedores (host conferido com `URL`); `npm audit` do app e do launcher e Dependabot sem alertas.
+- Testes: suíte completa — 1.194 aprovados, zero falhas e um ignorado.
+
 ### 0.11.14: o Cortex ao vivo e sem interrupções (quarta parte)
 - Aviso: quarta parte da atualização grande do Cortex, lançada em partes menores.
 - Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
@@ -244,6 +259,21 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 ---
 
 ## English
+
+### 0.11.15: deep lab, more AIs, reasoning without guessing and Immunity (fifth part)
+- Notice: fifth part of the big Cortex update, released in smaller pieces.
+- Notice: this version is not digitally signed yet; the signature arrives in a future update. The notice and the steps to open Nexo remain in the notes and the README.
+- New: deep lab — registry tweaks that apply right away (games and system) become Lab tests, with the previous value saved, automatic rollback if the app closes midway (recovery at startup) and the winner kept in the Change log with a one-click undo.
+- New: services, network and graphics card tests that need a restart are prepared by Cortex with a pre-flight guard (BitLocker and Secure Boot read; Nexo never touches the BCD); only the person, present, triggers the restart.
+- New: Nexo opens as administrator on administrator accounts (UAC once at startup; if declined, the app opens normally).
+- New: fairer Lab — A/B/B/A order, waits for temperature to return to baseline, circular block bootstrap verdict (a win only when the whole 95% interval is above zero) and TPE search with successive halving, weighting measurements with the same graphics driver and Windows more.
+- New: NVIDIA NIM, Cloudflare Workers AI, Google AI Studio and Mistral in the Conversation queue after OpenRouter and Groq (encrypted keys; those that may train on the data go last and are flagged); local llama.cpp at the end of the queue (only this PC's address); paid OpenAI and Google keys only after the free ones and up to a monthly cap.
+- New: reasoning without guessing — temperature seismograph (t-digest + CUSUM, warns on level shifts), Bayesian surprise to rank observations and a prediction hit-rate score (Brier) that tunes Conversation's tone.
+- New: Immunity in the Health room — NVMe SSD health with end-of-life estimate, blue screens (culprit driver, WHEA, repeats), vulnerable/unsigned drivers and HVCI state (kernel-tainting modules on Linux), shader cache cleanup after a driver change (5-launch grace), cause of CPU and GPU clock drops, heat rising over the weeks (+4 °C) and Windows Update scheduled at play time ("Finish before playing", "Postpone 2 hours"; never turns Windows Update off).
+- Improvement: Conversation shows each answer's provider; Immunity notices appear in Cortex bubbles with "See in the Health room"; the Lab records the Windows version and graphics driver of each measurement.
+- Fix: no bugs from previous versions in this part (issues found during development were fixed before release).
+- Security: CodeQL alert in a provider test's fake fetch (host checked with `URL`); `npm audit` for the app and the launcher and Dependabot report no alerts.
+- Tests: full suite — 1,194 passed, zero failures and one skipped.
 
 ### 0.11.14: Cortex live and without interruptions (fourth part)
 - Notice: fourth part of the big Cortex update, released in smaller pieces.
