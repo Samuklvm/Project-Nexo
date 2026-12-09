@@ -1,19 +1,51 @@
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const os = require('os');
 const { spawn, execFile } = require('child_process');
 
 const PRODUCT = 'Nexo Device Care';   // igual ao productName do app principal
 const EXPECTED_MB = 330;              // tamanho aproximado da pasta instalada: meça uma vez e ajuste
-const LOCAL = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-const DEFAULT_DIR = path.join(LOCAL, 'Programs', PRODUCT);
+// O Nexo instala por máquina (perMachine no package.json): a pasta padrão é a de Arquivos de Programas, e o NSIS põe o
+// app em "Nexo Device Care\App" (a pasta de cima guarda o serviço de sensores).
+const PROGRAM_FILES = process.env.ProgramW6432 || process.env.ProgramFiles || 'C:\\Program Files';
+const DEFAULT_DIR = path.join(PROGRAM_FILES, PRODUCT);
 
 let win, installing = false, lastExe = null;
 // Pasta escolhida na janela do Windows (pick-dir). A instalação só aceita ESTA ou a padrão: o que a tela manda é só
 // um "use a escolhida", nunca um caminho que vá direto para a linha de comando do instalador.
 let pickedDir = null;
 const SYSTEM32 = path.join(process.env.SystemRoot || process.env.windir || 'C:\\Windows', 'System32');
+const POWERSHELL = path.join(SYSTEM32, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+/** A pessoa disse "Não" no UAC (ERROR_CANCELLED). */
+const UAC_CANCELLED = 1223;
+// O Nexo-Setup é por máquina e pede administrador no manifesto: abrir direto (CreateProcess) falha com o erro 740 e o
+// spawn devolvia -1 na hora. Ele abre pelo ShellExecute com "runas" (o UAC aparece uma vez); caminho e argumentos vão por
+// variáveis de ambiente, nunca colados no texto do comando. Lê o Handle antes de esperar para o ExitCode não vir vazio.
+const ELEVATED_RUN = [
+  "$ErrorActionPreference = 'Stop'",
+  'try { $p = Start-Process -FilePath $env:NEXO_SETUP -ArgumentList $env:NEXO_SETUP_ARGS -Verb RunAs -PassThru }',
+  'catch { exit ' + UAC_CANCELLED + ' }',
+  '$null = $p.Handle; $p.WaitForExit(); exit $p.ExitCode'
+].join('\n');
+function runElevated(setup, args) {
+  return new Promise(res => {
+    try {
+      const c = spawn(POWERSHELL, ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', ELEVATED_RUN], {
+        windowsHide: true, stdio: 'ignore',
+        env: { ...process.env, NEXO_SETUP: setup, NEXO_SETUP_ARGS: args.join(' ') }
+      });
+      c.on('error', () => res(-1));
+      c.on('exit', x => res(x ?? -1));
+    } catch {
+      res(-1);
+    }
+  });
+}
+/** Onde ficou o executável: o padrão por máquina usa a subpasta App; uma pasta escolhida recebe o app direto. */
+function installedExe(target) {
+  const inApp = path.join(target, 'App', PRODUCT + '.exe');
+  return fs.existsSync(inApp) ? inApp : path.join(target, PRODUCT + '.exe');
+}
 const APP_LANGUAGES = new Set(['en', 'pt-BR', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh-CN', 'ru']);
 /** Pasta de instalação segura para ir no /D= do NSIS: absoluta, local (C:\…), sem aspas nem caracteres de controle. */
 function safeInstallDir(dir) {
@@ -134,31 +166,24 @@ ipcMain.handle('install', async (_e, input) => {
       }
     }, 600);
 
-    code = await new Promise(res => {
-      try {
-        const c = spawn(setup, args, { windowsVerbatimArguments: true, windowsHide: true, stdio: 'ignore' });
-        c.on('error', () => res(-1));
-        c.on('exit', x => res(x ?? -1));
-      } catch {
-        res(-1);
-      }
-    });
+    code = await runElevated(setup, args);
   } finally {
     done = true;
     clearInterval(timer);
     installing = false;
     if (win && !win.isDestroyed()) win.setProgressBar(-1);
   }
+  if (code === UAC_CANCELLED) return { ok: false, code: 'uac' };
   if (code !== 0) return { ok: false, code };
 
   if (!o.desktop && !hadLnk) fs.rmSync(lnk, { force: true });
-  lastExe = path.join(target, PRODUCT + '.exe'); // pasta conferida acima + nome fixo do produto
+  lastExe = installedExe(target); // pasta conferida acima + nome fixo do produto
   return { ok: true };
 });
 
 ipcMain.handle('open-app', () => {
   // Abre só o executável que esta instalação acabou de colocar (caminho montado aqui, sem nada vindo da tela).
-  const exe = lastExe && [DEFAULT_DIR, pickedDir].filter(Boolean).some((dir) => path.dirname(lastExe) === dir) ? lastExe : null;
+  const exe = lastExe && [DEFAULT_DIR, pickedDir].filter(Boolean).some((dir) => [dir, path.join(dir, 'App')].includes(path.dirname(lastExe))) ? lastExe : null;
   if (exe && fs.existsSync(exe)) spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
   app.quit();
 });
