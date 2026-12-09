@@ -144,7 +144,8 @@ test('modo extremo: o laboratório inteiro com braço do registro mede, volta e 
 });
 
 test('sempre como administrador: reabre pedindo o UAC só numa conta administradora, sem admin, instalado e uma vez', async () => {
-  const run = (session, groups) => async (file) => (file === 'net' ? { code: session } : { code: 0, stdout: groups });
+  // whoami /groups: o rótulo de integridade diz se já está elevado (S-1-16-12288 alto, S-1-16-8192 médio).
+  const run = (session, groups) => async () => ({ code: 0, stdout: `${groups} ${session === 0 ? 'S-1-16-12288' : 'S-1-16-8192'}` });
   const adminGroups = 'BUILTIN\\Administradores Alias S-1-5-32-544 Grupo usado somente para negação';
   assert.deepEqual(await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: run(2, adminGroups) }), { relaunch: true, admin: false, reason: 'pedir-uac', timing: 'depois' });
   assert.equal((await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: run(0, adminGroups) })).admin, true);
@@ -164,7 +165,7 @@ test('sempre como administrador: reabre pedindo o UAC só numa conta administrad
 });
 
 test('correção da 0.11.15 (o app não abria): a janela abre antes do UAC e a cópia elevada pega o lugar dela', async () => {
-  const run = async (file) => (file === 'net' ? { code: 2 } : { code: 0, stdout: 'S-1-5-32-544' });
+  const run = async () => ({ code: 0, stdout: 'S-1-5-32-544 S-1-16-8192' });
   assert.equal(AdminRelaunch.relaunchTiming([]), 'depois');
   assert.equal(AdminRelaunch.relaunchTiming(['--hidden']), 'nunca');
   assert.equal(AdminRelaunch.relaunchTiming(['--hidden', '--reboot-test']), 'antes');
@@ -182,9 +183,23 @@ test('correção da 0.11.15 (o app não abria): a janela abre antes do UAC e a c
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8').replace(/\r\n/g, '\n');
   const ready = main.slice(main.indexOf('app.whenReady().then(async () => {'));
   assert.ok(ready.indexOf('createWindow();') < ready.indexOf("setTimeout(askForAdmin"), 'pede o UAC só depois da janela');
-  assert.match(ready, /adminCheck\.relaunch && adminCheck\.timing === 'antes'/);
+  assert.match(ready, /if \(AdminRelaunch\.relaunchTiming\(process\.argv\) === 'antes'\) \{\n      const adminCheck = await checkAdmin\(\);/);
+  assert.match(ready, /adminCheck\.relaunch && await startDetached\(/, 'sem o PowerShell, não fecha sem ninguém para fazer o trabalho');
+  assert.ok(ready.indexOf('createWindow();') < ready.indexOf('checkAdmin().then('), 'no normal, a conferência roda com a janela já aberta');
   assert.match(main, /argv\.includes\(AdminRelaunch\.RELAUNCHED\)\) \{ handOffToAdmin\(\); return; \}/);
   assert.match(main, /!gotSingleLock && !ADMIN_HANDOFF/);
+});
+
+test('já elevado pelo rótulo de integridade, não pelo net session (que falha com o serviço Servidor parado)', async () => {
+  const elevated = async () => ({ code: 0, stdout: 'BUILTIN\\Administradores S-1-5-32-544 Rótulo Obrigatório\\Nível Obrigatório Alto S-1-16-12288' });
+  assert.deepEqual(await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: elevated }), { relaunch: false, admin: true, reason: 'ja-admin', timing: 'depois' });
+  assert.equal(AdminRelaunch.isElevated('S-1-16-8192'), false);
+  assert.equal(AdminRelaunch.isElevated('s-1-16-16384'), true, 'sistema também conta');
+  const failed = await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: async () => ({ code: 1, stdout: '' }) });
+  assert.deepEqual(failed, { relaunch: false, admin: null, reason: 'sem-resposta', timing: 'depois' }, 'sem resposta: não pede o UAC no escuro');
+  let calls = 0;
+  await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: [], run: async () => { calls += 1; return { code: 0, stdout: 'S-1-5-32-544 S-1-16-8192' }; } });
+  assert.equal(calls, 1, 'um whoami só');
 });
 
 test('com um Nexo elevado na bandeja, clicar no atalho sem admin ainda mostra a janela (sinal por arquivo, o UIPI barra o aviso normal)', () => {

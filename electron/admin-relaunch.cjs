@@ -32,6 +32,12 @@ const psQuote = (value) => `'${String(value).replace(/'/g, "''")}'`;
 
 /** Membro do grupo Administradores (aparece no token mesmo filtrado, como "só para negar"). Independe do idioma. */
 const isAdminMember = (groupsText) => String(groupsText || '').toUpperCase().includes(ADMINS_SID);
+/**
+ * Já elevado: o token tem o rótulo de integridade alto (ou de sistema). Pelo whoami, não pelo "net session", que
+ * falha mesmo elevado quando o serviço Servidor (LanmanServer) está parado e faria o Nexo pedir o UAC toda vez.
+ */
+const ELEVATED_LABELS = ['S-1-16-12288', 'S-1-16-16384'];
+const isElevated = (groupsText) => { const text = String(groupsText || '').toUpperCase(); return ELEVATED_LABELS.some((sid) => text.includes(sid)); };
 
 /**
  * Quando pedir o UAC nesta abertura:
@@ -58,20 +64,20 @@ function relaunchScript(exePath, argv = [], { fallback = false } = {}) {
 
 /**
  * Decide se esta abertura deve pedir para virar administrador.
- * deps: platform, isPackaged, argv, run(file, args) -> { code, stdout } (whoami e net pelo caminho do System32).
+ * deps: platform, isPackaged, argv, run(file, args) -> { code, stdout } (whoami pelo caminho do System32).
  * -> { relaunch: boolean, admin: boolean|null, reason, timing }
  */
 async function shouldRelaunch({ platform = process.platform, isPackaged, argv = [], run }) {
   const timing = relaunchTiming(argv);
   if (platform !== 'win32') return { relaunch: false, admin: null, reason: 'plataforma', timing };
   if (!isPackaged) return { relaunch: false, admin: null, reason: 'desenvolvimento', timing };
-  // "net session" só funciona com o token elevado: código 0 = já é admin.
-  const session = await run('net', ['session']).catch(() => ({ code: 1 }));
-  if (session.code === 0) return { relaunch: false, admin: true, reason: 'ja-admin', timing };
+  // Um whoami só responde as duas perguntas: já está elevado? a conta é administradora?
+  const groups = await run('whoami', ['/groups']).catch(() => ({ code: 1, stdout: '' }));
+  if (groups.code !== 0) return { relaunch: false, admin: null, reason: 'sem-resposta', timing };
+  if (isElevated(groups.stdout)) return { relaunch: false, admin: true, reason: 'ja-admin', timing };
   if (argv.includes(RELAUNCHED) || argv.includes(NO_ADMIN)) return { relaunch: false, admin: false, reason: 'ja-tentou', timing };
   if (timing === 'nunca') return { relaunch: false, admin: false, reason: 'escondido', timing };
-  const groups = await run('whoami', ['/groups']).catch(() => ({ code: 1, stdout: '' }));
-  if (groups.code !== 0 || !isAdminMember(groups.stdout)) return { relaunch: false, admin: false, reason: 'conta-padrao', timing };
+  if (!isAdminMember(groups.stdout)) return { relaunch: false, admin: false, reason: 'conta-padrao', timing };
   return { relaunch: true, admin: false, reason: 'pedir-uac', timing };
 }
 
@@ -136,4 +142,4 @@ function watchShowSignal({ dir, onShow, watch, read, now = Date.now }) {
   return () => { try { watcher?.close(); } catch { /* já fechado */ } };
 }
 
-module.exports = { shouldRelaunch, relaunchScript, relaunchTiming, waitForLock, isAdminMember, wantsShowSignal, writeShowSignal, freshShowSignal, watchShowSignal, PASS_ARGS, RELAUNCHED, NO_ADMIN, ADMINS_SID, HANDOFF_MS, SHOW_SIGNAL, SIGNAL_FRESH_MS };
+module.exports = { shouldRelaunch, relaunchScript, relaunchTiming, waitForLock, isAdminMember, isElevated, wantsShowSignal, writeShowSignal, freshShowSignal, watchShowSignal, PASS_ARGS, RELAUNCHED, NO_ADMIN, ADMINS_SID, HANDOFF_MS, SHOW_SIGNAL, SIGNAL_FRESH_MS };

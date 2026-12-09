@@ -3717,6 +3717,18 @@ const gotSingleLock = app.requestSingleInstanceLock();
 let adminElevationPending = false;
 let adminHandingOff = false;
 
+/** Abre o PowerShell solto (sobrevive ao Nexo fechar). -> true quando ele começou, false se nem abriu. */
+function startDetached(script) {
+  return new Promise((resolve) => {
+    let helper;
+    try {
+      helper = spawn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', script], { detached: true, stdio: 'ignore', windowsHide: true });
+    } catch { resolve(false); return; }
+    helper.once('spawn', () => { helper.unref(); resolve(true); });
+    helper.once('error', (error) => { crumb('admin', `PowerShell não abriu: ${error?.code || error?.message || error}`); resolve(false); });
+  });
+}
+
 /** Pede o UAC com a janela já aberta e na frente (o UAC aparece na frente, não piscando atrás de tudo). */
 function askForAdmin() {
   if (adminElevationPending || adminHandingOff) return;
@@ -3755,15 +3767,19 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     // fecha quieta: a outra continua aberta.
     if (!gotSingleLock && !(await AdminRelaunch.waitForLock({ requestLock: () => app.requestSingleInstanceLock() }))) { app.quit(); return false; }
     // Sempre como administrador (Windows instalado): sem admin numa conta administradora, pede o UAC uma vez.
-    const adminCheck = await AdminRelaunch.shouldRelaunch({ isPackaged: app.isPackaged, argv: process.argv, run: (file, args) => runCode(file, args, 8000) }).catch(() => ({ relaunch: false, admin: null, timing: 'nunca' }));
-    if (adminCheck.admin !== null) nexoAdminCache = adminCheck.admin;
-    if (adminCheck.relaunch && adminCheck.timing === 'antes') {
+    // A conferência só segura a janela quando o trabalho vem antes dela ('antes'); no normal, roda com a janela já aberta.
+    const checkAdmin = () => AdminRelaunch.shouldRelaunch({ isPackaged: app.isPackaged, argv: process.argv, run: (file, args) => runCode(file, args, 8000) })
+      .catch(() => ({ relaunch: false, admin: null, timing: 'nunca' }))
+      .then((check) => { if (check.admin !== null) nexoAdminCache = check.admin; return check; });
+    if (AdminRelaunch.relaunchTiming(process.argv) === 'antes') {
+      const adminCheck = await checkAdmin();
       // Reinício de teste e recuperação do laboratório: o trabalho vem antes da janela. Recusou: reabre sem admin.
-      const helper = spawn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', AdminRelaunch.relaunchScript(process.execPath, process.argv.slice(1), { fallback: true })], { detached: true, stdio: 'ignore', windowsHide: true });
-      helper.unref();
-      app.releaseSingleInstanceLock();
-      setTimeout(() => app.exit(0), 400);
-      return false;
+      // Sem o PowerShell (não abriu), segue sem admin aqui mesmo em vez de fechar sem ninguém para fazer o trabalho.
+      if (adminCheck.relaunch && await startDetached(AdminRelaunch.relaunchScript(process.execPath, process.argv.slice(1), { fallback: true }))) {
+        app.releaseSingleInstanceLock();
+        setTimeout(() => app.exit(0), 400);
+        return false;
+      }
     }
     // Suspender/voltar, bloquear, bateria: entram na trilha (explicam muitos erros "do nada" depois de dormir).
     try { for (const name of ['suspend', 'resume', 'lock-screen', 'unlock-screen', 'on-ac', 'on-battery', 'shutdown']) powerMonitor.on(name, () => crumb('energia', name)); } catch { /* sem powerMonitor */ }
@@ -3782,7 +3798,14 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     createWindow();
     if (process.platform === 'win32') AdminRelaunch.watchShowSignal({ dir: app.getPath('userData'), onShow: showWindow, watch: require('fs').watch, read: (file) => require('fs').readFileSync(file, 'utf8') });
     // A janela abre sempre primeiro (correção da 0.11.15); com ela na frente, pede o UAC para virar admin.
-    if (adminCheck.relaunch && adminCheck.timing === 'depois') mainWindow.webContents.once('did-finish-load', () => { setTimeout(askForAdmin, 1200); });
+    if (process.platform === 'win32' && app.isPackaged && AdminRelaunch.relaunchTiming(process.argv) !== 'antes') {
+      const windowLoaded = new Promise((resolve) => { mainWindow.webContents.once('did-finish-load', resolve); });
+      checkAdmin().then(async (adminCheck) => {
+        if (!adminCheck.relaunch || adminCheck.timing !== 'depois') return;
+        await windowLoaded;
+        setTimeout(askForAdmin, 1200);
+      }).catch(() => {});
+    }
     if (recovered.recovered) mainWindow.webContents.once('did-finish-load', () => sendToWindow('lab:recovered', recovered));
     if (process.platform === 'win32') mainWindow.webContents.once('did-finish-load', () => { setTimeout(() => resumeRebootTest(process.argv.includes('--reboot-test'), APP_LAUNCHED_AT).catch(() => {}), 1500); });
     applyTray();
