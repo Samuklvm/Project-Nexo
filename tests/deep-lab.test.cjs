@@ -331,7 +331,9 @@ test('instalador de novo com o Nexo instalado = reparo: arquivos gravados de nov
   const check = nsh.slice(nsh.indexOf('!macro customUnInstallCheck\n'), nsh.indexOf('!macroend', nsh.indexOf('!macro customUnInstallCheck\n')));
   assert.match(check, /\$\{If\} \$\{Errors\}\n\s+\$\{OrIf\} \$R0 != 0/);
   assert.doesNotMatch(check, /Quit|Abort|SetErrorLevel/);
-  assert.ok(check.indexOf('${AndIf} ${FileExists} "$installationDir\\${APP_EXECUTABLE_FILENAME}"') < check.indexOf('RMDir /r "$installationDir\\resources"'), 'só limpa uma pasta que é do Nexo');
+  assert.ok(check.indexOf('${If} ${FileExists} "$INSTDIR\\${APP_EXECUTABLE_FILENAME}"') < check.indexOf('RMDir /r "$INSTDIR\\resources"'), 'só limpa uma pasta que é do Nexo');
+  // Variáveis do electron-builder declaradas depois (como $installationDir) viram aviso, e aviso quebra o build.
+  assert.doesNotMatch(check, /\$installationDir|\$uninstallerFileName/);
   assert.match(nsh, /!macro customUnInstallCheckCurrentUser/);
   // Um Nexo preso da 0.11.15 por usuário (escondido, admin, com a trava de instância) também é fechado: o padrão só
   // olhava a pasta nova e o Nexo reparado não abriria.

@@ -222,10 +222,10 @@ FunctionEnd
   ${If} ${Errors}
   ${OrIf} $R0 != 0
     DetailPrint `Reparo: o desinstalador da versao instalada falhou ($R0); os arquivos do app serao gravados de novo.`
-    ${If} $installationDir != ""
-    ${AndIf} ${FileExists} "$installationDir\${APP_EXECUTABLE_FILENAME}"
-      RMDir /r "$installationDir\resources"
-      RMDir /r "$installationDir\locales"
+    ; $INSTDIR: a pasta da instalação por máquina que já existe (o initMultiUser a lê do Registro).
+    ${If} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      RMDir /r "$INSTDIR\resources"
+      RMDir /r "$INSTDIR\locales"
     ${EndIf}
     ClearErrors
   ${EndIf}
