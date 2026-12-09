@@ -23,6 +23,13 @@
   const CORRELATION_DECAY = 0.8;
   // Quanto cada degrau da escada pesa a mais (ou a menos) na confiança inicial de uma aresta.
   const STATE_FACTOR = { semente: 1, observada: 1.05, correlacionada: 1.1, suspeita: 1.2, apoiada: 1.5 };
+  // Diário de alterações (extra.mudados = { knob: quando mudou }): ajuste mexido há pouco pesa mais (até 1 + DIARIO_BOOST,
+  // caindo com DIARIO_TAU dias); ajuste que o Diário não mostra mexido pesa DIARIO_FORA. Nenhum sai da lista (sem poda).
+  // Diário vazio: todos pesam igual, como antes.
+  const DIARIO_BOOST = 2;
+  const DIARIO_TAU = 14;
+  const DIARIO_FORA = 0.15;
+  const DAY = 86400000;
 
   const keyOf = (cause, symptom) => `${cause}>${symptom}`;
   const pred = (action, target, expect) => ({ action, target, expect });
@@ -37,6 +44,17 @@
     const knobs = extra && Array.isArray(extra.knobs) ? new Set(extra.knobs) : null;
     const benches = extra && Array.isArray(extra.benches) ? new Set(extra.benches) : null;
     return (id) => (isAction(id) ? !knobs || knobs.has(id.slice(7)) : isBench(id) ? !benches || benches.has(id.slice(6)) : true);
+  }
+
+  /** Peso do Diário para uma causa: só ajustes, e só quando o Diário mostra algum ajuste mexido. */
+  function diaryWeight(cause, extra) {
+    const m = extra && extra.mudados && typeof extra.mudados === 'object' ? extra.mudados : null;
+    if (!m || !isAction(cause) || !Object.keys(m).length) return 1;
+    const at = Number(m[cause.slice(7)]);
+    if (!Number.isFinite(at)) return DIARIO_FORA;
+    const ref = Number.isFinite(Number(extra.now)) ? Number(extra.now) : at;
+    const days = Math.max(0, (ref - at) / DAY);
+    return 1 + DIARIO_BOOST * Math.exp(-days / DIARIO_TAU);
   }
 
   /** Previsões de uma causa vinda do mapa: ela aparece, o sintoma sobe e, se o caminho passa por teste/ajuste, mede/mexe. */
@@ -112,18 +130,19 @@
     for (const c of mapCandidates(symptom, map)) {
       const nodes = c.edges.flatMap((e) => [e.from, e.to]).filter((id) => id !== symptom);
       add({ key: keyOf(c.cause, symptom), cause: c.cause, symptom, via: c.edges.map((e) => e.id), prior: 0, source: 'mapa',
-        predictions: causePredictions(c.cause, symptom, nodes, map, here) }, c.raw);
+        predictions: causePredictions(c.cause, symptom, nodes, map, here) }, c.raw * diaryWeight(c.cause, extra));
     }
     for (const e of (extra && extra.correlations) || []) {
       if (!e || e.to !== symptom || e.from === 'rotina') continue;
       add({ key: keyOf(e.from, symptom), cause: e.from, symptom, via: [e.id], prior: 0, source: 'correlacao',
-        predictions: causePredictions(e.from, symptom, [e.from], map, here) }, (Number(e.weight) || 0.3) * CORRELATION_DECAY);
+        predictions: causePredictions(e.from, symptom, [e.from], map, here) }, (Number(e.weight) || 0.3) * CORRELATION_DECAY * diaryWeight(e.from, extra));
     }
 
-    // Rotina: a variação normal desta hora. Prevê o oposto das causas: elas ausentes, o sintoma igual ao de costume.
-    const causes = raw.map((r) => r.h.cause);
+    // Rotina: a variação normal desta hora. Prevê o horário de sempre e o sintoma igual ao de costume. Não prevê "cada
+    // causa ausente": cada ausência já pesa contra a própria causa, e contar de novo a favor da rotina fazia ela ganhar
+    // um pouco a cada causa olhada e liderar sozinha em PC sem causa nenhuma.
     add({ key: keyOf('rotina', symptom), cause: 'rotina', symptom, via: [], prior: 0, source: 'rotina',
-      predictions: [pred('lembrar', 'rotina', 'presente'), ...causes.map((c) => pred('lembrar', c, 'ausente')), pred('esperar', symptom, 'igual')] }, ROUTINE_RAW);
+      predictions: [pred('lembrar', 'rotina', 'presente'), pred('esperar', symptom, 'igual')] }, ROUTINE_RAW);
 
     // Sem causa nenhuma no mapa nem correlação: completa com o vizinho mais forte, ou com o programa pesado genérico.
     if (raw.length < 2) {
@@ -139,5 +158,5 @@
     return out.sort((a, b) => b.prior - a.prior || a.key.localeCompare(b.key));
   }
 
-  return { forge };
+  return { forge, diaryWeight };
 });

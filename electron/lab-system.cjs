@@ -110,8 +110,25 @@ function interpretRestorePoint(elevated) {
 /** Argumentos do powercfg para um ajuste: apelido (os sete originais) ou GUIDs (todos os outros). */
 const settingArgs = (knob) => (knob.alias ? [knob.sub, knob.setting] : [knob.subGuid, knob.guid]);
 
+/** Processador abaixo de QUIET_CPU % e disco mais ocupado abaixo de QUIET_DISK %; até 4 tentativas com 1,5 s entre elas. */
+const QUIET_CPU = 30;
+const QUIET_DISK = 50;
+async function quietCheck({ cpuLoad, diskBusy, sleep }) {
+  let last = {};
+  for (let i = 0; i < 4; i += 1) {
+    const load = await cpuLoad().catch(() => null);
+    const cpuOk = !Number.isFinite(load) || load < QUIET_CPU;
+    // O disco só é lido com o processador calmo: a leitura leva ~1 s e não adianta se a CPU já reprovou.
+    const disk = cpuOk && typeof diskBusy === 'function' ? await diskBusy().catch(() => null) : null;
+    if (cpuOk && (!Number.isFinite(disk) || disk < QUIET_DISK)) return { ok: true, load, disk };
+    last = { load, disk, motivo: cpuOk ? 'disco' : 'processador' };
+    if (i < 3) await sleep(1500);
+  }
+  return { ok: false, ...last };
+}
+
 function createLabSystem(deps) {
-  const { run, runPowerShell, bench, readTemp, cpuLoad, onBattery, isHybrid = async () => null, benchSupport = async () => null, envTag = async () => null, elevate, fs, path, dir, exePath, isPackaged, platform = process.platform, now = Date.now, sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) } = deps;
+  const { diskBusy = null, run, runPowerShell, bench, readTemp, cpuLoad, onBattery, isHybrid = async () => null, benchSupport = async () => null, envTag = async () => null, elevate, fs, path, dir, exePath, isPackaged, platform = process.platform, now = Date.now, sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) } = deps;
   const lockFile = path.join(dir, 'lab-lock.json');
   let session = null;
 
@@ -207,15 +224,11 @@ function createLabSystem(deps) {
       await powercfg(['/setactive', session.labGuid]);
     },
     bench: async (mode) => (await bench(mode)).mopsPerSec,
-    /** Antes de medir: espera até 6 s o processador sossegar (outro programa pesando estragaria a comparação). */
-    async quiet() {
-      for (let i = 0; i < 4; i += 1) {
-        const load = await cpuLoad().catch(() => null);
-        if (!Number.isFinite(load) || load < 30) return { ok: true, load };
-        await sleep(1500);
-      }
-      return { ok: false };
-    },
+    /**
+     * Antes de medir: espera até ~6 s o processador e o disco sossegarem (outro programa pesando, ou o disco a 100 % com
+     * atualização ou antivírus, estragaria a comparação). Disco ilegível não segura nada: aí só o processador decide.
+     */
+    quiet: () => quietCheck({ cpuLoad, diskBusy, sleep }),
     async sample() { const [tempC, battery, load] = await Promise.all([readTemp(), onBattery(), cpuLoad()]); return { tempC, onBattery: battery, cpuLoad: load }; },
     async errorEventsSince(since) {
       const providers = ERROR_PROVIDERS.map((name) => `'${name}'`).join(',');
@@ -284,4 +297,4 @@ function createLabSystem(deps) {
   return system;
 }
 
-module.exports = { createLabSystem, parseAliases, parseActive, parseList, parseDuplicate, parseIndexes, parseQueryAll, settingArgs, interpretRestorePoint, LAB_PLAN_NAME, BALANCED, RUNONCE_KEY, RUNONCE_VALUE, ALLOWED_POWERCFG, ERROR_PROVIDERS };
+module.exports = { quietCheck, QUIET_CPU, QUIET_DISK, createLabSystem, parseAliases, parseActive, parseList, parseDuplicate, parseIndexes, parseQueryAll, settingArgs, interpretRestorePoint, LAB_PLAN_NAME, BALANCED, RUNONCE_KEY, RUNONCE_VALUE, ALLOWED_POWERCFG, ERROR_PROVIDERS };

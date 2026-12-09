@@ -126,7 +126,7 @@ test('cérebro: sismógrafo guarda quantis, acusa patamar novo de calor e sobrev
 });
 
 test('costura: o motor grava a previsão, a memória aceita, o Cortex dá a nota e a tela e a Conversa mostram', () => {
-  assert.match(read('src/cortex/memory.cjs'), /'previsao'\]/);
+  assert.match(read('src/cortex/memory.cjs'), /KINDS = \[[^\]]*'previsao'/);
   assert.match(read('src/cortex/engine.js'), /store\.record\('previsao'/);
   assert.match(read('src/cortex/cortex.cjs'), /calibracao: safe\('calibracao', calibration, null\)/);
   assert.match(read('src/view-cortex.js'), /calibStat\(on \? stats\.calibracao : null, num\)/);

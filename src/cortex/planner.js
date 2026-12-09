@@ -27,14 +27,21 @@
   const TIE = 0.05; // diferença de crença abaixo da qual duas hipóteses contam como empatadas
 
   let knobs = null;
-  /** Risco de um ajuste pelo catálogo; ajuste fora do catálogo conhecido conta como 'alto'. */
+  let knobsFailedAt = 0;
+  const RETRY_MS = 60000;
+  /**
+   * Risco de um ajuste pelo catálogo; ajuste fora do catálogo conhecido conta como 'alto'. Catálogo que falhou (ou veio
+   * vazio) vale 'alto' só por enquanto: depois de RETRY_MS tenta carregar de novo, em vez de ficar 'alto' para sempre.
+   */
   function knobRisk(target) {
-    if (!knobs) {
-      knobs = new Map();
+    if (!knobs || (!knobs.size && Date.now() - knobsFailedAt >= RETRY_MS)) {
+      const next = new Map();
       try {
         const space = loadSpace();
-        for (const k of [...((space && space.SPACE) || []), ...((space && space.LINUX_SPACE) || [])]) knobs.set(k.id, k.risk);
-      } catch (e) { /* sem catálogo: tudo vira 'alto' */ }
+        for (const k of [...((space && space.SPACE) || []), ...((space && space.LINUX_SPACE) || [])]) next.set(k.id, k.risk);
+      } catch (e) { /* sem catálogo agora: tudo vale 'alto' até a próxima tentativa */ }
+      knobs = next;
+      if (!next.size) knobsFailedAt = Date.now();
     }
     const id = String(target).replace(/^ajuste:/, '');
     return RISK_ORDER[knobs.get(id)] !== undefined ? knobs.get(id) : 'alto';
@@ -166,5 +173,5 @@
     return { need: { between: tied(hyps, bel), reason: 'Nenhum passo permitido separa estas explicações; falta um dado novo (ou liberar uma medição) para decidir entre elas.' } };
   }
 
-  return { COST, MIN_GAIN, DOMAIN, actionsFor, expectedGain, choose };
+  return { COST, MIN_GAIN, DOMAIN, actionsFor, expectedGain, choose, knobRisk };
 });

@@ -35,7 +35,9 @@ test('toda hipótese exceto desconhecida tem previsão; rotina e causa do mapa d
   const cpu = hs.find((h) => h.cause === 'cpu');
   const find = (h, target) => h.predictions.find((p) => p.action === 'lembrar' && p.target === target);
   assert.equal(find(cpu, 'cpu').expect, 'presente');
-  assert.equal(find(rot, 'cpu').expect, 'ausente');
+  // 0.11.16: a rotina não prevê mais "cada causa ausente" (fazia ela ganhar um pouco a cada causa olhada).
+  assert.equal(find(rot, 'cpu'), undefined);
+  assert.equal(cpu.predictions.find((p) => p.action === 'esperar').expect, 'sobe');
   assert.equal(rot.predictions.find((p) => p.action === 'esperar').expect, 'igual');
 });
 

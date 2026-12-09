@@ -438,7 +438,8 @@
       const extra = typeof correlations === 'function' ? correlations(anomaly) : correlations;
       // O que este sistema tem (ctx.knobs / ctx.benches): o forjador não prevê ajuste nem teste que não existe aqui.
       const here = (typeof ctx === 'function' ? ctx() : ctx) || {};
-      const hyps = Forge.forge(anomaly, map, { correlations: Array.isArray(extra) ? extra : [], knobs: here.knobs, benches: here.benches });
+      // here.mudados: ajustes que o Diário de alterações mostra mexidos ({ knob: quando }); pesam mais, sem podar nenhum.
+      const hyps = Forge.forge(anomaly, map, { correlations: Array.isArray(extra) ? extra : [], knobs: here.knobs, benches: here.benches, mudados: here.mudados, now: now() });
       for (const h of hyps) put('hipotese', { inv, data: h });
       put('crenca', { inv, data: { beliefs: Object.fromEntries(hyps.map((h) => [h.key, h.prior])) } });
       const value = anomaly.data && finite(anomaly.data.value) ? anomaly.data.value : undefined;

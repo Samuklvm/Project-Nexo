@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, Menu, powerMonitor, dialog, Tray, Notification, nativeImage, net, safeStorage, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, powerMonitor, dialog, Tray, Notification, nativeImage, net, safeStorage, screen, globalShortcut } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const { execFile, spawn } = require('child_process');
 const fs = require('fs/promises');
@@ -158,6 +158,20 @@ try {
 process.on('uncaughtException', (error) => { errorLog.record({ source: 'principal', message: error?.message || String(error), stack: error?.stack }); });
 process.on('unhandledRejection', (reason) => { errorLog.record({ source: 'principal', message: reason?.message || String(reason), stack: reason?.stack }); });
 app.on('render-process-gone', (_event, _contents, details) => { diag.count('telaFechou'); errorLog.record({ source: 'processo', message: `A tela do Nexo fechou sozinha (${details?.reason || 'motivo desconhecido'})`, context: { codigo: details?.exitCode } }); });
+/*
+ * Processo de vídeo caiu (0.11.16, item 37): o Chromium sobe outro sozinho, mas a janela pode ficar com o quadro velho
+ * (ou em branco) até algo pedir para redesenhar. 1,5 s depois manda redesenhar; se a tela também caiu, recarrega.
+ */
+function recoverAfterGpuCrash() {
+  try {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const contents = mainWindow.webContents;
+    if (contents.isCrashed()) { crumb('gpu', 'recuperacao', 'recarregou a tela'); contents.reload(); return; }
+    contents.invalidate();
+    crumb('gpu', 'recuperacao', 'redesenhou');
+  } catch { /* a recuperação nunca derruba o processo principal */ }
+}
+app.on('child-process-gone', (_event, details) => { if (details?.type === 'GPU' && details?.reason !== 'clean-exit') setTimeout(recoverAfterGpuCrash, 1500); });
 app.on('child-process-gone', (_event, details) => { if (details?.reason !== 'clean-exit') { diag.count(details?.type === 'GPU' ? 'gpuCaiu' : 'processoCaiu'); } if (details?.reason !== 'clean-exit') errorLog.record({ source: 'processo', level: details?.type === 'GPU' ? 'aviso' : 'erro', message: `Processo ${details?.type || '?'} do Nexo caiu (${details?.reason || 'motivo desconhecido'})`, context: { codigo: details?.exitCode, nome: details?.name } }); });
 let updateDownloaded = false;
 let updateAvailableVersion = null;
@@ -547,64 +561,16 @@ async function getSystemSnapshot() {
   };
 }
 
+// "Quem está usando mais agora" (0.11.16): PowerShell só lê números crus em prioridade baixa; a conta é feita aqui
+// (electron/top-processes.cjs), com uma leitura só para pedidos simultâneos.
+const winTopProcesses = require('./electron/top-processes.cjs').createTopProcesses({
+  run: async (script, timeout) => (await runPowerShell(script, timeout)).stdout,
+  totalMem: () => os.totalmem()
+});
 async function getTopProcesses() {
   if (IS_LINUX) return linux.topProcesses();
   if (process.platform !== 'win32') return { byCpu: [], byMemory: [] };
-
-  const script = String.raw`
-$cpuCount = [Math]::Max(1, [Environment]::ProcessorCount)
-$first = @{}
-Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
-  if ($null -ne $_.CPU) { $first[[int]$_.Id] = [double]$_.CPU }
-}
-Start-Sleep -Milliseconds 1000
-$samples = Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
-  $cpuSeconds = 0.0
-  if ($null -ne $_.CPU) { $cpuSeconds = [double]$_.CPU }
-  $previous = $first[[int]$_.Id]
-  $cpuPercent = 0.0
-  if ($null -ne $previous) { $cpuPercent = [Math]::Max(0, (($cpuSeconds - $previous) * 100 / $cpuCount)) }
-  [pscustomobject]@{
-    processId = [int]$_.Id
-    name = [string]$_.ProcessName
-    cpuPercent = [Math]::Round($cpuPercent, 1)
-    memoryBytes = [long]$_.WorkingSet64
-  }
-}
-$programs = @($samples | Group-Object name | ForEach-Object {
-  [pscustomobject]@{
-    name = [string]$_.Name
-    count = [int]$_.Count
-    cpuPercent = [Math]::Round([double](($_.Group | Measure-Object cpuPercent -Sum).Sum), 1)
-    memoryBytes = [long](($_.Group | Measure-Object memoryBytes -Sum).Sum)
-  }
-})
-$result = [pscustomobject]@{
-  byCpu = @($samples | Sort-Object cpuPercent -Descending | Select-Object -First 5)
-  byMemory = @($samples | Sort-Object memoryBytes -Descending | Select-Object -First 5)
-  programsByCpu = @($programs | Sort-Object cpuPercent -Descending | Select-Object -First 8)
-  programsByMemory = @($programs | Sort-Object memoryBytes -Descending | Select-Object -First 8)
-}
-$result | ConvertTo-Json -Depth 3 -Compress
-`;
-  const { stdout } = await runPowerShell(script, 15000);
-  const result = stdout.trim() ? JSON.parse(stdout) : {};
-  const normalize = (items) => (Array.isArray(items) ? items : items ? [items] : []).map((item) => ({
-    processId: Number(item.processId) || 0,
-    name: String(item.name || 'Processo'),
-    cpuPercent: Math.max(0, Number(item.cpuPercent) || 0),
-    memoryBytes: Math.max(0, Number(item.memoryBytes) || 0),
-    memoryPercent: os.totalmem() ? Math.round((Number(item.memoryBytes) || 0) / os.totalmem() * 100) : 0
-  }));
-
-  // Programas: todos os processos com o mesmo nome somados (o Chrome e o Discord abrem dezenas).
-  const programs = (items) => normalize(items).map((item, index) => ({ ...item, processId: 0, count: Math.max(1, Number((Array.isArray(items) ? items : [items])[index]?.count) || 1) }));
-  return {
-    byCpu: normalize(result.byCpu),
-    byMemory: normalize(result.byMemory),
-    programsByCpu: programs(result.programsByCpu),
-    programsByMemory: programs(result.programsByMemory)
-  };
+  return winTopProcesses();
 }
 
 const LOCAL_APPDATA = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
@@ -1371,14 +1337,35 @@ const probeMatch = Object.assign((exePath) => library.matchPath(exePath), { byNa
 let lastProbeSample = null;
 // "O culprit é um jogo?" para o Cortex: a biblioteca pelo nome, a regra de session.js e os jogos que a sonda já viu.
 const cortexIsGame = require('./electron/cortex-host.cjs').createIsGame({ matchName: (name) => library.matchName(name), classify: (fg) => NexoSessionRules.classifyForeground(fg) });
+/*
+ * Caixa-preta (fase 4, 0.11.16): o anel pré-alocado recebe a sonda (4 s) e o FPS (1 s). Travada (FPS à metade, quadro
+ * de mais de 250 ms, PC que parou de responder) ou o "Travou agora!" viram um incidente guardado na memória do Cortex.
+ */
+const CaixaPreta = require('./src/cortex/caixapreta.js');
+const caixaPreta = CaixaPreta.criarCaixaPreta({ now: Date.now });
+function guardarIncidente(inc) {
+  if (!inc) return null;
+  const d = (() => { try { return imunidade.peek?.() || null; } catch { return null; } })();
+  return cortex.observeIncidente(inc, { driverMudouEm: d?.driverMudouEm ?? null, aberturasDesde: d?.aberturasDesde ?? null });
+}
+function travouAgora() {
+  const out = guardarIncidente(caixaPreta.marcar());
+  crumb('caixa-preta', 'travou-agora', out ? String(out.n) : 'sem-memoria');
+  return out ? { ok: true, id: out.id, n: out.n, sinais: out.sinais } : { ok: false, reason: 'Não consegui guardar agora: a memória do Cortex não está aberta.' };
+}
 const onProbeSample = (sample) => {
   lastProbeSample = { at: Date.now(), sample };
   if (sample?.fg?.isGame === true && sample.fg.name) cortexIsGame.learn(sample.fg.name);
+  try { guardarIncidente(caixaPreta.sonda(sample, { ocioso: powerMonitor?.getSystemIdleTime?.() })); } catch { /* a caixa-preta nunca derruba a sonda */ }
   sendToWindow('session:probe', sample);
 };
 const probe = IS_LINUX ? createLinuxProbe({ linux, emit: onProbeSample, match: probeMatch }) : createProbe({ emit: onProbeSample, match: probeMatch });
 const MANGO_DIR = () => path.join(app.getPath('userData'), 'mangohud');
-const fpsRunner = IS_LINUX ? createMangoRunner({ fs, path, dir: MANGO_DIR(), emit: (channel, payload) => sendToWindow(channel, payload) }) : createFpsRunner({ emit: (channel, payload) => sendToWindow(channel, payload) });
+const fpsEmit = (channel, payload) => {
+  if (channel === 'fps:update') { try { guardarIncidente(caixaPreta.fps(payload)); } catch { /* a caixa-preta nunca derruba o FPS */ } }
+  sendToWindow(channel, payload);
+};
+const fpsRunner = IS_LINUX ? createMangoRunner({ fs, path, dir: MANGO_DIR(), emit: fpsEmit }) : createFpsRunner({ emit: fpsEmit });
 
 let previousCores = null;
 /** Uso por núcleo desde a chamada anterior; a primeira chamada só marca o ponto de partida. */
@@ -1411,7 +1398,9 @@ registerIpcHandler('session:sample', async () => {
   };
 });
 registerIpcHandler('session:probe-start', async () => probe.start());
-registerIpcHandler('session:probe-stop', async () => probe.stop());
+registerIpcHandler('session:probe-stop', async () => { caixaPreta.pausar(); return probe.stop(); });
+registerIpcHandler('cortex:travou-agora', async () => travouAgora());
+registerIpcHandler('cortex:incidentes', async () => cortex.incidentes({ limit: 12 }));
 registerIpcHandler('session:probe-test', async () => probe.test());
 
 const PRESENTMON_PATH_FILE = () => path.join(app.getPath('userData'), 'presentmon.path');
@@ -1940,10 +1929,19 @@ function showWindow() {
   mainWindow.show();
   mainWindow.focus();
 }
+// "Travou agora!" (fase 4): um atalho do sistema todo, que funciona com o jogo na frente.
+const TRAVOU_ATALHO = 'Control+Alt+F11';
+function notifyTravou(r) {
+  try {
+    if (Notification.isSupported()) new Notification({ title: 'Nexo: caixa-preta guardada', body: r?.ok ? `Guardei os últimos 2 minutos${r.sinais?.length ? `: ${r.sinais[0].texto.slice(0, 120)}` : '. Veja em Cortex, Sessões.'}` : r?.reason || 'Não consegui guardar agora.', silent: true }).show();
+  } catch { /* sem notificação */ }
+  sendToWindow('cortex:update', { incidente: r?.id ?? null, travouAgora: true });
+}
 function buildTrayMenu() {
   return Menu.buildFromTemplate([
     { label: 'Abrir o Nexo', click: showWindow },
     { label: 'Gravar sessões de jogo sozinho', type: 'checkbox', checked: settings.autoSession, click: (item) => applySettings({ autoSession: item.checked }) },
+    { label: 'Travou agora! (guardar a caixa-preta)', accelerator: TRAVOU_ATALHO, click: () => { const r = travouAgora(); notifyTravou(r); } },
     { type: 'separator' },
     { label: 'Sair do Nexo', click: () => { app.isQuitting = true; app.quit(); } }
   ]);
@@ -2292,8 +2290,10 @@ async function labEnvTag() {
   labEnvCache = { at: Date.now(), value };
   return value;
 }
-const labSystem = IS_LINUX ? createLinuxLabSystem({ linux, run: runCode, bench: labBench, readTemp: () => readCpuTemperature(), cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()), fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : createLabSystem({
-  run: runCode, runPowerShell: runPowerShellCode,
+// Disco ocupado também suja a referência de "PC parado" (0.11.16): o quiet() do lab olha processador e disco.
+const labDiskBusy = require('./electron/disk-busy.cjs').createDiskBusy({ platform: process.platform, runPowerShell: runPowerShellCode, fs });
+const labSystem = IS_LINUX ? createLinuxLabSystem({ linux, run: runCode, bench: labBench, readTemp: () => readCpuTemperature(), cpuLoad: getCpuUsage, diskBusy: labDiskBusy, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()), fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : createLabSystem({
+  run: runCode, runPowerShell: runPowerShellCode, diskBusy: labDiskBusy,
   bench: labBench, isHybrid: isHybridCpu, benchSupport: labBenchSupport, envTag: labEnvTag,
   readTemp: readCpuTemperature, cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()),
   elevate, fs, path, dir: path.join(app.getPath('userData'), 'lab'), exePath: process.execPath, isPackaged: app.isPackaged
@@ -2667,8 +2667,24 @@ const deepLabSystem = (present = false) => (process.platform === 'win32' ? DeepL
 /** Recuperação do laboratório na abertura: o registro do laboratório profundo e o plano de energia. */
 const labRecover = () => deepLabSystem().recover();
 /** O lab como braço do Cortex: mesma trava do laboratório da pessoa (a saída do app espera a restauração). */
+/**
+ * O que impede o teste do laboratório do Cortex agora (0.11.16, item 48): outro lab, benchmark, análise profunda, teste
+ * com reinício ou otimização. `rebooting` vem lido antes (rebootTest.active() é assíncrono: a promessa em si sempre
+ * seria verdadeira); o resto é conferido e marcado no mesmo passo síncrono, então nada começa no meio.
+ */
+function cortexLabBlocker(rebooting) {
+  if (labState.running) return 'O laboratório já está rodando.';
+  if (activeBench) return 'Um teste de desempenho está rodando.';
+  if (deepAnalysis.isRunning()) return 'A análise profunda está rodando.';
+  if (rebooting === true) return 'Um teste com reinício está em andamento.';
+  if (optState.running) return 'A otimização do PC está rodando.';
+  return null;
+}
 async function cortexLabRun(options) {
-  if (labState.running) throw new Error('O laboratório já está rodando.');
+  const rebooting = await rebootTest.active().catch(() => false);
+  const blocker = cortexLabBlocker(rebooting);
+  // Bloqueio passageiro (motivo 'ocupado'): o Cortex não conta como teste feito e tenta de novo depois.
+  if (blocker) throw Object.assign(new Error(blocker), { semCusto: true, motivo: 'ocupado' });
   labState.running = true;
   labState.signal = { cancelled: false };
   cortexLab.signal = labState.signal;
@@ -2839,6 +2855,10 @@ async function startCortex() {
     // Descobertas na internet (0.11.14): busca aberta com o nome do sistema e do processador, a IA lê e o Cortex só
     // agenda o que o Laboratório já sabe testar. Nada da internet roda direto (src/cortex/descoberta.js).
     discover: (options) => cortexDescoberta().run(options),
+    // Fase 3 (0.11.16): nomes legíveis, o pacote do que o Cortex sabe e o pensamento em repouso só com IA grátis.
+    rotulo: conversaLabel,
+    pacote: async () => require('./src/ia/conversa.js').packText(await conversaContext()),
+    pensar: async (messages) => (await ia.ask(messages, { maxTokens: 500, freeOnly: true })).text,
     emit: (channel, payload) => sendToWindow(channel, payload), log: (entry) => errorLog.record(entry)
   });
   await cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
@@ -2898,6 +2918,11 @@ registerIpcHandler('cortex:set-settings', async (_event, patch) => cortex.setSet
 registerIpcHandler('cortex:arm-extremo', async () => cortex.armExtremo());
 registerIpcHandler('cortex:test-now', async (_event, inv) => cortex.testNow(cortexInv(inv)));
 registerIpcHandler('cortex:cancel-active', async () => ({ ok: cortex.cancelActive() }));
+// Fase 3 (0.11.16): o que o Cortex pensou sozinho, os convites pela Conversa e as perguntas de efeito colateral.
+registerIpcHandler('cortex:repouso', async () => cortex.repouso());
+registerIpcHandler('cortex:convites', async () => cortex.convites());
+registerIpcHandler('cortex:convite', async (_event, inv, escolha) => cortex.responderConvite(cortexInv(inv), ['agora', 'depois', 'nao'].includes(escolha) ? escolha : null));
+registerIpcHandler('cortex:colateral', async (_event, knob, resposta) => cortex.responderColateral(String(knob || '').slice(0, 80), resposta === 'tudo-bem' || resposta === 'importa' ? resposta : null));
 registerIpcHandler('cortex:approve', async (_event, inv) => cortex.approve(cortexInv(inv)));
 registerIpcHandler('cortex:deny', async (_event, inv) => ({ ok: cortex.deny(cortexInv(inv)) }));
 registerIpcHandler('cortex:rhythm', async () => cortex.rhythm());
@@ -3201,7 +3226,18 @@ function hottest(readings) {
   }
   return max;
 }
-async function conversaContext() {
+/** A Imunidade em poucas linhas para a Conversa: só a última leitura (nunca coleta na hora da pergunta). */
+function conversaImunidade() {
+  const d = imunidade.peek?.();
+  if (!d || !d.at) return null;
+  try {
+    const nvme = (d.nvme || []).map((disk) => (disk.log ? { ...Imunidade.nvme(disk.log, disk.historico || []), id: disk.id, nome: disk.nome } : null)).filter(Boolean);
+    const r = { nvme, autopsia: d.platform === 'win32' ? Imunidade.autopsia(d.dumps || [], d.eventos || {}) : null, drivers: Imunidade.drivers(d.drivers || {}) };
+    const vida = nvme.filter((x) => Number.isFinite(x.vida)).map((x) => `${x.nome || 'SSD'} com ${x.vida}% de vida`);
+    return { at: d.at, avisos: Imunidade.avisos(r).map((a) => a.texto).slice(0, 4), ssd: vida.slice(0, 2), telasAzuis: r.autopsia ? r.autopsia.casos.length : null };
+  } catch { return null; }
+}
+async function conversaContext(extra = {}) {
   const snap = await getSystemSnapshot().catch(() => null);
   const stats = cortex.stats() || {};
   const views = cortex.views() || {};
@@ -3213,7 +3249,14 @@ async function conversaContext() {
     culpados: views.ledger || [],
     propostas: (cortex.proposals()?.items || []).map((p) => ({ title: p.title, status: p.status })),
     analise: views.deep ? { at: views.deep.at, sinais: (views.deep.signals || []).map(conversaLabel) } : null,
-    aprendizado: views.learning ? { days: views.learning.days, episodes: views.learning.episodes } : null
+    aprendizado: views.learning ? { days: views.learning.days, episodes: views.learning.episodes } : null,
+    // 0.11.16: a Imunidade (última leitura) e o sismógrafo da temperatura (vem da tela, onde ele mora).
+    imunidade: conversaImunidade(),
+    sismografo: extra && extra.sismografo ? extra.sismografo : null,
+    // Fase 3: as lembranças que mais pesam para esta pergunta (recência × importância × relevância) e o humor do Cortex.
+    lembrancas: cortex.lembrar(extra && typeof extra.pergunta === 'string' ? extra.pergunta : '') || [],
+    incidentes: (cortex.incidentes({ limit: 5 }) || []).map((i) => ({ at: i.at, porque: i.porque, jogo: i.jogo, sinais: i.sinais.map((x) => x.texto) })),
+    voz: cortex.tom()
   };
 }
 const { createConversa } = require('./electron/conversa.cjs');
@@ -3223,10 +3266,14 @@ const conversa = createConversa({
 });
 registerIpcHandler('conversa:get', async (_event, id) => conversa.get(typeof id === 'string' ? id.slice(0, 40) : undefined));
 registerIpcHandler('conversa:new', async () => conversa.nova());
-registerIpcHandler('conversa:send', async (event, id, text) => conversa.send(typeof id === 'string' ? id.slice(0, 40) : null, String(text || '').slice(0, 4000), {
+registerIpcHandler('conversa:send', async (event, id, text, options) => conversa.send(typeof id === 'string' ? id.slice(0, 40) : null, String(text || '').slice(0, 4000), {
+  refazer: options?.refazer === true, // 0.11.16: editar a última pergunta
+  extra: options?.sismografo && typeof options.sismografo === 'object' ? { sismografo: options.sismografo } : null,
   onStep: (step) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:step', { step: String(step?.step || ''), model: step?.model ? String(step.model).slice(0, 120) : null, via: step?.via || null }); } catch { /* janela fechou */ } },
   // Fatia 3: a resposta chegando ao vivo (só o que entra a mais; a tela junta).
-  onDelta: (add) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:delta', { add: String(add || '').slice(0, 4000) }); } catch { /* janela fechou */ } }
+  onDelta: (add) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:delta', { add: String(add || '').slice(0, 4000) }); } catch { /* janela fechou */ } },
+  // 0.11.16: o raciocínio chegando ("Pensando… N s"), que a tela mostra recolhido.
+  onThought: (add) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:thought', { add: String(add || '').slice(0, 4000) }); } catch { /* janela fechou */ } }
 }));
 registerIpcHandler('conversa:control', async (_event, id, text, answer) => conversa.local(
   typeof id === 'string' ? id.slice(0, 40) : null,
@@ -3237,7 +3284,34 @@ registerIpcHandler('conversa:cancel', async () => ({ ok: conversa.cancel() }));
 registerIpcHandler('conversa:delete', async (_event, id) => conversa.apagar(String(id || '').slice(0, 40)));
 registerIpcHandler('conversa:rename', async (_event, id, titulo) => conversa.renomear(String(id || '').slice(0, 40), String(titulo || '').slice(0, 200)));
 registerIpcHandler('conversa:preview', async () => conversa.preview());
-registerIpcHandler('conversa:rate', async (_event, id, index, voto) => conversa.rate(String(id || '').slice(0, 40), Number(index), voto === 'bom' || voto === 'ruim' ? voto : null));
+registerIpcHandler('conversa:rate', async (_event, id, index, voto) => {
+  const out = await conversa.rate(String(id || '').slice(0, 40), Number(index), voto === 'bom' || voto === 'ruim' ? voto : null);
+  if (voto === 'bom' || voto === 'ruim') cortex.sentir(voto === 'bom' ? 'elogio' : 'critica'); // a voz do Cortex sente o 👍/👎
+  return out;
+});
+registerIpcHandler('conversa:pin', async (_event, id, on) => conversa.fixar(String(id || '').slice(0, 40), on === true));
+registerIpcHandler('conversa:model', async (_event, id, prefer) => conversa.escolher(typeof id === 'string' ? id.slice(0, 40) : null, String(prefer || '').slice(0, 30)));
+// Exportar a conversa em Markdown: a pessoa escolhe onde salvar.
+registerIpcHandler('conversa:export', async (_event, id) => {
+  const { titulo, markdown } = await conversa.exportar(String(id || '').slice(0, 40));
+  const name = String(titulo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'conversa';
+  const picked = await dialog.showSaveDialog(mainWindow, {
+    title: 'Exportar a conversa', defaultPath: path.join(app.getPath('documents'), `cortex-${name}.md`),
+    filters: [{ name: 'Markdown', extensions: ['md'] }]
+  });
+  if (picked.canceled || !picked.filePath) return { ok: false, cancelled: true };
+  await fs.writeFile(picked.filePath, markdown, 'utf8');
+  return { ok: true, file: picked.filePath };
+});
+// Link de uma resposta da IA: só https, sem usuário/senha nem porta. A tela já mostrou o site e a pessoa clicou de novo.
+registerIpcHandler('conversa:open-link', async (_event, url) => {
+  if (typeof url !== 'string' || url.length > 2048) throw new Error('Link não permitido.');
+  let parsed;
+  try { parsed = new URL(url); } catch { throw new Error('Link não permitido.'); }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) throw new Error('Só abro links https comuns.');
+  await shell.openExternal(parsed.href); // NOSONAR: https conferido pela API de URL e confirmado pela pessoa (dois cliques); o app não faz o pedido
+  return { ok: true };
+});
 registerIpcHandler('steam:connect', async (_event, steamId) => {
   const detected = await steamAccount.detect(library.steamRoot());
   const user = detected.users.find((item) => item.steamId === String(steamId));
@@ -3823,6 +3897,9 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     }
     // Suspender/voltar, bloquear, bateria: entram na trilha (explicam muitos erros "do nada" depois de dormir).
     try { for (const name of ['suspend', 'resume', 'lock-screen', 'unlock-screen', 'on-ac', 'on-battery', 'shutdown']) powerMonitor.on(name, () => crumb('energia', name)); } catch { /* sem powerMonitor */ }
+    // O PC dormindo não é o PC congelado: a caixa-preta esquece o silêncio da sonda.
+    try { powerMonitor.on('suspend', () => caixaPreta.pausar()); powerMonitor.on('resume', () => caixaPreta.pausar()); } catch { /* sem powerMonitor */ }
+    try { if (!globalShortcut.register(TRAVOU_ATALHO, () => notifyTravou(travouAgora()))) crumb('caixa-preta', 'atalho-ocupado', TRAVOU_ATALHO); } catch { /* sem atalho global */ }
     // Rodando do código (npm start) usa outro ID: senão o Windows grava "Electron" e o ícone do electron.exe
     // no cache do ID do app instalado, e a barra de tarefas mostra isso mesmo depois de reinstalar.
     if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? APP_USER_MODEL_ID : `${APP_USER_MODEL_ID}.dev`);
@@ -3876,6 +3953,7 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => diag.flush());
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch { /* já liberado */ } });
 app.on('before-quit', (event) => {
   app.isQuitting = true;
   discord.close();

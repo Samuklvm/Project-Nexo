@@ -484,7 +484,10 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     return { ok: true, apagados, presos, bytes };
   }
 
-  return { scan, adiar, desfazer, limparShader, _state: () => state };
+  /** A última leitura, sem coletar de novo (a Conversa usa: uma pergunta nunca espera o PowerShell). */
+  const peek = () => last;
+
+  return { scan, peek, adiar, desfazer, limparShader, _state: () => state };
 }
 
 /** Os 512 bytes em hexadecimal → o registro de saúde (pela função pura da Imunidade). */

@@ -19,7 +19,12 @@
  *    meio guarda o que já tinha chegado (parada: true); todos os modelos caindo no meio guardam a parte escrita
  *    (incompleta: true). Nada do que a pessoa já leu some.
  *
- * Quase toda chamada devolve a mesma visão: { atual, convs: [{ id, titulo, at, n }], conv: { id, titulo, msgs }, busy }.
+ *  - 0.11.16: send(..., { onThought }) repassa o raciocínio (a fala guarda em pensamento, só para a pessoa abrir) e
+ *    { refazer: true } troca a última pergunta (e a resposta dela) pela nova. fixar(id) põe a conversa no topo da
+ *    lista, escolher(id, provedor) faz a conversa perguntar primeiro a um provedor conectado e exportar(id) devolve a
+ *    conversa em Markdown (main.cjs pergunta onde salvar).
+ *
+ * Quase toda chamada devolve a mesma visão: { atual, convs: [{ id, titulo, at, n, fixada }], conv: { id, titulo, msgs, modelo }, busy }.
  * context(): o que o Cortex sabe agora, no formato do packText (main.cjs junta). Leitura que falha manda o que deu.
  */
 'use strict';
@@ -27,6 +32,7 @@
 const Conversa = require('../src/ia/conversa.js');
 
 const MAX_CONVS = 60;
+const PREFER_RE = /^[a-z][a-z0-9-]{1,29}$/; // id de provedor (groq, anthropic…); 'auto' ou vazio = a fila de sempre
 const TITLE_MAX = 80;
 
 function createConversa({ fs, path, dir, ia, context = async () => ({}), now = Date.now, log = () => {} }) {
@@ -37,6 +43,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
   let busy = null; // { controller, id }
   let seq = 0;
   let writing = Promise.resolve();
+  let preferNova = null; // o provedor escolhido numa conversa que ainda não nasceu (antes da primeira pergunta)
 
   const clip = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
   const titleFrom = (q) => { const t = clip(q, TITLE_MAX); return t.length < String(q || '').trim().length ? `${t.slice(0, TITLE_MAX - 1)}…` : t; };
@@ -44,10 +51,16 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
   const cleanConv = (c) => {
     if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !/^[a-z0-9]{2,40}$/i.test(c.id)) return null;
     const msgs = Conversa.cleanHistory(c.msgs);
-    return { id: c.id, titulo: clip(c.titulo, TITLE_MAX) || 'Conversa', criada: Number.isFinite(c.criada) ? c.criada : 0, at: Number.isFinite(c.at) ? c.at : 0, msgs };
+    const out = { id: c.id, titulo: clip(c.titulo, TITLE_MAX) || 'Conversa', criada: Number.isFinite(c.criada) ? c.criada : 0, at: Number.isFinite(c.at) ? c.at : 0, msgs };
+    if (c.fixada === true) out.fixada = true;
+    if (typeof c.modelo === 'string' && PREFER_RE.test(c.modelo)) out.modelo = c.modelo;
+    return out;
   };
   const find = (id) => convs.find((c) => c.id === id) || null;
-  const sortConvs = () => { convs.sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1)); };
+  // As fixadas no topo (a mais recente primeiro), depois as outras.
+  const sortConvs = () => { convs.sort((a, b) => (b.fixada ? 1 : 0) - (a.fixada ? 1 : 0) || b.at - a.at || (a.id < b.id ? 1 : -1)); };
+  // Passou do teto: sai a mais antiga que não está fixada.
+  const trim = () => { while (convs.length > MAX_CONVS) { const i = convs.map((c) => !c.fixada).lastIndexOf(true); convs.splice(i < 0 ? convs.length - 1 : i, 1); } };
 
   async function load() {
     if (loaded) return;
@@ -81,15 +94,15 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
     const c = find(atual);
     return {
       atual,
-      convs: convs.map((x) => ({ id: x.id, titulo: x.titulo, at: x.at, n: x.msgs.length })),
-      conv: c ? { id: c.id, titulo: c.titulo, msgs: c.msgs.slice() } : { id: null, titulo: 'Nova conversa', msgs: [] },
+      convs: convs.map((x) => ({ id: x.id, titulo: x.titulo, at: x.at, n: x.msgs.length, ...(x.fixada ? { fixada: true } : {}) })),
+      conv: c ? { id: c.id, titulo: c.titulo, msgs: c.msgs.slice(), modelo: c.modelo || null } : { id: null, titulo: 'Nova conversa', msgs: [], modelo: preferNova },
       busy: busy ? busy.id : null
     };
   }
 
-  async function pack() {
+  async function pack(extra = null) {
     let ctx = {};
-    try { ctx = (await context()) || {}; } catch (e) { log('conversa', `contexto: ${e && e.message}`, 'aviso'); }
+    try { ctx = (await context(extra || {})) || {}; } catch (e) { log('conversa', `contexto: ${e && e.message}`, 'aviso'); }
     return Conversa.packText(ctx);
   }
 
@@ -101,10 +114,10 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
   }
 
   /** Nova conversa: só abre uma em branco (ela nasce de verdade na primeira pergunta, como no Claude). */
-  async function nova() { await load(); atual = null; await save(); return view(); }
+  async function nova() { await load(); atual = null; preferNova = null; await save(); return view(); }
 
   /** Uma pergunta na conversa id (sem id ou id desconhecido: começa uma nova). -> { ...view, reply } */
-  async function send(id, text, { onStep = null, onDelta = null } = {}) {
+  async function send(id, text, { onStep = null, onDelta = null, onThought = null, refazer = false, extra = null } = {}) {
     await load();
     const question = String(text || '').trim().slice(0, Conversa.LIMITS.question);
     if (!question) throw new Error('Escreva uma pergunta.');
@@ -113,8 +126,13 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
     let c = typeof id === 'string' ? find(id) : null;
     if (!c) {
       c = { id: newId(), titulo: titleFrom(question), criada: started, at: started, msgs: [] };
+      if (preferNova) { c.modelo = preferNova; preferNova = null; }
       convs.unshift(c);
-      if (convs.length > MAX_CONVS) convs = convs.slice(0, MAX_CONVS);
+      trim();
+    } else if (refazer) {
+      // Editar a última pergunta: ela e o que veio depois (a resposta ou o erro) saem; a nova entra no lugar.
+      const last = c.msgs.map((m) => m.role).lastIndexOf('user');
+      if (last >= 0) c.msgs = c.msgs.slice(0, last);
     }
     atual = c.id;
     const controller = new AbortController();
@@ -128,16 +146,23 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
     let reply;
     try {
       if (typeof onStep === 'function') try { onStep({ step: 'juntando' }); } catch { /* a tela é opcional */ }
-      const messages = Conversa.buildMessages({ pack: await pack(), history, question });
-      const out = await ia.ask(messages, { signal: controller.signal, maxTokens: 800, onStep, onDelta });
+      const messages = Conversa.buildMessages({ pack: await pack({ ...(extra || {}), pergunta: question }), history, question });
+      const out = await ia.ask(messages, { signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
       reply = { role: 'assistant', text: String(out.text).trim().slice(0, Conversa.LIMITS.answer), at: now(), model: out.model, via: out.via, ms: now() - started };
+      // O raciocínio fica guardado só para a pessoa abrir ("Pensou por N s"); o buildMessages nunca o manda de volta.
+      if (out.reasoning) { reply.pensamento = String(out.reasoning).slice(0, Conversa.LIMITS.thought); reply.pensouMs = out.thinkMs; }
+      if (out.costUsd > 0) reply.custoUsd = out.costUsd;
+      if (out.tokens) reply.tokens = out.tokens;
       if (Array.isArray(out.writers) && out.writers.length > 1) reply.writers = out.writers.slice(0, 4);
       if (Array.isArray(out.resumed) && out.resumed.length) reply.resumed = out.resumed.length;
       if (out.incomplete) reply.incompleta = true;
     } catch (e) {
       const cut = controller.signal.aborted;
       const partial = cut && e && typeof e.partial === 'string' ? e.partial.trim() : '';
-      if (partial) reply = { role: 'assistant', text: partial.slice(0, Conversa.LIMITS.answer), at: now(), parada: true, ms: now() - started };
+      if (partial) {
+        reply = { role: 'assistant', text: partial.slice(0, Conversa.LIMITS.answer), at: now(), parada: true, ms: now() - started };
+        if (e.reasoning) { reply.pensamento = String(e.reasoning).slice(0, Conversa.LIMITS.thought); reply.pensouMs = e.thinkMs; }
+      }
       else reply = { role: 'erro', text: cut ? 'Pergunta cancelada.' : String((e && e.message) || 'A IA não respondeu agora.').slice(0, 300), at: now(), kind: cut ? 'cancelada' : String((e && e.kind) || 'erro') };
     } finally {
       if (busy && busy.controller === controller) busy = null;
@@ -165,7 +190,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
     if (!c) {
       c = { id: newId(), titulo: titleFrom(question), criada: started, at: started, msgs: [] };
       convs.unshift(c);
-      if (convs.length > MAX_CONVS) convs = convs.slice(0, MAX_CONVS);
+      trim();
     }
     atual = c.id;
     const reply = { role: 'assistant', text: response, at: now(), model: 'Nexo', via: 'local' };
@@ -215,7 +240,35 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
 
   async function preview() { return { pack: await pack(), identity: Conversa.IDENTITY }; }
 
-  return { get, nova, send, local, cancel, apagar, renomear, rate, preview };
+  async function fixar(id, on) {
+    await load();
+    const c = find(id);
+    if (!c) throw new Error('Essa conversa não existe mais.');
+    if (on) c.fixada = true; else delete c.fixada;
+    sortConvs();
+    await save();
+    return view();
+  }
+
+  /** O provedor que a conversa pergunta primeiro ('auto' ou vazio: a fila de sempre). Sem id: a conversa nova. */
+  async function escolher(id, prefer) {
+    await load();
+    const value = typeof prefer === 'string' && prefer !== 'auto' && PREFER_RE.test(prefer) ? prefer : null;
+    const c = typeof id === 'string' ? find(id) : null;
+    if (!c) preferNova = value;
+    else if (value) c.modelo = value; else delete c.modelo;
+    if (c) await save();
+    return view();
+  }
+
+  async function exportar(id) {
+    await load();
+    const c = find(id);
+    if (!c || !c.msgs.length) throw new Error('Essa conversa está vazia.');
+    return { titulo: c.titulo, markdown: Conversa.toMarkdown(c, now()) };
+  }
+
+  return { get, nova, send, local, cancel, apagar, renomear, rate, preview, fixar, escolher, exportar };
 }
 
 module.exports = { createConversa };

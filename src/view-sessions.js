@@ -466,6 +466,31 @@
   document.getElementById('rec-toggle').addEventListener('click', () => (rec ? stop() : start()));
   document.getElementById('sess-list').addEventListener('click', (event) => { const open = event.target.closest('[data-open]'); if (open) openReport(open.dataset.open); });
   document.getElementById('sess-more').addEventListener('click', loadMore);
+  /* ---------- Caixa-preta (fase 4, 0.11.16): os incidentes guardados e o "Travou agora!" ---------- */
+  const BB_NIVEL = { aviso: 'warn', info: 'muted' };
+  async function renderBlackBox() {
+    const host = document.getElementById('bb-panel');
+    const list = document.getElementById('bb-list');
+    if (!host || !list || typeof bridge?.cortexIncidentes !== 'function') return;
+    let items = [];
+    try { items = await bridge.cortexIncidentes(); } catch { items = []; }
+    host.hidden = !Array.isArray(items) || !items.length;
+    if (host.hidden) { list.innerHTML = ''; return; }
+    const when = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    list.innerHTML = items.slice(0, 8).map((x) => `<li class="bb-item"><div class="bb-head"><strong>${escapeHtml(when(x.at))}${x.jogo ? ' · no jogo' : ''}</strong>${chip(x.porque || 'travada')}</div>
+      ${x.sinais.length ? `<ul>${x.sinais.map((g) => `<li class="${BB_NIVEL[g.nivel] || ''}">${escapeHtml(g.texto)}</li>`).join('')}</ul>` : '<p class="muted">Nenhum sinal forte nos 2 minutos guardados (processador, placa de vídeo, DPC e memória da placa normais).</p>'}</li>`).join('');
+  }
+  document.getElementById('live-froze')?.addEventListener('click', async () => {
+    if (typeof bridge?.cortexTravouAgora !== 'function') return;
+    try {
+      const r = await bridge.cortexTravouAgora();
+      showToast(r?.ok ? 'Guardei os últimos 2 minutos da caixa-preta.' : (r?.reason || 'Não consegui guardar agora.'));
+    } catch (error) { showToast(error.message || 'Não consegui guardar agora.'); }
+    void renderBlackBox();
+  });
+  if (typeof bridge?.onCortexUpdate === 'function') bridge.onCortexUpdate((p) => { if (p && (p.incidente != null || p.travouAgora)) void renderBlackBox(); });
+  void renderBlackBox();
+
   document.getElementById('live-mark-game').addEventListener('click', () => { if (!rec?.fg) { return; } rec.forcedGame = rec.fg.name; onProbe({ ...rec.probes[rec.probes.length - 1] }); showToast(`${rec.fg.name} marcado como jogo nesta sessão.`); });
   document.getElementById('live-fps-now').addEventListener('click', () => { if (rec?.fg) startFps(rec.fg.pid); });
   document.getElementById('fps-choose').addEventListener('click', async () => { try { const status = await bridge.chooseFps(); if (!status.canceled) showToast('PresentMon escolhido.'); } catch (error) { showToast(error.message || 'Não foi possível usar este arquivo.'); } refreshFps(); });

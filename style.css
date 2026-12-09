@@ -592,6 +592,14 @@ table.exp tbody th { text-align: left; color: var(--moon); font-weight: 600; }
 .live-chart { height: 170px; }
 .notes-line { color: var(--warn); font-size: 13px; margin-top: 8px; }
 .sess-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+/* 0.11.16, caixa-preta: os incidentes guardados (2 min antes de cada travada). */
+.bb-list { display: grid; gap: 10px; margin: 6px 0 0; padding: 0; list-style: none; }
+.bb-item { padding: 10px 12px; border: 1px solid var(--line, rgba(255, 255, 255, 0.1)); border-radius: 10px; }
+.bb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
+.bb-item ul { margin: 4px 0 0; padding-left: 18px; }
+.bb-item li { margin: 2px 0; line-height: 1.45; }
+.bb-item li.warn { color: var(--warn, #e0b25a); }
+.bb-item p { margin: 2px 0 0; }
 .sess-card { display: grid; gap: 8px; margin: 0 !important; }
 .sess-card header { display: flex; align-items: center; gap: 10px; }
 .sess-card header strong { font-size: 16px; font-weight: 600; }

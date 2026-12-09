@@ -305,7 +305,8 @@ test('eventos de ambiente: chaves herdadas (constructor, toString, __proto__) s�
   assert.doesNotMatch(start, /!EVENTS\[kind\]/, 'sem a checagem que aceita chave herdada');
   // I2: o passo de ambiente roda protegido dentro do passo da cena; no erro encerra o evento e sorteia de novo depois.
   const step = view.slice(view.indexOf('ambientStep(t, dt);') - 200, view.indexOf('ambientStep(t, dt);') + 400);
-  assert.match(step, /try \{\s*ambientStep\(t, dt\);\s*\} catch \{\s*endEvent\(\);\s*amb\.next = null;\s*\}/, 'ambientStep protegido por try/catch');
+  // 0.11.16 (item 43): o catch também avisa no console vigiado (vai para o registro de erros).
+  assert.match(step, /try \{\s*ambientStep\(t, dt\);\s*\} catch \(error\) \{[^}]*console\.warn\([^\n]*\n\s*endEvent\(\);\s*amb\.next = null;\s*\}/, 'ambientStep protegido por try/catch');
 });
 
 test('textos do Cortex refletem a IA na nuvem opcional e não anunciam um limite diário inexistente', () => {

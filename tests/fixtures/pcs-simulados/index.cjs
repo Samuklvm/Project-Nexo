@@ -73,6 +73,8 @@ const MACHINES = [
     name: 'ajuste-latencia', truth: 'ajuste:minstate>bench:latency', symptom: 'bench:latency', value: 0.8, routine: false,
     signals: { 'ajuste:minstate': { z: 4, lead: 1440 } },
     repeat: 3, benches: { latency: -20, burst: -8, timer: -5 }, knobs: { minstate: { bench: 'latency', effectPct: 18 } }, noise: 1.5,
+    // Diário de alterações (dias antes da lentidão): a mudança verdadeira e duas que não têm nada a ver, uma mais nova.
+    diario: { minstate: 3, aspm: 20, idledemote: 1 },
     minute: () => ({})
   },
   {
@@ -187,7 +189,8 @@ function build(def, seed) {
     return { action: action.type, target: action.target, ...r };
   }
 
-  return { name: def.name, truth: def.truth, seed, anomaly, minutes, act, calls };
+  const mudados = Object.fromEntries(Object.entries(def.diario || {}).map(([knob, days]) => [knob, anomaly.at - days * DAY]));
+  return { name: def.name, truth: def.truth, seed, anomaly, minutes, act, calls, mudados };
 }
 
 /** As máquinas com uma semente de ruído (a mesma semente dá sempre as mesmas respostas). */

@@ -326,6 +326,12 @@
     { id: 'sozinho', icon: 'i-flask', title: 'Testar sozinho com o PC parado', text: 'Só ajustes de risco baixo, só com o PC parado e sem jogo; cada ajuste volta ao original no fim. Sem limite diário de testes. Verificações e manutenções seguem os intervalos próprios. O que pede permissão de administrador ele só pede, nunca com você longe.' }
   ];
   const RISK_LABEL = { baixo: 'Só baixo', moderado: 'Até moderado', alto: 'Até alto' };
+  /** Roving tabindex de um grupo de escolha: só a opção marcada (ou a primeira) entra na ordem do Tab. */
+  function roving(host, selector) {
+    const all = host ? [...host.querySelectorAll(selector)] : [];
+    const on = all.find((b) => b.getAttribute('aria-checked') === 'true') || all[0];
+    for (const b of all) b.tabIndex = b === on ? 0 : -1;
+  }
   function renderPacts() {
     const host = $id('cx-pacts');
     const s = settings || { permission: 'observar', maxRisk: 'baixo', recommended: 'observar' };
@@ -333,7 +339,8 @@
     host.innerHTML = PACTS.map((pact) => `<button type="button" class="cx-pact" role="radio" data-pact="${pact.id}" aria-checked="${s.permission === pact.id}"${off ? ' disabled' : ''}>
         ${corners()}<i class="cx-pick" aria-hidden="true"></i>${pact.id === s.recommended ? `<span class="cx-reco${s.recommended === 'sozinho' ? '' : ' padrao'}">${s.recommended === 'sozinho' ? 'Recomendado' : 'Padrão sem a IA'}</span>` : ''}${s.permission === pact.id && s.chosen ? '<span class="cx-chosen">Sua escolha</span>' : ''}
         <span class="cx-sigil"><svg aria-hidden="true"><use href="#${pact.icon}"/></svg></span>
-        <strong>${pact.title}</strong><p>${pact.text}</p></button>`).join('');
+        <strong>${pact.title}</strong><span class="cx-pact-text">${pact.text}</span></button>`).join('');
+    roving(host, '.cx-pact');
     let extra = host.parentElement.querySelector('.cx-pact-extra');
     if (s.permission === 'observar' || off) { extra?.remove(); return; }
     // O teto de risco agora é a chave do modo extremo, na câmara do Laboratório.
@@ -566,7 +573,7 @@
     host.innerHTML = `<strong>O Cortex pede</strong><p>${escapeHtml(toolText(toolAsk))}</p>${toolButtons(toolAsk)}`;
   }
   /* ---------- Propostas do Cortex (o plano do otimizador com a evidência dele) ---------- */
-  const PROP_STATUS = { proposta: 'Proposta', provada: 'Provada neste PC', misto: 'Resultado misto', 'sem-ganho': 'Sem ganho neste PC', 'volta-falhou': 'A volta falhou', aplicada: 'Aplicada por você', desfeita: 'Desfeita' };
+  const PROP_STATUS = { proposta: 'Proposta', provada: 'Provada neste PC', misto: 'Resultado misto', 'sem-ganho': 'Sem ganho neste PC', 'volta-falhou': 'A volta falhou', aplicada: 'Aplicada por você', desfeita: 'Desfeita', evitar: 'Piora o que você usa' };
   const quoted = (names) => names.map((n) => `“${n}”`).join(', ').replace(/, ([^,]*)$/, ' e $1');
   const PROP_CAT = { jogo: 'O seu jogo', rede: 'Ping e rede', energia: 'Energia e processador', inicio: 'Início com o sistema', windows: 'Sistema mais leve', sistema: 'Disco e memória', reinicio: 'Medir com reinício' };
   function renderProposals() {
@@ -581,11 +588,13 @@
       const untested = Number(p.untested) > 0 ? ` ${Number(p.untested) === 1 ? 'Um ajuste do item' : `${Number(p.untested)} ajustes do item`} eu não testei; o plano mede cada um antes de manter.` : '';
       const note = status === 'volta-falhou' ? '<p class="cx-prop-warn">Não recomendo aplicar agora: um ajuste testado não voltou ao original. O Nexo tenta de novo na próxima abertura, e o aviso está no Diário de alterações.</p>'
         : status === 'sem-ganho' ? '<p>Não recomendo aplicar: no teste, não ganhou neste PC.</p>'
+          : status === 'evitar' ? '<p>Não recomendo aplicar: ganhou no geral, mas piora algo que você disse que importa.</p>'
           : status === 'misto' ? '<p>Parte ganhou e parte piorou neste PC: o plano mede de novo e só mantém o que ganhar.</p>'
             : status === 'provada' ? `<p>${escapeHtml(`Recomendo aplicar: ${quoted(proved)} ${proved.length === 1 ? 'ganhou' : 'ganharam'} de verdade no teste.${untested} Aplicar é com você, pelo plano.`)}</p>`
               : p.willTest ? '<p>Antes de recomendar, eu testo os ajustes de risco baixo disto com o PC parado e volto tudo ao original.</p>' : '';
+      const colateral = p.colateral ? `<p class="cx-prop-warn">${escapeHtml(p.colateral)} Responda na Conversa.</p>` : '';
       return `<article class="cx-prop" data-s="${escapeHtml(status)}">${corners()}<small>${escapeHtml(PROP_CAT[p.category] || 'Otimização')} · ${escapeHtml(PROP_STATUS[status])}</small>
-        <strong>${escapeHtml(p.title || '')}</strong>${note}
+        <strong>${escapeHtml(p.title || '')}</strong>${note}${colateral}
         ${(p.evidence || []).length ? `<ul>${p.evidence.slice(0, 5).map((e) => `<li>${escapeHtml(e)}</li>`).join('')}</ul>` : ''}
         <div class="cx-actions"><button type="button" class="cx-btn ghost" data-prop-open="${escapeHtml(p.id)}">Ver no plano</button></div></article>`;
     };
@@ -862,6 +871,7 @@
       ${extPending ? `<div class="cx-consent"><label>Para ligar, digite <strong>ENTENDO O RISCO</strong><input id="cx-ext-consent" type="text" maxlength="30" autocomplete="off" spellcheck="false" /></label><button type="button" class="cx-btn" data-ext="go">Ligar</button><button type="button" class="cx-btn ghost" data-ext="cancel">Cancelar</button></div>` : ''}
       ${extNote ? `<p class="cx-note">${escapeHtml(extNote)}</p>` : ''}
       ${e.on && asks.length ? `<ol class="cx-ext-asks">${asks.map((item) => { const k = KNOBS.get(String(item.pedido.target).replace(/^ajuste:/, '')) || {}; return `<li><div><strong>${escapeHtml(k.label || label(item.pedido.target))}</strong> <span class="cx-ext-risk">risco ${escapeHtml(k.risk || '?')}</span><p>${escapeHtml(why(item))} (investigação nº ${item.inv}).</p></div><button type="button" class="cx-btn" data-ext-now="${item.inv}">Testar agora</button></li>`; }).join('')}</ol>` : ''}`;
+    roving(host.querySelector('.cx-ext-modos'), '[role="radio"]');
     const input = host.querySelector('#cx-ext-consent');
     if (input) { input.value = typed; if (!typed) input.focus({ preventScroll: true }); }
   }
@@ -986,11 +996,17 @@
   panel.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && event.target.id === 'cx-consent') { event.preventDefault(); panel.querySelector('[data-consent-go]')?.click(); return; }
     if (event.target.closest?.('.cx-sala')) return;
-    const pact = event.target.closest?.('.cx-pact');
-    if (!pact || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    // Grupos de escolha (pacto e modos do extremo): setas e Home/End andam entre as opções e levam o Tab junto
+    // (roving tabindex: só uma opção do grupo fica na ordem do Tab). Escolher continua sendo Espaço/Enter.
+    const option = event.target.closest?.('.cx-pact, .cx-ext-modos [role="radio"]');
+    if (!option || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const all = [...panel.querySelectorAll('.cx-pact')];
-    const next = all[(all.indexOf(pact) + (event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1) + all.length) % all.length];
+    const group = option.closest('[role="radiogroup"]') || panel;
+    const all = [...group.querySelectorAll(option.matches('.cx-pact') ? '.cx-pact' : '[role="radio"]')].filter((b) => !b.disabled);
+    if (!all.length) return;
+    const i = all.indexOf(option);
+    const next = event.key === 'Home' ? all[0] : event.key === 'End' ? all[all.length - 1] : all[(i + (event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1) + all.length) % all.length];
+    for (const b of all) b.tabIndex = b === next ? 0 : -1;
     next.focus();
   });
 
@@ -1189,7 +1205,9 @@
     // Evento opcional: se falhar, encerra o evento e sorteia outro depois; o brilho, a paralaxe e a poeira seguem.
     try {
       ambientStep(t, dt);
-    } catch {
+    } catch (error) {
+      // Vai para o registro de erros (o console da tela é vigiado; o mesmo erro só conta uma vez) em vez de sumir.
+      console.warn('[Cortex] evento de ambiente falhou:', error instanceof Error ? error : String(error));
       endEvent();
       amb.next = null;
     }

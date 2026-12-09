@@ -88,7 +88,7 @@ test('resposta em HTML seguro: tudo escapado antes; só negrito, código, listas
   assert.match(html, /<p>Olá <strong>mundo<\/strong> e <code>código<\/code><br>&lt;script&gt;alert\(1\)&lt;\/script&gt;<\/p>/);
   assert.match(html, /<ul><li>um &lt;img src=x onerror=alert\(1\)&gt;<\/li><li><strong>dois<\/strong><\/li><\/ul>/);
   assert.match(html, /<ol><li>primeiro<\/li><li>segundo<\/li><\/ol>/);
-  assert.match(html, /<p>Título solto<\/p>/);
+  assert.match(html, /<h5>Título solto<\/h5>/);
   assert.equal(C.toHtml('**<b>x</b>**'), '<p><strong>&lt;b&gt;x&lt;/b&gt;</strong></p>');
   assert.equal(C.toHtml(''), '');
 });

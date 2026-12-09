@@ -55,6 +55,7 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     const settings = { permission: ia ? 'sozinho' : 'observar', maxRisk: 'baixo', chosen: false, recommended: ia ? 'sozinho' : 'observar', iaLocal: ia, extremo: { on: false, modo: 'botao' },
       semInterrupcoes: { on: false, desde: null, ultimo: /[?&]resumo\b/.test(location.search) ? { desde: Date.now() - 2.5 * 3600e3, ate: Date.now() - 60e3 } : null } };
     let testando = null;
+    let mockInvites = [{ id: "inv:7", tipo: "teste", inv: 7, objetivo: "Descobrir a causa de “Processador quente”.", alvo: "Plano de energia equilibrado", duracao: "cerca de 10 minutos", alteracoes: "Muda “Plano de energia equilibrado” só durante o teste.", volta: "Volta ao original no fim, mesmo se der errado (fica no Diário de alterações).", risco: "baixo" }];
     let ativosHoje = 1;
     const t1 = now - 3 * DAY - 5 * 3600e3;
     const t2 = now - 26 * 3600e3;
@@ -287,6 +288,17 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
         return { ok: true, settings: { ...settings, extremo: { ...extremo } } };
       },
       cortexArmExtremo: async () => ({ ok: true }),
+      // Fase 3 (0.11.16): pensamento em repouso, humor e convites.
+      cortexRepouso: async () => ({ ativo: true, hoje: 2, max: 6, humor: { humor: 'curioso', instrucao: 'fale com entusiasmo curioso', intensidade: 0.4 }, itens: [
+        { at: now - 40 * 60000, tipo: 'reflexao', texto: '"Lentidão do processador" voltou 4 vezes desde a última vez que pensei nisso: é um padrão deste PC, não um acaso.' },
+        { at: now - 90 * 60000, tipo: 'preparada', pergunta: 'Como está o meu PC hoje?', texto: 'Tudo estável: a temperatura com carga ficou no patamar de sempre e nenhuma investigação nova abriu desde ontem.' }] }),
+      cortexConvites: async () => ({ testando: null, itens: mockInvites }),
+      cortexIncidentes: async () => [{ id: 1, at: now - 26 * 3600e3, motivo: 'fps', porque: 'o FPS caiu pela metade', jogo: true, n: 120, sinais: [
+        { id: 'vram', nivel: 'aviso', texto: 'A memória da placa de vídeo encheu e o jogo passou a usar a RAM do PC (a memória compartilhada subiu 1,2 GB). Isso trava: baixe a qualidade das texturas ou a resolução.' },
+        { id: 'shader', nivel: 'info', texto: 'O driver de vídeo mudou em 07/12 e esta é uma das primeiras aberturas de jogo depois disso: o jogo provavelmente estava recompilando o cache de shader.' }] }],
+      cortexTravouAgora: async () => ({ ok: true, id: 2, n: 30, sinais: [] }),
+      cortexConvite: async (inv, escolha) => { mockInvites = mockInvites.filter((x) => x.inv !== inv); return escolha === 'agora' ? { ok: true, status: 'continua' } : { ok: true }; },
+      cortexColateral: async (knob) => { mockInvites = mockInvites.filter((x) => x.knob !== knob); return { ok: true }; },
       cortexTestNow: async (inv) => { const r = await answer(inv, true); return r?.ok ? { ok: true, status: 'continua' } : r; },
       cortexExport: async () => ({ ok: true, file: 'nexo-cortex-memoria-demo.db' }),
       cortexApprove: async (inv) => answer(inv, true), cortexDeny: async (inv) => answer(inv, false),
@@ -465,21 +477,27 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
   const conv = { convs: [], atual: null, busy: null, seq: 0 };
   const stepHandlers = new Set();
   const deltaHandlers = new Set();
+  const thoughtHandlers = new Set();
   const stepTo = (s) => { for (const fn of stepHandlers) fn(s); };
-  const cview = () => { const c = conv.convs.find((x) => x.id === conv.atual); return { atual: conv.atual, convs: conv.convs.map((x) => ({ id: x.id, titulo: x.titulo, at: x.at, n: x.msgs.length })), conv: c ? { id: c.id, titulo: c.titulo, msgs: c.msgs.slice() } : { id: null, titulo: 'Nova conversa', msgs: [] }, busy: conv.busy }; };
+  const cview = () => { const c = conv.convs.find((x) => x.id === conv.atual); return { atual: conv.atual, convs: conv.convs.map((x) => ({ id: x.id, titulo: x.titulo, at: x.at, n: x.msgs.length, ...(x.fixada ? { fixada: true } : {}) })).sort((a, b) => (b.fixada ? 1 : 0) - (a.fixada ? 1 : 0)), conv: c ? { id: c.id, titulo: c.titulo, msgs: c.msgs.slice(), modelo: c.modelo || null } : { id: null, titulo: 'Nova conversa', msgs: [], modelo: null }, busy: conv.busy }; };
   const seedAt = Date.now();
   conv.convs.push({ id: 'cmock1', titulo: 'Por que o jogo travou ontem à noite?', at: seedAt - 86400000, msgs: [{ role: 'user', text: 'Por que o jogo travou ontem à noite?', at: seedAt - 86400000 }, { role: 'assistant', text: 'Ainda é **suspeita**: o disco estava cheio na hora.', at: seedAt - 86390000, model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis', ms: 4100 }] });
   conv.convs.push({ id: 'cmock2', titulo: 'Vale trocar o plano de energia?', at: seedAt - 3 * 86400000, msgs: [{ role: 'user', text: 'Vale trocar o plano de energia?', at: seedAt - 3 * 86400000 }] });
   Object.assign(window.nexoDesktop, {
     conversaGet: async (id) => { if (id && conv.convs.some((c) => c.id === id)) conv.atual = id; return cview(); },
     conversaNew: async () => { conv.atual = null; return cview(); },
-    conversaSend: async (id, text) => {
+    conversaSend: async (id, text, options) => {
       let c = conv.convs.find((x) => x.id === id);
       if (!c) { conv.seq += 1; c = { id: `cnovo${conv.seq}`, titulo: text.slice(0, 80), at: Date.now(), msgs: [] }; conv.convs.unshift(c); }
+      else if (options?.refazer) { const last = c.msgs.map((m) => m.role).lastIndexOf('user'); if (last >= 0) c.msgs = c.msgs.slice(0, last); }
       conv.atual = c.id; conv.busy = c.id; const at = Date.now(); c.msgs.push({ role: 'user', text, at }); c.at = at;
       stepTo({ step: 'juntando' }); await wait(500);
       stepTo({ step: 'perguntando', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis' }); await wait(700);
-      stepTo({ step: 'pensando', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis' }); await wait(700);
+      stepTo({ step: 'pensando', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis' });
+      // 0.11.16: o raciocínio chega antes ("Pensando… N s") e fica recolhido em "Pensou por N s".
+      const why = 'A pessoa quer saber o que já investiguei. Olho a memória: duas investigações abertas.\n\nA do processador foi provada por teste; a da memória ainda é suspeita. Vale sugerir o Laboratório.';
+      const thinkAt = Date.now();
+      for (const piece of why.split(/(?=\s)/)) { for (const fn of thoughtHandlers) fn({ add: piece }); await wait(window.__mockThinkMs ?? 60); }
       // Fatia 3: a resposta chega palavra por palavra; no meio o Nemotron "cai" e o Gemma continua da mesma frase.
       const full = 'Até agora eu tenho **2 investigações** neste PC:\n\n- Lentidão do processador na terça: **provado** por teste que era o plano de energia.\n- Memória cheia à noite: ainda é **suspeita** (o Chrome aparece junto, mas não testei).\n\nSe quiser, a sala `Laboratório` pode testar a segunda com o PC parado. <script>alert(1)</script>';
       const words = full.split(/(?=\s)/);
@@ -489,7 +507,7 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
         for (const fn of deltaHandlers) fn({ add: words[i] });
         await wait(window.__mockWordMs ?? 45);
       }
-      const reply = { role: 'assistant', at: Date.now(), model: 'google/gemma-4-31b-it:free', via: 'gratis', ms: Date.now() - at, writers: ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free'], resumed: 1, text: full };
+      const reply = { role: 'assistant', at: Date.now(), model: 'google/gemma-4-31b-it:free', via: 'gratis', ms: Date.now() - at, writers: ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free'], resumed: 1, text: full, pensamento: why, pensouMs: Date.now() - thinkAt };
       c.msgs.push(reply); conv.busy = null; return { ...cview(), reply };
     },
     conversaControl: async (id, text, answer) => {
@@ -504,7 +522,12 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     conversaRate: async (id, i, voto) => { const c = conv.convs.find((x) => x.id === id); if (c?.msgs[i]) { if (voto) c.msgs[i].voto = voto; else delete c.msgs[i].voto; } return cview(); },
     conversaPreview: async () => ({ pack: 'PC: sistema Windows_NT 10.0.26100, processador AMD Ryzen 7 5800X3D (16 threads), 32 GB de RAM.\nAgora: processador 12%, memória 48%.\nCortex: memória desde 01/11; 28 dias observando; 1 relação provada por teste.', identity: '' }),
     onConversaStep: (fn) => { stepHandlers.add(fn); return () => stepHandlers.delete(fn); },
-    onConversaDelta: (fn) => { deltaHandlers.add(fn); return () => deltaHandlers.delete(fn); }
+    onConversaDelta: (fn) => { deltaHandlers.add(fn); return () => deltaHandlers.delete(fn); },
+    onConversaThought: (fn) => { thoughtHandlers.add(fn); return () => thoughtHandlers.delete(fn); },
+    conversaPin: async (id, on) => { const c = conv.convs.find((x) => x.id === id); if (c) { if (on) c.fixada = true; else delete c.fixada; } return cview(); },
+    conversaModel: async (id, prefer) => { const c = conv.convs.find((x) => x.id === id); if (c) c.modelo = prefer === 'auto' ? null : prefer; return cview(); },
+    conversaExport: async () => ({ ok: true, file: 'C:\\Users\\voce\\Documents\\cortex-conversa.md' }),
+    conversaOpenLink: async () => ({ ok: true })
   });
   Object.assign(window.nexoDesktop, {
     getConnections: async () => JSON.parse(JSON.stringify(conn)),

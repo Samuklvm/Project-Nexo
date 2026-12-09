@@ -8,6 +8,45 @@
   root.NexoNovidades = {
     versions: [
       {
+        version: '0.11.16', date: '2026-12-09', emoji: '💭', title: 'O Cortex que pensa sem parar',
+        tagline: 'O Cortex mostra o raciocínio, pensa sozinho com o PC parado, lembra do que importa, aprende com o próprio erro e ganha uma caixa-preta.',
+        sections: [
+          { emoji: '📣', title: 'A sexta parte', tone: 'new', items: [
+            { emoji: '🧩', title: 'Mais uma parte do Cortex', text: 'Esta é a sexta parte da atualização grande do Cortex, lançada em partes menores. As próximas vêm em seguida.' }
+          ] },
+          { emoji: '💬', title: 'Um chat que pensa', tone: 'new', items: [
+            { emoji: '💭', title: 'Você vê o Cortex pensando', text: '"Pensando… 8 s" enquanto ele raciocina e, depois, "Pensou por 8 s" com o resumo do raciocínio, que fica só com você.' },
+            { emoji: '🌙', title: 'Pensa com o PC parado', text: 'Sem jogo e na tomada, ele reflete sozinho com a IA grátis e prepara a resposta que você deve pedir. Aparece em "Enquanto o PC estava parado, pensei…".' },
+            { emoji: '✏️', title: 'Chat mais completo', text: 'Tabelas e código com Copiar, editar a última pergunta, Esc para parar, escolher quem responde, exportar, fixar conversas e "ir para o fim".' },
+            { emoji: '🔑', title: 'Chave paga da Anthropic', text: 'Claude Haiku, Sonnet e Opus ao lado da OpenAI e do Google, só depois das grátis e até o teto do mês.' }
+          ] },
+          { emoji: '🧠', title: 'Memória, humor e aprender com o erro', tone: 'new', items: [
+            { emoji: '🔎', title: 'Lembra do que importa', text: 'A memória do Cortex ganhou busca, e a cada pergunta ele escolhe as lembranças que mais pesam para ela.' },
+            { emoji: '📝', title: 'Reflexões', text: 'Quando acontece coisa importante o bastante, ele escreve conclusões de alto nível, como "isso voltou 4 vezes: é um padrão deste PC".' },
+            { emoji: '🎭', title: 'Voz com humor', text: 'O jeito de falar muda com o que acontece e volta devagar ao normal. Muda só o tom, nunca os fatos.' },
+            { emoji: '🔁', title: 'Aprende com o próprio erro', text: 'Previsão errada é reinvestigada, e o que dependia dela é corrigido e testado de novo.' },
+            { emoji: '🙋', title: 'Convites pela Conversa', text: 'Cada pedido de teste diz o objetivo, quanto leva e como volta, com "Testar agora", "Depois", "Não" e "Parar o teste".' }
+          ] },
+          { emoji: '📦', title: 'Caixa-preta', tone: 'new', items: [
+            { emoji: '🧊', title: 'Congela quando trava', text: 'Enquanto a sessão grava, os últimos 2 minutos de cada travada ficam guardados, com o que eles mostram.' },
+            { emoji: '🆘', title: '"Travou agora!"', text: 'Botão na sessão ao vivo, item na bandeja e atalho Ctrl+Alt+F11, que funciona com o jogo na frente.' },
+            { emoji: '🔍', title: 'O que ela reconhece', text: 'Memória da placa estourando, compositor do Windows pesando, áudio estalando por DPC, mouse em 8 kHz e shader recompilando depois de driver novo.' }
+          ] },
+          { emoji: '⚡', title: 'Melhorias', tone: 'up', items: [
+            { emoji: '📔', title: 'Ajustes pesados pelo Diário', text: 'O que foi mexido há pouco vira suspeito mais forte; assim o Cortex prova a causa mesmo com dezenas de ajustes possíveis.' },
+            { emoji: '💽', title: 'Medição com o PC parado de verdade', text: 'A referência agora olha o disco também, não só o processador.' },
+            { emoji: '♿', title: 'Menos movimento e teclado', text: 'Com "reduzir movimento", as transições do Cortex param; as setas andam pelas opções do pacto.' }
+          ] },
+          { emoji: '🛠️', title: 'Correções', tone: 'fix', items: [
+            { emoji: '💬', title: 'Chat no lugar', text: 'A conversa não passa mais por baixo dos botões da vigília, e o nome do modelo não sai cortado.' },
+            { emoji: '⏱️', title: 'Sem travar por 2 s', text: '"Quem está usando mais agora" não trava mais o Nexo.' },
+            { emoji: '🖥️', title: 'Recupera o vídeo', text: 'O Nexo volta a desenhar a janela quando o processo de vídeo cai depois da análise profunda.' },
+            { emoji: '🧪', title: 'Um teste de cada vez', text: 'O laboratório do Cortex não começa junto com benchmark, análise profunda ou teste com reinício.' },
+            { emoji: '🕯️', title: 'Santuário', text: 'O texto não sai mais em itálico.' }
+          ] }
+        ]
+      },
+      {
         version: '0.11.15', date: '2026-12-09', emoji: '🛡️', title: 'Laboratório profundo e Imunidade',
         tagline: 'O Cortex abre o Windows todo para testar, ganha mais IAs grátis, para de chutar e vigia o SSD, as telas azuis, os drivers e o calor.',
         sections: [
@@ -225,7 +264,7 @@
             { emoji: '🔴', title: 'AMD com um clique', text: 'O botão "Instalar o mais novo da AMD" usa o instalador oficial da AMD e instala sem janela. Placa de vídeo sem driver agora é reconhecida pelo código da peça.' },
             { emoji: '🔄', title: 'Atualizar tudo e backup', text: 'Instala todas as atualizações na ordem certa, com ponto de restauração antes, e guarda um backup dos drivers para restaurar quando precisar.' },
             { emoji: '🌌', title: 'Constelação dos drivers', text: 'O topo da página de Drivers virou um céu, com uma estrela por driver. Tem também busca, filtro do que precisa de atenção, histórico de versões e "Bom para os seus jogos" na NVIDIA.' },
-            { emoji: '🏮', title: 'Ajustes: o Santuário', text: 'Um salão de fantasia sombria desenhado a pena, com lanternas, sinos, runas e brasas. Arte própria do Nexo, inspirada na ambientação de Hollow Knight: Silksong.' }
+            { emoji: '🏮', title: 'Ajustes: o Santuário', text: 'Um salão de fantasia sombria desenhado a pena, com lanternas, sinos, runas e brasas. Arte própria do Nexo, no clima de fantasia sombria desenhada à mão.' }
           ] },
           { emoji: '⚡', title: 'Melhorias', tone: 'up', items: [
             { emoji: '🔎', title: 'Achar qualquer ajuste', text: 'Barra fixa com as seções e uma busca de ajustes, também pelo Ctrl+K. Cada mudança tem "Desfazer" e cada seção, "Restaurar o padrão".' },

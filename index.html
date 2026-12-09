@@ -299,11 +299,15 @@
                 <div><span>Temperatura</span><strong id="live-temp">--</strong></div>
                 <div><span>FPS</span><strong id="live-fps">--</strong></div>
               </div>
-              <div class="live-fg"><span class="chip" id="live-fg">Aguardando o primeiro plano…</span><button class="btn sm ghost" id="live-mark-game" type="button" hidden>Marcar como jogo</button><button class="btn sm ghost" id="live-fps-now" type="button" hidden>Medir FPS deste programa</button></div>
+              <div class="live-fg"><span class="chip" id="live-fg">Aguardando o primeiro plano…</span><button class="btn sm ghost" id="live-mark-game" type="button" hidden>Marcar como jogo</button><button class="btn sm ghost" id="live-fps-now" type="button" hidden>Medir FPS deste programa</button><button class="btn sm ghost" id="live-froze" type="button" title="Guarda os últimos 2 minutos da caixa-preta. Atalho com o jogo na frente: Ctrl+Alt+F11">Travou agora!</button></div>
               <div class="chart-body live-chart" role="img" aria-label="Últimos dois minutos da sessão"><canvas id="live-chart"></canvas></div>
               <p class="muted" id="live-overhead">Custo do Nexo: medindo…</p>
               <p class="notes-line" id="live-error" hidden></p>
             </div>
+          </section>
+          <section class="sheet bb" id="bb-panel" hidden aria-labelledby="bb-t">
+            <div class="sheet-head"><div><h3 id="bb-t">Caixa-preta</h3><p class="muted">Enquanto a sessão grava, o Nexo guarda os últimos minutos num anel na memória. Quando o FPS despenca, um quadro trava ou o PC para de responder (ou você aperta “Travou agora!”, Ctrl+Alt+F11 mesmo com o jogo na frente), esses 2 minutos ficam guardados com o que eles mostram.</p></div></div>
+            <ol class="bb-list" id="bb-list"></ol>
           </section>
           <div class="section-head"><div><h2>Sessões salvas</h2><p id="sess-count">Todas as sessões que o Cortex guardou, das mais recentes para as mais antigas. O resumo de cada uma fica para sempre, só neste computador; a linha do tempo detalhada fica 7 dias.</p></div></div>
           <div class="sess-list" id="sess-list" aria-live="polite"></div>
@@ -421,9 +425,11 @@
               <ol class="cv-side-list" id="cv-list"></ol>
             </aside>
             <section class="cv-main" aria-label="Conversa aberta">
-              <header class="cv-top"><nav class="cv-crumb" aria-label="Onde você está"><span>Cortex</span><i aria-hidden="true">/</i><strong id="cv-title">Nova conversa</strong></nav><span class="cv-chip" id="cv-chip"><i aria-hidden="true"></i><span id="cv-chip-text">IA na nuvem</span></span></header>
+              <header class="cv-top"><nav class="cv-crumb" aria-label="Onde você está"><span>Cortex</span><i aria-hidden="true">/</i><strong id="cv-title">Nova conversa</strong></nav><button class="cv-icon" id="cv-export" type="button" data-cv="exportar" aria-label="Exportar a conversa em Markdown" title="Exportar em Markdown" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="cv-mood" id="cv-mood" hidden></span><span class="cv-chip" id="cv-chip"><i aria-hidden="true"></i><span id="cv-chip-text">IA na nuvem</span></span></header>
               <div class="cv-scroll" id="cv-scroll"><ol class="cv-log" id="cv-log" aria-live="polite" aria-label="Conversa com o Cortex"></ol></div>
+              <button class="cv-end" id="cv-end" type="button" data-cv="fim" aria-label="Ir para o fim da conversa" title="Ir para o fim" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
               <div class="cv-dock" id="cv-dock">
+                <section class="cv-invite" id="cv-invite" hidden aria-label="O Cortex quer falar com você"></section>
                 <section class="cv-pack" id="cv-pack" hidden aria-labelledby="cv-pack-t">
                   <header><strong id="cv-pack-t">O que vai junto com a pergunta</strong><button class="cv-icon" type="button" data-cv="pack" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></header>
                   <div class="cv-pack-body" id="cv-pack-body"></div>
@@ -438,7 +444,7 @@
                     <button class="cv-icon" id="cv-pack-btn" type="button" data-cv="pack" aria-label="O que vai junto com a pergunta" title="O que vai junto com a pergunta" aria-expanded="false" aria-controls="cv-pack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.6 6.5-9.5 6.5S2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
                   </div>
                   <p class="cv-disclaimer">O Cortex é uma IA e pode cometer erros.</p>
-                  <div class="cv-bar-side end"><span class="cv-model" id="cv-model">Cortex</span><span class="cv-tier" id="cv-tier">Grátis</span></div>
+                  <div class="cv-bar-side end"><label class="sr-only" for="cv-pick">Quem responde nesta conversa</label><select class="cv-pick" id="cv-pick" title="Quem responde nesta conversa: automático (a fila de sempre) ou um provedor conectado" hidden><option value="auto">Automático</option></select><span class="cv-model" id="cv-model">Cortex</span><span class="cv-tier" id="cv-tier">Grátis</span></div>
                 </div>
                 <div class="cv-ideas" id="cv-ideas" aria-label="Sugestões de pergunta"></div>
               </div>

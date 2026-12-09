@@ -47,6 +47,8 @@ $prevSelf = 0.0
 $prevTime = [DateTime]::UtcNow
 $tick = 0
 $gpu = @()
+$sys = @{}
+$dwmGpu = $null
 while ($true) {
   try {
     $tick += 1
@@ -60,6 +62,7 @@ while ($true) {
     $cur = @{}
     $list = @()
     $wmi = 0.0
+    $dwmCpu = $null
     foreach ($p in $procs) {
       $cpu = 0.0
       try { $cpu = [double]$p.CPU } catch {}
@@ -67,6 +70,7 @@ while ($true) {
       $cur[$id] = $cpu
       if ($prev.ContainsKey($id)) {
         $pct = ($cpu - $prev[$id]) * 100 / ($dt * $cores)
+        if ($p.ProcessName -eq 'dwm') { $dwmCpu = [Math]::Round([Math]::Max(0, $pct), 1) }
         if ($p.ProcessName -eq 'WmiPrvSE') { if ($pct -gt 0) { $wmi += $pct } }
         elseif ($pct -gt 0.5) { $list += [pscustomobject]@{ pid = $id; name = [string]$p.ProcessName; cpu = [Math]::Round($pct, 1) } }
       }
@@ -87,6 +91,7 @@ while ($true) {
     }
     if ($tick % 2 -eq 1) {
       $gpu = @()
+      $dwmGpu = 0.0
       try {
         $engines = @(Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction Stop | Where-Object { $_.UtilizationPercentage -gt 0 })
         # Como o Gerenciador de Tarefas: soma por (programa, tipo de motor) e fica com o tipo mais ocupado.
@@ -104,9 +109,23 @@ while ($true) {
           $best = 0.0; $bestType = ''; $d3 = 0.0
           foreach ($t in $by[$k].Keys) { $v = $by[$k][$t]; if ($v -gt $best) { $best = $v; $bestType = $t }; if ($t -eq '3D') { $d3 = $v } }
           $nm = ($procs | Where-Object { $_.Id -eq $k } | Select-Object -First 1).ProcessName
+          if ($nm -eq 'dwm') { $dwmGpu = [Math]::Round([Math]::Min(100, $best), 1) }
           $gpu += [pscustomobject]@{ pid = $k; name = [string]$nm; util = [Math]::Round([Math]::Min(100, $best), 1); engine = $bestType; d3 = [Math]::Round([Math]::Min(100, $d3), 1) }
         }
         $gpu = @($gpu | Sort-Object util -Descending | Select-Object -First 5)
+      } catch {}
+    }
+    # Caixa-preta (0.11.16), a cada 12 s: tempo de DPC e de interrupção, interrupções por segundo e a memória da placa
+    # de vídeo (dedicada e compartilhada). Contadores oficiais via CIM, independentes de idioma.
+    if ($tick % 3 -eq 1) {
+      try {
+        $pr = Get-CimInstance -ClassName Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction Stop
+        $sys.dpc = [double]$pr.PercentDPCTime; $sys.intr = [double]$pr.PercentInterruptTime; $sys.intrSeg = [double]$pr.InterruptsPersec
+      } catch {}
+      try {
+        $ded = 0.0; $shr = 0.0
+        foreach ($m in @(Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory -ErrorAction Stop)) { $ded += [double]$m.DedicatedUsage; $shr += [double]$m.SharedUsage }
+        $sys.vramDedMB = [Math]::Round($ded / 1MB); $sys.vramShrMB = [Math]::Round($shr / 1MB)
       } catch {}
     }
     $me = Get-Process -Id $PID
@@ -116,7 +135,7 @@ while ($true) {
     if ($prevSelf -gt 0) { $selfPct = ($selfNow - $prevSelf) * 100 / ($dt * $cores) }
     $prevSelf = $selfNow
     $self = [pscustomobject]@{ cpu = [Math]::Round($selfPct, 2); wmi = [Math]::Round($wmi, 2); memMB = [Math]::Round($me.WorkingSet64 / 1MB, 1) }
-    $out = [pscustomobject]@{ t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); fg = $fg; cpu = $top; gpu = $gpu; self = $self }
+    $out = [pscustomobject]@{ t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); fg = $fg; cpu = $top; gpu = $gpu; self = $self; sys = $sys; dwm = @{ cpu = $dwmCpu; gpu = $dwmGpu } }
     [Console]::Out.WriteLine(($out | ConvertTo-Json -Depth 4 -Compress))
     [Console]::Out.Flush()
   } catch {
@@ -151,6 +170,12 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const text = (value, limit = 60) => String(value ?? '').slice(0, limit);
 const asList = (value) => (Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : []);
 
+const maybe = (value, max) => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : clamp(Number(value), 0, max));
+function sysOf(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const out = { dpc: maybe(raw.dpc, 100), intr: maybe(raw.intr, 100), intrSeg: maybe(raw.intrSeg, 1e7), vramDedMB: maybe(raw.vramDedMB, 1e6), vramShrMB: maybe(raw.vramShrMB, 1e6) };
+  return Object.values(out).some((v) => v !== null) ? out : null;
+}
 /** Sanitiza a leitura bruta e acrescenta a classificação de jogo. Remove o caminho do executável. */
 function normalizeProbe(raw, match = () => null) {
   if (!raw || typeof raw !== 'object' || raw.error) return null;
@@ -162,6 +187,9 @@ function normalizeProbe(raw, match = () => null) {
     fg: foreground ? { pid: Number(foreground.pid) || 0, name: text(foreground.name), isGame: classification.isGame, reason: classification.reason, gameId: libraryGame?.id || null, gameName: libraryGame ? text(libraryGame.name, 80) : null, fullscreen: foreground.fullscreen === true } : null,
     cpu: asList(raw.cpu).slice(0, 5).map((item) => ({ pid: Number(item.pid) || 0, name: text(item.name), cpu: clamp(Number(item.cpu) || 0, 0, 100) })),
     gpu: asList(raw.gpu).slice(0, 5).map((item) => ({ pid: Number(item.pid) || 0, name: text(item.name), util: clamp(Number(item.util) || 0, 0, 100), engine: /^[\w ]{1,20}$/.test(String(item.engine || '')) ? String(item.engine) : null, d3: Number.isFinite(Number(item.d3)) ? clamp(Number(item.d3), 0, 100) : null })),
+    // Caixa-preta (0.11.16): DPC/interrupções, memória da placa e o compositor (DWM), quando o Windows informa.
+    sys: sysOf(raw.sys),
+    dwm: raw.dwm && typeof raw.dwm === 'object' ? { cpu: maybe(raw.dwm.cpu, 100), gpu: maybe(raw.dwm.gpu, 100) } : null,
     // Custo da sonda = o PowerShell dela + o serviço WMI que responde às consultas dela.
     self: raw.self ? { cpu: clamp((Number(raw.self.cpu) || 0) + (Number(raw.self.wmi) || 0), 0, 100), shell: clamp(Number(raw.self.cpu) || 0, 0, 100), wmi: clamp(Number(raw.self.wmi) || 0, 0, 100), memMB: clamp(Number(raw.self.memMB) || 0, 0, 4096) } : null
   };
