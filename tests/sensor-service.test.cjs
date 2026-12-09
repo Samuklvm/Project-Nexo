@@ -62,6 +62,11 @@ test('elevação do serviço: só caminhos válidos, hash conferido no passo ele
   assert.throws(() => E.sensorServiceBody({ action: 'install', hostDir: 'C:\\app\\sensor-host', pawnioSetup: 'C:\\p\\outro.exe' }));
   assert.throws(() => E.sensorServiceBody({ action: 'format' }));
   assert.match(E.sensorServiceBody({ action: 'uninstall' }), /PawnIOByNexo/);
+  // New-Item -Force numa chave do Registro que já existe a recria vazia: apagaria o PawnIOByNexo e o Nexo nunca
+  // removeria o PawnIO que instalou. Toda criação da chave é guardada por um Test-Path.
+  const createKey = [...body.matchAll(/[^\n;]*New-Item -Path \$regKey[^\n;]*/g)].map((m) => m[0]);
+  assert.ok(createKey.length >= 2);
+  for (const line of createKey) assert.match(line, /if \(-not \(Test-Path -LiteralPath \$regKey\)\)/, line);
   assert.ok(E.TASKS['sensor-service']);
   assert.match(E.PAWNIO.url, /^https:\/\/github\.com\/namazso\/PawnIO\.Setup\/releases\/download\//);
 });

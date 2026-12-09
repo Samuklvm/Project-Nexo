@@ -32,6 +32,7 @@ const NexoLab = require('./src/lab.js');
 /* Laboratório profundo (0.11.15): os ajustes do Raio-X que valem na hora viram braços do lab do Cortex (só no Windows). */
 const DeepLab = require('./electron/deep-lab.cjs');
 const AdminRelaunch = require('./electron/admin-relaunch.cjs');
+const AdminTask = require('./electron/admin-task.cjs');
 const { createImunidade } = require('./electron/imunidade.cjs');
 const Imunidade = require('./src/cortex/imunidade.js');
 if (process.platform === 'win32') NexoLab.registerKnobs(DeepLab.deepKnobs(), DeepLab.GROUPS);
@@ -3729,10 +3730,35 @@ function startDetached(script) {
   });
 }
 
+/** Põe a janela por cima de tudo por um instante (o Windows não deixa uma janela nova roubar o foco). */
+function bringToFront() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    mainWindow.setAlwaysOnTop(true);
+    mainWindow.show();
+    mainWindow.focus();
+    setTimeout(() => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setAlwaysOnTop(false); }, 400);
+  } catch { /* janela fechando */ }
+}
+
+/** Já admin numa instalação em Arquivos de Programas: garante as tarefas desta conta (a próxima abertura dispensa o UAC). */
+function ensureAdminTasks(sid) {
+  if (process.platform !== 'win32' || !app.isPackaged || !sid) return;
+  setTimeout(() => {
+    AdminTask.ensureTasks({
+      sid, exePath: process.execPath, scriptPath: path.join(process.resourcesPath, 'admin-task.ps1'),
+      run: (file, args) => runCode(file, args, 8000),
+      runPowerShell: (args) => runCode('powershell.exe', args, 30000)
+    }).then((result) => { if (result !== 'ja-existe' && result !== 'nao-protegido') crumb('admin', `tarefas de admin: ${result}`); }).catch(() => {});
+  }, 10000);
+}
+
 /** Pede o UAC com a janela já aberta e na frente (o UAC aparece na frente, não piscando atrás de tudo). */
-function askForAdmin() {
+async function askForAdmin(sid) {
   if (adminElevationPending || adminHandingOff) return;
   adminElevationPending = true;
+  // Instalado em Arquivos de Programas: a tarefa do Agendador abre a cópia elevada sem a tela do UAC.
+  if (await AdminTask.runTask({ sid, kind: 'abrir', run: (file, args) => runCode(file, args, 8000) })) { crumb('admin', 'tarefa de admin (sem UAC)'); return; }
   crumb('admin', 'pedindo UAC');
   const helper = spawn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', AdminRelaunch.relaunchScript(process.execPath, process.argv.slice(1))], { stdio: 'ignore', windowsHide: true });
   const failed = (why) => { adminElevationPending = false; crumb('admin', why); };
@@ -3768,9 +3794,22 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     if (!gotSingleLock && !(await AdminRelaunch.waitForLock({ requestLock: () => app.requestSingleInstanceLock() }))) { app.quit(); return false; }
     // Sempre como administrador (Windows instalado): sem admin numa conta administradora, pede o UAC uma vez.
     // A conferência só segura a janela quando o trabalho vem antes dela ('antes'); no normal, roda com a janela já aberta.
-    const checkAdmin = () => AdminRelaunch.shouldRelaunch({ isPackaged: app.isPackaged, argv: process.argv, run: (file, args) => runCode(file, args, 8000) })
-      .catch(() => ({ relaunch: false, admin: null, timing: 'nunca' }))
-      .then((check) => { if (check.admin !== null) nexoAdminCache = check.admin; return check; });
+    let adminCheckOnce = null;
+    const checkAdmin = () => {
+      adminCheckOnce ||= AdminRelaunch.shouldRelaunch({ isPackaged: app.isPackaged, argv: process.argv, run: (file, args) => runCode(file, args, 8000) })
+        .catch(() => ({ relaunch: false, admin: null, timing: 'nunca', sid: null }))
+        .then((check) => { if (check.admin !== null) nexoAdminCache = check.admin; return check; });
+      return adminCheckOnce;
+    };
+    // Início com o Windows (escondido, sem admin): a tarefa da bandeja abre a cópia elevada sem UAC, e esta fecha.
+    if (process.platform === 'win32' && app.isPackaged && AdminRelaunch.relaunchTiming(process.argv) === 'nunca') {
+      const adminCheck = await checkAdmin();
+      if (adminCheck.reason === 'escondido' && await AdminTask.runTask({ sid: adminCheck.sid, kind: 'bandeja', run: (file, args) => runCode(file, args, 8000) })) {
+        app.releaseSingleInstanceLock();
+        setTimeout(() => app.exit(0), 400);
+        return false;
+      }
+    }
     if (AdminRelaunch.relaunchTiming(process.argv) === 'antes') {
       const adminCheck = await checkAdmin();
       // Reinício de teste e recuperação do laboratório: o trabalho vem antes da janela. Recusou: reabre sem admin.
@@ -3795,15 +3834,21 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     installUiLanguage = await readInstalledUiLanguage();
     await loadSettings();
     await loadConnections();
+    // A entrada do início com o Windows guarda o caminho do Nexo: depois de mudar para Arquivos de Programas, a antiga
+    // apontaria para a pasta que não existe mais. Regravar a cada abertura mantém o caminho certo.
+    if (process.platform === 'win32' && app.isPackaged && settings.openAtLogin) app.setLoginItemSettings({ openAtLogin: true, name: 'NexoDeviceCare', args: ['--hidden'] });
     createWindow();
+    // A cópia elevada que a tarefa abriu nasce sem o direito de vir para a frente: sobe a janela por cima uma vez.
+    if (ADMIN_HANDOFF && !startHidden) mainWindow.once('show', () => bringToFront());
     if (process.platform === 'win32') AdminRelaunch.watchShowSignal({ dir: app.getPath('userData'), onShow: showWindow, watch: require('fs').watch, read: (file) => require('fs').readFileSync(file, 'utf8') });
     // A janela abre sempre primeiro (correção da 0.11.15); com ela na frente, pede o UAC para virar admin.
     if (process.platform === 'win32' && app.isPackaged && AdminRelaunch.relaunchTiming(process.argv) !== 'antes') {
       const windowLoaded = new Promise((resolve) => { mainWindow.webContents.once('did-finish-load', resolve); });
       checkAdmin().then(async (adminCheck) => {
+        if (adminCheck.admin === true) { ensureAdminTasks(adminCheck.sid); return; }
         if (!adminCheck.relaunch || adminCheck.timing !== 'depois') return;
         await windowLoaded;
-        setTimeout(askForAdmin, 1200);
+        setTimeout(() => { askForAdmin(adminCheck.sid).catch(() => {}); }, 1200);
       }).catch(() => {});
     }
     if (recovered.recovered) mainWindow.webContents.once('did-finish-load', () => sendToWindow('lab:recovered', recovered));
