@@ -2669,18 +2669,20 @@ const labRecover = () => deepLabSystem().recover();
 /** O lab como braço do Cortex: mesma trava do laboratório da pessoa (a saída do app espera a restauração). */
 /**
  * O que impede o teste do laboratório do Cortex agora (0.11.16, item 48): outro lab, benchmark, análise profunda, teste
- * com reinício ou otimização. Conferido e marcado no mesmo passo síncrono, então nada começa no meio.
+ * com reinício ou otimização. `rebooting` vem lido antes (rebootTest.active() é assíncrono: a promessa em si sempre
+ * seria verdadeira); o resto é conferido e marcado no mesmo passo síncrono, então nada começa no meio.
  */
-function cortexLabBlocker() {
+function cortexLabBlocker(rebooting) {
   if (labState.running) return 'O laboratório já está rodando.';
   if (activeBench) return 'Um teste de desempenho está rodando.';
   if (deepAnalysis.isRunning()) return 'A análise profunda está rodando.';
-  if (rebootTest.active()) return 'Um teste com reinício está em andamento.';
+  if (rebooting === true) return 'Um teste com reinício está em andamento.';
   if (optState.running) return 'A otimização do PC está rodando.';
   return null;
 }
 async function cortexLabRun(options) {
-  const blocker = cortexLabBlocker();
+  const rebooting = await rebootTest.active().catch(() => false);
+  const blocker = cortexLabBlocker(rebooting);
   // Bloqueio passageiro (motivo 'ocupado'): o Cortex não conta como teste feito e tenta de novo depois.
   if (blocker) throw Object.assign(new Error(blocker), { semCusto: true, motivo: 'ocupado' });
   labState.running = true;

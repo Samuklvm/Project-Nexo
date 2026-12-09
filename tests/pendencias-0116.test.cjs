@@ -190,9 +190,19 @@ test('43: o catch do ambientStep avisa no console vigiado (vira registro) em vez
 
 test('48: o lab do Cortex confere lab, benchmark, análise profunda, reinício e otimização antes de começar', () => {
   const main = read('main.cjs');
-  const fn = main.slice(main.indexOf('function cortexLabBlocker()'), main.indexOf('async function cortexLabRun'));
-  for (const check of ['labState.running', 'activeBench', 'deepAnalysis.isRunning()', 'rebootTest.active()', 'optState.running']) assert.ok(fn.includes(`if (${check})`), check);
+  const fn = main.slice(main.indexOf('function cortexLabBlocker('), main.indexOf('async function cortexLabRun'));
+  // Roda a função de verdade com cada trava ligada sozinha (pega promessa tratada como booleano, que a leitura do texto não pega).
+  const build = (state, deep = false) => new Function('labState', 'activeBench', 'deepAnalysis', 'optState', `${fn}; return cortexLabBlocker;`)(
+    { running: state === 'lab' }, state === 'bench' ? {} : null, { isRunning: () => deep }, { running: state === 'opt' });
+  assert.equal(build('nada')(false), null, 'nada rodando: pode começar');
+  assert.equal(build('nada')(Promise.resolve(false)), null, 'promessa não pode contar como reinício ativo');
+  assert.match(build('nada')(true), /reinício/);
+  assert.match(build('lab')(false), /laboratório/);
+  assert.match(build('bench')(false), /desempenho/);
+  assert.match(build('nada', true)(false), /análise profunda/);
+  assert.match(build('opt')(false), /otimização/);
   const run = main.slice(main.indexOf('async function cortexLabRun'), main.indexOf('labState.signal = { cancelled: false };', main.indexOf('async function cortexLabRun')));
   assert.match(run, /semCusto: true, motivo: 'ocupado'/, 'bloqueio passageiro: tenta de novo depois');
+  assert.match(run, /const rebooting = await rebootTest\.active\(\)[^\n]*\n\s*const blocker = cortexLabBlocker\(rebooting\);/, 'reinício lido com await antes da conferência');
   assert.match(run, /if \(blocker\) throw[^\n]*\n\s*labState\.running = true;/, 'confere e marca no mesmo passo');
 });

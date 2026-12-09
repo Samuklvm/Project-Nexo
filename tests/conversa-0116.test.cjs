@@ -139,7 +139,7 @@ test('texto melhor: títulos, tabela, código com Copiar, links viram botão e n
   assert.match(html, /data-cv-link="https:\/\/exemplo\.com\/x"[^>]*>https:\/\/exemplo\.com\/x<\/a>\./, 'o ponto final entrou no link');
   assert.ok(!/javascript:/.test(html.replace(/\[ruim\]\(javascript:alert\(1\)\)/, '')) && !/href="javascript/.test(html), 'link javascript virou link');
   assert.match(html, /<code>https:\/\/em\.codigo<\/code>/, 'link dentro de código virou link');
-  assert.ok(!/<script|<b>/.test(html));
+  assert.ok(!/<script|<b>/i.test(html), 'tag crua passou sem escapar');
   // Bloco ainda aberto (a resposta chegando) já é código.
   assert.match(C.toHtml('```\nlinha'), /<pre><code>linha<\/code><\/pre>/);
 });
