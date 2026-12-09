@@ -3,7 +3,9 @@ name: Conferir o instalador
 # Quando o instalador muda, ele é montado e testado num Windows de verdade, antes de ir para uma release:
 #  - o count.ps1 dá o mesmo código de PC que o app (vetor fixo) e, sem servidor, desiste rápido e sai com 0;
 #  - o instalador compila, instala em silêncio sem travar, grava as escolhas e leva o count.ps1 junto;
-#  - a desinstalação de verdade roda o aviso e apaga tudo.
+#  - a instalação é por máquina (Arquivos de Programas\Nexo Device Care\App) e cria as tarefas de admin sem UAC
+#    (privilégio máximo, sem prazo, prioridade normal, caminho fixo do Nexo);
+#  - a desinstalação de verdade roda o aviso e apaga tudo, inclusive as tarefas.
 # O servidor do Nexo fica bloqueado no hosts do runner: nenhum teste entra na contagem de verdade.
 
 on:
@@ -79,8 +81,26 @@ jobs:
           $proc = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -PassThru
           if (-not $proc.WaitForExit(180000)) { $proc.Kill(); throw 'A instalação travou (mais de 3 min).' }
           Write-Output "Instalou em $([int]$watch.Elapsed.TotalSeconds) s (código $($proc.ExitCode))"
-          $dir = Join-Path $env:LOCALAPPDATA 'Programs\Nexo Device Care'
+          # Por máquina: Arquivos de Programas\Nexo Device Care\App (a pasta de cima é do serviço de sensores).
+          $dir = Join-Path $env:ProgramFiles 'Nexo Device Care\App'
           if (-not (Test-Path (Join-Path $dir 'resources\count.ps1'))) { throw 'O count.ps1 não foi instalado em resources.' }
+          if (-not (Test-Path (Join-Path $dir 'resources\admin-task.ps1'))) { throw 'O admin-task.ps1 não foi instalado em resources.' }
+          # Tarefas de admin sem UAC desta conta: as duas, com privilégio máximo, sem prazo e apontando para o Nexo instalado.
+          $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          $exe = Join-Path $dir 'Nexo Device Care.exe'
+          foreach ($name in @("Abrir-$sid", "Bandeja-$sid")) {
+            $task = Get-ScheduledTask -TaskPath '\NexoDeviceCare\' -TaskName $name -ErrorAction SilentlyContinue
+            if (-not $task) { throw "A tarefa $name não foi criada." }
+            if ($task.Principal.RunLevel -ne 'Highest') { throw "A tarefa $name deveria ter privilégio máximo." }
+            if ($task.Settings.ExecutionTimeLimit -ne 'PT0S') { throw "A tarefa $name não pode ter prazo (veio $($task.Settings.ExecutionTimeLimit))." }
+            if ($task.Settings.Priority -ne 4) { throw "A tarefa $name deveria ter prioridade normal (4), veio $($task.Settings.Priority)." }
+            if ($task.Actions[0].Execute -ne $exe) { throw "A tarefa $name aponta para $($task.Actions[0].Execute)." }
+          }
+          # Fora de Arquivos de Programas o script recusa (pasta gravável = qualquer programa viraria admin).
+          $outside = Join-Path $env:TEMP 'nexo-falso.exe'
+          Set-Content -Path $outside -Value 'x'
+          powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'resources\admin-task.ps1') -Action register -Exe $outside
+          if ($LASTEXITCODE -ne 2) { throw "Fora de Arquivos de Programas o script deveria sair com 2, saiu com $LASTEXITCODE." }
           $count = (Get-ItemProperty 'HKCU:\Software\NexoDeviceCare\Privacy' -Name CountOptIn -ErrorAction Stop).CountOptIn
           if ($count -ne 1) { throw "CountOptIn deveria ser 1 (ligado por padrão), veio $count." }
           Get-Process -Name 'Nexo Device Care' -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -93,5 +113,6 @@ jobs:
           $deadline = (Get-Date).AddMinutes(2)
           while ((Test-Path 'HKCU:\Software\NexoDeviceCare') -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
           if (Test-Path 'HKCU:\Software\NexoDeviceCare') { throw 'A desinstalação de verdade deveria apagar o Registro do Nexo.' }
+          if (Get-ScheduledTask -TaskPath '\NexoDeviceCare\' -ErrorAction SilentlyContinue) { throw 'A desinstalação deveria apagar as tarefas de admin.' }
           Write-Output "Desinstalou em $([int]((Get-Date) - $deadline.AddMinutes(-2)).TotalSeconds) s"
           Write-Output 'Instalou, contou (bloqueado) e desinstalou sem travar.'
