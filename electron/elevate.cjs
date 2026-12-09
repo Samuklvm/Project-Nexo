@@ -290,7 +290,7 @@ try {
   $existing = Find-PawnIO
   if ($existing) { $r.pawnio = 'já instalado' } else {
     $x = Start-Process -FilePath $setup -ArgumentList @('-install','-silent') -Wait -PassThru -WindowStyle Hidden
-    if (Find-PawnIO) { $r.pawnio = 'instalado'; New-Item -Path $regKey -Force | Out-Null; New-ItemProperty -LiteralPath $regKey -Name 'PawnIOByNexo' -PropertyType DWord -Value 1 -Force | Out-Null }
+    if (Find-PawnIO) { $r.pawnio = 'instalado'; if (-not (Test-Path -LiteralPath $regKey)) { New-Item -Path $regKey -Force | Out-Null }; New-ItemProperty -LiteralPath $regKey -Name 'PawnIOByNexo' -PropertyType DWord -Value 1 -Force | Out-Null }
     else { $r.pawnio = "falhou ($($x.ExitCode))" }
   }
   # Coletor: cópia protegida + serviço.
@@ -303,7 +303,8 @@ try {
   New-Service -Name '${SENSOR_SERVICE}' -BinaryPathName ('"' + $exe + '" --service') -DisplayName 'Nexo Device Care: sensores' -Description 'Lê temperaturas e sensores para o Nexo Device Care. Só responde leituras, pelo pipe local NexoSensors.' -StartupType Automatic | Out-Null
   & sc.exe failure '${SENSOR_SERVICE}' reset= 86400 actions= restart/5000/restart/30000/restart/60000 | Out-Null
   Start-Service -Name '${SENSOR_SERVICE}'
-  New-Item -Path $regKey -Force | Out-Null
+  # Só cria se faltar: numa chave que já existe, o New-Item -Force a recria vazia e apagaria o PawnIOByNexo gravado acima.
+  if (-not (Test-Path -LiteralPath $regKey)) { New-Item -Path $regKey -Force | Out-Null }
   New-ItemProperty -LiteralPath $regKey -Name 'Version' -PropertyType String -Value ((& $exe --version) | Select-Object -First 1) -Force | Out-Null
   $r.service = [string](Get-Service -Name '${SENSOR_SERVICE}').Status
   $r.ok = $r.service -eq 'Running'

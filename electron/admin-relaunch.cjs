@@ -20,6 +20,7 @@
  */
 
 const path = require('path');
+const { userSid } = require('./admin-task.cjs');
 const ADMINS_SID = 'S-1-5-32-544';
 /** Só estes argumentos passam para a cópia reaberta (nada vindo de fora vira linha de comando). */
 const PASS_ARGS = ['--hidden', '--reboot-test', '--lab-recover'];
@@ -71,14 +72,16 @@ async function shouldRelaunch({ platform = process.platform, isPackaged, argv = 
   const timing = relaunchTiming(argv);
   if (platform !== 'win32') return { relaunch: false, admin: null, reason: 'plataforma', timing };
   if (!isPackaged) return { relaunch: false, admin: null, reason: 'desenvolvimento', timing };
-  // Um whoami só responde as duas perguntas: já está elevado? a conta é administradora?
-  const groups = await run('whoami', ['/groups']).catch(() => ({ code: 1, stdout: '' }));
-  if (groups.code !== 0) return { relaunch: false, admin: null, reason: 'sem-resposta', timing };
-  if (isElevated(groups.stdout)) return { relaunch: false, admin: true, reason: 'ja-admin', timing };
-  if (argv.includes(RELAUNCHED) || argv.includes(NO_ADMIN)) return { relaunch: false, admin: false, reason: 'ja-tentou', timing };
-  if (timing === 'nunca') return { relaunch: false, admin: false, reason: 'escondido', timing };
-  if (!isAdminMember(groups.stdout)) return { relaunch: false, admin: false, reason: 'conta-padrao', timing };
-  return { relaunch: true, admin: false, reason: 'pedir-uac', timing };
+  // Um whoami só responde tudo: quem é a conta (o SID, para a tarefa dela), já está elevado? é administradora?
+  const who = await run('whoami', ['/user', '/groups']).catch(() => ({ code: 1, stdout: '' }));
+  if (who.code !== 0) return { relaunch: false, admin: null, reason: 'sem-resposta', timing, sid: null };
+  const sid = userSid(who.stdout);
+  if (isElevated(who.stdout)) return { relaunch: false, admin: true, reason: 'ja-admin', timing, sid };
+  if (argv.includes(RELAUNCHED) || argv.includes(NO_ADMIN)) return { relaunch: false, admin: false, reason: 'ja-tentou', timing, sid };
+  if (!isAdminMember(who.stdout)) return { relaunch: false, admin: false, reason: 'conta-padrao', timing, sid };
+  // Escondido não pede o UAC (ficaria atrás de tudo), mas pode usar a tarefa da bandeja, que não pede nada.
+  if (timing === 'nunca') return { relaunch: false, admin: false, reason: 'escondido', timing, sid };
+  return { relaunch: true, admin: false, reason: 'pedir-uac', timing, sid };
 }
 
 /**
