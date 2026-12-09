@@ -18,7 +18,7 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Novo: Imunidade na sala Saúde — saúde do SSD NVMe com estimativa de fim de vida, telas azuis (driver culpado, WHEA, repetição), drivers vulneráveis/sem assinatura e estado do HVCI (módulos que mancham o kernel no Linux), limpeza do cache de shader após troca de driver (5 aberturas de carência), causa da queda de clock da CPU e da GPU, calor subindo ao longo das semanas (+4 °C) e Windows Update marcado para a hora de jogo ("Concluir antes de jogar", "Adiar 2 horas"; nunca desliga o Windows Update).
 - Melhoria: a Conversa mostra o provedor de cada resposta; os avisos da Imunidade entram nos balões do Cortex com "Ver na sala Saúde"; o Laboratório anota o Windows e o driver de vídeo de cada medição.
 - Correção: nenhum bug de versões anteriores nesta parte (os achados durante o desenvolvimento foram corrigidos antes de sair).
-- Segurança: alerta do CodeQL no fetch falso de um teste dos provedores (host conferido com `URL`); `npm audit` do app e do launcher e Dependabot sem alertas.
+- Segurança: alerta do CodeQL no fetch falso de um teste dos provedores (host conferido com `URL`) e 6 avisos do SonarCloud no código novo (promessa sem tratamento, caminho fixo do `nvme`, regex com retrocesso, comparação exata de número e parâmetro padrão); `npm audit` do app e do launcher e Dependabot sem alertas.
 - Testes: suíte completa — 1.194 aprovados, zero falhas e um ignorado.
 
 ### 0.11.14: o Cortex ao vivo e sem interrupções (quarta parte)
@@ -272,7 +272,7 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - New: Immunity in the Health room — NVMe SSD health with end-of-life estimate, blue screens (culprit driver, WHEA, repeats), vulnerable/unsigned drivers and HVCI state (kernel-tainting modules on Linux), shader cache cleanup after a driver change (5-launch grace), cause of CPU and GPU clock drops, heat rising over the weeks (+4 °C) and Windows Update scheduled at play time ("Finish before playing", "Postpone 2 hours"; never turns Windows Update off).
 - Improvement: Conversation shows each answer's provider; Immunity notices appear in Cortex bubbles with "See in the Health room"; the Lab records the Windows version and graphics driver of each measurement.
 - Fix: no bugs from previous versions in this part (issues found during development were fixed before release).
-- Security: CodeQL alert in a provider test's fake fetch (host checked with `URL`); `npm audit` for the app and the launcher and Dependabot report no alerts.
+- Security: CodeQL alert in a provider test's fake fetch (host checked with `URL`) and 6 SonarCloud findings in the new code (unhandled promise, fixed `nvme` path, backtracking regex, exact number comparison and default parameter); `npm audit` for the app and the launcher and Dependabot report no alerts.
 - Tests: full suite — 1,194 passed, zero failures and one skipped.
 
 ### 0.11.14: Cortex live and without interruptions (fourth part)

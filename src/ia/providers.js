@@ -114,7 +114,7 @@
   /** O endereço da API do provedor com a chave dada (Cloudflare tem a conta no caminho; o local é o próprio endereço). */
   function apiOf(provider, key) {
     if (provider.id === 'cloudflare') return `${provider.api}/${String(key || '').split(':')[0]}/ai/v1`;
-    if (provider.local) return `${String(key || provider.api).replace(/\/+$/, '')}/v1`;
+    if (provider.local) { let base = String(key || provider.api); while (base.endsWith('/')) base = base.slice(0, -1); return `${base}/v1`; }
     return provider.api;
   }
   /** O que vai no "Authorization: Bearer" (o local não usa). */

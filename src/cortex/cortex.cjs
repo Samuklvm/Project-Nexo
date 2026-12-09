@@ -2138,7 +2138,7 @@ function createCortex(deps = {}) {
     const r3 = (v) => (finite(v) ? Math.round(v * 1000) / 1000 : null);
     const fala70 = Raciocinio.calibrar(0.7, b);
     return { n: b.n, brier: r3(b.brier), confiabilidade: r3(b.confiabilidade), resolucao: r3(b.resolucao), incerteza: r3(b.incerteza), taxa: r3(b.taxa),
-      fala70: fala70 === 0.7 ? null : r3(fala70), faixas: b.faixas.map((f) => ({ de: f.de, n: f.n, previsto: r3(f.previsto), observado: r3(f.observado) })) };
+      fala70: Math.abs(fala70 - 0.7) < 1e-9 ? null : r3(fala70), faixas: b.faixas.map((f) => ({ de: f.de, n: f.n, previsto: r3(f.previsto), observado: r3(f.observado) })) };
   }
 
   function stats() {
