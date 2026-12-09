@@ -1785,6 +1785,7 @@ const EXTERNAL_LINKS = {
   cloudflarekeys: 'https://dash.cloudflare.com/profile/api-tokens',
   llamacpp: 'https://github.com/ggml-org/llama.cpp/tree/master/tools/server',
   openaikeys: 'https://platform.openai.com/api-keys',
+  anthropickeys: 'https://platform.claude.com/docs/pt-BR/get-api-key',
   openrouterprivacy: 'https://openrouter.ai/settings/privacy',
   privacy: 'https://github.com/Samuklvm/Project-Nexo/blob/main/PRIVACIDADE.md',
   creator: 'https://github.com/Samuklvm',

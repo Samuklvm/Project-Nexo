@@ -422,7 +422,8 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
   iaState.byok = { capUsd: 0, spentUsd: 0, month: new Date().toISOString().slice(0, 7) };
   iaState.paidKeys = [
     { id: 'openai', name: 'OpenAI', keyHint: 'começa com “sk-”', connected: false, persistent: true, invalid: false, model: 'gpt-6.2-sol', models: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', in: 2, out: 10 }, { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', in: 1, out: 5 }, { id: 'gpt-6-luna', label: 'GPT-6 Luna', in: 0.1, out: 0.5 }] },
-    { id: 'googlepago', name: 'Google (chave paga)', keyHint: 'começa com “AIza”, de um projeto com faturamento', connected: false, persistent: true, invalid: false, model: 'gemini-3.5-flash', models: [{ id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash', in: 1.5, out: 9 }, { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', in: 1.25, out: 10 }, { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', in: 0.3, out: 2.5 }] }
+    { id: 'googlepago', name: 'Google (chave paga)', keyHint: 'começa com “AIza”, de um projeto com faturamento', connected: false, persistent: true, invalid: false, model: 'gemini-3.5-flash', models: [{ id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash', in: 1.5, out: 9 }, { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', in: 1.25, out: 10 }, { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', in: 0.3, out: 2.5 }] },
+    { id: 'anthropic', name: 'Anthropic (Claude)', keyHint: 'começa com “sk-ant-”', connected: false, persistent: true, invalid: false, model: 'claude-haiku-5-5', models: [{ id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', in: 0.1, out: 0.5 }, { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', in: 2, out: 10 }, { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', in: 4, out: 20 }] }
   ];
   const iaReady = () => { iaState.ready = iaState.connected || iaState.providers.some((p) => p.connected); };
   const provOn = async (id, key) => {
