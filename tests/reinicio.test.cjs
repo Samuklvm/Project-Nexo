@@ -53,10 +53,10 @@ test('guarda pré-voo: lê BitLocker e Secure Boot e bloqueia qualquer ajuste qu
 });
 
 test('fiação: o início do teste passa pela guarda e o Cortex só prepara (quem começa é a pessoa)', () => {
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8');
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8').replace(/\r\n/g, '\n');
   assert.ok(main.includes("const guard = await BootGuard.check({ runPowerShell: runPowerShellCode, changes, tweaks: SCAN_TWEAKS });\n  if (!guard.ok) throw new Error(guard.motivo);"));
   assert.ok(main.includes("registerIpcHandler('cortex:reboot-plan'"));
-  const view = fs.readFileSync(path.join(__dirname, '..', 'src', 'view-cortex.js'), 'utf8');
+  const view = fs.readFileSync(path.join(__dirname, '..', 'src', 'view-cortex.js'), 'utf8').replace(/\r\n/g, '\n');
   assert.ok(view.includes('Nexo.composeRebootTest('), 'o botão só monta o teste; a confirmação é da tela do teste');
   assert.ok(!/rebootStart\(/.test(view));
 });
