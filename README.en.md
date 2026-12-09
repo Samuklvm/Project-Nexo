@@ -34,9 +34,9 @@
 
 ---
 
-## What's new in 0.11.13
+## What's new in 0.11.14
 
-**More freedom to test with Cortex.** There is no daily test cap, and the counter shows how many tests actually ran. In Conversation, you can request an eligible measurement now or return to waiting until the PC is idle. The installer also offers ten initial language choices, although full screen localization is deferred to a future update.
+**Cortex live and without interruptions.** Conversation answers word by word and, if the free model drops mid-answer, another one continues from the same sentence. Groq joins as a second free AI provider. "No interruptions" mode keeps notices for later, and Cortex picks the right time to speak. With the AI connected, extreme mode comes on by default, tests several tweaks together, keeps the winning combination and looks for new ideas on the internet (measured before any recommendation).
 
 | Version | What changed |
 |---|---|
@@ -46,13 +46,14 @@
 | 0.11.7–0.11.9 | Cortex gained persistent local investigations, better handling of normal game load and dedicated rooms for investigations, analysis, sessions, the lab and health. |
 | 0.11.10–0.11.12 | Optional OpenRouter support arrived first, followed by the Conversation room that uses it. Linux system-drive detection also improved for NVMe, LVM and encrypted drives. 0.11.12 fixes the long wait when the browser cannot open during Steam sign-in. |
 | 0.11.13 | No daily test cap, new local measurements, responsive pop-ups, maximized startup, periodic update checks, sync after sign-in when enabled, and fixes for uninstall and installer dependencies. |
+| 0.11.14 | Live answers in Conversation that resume from the same sentence, Groq as a second free AI, "No interruptions" mode, extreme mode on with the AI and keeping the winning combination, tweak discoveries from the internet and the right icon on the Windows taskbar. |
 
-[Version 0.11.13](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.13) · [Detailed notes](docs/releases/v0.11.13.md) · [Full version history](CHANGELOG.md#english)
+[Version 0.11.14](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.14) · [Detailed notes](docs/releases/v0.11.14.md) · [Full version history](CHANGELOG.md#english)
 
 ## 📥 Installation
 
 > [!NOTE]
-> The Windows installers for 0.11.13 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
+> The Windows installers for 0.11.14 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
 
 1. Download from the [latest release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
    - **Windows:** `Nexo-Instalador-*.exe` (visual installer) or `Nexo-Setup-*.exe`.

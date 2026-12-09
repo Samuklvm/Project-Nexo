@@ -8,6 +8,35 @@
   root.NexoNovidades = {
     versions: [
       {
+        version: '0.11.14', date: '2026-12-08', emoji: '🌙', title: 'O Cortex ao vivo e sem interrupções',
+        tagline: 'A Conversa responde ao vivo, o Cortex sabe a hora de falar (ou ficar quieto), ganha o Groq como segunda IA grátis e vai mais fundo na otimização.',
+        sections: [
+          { emoji: '📣', title: 'A quarta parte', tone: 'new', items: [
+            { emoji: '🧩', title: 'Mais uma parte do Cortex', text: 'Esta é a quarta parte da atualização grande do Cortex, lançada em partes menores. As próximas vêm em seguida.' }
+          ] },
+          { emoji: '💬', title: 'Conversa', tone: 'new', items: [
+            { emoji: '✍️', title: 'Respostas ao vivo', text: 'A resposta aparece palavra por palavra enquanto o Cortex escreve, com uma brasinha no fim do texto.' },
+            { emoji: '🔁', title: 'Continua da mesma frase', text: 'Se o modelo grátis cair no meio, outro continua exatamente de onde parou, sem repetir e sem recomeçar.' },
+            { emoji: '⚡', title: 'Groq, uma segunda IA grátis', text: 'Em Ajustes → Conexões, cole uma chave grátis do Groq. Ele entra quando o OpenRouter está ocupado ou sem cota, ou funciona sozinho. A chave fica cifrada neste PC.' }
+          ] },
+          { emoji: '✨', title: 'Novidades do Cortex', tone: 'new', items: [
+            { emoji: '🤫', title: 'Modo "Sem interrupções"', text: 'Uma chave no topo do Cortex (ou peça na Conversa: "não me interrompa"). Ele guarda os pedidos e avisos e, ao desligar, mostra um resumo só daquele período.' },
+            { emoji: '🕰️', title: 'Ele escolhe a hora de falar', text: 'Com jogo aberto ele espera; logo depois de fechar um jogo, espera 3 minutos; usando o PC em outra coisa, só o importante aparece.' },
+            { emoji: '🔥', title: 'Modo extremo já ligado com a IA', text: 'Com a IA conectada, o Cortex testa também os ajustes arriscados sozinho, com o PC parado e as mesmas travas: tudo volta ao original e o que pede reinício espera você.' },
+            { emoji: '🏆', title: 'Mantém o que ganhou', text: 'O modo extremo testa vários ajustes juntos; a combinação que vencer fica ativa como o plano "Nexo — Ajustado", com volta em um clique no Diário de alterações.' },
+            { emoji: '🌐', title: 'Descobertas na internet', text: 'Uma vez por dia, com o PC parado, a IA procura dicas para o seu sistema e processador. Nada roda direto: o que o Laboratório sabe testar é medido antes, e você vê tudo em "Descobertas da IA na internet".' }
+          ] },
+          { emoji: '⚡', title: 'Melhorias', tone: 'up', items: [
+            { emoji: '🧠', title: 'Pensando antes de responder', text: 'Modelos que raciocinam mostram que estão pensando; o raciocínio fica escondido e fora do histórico.' },
+            { emoji: '⏹️', title: 'Parar guarda o que já chegou', text: 'Parar no meio mantém a parte já escrita na conversa, em vez de apagar tudo.' }
+          ] },
+          { emoji: '🛠️', title: 'Correções', tone: 'fix', items: [
+            { emoji: '🖼️', title: 'Ícone certo na barra de tarefas', text: 'O ícone e o nome do Nexo voltam a aparecer certos na barra de tarefas do Windows, nítidos em qualquer tamanho.' },
+            { emoji: '🔏', title: 'Assinatura digital a caminho', text: 'A assinatura do Nexo chega numa atualização futura. Até lá, o Windows pode avisar ao instalar; as notas da versão explicam como abrir.' }
+          ] }
+        ]
+      },
+      {
         version: '0.11.13', date: '2026-12-08', emoji: '🧪', title: 'O Cortex mais autônomo',
         tagline: 'Com a IA conectada, o Cortex já começa testando sozinho, não tem mais teto de testes por dia e segue os seus pedidos na Conversa.',
         sections: [
