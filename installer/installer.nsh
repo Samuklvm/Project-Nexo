@@ -31,6 +31,10 @@ Var NexoWasInstalled
 Var NexoOldLocation
 Var NexoRepair
 Var NexoUserLocation
+; Com o customCheckAppRunning definido, o electron-builder deixa de incluir o getProcessInfo.nsh e de declarar o $pid
+; que o _CHECK_APP_RUNNING padrão usa (o build quebrava com "Invalid command: ${GetProcessInfo}").
+!include "getProcessInfo.nsh"
+Var pid
 
 !macro customInit
   ReadRegDWORD $DeveloperTelemetryConsent HKCU "Software\NexoDeviceCare\Privacy" "DeveloperTelemetryOptIn"

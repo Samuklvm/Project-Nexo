@@ -343,6 +343,10 @@ test('instalador de novo com o Nexo instalado = reparo: arquivos gravados de nov
   assert.match(running, /StartsWith\('\$NexoUserLocation', 'CurrentCultureIgnoreCase'\)\} \| % \{ Stop-Process -Id \$\$_\.ProcessId -Force \}/);
   assert.match(init, /ReadRegStr \$NexoUserLocation HKCU "\$\{INSTALL_REGISTRY_KEY\}" InstallLocation/);
   assert.ok(nsh.indexOf('!macro customCheckAppRunning') < nsh.indexOf('!ifdef BUILD_UNINSTALLER'), 'só no instalador');
+  // Com o macro próprio, o electron-builder não inclui o getProcessInfo.nsh nem declara $pid: o _CHECK_APP_RUNNING precisa dos dois.
+  const own = nsh.slice(0, nsh.indexOf('!macro customCheckAppRunning'));
+  assert.match(own, /!include "getProcessInfo\.nsh"/, 'inclui o getProcessInfo.nsh antes do macro');
+  assert.match(own, /^Var pid$/m, 'declara $pid');
   assert.ok(nsh.indexOf('!macro customUnInstallCheck\n') < nsh.indexOf('!ifdef BUILD_UNINSTALLER'), 'só no instalador');
 
   const ps = fs.readFileSync(path.join(root, 'installer', 'repair.ps1'), 'utf8').replace(/\r\n/g, '\n');
