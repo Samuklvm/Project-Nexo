@@ -54,8 +54,8 @@ try {
     @{ Name = "Bandeja-$sid"; Args = '--hidden --admin-relaunch' }
   )
   foreach ($task in $tasks) {
-    $action = New-ScheduledTaskAction -Execute $full -Argument $task.Args -WorkingDirectory $dir
-    Register-ScheduledTask -TaskPath $folder -TaskName $task.Name -Action $action -Principal $principal -Settings $settings -Description 'Abre o Nexo Device Care como administrador, sem a tela do UAC. Criada pelo instalador do Nexo; sai junto com ele.' -Force | Out-Null
+    $taskAction = New-ScheduledTaskAction -Execute $full -Argument $task.Args -WorkingDirectory $dir
+    Register-ScheduledTask -TaskPath $folder -TaskName $task.Name -Action $taskAction -Principal $principal -Settings $settings -Description 'Abre o Nexo Device Care como administrador, sem a tela do UAC. Criada pelo instalador do Nexo; sai junto com ele.' -Force | Out-Null
   }
   exit 0
 } catch {

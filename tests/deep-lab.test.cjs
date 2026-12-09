@@ -303,4 +303,8 @@ test('instalador por máquina: pasta App (fora do serviço de sensores), tarefas
   assert.match(ps, /exit 2/, 'recusa fora de Arquivos de Programas');
   assert.match(ps, /Name = "Abrir-\$sid"; Args = '--admin-relaunch'/);
   assert.match(ps, /Name = "Bandeja-\$sid"; Args = '--hidden --admin-relaunch'/);
+  // PowerShell não diferencia maiúsculas: um $action local herdaria o ValidateSet do parâmetro -Action.
+  const params = [...ps.matchAll(/\]\[string\]\$(\w+)/g)].map((m) => m[1].toLowerCase());
+  const assigned = [...ps.matchAll(/^\s*\$(\w+)\s*=/gm)].map((m) => m[1].toLowerCase());
+  assert.deepEqual(assigned.filter((name) => params.includes(name)), [], 'variável local com o nome de um parâmetro validado');
 });
