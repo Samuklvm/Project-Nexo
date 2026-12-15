@@ -81,7 +81,7 @@ Toda proposta escrita em `docs/horyzon/` deve obedecer integralmente às regras 
 | `02-experiencia-produto-e-camadas.md` | *Aha! Moment* `< 30 s`, 3 Camadas (*Essencial / Entusiasta / Forense*), acabamento Apple/Linear, Modo Portátil, Jarvis por Voz Local e Companion Mobile E2EE | Antigravity + Gemini | 📝 Próxima formulação |
 | `03-sdk-comunitario-e-supply-chain.md` | SDK oficial QuickJS-WASI (Biomas/Visualizações/Diagnósticos, assinatura BLAKE3, APCA-W3), SBOM (CycloneDX/SPDX), SLSA Provenance, builds reprodutíveis e matriz HIL | Antigravity + Gemini | 📝 Planejado |
 | `04-roadmap-horyzon-1-0-0.md` | Marcos unificados (`1.0.0-alpha` → `1.0.0-GA`), ordem de dependências, matriz de Chaos Tests e fatias atômicas de PR para execução futura | Antigravity + Samuel | 📝 Planejado |
-| `pesquisa/` *(opcional)* | Relatórios brutos de validação devolvidos pelo **Gemini Deep Research** (ex.: `DR-01-shell-runtime.md`), referenciados pelos docs `01`–`04` | Gemini Deep Research | 📁 Criar sob demanda |
+| [`pesquisa/prompts-deep-research-horyzon.md`](./pesquisa/prompts-deep-research-horyzon.md) | Bateria de 5 Super-Prompts (`DR-A` a `DR-E`) prontos para o **Gemini Deep Research** (e destino dos relatórios `DR-X-resultado.md`) | Antigravity + Gemini | ✅ Pronto para pesquisa |
 
 ### Fronteira Explícita com os Documentos da Raiz `docs/`
 
