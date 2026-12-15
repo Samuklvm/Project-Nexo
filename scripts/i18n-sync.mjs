@@ -24,7 +24,7 @@ const PAUSA_MS = Number(process.env.I18N_PAUSE_MS) || 7000;
 const TENTATIVAS = 4;
 const dormir = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-/** A cota do dia acabou (ou o modelo listado não atende esta chave): não adianta insistir neste modelo. */
+/** A cota do dia acabou, o modelo listado não atende esta chave ou está sobrecarregado: segue no próximo da fila. */
 class CotaEsgotada extends Error {}
 
 /** Ordem dos modelos Gemini: os "lite" (cota diária maior) primeiro, os estáveis antes de preview e "latest". */
@@ -79,6 +79,8 @@ async function ask(provider, messages) {
     const texto = await res.text();
     if (res.status === 429 && /PerDay|per day|daily/i.test(texto)) throw new CotaEsgotada(`${nomeDe(provider)}: a cota grátis do dia acabou.`);
     if (res.status === 404) throw new CotaEsgotada(`${nomeDe(provider)}: o modelo não está disponível para esta chave.`);
+    // Sobrecarga (503) que não passa numa segunda tentativa: troca de modelo em vez de insistir no mesmo.
+    if (res.status === 503 && tentativa >= 1) throw new CotaEsgotada(`${nomeDe(provider)}: o modelo está sobrecarregado agora.`);
     if ((res.status === 429 || res.status === 503) && tentativa + 1 < TENTATIVAS) {
       const ms = espera(texto, tentativa);
       console.warn(`${provider.env}: ${res.status}, nova tentativa em ${Math.round(ms / 1000)} s.`);
