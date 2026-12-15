@@ -12,7 +12,7 @@ const { normalizeProbe, PROBE_SCRIPT } = require('../electron/probe.cjs');
 const AdminTask = require('../electron/admin-task.cjs');
 const { createCloud } = require('../electron/cloud.cjs');
 
-const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
+const read = (f) => require('./helpers/fontes.cjs').joined(f); // as partes juntas, quando o arquivo foi dividido
 let app; let cruzar;
 const clock = { t: Date.UTC(2026, 11, 15, 15, 0, 0) };
 test.before(async () => {

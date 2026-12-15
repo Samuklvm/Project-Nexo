@@ -1,0 +1,276 @@
+/*
+ * Chaves, estado e conta: parte de electron/ia.cjs (dividido pela guarda de tamanho, 0.11.17).
+ * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
+ */
+module.exports = function instalar(ctx) {
+  const {
+    ALL, API, HEADERS, KEY_RE, PAID, Providers, QUEUE, Stream, anthropic, attemptMs, dir, fetch, fs, home, iaError,
+    idleMs, log, makeRedactor, now, path, safeStorage, timeoutMs, user
+  } = ctx;
+  const SECRET = () => path.join(dir, 'ia.bin');
+  const PUBLIC = () => path.join(dir, 'ia.json');
+  const PROV_SECRET = (id) => path.join(dir, `ia-${id}.bin`);
+  const baseRedact = makeRedactor({ home, user });
+  const redact = (text) => baseRedact(text)
+    .replace(/\bsk-or-[A-Za-z0-9_-]{8,}/g, '<chave oculta>')
+    .replace(/\bgsk_[A-Za-z0-9]{8,}/g, '<chave oculta>')
+    .replace(/\bnvapi-[A-Za-z0-9_-]{8,}/g, '<chave oculta>')
+    .replace(/\bsk-(?!or-)[A-Za-z0-9_-]{16,}/g, '<chave oculta>')
+    .replace(/\bAIza[A-Za-z0-9_-]{20,}/g, '<chave oculta>')
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '<ip>')
+    .replace(/\b[0-9A-F]{2}(?:[:-][0-9A-F]{2}){5}\b/gi, '<mac>');
+
+  ctx.secret = null; // { key, source, connectedAt }
+  ctx.persistent = false;
+  ctx.pub = { paid: { on: false, capUsd: 0 }, models: null, recommended: null, changed: null, exhaustedUntil: 0, count: { day: null, n: 0 }, groq: null };
+  // Os provedores da fila: a chave de cada um ({ key, connectedAt }) nunca sai do processo principal.
+  const keys = {};
+  const persistentOf = {};
+  const invalidOf = {};
+  /** O que é público de um provedor (lista de modelos, modelos no limite, pausa da conta, uso do dia), em pub[id]. */
+  const normalized = new WeakSet();
+  const provPub = (id) => {
+    if (ctx.pub[id] && normalized.has(ctx.pub[id])) return ctx.pub[id]; // o mesmo objeto: quem guardou a referência vê as mudanças
+    const g = ctx.pub[id] && typeof ctx.pub[id] === 'object' ? ctx.pub[id] : {};
+    ctx.pub[id] = {
+      models: g.models && Array.isArray(g.models.list) ? g.models : null,
+      limited: g.limited && typeof g.limited === 'object' ? g.limited : {},
+      pausedUntil: Number(g.pausedUntil) || 0,
+      count: g.count && g.count.day ? g.count : { day: null, n: 0 }
+    };
+    normalized.add(ctx.pub[id]);
+    return ctx.pub[id];
+  };
+  const anyProvider = () => QUEUE.some((p) => keys[p.id]) || (PAID.some((p) => keys[p.id]) && byok().capUsd > 0);
+  const monthOf = (t) => new Date(t).toISOString().slice(0, 7);
+  /** O teto local das chaves pagas: { capUsd, month, spentUsd, model: { id -> modelo } } (o gasto zera a cada mês, UTC). */
+  const byok = () => {
+    const b = ctx.pub.byok && typeof ctx.pub.byok === 'object' ? ctx.pub.byok : {};
+    const month = monthOf(now());
+    ctx.pub.byok = {
+      capUsd: Number.isFinite(Number(b.capUsd)) ? Math.max(0, Math.min(1000, Number(b.capUsd))) : 0,
+      month,
+      spentUsd: b.month === month && Number.isFinite(Number(b.spentUsd)) ? Math.max(0, Number(b.spentUsd)) : 0,
+      model: b.model && typeof b.model === 'object' ? b.model : {}
+    };
+    return ctx.pub.byok;
+  };
+  ctx.keyInfo = null; // { at, ... }
+  ctx.loaded = false;
+  ctx.connecting = false;
+
+  const vault = () => Boolean(safeStorage && safeStorage.isEncryptionAvailable && safeStorage.isEncryptionAvailable());
+
+  async function load() {
+    if (ctx.loaded) return;
+    ctx.loaded = true;
+    try { ctx.pub = { ...ctx.pub, ...JSON.parse(await fs.readFile(PUBLIC(), 'utf8')) }; } catch { /* primeira vez */ }
+    ctx.pub.paid = { on: ctx.pub.paid?.on === true, capUsd: Number.isFinite(Number(ctx.pub.paid?.capUsd)) ? Math.max(0, Math.min(1000, Number(ctx.pub.paid.capUsd))) : 0 };
+    for (const p of ALL) provPub(p.id);
+    if (!vault()) return;
+    for (const p of ALL) {
+      try {
+        // eslint-disable-next-line no-await-in-loop -- poucos arquivos pequenos
+        const g = JSON.parse(safeStorage.decryptString(await fs.readFile(PROV_SECRET(p.id))));
+        if (g && p.keyRe.test(String(g.key || ''))) { keys[p.id] = g; persistentOf[p.id] = true; }
+      } catch { /* sem esse provedor */ }
+    }
+    try {
+      const raw = await fs.readFile(SECRET());
+      const parsed = JSON.parse(safeStorage.decryptString(raw));
+      if (parsed && KEY_RE.test(String(parsed.key || ''))) { ctx.secret = parsed; ctx.persistent = true; }
+    } catch { /* nada conectado */ }
+  }
+  async function savePublic() {
+    try { await fs.writeFile(PUBLIC(), JSON.stringify(ctx.pub)); } catch (e) { log('ia', e); }
+  }
+  async function saveSecret() {
+    if (!ctx.secret) { ctx.persistent = false; await fs.rm(SECRET(), { force: true }).catch(() => {}); return; }
+    if (!vault()) { ctx.persistent = false; return; } // sem cofre: só na memória
+    await fs.writeFile(SECRET(), safeStorage.encryptString(JSON.stringify(ctx.secret)));
+    ctx.persistent = true;
+  }
+
+  async function saveProvider(id) {
+    if (!keys[id]) { persistentOf[id] = false; await fs.rm(PROV_SECRET(id), { force: true }).catch(() => {}); return; }
+    if (!vault()) { persistentOf[id] = false; return; }
+    await fs.writeFile(PROV_SECRET(id), safeStorage.encryptString(JSON.stringify(keys[id])));
+    persistentOf[id] = true;
+  }
+
+  /** to: o provedor da fila ou nada (OpenRouter). Os outros não recebem os cabeçalhos de atribuição do OpenRouter. */
+  async function request(pathname, { method = 'GET', body, signal, key = ctx.secret && ctx.secret.key, ms = timeoutMs, to = null, url = null } = {}) {
+    const timeout = AbortSignal.timeout(ms);
+    const sig = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    const token = to ? Providers.tokenOf(to, key) : key;
+    const headers = { ...(to ? {} : HEADERS), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) };
+    let response;
+    try {
+      response = await fetch(url || `${to ? Providers.apiOf(to, key) : API}${pathname}`, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: sig });
+    } catch (e) {
+      if (signal && signal.aborted) throw iaError('Cancelado.', 'cancelado');
+      return { ok: false, status: 0, headers: null, json: null, timeout: true, error: e };
+    }
+    let json = null;
+    try { json = await response.json(); } catch { json = null; }
+    // Erro no meio de uma resposta 200 (o OpenRouter manda { error } quando o provedor falha depois de aceitar).
+    const ok = response.ok && !(json && json.error);
+    return { ok, status: ok ? response.status : (response.ok ? Number(json.error.code) || 502 : response.status), headers: response.headers, json };
+  }
+
+  /*
+   * Uma resposta em streaming. -> { ok, status, headers, json, timeout, finish, cut }
+   *  onContent(texto): cada pedaço de texto da resposta (ainda com <think>, se o modelo mandar);
+   *  onHidden(tipo, texto): raciocínio e ferramentas (o buffer invisível).
+   * Erro antes de começar volta como JSON comum (status do HTTP). Erro no meio vem como evento { error } com HTTP 200;
+   * conexão que cai, ou que passa idleMs sem mandar nada, vira cut: true (o que chegou até ali vale).
+   * Resposta que não é SSE (provedor que ignorou o stream) é lida inteira e entregue de uma vez.
+   */
+  /** A chave do pedido, lida UMA vez no começo: desconectar no meio (keys[id] some, groq.key null) não vira TypeError. */
+  const credOf = (to) => { const k = to ? keys[to.id] && keys[to.id].key : ctx.secret && ctx.secret.key; return typeof k === 'string' && k ? k : null; };
+
+  /*
+   * Anthropic (chave paga): vai pelo SDK oficial, com o mesmo fetch do resto do Nexo e sem as novas tentativas do SDK
+   * (quem troca de modelo ou de provedor é a fila do Nexo). Devolve o mesmo formato do streamChat: os pedaços de texto
+   * vão para onContent, o raciocínio (resumido) para onHidden, e os tokens no formato da OpenAI para o custo.
+   */
+  const anthropicClient = (key) => anthropic({ apiKey: key, fetch, maxRetries: 0, timeout: attemptMs });
+  /** Um erro do SDK no formato que o Providers.classify lê (status, cabeçalhos e o corpo { error }). */
+  const sdkFailure = (e) => {
+    const status = Number(e && e.status) || 0;
+    const json = e && e.error && typeof e.error === 'object' ? e.error : null;
+    return { ok: false, status, headers: (e && e.headers) || null, json, timeout: !status };
+  };
+  async function streamAnthropic(body, { signal, onContent, onHidden, to, cred = credOf(to) }) {
+    if (!cred) return { ok: false, status: 401, headers: null, json: null, timeout: false };
+    const local = new AbortController();
+    let why = null;
+    let timer = null;
+    const arm = (ms, reason) => { clearTimeout(timer); timer = setTimeout(() => { why = reason; local.abort(); }, ms); };
+    const total = setTimeout(() => { why = 'demorou'; local.abort(); }, attemptMs);
+    const sig = signal ? AbortSignal.any([signal, local.signal]) : local.signal;
+    const userCut = () => Boolean(signal && signal.aborted);
+    let wrote = false;
+    let finish = null;
+    const usage = { input: undefined, output: undefined };
+    try {
+      arm(timeoutMs, 'sem-resposta');
+      try {
+        const stream = anthropicClient(cred).messages.stream(Providers.anthropicBody(body.model, body.messages, body.max_tokens), { signal: sig });
+        for await (const ev of stream) {
+          arm(idleMs, 'parado');
+          if (ev.type === 'message_start' && ev.message && ev.message.usage) usage.input = ev.message.usage.input_tokens;
+          else if (ev.type === 'content_block_delta' && ev.delta) {
+            if (ev.delta.type === 'text_delta' && ev.delta.text) { wrote = true; onContent(ev.delta.text); }
+            else if (ev.delta.type === 'thinking_delta' && ev.delta.thinking) onHidden('raciocinio', ev.delta.thinking);
+          } else if (ev.type === 'message_delta') {
+            if (ev.delta && ev.delta.stop_reason) finish = Providers.anthropicFinish(ev.delta.stop_reason);
+            if (ev.usage) {
+              if (Number.isFinite(ev.usage.output_tokens)) usage.output = ev.usage.output_tokens;
+              if (Number.isFinite(ev.usage.input_tokens)) usage.input = ev.usage.input_tokens;
+            }
+          }
+        }
+      } catch (e) {
+        if (userCut()) throw iaError('Cancelado.', 'cancelado');
+        if (Number(e && e.status)) return { ...sdkFailure(e), finish: 'error', midStream: wrote };
+        // Sem status: a conexão caiu, passou do tempo ou veio um erro no meio do fluxo (sobrecarga): outro modelo tenta.
+        log('ia', `${body.model}: fluxo cortado (${why || (e && e.message) || 'rede'})`, 'aviso');
+        return { ok: false, status: 0, headers: null, json: null, timeout: true, cut: wrote, midStream: wrote };
+      }
+      if (userCut()) throw iaError('Cancelado.', 'cancelado');
+      if (!finish) return { ok: false, status: 0, headers: null, json: null, timeout: true, cut: true, midStream: true };
+      return { ok: true, status: 200, headers: null, json: null, finish, usage: { prompt_tokens: usage.input, completion_tokens: usage.output } };
+    } finally {
+      clearTimeout(timer);
+      clearTimeout(total);
+    }
+  }
+  async function streamChat(body, { signal, onContent, onHidden, to = null }) {
+    const cred = credOf(to);
+    if (!cred) return { ok: false, status: 401, headers: null, json: null, timeout: false };
+    if (to && to.sdk === 'anthropic') return streamAnthropic(body, { signal, onContent, onHidden, to, cred });
+    const local = new AbortController();
+    let why = null;
+    let timer = null;
+    const arm = (ms, reason) => { clearTimeout(timer); timer = setTimeout(() => { why = reason; local.abort(); }, ms); };
+    const total = setTimeout(() => { why = 'demorou'; local.abort(); }, attemptMs);
+    const sig = signal ? AbortSignal.any([signal, local.signal]) : local.signal;
+    const userCut = () => Boolean(signal && signal.aborted);
+    const token = to ? Providers.tokenOf(to, cred) : cred;
+    const headers = { ...(to ? {} : HEADERS), ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' };
+    try {
+      arm(timeoutMs, 'sem-resposta');
+      let response;
+      try {
+        response = await fetch(`${to ? Providers.apiOf(to, cred) : API}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal: sig });
+      } catch (e) {
+        if (userCut()) throw iaError('Cancelado.', 'cancelado');
+        return { ok: false, status: 0, headers: null, json: null, timeout: true, error: e };
+      }
+      const type = String((response.headers && typeof response.headers.get === 'function' && response.headers.get('content-type')) || '');
+      if (!response.ok || !/event-stream/i.test(type) || !response.body) {
+        let json = null;
+        try { json = await response.json(); } catch { json = null; }
+        if (userCut()) throw iaError('Cancelado.', 'cancelado');
+        const ok = response.ok && !(json && json.error);
+        if (ok) {
+          const msg = json && json.choices && json.choices[0] && json.choices[0].message ? json.choices[0].message : {};
+          const why = msg.reasoning || msg.reasoning_content;
+          if (why) onHidden('raciocinio', String(why));
+          if (Array.isArray(msg.tool_calls) && msg.tool_calls.length) onHidden('ferramenta', JSON.stringify(msg.tool_calls).slice(0, 4000));
+          onContent(String(msg.content || ''));
+        }
+        return { ok, status: ok ? response.status : (response.ok ? Number(json.error.code) || 502 : response.status), headers: response.headers, json, finish: ok ? 'stop' : null, usage: ok && json && json.usage ? json.usage : null };
+      }
+      let error = null;
+      let finish = null;
+      let usage = null;
+      const parser = Stream.createSSEParser((ev) => {
+        if (ev.done || !ev.json) return;
+        const j = ev.json;
+        if (j.error) { error = j.error; return; }
+        if (j.usage && typeof j.usage === 'object') usage = j.usage; // o último pedaço (com include_usage) traz os tokens
+        const ch = Array.isArray(j.choices) && j.choices[0] ? j.choices[0] : null;
+        if (!ch) return;
+        const d = ch.delta || ch.message || {};
+        const why = d.reasoning || d.reasoning_content; // OpenRouter manda reasoning; Groq/DeepSeek, reasoning_content
+        if (why) onHidden('raciocinio', String(why));
+        if (Array.isArray(d.tool_calls) && d.tool_calls.length) onHidden('ferramenta', JSON.stringify(d.tool_calls).slice(0, 4000));
+        if (typeof d.content === 'string' && d.content) onContent(d.content);
+        if (ch.finish_reason) finish = ch.finish_reason;
+      });
+      const decoder = new TextDecoder();
+      let cut = false;
+      try {
+        arm(idleMs, 'parado');
+        for await (const chunk of response.body) {
+          arm(idleMs, 'parado');
+          parser.feed(typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true }));
+          if (parser.done || error) break;
+        }
+        parser.feed(decoder.decode());
+        parser.end();
+      } catch (e) {
+        if (userCut()) throw iaError('Cancelado.', 'cancelado');
+        cut = true;
+        log('ia', `${body.model}: fluxo cortado (${why || (e && e.message) || 'rede'})`, 'aviso');
+      }
+      if (userCut()) throw iaError('Cancelado.', 'cancelado');
+      if (error) {
+        return { ok: false, status: Number(error.code) || 502, headers: response.headers, json: { error }, finish: 'error', midStream: true };
+      }
+      if (finish === 'error') return { ok: false, status: 502, headers: response.headers, json: null, finish, midStream: true };
+      // Sem [DONE] e sem motivo de fim: a conexão caiu no meio.
+      if (cut || (!parser.done && !finish)) return { ok: false, status: 0, headers: response.headers, json: null, timeout: true, cut: true, midStream: true };
+      return { ok: true, status: response.status, headers: response.headers, json: null, finish: finish || 'stop', usage };
+    } finally {
+      clearTimeout(timer);
+      clearTimeout(total);
+    }
+  }
+  Object.assign(ctx, {
+    anthropicClient, anyProvider, byok, invalidOf, keys, load, persistentOf, provPub, redact, request,
+    saveProvider, savePublic, saveSecret, sdkFailure, streamChat, vault
+  });
+};

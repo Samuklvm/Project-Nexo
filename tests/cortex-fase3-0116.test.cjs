@@ -19,7 +19,7 @@ const Conversa = require('../src/ia/conversa.js');
 const MIN = 60000;
 const HORA = 60 * MIN;
 const T0 = new Date(2026, 11, 9, 15, 0, 0).getTime();
-const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
+const read = (f) => require('./helpers/fontes.cjs').joined(f); // as partes juntas, quando o arquivo foi dividido
 // Cada memória aberta e cada pasta temporária são fechadas e apagadas no after() (SQLite aberto segura o arquivo no
 // Windows e deixava lixo na pasta temporária a cada rodada).
 const opened = [];
@@ -285,7 +285,7 @@ test('Cortex desligado responde às peças novas sem fazer nada', async () => {
 test('fiação: IA grátis no repouso, a pergunta vai para a memória ponderada, 👍/👎 mexem na voz, convites na Conversa', () => {
   const ia = read('electron/ia.cjs');
   assert.match(ia, /freeOnly = false/);
-  assert.match(ia, /if \(!freeOnly && secret && await paidAllowed\(\)/);
+  assert.match(ia, /if \(!freeOnly && (?:ctx\.)?secret && await paidAllowed\(\)/);
   assert.match(ia, /for \(const p of freeOnly \? \[\] : PAID\)/);
   const main = require('./helpers/fontes.cjs').joined('main.cjs');
   assert.match(main, /pensar: async \(messages\) => \(await (?:nx\.)?ia\.ask\((?:comIdioma\()?messages\)?, \{ maxTokens: 500, freeOnly: true \}\)\)\.text/);

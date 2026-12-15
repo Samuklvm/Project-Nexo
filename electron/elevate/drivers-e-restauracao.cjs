@@ -1,0 +1,221 @@
+/*
+ * Drivers e ponto de restauração: parte de electron/elevate.cjs (dividido pela guarda de tamanho, 0.11.17).
+ * O arquivo principal junta as partes.
+ */
+const SID_PERF_LOG_USERS = 'S-1-5-32-559';
+const USER_SID = /^S-1-(5-21|12-1)(-\d+){4}$/;
+const psQuote = (value) => `'${String(value).replace(/['\u2018\u2019\u201A\u201B]/g, (q) => q + q)}'`;
+
+const WRITE_RESULT = '$r | ConvertTo-Json -Compress | Set-Content -LiteralPath $NexoOut -Encoding UTF8';
+
+/** Ponto de restauração. Contorna o limite de 1 por 24 h do jeito documentado pela Microsoft (frequência 0) e devolve o valor anterior. */
+function restorePointCore(description) {
+  return String.raw`
+$r = @{ ok = $false; created = $false; note = '' }
+$key = 'HKLM:\Software\Microsoft\Windows NT\CurrentVersion\SystemRestore'
+$had = $null
+try { $had = (Get-ItemProperty -LiteralPath $key -Name 'SystemRestorePointCreationFrequency' -ErrorAction Stop).SystemRestorePointCreationFrequency } catch {}
+try {
+  $before = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue | Sort-Object SequenceNumber | Select-Object -Last 1)
+  $seqBefore = if ($before.Count) { $before[0].SequenceNumber } else { -1 }
+  New-ItemProperty -LiteralPath $key -Name 'SystemRestorePointCreationFrequency' -PropertyType DWord -Value 0 -Force | Out-Null
+  Checkpoint-Computer -Description ${psQuote(description)} -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop -WarningAction SilentlyContinue
+  $after = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue | Sort-Object SequenceNumber | Select-Object -Last 1)
+  if ($after.Count -and $after[0].SequenceNumber -ne $seqBefore) {
+    $r.ok = $true; $r.created = $true; $r.sequence = [int]$after[0].SequenceNumber
+    $r.at = ([Management.ManagementDateTimeConverter]::ToDateTime($after[0].CreationTime)).ToString('o')
+  } else { $r.note = 'o Windows não criou o ponto (a Proteção do Sistema pode estar desligada na unidade C:)' }
+} catch {
+  $m = $_.Exception.Message
+  if ($m -match 'disabled|desativad|desabilitad|0x80042306') { $r.note = 'a Proteção do Sistema está desligada nesta unidade' } else { $r.note = $m }
+} finally {
+  if ($null -eq $had) { Remove-ItemProperty -LiteralPath $key -Name 'SystemRestorePointCreationFrequency' -ErrorAction SilentlyContinue }
+  else { Set-ItemProperty -LiteralPath $key -Name 'SystemRestorePointCreationFrequency' -Value $had -ErrorAction SilentlyContinue }
+}`;
+}
+function restorePointBody(description) {
+  return `${restorePointCore(description)}\n${WRITE_RESULT}`;
+}
+
+/*
+ * Drivers com um clique: numa janela de administrador só:
+ *  1. confere a assinatura do arquivo baixado (para não criar ponto à toa);
+ *  2. se a chave estiver ligada, cria o ponto de restauração (sem ponto, não instala);
+ *  3. copia o instalador para uma pasta nova em %SystemRoot%\Temp que JÁ NASCE só de administrador e do SYSTEM
+ *     (sem herdar a permissão de escrita dos usuários), confere de novo a assinatura DA CÓPIA e roda a cópia na hora:
+ *     nenhum programa sem administrador consegue trocar o arquivo nem plantar DLL do lado dele entre a conferência e a
+ *     execução (a pasta de downloads é gravável pelo usuário);
+ *  4. espera só o processo do instalador (WaitForExit; Start-Process -Wait esperava a árvore toda, inclusive o app que
+ *     o instalador abre no fim) e apaga a pasta.
+ */
+/*
+ * Instala o que o motor baixou, sempre a partir de uma CÓPIA numa pasta só de administrador:
+ *  - .exe/.msi: assinatura do original e da cópia, depois abre o instalador oficial (nada silencioso).
+ *  - .zip/.cab (pacote do fabricante do PC): hash da cópia igual ao do download, abre o pacote e procura o instalador
+ *    (setup.exe → AsusSetup.exe → install.exe, na raiz ou na única pasta de dentro) assinado por quem deve; sem
+ *    instalador, instala o .inf pelo pnputil, só se todo .cat estiver assinado (o WHQL é assinado pela Microsoft).
+ */
+const ARCHIVE_KINDS = new Set(['zip', 'cab']);
+/*
+ * Abre o instalador. Sem `silent`: a janela do fabricante, como sempre. Com `silent` (perfil da tabela fechada em
+ * silent-install.cjs, ou `detect`, que lê o começo do .exe): roda escondido com os parâmetros do perfil e espera com
+ * tempo-limite; se passar, marca `hung` e encerra a árvore do processo. Tipo desconhecido abre a janela (`windowed`).
+ * Um código só para os dois jeitos: a linha de comando do administrador tem limite (32767 caracteres).
+ */
+function launchCore(pathExpr, dirExpr, silent = null, ext = 'exe') {
+  const S = require('../silent-install.cjs');
+  const pick = !silent ? String.raw`
+  $nexoKind = $null` : ext === 'msi' ? String.raw`
+  $nexoKind = 'msi'` : silent === 'detect' ? S.detectCore(pathExpr).replace(/\$profile\b/g, '$nexoKind') : String.raw`
+  $nexoKind = ${psQuote(silent)}`;
+  const names = !silent ? [] : ext === 'msi' ? ['msi'] : silent === 'detect' ? [...S.DETECTABLE] : [silent];
+  const table = names.map((n) => `'${n}' { ${psQuote(S.profileFor(n).args.join(' '))} }`).join('; ');
+  const waits = names.map((n) => `'${n}' { ${S.profileFor(n).minutes * 60000} }`).join('; ');
+  const quiet = !silent ? '' : String.raw`
+  if ($nexoKind) {
+    $r.profile = $nexoKind
+    $argText = switch ($nexoKind) { ${table} }
+    $waitMs = switch ($nexoKind) { ${waits} }
+    if ($nexoKind -eq 'msi') { $psi.FileName = (Join-Path $env:SystemRoot 'System32\msiexec.exe'); $psi.Arguments = '/i "' + ${pathExpr} + '" ' + $argText }
+    else { $psi.Arguments = $argText }
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+  } else { $r.windowed = $true }`;
+  const wait = !silent ? String.raw`
+  $p.WaitForExit()` : String.raw`
+  if ($nexoKind) {
+    if (-not $p.WaitForExit($waitMs)) {
+      $r.hung = $true; $r.note = 'o instalador ficou parado esperando algo na tela, então encerrei'
+      try { & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /PID $p.Id /T /F *> $null } catch {}
+      ${WRITE_RESULT}; return
+    }
+  } else { $p.WaitForExit() }`;
+  return String.raw`${pick}
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = ${pathExpr}
+  $psi.WorkingDirectory = ${dirExpr}
+  $psi.UseShellExecute = $true${quiet}
+  $p = [System.Diagnostics.Process]::Start($psi)
+  if (-not $p) { $r.note = 'o instalador não abriu'; ${WRITE_RESULT}; return }${wait}
+  $r.code = [int]$p.ExitCode
+  $r.ok = ($r.code -eq 0) -or ($r.code -eq 3010)
+  if (-not $r.ok) { $r.note = "o instalador terminou com o código $($r.code)" }`;
+}
+function driverInstallBody({ file, dir, signer, signers, kind, sha256 = null, restorePoint = false, silent = null, description = 'Nexo - antes de instalar um driver' } = {}) {
+  const Sig = require('../driver-signature.cjs');
+  const list = Array.isArray(signers) ? signers : [signer];
+  if (!Sig.insideDir(file, dir)) throw new Error('Arquivo não permitido.');
+  if (!Sig.allowedSigner(list)) throw new Error('Assinante não permitido.');
+  const name = require('node:path').win32.basename(file);
+  const ext = name.split('.').pop().toLowerCase();
+  const type = kind === undefined ? ext : kind;
+  if (type !== ext) throw new Error('O tipo do arquivo não confere.');
+  if (silent !== false && silent != null && !require('../silent-install.cjs').isName(silent)) throw new Error('Modo silencioso desconhecido.');
+  if (silent === 'msi' && ext !== 'msi') throw new Error('O modo silencioso não confere com o arquivo.');
+  const quiet = silent !== false && silent != null ? silent : null;
+  // Pacote: o instalador de dentro é um .exe que o detect reconhece (ou abre a janela).
+  const archive = ARCHIVE_KINDS.has(type);
+  // O instalador de dentro do pacote precisa ser do fabricante do PC ou da peça: assinado só pela Microsoft não vale
+  // (qualquer programa da Microsoft renomeado para setup.exe passaria). A Microsoft continua valendo no .cat (WHQL).
+  const inner = list.filter((name) => !/^Microsoft /.test(name));
+  // Só Microsoft (pacote do Catálogo da Microsoft): não roda instalador nenhum, só o .inf com .cat assinado.
+  const hash = /^[0-9a-f]{64}$/i.test(String(sha256 || '')) ? String(sha256).toUpperCase() : null;
+  if (archive && !hash) throw new Error('Pacote sem hash para conferir.');
+  const restore = restorePoint === true ? String.raw`
+$r.restore = & { ${restorePointCore(String(description).slice(0, 64))}
+$r }
+if (-not $r.restore.ok) { $r.note = 'ponto de restauração não criado'; ${WRITE_RESULT}; return }` : '';
+  const before = archive ? '' : String.raw`
+${Sig.signatureCore(file, list)}
+$r.signature = @{ valid = $sig.valid; signer = $sig.org; status = $sig.status }
+if (-not $sig.valid) { $r.note = 'assinatura não confere'; ${WRITE_RESULT}; return }`;
+  const hashCheck = hash ? String.raw`
+  if ([string](Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash -ne '${hash}') { $r.changed = $true; $r.note = 'o arquivo mudou depois do download'; ${WRITE_RESULT}; return }` : '';
+  const open = type === 'zip' ? String.raw`
+  Expand-Archive -LiteralPath $dst -DestinationPath $x -Force -ErrorAction Stop` : String.raw`
+  New-Item -ItemType Directory -Force -Path $x | Out-Null
+  & expand.exe -F:* $dst $x | Out-Null
+  if ($LASTEXITCODE -ne 0) { $r.note = 'não consegui abrir o pacote'; ${WRITE_RESULT}; return }`;
+  const findSetup = inner.length ? String.raw`foreach ($n in @('setup.exe', 'AsusSetup.exe', 'install.exe')) { $c = Join-Path $root $n; if (Test-Path -LiteralPath $c -PathType Leaf) { $setup = $c; break } }` : '';
+  const run = !archive ? String.raw`
+${Sig.signatureCoreFor('$dst', list)}
+  $r.signature = @{ valid = $sig.valid; signer = $sig.org; status = $sig.status }
+  if (-not $sig.valid) { $r.note = 'assinatura não confere'; ${WRITE_RESULT}; return }${restore}
+${launchCore('$dst', '$work', quiet, ext)}` : String.raw`
+  $x = Join-Path $work 'x'${open}
+  $root = $x
+  $top = @(Get-ChildItem -LiteralPath $x -Force)
+  if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $root = $top[0].FullName }
+  $setup = $null
+  ${findSetup}
+  # Uma conferência só no texto (com Microsoft, que vale no .cat); o instalador de dentro não pode ser da Microsoft.
+  function NexoSig([string]$f) {
+${Sig.signatureCoreFor('$f', [...new Set([...list, 'Microsoft Corporation'])]).split('\n').join('\n  ')}
+    return $sig
+  }
+  if ($setup) {
+    $sig = NexoSig $setup
+    $r.signature = @{ valid = $sig.valid; signer = $sig.org; status = $sig.status }
+    if (-not $sig.valid -or ([string]$sig.org) -like 'Microsoft *') { $r.inner = $true; $r.note = 'o instalador de dentro do pacote não está assinado pelo fabricante'; ${WRITE_RESULT}; return }
+    $r.method = 'setup'
+  } else {
+    if (@(Get-ChildItem -LiteralPath $root -Filter '*.inf' -File -Recurse).Count -eq 0) { $r.note = 'o pacote não tem instalador nem driver'; ${WRITE_RESULT}; return }
+    $cats = @(Get-ChildItem -LiteralPath $root -Filter '*.cat' -File -Recurse)
+    if ($cats.Count -eq 0) { $r.note = 'o driver não tem catálogo assinado'; ${WRITE_RESULT}; return }
+    foreach ($cat in $cats) {
+      $sig = NexoSig $cat.FullName
+      $r.signature = @{ valid = $sig.valid; signer = $sig.org; status = $sig.status }
+      if (-not $sig.valid) { $r.inner = $true; $r.note = 'o driver de dentro do pacote não está assinado'; ${WRITE_RESULT}; return }
+    }
+    $r.method = 'inf'
+  }${restore}
+  if ($setup) {
+${launchCore('$setup', '(Split-Path -LiteralPath $setup -Parent)', quiet ? 'detect' : null, 'exe')}
+  } else {
+    $null = & pnputil.exe /add-driver (Join-Path $root '*.inf') /subdirs /install
+    $r.code = [int]$LASTEXITCODE
+    $r.ok = @(0, 3010, 259) -contains $r.code
+    if ($r.code -eq 259) { $r.nothing = $true; $r.note = 'o Windows já usa um driver igual ou mais novo nessas peças' }
+    if (-not $r.ok) { $r.note = "o Windows recusou o driver (código $($r.code))" }
+  }`;
+  return String.raw`
+$r = @{ ok = $false; code = $null; signature = $null; restore = $null; note = ''; method = '${archive ? 'package' : 'installer'}' }
+& {
+${before}
+$work = Join-Path (Join-Path $env:SystemRoot 'Temp') ('Nexo-driver-' + [guid]::NewGuid().ToString('N'))
+try {
+  $acl = New-Object System.Security.AccessControl.DirectorySecurity
+  $acl.SetAccessRuleProtection($true, $false)
+  foreach ($sidText in @('S-1-5-18', 'S-1-5-32-544')) {
+    $sid = New-Object System.Security.Principal.SecurityIdentifier($sidText)
+    $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($sid, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')))
+  }
+  [System.IO.Directory]::CreateDirectory($work, $acl) | Out-Null
+  $dst = Join-Path $work ${psQuote(name)}
+  [System.IO.File]::Copy(${psQuote(file)}, $dst, $false)${hashCheck}${run}
+} catch { $r.note = $_.Exception.Message } finally { if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue } }
+${WRITE_RESULT}
+}`;
+}
+
+/** Adiciona ou remove o usuário (por SID, nunca por nome localizado) do grupo "Performance Log Users". */
+function perfLogUsersBody(action, sid) {
+  if (!USER_SID.test(String(sid))) throw new Error('Identificador do usuário inválido.');
+  if (action !== 'add' && action !== 'remove') throw new Error('Ação inválida.');
+  const command = action === 'add' ? 'Add-LocalGroupMember' : 'Remove-LocalGroupMember';
+  return String.raw`
+$r = @{ ok = $false; changed = $false; note = '' }
+try {
+  ${command} -SID '${SID_PERF_LOG_USERS}' -Member ${psQuote(sid)} -ErrorAction Stop
+  $r.ok = $true; $r.changed = $true
+} catch {
+  $id = [string]$_.FullyQualifiedErrorId
+  if ($id -like '*MemberExists*' -or $id -like '*MemberNotFound*' -or $id -like '*PrincipalNotFound*') { $r.ok = $true; $r.note = 'já estava assim' } else { $r.note = $_.Exception.Message }
+}
+${WRITE_RESULT}`;
+}
+
+module.exports = {
+  SID_PERF_LOG_USERS, USER_SID, WRITE_RESULT, driverInstallBody, perfLogUsersBody, psQuote, restorePointBody,
+  restorePointCore
+};

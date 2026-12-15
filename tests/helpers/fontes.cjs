@@ -20,6 +20,15 @@ const PARTES = {
   'src/ia/conversa.js': ['src/ia/conversa.js', 'src/ia/conversa/mensagens.js', 'src/ia/conversa/pacote.js'],
   'src/lab.js': ['src/lab.js', 'src/lab/espaco-e-regras.js', 'src/lab/medicao.js', 'src/lab/sessao.js'],
   'src/cortex/engine.js': ['src/cortex/engine.js', 'src/cortex/engine/leitura.cjs', 'src/cortex/engine/passos.cjs'],
+  'electron/ia.cjs': ['electron/ia.cjs', 'electron/ia/chaves-e-estado.cjs', 'electron/ia/provedores.cjs', 'electron/ia/perguntar.cjs', 'electron/ia/conexoes.cjs'],
+  'electron/deep-run.cjs': ['electron/deep-run.cjs', 'electron/deep-run/contexto.cjs', 'electron/deep-run/etapas.cjs'],
+  'electron/driver-download.cjs': ['electron/driver-download.cjs', 'electron/driver-download/fila.cjs', 'electron/driver-download/instalacao.cjs'],
+  'electron/optimizer-system.cjs': ['electron/optimizer-system.cjs', 'electron/optimizer-system/leituras.cjs', 'electron/optimizer-system/execucao.cjs'],
+  'src/cortex/memory.cjs': ['src/cortex/memory.cjs', 'src/cortex/memory/gravacao-e-leitura.cjs'],
+  'electron/system-scan.cjs': ['electron/system-scan.cjs', 'electron/system-scan/base.cjs', 'electron/system-scan/ajustes.cjs', 'electron/system-scan/validacao.cjs'],
+  'electron/deep-scan.cjs': ['electron/deep-scan.cjs', 'electron/deep-scan/scripts-windows.cjs', 'electron/deep-scan/leitura.cjs', 'electron/deep-scan/linux.cjs'],
+  'electron/elevate.cjs': ['electron/elevate.cjs', 'electron/elevate/drivers-e-restauracao.cjs', 'electron/elevate/servicos-e-ajustes.cjs'],
+  'electron/imunidade.cjs': ['electron/imunidade.cjs', 'electron/imunidade/despejo.cjs', 'electron/imunidade/windows.cjs'],
 };
 
 /** As partes de um antigo monólito, na ordem de carga (ou o próprio arquivo, se não foi fatiado). */

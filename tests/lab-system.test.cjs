@@ -184,11 +184,12 @@ test('elevação: só tarefas da lista, SID validado, corpo codificado e uma ún
 
   const root = path.join(__dirname, '..');
   const sources = [...require('./helpers/fontes.cjs').partes('main.cjs'), 'electron/lab-system.cjs', 'electron/elevate.cjs', 'electron/games.cjs', 'electron/watcher.cjs', 'electron/account.cjs', 'electron/system-scan.cjs', 'electron/reboot-test.cjs', 'electron/disk-models.cjs', 'electron/error-log.cjs', 'electron/cloud.cjs', 'server/src/app.js', 'server/src/google.js', 'server/src/crypto.js', 'server/src/validate.js', 'server/src/panel.js', 'src/lab.js', 'src/lab-space.js', 'src/reboot-test.js', 'src/view-reboot.js', 'src/view-scan.js', 'src/view-cloud.js', 'server/tools/relatorios.mjs', 'src/features.js', 'src/feats-1.js', 'src/feats-2.js', 'src/feats-3.js', 'src/feats-4.js', 'src/sky.js', 'src/appearance.js', 'src/view-novidades.js']
-    .filter((file) => fsReal.existsSync(path.join(root, file)))
-    .map((file) => [file, fsReal.readFileSync(path.join(root, file), 'utf8')]);
+    .flatMap((file) => require('./helpers/fontes.cjs').partes(file).map((parte) => [file, parte])) // arquivo dividido: cada parte conta pelo nome dele
+    .filter(([, parte]) => fsReal.existsSync(path.join(root, parte)))
+    .map(([file, parte]) => [file, fsReal.readFileSync(path.join(root, parte), 'utf8')]);
   const forbidden = /bcdedit|Set-MpPreference|DisableAntiSpyware|HypervisorEnforcedCodeIntegrity|SecureBoot|testsigning|nointegritychecks|Invoke-Expression|\biex\b|DownloadString|ReadProcessMemory|OpenProcess|WriteProcessMemory/i;
   for (const [file, text] of sources) assert.doesNotMatch(text, forbidden, file);
-  const elevations = sources.filter(([, text]) => /-Verb RunAs/.test(text)).map(([file]) => file);
+  const elevations = [...new Set(sources.filter(([, text]) => /-Verb RunAs/.test(text)).map(([file]) => file))];
   assert.deepEqual(elevations, ['electron/elevate.cjs']);
   assert.deepEqual([...Sys.ALLOWED_POWERCFG].sort(), ['/aliases', '/changename', '/delete', '/duplicatescheme', '/export', '/getactivescheme', '/list', '/qh', '/setactive', '/setacvalueindex']);
 });

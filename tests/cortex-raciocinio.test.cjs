@@ -10,7 +10,7 @@ const Portao = require('../src/cortex/portao.js');
 const { joined } = require('./helpers/fontes.cjs');
 
 const root = path.join(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const read = (f) => require('./helpers/fontes.cjs').joined(f); // as partes juntas, quando o arquivo foi dividido
 
 /* Gerador determinístico (Mulberry32) para os testes não dependerem da sorte. */
 function rng(seed) {
