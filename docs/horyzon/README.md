@@ -78,11 +78,12 @@ Toda proposta escrita em `docs/horyzon/` deve obedecer integralmente às regras 
 | [`nexo-horyzon-contexto-total.md`](./nexo-horyzon-contexto-total.md) | Dossiê fundador: estado real `v0.11.16`, resumo congelado `v6.1`, 12 Pilares e 6 Frentes | Samuel / Consolidado | ✅ Importado |
 | `horizonte-v7-definitivo.md` | Base técnica detalhada dos 12 Pilares (`P1–P12`), 36 módulos, 12 verbos de broker, 9 tabelas WAL e 10 Chaos Tests | Gemini Deep Research | ⏳ Pendente de importação |
 | [`01-arquitetura-shell-e-runtime.md`](./01-arquitetura-shell-e-runtime.md) | **ADR-001 (GO: `nexo-daemon` Rust + `Electron-on-Demand`, NO-GO: Tauri v2 único):** 5 processos, RAGE Zero-GC, Overlay DComp/WGC, C6/C10, Modo Portátil & 7 PoCs | Antigravity + Gemini | 🟡 Formulado (aguarda 7 PoCs) |
-| `02-experiencia-produto-e-camadas.md` | *Aha! Moment* `< 30 s`, 3 Camadas (*Essencial / Entusiasta / Forense*), acabamento Apple/Linear, Modo Portátil, Jarvis por Voz Local e Companion Mobile E2EE | Antigravity + Gemini | 📝 Aguarda `DR-C` e `DR-D` |
+| [`02-experiencia-produto-e-camadas.md`](./02-experiencia-produto-e-camadas.md) | **ADR-002 (Voz Local `sherpa-onnx` 10 idiomas `< 500 ms` + Job Object `< 1 s`) & ADR-003 (PWA WebRTC `host/prflx` + `SignalRoomDO` + Noise `XXpsk3`/`IKpsk2` + Push E2EE)** + *Aha! Moment* & 3 Camadas | Antigravity + Gemini | 🟡 Parcial (aguarda `DR-C` + PoCs 8–9) |
 | `03-sdk-comunitario-e-supply-chain.md` | SDK oficial QuickJS-WASI (Biomas/Visualizações/Diagnósticos, assinatura BLAKE3 + Ed25519, APCA-W3), SBOM (CycloneDX/SPDX), SLSA Provenance, builds reprodutíveis e matriz HIL | Antigravity + Gemini | 📝 Aguarda `DR-E` |
-| `04-roadmap-horyzon-1-0-0.md` | Marcos unificados (`1.0.0-pre` → `1.0.0-GA`), revisão dos 12 Pilares (`DR-B`), 28 Chaos Tests e fatias atômicas de PR para execução futura | Antigravity + Samuel | 📝 Aguarda `DR-B`–`DR-E` |
-| [`pesquisa/prompts-deep-research-horyzon.md`](./pesquisa/prompts-deep-research-horyzon.md) | Bateria de 5 Super-Prompts (`DR-A` a `DR-E`) prontos para o **Gemini Deep Research** | Antigravity + Gemini | ✅ Em andamento (`1/5` concluído) |
+| `04-roadmap-horyzon-1-0-0.md` | Marcos unificados (`1.0.0-pre` → `1.0.0-GA`), revisão dos 12 Pilares (`DR-B`), 28 Chaos Tests e fatias atômicas de PR para execução futura | Antigravity + Samuel | 📝 Aguarda `DR-B`, `DR-C`, `DR-E` |
+| [`pesquisa/prompts-deep-research-horyzon.md`](./pesquisa/prompts-deep-research-horyzon.md) | Bateria de 5 Super-Prompts (`DR-A` a `DR-E`) prontos para o **Gemini Deep Research** | Antigravity + Gemini | ✅ Em andamento (`2/5` concluídos) |
 | [`pesquisa/DR-A-shell-runtime-zero-overhead.md`](./pesquisa/DR-A-shell-runtime-zero-overhead.md) | Relatório consolidado + Auditoria Crítica de `DR-A` (51 págs., 221 fontes, 5 correções vinculantes) | Gemini + Antigravity | ✅ Auditado |
+| [`pesquisa/DR-D-voz-local-e-companion-e2ee.md`](./pesquisa/DR-D-voz-local-e-companion-e2ee.md) | Relatório consolidado + Auditoria Crítica de `DR-D` (42 págs., 197 fontes, 6 correções vinculantes) | Gemini + Antigravity | ✅ Auditado |
 
 ### Fronteira Explícita com os Documentos da Raiz `docs/`
 
