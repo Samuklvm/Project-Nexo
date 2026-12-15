@@ -26,8 +26,7 @@ const { joined } = require('./helpers/fontes.cjs');
 const MIN = 60000;
 const DAY = 1440 * MIN;
 const T0 = new Date(2026, 11, 2, 15, 0, 0).getTime();
-const root = path.join(__dirname, '..');
-const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
+const read = (file) => require('./helpers/fontes.cjs').joined(file); // antigos monólitos: as partes juntas
 
 const opened = [];
 test.after(() => {

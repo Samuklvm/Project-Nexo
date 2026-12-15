@@ -15,7 +15,7 @@ const NOW = Date.UTC(2026, 11, 9, 12, 0, 0);
 const KEY = 'sk-' + 'ant-' + 'api03-' + 'falsa'.repeat(8);
 const GROQ = 'gsk_' + 'ABCDEFGHIJ'.repeat(4);
 const ROOT = path.join(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const read = (f) => require('./helpers/fontes.cjs').joined(f); // as partes juntas, quando o arquivo foi dividido
 
 const sseOf = (events) => events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('');
 const answer = (text, { input = 100000, output = 20000, stop = 'end_turn', thinking = '' } = {}) => sseOf([

@@ -17,7 +17,7 @@ const KEYS = {
   mistral: 'falsa'.repeat(6) + 'Ab'  // montada em partes: chave de mentira, nada de padrão de chave real no código
 };
 const ROOT = path.join(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const read = (f) => require('./helpers/fontes.cjs').joined(f); // as partes juntas, quando o arquivo foi dividido
 
 const NV_MODELS = [
   { id: 'nvidia/nv-embedqa-e5-v5' }, { id: 'meta/llama-3.3-70b-instruct' }, { id: 'nvidia/llama-3.1-nemotron-ultra-253b-v1' },

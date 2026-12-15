@@ -9,8 +9,7 @@ const I = require('../src/cortex/imunidade.js');
 const { parseKernelDump, parseWindows, createImunidade, PAUSE_SCRIPT, UNPAUSE_SCRIPT, WINDOWS_SCRIPT } = require('../electron/imunidade.cjs');
 const { joined } = require('./helpers/fontes.cjs');
 
-const root = path.join(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const read = (f) => require('./helpers/fontes.cjs').joined(f); // antigos monólitos: as partes juntas
 const DAY = 86400000;
 
 function healthLog({ critical = 0, tempK = 310, spare = 100, thr = 10, used = 5, written = 1000000, poh = 100, unsafe = 2, cycles = 50, media = 0 } = {}) {

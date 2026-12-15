@@ -4,7 +4,6 @@
 // resposta, continuando da mesma frase), o Groq sozinho e a costura da tela.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const P = require('../src/ia/providers.js');
 const { createIa } = require('../electron/ia.cjs');
@@ -12,8 +11,7 @@ const { createIa } = require('../electron/ia.cjs');
 const NOW = Date.UTC(2026, 11, 8, 20, 0, 0);
 const OR_KEY = 'sk-or-v1-0123456789abcdef0123456789abcdef';
 const GROQ_KEY = 'gsk_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcd';
-const ROOT = path.join(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const read = (f) => require('./helpers/fontes.cjs').joined(f); // antigos monólitos: as partes juntas
 
 const GROQ_MODELS = [
   { id: 'openai/gpt-oss-20b', active: true, context_window: 131072 },

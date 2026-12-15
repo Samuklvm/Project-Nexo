@@ -1,0 +1,146 @@
+/*
+ * Base da tela, histórico e a resposta chegando: parte de src/view-conversa.js (dividido pela guarda de tamanho, 0.11.17).
+ * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
+ */
+(window.NexoPartes = window.NexoPartes || {})['view-conversa/base'] = function instalar(ctx) {
+  const { C, bridge } = ctx;
+  const $ = (id) => document.getElementById(id);
+  const log = $('cv-log');
+  const scroller = $('cv-scroll');
+  const input = $('cv-input');
+  const form = $('cv-form');
+  const send = $('cv-send');
+  const ideas = $('cv-ideas');
+  const off = $('cv-off');
+  const room = $('cv-room');
+  const pack = $('cv-pack');
+  const packBtn = $('cv-pack-btn');
+  const list = $('cv-list');
+  const search = $('cv-search');
+  const has = (name) => typeof bridge?.[name] === 'function';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+  ctx.data = { atual: null, convs: [], conv: { id: null, titulo: 'Nova conversa', msgs: [] }, busy: null };
+  ctx.loaded = false;
+  ctx.connected = null; // null = ainda não sei
+  ctx.busy = false;
+  ctx.localAction = null;
+  ctx.step = null; // { step, model, via }
+  ctx.pendingQuestion = '';
+  ctx.live = ''; // a resposta chegando ao vivo
+  ctx.liveFrame = 0;
+  ctx.thought = ''; // o raciocínio chegando ao vivo
+  ctx.thinkAt = 0; // quando o raciocínio começou (o "Pensando… N s")
+  ctx.thinkEnd = 0; // quando o texto começou (o raciocínio parou)
+  ctx.thinkTick = 0;
+  ctx.redo = false; // editando a última pergunta: o envio troca ela e a resposta
+  ctx.mind = null; // fase 3: o que o Cortex pensou sozinho com o PC parado ({ itens, humor, hoje, max })
+  ctx.invites = null; // ideia 7 e 6: convites de teste e perguntas de efeito colateral ({ itens, testando })
+  ctx.testingInv = null; // convite aceito: o teste está rodando (o "Parar" aparece)
+  const openThinks = new Set(); // os "Pensou por" que a pessoa abriu (o redesenho não fecha)
+  ctx.armedLink = null; // { url, until }: o primeiro clique num link mostra o site, o segundo abre
+  ctx.iaState = null;
+  ctx.editing = null; // id da conversa sendo renomeada
+  ctx.armedDelete = null; // { id, until }
+  const msgs = () => ctx.data.conv?.msgs || [];
+
+  const why = (error) => String((error && error.message) || '').replace(/^Error invoking remote method '[^']*': (?:[A-Za-z]*Error: )?/, '') || 'Não foi possível concluir.';
+  const secs = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+  const whole = (ms) => `${Math.max(1, Math.round(ms / 1000))} s`;
+  const usd = (v) => `US$ ${v < 0.01 ? v.toFixed(4) : v.toFixed(2)}`.replace('.', ',');
+  const nf = (n) => Math.round(n).toLocaleString('pt-BR');
+  const pad = (n) => String(n).padStart(2, '0');
+  const hm = (t) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const toHtml = (text) => C.toHtml(text, escapeHtml);
+  async function localMeasurement(run) {
+    try { return await run(); }
+    catch (error) {
+      if (/teste cancelado/i.test(why(error))) return { cancelled: true };
+      throw error;
+    }
+  }
+  const cancelledMeasurement = 'Medição cancelada a seu pedido. Nenhum ajuste foi alterado.';
+
+  const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const I = {
+    copy: svg('<rect x="8.5" y="8.5" width="11" height="11" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8" fill="none" stroke="currentColor" stroke-width="1.6"/>'),
+    check: svg('<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'),
+    up: svg('<path d="M7.5 10.5v9H4.8v-9zM7.5 10.5l3.6-6.3c1.4 0 2.3 1.1 2 2.5l-.6 2.8h5.3c1.2 0 2.1 1.1 1.8 2.3l-1.5 6.3c-.2.9-1 1.4-1.9 1.4H7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'),
+    down: svg('<path d="M16.5 13.5v-9h2.7v9zM16.5 13.5l-3.6 6.3c-1.4 0-2.3-1.1-2-2.5l.6-2.8H6.2c-1.2 0-2.1-1.1-1.8-2.3l1.5-6.3c.2-.9 1-1.4 1.9-1.4h8.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'),
+    again: svg('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'),
+    enter: svg('<path d="M19.5 5v6.5a3.5 3.5 0 0 1-3.5 3.5H5M9.5 10.5 5 15l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+    stop: svg('<rect x="7" y="7" width="10" height="10" rx="1.8" fill="currentColor"/>'),
+    pen: svg('<path d="M4.5 19.5l1-4.2L15.8 5a2 2 0 0 1 2.9 0l.3.3a2 2 0 0 1 0 2.9L8.7 18.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'),
+    pin: svg('<path d="M9 4.5h6M10 4.5v5.2L7 13.5h10l-3-3.8V4.5M12 13.5v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'),
+    save: svg('<path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'),
+    trash: svg('<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'),
+    alert: '<svg aria-hidden="true"><use href="#i-alert"/></svg>'
+  };
+  const SIGIL = '<span class="cv-sigil" aria-hidden="true"><svg><use href="#i-spool"/></svg></span>';
+
+  // Os provedores da fila depois do OpenRouter (o "via" de cada resposta) e o nome que a tela mostra.
+  const PROV_NAMES = { groq: 'Groq', nvidia: 'NVIDIA NIM', cloudflare: 'Cloudflare', gemini: 'Google AI Studio', mistral: 'Mistral', llamacpp: 'llama.cpp local' };
+
+  function stepText(s) {
+    const name = s?.model ? C.modelName(s.model) : '';
+    if (s?.step === 'cortex-test') return 'Executando um teste local do Cortex…';
+    if (s?.step === 'cortex-idle') return 'Voltando à espera do PC ocioso…';
+    if (s?.step === 'cortex-quiet') return 'Combinando com o Cortex…';
+    if (s?.step === 'cortex-in-use') return 'Combinando com o Cortex para testar mesmo com você no PC…';
+    if (s?.step === 'cpu-bench') return 'Medindo o processador localmente…';
+    if (s?.step === 'local-bench') return 'Medindo a memória ou o disco localmente…';
+    if (!s || s.step === 'juntando') return 'Juntando o que eu sei deste PC…';
+    const prov = PROV_NAMES[s.via];
+    if (prov && (s.step === 'trocando' || s.step === 'perguntando')) return s.step === 'trocando' ? `Os modelos grátis estavam ocupados. Tentando o ${name} pelo ${prov}…` : `Perguntando ao ${name} pelo ${prov}…`;
+    if (s.step === 'trocando') return `O modelo anterior estava ocupado. Tentando o ${name}…`;
+    if (s.step === 'pensando') return `O ${name} está raciocinando antes de responder…`;
+    if (s.step === 'retomando') return `O modelo anterior caiu no meio da resposta. O ${name} continua de onde parou…`;
+    if (s.step === 'pago') return `Os modelos grátis não deram conta. Usando o modelo pago ${name}, dentro do seu teto…`;
+    return `Perguntando ao ${name}…`;
+  }
+  const tool = (attrs, icon, label, on = false) => `<button class="cv-tool${on ? ' is-on' : ''}" type="button" ${attrs} aria-label="${label}" title="${label}"${on ? ' aria-pressed="true"' : ''}>${icon}</button>`;
+
+  /** O raciocínio recolhido: "Pensou por N s" (ou "Pensando… N s" ao vivo), que abre o resumo. */
+  function thinkBlock(key, text, ms, liveNow = false) {
+    if (!text) return '';
+    const open = openThinks.has(key) ? ' open' : '';
+    const label = liveNow ? `Pensando… <span class="cv-think-time">${whole(ms)}</span>` : `Pensou por ${whole(ms)}`;
+    return `<details class="cv-think${liveNow ? ' is-live' : ''}" data-cv-think="${key}"${open}><summary>${label}</summary><div class="cv-think-body">${toHtml(text)}</div></details>`;
+  }
+  const lastUserIndex = (all) => all.map((m) => m.role).lastIndexOf('user');
+
+  function row(m, i, all) {
+    if (m.role === 'user') {
+      const edit = !ctx.busy && i >= 0 && i === lastUserIndex(all) ? `<div class="cv-you-tools">${tool(`data-cv-edit-last="${i}"`, I.pen, 'Editar a pergunta (↑)')}</div>` : '';
+      return `<li class="cv-msg cv-you"><div class="cv-bubble">${escapeHtml(m.text)}</div>${edit}</li>`;
+    }
+    if (m.role === 'erro') {
+      const retry = m.kind !== 'desconectado' && all[i - 1]?.role === 'user' ? `<button class="cv-link" type="button" data-cv-retry="${i - 1}">Perguntar de novo</button>` : '';
+      return `<li class="cv-msg cv-erro">${I.alert}<p>${escapeHtml(m.text)}</p>${retry}</li>`;
+    }
+    const who = Array.isArray(m.writers) && m.writers.length > 1 ? m.writers.map((w) => C.modelName(w)).join(' + ') : m.model ? C.modelName(m.model) : '';
+    const cost = m.custoUsd > 0 ? usd(m.custoUsd) : '';
+    const size = m.tokens ? `${nf(m.tokens.in + m.tokens.out)} tokens` : '';
+    const meta = [who, m.via === 'local' ? 'ação local' : m.via === 'pago' ? 'modelo pago' : PROV_NAMES[m.via] ? `pelo ${PROV_NAMES[m.via]}` : '', cost, size, Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(' · ');
+    const places = C.placesIn ? C.placesIn(m.text) : [];
+    const go = places.length ? `<div class="cv-places">${places.map((p) => `<button class="cv-place" type="button" data-cv-place="${p.kind}:${p.id}">Abrir ${escapeHtml(p.label)}</button>`).join('')}</div>` : '';
+    let prevUser = -1;
+    for (let k = i - 1; k >= 0; k -= 1) if (all[k].role === 'user') { prevUser = k; break; }
+    let note = '';
+    if (m.parada) note = '<p class="cv-cut">Você parou a resposta aqui.</p>';
+    else if (m.incompleta) note = `<p class="cv-cut">A resposta parou no meio: os modelos grátis caíram. ${prevUser < 0 ? '' : `<button class="cv-link" type="button" data-cv-retry="${prevUser}">Gerar de novo</button>`}</p>`;
+    else if (m.resumed) note = `<p class="cv-cut cv-cut-soft" title="Um modelo caiu no meio da resposta e outro continuou da mesma frase.">${m.resumed > 1 ? `Continuada ${m.resumed} vezes` : 'Continuada'} por outro modelo, sem perder o começo.</p>`;
+    return `<li class="cv-msg cv-cortex">${thinkBlock(`m${m.at || i}`, m.pensamento, m.pensouMs || 0)}<div class="cv-text">${toHtml(m.text)}</div>${note}${go}
+      <div class="cv-tools">${tool(`data-cv-copy="${i}"`, I.copy, 'Copiar')}${tool(`data-cv-rate="${i}" data-voto="bom"`, I.up, 'Boa resposta', m.voto === 'bom')}${tool(`data-cv-rate="${i}" data-voto="ruim"`, I.down, 'Resposta ruim', m.voto === 'ruim')}${prevUser < 0 ? '' : tool(`data-cv-retry="${prevUser}"`, I.again, 'Gerar de novo')}<small>${escapeHtml(meta)}</small></div></li>`;
+  }
+  function greet(h = new Date().getHours()) {
+    if (h < 5) return 'Boa madrugada';
+    if (h < 12) return 'Bom dia';
+    return h < 18 ? 'Boa tarde' : 'Boa noite';
+  }
+  Object.assign(ctx, {
+    $, I, SIGIL, cancelledMeasurement, form, greet, has, hm, ideas, input, lastUserIndex, list, localMeasurement,
+    log, msgs, off, openThinks, pack, packBtn, pad, reduce, room, row, scroller, search, send, stepText,
+    thinkBlock, toHtml, tool, whole, why
+  });
+};
