@@ -217,7 +217,7 @@
     const fpsText = Number.isFinite(item.fpsAvg) ? ` · ${dec(item.fpsAvg, 0)} FPS médios` : '';
     const findings = (item.findings || []).map((finding) => chip(finding.title, finding.severity === 'bad' ? 'risk-alto' : 'risk-moderado')).join('');
     const title = item.name || item.game || (Number.isFinite(item.startedAt) ? `Sessão de ${when(item.startedAt)}` : 'Sessão');
-    const meta = [Number.isFinite(item.startedAt) ? when(item.startedAt) : null, Number.isFinite(item.durationS) ? clock(item.durationS) : null, item.profile ? NexoProfiles.get(item.profile).nome : null].filter(Boolean).map(escapeHtml).join(' · ');
+    const meta = [Number.isFinite(item.startedAt) ? when(item.startedAt) : null, Number.isFinite(item.durationS) ? clock(item.durationS) : null, item.profile ? NexoProfiles.get(item.profile).nome : null].filter(Boolean).map((parte) => escapeHtml(parte)).join(' · ');
     return `<article class="sheet sess-card" data-id="${escapeHtml(item.id)}"><header><strong>${escapeHtml(title)}</strong>${item.game ? chip('jogo', 'risk-baixo') : ''}${item.auto ? chip('automática') : ''}${item.hasResumo ? '' : chip('resumo curto')}</header>
         <div class="j-meta">${meta}${fpsText}</div>
         <p class="sess-concl">${escapeHtml(item.conclusion || '')}</p>

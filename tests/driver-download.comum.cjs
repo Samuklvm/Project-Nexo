@@ -74,7 +74,7 @@ const quiet = (extra = {}) => {
 
 /* ---------------- Projeto 2: pacotes do fabricante (zip, cab, inf) e vários assinantes ---------------- */
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
-const md5 = (buf) => crypto.createHash('md5').update(buf).digest('hex');
+const md5 = (buf) => crypto.createHash('md5').update(buf).digest('hex'); // NOSONAR: a Dell publica o MD5 do pacote; o teste só confere esse formato (o Nexo também confere SHA-256)
 const DELL = 'https://dl.dell.com/FOLDER1/1/Realtek-Audio_R1VKP.EXE';
 const ASUS = 'https://dlcdnets.asus.com/pub/ASUS/mb/Realtek_Audio.zip';
 
