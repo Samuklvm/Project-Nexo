@@ -18,7 +18,7 @@
     start: (options) => start(options),
     stop: () => stop(),
     /** Apaga só a cópia local (Ajustes > apagar aprendizado): a memória do Cortex não tem botão de apagar. */
-    clear() { persist([]); renderList(); Nexo.emit('learned'); }
+    clear() { persist([]); void renderList(); Nexo.emit('learned'); }
   };
 
   /** Pede ao Windows (UAC) para colocar o usuário no grupo Performance Log Users, que a medição de FPS exige. */
@@ -72,7 +72,7 @@
       setText('live-fps', Number.isFinite(ctx.rec.lastFps) ? dec(ctx.rec.lastFps, 0) : '--');
       setText('live-overhead', `Custo do Nexo nesta sessão: ${dec(avg(ctx.rec.overheadCpu), 1)}% da CPU e ${dec(avg(ctx.rec.overheadMem), 0)} MB (inclui a sonda e o serviço WMI que ela consulta; não inclui o PresentMon).`);
       drawLive();
-      if (ctx.rec.samples.length >= MAX_SECONDS) stop();
+      if (ctx.rec.samples.length >= MAX_SECONDS) void stop();
     } catch (error) { showLiveError(error.message || 'Falha ao ler o sistema.'); }
     finally { if (ctx.rec) ctx.rec.busy = false; }
   }
@@ -153,14 +153,14 @@
     // Mandou e esqueceu: nada espera e nada quebra a tela; a lista da sala relê depois.
     try { Promise.resolve(bridge?.cortexSession?.({ id: finished.id, summary: { game: report.game?.name || null, meta: report.meta, findings: report.findings, bottleneck: report.bottleneck, fps: report.fps }, record, samples: finished.samples })).then(() => renderList(), () => {}); } catch { /* sem ponte */ }
     const list = load(); list.unshift(record); persist(list);
-    renderList();
+    void renderList();
     recordActivity('Sessão de observação', `${label} · ${clock(report.meta.durationS)}`);
     setAppStatus('Monitoramento ativo');
     Nexo.emit('learned');
     Nexo.emit('session-state');
     // "Sem interrupções" (Cortex): o aviso pós-partida fica guardado para o resumo em vez de aparecer.
     // Sessão automática nunca abre o relatório sozinha: com o aviso guardado, nada aparece (antes caía no openReport).
-    if (finished.auto) { if (!Nexo.cortexKeep?.(`O relatório da sessão de ${label} ficou pronto (Cortex → Sessões).`)) showToast(`Relatório da sessão de ${label} pronto.`, { label: 'Ver', run: () => { Nexo.go('sessions'); openReport(record.id); } }); } else openReport(record.id);
+    if (finished.auto) { if (!Nexo.cortexKeep?.(`O relatório da sessão de ${label} ficou pronto (Cortex → Sessões).`)) showToast(`Relatório da sessão de ${label} pronto.`, { label: 'Ver', run: () => { Nexo.go('sessions'); void openReport(record.id); } }); } else void openReport(record.id);
   }
 
   /* ---------- Relatório ---------- */
@@ -266,7 +266,7 @@
     try {
       if (localStorage.getItem(MIGRATED_KEY) || !bridge?.cortexMigrateSessions) return;
       const result = await bridge.cortexMigrateSessions(load());
-      if (result?.ok === true) { localStorage.setItem(MIGRATED_KEY, String(Date.now())); renderList(); }
+      if (result?.ok === true) { localStorage.setItem(MIGRATED_KEY, String(Date.now())); void renderList(); }
     } catch { /* tenta de novo na próxima abertura; nada local é apagado */ }
   }
   Object.assign(ctx, { chip, loadMore, migrateOnce, openReport, renderList, start, stop });

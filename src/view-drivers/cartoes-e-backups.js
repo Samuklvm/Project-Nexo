@@ -104,7 +104,7 @@
         ctx.model = D.build(data, Date.now(), { games: ctx.gameNames || [] });
         ctx.localLogos = { ...ctx.localLogos, ...Object.fromEntries(Object.entries(data?.icons || {}).filter(([, value]) => typeof value === 'string' && /^data:image\/png;base64,/.test(value))) };
         render();
-        if (!ctx.model.oem?.pending) loadLogos();
+        if (!ctx.model.oem?.pending) void loadLogos();
       } catch { /* tenta de novo na próxima volta */ }
       watchOem();
     }, 4000);
@@ -128,7 +128,7 @@
       store.set(HISTORY_KEY, JSON.stringify(ctx.history));
       for (const id of tracked.changed) celebrate.add(id);
       ctx.localLogos = Object.fromEntries(Object.entries(data?.icons || {}).filter(([, value]) => typeof value === 'string' && /^data:image\/png;base64,/.test(value)));
-      loadLogos();
+      void loadLogos();
     } catch {
       ctx.failed = true;
     } finally {
@@ -136,7 +136,7 @@
       if (button) button.disabled = false;
       render();
       watchOem(true);
-      if (ctx.backups === null && Nexo.platform !== 'linux') loadBackups();
+      if (ctx.backups === null && Nexo.platform !== 'linux') void loadBackups();
     }
   }
   /** O que fazer com o resultado de uma instalação (do clique em Instalar ou do "Baixar e instalar" automático). */

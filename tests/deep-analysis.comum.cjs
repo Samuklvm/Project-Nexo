@@ -36,7 +36,7 @@ function harness({ cancelAt = null, hang = null, inventory = {}, overrides = nul
     const child = new EventEmitter();
     child.stdout = new PassThrough();
     child.kill = () => { child.killed = true; child.stdout.end(); setImmediate(() => child.emit('exit', 0)); };
-    (async () => {
+    void (async () => {
       for (const line of lines) {
         if (child.killed) return;
         await new Promise((resolve) => { setImmediate(resolve); });

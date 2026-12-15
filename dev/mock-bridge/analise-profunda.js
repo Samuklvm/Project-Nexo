@@ -303,7 +303,7 @@
             setTimeout(() => {
               Object.assign(item, { phase: 'ready', signer: /amd/.test(item.id) ? 'Advanced Micro Devices, Inc.' : item.id.startsWith('video-') ? 'NVIDIA Corporation' : 'Microsoft Corporation' });
               send(item); active -= 1; pump();
-              if (item.auto) { const opts = item.auto; item.auto = null; api.installDriver(item.id, opts).then((result) => autoListeners.forEach((cb) => cb({ id: item.id, result }))); }
+              if (item.auto) { const opts = item.auto; item.auto = null; void api.installDriver(item.id, opts).then((result) => autoListeners.forEach((cb) => cb({ id: item.id, result }))); }
             }, 1200);
           }
         }, 100);

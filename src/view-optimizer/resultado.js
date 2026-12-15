@@ -216,17 +216,17 @@
   box.addEventListener('change', (event) => {
     const pick = event.target.closest('[data-pick]');
     if (pick) { if (pick.checked) state.picked.add(pick.dataset.pick); else state.picked.delete(pick.dataset.pick); refreshCounts(); return; }
-    if (event.target.id === 'opt-game') { state.game = event.target.value; loadPlan(); }
+    if (event.target.id === 'opt-game') { state.game = event.target.value; void loadPlan(); }
   });
   box.addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.dataset.risk) { state.allowRisk = button.dataset.risk; loadPlan(); }
-    else if (button.dataset.optRun) runNow();
+    if (button.dataset.risk) { state.allowRisk = button.dataset.risk; void loadPlan(); }
+    else if (button.dataset.optRun) void runNow();
     else if (button.dataset.optCancel) { bridge.cancelOptimization?.(); setText('opt-action', 'cancelando…'); }
     else if (button.dataset.optBack) { state.result = null; Nexo.deepView.back(); }
-    else if (button.dataset.optRetry) loadPlan();
-    else if (button.dataset.optRevert) revertAll();
+    else if (button.dataset.optRetry) void loadPlan();
+    else if (button.dataset.optRevert) void revertAll();
     else if (button.dataset.rebootTest) rebootTest(button.dataset.rebootTest);
     else if (button.dataset.goto) Nexo.go(button.dataset.goto);
   });

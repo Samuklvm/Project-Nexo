@@ -120,7 +120,7 @@
     const isGame = Boolean(sample.fg?.isGame || (ctx.rec.forcedGame && ctx.rec.forcedGame === sample.fg?.name));
     document.getElementById('live-mark-game').hidden = !sample.fg || isGame;
     document.getElementById('live-fps-now').hidden = !(ctx.rec.useFps && sample.fg && !fps.active && !ctx.rec.fpsResult && !isGame);
-    if (isGame) startFps(sample.fg.pid);
+    if (isGame) void startFps(sample.fg.pid);
   }
 
   function drawLive() {

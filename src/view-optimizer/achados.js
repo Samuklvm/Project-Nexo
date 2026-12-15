@@ -242,7 +242,7 @@
   }
   document.getElementById('deep-report')?.addEventListener('click', (event) => {
     const fixButton = event.target.closest('[data-fix-finding]');
-    if (fixButton) { runFix(fixButton.dataset.fixFinding, fixButton); return; }
+    if (fixButton) { void runFix(fixButton.dataset.fixFinding, fixButton); return; }
     const undo = event.target.closest('[data-fix-undo]');
     if (undo) {
       undo.disabled = true;
@@ -255,7 +255,7 @@
         card.querySelector('.fix-done')?.remove();
         undo.remove();
         decorated.plan = null;
-        decorateFindings(decorated.report);
+        void decorateFindings(decorated.report);
         showToast(answer.remaining ? 'Parte não voltou; veja no Diário.' : 'Desfeito: voltou ao que era.');
         return answer;
       }).catch((error) => { undo.disabled = false; showToast(error.message || 'Não consegui desfazer.'); });

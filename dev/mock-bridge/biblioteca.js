@@ -239,7 +239,7 @@
     // Teste com reinício na prévia: o motor de verdade (src/reboot-test.js); "reiniciar" simula um boot medido.
     rebootStatus: async () => rebootView(),
     rebootStart: async (options) => { reboot.state = NexoRebootTest.createPlan({ ...options, now: Date.now() - 10 }); return rebootView(); },
-    rebootRestart: async () => { simulateBoot(); return { ok: true }; },
+    rebootRestart: async () => { void simulateBoot(); return { ok: true }; },
     rebootAbortRestart: async () => ({ ok: true }),
     rebootContinue: async () => rebootView(),
     rebootCancel: async () => { if (reboot.state) { reboot.state = { ...reboot.state, status: 'cancelled', kept: 'A', applied: 'A', finishedAt: Date.now(), result: reboot.state.boots.length >= 2 ? NexoRebootTest.verdict(reboot.state) : null }; reboot.history.unshift(reboot.state); } return rebootView(); },
