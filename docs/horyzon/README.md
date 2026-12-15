@@ -60,7 +60,7 @@ Toda proposta escrita em `docs/horyzon/` deve obedecer integralmente às regras 
    - **Custo de Nuvem US$ 0,00/mês:** 0% de escritas extras no Cloudflare D1; todo ciclo 24/7 usa modelos grátis/locais; APIs pagas apenas por opt-in explícito com teto.
    - **Redes Corporativas & Falha Física:** nunca sobrescrever DNS de Active Directory, proxy corporativo ou políticas GPO/Intune; diante de falha física (PSU, RAM, VRM, SSD), reverter tweaks de software e emitir laudo para garantia.
 3. **Identidade Visual & Preservação da Vila:**
-   - Dualidade estrita: `data-ui-mode="studio"` (**0% elementos de jogo**, precisão Linear/Raycast, `oklch()`, `IBM Plex Sans Variable` + `JetBrains Mono`) vs. `data-ui-mode="scenic"` (sprites oficiais autorizados pela **Team Cherry**, indexador alfa bruto `sharp`, zero *AI slop*).
+   - Dualidade estrita: `data-ui-mode="studio"` ( precisão Linear/Raycast, `oklch()`, `IBM Plex Sans Variable` + `JetBrains Mono`) vs. `data-ui-mode="scenic"` (indexador alfa bruto `sharp`, zero *AI slop*).
    - **A Vila (estilo *Stardew Valley*)** preservada 100% integralmente conforme a árvore de memórias mantida entre Samuel, Claude e ChatGPT.
 4. **Modularidade & i18n:**
    - Módulos novos/refatorados com `150–350` linhas (teto absoluto `450` linhas via `scripts/check-size.cjs`).
