@@ -31,7 +31,7 @@ test('todo script da interface compila', () => {
 });
 
 test('o processo principal e os módulos compilam', () => {
-  const files = ['main.cjs', 'preload.cjs', ...fs.readdirSync(path.join(root, 'electron')).filter((name) => name.endsWith('.cjs')).map((name) => `electron/${name}`)];
+  const files = ['main.cjs', 'preload.cjs', ...['electron', 'electron/ipc', 'electron/runtime'].flatMap((dir) => fs.readdirSync(path.join(root, dir)).filter((name) => name.endsWith('.cjs')).map((name) => `${dir}/${name}`))];
   for (const file of files) {
     const code = fs.readFileSync(path.join(root, file), 'utf8');
     assert.doesNotThrow(() => new vm.Script(`(function (exports, require, module, __filename, __dirname) {${code}\n})`, { filename: file }), `${file} tem erro de sintaxe`);

@@ -1,0 +1,101 @@
+/*
+ * Processo principal · laboratório: temperatura do processador, estado e medições do laboratório de ajustes.
+ */
+const { app, powerMonitor } = require('electron');
+const fs = require('fs/promises');
+const os = require('os');
+const path = require('path');
+const { createLabSystem } = require('../lab-system.cjs');
+const NexoLab = require('../../src/lab.js');
+const { createLinuxLabSystem } = require('../lab-linux.cjs');
+
+module.exports = function instalar(nx) {
+  const {
+    IS_LINUX, crumb, elevate, findGateway, getCpuUsage, getHardwareSensors, getTemperatureReadings, isHybridCpu,
+    linux, noteInterruption, registerIpcHandler, runCode, runLabBench, runPowerShellCode, sendToWindow
+  } = nx;
+
+  // ---- Laboratório (Otimização extrema, beta) ----
+  /**
+   * Maior temperatura do processador nas leituras do LibreHardwareMonitor. Ficam de fora os sensores que não são
+   * leitura de temperatura: limites e distâncias ("Tj Max", "Distance to TjMax", "warning", "critical", "shutdown").
+   */
+  function maxTemperature(readings) {
+    const values = [];
+    for (const device of readings?.devices || []) {
+      if (!/cpu/i.test(String(device.type))) continue;
+      for (const sensor of device.sensors || []) if (sensor.type === 'Temperature' && Number.isFinite(sensor.value) && sensor.value > 5 && sensor.value < 125 && !/warning|critical|limit|threshold|shutdown|t\s*j\s*max/i.test(String(sensor.name || ''))) values.push(sensor.value);
+    }
+    return values.length ? Math.max(...values) : null;
+  }
+  async function readCpuTemperature() {
+    const detailed = maxTemperature(await getHardwareSensors().catch(() => null));
+    if (Number.isFinite(detailed)) return detailed;
+    const acpi = (await getTemperatureReadings().catch(() => ({ acpiSensors: [] }))).acpiSensors.map((sensor) => sensor.celsius).filter((value) => Number.isFinite(value) && value > 5 && value < 125);
+    return acpi.length ? Math.max(...acpi) : null;
+  }
+  const labState = { running: false, signal: null };
+  const LAB_BENCH_MS = { disk: 2400, network: 2400, frames: 1500, memory: 1000 };
+  const labBench = (mode) => runLabBench(mode, LAB_BENCH_MS[mode] || 1200);
+  const labBenchSupport = async () => ({ network: Boolean(await findGateway().catch(() => null)) });
+  /** Ambiente do laboratório para o TPE (0.11.15): versão do Windows + driver de vídeo (classe de vídeo, 0000), lido a cada 10 min. */
+  let labEnvCache = null;
+  async function labEnvTag() {
+    if (labEnvCache && Date.now() - labEnvCache.at < 10 * 60 * 1000) return labEnvCache.value;
+    const result = await runCode('reg', ['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0000', '/v', 'DriverVersion'], 5000).catch(() => null);
+    const gpu = (/DriverVersion\s+REG_SZ\s+([^\r\n]+)/i.exec(result?.stdout || '') || [])[1]?.trim() || '';
+    const value = `win ${os.release()}${gpu ? ` | video ${gpu.slice(0, 40)}` : ''}`;
+    labEnvCache = { at: Date.now(), value };
+    return value;
+  }
+  // Disco ocupado também suja a referência de "PC parado" (0.11.16): o quiet() do lab olha processador e disco.
+  const labDiskBusy = require('../disk-busy.cjs').createDiskBusy({ platform: process.platform, runPowerShell: runPowerShellCode, fs });
+  const labSystem = IS_LINUX ? createLinuxLabSystem({ linux, run: runCode, bench: labBench, readTemp: () => readCpuTemperature(), cpuLoad: getCpuUsage, diskBusy: labDiskBusy, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()), fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : createLabSystem({
+    run: runCode, runPowerShell: runPowerShellCode, diskBusy: labDiskBusy,
+    bench: labBench, isHybrid: isHybridCpu, benchSupport: labBenchSupport, envTag: labEnvTag,
+    readTemp: readCpuTemperature, cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()),
+    elevate, fs, path, dir: path.join(app.getPath('userData'), 'lab'), exePath: process.execPath, isPackaged: app.isPackaged
+  });
+  registerIpcHandler('lab:status', async () => ({ running: labState.running, pending: await labSystem.hasPendingLock(), platform: process.platform, space: NexoLab.spaceFor(process.platform).map(({ id, group, label, values, risk, novelty, hidden, what, unit, names, affects, hybrid }) => ({ id, group, label, values, risk, novelty, hidden, what, unit, names, affects, hybrid })) }));
+  registerIpcHandler('lab:preflight', async () => {
+    if (labState.running) throw new Error('O laboratório já está rodando.');
+    const pre = await labSystem.preflight();
+    return { ...pre, activeGuid: undefined };
+  });
+  registerIpcHandler('lab:run', async (_event, options) => {
+    await nx.yieldCortex();
+    if (labState.running) throw new Error('O laboratório já está rodando.');
+    if (await nx.rebootTest.active()) throw new Error('Há um teste com reinício em andamento; termine ou cancele ele antes (as medidas se misturariam).');
+    if (nx.activeBench) throw new Error('Há um teste de desempenho em andamento.');
+    if (nx.deepAnalysis.isRunning()) throw new Error('A análise profunda está rodando; espere ela terminar.');
+    // O motor lê a memória do laboratório da memória eterna do Cortex, migrando antes a cópia local que a tela manda;
+    // enquanto a migração não der certo, usa a cópia local (como antes da fusão).
+    const source = nx.cortex.labForRun({ evidence: options?.evidence, tabu: options?.tabu, runs: options?.runs });
+    const memory = NexoLab.sanitizeMemory(source.evidence, source.tabu);
+    labState.running = true;
+    labState.signal = { cancelled: false };
+    try {
+      const result = await NexoLab.run(labSystem, {
+        consent: { acknowledged: options?.consent?.acknowledged === true, phrase: String(options?.consent?.phrase || '').slice(0, 40) },
+        autonomy: options?.autonomy === 'autonomo' ? 'autonomo' : 'assistido',
+        allowRisk: ['baixo', 'moderado', 'alto'].includes(options?.allowRisk) ? options.allowRisk : 'moderado',
+        maxArms: Math.max(1, Math.min(48, Math.round(Number(options?.maxArms) || 4))),
+        goal: ['jogos', 'geral', 'pesado', 'resposta'].includes(options?.goal) ? options.goal : 'geral',
+        combos: Math.max(0, Math.min(8, Math.round(Number(options?.combos) || 0))),
+        wild: options?.wild === true,
+        limits: { budgetMs: Math.max(5, Math.min(120, Math.round(Number(options?.budgetMin) || 20))) * 60 * 1000 },
+        requireRestorePoint: options?.requireRestorePoint !== false,
+        evidence: memory.evidence, tabu: memory.tabu, signal: labState.signal,
+        emit: (event) => sendToWindow('lab:event', event.type === 'done' ? { type: 'done' } : event)
+      });
+      // Guardas e falhas do laboratório vão para o registro (cancelar pela pessoa, não).
+      if (result.status === 'aborted') noteInterruption('laboratorio', result.reason, { guarda: result.guard || 'erro', ajustes: result.arms.length, aquecimento: result.thermal?.idle ?? null, referencia: Math.max(0, ...Object.values(result.thermal?.reference || {}).filter(Number.isFinite)) || null });
+      if (result.restoreFailed) noteInterruption('laboratorio', 'não consegui voltar ao plano de energia original (a recuperação tenta de novo na próxima abertura)', { etapa: 'restaurar' });
+      if (result.noisy) crumb('lab', 'medicoes-ruidosas', String(result.noisy));
+      // O que a rodada aprendeu vai para a memória eterna (só acréscimo) e, concluída, vira prova experimental no mapa.
+      nx.cortex.labRemember(memory, result, 'pessoa');
+      return result;
+    } finally { labState.running = false; labState.signal = null; }
+  });
+  Object.assign(nx, { labBench, labState, labSystem });
+};

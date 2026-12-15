@@ -162,7 +162,7 @@ test('N-1: a espera sobrevive a reabrir o app (fica no meta) e só segura o pesa
 });
 
 test('N-1: o processo principal mede a CPU usada no intervalo (não só se o processo existe) e falha de leitura é "não sei"', () => {
-  const main = read('main.cjs');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   assert.match(main, /TrustedInstaller/);
   assert.match(main, /Start-Sleep/);
   assert.match(main, /throw new Error\('não consegui ler o trabalho do Windows'\)/);
@@ -315,8 +315,8 @@ test('n2-2: o "parar" do defrag confere, logo antes de disparar, que o defrag ro
   assert.deepEqual(parseDefragList(''), []);
   assert.throws(() => parseDefragList('{oops'));
   // O processo principal usa a conferência (e não para o serviço direto).
-  const main = read('main.cjs');
-  assert.match(main, /require\('\.\/electron\/health-stop\.cjs'\)/);
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
+  assert.match(main, /require\('(?:\.\/electron\/|\.\.\/)health-stop\.cjs'\)/);
   assert.match(main, /cortexHealthRun\.own = /);
   assert.match(main, /await stopDefrag\(own\)/);
   assert.doesNotMatch(main, /&& started && !healthState\.running\) await runCode\('sc\.exe'/);
@@ -345,7 +345,7 @@ test('n2-3: defragsvc num svchost dividido com outros serviços não conta como 
   // Leitura inválida: null (quem chama lança "não sei").
   assert.equal(used(null), null);
   assert.equal(used({ a: [{ id: 1, cpu: 'x' }], b: [] }), null);
-  const main = read('main.cjs');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   assert.match(main, /SalasRules\.workCpuUsed\(/);
   assert.match(main, /ProcessId=\$id/);
   assert.match(main, /shared = /);

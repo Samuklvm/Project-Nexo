@@ -79,7 +79,7 @@ test('Cortex: os 14 canais existem e cortex:stats responde', async () => {
 });
 
 test('Cortex: o que a pessoa começa (lab, benchmark, análise, otimização, correção, conferência pós-reinício, teste com reinício) corta o teste dele; a otimização conta como ocupado', () => {
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8').replace(/\r\n/g, '\n');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   const bodyOf = (channel) => {
     const at = main.indexOf(`registerIpcHandler('${channel}'`);
     assert.ok(at >= 0, channel);
@@ -87,9 +87,9 @@ test('Cortex: o que a pessoa começa (lab, benchmark, análise, otimização, co
     return main.slice(at, next < 0 ? undefined : next);
   };
   for (const channel of ['lab:run', 'bench:cpu', 'bench:local', 'analysis:deep-run', 'opt:run', 'opt:fix', 'opt:after-boot-run', 'reboot:start']) {
-    assert.match(bodyOf(channel), /await yieldCortex\(\)/, `${channel} não corta o teste do Cortex`);
+    assert.match(bodyOf(channel), /await (?:nx\.)?yieldCortex\(\)/, `${channel} não corta o teste do Cortex`);
   }
-  assert.match(main, /createBusy\(\{[^}]*optRunning: \(\) => optState\.running/, 'a otimização não conta como ocupado');
+  assert.match(main, /createBusy\(\{[^}]*optRunning: \(\) => (?:nx\.)?optState\.running/, 'a otimização não conta como ocupado');
   assert.match(main, /createGameInForeground\(\{[^}]*lastProbe/, 'o primeiro plano não usa a sonda');
 });
 

@@ -136,9 +136,9 @@ test('I-1: "Recomeçar do zero" antes da migração continua sendo um recomeço 
 });
 
 test('I-1: o processo principal e a tela seguem a regra (migra no começo da rodada; sem a marca, guarda e recomeça no local)', () => {
-  const main = read('main.cjs');
-  assert.match(main, /const source = cortex\.labForRun\(\{ evidence: options\?\.evidence, tabu: options\?\.tabu, runs: options\?\.runs \}\);\s*const memory = NexoLab\.sanitizeMemory\(source\.evidence, source\.tabu\);/);
-  assert.match(main, /const sourceLab = cortex\.labForRun\(\{ evidence: options\?\.labMemory\?\.evidence, tabu: options\?\.labMemory\?\.tabu, runs: options\?\.labMemory\?\.runs \}\);/);
+  const main = joined('main.cjs');
+  assert.match(main, /const source = (?:nx\.)?cortex\.labForRun\(\{ evidence: options\?\.evidence, tabu: options\?\.tabu, runs: options\?\.runs \}\);\s*const memory = NexoLab\.sanitizeMemory\(source\.evidence, source\.tabu\);/);
+  assert.match(main, /const sourceLab = (?:nx\.)?cortex\.labForRun\(\{ evidence: options\?\.labMemory\?\.evidence, tabu: options\?\.labMemory\?\.tabu, runs: options\?\.labMemory\?\.runs \}\);/);
   const lab = read('src/view-lab.js');
   assert.match(lab, /evidence: mem\.evidence, tabu: mem\.tabu, runs: mem\.runs \}\)/);
   assert.match(lab, /if \(labView\?\.migrated && !migrated\(\)\)/, 'a marca local segue a memória do Cortex');
@@ -237,7 +237,7 @@ test('I-2: corte sem confirmação: grava "cancelamento-pedido", narra a verdade
 });
 
 test('I-2: o processo principal confere o serviço depois de matar o cliente (TiWorker/sfc, defrag/defragsvc)', () => {
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   assert.match(main, /verifyStopped: async \(skill\) =>/);
   assert.match(main, /stillRunning: async \(skill\) =>/);
   assert.match(main, /TiWorker/);
@@ -315,7 +315,7 @@ test('I-4: no Linux o ponto de montagem fica como é; o "Fazer agora" gasta a ap
   t.cortex.observeHealth({ skill: 'otimizar-unidade', target: '/home', ok: true }, 'pessoa');
   assert.equal(t.cortex.toolAsk(), null, 'o cartão pendente fecha (m-8)');
   assert.equal(Salas.healthDue({ skill: 'otimizar-unidade', target: '/home', now: t.clock.t, history: t.memory.events({ kind: 'manutencao' }) }).due, false);
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   assert.match(main, /const target = typeof driveLetter === 'string' \? \(\/\^\[A-Z\]\$\/i\.test\(driveLetter\) \? driveLetter\.toUpperCase\(\) : driveLetter\)\.slice\(0, 120\) : null;/);
 });
 
@@ -428,7 +428,7 @@ test('m-7: Linux: o fstrim.timer do sistema conta como otimização; HD fica de 
   assert.equal(Salas.systemdLast('Tue 2026-12-01 00:12:03 -03'), new Date('2026-12-01T00:12:03-03:00').getTime());
   assert.equal(Salas.systemdLast('n/a'), null);
   assert.equal(Salas.systemdLast(''), null);
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   assert.match(main, /fstrim\.timer/);
   assert.match(main, /\['\/usr\/sbin\/fstrim', '\/sbin\/fstrim'\]/);
   assert.match(main, /IS_LINUX && d\.media === 'HDD'/);

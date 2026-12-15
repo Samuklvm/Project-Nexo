@@ -217,7 +217,7 @@ test('ações do Windows Update: adiar guarda o antes; desfazer devolve', async 
 });
 
 test('costura: IPC, ponte, sala Saúde, portão do Cortex e scripts', () => {
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   for (const ch of ['imunidade:scan', 'imunidade:adiar', 'imunidade:desfazer', 'imunidade:limpar-shader']) assert.match(main, new RegExp(`registerIpcHandler\\('${ch}'`));
   assert.match(main, /Imunidade\.shader\(data\.shaders/, 'o oráculo roda de novo no processo principal');
   const preload = read('preload.cjs');

@@ -118,11 +118,11 @@ test('espaço profundo animado da verificação completa não liga dentro do Cor
 });
 
 test('processo principal: a análise profunda é instrumento do Cortex e a da pessoa entra na memória dele', () => {
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   assert.match(main, /deepRun: async \(\) => \{ const result = await deepAnalysis\.run\(\{ origem: 'cortex' \}\);/);
-  assert.match(main, /deepReady: \(\) => Boolean\(mainWindow && !mainWindow\.isDestroyed\(\)\)/);
+  assert.match(main, /deepReady: \(\) => Boolean\((?:nx\.)?mainWindow && !(?:nx\.)?mainWindow\.isDestroyed\(\)\)/);
   assert.match(main, /deepCancel: \(\) => deepAnalysis\.cancel\(\)/);
-  assert.match(main, /cortex\.observeDeep\(result, 'pessoa'\)/);
+  assert.match(main, /(?:nx\.)?cortex\.observeDeep\(result, 'pessoa'\)/);
   assert.match(main, /registerIpcHandler\('cortex:tool-answer'/);
   const preload = read('preload.cjs');
   assert.match(preload, /cortexToolAsk: \(\) => call\('cortex:tool-ask'\)/);
@@ -135,17 +135,17 @@ test('parte de análise: os painéis vêm da memória do Cortex (com o cérebro 
   assert.match(src, /bridge\.cortexQuick\(/);
   for (const fn of ['renderLearning', 'renderEpisodes', 'renderLedger', 'renderHabit', 'renderInsights']) assert.match(src, new RegExp(`function ${fn}\\(\\)[\\s\\S]*?memory`), `${fn} usa a memória`);
   assert.doesNotMatch(src, /innerHTML = [^;]*\$\{(?!escapeHtml|Math|Number|e\.minutes|p\.processId|DAY_SHORT|String|rgb|alpha|hour|Nexo\.constellation|ledger|episodes|rows|average|isNow|peak|culprit|e\.events|Math\.max)[a-z]+\.(name|culprit|title)\}/i, 'nome vindo da memória sempre escapado');
-  const main = read('main.cjs');
-  assert.match(main, /registerIpcHandler\('cortex:quick', async \(_event, data\) => cortex\.observeQuick\(data, await getSystemSnapshot\(\)\.catch\(\(\) => null\)\)\)/);
-  assert.match(main, /registerIpcHandler\('cortex:views', async \(\) => cortex\.views\(\)\)/);
+  const main = joined('main.cjs');
+  assert.match(main, /registerIpcHandler\('cortex:quick', async \(_event, data\) => (?:nx\.)?cortex\.observeQuick\(data, await getSystemSnapshot\(\)\.catch\(\(\) => null\)\)\)/);
+  assert.match(main, /registerIpcHandler\('cortex:views', async \(\) => (?:nx\.)?cortex\.views\(\)\)/);
 });
 
 test('propostas: o plano e o que a pessoa aplicou (e o depois do reinício) chegam ao Cortex; a página escapa tudo e só abre o plano', () => {
-  const main = read('main.cjs');
-  assert.match(main, /cortex\.observePlan\(plan\)/);
+  const main = joined('main.cjs');
+  assert.match(main, /(?:nx\.)?cortex\.observePlan\(plan\)/);
   assert.equal((main.match(/cortex\.observeOptimization\(\{ \.\.\.publicRun\(result\), id \}\)/g) || []).length, 2, 'opt:run e opt:fix');
-  assert.match(main, /cortex\.observeOptimization\(result, 'reinicio'\)/);
-  assert.match(main, /registerIpcHandler\('cortex:proposals', async \(\) => cortex\.proposals\(\)\)/);
+  assert.match(main, /(?:nx\.)?cortex\.observeOptimization\(result, 'reinicio'\)/);
+  assert.match(main, /registerIpcHandler\('cortex:proposals', async \(\) => (?:nx\.)?cortex\.proposals\(\)\)/);
   assert.match(read('preload.cjs'), /cortexProposals: \(\) => call\('cortex:proposals'\)/);
   const page = joined('src/view-cortex.js');
   const block = page.slice(page.indexOf('function renderProposals'), page.indexOf("$id('cx-proposals')?.addEventListener"));
@@ -192,10 +192,10 @@ test('I-3/m-2: o cartão da proposta avisa a volta que falhou, diz o resultado m
 });
 
 test('R-1/R-2: o teste de carga da análise leva o dono "deep" e a vigia lê o calor pelos sensores', () => {
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   assert.match(main, /async function runCpuBench\(mode, ms, owner = null\)/);
   assert.match(main, /const state = \{ workers: \[\], cancelled: false, owner \};/);
   assert.match(main, /bench: \(mode, ms\) => runCpuBench\(mode, ms, 'deep'\),/);
-  assert.match(main, /benchOwner: \(\) => activeBench\?\.owner \|\| null/);
-  assert.match(main, /deepHeat: async \(\) => \(\{ \.\.\.require\('\.\/src\/cortex\/skills\.cjs'\)\.heatOf\(await getHardwareSensors\(\)\), cpuModel: os\.cpus\(\)\[0\]\?\.model \|\| null, baseMHz: os\.cpus\(\)\[0\]\?\.speed \|\| null \}\)/);
+  assert.match(main, /benchOwner: \(\) => (?:nx\.)?activeBench\?\.owner \|\| null/);
+  assert.match(main, /deepHeat: async \(\) => \(\{ \.\.\.require\('(?:\.\/|\.\.\/\.\.\/)src\/cortex\/skills\.cjs'\)\.heatOf\(await getHardwareSensors\(\)\), cpuModel: os\.cpus\(\)\[0\]\?\.model \|\| null, baseMHz: os\.cpus\(\)\[0\]\?\.speed \|\| null \}\)/);
 });

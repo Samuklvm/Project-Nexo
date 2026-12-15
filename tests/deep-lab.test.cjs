@@ -180,7 +180,7 @@ test('correção da 0.11.15 (o app não abria): a janela abre antes do UAC e a c
   t = 0;
   assert.equal(await AdminRelaunch.waitForLock({ ...clock, requestLock: () => false, timeoutMs: 2000 }), false);
   // No main: a janela é criada antes de pedir o UAC, e o pedido normal não fecha o app (nada de app.exit antes da janela).
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8').replace(/\r\n/g, '\n');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   const ready = main.slice(main.indexOf('app.whenReady().then(async () => {'));
   assert.ok(ready.indexOf('createWindow();') < ready.indexOf('askForAdmin(adminCheck.sid)'), 'pede o UAC só depois da janela');
   assert.match(ready, /if \(AdminRelaunch\.relaunchTiming\(process\.argv\) === 'antes'\) \{\n      const adminCheck = await checkAdmin\(\);/);
@@ -228,7 +228,7 @@ test('com um Nexo elevado na bandeja, clicar no atalho sem admin ainda mostra a 
   stop();
   assert.equal(closed, true);
   assert.doesNotThrow(() => AdminRelaunch.watchShowSignal({ dir, onShow: () => {}, read: () => '', watch: () => { throw new Error('sem pasta'); } })());
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8').replace(/\r\n/g, '\n');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   const lost = main.slice(main.indexOf('if (!gotSingleLock && !ADMIN_HANDOFF) {'), main.indexOf("app.on('second-instance'"));
   assert.ok(lost.indexOf('writeShowSignal') > -1 && lost.indexOf('writeShowSignal') < lost.indexOf('app.quit()'), 'deixa o sinal antes de fechar');
   assert.match(main, /AdminRelaunch\.watchShowSignal\(\{ dir: app\.getPath\('userData'\), onShow: showWindow/);
@@ -273,7 +273,7 @@ test('admin sem UAC (Arquivos de Programas): tarefa por conta, só em pasta prot
   const standard = await AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv: ['--hidden'], run: async () => ({ code: 0, stdout: `${sid} S-1-5-32-545 S-1-16-8192` }) });
   assert.equal(standard.reason, 'conta-padrao');
   // No main: a tarefa vem antes do UAC; escondido usa a da bandeja antes da janela; o caminho do início com o Windows é regravado.
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8').replace(/\r\n/g, '\n');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   const ask = main.slice(main.indexOf('async function askForAdmin('), main.indexOf('/** A cópia elevada chegou'));
   assert.ok(ask.indexOf("kind: 'abrir'") > -1 && ask.indexOf("kind: 'abrir'") < ask.indexOf('relaunchScript'), 'tenta a tarefa antes do UAC');
   const ready = main.slice(main.indexOf('app.whenReady().then(async () => {'));

@@ -26,14 +26,14 @@ test('contagem recusada: só 4xx (sem 429); sem rede, 5xx e sucesso não contam'
 });
 
 test('main: avisos antigos ganham nome de vigia e os vigias novos estão ligados', () => {
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   for (const vigia of ['acao-lenta', 'processo-travado', 'janela-sem-resposta', 'memoria-alta', 'contagem-recusada', 'fonte-de-driver']) assert.ok(main.includes(`vigia: '${vigia}'`), vigia);
   assert.match(main, /memoryAlarm\(app\.getAppMetrics\(\)\)/);
   assert.match(main, /pulseRefused\(/);
 });
 
 test('janela: o aviso (menos de 10 s) tem outra mensagem que o erro (10 s ou mais), para não caírem no mesmo grupo', () => {
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   assert.match(main, /seconds >= 10 \? `A janela do Nexo parou de responder por \$\{seconds\} s` : 'A janela do Nexo demorou para responder'/);
   const { createErrorLog } = require('../electron/error-log.cjs');
   assert.ok(createErrorLog);

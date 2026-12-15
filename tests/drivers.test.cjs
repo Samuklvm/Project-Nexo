@@ -180,7 +180,7 @@ test('drivers: cartões, estados e botões sempre para o site oficial', () => {
   assert.ok(model.summary.update >= 2 && model.summary.missing >= 3);
   assert.match(D.headline(model.summary), /^\d+ atualizaç/);
   // Todo botão abre um site que o processo principal aceita (https e domínio oficial).
-  const mainSource = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8');
+  const mainSource = require('./helpers/fontes.cjs').joined('main.cjs');
   const extra = JSON.parse(`[${/const VENDOR_DOMAINS = \[([\s\S]*?)\];/.exec(mainSource)[1].replace(/\/\/[^\n]*\n/g, '').replace(/'/g, '"')}]`);
   const domains = [...extra, ...V.LIST.map((vendor) => vendor.domain)];
   for (const item of [...all, { action: { url: model.support.url } }].filter((entry) => entry.action)) {

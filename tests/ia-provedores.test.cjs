@@ -248,7 +248,7 @@ test('redator: chaves da NVIDIA e do Google não saem do PC', () => {
 });
 
 test('costura: IPC, preload, links das chaves, cartões nos Ajustes, nomes na Conversa e o mock', () => {
-  const main = read('main.cjs');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   assert.match(main, /registerIpcHandler\('ia:set-provider-key'/);
   assert.match(main, /registerIpcHandler\('ia:disconnect-provider'/);
   for (const k of ['nvidiakeys', 'geminikeys', 'mistralkeys', 'cloudflarekeys', 'llamacpp']) assert.match(main, new RegExp(`${k}: 'https://`));

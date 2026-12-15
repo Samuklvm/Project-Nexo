@@ -177,7 +177,7 @@ test('Groq com a chave recusada (sem OpenRouter): avisa para colar uma chave nov
 });
 
 test('costura: IPC, preload, link da chave, cartão nos Ajustes e o "pelo Groq" na Conversa', () => {
-  const main = read('main.cjs');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   assert.match(main, /registerIpcHandler\('ia:set-groq-key'/);
   assert.match(main, /registerIpcHandler\('ia:disconnect-groq'/);
   assert.match(main, /groqkeys: 'https:\/\/console\.groq\.com\/keys'/);

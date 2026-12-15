@@ -49,7 +49,7 @@ test('item 57: falha no contador da GPU ou do CIM vira null com staleSince, não
 
 /* ---------- item 58: admin sem laço de UAC nem 16 s de espera, spawn com tratamento de erro ---------- */
 test('item 58: o UAC é pedido no máximo uma vez, o spawn tem try/catch e error, e as consultas param em 3 s', () => {
-  const main = read('main.cjs');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   assert.match(main, /const ADMIN_PROBE_MS = 3000;/);
   assert.doesNotMatch(main, /AdminRelaunch\.shouldRelaunch\([^)]*runCode\(file, args, 8000\)/);
   assert.match(main, /if \(adminElevationPending \|\| adminHandingOff \|\| adminAsked\) return;\n\s+adminElevationPending = true;\n\s+adminAsked = true;/);

@@ -87,9 +87,9 @@ test('a parte com rede: busca no Super User, a IA lê e só sai ideia conferida;
 });
 
 test('ligação: o processo principal passa a busca ao Cortex, abre só a fonte pelo número e a página mostra as descobertas', () => {
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   assert.match(main, /discover: \(options\) => cortexDescoberta\(\)\.run\(options\)/);
-  assert.match(main, /registerIpcHandler\('cortex:discoveries', async \(\) => cortex\.discoveries\(\)\)/);
+  assert.match(main, /registerIpcHandler\('cortex:discoveries', async \(\) => (?:nx\.)?cortex\.discoveries\(\)\)/);
   assert.ok(main.includes("if (!/^\\d{1,12}$/.test(n)) throw new Error('Link não permitido.');"), 'só o número da pergunta');
   const preload = read('preload.cjs');
   assert.match(preload, /cortexDiscoveries: \(\) => call\('cortex:discoveries'\)/);

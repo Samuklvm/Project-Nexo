@@ -94,9 +94,9 @@ test('vigília com Sem interrupções: uma entrada discreta com o que ficou guar
 });
 
 test('costura: chave no main/preload, notificação de jogo calada, toast guardado e o portão antes da tela', () => {
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   assert.match(main, /semInterrupcoes: patch\.semInterrupcoes/);
-  assert.match(main, /if \(!quiet && !mainWindow\?\.isVisible\(\)/);
+  assert.match(main, /if \(!quiet && !(?:nx\.)?mainWindow\?\.isVisible\(\)/);
   const html = read('index.html');
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(scripts.indexOf('src/cortex/portao.js') > scripts.indexOf('src/cortex/page.js'));

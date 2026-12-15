@@ -385,7 +385,7 @@ test('costura: aba, painel, scripts na ordem certa, canais no preload e no princ
   }
   assert.match(preload, /onConversaStep: subscribe\('conversa:step'\)/);
   // O pacote do principal não leva o nome do PC.
-  const ctx = main.slice(main.indexOf('async function conversaContext'), main.indexOf('const { createConversa }'));
+  const ctx = main.slice(main.indexOf('async function conversaContext'), main.indexOf('createConversa({'));
   assert.ok(ctx.length > 100 && !/hostname/.test(ctx), 'o contexto da conversa usa o nome do PC');
   // A resposta da IA só entra na tela pelo toHtml.
   const view = read('src/view-conversa.js');

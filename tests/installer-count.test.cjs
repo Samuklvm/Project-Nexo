@@ -44,7 +44,7 @@ test('installer.nsh: caixinha marcada, avisos no instalar/atualizar e no desinst
 });
 
 test('desinstalação do app abre o assistente NSIS visível e preserva instalação se houver cancelamento', () => {
-  const main = read('main.cjs');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   const body = main.slice(main.indexOf('function buildRemovalScript'), main.indexOf("registerIpcHandler('app:uninstall'"));
   assert.match(body, /Start-Process -FilePath \$un -ArgumentList \$uninstallArgs -Wait -PassThru/);
   assert.match(body, /if \(\$uninstall\.ExitCode -ne 0\) \{ exit \}/);
@@ -95,7 +95,7 @@ test('instalador visual: oferece os dez idiomas, salva a escolha e o app a usa c
   const launcher = read('installer-launcher/main.cjs');
   assert.match(launcher, /setInstallLanguage\(o\.language\)/);
   assert.match(launcher, /'InterfaceLanguage', '\/t', 'REG_SZ', '\/d', language/);
-  assert.match(read('main.cjs'), /readInstalledUiLanguage\(\)/);
+  assert.match(require('./helpers/fontes.cjs').joined('main.cjs'), /readInstalledUiLanguage\(\)/);
   assert.match(read('preload.cjs'), /installedUiLanguage/);
   assert.match(read('src/i18n.js'), /supported\(installed\) \? installed/);
 });
