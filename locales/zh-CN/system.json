@@ -1,1 +1,14 @@
-{}
+{
+  "system.tray.open": "打开 Nexo",
+  "system.tray.autoSession": "自动记录游戏会话",
+  "system.tray.travou": "崩溃了！(保存黑匣子)",
+  "system.tray.quit": "退出 Nexo",
+  "system.notify.trayTitle": "Nexo 仍在后台运行",
+  "system.notify.trayBody": "它正在监测您的游戏。点击时钟旁边的图标即可打开或退出。",
+  "system.notify.sessionTitle": "正在记录 {game} 会话",
+  "system.notify.sessionBody": "Nexo 已开始监测性能。游戏结束后将生成报告。",
+  "system.notify.travouTitle": "Nexo：黑匣子已保存",
+  "system.notify.travouSignal": "已保存最后 2 分钟数据：{signal}",
+  "system.notify.travouSaved": "已保存最后 2 分钟数据。请在 Cortex 的“会话”中查看。",
+  "system.notify.travouFailed": "无法保存当前数据。"
+}

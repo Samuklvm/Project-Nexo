@@ -8,6 +8,7 @@
   "settings.searchPlaceholder": "Cerca nelle impostazioni…",
   "settings.language": "Lingua dell’interfaccia",
   "settings.languageHelp": "Scegli la lingua dell’interfaccia dell’app.",
+  "settings.languageAuto": "Automatico (lingua di sistema)",
   "settings.section.charms": "Temi",
   "settings.section.account": "Account",
   "settings.section.connections": "Connessioni",

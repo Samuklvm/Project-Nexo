@@ -1,1 +1,14 @@
-{}
+{
+  "system.tray.open": "Open Nexo",
+  "system.tray.autoSession": "Auto-record game sessions",
+  "system.tray.travou": "Crashed now! (save black box)",
+  "system.tray.quit": "Quit Nexo",
+  "system.notify.trayTitle": "Nexo is still running in the tray",
+  "system.notify.trayBody": "It keeps watching your games. Click the icon near the clock to open or quit.",
+  "system.notify.sessionTitle": "Recording session for {game}",
+  "system.notify.sessionBody": "Nexo started monitoring performance. The report will be ready when the game closes.",
+  "system.notify.travouTitle": "Nexo: black box saved",
+  "system.notify.travouSignal": "Saved the last 2 minutes: {signal}",
+  "system.notify.travouSaved": "Saved the last 2 minutes. Check it out in Cortex, Sessions.",
+  "system.notify.travouFailed": "Could not save right now."
+}

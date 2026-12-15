@@ -8,6 +8,7 @@
   "settings.searchPlaceholder": "搜索设置…",
   "settings.language": "界面语言",
   "settings.languageHelp": "选择应用界面使用的语言。",
+  "settings.languageAuto": "自动（系统语言）",
   "settings.section.charms": "预设",
   "settings.section.account": "账户",
   "settings.section.connections": "连接",
