@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { joined } = require('./helpers/fontes.cjs');
 
 const root = path.join(__dirname, '..');
 const dir = path.join(root, 'assets', 'arte', 'cortex');
@@ -131,7 +132,7 @@ test('o script que gera a arte existe e não roda no build', () => {
 });
 
 test('cenários das câmaras: cada sala tem as 6 camadas webp da tela, sem dizer de onde veio a arte, e todos juntos cabem em 10 MB', () => {
-  const view = read('src/view-cortex.js');
+  const view = joined('src/view-cortex.js');
   let total = 0;
   for (const sala of ['analise', 'sessoes', 'laboratorio', 'saude']) {
     const d = path.join(dir, 'cenario', sala);

@@ -20,14 +20,23 @@ const MIN = 60000;
 const HORA = 60 * MIN;
 const T0 = new Date(2026, 11, 9, 15, 0, 0).getTime();
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-fase3-'));
+// Cada memória aberta e cada pasta temporária são fechadas e apagadas no after() (SQLite aberto segura o arquivo no
+// Windows e deixava lixo na pasta temporária a cada rodada).
+const opened = [];
+const dirs = [];
+const tmp = () => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-fase3-')); dirs.push(dir); return dir; };
+test.after(() => {
+  for (const o of opened.splice(0)) { try { o.memory?.close?.(); } catch { /* já fechada */ } }
+  for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
 
 function setup({ pensar = null } = {}) {
   const clock = { t: T0 };
-  const opened = createMemory({ dir: tmp(), now: () => clock.t });
+  const memo = createMemory({ dir: tmp(), now: () => clock.t });
+  opened.push(memo);
   const env = { idle: 0, game: false, battery: false, ia: true, pensou: [], emits: [], logs: [] };
   const cortex = Cortex.createCortex({
-    memory: opened, platform: 'win32',
+    memory: memo, platform: 'win32',
     sample: async () => ({ tempC: 50, onBattery: false, cpuLoad: 5 }),
     rhythm: createRhythm(), now: () => clock.t, idleSec: () => env.idle,
     gameInForeground: async () => env.game, onBattery: () => env.battery, busy: () => false,
@@ -39,7 +48,7 @@ function setup({ pensar = null } = {}) {
     emit: (channel, payload) => env.emits.push({ channel, payload }),
     log: (entry) => env.logs.push(entry)
   });
-  return { cortex, memory: opened.memory, clock, env };
+  return { cortex, memory: memo.memory, clock, env };
 }
 
 /* ---------- memória v2 (item 13) ---------- */
@@ -278,10 +287,10 @@ test('fiação: IA grátis no repouso, a pergunta vai para a memória ponderada,
   assert.match(ia, /freeOnly = false/);
   assert.match(ia, /if \(!freeOnly && secret && await paidAllowed\(\)/);
   assert.match(ia, /for \(const p of freeOnly \? \[\] : PAID\)/);
-  const main = read('main.cjs');
-  assert.match(main, /pensar: async \(messages\) => \(await ia\.ask\(messages, \{ maxTokens: 500, freeOnly: true \}\)\)\.text/);
-  assert.match(main, /lembrancas: cortex\.lembrar\(/);
-  assert.match(main, /cortex\.sentir\(voto === 'bom' \? 'elogio' : 'critica'\)/);
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
+  assert.match(main, /pensar: async \(messages\) => \(await (?:nx\.)?ia\.ask\(messages, \{ maxTokens: 500, freeOnly: true \}\)\)\.text/);
+  assert.match(main, /lembrancas: (?:nx\.)?cortex\.lembrar\(/);
+  assert.match(main, /(?:nx\.)?cortex\.sentir\(voto === 'bom' \? 'elogio' : 'critica'\)/);
   assert.match(main, /registerIpcHandler\('cortex:convite'/);
   assert.match(read('electron/conversa.cjs'), /pack\(\{ \.\.\.\(extra \|\| \{\}\), pergunta: question \}\)/);
   const view = read('src/view-conversa.js');

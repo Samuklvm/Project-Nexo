@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { joined } = require('./helpers/fontes.cjs');
 
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
@@ -78,7 +79,7 @@ test('página única: a Análise sai da barra e vira a aba "Análise e otimizaç
 test('nenhum handler perdido: cada id que view-analysis, view-deep, view-optimizer e os recursos usam existe uma vez só', () => {
   const html = read('index.html');
   const files = ['src/view-analysis.js', 'src/view-deep.js', 'src/view-optimizer.js', 'src/feats-1.js', 'src/feats-4.js', 'src/view-cortex.js'];
-  const code = files.map(read).join('\n');
+  const code = files.map(joined).join('\n');
   const ids = new Set([...code.matchAll(/getElementById\('([a-z0-9-]+)'\)|clickId\('([a-z0-9-]+)'|\$id\('([a-z0-9-]+)'\)/g)].map((m) => m[1] || m[2] || m[3]));
   assert.ok(ids.size > 40, `ids: ${ids.size}`);
   for (const id of ids) {
@@ -90,7 +91,7 @@ test('nenhum handler perdido: cada id que view-analysis, view-deep, view-optimiz
 });
 
 test('a página do Cortex não trata os botões das salas como dela (data-risk do plano não muda a permissão)', () => {
-  const src = read('src/view-cortex.js');
+  const src = joined('src/view-cortex.js');
   // Fase 1: todas as salas (análise, sessões, laboratório, saúde) têm a classe cx-sala e os próprios botões.
   assert.match(src, /target\.closest\('\.cx-sala, #cx-parts'\)\) return;/);
   assert.match(src, /event\.target\.closest\?\.\('\.cx-sala'\)\) return;/);
@@ -117,11 +118,11 @@ test('espaço profundo animado da verificação completa não liga dentro do Cor
 });
 
 test('processo principal: a análise profunda é instrumento do Cortex e a da pessoa entra na memória dele', () => {
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   assert.match(main, /deepRun: async \(\) => \{ const result = await deepAnalysis\.run\(\{ origem: 'cortex' \}\);/);
-  assert.match(main, /deepReady: \(\) => Boolean\(mainWindow && !mainWindow\.isDestroyed\(\)\)/);
+  assert.match(main, /deepReady: \(\) => Boolean\((?:nx\.)?mainWindow && !(?:nx\.)?mainWindow\.isDestroyed\(\)\)/);
   assert.match(main, /deepCancel: \(\) => deepAnalysis\.cancel\(\)/);
-  assert.match(main, /cortex\.observeDeep\(result, 'pessoa'\)/);
+  assert.match(main, /(?:nx\.)?cortex\.observeDeep\(result, 'pessoa'\)/);
   assert.match(main, /registerIpcHandler\('cortex:tool-answer'/);
   const preload = read('preload.cjs');
   assert.match(preload, /cortexToolAsk: \(\) => call\('cortex:tool-ask'\)/);
@@ -134,19 +135,19 @@ test('parte de análise: os painéis vêm da memória do Cortex (com o cérebro 
   assert.match(src, /bridge\.cortexQuick\(/);
   for (const fn of ['renderLearning', 'renderEpisodes', 'renderLedger', 'renderHabit', 'renderInsights']) assert.match(src, new RegExp(`function ${fn}\\(\\)[\\s\\S]*?memory`), `${fn} usa a memória`);
   assert.doesNotMatch(src, /innerHTML = [^;]*\$\{(?!escapeHtml|Math|Number|e\.minutes|p\.processId|DAY_SHORT|String|rgb|alpha|hour|Nexo\.constellation|ledger|episodes|rows|average|isNow|peak|culprit|e\.events|Math\.max)[a-z]+\.(name|culprit|title)\}/i, 'nome vindo da memória sempre escapado');
-  const main = read('main.cjs');
-  assert.match(main, /registerIpcHandler\('cortex:quick', async \(_event, data\) => cortex\.observeQuick\(data, await getSystemSnapshot\(\)\.catch\(\(\) => null\)\)\)/);
-  assert.match(main, /registerIpcHandler\('cortex:views', async \(\) => cortex\.views\(\)\)/);
+  const main = joined('main.cjs');
+  assert.match(main, /registerIpcHandler\('cortex:quick', async \(_event, data\) => (?:nx\.)?cortex\.observeQuick\(data, await getSystemSnapshot\(\)\.catch\(\(\) => null\)\)\)/);
+  assert.match(main, /registerIpcHandler\('cortex:views', async \(\) => (?:nx\.)?cortex\.views\(\)\)/);
 });
 
 test('propostas: o plano e o que a pessoa aplicou (e o depois do reinício) chegam ao Cortex; a página escapa tudo e só abre o plano', () => {
-  const main = read('main.cjs');
-  assert.match(main, /cortex\.observePlan\(plan\)/);
+  const main = joined('main.cjs');
+  assert.match(main, /(?:nx\.)?cortex\.observePlan\(plan\)/);
   assert.equal((main.match(/cortex\.observeOptimization\(\{ \.\.\.publicRun\(result\), id \}\)/g) || []).length, 2, 'opt:run e opt:fix');
-  assert.match(main, /cortex\.observeOptimization\(result, 'reinicio'\)/);
-  assert.match(main, /registerIpcHandler\('cortex:proposals', async \(\) => cortex\.proposals\(\)\)/);
+  assert.match(main, /(?:nx\.)?cortex\.observeOptimization\(result, 'reinicio'\)/);
+  assert.match(main, /registerIpcHandler\('cortex:proposals', async \(\) => (?:nx\.)?cortex\.proposals\(\)\)/);
   assert.match(read('preload.cjs'), /cortexProposals: \(\) => call\('cortex:proposals'\)/);
-  const page = read('src/view-cortex.js');
+  const page = joined('src/view-cortex.js');
   const block = page.slice(page.indexOf('function renderProposals'), page.indexOf("$id('cx-proposals')?.addEventListener"));
   for (const field of ['p.title', 'p.id', 'e)']) assert.ok(block.includes(`escapeHtml(${field}`), `${field} escapado`);
   assert.match(page, /Nexo\.openOptimizer\(\{ focus: button\.dataset\.propOpen \}\)/, 'o botão só abre o plano: aplicar é da pessoa');
@@ -175,14 +176,14 @@ test('m-7: os recursos da Análise só redesenham com a aba de análise aberta (
 });
 
 test('m-8: vindo de um "Analisar", rola até as abas de novo depois que o topo do Cortex enche', () => {
-  const src = read('src/view-cortex.js');
+  const src = joined('src/view-cortex.js');
   // Fase 1 (m-1 da revisão): rola até a seção pedida pelo atalho, ou até as abas sem ela.
-  assert.match(src, /if \(scroll\) \{ scrollTarget = anchor \|\| null; scrollToTarget\(\); scrollAfterRender = true; \}/);
-  assert.match(src, /renderAll\(\);\s*if \(scrollAfterRender\) \{ scrollAfterRender = false; requestAnimationFrame\(scrollToTarget\); \}/);
+  assert.match(src, /if \(scroll\) \{ scrollTarget = anchor \|\| null; scrollToTarget\(\); cx\.scrollAfterRender = true; \}/);
+  assert.match(src, /renderAll\(\);\s*if \(cx\.scrollAfterRender\) \{ cx\.scrollAfterRender = false; requestAnimationFrame\(scrollToTarget\); \}/);
 });
 
 test('I-3/m-2: o cartão da proposta avisa a volta que falhou, diz o resultado misto e quais ajustes ganharam (tudo escapado)', () => {
-  const src = read('src/view-cortex.js');
+  const src = joined('src/view-cortex.js');
   assert.match(src, /'volta-falhou': 'A volta falhou'/);
   assert.match(src, /Não recomendo aplicar agora: um ajuste testado não voltou ao original/);
   assert.match(src, /misto: 'Resultado misto'/);
@@ -191,10 +192,10 @@ test('I-3/m-2: o cartão da proposta avisa a volta que falhou, diz o resultado m
 });
 
 test('R-1/R-2: o teste de carga da análise leva o dono "deep" e a vigia lê o calor pelos sensores', () => {
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   assert.match(main, /async function runCpuBench\(mode, ms, owner = null\)/);
   assert.match(main, /const state = \{ workers: \[\], cancelled: false, owner \};/);
   assert.match(main, /bench: \(mode, ms\) => runCpuBench\(mode, ms, 'deep'\),/);
-  assert.match(main, /benchOwner: \(\) => activeBench\?\.owner \|\| null/);
-  assert.match(main, /deepHeat: async \(\) => \(\{ \.\.\.require\('\.\/src\/cortex\/skills\.cjs'\)\.heatOf\(await getHardwareSensors\(\)\), cpuModel: os\.cpus\(\)\[0\]\?\.model \|\| null, baseMHz: os\.cpus\(\)\[0\]\?\.speed \|\| null \}\)/);
+  assert.match(main, /benchOwner: \(\) => (?:nx\.)?activeBench\?\.owner \|\| null/);
+  assert.match(main, /deepHeat: async \(\) => \(\{ \.\.\.require\('(?:\.\/|\.\.\/\.\.\/)src\/cortex\/skills\.cjs'\)\.heatOf\(await getHardwareSensors\(\)\), cpuModel: os\.cpus\(\)\[0\]\?\.model \|\| null, baseMHz: os\.cpus\(\)\[0\]\?\.speed \|\| null \}\)/);
 });

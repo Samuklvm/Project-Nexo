@@ -21,8 +21,7 @@ const Salas = require('../src/cortex/salas.cjs');
 const MIN = 60000;
 const DAY = 1440 * MIN;
 const T0 = new Date(2026, 11, 1, 15, 0, 0).getTime();
-const root = path.join(__dirname, '..');
-const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
+const { joined: read } = require('./helpers/fontes.cjs'); // antigos monólitos: as partes juntas
 
 const opened = [];
 function tmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-cortex-fase1-')); }
@@ -275,9 +274,9 @@ test('a sala Sessões lê da memória (páginas, relatório e migração única)
   assert.match(html, /id="sess-more"/);
   assert.match(html, /id="sess-count"/);
   const main = read('main.cjs');
-  assert.match(main, /registerIpcHandler\('cortex:sessions-page', async \(_event, options\) => cortex\.sessionsPage\(/);
-  assert.match(main, /registerIpcHandler\('cortex:session-get', async \(_event, id\) => cortex\.sessionGet\(String\(id \|\| ''\)\.slice\(0, 80\)\)\)/);
-  assert.match(main, /registerIpcHandler\('cortex:migrate-sessions', async \(_event, list\) => cortex\.migrateSessions\(/);
+  assert.match(main, /registerIpcHandler\('cortex:sessions-page', async \(_event, options\) => (?:nx\.)?cortex\.sessionsPage\(/);
+  assert.match(main, /registerIpcHandler\('cortex:session-get', async \(_event, id\) => (?:nx\.)?cortex\.sessionGet\(String\(id \|\| ''\)\.slice\(0, 80\)\)\)/);
+  assert.match(main, /registerIpcHandler\('cortex:migrate-sessions', async \(_event, list\) => (?:nx\.)?cortex\.migrateSessions\(/);
   const preload = read('preload.cjs');
   for (const name of ['cortexSessionsPage', 'cortexSessionGet', 'cortexMigrateSessions']) assert.match(preload, new RegExp(`${name}: `));
 });
@@ -388,11 +387,11 @@ test('recomeçar o laboratório do zero: o motor esquece, a memória não apaga 
 test('o laboratório da pessoa e o do otimizador leem e gravam na memória do Cortex; a sala não apaga nada', () => {
   const main = read('main.cjs');
   // Correção I-1: labForRun migra antes e, sem migração, usa a cópia local (o teste novo confere o texto exato).
-  assert.match(main, /cortex\.labForRun\(/);
+  assert.match(main, /(?:nx\.)?cortex\.labForRun\(/);
   assert.equal((main.match(/cortex\.labRemember\(memory, /g) || []).length, 2, 'lab:run e opt:run');
-  assert.match(main, /registerIpcHandler\('cortex:lab-memory', async \(\) => cortex\.labMemory\(\)\)/);
-  assert.match(main, /registerIpcHandler\('cortex:migrate-lab', async \(_event, local\) => cortex\.migrateLab\(/);
-  assert.match(main, /registerIpcHandler\('cortex:lab-restart', async \(\) => \(\{ ok: cortex\.labRestart\(\) \}\)\)/);
+  assert.match(main, /registerIpcHandler\('cortex:lab-memory', async \(\) => (?:nx\.)?cortex\.labMemory\(\)\)/);
+  assert.match(main, /registerIpcHandler\('cortex:migrate-lab', async \(_event, local\) => (?:nx\.)?cortex\.migrateLab\(/);
+  assert.match(main, /registerIpcHandler\('cortex:lab-restart', async \(\) => \(\{ ok: (?:nx\.)?cortex\.labRestart\(\) \}\)\)/);
   const preload = read('preload.cjs');
   for (const name of ['cortexLabMemory', 'cortexMigrateLab', 'cortexLabRestart']) assert.match(preload, new RegExp(`${name}: `));
   const src = read('src/view-lab.js');
@@ -580,11 +579,11 @@ test('Saúde: a pessoa voltando (ou a bateria) corta na hora; o corte não gasta
 
 test('a sala Saúde e o processo principal: a pessoa corta o Cortex, o resultado entra na memória, e a sala mostra o que o Cortex cuidou', () => {
   const main = read('main.cjs');
-  assert.match(main, /registerIpcHandler\('drives:optimize', async \(_event, driveLetter\) => \{\s*await yieldCortex\(\);/);
-  assert.match(main, /registerIpcHandler\('system:repair', async \(\) => \{\s*await yieldCortex\(\);/);
+  assert.match(main, /registerIpcHandler\('drives:optimize', async \(_event, driveLetter\) => \{\s*await (?:nx\.)?yieldCortex\(\);/);
+  assert.match(main, /registerIpcHandler\('system:repair', async \(\) => \{\s*await (?:nx\.)?yieldCortex\(\);/);
   assert.equal((main.match(/cortex\.observeHealth\(/g) || []).length >= 2, true);
   assert.match(main, /health: cortexHealth,/);
-  assert.match(main, /registerIpcHandler\('cortex:health', async \(\) => cortex\.healthView\(\)\)/);
+  assert.match(main, /registerIpcHandler\('cortex:health', async \(\) => (?:nx\.)?cortex\.healthView\(\)\)/);
   assert.match(read('electron/cortex-host.cjs'), /healthRunning = \(\) => false/);
   assert.match(read('preload.cjs'), /cortexHealth: \(\) => call\('cortex:health'\)/);
   const maint = read('src/view-maintenance.js');

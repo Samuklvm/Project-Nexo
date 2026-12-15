@@ -169,7 +169,7 @@ test('a tela: pensamento recolhido, Esc para, ↑ edita, links com confirmação
   assert.match(view, /event\.key !== 'Escape' \|\| !busy/);
   assert.match(view, /Clique de novo para abrir/);
   assert.match(view, /sismografo\?\.\(\)/);
-  const main = fsNode.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8').replace(/\r\n/g, '\n');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   assert.match(main, /registerIpcHandler\('conversa:open-link'[\s\S]{0,400}parsed\.protocol !== 'https:'/);
   assert.match(main, /onThought: \(add\) =>/);
 });

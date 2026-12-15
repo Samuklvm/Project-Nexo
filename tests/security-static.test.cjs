@@ -10,7 +10,7 @@ const root = path.join(__dirname, '..');
 // No Windows o checkout vem com CRLF: normaliza para as expressões valerem nos dois sistemas.
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
 const list = (dir, ext) => fs.readdirSync(path.join(root, dir)).filter((name) => ext.some((e) => name.endsWith(e))).map((name) => `${dir}/${name}`);
-const code = [...list('src', ['.js']), ...list('electron', ['.cjs']), ...list('electron/workers', ['.cjs']), 'main.cjs', 'preload.cjs', 'app.js', 'installer-launcher/main.cjs', 'installer-launcher/renderer.js'];
+const code = [...list('src', ['.js']), ...list('src/views/cortex', ['.js']), ...list('electron', ['.cjs']), ...list('electron/workers', ['.cjs']), ...list('electron/ipc', ['.cjs']), ...list('electron/runtime', ['.cjs']), ...list('src/cortex/ciclos', ['.cjs']), 'main.cjs', 'preload.cjs', 'app.js', 'installer-launcher/main.cjs', 'installer-launcher/renderer.js'];
 const csp = (html) => /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] || '';
 
 test('nada de código a partir de texto: sem eval, new Function ou Worker com eval', () => {
@@ -19,7 +19,7 @@ test('nada de código a partir de texto: sem eval, new Function ou Worker com ev
     assert.doesNotMatch(text, /\beval\s*\(|new Function\s*\(|eval:\s*true/, file);
   }
   // Cada trabalho de medição existe como arquivo próprio e vai fora do app.asar.
-  const main = read('main.cjs');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   for (const [, name] of main.matchAll(/workerFile\('([\w-]+\.cjs)'\)/g)) assert.ok(fs.existsSync(path.join(root, 'electron', 'workers', name)), name);
   assert.ok(JSON.parse(read('package.json')).build.asarUnpack.includes('electron/workers/**'));
 });
@@ -32,7 +32,7 @@ test('política de segurança das telas: sem unsafe-inline, sem curinga, e sem e
     assert.doesNotMatch(policy, /\*/, `${file}: nenhum curinga`);
     assert.doesNotMatch(read(file), /\sstyle="|<style[\s>]/, `${file}: estilo vai em arquivo .css`);
   }
-  for (const file of list('src', ['.js'])) assert.doesNotMatch(read(file), / style="/, `${file}: use data-css (aplicado pelo CSSOM)`);
+  for (const file of [...list('src', ['.js']), ...list('src/views/cortex', ['.js'])]) assert.doesNotMatch(read(file), / style="/, `${file}: use data-css (aplicado pelo CSSOM)`);
 });
 
 test('imagens da Steam: a lista do código e a da política de segurança são as mesmas', () => {
@@ -43,7 +43,7 @@ test('imagens da Steam: a lista do código e a da política de segurança são a
 });
 
 test('programas do sistema pelo caminho completo, nunca pelo PATH', () => {
-  for (const file of ['main.cjs', 'electron/probe.cjs', 'electron/watcher.cjs']) {
+  for (const file of [...require('./helpers/fontes.cjs').partes('main.cjs'), 'electron/probe.cjs', 'electron/watcher.cjs']) {
     assert.doesNotMatch(read(file), /(?:spawn|spawnFn|execFile|execFileAsync)\('(?:powershell\.exe|powershell|reg|powercfg|taskmgr\.exe|sh|nvidia-smi(?:\.exe)?)'/, file);
   }
   // nvidia-smi: só nos lugares em que o driver da NVIDIA instala; sem ele, nada (nunca procura no PATH).
@@ -57,7 +57,7 @@ test('programas do sistema pelo caminho completo, nunca pelo PATH', () => {
 });
 
 test('listas fixas por chave própria (constructor/toString não passam)', () => {
-  const main = read('main.cjs');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   assert.match(main, /Object\.hasOwn\(SETTINGS_PAGES/);
   assert.match(main, /Object\.hasOwn\(EXTERNAL_LINKS/);
   assert.match(read('installer-launcher/main.cjs'), /Object\.hasOwn\(LINKS/);
@@ -94,13 +94,13 @@ test('monitor do sistema no Linux: o primeiro instalado, por caminho fixo (nunca
 test('"Ver processos" na tela inicial mostra o motivo se não der para abrir (sem erro solto no console)', () => {
   const home = fs.readFileSync(path.join(__dirname, '..', 'src', 'view-home.js'), 'utf8');
   assert.match(home, /openTaskManager\?\.\(\)\?\.catch\(\(error\) => showToast\(/);
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   assert.match(main, /systemMonitor\(\)/, 'o main usa o monitor do sistema (Linux incluído)');
   assert.doesNotMatch(main, /Gerenciador de Tarefas está disponível somente no Windows/);
 });
 
 test('vigias: a trilha dos últimos passos vai também nos avisos (o "estranho" precisa do contexto)', () => {
-  const main = read('main.cjs');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   const hook = main.slice(main.indexOf('errorLog.record = (entry = {}) => {'), main.indexOf('return recordRaw(entry);'));
   assert.ok(hook.includes('trilha: trail.slice(-12)'));
   assert.doesNotMatch(hook, /entry\.level !== 'aviso'/);

@@ -15,6 +15,12 @@ on:
 permissions:
   contents: read
 
+# Uma publicação por tag de cada vez (push da tag e workflow_dispatch da mesma tag não correm juntos e não criam
+# duas releases nem sobem os arquivos pela metade). Tags diferentes seguem em paralelo; a que está rodando não é cortada.
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: windows-latest

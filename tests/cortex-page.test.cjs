@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const Page = require('../src/cortex/page.js');
+const { joined } = require('./helpers/fontes.cjs');
 
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
@@ -90,7 +91,7 @@ test('pergunta, dias de memória e textos sem "provavelmente"', () => {
   assert.equal(Page.memoryDays(at - 10 * 60000, at), 1, 'o primeiro dia já conta');
   assert.equal(Page.memoryDays(at - 9.2 * DAY, at), 10);
   for (const file of ['src/cortex/page.js', 'src/view-cortex.js']) {
-    assert.doesNotMatch(read(file), /provavelmente|talvez seja|deve ser|com certeza/i, file);
+    assert.doesNotMatch(joined(file), /provavelmente|talvez seja|deve ser|com certeza/i, file);
   }
 });
 
@@ -105,11 +106,11 @@ test('costura da tela: botão, página com a parte de análise, estilo e scripts
   assert.match(html, /<link rel="stylesheet" href="cortex\.css" \/>/);
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
   const at = (s) => scripts.indexOf(s);
-  for (const s of ['src/cortex/relations.js', 'src/cortex/narrate.js', 'src/cortex/page.js', 'src/view-cortex.js']) assert.ok(at(s) > 0, s);
+  for (const s of ['src/cortex/relations.js', 'src/cortex/narrate.js', 'src/cortex/page.js', 'src/views/cortex/base.js']) assert.ok(at(s) > 0, s);
   assert.ok(at('src/lab-space.js') < at('src/cortex/relations.js'));
   assert.ok(at('src/cortex/relations.js') < at('src/cortex/narrate.js'));
-  assert.ok(at('src/cortex/page.js') < at('src/view-cortex.js'));
-  assert.ok(at('src/ui-kit.js') < at('src/view-cortex.js'));
+  assert.ok(at('src/cortex/page.js') < at('src/views/cortex/base.js'));
+  assert.ok(at('src/ui-kit.js') < at('src/views/cortex/base.js'));
   assert.match(read('src/ui-kit.js'), /cortex: 'Cortex'/, 'Nexo.go conhece a página');
   assert.ok(JSON.parse(read('package.json')).build.files.includes('cortex.css'));
 });
@@ -133,7 +134,7 @@ test('cortex.css: tudo escopado, sem loop de CSS e só imagens locais', () => {
 });
 
 test('view-cortex.js: só papéis do manifesto, nada de nome de jogo na tela e tudo da memória escapado', () => {
-  const view = read('src/view-cortex.js');
+  const view = joined('src/view-cortex.js');
   const manifest = JSON.parse(read('assets/arte/cortex/manifest.json'));
   const files = new Set(Object.values(manifest.papeis).map((e) => e.arquivo));
   const sceneFiles = new Set(JSON.parse(read('assets/arte/cortex/cenario/cena.json')).camadas.map((l) => l.arquivo));
@@ -146,10 +147,10 @@ test('view-cortex.js: só papéis do manifesto, nada de nome de jogo na tela e t
 });
 
 test('contador diário da tela usa apenas o total de testes executados', () => {
-  const view = read('src/view-cortex.js');
-  const core = read('src/cortex/cortex.cjs');
+  const view = joined('src/view-cortex.js');
+  const core = joined('src/cortex/cortex.cjs');
   const page = read('src/cortex/page.js');
-  assert.match(view, /Number\.isFinite\(stats\.testesHoje\)/);
+  assert.match(view, /Number\.isFinite\(cx\.stats\.testesHoje\)/);
   assert.match(view, /testes executados hoje/);
   assert.match(view, /nexo:language-changed[\s\S]*?Nexo\.state\?\.view === 'cortex'[\s\S]*?renderAll\(\)/);
   assert.match(page, /finite\(stats\.testesHoje\)/);
@@ -179,7 +180,7 @@ test('primeira escolha: só mostra agora com a janela visível, sem outra janela
 });
 
 test('primeira escolha: a tela espera sem limite de tentativas (bandeja e janela de perfil demorada)', () => {
-  const view = read('src/view-cortex.js');
+  const view = joined('src/view-cortex.js');
   const block = view.slice(view.indexOf('Primeira escolha'), view.indexOf('setTimeout(() => firstRun()'));
   assert.match(block, /Page\.canShowFirst\(/);
   assert.doesNotMatch(block, /tries\s*</, 'sem teto de tentativas');
@@ -188,14 +189,14 @@ test('primeira escolha: a tela espera sem limite de tentativas (bandeja e janela
 });
 
 test('primeira escolha: fechar sem escolher não reabre na mesma abertura (só na próxima)', () => {
-  const view = read('src/view-cortex.js');
+  const view = joined('src/view-cortex.js');
   const block = view.slice(view.indexOf('Primeira escolha'), view.indexOf('setTimeout(() => firstRun()'));
   assert.match(block, /const close = \(\) => \{[^}]*firstDone = true/);
   assert.match(block, /showing: firstShowing \|\| firstDone/);
 });
 
 test('primeira escolha: a escolha é relida depois de carregar a arte, logo antes de mostrar', () => {
-  const view = read('src/view-cortex.js');
+  const view = joined('src/view-cortex.js');
   const body = view.slice(view.indexOf('async function firstRun()'), view.indexOf('function showFirst('));
   const art = body.indexOf('await ensureArt()');
   const show = body.indexOf('showFirst(');
@@ -224,7 +225,7 @@ test('paralaxe: deslocamento proporcional à profundidade, com teto, e parado co
 });
 
 test('cenário: a tela usa as mesmas camadas da cena.json (o CSP não deixa ler o JSON na hora)', () => {
-  const view = read('src/view-cortex.js');
+  const view = joined('src/view-cortex.js');
   const cena = JSON.parse(read('assets/arte/cortex/cenario/cena.json'));
   const block = view.slice(view.indexOf('const SCENE = ['), view.indexOf('];', view.indexOf('const SCENE = [')));
   for (const layer of cena.camadas) {
@@ -296,7 +297,7 @@ test('eventos de ambiente: sorteio com intervalo de 25 a 70 s, um tipo diferente
 });
 
 test('eventos de ambiente: chaves herdadas (constructor, toString, __proto__) são recusadas e um evento que falha não derruba a cena', () => {
-  const view = read('src/view-cortex.js');
+  const view = joined('src/view-cortex.js');
   // I1: só tipos próprios do mapa de eventos e de Page.AMBIENT (sem cair em Object.prototype).
   for (const kind of ['constructor', 'toString', '__proto__']) assert.equal(Object.hasOwn(Page.AMBIENT, kind), false, kind);
   const start = view.slice(view.indexOf('function startEvent(kind)'), view.indexOf('function endEvent()'));
@@ -306,11 +307,11 @@ test('eventos de ambiente: chaves herdadas (constructor, toString, __proto__) s�
   // I2: o passo de ambiente roda protegido dentro do passo da cena; no erro encerra o evento e sorteia de novo depois.
   const step = view.slice(view.indexOf('ambientStep(t, dt);') - 200, view.indexOf('ambientStep(t, dt);') + 400);
   // 0.11.16 (item 43): o catch também avisa no console vigiado (vai para o registro de erros).
-  assert.match(step, /try \{\s*ambientStep\(t, dt\);\s*\} catch \(error\) \{[^}]*console\.warn\([^\n]*\n\s*endEvent\(\);\s*amb\.next = null;\s*\}/, 'ambientStep protegido por try/catch');
+  assert.match(step, /try \{\s*cx\.ambientStep\(t, dt\);\s*\} catch \(error\) \{[^}]*console\.warn\([^\n]*\n\s*cx\.endEvent\(\);\s*cx\.amb\.next = null;\s*\}/, 'ambientStep protegido por try/catch');
 });
 
 test('textos do Cortex refletem a IA na nuvem opcional e não anunciam um limite diário inexistente', () => {
-  const view = read('src/view-cortex.js');
+  const view = joined('src/view-cortex.js');
   const html = read('index.html');
   const pt = read('PRIVACIDADE.md');
   const en = read('PRIVACY.md');

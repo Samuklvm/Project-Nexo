@@ -6,8 +6,6 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const F = require('../src/cortex/forge.js');
 const B = require('../src/cortex/beliefs.js');
 const R = require('../src/cortex/relations.js');
@@ -16,7 +14,7 @@ const Lab = require('../src/lab.js');
 
 const DAY = 86400000;
 const T0 = Date.UTC(2026, 11, 9, 12, 0, 0);
-const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
+const { joined: read } = require('./helpers/fontes.cjs'); // antigos monólitos: as partes juntas
 const latency = { kind: 'lentidao', symptom: 'bench:latency', at: T0, window: { from: T0 - 60000, to: T0 }, data: {} };
 const map = () => R.createMap(R.seedEdges());
 

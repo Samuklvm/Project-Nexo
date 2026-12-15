@@ -15,7 +15,7 @@ const I18n = require('../src/i18n.js');
 const NOW = Date.UTC(2026, 11, 4, 18, 0, 0);
 const KEY = 'sk-or-v1-0123456789abcdef0123456789abcdef';
 const ROOT = path.join(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const { joined: read } = require('./helpers/fontes.cjs'); // antigos monólitos: as partes juntas
 
 const CTX = {
   pc: { os: 'Windows_NT 10.0.26100', cpu: 'AMD Ryzen 7 5800X3D', threads: 16, ramGb: 31.9, cpuUse: 12.4, memUse: 48, tempMax: 61.2 },
@@ -373,7 +373,7 @@ test('costura: aba, painel, scripts na ordem certa, canais no preload e no princ
   assert.match(html, /id="cx-part-conversa" data-cx-part="conversa" aria-controls="cx-conversa"/);
   assert.match(html, /id="cx-conversa" role="tabpanel" aria-labelledby="cx-part-conversa" hidden/);
   assert.match(html, /<symbol id="i-chat"/);
-  const order = ['src/cortex/page.js', 'src/cortex/sonho.js', 'src/view-cortex.js', 'src/ia/conversa.js', 'src/view-conversa.js'].map((s) => html.indexOf(`<script src="${s}">`));
+  const order = ['src/cortex/page.js', 'src/cortex/sonho.js', 'src/views/cortex/base.js', 'src/ia/conversa.js', 'src/view-conversa.js'].map((s) => html.indexOf(`<script src="${s}">`));
   assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), 'scripts fora de ordem');
   assert.match(html, /a única exceção é a sala Conversa/i);
   assert.match(read('src/view-cortex.js'), /const PARTS = \['investigacoes', 'conversa',/);
@@ -385,7 +385,7 @@ test('costura: aba, painel, scripts na ordem certa, canais no preload e no princ
   }
   assert.match(preload, /onConversaStep: subscribe\('conversa:step'\)/);
   // O pacote do principal não leva o nome do PC.
-  const ctx = main.slice(main.indexOf('async function conversaContext'), main.indexOf('const { createConversa }'));
+  const ctx = main.slice(main.indexOf('async function conversaContext'), main.indexOf('createConversa({'));
   assert.ok(ctx.length > 100 && !/hostname/.test(ctx), 'o contexto da conversa usa o nome do PC');
   // A resposta da IA só entra na tela pelo toHtml.
   const view = read('src/view-conversa.js');

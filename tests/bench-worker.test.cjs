@@ -78,10 +78,10 @@ test('o teste de disco apaga o arquivo de sonda ao terminar', async () => {
 });
 
 test('main.cjs: o teste de processador e os do laboratório usam o worker que sempre termina, e o dono sai no finally', () => {
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   const cpu = main.slice(main.indexOf('async function runCpuBench('), main.indexOf("registerIpcHandler('bench:cpu'"));
   assert.match(cpu, /runWorkers\(state, threads,/);
-  assert.match(cpu, /finally \{\s*activeBench = null;/);
+  assert.match(cpu, /finally \{\s*(?:nx\.)?activeBench = null;/);
   assert.match(cpu, /benchFailed/, 'falha vai para o registro');
   const lab = main.slice(main.indexOf('function runWorker('), main.indexOf('function runWorker(') + 400);
   assert.match(lab, /workerResult\(worker, \{ state, watchdogMs:/);
@@ -102,5 +102,5 @@ test('r3-3: teste de latência com o "waker" falhando: a falha do "sleeper" ence
     // Caminho normal: devolve o resultado do waker depois do sleeper terminar.
     assert.deepEqual(await latencyPair(async () => ({ ok: true }), async () => ({ p50: 1, p90: 2 })), { p50: 1, p90: 2 });
   } finally { process.off('unhandledRejection', onUnhandled); }
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8'), /const waker = await latencyPair\(\(\) => runWorker\(LATENCY_WORKER, \{ role: 'sleeper'/);
+  assert.match(require('./helpers/fontes.cjs').joined('main.cjs'), /const waker = await latencyPair\(\(\) => runWorker\(LATENCY_WORKER, \{ role: 'sleeper'/);
 });

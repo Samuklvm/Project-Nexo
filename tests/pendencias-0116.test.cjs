@@ -45,7 +45,7 @@ test('35: /proc/diskstats vira % do disco inteiro mais ocupado (partição não 
 test('35: o script do Windows usa contadores brutos (sem nome traduzido) e o lab dos dois sistemas olha o disco', () => {
   assert.match(DiskBusy.WIN_SCRIPT, /Win32_PerfRawData_PerfDisk_PhysicalDisk/);
   assert.doesNotMatch(DiskBusy.WIN_SCRIPT, /Get-Counter|typeperf/);
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   assert.match(main, /diskBusy: labDiskBusy, onBattery/);
   assert.match(main, /runPowerShell: runPowerShellCode, diskBusy: labDiskBusy/);
   assert.match(read('electron/lab-linux.cjs'), /quiet: \(\) => quietCheck\(\{ cpuLoad, diskBusy, sleep \}\)/);
@@ -57,7 +57,7 @@ const Top = require('../electron/top-processes.cjs');
 test('36: o PowerShell só lê números crus em prioridade baixa (sem Group-Object, Sort-Object nem JSON)', () => {
   assert.match(Top.SCRIPT, /PriorityClass = 'BelowNormal'/);
   assert.doesNotMatch(Top.SCRIPT, /Group-Object|Sort-Object|ConvertTo-Json|Get-Process/);
-  assert.match(read('main.cjs'), /return winTopProcesses\(\);/);
+  assert.match(joined('main.cjs'), /return winTopProcesses\(\);/);
 });
 
 test('36: a conta sai aqui: % por processo, soma por programa e a mesma forma de antes', () => {
@@ -88,7 +88,7 @@ test('36: pedidos ao mesmo tempo dividem uma leitura e uma leitura recente é re
 /* ---------- 37: o Nexo se recupera quando o processo de vídeo cai ---------- */
 
 test('37: processo de vídeo caído → redesenha a janela (ou recarrega se a tela caiu junto)', () => {
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   assert.match(main, /details\?\.type === 'GPU' && details\?\.reason !== 'clean-exit'\) setTimeout\(recoverAfterGpuCrash, 1500\)/);
   const fn = main.slice(main.indexOf('function recoverAfterGpuCrash'), main.indexOf("app.on('child-process-gone'"));
   assert.match(fn, /isCrashed\(\)\) \{[^}]*reload\(\)/);
@@ -133,6 +133,7 @@ test('39: buracos e linha duplicada não deslocam o atraso (contado em minutos)'
 
 /* ---------- 40: catálogo de ajustes que falha uma vez não fica "alto" para sempre ---------- */
 const vm = require('node:vm');
+const { joined } = require('./helpers/fontes.cjs');
 
 test('40: sem catálogo vale "alto" só por enquanto; um minuto depois o catálogo é lido de novo', () => {
   const clock = { t: 1000 };
@@ -165,7 +166,7 @@ test('41: com "reduzir movimento", toda transição e animação do Cortex fica 
 /* ---------- 42: setas do teclado nas salas e no pacto (roving tabindex) ---------- */
 
 test('42: pacto e modos do extremo com roving tabindex; salas já andam com as setas', () => {
-  const v = read('src/view-cortex.js');
+  const v = joined('src/view-cortex.js');
   assert.match(v, /function roving\(host, selector\)/);
   assert.match(v, /roving\(host, '\.cx-pact'\);/);
   assert.match(v, /roving\(host\.querySelector\('\.cx-ext-modos'\), '\[role="radio"\]'\);/);
@@ -178,7 +179,7 @@ test('42: pacto e modos do extremo com roving tabindex; salas já andam com as s
 /* ---------- 43: erro do ambiente do Cortex vai para o registro ---------- */
 
 test('43: o catch do ambientStep avisa no console vigiado (vira registro) em vez de engolir', () => {
-  const v = read('src/view-cortex.js');
+  const v = joined('src/view-cortex.js');
   const at = v.indexOf('ambientStep(t, dt);');
   const block = v.slice(at, at + 400);
   assert.match(block, /catch \(error\) \{/);
@@ -189,11 +190,11 @@ test('43: o catch do ambientStep avisa no console vigiado (vira registro) em vez
 /* ---------- 48: teste do laboratório não corre junto com benchmark, análise profunda ou reinício ---------- */
 
 test('48: o lab do Cortex confere lab, benchmark, análise profunda, reinício e otimização antes de começar', () => {
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   const fn = main.slice(main.indexOf('function cortexLabBlocker('), main.indexOf('async function cortexLabRun'));
   // Roda a função de verdade com cada trava ligada sozinha (pega promessa tratada como booleano, que a leitura do texto não pega).
-  const build = (state, deep = false) => new Function('labState', 'activeBench', 'deepAnalysis', 'optState', `${fn}; return cortexLabBlocker;`)(
-    { running: state === 'lab' }, state === 'bench' ? {} : null, { isRunning: () => deep }, { running: state === 'opt' });
+  const build = (state, deep = false, bench = state === 'bench' ? {} : null, opt = { running: state === 'opt' }) => new Function('labState', 'activeBench', 'deepAnalysis', 'optState', 'nx', `${fn}; return cortexLabBlocker;`)(
+    { running: state === 'lab' }, bench, { isRunning: () => deep }, opt, { activeBench: bench, optState: opt }); // nx: o estado dividido entre as partes do principal
   assert.equal(build('nada')(false), null, 'nada rodando: pode começar');
   assert.equal(build('nada')(Promise.resolve(false)), null, 'promessa não pode contar como reinício ativo');
   assert.match(build('nada')(true), /reinício/);

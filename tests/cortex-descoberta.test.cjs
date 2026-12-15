@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const D = require('../src/cortex/descoberta.js');
 const { createDescoberta } = require('../electron/descoberta.cjs');
+const { joined } = require('./helpers/fontes.cjs');
 
 const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 const KNOBS = [{ id: 'perfcheck', label: 'Intervalo de checagem de desempenho', risk: 'baixo' }, { id: 'boostmode', label: 'Modo de aceleração (boost)', risk: 'moderado' }];
@@ -86,15 +87,15 @@ test('a parte com rede: busca no Super User, a IA lê e só sai ideia conferida;
 });
 
 test('ligação: o processo principal passa a busca ao Cortex, abre só a fonte pelo número e a página mostra as descobertas', () => {
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   assert.match(main, /discover: \(options\) => cortexDescoberta\(\)\.run\(options\)/);
-  assert.match(main, /registerIpcHandler\('cortex:discoveries', async \(\) => cortex\.discoveries\(\)\)/);
+  assert.match(main, /registerIpcHandler\('cortex:discoveries', async \(\) => (?:nx\.)?cortex\.discoveries\(\)\)/);
   assert.ok(main.includes("if (!/^\\d{1,12}$/.test(n)) throw new Error('Link não permitido.');"), 'só o número da pergunta');
   const preload = read('preload.cjs');
   assert.match(preload, /cortexDiscoveries: \(\) => call\('cortex:discoveries'\)/);
   assert.match(preload, /cortexOpenFonte: \(id\) => call\('cortex:open-fonte', id\)/);
   assert.match(read('index.html'), /id="cx-discoveries"/);
-  const view = read('src/view-cortex.js');
+  const view = joined('src/view-cortex.js');
   assert.match(view, /function renderDiscoveries\(\)/);
   assert.match(view, /payload\?\.descobertas/);
   assert.ok(!/innerHTML = [^;]*\$\{i\.titulo\}/.test(view), 'o texto da IA passa pelo escapeHtml');

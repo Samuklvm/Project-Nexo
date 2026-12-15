@@ -139,7 +139,7 @@ test('Anthropic na tela e no app: card das chaves pagas, link da chave, SDK nas 
   assert.match(view, /anthropic: 'anthropickeys'/);
   assert.match(view, /anthropic: 'sk-ant-…'/);
   assert.match(view, /OpenAI, Google e Anthropic/);
-  assert.match(read('main.cjs'), /anthropickeys: 'https:\/\/platform\.claude\.com\//);
+  assert.match(require('./helpers/fontes.cjs').joined('main.cjs'), /anthropickeys: 'https:\/\/platform\.claude\.com\//);
   assert.match(read('dev/mock-bridge.js'), /id: 'anthropic', name: 'Anthropic \(Claude\)'/);
   assert.match(read('PRIVACIDADE.md'), /api\.anthropic\.com/);
   assert.match(read('PRIVACY.md'), /api\.anthropic\.com/);

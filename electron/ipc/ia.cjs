@@ -1,0 +1,54 @@
+/*
+ * Processo principal · conexões de IA: a visão das conexões e os canais da IA (chaves, modelos, provedores).
+ */
+const { app, shell, net, safeStorage } = require('electron');
+const fs = require('fs/promises');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const { createIa } = require('../ia.cjs');
+
+module.exports = function instalar(nx) {
+  const { discord, errorLog, fileUrl, integrationConfig, library, registerIpcHandler, steamAccount } = nx;
+
+  // ---- Conexões: IPC ----
+  async function connectionsView() {
+    const config = await integrationConfig();
+    const steamRoot = library.steamRoot();
+    const detected = await steamAccount.detect(steamRoot).catch(() => ({ users: [] }));
+    const steam = nx.connections.steam;
+    const steamUser = steam ? detected.users.find((user) => user.steamId === steam.steamId) : null;
+    return {
+      steam: { installed: Boolean(steamRoot), connected: Boolean(steam), steamId: steam?.steamId || null, personaName: steam?.personaName || null, avatar: fileUrl(steamUser?.avatarFile || steam?.avatarFile, 'a'), hasKey: Boolean(steam?.apiKey), owned: nx.ownedCache.key === steam?.steamId ? nx.ownedCache.games.length : null,
+        signedIn: Boolean(steam?.pass), visible: steam?.visible ?? null, loginAvailable: Boolean(await nx.serverUrl().catch(() => null)),
+        detected: detected.users.map((user) => ({ steamId: user.steamId, personaName: user.personaName, avatar: fileUrl(user.avatarFile, 'a'), mostRecent: user.mostRecent })) },
+      xbox: { configured: Boolean(config.xboxClientId), connected: Boolean(nx.connections.xbox), gamertag: nx.connections.xbox?.gamertag || null, avatar: fileUrl(nx.connections.xbox?.pictureFile, 'x'), titles: nx.connections.xbox?.titles?.length || 0, at: nx.connections.xbox?.at || null },
+      discord: { configured: Boolean(config.discordAppId), ...nx.connections.discord, ready: discord.isReady() }
+    };
+  }
+  registerIpcHandler('connections:get', connectionsView);
+  const ia = createIa({
+    fs, path, dir: app.getPath('userData'), fetch: (url, init) => net.fetch(url, init), safeStorage,
+    openExternal: (url) => shell.openExternal(url), createServer: http.createServer,
+    home: os.homedir(), user: (() => { try { return os.userInfo().username; } catch { return ''; } })(),
+    log: (etapa, e, level = 'erro') => { try { errorLog.record({ source: 'principal', level, message: `IA na nuvem: ${String((e && e.message) || e).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
+  });
+  ia.connectedNow(); // já lê a chave guardada, para o Cortex saber logo se há IA (o recomendado muda com ela)
+  registerIpcHandler('ia:get', async () => ia.state());
+  registerIpcHandler('ia:connect', async () => ia.connectOAuth());
+  registerIpcHandler('ia:set-key', async (_event, key) => ia.setKey(String(key || '').slice(0, 300)));
+  registerIpcHandler('ia:disconnect', async () => ia.disconnect());
+  registerIpcHandler('ia:set-groq-key', async (_event, key) => ia.setGroqKey(String(key || '').slice(0, 300)));
+  registerIpcHandler('ia:disconnect-groq', async () => ia.disconnectGroq());
+  registerIpcHandler('ia:set-provider-key', async (_event, id, key) => ia.setProviderKey(String(id || '').slice(0, 20), String(key || '').slice(0, 300)));
+  registerIpcHandler('ia:disconnect-provider', async (_event, id) => ia.disconnectProvider(String(id || '').slice(0, 20)));
+  registerIpcHandler('ia:set-byok', async (_event, patch) => ia.setByok({ capUsd: Number(patch?.capUsd), model: patch?.model && typeof patch.model === 'object' ? Object.fromEntries(Object.entries(patch.model).slice(0, 4).map(([k, v]) => [String(k).slice(0, 20), String(v).slice(0, 60)])) : undefined }));
+  registerIpcHandler('ia:set-paid', async (_event, patch) => ia.setPaid({ on: patch?.on === true ? true : patch?.on === false ? false : undefined, capUsd: Number(patch?.capUsd) }));
+  registerIpcHandler('ia:refresh-models', async () => ia.refreshModels(true));
+  registerIpcHandler('ia:dismiss-change', async () => ia.dismissChange());
+  registerIpcHandler('ia:test', async () => {
+    const out = await ia.test();
+    return { text: String(out.text).slice(0, 600), model: out.model, via: out.via, ms: out.ms, state: out.state };
+  });
+  Object.assign(nx, { connectionsView, ia });
+};

@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const I = require('../src/cortex/imunidade.js');
 const { parseKernelDump, parseWindows, createImunidade, PAUSE_SCRIPT, UNPAUSE_SCRIPT, WINDOWS_SCRIPT } = require('../electron/imunidade.cjs');
+const { joined } = require('./helpers/fontes.cjs');
 
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
@@ -216,7 +217,7 @@ test('ações do Windows Update: adiar guarda o antes; desfazer devolve', async 
 });
 
 test('costura: IPC, ponte, sala Saúde, portão do Cortex e scripts', () => {
-  const main = read('main.cjs');
+  const main = joined('main.cjs');
   for (const ch of ['imunidade:scan', 'imunidade:adiar', 'imunidade:desfazer', 'imunidade:limpar-shader']) assert.match(main, new RegExp(`registerIpcHandler\\('${ch}'`));
   assert.match(main, /Imunidade\.shader\(data\.shaders/, 'o oráculo roda de novo no processo principal');
   const preload = read('preload.cjs');
@@ -224,7 +225,7 @@ test('costura: IPC, ponte, sala Saúde, portão do Cortex e scripts', () => {
   const html = read('index.html');
   assert.match(html, /id="cx-imunidade"/);
   assert.ok(html.indexOf('src/cortex/imunidade.js') < html.indexOf('src/view-imunidade.js'));
-  assert.match(read('src/view-cortex.js'), /NexoImunidadeView\?\.avisos/);
+  assert.match(joined('src/view-cortex.js'), /NexoImunidadeView\?\.avisos/);
   assert.match(read('src/store.js'), /calorDias\(\)/);
   assert.match(read('dev/mock-bridge.js'), /imunidadeScan: async/);
   assert.doesNotMatch(read('src/view-imunidade.js'), /PathName|\\\\Windows\\\\/, 'caminhos não chegam na tela');

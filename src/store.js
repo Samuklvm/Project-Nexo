@@ -170,14 +170,14 @@
     const bucket = bnDays[day] || (bnDays[day] = { rows: [] });
     const mid = samples[Math.floor(samples.length / 2)];
     const peak = (key) => { const values = samples.map((sample) => sample[key]).filter(Number.isFinite); return values.length ? Math.max(...values) : null; };
-    if (bucket.rows.length < BN_MAX_ROWS) bucket.rows.push([kind, r1(peak('cpu')), r1(peak('maxCore')), r1(peak('mem')), r1(peak('gpu')), r1(mid.gpuClockRatio), r1(mid.gpuPowerPct), r1(peak('vramPct')), r1(peak('gpuTemp')), r1(peak('cpuTemp')), r1(mid.cpuClockRatio), r1(mid.gpu3d), mid.gpuLimits?.thermal ? 1 : 0, mid.gpuLimits?.power ? 1 : 0]);
+    if (bucket.rows.length < BN_MAX_ROWS) bucket.rows.push([kind, r1(peak('cpu')), r1(peak('maxCore')), r1(peak('mem')), r1(peak('gpu')), r1(mid.gpuClockRatio), r1(mid.gpuPowerPct), r1(peak('vramPct')), r1(peak('gpuTemp')), r1(peak('cpuTemp')), r1(mid.cpuClockRatio), r1(mid.gpu3d), mid.gpuLimits?.thermal ? 1 : 0, mid.gpuLimits?.power ? 1 : 0, mid.gpuLimits?.hardware ? 1 : 0]);
     bnDays = Object.fromEntries(Object.keys(bnDays).sort((a, b) => a.localeCompare(b)).slice(-BN_KEEP_DAYS).map((key) => [key, bnDays[key]]));
   }
   /** Resumo de um dia (formato da telemetria "bottleneck"). */
   function bottleneckDay(day) {
     const rows = bnDays[day]?.rows || [];
     if (!rows.length || typeof NexoBottleneck === 'undefined') return null;
-    const samples = rows.map(([, cpu, maxCore, mem, gpu, gpuClockRatio, gpuPowerPct, vramPct, gpuTemp, cpuTemp, cpuClockRatio, gpu3d, thermal, power]) => ({ cpu, maxCore, mem, gpu, gpuClockRatio, gpuPowerPct, vramPct, gpuTemp, cpuTemp, cpuClockRatio, gpu3d, gpuLimits: { thermal: Boolean(thermal), power: Boolean(power) } }));
+    const samples = rows.map(([, cpu, maxCore, mem, gpu, gpuClockRatio, gpuPowerPct, vramPct, gpuTemp, cpuTemp, cpuClockRatio, gpu3d, thermal, power, hardware]) => ({ cpu, maxCore, mem, gpu, gpuClockRatio, gpuPowerPct, vramPct, gpuTemp, cpuTemp, cpuClockRatio, gpu3d, gpuLimits: { thermal: Boolean(thermal), power: Boolean(power), hardware: hardware === 1 } }));
     const summary = NexoBottleneck.summarize(samples);
     const limiter = {};
     for (const [kind] of rows) limiter[kind] = (limiter[kind] || 0) + 1;
@@ -344,9 +344,10 @@
     bottleneck: (day) => bottleneckDay(day),
     bottleneckDays: () => Object.keys(bnDays).sort((a, b) => a.localeCompare(b)),
     /** Os minutos com carga de um dia, como objetos (Imunidade: desembaralhador de throttling e deriva térmica). */
-    bottleneckRows: (day) => (bnDays[day]?.rows || []).map(([kind, cpu, maxCore, mem, gpu, gpuClockRatio, gpuPowerPct, vramPct, gpuTemp, cpuTemp, cpuClockRatio, gpu3d, thermal, power]) => ({
+    bottleneckRows: (day) => (bnDays[day]?.rows || []).map(([kind, cpu, maxCore, mem, gpu, gpuClockRatio, gpuPowerPct, vramPct, gpuTemp, cpuTemp, cpuClockRatio, gpu3d, thermal, power, hardware]) => ({
       kind, cpu, maxCore, mem, gpu, gpuClockRatio, gpuPowerPct, vramPct, gpuTemp, cpuTemp, cpuClockRatio, gpu3d,
-      gpuLimits: thermal === undefined && power === undefined ? null : { thermal: thermal === 1, power: power === 1, hardware: false }
+      // hardware: o freio por hardware (bit 0x8 do driver), guardado desde a 0.11.17; os dias anteriores não têm (false).
+      gpuLimits: thermal === undefined && power === undefined ? null : { thermal: thermal === 1, power: power === 1, hardware: hardware === 1 }
     })),
     /**
      * Deriva térmica (Imunidade): a temperatura de cada dia numa carga de referência, guardada por até 120 dias (o "o que

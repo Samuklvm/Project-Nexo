@@ -1,0 +1,98 @@
+/*
+ * Processo principal · imunidade: o vigia de ameaças e os canais da tela (nunca desliga VBS, HVCI, Secure Boot ou o
+ * Windows Update).
+ */
+const { app, shell, dialog } = require('electron');
+const path = require('path');
+const NexoLab = require('../../src/lab.js');
+const { createImunidade } = require('../imunidade.cjs');
+const Imunidade = require('../../src/cortex/imunidade.js');
+
+module.exports = function instalar(nx) {
+  const {
+    IS_LINUX, cortexGameInForeground, cortexInv, errorLog, getSystemSnapshot, labRecover, labState, labSystem,
+    registerIpcHandler
+  } = nx;
+  /*
+   * Imunidade (fase 3): coleta só de leitura (NVMe, telas azuis, drivers, cache de shader, Windows Update); a análise é a
+   * pura (src/cortex/imunidade.js), na tela. Ações a pedido: adiar o Windows Update (com volta) e limpar os arquivos de
+   * dentro de um cache de shader quando o oráculo libera.
+   */
+  const imunidade = createImunidade({
+    platform: IS_LINUX ? 'linux' : process.platform, userData: app.getPath('userData'),
+    gameSessionsSince: (t) => nx.cortex.gameSessionsSince?.(t) ?? null, gameRunning: () => cortexGameInForeground()
+  });
+  registerIpcHandler('imunidade:scan', async (_event, options) => imunidade.scan({ force: options?.force === true }));
+  registerIpcHandler('imunidade:adiar', async (_event, horas) => imunidade.adiar(Number(horas) || 2));
+  registerIpcHandler('imunidade:desfazer', async () => imunidade.desfazer());
+  registerIpcHandler('imunidade:limpar-shader', async (_event, id) => {
+    const data = await imunidade.scan();
+    // O oráculo roda de novo aqui (não vale o que a tela diz): carência pós-driver e jogo aberto.
+    const oraculo = Imunidade.shader(data.shaders, { driverMudouEm: data.driverMudouEm, aberturasDesde: data.aberturasDesde });
+    return imunidade.limparShader(String(id || '').slice(0, 20), { pode: oraculo.podeLimpar });
+  });
+  registerIpcHandler('cortex:migrate-sessions', async (_event, list) => nx.cortex.migrateSessions(Array.isArray(list) ? list.slice(0, 20) : []));
+  registerIpcHandler('cortex:import-legacy', async (_event, data) => nx.cortex.importLegacy(data));
+  registerIpcHandler('cortex:list', async (_event, options) => nx.cortex.list({ limit: Number(options?.limit) || 50 }));
+  registerIpcHandler('cortex:get', async (_event, inv) => nx.cortex.get(cortexInv(inv)));
+  registerIpcHandler('cortex:stats', async () => nx.cortex.stats());
+  registerIpcHandler('cortex:settings', async () => nx.cortex.settings());
+  registerIpcHandler('cortex:set-settings', async (_event, patch) => nx.cortex.setSettings({
+    permission: String(patch?.permission || '').slice(0, 20), maxRisk: String(patch?.maxRisk || '').slice(0, 20), consent: String(patch?.consent || '').slice(0, 40),
+    ...(typeof patch?.emUso === 'boolean' ? { emUso: patch.emUso } : {}),
+    ...(typeof patch?.semInterrupcoes === 'boolean' ? { semInterrupcoes: patch.semInterrupcoes } : {}),
+    ...(patch?.extremo && typeof patch.extremo === 'object' ? { extremo: { ...(typeof patch.extremo.on === 'boolean' ? { on: patch.extremo.on } : {}), modo: String(patch.extremo.modo || '').slice(0, 10) } } : {})
+  }));
+  // Modo extremo: o ponto de restauração que deixa o Cortex testar o arriscado sozinho por 24 h (criado com a pessoa ali)
+  // e o "Testar agora" do Laboratório (um pedido aberto roda já, com as travas de sempre).
+  registerIpcHandler('cortex:arm-extremo', async () => nx.cortex.armExtremo());
+  registerIpcHandler('cortex:test-now', async (_event, inv) => nx.cortex.testNow(cortexInv(inv)));
+  registerIpcHandler('cortex:cancel-active', async () => ({ ok: nx.cortex.cancelActive() }));
+  // Fase 3 (0.11.16): o que o Cortex pensou sozinho, os convites pela Conversa e as perguntas de efeito colateral.
+  registerIpcHandler('cortex:repouso', async () => nx.cortex.repouso());
+  registerIpcHandler('cortex:convites', async () => nx.cortex.convites());
+  registerIpcHandler('cortex:convite', async (_event, inv, escolha) => nx.cortex.responderConvite(cortexInv(inv), ['agora', 'depois', 'nao'].includes(escolha) ? escolha : null));
+  registerIpcHandler('cortex:colateral', async (_event, knob, resposta) => nx.cortex.responderColateral(String(knob || '').slice(0, 80), resposta === 'tudo-bem' || resposta === 'importa' ? resposta : null));
+  registerIpcHandler('cortex:approve', async (_event, inv) => nx.cortex.approve(cortexInv(inv)));
+  registerIpcHandler('cortex:deny', async (_event, inv) => ({ ok: nx.cortex.deny(cortexInv(inv)) }));
+  registerIpcHandler('cortex:rhythm', async () => nx.cortex.rhythm());
+  registerIpcHandler('cortex:tool-ask', async () => nx.cortex.toolAsk());
+  // Análise rápida da tela: vira evento e retrato da máquina na memória do Cortex (só nomes e números).
+  registerIpcHandler('cortex:quick', async (_event, data) => nx.cortex.observeQuick(data, await getSystemSnapshot().catch(() => null)));
+  registerIpcHandler('cortex:views', async () => nx.cortex.views());
+  registerIpcHandler('cortex:proposals', async () => nx.cortex.proposals());
+  registerIpcHandler('cortex:discoveries', async () => nx.cortex.discoveries());
+  // A fonte de uma descoberta: só uma pergunta do Super User pelo número (nunca um endereço livre vindo da IA).
+  registerIpcHandler('cortex:open-fonte', async (_event, id) => {
+    const n = String(id || '');
+    if (!/^\d{1,12}$/.test(n)) throw new Error('Link não permitido.');
+    await shell.openExternal(`https://superuser.com/q/${n}`);
+    return { ok: true };
+  });
+  registerIpcHandler('cortex:tool-answer', async (_event, options) => nx.cortex.answerTool(cortexInv(options?.id), options?.yes === true));
+  // Cópia da memória do Cortex: a pessoa escolhe onde salvar; a memória viva nunca é sobrescrita.
+  registerIpcHandler('cortex:export', async () => {
+    if (!nx.cortexMemory) return { ok: false, reason: 'O Cortex está desligado: a memória dele não abriu, então não há o que exportar.' };
+    const day = new Date();
+    const stamp = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+    const picked = await dialog.showSaveDialog(nx.mainWindow, {
+      title: 'Exportar a memória do Cortex', defaultPath: path.join(app.getPath('documents'), `nexo-cortex-memoria-${stamp}.db`),
+      filters: [{ name: 'Memória do Cortex (SQLite)', extensions: ['db'] }]
+    });
+    if (picked.canceled || !picked.filePath) return { ok: false, cancelled: true };
+    try {
+      return { ok: true, file: await nx.cortexMemory.backup(picked.filePath) };
+    } catch (error) {
+      errorLog.record({ source: 'cortex', level: 'erro', message: `Não consegui exportar a memória: ${error?.message || error}`, context: { etapa: 'exportar' } });
+      return { ok: false, reason: `Não consegui salvar a cópia: ${error?.message || error}` };
+    }
+  });
+  registerIpcHandler('lab:recover', async () => labRecover());
+  registerIpcHandler('lab:adopt', async (_event, config) => {
+    if (labState.running) throw new Error('O laboratório está rodando.');
+    const clean = {};
+    for (const [id, value] of Object.entries(config && typeof config === 'object' ? config : {})) if (NexoLab.knob(id) && Number.isInteger(value)) clean[id] = value;
+    return labSystem.adoptCurrent(clean);
+  });
+  Object.assign(nx, { imunidade });
+};

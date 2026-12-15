@@ -175,8 +175,12 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
    * conexão que cai, ou que passa idleMs sem mandar nada, vira cut: true (o que chegou até ali vale).
    * Resposta que não é SSE (provedor que ignorou o stream) é lida inteira e entregue de uma vez.
    */
+  /** A chave do pedido, lida UMA vez no começo: desconectar no meio (keys[id] some, groq.key null) não vira TypeError. */
+  const credOf = (to) => { const k = to ? keys[to.id] && keys[to.id].key : secret && secret.key; return typeof k === 'string' && k ? k : null; };
   async function streamChat(body, { signal, onContent, onHidden, to = null }) {
-    if (to && to.sdk === 'anthropic') return streamAnthropic(body, { signal, onContent, onHidden, to });
+    const cred = credOf(to);
+    if (!cred) return { ok: false, status: 401, headers: null, json: null, timeout: false };
+    if (to && to.sdk === 'anthropic') return streamAnthropic(body, { signal, onContent, onHidden, to, cred });
     const local = new AbortController();
     let why = null;
     let timer = null;
@@ -184,13 +188,13 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     const total = setTimeout(() => { why = 'demorou'; local.abort(); }, attemptMs);
     const sig = signal ? AbortSignal.any([signal, local.signal]) : local.signal;
     const userCut = () => Boolean(signal && signal.aborted);
-    const token = to ? Providers.tokenOf(to, keys[to.id].key) : secret.key;
+    const token = to ? Providers.tokenOf(to, cred) : cred;
     const headers = { ...(to ? {} : HEADERS), ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' };
     try {
       arm(timeoutMs, 'sem-resposta');
       let response;
       try {
-        response = await fetch(`${to ? Providers.apiOf(to, keys[to.id].key) : API}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal: sig });
+        response = await fetch(`${to ? Providers.apiOf(to, cred) : API}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal: sig });
       } catch (e) {
         if (userCut()) throw iaError('Cancelado.', 'cancelado');
         return { ok: false, status: 0, headers: null, json: null, timeout: true, error: e };
@@ -269,7 +273,8 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     const json = e && e.error && typeof e.error === 'object' ? e.error : null;
     return { ok: false, status, headers: (e && e.headers) || null, json, timeout: !status };
   };
-  async function streamAnthropic(body, { signal, onContent, onHidden, to }) {
+  async function streamAnthropic(body, { signal, onContent, onHidden, to, cred = credOf(to) }) {
+    if (!cred) return { ok: false, status: 401, headers: null, json: null, timeout: false };
     const local = new AbortController();
     let why = null;
     let timer = null;
@@ -283,7 +288,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     try {
       arm(timeoutMs, 'sem-resposta');
       try {
-        const stream = anthropicClient(keys[to.id].key).messages.stream(Providers.anthropicBody(body.model, body.messages, body.max_tokens), { signal: sig });
+        const stream = anthropicClient(cred).messages.stream(Providers.anthropicBody(body.model, body.messages, body.max_tokens), { signal: sig });
         for await (const ev of stream) {
           arm(idleMs, 'parado');
           if (ev.type === 'message_start' && ev.message && ev.message.usage) usage.input = ev.message.usage.input_tokens;

@@ -116,7 +116,7 @@ test('a sonda mede DPC, interrupções, a memória da placa e o DWM, e a fiaçã
   assert.equal(Probe.normalizeProbe({ t: 1, cpu: [], gpu: [] }).sys, null);
   assert.match(Probe.PROBE_SCRIPT, /Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'"/);
   assert.match(Probe.PROBE_SCRIPT, /GPUAdapterMemory/);
-  const main = read('main.cjs');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs');
   assert.match(main, /globalShortcut\.register\(TRAVOU_ATALHO/);
   assert.match(main, /if \(channel === 'fps:update'\) \{ try \{ guardarIncidente\(caixaPreta\.fps\(payload\)\)/);
   assert.match(main, /'session:probe-stop', async \(\) => \{ caixaPreta\.pausar\(\)/);

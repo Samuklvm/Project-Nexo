@@ -38,25 +38,30 @@ try {
   }
 
   if (-not $same) {
-    if ($service.Status -ne 'Stopped') {
-      Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
-      try { $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(15)) } catch { }
+    # try/finally: se a cópia falhar no meio, o coletor volta a rodar com os arquivos de antes (nunca fica parado).
+    try {
+      if ($service.Status -ne 'Stopped') {
+        Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
+        try { $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(15)) } catch { }
+      }
+      # Espera o processo do coletor sair de verdade: sem isso os arquivos ficam travados e a cópia falha.
+      $hostExe = Join-Path $dest 'Nexo.SensorHost.exe'
+      for ($i = 0; $i -lt 30; $i++) {
+        $left = @(Get-Process -Name 'Nexo.SensorHost' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $hostExe })
+        if (-not $left.Count) { break }
+        if ($i -eq 20) { $left | Stop-Process -Force -ErrorAction SilentlyContinue }
+        Start-Sleep -Milliseconds 250
+      }
+      New-Item -ItemType Directory -Force -Path $dest | Out-Null
+      Copy-Item -Path (Join-Path $full '*') -Destination $dest -Recurse -Force
+      $version = (& $hostExe --version) | Select-Object -First 1
+      $regKey = 'HKLM:\SOFTWARE\NexoDeviceCare\SensorService'
+      # Só cria se faltar: numa chave que já existe, o New-Item -Force a recria vazia e apagaria o PawnIOByNexo.
+      if (-not (Test-Path -LiteralPath $regKey)) { New-Item -Path $regKey -Force | Out-Null }
+      New-ItemProperty -LiteralPath $regKey -Name 'Version' -PropertyType String -Value ([string]$version) -Force | Out-Null
+    } finally {
+      if ((Get-Service -Name $serviceName -ErrorAction SilentlyContinue).Status -ne 'Running') { Start-Service -Name $serviceName -ErrorAction SilentlyContinue }
     }
-    # Espera o processo do coletor sair de verdade: sem isso os arquivos ficam travados e a cópia falha.
-    $hostExe = Join-Path $dest 'Nexo.SensorHost.exe'
-    for ($i = 0; $i -lt 30; $i++) {
-      $left = @(Get-Process -Name 'Nexo.SensorHost' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $hostExe })
-      if (-not $left.Count) { break }
-      if ($i -eq 20) { $left | Stop-Process -Force -ErrorAction SilentlyContinue }
-      Start-Sleep -Milliseconds 250
-    }
-    New-Item -ItemType Directory -Force -Path $dest | Out-Null
-    Copy-Item -Path (Join-Path $full '*') -Destination $dest -Recurse -Force
-    $version = (& $hostExe --version) | Select-Object -First 1
-    $regKey = 'HKLM:\SOFTWARE\NexoDeviceCare\SensorService'
-    # Só cria se faltar: numa chave que já existe, o New-Item -Force a recria vazia e apagaria o PawnIOByNexo.
-    if (-not (Test-Path -LiteralPath $regKey)) { New-Item -Path $regKey -Force | Out-Null }
-    New-ItemProperty -LiteralPath $regKey -Name 'Version' -PropertyType String -Value ([string]$version) -Force | Out-Null
   }
 
   if ((Get-Service -Name $serviceName).Status -ne 'Running') { Start-Service -Name $serviceName }

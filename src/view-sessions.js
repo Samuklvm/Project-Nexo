@@ -301,8 +301,8 @@
     Nexo.emit('learned');
     Nexo.emit('session-state');
     // "Sem interrupções" (Cortex): o aviso pós-partida fica guardado para o resumo em vez de aparecer.
-    if (finished.auto && !Nexo.cortexKeep?.(`O relatório da sessão de ${label} ficou pronto (Cortex → Sessões).`)) showToast(`Relatório da sessão de ${label} pronto.`, { label: 'Ver', run: () => { Nexo.go('sessions'); openReport(record.id); } });
-    else openReport(record.id);
+    // Sessão automática nunca abre o relatório sozinha: com o aviso guardado, nada aparece (antes caía no openReport).
+    if (finished.auto) { if (!Nexo.cortexKeep?.(`O relatório da sessão de ${label} ficou pronto (Cortex → Sessões).`)) showToast(`Relatório da sessão de ${label} pronto.`, { label: 'Ver', run: () => { Nexo.go('sessions'); openReport(record.id); } }); } else openReport(record.id);
   }
 
   /* ---------- Relatório ---------- */
@@ -505,7 +505,7 @@
       if (!result.ok) { setText('probe-result', result.reason); return; }
       const { sample } = result;
       const foreground = sample.fg ? `${sample.fg.name}${sample.fg.isGame ? ' (jogo)' : ''}` : 'nenhum';
-      setText('probe-result', `Funcionou. Primeiro plano: ${foreground}. CPU por programa: ${sample.cpu.length ? 'sim' : 'nenhum programa se destacou agora'}. GPU por programa: ${sample.gpu.length ? 'sim' : 'nenhum programa usando a GPU agora ou contador indisponível'}. Custo da sonda: cerca de ${dec(sample.self?.cpu)}% da CPU e ${dec(sample.self?.memMB, 0)} MB.`);
+      setText('probe-result', `Funcionou. Primeiro plano: ${foreground}. CPU por programa: ${sample.cpu.length ? 'sim' : 'nenhum programa se destacou agora'}. GPU por programa: ${sample.gpu === null ? 'contador da GPU indisponível agora' : sample.gpu?.length ? 'sim' : 'nenhum programa usando a GPU agora'}. Custo da sonda: cerca de ${dec(sample.self?.cpu)}% da CPU e ${dec(sample.self?.memMB, 0)} MB.`);
     } catch (error) { setText('probe-result', error.message || 'O teste falhou.'); }
     finally { setButtonBusy(button, false); }
   });

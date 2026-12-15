@@ -57,7 +57,7 @@ const set = (p) => {
 
 /** Instala com as opções escolhidas; uma falha da instalação (ou do canal com o processo principal) vira o aviso de erro. */
 async function start() {
-  if (running) return;
+  if (running || !infoReady) return;
   if (!$('#agree').checked) {
     go(0);
     return;
@@ -108,8 +108,10 @@ $('#pick').onclick = async () => {
 };
 const agree = $('#agree');
 const gated = [...document.querySelectorAll('.pri[data-go="2"]')];
+// A escolha da contagem (e o idioma) vem do info(): até ele responder, instalar levaria a caixinha errada.
+let infoReady = false;
 const syncAgree = () => gated.forEach((b) => {
-  b.disabled = !agree.checked;
+  b.disabled = !agree.checked || !infoReady;
 });
 syncAgree();
 agree.onchange = syncAgree;
@@ -134,6 +136,9 @@ nexo.info().then((i) => {
   return i;
 }).catch(() => {
   $('#dir').textContent = '—';
+}).finally(() => {
+  infoReady = true;
+  syncAgree();
 });
 go(0);
 applyLang();
