@@ -148,7 +148,7 @@ test('view-cortex.js: só papéis do manifesto, nada de nome de jogo na tela e t
 
 test('contador diário da tela usa apenas o total de testes executados', () => {
   const view = joined('src/view-cortex.js');
-  const core = read('src/cortex/cortex.cjs');
+  const core = joined('src/cortex/cortex.cjs');
   const page = read('src/cortex/page.js');
   assert.match(view, /Number\.isFinite\(cx\.stats\.testesHoje\)/);
   assert.match(view, /testes executados hoje/);
