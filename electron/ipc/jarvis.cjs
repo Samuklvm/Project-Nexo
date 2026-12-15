@@ -64,7 +64,7 @@ module.exports = function instalar(nx) {
     };
   }
   const conversa = createConversa({
-    fs, path, dir: app.getPath('userData'), ia, context: conversaContext,
+    fs, path, dir: app.getPath('userData'), ia, context: conversaContext, localeName: () => nx.i18nMain?.name || '',
     log: (etapa, message, level = 'aviso') => { try { errorLog.record({ source: 'principal', level, message: `Conversa: ${String(message).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
   });
   registerIpcHandler('conversa:get', async (_event, id) => conversa.get(typeof id === 'string' ? id.slice(0, 40) : undefined));

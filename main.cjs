@@ -1,6 +1,6 @@
 /*
  * Nexo Device Care — o processo principal (Electron). Este arquivo só junta as partes: cada domínio mora em
- * electron/ipc/*.cjs (registro de erros, estado pós-boot, sistema, sensores, atualização, janela, manutenção, bench, monitor, drivers,
+ * electron/ipc/*.cjs (registro de erros, estado pós-boot, idioma, sistema, sensores, atualização, janela, manutenção, bench, monitor, drivers,
  * preferências, detecção de jogos, laboratório, análise, reinício, Cortex, imunidade, otimizador, IA, Jarvis, lojas,
  * sincronização e desinstalação) e se instala num estado comum (nx), na ordem em que o código sempre rodou.
  * Aqui ficam só o pedido de administrador, a instância única e o ciclo de vida do app.
@@ -17,6 +17,7 @@ const nx = {}; // o que as partes do processo principal (electron/ipc/*.cjs) div
 // Cada parte se instala na ordem em que o código rodava quando tudo morava aqui.
 require('./electron/ipc/registro.cjs')(nx);
 require('./electron/ipc/estado.cjs')(nx);
+require('./electron/ipc/idioma.cjs')(nx);
 require('./electron/ipc/sistema.cjs')(nx);
 require('./electron/ipc/sensores.cjs')(nx);
 require('./electron/ipc/atualizacao.cjs')(nx);
@@ -181,6 +182,7 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     if (process.argv.includes('--reboot-test') && (await rebootTest.status().catch(() => null))?.state?.status !== 'running') { app.quit(); return; }
     nx.installUiLanguage = await readInstalledUiLanguage();
     await loadSettings();
+    nx.iniciarIdioma();
     await loadConnections();
     // A entrada do início com o Windows guarda o caminho do Nexo: depois de mudar para Arquivos de Programas, a antiga
     // apontaria para a pasta que não existe mais. Regravar a cada abertura mantém o caminho certo.

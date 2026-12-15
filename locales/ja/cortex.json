@@ -1,0 +1,6 @@
+{
+  "cortex.testsToday": "本日の実行テスト",
+  "cortex.noDailyLimit": "1日の上限なし",
+  "cortex.todayTestsLabel": "今日のテスト",
+  "cortex.todayTestsDetail": "本日の合計: {count}。1日の回数制限はありません。各テストは安全対策に従います。"
+}

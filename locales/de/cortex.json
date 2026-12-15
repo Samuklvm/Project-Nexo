@@ -1,0 +1,6 @@
+{
+  "cortex.testsToday": "Heute durchgeführte Tests",
+  "cortex.noDailyLimit": "kein Tageslimit",
+  "cortex.todayTestsLabel": "Tests heute",
+  "cortex.todayTestsDetail": "Heutige Gesamtzahl: {count}. Es gibt kein Tageslimit; jeder Test hält weiterhin die Sicherheitsvorgaben ein."
+}

@@ -35,7 +35,7 @@ const MAX_CONVS = 60;
 const PREFER_RE = /^[a-z][a-z0-9-]{1,29}$/; // id de provedor (groq, anthropic…); 'auto' ou vazio = a fila de sempre
 const TITLE_MAX = 80;
 
-function createConversa({ fs, path, dir, ia, context = async () => ({}), now = Date.now, log = () => {} }) {
+function createConversa({ fs, path, dir, ia, context = async () => ({}), localeName = () => '', now = Date.now, log = () => {} }) {
   const FILE = () => path.join(dir, 'conversa.json');
   let convs = []; // mais recente primeiro
   let atual = null;
@@ -146,7 +146,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
     let reply;
     try {
       if (typeof onStep === 'function') try { onStep({ step: 'juntando' }); } catch { /* a tela é opcional */ }
-      const messages = Conversa.buildMessages({ pack: await pack({ ...(extra || {}), pergunta: question }), history, question });
+      const messages = Conversa.buildMessages({ pack: await pack({ ...(extra || {}), pergunta: question }), history, question, localeName: localeName() });
       const out = await ia.ask(messages, { signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
       const full = String(out.text).trim();
       reply = { role: 'assistant', text: full.slice(0, Conversa.LIMITS.answer), at: now(), model: out.model, via: out.via, ms: now() - started };

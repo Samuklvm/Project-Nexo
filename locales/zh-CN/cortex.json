@@ -1,0 +1,6 @@
+{
+  "cortex.testsToday": "今日已运行的测试",
+  "cortex.noDailyLimit": "每日不限次数",
+  "cortex.todayTestsLabel": "今日测试",
+  "cortex.todayTestsDetail": "今日总数：{count}。没有每日次数限制；每项测试仍遵循安全防护规则。"
+}

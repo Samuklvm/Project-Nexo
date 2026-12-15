@@ -195,6 +195,8 @@ module.exports = function instalar(nx) {
     }
     return cortexDescobertaRunner;
   }
+  /** As reflexões do Cortex saem no idioma da interface (17.2); a memória guarda só o que é neutro (passos, números). */
+  const comIdioma = (messages) => (Array.isArray(messages) ? messages.map((m, i) => (i === 0 && m?.role === 'system' && nx.i18nMain ? { ...m, content: `${m.content}\nIdioma da interface: ${nx.i18nMain.name}. Escreva nesse idioma.` } : m)) : messages);
   async function startCortex() {
     const opened = createCortexMemory({ dir: path.join(app.getPath('userData'), 'cortex') });
     nx.cortexMemory = opened.ok ? opened.memory : null;
@@ -223,7 +225,7 @@ module.exports = function instalar(nx) {
       // Fase 3 (0.11.16): nomes legíveis, o pacote do que o Cortex sabe e o pensamento em repouso só com IA grátis.
       rotulo: nx.conversaLabel,
       pacote: async () => require('../../src/ia/conversa.js').packText(await nx.conversaContext()),
-      pensar: async (messages) => (await nx.ia.ask(messages, { maxTokens: 500, freeOnly: true })).text,
+      pensar: async (messages) => (await nx.ia.ask(comIdioma(messages), { maxTokens: 500, freeOnly: true })).text,
       // Configuração mudou: além da tela, os modos vão pelo barramento até o state.db (voltam depois de reiniciar).
       emit: (channel, payload) => { sendToWindow(channel, payload); if (payload?.settings) nx.publicarModos(payload.settings); }, log: (entry) => errorLog.record(entry)
     });

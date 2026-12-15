@@ -33,8 +33,8 @@ module.exports = function instalar(nx) {
   });
   registerIpcHandler('cortex:migrate-sessions', async (_event, list) => nx.cortex.migrateSessions(Array.isArray(list) ? list.slice(0, 20) : []));
   registerIpcHandler('cortex:import-legacy', async (_event, data) => nx.cortex.importLegacy(data));
-  registerIpcHandler('cortex:list', async (_event, options) => nx.cortex.list({ limit: Number(options?.limit) || 50 }));
-  registerIpcHandler('cortex:get', async (_event, inv) => nx.cortex.get(cortexInv(inv)));
+  registerIpcHandler('cortex:list', async (_event, options) => nx.narrarLista(nx.cortex.list({ limit: Number(options?.limit) || 50 })));
+  registerIpcHandler('cortex:get', async (_event, inv) => nx.narrarDetalhe(nx.cortex.get(cortexInv(inv))));
   registerIpcHandler('cortex:stats', async () => nx.cortex.stats());
   registerIpcHandler('cortex:settings', async () => nx.cortex.settings());
   registerIpcHandler('cortex:set-settings', async (_event, patch) => nx.cortex.setSettings({

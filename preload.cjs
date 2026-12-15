@@ -12,6 +12,9 @@ const subscribe = (channel) => (callback) => {
 
 contextBridge.exposeInMainWorld('nexoDesktop', {
   installedUiLanguage: UI_LANGUAGES.has(installedUiLanguage) ? installedUiLanguage : null,
+  // Idiomas (17.2): os textos de um idioma (só os 10 códigos) e o aviso de troca (bandeja e Cortex/IA acompanham).
+  i18nLoad: (code) => call('i18n:load', code),
+  i18nSetLocale: (code) => call('i18n:set-locale', code),
   // Janela
   minimizeWindow: () => call('window:minimize'),
   toggleMaximizeWindow: () => call('window:toggle-maximize'),

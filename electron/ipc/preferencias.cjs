@@ -13,6 +13,8 @@ const { createSensorService } = require('../sensor-service.cjs');
 const nodeNet = require('net');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
+const { LANGUAGES } = require('../i18n-main.cjs');
+
 module.exports = function instalar(nx) {
   const {
     IS_LINUX, UTF8_PS, WALLPAPER_MAX_BYTES, createWindow, execFileAsync, fetchBytes, linux, registerIpcHandler,
@@ -119,7 +121,8 @@ module.exports = function instalar(nx) {
 
   // ---- Preferências do processo principal (bandeja, início com o Windows, observador, capas online) ----
   const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'nexo-settings.json');
-  const SETTINGS_DEFAULTS = { autoSession: false, tray: false, openAtLogin: false, onlineCovers: false };
+  const SETTINGS_DEFAULTS = { autoSession: false, tray: false, openAtLogin: false, onlineCovers: false, uiLanguage: '' };
+  const settingOk = (key, value) => (key === 'uiLanguage' ? value === '' || LANGUAGES.includes(value) : key in SETTINGS_DEFAULTS && typeof value === 'boolean');
   nx.settings = { ...SETTINGS_DEFAULTS };
   nx.tray = null;
   const startHidden = process.argv.includes('--hidden');
@@ -131,7 +134,7 @@ module.exports = function instalar(nx) {
   }
   async function loadSettings() {
     try { nx.settings = { ...SETTINGS_DEFAULTS, ...JSON.parse(await fs.readFile(SETTINGS_FILE(), 'utf8')) }; } catch { nx.settings = { ...SETTINGS_DEFAULTS }; }
-    for (const key of Object.keys(nx.settings)) if (!(key in SETTINGS_DEFAULTS) || typeof nx.settings[key] !== 'boolean') delete nx.settings[key];
+    for (const key of Object.keys(nx.settings)) if (!settingOk(key, nx.settings[key])) delete nx.settings[key];
     nx.settings = { ...SETTINGS_DEFAULTS, ...nx.settings };
   }
   function showWindow() {
@@ -144,17 +147,17 @@ module.exports = function instalar(nx) {
   const TRAVOU_ATALHO = 'Control+Alt+F11';
   function notifyTravou(r) {
     try {
-      if (Notification.isSupported()) new Notification({ title: 'Nexo: caixa-preta guardada', body: r?.ok ? `Guardei os últimos 2 minutos${r.sinais?.length ? `: ${r.sinais[0].texto.slice(0, 120)}` : '. Veja em Cortex, Sessões.'}` : r?.reason || 'Não consegui guardar agora.', silent: true }).show();
+      if (Notification.isSupported()) new Notification({ title: nx.tr('system.notify.travouTitle', null, 'Nexo: caixa-preta guardada'), body: r?.ok ? (r.sinais?.length ? nx.tr('system.notify.travouSignal', { signal: r.sinais[0].texto.slice(0, 120) }, 'Guardei os últimos 2 minutos: {signal}') : nx.tr('system.notify.travouSaved', null, 'Guardei os últimos 2 minutos. Veja em Cortex, Sessões.')) : r?.reason || nx.tr('system.notify.travouFailed', null, 'Não consegui guardar agora.'), silent: true }).show();
     } catch { /* sem notificação */ }
     sendToWindow('cortex:update', { incidente: r?.id ?? null, travouAgora: true });
   }
   function buildTrayMenu() {
     return Menu.buildFromTemplate([
-      { label: 'Abrir o Nexo', click: showWindow },
-      { label: 'Gravar sessões de jogo sozinho', type: 'checkbox', checked: nx.settings.autoSession, click: (item) => applySettings({ autoSession: item.checked }) },
-      { label: 'Travou agora! (guardar a caixa-preta)', accelerator: TRAVOU_ATALHO, click: () => { const r = travouAgora(); notifyTravou(r); } },
+      { label: nx.tr('system.tray.open', null, 'Abrir o Nexo'), click: showWindow },
+      { label: nx.tr('system.tray.autoSession', null, 'Gravar sessões de jogo sozinho'), type: 'checkbox', checked: nx.settings.autoSession, click: (item) => applySettings({ autoSession: item.checked }) },
+      { label: nx.tr('system.tray.travou', null, 'Travou agora! (guardar a caixa-preta)'), accelerator: TRAVOU_ATALHO, click: () => { const r = travouAgora(); notifyTravou(r); } },
       { type: 'separator' },
-      { label: 'Sair do Nexo', click: () => { app.isQuitting = true; app.quit(); } }
+      { label: nx.tr('system.tray.quit', null, 'Sair do Nexo'), click: () => { app.isQuitting = true; app.quit(); } }
     ]);
   }
   function applyTray() {
@@ -167,7 +170,7 @@ module.exports = function instalar(nx) {
     nx.tray?.setContextMenu(buildTrayMenu());
   }
   async function applySettings(patch) {
-    for (const [key, value] of Object.entries(patch || {})) if (key in SETTINGS_DEFAULTS && typeof value === 'boolean') nx.settings[key] = value;
+    for (const [key, value] of Object.entries(patch || {})) if (settingOk(key, value)) nx.settings[key] = value;
     await fs.writeFile(SETTINGS_FILE(), JSON.stringify(nx.settings), 'utf8');
     if (process.platform === 'win32' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: nx.settings.openAtLogin, name: 'NexoDeviceCare', args: ['--hidden'] });
     if (IS_LINUX && app.isPackaged) await setLinuxAutostart(nx.settings.openAtLogin);

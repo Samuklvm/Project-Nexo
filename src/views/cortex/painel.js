@@ -20,6 +20,8 @@
   document.addEventListener('nexo:language-changed', () => {
     if (Nexo.state?.view === 'cortex') renderAll();
   });
+  // Troca de idioma (17.2): os pensamentos voltam do principal recontados no idioma novo.
+  document.addEventListener('nexo:locale-changed', () => { details.clear(); if (Nexo.state?.view === 'cortex') refresh(); });
 
   /* ---------- Atualização ---------- */
   let loading = null; let again = false; let lastTesting = null;
