@@ -133,6 +133,7 @@ test('39: buracos e linha duplicada não deslocam o atraso (contado em minutos)'
 
 /* ---------- 40: catálogo de ajustes que falha uma vez não fica "alto" para sempre ---------- */
 const vm = require('node:vm');
+const { joined } = require('./helpers/fontes.cjs');
 
 test('40: sem catálogo vale "alto" só por enquanto; um minuto depois o catálogo é lido de novo', () => {
   const clock = { t: 1000 };
@@ -165,7 +166,7 @@ test('41: com "reduzir movimento", toda transição e animação do Cortex fica 
 /* ---------- 42: setas do teclado nas salas e no pacto (roving tabindex) ---------- */
 
 test('42: pacto e modos do extremo com roving tabindex; salas já andam com as setas', () => {
-  const v = read('src/view-cortex.js');
+  const v = joined('src/view-cortex.js');
   assert.match(v, /function roving\(host, selector\)/);
   assert.match(v, /roving\(host, '\.cx-pact'\);/);
   assert.match(v, /roving\(host\.querySelector\('\.cx-ext-modos'\), '\[role="radio"\]'\);/);
@@ -178,7 +179,7 @@ test('42: pacto e modos do extremo com roving tabindex; salas já andam com as s
 /* ---------- 43: erro do ambiente do Cortex vai para o registro ---------- */
 
 test('43: o catch do ambientStep avisa no console vigiado (vira registro) em vez de engolir', () => {
-  const v = read('src/view-cortex.js');
+  const v = joined('src/view-cortex.js');
   const at = v.indexOf('ambientStep(t, dt);');
   const block = v.slice(at, at + 400);
   assert.match(block, /catch \(error\) \{/);

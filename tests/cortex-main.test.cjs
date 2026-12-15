@@ -17,6 +17,7 @@ const { createMemory } = require('../src/cortex/memory.cjs');
 const { createRhythm } = require('../src/cortex/rhythm.js');
 const Lab = require('../src/lab.js');
 const Cortex = require('../src/cortex/cortex.cjs');
+const { joined } = require('./helpers/fontes.cjs');
 
 const MIN = 60000;
 const DAY = 1440 * MIN;
@@ -1426,6 +1427,6 @@ test('M-c: temp e temp_cpu iguais (Windows: temp == cpuTemp) não geram relaçã
 });
 
 test('M-d: a página mostra o motivo de uma investigação arquivada (pensamento do tipo arquivada)', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'view-cortex.js'), 'utf8');
+  const src = joined('src/view-cortex.js');
   assert.match(src, /'conclusao'\s*\|\|\s*t\.type === 'arquivada'|\['conclusao', 'arquivada'\]/);
 });

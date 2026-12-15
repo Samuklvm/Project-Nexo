@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { joined } = require('./helpers/fontes.cjs');
 
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
@@ -97,7 +98,7 @@ const idsIn = (code) => new Set([...code.matchAll(/getElementById\('([a-z0-9-]+)
 test('nenhum id perdido nem duplicado: cada id dos módulos que mudaram de lugar existe uma vez, dentro da sala certa', () => {
   const html = read('index.html');
   const all = ['src/view-analysis.js', 'src/view-deep.js', 'src/view-optimizer.js', 'src/view-cortex.js', 'src/feats-1.js', 'src/feats-2.js', 'src/feats-3.js', 'src/feats-4.js', ...Object.values(MOVED).flat()];
-  const code = all.map(read).join('\n');
+  const code = all.map(joined).join('\n');
   const ids = idsIn(code);
   assert.ok(ids.size > 120, `ids: ${ids.size}`);
   for (const id of ids) {
@@ -127,7 +128,7 @@ test('caminhos antigos: todo go(), data-goto, goto do Atlas e da análise profun
   const Nexo = aliases();
   const known = new Set(titles());
   const valid = (view) => known.has(view) || (() => { const before = Nexo.state.view; Nexo.go(view); const ok = Nexo.state.view !== 'home' || view === 'home'; Nexo.state.view = before; return ok; })();
-  const files = fs.readdirSync(path.join(root, 'src')).filter((f) => f.endsWith('.js')).map((f) => `src/${f}`).concat(['app.js', 'index.html']);
+  const files = ['src', 'src/views/cortex'].flatMap((dir) => fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith('.js')).map((f) => `${dir}/${f}`)).concat(['app.js', 'index.html']);
   const found = new Set();
   for (const file of files) {
     const text = read(file);
@@ -150,8 +151,8 @@ test('tema da barra: o Cortex fica no tom dele e o Laboratório leva a seda verm
   assert.equal(Rail.themeFor('cortex', 'saude'), 'cortex');
   assert.equal(Rail.themeFor('cortex', 'laboratorio'), 'risco');
   assert.equal(Rail.themeFor('home', 'laboratorio'), 'padrao', 'a sala só vale dentro do Cortex');
-  const src = read('src/view-cortex.js');
-  assert.match(src, /document\.body\.dataset\.railTheme = window\.NexoRailTheme\.themeFor\('cortex', part\)/);
+  const src = joined('src/view-cortex.js');
+  assert.match(src, /document\.body\.dataset\.railTheme = window\.NexoRailTheme\.themeFor\('cortex', cx\.part\)/);
 });
 
 test('telemetria e busca: os nomes antigos seguem válidos; a busca acha o Cortex e as salas', () => {
@@ -173,7 +174,7 @@ test('recursos: as salas não têm grade; a vigília lê as leituras e a câmara
   assert.doesNotMatch(html, /data-feats-host=/);
   assert.match(html, /id="cx-vigilia"/);
   assert.match(html, /id="cx-camara-head"/);
-  const view = read('src/view-cortex.js');
+  const view = joined('src/view-cortex.js');
   assert.match(view, /NexoFeatures\?\.forSala/);
   assert.match(view, /NexoFeatures\?\.runSkill/);
 });
@@ -184,8 +185,8 @@ test('módulos das salas acordam com a sala (evento "sala"), não com a página 
   assert.match(read('src/view-optimize.js'), /Nexo\.on\('sala', \(part\) => \{ if \(part === 'saude'\)/);
   assert.match(read('src/view-maintenance.js'), /Nexo\.inSala\?\.\('saude'\)/);
   assert.match(read('src/fx.js'), /Nexo\.inSala\?\.\('laboratorio'\)/);
-  const cortex = read('src/view-cortex.js');
-  assert.match(cortex, /Nexo\.inSala = \(id\) => Nexo\.state\.view === 'cortex' && part === id/);
+  const cortex = joined('src/view-cortex.js');
+  assert.match(cortex, /Nexo\.inSala = \(id\) => Nexo\.state\.view === 'cortex' && cx\.part === id/);
   assert.match(cortex, /queueMicrotask/, 'a sala é anunciada uma vez por troca (go + aba no mesmo instante)');
   for (const file of ['src/view-sessions.js', 'src/view-lab.js', 'src/view-optimize.js', 'src/view-maintenance.js', 'src/fx.js']) {
     assert.doesNotMatch(read(file), /view === '(sessions|lab|maintenance)'|state\.view [!=]== '(sessions|lab|maintenance)'/, `${file}: ainda espera a página antiga`);

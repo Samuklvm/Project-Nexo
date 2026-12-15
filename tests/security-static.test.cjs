@@ -10,7 +10,7 @@ const root = path.join(__dirname, '..');
 // No Windows o checkout vem com CRLF: normaliza para as expressões valerem nos dois sistemas.
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
 const list = (dir, ext) => fs.readdirSync(path.join(root, dir)).filter((name) => ext.some((e) => name.endsWith(e))).map((name) => `${dir}/${name}`);
-const code = [...list('src', ['.js']), ...list('electron', ['.cjs']), ...list('electron/workers', ['.cjs']), 'main.cjs', 'preload.cjs', 'app.js', 'installer-launcher/main.cjs', 'installer-launcher/renderer.js'];
+const code = [...list('src', ['.js']), ...list('src/views/cortex', ['.js']), ...list('electron', ['.cjs']), ...list('electron/workers', ['.cjs']), 'main.cjs', 'preload.cjs', 'app.js', 'installer-launcher/main.cjs', 'installer-launcher/renderer.js'];
 const csp = (html) => /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] || '';
 
 test('nada de código a partir de texto: sem eval, new Function ou Worker com eval', () => {
@@ -32,7 +32,7 @@ test('política de segurança das telas: sem unsafe-inline, sem curinga, e sem e
     assert.doesNotMatch(policy, /\*/, `${file}: nenhum curinga`);
     assert.doesNotMatch(read(file), /\sstyle="|<style[\s>]/, `${file}: estilo vai em arquivo .css`);
   }
-  for (const file of list('src', ['.js'])) assert.doesNotMatch(read(file), / style="/, `${file}: use data-css (aplicado pelo CSSOM)`);
+  for (const file of [...list('src', ['.js']), ...list('src/views/cortex', ['.js'])]) assert.doesNotMatch(read(file), / style="/, `${file}: use data-css (aplicado pelo CSSOM)`);
 });
 
 test('imagens da Steam: a lista do código e a da política de segurança são as mesmas', () => {

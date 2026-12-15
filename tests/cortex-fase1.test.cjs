@@ -285,6 +285,7 @@ test('a sala Sessões lê da memória (páginas, relatório e migração única)
 /* ======================= Laboratório ======================= */
 
 const Lab = require('../src/lab.js');
+const { joined } = require('./helpers/fontes.cjs');
 const ev = (n, mean, extra = {}) => ({ n, mean, wins: mean > 0 ? n : 0, losses: mean < 0 ? n : 0, guards: 0, lastAt: T0, lastVerdict: mean > 0 ? 'melhorou' : 'piorou', ...extra });
 function labResult({ status = 'completed', evidence = {}, tabu = [], arms = null, startedAt = T0 - 10 * MIN, combination = null, restoreFailed = false, adopted = null } = {}) {
   return { status, reason: status === 'aborted' ? 'O processador chegou a 90 °C.' : null, startedAt, endedAt: startedAt + 9 * MIN, autonomy: 'assistido', goal: 'jogos', restoreFailed, adopted,
@@ -589,7 +590,7 @@ test('a sala Saúde e o processo principal: a pessoa corta o Cortex, o resultado
   assert.match(read('preload.cjs'), /cortexHealth: \(\) => call\('cortex:health'\)/);
   const maint = read('src/view-maintenance.js');
   assert.match(maint, /Nexo\.health = \{ runSfc: \(opts\) => runRepair\(opts\), optimizeDrive: \(letter, opts\) => optimizeDrive\(letter, opts\) \}/);
-  const page = read('src/view-cortex.js');
+  const page = joined('src/view-cortex.js');
   assert.match(page, /result\?\.runNow/);
   assert.match(page, /Nexo\.health\?\.runSfc/);
   assert.match(page, /payload\?\.saude/);

@@ -7,6 +7,7 @@ const path = require('node:path');
 const R = require('../src/cortex/raciocinio.js');
 const Brain = require('../src/brain.js');
 const Portao = require('../src/cortex/portao.js');
+const { joined } = require('./helpers/fontes.cjs');
 
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
@@ -129,7 +130,7 @@ test('costura: o motor grava a previsão, a memória aceita, o Cortex dá a nota
   assert.match(read('src/cortex/memory.cjs'), /KINDS = \[[^\]]*'previsao'/);
   assert.match(read('src/cortex/engine.js'), /store\.record\('previsao'/);
   assert.match(read('src/cortex/cortex.cjs'), /calibracao: safe\('calibracao', calibration, null\)/);
-  assert.match(read('src/view-cortex.js'), /calibStat\(on \? stats\.calibracao : null, num\)/);
+  assert.match(joined('src/view-cortex.js'), /calibStat\(on \? cx\.stats\.calibracao : null, num\)/);
   assert.match(read('src/ia/conversa.js'), /Calibração do Cortex/);
   const html = read('index.html');
   assert.ok(html.indexOf('src/cortex/raciocinio.js') < html.indexOf('src/brain.js'), 'raciocinio.js carrega antes do cérebro');

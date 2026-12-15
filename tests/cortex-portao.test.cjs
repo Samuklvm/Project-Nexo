@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const P = require('../src/cortex/portao.js');
 const Page = require('../src/cortex/page.js');
+const { joined } = require('./helpers/fontes.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
@@ -99,8 +100,8 @@ test('costura: chave no main/preload, notificação de jogo calada, toast guarda
   const html = read('index.html');
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(scripts.indexOf('src/cortex/portao.js') > scripts.indexOf('src/cortex/page.js'));
-  assert.ok(scripts.indexOf('src/cortex/portao.js') < scripts.indexOf('src/view-cortex.js'));
-  const view = read('src/view-cortex.js');
+  assert.ok(scripts.indexOf('src/cortex/portao.js') < scripts.indexOf('src/views/cortex/base.js'));
+  const view = joined('src/view-cortex.js');
   assert.match(view, /Portao\.decide/);
   assert.match(view, /data-quiet/);
   assert.match(view, /Nexo\.cortexKeep/);

@@ -5,6 +5,7 @@ const path = require('path');
 const Scan = require('../electron/system-scan.cjs');
 const Reinicio = require('../src/cortex/reinicio.cjs');
 const BootGuard = require('../electron/boot-guard.cjs');
+const { joined } = require('./helpers/fontes.cjs');
 
 /** Leitura simulada do Raio-X: tudo no padrão do Windows. */
 const scanItems = () => Scan.interpret(Object.fromEntries(Scan.TWEAKS.flatMap((tweak) => tweak.entries.map((entry, index) => [`${tweak.id}#${index}`, entry.def ?? (entry.kind === 'power' ? 0 : null)])))).items;
@@ -56,7 +57,7 @@ test('fiação: o início do teste passa pela guarda e o Cortex só prepara (que
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8').replace(/\r\n/g, '\n');
   assert.ok(main.includes("const guard = await BootGuard.check({ runPowerShell: runPowerShellCode, changes, tweaks: SCAN_TWEAKS });\n  if (!guard.ok) throw new Error(guard.motivo);"));
   assert.ok(main.includes("registerIpcHandler('cortex:reboot-plan'"));
-  const view = fs.readFileSync(path.join(__dirname, '..', 'src', 'view-cortex.js'), 'utf8').replace(/\r\n/g, '\n');
+  const view = joined('src/view-cortex.js').replace(/\r\n/g, '\n');
   assert.ok(view.includes('Nexo.composeRebootTest('), 'o botão só monta o teste; a confirmação é da tela do teste');
   assert.ok(!/rebootStart\(/.test(view));
 });

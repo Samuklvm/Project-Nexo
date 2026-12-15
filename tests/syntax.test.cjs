@@ -52,8 +52,9 @@ test('telemetria: todo título de atividade está na lista fixa de recursos (o r
   const features = new Set([...list[1].matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1]));
   const slug = (value) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 39);
   const titles = new Set();
-  for (const file of fs.readdirSync(path.join(root, 'src')).filter((name) => name.endsWith('.js'))) {
-    const source = fs.readFileSync(path.join(root, 'src', file), 'utf8');
+  const srcFiles = ['src', 'src/views/cortex'].flatMap((dir) => fs.readdirSync(path.join(root, dir)).filter((name) => name.endsWith('.js')).map((name) => `${dir}/${name}`));
+  for (const file of srcFiles) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
     for (const match of source.matchAll(/recordActivity\(\s*(?:[^,'"`]*\?\s*)?'([^']+)'(?:\s*:\s*'([^']+)')?/g)) { titles.add(match[1]); if (match[2]) titles.add(match[2]); }
     assert.ok(!/recordActivity\(\s*`/.test(source), `${file}: título de atividade com template (pode levar dado pessoal)`);
   }

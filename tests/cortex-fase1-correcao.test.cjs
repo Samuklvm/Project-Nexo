@@ -21,6 +21,7 @@ const Cortex = require('../src/cortex/cortex.cjs');
 const Salas = require('../src/cortex/salas.cjs');
 const Host = require('../electron/cortex-host.cjs');
 const Session = require('../src/session.js');
+const { joined } = require('./helpers/fontes.cjs');
 
 const MIN = 60000;
 const DAY = 1440 * MIN;
@@ -352,7 +353,7 @@ test('m-1: atalho para uma seção dentro da sala rola até ela (e não volta pa
   vm.runInContext(read('src/ui-kit.js'), context);
   context.Nexo.go('lab', { anchor: 'scan-sheet' });
   assert.equal(JSON.stringify(parts.at(-1)), JSON.stringify(['laboratorio', { scroll: true, anchor: 'scan-sheet' }]));
-  const cortex = read('src/view-cortex.js');
+  const cortex = joined('src/view-cortex.js');
   assert.match(cortex, /function scrollToTarget\(\)/);
   assert.match(cortex, /scrollTarget = anchor \|\| null/);
   assert.match(read('src/feats-3.js'), /const scrollTo = \(view, id\) => \(\) => \{ Nexo\.go\(view, \{ anchor: id \}\); \};/);
@@ -417,7 +418,7 @@ test('m-6/m-8: o aviso da manutenção leva o id e o modo; a tela põe no Diári
   assert.equal(emitted.permission, 'pedir');
   const items = (await s.cortex.healthView()).items;
   assert.ok(items[0].id > 0, 'a sala recebe o id (a tela põe no Diário o que ficou para trás)');
-  const page = read('src/view-cortex.js');
+  const page = joined('src/view-cortex.js');
   assert.match(page, /HEALTH_JOURNAL_KEY = 'nexo-saude-diario-ate'/);
   assert.match(page, /no modo "\$\{MODE_NAME\[h\.permission \|\| h\.modo\] \|\| 'Testar sozinho com o PC parado'\}"/);
   assert.match(page, /async function catchUpHealthJournal\(\)/);

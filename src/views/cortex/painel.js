@@ -1,0 +1,109 @@
+/*
+ * Cortex · o painel inteiro: desenhar tudo, recarregar da ponte (com fila) e os cliques e teclas da página.
+ * Parte de src/views/cortex/.
+ */
+(function () {
+  const cx = window.__nexoCortexView;
+  if (!cx) return;
+  const {
+    GUARDADOS, RESUMO_VISTO, RISK_LABEL, bridge, choose, details, ensureArt, load, lower, panel, pickPact,
+    pickRisk, quietOn, readKept, renderBanner, renderBestiary, renderCamara, renderDiscoveries, renderDot,
+    renderExtremo, renderList, renderNeeds, renderPacts, renderPage, renderProposals, renderRebootPlan,
+    renderState, renderStats, renderTabs, renderToolAsk, renderVigilia, scrollToTarget, showPart
+  } = cx;
+
+  function renderAll() {
+    renderCamara(); renderVigilia(); renderExtremo();
+    renderBanner(); renderState(); renderStats(); renderPacts(); renderTabs(); renderList(); renderPage(); renderBestiary(); renderNeeds(); renderDot(); renderToolAsk(); renderProposals(); renderDiscoveries(); renderRebootPlan();
+  }
+  Nexo.on?.('imunidade', () => renderDot());
+  document.addEventListener('nexo:language-changed', () => {
+    if (Nexo.state?.view === 'cortex') renderAll();
+  });
+
+  /* ---------- Atualização ---------- */
+  let loading = null;let again = false;let lastTesting = null;
+  async function refresh() {
+    if (loading) { again = true; return loading; }
+    loading = (async () => {
+      const page = Nexo.state.view === 'cortex';
+      await ensureArt();
+      await load({ withDetails: page });
+      const testing = cx.stats?.testando || null;
+      cx.noteConclusions();
+      if (page) {
+        renderAll();
+        if (cx.scrollAfterRender) { cx.scrollAfterRender = false; requestAnimationFrame(scrollToTarget); } // o topo cresceu: as abas (ou a seção pedida) descem
+        if (cx.scene.on) cx.placeGlobe();
+        if (testing && testing !== lastTesting) cx.burst(panel.querySelector('.cx-spool'), [['spark', 'faisca']]);
+      } else renderDot();
+      lastTesting = testing;
+    })().finally(() => { loading = null; if (again) { again = false; refresh(); } });
+    return loading;
+  }
+  let soonTimer = 0;
+  const soon = () => { clearTimeout(soonTimer); soonTimer = setTimeout(refresh, 350); };
+
+  panel.addEventListener('click', async (event) => {
+    const target = event.target.closest('button');
+    // As salas têm os próprios botões (análise, sessões, laboratório, saúde): data-risk lá é o risco do plano ou do lab.
+    if (!target || target.disabled || target.closest('.cx-sala, #cx-parts')) return;
+    if (target.dataset.gotoSala) { showPart(target.dataset.gotoSala, { scroll: true }); return; }
+    if (target.hasAttribute('data-quiet')) {
+      const on = !quietOn();
+      cx.keptOpen = false;
+      await choose({ semInterrupcoes: on }, on ? 'Sem interrupções: não chamo a sua atenção. O que eu achar fica guardado para um resumo.' : 'Pronto, voltei a avisar quando valer a pena. O resumo do que guardei está no topo.');
+      renderState(); renderVigilia(); renderToolAsk(); renderDot();
+      return;
+    }
+    if (target.hasAttribute('data-kept')) { cx.keptOpen = !cx.keptOpen; renderToolAsk(); return; }
+    if (target.hasAttribute('data-resumo-ok')) {
+      try {
+        const ate = cx.settings?.semInterrupcoes?.ultimo?.ate || Date.now();
+        localStorage.setItem(RESUMO_VISTO, String(ate));
+        localStorage.setItem(GUARDADOS, JSON.stringify(readKept().filter((k) => k.at > ate)));
+      } catch { /* sem armazenamento: aparece de novo */ }
+      renderToolAsk();
+      return;
+    }
+    if (target.dataset.pact) { pickPact(target.dataset.pact); return; }
+    if (target.dataset.risk) { pickRisk(target.dataset.risk); return; }
+    if (target.hasAttribute('data-consent-cancel')) { cx.pendingRisk = null; cx.pactNote = ''; renderPacts(); return; }
+    if (target.hasAttribute('data-consent-go')) {
+      const phrase = panel.querySelector('#cx-consent')?.value || '';
+      choose({ permission: 'pedir', maxRisk: cx.pendingRisk, consent: phrase }, `Teto de risco: ${lower(RISK_LABEL[cx.pendingRisk] || '')}.`);
+      return;
+    }
+    if (target.dataset.tab) { cx.tab = target.dataset.tab; cx.selected = null; renderTabs(); renderList(); renderPage(); return; }
+    if (target.dataset.answer) {
+      const inv = Number(target.dataset.inv);
+      const yes = target.dataset.answer === 'yes';
+      setButtonBusy(target, true, yes ? 'Combinado…' : 'Tudo bem…');
+      try {
+        const result = await (yes ? bridge.cortexApprove(inv) : bridge.cortexDeny(inv));
+        showToast(result?.ok ? (yes ? 'Combinado: o Cortex testa quando o PC estiver parado e volta tudo ao original.' : 'Tudo bem: o Cortex não testa isso e segue com o que dá para ver sem mexer.') : result?.reason || 'Esse pedido já não está mais aberto.');
+      } catch (error) { showToast(error.message || 'Não consegui responder ao pedido agora.'); }
+      details.delete(inv);
+      await refresh();
+      return;
+    }
+    if (target.dataset.inv) { cx.selected = Number(target.dataset.inv); renderList(); renderPage(); }
+  });
+  panel.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target.id === 'cx-consent') { event.preventDefault(); panel.querySelector('[data-consent-go]')?.click(); return; }
+    if (event.target.closest?.('.cx-sala')) return;
+    // Grupos de escolha (pacto e modos do extremo): setas e Home/End andam entre as opções e levam o Tab junto
+    // (roving tabindex: só uma opção do grupo fica na ordem do Tab). Escolher continua sendo Espaço/Enter.
+    const option = event.target.closest?.('.cx-pact, .cx-ext-modos [role="radio"]');
+    if (!option || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const group = option.closest('[role="radiogroup"]') || panel;
+    const all = [...group.querySelectorAll(option.matches('.cx-pact') ? '.cx-pact' : '[role="radio"]')].filter((b) => !b.disabled);
+    if (!all.length) return;
+    const i = all.indexOf(option);
+    const next = event.key === 'Home' ? all[0] : event.key === 'End' ? all[all.length - 1] : all[(i + (event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1) + all.length) % all.length];
+    for (const b of all) b.tabIndex = b === next ? 0 : -1;
+    next.focus();
+  });
+  Object.assign(cx, { refresh, soon });
+})();

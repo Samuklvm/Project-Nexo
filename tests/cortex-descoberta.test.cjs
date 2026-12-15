@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const D = require('../src/cortex/descoberta.js');
 const { createDescoberta } = require('../electron/descoberta.cjs');
+const { joined } = require('./helpers/fontes.cjs');
 
 const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 const KNOBS = [{ id: 'perfcheck', label: 'Intervalo de checagem de desempenho', risk: 'baixo' }, { id: 'boostmode', label: 'Modo de aceleração (boost)', risk: 'moderado' }];
@@ -94,7 +95,7 @@ test('ligação: o processo principal passa a busca ao Cortex, abre só a fonte 
   assert.match(preload, /cortexDiscoveries: \(\) => call\('cortex:discoveries'\)/);
   assert.match(preload, /cortexOpenFonte: \(id\) => call\('cortex:open-fonte', id\)/);
   assert.match(read('index.html'), /id="cx-discoveries"/);
-  const view = read('src/view-cortex.js');
+  const view = joined('src/view-cortex.js');
   assert.match(view, /function renderDiscoveries\(\)/);
   assert.match(view, /payload\?\.descobertas/);
   assert.ok(!/innerHTML = [^;]*\$\{i\.titulo\}/.test(view), 'o texto da IA passa pelo escapeHtml');

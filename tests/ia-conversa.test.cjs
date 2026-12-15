@@ -11,6 +11,7 @@ const Page = require('../src/cortex/page.js');
 const { createConversa } = require('../electron/conversa.cjs');
 const { createIa } = require('../electron/ia.cjs');
 const I18n = require('../src/i18n.js');
+const { joined } = require('./helpers/fontes.cjs');
 
 const NOW = Date.UTC(2026, 11, 4, 18, 0, 0);
 const KEY = 'sk-or-v1-0123456789abcdef0123456789abcdef';
@@ -373,10 +374,10 @@ test('costura: aba, painel, scripts na ordem certa, canais no preload e no princ
   assert.match(html, /id="cx-part-conversa" data-cx-part="conversa" aria-controls="cx-conversa"/);
   assert.match(html, /id="cx-conversa" role="tabpanel" aria-labelledby="cx-part-conversa" hidden/);
   assert.match(html, /<symbol id="i-chat"/);
-  const order = ['src/cortex/page.js', 'src/cortex/sonho.js', 'src/view-cortex.js', 'src/ia/conversa.js', 'src/view-conversa.js'].map((s) => html.indexOf(`<script src="${s}">`));
+  const order = ['src/cortex/page.js', 'src/cortex/sonho.js', 'src/views/cortex/base.js', 'src/ia/conversa.js', 'src/view-conversa.js'].map((s) => html.indexOf(`<script src="${s}">`));
   assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), 'scripts fora de ordem');
   assert.match(html, /a única exceção é a sala Conversa/i);
-  assert.match(read('src/view-cortex.js'), /const PARTS = \['investigacoes', 'conversa',/);
+  assert.match(joined('src/view-cortex.js'), /const PARTS = \['investigacoes', 'conversa',/);
   const preload = read('preload.cjs');
   const main = read('main.cjs');
   for (const ch of ['conversa:get', 'conversa:new', 'conversa:send', 'conversa:control', 'conversa:cancel', 'conversa:delete', 'conversa:rename', 'conversa:preview', 'conversa:rate']) {

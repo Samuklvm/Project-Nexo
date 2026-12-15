@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { joined } = require('./helpers/fontes.cjs');
 
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
@@ -78,7 +79,7 @@ test('página única: a Análise sai da barra e vira a aba "Análise e otimizaç
 test('nenhum handler perdido: cada id que view-analysis, view-deep, view-optimizer e os recursos usam existe uma vez só', () => {
   const html = read('index.html');
   const files = ['src/view-analysis.js', 'src/view-deep.js', 'src/view-optimizer.js', 'src/feats-1.js', 'src/feats-4.js', 'src/view-cortex.js'];
-  const code = files.map(read).join('\n');
+  const code = files.map(joined).join('\n');
   const ids = new Set([...code.matchAll(/getElementById\('([a-z0-9-]+)'\)|clickId\('([a-z0-9-]+)'|\$id\('([a-z0-9-]+)'\)/g)].map((m) => m[1] || m[2] || m[3]));
   assert.ok(ids.size > 40, `ids: ${ids.size}`);
   for (const id of ids) {
@@ -90,7 +91,7 @@ test('nenhum handler perdido: cada id que view-analysis, view-deep, view-optimiz
 });
 
 test('a página do Cortex não trata os botões das salas como dela (data-risk do plano não muda a permissão)', () => {
-  const src = read('src/view-cortex.js');
+  const src = joined('src/view-cortex.js');
   // Fase 1: todas as salas (análise, sessões, laboratório, saúde) têm a classe cx-sala e os próprios botões.
   assert.match(src, /target\.closest\('\.cx-sala, #cx-parts'\)\) return;/);
   assert.match(src, /event\.target\.closest\?\.\('\.cx-sala'\)\) return;/);
@@ -146,7 +147,7 @@ test('propostas: o plano e o que a pessoa aplicou (e o depois do reinício) cheg
   assert.match(main, /cortex\.observeOptimization\(result, 'reinicio'\)/);
   assert.match(main, /registerIpcHandler\('cortex:proposals', async \(\) => cortex\.proposals\(\)\)/);
   assert.match(read('preload.cjs'), /cortexProposals: \(\) => call\('cortex:proposals'\)/);
-  const page = read('src/view-cortex.js');
+  const page = joined('src/view-cortex.js');
   const block = page.slice(page.indexOf('function renderProposals'), page.indexOf("$id('cx-proposals')?.addEventListener"));
   for (const field of ['p.title', 'p.id', 'e)']) assert.ok(block.includes(`escapeHtml(${field}`), `${field} escapado`);
   assert.match(page, /Nexo\.openOptimizer\(\{ focus: button\.dataset\.propOpen \}\)/, 'o botão só abre o plano: aplicar é da pessoa');
@@ -175,14 +176,14 @@ test('m-7: os recursos da Análise só redesenham com a aba de análise aberta (
 });
 
 test('m-8: vindo de um "Analisar", rola até as abas de novo depois que o topo do Cortex enche', () => {
-  const src = read('src/view-cortex.js');
+  const src = joined('src/view-cortex.js');
   // Fase 1 (m-1 da revisão): rola até a seção pedida pelo atalho, ou até as abas sem ela.
-  assert.match(src, /if \(scroll\) \{ scrollTarget = anchor \|\| null; scrollToTarget\(\); scrollAfterRender = true; \}/);
-  assert.match(src, /renderAll\(\);\s*if \(scrollAfterRender\) \{ scrollAfterRender = false; requestAnimationFrame\(scrollToTarget\); \}/);
+  assert.match(src, /if \(scroll\) \{ scrollTarget = anchor \|\| null; scrollToTarget\(\); cx\.scrollAfterRender = true; \}/);
+  assert.match(src, /renderAll\(\);\s*if \(cx\.scrollAfterRender\) \{ cx\.scrollAfterRender = false; requestAnimationFrame\(scrollToTarget\); \}/);
 });
 
 test('I-3/m-2: o cartão da proposta avisa a volta que falhou, diz o resultado misto e quais ajustes ganharam (tudo escapado)', () => {
-  const src = read('src/view-cortex.js');
+  const src = joined('src/view-cortex.js');
   assert.match(src, /'volta-falhou': 'A volta falhou'/);
   assert.match(src, /Não recomendo aplicar agora: um ajuste testado não voltou ao original/);
   assert.match(src, /misto: 'Resultado misto'/);
