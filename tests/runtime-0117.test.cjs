@@ -144,3 +144,53 @@ test('reinício normal: a memória do Cortex guarda a escolha e manda (a retomad
   assert.equal(Modes.resumeModes({ persist, cortex: second.cortex }).reason, 'memoria-guarda');
   assert.equal(second.cortex.settings().emUso, false);
 });
+
+/* ---------- fiação no processo principal (electron/ipc/estado.cjs) ---------- */
+/** A parte estado.cjs de verdade, com um Electron simulado que só diz onde fica a pasta do app. */
+function loadEstado(userData, cortex) {
+  const Module = require('node:module');
+  const file = require.resolve('../electron/ipc/estado.cjs');
+  delete require.cache[file];
+  const original = Module._load;
+  Module._load = function load(request, ...rest) { return request === 'electron' ? { app: { getPath: () => userData } } : original.call(this, request, ...rest); };
+  try { require(file); } finally { Module._load = original; }
+  const nx = { cortex, errorLog: { record: () => {} } };
+  require.cache[file].exports(nx);
+  return nx;
+}
+
+test('reinício simulado pelo processo principal: a configuração vai pelo barramento, o ponto de retomada grava e o emUso volta', () => {
+  const clock = { t: T0 };
+  const userData = tmp();
+  const before = bootCortex(tmp(), clock);
+  const nx1 = loadEstado(userData, before.cortex);
+  nx1.retomarModos(); // abertura sem nada guardado
+  assert.equal(before.cortex.setSettings({ permission: 'sozinho', emUso: true }).ok, true);
+  nx1.publicarModos(before.cortex.settings()); // o que o emit do Cortex faz a cada mudança
+  assert.equal(nx1.pontoDeRetomada('reiniciar'), true);
+  nx1.fecharEstado();
+  assert.equal(nx1.pontoDeRetomada('fechar'), false, 'fechado: não grava mais');
+  before.memory.close();
+
+  clock.t += 5 * 60000;
+  const after = bootCortex(tmp(), clock); // memória do Cortex refeita depois do reinício
+  const nx2 = loadEstado(userData, after.cortex);
+  const out = nx2.retomarModos();
+  closers.push(() => nx2.fecharEstado());
+  assert.equal(out.resumed, true);
+  assert.equal(after.cortex.settings().emUso, true, 'emUso=true retomado depois do reinício');
+  assert.equal(after.cortex.settings().permission, 'sozinho');
+  assert.ok(fs.existsSync(path.join(userData, 'state.db')));
+});
+
+test('fiação: o principal grava o ponto de retomada ao fechar, ao desligar e antes de cada reinício que o Nexo dispara', () => {
+  const { joined } = require('./helpers/fontes.cjs');
+  const main = joined('main.cjs');
+  assert.match(main, /require\('\.\/electron\/ipc\/estado\.cjs'\)\(nx\);/);
+  assert.match(main, /powerMonitor\.on\('shutdown', \(\) => nx\.pontoDeRetomada\('desligar'\)\)/);
+  assert.match(main, /nx\.pontoDeRetomada\('fechar'\);\n\s*nx\.cortex\.stop\(\);/);
+  assert.match(main, /await nx\.cortex\.start\(\{[^\n]*\n\s*nx\.retomarModos\(\);/);
+  assert.match(main, /if \(payload\?\.settings\) nx\.publicarModos\(payload\.settings\)/);
+  assert.equal((main.match(/nx\.pontoDeRetomada\('reiniciar'\);/g) || []).length, 3, 'reiniciar agora, na BIOS e o teste com reinício');
+  assert.doesNotMatch(main, /extremo[^\n]*pontoDeRetomada|pontoDeRetomada[^\n]*extremo/, 'o modo extremo nunca volta sozinho');
+});

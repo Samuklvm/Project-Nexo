@@ -149,11 +149,13 @@ module.exports = function instalar(nx) {
     if (process.platform !== 'win32') throw new Error('Reinicie pelo menu do sistema.');
     const firmware = options?.firmware === true;
     if (firmware) {
+      nx.pontoDeRetomada('reiniciar');
       const answer = await elevate('restart-firmware', {});
       if (answer.declined) return { declined: true };
       if (!answer.result?.ok) throw new Error(answer.result?.note || 'Este PC não aceitou reiniciar direto na BIOS. Reinicie e aperte Del (ou F2) na tela do fabricante.');
       return { ok: true, seconds: 15 };
     }
+    nx.pontoDeRetomada('reiniciar');
     const result = await runCode(systemTool('shutdown'), ['/r', '/t', '15', '/c', 'O Nexo vai reiniciar o PC em 15 segundos (você pediu). Salve o que estiver aberto.'], 10000);
     if (result.code !== 0) throw new Error('O Windows não aceitou reiniciar agora.');
     return { ok: true, seconds: 15 };

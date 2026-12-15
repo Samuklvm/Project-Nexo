@@ -1,6 +1,6 @@
 /*
  * Nexo Device Care — o processo principal (Electron). Este arquivo só junta as partes: cada domínio mora em
- * electron/ipc/*.cjs (registro de erros, sistema, sensores, atualização, janela, manutenção, bench, monitor, drivers,
+ * electron/ipc/*.cjs (registro de erros, estado pós-boot, sistema, sensores, atualização, janela, manutenção, bench, monitor, drivers,
  * preferências, detecção de jogos, laboratório, análise, reinício, Cortex, imunidade, otimizador, IA, Jarvis, lojas,
  * sincronização e desinstalação) e se instala num estado comum (nx), na ordem em que o código sempre rodou.
  * Aqui ficam só o pedido de administrador, a instância única e o ciclo de vida do app.
@@ -16,6 +16,7 @@ const AdminTask = require('./electron/admin-task.cjs');
 const nx = {}; // o que as partes do processo principal (electron/ipc/*.cjs) dividem
 // Cada parte se instala na ordem em que o código rodava quando tudo morava aqui.
 require('./electron/ipc/registro.cjs')(nx);
+require('./electron/ipc/estado.cjs')(nx);
 require('./electron/ipc/sistema.cjs')(nx);
 require('./electron/ipc/sensores.cjs')(nx);
 require('./electron/ipc/atualizacao.cjs')(nx);
@@ -166,6 +167,8 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     try { for (const name of ['suspend', 'resume', 'lock-screen', 'unlock-screen', 'on-ac', 'on-battery', 'shutdown']) powerMonitor.on(name, () => crumb('energia', name)); } catch { /* sem powerMonitor */ }
     // O PC dormindo não é o PC congelado: a caixa-preta esquece o silêncio da sonda.
     try { powerMonitor.on('suspend', () => caixaPreta.pausar()); powerMonitor.on('resume', () => caixaPreta.pausar()); } catch { /* sem powerMonitor */ }
+    // O Windows desligando: os modos do Cortex vão para o state.db antes (voltam na próxima abertura).
+    try { powerMonitor.on('shutdown', () => nx.pontoDeRetomada('desligar')); } catch { /* sem powerMonitor */ }
     try { if (!globalShortcut.register(TRAVOU_ATALHO, () => notifyTravou(travouAgora()))) crumb('caixa-preta', 'atalho-ocupado', TRAVOU_ATALHO); } catch { /* sem atalho global */ }
     // Rodando do código (npm start) usa outro ID: senão o Windows grava "Electron" e o ícone do electron.exe
     // no cache do ID do app instalado, e a barra de tarefas mostra isso mesmo depois de reinstalar.
@@ -233,9 +236,11 @@ app.on('before-quit', (event) => {
   }
   watcher.stop();
   probe.stop();
+  nx.pontoDeRetomada('fechar');
   nx.cortex.stop();
   try { nx.cortexMemory?.close(); } catch { /* a memória grava o que faltar na próxima abertura */ }
   nx.cortexMemory = null;
+  nx.fecharEstado();
   // stop() do FPS é assíncrono: a falha ao fechar não pode virar rejeição sem tratamento na saída do app.
   Promise.resolve(fpsRunner.stop()).catch(() => {});
   nx.sensorHost?.kill();

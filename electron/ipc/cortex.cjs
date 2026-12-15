@@ -224,9 +224,11 @@ module.exports = function instalar(nx) {
       rotulo: nx.conversaLabel,
       pacote: async () => require('../../src/ia/conversa.js').packText(await nx.conversaContext()),
       pensar: async (messages) => (await nx.ia.ask(messages, { maxTokens: 500, freeOnly: true })).text,
-      emit: (channel, payload) => sendToWindow(channel, payload), log: (entry) => errorLog.record(entry)
+      // Configuração mudou: além da tela, os modos vão pelo barramento até o state.db (voltam depois de reiniciar).
+      emit: (channel, payload) => { sendToWindow(channel, payload); if (payload?.settings) nx.publicarModos(payload.settings); }, log: (entry) => errorLog.record(entry)
     });
     await nx.cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
+    nx.retomarModos();
   }
   /**
    * A pessoa vai começar o lab, um benchmark, a análise profunda, a otimização ou um teste com reinício: corta o teste

@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..', '..');
 
 const PARTES = {
   'src/view-cortex.js': ['base', 'investigacoes', 'forja', 'salas', 'conversa', 'laboratorio', 'painel', 'cena', 'ambiente', 'efeitos', 'saude', 'inicio'].map((p) => `src/views/cortex/${p}.js`),
-  'main.cjs': ['main.cjs', ...['registro', 'sistema', 'sensores', 'atualizacao', 'janela', 'manutencao', 'bench', 'monitor', 'drivers', 'preferencias', 'detect', 'lab', 'analise', 'reinicio', 'cortex', 'imunidade', 'otimizador', 'ia', 'jarvis', 'lojas', 'sync', 'desinstalar'].map((p) => `electron/ipc/${p}.cjs`)],
+  'main.cjs': ['main.cjs', ...['registro', 'estado', 'sistema', 'sensores', 'atualizacao', 'janela', 'manutencao', 'bench', 'monitor', 'drivers', 'preferencias', 'detect', 'lab', 'analise', 'reinicio', 'cortex', 'imunidade', 'otimizador', 'ia', 'jarvis', 'lojas', 'sync', 'desinstalar'].map((p) => `electron/ipc/${p}.cjs`)],
   'src/cortex/cortex.cjs': ['src/cortex/cortex.cjs', 'src/cortex/ciclos/comum.cjs', 'src/cortex/index.cjs', ...['investigacao', 'medicao', 'ferramentas', 'observacao', 'propostas', 'descoberta', 'laboratorio', 'saude', 'sessoes', 'tique', 'repouso', 'replay', 'ajustes'].map((p) => `src/cortex/ciclos/${p}.cjs`)]
 };
 

@@ -144,6 +144,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
     // Guarda pré-voo (0.11.15): BitLocker e Secure Boot lidos; nenhum ajuste do teste pode tocar no boot (BCD).
     const guard = await BootGuard.check({ runPowerShell: runPowerShellCode, changes, tweaks: SCAN_TWEAKS });
     if (!guard.ok) throw new Error(guard.motivo);
+    nx.pontoDeRetomada('reiniciar');
     return rebootTest.start({ changes, protocol: String(options?.protocol || 'completo'), goal: String(options?.goal || 'jogos'), auto: options?.auto === true });
   });
   /*

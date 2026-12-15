@@ -19,7 +19,6 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   getWindowState: () => call('window:get-state'),
   onWindowState: subscribe('window:state'),
   // Sistema e sensores
-  getSystemSnapshot: () => call('system:snapshot'),
   getHardwareSensors: () => call('sensors:snapshot'),
   getSensorService: () => call('sensors:service-status'),
   installSensorService: () => call('sensors:service-install'),
@@ -54,12 +53,9 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   onDriverAutoInstalled: subscribe('drivers:auto-installed'),
   openMemoryTest: () => call('system:memtest'),
   restartComputer: (options) => call('system:restart', options),
-  abortRestart: () => call('system:restart-abort'),
-  listOptimizations: () => call('opt:runs'),
   onAnalysisProgress: subscribe('analysis:progress'),
   onGpuWake: subscribe('analysis:gpu-wake'),
   openTaskManager: () => call('system:task-manager'),
-  listDrives: () => call('drives:list'),
   optimizeDrive: (driveLetter) => call('drives:optimize', driveLetter),
   repairSystemFiles: () => call('system:repair'),
   // Limpeza
@@ -117,7 +113,6 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   cloudPull: (deviceId, only) => call('cloud:pull', deviceId, only),
   cloudForget: (deviceId) => call('cloud:forget', deviceId),
   cloudTelemetry: (usage) => call('cloud:telemetry', usage),
-  cloudSendErrors: () => call('cloud:send-errors'),
   cloudAdmin: () => call('cloud:admin'),
   onCloudChanged: subscribe('cloud:changed'),
   listErrors: (options) => call('log:list', options),
@@ -258,7 +253,6 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   setWallpaper: (bytes) => call('wallpaper:set', bytes),
   resetWallpaper: () => call('wallpaper:reset'),
   getPrivacy: () => call('privacy:get'),
-  setPrivacy: (enabled) => call('privacy:set', enabled),
   uninstallApp: () => call('app:uninstall'),
   // Atualizações
   checkForUpdates: () => call('updates:check'),
