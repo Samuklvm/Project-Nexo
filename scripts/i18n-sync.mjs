@@ -27,13 +27,20 @@ const dormir = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 /** A cota do dia acabou: não adianta insistir hoje. */
 class CotaEsgotada extends Error {}
 
+/** Ordem dos modelos Gemini: os "lite" (cota diária maior) primeiro, os estáveis antes de preview e "latest". */
+const peso = (id) => (/lite/i.test(id) ? 0 : 2) + (/preview|latest/i.test(id) ? 1 : 0);
+const geminis = (ids) => ids.filter((id) => /flash/i.test(id) && !/image|tts|audio|live|thinking|exp/i.test(id)).sort((a, b) => peso(a) - peso(b));
+
+// Cada provedor dá uma lista de modelos: se a cota grátis do dia de um acaba, a rodada segue no próximo.
 const PROVIDERS = [
-  { env: 'GEMINI_API_KEY', api: 'https://generativelanguage.googleapis.com/v1beta/openai', pick: (ids) => ids.find((id) => /flash/i.test(id) && !/image|tts|audio|live|thinking|exp/i.test(id)) },
-  { env: 'GROQ_API_KEY', api: 'https://api.groq.com/openai/v1', pick: (ids) => ids.find((id) => /llama-3\.3-70b|gpt-oss-120b|qwen/i.test(id)) || ids.find((id) => !/whisper|guard|tts/i.test(id)) },
-  { env: 'OPENROUTER_API_KEY', api: 'https://openrouter.ai/api/v1', pick: (ids) => ids.find((id) => id.endsWith(':free') && /llama|gemma|qwen|mistral|deepseek/i.test(id)) }
+  { env: 'GEMINI_API_KEY', api: 'https://generativelanguage.googleapis.com/v1beta/openai', pick: (ids) => geminis(ids).slice(0, 4) },
+  { env: 'GROQ_API_KEY', api: 'https://api.groq.com/openai/v1', pick: (ids) => ids.filter((id) => /llama-3\.3-70b|gpt-oss-120b|qwen/i.test(id)).slice(0, 3) },
+  { env: 'OPENROUTER_API_KEY', api: 'https://openrouter.ai/api/v1', pick: (ids) => ids.filter((id) => id.endsWith(':free') && /llama|gemma|qwen|mistral|deepseek/i.test(id)).slice(0, 3) }
 ];
 
-async function chooseProvider() {
+/** Todos os modelos grátis usáveis, na ordem em que serão tentados. */
+async function listarModelos() {
+  const fila = [];
   for (const p of PROVIDERS) {
     const key = process.env[p.env];
     if (!key) continue;
@@ -41,11 +48,13 @@ async function chooseProvider() {
     const res = await fetch(`${p.api}/models`, { headers });
     if (!res.ok) { console.warn(`${p.env}: a lista de modelos respondeu ${res.status}; tentando o próximo.`); continue; }
     const ids = ((await res.json()).data || []).map((m) => String(m.id || '').replace(/^models\//, '')).filter(Boolean);
-    const model = process.env.I18N_MODEL || p.pick(ids);
-    if (model) return { ...p, headers, model };
+    const modelos = process.env.I18N_MODEL ? [process.env.I18N_MODEL] : p.pick(ids);
+    for (const model of modelos) fila.push({ ...p, headers, model });
   }
-  return null;
+  return fila;
 }
+
+const nomeDe = (provider) => `${provider.env.replace('_API_KEY', '').toLowerCase()} (${provider.model})`;
 
 let ultimoPedido = 0;
 
@@ -66,7 +75,7 @@ async function ask(provider, messages) {
     });
     if (res.ok) return (await res.json()).choices?.[0]?.message?.content || '';
     const texto = await res.text();
-    if (res.status === 429 && /PerDay|per day|daily/i.test(texto)) throw new CotaEsgotada(`${provider.env}: a cota grátis do dia acabou.`);
+    if (res.status === 429 && /PerDay|per day|daily/i.test(texto)) throw new CotaEsgotada(`${nomeDe(provider)}: a cota grátis do dia acabou.`);
     if ((res.status === 429 || res.status === 503) && tentativa + 1 < TENTATIVAS) {
       const ms = espera(texto, tentativa);
       console.warn(`${provider.env}: ${res.status}, nova tentativa em ${Math.round(ms / 1000)} s.`);
@@ -93,9 +102,10 @@ async function main() {
   }
   if (!core.pending(plan)) { console.log('i18n: nada a fazer, os 10 idiomas estão em dia.'); return; }
   if (dry) { console.log('i18n: --dry-run, nada gravado.'); process.exitCode = 0; return; }
-  const provider = await chooseProvider();
+  const fila = await listarModelos();
+  let provider = fila.shift();
   if (!provider) { console.error('i18n: defina GEMINI_API_KEY, GROQ_API_KEY ou OPENROUTER_API_KEY (grátis) para traduzir.'); process.exitCode = 1; return; }
-  console.log(`i18n: traduzindo por ${provider.env.replace('_API_KEY', '').toLowerCase()} (${provider.model}).`);
+  console.log(`i18n: traduzindo por ${nomeDe(provider)}${fila.length ? `; reserva: ${fila.map((x) => x.model).join(', ')}` : ''}.`);
   let falhas = 0;
   let parou = '';
   for (const [lang, p] of Object.entries(plan)) {
@@ -114,7 +124,10 @@ async function main() {
           if (again.falhas.length) { falhas += 1; console.warn(`${lang}: ${key} não passou na conferência; fica para a próxima.`); }
         }
       } catch (e) {
-        parou = e.message; // cota do dia: grava o que já veio e encerra
+        if (!(e instanceof CotaEsgotada) || !fila.length) { parou = e.message; continue; } // grava o que já veio e encerra
+        provider = fila.shift(); // a cota do dia deste modelo acabou: o mesmo lote vai para o próximo
+        console.warn(`${e.message} Seguindo por ${nomeDe(provider)}.`);
+        i -= BATCH;
       }
     }
     core.writeLang(DIR, state, lang, translated);
