@@ -1,0 +1,14 @@
+{
+  "system.tray.open": "Nexoを開く",
+  "system.tray.autoSession": "ゲームセッションを自動記録",
+  "system.tray.travou": "フリーズしました！(ブラックボックスを保存)",
+  "system.tray.quit": "Nexoを終了",
+  "system.notify.trayTitle": "Nexoはトレイで待機中",
+  "system.notify.trayBody": "ゲームを監視しています。時計の近くのアイコンをクリックして開くか終了してください。",
+  "system.notify.sessionTitle": "{game}のセッションを記録中",
+  "system.notify.sessionBody": "Nexoがパフォーマンスを監視しています。ゲーム終了後にレポートが作成されます。",
+  "system.notify.travouTitle": "Nexo: ブラックボックスを保存しました",
+  "system.notify.travouSignal": "過去2分間を保存しました: {signal}",
+  "system.notify.travouSaved": "過去2分間を保存しました。Cortexの「セッション」から確認してください。",
+  "system.notify.travouFailed": "保存に失敗しました。"
+}

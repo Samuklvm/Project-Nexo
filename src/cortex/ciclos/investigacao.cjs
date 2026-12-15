@@ -229,7 +229,7 @@ function instalarInvestigacao(cerebro) {
   function list({ limit = 50 } = {}) {
     return safe('listar', () => memory.list('investigacao', { limit: Math.max(1, Math.min(500, Number(limit) || 50)) }).reverse().map((r) => {
       const last = memory.latest('pensamento', { inv: r.id });
-      return { inv: r.id, at: r.at, symptom: r.data.symptom, kind: (r.data.anomaly && r.data.anomaly.kind) || null, ...statusOf(r.id), pensamento: last ? last.data.text : null };
+      return { inv: r.id, at: r.at, symptom: r.data.symptom, kind: (r.data.anomaly && r.data.anomaly.kind) || null, ...statusOf(r.id), pensamento: last ? last.data.text : null, pensamentoStep: last ? last.data.step || null : null };
     }), []);
   }
 
@@ -245,7 +245,7 @@ function instalarInvestigacao(cerebro) {
       return { inv: id, at: head.at, symptom: head.data.symptom, anomaly: head.data.anomaly, ...statusOf(id),
         hipoteses: rows('hipotese').map((r) => r.data), crenca: crenca ? crenca.data.beliefs : null, crencas: rows('crenca').map((r) => ({ at: r.at, beliefs: r.data.beliefs })),
         experimentos: rows('experimento').map((r) => ({ id: r.id, at: r.at, ...r.data })), provas: rows('prova').map((r) => ({ id: r.id, at: r.at, ref: r.ref, ...r.data })),
-        pedidos: rows('pedido').map((r) => ({ id: r.id, at: r.at, ref: r.ref, ...r.data })), pensamentos: rows('pensamento').map((r) => ({ at: r.at, text: r.data.text, type: r.data.step && r.data.step.type })),
+        pedidos: rows('pedido').map((r) => ({ id: r.id, at: r.at, ref: r.ref, ...r.data })), pensamentos: rows('pensamento').map((r) => ({ at: r.at, text: r.data.text, type: r.data.step && r.data.step.type, step: r.data.step || null })),
         necessidade: need ? need.data : null, conclusao: end ? end.data : null };
     }, null);
   }

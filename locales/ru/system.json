@@ -1,0 +1,14 @@
+{
+  "system.tray.open": "Открыть Nexo",
+  "system.tray.autoSession": "Автоматически записывать игровые сессии",
+  "system.tray.travou": "Зависло сейчас! (сохранить черный ящик)",
+  "system.tray.quit": "Выйти из Nexo",
+  "system.notify.trayTitle": "Nexo работает в трее",
+  "system.notify.trayBody": "Мы продолжаем следить за вашими играми. Нажмите на иконку возле часов, чтобы открыть или выйти.",
+  "system.notify.sessionTitle": "Запись сессии {game}",
+  "system.notify.sessionBody": "Nexo начал отслеживать производительность. Отчет будет готов после закрытия игры.",
+  "system.notify.travouTitle": "Nexo: черный ящик сохранен",
+  "system.notify.travouSignal": "Сохранены последние 2 минуты: {signal}",
+  "system.notify.travouSaved": "Последние 2 минуты сохранены. Смотрите в Cortex, Сессии.",
+  "system.notify.travouFailed": "Не удалось сохранить данные."
+}

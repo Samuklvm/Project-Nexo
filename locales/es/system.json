@@ -1,0 +1,14 @@
+{
+  "system.tray.open": "Abrir Nexo",
+  "system.tray.autoSession": "Grabar sesiones de juego automáticamente",
+  "system.tray.travou": "¡Se congeló ahora! (guardar la caja negra)",
+  "system.tray.quit": "Salir de Nexo",
+  "system.notify.trayTitle": "Nexo sigue en la bandeja",
+  "system.notify.trayBody": "Sigue observando tus juegos. Haz clic en el icono junto al reloj para abrir o salir.",
+  "system.notify.sessionTitle": "Grabando la sesión de {game}",
+  "system.notify.sessionBody": "Nexo comenzó a observar el rendimiento. El informe estará listo al cerrar el juego.",
+  "system.notify.travouTitle": "Nexo: caja negra guardada",
+  "system.notify.travouSignal": "Guardé los últimos 2 minutos: {signal}",
+  "system.notify.travouSaved": "Guardé los últimos 2 minutos. Mira en Cortex, Sesiones.",
+  "system.notify.travouFailed": "No pude guardar ahora."
+}

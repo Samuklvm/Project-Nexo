@@ -322,10 +322,10 @@
   }
 
   /**
-   * As mensagens para o modelo: [sistema (identidade + pacote), ...últimas falas, pergunta]. As linhas de erro do Nexo
+   * As mensagens para o modelo: [sistema (identidade + idioma da interface + pacote), ...últimas falas, pergunta]. As linhas de erro do Nexo
    * não vão; a fala mais antiga sai primeiro quando passa do teto (em mensagens ou em letras).
    */
-  function buildMessages({ pack, history, question, identity = IDENTITY } = {}) {
+  function buildMessages({ pack, history, question, identity = IDENTITY, localeName = '' } = {}) {
     const q = String(question || '').trim().slice(0, LIMITS.question);
     const talk = cleanHistory(history, { erros: false }).slice(-LIMITS.historyMsgs);
     let total = 0;
@@ -336,7 +336,7 @@
       kept.unshift({ role: talk[i].role, content: talk[i].text });
     }
     while (kept.length && kept[0].role !== 'user') kept.shift(); // a conversa recomeça sempre numa fala da pessoa
-    const system = `${identity}\n\nO que o Cortex sabe deste PC agora:\n${String(pack || '').slice(0, LIMITS.packChars + 80)}`;
+    const lang = /^[\p{L} ()]{2,30}$/u.test(String(localeName)) ? `\nIdioma da interface: ${localeName}. Responda nesse idioma; se a pessoa escrever em outra língua, responda na língua dela.` : ''; const system = `${identity}${lang}\n\nO que o Cortex sabe deste PC agora:\n${String(pack || '').slice(0, LIMITS.packChars + 80)}`;
     return [{ role: 'system', content: system }, ...kept, { role: 'user', content: q }];
   }
 

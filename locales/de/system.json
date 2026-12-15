@@ -1,0 +1,14 @@
+{
+  "system.tray.open": "Nexo öffnen",
+  "system.tray.autoSession": "Spiel-Sitzungen automatisch aufzeichnen",
+  "system.tray.travou": "Ist gerade abgestürzt! (Blackbox speichern)",
+  "system.tray.quit": "Nexo beenden",
+  "system.notify.trayTitle": "Nexo läuft im Hintergrund",
+  "system.notify.trayBody": "Es überwacht weiterhin deine Spiele. Klicke auf das Symbol neben der Uhr zum Öffnen oder Beenden.",
+  "system.notify.sessionTitle": "Sitzung von {game} wird aufgezeichnet",
+  "system.notify.sessionBody": "Nexo überwacht die Leistung. Der Bericht ist fertig, sobald das Spiel geschlossen wird.",
+  "system.notify.travouTitle": "Nexo: Blackbox gespeichert",
+  "system.notify.travouSignal": "Die letzten 2 Minuten wurden gespeichert: {signal}",
+  "system.notify.travouSaved": "Die letzten 2 Minuten wurden gespeichert. Siehe unter Cortex, Sitzungen.",
+  "system.notify.travouFailed": "Speichern fehlgeschlagen."
+}

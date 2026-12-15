@@ -1953,3 +1953,12 @@ body.lite .drivers-group { backdrop-filter: none; }
 .opt-afterboot .ab-ico svg { width: 18px; height: 18px; }
 .opt-afterboot .ab-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .opt-afterboot .opt-metrics { margin-top: 12px; }
+
+/* Idiomas (0.11.17, 17.2): textos até 30% mais longos (alemão, russo, francês) e leitura confortável em japonês,
+   coreano e chinês, sem baixar fontes CJK (usa as do sistema). Métricas com números tabulares não tremem ao trocar. */
+:lang(de) .btn, :lang(ru) .btn, :lang(fr) .btn, :lang(de) .chip, :lang(ru) .chip, :lang(fr) .chip { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+:lang(ja), :lang(ko), :lang(zh-CN) { line-height: 1.65; }
+html:lang(ja) { --font: "Inter Nexo", 'Yu Gothic UI', 'Meiryo UI', 'Noto Sans CJK JP', sans-serif; }
+html:lang(ko) { --font: "Inter Nexo", 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif; word-break: keep-all; }
+html:lang(zh-CN) { --font: "Inter Nexo", 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif; }
+.metric-value, .stat-value, [data-metric], .cx-stat b { font-variant-numeric: tabular-nums; }

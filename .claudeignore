@@ -1,0 +1,12 @@
+# Idiomas gerados pelo npm run i18n:sync (0.11.17, fatia 17.2): o Claude só lê e edita locales/pt-BR/.
+locales/en/
+locales/es/
+locales/fr/
+locales/de/
+locales/it/
+locales/ja/
+locales/ko/
+locales/zh-CN/
+locales/ru/
+locales/.hashes.json
+locales/.progresso.json

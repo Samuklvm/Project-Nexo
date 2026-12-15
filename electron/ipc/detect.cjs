@@ -200,7 +200,7 @@ module.exports = function instalar(nx) {
       sendToWindow('watch:game', { type: 'start', name: game.name, gameId: game.gameId, pid: game.pid });
       // "Sem interrupções" (Cortex): nada de notificação no começo do jogo; a sessão é gravada do mesmo jeito.
       const quiet = (() => { try { return nx.cortex.settings()?.semInterrupcoes?.on === true; } catch { return false; } })();
-      if (!quiet && !nx.mainWindow?.isVisible() && Notification.isSupported()) new Notification({ title: `Gravando a sessão de ${game.name}`, body: 'O Nexo começou a observar o desempenho. O relatório fica pronto quando o jogo fechar.', icon: path.join(APP_DIR, 'assets', 'icon.png') }).show();
+      if (!quiet && !nx.mainWindow?.isVisible() && Notification.isSupported()) new Notification({ title: nx.tr('system.notify.sessionTitle', { game: game.name }, 'Gravando a sessão de {game}'), body: nx.tr('system.notify.sessionBody', null, 'O Nexo começou a observar o desempenho. O relatório fica pronto quando o jogo fechar.'), icon: path.join(APP_DIR, 'assets', 'icon.png') }).show();
     },
     onEnd: (game) => sendToWindow('watch:game', { type: 'end', name: game.name, gameId: game.gameId, pid: game.pid })
   });

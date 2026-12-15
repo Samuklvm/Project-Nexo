@@ -112,7 +112,7 @@ module.exports = function instalar(nx) {
   });
 
   registerIpcHandler('window:close', () => {
-    if (nx.settings.tray && nx.tray) { nx.mainWindow?.hide(); nx.notifyOnce('tray', 'O Nexo continua na bandeja', 'Ele segue observando seus jogos. Clique no ícone perto do relógio para abrir ou sair.'); }
+    if (nx.settings.tray && nx.tray) { nx.mainWindow?.hide(); nx.notifyOnce('tray', nx.tr('system.notify.trayTitle', null, 'O Nexo continua na bandeja'), nx.tr('system.notify.trayBody', null, 'Ele segue observando seus jogos. Clique no ícone perto do relógio para abrir ou sair.')); }
     else nx.mainWindow?.close();
     return { ok: true };
   });

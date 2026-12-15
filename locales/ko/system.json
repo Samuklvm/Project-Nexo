@@ -1,0 +1,14 @@
+{
+  "system.tray.open": "Nexo 열기",
+  "system.tray.autoSession": "자동으로 게임 세션 기록",
+  "system.tray.travou": "지금 멈췄어요! (블랙박스 저장)",
+  "system.tray.quit": "Nexo 종료",
+  "system.notify.trayTitle": "Nexo가 트레이에서 실행 중입니다",
+  "system.notify.trayBody": "게임을 계속 모니터링합니다. 시계 옆 아이콘을 클릭하여 열거나 종료하세요.",
+  "system.notify.sessionTitle": "{game} 세션 기록 중",
+  "system.notify.sessionBody": "Nexo가 성능 모니터링을 시작했습니다. 게임 종료 시 보고서가 생성됩니다.",
+  "system.notify.travouTitle": "Nexo: 블랙박스 저장됨",
+  "system.notify.travouSignal": "최근 2분 저장 완료: {signal}",
+  "system.notify.travouSaved": "최근 2분을 저장했습니다. Cortex의 세션에서 확인하세요.",
+  "system.notify.travouFailed": "지금 저장할 수 없습니다."
+}
