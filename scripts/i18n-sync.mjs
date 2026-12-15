@@ -24,16 +24,18 @@ const PAUSA_MS = Number(process.env.I18N_PAUSE_MS) || 7000;
 const TENTATIVAS = 4;
 const dormir = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-/** A cota do dia acabou: não adianta insistir hoje. */
+/** A cota do dia acabou (ou o modelo listado não atende esta chave): não adianta insistir neste modelo. */
 class CotaEsgotada extends Error {}
 
 /** Ordem dos modelos Gemini: os "lite" (cota diária maior) primeiro, os estáveis antes de preview e "latest". */
+/** Versões mais novas antes (a lista pode trazer modelos antigos que já não atendem chaves novas). */
 const peso = (id) => (/lite/i.test(id) ? 0 : 2) + (/preview|latest/i.test(id) ? 1 : 0);
-const geminis = (ids) => ids.filter((id) => /flash/i.test(id) && !/image|tts|audio|live|thinking|exp/i.test(id)).sort((a, b) => peso(a) - peso(b));
+const versao = (id) => Number((/(\d+(?:\.\d+)?)/.exec(id) || [])[1] || 0);
+const geminis = (ids) => ids.filter((id) => /flash/i.test(id) && !/image|tts|audio|live|thinking|exp/i.test(id)).sort((a, b) => peso(a) - peso(b) || versao(b) - versao(a));
 
 // Cada provedor dá uma lista de modelos: se a cota grátis do dia de um acaba, a rodada segue no próximo.
 const PROVIDERS = [
-  { env: 'GEMINI_API_KEY', api: 'https://generativelanguage.googleapis.com/v1beta/openai', pick: (ids) => geminis(ids).slice(0, 4) },
+  { env: 'GEMINI_API_KEY', api: 'https://generativelanguage.googleapis.com/v1beta/openai', pick: (ids) => geminis(ids).slice(0, 6) },
   { env: 'GROQ_API_KEY', api: 'https://api.groq.com/openai/v1', pick: (ids) => ids.filter((id) => /llama-3\.3-70b|gpt-oss-120b|qwen/i.test(id)).slice(0, 3) },
   { env: 'OPENROUTER_API_KEY', api: 'https://openrouter.ai/api/v1', pick: (ids) => ids.filter((id) => id.endsWith(':free') && /llama|gemma|qwen|mistral|deepseek/i.test(id)).slice(0, 3) }
 ];
@@ -76,6 +78,7 @@ async function ask(provider, messages) {
     if (res.ok) return (await res.json()).choices?.[0]?.message?.content || '';
     const texto = await res.text();
     if (res.status === 429 && /PerDay|per day|daily/i.test(texto)) throw new CotaEsgotada(`${nomeDe(provider)}: a cota grátis do dia acabou.`);
+    if (res.status === 404) throw new CotaEsgotada(`${nomeDe(provider)}: o modelo não está disponível para esta chave.`);
     if ((res.status === 429 || res.status === 503) && tentativa + 1 < TENTATIVAS) {
       const ms = espera(texto, tentativa);
       console.warn(`${provider.env}: ${res.status}, nova tentativa em ${Math.round(ms / 1000)} s.`);
