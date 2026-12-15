@@ -335,9 +335,13 @@ export const PANEL_JS = `
   }
   function renderOverview() {
     if (!resumo) return;
-    const total = dayBars($('new-days'), contagem && contagem.porDia ? contagem.porDia.novos : [], 30);
-    const old = contagem && contagem.antigo ? contagem.antigo.novos30 : 0;
-    $('new-note').textContent = (total ? total + ' PC(s) novo(s) em 30 dias. Passe o mouse nas barras para ver o dia.' : 'Nenhum PC novo na contagem exata nos últimos 30 dias.') + (startedRecently() ? ' A contagem exata começou há pouco; pela contagem antiga (telemetria e erros) foram ' + old + ' em 30 dias.' : '');
+    // Sem a contagem (erro de rede ou do servidor) não é "zero PCs novos": diz que está indisponível.
+    if (!contagem) { dayBars($('new-days'), [], 30); $('new-note').textContent = 'Contagem indisponível agora (erro ao buscar). Tente atualizar.'; }
+    else {
+      const total = dayBars($('new-days'), contagem.porDia ? contagem.porDia.novos : [], 30);
+      const old = contagem.antigo ? contagem.antigo.novos30 : 0;
+      $('new-note').textContent = (total ? total + ' PC(s) novo(s) em 30 dias. Passe o mouse nas barras para ver o dia.' : 'Nenhum PC novo na contagem exata nos últimos 30 dias.') + (startedRecently() ? ' A contagem exata começou há pouco; pela contagem antiga (telemetria e erros) foram ' + old + ' em 30 dias.' : '');
+    }
     $('geral-versions').innerHTML = bars((resumo.versions || []).map((v) => ({ key: v.version, n: v.n })));
     sizes($('geral-versions'));
     renderUsers();

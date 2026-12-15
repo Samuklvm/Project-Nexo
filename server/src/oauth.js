@@ -247,7 +247,11 @@ export function createOAuth({ now, limit, ipKey, json, readJson, page, adminSess
   /** POST /oauth/revoke (RFC 7009): revoga a conexão do token; token desconhecido também responde 200. */
   async function revoke(request, env) {
     let form = {};
-    try { form = await readForm(request); } catch { form = {}; }
+    // Corpo grande demais ou inválido: 400 invalid_request (RFC 7009 §2.2.1), nunca um 200 que finge ter revogado.
+    try { form = await readForm(request); } catch (error) {
+      if (error?.status === 400 || error?.status === 413) return fail(new OAuthError(400, 'invalid_request', error.message));
+      throw error;
+    }
     const value = String(form.token || '');
     if (TOKEN.test(value)) {
       const row = await env.DB.prepare('SELECT grant_id FROM oauth_tokens WHERE token_hash = ?').bind(await sha256Hex(value)).first();

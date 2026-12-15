@@ -71,13 +71,16 @@ const CAN = {
 /** Cria o servidor do Nexo (sincronização, relatórios de erro, telemetria, Steam e painel do criador). */
 export function createApp({ fetchImpl = (...args) => fetch(...args), now = () => Date.now(), extraTools = [] } = {}) {
   /** Limite diário por chave (pessoa, PC ou IP com hash). */
+  /**
+   * Contador do dia ATÔMICO: um só comando soma e devolve o total (antes, ler e depois gravar deixava dois pedidos ao
+   * mesmo tempo passarem do limite, ex.: as 100 análises pesadas do Claude). Passou do limite: recusa.
+   */
   async function allow(env, key, max) {
     const day = dayOf(now());
-    const row = await env.DB.prepare('SELECT day, count FROM rate WHERE key = ?').bind(key).first();
-    if (row && row.day === day && row.count >= max) return false;
-    if (!row || row.day !== day) await env.DB.prepare('INSERT INTO rate (key, day, count) VALUES (?, ?, 1) ON CONFLICT(key) DO UPDATE SET day = excluded.day, count = 1').bind(key, day).run();
-    else await env.DB.prepare('UPDATE rate SET count = count + 1 WHERE key = ?').bind(key).run();
-    return true;
+    const row = await env.DB.prepare(`INSERT INTO rate (key, day, count) VALUES (?, ?, 1)
+      ON CONFLICT(key) DO UPDATE SET count = CASE WHEN rate.day = excluded.day THEN rate.count + 1 ELSE 1 END, day = excluded.day
+      RETURNING count`).bind(key, day).first();
+    return Number(row?.count) <= max;
   }
   async function limit(env, key, max) { if (!await allow(env, key, max)) throw new HttpError(429, 'Muitos pedidos hoje. Tente amanhã.'); }
   const steam = createSteam({ fetchImpl, now, limit, json });
@@ -314,6 +317,8 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
     if (!RE.installId.test(installId)) throw new HttpError(400, 'Instalação inválida.');
     // Um resumo por dia fechado (o app guarda os dias de quando estava sem internet) e o de hoje, parcial, a cada 3 h.
     await limit(env, `tel:${installId}`, 30);
+    // A16-p1: limite por IP antes de qualquer escrita no D1 (um installId inventado por pedido não passa daqui).
+    await limit(env, `telip:${(await ipKey(request, env)).slice(3)}`, 300);
     const data = cleanTelemetry(body.data);
     if (!data) throw new HttpError(400, 'Telemetria inválida.');
     const today = dayOf(now());

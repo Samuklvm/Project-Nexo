@@ -3791,6 +3791,10 @@ const ADMIN_HANDOFF = process.argv.includes(AdminRelaunch.RELAUNCHED);
 const gotSingleLock = app.requestSingleInstanceLock();
 /** Esta abertura (sem admin) pediu o UAC e espera a cópia elevada chegar para entregar o lugar. */
 let adminElevationPending = false;
+/** O UAC já foi pedido nesta abertura: nunca de novo (sem laço de UAC, mesmo se a pessoa recusar). */
+let adminAsked = false;
+/** whoami e schtasks respondem em menos de 1 s; 3 s no máximo cada, para nunca segurar a abertura por 16 s. */
+const ADMIN_PROBE_MS = 3000;
 let adminHandingOff = false;
 
 /** Abre o PowerShell solto (sobrevive ao Nexo fechar). -> true quando ele começou, false se nem abriu. */
@@ -3830,15 +3834,20 @@ function ensureAdminTasks(sid) {
 
 /** Pede o UAC com a janela já aberta e na frente (o UAC aparece na frente, não piscando atrás de tudo). */
 async function askForAdmin(sid) {
-  if (adminElevationPending || adminHandingOff) return;
+  if (adminElevationPending || adminHandingOff || adminAsked) return;
   adminElevationPending = true;
+  adminAsked = true;
   // Instalado em Arquivos de Programas: a tarefa do Agendador abre a cópia elevada sem a tela do UAC.
-  if (await AdminTask.runTask({ sid, kind: 'abrir', run: (file, args) => runCode(file, args, 8000) })) { crumb('admin', 'tarefa de admin (sem UAC)'); return; }
+  if (await AdminTask.runTask({ sid, kind: 'abrir', run: (file, args) => runCode(file, args, ADMIN_PROBE_MS) })) { crumb('admin', 'tarefa de admin (sem UAC)'); return; }
   crumb('admin', 'pedindo UAC');
-  const helper = spawn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', AdminRelaunch.relaunchScript(process.execPath, process.argv.slice(1))], { stdio: 'ignore', windowsHide: true });
-  const failed = (why) => { adminElevationPending = false; crumb('admin', why); };
-  helper.on('error', () => failed('UAC não abriu'));
-  helper.on('exit', (code) => { if (code !== 0) failed('UAC recusado: segue sem admin'); });
+  let done = false;
+  const failed = (why) => { if (done) return; done = true; adminElevationPending = false; crumb('admin', why); };
+  let helper;
+  try {
+    helper = spawn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', AdminRelaunch.relaunchScript(process.execPath, process.argv.slice(1))], { stdio: 'ignore', windowsHide: true });
+  } catch (error) { failed(`UAC não abriu: ${error?.code || error?.message || error}`); return; }
+  helper.once('error', (error) => failed(`UAC não abriu: ${error?.code || error?.message || error}`));
+  helper.once('exit', (code) => { if (code !== 0) failed('UAC recusado: segue sem admin'); });
 }
 
 /** A cópia elevada chegou: esta (sem admin) fecha e solta o lugar. Nunca no meio de um teste do laboratório. */
@@ -3871,7 +3880,7 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     // A conferência só segura a janela quando o trabalho vem antes dela ('antes'); no normal, roda com a janela já aberta.
     let adminCheckOnce = null;
     const checkAdmin = () => {
-      adminCheckOnce ||= AdminRelaunch.shouldRelaunch({ isPackaged: app.isPackaged, argv: process.argv, run: (file, args) => runCode(file, args, 8000) })
+      adminCheckOnce ||= AdminRelaunch.shouldRelaunch({ isPackaged: app.isPackaged, argv: process.argv, run: (file, args) => runCode(file, args, ADMIN_PROBE_MS) })
         .catch(() => ({ relaunch: false, admin: null, timing: 'nunca', sid: null }))
         .then((check) => { if (check.admin !== null) nexoAdminCache = check.admin; return check; });
       return adminCheckOnce;
@@ -3879,7 +3888,7 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     // Início com o Windows (escondido, sem admin): a tarefa da bandeja abre a cópia elevada sem UAC, e esta fecha.
     if (process.platform === 'win32' && app.isPackaged && AdminRelaunch.relaunchTiming(process.argv) === 'nunca') {
       const adminCheck = await checkAdmin();
-      if (adminCheck.reason === 'escondido' && await AdminTask.runTask({ sid: adminCheck.sid, kind: 'bandeja', run: (file, args) => runCode(file, args, 8000) })) {
+      if (adminCheck.reason === 'escondido' && await AdminTask.runTask({ sid: adminCheck.sid, kind: 'bandeja', run: (file, args) => runCode(file, args, ADMIN_PROBE_MS) })) {
         app.releaseSingleInstanceLock();
         setTimeout(() => app.exit(0), 400);
         return false;

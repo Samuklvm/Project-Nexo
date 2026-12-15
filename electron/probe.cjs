@@ -113,20 +113,27 @@ while ($true) {
           $gpu += [pscustomobject]@{ pid = $k; name = [string]$nm; util = [Math]::Round([Math]::Min(100, $best), 1); engine = $bestType; d3 = [Math]::Round([Math]::Min(100, $d3), 1) }
         }
         $gpu = @($gpu | Sort-Object util -Descending | Select-Object -First 5)
-      } catch {}
+      } catch {
+        # Contador da GPU falhou: null (desconhecido), nunca 0 nem a lista da leitura anterior.
+        $gpu = $null; $dwmGpu = $null
+      }
     }
     # Caixa-preta (0.11.16), a cada 12 s: tempo de DPC e de interrupção, interrupções por segundo e a memória da placa
     # de vídeo (dedicada e compartilhada). Contadores oficiais via CIM, independentes de idioma.
     if ($tick % 3 -eq 1) {
+      # Falha no CIM: os campos viram null (nunca o valor velho de 12 s atrás) e staleSince marca desde quando.
+      $failed = $false
       try {
         $pr = Get-CimInstance -ClassName Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction Stop
         $sys.dpc = [double]$pr.PercentDPCTime; $sys.intr = [double]$pr.PercentInterruptTime; $sys.intrSeg = [double]$pr.InterruptsPersec
-      } catch {}
+      } catch { $sys.dpc = $null; $sys.intr = $null; $sys.intrSeg = $null; $failed = $true }
       try {
         $ded = 0.0; $shr = 0.0
         foreach ($m in @(Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory -ErrorAction Stop)) { $ded += [double]$m.DedicatedUsage; $shr += [double]$m.SharedUsage }
         $sys.vramDedMB = [Math]::Round($ded / 1MB); $sys.vramShrMB = [Math]::Round($shr / 1MB)
-      } catch {}
+      } catch { $sys.vramDedMB = $null; $sys.vramShrMB = $null; $failed = $true }
+      if ($failed) { if (-not $sys.staleSince) { $sys.staleSince = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() } }
+      else { $sys.staleSince = $null }
     }
     $me = Get-Process -Id $PID
     $selfNow = 0.0
@@ -174,6 +181,9 @@ const maybe = (value, max) => (value === null || value === undefined || value ==
 function sysOf(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const out = { dpc: maybe(raw.dpc, 100), intr: maybe(raw.intr, 100), intrSeg: maybe(raw.intrSeg, 1e7), vramDedMB: maybe(raw.vramDedMB, 1e6), vramShrMB: maybe(raw.vramShrMB, 1e6) };
+  // staleSince: desde quando o Windows parou de responder aos contadores (os campos que falharam vêm null).
+  const staleSince = Number.isFinite(Number(raw.staleSince)) && Number(raw.staleSince) > 0 ? Number(raw.staleSince) : null;
+  if (staleSince) return { ...out, staleSince };
   return Object.values(out).some((v) => v !== null) ? out : null;
 }
 /** Sanitiza a leitura bruta e acrescenta a classificação de jogo. Remove o caminho do executável. */
@@ -186,7 +196,8 @@ function normalizeProbe(raw, match = () => null) {
     t: Number.isFinite(raw.t) ? raw.t : Date.now(),
     fg: foreground ? { pid: Number(foreground.pid) || 0, name: text(foreground.name), isGame: classification.isGame, reason: classification.reason, gameId: libraryGame?.id || null, gameName: libraryGame ? text(libraryGame.name, 80) : null, fullscreen: foreground.fullscreen === true } : null,
     cpu: asList(raw.cpu).slice(0, 5).map((item) => ({ pid: Number(item.pid) || 0, name: text(item.name), cpu: clamp(Number(item.cpu) || 0, 0, 100) })),
-    gpu: asList(raw.gpu).slice(0, 5).map((item) => ({ pid: Number(item.pid) || 0, name: text(item.name), util: clamp(Number(item.util) || 0, 0, 100), engine: /^[\w ]{1,20}$/.test(String(item.engine || '')) ? String(item.engine) : null, d3: Number.isFinite(Number(item.d3)) ? clamp(Number(item.d3), 0, 100) : null })),
+    // null: o contador da GPU falhou nesta leitura (desconhecido); [] é "nenhum programa usando a GPU".
+    gpu: raw.gpu === null ? null : asList(raw.gpu).slice(0, 5).map((item) => ({ pid: Number(item.pid) || 0, name: text(item.name), util: clamp(Number(item.util) || 0, 0, 100), engine: /^[\w ]{1,20}$/.test(String(item.engine || '')) ? String(item.engine) : null, d3: Number.isFinite(Number(item.d3)) ? clamp(Number(item.d3), 0, 100) : null })),
     // Caixa-preta (0.11.16): DPC/interrupções, memória da placa e o compositor (DWM), quando o Windows informa.
     sys: sysOf(raw.sys),
     dwm: raw.dwm && typeof raw.dwm === 'object' ? { cpu: maybe(raw.dwm.cpu, 100), gpu: maybe(raw.dwm.gpu, 100) } : null,

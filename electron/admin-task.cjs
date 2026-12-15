@@ -51,12 +51,19 @@ async function runTask({ sid, kind, run }) {
   return result?.code === 0;
 }
 
-/** A tarefa "Abrir" da conta existe? (a "Bandeja" nasce junto). */
+/**
+ * As DUAS tarefas da conta existem? "Abrir" e "Bandeja" nascem juntas, mas uma pode sumir sozinha (limpeza, antivírus):
+ * sem a da bandeja, o início com o Windows cairia sem admin. Faltando qualquer uma, ensureTasks recria as duas.
+ */
 async function hasTask({ sid, run }) {
-  const name = taskName(sid, 'abrir');
-  if (!name) return false;
-  const result = await run('schtasks', ['/Query', '/TN', name]).catch(() => ({ code: 1 }));
-  return result?.code === 0;
+  for (const kind of ['abrir', 'bandeja']) {
+    const name = taskName(sid, kind);
+    if (!name) return false;
+    // eslint-disable-next-line no-await-in-loop -- duas consultas curtas, na ordem
+    const result = await run('schtasks', ['/Query', '/TN', name]).catch(() => ({ code: 1 }));
+    if (result?.code !== 0) return false;
+  }
+  return true;
 }
 
 /** Argumentos do PowerShell para o admin-task.ps1 (o mesmo que o instalador usa). */

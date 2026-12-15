@@ -363,6 +363,8 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
       if (state.lastPulseDay === day) return { skipped: true, already: true };
       const pc = await pcCode();
       if (!pc) return { skipped: true, failed: true };
+      // A pessoa pode ter desligado a contagem enquanto o código do PC era lido: confere de novo antes de mandar.
+      if (!state.count) return { skipped: true, off: true };
       try { await request('POST', '/v1/pulse', { auth: false, body: { pc, version, platform } }); }
       catch (error) { state.countProblem = { at: now(), message: String(error?.message || error).slice(0, 160) }; await save().catch(() => {}); return { skipped: true, failed: true, ...(error?.status ? { status: error.status } : {}) }; }
       state.lastPulseDay = day;

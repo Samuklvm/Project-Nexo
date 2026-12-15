@@ -1167,10 +1167,13 @@ function createCortex(deps = {}) {
   async function discoveryInstrument() {
     if (discovering || active || typeof deps.discover !== 'function' || !iaReady() || !deep() || held() || await busy()) return;
     const cur = readDiscoveries();
-    if (now() - (Number(cur.tried) || 0) < DESCOBERTA_EVERY) return;
+    const tried = Number(cur.tried) || 0;
+    // Relógio que voltou (tried no futuro) não trava a descoberta para sempre: vale como nunca tentada.
+    if (tried <= now() && now() - tried < DESCOBERTA_EVERY) return;
+    // Uma tentativa por dia, mesmo se falhar. Sem conseguir gravar a marca, nem tenta: senão buscaria a cada ciclo.
+    if (!memory.setMeta('cortex.descobertas', JSON.stringify({ ...cur, tried: now() }))) { log('descoberta', 'a marca da tentativa não gravou', 'aviso'); return; }
     discovering = true;
     try {
-      memory.setMeta('cortex.descobertas', JSON.stringify({ ...cur, tried: now() })); // uma tentativa por dia, mesmo se falhar
       const knobs = knobsHere.map((id) => { const k = Lab.knob(id) || {}; return { id, label: k.label || id, risk: k.risk || 'baixo' }; });
       const out = await deps.discover({ knobs });
       if (!out || !out.ok) { log('descoberta', (out && out.reason) || 'sem resultado', 'aviso'); return; }
@@ -2571,7 +2574,10 @@ function createCortex(deps = {}) {
       if (active && active.type === 'intervir' && riskRank(active.risk) > riskRank('baixo') && forcing == null
         && (!after.on || after.modo !== cur.extremo.modo || (cur.permission === 'sozinho' && permission !== 'sozinho'))) safe('cancelar', interruptActive, null);
       else if (active && active.type === 'intervir' && riskRank(active.risk) > riskRank('baixo') && forcing != null && !after.on) safe('cancelar', interruptActive, null);
-      if (permission === 'observar') safe('pedido', () => closeToolAsks((a) => a.type === 'manutencao', 'cancelado'), null); // "Só observar" não pede manutenção
+      // Rodada do plano em andamento e a permissão que a autorizou saiu (foi para "Só observar", ou deixou o "sozinho"): corta.
+      if (active && active.type === 'proposta' && !active.interrupted && (permission === 'observar' || (cur.permission === 'sozinho' && permission !== 'sozinho'))) safe('cancelar', interruptActive, null);
+      // "Só observar" não pede manutenção nem teste do plano: os pedidos abertos saem.
+      if (permission === 'observar') safe('pedido', () => closeToolAsks((a) => a.type === 'manutencao' || a.type === 'proposta', 'cancelado'), null);
       emit({ settings: settings() });
       return { ok: true, settings: settings() };
     }, { ok: false, reason: 'Não consegui gravar a escolha agora.' });

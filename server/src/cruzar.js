@@ -49,7 +49,8 @@ export const DAY_METRICS = [
 const firstDisplay = (data) => (Array.isArray(data.hw?.displays) ? data.hw.displays[0] : null) || null;
 /** A chave com o maior valor de um objeto de contagens (ex.: minutos por limitador). */
 const topKey = (counts) => Object.entries(counts && typeof counts === 'object' ? counts : {}).filter(([, n]) => num(n) !== null).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-const yesNo = (value) => (value === true ? 'sim' : 'não');
+/** sim/não só para booleano de verdade: sem o dado, null (vira "(sem dado)"), nunca um "não" inventado. */
+const yesNo = (value) => (value === true ? 'sim' : value === false ? 'não' : null);
 
 /** Dimensões: nome → { titulo, ler(row) }, em que row = { version, platform, data }. */
 export const CAMPOS = {
@@ -103,11 +104,13 @@ export function crossTab(rows, { linha, coluna, medida, filtro } = {}) {
   const measure = medida ? MEDIDAS[medida] : null;
   if (medida && (typeof medida !== 'string' || !Object.hasOwn(MEDIDAS, medida))) throw new Error(`Medida desconhecida: ${String(medida).slice(0, 40)}. Medidas: ${Object.keys(MEDIDAS).join(', ')}.`);
   const filters = Object.entries(filtro && typeof filtro === 'object' && !Array.isArray(filtro) ? filtro : {}).map(([name, value]) => [campo(name), String(value)]);
-  const parsed = rows.map((row) => {
+  const all = rows.map((row) => {
     let data = {};
     try { data = typeof row.data === 'string' ? JSON.parse(row.data) || {} : row.data || {}; } catch { data = {}; }
     return { ...row, data };
-  }).filter((row) => filters.every(([field, value]) => valueOf(field, row) === value));
+  });
+  const keep = (row) => filters.every(([field, value]) => valueOf(field, row) === value);
+  const parsed = all.filter(keep);
 
   if (measure) {
     const groups = new Map();
@@ -122,9 +125,11 @@ export function crossTab(rows, { linha, coluna, medida, filtro } = {}) {
     return { linha, medida, grupos: list.slice(0, MAX_ROWS), outros: list.slice(MAX_ROWS).reduce((sum, item) => sum + item.n, 0) };
   }
 
+  // Conta PCs pelo resumo MAIS RECENTE de cada um: deduplica antes de filtrar (senão um resumo velho que passava no
+  // filtro contaria o PC como se ele ainda estivesse assim).
   const latest = new Map();
-  for (const row of parsed) { const previous = latest.get(row.install_id); if (!previous || previous.day <= row.day) latest.set(row.install_id, row); }
-  const pcs = [...latest.values()];
+  for (const row of all) { const previous = latest.get(row.install_id); if (!previous || previous.day <= row.day) latest.set(row.install_id, row); }
+  const pcs = [...latest.values()].filter(keep);
   if (!colField) {
     const counts = new Map();
     for (const row of pcs) { const key = valueOf(rowField, row); counts.set(key, (counts.get(key) || 0) + 1); }

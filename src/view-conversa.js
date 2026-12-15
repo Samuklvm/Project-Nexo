@@ -413,7 +413,12 @@
       let wasInUse = false;
       if (has('cortexSettings') && has('cortexSetSettings')) {
         const cur = await bridge.cortexSettings();
-        if (cur?.emUso) { const out = await bridge.cortexSetSettings({ emUso: false }); wasInUse = out?.ok === true; }
+        if (cur?.emUso) {
+          const out = await bridge.cortexSetSettings({ emUso: false });
+          // Só confirma com out.ok === true: sem isso o Cortex continua testando com a pessoa no PC.
+          if (out?.ok !== true) return `${stopped ? 'Interrompi o trabalho ativo do Cortex. ' : ''}Não consegui voltar a esperar o PC parado: ${out?.reason || 'o Cortex não aceitou a mudança agora.'} Os testes com você no PC continuam ligados; tente de novo ou use a página do Cortex.`;
+          wasInUse = true;
+        }
       }
       return `${stopped ? 'Interrompi o trabalho ativo do Cortex. ' : ''}${wasInUse ? 'Parei de testar com você no PC. ' : ''}Combinado: os testes automáticos voltam a esperar o PC ficar parado e sem jogo. O pedido “teste agora” vale apenas para uma ação e não muda essa regra.`;
     }

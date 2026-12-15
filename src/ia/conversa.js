@@ -294,8 +294,9 @@
   }
 
   /** O que volta do disco: só papéis conhecidos, texto não vazio e cortado; no máximo LIMITS.stored, os mais novos. */
-  function cleanHistory(list) {
-    return arr(list, 10000).filter((m) => m && ROLES.has(m.role) && typeof m.text === 'string' && m.text.trim()).slice(-LIMITS.stored).map((m) => {
+  /** erros: false tira as linhas de erro (o que sai da conversa: IA e exportação); guardada, a conversa mantém. */
+  function cleanHistory(list, { erros = true } = {}) {
+    return arr(list, 10000).filter((m) => m && ROLES.has(m.role) && (erros || m.role !== 'erro') && typeof m.text === 'string' && m.text.trim()).slice(-LIMITS.stored).map((m) => {
       const out = { role: m.role, text: m.text.slice(0, m.role === 'user' ? LIMITS.question : LIMITS.answer), at: finite(m.at) ? m.at : 0 };
       if (m.role === 'assistant') {
         if (str(m.model, 120)) out.model = str(m.model, 120);
@@ -326,7 +327,7 @@
    */
   function buildMessages({ pack, history, question, identity = IDENTITY } = {}) {
     const q = String(question || '').trim().slice(0, LIMITS.question);
-    const talk = cleanHistory(history).filter((m) => m.role !== 'erro').slice(-LIMITS.historyMsgs);
+    const talk = cleanHistory(history, { erros: false }).slice(-LIMITS.historyMsgs);
     let total = 0;
     const kept = [];
     for (let i = talk.length - 1; i >= 0; i -= 1) {
@@ -458,14 +459,15 @@
     const day = (t) => { const d = new Date(t); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
     const title = String((conv && conv.titulo) || 'Conversa').replace(/\s+/g, ' ').trim();
     const out = [`# ${title}`, '', `_Conversa com o Cortex, exportada do Nexo Device Care em ${day(at)}._`, ''];
-    for (const m of cleanHistory(conv && conv.msgs)) {
+    // As linhas de erro ("A IA não respondeu agora") são internas: não vão para o arquivo exportado.
+    for (const m of cleanHistory(conv && conv.msgs, { erros: false })) {
       if (m.role === 'user') out.push(`**Você**${m.at ? ` · ${day(m.at)}` : ''}`, '', m.text, '');
-      else if (m.role === 'assistant') {
+      else {
         const who = m.via === 'local' ? 'Nexo (ação local)' : `Cortex${m.model ? ` (${modelName(m.model)})` : ''}`;
         out.push(`**${who}**${m.at ? ` · ${day(m.at)}` : ''}`, '', m.text, '');
         if (m.parada) out.push('_(resposta parada no meio)_', '');
         else if (m.incompleta) out.push('_(resposta incompleta)_', '');
-      } else out.push(`> ${m.text}`, '');
+      }
     }
     return `${out.join('\n').trim()}\n`;
   }

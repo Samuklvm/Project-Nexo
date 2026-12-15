@@ -148,14 +148,16 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), now = D
       if (typeof onStep === 'function') try { onStep({ step: 'juntando' }); } catch { /* a tela é opcional */ }
       const messages = Conversa.buildMessages({ pack: await pack({ ...(extra || {}), pergunta: question }), history, question });
       const out = await ia.ask(messages, { signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
-      reply = { role: 'assistant', text: String(out.text).trim().slice(0, Conversa.LIMITS.answer), at: now(), model: out.model, via: out.via, ms: now() - started };
+      const full = String(out.text).trim();
+      reply = { role: 'assistant', text: full.slice(0, Conversa.LIMITS.answer), at: now(), model: out.model, via: out.via, ms: now() - started };
       // O raciocínio fica guardado só para a pessoa abrir ("Pensou por N s"); o buildMessages nunca o manda de volta.
       if (out.reasoning) { reply.pensamento = String(out.reasoning).slice(0, Conversa.LIMITS.thought); reply.pensouMs = out.thinkMs; }
       if (out.costUsd > 0) reply.custoUsd = out.costUsd;
       if (out.tokens) reply.tokens = out.tokens;
       if (Array.isArray(out.writers) && out.writers.length > 1) reply.writers = out.writers.slice(0, 4);
       if (Array.isArray(out.resumed) && out.resumed.length) reply.resumed = out.resumed.length;
-      if (out.incomplete) reply.incompleta = true;
+      // Cortada pelo teto de tokens (truncated) ou pelo limite guardado: aparece como incompleta, nunca como inteira.
+      if (out.incomplete || out.truncated || full.length > Conversa.LIMITS.answer) reply.incompleta = true;
     } catch (e) {
       const cut = controller.signal.aborted;
       const partial = cut && e && typeof e.partial === 'string' ? e.partial.trim() : '';
