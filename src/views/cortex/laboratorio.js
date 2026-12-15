@@ -9,7 +9,7 @@
     $id, KNOBS, bridge, details, has, label, question, renderCamara, renderPacts, renderVigilia, riskyAsks,
     roving
   } = cx;
-  let extPending = null;let extNote = '';
+  let extPending = null; let extNote = '';
   function renderExtremo() {
     const host = $id('cx-extremo');
     if (!host) return;

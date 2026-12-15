@@ -152,11 +152,11 @@
   }
 
   /* ---------- Estado da página ---------- */
-  cx.stats = null;cx.settings = null;cx.rhythm = null;cx.items = [];let bridgeError = null;cx.toolAsk = null;cx.proposals = null;cx.discoveries = null;cx.rebootPlan = null;
+  cx.stats = null; cx.settings = null; cx.rhythm = null; cx.items = []; let bridgeError = null; cx.toolAsk = null; cx.proposals = null; cx.discoveries = null; cx.rebootPlan = null;
   const details = new Map(); // inv → { sig, data }
-  cx.tab = null;cx.selected = null;cx.pendingRisk = null;cx.pactNote = '';
+  cx.tab = null; cx.selected = null; cx.pendingRisk = null; cx.pactNote = '';
   // Portão de interrupção (fatia 4): jogo aberto/fechado agora, e se a pessoa abriu a lista do que ficou guardado.
-  cx.gameOn = false;cx.gameEnd = null;cx.keptOpen = false;
+  cx.gameOn = false; cx.gameEnd = null; cx.keptOpen = false;
   const Portao = window.NexoPortao || null;
   const RESUMO_VISTO = 'nexo.cortex.resumoVisto';
   const GUARDADOS = 'nexo.cortex.guardados'; // avisos de outras partes do app guardados no "Sem interrupções"

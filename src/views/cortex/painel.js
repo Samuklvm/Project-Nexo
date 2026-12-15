@@ -22,7 +22,7 @@
   });
 
   /* ---------- Atualização ---------- */
-  let loading = null;let again = false;let lastTesting = null;
+  let loading = null; let again = false; let lastTesting = null;
   async function refresh() {
     if (loading) { again = true; return loading; }
     loading = (async () => {

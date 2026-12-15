@@ -14,7 +14,7 @@
     saude: { nome: 'O Santuário', papel: 'Saúde', texto: 'Onde o Cortex cuida dos discos e do sistema para o PC durar anos.' },
     conversa: { nome: 'A Câmara dos Ecos', papel: 'Conversa', texto: 'Onde você fala com o Cortex. Ele responde com o que já sabe deste PC e diz quando ainda é só suspeita.' }
   };
-  let health = null;let healthAt = 0;
+  let health = null; let healthAt = 0;
   const icon = (name) => window.NexoFeatures?.icon?.(name) || '';
   const riskyAsks = () => cx.items.filter((item) => item.status === 'aguardando' && item.pedido?.type === 'intervir' && (KNOBS.get(String(item.pedido.target).replace(/^ajuste:/, ''))?.risk || 'baixo') !== 'baixo');
   const recording = () => Boolean(document.getElementById('rec-live') && !document.getElementById('rec-live').hidden);
