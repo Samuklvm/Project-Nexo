@@ -102,7 +102,7 @@ test('item 60: o instalador só libera "Instalar" depois do info() (a caixinha d
   assert.match(r, /b\.disabled = !agree\.checked \|\| !infoReady;/);
   assert.match(r, /if \(running \|\| !infoReady\) return;/);
   assert.match(r, /\}\)\.finally\(\(\) => \{\n\s+infoReady = true;\n\s+syncAgree\(\);/);
-  assert.match(read('server/src/panel.js'), /if \(!contagem\) \{ dayBars\(\$\('new-days'\), \[\], 30\); \$\('new-note'\)\.textContent = 'Contagem indisponível agora/);
+  assert.match(read('server/src/panel/app.js'), /if \(!contagem\) \{ dayBars\(\$\('new-days'\), \[\], 30\); \$\('new-note'\)\.textContent = 'Contagem indisponível agora/);
 });
 
 /* ---------- item 61: cruzar, contador atômico e revoke ---------- */

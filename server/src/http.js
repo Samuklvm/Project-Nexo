@@ -1,0 +1,49 @@
+/*
+ * Peças comuns do servidor do Nexo: constantes, erro HTTP, respostas (JSON e página), leitura do corpo e papéis do painel.
+ * Ficam aqui para que cada grupo de rotas (src/routes/*.js) importe só o que usa.
+ */
+import { LIMITS } from './validate.js';
+
+export const DAY = 24 * 3600 * 1000;
+export const SESSION_DAYS = 365;
+export const ADMIN_LINK_MS = 60 * 1000;
+export const ADMIN_SESSION_MS = 8 * 3600 * 1000;
+export const SERVER_VERSION = '1.0.0';
+
+export class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
+
+export const SECURITY_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'x-frame-options': 'DENY',
+  'cross-origin-resource-policy': 'same-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()'
+};
+export const PANEL_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+export function json(data, status = 200, extra = {}) {
+  return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...SECURITY_HEADERS, ...extra } });
+}
+export function page(body, type, status = 200, extra = {}) {
+  return new Response(body, { status, headers: { 'content-type': type, 'cache-control': 'no-store', 'content-security-policy': PANEL_CSP, ...SECURITY_HEADERS, ...extra } });
+}
+
+export async function readJson(request) {
+  const length = Number(request.headers.get('content-length') || 0);
+  if (length > LIMITS.body) throw new HttpError(413, 'Pedido grande demais.');
+  const raw = await request.text();
+  if (raw.length > LIMITS.body) throw new HttpError(413, 'Pedido grande demais.');
+  if (!raw) return {};
+  try { return JSON.parse(raw); } catch { throw new HttpError(400, 'JSON inválido.'); }
+}
+
+export const adminEmails = (env) => String(env.ADMIN_EMAILS || '').toLowerCase().split(',').map((item) => item.trim()).filter(Boolean);
+// Partes sem ponto separadas por ponto: sem sobreposição entre os trechos, a checagem é linear (sem retrocesso).
+export const EMAIL = /^[^\s@]{1,64}@[^\s@.]{1,63}(?:\.[^\s@.]{1,63}){1,8}$/;
+export const ROLES = { dono: 'Dono', colaborador: 'Colaborador', leitura: 'Leitura' };
+/** O que cada papel pode fazer no painel. */
+export const CAN = {
+  dono: new Set(['ver', 'emails', 'status', 'equipe', 'chaves']),
+  colaborador: new Set(['ver', 'emails', 'status']),
+  leitura: new Set(['ver'])
+};
