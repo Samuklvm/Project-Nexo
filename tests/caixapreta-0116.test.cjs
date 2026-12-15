@@ -15,7 +15,7 @@ const Probe = require('../electron/probe.cjs');
 const Conversa = require('../src/ia/conversa.js');
 
 const T0 = new Date(2026, 11, 9, 20, 0, 0).getTime();
-const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
+const read = (f) => require('./helpers/fontes.cjs').joined(f); // antigos monólitos: as partes juntas
 const jogo = { fg: { name: 'game', isGame: true } };
 
 test('anel: pré-alocado, dá a volta sem crescer e copia do mais antigo ao mais novo', () => {

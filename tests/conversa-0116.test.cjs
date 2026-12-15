@@ -4,7 +4,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const fsNode = require('node:fs');
 const C = require('../src/ia/conversa.js');
 const { createIa } = require('../electron/ia.cjs');
 const { createConversa } = require('../electron/conversa.cjs');
@@ -162,11 +161,11 @@ test('pacote mais rico: a Imunidade e o sismógrafo vão junto; a calibração (
 });
 
 test('a tela: pensamento recolhido, Esc para, ↑ edita, links com confirmação e o sismógrafo vai junto', () => {
-  const view = fsNode.readFileSync(path.join(__dirname, '..', 'src', 'view-conversa.js'), 'utf8').replace(/\r\n/g, '\n');
+  const view = require('./helpers/fontes.cjs').joined('src/view-conversa.js');
   assert.match(view, /Pensou por \$\{whole\(ms\)\}/);
   assert.match(view, /Pensando… <span class="cv-think-time">/);
   assert.match(view, /event\.key === 'ArrowUp' && !input\.value/);
-  assert.match(view, /event\.key !== 'Escape' \|\| !busy/);
+  assert.match(view, /event\.key !== 'Escape' \|\| !(?:ctx\.)?busy/);
   assert.match(view, /Clique de novo para abrir/);
   assert.match(view, /sismografo\?\.\(\)/);
   const main = require('./helpers/fontes.cjs').joined('main.cjs');

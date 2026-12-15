@@ -127,5 +127,5 @@ test('conversa ao vivo (fatia 3): repassa os pedaços; parar no meio guarda o qu
   const view = read('src/view-conversa.js');
   assert.match(read('preload.cjs'), /onConversaDelta: subscribe\('conversa:delta'\)/);
   assert.match(read('main.cjs'), /send\('conversa:delta'/);
-  assert.match(view, /toHtml\(live\)/, 'o texto ao vivo entrou na tela sem escapar');
+  assert.match(view, /toHtml\((?:ctx\.)?live\)/, 'o texto ao vivo entrou na tela sem escapar');
 });

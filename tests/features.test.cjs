@@ -89,7 +89,8 @@ function load(platform, { full = false } = {}) {
     store: { live: () => live, history: () => history, deepMetrics: () => (full ? { cpuClock: 4600, cpuTemperature: 61, gpuTemperature: 47, gpuLoad: 9 } : {}), brain, feedback: () => context.readJSON('nexo-recommendation-feedback', []), lastProcesses: () => null, brainHistory: () => history.map((s) => ({ t: s.timestamp, disk: s.disk, cpu: s.cpu })), hottest: (s) => { const v = [s.cpuSensorTemperature, s.gpuTemperature].filter(Number.isFinite); return v.length ? Math.max(...v) : null; } }
   };
   vm.createContext(context);
-  for (const file of FEATURE_FILES) vm.runInContext(fs.readFileSync(path.join(root, 'src', file), 'utf8'), context, { filename: file });
+  const { carga } = require('./helpers/fontes.cjs'); // partes antes do principal, como no index.html
+  for (const file of FEATURE_FILES.flatMap((nome) => carga(`src/${nome}`))) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
   return context;
 }
 
@@ -98,7 +99,7 @@ const settle = () => new Promise((resolve) => { setImmediate(resolve); });
 for (const platform of ['win32', 'linux']) {
   test(`recursos (${platform}): pelo menos 30 por tela, sem repetir, com título, ícone e tipo válidos`, () => {
     const ctx = load(platform);
-    const icons = new Set([...fs.readFileSync(path.join(root, 'src', 'features.js'), 'utf8').match(/const ICONS = \{([\s\S]*?)\n  \};/)[1].matchAll(/^\s+([a-z]+):/gm)].map((m) => m[1]));
+    const icons = new Set([...require('./helpers/fontes.cjs').joined('src/features.js').match(/const ICONS = \{([\s\S]*?)\n  \};/)[1].matchAll(/^\s+([a-z]+):/gm)].map((m) => m[1]));
     for (const view of VIEWS) {
       const list = ctx.NexoFeatures.forView(view);
       assert.ok(list.length >= 30, `${view}: só ${list.length} recursos no ${platform}`);

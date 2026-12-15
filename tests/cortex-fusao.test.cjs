@@ -6,13 +6,10 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const { joined } = require('./helpers/fontes.cjs');
 
-const root = path.join(__dirname, '..');
-const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
+const read = (file) => require('./helpers/fontes.cjs').joined(file); // antigos monólitos: as partes juntas
 
 /** Roda o ui-kit.js com um DOM mínimo e devolve o Nexo (para chamar o Nexo.go de verdade). */
 function loadUiKit() {

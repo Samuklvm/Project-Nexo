@@ -2,14 +2,5 @@
   "note": "Arquivos que já passavam de 450 linhas quando a guarda nasceu (v0.11.17). Não podem crescer; saem daqui quando forem divididos. Regere com: node scripts/check-size.cjs --update",
   "max": 450,
   "warn": 350,
-  "files": {
-    "dev/mock-bridge.js": 997,
-    "src/features.js": 536,
-    "src/novidades.js": 463,
-    "src/view-conversa.js": 665,
-    "src/view-deep.js": 867,
-    "src/view-drivers.js": 595,
-    "src/view-optimizer.js": 758,
-    "src/view-sessions.js": 539
-  }
+  "files": {}
 }

@@ -165,9 +165,7 @@ test('um vigia que quebra não derruba nada', () => {
 });
 
 test('ligações: index.html carrega os vigias depois do core.js; as fontes dos cartões avisam; os avisos antigos têm nome de vigia', () => {
-  const fs = require('node:fs');
-  const path = require('node:path');
-  const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  const read = (file) => require('./helpers/fontes.cjs').joined(file); // antigos monólitos: as partes juntas
   const html = read('index.html');
   assert.ok(html.indexOf('src="src/watchers.js"') > html.indexOf('src="src/core.js"'), 'depois do core.js (precisa do Nexo)');
   assert.ok(html.indexOf('src="src/watchers.js"') < html.indexOf('src="src/store.js"'), 'antes do store.js e do features.js');

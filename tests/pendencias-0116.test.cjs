@@ -4,12 +4,10 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const LabSystem = require('../electron/lab-system.cjs');
 const DiskBusy = require('../electron/disk-busy.cjs');
 
-const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
+const read = (f) => require('./helpers/fontes.cjs').joined(f); // antigos monólitos: as partes juntas
 
 /* ---------- 35: a referência de PC parado olha o disco ---------- */
 

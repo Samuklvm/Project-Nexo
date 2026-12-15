@@ -29,6 +29,14 @@ const PARTES = {
   'electron/deep-scan.cjs': ['electron/deep-scan.cjs', 'electron/deep-scan/scripts-windows.cjs', 'electron/deep-scan/leitura.cjs', 'electron/deep-scan/linux.cjs'],
   'electron/elevate.cjs': ['electron/elevate.cjs', 'electron/elevate/drivers-e-restauracao.cjs', 'electron/elevate/servicos-e-ajustes.cjs'],
   'electron/imunidade.cjs': ['electron/imunidade.cjs', 'electron/imunidade/despejo.cjs', 'electron/imunidade/windows.cjs'],
+  'src/features.js': ['src/features.js', 'src/features/base.js', 'src/features/filtros-e-fixos.js', 'src/features/tela.js'],
+  'src/view-conversa.js': ['src/view-conversa.js', 'src/view-conversa/base.js', 'src/view-conversa/pensamento.js', 'src/view-conversa/acoes.js'],
+  'src/view-deep.js': ['src/view-deep.js', 'src/view-deep/constelacao.js', 'src/view-deep/progresso.js', 'src/view-deep/relatorio.js'],
+  'src/view-drivers.js': ['src/view-drivers.js', 'src/view-drivers/base.js', 'src/view-drivers/cartoes-e-backups.js', 'src/view-drivers/eventos.js'],
+  'src/view-optimizer.js': ['src/view-optimizer.js', 'src/view-optimizer/base.js', 'src/view-optimizer/resultado.js', 'src/view-optimizer/achados.js'],
+  'src/view-sessions.js': ['src/view-sessions.js', 'src/view-sessions/base.js', 'src/view-sessions/gravacao.js'],
+  'src/novidades.js': ['src/novidades.js', 'src/novidades/0.11.4-a-0.11.11.js', 'src/novidades/0.8.0-a-0.11.3.js'],
+  'dev/mock-bridge.js': ['dev/mock-bridge.js', 'dev/mock-bridge/biblioteca.js', 'dev/mock-bridge/analise-profunda.js'],
 };
 
 /** As partes de um antigo monólito, na ordem de carga (ou o próprio arquivo, se não foi fatiado). */
@@ -36,4 +44,13 @@ const partes = (file) => PARTES[file] || [file];
 /** O texto de todas as partes juntas (CRLF normalizado, como os testes já faziam). */
 const joined = (file) => partes(file).map((f) => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n')).join('\n');
 
-module.exports = { PARTES, partes, joined };
+/**
+ * Ordem em que a tela carrega um script fatiado em NexoPartes: as partes primeiro (elas se registram), o principal por
+ * último. A ponte simulada (dev/mock-bridge.js) é o contrário: o principal vem antes, como em partes().
+ */
+const carga = (file) => {
+  const lista = partes(file);
+  return lista.length > 1 ? [...lista.slice(1), lista[0]] : lista;
+};
+
+module.exports = { PARTES, partes, joined, carga };

@@ -128,7 +128,8 @@ function copiaBoa(origem, alvo, busyMs) {
 const PARTES = [require('./memory/gravacao-e-leitura.cjs')];
 
 function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CAMERA_MAX_BYTES, cameraMaxAgeMs = CAMERA_MAX_AGE_MS, busyMs = 2000 } = {}) {
-  const ctx = {}; // as partes (src/cortex/memory/) leem e escrevem aqui  if (!dir) return { ok: false, error: 'sem pasta' };
+  const ctx = {}; // as partes (src/cortex/memory/) leem e escrevem aqui
+  if (!dir) return { ok: false, error: 'sem pasta' };
   const file = path.join(dir, 'memoria.db');
   const pastaBackup = path.join(dir, 'backups');
   ctx.db = undefined;

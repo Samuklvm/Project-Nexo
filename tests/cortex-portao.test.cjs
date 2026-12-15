@@ -4,14 +4,11 @@
 // costura da tela (main, preload, view-cortex, view-sessions).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const P = require('../src/cortex/portao.js');
 const Page = require('../src/cortex/page.js');
 const { joined } = require('./helpers/fontes.cjs');
 
-const ROOT = path.join(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
+const read = (f) => require('./helpers/fontes.cjs').joined(f); // antigos monólitos: as partes juntas
 const T = Date.UTC(2026, 11, 8, 20, 0, 0);
 const MIN = 60000;
 const pedido = { id: 'p1', tipo: 'pedido', desde: T };
