@@ -1,7 +1,7 @@
 {
   "system.tray.open": "Открыть Nexo",
   "system.tray.autoSession": "Автоматически записывать игровые сессии",
-  "system.tray.travou": "Зависло! (сохранить черный ящик)",
+  "system.tray.travou": "Зависло сейчас! (сохранить черный ящик)",
   "system.tray.quit": "Выйти из Nexo",
   "system.notify.trayTitle": "Nexo работает в трее",
   "system.notify.trayBody": "Мы продолжаем следить за вашими играми. Нажмите на иконку возле часов, чтобы открыть или выйти.",

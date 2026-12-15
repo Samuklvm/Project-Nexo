@@ -18,6 +18,16 @@ function byCodePoint(a, b) {
   return a > b ? 1 : 0;
 }
 const hashOf = (text) => crypto.createHash('sha256').update(String(text), 'utf8').digest('hex').slice(0, 16);
+/** Termos do glossário (terms) que aparecem neste texto, em ordem estável. */
+const termosEm = (text, glossary) => Object.keys((glossary && glossary.terms) || {}).filter((pt) => String(text).toLowerCase().includes(pt.toLowerCase())).sort(byCodePoint);
+/**
+ * Hash de uma chave: o texto do pt-BR e, se ele usa termos do glossário, as traduções oficiais deles. Assim mudar o
+ * glossário refaz só as chaves que usam aquele termo; sem termos, o hash é o do texto (como sempre foi).
+ */
+const hashDaChave = (text, glossary) => {
+  const termos = termosEm(text, glossary);
+  return termos.length ? hashOf(`${text}\u0000${JSON.stringify(termos.map((pt) => [pt, glossary.terms[pt]]))}`) : hashOf(text);
+};
 const placeholders = (text) => [...String(text).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(byCodePoint);
 const tags = (text) => [...String(text).matchAll(/<\/?([a-z][a-z0-9]*)\b[^>]*>/gi)].map((m) => m[1].toLowerCase()).sort(byCodePoint);
 const sameList = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -51,7 +61,10 @@ function validTranslation(source, translated) {
  * quebrada) e as órfãs (sumiram do pt-BR). -> { [idioma]: { traduzir: [{ ns, key, text }], orfas: [{ ns, key }] } }
  */
 /** A tradução desta chave neste idioma já é do texto atual do pt-BR (rodada completa ou progresso guardado). */
-const emDia = (state, lang, key, text) => state.hashes[key] === hashOf(text) || ((state.progresso || {})[lang] || {})[key] === hashOf(text);
+const emDia = (state, lang, key, text) => {
+  const h = hashDaChave(text, state.glossary);
+  return state.hashes[key] === h || ((state.progresso || {})[lang] || {})[key] === h;
+};
 function plan(state) {
   const out = {};
   for (const lang of TARGETS) {
@@ -111,7 +124,7 @@ function writeLang(dir, state, lang, translated) {
   const progresso = readJson(path.join(dir, '.progresso.json'), {});
   const doIdioma = progresso[lang] || {};
   for (const ns of NAMESPACES) {
-    for (const [key, text] of Object.entries(state.source[ns] || {})) if (Object.hasOwn(translated, key)) doIdioma[key] = hashOf(text);
+    for (const [key, text] of Object.entries(state.source[ns] || {})) if (Object.hasOwn(translated, key)) doIdioma[key] = hashDaChave(text, state.glossary);
   }
   progresso[lang] = doIdioma;
   writeJson(path.join(dir, '.progresso.json'), progresso);
@@ -123,7 +136,7 @@ function writeHashes(dir, state) {
   const out = {};
   for (const ns of NAMESPACES) {
     for (const [key, text] of Object.entries(state.source[ns] || {})) {
-      if (TARGETS.every((lang) => emDia(fresh, lang, key, text) && validTranslation(text, fresh.targets[lang][ns][key]))) out[key] = hashOf(text);
+      if (TARGETS.every((lang) => emDia(fresh, lang, key, text) && validTranslation(text, fresh.targets[lang][ns][key]))) out[key] = hashDaChave(text, fresh.glossary);
     }
   }
   writeJson(path.join(dir, '.hashes.json'), Object.fromEntries(Object.keys(out).sort(byCodePoint).map((k) => [k, out[k]])));
@@ -139,4 +152,4 @@ function writeHashes(dir, state) {
   return out;
 }
 
-module.exports = { SOURCE, TARGETS, NAMESPACES, hashOf, placeholders, tags, validTranslation, load, plan, pending, prompt, accept, writeLang, writeHashes };
+module.exports = { SOURCE, TARGETS, NAMESPACES, hashOf, hashDaChave, placeholders, tags, validTranslation, load, plan, pending, prompt, accept, writeLang, writeHashes };

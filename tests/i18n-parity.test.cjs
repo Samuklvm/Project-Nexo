@@ -37,7 +37,7 @@ test('paridade: {placeholders} e tags iguais em toda tradução, nada vazio, e o
     for (const [key, text] of Object.entries(state.source[ns])) {
       assert.ok(text.trim(), `pt-BR vazio: ${key}`);
       for (const lang of Sync.TARGETS) assert.ok(Sync.validTranslation(text, state.targets[lang][ns][key]), `${lang}: ${key}`);
-      assert.equal(state.hashes[key], Sync.hashOf(text), `${key} mudou no pt-BR depois do último sync`);
+      assert.equal(state.hashes[key], Sync.hashDaChave(text, state.glossary), `${key} mudou no pt-BR (ou no glossário) depois do último sync`);
     }
   }
   assert.equal(Sync.pending(Sync.plan(state)), 0, 'npm run i18n:sync -- --dry-run limpo');
@@ -190,6 +190,9 @@ test('i18n:sync: acha o diff por hash, recusa placeholder perdido, grava na orde
     assert.ok(!fs.existsSync(path.join(dir, '.progresso.json')), 'tudo em dia: o progresso some');
     meio = Sync.plan(Sync.load(dir));
     assert.equal(Sync.pending(meio), 0);
+    // Um termo novo no glossário refaz só as chaves que o usam, nos 10 idiomas.
+    fs.writeFileSync(path.join(dir, 'glossary.json'), JSON.stringify({ protected: [], terms: { Sair: { en: 'Quit' } } }));
+    assert.deepEqual(Sync.plan(Sync.load(dir)).ko.traduzir.map((i) => i.key), ['a.dois']);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 

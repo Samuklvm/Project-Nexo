@@ -1,7 +1,7 @@
 {
   "system.tray.open": "Nexo öffnen",
   "system.tray.autoSession": "Spiel-Sitzungen automatisch aufzeichnen",
-  "system.tray.travou": "Absturz! (Blackbox speichern)",
+  "system.tray.travou": "Ist gerade abgestürzt! (Blackbox speichern)",
   "system.tray.quit": "Nexo beenden",
   "system.notify.trayTitle": "Nexo läuft im Hintergrund",
   "system.notify.trayBody": "Es überwacht weiterhin deine Spiele. Klicke auf das Symbol neben der Uhr zum Öffnen oder Beenden.",

@@ -1,7 +1,7 @@
 {
   "system.tray.open": "打开 Nexo",
   "system.tray.autoSession": "自动记录游戏会话",
-  "system.tray.travou": "崩溃了！(保存黑匣子)",
+  "system.tray.travou": "卡死啦！(保存黑匣子)",
   "system.tray.quit": "退出 Nexo",
   "system.notify.trayTitle": "Nexo 仍在后台运行",
   "system.notify.trayBody": "它正在监测您的游戏。点击时钟旁边的图标即可打开或退出。",

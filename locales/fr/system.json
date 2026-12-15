@@ -1,7 +1,7 @@
 {
   "system.tray.open": "Ouvrir Nexo",
   "system.tray.autoSession": "Enregistrer les sessions de jeu automatiquement",
-  "system.tray.travou": "Plantage détecté ! (sauvegarder la boîte noire)",
+  "system.tray.travou": "Plantage immédiat ! (sauvegarder la boîte noire)",
   "system.tray.quit": "Quitter Nexo",
   "system.notify.trayTitle": "Nexo reste dans la barre des tâches",
   "system.notify.trayBody": "Il continue de surveiller vos jeux. Cliquez sur l'icône près de l'horloge pour ouvrir ou quitter.",
