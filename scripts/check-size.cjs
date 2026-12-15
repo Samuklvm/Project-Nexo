@@ -36,7 +36,13 @@ function listCode(dir = ROOT, base = '') {
       if (!SKIP_DIRS.has(entry.name)) out.push(...listCode(path.join(dir, entry.name), rel));
     } else if (EXT.test(entry.name)) out.push(rel);
   }
-  return out.sort();
+  return out.sort(byCodePoint);
+}
+
+/** Ordem estável por código de caractere, igual em qualquer máquina (sem depender do idioma do sistema). */
+function byCodePoint(a, b) {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
 }
 
 /** Linhas de um texto, como o `wc -l` conta mais a última linha sem quebra (CRLF ou LF). */
@@ -71,7 +77,7 @@ function check(sizes, baseline) {
     else if (lines > WARN) warnings.push({ file, lines, limit: WARN, reason: 'acima-do-recomendado' });
   }
   for (const file of Object.keys(baseline)) if (!Object.hasOwn(sizes, file)) stale.push(file);
-  return { errors, warnings, stale: stale.sort() };
+  return { errors, warnings, stale: stale.sort(byCodePoint) };
 }
 
 function measure(files = listCode()) {
