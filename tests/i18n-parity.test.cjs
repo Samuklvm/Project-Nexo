@@ -177,6 +177,19 @@ test('i18n:sync: acha o diff por hash, recusa placeholder perdido, grava na orde
     assert.equal(Sync.pending(Sync.plan(state)), 0);
     put('pt-BR', 'common', { 'a.um': 'Olá, {nome}!', 'a.dois': 'Sair' });
     assert.deepEqual(Sync.plan(Sync.load(dir)).fr.traduzir.map((i) => i.key), ['a.um'], 'mudou no pt-BR: só ela volta');
+    // A cota do dia acabou depois do inglês: o progresso fica guardado e a próxima rodada só pede os outros idiomas.
+    state = Sync.load(dir);
+    Sync.writeLang(dir, state, 'en', { 'a.um': 'Hello, {nome}!' });
+    assert.deepEqual(Object.keys(Sync.writeHashes(dir, state)), ['a.dois'], 'a.um ainda não está em dia nos 10');
+    let meio = Sync.plan(Sync.load(dir));
+    assert.equal(meio.en.traduzir.length, 0, 'o inglês não é pedido de novo');
+    assert.deepEqual(meio.ja.traduzir.map((i) => i.key), ['a.um']);
+    state = Sync.load(dir);
+    for (const lang of Sync.TARGETS.filter((l) => l !== 'en')) Sync.writeLang(dir, state, lang, { 'a.um': `Oi, {nome}! ${lang}` });
+    assert.deepEqual(Object.keys(Sync.writeHashes(dir, state)).sort(), ['a.dois', 'a.um']);
+    assert.ok(!fs.existsSync(path.join(dir, '.progresso.json')), 'tudo em dia: o progresso some');
+    meio = Sync.plan(Sync.load(dir));
+    assert.equal(Sync.pending(meio), 0);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
@@ -184,6 +197,7 @@ test('blindagem: .claudeignore esconde os 9 idiomas, CLAUDE.md tem a regra, o in
   const ignore = read('.claudeignore');
   for (const lang of Sync.TARGETS) assert.ok(ignore.includes(`locales/${lang}/`), lang);
   assert.ok(ignore.includes('locales/.hashes.json'));
+  assert.ok(ignore.includes('locales/.progresso.json'));
   assert.ok(!ignore.split('\n').some((l) => l.trim().startsWith('locales/pt-BR')), 'o pt-BR continua visível');
   const claude = read('CLAUDE.md');
   assert.match(claude, /Adicione chaves apenas em `locales\/pt-BR\/\*\.json`/);

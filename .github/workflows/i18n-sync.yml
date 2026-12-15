@@ -5,6 +5,7 @@ name: Traduzir os idiomas (i18n:sync)
 # com uma API grátis (GEMINI_API_KEY, GROQ_API_KEY ou OPENROUTER_API_KEY, segredos do repositório),
 # recusa tradução que perde {placeholder} ou tag e faz o commit no próprio ramo do PR.
 # Sem nenhuma chave configurada, ele só avisa e sai: o teste de paridade continua cobrando.
+# Se a cota grátis acabar no meio, grava o que já veio e a próxima rodada (ou um Re-run) continua daqui.
 # A resposta da API é texto validado e gravado em JSON; nada vindo da internet é executado.
 
 on:
@@ -24,7 +25,7 @@ jobs:
     # PR de fork não recebe os segredos nem pode receber commit daqui.
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -54,9 +55,6 @@ jobs:
           fi
           npm run i18n:sync
 
-      - name: Conferir a paridade
-        run: node --test tests/i18n-parity.test.cjs
-
       - name: Commit das traduções
         run: |
           if git diff --quiet -- locales; then echo "Nada novo para gravar."; exit 0; fi
@@ -65,3 +63,7 @@ jobs:
           git add locales
           git commit -m "i18n: traduções geradas pelo i18n:sync"
           git push
+
+      # Depois do commit: o progresso fica gravado mesmo que ainda falte traduzir alguma coisa.
+      - name: Conferir a paridade
+        run: node --test tests/i18n-parity.test.cjs
