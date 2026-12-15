@@ -29,18 +29,6 @@
     "src/view-deep.js": 867,
     "src/view-drivers.js": 595,
     "src/view-optimizer.js": 758,
-    "src/view-sessions.js": 539,
-    "tests/cloud.test.cjs": 635,
-    "tests/cortex-engine.test.cjs": 602,
-    "tests/cortex-fase1.test.cjs": 607,
-    "tests/cortex-main.test.cjs": 1431,
-    "tests/cortex-skills.test.cjs": 882,
-    "tests/deep-analysis.test.cjs": 800,
-    "tests/driver-download.test.cjs": 888,
-    "tests/drivers.test.cjs": 1127,
-    "tests/ia-conversa.test.cjs": 462,
-    "tests/lab.test.cjs": 535,
-    "tests/server-conector.test.cjs": 721,
-    "tests/server.test.cjs": 474
+    "src/view-sessions.js": 539
   }
 }
