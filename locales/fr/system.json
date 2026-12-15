@@ -1,1 +1,14 @@
-{}
+{
+  "system.tray.open": "Ouvrir Nexo",
+  "system.tray.autoSession": "Enregistrer les sessions de jeu automatiquement",
+  "system.tray.travou": "Plantage détecté ! (sauvegarder la boîte noire)",
+  "system.tray.quit": "Quitter Nexo",
+  "system.notify.trayTitle": "Nexo reste dans la barre des tâches",
+  "system.notify.trayBody": "Il continue de surveiller vos jeux. Cliquez sur l'icône près de l'horloge pour ouvrir ou quitter.",
+  "system.notify.sessionTitle": "Enregistrement de la session de {game}",
+  "system.notify.sessionBody": "Nexo a commencé à surveiller les performances. Le rapport sera prêt à la fermeture du jeu.",
+  "system.notify.travouTitle": "Nexo : boîte noire sauvegardée",
+  "system.notify.travouSignal": "Sauvegarde des 2 dernières minutes : {signal}",
+  "system.notify.travouSaved": "Sauvegarde des 2 dernières minutes effectuée. Voir dans Cortex, Sessions.",
+  "system.notify.travouFailed": "Impossible de sauvegarder maintenant."
+}

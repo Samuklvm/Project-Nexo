@@ -8,6 +8,7 @@
   "settings.searchPlaceholder": "設定を検索…",
   "settings.language": "表示言語",
   "settings.languageHelp": "アプリの表示言語を選択します。",
+  "settings.languageAuto": "自動（システム言語）",
   "settings.section.charms": "プリセット",
   "settings.section.account": "アカウント",
   "settings.section.connections": "接続",

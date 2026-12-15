@@ -12,9 +12,14 @@ const TARGETS = ['en', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh-CN', 'ru'];
 const NAMESPACES = ['common', 'settings', 'cortex', 'lab', 'imunidade', 'system'];
 const NAMES = { en: 'English', es: 'Spanish', fr: 'French', de: 'German', it: 'Italian', ja: 'Japanese', ko: 'Korean', 'zh-CN': 'Simplified Chinese', ru: 'Russian' };
 
+/** Ordem estável por código de caractere (a mesma em qualquer máquina e idioma do sistema). */
+function byCodePoint(a, b) {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
 const hashOf = (text) => crypto.createHash('sha256').update(String(text), 'utf8').digest('hex').slice(0, 16);
-const placeholders = (text) => [...String(text).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
-const tags = (text) => [...String(text).matchAll(/<\/?([a-z][a-z0-9]*)\b[^>]*>/gi)].map((m) => m[1].toLowerCase()).sort();
+const placeholders = (text) => [...String(text).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(byCodePoint);
+const tags = (text) => [...String(text).matchAll(/<\/?([a-z][a-z0-9]*)\b[^>]*>/gi)].map((m) => m[1].toLowerCase()).sort(byCodePoint);
 const sameList = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 function readJson(file, fallback) {
@@ -29,6 +34,8 @@ function load(dir) {
     source: read(SOURCE),
     targets: Object.fromEntries(TARGETS.map((lang) => [lang, read(lang)])),
     hashes: readJson(path.join(dir, '.hashes.json'), {}),
+    // Progresso por idioma de uma rodada que parou no meio (cota grátis do dia): chave -> hash do pt-BR já traduzido.
+    progresso: readJson(path.join(dir, '.progresso.json'), {}),
     glossary: readJson(path.join(dir, 'glossary.json'), { protected: [], terms: {} })
   };
 }
@@ -43,6 +50,8 @@ function validTranslation(source, translated) {
  * O plano: por idioma, as chaves a traduzir (novas, ou o pt-BR mudou desde o último sync, ou a tradução está
  * quebrada) e as órfãs (sumiram do pt-BR). -> { [idioma]: { traduzir: [{ ns, key, text }], orfas: [{ ns, key }] } }
  */
+/** A tradução desta chave neste idioma já é do texto atual do pt-BR (rodada completa ou progresso guardado). */
+const emDia = (state, lang, key, text) => state.hashes[key] === hashOf(text) || ((state.progresso || {})[lang] || {})[key] === hashOf(text);
 function plan(state) {
   const out = {};
   for (const lang of TARGETS) {
@@ -50,7 +59,7 @@ function plan(state) {
     for (const ns of NAMESPACES) {
       const src = state.source[ns] || {}; const dst = (state.targets[lang] || {})[ns] || {};
       for (const [key, text] of Object.entries(src)) {
-        const changed = state.hashes[key] !== hashOf(text);
+        const changed = !emDia(state, lang, key, text);
         if (changed || !validTranslation(text, dst[key])) traduzir.push({ ns, key, text });
       }
       for (const key of Object.keys(dst)) if (!Object.hasOwn(src, key)) orfas.push({ ns, key });
@@ -98,6 +107,14 @@ function writeLang(dir, state, lang, translated) {
     }
     writeJson(path.join(dir, lang, `${ns}.json`), next);
   }
+  // Guarda o que este idioma já traduziu, para a próxima rodada não pedir de novo se a cota acabar antes do fim.
+  const progresso = readJson(path.join(dir, '.progresso.json'), {});
+  const doIdioma = progresso[lang] || {};
+  for (const ns of NAMESPACES) {
+    for (const [key, text] of Object.entries(state.source[ns] || {})) if (Object.hasOwn(translated, key)) doIdioma[key] = hashOf(text);
+  }
+  progresso[lang] = doIdioma;
+  writeJson(path.join(dir, '.progresso.json'), progresso);
 }
 
 /** Depois do sync: o hash do pt-BR fica gravado só para as chaves já válidas nos 9 idiomas. */
@@ -106,10 +123,19 @@ function writeHashes(dir, state) {
   const out = {};
   for (const ns of NAMESPACES) {
     for (const [key, text] of Object.entries(state.source[ns] || {})) {
-      if (TARGETS.every((lang) => validTranslation(text, fresh.targets[lang][ns][key]))) out[key] = hashOf(text);
+      if (TARGETS.every((lang) => emDia(fresh, lang, key, text) && validTranslation(text, fresh.targets[lang][ns][key]))) out[key] = hashOf(text);
     }
   }
-  writeJson(path.join(dir, '.hashes.json'), Object.fromEntries(Object.keys(out).sort().map((k) => [k, out[k]])));
+  writeJson(path.join(dir, '.hashes.json'), Object.fromEntries(Object.keys(out).sort(byCodePoint).map((k) => [k, out[k]])));
+  // O que já está em dia nos 10 idiomas sai do progresso; vazio, o arquivo some.
+  const resto = {};
+  for (const [lang, chaves] of Object.entries(fresh.progresso || {})) {
+    const ficam = Object.entries(chaves).filter(([key, h]) => out[key] !== h);
+    if (ficam.length) resto[lang] = Object.fromEntries(ficam.sort(([a], [b]) => byCodePoint(a, b)));
+  }
+  const arquivo = path.join(dir, '.progresso.json');
+  if (Object.keys(resto).length) writeJson(arquivo, resto);
+  else if (fs.existsSync(arquivo)) fs.unlinkSync(arquivo);
   return out;
 }
 

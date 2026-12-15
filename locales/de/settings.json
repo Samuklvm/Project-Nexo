@@ -8,6 +8,7 @@
   "settings.searchPlaceholder": "Einstellungen durchsuchen…",
   "settings.language": "Sprache der Oberfläche",
   "settings.languageHelp": "Wähle die Sprache der App-Oberfläche.",
+  "settings.languageAuto": "Automatisch (Systemsprache)",
   "settings.section.charms": "Vorlagen",
   "settings.section.account": "Konto",
   "settings.section.connections": "Verbindungen",

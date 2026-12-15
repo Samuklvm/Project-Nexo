@@ -8,6 +8,7 @@
   "settings.searchPlaceholder": "Поиск настроек…",
   "settings.language": "Язык интерфейса",
   "settings.languageHelp": "Выберите язык интерфейса приложения.",
+  "settings.languageAuto": "Автоматически (язык системы)",
   "settings.section.charms": "Профили",
   "settings.section.account": "Учётная запись",
   "settings.section.connections": "Подключения",

@@ -8,6 +8,7 @@
   "settings.searchPlaceholder": "Rechercher un paramètre…",
   "settings.language": "Langue de l’interface",
   "settings.languageHelp": "Choisissez la langue de l’interface de l’application.",
+  "settings.languageAuto": "Automatique (langue du système)",
   "settings.section.charms": "Thèmes",
   "settings.section.account": "Compte",
   "settings.section.connections": "Connexions",
