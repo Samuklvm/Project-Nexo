@@ -18,7 +18,6 @@ const { createRhythm } = require('../src/cortex/rhythm.js');
 const Lab = require('../src/lab.js');
 const Cortex = require('../src/cortex/cortex.cjs');
 const { joined } = require('./helpers/fontes.cjs');
-
 const MIN = 60000;
 const DAY = 1440 * MIN;
 const T0 = new Date(2026, 10, 24, 15, 0, 0).getTime(); // 24/11/2026 15:00, hora local
