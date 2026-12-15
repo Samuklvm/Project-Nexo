@@ -1,7 +1,7 @@
 {
   "system.tray.open": "Apri Nexo",
   "system.tray.autoSession": "Registra sessioni di gioco automaticamente",
-  "system.tray.travou": "Si è bloccato! (salva scatola nera)",
+  "system.tray.travou": "Bloccato ora! (salva la scatola nera)",
   "system.tray.quit": "Esci da Nexo",
   "system.notify.trayTitle": "Nexo è ancora nella barra",
   "system.notify.trayBody": "Continua a monitorare i tuoi giochi. Clicca sull'icona vicino all'orologio per aprire o uscire.",

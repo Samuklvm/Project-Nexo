@@ -1,7 +1,7 @@
 {
   "system.tray.open": "Nexoを開く",
   "system.tray.autoSession": "ゲームセッションを自動記録",
-  "system.tray.travou": "フリーズ発生！ (ブラックボックスを保存)",
+  "system.tray.travou": "フリーズしました！(ブラックボックスを保存)",
   "system.tray.quit": "Nexoを終了",
   "system.notify.trayTitle": "Nexoはトレイで待機中",
   "system.notify.trayBody": "ゲームを監視しています。時計の近くのアイコンをクリックして開くか終了してください。",

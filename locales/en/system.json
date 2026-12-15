@@ -1,7 +1,7 @@
 {
   "system.tray.open": "Open Nexo",
   "system.tray.autoSession": "Auto-record game sessions",
-  "system.tray.travou": "Crashed now! (save black box)",
+  "system.tray.travou": "Froze just now! (save black box)",
   "system.tray.quit": "Quit Nexo",
   "system.notify.trayTitle": "Nexo is still running in the tray",
   "system.notify.trayBody": "It keeps watching your games. Click the icon near the clock to open or quit.",
