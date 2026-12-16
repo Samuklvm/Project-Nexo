@@ -233,5 +233,7 @@
   "cortex.onboarding.colarRotulo": "예비 AI 키",
   "cortex.onboarding.ligar": "연결",
   "cortex.onboarding.chaveErrada": "이 키는 Groq(gsk_)이나 NVIDIA(nvapi-) 키가 아닌 것 같습니다.",
-  "cortex.onboarding.agoraNao": "나중에 하기"
+  "cortex.onboarding.agoraNao": "나중에 하기",
+  "cortex.timeline.title": "타임라인",
+  "cortex.timeline.palpite": "AI 예측"
 }

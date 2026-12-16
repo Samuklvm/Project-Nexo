@@ -233,5 +233,7 @@
   "cortex.onboarding.colarRotulo": "Backup AI key",
   "cortex.onboarding.ligar": "Turn on",
   "cortex.onboarding.chaveErrada": "This key doesn't look like Groq (gsk_) or NVIDIA (nvapi-).",
-  "cortex.onboarding.agoraNao": "Not now"
+  "cortex.onboarding.agoraNao": "Not now",
+  "cortex.timeline.title": "Timeline",
+  "cortex.timeline.palpite": "AI guess"
 }
