@@ -319,7 +319,7 @@ body[data-view="cortex"] .titlebar { position: relative; z-index: 2; }
 [data-view-panel="cortex"] .cx-timeline::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 1px; background: linear-gradient(rgba(var(--gild), 0.5), rgba(var(--gild), 0.1)); }
 [data-view-panel="cortex"] .cx-timeline li { position: relative; padding: 7px 0 9px; }
 [data-view-panel="cortex"] .cx-timeline li::before { content: ""; position: absolute; left: -24px; top: 13px; width: 8px; height: 8px; transform: rotate(45deg); border: 1px solid var(--gold); background: var(--ink); }
-[data-view-panel="cortex"] .cx-timeline li[data-t="suspeito"]::before, [data-view-panel="cortex"] .cx-timeline li[data-t="pedido"]::before { border-color: var(--silk-hi); background: var(--silk); }
+[data-view-panel="cortex"] .cx-timeline li[data-t="suspeito"]::before, [data-view-panel="cortex"] .cx-timeline li[data-t="pedido"]::before, [data-view-panel="cortex"] .cx-timeline li[data-t="coordenador"]::before { border-color: var(--silk-hi); background: var(--silk); }
 [data-view-panel="cortex"] .cx-timeline li[data-t="conclusao"]::before { border-color: var(--gold-hi); background: var(--gold-hi); box-shadow: 0 0 8px rgba(240, 212, 142, 0.7); }
 [data-view-panel="cortex"] .cx-timeline li[data-t="resultado"]::before { background: var(--gold); }
 [data-view-panel="cortex"] .cx-timeline p { font: italic 500 17px/1.4 var(--text); color: var(--bone); }

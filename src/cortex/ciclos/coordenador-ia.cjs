@@ -87,7 +87,7 @@ function instalarCoordenador(cerebro) {
       const resumos = detalhes.slice(0, 6).map((d) => Coordenador.resumo(d, { rotulo, candidatas: candidatas(d), agora: now() }));
       const podeEncerrar = Coordenador.improdutivas(detalhes, now()).soft;
       const texto = await deps.pensar(Coordenador.pedido(resumos, podeEncerrar)).catch((e) => { log('coordenador', e, 'aviso'); return ''; });
-      const plano = Coordenador.ler(texto, { resumos, podeEncerrar });
+      const plano = Coordenador.ler(texto, { resumos, podeEncerrar, rotulo });
       if (!plano) return null;
       // Algo pode ter começado a testar enquanto a IA pensava: aí só guarda as hipóteses, não encerra nada.
       for (const h of plano.hipoteses) memory.record('pensamento', { inv: h.inv, data: { step: { type: 'coordenador', via: 'ia' }, text: h.texto } });

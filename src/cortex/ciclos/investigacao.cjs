@@ -8,6 +8,7 @@
 const Lab = require('../../lab.js');
 const Skills = require('../skills.cjs');
 const Evidence = require('../evidencia.cjs');
+const Coordenador = require('../coordenador.js');
 const {
   BASE_MIN, COLUMN, DAY, EPISODES_MAX, LEAD_MIN, MIN, MIN_RISE, ROWS_MAX, WATCH_MS, WINDOW_MAX_MIN, finite,
   symptomOfEpisode, valueOf
@@ -19,6 +20,14 @@ function instalarInvestigacao(cerebro) {
   function anomalyOf(inv) {
     const row = memory.list('investigacao', { limit: 1000 }).find((r) => r.id === inv);
     return row && row.data ? row.data.anomaly : null;
+  }
+
+  /** Um pensamento para a tela; o palpite da IA passa pelo limpador (os gravados antes da 0.11.18 vinham com código cru). */
+  function pensamentoDe(r) {
+    const type = r.data.step && r.data.step.type;
+    const rotulo = (k) => (typeof cerebro.rotulo === 'function' ? cerebro.rotulo(k) : k);
+    const text = type === 'coordenador' ? Coordenador.humaniza(String(r.data.text || ''), rotulo) : r.data.text;
+    return { at: r.at, text, type, step: r.data.step || null };
   }
 
   /** Lentidões guardadas do mesmo sintoma (as mais recentes), mais a janela da anomalia atual. */
@@ -250,7 +259,7 @@ function instalarInvestigacao(cerebro) {
       return { inv: id, at: head.at, symptom: head.data.symptom, anomaly: head.data.anomaly, ...statusOf(id),
         hipoteses: rows('hipotese').map((r) => r.data), crenca: crenca ? crenca.data.beliefs : null, crencas: rows('crenca').map((r) => ({ at: r.at, beliefs: r.data.beliefs })),
         experimentos: rows('experimento').map((r) => ({ id: r.id, at: r.at, ...r.data })), provas: rows('prova').map((r) => ({ id: r.id, at: r.at, ref: r.ref, ...r.data })),
-        pedidos: rows('pedido').map((r) => ({ id: r.id, at: r.at, ref: r.ref, ...r.data })), pensamentos: rows('pensamento').map((r) => ({ at: r.at, text: r.data.text, type: r.data.step && r.data.step.type, step: r.data.step || null })),
+        pedidos: rows('pedido').map((r) => ({ id: r.id, at: r.at, ref: r.ref, ...r.data })), pensamentos: rows('pensamento').map(pensamentoDe).filter((p) => p.text),
         necessidade: need ? need.data : null, conclusao: end ? end.data : null };
     }, null);
   }

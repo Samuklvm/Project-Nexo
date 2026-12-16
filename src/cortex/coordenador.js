@@ -83,6 +83,7 @@
       .map(([key, p]) => ({ hipotese: rotulo(key), chave: key, p: Math.round(p * 100) / 100 }));
     const feitos = (d.experimentos || []).filter((e) => e.status === 'feito').slice(-5).map((e) => ({
       acao: e.action ? `${e.action.type}:${e.action.target}` : null,
+      nome: e.action ? rotulo(String(e.action.target).replace(/^[a-z]+:(?=bench:)/, '')) : null,
       viu: (e.outcome && e.outcome.observed) || null,
       peso: e.outcome && num(e.outcome.weight) != null ? Math.round(e.outcome.weight * 100) / 100 : null
     }));
@@ -100,11 +101,37 @@
     return [
       { role: 'system', content: 'Você é o coordenador científico do Cortex, que investiga lentidões de UM computador específico. '
         + 'Leia os dados brutos e responda SÓ um JSON: {"hipoteses":[{"inv":N,"texto":"..."}],"medir":{"inv":N,"acao":"medir:bench:x","porque":"..."},"encerrar":[{"inv":N,"porque":"..."}]}. '
-        + 'Hipóteses: no máximo 2 por investigação, específicas desta máquina (cite o que os números mostram), até 200 caracteres. '
+        + 'Hipóteses: no máximo 2 por investigação, específicas desta máquina, até 200 caracteres. O "texto" aparece para a pessoa '
+        + 'na linha do tempo: escreva uma frase simples, como quem explica a um amigo, usando os nomes de "hipotese", "sintoma" e '
+        + '"nome" (nunca "chave", "acao" nem códigos como bench:x ou lembrar:x), sem probabilidade (p=), sem palavras internas '
+        + '(sobe, desce, presente, ausente) e sem nomes de variável. '
         + '"medir": uma única medição, escolhida SÓ entre as "medicoes" da investigação (ganho = bits esperados); use null se nenhuma valer. '
         + '"encerrar": só investigações listadas em "podeEncerrar" que não vão mais render; lista vazia se todas ainda valem. Nada de texto fora do JSON.' },
       { role: 'user', content: dados }
     ];
+  }
+
+  // As palavras internas das previsões, quando a IA as cita entre aspas ("bench:memory 'desce'").
+  const VOCAB = { sobe: 'sobe', desce: 'cai', igual: 'fica igual', presente: 'aparece', ausente: 'não aparece' };
+  const CODIGO = /\b(?:(?:medir|lembrar|esperar|ajuste):)?(bench:[a-z_]+|(?<=:)[a-z_]+)/g;
+  const TECNICO = /\b[a-z]+_[a-z_]+\b|\b[a-z]+:[a-z_]+\b|[{}[\]=<>]/;
+  /**
+   * A hipótese da IA vai para a linha do tempo da pessoa (0.11.18): tira probabilidade ("(p=0.23)"), troca códigos
+   * conhecidos pelo nome amigável e palavras internas entre aspas pelo português. O que ainda tiver cara de código
+   * (nome_de_variável, chave:valor) é descartado: melhor uma hipótese a menos que texto técnico cru na tela.
+   */
+  function humaniza(texto, rotulo) {
+    if (!texto) return '';
+    const nome = (id) => { try { const r = typeof rotulo === 'function' ? rotulo(id) : null; return typeof r === 'string' && r && r !== id ? r : null; } catch (_) { return null; } };
+    let t = texto.replace(/\s*\(\s*p\s*[=≈]\s*[0-9.,]+\s*\)/gi, '').replace(/[,;]?\s*\bp\s*[=≈]\s*[0-9.,]+/gi, '');
+    t = t.replace(CODIGO, (m, id, at, all) => {
+      const n = nome(id) || nome(id.replace(/^bench:/, ''));
+      if (!n) return m;
+      return at > 0 && !/[.!?]\s*$/.test(all.slice(0, at)) ? n.charAt(0).toLowerCase() + n.slice(1) : n; // no meio da frase, minúscula
+    });
+    t = t.replace(/['"‘“]\s*(sobe|desce|igual|presente|ausente)\s*['"’”]/gi, (_m, w) => VOCAB[w.toLowerCase()]);
+    t = t.replace(/\s+([,.;:])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+    return TECNICO.test(t) ? '' : t;
   }
 
   function primeiroJson(texto) {
@@ -119,7 +146,7 @@
    * Lê e valida a resposta: tudo que não bate com os dados (investigação que não está aberta, medição fora das
    * candidatas, encerramento fora do permitido) cai fora. -> { hipoteses, medir, encerrar } | null
    */
-  function ler(texto, { resumos = [], podeEncerrar = new Set() } = {}) {
+  function ler(texto, { resumos = [], podeEncerrar = new Set(), rotulo = null } = {}) {
     const v = primeiroJson(texto);
     if (!v) return null;
     const porInv = new Map(resumos.map((r) => [r.inv, r]));
@@ -127,7 +154,7 @@
     const porCaso = new Map();
     for (const h of Array.isArray(v.hipoteses) ? v.hipoteses : []) {
       const inv = Number(h && h.inv);
-      const texto = limpa(h && h.texto);
+      const texto = humaniza(limpa(h && h.texto), rotulo);
       if (!porInv.has(inv) || texto.length < TEXTO_MIN || (porCaso.get(inv) || 0) >= 2 || hipoteses.length >= MAX_HIPOTESES) continue;
       porCaso.set(inv, (porCaso.get(inv) || 0) + 1);
       hipoteses.push({ inv, texto });
@@ -147,5 +174,5 @@
     return { hipoteses, medir, encerrar };
   }
 
-  return { DAY, FOCO_VALE, HARD_IDADE, HARD_PARADA, INTERVALO, MAX_POR_DIA, PREFER_BONUS, SOFT_IDADE, SOFT_PARADA, improdutivas, ler, limpa, pedido, podeRodar, resumo, ultimaAtividade };
+  return { DAY, FOCO_VALE, HARD_IDADE, HARD_PARADA, INTERVALO, MAX_POR_DIA, PREFER_BONUS, SOFT_IDADE, SOFT_PARADA, humaniza, improdutivas, ler, limpa, pedido, podeRodar, resumo, ultimaAtividade };
 });
