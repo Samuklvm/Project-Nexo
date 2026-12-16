@@ -34,14 +34,44 @@ module.exports = function instalar(parte) {
     }
     if (!VOCAB.includes(o.observed)) return fail(s, a, 'invalido', o.observed);
     const outcome = { action: a.type, target: a.target, observed: o.observed, significant: !!o.significant };
+    if (finite(o.weight)) outcome.weight = Math.round(Math.min(1, Math.max(0, o.weight)) * 1000) / 1000; // evidência contínua (item 27)
     if (o.evidenceId != null) outcome.evidenceId = o.evidenceId;
     if (typeof o.culprit === 'string' && o.culprit) outcome.culprit = o.culprit.slice(0, 80); // lembrar programa_pesado: quem era
     return absorb(s, a, outcome, null);
   }
 
+  /**
+   * Testes com relação causal com o sintoma (item 27): os que o mapa liga a ele em até CAUSAL_HOPS saltos (arestas
+   * derrubadas não contam). Medir um teste fora disso não separa hipótese nenhuma deste sintoma: o planejador nem olha.
+   * Mapa vazio: null (sem restrição; ainda não há o que comparar).
+   */
+  const CAUSAL_HOPS = 3;
+  function causalBenches(symptom) {
+    const edges = map && typeof map.edges === 'function' ? map.edges().filter((e) => !map.state || map.state(e.id) !== 'derrubada') : [];
+    if (!edges.length) return null;
+    const near = new Map();
+    for (const e of edges) {
+      if (!near.has(e.from)) near.set(e.from, []);
+      if (!near.has(e.to)) near.set(e.to, []);
+      near.get(e.from).push(e.to);
+      near.get(e.to).push(e.from);
+    }
+    const seen = new Set([symptom]);
+    let frontier = [symptom];
+    for (let hop = 0; hop < CAUSAL_HOPS && frontier.length; hop++) {
+      const next = [];
+      for (const id of frontier) for (const other of near.get(id) || []) if (!seen.has(other)) { seen.add(other); next.push(other); }
+      frontier = next;
+    }
+    return [...seen].filter((id) => String(id).startsWith('bench:')).map((id) => id.slice(6));
+  }
+
   function planCtx(s, extra = {}) {
     const base = (typeof ctx === 'function' ? ctx() : ctx) || {};
-    return { ...base, ...extra, done: [...(base.done || []), ...s.done, ...s.denied, ...(extra.done || [])] };
+    const causal = causalBenches(s.symptom);
+    // 0.11.17 (item 28): a medição que o coordenador da IA escolheu para esta investigação (só um empurrão no placar).
+    const prefer = base.prefer && typeof base.prefer === 'object' && typeof base.prefer[s.inv] === 'string' ? base.prefer[s.inv] : null;
+    return { ...base, ...extra, prefer, ...(causal ? { causal } : {}), done: [...(base.done || []), ...s.done, ...s.denied, ...(extra.done || [])] };
   }
 
   /**

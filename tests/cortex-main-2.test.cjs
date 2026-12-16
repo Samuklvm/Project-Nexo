@@ -14,7 +14,7 @@ test('medir compara com a referência guardada do teste: sem referência (ou vel
   t.env.score = (n) => (n <= 5 ? 100 + (n % 2) : 80 + (n % 2)); // a referência ~100; depois cai 20%
   // Primeira vez: sem referência. As 5 rodadas viram a referência e o resultado não é evidência.
   const first = await t.cortex._act(medir, { inv: 1, symptom: 'cpu' });
-  assert.equal(first.observed, 'sem-referencia');
+  assert.equal(first.motivo, 'sem-referencia');
   assert.equal(t.env.bench.length, 5);
   const ref = JSON.parse(t.memory.getMeta('cortex.ref.single'));
   assert.equal(ref.values.length, 5);
@@ -38,7 +38,7 @@ test('medir compara com a referência guardada do teste: sem referência (ou vel
   clock.t = T0 + 31 * DAY;
   await goDeep(again);
   const stale = await again.cortex._act(medir, { inv: 1, symptom: 'cpu' });
-  assert.equal(stale.observed, 'sem-referencia');
+  assert.equal(stale.motivo, 'sem-referencia');
   assert.equal(JSON.parse(t.memory.getMeta('cortex.ref.single')).at, T0 + 31 * DAY);
 });
 
@@ -206,7 +206,7 @@ test('plataforma: no Linux, ajuste do Windows e rede sem suporte não viram prev
   assert.deepEqual(t.env.bench, []);
   assert.equal(t.cortex.stats().ativosHoje, 0);
   const beforeDisk = t.env.bench.length;
-  assert.equal((await t.cortex._act({ type: 'medir', target: 'bench:disk', cost: 1, risk: 'nenhum' }, { inv: 1, symptom: 'disk' })).observed, 'sem-referencia');
+  assert.equal((await t.cortex._act({ type: 'medir', target: 'bench:disk', cost: 1, risk: 'nenhum' }, { inv: 1, symptom: 'disk' })).motivo, 'sem-referencia');
   assert.deepEqual(t.env.bench.slice(beforeDisk), Array(5).fill('disk'));
   // As hipóteses de uma investigação só preveem ajustes e testes deste sistema.
   t.cortex.observeEvent(lentidao(T0, 'cpu'));
@@ -262,12 +262,12 @@ test('ritmo de quadros: calibrado a cada abertura do app, então não vira refer
   for (let i = 0; i < 4; i++) await t.cortex.tick();
   assert.ok(!t.env.bench.includes('frames'), 'fez referência de frames');
   const medir = { type: 'medir', target: 'bench:frames', cost: 1, risk: 'nenhum' };
-  assert.equal((await t.cortex._act(medir, { inv: 1, symptom: 'gpu' })).observed, 'sem-referencia');
-  assert.notEqual((await t.cortex._act(medir, { inv: 1, symptom: 'gpu' })).observed, 'sem-referencia', 'na mesma abertura a referência vale');
+  assert.equal((await t.cortex._act(medir, { inv: 1, symptom: 'gpu' })).motivo, 'sem-referencia');
+  assert.notEqual((await t.cortex._act(medir, { inv: 1, symptom: 'gpu' })).motivo, 'sem-referencia', 'na mesma abertura a referência vale');
   // Outra abertura do app (outra calibração): a referência de antes não vale.
   const again = setup({ memory: { ok: true, memory: t.memory }, clock: t.clock });
   await goDeep(again);
-  assert.equal((await again.cortex._act(medir, { inv: 1, symptom: 'gpu' })).observed, 'sem-referencia');
+  assert.equal((await again.cortex._act(medir, { inv: 1, symptom: 'gpu' })).motivo, 'sem-referencia');
 });
 
 test('intervir: a pessoa volta no meio → labCancel e o resultado é "interrompido"', async () => {

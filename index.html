@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="sync2.css" />
   <link rel="stylesheet" href="cortex.css" />
   <link rel="stylesheet" href="cortex-organismo.css" />
+  <link rel="stylesheet" href="conversa-acoes.css" />
 </head>
 <body>
   <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
@@ -174,8 +175,8 @@
         <i class="cx-divider" aria-hidden="true"></i>
         <div class="cx-heart" id="cx-heart" aria-hidden="true"></div>
         <nav class="cx-parts" id="cx-parts" role="tablist" aria-label="Salas do Cortex">
-          <button type="button" class="cx-part-tab" role="tab" id="cx-part-investigacoes" data-cx-part="investigacoes" aria-controls="cx-investigacoes" aria-selected="true"><svg aria-hidden="true"><use href="#i-search"/></svg>Investigações</button>
-          <button type="button" class="cx-part-tab cx-part-conversa" role="tab" id="cx-part-conversa" data-cx-part="conversa" aria-controls="cx-conversa" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-chat"/></svg>Conversa <em>nova</em></button>
+          <button type="button" class="cx-part-tab cx-part-conversa" role="tab" id="cx-part-conversa" data-cx-part="conversa" aria-controls="cx-conversa" aria-selected="true"><svg aria-hidden="true"><use href="#i-chat"/></svg>Conversa</button>
+          <button type="button" class="cx-part-tab" role="tab" id="cx-part-investigacoes" data-cx-part="investigacoes" aria-controls="cx-investigacoes" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-search"/></svg>Investigações</button>
           <button type="button" class="cx-part-tab" role="tab" id="cx-part-analise" data-cx-part="analise" aria-controls="cx-analise" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-spark"/></svg>Análise e otimização</button>
           <button type="button" class="cx-part-tab" role="tab" id="cx-part-sessoes" data-cx-part="sessoes" aria-controls="cx-sessoes" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-record"/></svg>Sessões</button>
           <button type="button" class="cx-part-tab cx-risco" role="tab" id="cx-part-laboratorio" data-cx-part="laboratorio" aria-controls="cx-laboratorio" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-flask"/></svg>Laboratório <em>beta</em></button>
@@ -187,7 +188,7 @@
         <div class="cx-organismo" id="cx-organismo">
         <div class="cx-camara">
         <header class="cx-camara-head" id="cx-camara-head" aria-live="polite"></header>
-        <div class="cx-part" id="cx-investigacoes" role="tabpanel" aria-labelledby="cx-part-investigacoes">
+        <div class="cx-part" id="cx-investigacoes" role="tabpanel" aria-labelledby="cx-part-investigacoes" hidden>
           <section class="cx-sec" aria-labelledby="cx-pact-t">
             <header class="cx-head"><h3 id="cx-pact-t">Até onde o Cortex pode ir</h3></header>
             <p class="cx-flavor">Você decide. O Cortex nunca passa do que foi escolhido aqui, e tudo o que ele testa volta ao original.</p>
@@ -416,7 +417,10 @@
             <div id="net-result"><p class="muted">Leva uns 15 segundos e não muda nada no PC.</p></div>
           </section>
         </div>
-        <div class="cx-part cx-sala cx-conversa" id="cx-conversa" role="tabpanel" aria-labelledby="cx-part-conversa" hidden>
+        <div class="cx-part cx-sala cx-conversa" id="cx-conversa" role="tabpanel" aria-labelledby="cx-part-conversa">
+          <!-- 0.11.17 (item 20): a Conversa é a tela principal do Cortex; a barra mostra o estado ao vivo e leva às outras salas. -->
+          <nav class="cv-status" id="cv-status" aria-label="O Cortex agora" aria-live="polite"></nav>
+          <div class="cv-onboarding" id="cv-onboarding" hidden></div>
           <div class="cv-off" id="cv-off" hidden></div>
           <div class="cv-app" id="cv-room">
             <aside class="cv-side" aria-label="Conversas com o Cortex">
@@ -863,7 +867,10 @@
   <script src="src/view-conversa/base.js"></script>
   <script src="src/view-conversa/pensamento.js"></script>
   <script src="src/view-conversa/acoes.js"></script>
+  <script src="src/view-conversa/cartoes.js"></script>
+  <script src="src/view-conversa/status.js"></script>
   <script src="src/view-conversa.js"></script>
+  <script src="src/views/cortex/ia-onboarding.js"></script>
   <script src="src/settings-hub.js"></script>
   <script src="src/privacy-map.js"></script>
   <script src="src/santuario.js"></script>

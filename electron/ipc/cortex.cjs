@@ -226,11 +226,35 @@ module.exports = function instalar(nx) {
       rotulo: nx.conversaLabel,
       pacote: async () => require('../../src/ia/conversa.js').packText(await nx.conversaContext()),
       pensar: async (messages) => (await nx.ia.ask(comIdioma(messages), { maxTokens: 500, freeOnly: true })).text,
+      // 0.11.17 (item 29): métodos novos de teste, só dados declarativos validados (nada de código vindo da IA).
+      compositor: require('../forge/test-composer.cjs').createTestComposer({ pensar: async (messages) => (await nx.ia.ask(comIdioma(messages), { maxTokens: 700, freeOnly: true })).text }),
       // Configuração mudou: além da tela, os modos vão pelo barramento até o state.db (voltam depois de reiniciar).
       emit: (channel, payload) => { sendToWindow(channel, payload); if (payload?.settings) nx.publicarModos(payload.settings); }, log: (entry) => errorLog.record(entry)
     });
     await nx.cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
     nx.retomarModos();
+    startTestLibrary();
+  }
+  /**
+   * 0.11.17 (itens 30 e 31): a Biblioteca Global de Métodos de Teste, 5 min depois de abrir e a cada 24 h. Baixar e
+   * conferir é sempre; publicar e votar, só com a telemetria ligada (electron/forge/test-library.cjs).
+   */
+  function startTestLibrary() {
+    const { createTestLibraryClient, hwClass } = require('../forge/test-library.cjs');
+    const composer = require('../forge/test-composer.cjs').createTestComposer({});
+    const hw = () => hwClass({ platform: process.platform, cpuModel: os.cpus()[0]?.model, cores: os.cpus().length });
+    const run = async () => {
+      try {
+        const cloud = typeof nx.withCloud === 'function' ? await nx.withCloud() : null;
+        if (!cloud?.configured || typeof cloud.testLibrary !== 'function' || typeof nx.cortex?.metodos !== 'function') return;
+        const telemetria = Boolean((await cloud.status())?.telemetry);
+        await createTestLibraryClient({ cloud, cortex: nx.cortex, composer, hw, telemetria: () => telemetria }).rodar();
+      } catch (e) { errorLog.record({ source: 'principal', level: 'aviso', message: 'A biblioteca de métodos de teste falhou', context: { erro: String(e?.message || e).slice(0, 200) } }); }
+    };
+    const first = setTimeout(run, 5 * 60 * 1000);
+    first.unref?.();
+    const daily = setInterval(run, 24 * 3600 * 1000);
+    daily.unref?.();
   }
   /**
    * A pessoa vai começar o lab, um benchmark, a análise profunda, a otimização ou um teste com reinício: corta o teste

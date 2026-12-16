@@ -40,15 +40,15 @@ test('a câmara diz o que está acontecendo na Conversa', () => {
 test('costura: aba, painel, scripts na ordem certa, canais no preload e no principal, privacidade honesta', () => {
   const html = read('index.html');
   assert.match(html, /id="cx-part-conversa" data-cx-part="conversa" aria-controls="cx-conversa"/);
-  assert.match(html, /id="cx-conversa" role="tabpanel" aria-labelledby="cx-part-conversa" hidden/);
+  assert.match(html, /id="cx-conversa" role="tabpanel" aria-labelledby="cx-part-conversa">/); // 0.11.17: a sala que abre primeiro
   assert.match(html, /<symbol id="i-chat"/);
   const order = ['src/cortex/page.js', 'src/cortex/sonho.js', 'src/views/cortex/base.js', 'src/ia/conversa.js', 'src/view-conversa.js'].map((s) => html.indexOf(`<script src="${s}">`));
   assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), 'scripts fora de ordem');
   assert.match(html, /a única exceção é a sala Conversa/i);
-  assert.match(read('src/view-cortex.js'), /const PARTS = \['investigacoes', 'conversa',/);
+  assert.match(read('src/view-cortex.js'), /const PARTS = \['conversa', 'investigacoes',/);
   const preload = read('preload.cjs');
   const main = read('main.cjs');
-  for (const ch of ['conversa:get', 'conversa:new', 'conversa:send', 'conversa:control', 'conversa:cancel', 'conversa:delete', 'conversa:rename', 'conversa:preview', 'conversa:rate']) {
+  for (const ch of ['conversa:get', 'conversa:new', 'conversa:send', 'conversa:acao', 'conversa:cancel', 'conversa:delete', 'conversa:rename', 'conversa:preview', 'conversa:rate']) {
     assert.ok(preload.includes(`'${ch}'`), `preload sem ${ch}`);
     assert.ok(main.includes(`registerIpcHandler('${ch}'`), `principal sem ${ch}`);
   }

@@ -118,7 +118,7 @@ function instalarObservacao(cerebro) {
   const changed = new Set();
   const engine = Engine.createEngine({
     store: memory, map, act, now,
-    ctx: () => ({ ...cerebro.pick(config()), activeToday: testsToday(), deep: deep() || cerebro.forcing != null, onBattery: onBattery(), hold: held(), knobs: knobsHere, benches: benchesHere, mudados: safe('diario', mudados, {}) }),
+    ctx: () => ({ ...cerebro.pick(config()), activeToday: testsToday(), deep: deep() || cerebro.forcing != null, onBattery: onBattery(), hold: held(), knobs: knobsHere, benches: benchesHere, mudados: safe('diario', mudados, {}), prefer: typeof cerebro.focoCoordenador === 'function' ? safe('coordenador', cerebro.focoCoordenador, null) : null }),
     onThought: (_text, meta) => { if (meta && meta.inv != null) changed.add(meta.inv); }
   });
 

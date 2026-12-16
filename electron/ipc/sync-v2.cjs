@@ -115,6 +115,7 @@ module.exports = function instalar(nx) {
   }
 
   handle('sync2:status', view);
+  nx.sync2Status = async () => (await boot()).engine.status(); // 0.11.17: a ferramenta sync_estado da Conversa (só leitura)
   handle('sync2:create-vault', async (_event, lang) => (await boot()).engine.createVault({ lang: lang === 'en' ? 'en' : 'pt' }));
   handle('sync2:join-phrase', async (_event, words) => (await boot()).engine.joinWithPhrase(String(words || '').slice(0, 400)));
   handle('sync2:request-join', async () => (await boot()).engine.requestJoin());

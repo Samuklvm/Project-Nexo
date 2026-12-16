@@ -28,136 +28,39 @@
     'O que você está investigando agora?'
   ];
 
-  const TEST_NOW = [
-    /^(?:cortex[:, ]+)?(?:por favor )?(?:pode )?(?:comece|comeca|comecar|inicie|iniciar)\s+(?:a\s+)?testar\s+(?:(?:agora(?: mesmo)?|neste momento|naquele exato momento)(?:,?\s*(?:mesmo\s+)?(?:enquanto|quando|se)\s+(?:(?:eu|estou)\s+)?(?:uso|usando|estiver usando)\s+(?:o\s+)?pc)?|(?:mesmo\s+)?enquanto\s+(?:(?:eu|estou)\s+)?(?:uso|usando)\s+(?:o\s+)?pc)$/,
-    /^(?:cortex[:, ]+)?(?:por favor )?(?:teste|testa|testar)\s+(?:o\s+)?(?:proximo )?teste\s+(?:agora(?: mesmo)?|neste momento)$/,
-    /^(?:please )?(?:(?:you can )?start testing|start (?:a |one )?test|run (?:a |one )?test|test)\s+(?:right now|now)(?: while (?:i am |i'm )?using (?:the )?pc)?$/,
-    /^(?:puedes )?(?:empezar|empieza|iniciar|prueba|probar)\s+(?:a )?(?:probar|testear|el test|las pruebas)\s+ahora$/,
-    /^(?:s'il vous plait )?(?:commence|commencer|lance|lancer|teste|tester)\s+(?:le test|les tests|a tester)?\s*(?:maintenant|tout de suite)$/,
-    /^(?:bitte )?(?:starte|start|teste|test)\s+(?:jetzt )?(?:den test|einen test|testen)?(?: jetzt)?$/,
-    /^(?:per favore )?(?:inizia|iniziare|avvia|avviare|prova|provare)\s+(?:il test|a testare)?\s*(?:ora|adesso)$/,
-    /^(?:cortex[, ]*)?(?:今すぐ)?(?:テストして|テストを開始して|テストを実行して)(?:ください)?$/,
-    /^(?:지금 )?(?:테스트해|테스트를 시작해|테스트를 실행해)(?:줘|주세요)?$/,
-    /^(?:(?:请)?现在)?(?:开始)?测试(?:一下)?$/,
-    /^(?:пожалуйста )?(?:протестируй|начни тест|запусти тест)(?: прямо сейчас| сейчас)$/
-  ];
-  const IDLE_ONLY = [
-    /^(?:cortex[:, ]+)?(?:volte|volta|voltar|retorne|retornar)\s+(?:a\s+)?(?:fazer\s+)?(?:testar|testes?)\s+(?:so\s+)?quando\s+(?:o\s+)?pc\s+(?:nao\s+)?(?:estiver|ficar)\s+(?:em\s+)?(?:uso|ocioso|inativo|parado)$/,
-    /^(?:please )?(?:wait until|only test when|test only when) (?:my )?pc is idle$/,
-    /^(?:espera|espere|esperar|solo prueba|solo probar) (?:hasta que |cuando )?(?:el )?pc este inactivo$/,
-    /^(?:attends|attendre|teste seulement quand) (?:que )?(?:le )?pc est au repos$/,
-    /^(?:warte|warten|teste nur wenn) (?:bis )?(?:der )?pc im leerlauf ist$/,
-    /^(?:aspetta|attendi|prova solo quando) (?:finche )?(?:il )?pc e inattivo$/,
-    /^(?:pcがアイドル状態になるまで待って|pcが使われていない時だけテストして)$/,
-    /^(?:pc가 유휴 상태가 될 때까지 기다려|pc를 사용하지 않을 때만 테스트해)$/,
-    /^(?:等到电脑空闲再测试|只在电脑空闲时测试)$/,
-    /^(?:подожди пока пк простаивает|тестируй только когда пк не используется)$/
-  ];
-  const CPU_BENCH = [
-    /^(?:por favor )?(?:me[cç]a|medir|mede|teste|testar|benchmark|bench)\s+(?:a\s+)?(?:cpu|processador)(?:\s+(single|mono|single[- ]?core|multi|multi[- ]?core|burst))?(?:\s+(?:agora|por favor))?$/,
-    /^(?:please )?(?:measure|test|benchmark|bench)\s+(?:the )?(?:cpu|processor)(?:\s+(single|single[- ]?core|multi|multi[- ]?core|burst))?(?:\s+now)?$/,
-    /^(?:por favor )?(?:mide|medir|prueba|probar|benchmark)\s+(?:la )?(?:cpu|procesador)(?:\s+(single|mono|multi|burst))?(?:\s+ahora)?$/,
-    /^(?:s'il vous plait )?(?:mesure|mesurer|teste|tester|benchmark)\s+(?:le )?(?:cpu|processeur)(?:\s+(single|mono|multi|burst))?(?:\s+maintenant)?$/,
-    /^(?:bitte )?(?:miss|messen|teste|testen|benchmark)\s+(?:die )?(?:cpu|prozessor)(?:\s+(single|mono|multi|burst))?(?:\s+jetzt)?$/,
-    /^(?:per favore )?(?:misura|misurare|prova|provare|benchmark)\s+(?:la )?(?:cpu|processore)(?:\s+(single|mono|multi|burst))?(?:\s+ora)?$/,
-    /^(?:cpu|processor)\s+(single|mono|single[- ]?core|multi|multi[- ]?core|burst)\s+(?:benchmark|test)$/,
-    /^(?:cpu|プロセッサ)(?:を)?(?:測定して|テストして|ベンチマークして)(?:\s+(single|multi|burst))?$/,
-    /^(?:cpu|프로세서)(?:를)?\s*(?:측정해|측정해줘|테스트해|테스트해줘)(?:\s+(single|multi|burst))?$/,
-    /^(?:测量|测试)(?:一下)?(?:cpu|处理器)(?:\s*(single|单核|multi|多核|burst))?$/,
-    /^(?:измерь|проверь|протестируй)\s+(?:cpu|процессор)(?:\s+(single|одноядерный|multi|многоядерный|burst))?$/
-  ];
-  const LOCAL_BENCH = {
-    memory: [
-      /^(?:por favor )?(?:me[cç]a|medir|mede|teste|testar|benchmark|bench)\s+(?:a\s+)?(?:mem[oó]ria|ram)(?:\s+(?:agora|por favor))?$/,
-      /^(?:please )?(?:measure|test|benchmark|bench)\s+(?:the )?(?:memory|ram)(?:\s+now)?$/,
-      /^(?:por favor )?(?:mide|medir|prueba|probar|benchmark)\s+(?:la )?(?:memoria|ram)(?:\s+ahora)?$/,
-      /^(?:s'il vous plait )?(?:mesure|mesurer|teste|tester|benchmark)\s+(?:la? )?(?:memoire|ram)(?:\s+maintenant)?$/,
-      /^(?:bitte )?(?:miss|messen|teste|testen|benchmark)\s+(?:den )?(?:speicher|ram)(?:\s+jetzt)?$/,
-      /^(?:per favore )?(?:misura|misurare|prova|provare|benchmark)\s+(?:la )?(?:memoria|ram)(?:\s+ora)?$/,
-      /^(?:memoria|ram)(?:を)?(?:測定して|テストして|ベンチマークして)(?:ください)?$/,
-      /^(?:메모리|램)(?:를)?\s*(?:측정해|측정해줘|테스트해|테스트해줘)(?:주세요)?$/,
-      /^(?:测量|测试)(?:一下)?(?:内存|ram)$/,
-      /^(?:измерь|проверь|протестируй)\s+(?:память|озу|ram)$/
-    ],
-    disk: [
-      /^(?:por favor )?(?:me[cç]a|medir|mede|teste|testar|benchmark|bench)\s+(?:o\s+)?(?:disco|ssd|armazenamento)(?:\s+(?:agora|por favor))?$/,
-      /^(?:please )?(?:measure|test|benchmark|bench)\s+(?:the )?(?:disk|drive|ssd|storage)(?:\s+now)?$/,
-      /^(?:por favor )?(?:mide|medir|prueba|probar|benchmark)\s+(?:el )?(?:disco|ssd|almacenamiento)(?:\s+ahora)?$/,
-      /^(?:s'il vous plait )?(?:mesure|mesurer|teste|tester|benchmark)\s+(?:le )?(?:disque|ssd|stockage)(?:\s+maintenant)?$/,
-      /^(?:bitte )?(?:miss|messen|teste|testen|benchmark)\s+(?:das )?(?:laufwerk|ssd|speicher)(?:\s+jetzt)?$/,
-      /^(?:per favore )?(?:misura|misurare|prova|provare|benchmark)\s+(?:il )?(?:disco|ssd|archiviazione)(?:\s+ora)?$/,
-      /^(?:ディスク|ストレージ|ssd)(?:を)?(?:測定して|テストして|ベンチマークして)(?:ください)?$/,
-      /^(?:디스크|ssd|저장장치)(?:를)?\s*(?:측정해|측정해줘|테스트해|테스트해줘)(?:주세요)?$/,
-      /^(?:测量|测试)(?:一下)?(?:磁盘|硬盘|ssd)$/,
-      /^(?:измерь|проверь|протестируй)\s+(?:диск|ssd|накопитель)$/
-    ]
-  };
-  /*
-   * "Continue testando mesmo comigo usando o PC" (primeira peça do Cortex como um Jarvis do PC): em vez de uma frase
-   * exata, junta três sinais numa frase livre: um verbo de testar, a ideia de "enquanto eu uso o PC" e, se houver, uma
-   * negação ("não teste enquanto eu uso" = voltar a esperar o PC parado). Pergunta sem pedido ("o Cortex testa enquanto
-   * eu uso o PC?") não liga nada: vira conversa com a IA.
-   */
-  const IN_USE_TEST = /\b(?:test(?:a|e|ar|ando|ando|es|s|ing)?|medir|mede|meca|medindo|experiment(?:a|e|ar|ando)|prueb(?:a|e|as|es)|prob(?:ar|ando|ando)|keep testing)\b/;
-  const IN_USE_WHILE = [
-    /(?:mesmo|enquanto|ainda que|durante|quando|com)\s+(?:que\s+)?(?:eu\s+|a gente\s+)?(?:estiver\s+|estou\s+|to\s+|ta\s+|esteja\s+|tiver\s+|for\s+)?(?:usando|uso|usar|use|mexendo|mexer|trabalhando|no pc|em uso)/,
-    /\b(?:eu|comigo|a gente)\s+(?:no pc|usando|mexendo)/,
-    /\b(?:pc|computador|maquina)\s+(?:em uso|sendo usad[oa])/,
-    /\b(?:while|even (?:if|when|though)|when)\s+(?:i(?:'?m| am)?\s+)?(?:using|use|on|working)\b/,
-    /\b(?:mientras|aunque|incluso (?:si|cuando))\s+(?:yo\s+)?(?:est[eo]y?\s+|este\s+)?(?:us\w*|trabaj\w*)/
-  ];
-  const IN_USE_NOT = /\b(?:nao|nunca|pare|para de|parar de|chega de|stop|don'?t|do not|never|no (?:pruebes|hagas))\b/;
-  const ASKS = /\b(?:pode|podes|poderia|consegue|da pra|quero|queria|can you|could you|would you|please|i want|puedes|podrias|quiero|por favor)\b/;
-  function inUseOf(q, question) {
-    if (!IN_USE_TEST.test(q) || !IN_USE_WHILE.some((pattern) => pattern.test(q))) return null;
-    if (IN_USE_NOT.test(q)) return 'idle-only';
-    if (question && !ASKS.test(q)) return null;
-    return 'in-use';
+  const ACAO_ESTADOS = new Set(['feito', 'falhou', 'pendente', 'recusado', 'desfeito', 'bloqueado']);
+  const ACAO_CLASSES = new Set(['leitura', 'reversivel', 'destrutiva']);
+  const ACAO_NAME = /^[a-z][a-z0-9_]{2,40}$/;
+  const ARG_KEY = /^[a-zA-Z][a-zA-Z0-9]{0,29}$/;
+  /** Argumentos de uma ação: só chaves simples com texto curto, número ou sim/não. */
+  function simpleArgs(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const out = {};
+    for (const [k, x] of Object.entries(v).slice(0, 8)) {
+      if (!ARG_KEY.test(k)) continue;
+      if (typeof x === 'string') out[k] = x.slice(0, 200);
+      else if (typeof x === 'boolean' || (typeof x === 'number' && Number.isFinite(x))) out[k] = x;
+    }
+    return out;
   }
-  /*
-   * "Sem interrupções" (fatia 4): pedir sossego liga; pedir os avisos de volta desliga. Pergunta sobre o modo ("o que
-   * é o sem interrupções?") não liga nada.
+  /**
+   * As ações de uma resposta (0.11.17, item 26): o cartão de cada ferramenta que a IA pediu (o que fez, o estado, o
+   * que mediu, a volta guardada e para onde a tela navega). O que volta do disco é conferido como o resto da fala.
    */
-  const QUIET_ON = [
-    /\b(?:nao|para de|pare de|parar de|chega de)\s+(?:me\s+)?(?:interromp|incomod|atrapalh|notific|avis(?:ar|e|a)\b|mand(?:ar|e) (?:aviso|notifica))/,
-    /\b(?:liga|ligue|ativa|ative|ativar|ligar|coloca|coloque|bota|bote|quero|modo)\s+(?:o\s+)?(?:modo\s+)?(?:sem interrupc|nao perturbe|silencio(?:so)?|foco)/,
-    /^(?:modo\s+)?(?:sem interrupcoes|nao perturbe|silencio)$/,
-    /\b(?:do not disturb|don'?t (?:interrupt|disturb|bother|notify) me|stop (?:interrupting|notifying|bothering) me|no interruptions|turn on (?:no interruptions|do not disturb|quiet mode))\b/,
-    /\b(?:no me (?:interrumpas|molestes)|sin interrupciones|no molestar)\b/
-  ];
-  const QUIET_OFF = [
-    /\b(?:pode|podes|volta|volte|voltar a|pode voltar a)\s+(?:a\s+)?(?:me\s+)?(?:avisar|interromper|notificar|chamar)\b/,
-    /\b(?:desliga|desligue|desativa|desative|tira|tire|sai|saia|sair)\s+(?:do\s+|o\s+)?(?:modo\s+)?(?:sem interrupc|nao perturbe|silencio(?:so)?|foco)/,
-    /\b(?:turn off (?:no interruptions|do not disturb|quiet mode)|you can (?:notify|interrupt) me(?: again)?|resume notifications)\b/,
-    /\b(?:puedes (?:volver a )?avisarme|quita(?:r)? (?:el )?(?:modo )?sin interrupciones)\b/
-  ];
-  function quietOf(q, question) {
-    if (QUIET_OFF.some((p) => p.test(q))) return 'quiet-off';
-    if (!QUIET_ON.some((p) => p.test(q))) return null;
-    if (question && /\b(?:o que e|como funciona|what is|que es)\b/.test(q)) return null;
-    return 'quiet-on';
-  }
-  function commandOf(text) {
-    const raw = String(text || '').trim();
-    const q = raw.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
-    const inUse = inUseOf(q, /\?\s*$/.test(raw));
-    if (inUse) return inUse;
-    const quiet = quietOf(q, /\?\s*$/.test(raw));
-    if (quiet) return quiet;
-    if (TEST_NOW.some((pattern) => pattern.test(q))) return 'test-now';
-    if (IDLE_ONLY.some((pattern) => pattern.test(q))) return 'idle-only';
-    for (const pattern of CPU_BENCH) {
-      const match = q.match(pattern);
-      if (match) {
-        const mode = (match[1] || 'multi').replace(/[- ]?core/g, '');
-        const normalized = ({ mono: 'single', '单核': 'single', одноядерный: 'single', '多核': 'multi', многоядерный: 'multi' })[mode] || mode;
-        return `cpu-bench-${normalized}`;
+  function cleanAcoes(list) {
+    return (Array.isArray(list) ? list.slice(0, 8) : []).map((a) => {
+      if (!a || typeof a !== 'object' || typeof a.id !== 'string' || !/^[a-z0-9]{2,40}$/i.test(a.id) || !ACAO_NAME.test(a.tool) || !ACAO_ESTADOS.has(a.estado)) return null;
+      const out = { id: a.id, tool: a.tool, classe: ACAO_CLASSES.has(a.classe) ? a.classe : 'leitura', args: simpleArgs(a.args) || {}, estado: a.estado, resumo: typeof a.resumo === 'string' ? a.resumo.replace(/\s+/g, ' ').trim().slice(0, 300) : '', at: typeof a.at === 'number' && Number.isFinite(a.at) ? a.at : 0 };
+      if (a.medido && typeof a.medido.valor === 'number' && Number.isFinite(a.medido.valor)) out.medido = { valor: a.medido.valor, unidade: typeof a.medido.unidade === 'string' ? a.medido.unidade.slice(0, 30) : '' };
+      const volta = a.estado === 'feito' ? simpleArgs(a.desfazer) : null;
+      if (volta) out.desfazer = volta;
+      if (a.navegar && typeof a.navegar === 'object' && /^[a-z]{2,20}$/.test(a.navegar.view)) {
+        out.navegar = { view: a.navegar.view };
+        for (const k of ['area', 'part', 'anchor']) if (typeof a.navegar[k] === 'string' && /^[a-z0-9-]{2,40}$/.test(a.navegar[k])) out.navegar[k] = a.navegar[k];
       }
-    }
-    for (const [mode, patterns] of Object.entries(LOCAL_BENCH)) {
-      if (patterns.some((pattern) => pattern.test(q))) return `${mode}-bench`;
-    }
-    return null;
+      if (a.dados && typeof a.dados === 'object') { try { const t = JSON.stringify(a.dados); if (t.length <= 4000) out.dados = JSON.parse(t); } catch { /* fica sem os dados */ } }
+      return out;
+    }).filter(Boolean);
   }
 
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -174,6 +77,6 @@
   const VERDICT = { apoiada: 'PROVADO por teste', correlacionada: 'só aparece junto (não provado)', 'nao-resolvido': 'não resolvida' };
   const PROPOSAL = { proposta: 'proposta, ainda não testada', provada: 'provada no laboratório', misto: 'teste misto', 'sem-ganho': 'testada, sem ganho', aplicada: 'aplicada', desfeita: 'aplicada e desfeita', 'volta-falhou': 'teste com volta que falhou' };
   Object.assign(comum, {
-    IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, SUGESTOES, VERDICT, arr, comma, commandOf, day, finite, str
+    IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, SUGESTOES, VERDICT, arr, cleanAcoes, comma, day, finite, str
   });
 });

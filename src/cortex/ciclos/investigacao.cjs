@@ -7,6 +7,7 @@
 
 const Lab = require('../../lab.js');
 const Skills = require('../skills.cjs');
+const Evidence = require('../evidencia.cjs');
 const {
   BASE_MIN, COLUMN, DAY, EPISODES_MAX, LEAD_MIN, MIN, MIN_RISE, ROWS_MAX, WATCH_MS, WINDOW_MAX_MIN, finite,
   symptomOfEpisode, valueOf
@@ -74,7 +75,9 @@ function instalarInvestigacao(cerebro) {
     const hour = (t) => new Date(t).getHours();
     const near = past.filter((e) => Math.min(Math.abs(hour(e.to) - hour(cur.to)), 24 - Math.abs(hour(e.to) - hour(cur.to))) <= 1).length;
     const frac = near / past.length;
-    return { observed: frac >= 0.5 ? 'presente' : 'ausente', significant: past.length >= 3 && (frac >= 0.8 || frac <= 0.2) };
+    const observed = frac >= 0.5 ? 'presente' : 'ausente';
+    const weight = Evidence.ofCount(observed === 'presente' ? near : past.length - near, past.length);
+    return { observed, weight, significant: Evidence.significantCount(weight, past.length) };
   }
 
   function remember(target, symptom, anomaly) {
@@ -92,11 +95,13 @@ function instalarInvestigacao(cerebro) {
       const timed = seen.filter((l) => l.before !== null && l.before !== undefined);
       const before = timed.filter((l) => l.before).length;
       const observed = timed.length ? (before * 2 >= timed.length ? 'antes' : 'depois') : 'presente';
-      const out = { observed, significant: looks.length >= 3 && frac >= 0.8 };
+      const weight = Evidence.ofCount(seen.length, looks.length);
+      const out = { observed, weight, significant: Evidence.significantCount(weight, looks.length) };
       if (target === 'programa_pesado') { const name = Skills.topCulprit(seen.flatMap((l) => l.names || [])); if (name) out.culprit = name; } // "quem mais atrapalha"
       return out;
     }
-    return { observed: 'ausente', significant: looks.length >= 3 && frac <= 0.2 };
+    const weight = Evidence.ofCount(looks.length - seen.length, looks.length);
+    return { observed: 'ausente', weight, significant: Evidence.significantCount(weight, looks.length) };
   }
 
   /** Corta o que o Cortex estiver rodando (teste, lab ou análise). */

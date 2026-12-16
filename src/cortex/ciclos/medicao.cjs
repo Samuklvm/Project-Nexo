@@ -7,6 +7,7 @@
 
 const Experiment = require('../../experiment.js');
 const Lab = require('../../lab.js');
+const Evidence = require('../evidencia.cjs');
 const {
   BENCH_ROUNDS, HOLD_MAX_MS, HOLD_MS, HOT_C, LAB_PASSING_GUARDS, MIN, NO_BACKGROUND_REF, POINT_MAX_AGE,
   REF_MAX_AGE, RISKS, RUN_SCOPED, finite, labOutcome, noCost
@@ -56,7 +57,11 @@ function instalarMedicao(cerebro) {
 
   /**
    * Medir = 5 rodadas agora contra a referência guardada deste teste (NexoExperiment, mesma regra de ruído). Sem
-   * referência, ou com mais de 30 dias: as rodadas viram a referência e o resultado não vale como evidência.
+   * referência, ou com mais de 30 dias: as rodadas viram a referência e o passo fica por fazer ('interrompido' com o
+   * motivo 'sem-referencia', 0.11.17): a próxima medição compara. Rodada sem número (worker que caiu) não entra; com
+   * poucas rodadas válidas, ou comparação inconclusiva, o passo também fica por fazer. Nunca devolve um resultado fora
+   * do vocabulário do motor (antes virava 'invalido').
+   * Evidência contínua (item 27): `weight` (0 a 1) diz quanto o resultado pesa, pela razão efeito/ruído (Evidence.ofBench).
    */
   async function measure(target) {
     const mode = String(target).replace(/^bench:/, '');
@@ -64,17 +69,20 @@ function instalarMedicao(cerebro) {
     if (!benchesHere.includes(mode)) throw noCost(`o teste "${mode}" não existe neste sistema`);
     await guardMeasure();
     const ref = readRef(mode);
-    const values = await rounds(mode);
-    if (!values) return { observed: 'interrompido' };
+    const raw = await rounds(mode);
+    if (!raw) return { observed: 'interrompido' };
+    const values = raw.filter(finite);
+    if (values.length < Evidence.MIN_ROUNDS) return { observed: 'interrompido', motivo: 'medida-instavel', reason: 'algumas rodadas do teste não deram número; meço de novo depois' };
     if (!freshRef(ref, mode)) {
       if (!writeRef(mode, values)) throw new Error(`a referência de ${mode} não pôde ser guardada`); // senão mediria de novo para sempre
-      return { observed: 'sem-referencia' };
+      return { observed: 'interrompido', motivo: 'sem-referencia', reason: 'guardei esta medida como referência; meço de novo para comparar' };
     }
     const r = Experiment.compare(ref.values, values);
     const observed = r.verdict === 'melhorou' ? 'sobe' : r.verdict === 'piorou' ? 'desce' : r.verdict === 'sem-diferenca' ? 'igual' : null;
-    if (!observed) throw new Error(`medição ${r.verdict}`);
+    if (!observed) return { observed: 'interrompido', motivo: 'medida-instavel', reason: 'a comparação com a referência não fechou; meço de novo depois' };
     const evidenceId = memory.record('trecho', { data: { bench: mode, referencia: ref.values, referenciaEm: ref.at, agora: values, verdict: r.verdict, deltaPct: r.deltaPct, noisePct: r.noisePct } });
-    const out = { observed, significant: observed !== 'igual' && r.confidence !== 'baixa' };
+    const weight = Evidence.ofBench(observed, r.deltaPct, r.noisePct);
+    const out = { observed, weight, significant: Evidence.significantBench(observed, weight) };
     if (evidenceId > 0) out.evidenceId = evidenceId;
     return out;
   }
