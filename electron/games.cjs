@@ -22,7 +22,7 @@ const APP_NAMES = /^(wallpaper engine|soundpad|lossless scaling|obs studio|blend
 const GAME_PUBLISHERS = /(electronic arts|riot games|blizzard|rockstar games|ubisoft|bethesda|mojang|activision|bandai namco|cd projekt|square enix|\bsega\b|capcom|wargaming|garena|mihoyo|hoyoverse|krafton|nexon|grinding gear|digital extremes|hi-rez|innersloth|paradox interactive|focus entertainment|2k games|take-two|warner bros\. games|devolver|team17|ea swiss|respawn|bungie|epic games, inc\.)/i;
 const GAME_FOLDER = [/\\steamapps\\common\\/i, /\\epic games\\(?!launcher)/i, /\\gog galaxy\\games\\/i, /\\gog games\\/i, /\\riot games\\/i,
   /\\ubisoft game launcher\\games\\/i, /\\ea games\\/i, /\\origin games\\/i, /\\xboxgames\\/i, /\\rockstar games\\(?!launcher)/i];
-const SOURCE_LABEL = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', ubisoft: 'Ubisoft', xbox: 'Xbox', ea: 'EA', battlenet: 'Battle.net', riot: 'Riot', rockstar: 'Rockstar', outro: 'Instalado', manual: 'Adicionado por você', xboxconta: 'Conta Xbox' };
+const SOURCE_LABEL = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', ubisoft: 'Ubisoft', xbox: 'Xbox', ea: 'EA', battlenet: 'Battle.net', riot: 'Riot', rockstar: 'Rockstar', lutris: 'Lutris', outro: 'Instalado', manual: 'Adicionado por você', xboxconta: 'Conta Xbox' };
 
 /* ---------- VDF/ACF da Steam (chave-valor com aspas e chaves) ---------- */
 function parseVdf(text) {
@@ -134,7 +134,7 @@ const hueOf = (value) => { let hash = 0; for (const ch of String(value)) { hash 
 /** Junta as fontes, remove duplicados (o mesmo jogo em duas fontes) e ordena por última vez jogado e nome. */
 function mergeGames(lists) {
   const byName = new Map();
-  const priority = { steam: 0, epic: 1, gog: 2, xbox: 3, ubisoft: 4, ea: 5, battlenet: 6, riot: 7, rockstar: 8, outro: 9, manual: 10, xboxconta: 11 };
+  const priority = { steam: 0, epic: 1, gog: 2, xbox: 3, ubisoft: 4, ea: 5, battlenet: 6, riot: 7, rockstar: 8, lutris: 9, outro: 9, manual: 10, xboxconta: 11 };
   for (const game of lists.flat()) {
     if (!game || !game.name) continue;
     const key = slug(game.name);
@@ -167,7 +167,7 @@ $drives = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Ob
 
 const asList = (value) => (Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : []);
 
-function createLibrary({ fs, path, runPowerShell, getFileIcon, coversDir, manualFile, env = process.env, platform = process.platform, downscale = null, extras = async () => ({}), resolveOnline = null }) {
+function createLibrary({ fs, path, runPowerShell, getFileIcon, coversDir, manualFile, env = process.env, platform = process.platform, downscale = null, extras = async () => ({}), resolveOnline = null, launchers = null }) {
   let games = [];
   let steamRoot = null;
   const byId = new Map();
@@ -344,7 +344,7 @@ function createLibrary({ fs, path, runPowerShell, getFileIcon, coversDir, manual
       exe: item.exe || null, gogId: String(item.id).replace(/\D/g, '') || null, iconFile: item.id ? path.join(item.path, `goggame-${String(item.id).replace(/\D/g, '')}.ico`) : null }));
     const ubisoft = asList(registry.ubisoft).filter((item) => item.path).map((item) => ({ id: `ubisoft-${String(item.id).replace(/\D/g, '')}`, source: 'ubisoft', name: path.basename(trimSlashes(String(item.path))), installDir: item.path, installed: true, launchUri: `uplay://launch/${String(item.id).replace(/\D/g, '')}/0` }));
     const others = asList(registry.uninstall).map(classifyUninstall).filter(Boolean).map((item) => ({ ...item, installed: true, id: `${item.source}-${slug(item.name)}` }));
-    const lists = await Promise.all([scanSteam(steamRoot), scanEpic(), scanXbox(asList(registry.drives)), loadManual()]);
+    const lists = await Promise.all([scanSteam(steamRoot), scanEpic(), scanXbox(asList(registry.drives)), loadManual(), launchers ? launchers.scan().catch(() => []) : []]);
     const account = await extras(steamRoot).catch(() => ({}));
     games = mergeAccounts(mergeGames([...lists, gog, ubisoft, others]), account);
     for (const game of games.filter((item) => !item.installed && item.source === 'steam' && steamRoot)) Object.assign(game, await steamLocalArt(steamRoot, game.appid));
@@ -376,7 +376,7 @@ function createLibrary({ fs, path, runPowerShell, getFileIcon, coversDir, manual
   }
   async function scanLinux() {
     steamRoot = await linuxSteamRoot();
-    const lists = await Promise.all([scanSteam(steamRoot), scanHeroic(), loadManual()]);
+    const lists = await Promise.all([scanSteam(steamRoot), scanHeroic(), loadManual(), launchers ? launchers.scan().catch(() => []) : []]);
     return finalize(lists);
   }
 

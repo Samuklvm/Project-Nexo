@@ -142,5 +142,14 @@
   "features.kindReading": "Reading",
   "features.kindTool": "Tool",
   "features.kindAction": "Action",
-  "features.noData": "No data yet"
+  "features.noData": "No data yet",
+  "library.vanguard.title": "Riot Vanguard will block your games",
+  "library.vanguard.text": "The Windows DevOverrideEnable value is set to {valor}, and Vanguard only works when it's 0 (per Riot support guidance). Nexo can reset this value: Windows will ask for administrator permission.",
+  "library.vanguard.fix": "Fix for Vanguard",
+  "library.vanguard.fixing": "Fixing…",
+  "library.vanguard.declined": "Permission was denied. Nothing changed.",
+  "library.vanguard.failed": "Couldn't fix it right now. Try again or change the value to 0 in the Registry Editor.",
+  "library.vanguard.doneTitle": "Ready for Vanguard",
+  "library.vanguard.doneRestart": "DevOverrideEnable is now 0. Restart your PC when you can so Vanguard works again; Nexo won't restart automatically.",
+  "library.vanguard.doneNoChange": "The value was already correct. Nothing needed to be changed."
 }

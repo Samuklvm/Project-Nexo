@@ -142,5 +142,14 @@
   "features.kindReading": "Lectura",
   "features.kindTool": "Herramienta",
   "features.kindAction": "Acción",
-  "features.noData": "Aún no hay datos"
+  "features.noData": "Aún no hay datos",
+  "library.vanguard.title": "Riot Vanguard rechazará tus juegos",
+  "library.vanguard.text": "El valor DevOverrideEnable de Windows está en {valor}, y Vanguard solo funciona con él en 0 (según el soporte de Riot). Nexo puede restablecer este valor: Windows pedirá permiso de administrador.",
+  "library.vanguard.fix": "Corregir para Vanguard",
+  "library.vanguard.fixing": "Corrigiendo…",
+  "library.vanguard.declined": "Se denegó el permiso. Nada cambió.",
+  "library.vanguard.failed": "No se pudo corregir ahora. Inténtalo de nuevo o cambia el valor a 0 en el Editor del Registro.",
+  "library.vanguard.doneTitle": "Listo para Vanguard",
+  "library.vanguard.doneRestart": "DevOverrideEnable ahora es 0. Reinicia tu PC cuando puedas para que Vanguard vuelva a funcionar; Nexo no se reinicia solo.",
+  "library.vanguard.doneNoChange": "El valor ya era correcto. No fue necesario cambiar nada."
 }

@@ -142,5 +142,14 @@
   "features.kindReading": "測定",
   "features.kindTool": "ツール",
   "features.kindAction": "操作",
-  "features.noData": "データがありません"
+  "features.noData": "データがありません",
+  "library.vanguard.title": "Riot Vanguardがゲームを拒否します",
+  "library.vanguard.text": "WindowsのDevOverrideEnableの値が {valor} になっています。Vanguardは0でのみ動作します（Riotサポートの案内）。Nexoはこの値を0にリセットできます。Windowsから管理者権限の許可が求められます。",
+  "library.vanguard.fix": "Vanguard向けに修正",
+  "library.vanguard.fixing": "修正中…",
+  "library.vanguard.declined": "権限が拒否されました。何も変更されていません。",
+  "library.vanguard.failed": "今すぐ修正できませんでした。もう一度試すか、レジストリエディターで値を0に変更してください。",
+  "library.vanguard.doneTitle": "Vanguardの準備完了",
+  "library.vanguard.doneRestart": "DevOverrideEnableが0になりました。Vanguardを再び動作させるために、都合の良い時にPCを再起動してください。Nexoは自動的に再起動しません。",
+  "library.vanguard.doneNoChange": "値はすでに正しいため、変更の必要はありませんでした。"
 }
