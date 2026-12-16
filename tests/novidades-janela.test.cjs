@@ -59,7 +59,7 @@ test('novidades: nada das notas entra como HTML', () => {
     { emoji: '<i>', title: '<b>t</b>', tone: 'fix', items: [{ emoji: '<svg/onload=1>', title: '<a href=javascript:1>', text: "it's <em>" }] }
   ] });
   const html = J.montar([nota], 0);
-  assert.doesNotMatch(html, /<script|<img|<svg|<a href|<b>|<i>/);
+  assert.doesNotMatch(html, /<script|<img|<svg|<a href|<b>|<i>/i);
   assert.match(html, /&lt;script&gt;/);
   assert.match(html, /it&#39;s &lt;em&gt;/);
 });
