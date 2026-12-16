@@ -182,3 +182,54 @@ jobs:
         run: npm run release:linux
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Depois das duas builds (0.11.17, fatia 17.6c): somas SHA-256 de tudo que foi publicado, aviso ao site e PR no
+  # winget. Cada parte opcional só roda com o segredo dela; sem segredo, o passo diz que pulou e a release segue igual.
+  announce:
+    needs: [release, release-linux]
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      SITE_DISPATCH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+    permissions:
+      contents: write
+    steps:
+      - name: Publish SHA256SUMS.txt
+        run: |
+          mkdir -p assets && cd assets
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.exe' --pattern '*.AppImage' --pattern '*.deb'
+          sha256sum -- * | sort -k2 > ../SHA256SUMS.txt
+          cat ../SHA256SUMS.txt
+          gh release upload "$RELEASE_TAG" ../SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Site: o repositório do site recebe o evento nexo_release_published (PAT com acesso só a ele: SITE_DISPATCH_TOKEN).
+      - name: Tell the site a release was published (optional)
+        if: env.SITE_DISPATCH_TOKEN != ''
+        run: |
+          gh api --method POST repos/Samuklvm/site-project-nexo/dispatches \
+            -f event_type=nexo_release_published -f "client_payload[tag]=$RELEASE_TAG" -f "client_payload[repository]=$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ env.SITE_DISPATCH_TOKEN }}
+
+      - name: Skip site notice
+        if: env.SITE_DISPATCH_TOKEN == ''
+        run: echo 'Sem SITE_DISPATCH_TOKEN, o site não foi avisado desta release.'
+
+      # winget: abre o PR no winget-pkgs pelo fork do dono (PAT clássico com public_repo: WINGET_TOKEN). O pacote
+      # Samuklvm.NexoDeviceCare precisa já existir no winget (a primeira versão vai à mão, com o wingetcreate).
+      - name: Publish to winget (optional)
+        if: env.WINGET_TOKEN != ''
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
+        with:
+          identifier: Samuklvm.NexoDeviceCare
+          installers-regex: '^Nexo-Setup-[0-9.]+\.exe$'
+          release-tag: ${{ env.RELEASE_TAG }}
+          max-versions-to-keep: 5
+          token: ${{ env.WINGET_TOKEN }}
+
+      - name: Skip winget
+        if: env.WINGET_TOKEN == ''
+        run: echo 'Sem WINGET_TOKEN, o winget não recebeu esta versão.'
