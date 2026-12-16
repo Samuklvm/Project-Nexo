@@ -4,18 +4,18 @@
  * recusam UPDATE e DELETE. Só a "câmera" (amostras de alta resolução, descartáveis) e o "meta" mudam.
  * Sem Electron aqui: quem chama injeta a pasta (`dir`) e o relógio (`now`).
  *
- * Arquivo estragado: tenta os backups do mais novo ao mais antigo, cada um copiado antes para memoria.db.restaurando e
- * conferido; só com uma cópia boa o estragado (com o -wal e o -shm) vira memoria.corrompido-<t>.db*, e a cópia toma o
- * lugar. Sem backup bom, nada é renomeado.
+ * Arquivo estragado: a auto-cura em 3 estágios (memory-healer.cjs, 0.11.18): isolar o WAL, restaurar a cópia boa mais
+ * nova (com re-pull do sync) ou resgatar as linhas legíveis. O estragado vira memoria.corrompido-<t>.db*; sem nenhum
+ * estágio funcionando, nada é renomeado.
  */
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const { afinar, checkpoint } = require('../../electron/db/sqlite-tuning.cjs');
+const Healer = require('./memory-healer.cjs');
 
 const MIN = 60000;
 const FUTURO_MAX = 5 * MIN; // minuto mais de 5 min à frente do relógio é relógio errado: não entra
-const BACKUPS_MAX = 3;
 const DESDE = Date.UTC(2020, 0, 1); // minuto antes disso é hora quebrada (null, '' e 0 viram a época 0): não entra
 const CAMERA_MAX_BYTES = 50 * 1024 * 1024; // a câmera vai junto de cada cópia de segurança: pequena de propósito
 const CAMERA_MAX_AGE_MS = 7 * 24 * 60 * MIN; // sessão inteira com mais de 7 dias sai da câmera (o trecho citado fica)
@@ -79,7 +79,6 @@ function canonico(v) {
   return JSON.stringify(v === undefined ? null : v);
 }
 
-function dia(ms) { return new Date(ms).toISOString().slice(0, 10); }
 function parse(txt) { try { return JSON.parse(txt); } catch { return null; } }
 const num = (v) => (Number.isFinite(Number(v)) && v !== null && v !== undefined ? Number(v) : null);
 
@@ -109,24 +108,10 @@ function abrir(file, busyMs) {
   return db;
 }
 
-/** Algum backup abre e passa no quick_check? Copia para `alvo` e devolve true; senão apaga a cópia e devolve false. */
-function copiaBoa(origem, alvo, busyMs) {
-  for (const ext of ['', '-wal', '-shm']) fs.rmSync(alvo + ext, { force: true });
-  try {
-    fs.copyFileSync(origem, alvo);
-    abrir(alvo, busyMs).close();
-    for (const ext of ['-wal', '-shm']) fs.rmSync(alvo + ext, { force: true });
-    return true;
-  } catch {
-    for (const ext of ['', '-wal', '-shm']) fs.rmSync(alvo + ext, { force: true });
-    return false;
-  }
-}
-
 // As partes de createMemory (src/cortex/memory/), instaladas na ordem do código original.
 const PARTES = [require('./memory/gravacao-e-leitura.cjs'), require('./memory/rollup.cjs'), require('./memory/canonico.cjs')];
 
-function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CAMERA_MAX_BYTES, cameraMaxAgeMs = CAMERA_MAX_AGE_MS, busyMs = 5000 } = {}) {
+function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CAMERA_MAX_BYTES, cameraMaxAgeMs = CAMERA_MAX_AGE_MS, busyMs = 5000, log = () => {} } = {}) {
   const ctx = {}; // as partes (src/cortex/memory/) leem e escrevem aqui
   if (!dir) return { ok: false, error: 'sem pasta' };
   const file = path.join(dir, 'memoria.db');
@@ -134,18 +119,13 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
   ctx.db = undefined;
   try {
     fs.mkdirSync(dir, { recursive: true });
-    try { ctx.db = abrir(file, busyMs); } catch (e) {
-      // só corrupção de verdade vai para a quarentena; trava/disco cheio/permissão devolvem erro e deixam o arquivo quieto
-      if (!ehCorrupcao(e)) return { ok: false, error: `memória não abriu: ${e.message}` };
-      // arquivo estragado: a cópia boa do backup mais novo vem primeiro; só então o estragado (e o -wal/-shm) sai de lado
-      const backups = fs.existsSync(pastaBackup) ? fs.readdirSync(pastaBackup).filter((f) => /^memoria-.*\.db$/.test(f)).sort().reverse() : [];
-      const restaurando = `${file}.restaurando`;
-      if (!backups.some((b) => copiaBoa(path.join(pastaBackup, b), restaurando, busyMs))) return { ok: false, error: `memória ilegível: ${e.message}` };
-      const guardado = path.join(dir, `memoria.corrompido-${now()}.db`);
-      for (const ext of ['', '-wal', '-shm']) if (fs.existsSync(file + ext)) fs.renameSync(file + ext, guardado + ext);
-      fs.renameSync(restaurando, file);
-      ctx.db = abrir(file, busyMs);
-    }
+    try {
+      // só corrupção de verdade vai para a cura; trava/disco cheio/permissão devolvem erro e deixam o arquivo quieto
+      ctx.cura = Healer.abrirCurando({ file, pastaBackup, abrir: (f) => abrir(f, busyMs), ehCorrupcao, schema: SCHEMA, now, log });
+      ctx.db = ctx.cura.db;
+    } catch (e) { return { ok: false, error: ehCorrupcao(e) ? `memória ilegível: ${e.message}` : `memória não abriu: ${e.message}` }; }
+    // antes de as partes migrarem o esquema (user_version 1 → 2), uma cópia conferida do jeito que estava
+    if (ctx.db.prepare('PRAGMA user_version').get().user_version < 2) Healer.copiaPreMigracao(ctx.db, pastaBackup, 2, now);
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 
   Object.assign(ctx, {
@@ -158,20 +138,12 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
     inserirMinuto, latest, leitura, list, minuteBuckets, minutes, record, saude, seguro, sql, transacao
   } = ctx;
 
-  /** Cópia consistente (API de backup do SQLite) uma vez por dia; guarda só as 3 últimas. */
+  /** Cópia consistente (API de backup do SQLite) uma vez por dia; guarda só as 3 últimas diárias. */
   async function backupDaily() {
     flush();
-    fs.mkdirSync(pastaBackup, { recursive: true });
-    const destino = path.join(pastaBackup, `memoria-${dia(now())}.db`);
-    if (fs.existsSync(destino)) return null;
-    const tmp = `${destino}.parcial`;
-    try {
-      await require('node:sqlite').backup(ctx.db, tmp);
-      fs.renameSync(tmp, destino);
-    } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+    const destino = await Healer.copiaDiaria(ctx.db, pastaBackup, now); // conferida por integrity_check (0.11.18)
+    if (!destino) return null;
     seguro(() => sql.setMeta.run('backup_ultimo', String(now())), null);
-    const todos = fs.readdirSync(pastaBackup).filter((f) => /^memoria-.*\.db$/.test(f)).sort();
-    for (const velho of todos.slice(0, Math.max(0, todos.length - BACKUPS_MAX))) fs.rmSync(path.join(pastaBackup, velho), { force: true });
     return destino;
   }
 
@@ -243,6 +215,13 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
     ok: true,
     memory: {
       addMinute, addEvent, addMachine, record, latest, list, buscar, temBusca: () => Boolean(ctx.fts), minutes, minuteBuckets, events, countEvents, findEvent, batch, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush, manutencao, canonico: ctx.canonico,
+      /** Como a memória abriu: { estagio: 0 (direto) | 1 | 2 | 3, ... } (auto-cura, 0.11.18). */
+      cura: () => ({ estagio: ctx.cura.estagio, guardado: ctx.cura.guardado || null, copia: ctx.cura.copia ? path.basename(ctx.cura.copia) : null }),
+      /** Re-pull E2EE depois de uma cura: os registros do sync posteriores à cópia voltam com o mesmo id. */
+      reimportar(linhas, desde) {
+        flush();
+        return Healer.reimportar(ctx.db, linhas, { desde, fts: ctx.fts ? (id, kind, data) => { const t = textoDe(kind, data); if (t) ctx.fts.put.run(id, t); } : null });
+      },
       setFlushMs(ms) { ctx.flushAtual = Math.max(1, Number(ms) || ctx.flushAtual); },
       getMeta(key) { const r = sql.getMeta.get(String(key)); return r ? r.value : null; },
       /** false se a gravação falhou (veja health()). */

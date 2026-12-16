@@ -23,6 +23,7 @@ const { createDriveFiles } = require('../sync/drive-appdata.cjs');
 const { createOneDriveFiles } = require('../sync/onedrive-approot.cjs');
 const { createLanSync } = require('../sync/lan-p2p.cjs');
 const Endpoints = require('../sync/endpoints.cjs');
+const MemoryHealer = require('../../src/cortex/memory-healer.cjs');
 const Local = require('../sync/local-sections.cjs');
 
 const AUTO_MS = 5 * 60 * 1000;
@@ -56,6 +57,8 @@ module.exports = function instalar(nx) {
       const memoryReader = Delta.createMemoryReader({ file: memoryFile, exists: (file) => fsSync.existsSync(file) });
       const server = createServerTransport({ credentials: () => cloud.credentials(), fetchImpl: fetch });
       const engine = createSyncEngine({ store, keyring, transport: server, deviceId: cred.deviceId, name: os.hostname(), appVersion: app.getVersion(), memoryReader, log });
+      // a memória do Cortex foi restaurada de uma cópia (auto-cura): o que o sync já tinha guardado depois dela volta
+      try { MemoryHealer.repullDoSync({ dir: path.dirname(memoryFile), store, memory: nx.cortexMemory, deviceId: cred.deviceId }); } catch (error) { log('sync:repull', error); }
       const oauthStore = (name) => E2EE.createKeyring({ fs, file: path.join(DIR(), `${name}.bin`), safeStorage });
       const oauth = {
         drive: async () => createOAuth({ provider: 'google', client: await nx.googleConfig(), store: oauthStore('drive'), fetch, createServer: http.createServer, openExternal: (url) => shell.openExternal(url) }),

@@ -198,7 +198,7 @@ module.exports = function instalar(nx) {
   /** As reflexões do Cortex saem no idioma da interface (17.2); a memória guarda só o que é neutro (passos, números). */
   const comIdioma = (messages) => (Array.isArray(messages) ? messages.map((m, i) => (i === 0 && m?.role === 'system' && nx.i18nMain ? { ...m, content: `${m.content}\nIdioma da interface: ${nx.i18nMain.name}. Escreva nesse idioma.` } : m)) : messages);
   async function startCortex() {
-    const opened = createCortexMemory({ dir: path.join(app.getPath('userData'), 'cortex') });
+    const opened = createCortexMemory({ dir: path.join(app.getPath('userData'), 'cortex'), log: (etapa, msg, level = 'aviso') => { try { errorLog.record({ source: 'principal', level, message: `Memória: ${String(msg).slice(0, 300)}`, context: { etapa, vigia: 'memoria' } }); } catch { /* registro indisponível */ } } });
     nx.cortexMemory = opened.ok ? opened.memory : null;
     if (nx.cortexMemory) { try { require('../cortex-host.cjs').bindGameMemory(cortexIsGame, nx.cortexMemory); } catch { /* sem os jogos vistos, só aprende de novo */ } }
     nx.cortex = createCortex({
