@@ -8,6 +8,7 @@
   <title>Nexo Device Care</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="theme.css" />
+  <link rel="stylesheet" href="rage.css" />
   <link rel="stylesheet" href="santuario.css" />
   <link rel="stylesheet" href="sync2.css" />
   <link rel="stylesheet" href="cortex.css" />
@@ -668,7 +669,7 @@
         <section class="sanct-sec" id="sec-desempenho" data-sec="desempenho" aria-labelledby="sec-desempenho-t">
           <header class="sanct-sec-head"><div><h3 id="sec-desempenho-t" data-i18n="settings.section.performance">Desempenho do Nexo</h3><p class="sanct-flavor" data-i18n="settings.flavor.performance">Quanto o Nexo pesa, e como ele respira.</p></div><button class="sanct-reset" type="button" data-reset-sec="desempenho" data-i18n="settings.reset" hidden>Restaurar o padrão</button></header>
           <section class="sheet">
-            <div class="self-meter" data-keywords="custo cpu memória processos peso consumo"><div><strong>Custo do Nexo agora</strong><p class="muted">Medido pelo próprio Electron. Com a janela sem foco, animações param e as leituras ficam 6× mais espaçadas.</p></div><dl><div><dt>CPU</dt><dd id="self-cpu">--</dd></div><div><dt>Memória</dt><dd id="self-mem">--</dd></div><div><dt>Processos</dt><dd id="self-proc">--</dd></div></dl><div class="progress-track slim"><span id="self-bar"></span></div></div>
+            <div class="self-meter" data-keywords="custo cpu memória processos peso consumo"><div><strong data-i18n="settings.selfMeter.title">Custo do Nexo agora</strong><p class="muted" data-i18n="settings.selfMeter.help">Medido pelo próprio Electron. Com a janela sem foco, animações param e as leituras ficam 6× mais espaçadas.</p></div><dl><div><dt data-i18n="settings.selfMeter.cpu">CPU</dt><dd id="self-cpu">--</dd></div><div><dt data-i18n="settings.selfMeter.memory">Memória</dt><dd id="self-mem">--</dd></div><div><dt data-i18n="settings.selfMeter.processes">Processos</dt><dd id="self-proc">--</dd></div><div><dt data-i18n="settings.selfMeter.heap">Heap do processo principal</dt><dd id="self-heap">--</dd></div><div><dt data-i18n="settings.selfMeter.mode">Modo da tela</dt><dd id="self-rage">--</dd></div></dl><div class="progress-track slim"><span id="self-bar"></span></div></div>
             <div class="setting-row" data-setting="liveRate" data-keywords="velocidade das leituras tempo real equilibrada econômica atualização sensores"><div><strong>Velocidade das leituras</strong><p class="muted">Tempo real atualiza o painel a cada segundo e os sensores a cada 2 s, sem travar: as leituras rodam fora da tela e uma só começa quando a anterior termina. Sem a janela em foco, o Nexo lê a cada 30 s.</p></div><div class="segmented sm" role="group" aria-label="Velocidade das leituras"><button type="button" data-live-rate="realtime" aria-pressed="true">Tempo real</button><button type="button" data-live-rate="balanced" aria-pressed="false">Equilibrada</button><button type="button" data-live-rate="eco" aria-pressed="false">Econômica</button></div></div>
             <div class="auto-lite" data-setting="autoLite" data-keywords="modo leve automático bateria notebook jogo sessão">
               <div><strong>Modo leve automático</strong><p class="muted">O Nexo liga o modo leve sozinho e volta ao que você escolheu quando a situação passa. Não muda a sua escolha em Efeitos visuais.</p></div>
@@ -795,11 +796,16 @@
   <script src="src/rail-theme.js"></script>
   <script src="src/ui-kit.js"></script>
   <script src="src/perf.js"></script>
+  <script src="src/runtime/object-pool.js"></script>
+  <script src="src/runtime/frame-governor.js"></script>
+  <script src="src/ui/viewport-freeze.js"></script>
+  <script src="src/runtime/frame-governor-app.js"></script>
   <script src="src/fx.js"></script>
   <script src="src/sky.js"></script>
   <script src="src/sky-video.js"></script>
   <script src="src/appearance.js"></script>
   <script src="src/view-profile.js"></script>
+  <script src="src/ui/lttb.js"></script>
   <script src="src/charts.js"></script>
   <script src="src/store.js"></script>
   <script src="src/view-home.js"></script>

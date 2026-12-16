@@ -59,6 +59,9 @@
       setText('self-cpu', `${metrics.cpu.toFixed(1).replace('.', ',')}%`);
       setText('self-mem', `${Math.round(metrics.memMB)} MB`);
       setText('self-proc', String(metrics.processes));
+      // 0.11.18 (itens 12 e 16): heap do principal e o nível do governador de quadros.
+      if (Number.isFinite(metrics.heapMB)) setText('self-heap', `${Math.round(metrics.heapMB)} MB`);
+      if (Nexo.rage) setText('self-rage', NexoI18n.t(`settings.selfMeter.mode.${Nexo.rage.nivel()}`));
       const bar = document.getElementById('self-bar');
       if (bar) bar.style.width = `${Math.min(100, metrics.cpu * 10)}%`;
     } catch { /* fora do app desktop */ }
