@@ -157,7 +157,7 @@ module.exports = function instalar(nx) {
     const opened = await Seed.openSeed(await fs.readFile(picked.filePaths[0]), String(options?.password || ''));
     // PC novo: entra no mesmo cofre (com o servidor, a prova da chave já aprova este PC; sem servidor, só guarda a chave).
     if (!(await engine.unlock())) {
-      try { await engine.joinWithPhrase(E2EE.phraseFromKey(opened.master).join(' ')); }
+      try { await engine.joinWithKey(opened.master); }
       catch (error) { if (error?.offline || [401, 404].includes(error?.status) || error?.code === 'sem-servidor') await engine.adoptKey(opened.master); else throw error; }
     }
     const result = Seed.applySeed({ store, records: opened.records });

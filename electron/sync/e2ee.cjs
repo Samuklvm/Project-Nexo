@@ -100,14 +100,17 @@ async function passwordKey(password, salt, params = ARGON) {
   if (text.length < 8) throw Object.assign(new Error('A senha precisa de pelo menos 8 caracteres.'), { code: 'senha-curta' });
   return Buffer.from(await argon2idAsync(text, salt, { ...params, dkLen: 32 }));
 }
+const clampInt = (value, min, max) => Math.min(max, Math.max(min, Math.floor(Number(value)) || min));
 async function wrapWithPassword(master, password, params = ARGON) {
+  if (params.t < ARGON.t || params.m < ARGON.m) throw new Error('Parâmetros do Argon2id abaixo do mínimo.');
   const salt = crypto.randomBytes(16);
   const key = await passwordKey(password, salt, params);
   return { kdf: 'argon2id', t: params.t, m: params.m, p: params.p, salt: salt.toString('base64url'), box: encrypt(key, master, 'nexo-chave-mestra') };
 }
 async function unwrapWithPassword(wrapped, password) {
   if (wrapped?.kdf !== 'argon2id') throw new Error('Embrulho de senha desconhecido.');
-  const params = { t: Math.min(10, Number(wrapped.t) || 2), m: Math.min(262144, Number(wrapped.m) || 19456), p: Math.min(4, Number(wrapped.p) || 1) };
+  // O arquivo diz os parâmetros, mas nunca abaixo do mínimo (um arquivo forjado não rebaixa o custo do Argon2id).
+  const params = { t: clampInt(wrapped.t, ARGON.t, 10), m: clampInt(wrapped.m, ARGON.m, 262144), p: clampInt(wrapped.p, ARGON.p, 4) };
   const key = await passwordKey(password, Buffer.from(String(wrapped.salt), 'base64url'), params);
   try { return decrypt(key, wrapped.box, 'nexo-chave-mestra'); }
   catch { throw Object.assign(new Error('Senha errada.'), { code: 'senha' }); }

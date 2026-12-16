@@ -68,8 +68,10 @@ function createSyncEngine({ store, keyring, transport, deviceId, name = 'PC', ap
     return { words: E2EE.phraseFromKey(master, lang), persistent: saved.persistent };
   }
   /** PC que já tem as 24 palavras: entra direto (o servidor confere a prova, não as palavras). */
-  async function joinWithPhrase(words) {
-    const master = E2EE.keyFromPhrase(words);
+  async function joinWithPhrase(words) { return joinWithKey(E2EE.keyFromPhrase(words)); }
+  /** Entra no cofre com a chave-mestra (das 24 palavras ou de um backup .nexoseed): o servidor confere a prova. */
+  async function joinWithKey(master) {
+    if (!E2EE.isKey(master)) throw new Error('Chave do sync inválida.');
     const pair = await devicePair();
     if (transport?.register) await transport.register({ publicKey: pair.publicKey, proof: E2EE.keyProof(master), name, appVersion });
     const saved = await remember(master);
@@ -247,7 +249,7 @@ function createSyncEngine({ store, keyring, transport, deviceId, name = 'PC', ap
   }
 
   return {
-    hlc, openVault, unlock, adoptKey, createVault, joinWithPhrase, requestJoin, checkApproval, approveDevice, listDevices, phrase, capture, captureVault,
+    hlc, openVault, unlock, adoptKey, createVault, joinWithPhrase, joinWithKey, requestJoin, checkApproval, approveDevice, listDevices, phrase, capture, captureVault,
     applyDeltas, syncOnce, verify, status, setCategories, categories, merged: () => Delta.mergedSections(store, categories()),
     keys: () => keys, setTransport: (next) => { transport = next; if (next) next.onServerTime = serverTime; }
   };

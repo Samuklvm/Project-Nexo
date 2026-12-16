@@ -16,7 +16,6 @@ const Endpoints = require('../electron/sync/endpoints.cjs');
 const Local = require('../electron/sync/local-sections.cjs');
 const { openStore } = require('../electron/sync/store.cjs');
 
-const FAST_ARGON = { t: 1, m: 1024, p: 1 };
 const tmpStore = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-pecas-'));
   const store = openStore({ file: path.join(dir, 'sync.db') });
@@ -112,7 +111,7 @@ test('.nexoseed: ida e volta com senha, senha errada recusada, cofre só quando 
     store.putLocal({ id: 'perfil/_', section: 'perfil', value: 'jogos', hlc }, { origin: 'pc-a' });
     store.putLocal({ id: 'cofre/ia.groq', section: 'cofre', kind: 'cofre', value: { sum: 'x', box: 'y' }, hlc }, { origin: 'pc-a' });
     const password = 'senha-boa-' + 'x'.repeat(4);
-    const semCofre = await Seed.exportSeed({ store, master, password, argon: FAST_ARGON });
+    const semCofre = await Seed.exportSeed({ store, master, password });
     assert.equal(Seed.peekSeed(semCofre).info.format ?? Seed.FORMAT, Seed.FORMAT);
     await assert.rejects(Seed.openSeed(semCofre, 'senha-errada-123'), { code: 'senha' });
     const opened = await Seed.openSeed(semCofre, password);
@@ -121,9 +120,14 @@ test('.nexoseed: ida e volta com senha, senha errada recusada, cofre só quando 
     assert.equal(opened.records.some((r) => r.kind === 'cofre'), false, 'sem pedir, o cofre fica de fora');
     Seed.applySeed({ store: other.store, records: opened.records });
     assert.equal(other.store.get('perfil/_')?.value, 'jogos');
-    const comCofre = await Seed.openSeed(await Seed.exportSeed({ store, master, password, withVault: true, argon: FAST_ARGON }), password);
+    const comCofre = await Seed.openSeed(await Seed.exportSeed({ store, master, password, withVault: true }), password);
     assert.ok(comCofre.records.some((r) => r.kind === 'cofre'));
-    await assert.rejects(Seed.exportSeed({ store, master, password: 'curta', argon: FAST_ARGON }), { code: 'senha-curta' });
+    await assert.rejects(Seed.exportSeed({ store, master, password: 'curta' }), { code: 'senha-curta' });
+    // Parâmetros rebaixados no arquivo não valem: o mínimo do Argon2id é usado (por isso ainda abre, com o custo cheio).
+    const forged = JSON.parse(semCofre.toString('utf8'));
+    forged.key.m = 1024; forged.key.t = 1;
+    assert.ok((await Seed.openSeed(Buffer.from(JSON.stringify(forged)), password)).master.equals(master));
+    await assert.rejects(E2EE.wrapWithPassword(master, password, { t: 1, m: 1024, p: 1 }), /mínimo/);
   } finally { done(); other.done(); }
 });
 
