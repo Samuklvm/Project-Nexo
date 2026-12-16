@@ -288,7 +288,8 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
 });
 
 // Canal direto com o processo auxiliar (18.1c): a porta chega aqui e segue para a página por window.postMessage. Uma
-// MessagePort não atravessa o contextBridge; este é o caminho que a documentação do Electron indica.
+// MessagePort não atravessa o contextBridge; este é o caminho que a documentação do Electron indica. O destino '/' é
+// "só a mesma origem" (vale também para file://): nenhuma outra página recebe a porta.
 ipcRenderer.on('utility:canal', (event) => {
-  if (event.ports && event.ports[0]) window.postMessage({ nexo: 'utility-canal' }, '*', [event.ports[0]]);
+  if (event.ports && event.ports[0]) window.postMessage({ nexo: 'utility-canal' }, '/', [event.ports[0]]);
 });

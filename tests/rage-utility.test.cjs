@@ -238,15 +238,16 @@ test('tela: o cliente pega a porta do preload, chama sem o processo principal e 
 
   const recebidas = [];
   const portaSurda = { postMessage: (m) => recebidas.push(['velha', m]), close() {} };
-  alvo.emit('message', { source: {}, data: { nexo: 'utility-canal' }, ports: [portaSurda] }); // de outra janela: ignora
+  alvo.emit('message', { source: {}, origin: 'null', data: { nexo: 'utility-canal' }, ports: [portaSurda] }); // de outra janela: ignora
+  alvo.emit('message', { source: alvo, origin: 'https://outro.site', data: { nexo: 'utility-canal' }, ports: [portaSurda] }); // outra origem: ignora
   assert.equal(cliente.pronto(), false);
-  alvo.emit('message', { source: alvo, data: { nexo: 'utility-canal' }, ports: [portaSurda] });
+  alvo.emit('message', { source: alvo, origin: 'null', data: { nexo: 'utility-canal' }, ports: [portaSurda] });
   assert.equal(cliente.pronto(), true);
   const resposta = cliente.chamar('ping');
   assert.equal(cliente.pendentes(), 1);
 
   const nova = { postMessage: (m) => { recebidas.push(['nova', m]); setImmediate(() => nova.onmessage({ data: { id: m.id, ok: true, valor: 'pong' } })); }, close() {} };
-  alvo.emit('message', { source: alvo, data: { nexo: 'utility-canal' }, ports: [nova] });
+  alvo.emit('message', { source: alvo, origin: 'null', data: { nexo: 'utility-canal' }, ports: [nova] });
   assert.equal(await resposta, 'pong');
   assert.deepEqual(recebidas.map((r) => r[0]), ['velha', 'nova']);
   cliente.fechar();
@@ -258,7 +259,7 @@ test('fiação: main, preload, tela, asarUnpack e a lista de testes', () => {
   const preload = ler('preload.cjs');
   assert.match(preload, /getUtilityStatus: \(\) => call\('utility:status'\)/);
   assert.match(preload, /ipcRenderer\.on\('utility:canal'/);
-  assert.match(preload, /window\.postMessage\(\{ nexo: 'utility-canal' \}, '\*', \[event\.ports\[0\]\]\)/);
+  assert.match(preload, /window\.postMessage\(\{ nexo: 'utility-canal' \}, '\/', \[event\.ports\[0\]\]\)/); // só a mesma origem
   const html = ler('index.html');
   assert.ok(html.indexOf('src/runtime/utility-canal.js') > html.indexOf('src/core.js'));
   const pkg = require('../package.json');

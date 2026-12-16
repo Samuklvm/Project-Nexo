@@ -35,8 +35,13 @@
       for (const p of pendentes.values()) porta.postMessage(p.msg); // reenvia o que a porta antiga deixou no ar
     }
 
+    // só a própria página (o preload posta com destino '/'): em file:// a origem do evento chega como 'null'
+    const daPropriaPagina = (evento) => {
+      const origem = alvo && alvo.location ? alvo.location.origin : undefined;
+      return evento.source === alvo && (evento.origin === origem || evento.origin === 'null');
+    };
     const ouvir = (evento) => {
-      if (!evento || evento.source !== alvo || !evento.data || evento.data.nexo !== 'utility-canal') return;
+      if (!evento || !daPropriaPagina(evento) || !evento.data || evento.data.nexo !== 'utility-canal') return;
       if (evento.ports && evento.ports[0]) usar(evento.ports[0]);
     };
     if (alvo && typeof alvo.addEventListener === 'function') alvo.addEventListener('message', ouvir);
