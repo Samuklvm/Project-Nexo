@@ -14,6 +14,7 @@
  * Pedidos ao servidor têm prazo (20 s) e o envio do mesmo dia nunca roda duas vezes ao mesmo tempo.
  */
 const crypto = require('crypto');
+const { vaultDe } = require('./vault-async.cjs');
 
 const DAY = 24 * 3600 * 1000;
 const ROLE_CHECK_MS = 10 * 60 * 1000;
@@ -42,7 +43,8 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
   const base = serverBase(serverUrl);
   let state = null;
   let chain = Promise.resolve();
-  let memoryToken = null; // sem cofre do sistema, o token fica só aqui
+  let memoryToken = null; // o token decifrado (sem cofre do sistema, ele só existe aqui)
+  const cofre = vaultDe(safeStorage);
   const inflight = new Map();
   let lastSaveError = null;
 
@@ -74,6 +76,7 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
     // Códigos novos são gravados na hora: senão o PC ganharia outra identidade a cada abertura do app.
     // Token antigo gravado sem cofre (Base64): é descartado; a pessoa liga a sincronização de novo.
     if (state.session?.token && state.session.token.enc !== true) { state.session = null; state.sync = false; fresh = true; }
+    if (state.session?.token?.enc === true) memoryToken = await cofre.abrir(Buffer.from(String(state.session.token.value), 'base64')).then((r) => r.texto, () => null);
     if (fresh) await save().catch(() => {});
     return state;
   }
@@ -91,18 +94,15 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
     return run;
   }
 
-  const vault = () => Boolean(safeStorage?.isEncryptionAvailable?.());
-  function sealToken(token) {
-    if (vault()) { memoryToken = null; return { enc: true, value: safeStorage.encryptString(token).toString('base64') }; }
+  // Cofre só assíncrono (0.11.18): o token decifrado fica em memoryToken (decifrado uma vez no load); cifrado, no arquivo.
+  async function sealToken(token) {
     memoryToken = token;
-    return { enc: false, memory: true };
+    return (await cofre.disponivel()) ? { enc: true, value: (await cofre.selar(token)).toString('base64') } : { enc: false, memory: true };
   }
   function token() {
     const stored = state?.session?.token;
     if (!stored || !state.session.expiresAt || state.session.expiresAt <= now()) return null;
-    if (stored.memory) return memoryToken;
-    if (stored.enc !== true) return null;
-    try { return safeStorage.decryptString(Buffer.from(stored.value, 'base64')); } catch { return null; }
+    return stored.memory || stored.enc === true ? memoryToken : null;
   }
 
   async function request(method, route, { body, auth = true, optionalAuth = false } = {}) {
@@ -133,7 +133,7 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
       connected: Boolean(token()), email: token() ? state.session.email : null, admin: Boolean(token() && state.session.admin),
       deviceId: state.deviceId, lastSyncAt: state.lastSyncAt || null, lastErrorsAt: state.lastErrorsSentAt || null, lastTelemetryDay: state.lastTelemetryDay || null,
       lastTelemetryAt: state.lastTelemetryAt || null, telemetryProblem: state.telemetryProblem || null, errorsProblem: state.errorsProblem || null,
-      tokenProtected: vault(), saveProblem: lastSaveError, forgetEmailPending: state.forgetEmailPending === true,
+      tokenProtected: await cofre.disponivel(), saveProblem: lastSaveError, forgetEmailPending: state.forgetEmailPending === true,
       count: state.count, lastPulseDay: state.lastPulseDay || null, countProblem: state.countProblem || null
     };
   }
@@ -192,7 +192,7 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
     await load();
     if (!idToken) throw new Error('Faça o login com o Google de novo para ligar a sincronização.');
     const data = await request('POST', '/v1/auth/google', { auth: false, body: { idToken, deviceId: state.deviceId } });
-    state.session = { token: sealToken(String(data.token)), expiresAt: Number(data.expiresAt) || now() + 300 * DAY, email: String(data.user?.email || ''), admin: data.admin === true };
+    state.session = { token: await sealToken(String(data.token)), expiresAt: Number(data.expiresAt) || now() + 300 * DAY, email: String(data.user?.email || ''), admin: data.admin === true };
     if (sync) state.sync = true;
     await save();
     return status();

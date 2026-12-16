@@ -2,6 +2,7 @@
 // IA na nuvem, fatia 1 (OpenRouter): modelos grátis de verdade, recomendação explicada, leitura das falhas, rodízio de
 // modelos sem queimar a cota, chave só no cofre, modelos pagos só com teto e redator antes de sair do PC.
 const test = require('node:test');
+const { cofreFalso } = require('./helpers/cofre-falso.cjs');
 const assert = require('node:assert/strict');
 const Models = require('../src/ia/models.js');
 const { createIa, KEY_RE } = require('../electron/ia.cjs');
@@ -68,7 +69,7 @@ function harness({ vault = true, models = [free('big/nemotron-120b-a12b:free'), 
     writeFile: async (p, v) => { files.set(p, v); },
     rm: async (p) => { files.delete(p); }
   };
-  const safeStorage = { isEncryptionAvailable: () => vault, encryptString: (s) => Buffer.from(`enc:${s}`), decryptString: (b) => String(b).replace(/^enc:/, '') };
+  const safeStorage = cofreFalso({ disponivel: () => vault, cifrar: (s) => Buffer.from(`enc:${s}`), decifrar: (b) => String(b).replace(/^enc:/, '') });
   const calls = [];
   const env = { usageMonthly: 0, keyStatus: 200, chat: chat || (() => ({ status: 200, json: { choices: [{ message: { content: 'Tudo certo por aqui.' } }] } })) };
   const resp = (status, json, headers = {}) => ({ ok: status >= 200 && status < 300, status, headers: { get: (n) => headers[n.toLowerCase()] ?? null }, json: async () => json });
@@ -163,7 +164,7 @@ test('conectar pelo navegador (OAuth PKCE): troca o código pela chave no OpenRo
   const ia = createIa({
     fs: { readFile: async (p) => { if (!files.has(p)) throw new Error('ENOENT'); return files.get(p); }, writeFile: async (p, v) => { files.set(p, v); }, rm: async () => {} },
     path: require('node:path'), dir: '/dados2', now: () => NOW,
-    safeStorage: { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(`enc:${s}`), decryptString: (b) => String(b).replace(/^enc:/, '') },
+    safeStorage: cofreFalso({ disponivel: () => true, cifrar: (s) => Buffer.from(`enc:${s}`), decifrar: (b) => String(b).replace(/^enc:/, '') }),
     fetch: async (url, init) => {
       const u = url.replace('https://openrouter.ai/api/v1', '');
       if (u === '/auth/keys') { const b = JSON.parse(init.body); assert.equal(b.code_challenge_method, 'S256'); assert.ok(b.code_verifier.length > 40); return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ key: KEY }) }; }

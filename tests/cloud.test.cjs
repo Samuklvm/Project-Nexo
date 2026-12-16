@@ -3,6 +3,7 @@
  * D1 simulado em SQLite e um "Google" com chave RSA de teste. Confere o que sai do PC, quando sai e o que fica guardado.
  */
 const test = require('node:test');
+const { cofreFalso } = require('./helpers/cofre-falso.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -26,7 +27,7 @@ async function idToken(claims = {}) {
 }
 
 /** Cofre do sistema de mentira: "cifra" invertendo os bytes (o suficiente para o token não aparecer no arquivo). */
-const fakeSafeStorage = { isEncryptionAvailable: () => true, encryptString: (value) => Buffer.from(value, 'utf8').reverse(), decryptString: (buffer) => Buffer.from(buffer).reverse().toString('utf8') };
+const fakeSafeStorage = cofreFalso({ disponivel: () => true, cifrar: (value) => Buffer.from(value, 'utf8').reverse(), decifrar: (buffer) => Buffer.from(buffer).reverse().toString('utf8') });
 
 function world() {
   const env = { DB: createD1(), SESSION_SECRET: 's'.repeat(48), DATA_KEY: 'd'.repeat(48), PC_PEPPER: 'p'.repeat(48), GOOGLE_CLIENT_IDS: CLIENT_ID, ADMIN_EMAILS: 'criador@exemplo.com' };

@@ -105,3 +105,17 @@ test('vigias: a trilha dos últimos passos vai também nos avisos (o "estranho" 
   assert.ok(hook.includes('trilha: trail.slice(-12)'));
   assert.doesNotMatch(hook, /entry\.level !== 'aviso'/);
 });
+
+test('safeStorage só assíncrono (0.11.18, item 26): nada de encryptString/decryptString/isEncryptionAvailable no código', () => {
+  // O Electron 46 tira o síncrono; tudo passa por electron/vault-async.cjs (encryptStringAsync/decryptStringAsync).
+  const walk = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((d) => {
+    const rel = `${dir}/${d.name}`;
+    if (d.isDirectory()) return ['node_modules', 'locales', 'assets'].includes(d.name) ? [] : walk(rel);
+    return /\.(c?js|mjs)$/.test(d.name) ? [rel] : [];
+  });
+  const arquivos = [...walk('electron'), ...walk('src'), 'main.cjs', 'preload.cjs'];
+  assert.ok(arquivos.length > 100);
+  for (const file of arquivos) assert.doesNotMatch(read(file), /[.?]\s*(?:encryptString|decryptString|isEncryptionAvailable)\b/, `${file}: use electron/vault-async.cjs`);
+  const vault = read('electron/vault-async.cjs');
+  for (const api of ['isAsyncEncryptionAvailable', 'encryptStringAsync', 'decryptStringAsync', 'shouldReEncrypt']) assert.match(vault, new RegExp(api));
+});

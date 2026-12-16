@@ -15,6 +15,7 @@
  *    ela vale só enquanto o app está aberto (mesma regra das chaves de IA).
  */
 'use strict';
+const { vaultDe, ehTemporario } = require('../vault-async.cjs');
 const crypto = require('node:crypto');
 const fsSync = require('node:fs');
 const path = require('node:path');
@@ -144,24 +145,26 @@ function unwrapForDevice(wrapped, privateKey, publicKey) {
 /* ---------- Guardar a chave neste PC (cofre do sistema) ---------- */
 function createKeyring({ fs, file, safeStorage }) {
   let memory = null;
-  const available = () => Boolean(safeStorage?.isEncryptionAvailable?.());
-  const seal = async (text) => (typeof safeStorage.encryptStringAsync === 'function' ? safeStorage.encryptStringAsync(text) : safeStorage.encryptString(text));
-  const open = async (raw) => {
-    const result = typeof safeStorage.decryptStringAsync === 'function' ? await safeStorage.decryptStringAsync(raw) : safeStorage.decryptString(raw);
-    return typeof result === 'string' ? result : result?.result; // versões novas devolvem { shouldReEncrypt, result }
-  };
+  const cofre = vaultDe(safeStorage); // só assíncrono (0.11.18, item 23)
   return {
     async load() {
       if (memory) return memory;
-      if (!available()) return null;
-      try { const parsed = JSON.parse(await open(await fs.readFile(file))); memory = parsed; return parsed; } catch { return null; }
+      if (!(await cofre.disponivel())) return null;
+      let raw;
+      try { raw = await fs.readFile(file); } catch { return null; }
+      try {
+        const { texto, reselar } = await cofre.abrir(raw);
+        memory = JSON.parse(texto);
+        if (reselar) await this.save(memory).catch(() => {}); // a chave do sistema mudou: grava de novo
+        return memory;
+      } catch (e) { if (ehTemporario(e)) throw e; return null; } // chaveiro trancado: quem chamou avisa e não recria a chave
     },
     /** Guarda { master (base64url), devicePrivate?, devicePublic? }. Sem cofre: só na memória (persistent: false). */
     async save(data) {
       memory = data;
-      if (!available()) return { persistent: false };
+      if (!(await cofre.disponivel())) return { persistent: false };
       const tmp = `${file}.tmp`;
-      await fs.writeFile(tmp, await seal(JSON.stringify(data)));
+      await fs.writeFile(tmp, await cofre.selar(JSON.stringify(data)));
       await fs.rename(tmp, file);
       return { persistent: true };
     },

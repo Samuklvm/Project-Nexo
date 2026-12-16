@@ -1,6 +1,7 @@
 'use strict';
 // IA na nuvem, fatia 3: a resposta ao vivo (SSE do OpenRouter) e a retomada no meio da frase quando um modelo cai.
 const test = require('node:test');
+const { cofreFalso } = require('./helpers/cofre-falso.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const S = require('../src/ia/stream.js');
@@ -71,7 +72,7 @@ const end = (reason = 'stop') => sse({ choices: [{ index: 0, delta: {}, finish_r
 function harness(chat, opts = {}) {
   const files = new Map();
   const fs = { readFile: async (p) => { if (!files.has(p)) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); return files.get(p); }, writeFile: async (p, v) => { files.set(p, v); }, rm: async (p) => { files.delete(p); } };
-  const safeStorage = { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(`enc:${s}`), decryptString: (b) => String(b).replace(/^enc:/, '') };
+  const safeStorage = cofreFalso({ disponivel: () => true, cifrar: (s) => Buffer.from(`enc:${s}`), decifrar: (b) => String(b).replace(/^enc:/, '') });
   const calls = [];
   const json = (status, body, headers = {}) => ({ ok: status < 300, status, headers: { get: (n) => headers[n.toLowerCase()] ?? null }, json: async () => body, body: null });
   const fetch = async (url, init = {}) => {

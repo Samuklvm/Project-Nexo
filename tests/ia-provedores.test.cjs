@@ -3,6 +3,7 @@
 // conversa de cada um, a leitura das falhas (o 429 do Gemini sem Retry-After, o limite da conta da NVIDIA e da Mistral),
 // a ordem do plano (os que treinam com o que é enviado no fim), as chaves cifradas, o redator e a costura da tela.
 const test = require('node:test');
+const { cofreFalso } = require('./helpers/cofre-falso.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -111,7 +112,7 @@ function harness({ chat = {}, modelsStatus = {} } = {}) {
     writeFile: async (p, v) => { files.set(p, v); },
     rm: async (p) => { files.delete(p); }
   };
-  const safeStorage = { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(`enc:${s}`), decryptString: (b) => String(b).replace(/^enc:/, '') };
+  const safeStorage = cofreFalso({ disponivel: () => true, cifrar: (s) => Buffer.from(`enc:${s}`), decifrar: (b) => String(b).replace(/^enc:/, '') });
   const calls = [];
   const resp = (status, json, headers = {}) => ({ ok: status >= 200 && status < 300, status, headers: { get: (n) => headers[n.toLowerCase()] ?? null }, json: async () => json });
   const LISTS = { groq: [{ id: 'openai/gpt-oss-120b', active: true, context_window: 131072 }], nvidia: NV_MODELS, gemini: GEM_MODELS, mistral: MI_MODELS };
@@ -226,7 +227,7 @@ test('llama.cpp local: só endereço do próprio PC, sem Bearer, e no fim da fil
   const seen = [];
   const ia = createIa({
     fs: { readFile: async () => { throw new Error('x'); }, writeFile: async () => {}, rm: async () => {} }, path, dir: '/d', now: () => NOW,
-    safeStorage: { isEncryptionAvailable: () => false },
+    safeStorage: cofreFalso({ disponivel: () => false }),
     fetch: async (url, init = {}) => {
       seen.push({ url, auth: init.headers && init.headers.Authorization });
       if (url === 'http://127.0.0.1:8080/v1/models') return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ data: [{ id: 'C:\\modelos\\qwen3-8b-q4.gguf' }] }) };
@@ -279,7 +280,7 @@ test('chaves pagas: só depois de todos os grátis, com o teto local do mês; o 
   const ia = createIa({
     fs: { readFile: async (p) => { if (!files.has(p)) throw new Error('x'); return files.get(p); }, writeFile: async (p, v) => { files.set(p, v); }, rm: async (p) => { files.delete(p); } },
     path, dir: '/d', now: () => NOW,
-    safeStorage: { isEncryptionAvailable: () => true, encryptString: (x) => Buffer.from(`enc:${x}`), decryptString: (b) => String(b).replace(/^enc:/, '') },
+    safeStorage: cofreFalso({ disponivel: () => true, cifrar: (x) => Buffer.from(`enc:${x}`), decifrar: (b) => String(b).replace(/^enc:/, '') }),
     fetch: async (url, init = {}) => {
       const body = init.body ? JSON.parse(init.body) : null;
       calls.push({ url, body, auth: init.headers && init.headers.Authorization });

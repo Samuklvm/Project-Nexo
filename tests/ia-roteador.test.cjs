@@ -2,6 +2,7 @@
 // Fatia 17.5: OpenRouter em 1 clique (PKCE loopback), guarda de cota Zero-429, failover sem retry cego, telemetria viva,
 // classificador de intenção, perfilador, roteador (troca de modelo entre etapas, anel de privacidade) e descoberta.
 const test = require('node:test');
+const { cofreFalso } = require('./helpers/cofre-falso.cjs');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const crypto = require('node:crypto');
@@ -201,7 +202,7 @@ function harness(chat, models) {
     if (u === '/chat/completions') { calls.push(body); const r = chat(body.model, body); return resp(r.status, r.json, r.headers); }
     return resp(404, {});
   };
-  const ia = createIa({ fs, path: require('node:path'), dir: '/d', fetch, now: () => NOW, safeStorage: { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(`enc:${s}`), decryptString: (b) => String(b).slice(4) } });
+  const ia = createIa({ fs, path: require('node:path'), dir: '/d', fetch, now: () => NOW, safeStorage: cofreFalso({ disponivel: () => true, cifrar: (s) => Buffer.from(`enc:${s}`), decifrar: (b) => String(b).slice(4) }) });
   return { ia, calls };
 }
 const okText = (t) => ({ status: 200, json: { choices: [{ message: { content: t } }] } });
