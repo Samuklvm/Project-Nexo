@@ -1,0 +1,146 @@
+/*
+ * O utilityProcess visto do processo principal (v0.11.18, itens 1 e 2 do Motor RAGE).
+ *
+ * createUtilityHost({ fork, MessageChannelMain, entrada, ligado, ... })
+ *   iniciar()               sobe o processo auxiliar se a flag app.utilityWorker estiver ligada
+ *   chamar(tarefa, dados)   roda a tarefa lá; com a flag desligada, o processo fora do ar ou depois de desistir,
+ *                           roda aqui mesmo (o resultado é o mesmo: as tarefas são funções puras)
+ *   abrirCanal(webContents) MessageChannelMain direto entre o processo auxiliar e a tela ('utility:canal'); volta a
+ *                           abrir sozinho se o processo auxiliar for reiniciado
+ *   parar()                 pede para sair e, se não sair em 2 s, encerra
+ *   status()                { ligado, modo: 'utility' | 'local', pid, quedas, desistiu, pendentes, canais }
+ *
+ * Se o processo cair, o que estava pendente roda aqui (ninguém fica esperando para sempre) e ele sobe de novo com
+ * espera crescente (1 s, 2 s, 4 s). Três quedas em um minuto: desiste até o app reiniciar e avisa por aoEvento.
+ */
+'use strict';
+
+const Tarefas = require('./utility-tarefas.cjs');
+
+const MAX_QUEDAS = 3;
+const JANELA_QUEDAS_MS = 60000;
+
+function createUtilityHost({
+  fork, MessageChannelMain = null, entrada, ligado = () => false, timeoutMs = 15000, now = Date.now,
+  aoEvento = () => {}, agendar = setTimeout, rodarLocal = Tarefas.rodar
+} = {}) {
+  let proc = null;
+  let desistiu = false;
+  let serial = 0;
+  let parando = false;
+  const pendentes = new Map(); // id → { tarefa, dados, resolve, reject, timer }
+  const quedas = [];
+  const telas = new Set(); // webContents com canal aberto (reabre depois de reiniciar)
+
+  const evento = (tipo, info) => { try { aoEvento(tipo, info); } catch { /* aviso nunca derruba */ } };
+  const flagLigada = () => { try { return Boolean(ligado()); } catch { return false; } };
+
+  function local(tarefa, dados) {
+    return new Promise((resolve) => resolve(rodarLocal(tarefa, dados)));
+  }
+
+  function aoSair(codigo) {
+    const morto = proc;
+    proc = null;
+    // o que estava pendente roda aqui: ninguém fica esperando um processo que não existe mais
+    for (const [id, p] of pendentes) {
+      clearTimeout(p.timer);
+      pendentes.delete(id);
+      local(p.tarefa, p.dados).then(p.resolve, p.reject);
+    }
+    if (parando || !morto) return;
+    const t = now();
+    quedas.push(t);
+    while (quedas.length && t - quedas[0] > JANELA_QUEDAS_MS) quedas.shift();
+    evento('caiu', { codigo });
+    if (quedas.length >= MAX_QUEDAS) { desistiu = true; evento('desistiu', { quedas: quedas.length }); return; }
+    const espera = 1000 * 2 ** (quedas.length - 1);
+    const timer = agendar(() => iniciar(), espera);
+    if (timer && typeof timer.unref === 'function') timer.unref();
+  }
+
+  function aoMensagem(msg) {
+    if (!msg || msg.tipo !== 'rpc') return;
+    const p = pendentes.get(msg.id);
+    if (!p) return;
+    clearTimeout(p.timer);
+    pendentes.delete(msg.id);
+    if (msg.ok) p.resolve(msg.valor); else p.reject(new Error(String(msg.erro || 'falha no processo auxiliar')));
+  }
+
+  function iniciar() {
+    if (proc || desistiu || parando || !flagLigada()) return Boolean(proc);
+    try {
+      proc = fork(entrada, [], { serviceName: 'Nexo Utility' });
+    } catch (erro) {
+      proc = null;
+      desistiu = true;
+      evento('desistiu', { erro: erro?.message || String(erro) });
+      return false;
+    }
+    const meu = proc;
+    meu.on('message', aoMensagem);
+    meu.on('exit', (codigo) => { if (proc === meu) aoSair(codigo); });
+    evento('subiu', { pid: meu.pid });
+    for (const tela of telas) abrirCanal(tela);
+    return true;
+  }
+
+  function chamar(tarefa, dados, opcoes = {}) {
+    if (!proc) iniciar();
+    if (!proc) return local(tarefa, dados);
+    serial += 1;
+    const id = serial;
+    return new Promise((resolve, reject) => {
+      const ms = opcoes.timeoutMs || timeoutMs;
+      const timer = agendar(() => {
+        if (!pendentes.delete(id)) return;
+        reject(new Error(`tarefa ${tarefa} passou de ${ms} ms no processo auxiliar`));
+      }, ms);
+      if (timer && typeof timer.unref === 'function') timer.unref();
+      pendentes.set(id, { tarefa, dados, resolve, reject, timer });
+      try { proc.postMessage({ tipo: 'rpc', id, tarefa, dados }); } catch {
+        clearTimeout(timer);
+        pendentes.delete(id);
+        local(tarefa, dados).then(resolve, reject);
+      }
+    });
+  }
+
+  function abrirCanal(webContents) {
+    if (!webContents || !MessageChannelMain) return false;
+    const destruida = () => typeof webContents.isDestroyed === 'function' && webContents.isDestroyed();
+    if (destruida()) { telas.delete(webContents); return false; }
+    if (!telas.has(webContents)) {
+      telas.add(webContents);
+      if (typeof webContents.once === 'function') webContents.once('destroyed', () => telas.delete(webContents));
+    }
+    if (!proc) return false;
+    try {
+      const { port1, port2 } = new MessageChannelMain();
+      proc.postMessage({ tipo: 'canal' }, [port1]);
+      webContents.postMessage('utility:canal', null, [port2]);
+      return true;
+    } catch { return false; }
+  }
+
+  function parar() {
+    parando = true;
+    const p = proc;
+    if (!p) return;
+    try { p.postMessage({ tipo: 'fim' }); } catch { /* já saiu */ }
+    const timer = agendar(() => { try { p.kill(); } catch { /* já saiu */ } }, 2000);
+    if (timer && typeof timer.unref === 'function') timer.unref();
+  }
+
+  function status() {
+    return {
+      ligado: flagLigada(), modo: proc ? 'utility' : 'local', pid: proc?.pid ?? null, quedas: quedas.length, desistiu,
+      pendentes: pendentes.size, canais: telas.size
+    };
+  }
+
+  return { iniciar, chamar, abrirCanal, parar, status };
+}
+
+module.exports = { MAX_QUEDAS, JANELA_QUEDAS_MS, createUtilityHost };

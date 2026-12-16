@@ -81,6 +81,8 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   stopProbe: () => call('session:probe-stop'),
   testProbe: () => call('session:probe-test'),
   onProbe: subscribe('session:probe'),
+  // Motor RAGE (18.1c): em que modo o processo auxiliar está ('utility' ou 'local') e as flags locais
+  getUtilityStatus: () => call('utility:status'),
   getFpsStatus: () => call('fps:status'),
   chooseFps: () => call('fps:choose'),
   clearFps: () => call('fps:clear'),
@@ -283,4 +285,11 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   downloadUpdate: () => call('updates:download'),
   installUpdate: () => call('updates:install'),
   onUpdateStatus: subscribe('updates:status')
+});
+
+// Canal direto com o processo auxiliar (18.1c): a porta chega aqui e segue para a página por window.postMessage. Uma
+// MessagePort não atravessa o contextBridge; este é o caminho que a documentação do Electron indica. O destino '/' é
+// "só a mesma origem" (vale também para file://): nenhuma outra página recebe a porta.
+ipcRenderer.on('utility:canal', (event) => {
+  if (event.ports && event.ports[0]) window.postMessage({ nexo: 'utility-canal' }, '/', [event.ports[0]]);
 });

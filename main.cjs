@@ -37,6 +37,7 @@ require('./electron/ipc/otimizador.cjs')(nx);
 require('./electron/ipc/ia.cjs')(nx);
 require('./electron/ipc/jarvis.cjs')(nx);
 require('./electron/ipc/lojas.cjs')(nx);
+require('./electron/ipc/utility.cjs')(nx);
 require('./electron/ipc/sync.cjs')(nx);
 require('./electron/ipc/sync-v2.cjs')(nx);
 require('./electron/ipc/desinstalar.cjs')(nx);
