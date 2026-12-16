@@ -69,7 +69,9 @@ module.exports = function instalar(parte) {
   function planCtx(s, extra = {}) {
     const base = (typeof ctx === 'function' ? ctx() : ctx) || {};
     const causal = causalBenches(s.symptom);
-    return { ...base, ...extra, ...(causal ? { causal } : {}), done: [...(base.done || []), ...s.done, ...s.denied, ...(extra.done || [])] };
+    // 0.11.17 (item 28): a medição que o coordenador da IA escolheu para esta investigação (só um empurrão no placar).
+    const prefer = base.prefer && typeof base.prefer === 'object' && typeof base.prefer[s.inv] === 'string' ? base.prefer[s.inv] : null;
+    return { ...base, ...extra, prefer, ...(causal ? { causal } : {}), done: [...(base.done || []), ...s.done, ...s.denied, ...(extra.done || [])] };
   }
 
   /**

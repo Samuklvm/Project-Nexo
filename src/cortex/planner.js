@@ -6,6 +6,8 @@
  * ctx.hold (opcional): um bloqueio passageiro do PC (processador quente, outro programa usando o processador, bateria
  * no medir): teste ativo espera, com stop 'espera'; lembrar e esperar seguem.
  * ctx.causal (opcional): os testes ligados ao sintoma pelo mapa; medir outro teste não conta (0.11.17).
+ * ctx.prefer (opcional): id da ação ('medir:bench:x') que o coordenador da IA escolheu; ela ganha PREFER_BONUS no placar,
+ * mas só se já passou por todo o resto (permissão, risco, ritmo, causal, ganho mínimo) (0.11.17, item 28).
  * ctx.types (opcional): só estes tipos de ação contam (o motor pede ['medir', 'intervir'] para a investigação que espera
  * a lentidão repetir: no profundo ela ainda faz um teste ativo útil, sem cancelar a espera).
  *
@@ -21,6 +23,7 @@
 })(typeof self !== 'undefined' ? self : this, function (loadSpace) {
   const COST = { lembrar: 0.05, esperar: 0.3, medir: 1, intervir: 3 };
   const MIN_GAIN = 0.05;
+  const PREFER_BONUS = 1.25;
   const RISK_ORDER = { nenhum: 0, baixo: 1, moderado: 2, alto: 3 };
   const STOP_RANK = { ritmo: 0, espera: 1, bateria: 2 }; // precedência quando o ganho empata
   // Só estas duas permissões liberam intervir; ausente, nula ou desconhecida valem como 'observar' (nunca abre sozinho).
@@ -164,7 +167,7 @@
       if (gain < MIN_GAIN) continue;
       const heavy = a.type === 'medir' || a.type === 'intervir';
       const why = heavy && !c.deep ? 'ritmo' : heavy && c.hold ? 'espera' : a.type === 'intervir' && c.onBattery ? 'bateria' : null;
-      const score = gain / a.cost;
+      const score = (gain / a.cost) * (c.prefer === id ? PREFER_BONUS : 1);
       if (why) {
         const rank = STOP_RANK[why];
         if (!blocked || gain > blocked.gain + 1e-12 || (Math.abs(gain - blocked.gain) <= 1e-12 && rank < STOP_RANK[blocked.why])) blocked = { why, gain };
@@ -177,5 +180,5 @@
     return { need: { between: tied(hyps, bel), reason: 'Nenhum passo permitido separa estas explicações; falta um dado novo (ou liberar uma medição) para decidir entre elas.' } };
   }
 
-  return { COST, MIN_GAIN, DOMAIN, actionsFor, expectedGain, choose, knobRisk };
+  return { COST, MIN_GAIN, PREFER_BONUS, DOMAIN, actionsFor, expectedGain, choose, knobRisk };
 });

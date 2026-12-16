@@ -214,6 +214,8 @@ function instalarTique(cerebro) {
       // grátis por fora, só com o PC parado.
       if (!worked && !cerebro.testRan) { safe('replay', cerebro.replayInstrument, null); safe('reflexao', cerebro.refletirLocal, 0); }
       if (!cerebro.testRan) cerebro.repousoInstrument().catch((e) => log('repouso', e, 'aviso'));
+      // 0.11.17 (item 28): o coordenador científico encerra casos parados e, com a IA e o PC parado, escolhe o próximo passo.
+      if (!worked && !cerebro.testRan) { safe('coordenador', cerebro.encerrarParadas, 0); cerebro.coordenadorInstrument().catch((e) => log('coordenador', e, 'aviso')); }
       // A busca na internet não ocupa o PC (só rede e a IA na nuvem): corre por fora, no máximo uma vez por dia.
       if (!cerebro.testRan) discoveryInstrument().catch((e) => log('descoberta', e, 'aviso'));
     } catch (e) {

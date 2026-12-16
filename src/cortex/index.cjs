@@ -26,6 +26,7 @@ const { instalarTique } = require('./ciclos/tique.cjs');
 const { instalarRepouso } = require('./ciclos/repouso.cjs');
 const { instalarReplay } = require('./ciclos/replay.cjs');
 const { instalarAjustes } = require('./ciclos/ajustes.cjs');
+const { instalarCoordenador } = require('./ciclos/coordenador-ia.cjs');
 
 function createCortex(deps = {}) {
   const cerebro = {}; // estado e funções que os ciclos (src/cortex/ciclos/*.cjs) dividem
@@ -264,6 +265,7 @@ function createCortex(deps = {}) {
   instalarRepouso(cerebro);
   instalarReplay(cerebro);
   instalarAjustes(cerebro);
+  instalarCoordenador(cerebro);
 
   // ---------- abertura e relógios ----------
 
@@ -367,6 +369,8 @@ function createCortex(deps = {}) {
     lembrar: cerebro.lembrar, sentir: cerebro.sentir, tom: cerebro.tom, repouso: cerebro.repouso, convites: cerebro.convites, responderConvite: cerebro.responderConvite, responderColateral: cerebro.responderColateral,
     // Fase 4 (0.11.16): a caixa-preta.
     observeIncidente: cerebro.observeIncidente, incidentes: cerebro.incidentes,
+    // 0.11.17 (item 28): o coordenador científico da IA.
+    coordenador: cerebro.coordenador, coordenar: cerebro.coordenadorInstrument, encerrarParadas: cerebro.encerrarParadas,
     rhythm: () => ({ state: rhythm.state(), reason: cerebro.lastRhythm.reason, at: cerebro.lastRhythm.at, testando: cerebro.active ? cerebro.active.type : null, ociosoSeg: cerebro.lastIdle.sec === null ? null : Math.round(cerebro.lastIdle.sec), ociosoAt: cerebro.lastIdle.at || null }),
     /** Só para os testes: a ação que o motor recebe. */
     _act: cerebro.act
