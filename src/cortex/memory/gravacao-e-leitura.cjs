@@ -150,9 +150,20 @@ module.exports = function instalar(ctx) {
     const tipos = Array.isArray(kinds) && kinds.length ? kinds.filter((k) => KINDS.includes(k)) : null;
     const filtro = tipos ? ` AND r.kind IN (${tipos.map(() => '?').join(',')})` : '';
     return leitura(() => {
+      // japonês, coreano e chinês não têm espaço entre as palavras: o índice auxiliar de pares de caracteres acha
+      // (0.11.18, item 21); as palavras com letras latinas da mesma pergunta continuam pelo FTS5 logo abaixo
+      const cjk = ctx.canonico && ctx.canonico.temCjk(texto) ? ctx.canonico.buscarCjk(texto, lim) : [];
+      const achadosCjk = cjk.length ? ctx.db.prepare(`SELECT r.* FROM registros r WHERE r.id IN (${cjk.map(() => '?').join(',')})${filtro} ORDER BY r.id DESC`)
+        .all(...cjk, ...(tipos || [])).map((r) => ({ ...rowOf(r), rank: 1 })) : [];
       if (ctx.fts) {
         const q = consultaFts(texto);
-        if (!q) return [];
+        if (!q) return achadosCjk.slice(0, lim);
+        if (achadosCjk.length) {
+          const vistos = new Set(achadosCjk.map((r) => r.id));
+          const latinos = ctx.db.prepare(`SELECT r.*, bm25(busca) AS bm FROM busca JOIN registros r ON r.id = busca.rowid WHERE busca MATCH ?${filtro} ORDER BY bm LIMIT ?`)
+            .all(q, ...(tipos || []), lim).map((r) => ({ ...rowOf(r), rank: -Number(r.bm) })).filter((r) => !vistos.has(r.id));
+          return achadosCjk.concat(latinos).slice(0, lim);
+        }
         return ctx.db.prepare(`SELECT r.*, bm25(busca) AS bm FROM busca JOIN registros r ON r.id = busca.rowid WHERE busca MATCH ?${filtro} ORDER BY bm LIMIT ?`)
           .all(q, ...(tipos || []), lim).map((r) => ({ ...rowOf(r), rank: -Number(r.bm) }));
       }
@@ -193,8 +204,12 @@ module.exports = function instalar(ctx) {
   function minuteBuckets({ from, to, bucketMs = 15 * MIN } = {}) {
     flush();
     const ms = Math.max(MIN, Math.floor(Number(bucketMs) || 15 * MIN));
-    return leitura(() => ctx.db.prepare('SELECT CAST(t / ? AS INTEGER) AS b, COUNT(cpu) AS ncpu, SUM(cpu) AS scpu, COUNT(mem) AS nmem, SUM(mem) AS smem, COUNT(temp) AS ntemp, SUM(temp) AS stemp, COUNT(cpuTemp) AS nct, SUM(cpuTemp) AS sct FROM minutos WHERE t>=? AND t<=? GROUP BY b ORDER BY b')
-      .all(ms, from ?? 0, to ?? Number.MAX_SAFE_INTEGER).map((r) => ({ t: Number(r.b) * ms, n: { cpu: r.ncpu, mem: r.nmem, temp: r.ntemp, cpuTemp: r.nct }, s: { cpu: r.scpu, mem: r.smem, temp: r.stemp, cpuTemp: r.sct } })), []);
+    const de = from ?? 0;
+    const ate = to ?? Number.MAX_SAFE_INTEGER;
+    const cru = (a, b) => ctx.db.prepare('SELECT CAST(t / ? AS INTEGER) AS b, COUNT(cpu) AS ncpu, SUM(cpu) AS scpu, COUNT(mem) AS nmem, SUM(mem) AS smem, COUNT(temp) AS ntemp, SUM(temp) AS stemp, COUNT(cpuTemp) AS nct, SUM(cpuTemp) AS sct FROM minutos WHERE t>=? AND t<=? GROUP BY b ORDER BY b').all(ms, a, b);
+    // anos de minutos: as horas do meio vêm do resumo por hora (0.11.18, item 18), as pontas dos minutos crus
+    return leitura(() => ((ctx.bucketsResumidos && ctx.bucketsResumidos(de, ate, ms, cru)) || cru(de, ate))
+      .map((r) => ({ t: Number(r.b) * ms, n: { cpu: r.ncpu, mem: r.nmem, temp: r.ntemp, cpuTemp: r.nct }, s: { cpu: r.scpu, mem: r.smem, temp: r.stemp, cpuTemp: r.sct } })), []);
   }
 
   /** order 'asc' (padrão): os mais antigos primeiro; 'desc': os mais novos primeiro (o limite corta os antigos). */

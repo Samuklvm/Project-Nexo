@@ -9,6 +9,7 @@
 'use strict';
 const crypto = require('node:crypto');
 const { compare, isHlc } = require('./crdt.cjs');
+const { afinar } = require('../db/sqlite-tuning.cjs');
 
 /** Ordem por unidade de código (igual em qualquer idioma do sistema: a mesma do servidor e da assinatura). */
 const byCodeUnit = (a, b) => {
@@ -17,8 +18,6 @@ const byCodeUnit = (a, b) => {
 };
 
 const SCHEMA = `
-PRAGMA journal_mode = WAL;
-PRAGMA synchronous = FULL;
 CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, section TEXT NOT NULL, hlc TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, value TEXT, hash TEXT NOT NULL, origin TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'dados');
 CREATE INDEX IF NOT EXISTS records_section ON records (section, id);
 CREATE TABLE IF NOT EXISTS pending (id TEXT PRIMARY KEY);
@@ -45,6 +44,7 @@ const hashOf = (value, deleted = false) => crypto.createHash('sha256').update(de
 
 function openStore({ file, DatabaseSync = require('node:sqlite').DatabaseSync, now = Date.now }) {
   const db = new DatabaseSync(file);
+  afinar(db, { arquivo: file, sincrono: 'FULL' }); // WAL com gravação completa: o que vai para os outros PCs não se perde
   db.exec(SCHEMA);
   const q = {
     get: db.prepare('SELECT id, section, hlc, deleted, value, hash, origin, kind FROM records WHERE id = ?'),

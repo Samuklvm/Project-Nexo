@@ -14,6 +14,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { afinar } = require('../db/sqlite-tuning.cjs');
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL, at INTEGER NOT NULL);
@@ -34,7 +35,7 @@ function createStatePersist({ file, now = Date.now, DatabaseSync = null } = {}) 
     const Sqlite = DatabaseSync || require('node:sqlite').DatabaseSync;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     db = new Sqlite(file);
-    db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA busy_timeout = 5000;');
+    afinar(db, { arquivo: file, sincrono: 'FULL' }); // WAL, gravação completa: o estado não pode perder nada
     db.exec(SCHEMA);
   } catch (e) {
     try { db?.close(); } catch { /* nem abriu */ }
