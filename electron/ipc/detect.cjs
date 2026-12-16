@@ -15,6 +15,9 @@ const Xbox = require('../xbox.cjs');
 const DiscordRpc = require('../discord.cjs');
 const nodeNet = require('net');
 const { createLinuxWatcher } = require('../watcher.cjs');
+const { createLaunchers } = require('../detect/launchers.cjs');
+const { createDetector } = require('../detect/index.cjs');
+const fsSync = require('fs');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 module.exports = function instalar(nx) {
@@ -67,9 +70,10 @@ module.exports = function instalar(nx) {
   nx.ownedCache = { at: 0, key: null, games: [] };
   const discord = createDiscord({ connect: (pipe) => nodeNet.createConnection(pipe) });
 
-  // ---- Biblioteca de jogos ----
+  // ---- Biblioteca de jogos (Riot, Battle.net e Lutris pelos manifestos: detect/launchers.cjs) ----
+  const launchers = createLaunchers({ fs, path, runPowerShell: runPowerShellCode });
   const library = createLibrary({
-    fs, path, runPowerShell: runPowerShellCode,
+    fs, path, runPowerShell: runPowerShellCode, launchers,
     getFileIcon: (file) => app.getFileIcon(file, { size: 'large' }).then((image) => image.toDataURL()),
     coversDir: COVERS_DIR(),
     manualFile: path.join(app.getPath('userData'), 'games-manual.json'),
@@ -205,7 +209,12 @@ module.exports = function instalar(nx) {
     onEnd: (game) => sendToWindow('watch:game', { type: 'end', name: game.name, gameId: game.gameId, pid: game.pid })
   });
   registerIpcHandler('watch:current', async () => watcher.current());
+
+  // ---- Detecção 2.0: retrato do PC (jogos multi-sinal, anti-cheats, GPU híbrida, telas, apps) para a IA (pc_contexto) e guarda do Vanguard ----
+  const detector = createDetector({ runPowerShell: runPowerShellCode, fs, run: (file, args) => nx.runCode(file, args, 8000), exists: (file) => fsSync.existsSync(file), library, launchers });
+  registerIpcHandler('detect:vanguard', async () => detector.vanguard());
+  registerIpcHandler('detect:vanguard-fix', async () => detector.corrigirVanguard((task, args) => nx.elevate(task, args)));
   Object.assign(nx, {
-    discord, fileUrl, integrationConfig, library, loadConnections, saveConnections, steamAccount, watcher
+    detector, discord, fileUrl, integrationConfig, launchers, library, loadConnections, saveConnections, steamAccount, watcher
   });
 };

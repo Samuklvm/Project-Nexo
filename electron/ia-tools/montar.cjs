@@ -13,6 +13,7 @@ const Imunidade = require('../../src/cortex/imunidade.js');
 const { analyze: analyzeNet } = require('../net-doctor.cjs');
 const { createAppTools } = require('./app-control.cjs');
 const { createPcTools } = require('./pc-actions.cjs');
+const { createDeteccaoTools } = require('./deteccao.cjs');
 const { createExecutor } = require('./executor.cjs');
 
 const FOLDERS = { downloads: 'downloads', documentos: 'documents', 'area-de-trabalho': 'desktop', imagens: 'pictures', musicas: 'music', videos: 'videos' };
@@ -87,7 +88,7 @@ function createNexoExecutor(nx, { app, shell }) {
     return null;
   };
   return createExecutor({
-    tools: [...appTools, ...pcTools], guard, permission: () => nx.cortex.settings()?.permission || 'observar',
+    tools: [...appTools, ...pcTools, ...createDeteccaoTools({ detector: { contexto: (o) => nx.detector.contexto(o), vanguard: () => nx.detector.vanguard() } })], guard, permission: () => nx.cortex.settings()?.permission || 'observar',
     log: (etapa, message) => { try { nx.errorLog.record({ source: 'principal', level: 'aviso', message: `Ferramenta: ${String(message).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
   });
 }

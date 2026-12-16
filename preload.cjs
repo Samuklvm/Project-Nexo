@@ -261,6 +261,8 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   onSettingsChanged: subscribe('settings:changed'),
   onWatchGame: subscribe('watch:game'),
   currentWatchedGame: () => call('watch:current'),
+  detectVanguard: () => call('detect:vanguard'),
+  fixVanguard: () => call('detect:vanguard-fix'),
   // Atlas e conta
   getSystemFacts: () => call('system:facts'),
   getAccount: () => call('account:get'),

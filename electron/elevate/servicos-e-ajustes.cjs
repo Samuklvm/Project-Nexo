@@ -215,6 +215,8 @@ const TASKS = {
   'driver-install': (args) => driverInstallBody(args),
   'driver-backup': (args) => require('../driver-backup.cjs').driverBackupBody(args),
   'driver-restore': (args) => require('../driver-backup.cjs').driverRestoreBody(args),
+  // Guarda do Vanguard (A10): zera DevOverrideEnable só se estiver ligado; quem reinicia é a pessoa.
+  'vanguard-dev-override': () => require('../detect/launchers.cjs').vanguardFixBody(),
   // Reiniciar direto na tela da BIOS/UEFI (shutdown /fw só funciona como administrador e em PCs com UEFI).
   'restart-firmware': () => String.raw`
 $r = @{ ok = $false; note = '' }
