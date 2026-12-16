@@ -222,6 +222,9 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   iaRefreshModels: () => call('ia:refresh-models'),
   iaDismissChange: () => call('ia:dismiss-change'),
   iaTest: () => call('ia:test'),
+  iaRaioX: () => call('ia:raio-x'),
+  iaPerfilar: () => call('ia:perfilar'),
+  iaDescobrir: () => call('ia:descobrir'),
   // Sala Conversa do Cortex (IA na nuvem, fatia 2)
   conversaGet: (id) => call('conversa:get', id),
   conversaNew: () => call('conversa:new'),

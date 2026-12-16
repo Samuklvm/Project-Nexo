@@ -4,9 +4,9 @@
  */
 module.exports = function instalar(ctx) {
   const {
-    AUTH_URL, KEY_RE, Models, PAID, PAID_NOTICE, Providers, QUEUE, adopt, anyProvider, ask, byok, createServer,
-    iaError, invalidOf, keys, load, log, loopbackAuthorize, now, openExternal, persistentOf, provPub, providerOf,
-    providerState, randomBytes, refreshKeyInfo, refreshModels, refreshProviderModels, request, saveProvider,
+    KEY_RE, Models, PAID, PAID_NOTICE, Providers, QUEUE, adopt, anyProvider, ask, byok,
+    iaError, invalidOf, keys, load, log, now, persistentOf, provPub, providerOf,
+    providerState, refreshKeyInfo, refreshModels, refreshProviderModels, saveProvider,
     savePublic, saveSecret, utcDay, vault
   } = ctx;
   async function state() {
@@ -19,8 +19,8 @@ module.exports = function instalar(ctx) {
     const paidKeys = PAID.map((p) => ({
       id: p.id, name: p.name, keyHint: p.keyHint,
       connected: Boolean(keys[p.id]), persistent: Boolean(keys[p.id]) && Boolean(persistentOf[p.id]), invalid: Boolean(invalidOf[p.id]),
-      model: Providers.paidModel(p, b.model[p.id]).id,
-      models: p.models.map((m) => ({ id: m.id, label: m.label, in: m.in, out: m.out }))
+      model: (ctx.pagoEscolhido(p, b.model[p.id]) || Providers.paidModel(p, b.model[p.id])).id,
+      models: ctx.pagosValidos(p).map((m) => ({ id: m.id, label: m.label, in: m.in, out: m.out }))
     }));
     return {
       ready: Boolean(ctx.secret || anyProvider()),
@@ -46,21 +46,17 @@ module.exports = function instalar(ctx) {
     };
   }
 
+  /** OpenRouter em 1 clique (A1): PKCE + loopback em electron/ia/openrouter-oauth.cjs; aqui só guarda a chave. */
   async function connectOAuth() {
     await load();
-    if (ctx.connecting) throw iaError('Já tem uma conexão em andamento. Termine no navegador ou espere 5 minutos.');
-    ctx.connecting = true;
-    try {
-      const { code, verifier } = await loopbackAuthorize({
-        host: '127.0.0.1', redirectHost: 'localhost', appName: 'Nexo', createServer, openExternal, ...(randomBytes ? { randomBytes } : {}),
-        buildUrl: ({ redirectUri, challenge, state }) => `${AUTH_URL}?${new URLSearchParams({ callback_url: `${redirectUri}/callback`, code_challenge: challenge, code_challenge_method: 'S256', state, key_label: 'Nexo Device Care' })}`
-      });
-      const r = await request('/auth/keys', { method: 'POST', key: null, body: { code, code_verifier: verifier, code_challenge_method: 'S256' }, ms: 30000 });
-      const key = r.ok && r.json && typeof r.json.key === 'string' ? r.json.key : null;
-      if (!key || !KEY_RE.test(key)) throw iaError('O OpenRouter não devolveu a chave. Tente conectar de novo.');
-      await adopt(key, 'oauth');
-      return state();
-    } finally { ctx.connecting = false; }
+    if (ctx.oauth.hasOAuthCallbackPending()) throw iaError('Já tem uma conexão em andamento. Termine no navegador ou espere 5 minutos.');
+    let key;
+    try { key = await ctx.oauth.conectar(); } catch (e) {
+      throw iaError(e && e.message ? e.message : 'O login do OpenRouter não deu certo.', e && e.kind === 'cancelado' ? 'cancelado' : 'erro');
+    }
+    if (!KEY_RE.test(key)) throw iaError('O OpenRouter não devolveu a chave. Tente conectar de novo.');
+    await adopt(key, 'oauth');
+    return state();
   }
 
   async function setKey(value) {

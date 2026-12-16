@@ -25,15 +25,17 @@
  *  - 0.11.15: NVIDIA NIM, Google AI Studio (Gemini) e Mistral entram na mesma fila, nessa ordem depois do Groq (a ordem
  *    do plano: os que não treinam com o que é enviado primeiro). Cada um tem a própria chave cifrada (ia-<id>.bin), os
  *    próprios modelos e o próprio jeito de limitar (por modelo ou pela conta inteira).
+ *  - 0.11.17 (fatia 17.5): login 1-clique em ia/openrouter-oauth.cjs; a fila passa a ser ordenada pelo roteador
+ *    (ia/roteamento.cjs: intenção local, perfil de 5 eixos, telemetria viva, cota Zero-429, failover sem retry cego e
+ *    anel de privacidade), com o Raio-X na tela de Ajustes.
  */
 const Models = require('../src/ia/models.js');
 const Stream = require('../src/ia/stream.js');
 const Providers = require('../src/ia/providers.js');
-const { loopbackAuthorize } = require('./account.cjs');
+const { createOpenRouterOAuth } = require('./ia/openrouter-oauth.cjs');
 const { makeRedactor } = require('./error-log.cjs');
 
 const API = 'https://openrouter.ai/api/v1';
-const AUTH_URL = 'https://openrouter.ai/auth';
 const KEY_RE = /^sk-or-[A-Za-z0-9_-]{20,200}$/;
 const MODELS_TTL = 3600000; // a lista de modelos vale 1 h
 const KEY_INFO_TTL = 300000; // o resumo da chave (cota do dia, gasto) vale 5 min
@@ -56,17 +58,18 @@ function anthropicSdk(options) {
 }
 
 // As partes de createIa (electron/ia/), instaladas na ordem do código original.
-const PARTES = [require('./ia/chaves-e-estado.cjs'), require('./ia/provedores.cjs'), require('./ia/perguntar.cjs'), require('./ia/conexoes.cjs')];
+const PARTES = [require('./ia/chaves-e-estado.cjs'), require('./ia/provedores.cjs'), require('./ia/roteamento.cjs'), require('./ia/perguntar.cjs'), require('./ia/conexoes.cjs')];
 
 function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, anthropic = anthropicSdk, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {} }) {
   const ctx = {}; // as partes (electron/ia/) leem e escrevem aqui
   Object.assign(ctx, {
-    ALL, API, AUTH_URL, HEADERS, KEY_INFO_TTL, KEY_RE, MAX_PAGES, MODELS_TTL, Models, PAID, PAID_NOTICE, Providers,
+    ALL, API, HEADERS, KEY_INFO_TTL, KEY_RE, MAX_PAGES, MODELS_TTL, Models, PAID, PAID_NOTICE, Providers,
     QUEUE, Stream, THOUGHT_MAX, TRY_MODELS, anthropic, attemptMs, createServer, dir, fetch, fs, home, iaError,
-    idleMs, log, loopbackAuthorize, makeRedactor, now, openExternal, path, randomBytes, safeStorage, timeoutMs,
+    idleMs, log, makeRedactor, now, openExternal, path, randomBytes, safeStorage, timeoutMs,
     user
   });
-  PARTES.forEach((instalar) => instalar(ctx)); // chaves-e-estado, provedores, perguntar, conexoes
+  ctx.oauth = createOpenRouterOAuth({ createServer, openExternal, fetch, ...(randomBytes ? { randomBytes } : {}) });
+  PARTES.forEach((instalar) => instalar(ctx)); // chaves-e-estado, provedores, roteamento, perguntar, conexoes
   const {
     ask, connectOAuth, connectedNow, disconnect, disconnectProvider, dismissChange, exportKeys, redact, refreshAll, setByok,
     setKey, setPaid, setProviderKey, state, test
@@ -78,6 +81,10 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     disconnectGroq: () => disconnectProvider('groq'),
     refreshModels: refreshAll, ask, test, dismissChange, _redact: redact,
     exportKeys, // cofre de contas (electron/sync/vault-accounts.cjs)
+    // 17.5: Raio-X do Leque de IAs, micro-benchmark e descoberta de plataformas
+    raioX: async () => { await ctx.load(); return ctx.raioXAgora(); },
+    perfilar: async () => { await ctx.load(); const r = await ctx.perfilar(); await ctx.savePublic(); return r; },
+    descobrir: () => ctx.discovery.varrer(),
     importKey: (id, value) => (id === 'openrouter' ? setKey(value) : setProviderKey(id, value))
   };
 }

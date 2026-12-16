@@ -7,7 +7,7 @@ const Models = require('../src/ia/models.js');
 const { createIa, KEY_RE } = require('../electron/ia.cjs');
 
 const NOW = Date.UTC(2026, 11, 4, 18, 0, 0);
-const KEY = 'sk-or-v1-0123456789abcdef0123456789abcdef';
+const KEY = `sk-or-v1-${'0123456789abcdef'.repeat(4)}`; // o formato real (64 hex), que o login 1-clique exige
 
 const free = (id, extra = {}) => ({ id, name: id, created: NOW / 1000 - 30 * 86400, context_length: 131072, pricing: { prompt: '0', completion: '0', request: '0' },
   architecture: { input_modalities: ['text'], output_modalities: ['text'] }, supported_parameters: ['tools', 'response_format'], ...extra });

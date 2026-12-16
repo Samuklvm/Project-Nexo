@@ -175,7 +175,8 @@ test('fila: NVIDIA no limite da conta pausa o provedor inteiro; o Gemini respond
   const s = await h.ia.state();
   const nv = s.providers.find((p) => p.id === 'nvidia');
   assert.equal(nv.model, null);
-  assert.equal(nv.limitedUntil, NOW + 60000);
+  // 60 s + jitter de até 20% e 1 s (failover.cjs: vários Nexos não voltam todos no mesmo segundo)
+  assert.ok(nv.limitedUntil >= NOW + 60000 && nv.limitedUntil <= NOW + 60000 * 1.2 + 1000, String(nv.limitedUntil - NOW));
   // Na próxima pergunta, a NVIDIA pausada nem é chamada.
   h.calls.length = 0;
   await h.ia.ask([{ role: 'user', content: 'de novo' }]);
@@ -282,7 +283,7 @@ test('chaves pagas: só depois de todos os grátis, com o teto local do mês; o 
     fetch: async (url, init = {}) => {
       const body = init.body ? JSON.parse(init.body) : null;
       calls.push({ url, body, auth: init.headers && init.headers.Authorization });
-      if (url.endsWith('/models')) return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ data: url.includes('groq') ? [{ id: 'openai/gpt-oss-120b', context_window: 131072 }] : [{ id: 'gpt-6.2-sol' }] }) };
+      if (url.endsWith('/models')) return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ data: url.includes('groq') ? [{ id: 'openai/gpt-oss-120b', context_window: 131072 }] : [{ id: 'gpt-6.2-sol' }, { id: 'gpt-6.1-terra' }, { id: 'gpt-6-luna' }] }) }; // o /models lista os três (item 68 confere os IDs)
       if (new URL(url).hostname === 'api.groq.com') return { ok: false, status: 503, headers: { get: () => null }, json: async () => ({ error: { message: 'down' } }) };
       return sse([{ choices: [{ delta: { content: 'Resposta paga.' } }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }, { choices: [], usage: { prompt_tokens: 100000, completion_tokens: 20000 } }, '[DONE]']);
     }
