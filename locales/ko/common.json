@@ -142,5 +142,14 @@
   "features.kindReading": "측정",
   "features.kindTool": "도구",
   "features.kindAction": "작업",
-  "features.noData": "아직 데이터가 없습니다"
+  "features.noData": "아직 데이터가 없습니다",
+  "library.vanguard.title": "Riot Vanguard가 게임 실행을 거부합니다",
+  "library.vanguard.text": "Windows의 DevOverrideEnable 값이 {valor}(으)로 설정되어 있습니다. Vanguard는 이 값이 0일 때만 작동합니다 (Riot 지원팀 안내 기준). Nexo가 이 값을 0으로 초기화할 수 있습니다. Windows에서 관리자 권한을 요청합니다.",
+  "library.vanguard.fix": "Vanguard용으로 수정",
+  "library.vanguard.fixing": "수정 중…",
+  "library.vanguard.declined": "권한이 거부되었습니다. 변경된 내용이 없습니다.",
+  "library.vanguard.failed": "지금 수정할 수 없습니다. 다시 시도하거나 레지스트리 편집기에서 값을 0으로 변경하세요.",
+  "library.vanguard.doneTitle": "Vanguard 준비 완료",
+  "library.vanguard.doneRestart": "이제 DevOverrideEnable이 0입니다. Vanguard가 다시 작동하도록 가능한 한 빨리 PC를 재부팅하세요. Nexo는 자동으로 재부팅하지 않습니다.",
+  "library.vanguard.doneNoChange": "값이 이미 올바릅니다. 변경할 필요가 없습니다."
 }

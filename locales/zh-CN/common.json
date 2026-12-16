@@ -142,5 +142,14 @@
   "features.kindReading": "测量",
   "features.kindTool": "工具",
   "features.kindAction": "操作",
-  "features.noData": "暂无数据"
+  "features.noData": "暂无数据",
+  "library.vanguard.title": "Riot Vanguard 将拒绝运行您的游戏",
+  "library.vanguard.text": "Windows 的 DevOverrideEnable 值为 {valor}，而 Vanguard 仅在值为 0 时正常运行（Riot 客服建议）。Nexo 可以将此值重置为零：Windows 将请求管理员权限。",
+  "library.vanguard.fix": "修复 Vanguard",
+  "library.vanguard.fixing": "正在修复…",
+  "library.vanguard.declined": "权限被拒绝，未做任何更改。",
+  "library.vanguard.failed": "目前无法修复。请重试，或在注册表编辑器中将该值更改为 0。",
+  "library.vanguard.doneTitle": "已准备好运行 Vanguard",
+  "library.vanguard.doneRestart": "DevOverrideEnable 现在为 0。请在方便时重启电脑以恢复 Vanguard 运行；Nexo 不会自行重启电脑。",
+  "library.vanguard.doneNoChange": "该值已经正确，无需任何更改。"
 }

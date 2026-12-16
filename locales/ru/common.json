@@ -142,5 +142,14 @@
   "features.kindReading": "Показатель",
   "features.kindTool": "Инструмент",
   "features.kindAction": "Действие",
-  "features.noData": "Пока нет данных"
+  "features.noData": "Пока нет данных",
+  "library.vanguard.title": "Riot Vanguard заблокирует ваши игры",
+  "library.vanguard.text": "Значение DevOverrideEnable в Windows установлено на {valor}, а Vanguard работает только при значении 0 (рекомендация службы поддержки Riot). Nexo может сбросить это значение: Windows запросит права администратора.",
+  "library.vanguard.fix": "Исправить для Vanguard",
+  "library.vanguard.fixing": "Исправление…",
+  "library.vanguard.declined": "В разрешении отказано. Ничего не изменилось.",
+  "library.vanguard.failed": "Не удалось исправить прямо сейчас. Попробуйте еще раз или измените значение на 0 в Редакторе реестра.",
+  "library.vanguard.doneTitle": "Готово к Vanguard",
+  "library.vanguard.doneRestart": "Теперь DevOverrideEnable равно 0. Перезагрузите ПК, когда сможете, чтобы Vanguard снова заработал; Nexo не перезагружается автоматически.",
+  "library.vanguard.doneNoChange": "Значение уже было верным. Ничего менять не пришлось."
 }
