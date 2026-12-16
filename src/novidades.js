@@ -10,6 +10,56 @@
   root.NexoNovidades = {
     versions: [
       {
+        version: '0.11.17', date: '2026-12-16', emoji: '🦾', title: 'O Cortex que põe a mão na massa',
+        tagline: 'A Conversa controla o app e o PC, o Nexo fala 10 idiomas, sincroniza criptografado entre seus PCs e escolhe a IA certa para cada pedido.',
+        sections: [
+          { emoji: '📣', title: 'A sétima parte', tone: 'new', items: [
+            { emoji: '🧩', title: 'Mais uma parte do Cortex', text: 'Esta é a sétima parte da atualização grande do Cortex, lançada em partes menores. As próximas vêm em seguida.' }
+          ] },
+          { emoji: '🦾', title: 'A Conversa no comando', tone: 'new', items: [
+            { emoji: '🗣️', title: 'Peça e ela faz', text: '"Testa o disco", "verifica a Imunidade", "diagnostica a rede": a IA faz e mostra um cartão com o resultado medido. O que mexe em algo pede confirmação e ganha Desfazer.' },
+            { emoji: '🖥️', title: 'Jarvis do PC', text: 'Abrir site, pasta ou programa, trazer uma janela para a frente, volume, brilho, plano de energia e fechar programas, sempre com confirmação e tudo no Diário.' },
+            { emoji: '🏠', title: 'A Conversa abre o Cortex', text: 'Ela virou a primeira sala, com uma barra ao vivo: ritmo, teste rodando, permissão e atalhos para as outras salas.' },
+            { emoji: '🔬', title: 'Medições novas criadas pela IA', text: 'Quando os testes do catálogo não separam duas explicações, a IA cria uma medição nova (só leitura e testes) e o Cortex roda com o PC parado.' },
+            { emoji: '🌍', title: 'Biblioteca Global de Métodos', text: 'Os métodos que resolveram casos podem ser compartilhados de forma anônima (só com "Ajudar a melhorar o Nexo" ligado), e cada Nexo baixa os melhores para o hardware dele.' }
+          ] },
+          { emoji: '🧭', title: 'A IA certa para cada pedido', tone: 'new', items: [
+            { emoji: '🎯', title: 'Escolhe o modelo sozinho', text: 'Comando vai para o modelo grátis mais rápido; causa raiz vai para o que pensa melhor. Ele mede cada resposta e aprende com o uso.' },
+            { emoji: '🛑', title: 'Nada de esbarrar no limite', text: 'O Nexo lê a cota que sobra e guarda para a Conversa; quando um provedor lota, troca de modelo na hora.' },
+            { emoji: '🩻', title: 'Raio-X do Leque de IAs', text: 'Em Ajustes, IA na nuvem: no que cada modelo é forte, o tempo até a primeira palavra, os acertos, a cota e o porquê da última escolha.' },
+            { emoji: '🔐', title: 'OpenRouter em 1 clique, mais seguro', text: 'O login pelo navegador confere que a resposta é do mesmo pedido e só aceita uma chave no formato certo.' }
+          ] },
+          { emoji: '🔄', title: 'Sync 2.0', tone: 'new', items: [
+            { emoji: '🔒', title: 'Criptografado de ponta a ponta', text: 'Só os seus PCs leem os dados. Recuperação por 24 palavras; entrar em outro PC por elas ou aprovando pelo PC que já está no cofre.' },
+            { emoji: '☁️', title: 'Por onde você quiser', text: 'Servidor do Nexo, pasta do app no Google Drive ou no OneDrive, ou direto pela rede de casa. Funciona offline e envia quando a conexão volta.' },
+            { emoji: '🧠', title: 'Leva o Cortex junto', text: 'Memória do Cortex, histórico da Conversa, preferências e, se você quiser, o cofre de contas com as chaves de IA. Você escolhe o que sincroniza.' },
+            { emoji: '💾', title: 'Backup .nexoseed', text: 'Um arquivo cifrado com senha para pendrive ou PC sem internet.' }
+          ] },
+          { emoji: '🌐', title: '10 idiomas', tone: 'new', items: [
+            { emoji: '🗺️', title: 'O Nexo fala a sua língua', text: 'Português, inglês, espanhol, francês, alemão, italiano, japonês, coreano, chinês e russo, ou Automático, seguindo o Windows. Bandeja, notificações e a IA também.' }
+          ] },
+          { emoji: '🎮', title: 'Jogos e detecção', tone: 'new', items: [
+            { emoji: '📚', title: 'Mais lojas na Biblioteca', text: 'Riot (VALORANT, League of Legends), Battle.net (Diablo IV, Overwatch 2, Call of Duty e outros) e Lutris no Linux.' },
+            { emoji: '🛡️', title: 'Guarda do Vanguard', text: 'Com o Riot Vanguard instalado, a tela Jogos avisa de uma configuração do Windows que atrapalha e corrige com um clique.' },
+            { emoji: '👀', title: 'Respeita o que você está fazendo', text: 'Reunião, gravação, live ou compilação em curso: o Nexo não testa nada pesado nessa hora.' }
+          ] },
+          { emoji: '⚡', title: 'Melhorias', tone: 'up', items: [
+            { emoji: '♻️', title: 'Os modos do Cortex voltam depois de reiniciar', text: 'A permissão, o "testar mesmo em uso" e o "Sem interrupções" ficam guardados. O modo extremo sempre pede você de novo.' },
+            { emoji: '⚖️', title: 'Provas com peso contínuo', text: 'Quanto mais clara a diferença perto do ruído da medição, mais a prova pesa; sem corte fixo de "forte" ou "fraco".' },
+            { emoji: '🧾', title: 'Conferir o download', text: 'Cada versão traz o SHA256SUMS.txt com a soma de todos os instaladores.' },
+            { emoji: '🧱', title: 'Por dentro, partes menores', text: 'O app foi reorganizado em partes menores e mais fáceis de consertar. Nada muda no uso.' }
+          ] },
+          { emoji: '🛠️', title: 'Correções', tone: 'fix', items: [
+            { emoji: '🌡️', title: 'Sensores sem número falso', text: 'Quando o contador da placa de vídeo falha, aparece "sem dado", nunca 0 nem um valor velho.' },
+            { emoji: '🛡️', title: 'Administrador mais rápido', text: 'O pedido de UAC aparece no máximo uma vez por abertura, e a verificação caiu de até 16 s para 3 s.' },
+            { emoji: '🧪', title: 'Cortex mais certeiro', text: 'Medição com menos de 3 rodadas não conta como "igual", testes sem relação com o sintoma não rodam e trocar a permissão corta o teste em andamento.' },
+            { emoji: '💬', title: 'Conversa', text: 'Resposta cortada pelo limite aparece como incompleta, e pergunta não é mais confundida com comando.' },
+            { emoji: '🎯', title: 'Jogos fantasmas da Riot', text: 'Jogos que sobraram de uma desinstalação não aparecem mais.' },
+            { emoji: '💳', title: 'Chaves pagas', text: 'Modelos pagos só aparecem se o provedor os listar na sua conta, e erro de pagamento ou permissão não é tentado de novo.' }
+          ] }
+        ]
+      },
+      {
         version: '0.11.16', date: '2026-12-09', emoji: '💭', title: 'O Cortex que pensa sem parar',
         tagline: 'O Cortex mostra o raciocínio, pensa sozinho com o PC parado, lembra do que importa, aprende com o próprio erro e ganha uma caixa-preta.',
         sections: [
