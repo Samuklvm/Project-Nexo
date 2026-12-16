@@ -6,6 +6,7 @@ let html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\s*/, '');
 html = html.replace('href="style.css"', 'href="../style.css"');
 html = html.replace('href="theme.css"', 'href="../theme.css"');
+html = html.replace('href="novidades.css"', 'href="../novidades.css"');
 html = html.replace('href="santuario.css"', 'href="../santuario.css"');
 html = html.replace('href="cortex.css"', 'href="../cortex.css"');
 html = html.replace('href="cortex-organismo.css"', 'href="../cortex-organismo.css"');

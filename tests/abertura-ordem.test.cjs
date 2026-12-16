@@ -61,12 +61,4 @@ test('ponte: todo canal que o preload chama tem quem responda no processo princi
   assert.deepEqual(semResposta, []);
 });
 
-test('novidades: só contam como vistas quando a pessoa fecha a janela', () => {
-  const src = read('src/view-novidades.js');
-  const fluxo = src.slice(src.indexOf('Nexo.showNovidades = '));
-  const antesDeMostrar = fluxo.slice(0, fluxo.indexOf('show(version, {'));
-  // As únicas marcações antes de mostrar são as que não abrem janela (instalação nova ou versão sem notas).
-  assert.equal((antesDeMostrar.match(/write\(SEEN_KEY/g) || []).length, 1);
-  assert.match(fluxo, /show\(version, \{ onClosed: \(\) => write\(SEEN_KEY, version\) \}\)/);
-  assert.match(src, /const close = \(\) => \{ onClosed\?\.\(\);/);
-});
+// O fluxo das novidades (vista só quando aparece e a pessoa fecha) é conferido em tests/novidades-janela.test.cjs.
