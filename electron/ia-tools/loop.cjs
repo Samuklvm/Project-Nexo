@@ -72,7 +72,8 @@ async function askWithTools({ ask, messages, executor = null, permission = 'obse
   const tail = filtered(onDelta);
   let second;
   try {
-    second = await ask(follow, { ...base, maxTokens: FOLLOW_TOKENS, onDelta: tail.feed, onThought: null });
+    // Outra etapa da mesma tarefa (17.5): concluir com os números medidos é um resumo; o roteador pode trocar de modelo.
+    second = await ask(follow, { ...base, maxTokens: FOLLOW_TOKENS, onDelta: tail.feed, onThought: null, intencao: 'resumo' });
     tail.flush();
   } catch (e) {
     if (signal && signal.aborted) throw e;

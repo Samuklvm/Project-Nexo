@@ -2,6 +2,8 @@
  * Provedores e modelos da fila: parte de electron/ia.cjs (dividido pela guarda de tamanho, 0.11.17).
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
+const { validarIds } = require('./discovery-api.cjs');
+
 module.exports = function instalar(ctx) {
   const {
     API, KEY_INFO_TTL, MAX_PAGES, MODELS_TTL, Models, Providers, anthropicClient, iaError, invalidOf, keys, load,
@@ -21,9 +23,11 @@ module.exports = function instalar(ctx) {
     if (!key) return g.models;
     if (!force && g.models && now() - g.models.at < MODELS_TTL) return g.models;
     if (p.sdk === 'anthropic') {
-      // A lista fixa de modelos pagos já está no Nexo: aqui só confere se a chave é aceita (primeira página da lista).
+      // A lista fixa de modelos pagos já está no Nexo: aqui confere a chave e quais IDs dela a Anthropic lista (item 68).
+      let ids = [];
       try {
-        await anthropicClient(key).models.list({ limit: 1 }, { timeout: 20000 });
+        const page = await anthropicClient(key).models.list({ limit: 100 }, { timeout: 20000 });
+        ids = (page && Array.isArray(page.data) ? page.data : []).map((m) => m && m.id).filter((x) => typeof x === 'string');
       } catch (e) {
         const r = sdkFailure(e);
         const f = Providers.classify(p, { status: r.status, headers: r.headers, body: r.json, timeout: r.timeout }, now());
@@ -31,7 +35,7 @@ module.exports = function instalar(ctx) {
         return { ...(g.models || {}), failure: f.kind };
       }
       invalidOf[p.id] = false;
-      g.models = { at: now(), list: [] };
+      g.models = { at: now(), list: ids.map((id) => ({ id })) };
       return g.models;
     }
     const r = await request('/models', { key, ms: p.local ? 5000 : 20000, to: p, url: Providers.modelsUrl(p, key) });
@@ -150,7 +154,12 @@ module.exports = function instalar(ctx) {
     if (!info || info.invalid || info.usageMonthly === null) return false;
     return info.usageMonthly < ctx.pub.paid.capUsd && (info.limitRemaining === null || info.limitRemaining > 0);
   }
+  /** Os modelos pagos do catálogo que o provedor realmente lista no /models (item 68); sem lista, o catálogo todo. */
+  const pagosValidos = (p) => validarIds(p.models || [], ((provPub(p.id).models || {}).list || []).map((m) => m.id));
+  /** O modelo pago escolhido, se o provedor ainda o lista; senão, o primeiro que ele lista. */
+  const pagoEscolhido = (p, id) => { const v = pagosValidos(p); return v.find((m) => m.id === id) || v[0] || null; };
   Object.assign(ctx, {
+    pagosValidos, pagoEscolhido,
     adopt, countUse, freeOf, paidAllowed, providerOf, rankedOf, recommend, refreshKeyInfo, refreshModels,
     refreshProviderModels, utcDay
   });

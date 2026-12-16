@@ -46,6 +46,13 @@ module.exports = function instalar(nx) {
   registerIpcHandler('ia:set-paid', async (_event, patch) => ia.setPaid({ on: patch?.on === true ? true : patch?.on === false ? false : undefined, capUsd: Number(patch?.capUsd) }));
   registerIpcHandler('ia:refresh-models', async () => ia.refreshModels(true));
   registerIpcHandler('ia:dismiss-change', async () => ia.dismissChange());
+  registerIpcHandler('ia:raio-x', async () => ia.raioX());
+  registerIpcHandler('ia:perfilar', async () => ia.perfilar());
+  registerIpcHandler('ia:descobrir', async () => ia.descobrir());
+  // Micro-benchmark em segundo plano: 10 min depois de abrir e uma vez por dia (o perfilador limita a 6 modelos/dia).
+  const perfilarFundo = () => ia.perfilar().catch((e) => { try { errorLog.record({ source: 'principal', level: 'aviso', message: `IA na nuvem: perfilador: ${String((e && e.message) || e).slice(0, 200)}`, context: { etapa: 'ia.perfilar' } }); } catch { /* registro indisponível */ } });
+  setTimeout(perfilarFundo, 10 * 60 * 1000).unref?.();
+  setInterval(perfilarFundo, 24 * 3600 * 1000).unref?.();
   registerIpcHandler('ia:test', async () => {
     const out = await ia.test();
     return { text: String(out.text).slice(0, 600), model: out.model, via: out.via, ms: out.ms, state: out.state };

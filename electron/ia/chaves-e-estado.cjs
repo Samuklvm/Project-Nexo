@@ -60,6 +60,18 @@ module.exports = function instalar(ctx) {
   ctx.connecting = false;
 
   const vault = () => Boolean(safeStorage && safeStorage.isEncryptionAvailable && safeStorage.isEncryptionAvailable());
+  // safeStorage assíncrono quando o Electron tem (não trava o processo principal); senão, o síncrono de sempre.
+  // Ler tenta os dois: arquivos gravados antes continuam abrindo.
+  const cifrar = async (texto) => (typeof safeStorage.encryptStringAsync === 'function' ? safeStorage.encryptStringAsync(texto) : safeStorage.encryptString(texto));
+  async function decifrar(buf) {
+    if (typeof safeStorage.decryptStringAsync === 'function') {
+      try {
+        const r = await safeStorage.decryptStringAsync(buf);
+        return r && typeof r === 'object' && 'result' in r ? r.result : r;
+      } catch { /* gravado pelo síncrono */ }
+    }
+    return safeStorage.decryptString(buf);
+  }
 
   async function load() {
     if (ctx.loaded) return;
@@ -71,13 +83,13 @@ module.exports = function instalar(ctx) {
     for (const p of ALL) {
       try {
         // eslint-disable-next-line no-await-in-loop -- poucos arquivos pequenos
-        const g = JSON.parse(safeStorage.decryptString(await fs.readFile(PROV_SECRET(p.id))));
+        const g = JSON.parse(await decifrar(await fs.readFile(PROV_SECRET(p.id))));
         if (g && p.keyRe.test(String(g.key || ''))) { keys[p.id] = g; persistentOf[p.id] = true; }
       } catch { /* sem esse provedor */ }
     }
     try {
       const raw = await fs.readFile(SECRET());
-      const parsed = JSON.parse(safeStorage.decryptString(raw));
+      const parsed = JSON.parse(await decifrar(raw));
       if (parsed && KEY_RE.test(String(parsed.key || ''))) { ctx.secret = parsed; ctx.persistent = true; }
     } catch { /* nada conectado */ }
   }
@@ -87,14 +99,14 @@ module.exports = function instalar(ctx) {
   async function saveSecret() {
     if (!ctx.secret) { ctx.persistent = false; await fs.rm(SECRET(), { force: true }).catch(() => {}); return; }
     if (!vault()) { ctx.persistent = false; return; } // sem cofre: só na memória
-    await fs.writeFile(SECRET(), safeStorage.encryptString(JSON.stringify(ctx.secret)));
+    await fs.writeFile(SECRET(), await cifrar(JSON.stringify(ctx.secret)));
     ctx.persistent = true;
   }
 
   async function saveProvider(id) {
     if (!keys[id]) { persistentOf[id] = false; await fs.rm(PROV_SECRET(id), { force: true }).catch(() => {}); return; }
     if (!vault()) { persistentOf[id] = false; return; }
-    await fs.writeFile(PROV_SECRET(id), safeStorage.encryptString(JSON.stringify(keys[id])));
+    await fs.writeFile(PROV_SECRET(id), await cifrar(JSON.stringify(keys[id])));
     persistentOf[id] = true;
   }
 

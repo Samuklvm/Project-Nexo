@@ -6,7 +6,8 @@ module.exports = function instalar(ctx) {
   const {
     Models, PAID, Providers, QUEUE, Stream, THOUGHT_MAX, TRY_MODELS, anyProvider, byok, countUse, freeOf, iaError,
     invalidOf, keys, load, log, now, paidAllowed, persistentOf, provPub, rankedOf, recommend, redact,
-    refreshModels, refreshProviderModels, savePublic, streamChat, utcDay
+    refreshModels, refreshProviderModels, savePublic, streamChat, utcDay,
+    OPENROUTER, explicitos, medir, ordenarFila, ordenarRota, paraAnel, rotear, tokensPara
   } = ctx;
   /*
    * Uma pergunta, ao vivo. -> { text, model, via, tried, writers, resumed, thought, incomplete? }
@@ -17,10 +18,13 @@ module.exports = function instalar(ctx) {
    * prefer: id de um provedor conectado (groq, anthropic…) que a conversa escolheu; ele vai antes da fila de sempre.
    * onThought(texto): o raciocínio que chega (do campo reasoning ou das tags <think>), para o "Pensando…" da tela.
    *   Volta inteiro em reasoning (até THOUGHT_MAX) e o tempo pensando em thinkMs. Nunca entra na resposta visível.
+   * intencao/origem/imagem (17.5): a etapa da tarefa (jarvis, reflexao, visao…); sem intencao, o classificador local
+   *   decide pela última mensagem. O roteador ordena modelos e provedores por ela. privado: só provedores Zero-Treino.
+   *   fundo (padrão = freeOnly): trabalho em segundo plano não usa modelo com menos de 15% da cota.
    * Se todos caírem depois de já ter texto, a resposta parcial volta com incomplete: true (nada do que a pessoa já leu
    * some). Cancelar: erro 'cancelado' com o texto que já tinha chegado em partial.
    */
-  async function ask(messages, { signal, maxTokens = 400, onStep = null, onDelta = null, onThought = null, prefer = null, freeOnly = false } = {}) {
+  async function ask(messages, { signal, maxTokens = 400, onStep = null, onDelta = null, onThought = null, prefer = null, freeOnly = false, intencao = null, origem = 'conversa', imagem = false, privado = false, fundo = freeOnly } = {}) {
     const step = (data) => { if (typeof onStep === 'function') try { onStep(data); } catch { /* a tela é opcional */ } };
     let reasoning = ''; // o raciocínio que a pessoa pode abrir depois ("Pensou por N s")
     let thinkAt = 0;
@@ -38,8 +42,10 @@ module.exports = function instalar(ctx) {
     if (!ctx.secret && !anyProvider()) throw iaError('Conecte o OpenRouter (ou outro provedor grátis) primeiro, em Ajustes, Conexões.', 'desconectado');
     const clean = (Array.isArray(messages) ? messages : []).slice(-30).map((m) => ({ role: ['system', 'user', 'assistant'].includes(m && m.role) ? m.role : 'user', content: redact(String((m && m.content) || '')).slice(0, 12000) }));
     if (!clean.length) throw iaError('Pergunta vazia.');
+    const rota = rotear(clean, { intencao, origem, imagem });
+    const rOpts = { fundo, privado };
     let ranked = [];
-    if (ctx.secret) { await refreshModels(false).catch((e) => log('ia', e)); ranked = recommend(); }
+    if (ctx.secret) { await refreshModels(false).catch((e) => log('ia', e)); ranked = ordenarRota(OPENROUTER, explicitos(recommend()), rota, rOpts); }
     const tried = [];
     const writers = []; // modelos que escreveram parte da resposta, na ordem
     const resumed = []; // { from, to, at }: onde um modelo caiu e o outro continuou
@@ -55,7 +61,11 @@ module.exports = function instalar(ctx) {
       if (typeof onDelta === 'function') try { onDelta(add); } catch { /* a tela é opcional */ }
     };
     const tokens = Math.max(16, Math.min(4000, Math.round(maxTokens)));
-    const body = (model, msgs, to) => ({ model, messages: msgs, max_tokens: tokens, stream: true, ...Providers.extraBody(to, model, tokens) });
+    // Piso de max_tokens para modelos que pensam (<think>), só nos grátis (o teto das pagas conta cada token).
+    const body = (model, msgs, to) => {
+      const max = to && to.paid ? tokens : tokensPara(model, tokens);
+      return { model, messages: paraAnel(to, msgs), max_tokens: max, stream: true, ...Providers.extraBody(to, model, max) };
+    };
     const attempt = async (model, via, to) => {
       tried.push(model);
       const resuming = shown.length > 0;
@@ -69,6 +79,7 @@ module.exports = function instalar(ctx) {
       let pending = resuming ? '' : null; // continuação guardada até dar para achar a repetição
       let wrote = false;
       let thinkingSaid = false;
+      const t = { t0: now(), ttft: 0, tokens: 0 }; // telemetria viva (health-meter)
       const push = (visible, final = false) => {
         let add = visible;
         if (pending !== null) {
@@ -81,12 +92,14 @@ module.exports = function instalar(ctx) {
         if (out) { if (!wrote) { wrote = true; writers.push(model); } emit(out); }
       };
       const onHidden = (type, text) => {
+        if (!t.ttft) t.ttft = now();
         thought += text.length;
         think.hide(text);
         if (type === 'raciocinio') addThought(text);
         if (!thinkingSaid && !wrote) { thinkingSaid = true; step({ step: 'pensando', model, via, n: tried.length }); }
       };
       const onContent = (text) => {
+        if (!t.ttft) t.ttft = now();
         const h0 = think.hidden.length;
         const visible = think.feed(text);
         if (think.hidden.length > h0) addThought(think.hidden.slice(h0));
@@ -96,7 +109,9 @@ module.exports = function instalar(ctx) {
       const r = await streamChat(body(model, resuming ? Stream.resumeMessages(clean, redact(before)) : clean, to), { signal, onContent, onHidden, to });
       if (r.ok) {
         push(think.flush(), true);
+        t.tokens = r.usage && Number(r.usage.completion_tokens) > 0 ? Number(r.usage.completion_tokens) : Math.ceil((shown.length - before.length) / 4);
         if (shown.trim() && shown !== before) {
+          medir(to, model, rota, r, t);
           countUse(to);
           if (to && to.paid) {
             const u = r.usage || {};
@@ -112,11 +127,13 @@ module.exports = function instalar(ctx) {
           await savePublic();
           return { done: true, model, via, finish: r.finish };
         }
+        medir(to, model, rota, { ...r, ok: false }, t);
         return { failure: { kind: 'ocupado', retryOther: true, stop: false } }; // resposta vazia: outro modelo
       }
       // Caiu: o pedaço que ainda estava segurado (meia palavra) fica de fora; o que a pessoa já viu continua.
       const input = { status: r.status, headers: r.headers, body: r.json, timeout: r.timeout };
-      const f = to ? Providers.classify(to, input, now()) : Models.classifyFailure(input);
+      const bruto = to ? Providers.classify(to, input, now()) : Models.classifyFailure(input);
+      const f = medir(to, model, rota, r, t, bruto) || bruto; // failover.cjs: limit_source, 402/403, jitter, sem status
       log('ia', `${to ? `${to.name} ` : ''}${model}: ${f.kind} (${r.status})${r.midStream ? ' no meio da resposta' : ''}`, 'aviso');
       return { failure: f };
     };
@@ -124,7 +141,7 @@ module.exports = function instalar(ctx) {
       const thinkMs = thinkAt ? Math.max(0, (thinkEnd || now()) - thinkAt) : 0;
       return {
         text: shown.trim(), model: writers.length ? writers[writers.length - 1] : out.model, via: out.via, tried: [...tried], writers: [...writers], resumed: [...resumed], thought,
-        reasoning: reasoning.trim(), thinkMs,
+        reasoning: reasoning.trim(), thinkMs, intencao: rota.intencao,
         ...(costUsd > 0 ? { costUsd } : {}), ...(tokensUsed ? { tokens: tokensUsed } : {}),
         ...(out.incomplete ? { incomplete: true } : {}), ...(out.finish === 'length' ? { truncated: true } : {}),
       };
@@ -152,7 +169,7 @@ module.exports = function instalar(ctx) {
       if (invalidOf[p.id]) { stops[p.id] = { kind: 'chave' }; return null; }
       await refreshProviderModels(p, false).catch((e) => log('ia', e));
       const g = provPub(p.id);
-      const free = freeOf(p);
+      const free = ordenarRota(p, freeOf(p), rota, rOpts);
       if (!free.length) { stops[p.id] = { kind: 'limite' }; return null; }
       for (const m of free.slice(0, p.tries)) {
         // eslint-disable-next-line no-await-in-loop -- um modelo por vez
@@ -173,7 +190,7 @@ module.exports = function instalar(ctx) {
       done.add(p.id);
       const b = byok();
       if (!keys[p.id] || invalidOf[p.id] || !(b.capUsd > 0)) return null;
-      const m = Providers.paidModel(p, b.model[p.id]);
+      const m = ctx.pagoEscolhido(p, b.model[p.id]); // só IDs que o provedor lista (item 68)
       const g = provPub(p.id);
       if (!m || g.pausedUntil > now() || Number(g.limited[m.id]) > now()) return null;
       // O pior caso desta resposta (tudo o que vai + o limite de saída) precisa caber no que sobra do teto.
@@ -191,7 +208,7 @@ module.exports = function instalar(ctx) {
     // 0) O provedor escolhido para esta conversa (0.11.16) vai primeiro; se ele não der conta, segue a fila de sempre.
     // freeOnly (0.11.16): o pensamento em repouso do Cortex nunca gasta chave paga (pula o preferido pago e os passos 3 e 4).
     const preferred = prefer ? QUEUE.find((p) => p.id === prefer) || (freeOnly ? null : PAID.find((p) => p.id === prefer)) : null;
-    if (preferred && keys[preferred.id]) {
+    if (preferred && keys[preferred.id] && !(privado && preferred.trains)) {
       const out = QUEUE.includes(preferred) ? await tryQueue(preferred) : await tryPaid(preferred);
       if (out) return finish(out);
     }
@@ -209,8 +226,8 @@ module.exports = function instalar(ctx) {
       if (stop && stop.kind === 'cota-diaria') { ctx.pub.exhaustedUntil = Models.nextUtcMidnight(now()); await savePublic(); }
     } else if (ctx.secret) stop = { kind: 'cota-diaria' };
 
-    // 2) O resto da fila (o preferido já foi).
-    for (const p of QUEUE) {
+    // 2) O resto da fila (o preferido já foi), na ordem do roteador (Zero-Treino na frente).
+    for (const p of ordenarFila(QUEUE, rota, { privado, melhores: (q) => (keys[q.id] ? freeOf(q) : []) })) {
       if (done.has(p.id)) continue;
       // eslint-disable-next-line no-await-in-loop -- um provedor por vez
       const out = await tryQueue(p);
