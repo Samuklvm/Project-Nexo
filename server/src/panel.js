@@ -5,3 +5,4 @@ export { PANEL_LOCKED, PANEL_HTML } from './panel/paginas.js';
 export { PANEL_WALLPAPER } from './panel/fundo.js';
 export { PANEL_CSS } from './panel/estilo.js';
 export { PANEL_JS } from './panel/app.js';
+export { PANEL_ADMIN2_JS } from './panel/admin2.js';

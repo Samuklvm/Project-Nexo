@@ -243,3 +243,22 @@ test('vigias pelo conector: nexo_vigias por tipo e avisosAbertos no resumo, sem 
   assert.equal(resumo.avisosAbertos, 2);
   assert.doesNotMatch(JSON.stringify(out), EMAIL_RE);
 });
+
+/* ---------- Painel Admin 2.0 pelo conector (0.11.17, item 55) ---------- */
+test('admin 2.0 pelo conector: frota, triagem, sync e flags respondem pelo servidor, sem e-mail', async () => {
+  const env = h.setup();
+  await seed(env);
+  const owner = await env.panelCookie();
+  await env.call('POST', '/painel/api/flags', { cookie: owner, headers: { 'x-nexo-painel': '1' }, body: { key: 'conector.flag', rollout: 20 } });
+  const t = (await connect(env)).tokens.access_token;
+  const list = (await rpc(env.call, t, 'tools/list')).data.result.tools;
+  for (const name of ['nexo_frota', 'nexo_triagem', 'nexo_sync', 'nexo_flags']) assert.equal(list.find((tool) => tool.name === name)?.annotations.readOnlyHint, true, name);
+  const frota = (await callTool(env.call, t, 'nexo_frota')).structuredContent;
+  assert.ok('crashFree7' in frota && Array.isArray(frota.porVersao));
+  const tri = (await callTool(env.call, t, 'nexo_triagem', { avisos: true })).structuredContent;
+  assert.ok(Array.isArray(tri.grupos));
+  assert.equal((await callTool(env.call, t, 'nexo_sync')).structuredContent.deltas24h, 0);
+  const flags = (await callTool(env.call, t, 'nexo_flags')).structuredContent;
+  assert.deepEqual(flags.flags.map((f) => [f.key, f.enabled, f.rollout]), [['conector.flag', true, 20]]);
+  assert.doesNotMatch(JSON.stringify([frota, tri, flags]), EMAIL_RE);
+});
