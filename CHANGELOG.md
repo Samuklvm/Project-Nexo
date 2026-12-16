@@ -16,6 +16,7 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Novo: Sync 2.0 E2EE (AES-256-GCM, 24 palavras, aprovação por outro PC, delta com cursor, fila offline, relógio híbrido, Merkle), pelo servidor, Google Drive, OneDrive ou rede local (mDNS + TLS-PSK), sync seletivo, cofre de contas opcional e backup `.nexoseed` (Argon2id).
 - Novo: o Nexo em 10 idiomas (pt-BR, en, es, fr, de, it, ja, ko, zh-CN, ru) ou Automático, com bandeja, notificações, IA e formatos de número e data.
 - Novo: Detecção 2.0 — Riot, Battle.net e Lutris na Biblioteca, guarda do Vanguard (DevOverrideEnable), anti-cheat passivo, GPU híbrida, VRR, árvore de processos, PCI IDs e contexto (reunião, gravação, compilação).
+- Melhoria: caixa-preta com anel compartilhado de 16.384 amostras (mais de 4 h) gravado em disco aos poucos, e o motor do Cortex recebe pistas das travadas recentes, do driver de vídeo trocado e da temperatura (fatia 18.1a, que entrou na main antes da tag).
 - Melhoria: os modos do Cortex sobrevivem ao reinício (`state.db`); peso contínuo das provas; espaço para modelos que pensam; app dividido em partes de até 450 linhas; seis funções a menos na ponte.
 - Correção: sensores de GPU sem dado aparecem como "sem dado"; UAC no máximo uma vez e verificação de admin em 3 s; reparo do serviço de sensores religa o serviço; contagem de instalações reconferida.
 - Correção: Cortex — trocar a permissão corta o teste, fim do "testar em uso" só quando deu certo, risco ativo com ajuste que falhou ao voltar, menos de 3 rodadas não conta como "igual", testes sem relação com o sintoma não rodam.
@@ -317,6 +318,7 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - New: E2EE Sync 2.0 (AES-256-GCM, 24 words, approval from another PC, cursor-based delta, offline queue, hybrid clock, Merkle), through the server, Google Drive, OneDrive or the local network (mDNS + TLS-PSK), selective sync, optional account vault and `.nexoseed` backup (Argon2id).
 - New: Nexo in 10 languages (pt-BR, en, es, fr, de, it, ja, ko, zh-CN, ru) or Automatic, including tray, notifications, AI and number/date formats.
 - New: Detection 2.0 — Riot, Battle.net and Lutris in the Library, Vanguard guard (DevOverrideEnable), passive anti-cheat detection, hybrid GPU, VRR, process tree, PCI IDs and context (meetings, recording, builds).
+- Improvement: black box with a shared 16,384-sample ring (over 4 h) streamed to disk, and the Cortex engine gets leads from recent stutters, a changed graphics driver and temperature (slice 18.1a, merged to main before the tag).
 - Improvement: Cortex modes survive restarts (`state.db`); continuous evidence weight; room for thinking models; app split into parts of at most 450 lines; six fewer functions on the bridge.
 - Fix: GPU sensors with no data show "no data"; UAC at most once and admin check in 3 s; sensor service repair restarts the service; install count re-checked.
 - Fix: Cortex — changing the permission stops the test, "test while in use" ends only on success, active risk counts a tweak that failed to roll back, fewer than 3 rounds is not "equal", tests unrelated to the symptom do not run.
