@@ -26,6 +26,21 @@ const LINUX_PROFILES = { equilibrado: 'balanced', desempenho: 'performance', eco
 const GUID_RE = /\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i;
 const BIN_DIRS = ['/usr/bin', '/usr/local/bin', '/bin'];
 
+/** O comando do PowerShell com os valores como argumentos literais do bloco: $args[0], $args[1]… */
+const psLiteral = (v) => `'${String(v).replace(/['\u2018\u2019\u201a\u201b]/g, (q) => q + q)}'`;
+const psCommand = (script, args = []) => `& { ${script} }${args.map((a) => ` ${psLiteral(a)}`).join('')}`;
+// Abrir app no Windows: primeiro como no Executar (exe, App Paths); senão, pelo nome no Menu Iniciar (Get-StartApps,
+// que também acha os apps da Microsoft Store, como o Spotify) e abre pelo shell:AppsFolder. O nome mais curto que
+// contém o pedido ganha ("Epic Games Launcher" acha "Epic Games Launcher", "spotify" acha "Spotify").
+const OPEN_APP_SCRIPT = [
+  '$q = [string]$args[0]',
+  'try { Start-Process -FilePath $q -ErrorAction Stop; Write-Output $q; exit 0 } catch { }',
+  "$app = Get-StartApps | Where-Object { $_.Name -like ('*' + $q + '*') } | Sort-Object { $_.Name.Length } | Select-Object -First 1",
+  "if (-not $app) { $p = $q -split ' '; $app = Get-StartApps | Where-Object { $n = $_.Name; ($p | Where-Object { $n -like ('*' + $_ + '*') }).Count -eq $p.Count } | Sort-Object { $_.Name.Length } | Select-Object -First 1 }",
+  "if ($app) { Start-Process -FilePath ('shell:AppsFolder\\' + $app.AppID); Write-Output $app.Name; exit 0 }",
+  'exit 2'
+].join('\n');
+
 const baseName = (name) => String(name || '').trim().toLowerCase().replace(/\.exe$/, '');
 const isProtected = (name) => PROTECTED.has(baseName(name));
 
@@ -40,7 +55,10 @@ function createPcTools(deps = {}) {
   };
   /** Ferramenta do Linux pelo caminho fixo (nunca pelo PATH); sem ela, null. */
   const linuxBin = (name) => BIN_DIRS.map((d) => path.posix.join(d, name)).find((f) => exists(f)) || null;
-  const ps = (script, args = []) => run(systemTool('powershell', { platform, env }), ['-NoProfile', '-NonInteractive', '-Command', script, ...args]);
+  // Com -Command, o PowerShell junta tudo o que vem depois ao texto do comando e o $args fica vazio (na 0.11.17 o
+  // "abre o Spotify" chamava Start-Process sem nome). Os valores entram como argumentos de um bloco & { }, em aspas
+  // simples literais (aspa dobrada, inclusive as tipográficas, que o PowerShell também lê como aspa).
+  const ps = (script, args = []) => run(systemTool('powershell', { platform, env }), ['-NoProfile', '-NonInteractive', '-Command', psCommand(script, args)]);
 
   async function volumeWin(acao, passos) {
     const key = { subir: 175, descer: 174, mudo: 173 }[acao];
@@ -147,8 +165,10 @@ function createPcTools(deps = {}) {
       params: { properties: { app: { type: 'string', maxLength: 60, pattern: APP_RE } }, required: ['app'] },
       async run({ app }) {
         if (win) {
-          const out = await ps('Start-Process -FilePath $args[0] -ErrorAction Stop', [app]);
-          return out && out.code ? { ok: false, resumo: `O Windows não achou "${app}".` } : { ok: true, resumo: `Abri ${app}.` };
+          const out = await ps(OPEN_APP_SCRIPT, [app]);
+          if (!out || out.code) return { ok: false, resumo: `Não achei "${app}" nem no Menu Iniciar.` };
+          const nome = String(out.stdout || '').trim().split(/\r?\n/).pop() || app;
+          return { ok: true, resumo: `Abri ${nome.slice(0, 80)}.` };
         }
         const bin = linuxBin('gtk-launch');
         if (!bin) return { ok: false, resumo: 'Este Linux não tem o gtk-launch para abrir apps.' };
@@ -226,4 +246,4 @@ function createPcTools(deps = {}) {
   ];
 }
 
-module.exports = { PLANS, PROTECTED, createPcTools, isProtected };
+module.exports = { psCommand, OPEN_APP_SCRIPT, PLANS, PROTECTED, createPcTools, isProtected };

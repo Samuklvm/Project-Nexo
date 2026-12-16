@@ -17,6 +17,7 @@ function scripts() {
   take('optimizer-actions', require('../electron/optimizer-actions.cjs'));
   take('drivers', require('../electron/drivers.cjs'));
   take('probe', require('../electron/probe.cjs')); // a sonda e a consulta única do primeiro plano (Cortex)
+  take('pc-actions', require('../electron/ia-tools/pc-actions.cjs')); // o Jarvis abrindo apps pelo Menu Iniciar
   try { take('optimizer-system', require('../electron/optimizer-system.cjs')); } catch { /* módulo sem scripts exportados */ }
   // O lote elevado do otimizador, montado com um exemplo de cada tipo de mudança (o mesmo do teste do otimizador).
   // Drivers com um clique: a conferência de assinatura e a instalação elevada (com e sem ponto de restauração).

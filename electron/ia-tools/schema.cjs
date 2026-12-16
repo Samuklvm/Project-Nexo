@@ -21,11 +21,9 @@
 
 const CLASSES = ['leitura', 'reversivel', 'destrutiva'];
 const MAX_CALLS = 4; // por resposta: o resto vira aviso, nunca roda
-const MAX_ARGS = 2000; // caracteres do JSON de argumentos
 const NAME_RE = /^[a-z][a-z0-9_]{2,40}$/;
 const OPEN = '<nexo-tool';
 const CLOSE = '</nexo-tool>';
-const BLOCK_RE = /<nexo-tool\s+name="([a-z][a-z0-9_]{2,40})"\s*>([\s\S]*?)<\/nexo-tool>/g;
 
 /** Decide o que fazer com uma ação: 'auto' (roda já) ou 'confirmar' (cartão com Confirmar/Recusar). */
 function decide(classe, permission) {
@@ -39,6 +37,15 @@ const typeOk = (type, v) => (type === 'string' ? typeof v === 'string'
     : type === 'integer' ? Number.isInteger(v)
       : type === 'number' ? typeof v === 'number' && Number.isFinite(v) : false);
 
+/** Valor que chegou como texto (o <parameter> do XML) no tipo do schema: "true" vira true, "12" vira 12. */
+function coerce(type, v) {
+  if (typeof v !== 'string') return type === 'string' && typeof v === 'number' && Number.isFinite(v) ? String(v) : v;
+  const t = v.trim();
+  if (type === 'boolean' && (t === 'true' || t === 'false')) return t === 'true';
+  if ((type === 'integer' || type === 'number') && /^-?\d{1,15}(\.\d{1,15})?$/.test(t)) return Number(t);
+  return v;
+}
+
 /** Confere args contra o schema. -> { ok: true, value } | { ok: false, error } (value só com as chaves do schema). */
 function validate(schema, args) {
   const props = (schema && schema.properties) || {};
@@ -49,7 +56,7 @@ function validate(schema, args) {
   const value = {};
   for (const [key, rule] of Object.entries(props)) {
     if (!Object.hasOwn(input, key)) continue;
-    const v = input[key];
+    const v = coerce(rule.type, input[key]);
     if (!typeOk(rule.type, v)) return { ok: false, error: `${key} precisa ser ${rule.type}` };
     if (Array.isArray(rule.enum) && !rule.enum.includes(v)) return { ok: false, error: `${key} fora das opções` };
     if (typeof v === 'number' && ((rule.minimum !== undefined && v < rule.minimum) || (rule.maximum !== undefined && v > rule.maximum))) return { ok: false, error: `${key} fora do intervalo` };
@@ -69,7 +76,7 @@ function toolPrompt(tools, { permission = 'observar' } = {}) {
   return [
     'FERRAMENTAS DO NEXO (você controla o app e o PC por elas, nunca por texto solto):',
     catalog(tools),
-    `Para usar uma, escreva sozinha numa linha: ${OPEN} name="NOME">{"arg": valor}${CLOSE} (JSON válido, só os argumentos do schema).`,
+    `Para usar uma, escreva sozinha numa linha: ${OPEN} name="NOME">{"arg": valor}${CLOSE} (JSON válido, só os argumentos do schema). Use só esse formato: nada de <function_calls>, <tool_call> nem JSON solto, e nunca mostre o pedido à pessoa como texto.`,
     `No máximo ${MAX_CALLS} por resposta. Use só quando a pessoa pedir uma ação ou um dado que a ferramenta traz; numa pergunta comum, só responda.`,
     'Classes: leitura roda já; reversivel roda já só no modo "Testar sozinho" (senão a pessoa confirma); destrutiva sempre espera a pessoa confirmar.',
     `Permissão atual do Cortex: ${permission}. A saúde e o desempenho do PC vêm primeiro: nunca proponha ação que atrapalhe um jogo ou um teste do Cortex em andamento.`,
@@ -77,60 +84,8 @@ function toolPrompt(tools, { permission = 'observar' } = {}) {
   ].join('\n');
 }
 
-/** Os pedidos de ferramenta escritos no texto (na ordem). JSON quebrado vira um pedido com erro (nunca roda). */
-function parseCalls(text) {
-  const out = [];
-  for (const m of String(text || '').matchAll(BLOCK_RE)) {
-    const raw = m[2].trim();
-    let args = null;
-    let error = null;
-    if (raw.length > MAX_ARGS) error = 'argumentos grandes demais';
-    else if (raw) { try { args = JSON.parse(raw); } catch { error = 'JSON inválido'; } }
-    else args = {};
-    out.push({ name: m[1], args, ...(error ? { error } : {}) });
-  }
-  return out;
-}
-
-/** O texto sem os blocos de ferramenta (o que a pessoa lê). */
-function stripCalls(text) {
-  const linhas = String(text || '').replace(BLOCK_RE, '').split('\n').map((l) => l.trimEnd());
-  // No máximo uma linha vazia seguida (sem regex com repetição, que pode ficar lenta em texto hostil).
-  const out = linhas.filter((l, i) => l !== '' || i === 0 || linhas[i - 1] !== '');
-  return out.join('\n').trim();
-}
-
-/**
- * Filtro ao vivo: recebe pedaços do texto e devolve só o que a pessoa pode ver (o que está dentro de um bloco de
- * ferramenta, ou que pode ser o começo de um, fica segurado). flush() solta o resto (bloco aberto e nunca fechado some).
- */
-function createToolFilter() {
-  let hold = '';
-  let inside = false;
-  function feed(chunk) {
-    hold += String(chunk || '');
-    let out = '';
-    for (;;) {
-      if (inside) {
-        const end = hold.indexOf(CLOSE);
-        if (end < 0) return out;
-        hold = hold.slice(end + CLOSE.length);
-        inside = false;
-        continue;
-      }
-      const start = hold.indexOf(OPEN);
-      if (start >= 0) { out += hold.slice(0, start); hold = hold.slice(start); inside = true; continue; }
-      // Segura só o fim que ainda pode virar "<nexo-tool".
-      let keep = 0;
-      for (let n = Math.min(OPEN.length - 1, hold.length); n > 0; n--) if (OPEN.startsWith(hold.slice(-n))) { keep = n; break; }
-      out += hold.slice(0, hold.length - keep);
-      hold = hold.slice(hold.length - keep);
-      return out;
-    }
-  }
-  function flush() { const rest = inside ? '' : hold; hold = ''; inside = false; return rest; }
-  return { feed, flush };
-}
+// Ler, esconder e filtrar ao vivo os pedidos (todos os formatos que os modelos usam) mora em dialetos.cjs (0.11.18).
+const { parseCalls, stripCalls, createToolFilter } = require('./dialetos.cjs');
 
 /** Confere uma definição de ferramenta (os testes passam todas por aqui). */
 function checkTool(t) {

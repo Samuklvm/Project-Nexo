@@ -138,7 +138,12 @@
     }
     const empty = !all.length && !ctx.busy;
     room.classList.toggle('is-empty', empty);
+    // O raciocínio ao vivo tem rolagem própria: guarda onde a pessoa estava nele antes de redesenhar (0.11.18).
+    const antes = log.querySelector('.cv-think.is-live .cv-think-body, .cv-live .cv-think-body');
+    const onde = antes ? { top: antes.scrollTop, fim: antes.scrollHeight - antes.scrollTop - antes.clientHeight < 24 } : null;
     log.innerHTML = (empty ? welcome() + mindHtml() : '') + items.join('');
+    const depois = onde && log.querySelector('.cv-think.is-live .cv-think-body, .cv-live .cv-think-body');
+    if (depois) depois.scrollTop = onde.fim ? depois.scrollHeight : onde.top;
     ideas.hidden = !empty;
     ideas.innerHTML = C.SUGESTOES.map((q) => `<button type="button" class="cv-idea" data-cv-idea="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join('');
     $('cv-title').textContent = ctx.data.conv?.id ? ctx.data.conv.titulo : 'Nova conversa';
@@ -197,9 +202,34 @@
     const row = log.querySelector(ctx.live ? '.cv-live' : '.cv-thinking-live');
     if (!row) { render({ scroll: true }); return; }
     const follow = nearEnd();
-    row.outerHTML = ctx.live ? liveRow() : thinkingRow();
+    patchLive(row);
     if (follow) scroller.scrollTop = scroller.scrollHeight;
     else showEnd();
+  }
+  /**
+   * Atualiza a linha ao vivo no lugar (0.11.18). Antes ela era trocada inteira a cada quadro: o raciocínio aberto (que
+   * tem rolagem própria) voltava para o topo e não dava para rolar até o fim dele enquanto a IA pensava, e o que a
+   * pessoa abriu ou fechou se perdia. Agora só o texto muda; quem estava no fim do raciocínio continua acompanhando.
+   */
+  function patchLive(row) {
+    const molde = document.createElement('template');
+    molde.innerHTML = ctx.live ? liveRow() : thinkingRow();
+    const novo = molde.content.firstElementChild;
+    const partes = (el) => [...el.children].map((c) => c.className).join('|');
+    if (!novo || partes(novo) !== partes(row)) { row.replaceWith(novo || ''); return; } // mudou de forma: troca inteira
+    const body = row.querySelector('.cv-think-body');
+    const nb = novo.querySelector('.cv-think-body');
+    if (body && nb) {
+      const seguir = body.scrollHeight - body.scrollTop - body.clientHeight < 24;
+      body.innerHTML = nb.innerHTML;
+      if (seguir) body.scrollTop = body.scrollHeight;
+    }
+    const sum = row.querySelector('.cv-think > summary');
+    const ns = novo.querySelector('.cv-think > summary');
+    if (sum && ns && sum.innerHTML !== ns.innerHTML) sum.innerHTML = ns.innerHTML;
+    const text = row.querySelector(':scope > .cv-text');
+    const nt = novo.querySelector(':scope > .cv-text');
+    if (text && nt) text.innerHTML = nt.innerHTML;
   }
 
   const status = () => ({ connected: ctx.connected, busy: ctx.busy, writing: Boolean(ctx.busy && ctx.live), model: ctx.busy && ctx.step?.model ? C.modelName(ctx.step.model) : null });
