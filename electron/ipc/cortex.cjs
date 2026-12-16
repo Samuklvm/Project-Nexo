@@ -226,6 +226,8 @@ module.exports = function instalar(nx) {
       rotulo: nx.conversaLabel,
       pacote: async () => require('../../src/ia/conversa.js').packText(await nx.conversaContext()),
       pensar: async (messages) => (await nx.ia.ask(comIdioma(messages), { maxTokens: 500, freeOnly: true })).text,
+      // 0.11.17 (item 29): métodos novos de teste, só dados declarativos validados (nada de código vindo da IA).
+      compositor: require('../forge/test-composer.cjs').createTestComposer({ pensar: async (messages) => (await nx.ia.ask(comIdioma(messages), { maxTokens: 700, freeOnly: true })).text }),
       // Configuração mudou: além da tela, os modos vão pelo barramento até o state.db (voltam depois de reiniciar).
       emit: (channel, payload) => { sendToWindow(channel, payload); if (payload?.settings) nx.publicarModos(payload.settings); }, log: (entry) => errorLog.record(entry)
     });
