@@ -1,5 +1,5 @@
 /*
- * Cortex · navegação entre as salas em abas (Investigações, Conversa, Análise e otimização, Sessões, Laboratório e
+ * Cortex · navegação entre as salas em abas (Conversa, Investigações, Análise e otimização, Sessões, Laboratório e
  * Saúde): a sala aberta é anunciada pelo evento 'sala', Nexo.inSala(id) e Nexo.showCortexPart.
  * Parte de src/views/cortex/.
  */
@@ -8,9 +8,10 @@
   if (!cx) return;
   const { $id, panel } = cx;
 
-  /* ---------- Salas (abas): Investigações | Análise e otimização | Sessões | Laboratório | Saúde ---------- */
-  const PARTS = ['investigacoes', 'conversa', 'analise', 'sessoes', 'laboratorio', 'saude'];
-  cx.part = 'investigacoes';
+  /* ---------- Salas (abas): Conversa | Investigações | Análise e otimização | Sessões | Laboratório | Saúde ---------- */
+  // 0.11.17 (item 20): a Conversa é a tela principal do Cortex (abre nela); as outras salas ficam a um clique.
+  const PARTS = ['conversa', 'investigacoes', 'analise', 'sessoes', 'laboratorio', 'saude'];
+  cx.part = 'conversa';
   /** Mostra uma sala; com scroll, rola até as abas (vindo de um atalho de outra página: "Analisar", "Ver sessão"…). */
   cx.scrollAfterRender = false; // vindo de um atalho: rola de novo depois que o topo encher (m-8)
   let scrollTarget = null; // id de uma seção dentro da sala (Nexo.go(view, { anchor })): o atalho rola até ela, não até as abas

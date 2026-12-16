@@ -1,0 +1,229 @@
+/*
+ * Modo Jarvis no PC (0.11.17, item 24): ferramentas da IA para abrir, focar e fechar apps, abrir sites e pastas, ver
+ * processos e mexer em volume, plano de energia e brilho. A saúde e o desempenho do PC vêm primeiro: o executor não
+ * deixa mudança rodar no meio de um teste do Cortex, e aqui:
+ *  - programas do sistema só pelo caminho completo (system-path.cjs), argumentos em lista (nunca uma linha de shell);
+ *  - fechar é sempre o pedido educado (WM_CLOSE pelo taskkill sem /F; no Linux o wmctrl -c): o app pergunta se quer
+ *    salvar. Nada força o fechamento (Fronteira 3), e processos do sistema, anticheats e o próprio Nexo não fecham;
+ *  - sites só https sem usuário, senha nem porta; pastas só as conhecidas do usuário.
+ *
+ * deps: { platform, run(file, args, { timeout }) -> { code, stdout }, openExternal(url), openPath(dir), folders: { id: path },
+ *         exists(file), topProcesses() -> [{ name, cpu, memMb }], env }
+ */
+'use strict';
+
+const path = require('path');
+const { systemTool } = require('../system-path.cjs');
+
+const APP_RE = '^[\\p{L}\\p{N} ._+-]{1,60}$';
+const PROC_RE = '^[\\p{L}\\p{N} ._+-]{1,60}$';
+// Nunca fecham (sistema, anticheat, o próprio Nexo): a lista confere o nome sem ".exe" e sem caixa.
+const PROTECTED = new Set(['system', 'smss', 'csrss', 'wininit', 'winlogon', 'services', 'lsass', 'svchost', 'dwm', 'explorer', 'fontdrvhost', 'audiodg',
+  'easyanticheat', 'easyanticheat_eos', 'beservice', 'vgc', 'vgtray', 'faceit', 'faceitclient', 'gameguard', 'xigncode', 'nprotect', 'ricochet',
+  'msmpeng', 'securityhealthservice', 'nexo', 'nexo device care', 'electron', 'systemd', 'init', 'xorg', 'xwayland', 'gnome-shell', 'kwin_x11', 'kwin_wayland', 'plasmashell', 'pipewire', 'pulseaudio', 'dbus-daemon']);
+const PLANS = { equilibrado: '381b4222-f694-41f0-9685-ff5bb260df2e', desempenho: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', economia: 'a1841308-3541-4fab-bc81-f71556f20b4a' };
+const LINUX_PROFILES = { equilibrado: 'balanced', desempenho: 'performance', economia: 'power-saver' };
+const GUID_RE = /\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i;
+const BIN_DIRS = ['/usr/bin', '/usr/local/bin', '/bin'];
+
+const baseName = (name) => String(name || '').trim().toLowerCase().replace(/\.exe$/, '');
+const isProtected = (name) => PROTECTED.has(baseName(name));
+
+function createPcTools(deps = {}) {
+  const platform = deps.platform || process.platform;
+  const win = platform === 'win32';
+  const env = deps.env || process.env;
+  const exists = typeof deps.exists === 'function' ? deps.exists : () => false;
+  const run = async (file, args, timeout = 8000) => {
+    if (typeof deps.run !== 'function') throw new Error('sem execução');
+    return deps.run(file, args, { timeout });
+  };
+  /** Ferramenta do Linux pelo caminho fixo (nunca pelo PATH); sem ela, null. */
+  const linuxBin = (name) => BIN_DIRS.map((d) => path.posix.join(d, name)).find((f) => exists(f)) || null;
+  const ps = (script, args = []) => run(systemTool('powershell', { platform, env }), ['-NoProfile', '-NonInteractive', '-Command', script, ...args]);
+
+  async function volumeWin(acao, passos) {
+    const key = { subir: 175, descer: 174, mudo: 173 }[acao];
+    const n = acao === 'mudo' ? 1 : passos;
+    await ps('$w = New-Object -ComObject WScript.Shell; for ($i = 0; $i -lt [int]$args[1]; $i++) { $w.SendKeys([char][int]$args[0]) }', [String(key), String(n)]);
+  }
+  async function volumeLinux(acao, passos) {
+    const wpctl = linuxBin('wpctl');
+    if (wpctl) {
+      if (acao === 'mudo') return run(wpctl, ['set-mute', '@DEFAULT_AUDIO_SINK@', 'toggle']);
+      return run(wpctl, ['set-volume', '@DEFAULT_AUDIO_SINK@', `${passos * 2}%${acao === 'subir' ? '+' : '-'}`]);
+    }
+    const pactl = linuxBin('pactl');
+    if (!pactl) throw new Error('sem wpctl nem pactl');
+    if (acao === 'mudo') return run(pactl, ['set-sink-mute', '@DEFAULT_SINK@', 'toggle']);
+    return run(pactl, ['set-sink-volume', '@DEFAULT_SINK@', `${acao === 'subir' ? '+' : '-'}${passos * 2}%`]);
+  }
+
+  async function currentPlan() {
+    if (win) {
+      const out = await run(systemTool('powercfg', { platform, env }), ['/getactivescheme']);
+      const guid = (GUID_RE.exec(String(out?.stdout || '')) || [])[1];
+      return Object.keys(PLANS).find((k) => PLANS[k] === String(guid || '').toLowerCase()) || (guid ? `guid:${guid.toLowerCase()}` : null);
+    }
+    const bin = linuxBin('powerprofilesctl');
+    if (!bin) return null;
+    const cur = String((await run(bin, ['get']))?.stdout || '').trim();
+    return Object.keys(LINUX_PROFILES).find((k) => LINUX_PROFILES[k] === cur) || null;
+  }
+  async function setPlan(plano) {
+    if (win) {
+      const guid = plano.startsWith('guid:') ? plano.slice(5) : PLANS[plano];
+      const out = await run(systemTool('powercfg', { platform, env }), ['/setactive', guid]);
+      if (out && out.code) throw new Error('o Windows recusou o plano');
+      return;
+    }
+    const bin = linuxBin('powerprofilesctl');
+    if (!bin) throw new Error('sem powerprofilesctl');
+    const out = await run(bin, ['set', LINUX_PROFILES[plano]]);
+    if (out && out.code) throw new Error('o sistema recusou o perfil');
+  }
+  async function brightness() {
+    if (win) {
+      const out = await ps('(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction Stop | Select-Object -First 1).CurrentBrightness');
+      const v = Number.parseInt(String(out?.stdout || '').trim(), 10);
+      return Number.isFinite(v) ? v : null;
+    }
+    const bin = linuxBin('brightnessctl');
+    if (!bin) return null;
+    const cur = Number.parseInt(String((await run(bin, ['get']))?.stdout || ''), 10);
+    const max = Number.parseInt(String((await run(bin, ['max']))?.stdout || ''), 10);
+    return cur >= 0 && max > 0 ? Math.round((cur / max) * 100) : null;
+  }
+  async function setBrightness(nivel) {
+    if (win) {
+      const out = await ps('$m = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop | Select-Object -First 1; Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness -Arguments @{ Timeout = 1; Brightness = [byte][int]$args[0] } | Out-Null', [String(nivel)]);
+      if (out && out.code) throw new Error('o monitor não aceita brilho pelo sistema');
+      return;
+    }
+    const bin = linuxBin('brightnessctl');
+    if (!bin) throw new Error('sem brightnessctl');
+    await run(bin, ['set', `${nivel}%`]);
+  }
+
+  const volume = {
+    name: 'pc_volume', classe: 'reversivel',
+    description: 'Sobe, desce (passos de 2%) ou alterna o mudo do som do PC.',
+    params: { properties: { acao: { type: 'string', enum: ['subir', 'descer', 'mudo'] }, passos: { type: 'integer', minimum: 1, maximum: 25 } }, required: ['acao'] },
+    async run({ acao, passos = 5 }) {
+      if (win) await volumeWin(acao, passos); else await volumeLinux(acao, passos);
+      const inverso = acao === 'mudo' ? { acao: 'mudo' } : { acao: acao === 'subir' ? 'descer' : 'subir', passos };
+      return { ok: true, resumo: acao === 'mudo' ? 'Alternei o mudo.' : `Volume ${acao === 'subir' ? 'subiu' : 'desceu'} ~${passos * 2}%.`, undo: inverso };
+    },
+    async undo(args) { return this.run(args); }
+  };
+
+  return [
+    {
+      name: 'pc_abrir_site', classe: 'reversivel',
+      description: 'Abre um site https no navegador padrão.',
+      params: { properties: { url: { type: 'string', maxLength: 500, pattern: '^https://' } }, required: ['url'] },
+      async run({ url }) {
+        let u;
+        try { u = new URL(url); } catch { return { ok: false, resumo: 'Endereço inválido.' }; }
+        if (u.protocol !== 'https:' || u.username || u.password || u.port) return { ok: false, resumo: 'Só abro sites https comuns.' };
+        await deps.openExternal(u.href);
+        return { ok: true, resumo: `Abri ${u.hostname}.` };
+      }
+    },
+    {
+      name: 'pc_abrir_pasta', classe: 'leitura',
+      description: 'Abre uma pasta conhecida do usuário no gerenciador de arquivos.',
+      params: { properties: { pasta: { type: 'string', enum: ['downloads', 'documentos', 'area-de-trabalho', 'imagens', 'musicas', 'videos'] } }, required: ['pasta'] },
+      async run({ pasta }) {
+        const dir = deps.folders && deps.folders[pasta];
+        if (!dir) return { ok: false, resumo: 'Não achei essa pasta neste PC.' };
+        const err = await deps.openPath(dir);
+        return err ? { ok: false, resumo: `O sistema não abriu a pasta: ${String(err).slice(0, 120)}` } : { ok: true, resumo: `Abri a pasta ${pasta}.` };
+      }
+    },
+    {
+      name: 'pc_abrir_app', classe: 'reversivel',
+      description: 'Abre um programa pelo nome (como no Executar do Windows ou o .desktop no Linux).',
+      params: { properties: { app: { type: 'string', maxLength: 60, pattern: APP_RE } }, required: ['app'] },
+      async run({ app }) {
+        if (win) {
+          const out = await ps('Start-Process -FilePath $args[0] -ErrorAction Stop', [app]);
+          return out && out.code ? { ok: false, resumo: `O Windows não achou "${app}".` } : { ok: true, resumo: `Abri ${app}.` };
+        }
+        const bin = linuxBin('gtk-launch');
+        if (!bin) return { ok: false, resumo: 'Este Linux não tem o gtk-launch para abrir apps.' };
+        const out = await run(bin, [app]);
+        return out && out.code ? { ok: false, resumo: `Não achei o app "${app}".` } : { ok: true, resumo: `Abri ${app}.` };
+      }
+    },
+    {
+      name: 'pc_focar_app', classe: 'leitura',
+      description: 'Traz para a frente a janela de um programa já aberto.',
+      params: { properties: { app: { type: 'string', maxLength: 60, pattern: APP_RE } }, required: ['app'] },
+      async run({ app }) {
+        if (win) {
+          const out = await ps('if (-not (New-Object -ComObject WScript.Shell).AppActivate($args[0])) { exit 3 }', [app]);
+          return out && out.code ? { ok: false, resumo: `Não achei uma janela de "${app}".` } : { ok: true, resumo: `Trouxe ${app} para a frente.` };
+        }
+        const bin = linuxBin('wmctrl');
+        if (!bin) return { ok: false, resumo: 'Este Linux não tem o wmctrl para focar janelas.' };
+        const out = await run(bin, ['-a', app]);
+        return out && out.code ? { ok: false, resumo: `Não achei uma janela de "${app}".` } : { ok: true, resumo: `Trouxe ${app} para a frente.` };
+      }
+    },
+    {
+      name: 'pc_fechar_app', classe: 'destrutiva',
+      description: 'Pede para um programa fechar (o pedido educado: ele pergunta se quer salvar). Nunca força.',
+      params: { properties: { processo: { type: 'string', maxLength: 60, pattern: PROC_RE } }, required: ['processo'] },
+      async run({ processo }) {
+        if (isProtected(processo)) return { ok: false, resumo: `"${processo}" é do sistema, de um anticheat ou do próprio Nexo: não fecho.` };
+        if (win) {
+          const exe = /\.exe$/i.test(processo) ? processo : `${processo}.exe`;
+          const out = await run(systemTool('taskkill', { platform, env }), ['/IM', exe]);
+          return out && out.code ? { ok: false, resumo: `"${processo}" não fechou (talvez não esteja aberto).` } : { ok: true, resumo: `Pedi para ${processo} fechar; se tiver algo sem salvar, ele pergunta.` };
+        }
+        const bin = linuxBin('wmctrl');
+        if (!bin) return { ok: false, resumo: 'Sem o wmctrl eu não consigo pedir para a janela fechar com educação; nada foi fechado.' };
+        const out = await run(bin, ['-c', processo]);
+        return out && out.code ? { ok: false, resumo: `Não achei uma janela de "${processo}".` } : { ok: true, resumo: `Pedi para ${processo} fechar; se tiver algo sem salvar, ele pergunta.` };
+      }
+    },
+    {
+      name: 'pc_processos', classe: 'leitura',
+      description: 'Lista os programas que mais usam processador e memória agora.',
+      params: { properties: {} },
+      async run() {
+        if (typeof deps.topProcesses !== 'function') return { ok: false, resumo: 'A lista de processos não está disponível.' };
+        const list = (await deps.topProcesses() || []).slice(0, 8).map((p) => ({ nome: String(p.name || '').slice(0, 60), cpu: p.cpu ?? null, memMb: p.memMb ?? p.memoryMb ?? null }));
+        return { ok: true, resumo: list.length ? `Os mais pesados agora: ${list.slice(0, 3).map((p) => p.nome).join(', ')}.` : 'Nada pesado rodando.', dados: { processos: list } };
+      }
+    },
+    volume,
+    {
+      name: 'pc_energia', classe: 'reversivel',
+      description: 'Troca o plano de energia: equilibrado, desempenho ou economia.',
+      params: { properties: { plano: { type: 'string', enum: Object.keys(PLANS) } }, required: ['plano'] },
+      undoParams: { properties: { plano: { type: 'string', pattern: '^(?:equilibrado|desempenho|economia|guid:[0-9a-f-]{36})$' } }, required: ['plano'] },
+      async run({ plano }) {
+        const antes = await currentPlan().catch(() => null);
+        if (antes === plano) return { ok: true, resumo: `O plano já era ${plano}.` };
+        await setPlan(plano);
+        return { ok: true, resumo: `Plano de energia: ${antes || 'anterior'} → ${plano}.`, undo: antes ? { plano: antes } : null };
+      },
+      async undo({ plano }) { await setPlan(plano); return { ok: true, resumo: `Plano de energia voltou para ${plano.startsWith('guid:') ? 'o anterior' : plano}.` }; }
+    },
+    {
+      name: 'pc_brilho', classe: 'reversivel',
+      description: 'Ajusta o brilho da tela (notebooks e monitores que aceitam), de 0 a 100.',
+      params: { properties: { nivel: { type: 'integer', minimum: 0, maximum: 100 } }, required: ['nivel'] },
+      async run({ nivel }) {
+        const antes = await brightness().catch(() => null);
+        await setBrightness(nivel);
+        return { ok: true, resumo: `Brilho: ${antes === null ? '' : `${antes}% → `}${nivel}%.`, undo: antes === null ? null : { nivel: antes }, medido: { valor: nivel, unidade: '%' } };
+      },
+      async undo(args) { return this.run(args); }
+    }
+  ];
+}
+
+module.exports = { PLANS, PROTECTED, createPcTools, isProtected };

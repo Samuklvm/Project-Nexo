@@ -43,8 +43,10 @@
     for (const h of list) base[h.key] = beliefs && typeof beliefs[h.key] === 'number' ? beliefs[h.key] : h.prior;
     if (!counts(outcome)) return base;
 
-    const hit = outcome.significant ? HIT_STRONG : HIT_WEAK;
-    const miss = outcome.significant ? MISS_STRONG : MISS_WEAK;
+    // Evidência contínua (0.11.17): com peso (0 a 1), a força vai do fraco ao forte sem degrau; sem peso, o corte antigo.
+    const w = typeof outcome.weight === 'number' && Number.isFinite(outcome.weight) ? Math.min(1, Math.max(0, outcome.weight)) : (outcome.significant ? 1 : 0);
+    const hit = HIT_WEAK + (HIT_STRONG - HIT_WEAK) * w;
+    const miss = MISS_WEAK - (MISS_WEAK - MISS_STRONG) * w;
     const raw = {};
     let total = 0;
     for (const h of list) {

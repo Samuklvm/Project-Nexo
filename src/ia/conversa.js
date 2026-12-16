@@ -9,7 +9,8 @@
  *    resumida (investigações e veredito, causas provadas, programas que pesaram, propostas, as peças). Nunca leva o
  *    nome do PC, e o redator do ia.cjs ainda esconde usuário, pasta pessoal, e-mails, IPs, MACs e chaves.
  *  - buildMessages: identidade + pacote como mensagem de sistema, as últimas falas (sem as linhas de erro) e a pergunta.
- *  - cleanHistory: o que volta do disco é conferido (papel, texto, tamanho).
+ *  - cleanHistory: o que volta do disco é conferido (papel, texto, tamanho); cleanAcoes confere os cartões das ações
+ *    (0.11.17: as ferramentas da IA, electron/ia-tools/).
  *  - toHtml: a resposta vira HTML seguro (escapa TUDO primeiro; depois só negrito, código, listas e parágrafos).
  *  - modelName: "nvidia/nemotron-3-ultra-550b-a55b:free" → "Nemotron 3 Ultra 550B A55B".
  */
@@ -22,9 +23,9 @@
   const comum = {};
   partes.forEach((instalar) => instalar(comum)); // mensagens, pacote
   const {
-    IDENTITY, LIMITS, SUGESTOES, buildMessages, cleanHistory, commandOf, modelName, packText, placesIn, toHtml,
+    IDENTITY, LIMITS, SUGESTOES, buildMessages, cleanAcoes, cleanHistory, modelName, packText, placesIn, toHtml,
     toMarkdown
   } = comum;
 
-  return { LIMITS, IDENTITY, SUGESTOES, commandOf, packText, cleanHistory, buildMessages, modelName, toHtml, placesIn, toMarkdown };
+  return { LIMITS, IDENTITY, SUGESTOES, packText, cleanAcoes, cleanHistory, buildMessages, modelName, toHtml, placesIn, toMarkdown };
 }));

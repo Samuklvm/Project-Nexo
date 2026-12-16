@@ -145,8 +145,9 @@
     // O botão de enviar vira "parar" enquanto o Cortex pensa (como no chat do Claude).
     send.innerHTML = ctx.busy ? I.stop : I.enter;
     send.classList.toggle('is-stop', ctx.busy);
-    send.setAttribute('aria-label', ctx.busy ? (ctx.localAction === 'test-now' ? 'Parar o teste do Cortex' : ctx.localAction?.endsWith('-bench') ? 'Parar a medição local' : ctx.localAction ? 'Cancelar ação local' : 'Parar a resposta') : 'Perguntar');
-    send.title = ctx.busy ? (ctx.localAction?.endsWith('-bench') ? 'Parar medição' : ctx.localAction ? 'Parar teste' : 'Parar') : 'Perguntar (Enter)';
+    const tr = (key, fallback) => window.NexoI18n?.t(`cortex.conversa.${key}`, fallback) || fallback;
+    send.setAttribute('aria-label', ctx.busy ? tr('pararResposta', 'Parar a resposta') : tr('perguntar', 'Perguntar'));
+    send.title = ctx.busy ? tr('parar', 'Parar') : tr('perguntarEnter', 'Perguntar (Enter)');
     send.disabled = !ctx.busy && !input.value.trim();
     input.disabled = ctx.busy;
     input.placeholder = ctx.redo ? 'Edite a pergunta (Esc cancela)' : all.length ? 'Responder' : 'Pergunte ao Cortex sobre este PC';

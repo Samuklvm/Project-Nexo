@@ -24,7 +24,6 @@
   ctx.loaded = false;
   ctx.connected = null; // null = ainda não sei
   ctx.busy = false;
-  ctx.localAction = null;
   ctx.step = null; // { step, model, via }
   ctx.pendingQuestion = '';
   ctx.live = ''; // a resposta chegando ao vivo
@@ -52,14 +51,6 @@
   const pad = (n) => String(n).padStart(2, '0');
   const hm = (t) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const toHtml = (text) => C.toHtml(text, escapeHtml);
-  async function localMeasurement(run) {
-    try { return await run(); }
-    catch (error) {
-      if (/teste cancelado/i.test(why(error))) return { cancelled: true };
-      throw error;
-    }
-  }
-  const cancelledMeasurement = 'Medição cancelada a seu pedido. Nenhum ajuste foi alterado.';
 
   const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const I = {
@@ -81,22 +72,19 @@
   // Os provedores da fila depois do OpenRouter (o "via" de cada resposta) e o nome que a tela mostra.
   const PROV_NAMES = { groq: 'Groq', nvidia: 'NVIDIA NIM', cloudflare: 'Cloudflare', gemini: 'Google AI Studio', mistral: 'Mistral', llamacpp: 'llama.cpp local' };
 
+  const tr = (key, vars, fallback) => window.NexoI18n?.t(`cortex.conversa.${key}`, vars, fallback) || fallback;
   function stepText(s) {
     const name = s?.model ? C.modelName(s.model) : '';
-    if (s?.step === 'cortex-test') return 'Executando um teste local do Cortex…';
-    if (s?.step === 'cortex-idle') return 'Voltando à espera do PC ocioso…';
-    if (s?.step === 'cortex-quiet') return 'Combinando com o Cortex…';
-    if (s?.step === 'cortex-in-use') return 'Combinando com o Cortex para testar mesmo com você no PC…';
-    if (s?.step === 'cpu-bench') return 'Medindo o processador localmente…';
-    if (s?.step === 'local-bench') return 'Medindo a memória ou o disco localmente…';
-    if (!s || s.step === 'juntando') return 'Juntando o que eu sei deste PC…';
+    if (!s || s.step === 'juntando') return tr('passo.juntando', null, 'Juntando o que eu sei deste PC…');
+    if (s.step === 'ferramentas') return tr('passo.ferramentas', null, 'Rodando o que você pediu no Nexo…');
+    if (s.step === 'concluindo') return tr('passo.concluindo', null, 'Conferindo o resultado medido…');
     const prov = PROV_NAMES[s.via];
-    if (prov && (s.step === 'trocando' || s.step === 'perguntando')) return s.step === 'trocando' ? `Os modelos grátis estavam ocupados. Tentando o ${name} pelo ${prov}…` : `Perguntando ao ${name} pelo ${prov}…`;
-    if (s.step === 'trocando') return `O modelo anterior estava ocupado. Tentando o ${name}…`;
-    if (s.step === 'pensando') return `O ${name} está raciocinando antes de responder…`;
-    if (s.step === 'retomando') return `O modelo anterior caiu no meio da resposta. O ${name} continua de onde parou…`;
-    if (s.step === 'pago') return `Os modelos grátis não deram conta. Usando o modelo pago ${name}, dentro do seu teto…`;
-    return `Perguntando ao ${name}…`;
+    if (prov && (s.step === 'trocando' || s.step === 'perguntando')) return s.step === 'trocando' ? tr('passo.trocandoProv', { name, prov }, `Os modelos grátis estavam ocupados. Tentando o ${name} pelo ${prov}…`) : tr('passo.perguntandoProv', { name, prov }, `Perguntando ao ${name} pelo ${prov}…`);
+    if (s.step === 'trocando') return tr('passo.trocando', { name }, `O modelo anterior estava ocupado. Tentando o ${name}…`);
+    if (s.step === 'pensando') return tr('passo.pensando', { name }, `O ${name} está raciocinando antes de responder…`);
+    if (s.step === 'retomando') return tr('passo.retomando', { name }, `O modelo anterior caiu no meio da resposta. O ${name} continua de onde parou…`);
+    if (s.step === 'pago') return tr('passo.pago', { name }, `Os modelos grátis não deram conta. Usando o modelo pago ${name}, dentro do seu teto…`);
+    return tr('passo.perguntando', { name }, `Perguntando ao ${name}…`);
   }
   const tool = (attrs, icon, label, on = false) => `<button class="cv-tool${on ? ' is-on' : ''}" type="button" ${attrs} aria-label="${label}" title="${label}"${on ? ' aria-pressed="true"' : ''}>${icon}</button>`;
 
@@ -130,7 +118,7 @@
     if (m.parada) note = '<p class="cv-cut">Você parou a resposta aqui.</p>';
     else if (m.incompleta) note = `<p class="cv-cut">A resposta parou no meio: os modelos grátis caíram. ${prevUser < 0 ? '' : `<button class="cv-link" type="button" data-cv-retry="${prevUser}">Gerar de novo</button>`}</p>`;
     else if (m.resumed) note = `<p class="cv-cut cv-cut-soft" title="Um modelo caiu no meio da resposta e outro continuou da mesma frase.">${m.resumed > 1 ? `Continuada ${m.resumed} vezes` : 'Continuada'} por outro modelo, sem perder o começo.</p>`;
-    return `<li class="cv-msg cv-cortex">${thinkBlock(`m${m.at || i}`, m.pensamento, m.pensouMs || 0)}<div class="cv-text">${toHtml(m.text)}</div>${note}${go}
+    return `<li class="cv-msg cv-cortex">${thinkBlock(`m${m.at || i}`, m.pensamento, m.pensouMs || 0)}<div class="cv-text">${toHtml(m.text)}</div>${note}${ctx.acoesHtml ? ctx.acoesHtml(m, i) : ''}${go}
       <div class="cv-tools">${tool(`data-cv-copy="${i}"`, I.copy, 'Copiar')}${tool(`data-cv-rate="${i}" data-voto="bom"`, I.up, 'Boa resposta', m.voto === 'bom')}${tool(`data-cv-rate="${i}" data-voto="ruim"`, I.down, 'Resposta ruim', m.voto === 'ruim')}${prevUser < 0 ? '' : tool(`data-cv-retry="${prevUser}"`, I.again, 'Gerar de novo')}<small>${escapeHtml(meta)}</small></div></li>`;
   }
   function greet(h = new Date().getHours()) {
@@ -139,7 +127,7 @@
     return h < 18 ? 'Boa tarde' : 'Boa noite';
   }
   Object.assign(ctx, {
-    $, I, SIGIL, cancelledMeasurement, form, greet, has, hm, ideas, input, lastUserIndex, list, localMeasurement,
+    $, I, SIGIL, form, greet, has, hm, ideas, input, lastUserIndex, list,
     log, msgs, off, openThinks, pack, packBtn, pad, reduce, room, row, scroller, search, send, stepText,
     thinkBlock, toHtml, tool, whole, why
   });

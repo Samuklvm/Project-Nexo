@@ -67,32 +67,10 @@ test('resposta em HTML seguro: tudo escapado antes; só negrito, código, listas
   assert.equal(C.toHtml(''), '');
 });
 
-test('"continue testando mesmo comigo usando o PC": frases livres ligam; negação ou "espere o PC parado" desligam; pergunta sem pedido não liga', () => {
-  for (const q of [
-    'Comece a testar agora mesmo enquanto estou usando o PC.',
-    'pode continuar testando mesmo eu usando o pc',
-    'Cortex, quero que você teste mesmo enquanto eu estiver usando o computador',
-    'testa mesmo comigo no pc kkkk',
-    'Pode testar enquanto eu uso?',
-    'Please start testing right now while I am using the PC.',
-    'keep testing even when I am using the PC',
-    'puedes seguir probando mientras estoy usando la pc'
-  ]) assert.equal(C.commandOf(q), 'in-use', q);
-  for (const q of [
-    'não teste enquanto eu estiver usando o PC',
-    'para de testar enquanto eu uso o pc',
-    "don't test while I'm using the PC"
-  ]) assert.equal(C.commandOf(q), 'idle-only', q);
-  for (const q of ['O Cortex testa enquanto eu uso o PC?', 'Does it test while I am using the PC?', 'Meu PC fica lento quando eu uso o Chrome', 'testei o jogo ontem', 'tenho medo quando uso o pc', 'o pc trava quando eu mexer no mouse', 'tengo un problema mientras uso la pc']) {
-    assert.equal(C.commandOf(q), null, q);
-  }
-});
-
-test('comandos locais: Sem interrupções liga e desliga só com pedido claro (fatia 4)', () => {
-  for (const q of ['não me interrompa', 'liga o sem interrupções', 'modo não perturbe', 'sem interrupções', "don't interrupt me", 'para de me avisar']) assert.equal(C.commandOf(q), 'quiet-on', q);
-  for (const q of ['pode voltar a me avisar', 'desliga o modo sem interrupções']) assert.equal(C.commandOf(q), 'quiet-off', q);
-  for (const q of ['o que é o sem interrupções?']) assert.equal(C.commandOf(q), null, q);
-  assert.match(read('src/view-conversa.js'), /semInterrupcoes/);
+test('o atalho local por regex saiu: a Conversa age só por ferramentas com schema (0.11.17)', () => {
+  assert.equal(C.commandOf, undefined);
+  assert.doesNotMatch(read('src/view-conversa/acoes.js'), /commandOf|runCommand|conversaControl/);
+  assert.match(read('src/view-conversa.js'), /semInterrupcoes|cartoes/);
 });
 
 test('nome do modelo para gente', () => {
@@ -100,54 +78,6 @@ test('nome do modelo para gente', () => {
   assert.equal(C.modelName('google/gemma-4-31b-it:free'), 'Gemma 4 31B');
   assert.equal(C.modelName('meta-llama/llama-3.3-70b-instruct:free'), 'Llama 3.3 70B');
   assert.equal(C.modelName(''), 'o modelo');
-});
-
-test('comandos locais só reconhecem pedidos explícitos de teste imediato ou de espera até o PC ficar ocioso', () => {
-  for (const q of [
-    'Teste o próximo teste agora!',
-    '测试',
-    '지금 테스트해'
-  ]) assert.equal(C.commandOf(q), 'test-now', q);
-  for (const q of [
-    'Volte a testar só quando o PC não estiver em uso.',
-    'Wait until my PC is idle.',
-    '等到电脑空闲再测试'
-  ]) assert.equal(C.commandOf(q), 'idle-only', q);
-  for (const q of ['Como o Cortex pode testar agora?', 'Acho que você deveria testar amanhã.', 'Can you explain the test?']) {
-    assert.equal(C.commandOf(q), null, q);
-  }
-});
-
-test('comandos locais reconhecem medições explícitas de CPU sem confundir perguntas', () => {
-  for (const [q, expected] of [
-    ['Meça a CPU single-core agora.', 'cpu-bench-single'],
-    ['Medir processador multi', 'cpu-bench-multi'],
-    ['benchmark CPU burst', 'cpu-bench-burst'],
-    ['Please benchmark the CPU single-core now', 'cpu-bench-single'],
-    ['CPU single-core benchmark', 'cpu-bench-single'],
-    ['测量CPU单核', 'cpu-bench-single'],
-    ['CPUを測定して', 'cpu-bench-multi'],
-    ['プロセッサを測定して', 'cpu-bench-multi'],
-    ['프로세서를 측정해줘', 'cpu-bench-multi'],
-    ['измерь процессор многоядерный', 'cpu-bench-multi']
-  ]) assert.equal(C.commandOf(q), expected, q);
-  for (const q of ['A CPU está em 20%.', 'Como funciona o benchmark da CPU?', 'Can you explain single-core performance?']) {
-    assert.equal(C.commandOf(q), null, q);
-  }
-});
-
-test('comandos locais reconhecem medições explícitas de memória e disco sem confundir perguntas', () => {
-  for (const [q, expected] of [
-    ['Teste a memória agora.', 'memory-bench'],
-    ['Measure RAM now', 'memory-bench'],
-    ['测试一下内存', 'memory-bench'],
-    ['измерь память', 'memory-bench'],
-    ['Meça o disco agora.', 'disk-bench'],
-    ['Benchmark the SSD now', 'disk-bench'],
-    ['ディスクをテストして', 'disk-bench'],
-    ['протестируй накопитель', 'disk-bench']
-  ]) assert.equal(C.commandOf(q), expected, q);
-  for (const q of ['A memória está em 40%.', 'Como testar o disco?', 'Explain memory latency']) assert.equal(C.commandOf(q), null, q);
 });
 
 test('idiomas disponíveis traduzem os controles localizados e mantêm fallback', () => {
@@ -259,21 +189,6 @@ test('conversa: o histórico da versão de uma conversa só vira a primeira conv
   assert.equal(v.convs.length, 1);
   assert.equal(v.conv.titulo, 'Pergunta antiga');
   assert.deepEqual(v.conv.msgs.map((m) => m.text), ['Pergunta antiga', 'resposta']);
-});
-
-test('conversa: ações locais ficam registradas no histórico sem chamar o provedor de IA', async () => {
-  const disk = memFs();
-  let calls = 0;
-  const conv = createConversa({ fs: disk, path, dir: '/dados', ia: { ask: async () => { calls += 1; return { text: 'remoto' }; } }, now: () => NOW });
-  const out = await conv.local(null, 'Teste agora', 'O Cortex executou o pedido local.');
-  assert.equal(calls, 0);
-  assert.equal(out.reply.via, 'local');
-  assert.equal(out.reply.model, 'Nexo');
-  assert.deepEqual(out.conv.msgs.map((message) => message.role), ['user', 'assistant']);
-  const saved = JSON.parse(disk.files.get(path.join('/dados', 'conversa.json')));
-  assert.equal(saved.convs[0].msgs[1].via, 'local');
-  const restored = createConversa({ fs: disk, path, dir: '/dados', ia: { ask: async () => ({ text: 'remoto' }) } });
-  assert.equal((await restored.get()).conv.msgs[1].via, 'local');
 });
 
 test('conversa: segunda pergunta no meio é recusada; cancelar corta a que está no ar; contexto que falha não impede', async () => {

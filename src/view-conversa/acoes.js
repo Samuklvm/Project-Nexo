@@ -1,93 +1,12 @@
 /*
- * Ações locais, carregar e perguntar: parte de src/view-conversa.js (dividido pela guarda de tamanho, 0.11.17).
+ * Carregar e perguntar: parte de src/view-conversa.js (dividido pela guarda de tamanho, 0.11.17).
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
 (window.NexoPartes = window.NexoPartes || {})['view-conversa/acoes'] = function instalar(ctx) {
   const {
-    $, C, I, answerInvite, box, bridge, cancelledMeasurement, form, has, input, lastUserIndex, list, loadMind,
-    localMeasurement, msgs, openThinks, pack, packBtn, paintLive, render, renderList, scrollToEnd, search, send,
-    stopTick, take, tell, tickThink, why
+    $, I, answerInvite, box, bridge, form, has, input, lastUserIndex, list, loadMind, msgs, openThinks, pack, packBtn,
+    paintLive, render, renderList, scrollToEnd, search, send, stopTick, take, tell, tickThink, why
   } = ctx;
-  async function runCommand(command) {
-    if (command.startsWith('cpu-bench-')) {
-      if (!has('runCpuBench')) return 'Esta versão do Nexo não oferece a medição de CPU pelo chat.';
-      const mode = command.slice('cpu-bench-'.length);
-      const result = await localMeasurement(() => bridge.runCpuBench({ mode, ms: 800 }));
-      if (result?.cancelled) return cancelledMeasurement;
-      if (!Number.isFinite(result?.mopsPerSec) || result.mopsPerSec < 0) throw new Error('A medição de CPU terminou sem um resultado válido.');
-      const modeName = { single: 'single-core', multi: 'multi-core', burst: 'burst' }[mode] || mode;
-      return `Medi a CPU no modo ${modeName}: ${result.mopsPerSec.toFixed(2)} M operações por segundo, usando ${result.threads} ${result.threads === 1 ? 'thread' : 'threads'}. Foi uma medição curta; a carga do processador pode subir durante o teste.`;
-    }
-    if (command === 'memory-bench' || command === 'disk-bench') {
-      if (!has('runLocalBench')) return 'Esta versão do Nexo não oferece essa medição local pelo chat.';
-      const mode = command.slice(0, command.indexOf('-bench'));
-      const result = await localMeasurement(() => bridge.runLocalBench({ mode, ms: 800 }));
-      if (result?.cancelled) return cancelledMeasurement;
-      if (!Number.isFinite(result?.mopsPerSec) || result.mopsPerSec <= 0) throw new Error('A medição terminou sem um resultado válido.');
-      if (mode === 'memory') {
-        const reads = Number(result.detail?.readsPerUs);
-        if (!Number.isFinite(reads) || reads <= 0) throw new Error('A medição de memória terminou sem um resultado válido.');
-        return `Medi a latência da memória: ${reads.toFixed(2)} leituras dependentes por microssegundo. É uma verificação curta, não um teste de estabilidade da RAM.`;
-      }
-      const { samples, p50 } = result.detail || {};
-      if (!Number.isFinite(samples) || samples < 1 || !Number.isFinite(p50) || p50 < 0) throw new Error('A medição de disco terminou sem um resultado válido.');
-      return `Medi a gravação aleatória no disco: mediana de ${p50.toFixed(0)} µs em ${samples} gravações. O Nexo usou e removeu um arquivo temporário de 4 MiB.`;
-    }
-    if (command === 'in-use') {
-      // Primeira peça do Cortex como um "Jarvis" do PC: o pedido em frase livre vira uma mudança local, com a volta dita.
-      if (!has('cortexSettings') || !has('cortexSetSettings')) return 'Não consegui acessar o controle local do Cortex agora. Nada mudou.';
-      const before = await bridge.cortexSettings();
-      const patch = before?.permission === 'observar' ? { permission: 'sozinho', emUso: true } : { emUso: true };
-      const result = await bridge.cortexSetSettings(patch);
-      if (!result?.ok) return `Não consegui ligar: ${result?.reason || 'o Cortex não aceitou a mudança agora.'}`;
-      const switched = patch.permission ? 'Você estava em “Só observar”, então passei para “Testar sozinho” (só ajustes de risco baixo). ' : '';
-      return `${switched}Combinado: vou continuar testando mesmo com você usando o PC. Cada ajuste volta ao original no fim, e eu ainda paro com jogo aberto, na bateria, com o PC quente ou com outro programa pesado rodando. A verificação completa e as manutenções continuam esperando o PC parado. As medições com você no PC podem variar mais, então só chamo de “provado” o que passar da margem de ruído. Para voltar ao normal, é só dizer “espere o PC ficar parado”.`;
-    }
-    if (command === 'quiet-on' || command === 'quiet-off') {
-      // "Sem interrupções" (fatia 4): o pedido em frase livre vira a chave local do Cortex.
-      if (!has('cortexSettings') || !has('cortexSetSettings')) return 'Não consegui acessar o controle local do Cortex agora. Nada mudou.';
-      const on = command === 'quiet-on';
-      const before = await bridge.cortexSettings();
-      const was = before?.semInterrupcoes?.on === true;
-      if (was === on) return on ? 'O “Sem interrupções” já está ligado: não chamo a sua atenção sozinho. Para voltar ao normal, é só dizer “pode voltar a me avisar”.' : 'O “Sem interrupções” já está desligado: eu aviso quando valer a pena, nunca no meio de um jogo.';
-      const result = await bridge.cortexSetSettings({ semInterrupcoes: on });
-      if (!result?.ok) return `Não consegui mudar: ${result?.reason || 'o Cortex não aceitou a mudança agora.'}`;
-      if (on) return 'Combinado: “Sem interrupções” ligado. Não chamo a sua atenção sozinho: nada de bolinha no menu, pedidos ou notificação no começo do jogo. O que já estava autorizado continua, e o que eu achar fica guardado para um resumo. Um pedido guardado nunca vale como “sim”. Você ainda pode me perguntar o que quiser aqui. Para voltar, diga “pode voltar a me avisar” ou use a chave no topo do Cortex.';
-      return 'Pronto, voltei a avisar, só quando valer mais do que atrapalhar (nunca no meio de um jogo). O resumo do que guardei enquanto você estava sem interrupções está no topo do Cortex.';
-    }
-    if (command === 'idle-only') {
-      const stopped = has('cortexCancelActive') ? (await bridge.cortexCancelActive())?.ok === true : false;
-      let wasInUse = false;
-      if (has('cortexSettings') && has('cortexSetSettings')) {
-        const cur = await bridge.cortexSettings();
-        if (cur?.emUso) {
-          const out = await bridge.cortexSetSettings({ emUso: false });
-          // Só confirma com out.ok === true: sem isso o Cortex continua testando com a pessoa no PC.
-          if (out?.ok !== true) return `${stopped ? 'Interrompi o trabalho ativo do Cortex. ' : ''}Não consegui voltar a esperar o PC parado: ${out?.reason || 'o Cortex não aceitou a mudança agora.'} Os testes com você no PC continuam ligados; tente de novo ou use a página do Cortex.`;
-          wasInUse = true;
-        }
-      }
-      return `${stopped ? 'Interrompi o trabalho ativo do Cortex. ' : ''}${wasInUse ? 'Parei de testar com você no PC. ' : ''}Combinado: os testes automáticos voltam a esperar o PC ficar parado e sem jogo. O pedido “teste agora” vale apenas para uma ação e não muda essa regra.`;
-    }
-    if (!has('cortexSettings') || !has('cortexList') || !has('cortexGet') || !has('cortexTestNow')) {
-      return 'Não consegui acessar o controle local do Cortex agora. Nenhum teste foi iniciado.';
-    }
-    const [settings, investigations] = await Promise.all([bridge.cortexSettings(), bridge.cortexList({ limit: 50 })]);
-    const waiting = (Array.isArray(investigations) ? investigations : []).filter((item) => item?.status === 'aguardando');
-    if (!waiting.length) return 'Não há um pedido de teste aguardando no Cortex. Não iniciei uma ação nova.';
-    if (waiting.length > 1) {
-      const items = waiting.slice(0, 5).map((item) => `#${item.inv}: ${item.symptom || 'investigação'}`).join('; ');
-      return `Há mais de um pedido aguardando (${items}). Não escolhi por você; abra Cortex → Investigações e decida qual testar.`;
-    }
-    if (settings?.permission === 'observar') {
-      const detail = await bridge.cortexGet(waiting[0].inv);
-      if (detail?.pedido?.type !== 'medir') return 'O Cortex está em “Só observar” e este pedido mudaria um ajuste. Escolha primeiro “Pedir antes de testar” ou “Testar sozinho” na página do Cortex.';
-    }
-    const result = await bridge.cortexTestNow(waiting[0].inv);
-    if (!result?.ok) return `Não iniciei o teste: ${result?.reason || 'o Cortex recusou o pedido pelas travas de segurança.'}`;
-    return `O Cortex executou o próximo passo que estava aguardando na investigação #${waiting[0].inv}. Confira o resultado em Cortex → Investigações. A permissão automática não foi alterada.`;
-  }
-
   async function load() {
     if (!has('conversaGet')) { render(); return; }
     try {
@@ -109,32 +28,26 @@
 
   async function ask(text, { again = false } = {}) {
     const q = String(text || '').trim();
-    if (!q || ctx.busy || (!has('conversaSend') && !has('conversaControl'))) return;
-    const command = C.commandOf?.(q);
-    const runLocal = Boolean(command && has('conversaControl'));
-    if (runLocal || again) ctx.redo = false; // ação local e "Gerar de novo" não trocam a pergunta antiga
+    if (!q || ctx.busy || !has('conversaSend')) return;
+    if (again) ctx.redo = false; // "Gerar de novo" não troca a pergunta antiga
     const replace = ctx.redo && Boolean(ctx.data.conv?.id);
-    ctx.busy = true; ctx.live = ''; ctx.thought = ''; ctx.thinkAt = 0; ctx.thinkEnd = 0; openThinks.delete('live'); ctx.localAction = runLocal ? command : null; ctx.step = { step: runLocal ? (command === 'test-now' ? 'cortex-test' : command === 'idle-only' ? 'cortex-idle' : command === 'in-use' ? 'cortex-in-use' : command.startsWith('quiet-') ? 'cortex-quiet' : command.startsWith('cpu-bench-') ? 'cpu-bench' : 'local-bench') : 'juntando' }; ctx.pendingQuestion = q;
+    ctx.busy = true; ctx.live = ''; ctx.thought = ''; ctx.thinkAt = 0; ctx.thinkEnd = 0; openThinks.delete('live'); ctx.step = { step: 'juntando' }; ctx.pendingQuestion = q;
     input.value = '';
     grow();
     render({ scroll: true }); tell();
     const id = ctx.data.conv?.id || null;
     try {
-      if (runLocal) {
-        const answer = await runCommand(command);
-        take(await bridge.conversaControl(id, q, answer));
-      } else {
-        // O sismógrafo mora aqui na tela (src/brain.js): vai junto para o pacote da pergunta.
-        let sismografo = null;
-        try { const s = Nexo.store?.brain?.sismografo?.(); if (s?.temp) sismografo = { temp: s.temp, regimes: (s.regimes || []).slice(0, 1) }; } catch { sismografo = null; }
-        take(await bridge.conversaSend(id, q, { ...(replace ? { refazer: true } : {}), ...(sismografo ? { sismografo } : {}) }));
-      }
+      // O sismógrafo mora aqui na tela (src/brain.js): vai junto para o pacote da pergunta.
+      let sismografo = null;
+      try { const s = Nexo.store?.brain?.sismografo?.(); if (s?.temp) sismografo = { temp: s.temp, regimes: (s.regimes || []).slice(0, 1) }; } catch { sismografo = null; }
+      take(await bridge.conversaSend(id, q, { ...(replace ? { refazer: true } : {}), ...(sismografo ? { sismografo } : {}) }));
       const reply = msgs()[msgs().length - 1];
       if (reply?.role === 'erro' && reply.kind === 'desconectado') ctx.connected = false;
+      if (reply?.role === 'assistant') ctx.afterReply?.(reply); // 0.11.17: as ações (Diário e navegação)
     } catch (error) {
       ctx.data = { ...ctx.data, conv: { ...ctx.data.conv, msgs: [...msgs(), { role: 'user', text: q, at: Date.now() }, { role: 'erro', text: why(error), at: Date.now() }] } };
     } finally {
-      ctx.busy = false; ctx.localAction = null; ctx.step = null; ctx.pendingQuestion = ''; ctx.live = ''; ctx.thought = ''; ctx.redo = false; stopTick();
+      ctx.busy = false; ctx.step = null; ctx.pendingQuestion = ''; ctx.live = ''; ctx.thought = ''; ctx.redo = false; stopTick();
       render({ scroll: true }); tell();
       if (!input.disabled && Nexo.inSala?.('conversa')) input.focus();
     }
@@ -173,10 +86,7 @@
   }
   function cancelEdit() { ctx.redo = false; input.value = ''; grow(); render(); }
   function stop() {
-    if (ctx.localAction === 'test-now' && has('cortexCancelActive')) bridge.cortexCancelActive().catch(() => {});
-    else if (ctx.localAction?.startsWith('cpu-bench-') && has('cancelCpuBench')) bridge.cancelCpuBench().catch(() => {});
-    else if ((ctx.localAction === 'memory-bench' || ctx.localAction === 'disk-bench') && has('cancelLocalBench')) bridge.cancelLocalBench().catch(() => {});
-    else if (!ctx.localAction && has('conversaCancel')) bridge.conversaCancel().catch(() => {});
+    if (has('conversaCancel')) bridge.conversaCancel().catch(() => {});
   }
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); void ask(input.value); return; }
@@ -278,7 +188,7 @@
 
   if (has('onConversaStep')) bridge.onConversaStep((s) => { if (ctx.busy && s && typeof s.step === 'string') { ctx.step = s; render(); tell(); } });
   if (has('onConversaThought')) bridge.onConversaThought((d) => {
-    if (!ctx.busy || ctx.localAction || ctx.live || !d || typeof d.add !== 'string' || !d.add) return;
+    if (!ctx.busy || ctx.live || !d || typeof d.add !== 'string' || !d.add) return;
     const first = !ctx.thought;
     ctx.thought += d.add;
     if (first) { ctx.thinkAt = Date.now(); ctx.thinkTick = setInterval(tickThink, 1000); render({ scroll: true }); tell(); return; }

@@ -151,9 +151,10 @@ test('item 61: /oauth/revoke com corpo grande demais responde 400 invalid_reques
 /* ---------- itens 62/63 e 83: telas, workflow e o freio por hardware ---------- */
 test('item 62: "risco ativo" conta o ajuste que falhou ao voltar; a Conversa só confirma o fim do emUso com ok === true', () => {
   assert.match(read('src/feats-2.js'), /id: 'risco-ativo'[^\n]*\(e\.status === 'applied' \|\| e\.status === 'failed'\)/);
-  const view = read('src/view-conversa.js');
-  assert.match(view, /const out = await bridge\.cortexSetSettings\(\{ emUso: false \}\);\n\s+\/\/ Só confirma com out\.ok === true[^\n]*\n\s+if \(out\?\.ok !== true\) return/);
-  assert.doesNotMatch(view, /wasInUse = out\?\.ok === true;/);
+  // 0.11.17: o pedido saiu da regex da tela e virou a ferramenta cortex_modos, que só confirma com ok.
+  const tools = read('electron/ia-tools/app-control.cjs');
+  assert.match(tools, /const out = await cortex\.setSettings\(patch\);\n\s+if \(!out\?\.ok\) return \{ ok: false/);
+  assert.doesNotMatch(read('src/view-conversa.js'), /wasInUse = out\?\.ok === true;/);
 });
 
 test('item 63: release.yml com concurrency por tag, sem cortar a publicação em andamento', () => {

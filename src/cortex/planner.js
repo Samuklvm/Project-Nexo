@@ -5,6 +5,7 @@
  * ctx.knobs / ctx.benches (opcionais): os ajustes e os testes que existem neste sistema; os outros não contam.
  * ctx.hold (opcional): um bloqueio passageiro do PC (processador quente, outro programa usando o processador, bateria
  * no medir): teste ativo espera, com stop 'espera'; lembrar e esperar seguem.
+ * ctx.causal (opcional): os testes ligados ao sintoma pelo mapa; medir outro teste não conta (0.11.17).
  * ctx.types (opcional): só estes tipos de ação contam (o motor pede ['medir', 'intervir'] para a investigação que espera
  * a lentidão repetir: no profundo ela ainda faz um teste ativo útil, sem cancelar a espera).
  *
@@ -138,8 +139,11 @@
     const types = Array.isArray(c.types) ? new Set(c.types) : null;
     const knobsHere = Array.isArray(c.knobs) ? new Set(c.knobs) : null;
     const benchesHere = Array.isArray(c.benches) ? new Set(c.benches) : null;
+    // 0.11.17 (item 27): teste sem relação causal com o sintoma aberto (c.causal, do mapa) não roda.
+    const causal = Array.isArray(c.causal) ? new Set(c.causal) : null;
+    const benchOk = (id) => (!benchesHere || benchesHere.has(id)) && (!causal || causal.has(id));
     const exists = (a) => (a.type === 'intervir' ? !knobsHere || knobsHere.has(String(a.target).replace(/^ajuste:/, ''))
-      : a.type === 'medir' ? !benchesHere || benchesHere.has(String(a.target).replace(/^bench:/, '')) : true);
+      : a.type === 'medir' ? benchOk(String(a.target).replace(/^bench:/, '')) : true);
 
     let best = null;
     let blocked = null; // melhor ação útil bloqueada só por ora (ritmo, bateria ou espera de segurança)

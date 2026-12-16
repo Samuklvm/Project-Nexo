@@ -1,11 +1,13 @@
 /*
  * Processo principal · a Conversa (Jarvis): o contexto que a IA recebe do PC e os canais da conversa com a tela.
+ * 0.11.17: a IA opera o app e o PC por ferramentas (electron/ia-tools/), e a tela responde aos cartões por conversa:acao.
  */
 const { app, shell, dialog } = require('electron');
 const fs = require('fs/promises');
 const path = require('path');
 const Imunidade = require('../../src/cortex/imunidade.js');
 const { createConversa } = require('../conversa.cjs');
+const { createNexoExecutor } = require('../ia-tools/montar.cjs');
 
 module.exports = function instalar(nx) {
   const {
@@ -63,8 +65,10 @@ module.exports = function instalar(nx) {
       voz: nx.cortex.tom()
     };
   }
+  const executor = createNexoExecutor(nx, { app, shell });
   const conversa = createConversa({
     fs, path, dir: app.getPath('userData'), ia, context: conversaContext, localeName: () => nx.i18nMain?.name || '',
+    executor, permission: () => nx.cortex.settings()?.permission || 'observar',
     log: (etapa, message, level = 'aviso') => { try { errorLog.record({ source: 'principal', level, message: `Conversa: ${String(message).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
   });
   registerIpcHandler('conversa:get', async (_event, id) => conversa.get(typeof id === 'string' ? id.slice(0, 40) : undefined));
@@ -78,10 +82,10 @@ module.exports = function instalar(nx) {
     // 0.11.16: o raciocínio chegando ("Pensando… N s"), que a tela mostra recolhido.
     onThought: (add) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:thought', { add: String(add || '').slice(0, 4000) }); } catch { /* janela fechou */ } }
   }));
-  registerIpcHandler('conversa:control', async (_event, id, text, answer) => conversa.local(
-    typeof id === 'string' ? id.slice(0, 40) : null,
-    String(text || '').slice(0, 2000),
-    String(answer || '').slice(0, 6000)
+  // O cartão de uma ação da IA: confirmar, recusar ou desfazer (a matriz e o schema conferem de novo no executor).
+  registerIpcHandler('conversa:acao', async (_event, id, index, actionId, op) => conversa.acao(
+    String(id || '').slice(0, 40), Number(index), String(actionId || '').slice(0, 40),
+    ['confirmar', 'recusar', 'desfazer'].includes(op) ? op : ''
   ));
   registerIpcHandler('conversa:cancel', async () => ({ ok: conversa.cancel() }));
   registerIpcHandler('conversa:delete', async (_event, id) => conversa.apagar(String(id || '').slice(0, 40)));

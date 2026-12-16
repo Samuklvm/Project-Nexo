@@ -13,7 +13,7 @@ const { joined } = require('./helpers/fontes.cjs');
 
 const root = path.join(__dirname, '..');
 const read = (file) => require('./helpers/fontes.cjs').joined(file); // antigos monólitos: as partes juntas
-const SALAS = ['investigacoes', 'conversa', 'analise', 'sessoes', 'laboratorio', 'saude'];
+const SALAS = ['conversa', 'investigacoes', 'analise', 'sessoes', 'laboratorio', 'saude']; // 0.11.17 (item 20): a Conversa é a principal
 
 /** Roda o ui-kit.js com um DOM mínimo e devolve o Nexo (para chamar o Nexo.go de verdade). */
 function loadUiKit() {
@@ -71,7 +71,7 @@ test('salas do Cortex: seis abas com roving tabindex e aria, cada uma com o seu 
   const nav = cortex.slice(cortex.indexOf('id="cx-parts"'), cortex.indexOf('</nav>', cortex.indexOf('id="cx-parts"')));
   assert.match(nav, /role="tablist"/);
   const tabs = [...nav.matchAll(/<button[^>]*role="tab"[^>]*>/g)].map((m) => m[0]);
-  assert.deepEqual(tabs.map((t) => t.match(/data-cx-part="([a-z]+)"/)[1]), SALAS, 'ordem: Investigações · Conversa · Análise e otimização · Sessões · Laboratório · Saúde');
+  assert.deepEqual(tabs.map((t) => t.match(/data-cx-part="([a-z]+)"/)[1]), SALAS, 'ordem: Conversa · Investigações · Análise e otimização · Sessões · Laboratório · Saúde');
   tabs.forEach((tab, i) => {
     const part = SALAS[i];
     assert.match(tab, new RegExp(`id="cx-part-${part}"`));

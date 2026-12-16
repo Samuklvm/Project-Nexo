@@ -21,6 +21,9 @@
  * abrir. Editar a última pergunta (lápis ou ↑ com a caixa vazia), Esc para a resposta, custo e tokens das chaves
  * pagas, o provedor da conversa, exportar em Markdown, fixar conversas, "ir para o fim" e atalhos para as salas
  * citadas na resposta.
+ * 0.11.17: a IA opera o app e o PC por ferramentas com schema; cada ação vira um cartão (src/view-conversa/cartoes.js)
+ * com Confirmar/Recusar, o resultado medido e Desfazer. O antigo atalho local (frase → comando por regex) saiu; as
+ * chaves do Cortex (semInterrupcoes, testar com uso) agora passam pela ferramenta cortex_modos.
  * NexoConversaView.status() conta à câmara (view-cortex) se está conectado e pensando.
  */
 (() => {
@@ -31,12 +34,12 @@
   if (!box || !C) return;
 
   Object.assign(ctx, { C, box, bridge });
-  ['base', 'pensamento', 'acoes'].map((nome) => window.NexoPartes[`view-conversa/${nome}`]).forEach((instalar) => instalar(ctx)); // base, pensamento, acoes
+  ['base', 'pensamento', 'acoes', 'cartoes', 'status'].map((nome) => window.NexoPartes[`view-conversa/${nome}`]).forEach((instalar) => instalar(ctx)); // base, pensamento, acoes, cartoes, status
   const {
     $, act, has, load, loadMind, log, nearEnd, openThinks, paintLive, render, renderPick, scroller, stopTick, tell
   } = ctx;
   if (has('onConversaDelta')) bridge.onConversaDelta((d) => {
-    if (!ctx.busy || ctx.localAction || !d || typeof d.add !== 'string' || !d.add) return;
+    if (!ctx.busy || !d || typeof d.add !== 'string' || !d.add) return;
     const first = !ctx.live;
     if (first && ctx.thought) { ctx.thinkEnd = Date.now(); stopTick(); }
     ctx.live += d.add;

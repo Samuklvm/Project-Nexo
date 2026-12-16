@@ -73,9 +73,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   openWindowsSettings: (page) => call('system:open-settings', page),
   // Experimento A/B
   runCpuBench: (options) => call('bench:cpu', options),
-  runLocalBench: (options) => call('bench:local', options),
   cancelCpuBench: () => call('bench:cancel'),
-  cancelLocalBench: () => call('bench:cancel'),
   getPowerSource: () => call('system:power-source'),
   // Sessões de observação
   sampleSession: () => call('session:sample'),
@@ -228,7 +226,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   conversaGet: (id) => call('conversa:get', id),
   conversaNew: () => call('conversa:new'),
   conversaSend: (id, text, options) => call('conversa:send', id, text, options),
-  conversaControl: (id, text, answer) => call('conversa:control', id, text, answer),
+  conversaAcao: (id, index, actionId, op) => call('conversa:acao', id, index, actionId, op),
   conversaCancel: () => call('conversa:cancel'),
   conversaDelete: (id) => call('conversa:delete', id),
   conversaRename: (id, titulo) => call('conversa:rename', id, titulo),

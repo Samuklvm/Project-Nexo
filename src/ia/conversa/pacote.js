@@ -7,7 +7,7 @@
   else (root.NexoPartes = root.NexoPartes || {})['conversa/pacote'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(comum) {
   'use strict';
-  const { IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, VERDICT, arr, comma, day, finite, str } = comum;
+  const { IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, VERDICT, arr, cleanAcoes, comma, day, finite, str } = comum;
   /**
    * O pacote do que o Cortex sabe, em texto. ctx (tudo opcional):
    *  pc { os, cpu, threads, ramGb, cpuUse, memUse, tempMax }
@@ -137,6 +137,8 @@
         if (finite(m.pensouMs) && m.pensouMs > 0) out.pensouMs = Math.round(m.pensouMs);
         if (finite(m.custoUsd) && m.custoUsd > 0) out.custoUsd = Math.round(m.custoUsd * 1e6) / 1e6;
         if (m.tokens && finite(m.tokens.in) && finite(m.tokens.out)) out.tokens = { in: Math.max(0, Math.round(m.tokens.in)), out: Math.max(0, Math.round(m.tokens.out)) };
+        const acoes = cleanAcoes(m.acoes); // 0.11.17: os cartões das ferramentas
+        if (acoes.length) out.acoes = acoes;
       }
       if (m.role === 'erro' && str(m.kind, 30)) out.kind = str(m.kind, 30);
       return out;

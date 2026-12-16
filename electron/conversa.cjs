@@ -24,18 +24,23 @@
  *    lista, escolher(id, provedor) faz a conversa perguntar primeiro a um provedor conectado e exportar(id) devolve a
  *    conversa em Markdown (main.cjs pergunta onde salvar).
  *
+ *  - 0.11.17 (itens 22 e 26): com { executor }, a IA controla o app e o PC por ferramentas (electron/ia-tools/). A
+ *    resposta guarda as ações (acoes: os cartões) e acao(id, i, actionId, op) confirma, recusa ou desfaz uma delas.
+ *    O antigo atalho local (commandOf + local()) saiu: nenhuma regex de frase decide ação.
+ *
  * Quase toda chamada devolve a mesma visão: { atual, convs: [{ id, titulo, at, n, fixada }], conv: { id, titulo, msgs, modelo }, busy }.
  * context(): o que o Cortex sabe agora, no formato do packText (main.cjs junta). Leitura que falha manda o que deu.
  */
 'use strict';
 
 const Conversa = require('../src/ia/conversa.js');
+const { askWithTools } = require('./ia-tools/loop.cjs');
 
 const MAX_CONVS = 60;
 const PREFER_RE = /^[a-z][a-z0-9-]{1,29}$/; // id de provedor (groq, anthropic…); 'auto' ou vazio = a fila de sempre
 const TITLE_MAX = 80;
 
-function createConversa({ fs, path, dir, ia, context = async () => ({}), localeName = () => '', now = Date.now, log = () => {} }) {
+function createConversa({ fs, path, dir, ia, context = async () => ({}), localeName = () => '', executor = null, permission = async () => 'observar', now = Date.now, log = () => {} }) {
   const FILE = () => path.join(dir, 'conversa.json');
   let convs = []; // mais recente primeiro
   let atual = null;
@@ -147,7 +152,8 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     try {
       if (typeof onStep === 'function') try { onStep({ step: 'juntando' }); } catch { /* a tela é opcional */ }
       const messages = Conversa.buildMessages({ pack: await pack({ ...(extra || {}), pergunta: question }), history, question, localeName: localeName() });
-      const out = await ia.ask(messages, { signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
+      const perm = executor ? await Promise.resolve().then(permission).catch(() => 'observar') : 'observar';
+      const { out, acoes } = await askWithTools({ ask: ia.ask, messages, executor, permission: perm, signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
       const full = String(out.text).trim();
       reply = { role: 'assistant', text: full.slice(0, Conversa.LIMITS.answer), at: now(), model: out.model, via: out.via, ms: now() - started };
       // O raciocínio fica guardado só para a pessoa abrir ("Pensou por N s"); o buildMessages nunca o manda de volta.
@@ -158,6 +164,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
       if (Array.isArray(out.resumed) && out.resumed.length) reply.resumed = out.resumed.length;
       // Cortada pelo teto de tokens (truncated) ou pelo limite guardado: aparece como incompleta, nunca como inteira.
       if (out.incomplete || out.truncated || full.length > Conversa.LIMITS.answer) reply.incompleta = true;
+      if (acoes.length) reply.acoes = acoes;
     } catch (e) {
       const cut = controller.signal.aborted;
       const partial = cut && e && typeof e.partial === 'string' ? e.partial.trim() : '';
@@ -180,28 +187,23 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     return { ...view(), reply: Conversa.cleanHistory([reply])[0] };
   }
 
-  async function local(id, text, answer) {
+  /** O cartão de uma ação: 'confirmar' | 'recusar' | 'desfazer'. A ação resolvida volta para a mesma fala. */
+  async function acao(id, index, actionId, op) {
     await load();
-    const question = String(text || '').trim().slice(0, Conversa.LIMITS.question);
-    const response = String(answer || '').trim().slice(0, Conversa.LIMITS.answer);
-    if (!question) throw new Error('Escreva uma solicitação.');
-    if (!response) throw new Error('A resposta local não pode ficar vazia.');
-    if (busy) throw new Error('Ainda estou respondendo à pergunta anterior.');
-    const started = now();
-    let c = typeof id === 'string' ? find(id) : null;
-    if (!c) {
-      c = { id: newId(), titulo: titleFrom(question), criada: started, at: started, msgs: [] };
-      convs.unshift(c);
-      trim();
+    if (!executor) throw new Error('As ações não estão disponíveis nesta versão.');
+    const c = find(id);
+    const i = Number(index);
+    const m = c && Number.isInteger(i) && i >= 0 && i < c.msgs.length ? c.msgs[i] : null;
+    const at = m && Array.isArray(m.acoes) ? m.acoes.findIndex((a) => a.id === actionId) : -1;
+    if (at < 0) throw new Error('Essa ação não existe mais.');
+    const next = await executor.answer(m.acoes[at], op);
+    const still = find(id); // pode ter sido apagada enquanto a ação rodava
+    if (still && still.msgs[i] === m) {
+      m.acoes = m.acoes.map((a, k) => (k === at ? next : a));
+      still.msgs = Conversa.cleanHistory(still.msgs);
+      await save();
     }
-    atual = c.id;
-    const reply = { role: 'assistant', text: response, at: now(), model: 'Nexo', via: 'local' };
-    c.msgs.push({ role: 'user', text: question, at: started }, reply);
-    c.msgs = Conversa.cleanHistory(c.msgs);
-    c.at = reply.at;
-    sortConvs();
-    await save();
-    return { ...view(), reply: Conversa.cleanHistory([reply])[0] };
+    return { ...view(), acao: Conversa.cleanAcoes([next])[0] || null };
   }
 
   function cancel() {
@@ -270,7 +272,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     return { titulo: c.titulo, markdown: Conversa.toMarkdown(c, now()) };
   }
 
-  return { get, nova, send, local, cancel, apagar, renomear, rate, preview, fixar, escolher, exportar };
+  return { get, nova, send, acao, cancel, apagar, renomear, rate, preview, fixar, escolher, exportar };
 }
 
 module.exports = { createConversa };
