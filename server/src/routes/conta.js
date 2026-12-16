@@ -9,7 +9,7 @@ import { LIMITS, RE, text } from '../validate.js';
 
 /** Conta e sincronização. deps: o que o servidor compartilha (relógio, fetch, limites). */
 export function createConta(deps) {
-  const { fetchImpl, ipKey, limit, now } = deps;
+  const { fetchImpl, ipKey, limit, now, extraWipe = () => [] } = deps;
 
   /** Papel no painel: dono (segredo ADMIN_EMAILS), colaborador ou leitura (aba Equipe), ou nenhum. */
   async function roleOf(env, email) {
@@ -74,7 +74,8 @@ export function createConta(deps) {
       env.DB.prepare('DELETE FROM snapshots WHERE uid = ?').bind(who.uid),
       env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(who.uid),
       env.DB.prepare('UPDATE error_reports SET email = NULL WHERE email = ?').bind(who.email),
-      env.DB.prepare('DELETE FROM users WHERE uid = ?').bind(who.uid)
+      env.DB.prepare('DELETE FROM users WHERE uid = ?').bind(who.uid),
+      ...extraWipe(env, who.uid) // Sync 2.0 (src/routes/sync-v2.js)
     ]);
     return json({ ok: true, deleted: true });
   }

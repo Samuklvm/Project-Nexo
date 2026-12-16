@@ -269,8 +269,16 @@ module.exports = function instalar(ctx) {
       clearTimeout(total);
     }
   }
+  /** Para o cofre de contas do Sync 2.0: as chaves conectadas (nunca o endereço local do llama.cpp). */
+  async function exportKeys() {
+    await load();
+    const out = {};
+    if (ctx.secret && ctx.secret.key) out.openrouter = { key: ctx.secret.key, connectedAt: ctx.secret.connectedAt || null };
+    for (const p of ALL) if (!p.local && keys[p.id] && keys[p.id].key) out[p.id] = { key: keys[p.id].key, connectedAt: keys[p.id].connectedAt || null };
+    return out;
+  }
   Object.assign(ctx, {
-    anthropicClient, anyProvider, byok, invalidOf, keys, load, persistentOf, provPub, redact, request,
+    anthropicClient, anyProvider, byok, exportKeys, invalidOf, keys, load, persistentOf, provPub, redact, request,
     saveProvider, savePublic, saveSecret, sdkFailure, streamChat, vault
   });
 };

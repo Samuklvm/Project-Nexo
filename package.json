@@ -38,6 +38,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
+    "@noble/hashes": "1.8.0",
     "electron-updater": "6.8.11"
   },
   "build": {
@@ -51,6 +52,7 @@
       "style.css",
       "theme.css",
       "santuario.css",
+      "sync2.css",
       "cortex.css",
       "cortex-organismo.css",
       "app.js",

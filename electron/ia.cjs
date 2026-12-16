@@ -68,7 +68,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
   });
   PARTES.forEach((instalar) => instalar(ctx)); // chaves-e-estado, provedores, perguntar, conexoes
   const {
-    ask, connectOAuth, connectedNow, disconnect, disconnectProvider, dismissChange, redact, refreshAll, setByok,
+    ask, connectOAuth, connectedNow, disconnect, disconnectProvider, dismissChange, exportKeys, redact, refreshAll, setByok,
     setKey, setPaid, setProviderKey, state, test
   } = ctx;
   return {
@@ -76,7 +76,9 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     setProviderKey, disconnectProvider, setByok,
     setGroqKey: (value) => setProviderKey('groq', value),
     disconnectGroq: () => disconnectProvider('groq'),
-    refreshModels: refreshAll, ask, test, dismissChange, _redact: redact
+    refreshModels: refreshAll, ask, test, dismissChange, _redact: redact,
+    exportKeys, // cofre de contas (electron/sync/vault-accounts.cjs)
+    importKey: (id, value) => (id === 'openrouter' ? setKey(value) : setProviderKey(id, value))
   };
 }
 

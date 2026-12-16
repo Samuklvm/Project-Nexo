@@ -396,7 +396,10 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
     return true;
   }
 
-  return { status, setOptions, connect, disconnect, deleteRemote, push, devices, pull, forget, sendErrors, sendTelemetry, sendPulse, pcCode, adminLink, refreshRole, get configured() { return Boolean(base); } };
+  /** Para o Sync 2.0 (electron/sync/transport-server.cjs): endereço, sessão e o código deste PC. */
+  async function credentials() { await load(); return { base, token: state.sync ? token() : null, deviceId: state.deviceId, version }; }
+
+  return { status, setOptions, connect, disconnect, deleteRemote, push, devices, pull, forget, sendErrors, sendTelemetry, sendPulse, pcCode, adminLink, refreshRole, credentials, get configured() { return Boolean(base); } };
 }
 
 /**

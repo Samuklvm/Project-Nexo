@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="theme.css" />
   <link rel="stylesheet" href="santuario.css" />
+  <link rel="stylesheet" href="sync2.css" />
   <link rel="stylesheet" href="cortex.css" />
   <link rel="stylesheet" href="cortex-organismo.css" />
 </head>
@@ -619,6 +620,10 @@
             <div class="sheet-head"><div><h3>Sincronização entre PCs</h3><p class="muted">Com o seu login do Google, cada PC guarda uma cópia criptografada no servidor do Nexo. Em outro PC, você escolhe de qual PC e o que trazer. Desligado por padrão.</p></div></div>
             <div id="cloud-sync-body"><p class="muted">Carregando…</p></div>
           </section>
+          <section class="sheet sync2-sheet" id="sync2-sheet" data-keywords="sync 2.0 cofre criptografia ponta a ponta 24 palavras google drive onedrive rede lan backup nexoseed integridade aprovar pc">
+            <div class="sheet-head"><div><h3 data-i18n="settings.sync2.title">Sync 2.0, criptografado de ponta a ponta</h3><p class="muted" data-i18n="settings.sync2.intro">Só os seus PCs leem os seus dados.</p></div></div>
+            <div id="sync2-body" aria-live="polite"><p class="muted" data-i18n="settings.sync2.loading">Carregando…</p></div>
+          </section>
         </section>
 
         <section class="sanct-sec" id="sec-conexoes" data-sec="conexoes" aria-labelledby="sec-conexoes-t">
@@ -842,6 +847,8 @@
   <script src="src/telemetry.js"></script>
   <script src="src/view-net.js"></script>
   <script src="src/view-cloud.js"></script>
+  <script src="src/view-sync2/painel.js"></script>
+  <script src="src/view-sync2.js"></script>
   <script src="src/view-library.js"></script>
   <script src="src/view-lab.js"></script>
   <script src="src/reboot-test.js"></script>

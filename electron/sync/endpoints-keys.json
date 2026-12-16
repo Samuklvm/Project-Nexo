@@ -1,0 +1,6 @@
+{
+  "comentario": "Chaves públicas que assinam o endpoints.json (electron/sync/endpoints.cjs). A privada NÃO fica no Git.",
+  "keys": {
+    "nexo-2026-12": "-----BEGIN PUBLIC KEY-----\nMHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEjaJ4eMUbJ97LuA0ekckedMgOOAhDCDAO\n+9TOV9y8Fk4vGmmWtAe9p337aw9rktWYV2y4qVpoW4TrdYe5pAtREp0zf/tN3EEJ\ntbut6nzP87b48csTKzRyG0XPBuDy6Efv\n-----END PUBLIC KEY-----\n"
+  }
+}
