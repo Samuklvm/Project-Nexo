@@ -41,9 +41,9 @@ export const adminEmails = (env) => String(env.ADMIN_EMAILS || '').toLowerCase()
 // Partes sem ponto separadas por ponto: sem sobreposição entre os trechos, a checagem é linear (sem retrocesso).
 export const EMAIL = /^[^\s@]{1,64}@[^\s@.]{1,63}(?:\.[^\s@.]{1,63}){1,8}$/;
 export const ROLES = { dono: 'Dono', colaborador: 'Colaborador', leitura: 'Leitura' };
-/** O que cada papel pode fazer no painel. */
+/** O que cada papel pode fazer no painel (owner/maintainer/viewer do plano 2.0 = dono/colaborador/leitura). */
 export const CAN = {
-  dono: new Set(['ver', 'emails', 'status', 'equipe', 'chaves']),
-  colaborador: new Set(['ver', 'emails', 'status']),
+  dono: new Set(['ver', 'emails', 'status', 'equipe', 'chaves', 'flags', 'canario', 'auditoria']),
+  colaborador: new Set(['ver', 'emails', 'status', 'flags', 'canario']),
   leitura: new Set(['ver'])
 };

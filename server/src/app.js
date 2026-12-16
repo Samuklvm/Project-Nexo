@@ -8,6 +8,7 @@
  *  /v1/errors        relatórios de erro agrupados (com o e-mail só de quem está logado e aceitou)
  *  /v1/telemetry     um pacote por dia, anônimo (código aleatório do PC), só para quem ligou
  *  /v1/test-library  Biblioteca Global de Métodos de Teste, anônima (src/routes/test-library.js)
+ *  /v1/flags         feature flags e kill switches; /v1/canary rollout canário (src/routes/admin2.js)
  *  /v1/steam/*       "Entrar com a Steam" (OpenID oficial) e jogos/conquistas da conta pela chave do criador (src/steam.js)
  *  /painel           painel do criador (entrada por link de uso único gerado no app do criador)
  *
@@ -16,7 +17,7 @@
 import { sha256Hex } from './crypto.js';
 import { dayOf, text } from './validate.js';
 import { vigias } from './vigias.js';
-import { PANEL_CSS, PANEL_JS, PANEL_WALLPAPER } from './panel.js';
+import { PANEL_ADMIN2_JS, PANEL_CSS, PANEL_JS, PANEL_WALLPAPER } from './panel.js';
 import { createSteam } from './steam.js';
 import { createTools } from './tools.js';
 import { createOAuth } from './oauth.js';
@@ -31,6 +32,8 @@ import { createRelatos } from './routes/relatos.js';
 import { createPainelSessao } from './routes/painel-sessao.js';
 import { createPainel } from './routes/painel.js';
 import { createTestLibrary } from './routes/test-library.js';
+import { createAdmin2, SELF_AUDIT } from './routes/admin2.js';
+import { createTools2 } from './tools-admin2.js';
 import { aggregateTelemetry } from './telemetria.js';
 
 export { SERVER_VERSION, ROLES } from './http.js';
@@ -71,9 +74,13 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
   const contagem = createContagem({ now, limit, ipKey, json, readJson, HttpError });
   const queries = createQueries({ now });
   const cron = createCron({ now, fetchImpl, queries });
-  const { adminApi, summaryData, usersData, errorListData, errorDetailRows, telemetryRows, markErrorByClaude, claudeHistory, dailyStats } = createPainel({ adminSession, cron, now, oauth, queries });
+  // Painel Admin 2.0 (frota, triagem, sync, flags, canário, exportar para o Claude, auditoria): src/routes/admin2.js.
+  let detailRef = null;
+  const admin2 = createAdmin2({ now, limit, ipKey, fetchImpl, errorDetailRows: (...args) => detailRef(...args) });
+  const { adminApi, summaryData, usersData, errorListData, errorDetailRows, telemetryRows, markErrorByClaude, claudeHistory, dailyStats } = createPainel({ adminSession, cron, now, oauth, queries, extraRoutes: admin2.ADMIN_ROUTES, audit: admin2.audit, selfAudit: SELF_AUDIT });
+  detailRef = errorDetailRows;
   // Ferramentas do Claude: as do Nexo e, só nos testes, as que o teste injeta.
-  const mcp = createMcp({ tools: [...createTools({ summaryData, usersData, errorListData, errorDetailRows, telemetryRows, aggregateTelemetry, markErrorByClaude, claudeHistory, queries, githubTotal: cron.githubTotal, dailyStats, vigias: (env, dias) => vigias(env, { dias, agora: now() }) }), ...extraTools], serverVersion: SERVER_VERSION, bearer: oauth.bearer, limit, json, now, emptyHeaders: { 'cache-control': 'no-store', ...SECURITY_HEADERS } });
+  const mcp = createMcp({ tools: [...createTools({ summaryData, usersData, errorListData, errorDetailRows, telemetryRows, aggregateTelemetry, markErrorByClaude, claudeHistory, queries, githubTotal: cron.githubTotal, dailyStats, vigias: (env, dias) => vigias(env, { dias, agora: now() }) }), ...createTools2(admin2.dados), ...extraTools], serverVersion: SERVER_VERSION, bearer: oauth.bearer, limit, json, now, emptyHeaders: { 'cache-control': 'no-store', ...SECURITY_HEADERS } });
 
   /** Rotas fixas: "MÉTODO caminho" → função (request, env, url). */
   const ROUTES = new Map([
@@ -109,6 +116,7 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
     ['GET /painel/entrar', (_request, env, url) => adminEnter(env, url)],
     ['GET /painel', panelPage],
     ['GET /painel/app.js', () => page(PANEL_JS, 'text/javascript; charset=utf-8')],
+    ['GET /painel/admin2.js', () => page(PANEL_ADMIN2_JS, 'text/javascript; charset=utf-8')],
     ['GET /painel/app.css', () => page(PANEL_CSS, 'text/css; charset=utf-8')],
     // Papel de parede do painel (público como o CSS: é só arte, sem dado nenhum).
     ['GET /painel/fundo.svg', () => page(PANEL_WALLPAPER, 'image/svg+xml; charset=utf-8', 200, { 'cache-control': 'public, max-age=86400' })]
@@ -125,7 +133,8 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
     const { method } = request;
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: SECURITY_HEADERS });
     if (path === '/' || path === '/health') return json({ ok: true, service: 'nexo-api', version: SERVER_VERSION });
-    const handler = ROUTES.get(`${method} ${path}`) || syncV2.ROUTES.get(`${method} ${path}`) || testLibrary.ROUTES.get(`${method} ${path}`);
+    const key = `${method} ${path}`;
+    const handler = ROUTES.get(key) || syncV2.ROUTES.get(key) || testLibrary.ROUTES.get(key) || admin2.ROUTES.get(key);
     if (handler) return handler(request, env, url);
     const device = /^\/v1\/sync\/([^/]+)$/.exec(path);
     const deviceHandler = device && DEVICE_ROUTES.get(method);
@@ -154,6 +163,7 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
       // Contagem: cada parte por si (uma falha não impede as outras nem as limpezas).
       try { await cron.fotoDiaria(env); } catch (error) { console.error('nexo-cron foto', error?.name || 'Error'); }
       try { await cron.downloadsGithub(env); } catch (error) { console.error('nexo-cron github', error?.name || 'Error'); }
+      try { await admin2.cron(env); } catch (error) { console.error('nexo-cron canario', error?.name || 'Error'); }
       await env.DB.batch([
         env.DB.prepare('DELETE FROM error_reports WHERE last_at < ?').bind(at - 180 * DAY),
         env.DB.prepare('DELETE FROM error_seen WHERE last_at < ?').bind(at - 180 * DAY),
@@ -176,7 +186,8 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
         env.DB.prepare('DELETE FROM oauth_clients WHERE created_at < ? AND client_id NOT IN (SELECT client_id FROM oauth_grants)').bind(at - 7 * DAY),
         env.DB.prepare('DELETE FROM claude_actions WHERE at < ?').bind(at - 180 * DAY),
         ...cron.limpeza(env),
-        ...testLibrary.limpeza(env, at)
+        ...testLibrary.limpeza(env, at),
+        ...admin2.limpeza(env)
       ]);
     }
   };

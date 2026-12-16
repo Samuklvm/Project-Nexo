@@ -25,7 +25,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, li[tabindex]:fo
 button.ghost { background: rgba(5, 8, 24, 0.45); }
 button.danger { border-color: rgba(255, 91, 110, 0.5); background: rgba(255, 91, 110, 0.14); }
 button.ok { border-color: rgba(70, 230, 160, 0.5); background: rgba(70, 230, 160, 0.14); }
-select, input[type=search], input[type=text] { padding: 8px 11px; border-radius: 11px; border: 1px solid var(--hair-strong); background: rgba(5, 8, 24, 0.7); }
+select, input[type=search], input[type=text], input[type=number] { padding: 8px 11px; border-radius: 11px; border: 1px solid var(--hair-strong); background: rgba(5, 8, 24, 0.7); }
 .check { display: inline-flex; gap: 6px; align-items: center; }
 .count-start { margin: 0 0 14px; padding: 10px 14px; border-radius: 13px; border: 1px solid rgba(255, 193, 90, 0.4); background: rgba(255, 193, 90, 0.08); color: #ffd58a; font-size: 13px; }
 .funnel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px; margin-bottom: 14px; position: relative; }
@@ -144,6 +144,14 @@ table.nums th { color: var(--mist); font-weight: 600; }
 table.nums td:not(:first-child), table.nums th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 #recent td, #recent th { text-align: left; }
 .foot { margin-top: 30px; text-align: center; }
+/* Admin 2.0 (frota, triagem, flags, canário, auditoria) */
+.hw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.hw-grid h4 { margin: 0 0 6px; font-size: 12.5px; color: var(--mist); font-weight: 650; }
+h3.sec { margin: 22px 0 10px; }
+td.bad { color: #ff8a98; font-weight: 700; }
+.kv li { display: flex; justify-content: space-between; gap: 10px; }
+#flag-rollout { width: 84px; }
+#tri-list li, #canary-list li { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
 @media (max-width: 640px) { .bar { grid-template-columns: minmax(70px, 50%) minmax(30px, 1fr) auto; } .tile strong { font-size: 22px; } h1 { font-size: 20px; } }
 @media (prefers-reduced-transparency: reduce) { .card, .tile, .detail, .list li, .tabs { backdrop-filter: none; background: var(--card-strong); } }
 `;
