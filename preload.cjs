@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   getWindowState: () => call('window:get-state'),
   onWindowState: subscribe('window:state'),
   // Sistema e sensores
+  getSystemSnapshot: () => call('system:snapshot'),
   getHardwareSensors: () => call('sensors:snapshot'),
   getSensorService: () => call('sensors:service-status'),
   installSensorService: () => call('sensors:service-install'),

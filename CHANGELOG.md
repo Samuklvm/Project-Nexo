@@ -22,6 +22,8 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Correção: Cortex — trocar a permissão corta o teste, fim do "testar em uso" só quando deu certo, risco ativo com ajuste que falhou ao voltar, menos de 3 rodadas não conta como "igual", testes sem relação com o sintoma não rodam.
 - Correção: Conversa — resposta truncada marcada como incompleta, pergunta não vira comando, estado real do sync; IA — pagos só se listados, 402/403 sem nova tentativa, jitter quando vários limites voltam juntos.
 - Correção: a 0.11.17 publicada primeiro não abria (o idioma era ligado antes do registro de canais); relançada com a correção e um teste da ordem de abertura.
+- Correção: na 0.11.17 relançada, o painel não mostrava nenhuma leitura ("Abra o app desktop para monitorar"): a leitura do sistema tinha saído da ponte da tela. Voltou, com um teste que confere cada função que a tela usa.
+- Correção: a janela de novidades piscava e sumia no Windows (a primeira janela fecha ao virar administrador e já marcava como vista). Agora só conta como vista quando você fecha.
 - Correção: freio de GPU por hardware em "o que limitou"; sessão automática não abre o relatório; jogos fantasmas da Riot somem.
 - Bastidores: Painel Admin 2.0 (frota, triagem por versão, flags/kill switch, canário, exportar para o Claude, auditoria, webhooks), job `announce` na release (SHA256SUMS, aviso ao site, winget) e preparo do MSIX.
 - Testes: suíte completa — 1.380 aprovados, zero falhas.
@@ -325,6 +327,8 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Fix: Cortex — changing the permission stops the test, "test while in use" ends only on success, active risk counts a tweak that failed to roll back, fewer than 3 rounds is not "equal", tests unrelated to the symptom do not run.
 - Fix: Conversation — truncated answer marked incomplete, questions are not mistaken for commands, real sync status; AI — paid models only if listed, no retry on 402/403, jitter when several limits reset together.
 - Fix: the first published 0.11.17 did not open (language was set up before the channel registry); re-released with the fix and a startup-order test.
+- Fix: in the re-released 0.11.17 the dashboard showed no readings ("Open the desktop app to monitor"): the system reading had dropped out of the screen bridge. It is back, with a test that checks every function the screen uses.
+- Fix: the What's new window flashed and vanished on Windows (the first window closes to become administrator and had already marked it as seen). It now counts as seen only when you close it.
 - Fix: hardware GPU throttling in "what limited it"; automatic sessions do not open the report; ghost Riot games are gone.
 - Behind the scenes: Admin Panel 2.0 (fleet, per-version triage, flags/kill switch, canary, export to Claude, audit, webhooks), `announce` job in the release (SHA256SUMS, site notice, winget) and MSIX groundwork.
 - Tests: full suite — 1,380 passed, zero failures.
