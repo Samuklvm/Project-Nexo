@@ -20,7 +20,11 @@ export const PANEL_HTML = `<!doctype html><html lang="pt-BR"><head><meta charset
   <button type="button" role="tab" data-tab="usuarios" aria-selected="false">Usuários</button>
   <button type="button" role="tab" data-tab="versoes" aria-selected="false">Versões</button>
   <button type="button" role="tab" data-tab="telemetria" aria-selected="false">Telemetria</button>
+  <button type="button" role="tab" data-tab="frota" aria-selected="false">Frota e sync</button>
+  <button type="button" role="tab" data-tab="triagem" aria-selected="false">Triagem</button>
+  <button type="button" role="tab" data-tab="flags" aria-selected="false">Flags e canário</button>
   <button type="button" role="tab" data-tab="equipe" aria-selected="false" hidden>Equipe e acessos</button>
+  <button type="button" role="tab" data-tab="auditoria" aria-selected="false" id="tab-btn-auditoria" hidden>Auditoria</button>
 </nav>
 <section id="tab-geral" role="tabpanel">
   <div class="cols">
@@ -76,6 +80,40 @@ export const PANEL_HTML = `<!doctype html><html lang="pt-BR"><head><meta charset
       <ul class="list compact" id="claude-acts"></ul></div>
   </div>
 </section>
+<section id="tab-frota" role="tabpanel" hidden>
+  <section class="tiles" id="fleet-tiles" aria-live="polite"></section>
+  <div class="cols">
+    <div class="card"><h3>Sem erro por versão <span class="muted small">(crash-free, 7 dias: PCs sem erro ÷ PCs ativos)</span></h3><div class="table-wrap"><table class="nums" id="fleet-versions"><thead><tr><th>Versão</th><th>PCs ativos</th><th>Com erro</th><th>Sem erro</th></tr></thead><tbody></tbody></table></div></div>
+    <div class="card span2"><h3>Hardware da frota <span class="muted small">(telemetria anônima, 30 dias)</span></h3><div class="hw-grid" id="fleet-hw"></div></div>
+  </div>
+  <h3 class="sec">Sync 2.0 <span class="muted small">(o servidor só vê envelopes cifrados)</span></h3>
+  <section class="tiles" id="sync-tiles"></section>
+  <div class="cols">
+    <div class="card"><h3>Atraso de propagação</h3><div id="sync-prop"></div></div>
+    <div class="card span2"><h3>Biblioteca Global de Métodos de Teste <span class="muted small">(mais decisivos)</span></h3><div id="sync-lib"></div></div>
+  </div>
+</section>
+<section id="tab-triagem" role="tabpanel" hidden>
+  <div class="filters"><label class="sr" for="tri-status">Situação</label><select id="tri-status"><option value="">Todos (regressões primeiro)</option><option value="aberto">Só abertos</option><option value="reaberto">Só reabertos</option><option value="corrigido">Corrigidos</option><option value="ignorado">Ignorados</option></select>
+  <label class="check"><input type="checkbox" id="tri-avisos"> Incluir avisos</label><span class="pill" id="tri-sum">--</span></div>
+  <p class="muted small">Cada erro por versão. <strong class="reg-inline">REGRESSÃO</strong> = corrigido numa versão e visto de novo numa versão igual ou mais nova. "Exportar para o Claude" copia um pacote em Markdown (sem e-mail) para colar no Claude Code.</p>
+  <ul class="list" id="tri-list"></ul>
+</section>
+<section id="tab-flags" role="tabpanel" hidden>
+  <div class="card wide"><h3>Feature flags e kill switches</h3><p class="muted small">O app pergunta a cada 15 min. Rollout em % é sorteado por PC (o mesmo PC sempre cai do mesmo lado). Desligar avisa no Discord/Slack, se configurados.</p>
+    <div class="table-wrap"><table id="flags-list"><thead><tr><th>Chave</th><th>Estado</th><th>Rollout</th><th>Recorte</th><th>Mudou</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="row" id="flags-form" hidden><label class="sr" for="flag-key">Chave</label><input type="text" id="flag-key" placeholder="chave (ex.: cortex.autonomo)"><label class="check"><input type="checkbox" id="flag-enabled" checked> Ligada</label>
+      <label class="sr" for="flag-rollout">Rollout</label><input type="number" id="flag-rollout" min="0" max="100" value="100" title="Rollout em %"><label class="sr" for="flag-min">Versão mínima</label><input type="text" id="flag-min" placeholder="versão mín."><label class="sr" for="flag-max">Versão máxima</label><input type="text" id="flag-max" placeholder="versão máx.">
+      <label class="check"><input type="checkbox" id="flag-win"> Windows</label><label class="check"><input type="checkbox" id="flag-linux"> Linux</label><label class="sr" for="flag-note">Nota</label><input type="text" id="flag-note" placeholder="nota (opcional)"><button type="button" id="flag-save">Salvar</button></div></div>
+  <div class="card wide"><h3>Rollout canário</h3><p class="muted small" id="canary-hint"></p>
+    <ul class="list" id="canary-list"></ul>
+    <div class="row" id="canary-form" hidden><label class="sr" for="canary-version">Versão</label><input type="text" id="canary-version" placeholder="versão nova (ex.: 0.11.17)"><button type="button" id="canary-start">Iniciar em 5%</button></div></div>
+</section>
+<section id="tab-auditoria" role="tabpanel" hidden>
+  <div class="card wide"><h3>Auditoria <span class="muted small">(cada mudança feita no painel e pelo cron do canário · guardada por 1 ano)</span></h3>
+    <div class="table-wrap"><table id="audit-list"><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Alvo</th><th>Detalhe</th></tr></thead><tbody></tbody></table></div></div>
+</section>
 <footer class="foot muted small">Painel privado · dados anônimos de telemetria e relatórios de erro de quem aceitou mandar · nada aqui identifica PCs.</footer>
 <script src="/painel/app.js"></script>
+<script src="/painel/admin2.js"></script>
 </body></html>`;

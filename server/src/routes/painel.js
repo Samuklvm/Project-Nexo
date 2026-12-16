@@ -7,10 +7,11 @@ import { randomId, sha256Hex } from '../crypto.js';
 import { RE, STATUSES, clampInt, dayOf, text } from '../validate.js';
 import { vigias } from '../vigias.js';
 import { aggregateTelemetry } from '../telemetria.js';
+import { detalheDe } from '../admin/audit.js';
 
 /** API do painel e os dados que ela (e o MCP) leem. */
 export function createPainel(deps) {
-  const { adminSession, cron, now, oauth, queries } = deps;
+  const { adminSession, cron, now, oauth, queries, extraRoutes = new Map(), audit = null, selfAudit = new Set() } = deps;
 
   /* ----- API do painel: cada função recebe { request, env, url, admin, need } ----- */
 
@@ -278,11 +279,20 @@ export function createPainel(deps) {
     const crossSite = request.headers.get('x-nexo-painel') !== '1' || (origin && origin !== url.origin);
     if (request.method !== 'GET' && crossSite) throw new HttpError(403, 'Pedido recusado.');
     const context = { request, env, url, admin, need };
-    const handler = ADMIN_ROUTES.get(`${request.method} ${rest}`);
-    if (handler) return handler(context);
+    const handler = ADMIN_ROUTES.get(`${request.method} ${rest}`) || extraRoutes.get(`${request.method} ${rest}`);
+    // Auditoria (Admin 2.0): toda mudança que deu certo, com só os campos conhecidos do corpo (nunca segredo).
+    const copia = request.method === 'POST' && audit && !selfAudit.has(rest) ? request.clone() : null;
+    const auditar = async (resposta, action, target = null) => {
+      if (!copia || !resposta.ok) return resposta;
+      let corpo = null;
+      try { corpo = JSON.parse(await copia.text()); } catch { corpo = null; }
+      await audit.registrar(env, { actor: admin.email, role: admin.role, action, target, detail: detalheDe(corpo) }).catch(() => {});
+      return resposta;
+    };
+    if (handler) return auditar(await handler(context), rest);
     const detail = /^erros\/([0-9a-f]{16})$/.exec(rest || '');
     const errorHandler = detail && ADMIN_ERROR_ROUTES.get(request.method);
-    if (errorHandler) return errorHandler(context, detail[1]);
+    if (errorHandler) return auditar(await errorHandler(context, detail[1]), 'erros/status', detail[1]);
     throw new HttpError(404, 'Não encontrado.');
   }
   return { adminApi, summaryData, usersData, errorListData, errorDetailRows, telemetryRows, markErrorByClaude, claudeHistory, dailyStats };
