@@ -165,5 +165,15 @@
   "settings.raiox.platform.off": "离线",
   "settings.raiox.platform.demoted": "排在队列末尾 ({why})",
   "settings.raiox.probeDone": "已测量 {n} 个模型。",
-  "settings.raiox.probeNone": "暂无可测量的模型（每日限额为 6 个）。"
+  "settings.raiox.probeNone": "暂无可测量的模型（每日限额为 6 个）。",
+  "settings.selfMeter.title": "Nexo 当前消耗",
+  "settings.selfMeter.help": "由 Electron 自身测量。当窗口失去焦点时，动画会暂停，读数更新频率降低 6 倍。",
+  "settings.selfMeter.cpu": "CPU",
+  "settings.selfMeter.memory": "内存",
+  "settings.selfMeter.processes": "进程",
+  "settings.selfMeter.heap": "主进程堆",
+  "settings.selfMeter.mode": "界面模式",
+  "settings.selfMeter.mode.normal": "正常",
+  "settings.selfMeter.mode.reduzido": "精简（无模糊）",
+  "settings.selfMeter.mode.parado": "停止"
 }
