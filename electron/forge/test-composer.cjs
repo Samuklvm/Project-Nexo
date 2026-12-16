@@ -25,15 +25,32 @@ const LIMITES = { passos: 12, rodadasMin: Evidence.MIN_ROUNDS, rodadasMax: 7, ro
 const SEG_POR_RODADA = 20; // estimativa de uma rodada de teste do catálogo, para o teto de duração
 const TEXTO_MAX = 200;
 
-const inteiro = (v) => (Number.isInteger(v) ? v : Number.isFinite(v) ? Math.round(v) : NaN);
+function inteiro(v) {
+  if (Number.isInteger(v)) return v;
+  return Number.isFinite(v) ? Math.round(v) : NaN;
+}
 // eslint-disable-next-line no-control-regex
 const texto = (v, max = TEXTO_MAX) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+
+/** Ordem por unidade de código UTF-16 (a mesma do sort() padrão), escrita por extenso para ser igual no servidor. */
+function porCodigo(a, b) {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
 
 /** JSON canônico: chaves em ordem, sem espaços. O mesmo protocolo dá o mesmo texto (e o mesmo hash) em qualquer lugar. */
 function canonico(v) {
   if (Array.isArray(v)) return `[${v.map(canonico).join(',')}]`;
-  if (v && typeof v === 'object') return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonico(v[k])}`).join(',')}}`;
+  if (v && typeof v === 'object') return `{${Object.keys(v).sort(porCodigo).map((k) => `${JSON.stringify(k)}:${canonico(v[k])}`).join(',')}}`;
   return JSON.stringify(v);
+}
+/** Uma rodada de bench; falha vira NaN e a rodada é descartada. */
+async function lerBench(io, bench) {
+  try {
+    return await io.bench(bench);
+  } catch {
+    return NaN;
+  }
 }
 const hashDe = (protocolo) => bytesToHex(blake3(new TextEncoder().encode(canonico(protocolo))));
 
@@ -139,7 +156,7 @@ async function executar(protocolo, io) {
     if (p.op === 'bench') {
       dados[p.rotulo] = [];
       for (let i = 0; i < p.rodadas; i++) {
-        const v = await Promise.resolve().then(() => io.bench(p.bench)).catch(() => NaN);
+        const v = await lerBench(io, p.bench);
         if (Number.isFinite(v)) dados[p.rotulo].push(v);
         if (!(await pronto()).ok) return { ok: false, interrompido: true, motivo: 'interrompido', dados, comparacoes };
       }

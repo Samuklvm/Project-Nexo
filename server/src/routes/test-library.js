@@ -31,10 +31,15 @@ const MAX_LISTA = 30;
 const REVOGADOS_DIAS = 90;
 const DAY = 24 * 3600 * 1000;
 
+function byCodeUnit(a, b) {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 /** JSON canônico: chaves em ordem, sem espaços (igual ao do app: o mesmo protocolo dá o mesmo hash). */
 export function canonical(v) {
   if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
-  if (v && typeof v === 'object') return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(',')}}`;
+  if (v && typeof v === 'object') return `{${Object.keys(v).sort(byCodeUnit).map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(',')}}`;
   return JSON.stringify(v);
 }
 

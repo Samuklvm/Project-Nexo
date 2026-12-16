@@ -93,7 +93,12 @@ function parseCalls(text) {
 }
 
 /** O texto sem os blocos de ferramenta (o que a pessoa lê). */
-const stripCalls = (text) => String(text || '').replace(BLOCK_RE, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+function stripCalls(text) {
+  const linhas = String(text || '').replace(BLOCK_RE, '').split('\n').map((l) => l.trimEnd());
+  // No máximo uma linha vazia seguida (sem regex com repetição, que pode ficar lenta em texto hostil).
+  const out = linhas.filter((l, i) => l !== '' || i === 0 || linhas[i - 1] !== '');
+  return out.join('\n').trim();
+}
 
 /**
  * Filtro ao vivo: recebe pedaços do texto e devolve só o que a pessoa pode ver (o que está dentro de um bloco de
