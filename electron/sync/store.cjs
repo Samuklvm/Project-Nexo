@@ -10,6 +10,12 @@
 const crypto = require('node:crypto');
 const { compare, isHlc } = require('./crdt.cjs');
 
+/** Ordem por unidade de código (igual em qualquer idioma do sistema: a mesma do servidor e da assinatura). */
+const byCodeUnit = (a, b) => {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+};
+
 const SCHEMA = `
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = FULL;
@@ -33,7 +39,7 @@ function canonical(value) {
   if (value === undefined) return 'null';
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-  return `{${Object.keys(value).filter((k) => value[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
+  return `{${Object.keys(value).filter((k) => value[k] !== undefined).sort(byCodeUnit).map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
 }
 const hashOf = (value, deleted = false) => crypto.createHash('sha256').update(deleted ? '\u0000apagado' : canonical(value)).digest('hex');
 
@@ -59,7 +65,7 @@ function openStore({ file, DatabaseSync = require('node:sqlite').DatabaseSync, n
     setMeta: db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'),
     pulling: db.prepare('UPDATE flags SET is_pulling = ? WHERE one = 1'),
     all: db.prepare('SELECT id, section, hlc, deleted, value, kind FROM records ORDER BY id'),
-    since: db.prepare('SELECT id, section, hlc, deleted, value, kind FROM records WHERE hlc > ? ORDER BY hlc LIMIT ?'),
+    since: db.prepare('SELECT id, section, hlc, deleted, value, kind, origin FROM records WHERE hlc > ? ORDER BY hlc LIMIT ?'),
     remove: db.prepare('DELETE FROM records WHERE section = ?'),
     lowerHlc: db.prepare('UPDATE records SET hlc = ? WHERE id = ? AND hlc = ?')
   };

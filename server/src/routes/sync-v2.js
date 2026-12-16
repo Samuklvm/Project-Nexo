@@ -19,6 +19,12 @@ import { HttpError, json } from '../http.js';
 import { open, seal, sha256Hex } from '../crypto.js';
 import { LIMITS, RE, text } from '../validate.js';
 
+/** Ordem por unidade de código (igual em qualquer idioma do sistema: a mesma do servidor e da assinatura). */
+const byCodeUnit = (a, b) => {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+};
+
 const SKEW_MAX_MS = 5000;
 const HLC = /^([0-9a-z]{9})-([0-9a-z]{4})-([A-Za-z0-9_-]{4,64})$/;
 const TAG = /^[0-9a-f]{32}$/;
@@ -37,7 +43,7 @@ export function clampHlc(hlc, now) {
   const match = HLC.exec(String(hlc || ''));
   if (!match) return null;
   const limit = Math.floor(now) + SKEW_MAX_MS;
-  return parseInt(match[1], 36) > limit ? `${limit.toString(36).padStart(9, '0')}-${match[2]}-${match[3]}` : hlc;
+  return Number.parseInt(match[1], 36) > limit ? `${limit.toString(36).padStart(9, '0')}-${match[2]}-${match[3]}` : hlc;
 }
 
 /** Corpo do pedido: JSON puro ou Gzip (Content-Encoding), com teto depois de descomprimir (contra bomba de zip). */
@@ -77,7 +83,7 @@ async function merkleOf(rows) {
   for (const row of rows) groups[row.tag[0]]?.push(`${row.tag}:${row.hlc}`);
   const hex = async (value) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))].map((b) => b.toString(16).padStart(2, '0')).join('');
   const buckets = {};
-  for (const b of BUCKETS) buckets[b] = await hex(groups[b].sort().join('\n')); // eslint-disable-line no-await-in-loop
+  for (const b of BUCKETS) buckets[b] = await hex(groups[b].sort(byCodeUnit).join('\n')); // eslint-disable-line no-await-in-loop
   return { root: await hex(BUCKETS.map((b) => buckets[b]).join('')), buckets };
 }
 

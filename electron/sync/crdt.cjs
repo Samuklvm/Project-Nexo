@@ -32,14 +32,14 @@ function uuidv7(now = Date.now(), randomBytes = crypto.randomBytes) {
 }
 const isUuidv7 = (value) => UUID7_RE.test(String(value || ''));
 /** Milissegundos guardados num UUIDv7 (para ordenar e para saber de quando é). */
-const uuidTime = (value) => (isUuidv7(value) ? parseInt(String(value).replace(/-/g, '').slice(0, 12), 16) : null);
+const uuidTime = (value) => (isUuidv7(value) ? Number.parseInt(String(value).replace(/-/g, '').slice(0, 12), 16) : null);
 
 function encode({ wall, count, device }) {
   return `${Math.max(0, Math.floor(wall)).toString(36).padStart(WALL_DIGITS, '0')}-${Math.max(0, count).toString(36).padStart(COUNT_DIGITS, '0')}-${device}`;
 }
 function decode(value) {
   const match = HLC_RE.exec(String(value || ''));
-  return match ? { wall: parseInt(match[1], 36), count: parseInt(match[2], 36), device: match[3] } : null;
+  return match ? { wall: Number.parseInt(match[1], 36), count: Number.parseInt(match[2], 36), device: match[3] } : null;
 }
 const isHlc = (value) => Boolean(decode(value));
 /** Ordem total: parede, contador e, no empate, o dispositivo (texto). */

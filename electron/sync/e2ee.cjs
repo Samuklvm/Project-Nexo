@@ -45,7 +45,7 @@ function phraseFromKey(key, lang = 'pt') {
   const words = wordlist(lang);
   const check = crypto.createHash('sha256').update(key).digest()[0];
   const bits = [...key].map((b) => b.toString(2).padStart(8, '0')).join('') + check.toString(2).padStart(8, '0');
-  return Array.from({ length: 24 }, (_, i) => words[parseInt(bits.slice(i * 11, i * 11 + 11), 2)]);
+  return Array.from({ length: 24 }, (_, i) => words[Number.parseInt(bits.slice(i * 11, i * 11 + 11), 2)]);
 }
 
 /** Chave-mestra a partir das 24 palavras (português ou inglês, acentos e maiúsculas tanto faz). Erro diz o porquê. */
@@ -56,8 +56,8 @@ function keyFromPhrase(phrase) {
     const index = new Map(wordlist(lang).map((w, i) => [normalizeWord(w), i]));
     if (!given.every((w) => index.has(w))) continue;
     const bits = given.map((w) => index.get(w).toString(2).padStart(11, '0')).join('');
-    const key = Buffer.from(Array.from({ length: 32 }, (_, i) => parseInt(bits.slice(i * 8, i * 8 + 8), 2)));
-    if (crypto.createHash('sha256').update(key).digest()[0] !== parseInt(bits.slice(256), 2)) throw Object.assign(new Error('Alguma palavra está trocada (a conferência não bate).'), { code: 'conferencia' });
+    const key = Buffer.from(Array.from({ length: 32 }, (_, i) => Number.parseInt(bits.slice(i * 8, i * 8 + 8), 2)));
+    if (crypto.createHash('sha256').update(key).digest()[0] !== Number.parseInt(bits.slice(256), 2)) throw Object.assign(new Error('Alguma palavra está trocada (a conferência não bate).'), { code: 'conferencia' });
     return key;
   }
   throw Object.assign(new Error('Há palavras que não são da lista de recuperação.'), { code: 'palavra' });

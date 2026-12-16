@@ -10,6 +10,12 @@
 const crypto = require('node:crypto');
 const E2EE = require('./e2ee.cjs');
 
+/** Ordem por unidade de código (igual em qualquer idioma do sistema: a mesma do servidor e da assinatura). */
+const byCodeUnit = (a, b) => {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+};
+
 const BUCKETS = '0123456789abcdef'.split('');
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 
@@ -17,7 +23,7 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 function merkle(leaves) {
   const groups = Object.fromEntries(BUCKETS.map((b) => [b, []]));
   for (const leaf of leaves) if (leaf && groups[String(leaf.tag)[0]]) groups[String(leaf.tag)[0]].push(`${leaf.tag}:${leaf.hlc}`);
-  const buckets = Object.fromEntries(BUCKETS.map((b) => [b, sha(groups[b].sort().join('\n'))]));
+  const buckets = Object.fromEntries(BUCKETS.map((b) => [b, sha(groups[b].sort(byCodeUnit).join('\n'))]));
   return { root: sha(BUCKETS.map((b) => buckets[b]).join('')), buckets };
 }
 

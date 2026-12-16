@@ -60,10 +60,11 @@ function createLanSync({ engine, store, deviceId, now = Date.now, tls = tlsDefau
   const lanKey = () => { const keys = engine.keys(); if (!keys) throw new Error('Sem chave do sync neste PC.'); return keys.lan; };
   const withVault = () => engine.categories().cofre === true;
 
-  /** O que este PC tem de mais novo que `since` (selado como delta, igual ao que vai para a nuvem). */
-  function outgoing(since, includeVault) {
+  /** O que este PC tem de mais novo que `since` (selado como delta, igual ao que vai para a nuvem). O que nasceu no
+   *  outro PC não volta para ele (sem eco). */
+  function outgoing(since, includeVault, peer) {
     const keys = engine.keys();
-    return store.since(since).filter((record) => includeVault || record.kind !== 'cofre').map((record) => Queue.sealRecord(record, keys, { now }));
+    return store.since(since).filter((record) => record.origin !== peer && (includeVault || record.kind !== 'cofre')).map((record) => Queue.sealRecord(record, keys, { now }));
   }
   const maxHlc = (deltas, fallback) => deltas.reduce((max, delta) => (delta.hlc > max ? delta.hlc : max), fallback || '');
   function receive(peer, message) {
@@ -79,7 +80,7 @@ function createLanSync({ engine, store, deviceId, now = Date.now, tls = tlsDefau
     (async () => {
       const hello = await next();
       if (hello?.op !== 'ola' || !/^[A-Za-z0-9_-]{4,64}$/.test(String(hello.device || ''))) throw new Error('LAN: saudação inválida.');
-      const mine = outgoing(hello.since || '', hello.cofre === true && withVault());
+      const mine = outgoing(hello.since || '', hello.cofre === true && withVault(), hello.device);
       socket.write(frame({ op: 'dados', device: deviceId, deltas: mine, since: store.cursor(`lan:${hello.device}`, '') }));
       const theirs = await next();
       receive(hello.device, theirs);
@@ -132,7 +133,7 @@ function createLanSync({ engine, store, deviceId, now = Date.now, tls = tlsDefau
           socket.write(frame({ op: 'ola', device: deviceId, since: store.cursor(`lan:${peer.deviceId}`, ''), cofre: withVault() }));
           const reply = await next();
           const got = receive(peer.deviceId, reply);
-          const mine = outgoing(reply.since || '', withVault());
+          const mine = outgoing(reply.since || '', withVault(), peer.deviceId);
           socket.end(frame({ op: 'dados', device: deviceId, deltas: mine }));
           resolve({ ...got, sent: mine.length });
         } catch (error) { socket.destroy(); reject(error); }
