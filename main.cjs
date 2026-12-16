@@ -38,6 +38,7 @@ require('./electron/ipc/ia.cjs')(nx);
 require('./electron/ipc/jarvis.cjs')(nx);
 require('./electron/ipc/lojas.cjs')(nx);
 require('./electron/ipc/sync.cjs')(nx);
+require('./electron/ipc/sync-v2.cjs')(nx);
 require('./electron/ipc/desinstalar.cjs')(nx);
 const {
   APP_LAUNCHED_AT, APP_USER_MODEL_ID, TRAVOU_ATALHO, applyTray, autoSensorSetup, caixaPreta, createWindow, crumb,

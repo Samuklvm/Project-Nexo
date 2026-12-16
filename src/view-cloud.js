@@ -74,6 +74,11 @@
     if (Array.isArray(out.sessoes)) while (out.sessoes.length && bytes() > LIMIT) out.sessoes = out.sessoes.slice(0, -1);
     return out;
   }
+  /** Sync 2.0 (src/view-sync2.js): as mesmas partes, recolhidas e aplicadas por ele. */
+  window.NexoSyncSections = {
+    collect: collectAll,
+    apply: (merged) => { for (const [name, section] of Object.entries(SECTIONS)) if (merged && merged[name] !== undefined) { try { section.apply(merged[name]); } catch { /* uma parte ruim não impede as outras */ } } }
+  };
 
   /*
    * ---------- Telemetria (src/telemetry.js monta o resumo) ----------

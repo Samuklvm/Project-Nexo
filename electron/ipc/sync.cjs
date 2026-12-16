@@ -250,5 +250,5 @@ module.exports = function instalar(nx) {
     await fs.writeFile(path.join(app.getPath('userData'), 'google-oauth.json'), JSON.stringify({ installed: { client_id: parsed.clientId, client_secret: parsed.clientSecret } }), 'utf8');
     return accountView();
   });
-  Object.assign(nx, { ACCOUNT_DIR, serverUrl });
+  Object.assign(nx, { ACCOUNT_DIR, serverUrl, googleConfig, withCloud }); // googleConfig e withCloud: Sync 2.0 (ipc/sync-v2.cjs)
 };

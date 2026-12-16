@@ -4,6 +4,7 @@
  *  /v1/auth/google   login com o id_token do Google → sessão do Nexo (1 ano, revogável)
  *  /v1/me            conta: ver e APAGAR TUDO (direito da pessoa, LGPD)
  *  /v1/sync          uma cópia criptografada por PC; trazer dados de outro PC é escolha da pessoa no app
+ *  /v2/sync          Sync 2.0: deltas cifrados ponta a ponta, cofre de contas e aprovação de PC (src/routes/sync-v2.js)
  *  /v1/errors        relatórios de erro agrupados (com o e-mail só de quem está logado e aceitou)
  *  /v1/telemetry     um pacote por dia, anônimo (código aleatório do PC), só para quem ligou
  *  /v1/steam/*       "Entrar com a Steam" (OpenID oficial) e jogos/conquistas da conta pela chave do criador (src/steam.js)
@@ -24,6 +25,7 @@ import { CONNECT_CSS, CONNECT_JS } from './connect-page.js';
 
 import { DAY, HttpError, SECURITY_HEADERS, SERVER_VERSION, json, page, readJson, ROLES, CAN } from './http.js';
 import { createConta } from './routes/conta.js';
+import { createSyncV2 } from './routes/sync-v2.js';
 import { createRelatos } from './routes/relatos.js';
 import { createPainelSessao } from './routes/painel-sessao.js';
 import { createPainel } from './routes/painel.js';
@@ -54,7 +56,11 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
     return `ip:${mixed.slice(0, 20)}`;
   };
   // Cada grupo de rotas mora no seu arquivo (src/routes/*.js); a ordem importa: quem depende vem depois.
-  const { roleOf, session, login, logout, me, deleteMe, listDevices, putDevice, getDevice, deleteDevice } = createConta({ fetchImpl, ipKey, limit, now });
+  // O Sync 2.0 nasce antes da conta para o "apagar tudo" (LGPD) levar as tabelas dele junto; a sessão chega depois.
+  let sessionRef = null;
+  const syncV2 = createSyncV2({ session: (...args) => sessionRef(...args), limit, now });
+  const { roleOf, session, login, logout, me, deleteMe, listDevices, putDevice, getDevice, deleteDevice } = createConta({ fetchImpl, ipKey, limit, now, extraWipe: syncV2.wipeStatements });
+  sessionRef = session;
   const { forgetErrorEmail, postErrors, postTelemetry, toolErrors } = createRelatos({ ipKey, limit, now, session });
   const { adminLink, adminEnter, adminSession, panelPage } = createPainelSessao({ now, roleOf, session });
   const oauth = createOAuth({ now, limit, ipKey, json, readJson, page, adminSession, roleOf, ROLE_NAMES: ROLES, CAN });
@@ -115,7 +121,7 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
     const { method } = request;
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: SECURITY_HEADERS });
     if (path === '/' || path === '/health') return json({ ok: true, service: 'nexo-api', version: SERVER_VERSION });
-    const handler = ROUTES.get(`${method} ${path}`);
+    const handler = ROUTES.get(`${method} ${path}`) || syncV2.ROUTES.get(`${method} ${path}`);
     if (handler) return handler(request, env, url);
     const device = /^\/v1\/sync\/([^/]+)$/.exec(path);
     const deviceHandler = device && DEVICE_ROUTES.get(method);

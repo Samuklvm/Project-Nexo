@@ -1,0 +1,23 @@
+/* Sync 2.0 (fatia 17.3): o painel em Ajustes › Conta e nuvem. Usa as variáveis de style.css. */
+#sync2-body { display: grid; gap: 12px; }
+#sync2-body h4 { margin: 10px 0 0; font-size: 13.5px; letter-spacing: 0.01em; }
+.s2-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.s2-stat { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 12px; background: rgba(150, 175, 255, 0.05); min-width: 0; }
+.s2-stat small { color: var(--mist); font-size: 12px; }
+.s2-stat strong { font-size: 14px; overflow-wrap: anywhere; }
+.s2-error { margin: 0; color: var(--bad); font-size: 13px; }
+.s2-words, .s2-code, .s2-none, .s2-join { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--hair); border-radius: 14px; background: rgba(150, 175, 255, 0.05); }
+.s2-word-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; counter-reset: none; }
+.s2-word-grid li { display: flex; gap: 8px; align-items: baseline; padding: 6px 10px; border-radius: 10px; background: rgba(10, 16, 44, 0.55); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13.5px; user-select: text; }
+.s2-word-grid small { color: var(--mist); min-width: 1.6em; text-align: right; }
+.s2-join textarea { width: 100%; resize: vertical; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--hair); background: rgba(10, 16, 44, 0.55); color: inherit; font: inherit; }
+.s2-code strong { font-size: 15px; letter-spacing: 0.04em; }
+.s2-devices { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.s2-devices li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 12px; flex-wrap: wrap; }
+.s2-devices li > div:first-child { display: grid; gap: 2px; min-width: 0; }
+.s2-devices small { color: var(--mist); font-size: 12.5px; }
+.s2-cats { display: grid; gap: 10px; }
+.s2-seed { display: grid; gap: 8px; max-width: 420px; }
+.s2-seed input[type="password"] { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--hair); background: rgba(10, 16, 44, 0.55); color: inherit; font: inherit; }
+.s2-check { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { #sync2-body * { transition: none !important; } }
