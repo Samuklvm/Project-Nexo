@@ -32,9 +32,9 @@
 
 ---
 
-## Novidades da 0.11.16
+## Novidades da 0.11.17
 
-**O Cortex que pensa sem parar.** A Conversa mostra o raciocínio ao vivo e pensa sozinha com o PC parado, lembra do que importa entre conversas e aprende com o próprio erro. O Cortex passa a pesar os ajustes do Diário de alterações ao investigar, e a sala Saúde ganha a caixa-preta, que guarda os últimos minutos antes de cada travada. Vem junto uma leva grande de correções: o Nexo fica leve com o PC pesado, se recupera quando o driver de vídeo cai e o teclado navega pelas salas do Cortex.
+**O Cortex que põe a mão na massa.** A Conversa passa a controlar o app e o PC (testes, Imunidade, rede, volume, brilho, janelas e programas, sempre com confirmação e Desfazer), o Nexo fala 10 idiomas, sincroniza criptografado de ponta a ponta entre os seus PCs (servidor, Google Drive, OneDrive ou rede de casa) e escolhe sozinho a IA grátis certa para cada pedido sem esbarrar no limite. A Biblioteca reconhece Riot, Battle.net e Lutris, e a tela Jogos ganha a guarda do Vanguard. Cada release agora traz o `SHA256SUMS.txt` para conferir o download.
 
 | Versão | O que mudou |
 |---|---|
@@ -47,13 +47,14 @@
 | 0.11.14 | Respostas ao vivo na Conversa com retomada da mesma frase, Groq como segunda IA grátis, modo "Sem interrupções", modo extremo ligado com a IA e mantendo a combinação vencedora, descobertas de ajustes na internet e ícone certo na barra de tarefas do Windows. |
 | 0.11.15 | Laboratório profundo com o registro do Windows e testes com reinício, abertura como administrador, mais IAs grátis e locais, raciocínio sem chute e a Imunidade na sala Saúde. |
 | 0.11.16 | Conversa que mostra o raciocínio e pensa sozinha com o PC parado, memória entre conversas, Cortex que pesa os ajustes do Diário e a caixa-preta das travadas. |
+| 0.11.17 | Conversa que controla o app e o PC, 10 idiomas, Sync 2.0 criptografado, roteador de IAs grátis, Biblioteca Global de Métodos e Riot, Battle.net e Lutris na Biblioteca. |
 
-[Versão 0.11.16](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.16) · [Notas detalhadas](docs/releases/v0.11.16.md) · [Histórico completo](CHANGELOG.md#português)
+[Versão 0.11.17](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.17) · [Notas detalhadas](docs/releases/v0.11.17.md) · [Histórico completo](CHANGELOG.md#português)
 
 ## 📥 Instalação
 
 > [!NOTE]
-> Os instaladores de Windows da 0.11.16 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
+> Os instaladores de Windows da 0.11.17 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
 
 1. Baixe na [última release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
    - **Windows:** `Nexo-Instalador-*.exe` (instalador visual) ou `Nexo-Setup-*.exe`.

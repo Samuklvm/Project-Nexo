@@ -6,6 +6,24 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## Português
 
+### 0.11.17: o Cortex que põe a mão na massa, 10 idiomas e Sync 2.0 (sétima parte)
+- Aviso: sétima parte da atualização grande do Cortex, lançada em partes menores.
+- Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e o que fazer continuam nas notas e no README. Nova política em `.github/CODE_SIGNING.md`, e cada release traz o `SHA256SUMS.txt`.
+- Novo: a Conversa controla o app e o PC por ferramentas (testar disco, Imunidade, rede, modos do Cortex; abrir site/pasta/programa, janela, volume, brilho, plano de energia, fechar programa), com cartões de resultado, confirmação para o que mexe e Desfazer; tudo no Diário.
+- Novo: a Conversa é a primeira sala do Cortex, com barra de status ao vivo, e o onboarding guiado das IAs grátis (Groq e NVIDIA de reserva).
+- Novo: coordenador científico com o PC parado, métodos de teste projetados pela IA (só medição, conferidos antes de rodar) e Biblioteca Global de Métodos anônima (BLAKE3, ranking bayesiano por hardware, revogação; publicar e votar só com telemetria ligada).
+- Novo: roteador de IA (intenção local, perfil por modelo, bandit determinístico), guarda de cota Zero-429, failover, privacidade em anéis, Raio-X do Leque de IAs e OpenRouter em 1 clique com PKCE.
+- Novo: Sync 2.0 E2EE (AES-256-GCM, 24 palavras, aprovação por outro PC, delta com cursor, fila offline, relógio híbrido, Merkle), pelo servidor, Google Drive, OneDrive ou rede local (mDNS + TLS-PSK), sync seletivo, cofre de contas opcional e backup `.nexoseed` (Argon2id).
+- Novo: o Nexo em 10 idiomas (pt-BR, en, es, fr, de, it, ja, ko, zh-CN, ru) ou Automático, com bandeja, notificações, IA e formatos de número e data.
+- Novo: Detecção 2.0 — Riot, Battle.net e Lutris na Biblioteca, guarda do Vanguard (DevOverrideEnable), anti-cheat passivo, GPU híbrida, VRR, árvore de processos, PCI IDs e contexto (reunião, gravação, compilação).
+- Melhoria: os modos do Cortex sobrevivem ao reinício (`state.db`); peso contínuo das provas; espaço para modelos que pensam; app dividido em partes de até 450 linhas; seis funções a menos na ponte.
+- Correção: sensores de GPU sem dado aparecem como "sem dado"; UAC no máximo uma vez e verificação de admin em 3 s; reparo do serviço de sensores religa o serviço; contagem de instalações reconferida.
+- Correção: Cortex — trocar a permissão corta o teste, fim do "testar em uso" só quando deu certo, risco ativo com ajuste que falhou ao voltar, menos de 3 rodadas não conta como "igual", testes sem relação com o sintoma não rodam.
+- Correção: Conversa — resposta truncada marcada como incompleta, pergunta não vira comando, estado real do sync; IA — pagos só se listados, 402/403 sem nova tentativa, jitter quando vários limites voltam juntos.
+- Correção: freio de GPU por hardware em "o que limitou"; sessão automática não abre o relatório; jogos fantasmas da Riot somem.
+- Bastidores: Painel Admin 2.0 (frota, triagem por versão, flags/kill switch, canário, exportar para o Claude, auditoria, webhooks), job `announce` na release (SHA256SUMS, aviso ao site, winget) e preparo do MSIX.
+- Testes: suíte completa — 1.380 aprovados, zero falhas.
+
 ### 0.11.16: o Cortex que pensa sem parar e a caixa-preta (sexta parte)
 - Aviso: sexta parte da atualização grande do Cortex, lançada em partes menores.
 - Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e os passos para abrir o Nexo continuam nas notas e no README.
@@ -288,6 +306,24 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 ---
 
 ## English
+
+### 0.11.17: hands-on Cortex, 10 languages and Sync 2.0 (seventh part)
+- Notice: seventh part of the big Cortex update, released in smaller pieces.
+- Notice: this version is not digitally signed yet; the signature arrives in a future update. The notice and what to do remain in the notes and the README. New policy in `.github/CODE_SIGNING.md`, and every release ships `SHA256SUMS.txt`.
+- New: Conversation controls the app and the PC through tools (disk test, Immunity, network, Cortex modes; open site/folder/program, window, volume, brightness, power plan, close a program), with result cards, confirmation for anything that changes something and Undo; everything in the Change log.
+- New: Conversation is Cortex's first room, with a live status bar, and guided free AI onboarding (Groq and NVIDIA as backups).
+- New: scientific coordinator while the PC is idle, AI-designed test methods (measurement only, checked before running) and an anonymous Global Method Library (BLAKE3, Bayesian ranking per hardware, revocation; publishing and voting only with telemetry on).
+- New: AI router (local intent, per-model profile, deterministic bandit), Zero-429 quota guard, failover, privacy rings, AI Fan X-ray and one-click OpenRouter with PKCE.
+- New: E2EE Sync 2.0 (AES-256-GCM, 24 words, approval from another PC, cursor-based delta, offline queue, hybrid clock, Merkle), through the server, Google Drive, OneDrive or the local network (mDNS + TLS-PSK), selective sync, optional account vault and `.nexoseed` backup (Argon2id).
+- New: Nexo in 10 languages (pt-BR, en, es, fr, de, it, ja, ko, zh-CN, ru) or Automatic, including tray, notifications, AI and number/date formats.
+- New: Detection 2.0 — Riot, Battle.net and Lutris in the Library, Vanguard guard (DevOverrideEnable), passive anti-cheat detection, hybrid GPU, VRR, process tree, PCI IDs and context (meetings, recording, builds).
+- Improvement: Cortex modes survive restarts (`state.db`); continuous evidence weight; room for thinking models; app split into parts of at most 450 lines; six fewer functions on the bridge.
+- Fix: GPU sensors with no data show "no data"; UAC at most once and admin check in 3 s; sensor service repair restarts the service; install count re-checked.
+- Fix: Cortex — changing the permission stops the test, "test while in use" ends only on success, active risk counts a tweak that failed to roll back, fewer than 3 rounds is not "equal", tests unrelated to the symptom do not run.
+- Fix: Conversation — truncated answer marked incomplete, questions are not mistaken for commands, real sync status; AI — paid models only if listed, no retry on 402/403, jitter when several limits reset together.
+- Fix: hardware GPU throttling in "what limited it"; automatic sessions do not open the report; ghost Riot games are gone.
+- Behind the scenes: Admin Panel 2.0 (fleet, per-version triage, flags/kill switch, canary, export to Claude, audit, webhooks), `announce` job in the release (SHA256SUMS, site notice, winget) and MSIX groundwork.
+- Tests: full suite — 1,380 passed, zero failures.
 
 ### 0.11.16: Cortex that never stops thinking and the black box (sixth part)
 - Notice: sixth part of the big Cortex update, released in smaller pieces.

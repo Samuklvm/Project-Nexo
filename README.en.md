@@ -34,9 +34,9 @@
 
 ---
 
-## What's new in 0.11.16
+## What's new in 0.11.17
 
-**The Cortex that never stops thinking.** Conversation shows its reasoning live and thinks on its own while the PC is idle, remembers what matters across conversations and learns from its own mistakes. Cortex now weighs the tweaks in the Change log when it investigates, and the Health room gains the black box, which keeps the last minutes before every stutter. A big batch of fixes comes along: Nexo stays light when the PC is busy, recovers when the graphics driver crashes, and the keyboard can move through the Cortex rooms.
+**The hands-on Cortex.** Conversation now controls the app and the PC (tests, Immunity, network, volume, brightness, windows and programs, always with confirmation and Undo), Nexo speaks 10 languages, syncs end-to-end encrypted between your PCs (server, Google Drive, OneDrive or home network) and picks the right free AI for each request without hitting the limit. The Library recognizes Riot, Battle.net and Lutris, and the Games screen gains the Vanguard guard. Every release now ships `SHA256SUMS.txt` to check your download.
 
 | Version | What changed |
 |---|---|
@@ -49,13 +49,14 @@
 | 0.11.14 | Live answers in Conversation that resume from the same sentence, Groq as a second free AI, "No interruptions" mode, extreme mode on with the AI and keeping the winning combination, tweak discoveries from the internet and the right icon on the Windows taskbar. |
 | 0.11.15 | Deep Lab with the Windows registry and restart tests, opening as administrator, more free and local AIs, reasoning without guessing and Immunity in the Health room. |
 | 0.11.16 | Conversation that shows its reasoning and thinks on its own while the PC is idle, memory across conversations, Cortex that weighs the Change log tweaks and the stutter black box. |
+| 0.11.17 | Conversation that controls the app and the PC, 10 languages, encrypted Sync 2.0, free AI router, Global Method Library and Riot, Battle.net and Lutris in the Library. |
 
-[Version 0.11.16](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.16) · [Detailed notes](docs/releases/v0.11.16.md) · [Full version history](CHANGELOG.md#english)
+[Version 0.11.17](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.17) · [Detailed notes](docs/releases/v0.11.17.md) · [Full version history](CHANGELOG.md#english)
 
 ## 📥 Installation
 
 > [!NOTE]
-> The Windows installers for 0.11.16 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
+> The Windows installers for 0.11.17 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
 
 1. Download from the [latest release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
    - **Windows:** `Nexo-Instalador-*.exe` (visual installer) or `Nexo-Setup-*.exe`.
