@@ -233,5 +233,7 @@
   "cortex.onboarding.colarRotulo": "Chiave IA di riserva",
   "cortex.onboarding.ligar": "Attiva",
   "cortex.onboarding.chaveErrada": "Questa chiave non sembra di Groq (gsk_) né di NVIDIA (nvapi-).",
-  "cortex.onboarding.agoraNao": "Ora no"
+  "cortex.onboarding.agoraNao": "Ora no",
+  "cortex.timeline.title": "Cronologia",
+  "cortex.timeline.palpite": "suggerimento dell'IA"
 }

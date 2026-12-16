@@ -233,5 +233,7 @@
   "cortex.onboarding.colarRotulo": "Ersatz-KI-Schlüssel",
   "cortex.onboarding.ligar": "Verbinden",
   "cortex.onboarding.chaveErrada": "Dieser Schlüssel sieht weder nach Groq (gsk_) noch nach NVIDIA (nvapi-) aus.",
-  "cortex.onboarding.agoraNao": "Jetzt nicht"
+  "cortex.onboarding.agoraNao": "Jetzt nicht",
+  "cortex.timeline.title": "Zeitleiste",
+  "cortex.timeline.palpite": "KI-Tipp"
 }

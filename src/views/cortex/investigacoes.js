@@ -12,6 +12,7 @@
     chipKey, chipText, corners, detailOf, experimentResult, experimentRows, has, hypLabel, label, lower,
     medal, percent, question, readKept, renderBanner, renderStats, snippet, stamp, stepMark
   } = cx;
+  const tr = (key, pt) => { try { const v = window.NexoI18n?.t?.(key, pt); return typeof v === 'string' && v && v !== key ? v : pt; } catch { return pt; } };
   const RESTORE_KEY = 'nexo-cortex-volta-falhou';
   function readRestoreWarn() {
     try { const w = JSON.parse(localStorage.getItem(RESTORE_KEY) || 'null'); return w && typeof w.text === 'string' ? w : null; } catch { return null; }
@@ -175,7 +176,7 @@
       ${hyps.length ? `<section class="cx-part"><h4>Hipóteses</h4><ul class="cx-hyps">${hyps.map(hypRow).join('')}</ul></section>` : ''}
       ${tests.length ? `<section class="cx-part"><h4>Testes feitos</h4><ul class="cx-tests">${tests.map(testRow).join('')}</ul></section>` : ''}
       ${(d.provas || []).length ? `<section class="cx-part"><h4>Provas</h4><ul class="cx-proofs">${d.provas.map(proofRow).join('')}</ul></section>` : ''}
-      ${thoughts.length ? `<section class="cx-part"><h4>Linha do tempo</h4><ol class="cx-timeline">${thoughts.map((t) => `<li data-t="${escapeHtml(t.type || '')}"><time>${escapeHtml(stamp(t.at))}</time><p>${escapeHtml(t.text)}</p></li>`).join('')}</ol></section>` : ''}
+      ${thoughts.length ? `<section class="cx-part"><h4>${escapeHtml(tr('cortex.timeline.title', 'Linha do tempo'))}</h4><ol class="cx-timeline">${thoughts.map((t) => `<li data-t="${escapeHtml(t.type || '')}"><time>${escapeHtml(stamp(t.at))}${t.type === 'coordenador' ? ` · ${escapeHtml(tr('cortex.timeline.palpite', 'palpite da IA'))}` : ''}</time><p>${escapeHtml(t.text)}</p></li>`).join('')}</ol></section>` : ''}
       ${!detailOf(item.inv) ? '<p class="cx-empty">Não consegui abrir os detalhes desta investigação agora.</p>' : ''}`;
   }
 

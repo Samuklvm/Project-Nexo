@@ -233,5 +233,7 @@
   "cortex.onboarding.colarRotulo": "予備AIキー",
   "cortex.onboarding.ligar": "接続",
   "cortex.onboarding.chaveErrada": "このキーは Groq (gsk_) でも NVIDIA (nvapi-) でもなさそうです。",
-  "cortex.onboarding.agoraNao": "今はしない"
+  "cortex.onboarding.agoraNao": "今はしない",
+  "cortex.timeline.title": "タイムライン",
+  "cortex.timeline.palpite": "AIの予測"
 }

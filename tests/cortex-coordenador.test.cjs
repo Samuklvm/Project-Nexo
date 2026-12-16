@@ -77,7 +77,7 @@ test('coordenador: o pedido leva dados brutos e cabe no limite', () => {
   const r = C.resumo(d, { rotulo: (k) => `rot:${k}`, candidatas: [{ acao: 'medir:bench:disk', ganho: 0.9 }], agora: T0 });
   assert.equal(r.sintoma, 'rot:temp');
   assert.deepEqual(r.crencas.map((c) => c.chave), ['disco', 'termica']);
-  assert.deepEqual(r.feitos[0], { acao: 'medir:bench:single', viu: 'desce', peso: 0.8 });
+  assert.deepEqual(r.feitos[0], { acao: 'medir:bench:single', nome: 'rot:bench:single', viu: 'desce', peso: 0.8 });
   const msgs = C.pedido([r], new Set([3]));
   assert.equal(msgs.length, 2);
   assert.ok(msgs[1].content.length <= 6000);
@@ -170,4 +170,27 @@ test('ciclo: sem IA, o caso parado há semanas é encerrado sozinho; o recente f
   assert.equal(t.memory.latest('pensamento', { inv: velha }).data.step.type, 'arquivada');
   assert.equal(t.memory.latest('conclusao', { inv: nova }), null);
   assert.equal(t.cortex.encerrarParadas(), 0, 'no máximo uma checagem por hora');
+});
+
+test('0.11.18: o palpite da IA chega à linha do tempo em português, sem código cru', () => {
+  const nomes = { 'bench:memory': 'Velocidade da memória', cpu: 'Processador ocupado' };
+  const rotulo = (k) => nomes[k] || k;
+  // O texto que apareceu na tela do Samuel em 16/12.
+  assert.equal(C.humaniza("Memória indo para o disco (p=0.23): bench:memory 'desce' indica pressão de memória", rotulo),
+    'Memória indo para o disco: velocidade da memória cai indica pressão de memória');
+  assert.equal(C.humaniza("Fica ocupado: lembrar:cpu 'ausente' na hora", rotulo), 'Fica ocupado: processador ocupado não aparece na hora');
+  assert.equal(C.humaniza('Disco cheio p=0.4, combina com a noite.', rotulo), 'Disco cheio combina com a noite.');
+  // O que não tem nome conhecido (variável, chave:valor) cai fora em vez de aparecer cru.
+  assert.equal(C.humaniza('Memória cheia; page_faults não medidos', rotulo), '');
+  assert.equal(C.humaniza('Algo com foo:bar no meio', rotulo), '');
+  assert.equal(C.humaniza('O Chrome ocupa a memória quando o jogo trava.', rotulo), 'O Chrome ocupa a memória quando o jogo trava.');
+  // Pela leitura da resposta: a hipótese técnica demais some, a boa fica limpa.
+  const resumos = [{ inv: 7, medicoes: [] }];
+  const plano = C.ler(JSON.stringify({ hipoteses: [
+    { inv: 7, texto: "Memória indo para o disco (p=0.23): bench:memory 'desce' indica pressão" },
+    { inv: 7, texto: 'lembrar:x_y aparece junto' }
+  ] }), { resumos, rotulo });
+  assert.deepEqual(plano.hipoteses.map((h) => h.texto), ['Memória indo para o disco: velocidade da memória cai indica pressão']);
+  // O pedido diz para escrever para a pessoa.
+  assert.match(C.pedido([], new Set())[0].content, /sem probabilidade/);
 });
