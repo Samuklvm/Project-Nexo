@@ -106,7 +106,11 @@ function instalarTique(cerebro) {
 
   async function daily() {
     await onceToday('cortex.correlacoes', 'correlacoes', mine);
-    await onceToday('cortex.manutencao', 'manutencao', async () => { memory.camera.prune(); await memory.backupDaily(); });
+    await onceToday('cortex.manutencao', 'manutencao', async () => {
+      memory.camera.prune();
+      await memory.backupDaily();
+      if (typeof memory.manutencao === 'function') memory.manutencao(); // resumo por hora + checkpoint TRUNCATE (0.11.18)
+    });
   }
 
   /** Os minutos fora de jogo: tira os que têm o jogo de culprit e os GAME_PAD_MIN em volta deles. */
