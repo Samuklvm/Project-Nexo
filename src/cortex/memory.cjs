@@ -11,6 +11,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const { afinar, checkpoint } = require('../../electron/db/sqlite-tuning.cjs');
 
 const MIN = 60000;
 const FUTURO_MAX = 5 * MIN; // minuto mais de 5 min à frente do relógio é relógio errado: não entra
@@ -97,9 +98,7 @@ function abrir(file, busyMs) {
   const { DatabaseSync } = require('node:sqlite');
   const db = new DatabaseSync(file, { timeout: busyMs });
   try {
-    db.exec(`PRAGMA busy_timeout=${busyMs}`);
-    db.exec('PRAGMA journal_mode=WAL');
-    db.exec('PRAGMA synchronous=NORMAL');
+    afinar(db, { arquivo: file, busyMs }); // WAL + NORMAL, 64 MB de cache, 256 MB de mmap (0.11.18, item 17)
     db.exec(SCHEMA);
     db.exec(TRIGGERS);
     if (db.prepare('PRAGMA user_version').get().user_version < 1) db.exec('PRAGMA user_version = 1');
@@ -125,9 +124,9 @@ function copiaBoa(origem, alvo, busyMs) {
 }
 
 // As partes de createMemory (src/cortex/memory/), instaladas na ordem do código original.
-const PARTES = [require('./memory/gravacao-e-leitura.cjs')];
+const PARTES = [require('./memory/gravacao-e-leitura.cjs'), require('./memory/rollup.cjs'), require('./memory/canonico.cjs')];
 
-function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CAMERA_MAX_BYTES, cameraMaxAgeMs = CAMERA_MAX_AGE_MS, busyMs = 2000 } = {}) {
+function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CAMERA_MAX_BYTES, cameraMaxAgeMs = CAMERA_MAX_AGE_MS, busyMs = 5000 } = {}) {
   const ctx = {}; // as partes (src/cortex/memory/) leem e escrevem aqui
   if (!dir) return { ok: false, error: 'sem pasta' };
   const file = path.join(dir, 'memoria.db');
@@ -153,7 +152,7 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
     DESDE, FUTURO_MAX, KINDS, MIN, TEXTO_DE, cameraMaxAgeMs, cameraMaxBytes, canonico, consultaFts, flushMs, now,
     num, parse, rowOf, textoDe
   });
-  PARTES.forEach((instalar) => instalar(ctx)); // gravacao-e-leitura
+  PARTES.forEach((instalar) => instalar(ctx)); // gravacao-e-leitura, rollup (resumo por hora), canonico (9 tabelas)
   const {
     addEvent, addMachine, addMinute, batch, buscar, camera, countEvents, events, findEvent, flush, horaBoa,
     inserirMinuto, latest, leitura, list, minuteBuckets, minutes, record, saude, seguro, sql, transacao
@@ -212,8 +211,19 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
       if (brain && typeof brain === 'object' && !(record('ajuste', { data: { origem: 'legado', brain } }) > 0)) throw new Error('o cérebro antigo não gravou');
       sql.setMeta.run('legado_importado', String(now()));
     });
+    if (imported) ctx.rollupInvalidar(); // minutos antigos entraram: o resumo por hora é refeito na próxima manutenção
     return { ok: true, imported };
     }, { ok: false, imported: 0 });
+  }
+
+  /**
+   * Manutenção do repouso (0.11.18, item 18): resume as horas completas dos minutos e esvazia o -wal com um
+   * checkpoint TRUNCATE (o arquivo -wal volta a zero em vez de crescer para sempre). Nunca lança.
+   */
+  function manutencao({ maxHoras } = {}) {
+    const resumo = seguro(() => ctx.rollup(maxHoras ? { maxHoras } : {}), null);
+    const wal = seguro(() => checkpoint(ctx.db, 'TRUNCATE'), null);
+    return { resumo, wal };
   }
 
   function sizeBytes() {
@@ -232,7 +242,7 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
   return {
     ok: true,
     memory: {
-      addMinute, addEvent, addMachine, record, latest, list, buscar, temBusca: () => Boolean(ctx.fts), minutes, minuteBuckets, events, countEvents, findEvent, batch, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush,
+      addMinute, addEvent, addMachine, record, latest, list, buscar, temBusca: () => Boolean(ctx.fts), minutes, minuteBuckets, events, countEvents, findEvent, batch, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush, manutencao, canonico: ctx.canonico,
       setFlushMs(ms) { ctx.flushAtual = Math.max(1, Number(ms) || ctx.flushAtual); },
       getMeta(key) { const r = sql.getMeta.get(String(key)); return r ? r.value : null; },
       /** false se a gravação falhou (veja health()). */
