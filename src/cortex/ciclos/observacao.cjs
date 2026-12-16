@@ -8,6 +8,7 @@
 const CaixaPreta = require('../caixapreta.js');
 const Engine = require('../engine.js');
 const Skills = require('../skills.cjs');
+const { createSinais } = require('../engine/sinais.cjs');
 const {
   DAY, GAME_LOAD, HOT_C, HOT_MINUTES, MIN, QUEUE_KINDS, QUEUE_MAX, diarioKnobs, finite, labMapEvents, machineOf,
   symptomOfEpisode, symptomsOfSession
@@ -116,8 +117,10 @@ function instalarObservacao(cerebro) {
   }
 
   const changed = new Set();
+  // Item 70 (0.11.18): Caixa-Preta, Imunidade e CUSUM entram como pistas ao abrir uma investigação.
+  const sinais = createSinais({ memory, now, imunidade: () => (typeof cerebro.deps?.imunidade === 'function' ? cerebro.deps.imunidade() : null) });
   const engine = Engine.createEngine({
-    store: memory, map, act, now,
+    store: memory, map, act, now, correlations: (anomaly) => safe('sinais', () => sinais.correlations(anomaly), []),
     ctx: () => ({ ...cerebro.pick(config()), activeToday: testsToday(), deep: deep() || cerebro.forcing != null, onBattery: onBattery(), hold: held(), knobs: knobsHere, benches: benchesHere, mudados: safe('diario', mudados, {}), prefer: typeof cerebro.focoCoordenador === 'function' ? safe('coordenador', cerebro.focoCoordenador, null) : null }),
     onThought: (_text, meta) => { if (meta && meta.inv != null) changed.add(meta.inv); }
   });

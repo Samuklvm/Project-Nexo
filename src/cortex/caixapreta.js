@@ -132,8 +132,9 @@
    * vramDedMB, vramShrMB } e dwm = { cpu, gpu } quando o Windows dá. fps(payload): o fps:update (1 Hz).
    * Cada chamada devolve o incidente quando a travada acabou de acontecer (ou null).
    */
-  function criarCaixaPreta({ now = Date.now, cap = CAP } = {}) {
-    const anel = criarAnel(cap);
+  /** anel: um anel pronto com a mesma interface (o de memória compartilhada, src/blackbox-ring.js); sem ele, criarAnel. */
+  function criarCaixaPreta({ now = Date.now, cap = CAP, anel: pronto = null } = {}) {
+    const anel = pronto && typeof pronto.push === 'function' ? pronto : criarAnel(cap);
     const estado = { fps: Number.NaN, worstMs: Number.NaN, cpu: Number.NaN, gpu: Number.NaN, dwmCpu: Number.NaN, dwmGpu: Number.NaN, dpc: Number.NaN, intr: Number.NaN, intrSeg: Number.NaN, vramDed: Number.NaN, vramShr: Number.NaN, jogo: false, ocioso: Number.NaN, t: 0 };
     let ultimaSonda = 0;
     let ultimoIncidente = -Infinity;

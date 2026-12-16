@@ -131,9 +131,10 @@ module.exports = function instalar(nx) {
 
   // ---- Custo do próprio Nexo e nível do hardware (para o modo leve automático) ----
   registerIpcHandler('app:self-metrics', async () => {
-    const metrics = typeof app.getAppMetrics === 'function' ? app.getAppMetrics() : [];
-    const cores = Math.max(1, os.cpus().length);
-    return { cpu: metrics.reduce((sum, item) => sum + (item.cpu?.percentCPUUsage || 0), 0) / cores, memMB: metrics.reduce((sum, item) => sum + (item.memory?.workingSetSize || 0), 0) / 1024, processes: metrics.length };
+    // 0.11.18 (item 16): a telemetria interna (electron/runtime/app-metrics.cjs) com o heap do V8 e o resumo p50/p95.
+    const a = nx.appMetrics ? nx.appMetrics.amostra() : null;
+    if (!a) return { cpu: 0, memMB: 0, processes: 0 };
+    return { cpu: a.cpu ?? 0, memMB: a.memMB ?? 0, processes: a.processos, heapMB: a.principal.heapUsadoMB, porTipo: a.porTipo, resumo: nx.appMetrics.resumo() };
   });
   registerIpcHandler('system:tier', async () => {
     const cores = os.cpus().length;

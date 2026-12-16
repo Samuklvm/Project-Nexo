@@ -207,7 +207,9 @@ module.exports = function instalar(nx) {
       bench: cortexBench, quiet: typeof labSystem.quiet === 'function' ? () => labSystem.quiet() : undefined,
       idleSec: () => powerMonitor?.getSystemIdleTime?.(), gameInForeground: cortexGameInForeground,
       onBattery: () => Boolean(powerMonitor?.isOnBatteryPower?.()), busy: cortexBusy,
-      platform: process.platform, isGame: cortexIsGame, sample: () => labSystem.sample(), restorePoint: () => labSystem.createRestorePoint(),
+      platform: process.platform, isGame: cortexIsGame,
+      // 0.11.18 (item 70): o driver de vídeo trocado há pouco vira pista do motor (o mesmo peek da Caixa-Preta).
+      imunidade: () => { try { return nx.imunidade?.peek?.() || null; } catch { return null; } }, sample: () => labSystem.sample(), restorePoint: () => labSystem.createRestorePoint(),
       // A análise profunda como instrumento do Cortex (ritmo profundo, no máximo 1 por dia sozinho; a pessoa voltando corta).
       deepRun: async () => { const result = await deepAnalysis.run({ origem: 'cortex' }); crumb('analise', result?.cancelled ? 'profunda-cortex-cancelada' : 'profunda-cortex', result?.findings ? String(result.findings.length) : ''); return result; },
       deepCancel: () => deepAnalysis.cancel(),
