@@ -184,12 +184,14 @@ test('item 83: a chave do provedor é lida uma vez no começo do pedido (descone
 test('preload: só expõe o que a tela usa (os globais que a tela largou saem da ponte)', () => {
   const root = path.join(__dirname, '..');
   const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
-  const tela = [...walk('src').filter((f) => /\.(js|cjs)$/.test(f)), 'index.html'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
+  const tela = [...walk('src').filter((f) => /\.(js|cjs)$/.test(f)), 'index.html', 'app.js'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
   const preload = fs.readFileSync(path.join(root, 'preload.cjs'), 'utf8');
   const chaves = [...preload.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]);
   // As chaves só do Groq saem com o roteador de provedores (fatia 17.5); a tela já usa a chave genérica de provedor.
   const depois = new Set(['iaSetGroqKey', 'iaDisconnectGroq']);
   assert.ok(chaves.length > 100);
   assert.deepEqual(chaves.filter((k) => !depois.has(k) && !new RegExp(`\\b${k}\\b`).test(tela)), []);
-  for (const k of ['getSystemSnapshot', 'abortRestart', 'listOptimizations', 'listDrives', 'cloudSendErrors', 'setPrivacy']) assert.ok(!chaves.includes(k), k);
+  // O app.js (na raiz) também é tela: sem ele aqui, o getSystemSnapshot saiu da ponte e o painel ficou sem leituras.
+  assert.ok(chaves.includes('getSystemSnapshot'));
+  for (const k of ['abortRestart', 'listOptimizations', 'listDrives', 'cloudSendErrors', 'setPrivacy']) assert.ok(!chaves.includes(k), k);
 });

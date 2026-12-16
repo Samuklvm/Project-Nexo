@@ -30,3 +30,43 @@ test('abertura: nenhuma parte do processo principal usa de nx algo que só é cr
   assert.deepEqual(faltas, []);
   assert.ok(ordem.indexOf('idioma') > ordem.indexOf('atualizacao'), 'idioma.cjs vem depois de atualizacao.cjs');
 });
+
+/*
+ * Ponte da tela (correção da 0.11.17): a fatia 17.1 tirou do preload os métodos "sem uso", e o getSystemSnapshot foi
+ * junto porque só o app.js (na raiz) o chamava. Sem ele a tela mostrava "Abra o app desktop para monitorar" e nenhuma
+ * leitura. Aqui: todo desktopBridge.X que a tela chama existe no preload, e todo canal do preload tem quem responda.
+ */
+const andar = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
+  const rel = path.posix.join(dir, e.name);
+  if (e.isDirectory()) return ['node_modules', 'vendor', 'assets'].includes(e.name) ? [] : andar(rel);
+  return /\.(js|html)$/.test(e.name) ? [rel] : [];
+});
+
+test('ponte: todo método que a tela usa existe no preload', () => {
+  const preload = read('preload.cjs');
+  const expostos = new Set([...preload.matchAll(/^ {2}(\w+)\s*:/gm)].map((m) => m[1]));
+  const telas = ['app.js', 'index.html', ...andar('src')];
+  const faltas = new Set();
+  for (const arquivo of telas) {
+    for (const m of read(arquivo).matchAll(/\b(?:desktopBridge|nexoDesktop)\??\.(\w+)/g)) if (!expostos.has(m[1])) faltas.add(`${m[1]} (${arquivo})`);
+  }
+  assert.deepEqual([...faltas], []);
+  assert.ok(expostos.has('getSystemSnapshot'), 'a leitura do painel passa pela ponte');
+});
+
+test('ponte: todo canal que o preload chama tem quem responda no processo principal', () => {
+  const canais = new Set([...read('preload.cjs').matchAll(/\bcall\(\s*'([^']+)'/g)].map((m) => m[1]));
+  const principal = ['main.cjs', ...fs.readdirSync(path.join(root, 'electron/ipc')).map((f) => `electron/ipc/${f}`)].map(read).join('\n');
+  const semResposta = [...canais].filter((c) => !principal.includes(`'${c}'`));
+  assert.deepEqual(semResposta, []);
+});
+
+test('novidades: só contam como vistas quando a pessoa fecha a janela', () => {
+  const src = read('src/view-novidades.js');
+  const fluxo = src.slice(src.indexOf('Nexo.showNovidades = '));
+  const antesDeMostrar = fluxo.slice(0, fluxo.indexOf('show(version, {'));
+  // As únicas marcações antes de mostrar são as que não abrem janela (instalação nova ou versão sem notas).
+  assert.equal((antesDeMostrar.match(/write\(SEEN_KEY/g) || []).length, 1);
+  assert.match(fluxo, /show\(version, \{ onClosed: \(\) => write\(SEEN_KEY, version\) \}\)/);
+  assert.match(src, /const close = \(\) => \{ onClosed\?\.\(\);/);
+});

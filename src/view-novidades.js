@@ -43,7 +43,7 @@
 
   let open = null;
   /** Abre a janela de novidades na versão pedida, com navegação para as anteriores. */
-  function show(version) {
+  function show(version, { onClosed = null } = {}) {
     const list = data();
     if (!list.length) return;
     let index = Math.max(0, list.findIndex((entry) => entry.version === version));
@@ -53,7 +53,7 @@
     backdrop.innerHTML = `<div class="nv-card" role="dialog" aria-modal="true" aria-labelledby="nv-title"></div>`;
     const card = backdrop.firstElementChild;
     const paint = () => { card.innerHTML = html(list[index], index, list.length); card.querySelector('.btn.primary')?.focus(); };
-    const close = () => { backdrop.classList.add('out'); setTimeout(() => backdrop.remove(), 220); document.removeEventListener('keydown', onKey, true); open = null; };
+    const close = () => { onClosed?.(); backdrop.classList.add('out'); setTimeout(() => backdrop.remove(), 220); document.removeEventListener('keydown', onKey, true); open = null; };
     const onKey = (event) => {
       if (event.key === 'Escape') { event.stopPropagation(); close(); }
       if (event.key === 'ArrowLeft' && index < list.length - 1) { index += 1; paint(); }
@@ -85,8 +85,9 @@
     const fresh = !seen && !read(Nexo.keys.history) && !read(Nexo.keys.profile);
     if (fresh || !data().some((entry) => entry.version === version)) { write(SEEN_KEY, version); return; }
     if (document.getElementById('modal-root')?.childElementCount || document.hidden) { setTimeout(() => Nexo.showNovidades({ tries: tries + 1 }), tries < 40 ? 4000 : 60000); return; } // nunca desiste: depois de 40 tentativas, espera mais entre elas
-    write(SEEN_KEY, version);
-    show(version);
+    // Vista só quando a pessoa fecha (correção da 0.11.17): no Windows a primeira cópia da janela pode fechar logo
+    // depois de abrir para virar administrador, e a cópia nova não mostrava mais (a janela "piscava e sumia").
+    show(version, { onClosed: () => write(SEEN_KEY, version) });
     Nexo.emit('telemetry-ui', 'novidades-sozinha');
   };
 
