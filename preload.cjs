@@ -136,7 +136,6 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   sync2Lan: (on) => call('sync2:lan', on),
   sync2SeedExport: (options) => call('sync2:seed-export', options),
   sync2SeedImport: (options) => call('sync2:seed-import', options),
-  sync2Endpoints: () => call('sync2:endpoints'),
   listErrors: (options) => call('log:list', options),
   exportErrors: () => call('log:export'),
   clearErrors: () => call('log:clear'),

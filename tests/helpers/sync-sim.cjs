@@ -44,7 +44,7 @@ async function createSim() {
 
   function close() {
     for (const item of pcs) item.store.close();
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
   return { harness, server, pc, close, clock: harness.clock, tick: harness.tick };
 }

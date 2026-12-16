@@ -42,7 +42,7 @@ function createQueue({ store, keys, now = Date.now, random = Math.random, batchS
     due: db.prepare('SELECT batch, created_at, attempts, deltas FROM outbox WHERE next_at <= ? ORDER BY created_at, batch LIMIT ?'),
     remove: db.prepare('DELETE FROM outbox WHERE batch = ?'),
     fail: db.prepare('UPDATE outbox SET attempts = attempts + 1, next_at = ?, last_error = ? WHERE batch = ?'),
-    stats: db.prepare('SELECT COUNT(*) AS n, MIN(created_at) AS oldest, MIN(next_at) AS next_at, MAX(attempts) AS attempts FROM outbox'),
+    stats: db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(json_array_length(deltas)), 0) AS records, MIN(created_at) AS oldest, MIN(next_at) AS next_at, MAX(attempts) AS attempts FROM outbox'),
     lastError: db.prepare('SELECT last_error FROM outbox WHERE last_error IS NOT NULL ORDER BY next_at DESC LIMIT 1'),
     count: db.prepare('SELECT COUNT(*) AS n FROM outbox'),
     unpend: db.prepare('DELETE FROM pending WHERE id = ?')
@@ -76,7 +76,7 @@ function createQueue({ store, keys, now = Date.now, random = Math.random, batchS
     size: () => Number(q.count.get().n),
     stats() {
       const row = q.stats.get();
-      return { batches: Number(row.n) || 0, oldestAt: row.oldest ?? null, nextAt: row.next_at ?? null, attempts: Number(row.attempts) || 0, pendingRecords: store.pendingCount(), lastError: q.lastError.get()?.last_error || null };
+      return { batches: Number(row.n) || 0, batchedRecords: Number(row.records) || 0, oldestAt: row.oldest ?? null, nextAt: row.next_at ?? null, attempts: Number(row.attempts) || 0, pendingRecords: store.pendingCount(), lastError: q.lastError.get()?.last_error || null };
     }
   };
 }

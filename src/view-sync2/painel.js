@@ -58,7 +58,7 @@
       ? t('settings.sync2.integrity.ok', { when: ago(s.integrity.checkedAt), records: s.integrity.records })
       : t('settings.sync2.integrity.fixed', { when: ago(s.integrity.checkedAt), buckets: (s.integrity.divergentBuckets || []).length, pulled: s.integrity.pulled || 0, requeued: s.integrity.requeued || 0 })) : '';
     return `<div class="s2-stats">
-        ${stat(t('settings.sync2.panel.queue'), t('settings.sync2.panel.queueValue', { batches: queue.batches || 0, records: queue.pendingRecords || 0 }))}
+        ${stat(t('settings.sync2.panel.queue'), tp('settings.sync2.panel.queueValue', (queue.pendingRecords || 0) + (queue.batchedRecords || 0)))}
         ${stat(t('settings.sync2.panel.last'), ago(s.lastSyncAt))}
         ${stat(t('settings.sync2.panel.conflicts'), counts.conflitos || 0)}
         ${stat(t('settings.sync2.panel.corrupt'), counts.estragados || 0)}

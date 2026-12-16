@@ -66,6 +66,8 @@ test('3 PCs offline com relógio ±2 h convergem sem perda nem eco', async () =>
     // O relógio 2 h adiantado do B foi travado pelo servidor (hora + 5 s): ninguém ficou "no futuro".
     const { results } = await sim.server.env.DB.prepare('SELECT hlc, device_id FROM sync_deltas').all();
     for (const row of results) assert.ok(decode(row.hlc).wall <= sim.clock.now + 5000, `carimbo do ${row.device_id} no futuro`);
+    // A cópia local também foi corrigida: o PC adiantado 2 h não fica com um carimbo que vence tudo para sempre.
+    for (const pc of [a, b, c]) for (const record of pc.store.all()) assert.ok(decode(record.hlc).wall <= sim.clock.now + 5000, `${pc.deviceId}: ${record.id} no futuro`);
 
     // Sem eco: com tudo junto, mais um ciclo de cada PC não manda nada.
     for (const pc of [a, b, c]) {

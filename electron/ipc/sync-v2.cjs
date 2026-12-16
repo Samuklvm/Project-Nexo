@@ -83,6 +83,14 @@ module.exports = function instalar(nx) {
     }
   });
 
+  /** Endereços pelo manifesto assinado (item 67), uma vez por dia e só com o sync ligado. Por ora só registra o que
+   *  achou; trocar de servidor por ele é da fatia 17.6. */
+  async function refreshEndpoints(store) {
+    const last = store.meta('endpoints', null);
+    if (last && Date.now() - (last.at || 0) < 24 * 3600 * 1000) return;
+    const found = await Endpoints.resolveEndpoints({ fs, file: path.join(DIR(), 'endpoints.json'), keys: Endpoints.pinnedKeys(), fetch, fallback: await nx.serverUrl() });
+    store.setMeta('endpoints', { ...found, at: Date.now() });
+  }
   async function runOnce(sections) {
     const { engine, store, lan } = await boot();
     const cofre = engine.categories().cofre === true;
@@ -90,6 +98,7 @@ module.exports = function instalar(nx) {
     const local = await Local.captureLocal({ settings: nx.settings, readConversa: async () => JSON.parse(await fs.readFile(path.join(app.getPath('userData'), 'conversa.json'), 'utf8')) });
     const result = await engine.syncOnce({ sections: { ...(sections || {}), ...local } });
     const contas = cofre && result.ok ? await Vault.applyAccounts({ store, sources: sources(), open: engine.openVault }).catch(() => []) : [];
+    refreshEndpoints(store).catch((error) => log('endpoints', error));
     const merged = engine.merged();
     const patch = Local.settingsPatch(merged.preferenciasapp, nx.settings);
     if (Object.keys(patch).length) await nx.applySettings(patch).catch((error) => log('preferencias', error));
@@ -102,7 +111,7 @@ module.exports = function instalar(nx) {
     for (const kind of ['drive', 'onedrive']) { try { conectado[kind] = await (await oauth[kind]()).connected(); } catch { conectado[kind] = false; } } // eslint-disable-line no-await-in-loop
     let remoto = null;
     if (status.unlocked && status.transport === 'servidor') { try { remoto = await server.status(); } catch { remoto = null; } }
-    return { ...status, transporte: store.meta('transporte', 'servidor'), conectado, lan: { on: store.meta('lan', false) === true, running: lan.running(), peers: lan.peers().map((p) => p.deviceId) }, cofre: Vault.summary(store), remoto };
+    return { ...status, transporte: store.meta('transporte', 'servidor'), conectado, lan: { on: store.meta('lan', false) === true, running: lan.running(), peers: lan.peers().map((p) => p.deviceId) }, cofre: Vault.summary(store), remoto, endpoints: store.meta('endpoints', null) };
   }
 
   handle('sync2:status', view);
@@ -154,8 +163,6 @@ module.exports = function instalar(nx) {
     const result = Seed.applySeed({ store, records: opened.records });
     return { ok: true, ...result, info: opened.info, merged: engine.merged() };
   });
-  /** Endereços pelo manifesto assinado (só registra o que achou: a troca de servidor fica para a fatia 17.6). */
-  handle('sync2:endpoints', async () => Endpoints.resolveEndpoints({ fs, file: path.join(DIR(), 'endpoints.json'), keys: Endpoints.pinnedKeys(), fetch, fallback: await nx.serverUrl() }));
 
   /* ---------- Sozinho: a cada 5 min (nuvem) e 2 min (LAN), só com o cofre aberto ---------- */
   async function tick() {

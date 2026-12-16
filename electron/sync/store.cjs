@@ -60,7 +60,8 @@ function openStore({ file, DatabaseSync = require('node:sqlite').DatabaseSync, n
     pulling: db.prepare('UPDATE flags SET is_pulling = ? WHERE one = 1'),
     all: db.prepare('SELECT id, section, hlc, deleted, value, kind FROM records ORDER BY id'),
     since: db.prepare('SELECT id, section, hlc, deleted, value, kind FROM records WHERE hlc > ? ORDER BY hlc LIMIT ?'),
-    remove: db.prepare('DELETE FROM records WHERE section = ?')
+    remove: db.prepare('DELETE FROM records WHERE section = ?'),
+    lowerHlc: db.prepare('UPDATE records SET hlc = ? WHERE id = ? AND hlc = ?')
   };
   const parse = (row) => (row ? { ...row, deleted: Boolean(row.deleted), value: row.value == null ? null : JSON.parse(row.value) } : null);
   function tx(fn) {
@@ -105,6 +106,15 @@ function openStore({ file, DatabaseSync = require('node:sqlite').DatabaseSync, n
           }
         } finally { q.pulling.run(0); }
         return { applied, ignored, conflicts };
+      });
+    },
+    /** A trava do servidor baixou o HLC de registros daqui: corrige sem voltar para a fila (só se nada mudou depois). */
+    lowerHlc(changes) {
+      return tx(() => {
+        q.pulling.run(1);
+        let n = 0;
+        try { for (const { id, from, to } of changes) if (isHlc(to) && compare(to, from) < 0) n += Number(q.lowerHlc.run(to, id, from).changes) || 0; } finally { q.pulling.run(0); }
+        return n;
       });
     },
     section: (name) => q.section.all(name).map(parse),

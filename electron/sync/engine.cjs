@@ -154,14 +154,27 @@ function createSyncEngine({ store, keyring, transport, deviceId, name = 'PC', ap
     store.setMeta('contagem', { conflitos: stats.conflitos + result.conflicts, estragados: stats.estragados + corrupt, aplicados: stats.aplicados + result.applied });
     return { ...result, corrupt };
   }
+  /** O que a trava de relógio corrigiu lá fora também é corrigido aqui (relógio adiantado não vence para sempre). */
+  function lowerClamped(deltas, adjusted) {
+    if (!adjusted || typeof adjusted !== 'object') return;
+    const changes = [];
+    for (const delta of deltas) {
+      const to = adjusted[delta.event];
+      if (!to) continue;
+      const opened = Queue.openDelta(delta, keys);
+      if (opened) changes.push({ id: opened.id, from: delta.hlc, to });
+    }
+    if (changes.length) store.lowerHlc(changes);
+  }
   async function pushDue() {
     queue.seal();
     let sent = 0; let failed = 0;
     for (const batch of queue.due(20)) {
       try {
         // eslint-disable-next-line no-await-in-loop -- um lote por vez, na ordem
-        await transport.push(batch.deltas);
+        const answer = await transport.push(batch.deltas);
         queue.ack(batch.batch);
+        lowerClamped(batch.deltas, answer?.adjusted);
         sent += batch.deltas.length;
       } catch (error) {
         failed += 1;

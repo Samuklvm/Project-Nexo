@@ -199,7 +199,9 @@ export function createSyncV2({ session, limit, now }) {
       WHERE excluded.hlc > ${table}.hlc`).bind(who.uid, delta.tag, first + index, delta.event, who.deviceId, delta.hlc, delta.deleted, delta.blob, delta.b3, delta.size, at); });
     const results = await env.DB.batch(statements);
     const accepted = results.reduce((sum, result) => sum + (Number(result?.meta?.changes) || 0), 0);
-    return json({ ok: true, accepted, ignored: clean.length - accepted, clamped: clean.filter((delta, i) => delta.hlc !== deltas[i].hlc).length, serverTime: now() });
+    // O HLC que passou da trava volta para quem mandou: o PC corrige a cópia local e todos ficam com o mesmo valor.
+    const adjusted = Object.fromEntries(clean.filter((delta, i) => delta.hlc !== deltas[i].hlc).map((delta) => [delta.event, delta.hlc]));
+    return json({ ok: true, accepted, ignored: clean.length - accepted, clamped: Object.keys(adjusted).length, adjusted, serverTime: at });
   }
 
   const rowOut = (row) => ({ tag: row.tag, seq: row.seq, event: row.event, device: row.device_id, hlc: row.hlc, deleted: row.deleted === 1, blob: row.blob, b3: row.b3, kind: row.kind });
