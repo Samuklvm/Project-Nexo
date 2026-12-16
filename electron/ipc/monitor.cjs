@@ -11,6 +11,9 @@ const { createFpsRunner } = require('../fps-runner.cjs');
 const { createMangoRunner, launchOption: mangoLaunchOption } = require('../mangohud.cjs');
 const { createLinuxProbe } = require('../probe.cjs');
 const CaixaPreta = require('../../src/cortex/caixapreta.js');
+const BlackboxRing = require('../../src/blackbox-ring.js');
+const { createPgStreamer } = require('../runtime/pg-streamer.cjs');
+const { createAppMetrics } = require('../runtime/app-metrics.cjs');
 const NexoSessionRules = require('../../src/session.js');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
@@ -26,12 +29,23 @@ module.exports = function instalar(nx) {
   nx.lastProbeSample = null;
   // "O culprit é um jogo?" para o Cortex: a biblioteca pelo nome, a regra de session.js e os jogos que a sonda já viu.
   const cortexIsGame = require('../cortex-host.cjs').createIsGame({ matchName: (name) => nx.library.matchName(name), classify: (fg) => NexoSessionRules.classifyForeground(fg) });
-  const caixaPreta = CaixaPreta.criarCaixaPreta({ now: Date.now });
+  // 0.11.18 (itens 4 e 5): o anel da Caixa-Preta é o de memória compartilhada (16.384 amostras, zero lixo de memória),
+  // e cada incidente grava o anel inteiro em disco aos pedaços, sem travar a sonda (caixa-preta/anel.bin).
+  const anelCaixaPreta = BlackboxRing.criar();
+  const caixaPreta = CaixaPreta.criarCaixaPreta({ now: Date.now, anel: anelCaixaPreta });
+  const pgStreamer = createPgStreamer();
+  const appMetrics = createAppMetrics({ app });
   function guardarIncidente(inc) {
     if (!inc) return null;
     const d = (() => { try { return nx.imunidade.peek?.() || null; } catch { return null; } })();
-    return nx.cortex.observeIncidente(inc, { driverMudouEm: d?.driverMudouEm ?? null, aberturasDesde: d?.aberturasDesde ?? null });
+    const out = nx.cortex.observeIncidente(inc, { driverMudouEm: d?.driverMudouEm ?? null, aberturasDesde: d?.aberturasDesde ?? null });
+    if (out) {
+      pgStreamer.gravar(path.join(app.getPath('userData'), 'caixa-preta', 'anel.bin'), anelCaixaPreta.exportar())
+        .then((r) => { if (!r.ok && !r.cancelada) crumb('caixa-preta', 'anel-disco', r.erro); });
+    }
+    return out;
   }
+  app.on('before-quit', () => pgStreamer.cancelarTudo());
   function travouAgora() {
     const out = guardarIncidente(caixaPreta.marcar());
     crumb('caixa-preta', 'travou-agora', out ? String(out.n) : 'sem-memoria');
@@ -69,10 +83,9 @@ module.exports = function instalar(nx) {
 
   registerIpcHandler('session:sample', async () => {
     const perCore = sampleCores();
-    const cores = Math.max(1, os.cpus().length);
-    const metrics = typeof app.getAppMetrics === 'function' ? app.getAppMetrics() : [];
-    const appCpu = metrics.reduce((sum, item) => sum + (item.cpu?.percentCPUUsage || 0), 0) / cores;
-    const appMemMB = metrics.reduce((sum, item) => sum + (item.memory?.workingSetSize || 0), 0) / 1024;
+    const self = appMetrics.amostra(); // item 16: o custo do próprio Nexo, a mesma leitura de Ajustes
+    const appCpu = self.cpu ?? 0;
+    const appMemMB = self.memMB ?? 0;
     return {
       t: Date.now(),
       cpu: perCore.length ? perCore.reduce((sum, value) => sum + value, 0) / perCore.length : null,
@@ -137,5 +150,5 @@ module.exports = function instalar(nx) {
     await shell.openExternal(uri);
     return { ok: true };
   });
-  Object.assign(nx, { caixaPreta, cortexIsGame, fpsRunner, isFile, probe, probeMatch, sendToWindow, travouAgora });
+  Object.assign(nx, { appMetrics, caixaPreta, cortexIsGame, fpsRunner, isFile, probe, probeMatch, sendToWindow, travouAgora });
 };
