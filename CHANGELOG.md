@@ -16,11 +16,12 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Novo: Sync 2.0 E2EE (AES-256-GCM, 24 palavras, aprovação por outro PC, delta com cursor, fila offline, relógio híbrido, Merkle), pelo servidor, Google Drive, OneDrive ou rede local (mDNS + TLS-PSK), sync seletivo, cofre de contas opcional e backup `.nexoseed` (Argon2id).
 - Novo: o Nexo em 10 idiomas (pt-BR, en, es, fr, de, it, ja, ko, zh-CN, ru) ou Automático, com bandeja, notificações, IA e formatos de número e data.
 - Novo: Detecção 2.0 — Riot, Battle.net e Lutris na Biblioteca, guarda do Vanguard (DevOverrideEnable), anti-cheat passivo, GPU híbrida, VRR, árvore de processos, PCI IDs e contexto (reunião, gravação, compilação).
-- Melhoria: caixa-preta com anel compartilhado de 16.384 amostras (mais de 4 h) gravado em disco aos poucos, e o motor do Cortex recebe pistas das travadas recentes, do driver de vídeo trocado e da temperatura (fatia 18.1a, que entrou na main antes da tag).
+- Melhoria: caixa-preta com anel compartilhado de 16.384 amostras (mais de 4 h) gravado em disco aos poucos, e o motor do Cortex recebe pistas das travadas recentes, do driver de vídeo trocado e da temperatura (fatia 18.1a). Também da 18.1b: governador de quadros (tira desfoque e baixa o céu quando o PC aperta, para com jogo ou janela escondida), congelamento fora da tela, LTTB nos gráficos e medidor de custo mais completo.
 - Melhoria: os modos do Cortex sobrevivem ao reinício (`state.db`); peso contínuo das provas; espaço para modelos que pensam; app dividido em partes de até 450 linhas; seis funções a menos na ponte.
 - Correção: sensores de GPU sem dado aparecem como "sem dado"; UAC no máximo uma vez e verificação de admin em 3 s; reparo do serviço de sensores religa o serviço; contagem de instalações reconferida.
 - Correção: Cortex — trocar a permissão corta o teste, fim do "testar em uso" só quando deu certo, risco ativo com ajuste que falhou ao voltar, menos de 3 rodadas não conta como "igual", testes sem relação com o sintoma não rodam.
 - Correção: Conversa — resposta truncada marcada como incompleta, pergunta não vira comando, estado real do sync; IA — pagos só se listados, 402/403 sem nova tentativa, jitter quando vários limites voltam juntos.
+- Correção: a 0.11.17 publicada primeiro não abria (o idioma era ligado antes do registro de canais); relançada com a correção e um teste da ordem de abertura.
 - Correção: freio de GPU por hardware em "o que limitou"; sessão automática não abre o relatório; jogos fantasmas da Riot somem.
 - Bastidores: Painel Admin 2.0 (frota, triagem por versão, flags/kill switch, canário, exportar para o Claude, auditoria, webhooks), job `announce` na release (SHA256SUMS, aviso ao site, winget) e preparo do MSIX.
 - Testes: suíte completa — 1.380 aprovados, zero falhas.
@@ -318,11 +319,12 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - New: E2EE Sync 2.0 (AES-256-GCM, 24 words, approval from another PC, cursor-based delta, offline queue, hybrid clock, Merkle), through the server, Google Drive, OneDrive or the local network (mDNS + TLS-PSK), selective sync, optional account vault and `.nexoseed` backup (Argon2id).
 - New: Nexo in 10 languages (pt-BR, en, es, fr, de, it, ja, ko, zh-CN, ru) or Automatic, including tray, notifications, AI and number/date formats.
 - New: Detection 2.0 — Riot, Battle.net and Lutris in the Library, Vanguard guard (DevOverrideEnable), passive anti-cheat detection, hybrid GPU, VRR, process tree, PCI IDs and context (meetings, recording, builds).
-- Improvement: black box with a shared 16,384-sample ring (over 4 h) streamed to disk, and the Cortex engine gets leads from recent stutters, a changed graphics driver and temperature (slice 18.1a, merged to main before the tag).
+- Improvement: black box with a shared 16,384-sample ring (over 4 h) streamed to disk, and the Cortex engine gets leads from recent stutters, a changed graphics driver and temperature (slice 18.1a). Also from 18.1b: frame governor (drops blur and lowers the sky under load, stops with a game or hidden window), off-screen freezing, LTTB in charts and a fuller cost meter.
 - Improvement: Cortex modes survive restarts (`state.db`); continuous evidence weight; room for thinking models; app split into parts of at most 450 lines; six fewer functions on the bridge.
 - Fix: GPU sensors with no data show "no data"; UAC at most once and admin check in 3 s; sensor service repair restarts the service; install count re-checked.
 - Fix: Cortex — changing the permission stops the test, "test while in use" ends only on success, active risk counts a tweak that failed to roll back, fewer than 3 rounds is not "equal", tests unrelated to the symptom do not run.
 - Fix: Conversation — truncated answer marked incomplete, questions are not mistaken for commands, real sync status; AI — paid models only if listed, no retry on 402/403, jitter when several limits reset together.
+- Fix: the first published 0.11.17 did not open (language was set up before the channel registry); re-released with the fix and a startup-order test.
 - Fix: hardware GPU throttling in "what limited it"; automatic sessions do not open the report; ghost Riot games are gone.
 - Behind the scenes: Admin Panel 2.0 (fleet, per-version triage, flags/kill switch, canary, export to Claude, audit, webhooks), `announce` job in the release (SHA256SUMS, site notice, winget) and MSIX groundwork.
 - Tests: full suite — 1,380 passed, zero failures.
