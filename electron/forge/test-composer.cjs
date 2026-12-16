@@ -188,7 +188,7 @@ function createTestComposer({ pensar, benches = [] } = {}) {
     const bruto = primeiroJson(t);
     return bruto ? validar(bruto, { benches: aqui }) : { ok: false, erros: ['a IA não devolveu um protocolo'] };
   }
-  return { projetar, executar, validar: (p) => validar(p, { benches }), hash: hashDe };
+  return { projetar, executar, validar: (p, opts = {}) => validar(p, { benches: Array.isArray(opts.benches) ? opts.benches : benches }), hash: hashDe };
 }
 
 module.exports = { LIMITES, SINAIS, VERSAO, canonico, comparar, createTestComposer, executar, hashDe, pedido, validar };

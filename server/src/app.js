@@ -7,6 +7,7 @@
  *  /v2/sync          Sync 2.0: deltas cifrados ponta a ponta, cofre de contas e aprovação de PC (src/routes/sync-v2.js)
  *  /v1/errors        relatórios de erro agrupados (com o e-mail só de quem está logado e aceitou)
  *  /v1/telemetry     um pacote por dia, anônimo (código aleatório do PC), só para quem ligou
+ *  /v1/test-library  Biblioteca Global de Métodos de Teste, anônima (src/routes/test-library.js)
  *  /v1/steam/*       "Entrar com a Steam" (OpenID oficial) e jogos/conquistas da conta pela chave do criador (src/steam.js)
  *  /painel           painel do criador (entrada por link de uso único gerado no app do criador)
  *
@@ -29,6 +30,7 @@ import { createSyncV2 } from './routes/sync-v2.js';
 import { createRelatos } from './routes/relatos.js';
 import { createPainelSessao } from './routes/painel-sessao.js';
 import { createPainel } from './routes/painel.js';
+import { createTestLibrary } from './routes/test-library.js';
 import { aggregateTelemetry } from './telemetria.js';
 
 export { SERVER_VERSION, ROLES } from './http.js';
@@ -63,6 +65,8 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
   sessionRef = session;
   const { forgetErrorEmail, postErrors, postTelemetry, toolErrors } = createRelatos({ ipKey, limit, now, session });
   const { adminLink, adminEnter, adminSession, panelPage } = createPainelSessao({ now, roleOf, session });
+  // Biblioteca Global de Métodos de Teste (0.11.17, itens 30 e 31): anônima; a revogação é do painel.
+  const testLibrary = createTestLibrary({ ipKey, limit, now, adminSession });
   const oauth = createOAuth({ now, limit, ipKey, json, readJson, page, adminSession, roleOf, ROLE_NAMES: ROLES, CAN });
   const contagem = createContagem({ now, limit, ipKey, json, readJson, HttpError });
   const queries = createQueries({ now });
@@ -121,7 +125,7 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
     const { method } = request;
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: SECURITY_HEADERS });
     if (path === '/' || path === '/health') return json({ ok: true, service: 'nexo-api', version: SERVER_VERSION });
-    const handler = ROUTES.get(`${method} ${path}`) || syncV2.ROUTES.get(`${method} ${path}`);
+    const handler = ROUTES.get(`${method} ${path}`) || syncV2.ROUTES.get(`${method} ${path}`) || testLibrary.ROUTES.get(`${method} ${path}`);
     if (handler) return handler(request, env, url);
     const device = /^\/v1\/sync\/([^/]+)$/.exec(path);
     const deviceHandler = device && DEVICE_ROUTES.get(method);
@@ -171,7 +175,8 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
         env.DB.prepare("DELETE FROM oauth_grants WHERE revoked = 0 AND created_at < ? AND grant_id NOT IN (SELECT grant_id FROM oauth_tokens WHERE kind = 'renovacao' AND expires_at >= ?)").bind(at - DAY, at),
         env.DB.prepare('DELETE FROM oauth_clients WHERE created_at < ? AND client_id NOT IN (SELECT client_id FROM oauth_grants)').bind(at - 7 * DAY),
         env.DB.prepare('DELETE FROM claude_actions WHERE at < ?').bind(at - 180 * DAY),
-        ...cron.limpeza(env)
+        ...cron.limpeza(env),
+        ...testLibrary.limpeza(env, at)
       ]);
     }
   };

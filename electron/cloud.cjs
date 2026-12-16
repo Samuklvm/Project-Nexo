@@ -399,7 +399,17 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
   /** Para o Sync 2.0 (electron/sync/transport-server.cjs): endereço, sessão e o código deste PC. */
   async function credentials() { await load(); return { base, token: state.sync ? token() : null, deviceId: state.deviceId, version }; }
 
-  return { status, setOptions, connect, disconnect, deleteRemote, push, devices, pull, forget, sendErrors, sendTelemetry, sendPulse, pcCode, adminLink, refreshRole, credentials, get configured() { return Boolean(base); } };
+  /**
+   * Biblioteca Global de Métodos de Teste (0.11.17, itens 30 e 31): pedidos anônimos, só nas rotas dela. O código do PC
+   * nunca vai cru: vai um resumo dele separado do da telemetria (não dá para cruzar um com o outro).
+   */
+  async function testLibrary(method, route, body) {
+    if (!/^\/v1\/test-library(?:\/vote)?(?:\?[\w=&%.|-]{0,200})?$/.test(String(route))) throw new Error('Rota fora da biblioteca de métodos.');
+    return request(method, route, { body, auth: false });
+  }
+  async function testLibraryVoter() { await load(); return crypto.createHash('sha256').update(`biblioteca|${state.installId}`).digest('base64url').slice(0, 32); }
+
+  return { status, setOptions, connect, disconnect, deleteRemote, push, devices, pull, forget, sendErrors, sendTelemetry, sendPulse, pcCode, adminLink, refreshRole, credentials, testLibrary, testLibraryVoter, get configured() { return Boolean(base); } };
 }
 
 /**
