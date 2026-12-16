@@ -237,7 +237,7 @@ test('tela: o cliente pega a porta do preload, chama sem o processo principal e 
   await assert.rejects(cliente.chamar('ping'), /sem canal/);
 
   const recebidas = [];
-  const portaSurda = { postMessage: (m) => recebidas.push(['velha', m]), close() {} };
+  const portaSurda = { postMessage: (m) => recebidas.push(['velha', m]), addEventListener() {}, close() {} };
   alvo.emit('message', { source: {}, origin: 'null', data: { nexo: 'utility-canal' }, ports: [portaSurda] }); // de outra janela: ignora
   alvo.emit('message', { source: alvo, origin: 'https://outro.site', data: { nexo: 'utility-canal' }, ports: [portaSurda] }); // outra origem: ignora
   assert.equal(cliente.pronto(), false);
@@ -246,7 +246,7 @@ test('tela: o cliente pega a porta do preload, chama sem o processo principal e 
   const resposta = cliente.chamar('ping');
   assert.equal(cliente.pendentes(), 1);
 
-  const nova = { postMessage: (m) => { recebidas.push(['nova', m]); setImmediate(() => nova.onmessage({ data: { id: m.id, ok: true, valor: 'pong' } })); }, close() {} };
+  const nova = { postMessage: (m) => { recebidas.push(['nova', m]); setImmediate(() => nova.ouvinte({ data: { id: m.id, ok: true, valor: 'pong' } })); }, addEventListener(_t, fn) { nova.ouvinte = fn; }, close() {} };
   alvo.emit('message', { source: alvo, origin: 'null', data: { nexo: 'utility-canal' }, ports: [nova] });
   assert.equal(await resposta, 'pong');
   assert.deepEqual(recebidas.map((r) => r[0]), ['velha', 'nova']);

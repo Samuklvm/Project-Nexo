@@ -30,18 +30,17 @@
     function usar(nova) {
       if (porta) { try { porta.close(); } catch { /* já fechada */ } }
       porta = nova;
-      porta.onmessage = aoResposta;
+      porta.addEventListener('message', aoResposta); // a porta é privada: só o processo auxiliar escreve nela
       if (typeof porta.start === 'function') porta.start();
       for (const p of pendentes.values()) porta.postMessage(p.msg); // reenvia o que a porta antiga deixou no ar
     }
 
-    // só a própria página (o preload posta com destino '/'): em file:// a origem do evento chega como 'null'
-    const daPropriaPagina = (evento) => {
-      const origem = alvo && alvo.location ? alvo.location.origin : undefined;
-      return evento.source === alvo && (evento.origin === origem || evento.origin === 'null');
-    };
+    const minhaOrigem = alvo && alvo.location ? alvo.location.origin : undefined;
     const ouvir = (evento) => {
-      if (!evento || !daPropriaPagina(evento) || !evento.data || evento.data.nexo !== 'utility-canal') return;
+      if (!evento || evento.source !== alvo) return;
+      // só a própria página (o preload posta com destino '/'): em file:// a origem do evento chega como 'null'
+      if (evento.origin !== minhaOrigem && evento.origin !== 'null') return;
+      if (!evento.data || evento.data.nexo !== 'utility-canal') return;
       if (evento.ports && evento.ports[0]) usar(evento.ports[0]);
     };
     if (alvo && typeof alvo.addEventListener === 'function') alvo.addEventListener('message', ouvir);
