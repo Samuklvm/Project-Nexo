@@ -165,5 +165,15 @@
   "settings.raiox.platform.off": "offline",
   "settings.raiox.platform.demoted": "at the back of the line ({why})",
   "settings.raiox.probeDone": "Measured {n} models.",
-  "settings.raiox.probeNone": "Nothing to measure right now (limit is 6 per day)."
+  "settings.raiox.probeNone": "Nothing to measure right now (limit is 6 per day).",
+  "settings.selfMeter.title": "Nexo cost right now",
+  "settings.selfMeter.help": "Measured by Electron itself. When unfocused, animations pause and readings slow down by 6×.",
+  "settings.selfMeter.cpu": "CPU",
+  "settings.selfMeter.memory": "Memory",
+  "settings.selfMeter.processes": "Processes",
+  "settings.selfMeter.heap": "Main process heap",
+  "settings.selfMeter.mode": "Screen mode",
+  "settings.selfMeter.mode.normal": "Normal",
+  "settings.selfMeter.mode.reduzido": "Reduced (no blur)",
+  "settings.selfMeter.mode.parado": "Stopped"
 }

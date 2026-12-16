@@ -165,5 +165,15 @@
   "settings.raiox.platform.off": "не в сети",
   "settings.raiox.platform.demoted": "в конце очереди ({why})",
   "settings.raiox.probeDone": "Измерено моделей: {n}.",
-  "settings.raiox.probeNone": "Нечего измерять (лимит — 6 в день)."
+  "settings.raiox.probeNone": "Нечего измерять (лимит — 6 в день).",
+  "settings.selfMeter.title": "Расход Nexo сейчас",
+  "settings.selfMeter.help": "Измеряется самим Electron. Когда окно не в фокусе, анимации останавливаются, а частота обновлений снижается в 6 раз.",
+  "settings.selfMeter.cpu": "ЦП",
+  "settings.selfMeter.memory": "Память",
+  "settings.selfMeter.processes": "Процессы",
+  "settings.selfMeter.heap": "Куча основного процесса",
+  "settings.selfMeter.mode": "Режим экрана",
+  "settings.selfMeter.mode.normal": "Обычный",
+  "settings.selfMeter.mode.reduzido": "Уменьшенный (без размытия)",
+  "settings.selfMeter.mode.parado": "Остановлен"
 }

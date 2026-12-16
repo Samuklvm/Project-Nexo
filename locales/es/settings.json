@@ -165,5 +165,15 @@
   "settings.raiox.platform.off": "fuera de servicio",
   "settings.raiox.platform.demoted": "al final de la fila ({why})",
   "settings.raiox.probeDone": "Medí {n} modelos.",
-  "settings.raiox.probeNone": "Nada que medir ahora (el límite es de 6 por día)."
+  "settings.raiox.probeNone": "Nada que medir ahora (el límite es de 6 por día).",
+  "settings.selfMeter.title": "Consumo de Nexo ahora",
+  "settings.selfMeter.help": "Medido por el propio Electron. Con la ventana sin foco, las animaciones se detienen y las lecturas se espacian 6× más.",
+  "settings.selfMeter.cpu": "CPU",
+  "settings.selfMeter.memory": "Memoria",
+  "settings.selfMeter.processes": "Procesos",
+  "settings.selfMeter.heap": "Heap del proceso principal",
+  "settings.selfMeter.mode": "Modo de pantalla",
+  "settings.selfMeter.mode.normal": "Normal",
+  "settings.selfMeter.mode.reduzido": "Reducido (sin desenfoque)",
+  "settings.selfMeter.mode.parado": "Detenido"
 }
