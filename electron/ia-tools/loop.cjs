@@ -1,6 +1,6 @@
 /*
  * A volta das ferramentas na Conversa (0.11.17, itens 22 e 26): pergunta com o catálogo no pedido de sistema, segura os
- * blocos <nexo-tool> enquanto a resposta chega (a pessoa nunca vê o pedido cru), roda os pedidos pelo executor e, se
+ * pedidos de ferramenta (<nexo-tool> e os outros dialetos, ver dialetos.cjs) enquanto a resposta chega (a pessoa nunca vê o pedido cru), roda os pedidos pelo executor e, se
  * alguma ação deu resultado, pede à IA uma segunda rodada curta para concluir com o que foi MEDIDO (sem ferramentas:
  * a conclusão nunca pede outra ação sozinha).
  *
@@ -32,9 +32,9 @@ function sumUsage(a, b) {
 }
 
 /** Repassa os pedaços ao vivo sem os blocos de ferramenta. */
-function filtered(onDelta) {
+function filtered(onDelta, names = null) {
   if (typeof onDelta !== 'function') return { feed: null, flush: () => {} };
-  const filter = Schema.createToolFilter();
+  const filter = Schema.createToolFilter({ names });
   return {
     feed: (piece) => { const shown = filter.feed(piece); if (shown) onDelta(shown); },
     flush: () => { const rest = filter.flush(); if (rest) onDelta(rest); }
@@ -47,11 +47,13 @@ async function askWithTools({ ask, messages, executor = null, permission = 'obse
   const base = { signal, maxTokens, onStep, onThought, prefer };
   if (!executor) return { out: await ask(messages, { ...base, onDelta }), acoes: [] };
 
-  const live = filtered(onDelta);
+  // Os nomes das ferramentas: um JSON solto só conta como pedido se nomear uma delas (senão é só exemplo na resposta).
+  const names = new Set(executor.list().map((t) => t.name));
+  const live = filtered(onDelta, names);
   const first = await ask(withCatalog(messages, Schema.toolPrompt(executor.list(), { permission })), { ...base, onDelta: live.feed });
   live.flush();
-  const calls = Schema.parseCalls(first.text);
-  const shown = Schema.stripCalls(first.text);
+  const calls = Schema.parseCalls(first.text, { names });
+  const shown = Schema.stripCalls(first.text, { names });
   if (!calls.length) return { out: { ...first, text: shown || String(first.text || '').trim() }, acoes: [] };
 
   step(onStep, { step: 'ferramentas' });
@@ -69,7 +71,7 @@ async function askWithTools({ ask, messages, executor = null, permission = 'obse
     { role: 'assistant', content: shown || '(pedi as ferramentas)' },
     { role: 'user', content: `Resultado das ações que o Nexo rodou agora:\n${executor.resultsText(acoes)}\n\nConclua a resposta à pessoa em poucas frases, com os números medidos. Não peça outra ferramenta nem invente resultado.` }
   ];
-  const tail = filtered(onDelta);
+  const tail = filtered(onDelta, names);
   let second;
   try {
     // Outra etapa da mesma tarefa (17.5): concluir com os números medidos é um resumo; o roteador pode trocar de modelo.
@@ -80,7 +82,7 @@ async function askWithTools({ ask, messages, executor = null, permission = 'obse
     // A conclusão falhou, mas as ações rodaram: a resposta fica com o texto da primeira rodada e os cartões.
     return { out: { ...first, text: shown || 'Rodei o que você pediu; o resultado está nos cartões abaixo.' }, acoes };
   }
-  const text = [shown, Schema.stripCalls(second.text)].filter(Boolean).join('\n\n');
+  const text = [shown, Schema.stripCalls(second.text, { names })].filter(Boolean).join('\n\n');
   return { out: { ...first, ...sumUsage(first, second), text, incomplete: first.incomplete || second.incomplete, truncated: first.truncated || second.truncated }, acoes };
 }
 
