@@ -2,23 +2,63 @@
  * Diário de alterações: registro auditável de tudo o que o Nexo alterou, com valor anterior e novo,
  * a autorização, a medição (se houver) e o resultado da reversão. Fica só neste computador.
  * O armazenamento é injetado para que o módulo seja testável fora do navegador.
+ *
+ * Schema v2 (0.11.18, item 22): cada entrada guarda também o valor anterior cru (`previousRawValue`, os bytes exatos,
+ * em hex, para REG_BINARY como o MSI-X), o tipo dele no Registro (`previousRegType`), se a mudança pede reinício
+ * (`requiresReboot`) e a diferença medida (`evidenceDelta`). Entradas v1 continuam válidas (os campos novos vêm nulos).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NexoJournal = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   const MAX_ENTRIES = 100;
+  const SCHEMA = 2;
+  const REG_TYPES = ['REG_SZ', 'REG_EXPAND_SZ', 'REG_MULTI_SZ', 'REG_DWORD', 'REG_QWORD', 'REG_BINARY', 'REG_NONE', 'AUSENTE'];
+  const RAW_MAX = 4096; // bytes: um valor de Registro maior que isso não é ajuste, não entra cru no Diário
   const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
+  /** Bytes (Uint8Array, Buffer, lista de números ou hex) → { enc: 'hex', data } para caber no JSON; null se inválido. */
+  function rawFrom(value) {
+    if (value == null) return null;
+    if (typeof value === 'object' && value.enc === 'hex' && typeof value.data === 'string') value = value.data;
+    let bytes;
+    if (typeof value === 'string') {
+      const hex = value.replace(/[\s,]/g, '');
+      if (!/^(?:[0-9a-f]{2})*$/i.test(hex)) return null;
+      bytes = hex.match(/../g) || [];
+      if (bytes.length > RAW_MAX) return null;
+      return { enc: 'hex', data: bytes.join('').toLowerCase() };
+    }
+    if (typeof value.length !== 'number' || value.length > RAW_MAX) return null;
+    bytes = Array.from(value, Number);
+    if (!bytes.every((b) => Number.isInteger(b) && b >= 0 && b <= 255)) return null;
+    return { enc: 'hex', data: bytes.map((b) => b.toString(16).padStart(2, '0')).join('') };
+  }
+  /** O valor anterior cru de uma entrada, byte a byte (Uint8Array), ou null. */
+  function rawBytes(entry) {
+    const raw = entry && entry.previousRawValue;
+    if (!raw || raw.enc !== 'hex' || typeof raw.data !== 'string') return null;
+    return Uint8Array.from((raw.data.match(/../g) || []).map((h) => parseInt(h, 16)));
+  }
+  /** A diferença medida, em %, de um resultado de medição (deltaPct, delta ou change), ou null. */
+  function deltaOf(measure) {
+    const v = measure && [measure.deltaPct, measure.delta, measure.change].find((x) => typeof x === 'number' && Number.isFinite(x));
+    return v === undefined ? null : Math.round(v * 10) / 10;
+  }
+  /** Lê uma entrada v1 ou v2 no formato v2 (sem reescrever o que está guardado). */
+  const asV2 = (entry) => ({ previousRawValue: null, previousRegType: null, requiresReboot: false, evidenceDelta: null, ...entry, schema: entry.schema === SCHEMA ? SCHEMA : 1 });
 
   /** Cria o Diário de alterações (gravar, marcar revertida, listar), guardado no armazenamento local. */
   function create(storage) {
-    const load = () => { const stored = storage.get(); return Array.isArray(stored) ? stored.filter((entry) => entry && typeof entry.id === 'string') : []; };
+    const load = () => { const stored = storage.get(); return Array.isArray(stored) ? stored.filter((entry) => entry && typeof entry.id === 'string').map(asV2) : []; };
     const save = (entries) => storage.set(entries.slice(-MAX_ENTRIES));
 
     /** status: applied | reverted | failed. `authorization` descreve como o usuário autorizou. */
-    function record({ actionId, title, risk = 'baixo', reversible = false, before = null, after = null, detail = '', status = 'applied', authorization = 'confirmação na interface', riskSession = false, now = Date.now() }) {
+    function record({ actionId, title, risk = 'baixo', reversible = false, before = null, after = null, detail = '', status = 'applied', authorization = 'confirmação na interface', riskSession = false, previousRawValue = null, previousRegType = null, requiresReboot = null, evidenceDelta = null, now = Date.now() }) {
       const entries = load();
-      const entry = { id: newId(), at: now, actionId, title, risk, reversible: reversible === true || reversible === 'parcial' ? reversible : false, before, after, detail, status, authorization, riskSession: riskSession === true, measure: null, revertedAt: null, revertNote: '' };
+      const reboot = requiresReboot === null ? Boolean(after && after.reboot && after.reboot !== 'nao') : requiresReboot === true;
+      const entry = { id: newId(), schema: SCHEMA, at: now, actionId, title, risk, reversible: reversible === true || reversible === 'parcial' ? reversible : false, before, after, detail, status, authorization, riskSession: riskSession === true, measure: null, revertedAt: null, revertNote: '',
+        previousRawValue: rawFrom(previousRawValue), previousRegType: REG_TYPES.includes(previousRegType) ? previousRegType : null, requiresReboot: reboot, evidenceDelta: typeof evidenceDelta === 'number' && Number.isFinite(evidenceDelta) ? evidenceDelta : null };
       entries.push(entry);
       save(entries);
       return entry;
@@ -73,11 +113,12 @@
       record, update, canRevert,
       list: (limit = MAX_ENTRIES) => load().slice(-limit).reverse(),
       get: (id) => load().find((entry) => entry.id === id) || null,
-      attachMeasurement: (id, measure) => update(id, { measure }),
+      attachMeasurement: (id, measure) => update(id, { measure, evidenceDelta: deltaOf(measure) }),
+      rawBytes,
       markReverted: (id, note = '', now = Date.now()) => update(id, { status: 'reverted', revertedAt: now, revertNote: note }),
       clear: () => save([])
     };
   }
 
-  return { create, MAX_ENTRIES };
+  return { create, MAX_ENTRIES, SCHEMA, REG_TYPES, rawFrom, rawBytes, deltaOf };
 });
