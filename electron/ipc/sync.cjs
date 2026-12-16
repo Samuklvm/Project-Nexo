@@ -11,6 +11,7 @@ const { memoryAlarm, pulseRefused } = require('../watch-main.cjs');
 const Account = require('../account.cjs');
 const http = require('http');
 const { createCloud, fitTelemetry } = require('../cloud.cjs');
+const { vaultDe } = require('../vault-async.cjs');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 module.exports = function instalar(nx) {
@@ -30,19 +31,20 @@ module.exports = function instalar(nx) {
     }
     return null;
   }
+  const cofre = vaultDe(safeStorage); // perfil da conta no envelope v2, cofre só assíncrono (0.11.18)
   async function readProfile() {
     const dir = ACCOUNT_DIR();
     try {
-      const raw = await fs.readFile(path.join(dir, 'profile.bin'));
-      const text = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(raw) : raw.toString('utf8');
-      return JSON.parse(text);
+      const { texto, reselar } = await cofre.abrirEnvelope(await fs.readFile(path.join(dir, 'profile.bin')));
+      if (reselar) await fs.writeFile(path.join(dir, 'profile.bin'), await cofre.envelope(texto)).catch(() => {}); // formato antigo ou chave nova
+      return JSON.parse(texto);
     } catch { return null; }
   }
   async function accountView() {
     const [config, profile] = await Promise.all([googleConfig(), readProfile()]);
     let avatar = null;
     if (profile?.avatarFile) { try { const stats = await fs.stat(profile.avatarFile); avatar = `${pathToFileURL(profile.avatarFile).href}?v=${Math.round(stats.mtimeMs)}`; } catch { /* sem foto */ } }
-    return { configured: Boolean(config), configSource: config?.source || null, encrypted: safeStorage.isEncryptionAvailable(), profile: profile ? { name: profile.name, email: profile.email, signedInAt: profile.signedInAt } : null, avatar };
+    return { configured: Boolean(config), configSource: config?.source || null, encrypted: await cofre.disponivel(), profile: profile ? { name: profile.name, email: profile.email, signedInAt: profile.signedInAt } : null, avatar };
   }
   registerIpcHandler('account:get', accountView);
   let signingIn = false;
@@ -235,7 +237,7 @@ module.exports = function instalar(nx) {
       const extension = avatar ? detectImageExtension(avatar) : null;
       if (extension && avatar.length < 2 * 1024 * 1024) { avatarFile = path.join(dir, `avatar.${extension}`); await fs.writeFile(avatarFile, avatar); }
       const record = JSON.stringify({ sub: profile.sub, name: profile.name, email: profile.email, avatarFile, signedInAt: Date.now() });
-      await fs.writeFile(path.join(dir, 'profile.bin'), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(record) : Buffer.from(record, 'utf8'));
+      await fs.writeFile(path.join(dir, 'profile.bin'), await cofre.envelope(record));
       nx.mainWindow?.show(); nx.mainWindow?.focus();
       return accountView();
     } finally { signingIn = false; }

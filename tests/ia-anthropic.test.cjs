@@ -4,6 +4,7 @@
 // (fluxo SSE, lista de modelos, 401 e 429): confere o que vai no pedido, o texto que chega, o custo pelo uso que a
 // Anthropic informa, o teto do mês e a leitura das falhas.
 const test = require('node:test');
+const { cofreFalso } = require('./helpers/cofre-falso.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -38,7 +39,7 @@ function setup(reply) {
   const ia = createIa({
     fs: { readFile: async (p) => { if (!files.has(p)) throw new Error('x'); return files.get(p); }, writeFile: async (p, v) => { files.set(p, v); }, rm: async (p) => { files.delete(p); } },
     path, dir: '/d', now: () => NOW,
-    safeStorage: { isEncryptionAvailable: () => true, encryptString: (x) => Buffer.from(`enc:${x}`), decryptString: (b) => String(b).replace(/^enc:/, '') },
+    safeStorage: cofreFalso({ disponivel: () => true, cifrar: (x) => Buffer.from(`enc:${x}`), decifrar: (b) => String(b).replace(/^enc:/, '') }),
     fetch: async (url, init = {}) => {
       const u = new URL(String(url));
       const headers = new Headers(init.headers || {});

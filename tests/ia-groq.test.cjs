@@ -3,6 +3,7 @@
 // a leitura das falhas (limite por modelo), a chave cifrada, a fila OpenRouter → Groq (inclusive no meio de uma
 // resposta, continuando da mesma frase), o Groq sozinho e a costura da tela.
 const test = require('node:test');
+const { cofreFalso } = require('./helpers/cofre-falso.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const P = require('../src/ia/providers.js');
@@ -54,7 +55,7 @@ function harness({ vault = true, orChat, groqChat, groqModelsStatus = 200 } = {}
     writeFile: async (p, v) => { files.set(p, v); },
     rm: async (p) => { files.delete(p); }
   };
-  const safeStorage = { isEncryptionAvailable: () => vault, encryptString: (s) => Buffer.from(`enc:${s}`), decryptString: (b) => String(b).replace(/^enc:/, '') };
+  const safeStorage = cofreFalso({ disponivel: () => vault, cifrar: (s) => Buffer.from(`enc:${s}`), decifrar: (b) => String(b).replace(/^enc:/, '') });
   const calls = [];
   const resp = (status, json, headers = {}) => ({ ok: status >= 200 && status < 300, status, headers: { get: (n) => headers[n.toLowerCase()] ?? null }, json: async () => json });
   const free = (id) => ({ id, name: id, pricing: { prompt: '0', completion: '0' }, context_length: 131072, supported_parameters: ['tools'] });
@@ -143,7 +144,7 @@ test('fila no meio da resposta: o OpenRouter cai depois de escrever e o Groq con
   // Troca o fetch do chat por um fluxo SSE: o OpenRouter manda um pedaço e falha no meio; o Groq continua.
   const ia = createIa({
     fs: { readFile: async () => { throw new Error('x'); }, writeFile: async () => {}, rm: async () => {} }, path, dir: '/d', now: () => NOW,
-    safeStorage: { isEncryptionAvailable: () => false },
+    safeStorage: cofreFalso({ disponivel: () => false }),
     fetch: async (url, init = {}) => {
       const body = init.body ? JSON.parse(init.body) : null;
       const groq = new URL(url).host === 'api.groq.com';
