@@ -21,6 +21,8 @@
 
   function downsample(points, limit) {
     if (points.length <= limit) return points;
+    // LTTB (0.11.18, item 10): os picos sobrevivem à redução; a média por balde fica só de reserva.
+    if (window.NexoLttb) return window.NexoLttb.lttb(points, limit);
     const size = Math.ceil(points.length / limit);
     const out = [];
     for (let index = 0; index < points.length; index += size) {

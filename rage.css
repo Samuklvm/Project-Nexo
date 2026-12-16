@@ -1,0 +1,23 @@
+/* Motor RAGE (v0.11.18, itens 9 e 12): o que muda quando o governador de quadros reduz ou para a tela. */
+
+/* Reduzido: 3 quadros seguidos acima de 16,67 ms. O desfoque de vidro é o efeito mais caro da placa de vídeo. */
+body.rage-reduzido .sheet,
+body.rage-reduzido .rail,
+body.rage-reduzido .status-pill,
+body.rage-reduzido .modal,
+body.rage-reduzido .palette-box {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(10, 15, 40, 0.9);
+}
+
+/* Parado (minimizado, escondido ou com jogo na frente): nenhuma animação de CSS roda. */
+body.rage-parado *,
+body.rage-parado *::before,
+body.rage-parado *::after,
+.rage-fora,
+.rage-fora *,
+.rage-fora *::before,
+.rage-fora *::after {
+  animation-play-state: paused !important;
+}

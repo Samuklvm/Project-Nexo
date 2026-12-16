@@ -21,11 +21,16 @@
       if (now - lastTick < 32) return;
       const elapsed = Math.min(now - lastTick, 250);
       lastTick = now;
+      // Motor RAGE (0.11.18): parado = 0 quadros (minimizado, escondido, jogo na frente); o custo de cada quadro vai
+      // para o governador, que reduz a tela depois de 3 quadros seguidos acima de 16,67 ms.
+      if (Nexo.rage && Nexo.rage.parado()) return;
+      const start = performance.now();
       for (const job of [...jobs]) {
         let keep = false;
         try { keep = job(now, elapsed) !== false; } catch (error) { console.error(error); }
         if (!keep) jobs.delete(job);
       }
+      if (Nexo.rage) Nexo.rage.quadro(performance.now() - start);
     }
     return {
       add(job) { jobs.add(job); if (!running) { running = true; lastTick = performance.now() - 40; requestAnimationFrame(tick); } },

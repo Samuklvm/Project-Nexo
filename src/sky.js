@@ -47,7 +47,8 @@
 
   /* Brilhos pré-desenhados: desenhar um gradiente por partícula a cada quadro sairia caro. */
   function sprite(color, size = 48) {
-    const off = document.createElement('canvas');
+    // OffscreenCanvas (0.11.18, item 8): o brilho é pintado fora do DOM, uma vez só.
+    const off = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(size, size) : document.createElement('canvas');
     off.width = off.height = size;
     const c = off.getContext('2d');
     const g = c.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
@@ -63,7 +64,8 @@
   const STAR_SPRITE = sprite('rgba(200,225,255,A)', 24);
 
   function resize() {
-    ratio = Math.min(devicePixelRatio || 1, 1.25);
+    // Reduzido pelo governador de quadros (0.11.18): densidade 1,0 até a folga voltar.
+    ratio = Math.min(devicePixelRatio || 1, Nexo.rage ? Nexo.rage.dpr() : 1.25);
     width = canvas.width = Math.round(innerWidth * ratio);
     height = canvas.height = Math.round(innerHeight * ratio);
     build();
@@ -88,8 +90,15 @@
     };
   }
 
+  // Estrelas cadentes reaproveitadas (ObjectPool, 0.11.18 item 6): uma chuva não cria objeto novo a cada vez.
+  const meteorPool = window.NexoObjectPool ? NexoObjectPool.createPool({ create: () => ({}), max: 24 }) : null;
+  function meteorOf(x, progress, speed, length, tilt) {
+    const m = meteorPool ? meteorPool.acquire() : {};
+    m.x = x; m.y = -30 * ratio; m.progress = progress; m.speed = speed; m.length = length; m.tilt = tilt;
+    return m;
+  }
   function spawnMeteor(delay = 0) {
-    meteors.push({ x: width * rand(0.35, 1.05), y: -30 * ratio, progress: -delay, speed: rand(0.55, 0.85), length: width * rand(0.08, 0.14), tilt: rand(0.75, 0.9) });
+    meteors.push(meteorOf(width * rand(0.35, 1.05), -delay, rand(0.55, 0.85), width * rand(0.08, 0.14), rand(0.75, 0.9)));
   }
   function shower(count) { for (let i = 0; i < count; i += 1) spawnMeteor(i * rand(0.18, 0.4)); }
   function scheduleMeteor() {
@@ -172,7 +181,11 @@
         context.globalAlpha = alpha;
         context.drawImage(STAR_SPRITE, headX - 6 * ratio, headY - 6 * ratio, 12 * ratio, 12 * ratio);
       }
-      meteors = meteors.filter((meteor) => meteor.progress < 1);
+      let keep = 0;
+      for (const meteor of meteors) {
+        if (meteor.progress < 1) { meteors[keep] = meteor; keep += 1; } else if (meteorPool) meteorPool.release(meteor);
+      }
+      meteors.length = keep;
     }
     context.globalAlpha = 1;
   }
@@ -226,6 +239,7 @@
   }
 
   addEventListener('resize', () => { resize(); wake(); });
+  Nexo.on('rage', () => { resize(); wake(); });
   addEventListener('pointermove', (event) => { pointer = { x: event.clientX * ratio, y: event.clientY * ratio }; }, { passive: true });
   document.addEventListener('pointerleave', () => { pointer = null; });
   document.addEventListener('visibilitychange', wake);
@@ -236,7 +250,7 @@
   // Clique duplo no céu vazio (fora dos painéis) solta uma estrela cadente: um segredo pequeno.
   document.addEventListener('dblclick', (event) => {
     if (still() || !prefs.meteors || event.target.closest('.sheet, button, input, a, .rail, .titlebar, .modal')) return;
-    meteors.push({ x: event.clientX * ratio + width * 0.12, y: -30 * ratio, progress: 0, speed: 0.8, length: width * 0.12, tilt: 0.82 });
+    meteors.push(meteorOf(event.clientX * ratio + width * 0.12, 0, 0.8, width * 0.12, 0.82));
     wake();
   });
 
