@@ -68,7 +68,7 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 **Em qual processo ele roda.** Por padrão, no principal. Com a flag `app.utilityWorker`, o Cortex e a memória vão para o utilityProcess, e a tela deixa de dividir o processo com o SQLite e com as contas das investigações:
 
 - Um processo só abre `memoria.db` por vez. O principal não abre o arquivo enquanto o outro o tem; se o utilityProcess desistir ou a flag for desligada, ele larga o banco antes de o principal abrir.
-- `nx.cortex` é uma fachada com os mesmos métodos, e todos devolvem promessa. Quem chama sempre espera (`await`), nos dois modos.
+- `nx.cortex` é uma fachada com os mesmos métodos. Todos devolvem promessa, menos `settings()` e `rhythm()`, que leem a última cópia que o lado de lá mandou. Quem chama os outros sempre usa `await`, nos dois modos.
 - O que mexe no sistema (PowerShell, elevação, chaves, IA) continua no principal: o lado de lá pede por mensagem e recebe o resultado, então as travas são as mesmas.
 - Se o processo cair, ele volta sozinho e reabre a memória. Ao fechar o app, o principal espera o banco ser fechado.
 
