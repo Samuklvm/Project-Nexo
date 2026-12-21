@@ -326,6 +326,7 @@ module.exports = function instalar(nx) {
     const plans = await listPowerPlans();
     const target = plans.find((plan) => plan.guid === String(guid || '').toLowerCase());
     if (!target) throw new Error('Plano de energia não reconhecido.');
+    await nx.copias.guardar({ origem: 'energia', plano: true });
     await execFileAsync(systemTool('powercfg'), ['/setactive', target.guid], { windowsHide: true, timeout: 10000 });
     return { ok: true, plans: await listPowerPlans() };
   });

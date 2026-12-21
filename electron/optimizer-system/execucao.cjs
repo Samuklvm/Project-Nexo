@@ -2,9 +2,11 @@
  * Execução do plano: parte de electron/optimizer-system.cjs (dividido pela guarda de tamanho, 0.11.17).
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
+const { deRegistros } = require('../snapshots/registro.cjs');
+
 module.exports = function instalar(ctx) {
   const {
-    Actions, asList, clean, elevate, interpretRestore, nextId, now, powerPlans, readGameState, readNics, readPower,
+    Actions, asList, clean, copiar, elevate, interpretRestore, nextId, now, powerPlans, readGameState, readNics, readPower,
     readStartup, regAddBinary, regDelete, regKey, run, setPowerPlan, systemScan
   } = ctx;
   /**
@@ -123,6 +125,11 @@ module.exports = function instalar(ctx) {
         throw new Error('tipo de ajuste desconhecido');
       } catch (error) { fail({ ...item, id }, error.message || error); }
     }
+
+    /* 0) A cópia rápida do que vai mudar, para o caso de o Diário não poder ajudar. */
+    const preparados = [...direct, ...elevated, ...scanList].map((entry) => entry.record);
+    const guardarCopia = async () => copiar({ origem: revert ? 'desfazer' : 'otimizador', ...deRegistros(preparados, { reler: revert }), plano: preparados.some((r) => r.kind.startsWith('power-')) });
+    if (preparados.length) await guardarCopia().catch(() => null); // sem cópia a mudança segue: o valor anterior vai para o Diário
 
     /* 1) Sem administrador: HKCU, plano de energia e a parte HKCU/plano do Raio-X. */
     for (const { record, change } of direct) {

@@ -24,7 +24,7 @@ module.exports = function instalar(nx) {
     storeFile: path.join(app.getPath('userData'), 'otimizacoes.json'), connectTime, findGateway,
     labPreflight: () => labSystem.preflight(), powerPlans: listPowerPlans,
     setPowerPlan: (guid) => execFileAsync(systemTool('powercfg'), ['/setactive', guid], { windowsHide: true, timeout: 10000 }),
-    library: () => library.list(), deepLast: () => deepAnalysis.last()
+    library: () => library.list(), deepLast: () => deepAnalysis.last(), copiar: nx.copias.guardar
   });
   const optState = { running: false, signal: null, plan: null };
   /** O plano da análise (BIOS, laboratório) é refeito a partir do perfil: o relatório guardado não traz ele. */

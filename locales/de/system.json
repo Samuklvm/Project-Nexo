@@ -19,5 +19,11 @@
   "system.watchdog.reopen": "Nexo erneut öffnen",
   "system.watchdog.close": "Schließen",
   "system.watchdog.reload": "Bildschirm neu laden",
-  "system.watchdog.wait": "Warten"
+  "system.watchdog.wait": "Warten",
+  "system.copies.title": "Kopie von Nexo Device Care, erstellt am {when}",
+  "system.copies.what": "Hier sind die Werte, die Windows vor der Änderung durch Nexo hatte. Der normale Weg zum Rückgängigmachen führt über Nexo unter Aktivität. Nutze diesen Ordner nur, wenn Nexo nicht startet.",
+  "system.copies.reg": "antes.reg: Mit Doppelklick öffnen und bestätigen. Stellt nur die von Nexo geänderten Werte wieder her; danach den PC neu starten.",
+  "system.copies.pow": "plano.pow: Der gesamte Energieplan. In der Eingabeaufforderung in diesem Ordner: powercfg /import \"%CD%\\plano.pow\"",
+  "system.copies.json": "copia.json: Die vollständige Liste, einschließlich der Dinge, die nicht in eine .reg-Datei passen (DNS, Netzwerkkarte, virtueller Arbeitsspeicher).",
+  "system.copies.local": "Nichts aus diesem Ordner verlässt deinen PC. Nexo speichert die {keep} neuesten Kopien."
 }

@@ -174,7 +174,22 @@
     const info = event.target.closest('.info[data-op]');
     if (info) Nexo.showOperation(info.dataset.op);
   });
-  Nexo.on('journal', renderJournal);
-  Nexo.on('view', (view) => { if (view === 'activity') renderJournal(); });
+  /** A linha das cópias de antes de mudar: quantas há e de quando é a última. */
+  async function renderCopies() {
+    const status = document.getElementById('copies-status');
+    if (!status || !desktopBridge?.listCopies) return;
+    const copies = await desktopBridge.listCopies().catch(() => []);
+    status.textContent = copies.length
+      ? NexoI18n.t('activity.copiesLast', { when: new Date(copies[0].at).toLocaleString(NexoI18n.locale, { dateStyle: 'short', timeStyle: 'short' }), count: copies.length })
+      : NexoI18n.t('activity.copiesNone');
+  }
+  document.getElementById('copies-open')?.addEventListener('click', async () => {
+    const answer = await desktopBridge.openCopiesFolder().catch(() => null);
+    if (!answer?.ok) showToast(NexoI18n.t('activity.copiesFailed'));
+  });
+  const render = () => { renderJournal(); renderCopies(); };
+  Nexo.on('journal', render);
+  document.addEventListener('nexo:locale-changed', renderCopies);
+  Nexo.on('view', (view) => { if (view === 'activity') render(); });
   renderJournal();
 })();

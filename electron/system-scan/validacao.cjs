@@ -4,6 +4,7 @@
  */
 const { DWORD_MAX, GROUPS, GUID, HIVES, MAX_CHANGES, SAFE_KEY, SAFE_NAME, SAFE_STRING } = require('./base.cjs');
 const { TWEAKS } = require('./ajustes.cjs');
+const { doRaioX } = require('../snapshots/registro.cjs');
 
 /** O que o Nexo encontra, explica e se recusa a mudar (deixa o PC menos seguro por um ganho pequeno ou nenhum). */
 const REFUSED = [
@@ -192,7 +193,9 @@ function mergePower(parsed, dump) {
   return out;
 }
 
-function createSystemScan({ runPowerShell, run, elevate, platform = process.platform }) {
+/** `copiar`: a cópia rápida de antes de mudar (electron/snapshots/); sem ela, tudo segue igual. */
+function createSystemScan({ runPowerShell, run, elevate, copiar = async () => null, platform = process.platform }) {
+  let vistos = new Map(); // id → valores da última leitura (a cópia usa se não conseguir ler na hora)
   async function readPower() {
     try {
       const { parseQueryAll } = require('../lab-system.cjs');
@@ -205,7 +208,9 @@ function createSystemScan({ runPowerShell, run, elevate, platform = process.plat
     const [result, power] = await Promise.all([runPowerShell(readScript(), 30000), readPower()]);
     let parsed = {};
     try { parsed = JSON.parse(String(result.stdout || '{}').trim() || '{}'); } catch { parsed = {}; }
-    return { supported: true, scannedAt: Date.now(), ...interpret(mergePower(parsed, power)) };
+    const lido = interpret(mergePower(parsed, power));
+    if (result.code === 0) vistos = new Map(lido.items.map((item) => [item.id, item.values]));
+    return { supported: true, scannedAt: Date.now(), ...lido };
   }
 
   /**
@@ -217,6 +222,11 @@ function createSystemScan({ runPowerShell, run, elevate, platform = process.plat
     const list = (Array.isArray(changes) ? changes : []).slice(0, MAX_CHANGES);
     if (!list.length) throw new Error('Nada para aplicar.');
     const tweaks = list.map(validateChange);
+    // O otimizador (deferElevation) já guardou a cópia dele, com o lote inteiro.
+    if (!deferElevation) {
+      const partes = list.map((change) => doRaioX(change.id, undefined, vistos.get(change.id)));
+      await copiar({ origem: 'raio-x', valores: partes.flatMap((p) => p.valores), energia: partes.flatMap((p) => p.energia) });
+    }
     const failed = new Set();
     let powerChanged = false;
     for (const [i, tweak] of tweaks.entries()) {

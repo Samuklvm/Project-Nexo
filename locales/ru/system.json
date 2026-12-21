@@ -19,5 +19,11 @@
   "system.watchdog.reopen": "Открыть Nexo снова",
   "system.watchdog.close": "Закрыть",
   "system.watchdog.reload": "Перезагрузить окно",
-  "system.watchdog.wait": "Подождать"
+  "system.watchdog.wait": "Подождать",
+  "system.copies.title": "Копия Nexo Device Care, созданная {when}",
+  "system.copies.what": "Здесь находятся значения, которые были в Windows до изменений Nexo. Обычный способ отмены — через Nexo в разделе «Активность». Используйте эту папку, только если Nexo не открывается.",
+  "system.copies.reg": "antes.reg: откройте двойным кликом и подтвердите. Возвращает только то, что изменил Nexo; после этого перезагрузите ПК.",
+  "system.copies.pow": "plano.pow: весь план электропитания. В командной строке внутри этой папки: powercfg /import \"%CD%\\plano.pow\"",
+  "system.copies.json": "copia.json: полный список, включая то, что не помещается в файл .reg (DNS, сетевая карта, виртуальная память).",
+  "system.copies.local": "Ничего из этой папки не покидает ваш ПК. Nexo хранит {keep} последних копий."
 }

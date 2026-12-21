@@ -551,13 +551,17 @@
       
       <!-- ATIVIDADE -->
       <section class="view" data-view-panel="activity">
-        <header class="page-head"><div><h2>Atividade</h2><p>O diário de tudo o que o Nexo alterou neste computador e as últimas ações feitas por ele.</p></div></header>
+        <header class="page-head"><div><h2 data-i18n="page.activity">Atividade</h2><p data-i18n="activity.intro">O diário de tudo o que o Nexo alterou neste computador e as últimas ações feitas por ele.</p></div></header>
         <section class="sheet">
-          <div class="sheet-head"><div><h3>Diário de alterações</h3><p class="muted">Cada alteração guarda o valor anterior, o risco, quem autorizou e, quando existe, a reversão.</p></div></div>
+          <div class="sheet-head"><div><h3 data-i18n="activity.journal">Diário de alterações</h3><p class="muted" data-i18n="activity.journalNote">Cada alteração guarda o valor anterior, o risco, quem autorizou e, quando existe, a reversão.</p></div></div>
           <ul class="journal" id="journal-list"></ul>
-          <p class="empty" id="journal-empty">Nenhuma alteração feita ainda. Quando o Nexo mudar algo, o registro aparece aqui.</p>
+          <p class="empty" id="journal-empty" data-i18n="activity.journalEmpty">Nenhuma alteração feita ainda. Quando o Nexo mudar algo, o registro aparece aqui.</p>
         </section>
-        <section class="sheet"><div class="sheet-head"><h3>Outras atividades</h3></div><ul class="activity-list" id="activity-list"></ul><p class="empty" id="activity-empty">Nenhuma ação registrada ainda.</p></section>
+        <section class="sheet" id="copies-panel" data-only="win32">
+          <div class="sheet-head"><div><h3 data-i18n="activity.copies">Cópias de segurança</h3><p class="muted" data-i18n="activity.copiesNote">Antes de mudar o Windows, o Nexo salva os valores anteriores numa pasta. Se um dia ele não abrir, dá para voltar por ela.</p></div><button class="btn sm" type="button" id="copies-open" data-i18n="activity.copiesOpen">Abrir a pasta</button></div>
+          <p class="muted" id="copies-status" aria-live="polite"></p>
+        </section>
+        <section class="sheet"><div class="sheet-head"><h3 data-i18n="activity.others">Outras atividades</h3></div><ul class="activity-list" id="activity-list"></ul><p class="empty" id="activity-empty" data-i18n="activity.othersEmpty">Nenhuma ação registrada ainda.</p></section>
       </section>
 
       <!-- ATUALIZAÇÕES -->

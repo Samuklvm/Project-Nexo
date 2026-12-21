@@ -235,6 +235,7 @@
       };
     })(),
     clearErrors: async () => ({ ok: true }), openErrorFolder: async () => ({ ok: true }),
+    listCopies: async () => [{ id: '20261221-120000-000-raio-x', at: Date.now() - 2 * 3600000, origem: 'raio-x', itens: 3 }], openCopiesFolder: async () => ({ ok: true }),
     applyTweaks: async () => { await wait(600); return { ok: true, failed: [], after: null }; },
     // Teste com reinício na prévia: o motor de verdade (src/reboot-test.js); "reiniciar" simula um boot medido.
     rebootStatus: async () => rebootView(),
