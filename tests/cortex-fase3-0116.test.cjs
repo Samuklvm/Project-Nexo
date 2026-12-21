@@ -288,8 +288,9 @@ test('fiação: IA grátis no repouso, a pergunta vai para a memória ponderada,
   assert.match(ia, /if \(!freeOnly && (?:ctx\.)?secret && await paidAllowed\(\)/);
   assert.match(ia, /for \(const p of freeOnly \? \[\] : PAID\)/);
   const main = require('./helpers/fontes.cjs').joined('main.cjs');
-  assert.match(main, /pensar: async \(messages\) => \(await (?:nx\.)?ia\.ask\((?:comIdioma\()?messages\)?, \{ maxTokens: 500, freeOnly: true(?:, origem: 'cortex')? \}\)\)\.text/);
-  assert.match(main, /lembrancas: (?:nx\.)?cortex\.lembrar\(/);
+  assert.match(main, /const pensar = \(extra\) => async \(messages\) => \(await nx\.ia\.ask\(comIdioma\(messages\), \{ freeOnly: true, \.\.\.extra \}\)\)\.text/);
+  assert.match(main, /pensar: pensar\(\{ maxTokens: 500, origem: 'cortex' \}\)/);
+  assert.match(main, /nx\.cortex\.lembrar\(extra && typeof extra\.pergunta === 'string'/);
   assert.match(main, /(?:nx\.)?cortex\.sentir\(voto === 'bom' \? 'elogio' : 'critica'\)/);
   assert.match(main, /registerIpcHandler\('cortex:convite'/);
   assert.match(read('electron/conversa.cjs'), /pack\(\{ \.\.\.\(extra \|\| \{\}\), pergunta: question \}\)/);

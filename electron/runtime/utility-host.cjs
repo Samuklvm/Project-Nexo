@@ -7,6 +7,9 @@
  *                           roda aqui mesmo (o resultado é o mesmo: as tarefas são funções puras)
  *   abrirCanal(webContents) MessageChannelMain direto entre o processo auxiliar e a tela ('utility:canal'); volta a
  *                           abrir sozinho se o processo auxiliar for reiniciado
+ *   ligarServico(tipo, { receber, aoEvento })  um serviço que mora lá (o Cortex): recebe as mensagens com esse `tipo` e
+ *                           os eventos do processo ('subiu', 'caiu', 'desligado', 'saiu', 'desistiu')
+ *   enviar(msg)             manda uma mensagem de serviço → true se o processo está no ar
  *   conferir()              a flag mudou com o app aberto: sobe ou desce o processo na hora
  *   parar()                 pede para sair e, se não sair em 2 s, encerra
  *   status()                { ligado, modo: 'utility' | 'local', pid, quedas, desistiu, pendentes, canais }
@@ -34,7 +37,11 @@ function createUtilityHost({
   const quedas = [];
   const telas = new Set(); // webContents com canal aberto (reabre depois de reiniciar)
 
-  const evento = (tipo, info) => { try { aoEvento(tipo, info); } catch { /* aviso nunca derruba */ } };
+  const servicos = new Map(); // tipo da mensagem → { receber, aoEvento }
+  const evento = (tipo, info) => {
+    try { aoEvento(tipo, info); } catch { /* aviso nunca derruba */ }
+    for (const s of [...servicos.values()]) { try { s.aoEvento?.(tipo, info); } catch { /* idem */ } }
+  };
   const flagLigada = () => { try { return Boolean(ligado()); } catch { return false; } };
 
   function local(tarefa, dados) {
@@ -52,7 +59,8 @@ function createUtilityHost({
       pendentes.delete(id);
       local(p.tarefa, p.dados).then(p.resolve, p.reject);
     }
-    if (parando || !morto) return;
+    if (!morto) return;
+    if (parando) { evento('saiu'); return; }
     if (pedido) { evento('desligado'); iniciar(); return; } // desceu a pedido: não conta como queda (e volta se religaram)
     const t = now();
     quedas.push(t);
@@ -65,6 +73,7 @@ function createUtilityHost({
   }
 
   function aoMensagem(msg) {
+    if (msg && servicos.has(msg.tipo)) { servicos.get(msg.tipo).receber(msg); return; }
     if (!msg || msg.tipo !== 'rpc') return;
     const p = pendentes.get(msg.id);
     if (!p) return;
@@ -112,6 +121,14 @@ function createUtilityHost({
     });
   }
 
+  function enviar(msg) {
+    if (!proc) return false;
+    proc.postMessage(msg); // o que não pode ser copiado lança aqui, e quem mandou trata
+    return true;
+  }
+  const ligarServico = (tipo, servico) => { servicos.set(tipo, servico); };
+  const desligarServico = (tipo) => { servicos.delete(tipo); };
+
   function abrirCanal(webContents) {
     if (!webContents || !MessageChannelMain) return false;
     const destruida = () => typeof webContents.isDestroyed === 'function' && webContents.isDestroyed();
@@ -154,7 +171,7 @@ function createUtilityHost({
     };
   }
 
-  return { iniciar, chamar, abrirCanal, conferir, parar, status };
+  return { iniciar, chamar, abrirCanal, enviar, ligarServico, desligarServico, conferir, parar, status };
 }
 
 module.exports = { MAX_QUEDAS, JANELA_QUEDAS_MS, createUtilityHost };

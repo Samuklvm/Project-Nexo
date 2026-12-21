@@ -49,6 +49,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `runtime/` | Motor RAGE: barramento, flags, utilityProcess, pool de workers, gravação em pedaços, métricas do próprio app |
 | `workers/` | Entradas dos workers e do utilityProcess (medições do laboratório, testes de disco e memória) |
 | `ia/`, `ia-tools/` | Provedores, roteador com troca automática, chaves; ferramentas que a IA pode chamar, com esquema e permissão |
+| `cortex-remoto/` | O Cortex no utilityProcess: a ponte de mensagens, o lado de lá e o hospedeiro que o abre e o traz de volta |
 | `sync/` | Sync 2.0: cifra ponta a ponta, CRDT com relógio híbrido, delta, fila offline, transportes |
 | `detect/` | Jogos, launchers, anti-cheat, GPU híbrida, telas |
 | `elevate/`, `system-scan/`, `optimizer-system/` | Corpo das tarefas com administrador, catálogo do Raio-X, leitura e aplicação do otimizador |
@@ -63,6 +64,13 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - `memory.cjs` e `memory/` são a memória eterna (`memoria.db`). Minutos, eventos, retratos da máquina e registros só aceitam INSERT; gatilhos do banco recusam UPDATE e DELETE.
 - `memory-healer.cjs` cuida de uma memória corrompida em três estágios, do que perde menos para o que perde mais, e nunca apaga o arquivo estragado.
 - `portao.js`, `planner.js` e `evidencia.cjs` são as travas: o que pode ser testado, em que ordem e quanto cada resultado pesa.
+
+**Em qual processo ele roda.** Por padrão, no principal. Com a flag `app.utilityWorker`, o Cortex e a memória vão para o utilityProcess, e a tela deixa de dividir o processo com o SQLite e com as contas das investigações:
+
+- Um processo só abre `memoria.db` por vez. O principal não abre o arquivo enquanto o outro o tem; se o utilityProcess desistir ou a flag for desligada, ele larga o banco antes de o principal abrir.
+- `nx.cortex` é uma fachada com os mesmos métodos. Todos devolvem promessa, menos `settings()` e `rhythm()`, que leem a última cópia que o lado de lá mandou. Quem chama os outros sempre usa `await`, nos dois modos.
+- O que mexe no sistema (PowerShell, elevação, chaves, IA) continua no principal: o lado de lá pede por mensagem e recebe o resultado, então as travas são as mesmas.
+- Se o processo cair, ele volta sozinho e reabre a memória. Ao fechar o app, o principal espera o banco ser fechado.
 
 ## Tela
 
@@ -85,7 +93,7 @@ Tudo na pasta de dados do usuário, neste PC.
 | Histórico, Diário e preferências da tela | `localStorage` |
 | Chaves e tokens | cifrados pelo cofre do sistema (`electron/vault-async.cjs`); sem cofre, não vão para o disco |
 
-Todo SQLite abre por `electron/db/sqlite-tuning.cjs`: WAL, espera de 5 s quando está ocupado e as mesmas opções em todos.
+Todo SQLite abre por `electron/db/sqlite-tuning.cjs`: WAL, espera de 5 s quando está ocupado e as mesmas opções em todos. Cada banco tem um processo que escreve nele.
 
 ## Agir no PC
 

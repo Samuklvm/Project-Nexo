@@ -6,7 +6,8 @@
  *   { tipo: 'canal' } + uma MessagePortMain → liga um canal direto com a tela (MessageChannelMain): a tela pede
  *                                            { id, tarefa, dados } e recebe { id, ok, valor | erro } sem passar pelo
  *                                            processo principal (ele nem vê a mensagem).
- *   { tipo: 'fim' }                     → fecha o pool e sai do processo.
+ *   { tipo: <serviço> }                 → vai para servicos[tipo].receber (o Cortex mora aqui: electron/cortex-remoto).
+ *   { tipo: 'fim' }                     → fecha os serviços e o pool e sai do processo.
  * Tarefa pesada com entrada grande vai para o pool de workers; o resto roda aqui mesmo (já está fora da thread
  * principal do app).
  */
@@ -14,7 +15,7 @@
 
 const Tarefas = require('./utility-tarefas.cjs');
 
-function instalar(porta, { pool = null, sair = () => process.exit(0) } = {}) {
+function instalar(porta, { pool = null, servicos = {}, sair = () => process.exit(0) } = {}) {
   const canais = new Set();
 
   async function executar(tarefa, dados) {
@@ -42,7 +43,9 @@ function instalar(porta, { pool = null, sair = () => process.exit(0) } = {}) {
     if (!msg || typeof msg !== 'object') return;
     if (msg.tipo === 'canal' && evento.ports && evento.ports[0]) { ligarCanal(evento.ports[0]); return; }
     if (msg.tipo === 'rpc') { porta.postMessage({ tipo: 'rpc', ...(await responder(msg)) }); return; }
+    if (Object.prototype.hasOwnProperty.call(servicos, msg.tipo)) { servicos[msg.tipo].receber(msg); return; }
     if (msg.tipo === 'fim') {
+      for (const s of Object.values(servicos)) { try { s.fechar(); } catch { /* sai do mesmo jeito */ } }
       for (const p of canais) { try { p.close(); } catch { /* já fechado */ } }
       if (pool) await pool.fechar().catch(() => {});
       sair();

@@ -70,7 +70,7 @@ module.exports = function instalar(nx) {
     if (nx.deepAnalysis.isRunning()) throw new Error('A análise profunda está rodando; espere ela terminar.');
     // O motor lê a memória do laboratório da memória eterna do Cortex, migrando antes a cópia local que a tela manda;
     // enquanto a migração não der certo, usa a cópia local (como antes da fusão).
-    const source = nx.cortex.labForRun({ evidence: options?.evidence, tabu: options?.tabu, runs: options?.runs });
+    const source = await nx.cortex.labForRun({ evidence: options?.evidence, tabu: options?.tabu, runs: options?.runs });
     const memory = NexoLab.sanitizeMemory(source.evidence, source.tabu);
     labState.running = true;
     labState.signal = { cancelled: false };

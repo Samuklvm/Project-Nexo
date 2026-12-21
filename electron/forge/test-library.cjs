@@ -25,25 +25,26 @@ function hwClass({ platform = process.platform, cpuModel = '', cores = 0 } = {})
 }
 
 function createTestLibraryClient({ cloud, cortex, composer, hw, telemetria = () => false }) {
-  const benches = () => (cortex.metodos().catalogo || []);
+  const metodos = async () => (await cortex.metodos()) || { catalogo: [], itens: [] }; // o Cortex pode morar noutro processo
 
   /** Baixa e adota (validando aqui) os melhores para este hardware; remove os revogados. */
   async function sincronizar() {
     const classe = hw();
     const data = await cloud.testLibrary('GET', `/v1/test-library?hw=${encodeURIComponent(classe)}`);
     const revogados = Array.isArray(data?.revogados) ? data.revogados.filter((h) => typeof h === 'string') : [];
-    const locais = new Set(cortex.metodos().itens.map((m) => m.hash));
+    const { itens, catalogo } = await metodos();
+    const locais = new Set(itens.map((m) => m.hash));
     const remover = revogados.filter((h) => locais.has(h));
-    if (remover.length) cortex.ajustarMetodos({ remover });
+    if (remover.length) await cortex.ajustarMetodos({ remover });
     let adotados = 0;
     let recusados = 0;
     for (const item of (Array.isArray(data?.itens) ? data.itens : []).slice(0, MAX_ADOTAR * 2)) {
       if (adotados >= MAX_ADOTAR) break;
       if (!item || typeof item.hash !== 'string' || revogados.includes(item.hash) || locais.has(item.hash)) continue;
-      const v = composer.validar(item.protocolo, { benches: benches() });
+      const v = composer.validar(item.protocolo, { benches: catalogo || [] });
       // O hash tem de bater com o protocolo como ESTE app o normaliza: qualquer diferença é recusa.
       if (!v.ok || v.hash !== item.hash || TC.hashDe(item.protocolo) !== item.hash) { recusados += 1; continue; }
-      if (cortex.adotarMetodo({ hash: v.hash, protocolo: v.protocolo })) adotados += 1;
+      if (await cortex.adotarMetodo({ hash: v.hash, protocolo: v.protocolo })) adotados += 1;
     }
     return { ok: true, adotados, recusados, revogados: remover.length };
   }
@@ -55,7 +56,7 @@ function createTestLibraryClient({ cloud, cortex, composer, hw, telemetria = () 
     const classe = hw();
     const marcar = {};
     let enviados = 0;
-    for (const m of cortex.metodos().itens) {
+    for (const m of (await metodos()).itens) {
       if (enviados >= MAX_ENVIOS) break;
       const runs = Math.min(50, Number(m.execucoes) || 0);
       const decisive = Math.min(runs, Number(m.decisivas) || 0);
@@ -73,7 +74,7 @@ function createTestLibraryClient({ cloud, cortex, composer, hw, telemetria = () 
         else if (e && e.offline) break;
       }
     }
-    if (Object.keys(marcar).length) cortex.ajustarMetodos({ marcar });
+    if (Object.keys(marcar).length) await cortex.ajustarMetodos({ marcar });
     return { ok: true, enviados };
   }
 

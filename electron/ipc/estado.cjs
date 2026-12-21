@@ -32,10 +32,10 @@ module.exports = function instalar(nx) {
     try { if (persist && nx.cortex) publishModes(bus, settings || nx.cortex.settings()); } catch (e) { log({ source: 'barramento', message: String((e && e.message) || e) }); }
   }
   /** Depois do Cortex começar: a memória dele manda; só sem a escolha guardada os modos do state.db voltam. */
-  function retomarModos() {
+  async function retomarModos() {
     abrirEstado();
     let out = { resumed: false, reason: 'erro' };
-    try { out = resumeModes({ persist, cortex: nx.cortex, log }); } catch (e) { log({ source: 'state-persist', message: `retomada falhou: ${String((e && e.message) || e)}` }); }
+    try { out = await resumeModes({ persist, cortex: nx.cortex, log }); } catch (e) { log({ source: 'state-persist', message: `retomada falhou: ${String((e && e.message) || e)}` }); }
     publicarModos();
     return out;
   }

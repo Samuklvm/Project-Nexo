@@ -148,8 +148,8 @@ test('narrador: a memória guarda o português; a tela recebe o pensamento recon
   const pt = JSON.parse(read('locales/pt-BR/cortex.json'));
   for (const id of Object.keys(require('../src/cortex/relations.js').SIGNALS)) assert.ok(pt[`cortex.signal.${id}`], id);
   const main = require('./helpers/fontes.cjs').joined('main.cjs');
-  assert.match(main, /nx\.narrarLista\(nx\.cortex\.list\(/);
-  assert.match(main, /nx\.narrarDetalhe\(nx\.cortex\.get\(/);
+  assert.match(main, /nx\.narrarLista\(await nx\.cortex\.list\(/);
+  assert.match(main, /nx\.narrarDetalhe\(await nx\.cortex\.get\(/);
 });
 
 test('i18n:sync: acha o diff por hash, recusa placeholder perdido, grava na ordem do pt-BR e só então o hash', () => {

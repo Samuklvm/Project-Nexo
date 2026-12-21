@@ -175,12 +175,12 @@ function reimportar(db, linhas, { desde = 0, fts = null } = {}) {
  * O re-pull na abertura do sync: se a última cura restaurou uma cópia (estágios 2 e 3), os registros deste PC que o
  * sync guardou depois dela voltam para a memória, e o cursor do sync acompanha o maior id. -> quantos voltaram ou null
  */
-function repullDoSync({ dir, store, memory, deviceId }) {
+async function repullDoSync({ dir, store, memory, deviceId }) {
   const marca = lerMarca(dir);
   if (!marca || !marca.repull || !store || !memory || typeof memory.reimportar !== 'function') return null;
   const desde = Number(marca.maxId) || 0;
   const linhas = store.section('memoria').map((r) => r && r.value).filter((v) => v && v.pc === deviceId);
-  const voltaram = memory.reimportar(linhas, desde);
+  const voltaram = await memory.reimportar(linhas, desde);
   const maior = linhas.reduce((m, v) => Math.max(m, Number(v.id) || 0), desde);
   store.setCursor('memoria:registros', maior);
   apagarMarca(dir);

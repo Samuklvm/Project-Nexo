@@ -21,7 +21,7 @@ module.exports = function instalar(nx) {
    */
   const imunidade = createImunidade({
     platform: IS_LINUX ? 'linux' : process.platform, userData: app.getPath('userData'),
-    gameSessionsSince: (t) => nx.cortex.gameSessionsSince?.(t) ?? null, gameRunning: () => cortexGameInForeground()
+    gameSessionsSince: async (t) => (await nx.cortex.gameSessionsSince?.(t)) ?? null, gameRunning: () => cortexGameInForeground()
   });
   registerIpcHandler('imunidade:scan', async (_event, options) => imunidade.scan({ force: options?.force === true }));
   registerIpcHandler('imunidade:adiar', async (_event, horas) => imunidade.adiar(Number(horas) || 2));
@@ -34,8 +34,8 @@ module.exports = function instalar(nx) {
   });
   registerIpcHandler('cortex:migrate-sessions', async (_event, list) => nx.cortex.migrateSessions(Array.isArray(list) ? list.slice(0, 20) : []));
   registerIpcHandler('cortex:import-legacy', async (_event, data) => nx.cortex.importLegacy(data));
-  registerIpcHandler('cortex:list', async (_event, options) => nx.narrarLista(nx.cortex.list({ limit: Number(options?.limit) || 50 })));
-  registerIpcHandler('cortex:get', async (_event, inv) => nx.narrarDetalhe(nx.cortex.get(cortexInv(inv))));
+  registerIpcHandler('cortex:list', async (_event, options) => nx.narrarLista(await nx.cortex.list({ limit: Number(options?.limit) || 50 })));
+  registerIpcHandler('cortex:get', async (_event, inv) => nx.narrarDetalhe(await nx.cortex.get(cortexInv(inv))));
   registerIpcHandler('cortex:stats', async () => nx.cortex.stats());
   registerIpcHandler('cortex:settings', async () => nx.cortex.settings());
   registerIpcHandler('cortex:set-settings', async (_event, patch) => nx.cortex.setSettings({
@@ -48,14 +48,14 @@ module.exports = function instalar(nx) {
   // e o "Testar agora" do Laboratório (um pedido aberto roda já, com as travas de sempre).
   registerIpcHandler('cortex:arm-extremo', async () => nx.cortex.armExtremo());
   registerIpcHandler('cortex:test-now', async (_event, inv) => nx.cortex.testNow(cortexInv(inv)));
-  registerIpcHandler('cortex:cancel-active', async () => ({ ok: nx.cortex.cancelActive() }));
+  registerIpcHandler('cortex:cancel-active', async () => ({ ok: await nx.cortex.cancelActive() }));
   // Fase 3 (0.11.16): o que o Cortex pensou sozinho, os convites pela Conversa e as perguntas de efeito colateral.
   registerIpcHandler('cortex:repouso', async () => nx.cortex.repouso());
   registerIpcHandler('cortex:convites', async () => nx.cortex.convites());
   registerIpcHandler('cortex:convite', async (_event, inv, escolha) => nx.cortex.responderConvite(cortexInv(inv), ['agora', 'depois', 'nao'].includes(escolha) ? escolha : null));
   registerIpcHandler('cortex:colateral', async (_event, knob, resposta) => nx.cortex.responderColateral(String(knob || '').slice(0, 80), resposta === 'tudo-bem' || resposta === 'importa' ? resposta : null));
   registerIpcHandler('cortex:approve', async (_event, inv) => nx.cortex.approve(cortexInv(inv)));
-  registerIpcHandler('cortex:deny', async (_event, inv) => ({ ok: nx.cortex.deny(cortexInv(inv)) }));
+  registerIpcHandler('cortex:deny', async (_event, inv) => ({ ok: await nx.cortex.deny(cortexInv(inv)) }));
   registerIpcHandler('cortex:rhythm', async () => nx.cortex.rhythm());
   registerIpcHandler('cortex:tool-ask', async () => nx.cortex.toolAsk());
   // Análise rápida da tela: vira evento e retrato da máquina na memória do Cortex (só nomes e números).

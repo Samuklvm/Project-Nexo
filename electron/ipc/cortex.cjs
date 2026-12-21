@@ -13,7 +13,8 @@ const { foregroundIsGame, FOREGROUND_SCRIPT } = require('../probe.cjs');
 const { createCortex } = require('../../src/cortex/cortex.cjs');
 const { createMemory: createCortexMemory } = require('../../src/cortex/memory.cjs');
 const { createRhythm } = require('../../src/cortex/rhythm.js');
-const { createBusy, createGameInForeground } = require('../cortex-host.cjs');
+const { bindGameMemory, createBusy, createGameInForeground } = require('../cortex-host.cjs');
+const { criarHospedeiro } = require('../cortex-remoto/hospedeiro.cjs');
 const SalasRules = require('../../src/cortex/salas.cjs');
 const { createStopDefrag, parseDefragList } = require('../health-stop.cjs');
 
@@ -197,45 +198,104 @@ module.exports = function instalar(nx) {
   }
   /** As reflexões do Cortex saem no idioma da interface (17.2); a memória guarda só o que é neutro (passos, números). */
   const comIdioma = (messages) => (Array.isArray(messages) ? messages.map((m, i) => (i === 0 && m?.role === 'system' && nx.i18nMain ? { ...m, content: `${m.content}\nIdioma da interface: ${nx.i18nMain.name}. Escreva nesse idioma.` } : m)) : messages);
-  async function startCortex() {
-    const opened = createCortexMemory({ dir: path.join(app.getPath('userData'), 'cortex'), log: (etapa, msg, level = 'aviso') => { try { errorLog.record({ source: 'principal', level, message: `Memória: ${String(msg).slice(0, 300)}`, context: { etapa, vigia: 'memoria' } }); } catch { /* registro indisponível */ } } });
+  const registrarMemoria = (etapa, msg, level = 'aviso') => { try { errorLog.record({ source: 'principal', level, message: `Memória: ${String(msg).slice(0, 300)}`, context: { etapa, vigia: 'memoria' } }); } catch { /* registro indisponível */ } };
+  // Configuração mudou: além da tela, os modos vão pelo barramento até o state.db (voltam depois de reiniciar).
+  const emitir = (channel, payload) => { sendToWindow(channel, payload); if (payload?.settings) nx.publicarModos(payload.settings); };
+  /** IA na nuvem conectada: o modo recomendado do Cortex vira "Testar sozinho" (a escolha da pessoa continua valendo). */
+  const iaConectada = () => { try { return nx.ia.connectedNow(); } catch { return false; } };
+  // A carga da placa de vídeo da verificação é desenhada na janela (oculta na bandeja também serve): sem ela, não roda.
+  const janelaPronta = () => Boolean(nx.mainWindow && !nx.mainWindow.isDestroyed());
+  const naBateria = () => Boolean(powerMonitor?.isOnBatteryPower?.());
+  // 0.11.18 (item 70): o driver de vídeo trocado há pouco vira pista do motor (o mesmo peek da Caixa-Preta).
+  const espiarImunidade = () => { try { return nx.imunidade?.peek?.() || null; } catch { return null; } };
+  const pensar = (extra) => async (messages) => (await nx.ia.ask(comIdioma(messages), { freeOnly: true, ...extra })).text;
+  /** O que o Cortex pede ao app e espera a resposta: vale igual com ele aqui ou no processo auxiliar. */
+  const pedidos = {
+    labRun: cortexLabRun, labCancel: () => { if (cortexLab.signal) cortexLab.signal.cancelled = true; },
+    bench: cortexBench, ...(typeof labSystem.quiet === 'function' ? { quiet: () => labSystem.quiet() } : {}),
+    gameInForeground: cortexGameInForeground, busy: cortexBusy,
+    sample: () => labSystem.sample(), restorePoint: () => labSystem.createRestorePoint(),
+    // A análise profunda como instrumento do Cortex (ritmo profundo, no máximo 1 por dia sozinho; a pessoa voltando corta).
+    deepRun: async () => { const result = await deepAnalysis.run({ origem: 'cortex' }); crumb('analise', result?.cancelled ? 'profunda-cortex-cancelada' : 'profunda-cortex', result?.findings ? String(result.findings.length) : ''); return result; },
+    deepCancel: () => deepAnalysis.cancel(),
+    // Calor no meio da verificação: os mesmos sensores que ela lê (Tj máx. quando o sensor diz), sem o sample() a cada 5 s.
+    deepHeat: async () => ({ ...require('../../src/cortex/skills.cjs').heatOf(await getHardwareSensors()), cpuModel: os.cpus()[0]?.model || null, baseMHz: os.cpus()[0]?.speed || null }),
+    // Descobertas na internet (0.11.14): busca aberta com o nome do sistema e do processador, a IA lê e o Cortex só
+    // agenda o que o Laboratório já sabe testar. Nada da internet roda direto (src/cortex/descoberta.js).
+    discover: (options) => cortexDescoberta().run(options),
+    // Fase 3 (0.11.16): o pacote do que o Cortex sabe e o pensamento em repouso só com IA grátis.
+    pacote: async () => require('../../src/ia/conversa.js').packText(await nx.conversaContext()),
+    pensar: pensar({ maxTokens: 500, origem: 'cortex' })
+  };
+  // 0.11.17 (item 29): métodos novos de teste, só dados declarativos validados (nada de código vindo da IA).
+  const pensarCodigo = pensar({ maxTokens: 700, intencao: 'codigo' });
+
+  /** O Cortex no processo principal: a flag desligada, ou o processo auxiliar fora do ar. */
+  function abrirAqui() {
+    const opened = createCortexMemory({ dir: path.join(app.getPath('userData'), 'cortex'), log: registrarMemoria });
     nx.cortexMemory = opened.ok ? opened.memory : null;
-    if (nx.cortexMemory) { try { require('../cortex-host.cjs').bindGameMemory(cortexIsGame, nx.cortexMemory); } catch { /* sem os jogos vistos, só aprende de novo */ } }
     nx.cortex = createCortex({
-      memory: opened, rhythm: createRhythm(), now: Date.now,
-      labRun: cortexLabRun, labCancel: () => { if (cortexLab.signal) cortexLab.signal.cancelled = true; },
-      bench: cortexBench, quiet: typeof labSystem.quiet === 'function' ? () => labSystem.quiet() : undefined,
-      idleSec: () => powerMonitor?.getSystemIdleTime?.(), gameInForeground: cortexGameInForeground,
-      onBattery: () => Boolean(powerMonitor?.isOnBatteryPower?.()), busy: cortexBusy,
-      platform: process.platform, isGame: cortexIsGame,
-      // 0.11.18 (item 70): o driver de vídeo trocado há pouco vira pista do motor (o mesmo peek da Caixa-Preta).
-      imunidade: () => { try { return nx.imunidade?.peek?.() || null; } catch { return null; } }, sample: () => labSystem.sample(), restorePoint: () => labSystem.createRestorePoint(),
-      // A análise profunda como instrumento do Cortex (ritmo profundo, no máximo 1 por dia sozinho; a pessoa voltando corta).
-      deepRun: async () => { const result = await deepAnalysis.run({ origem: 'cortex' }); crumb('analise', result?.cancelled ? 'profunda-cortex-cancelada' : 'profunda-cortex', result?.findings ? String(result.findings.length) : ''); return result; },
-      deepCancel: () => deepAnalysis.cancel(),
-      // A carga da placa de vídeo da verificação é desenhada na janela (oculta na bandeja também serve): sem ela, não roda.
-      deepReady: () => Boolean(nx.mainWindow && !nx.mainWindow.isDestroyed()),
-      // Calor no meio da verificação: os mesmos sensores que ela lê (Tj máx. quando o sensor diz), sem o sample() a cada 5 s.
-      deepHeat: async () => ({ ...require('../../src/cortex/skills.cjs').heatOf(await getHardwareSensors()), cpuModel: os.cpus()[0]?.model || null, baseMHz: os.cpus()[0]?.speed || null }),
+      ...pedidos, memory: opened, rhythm: createRhythm(), now: Date.now, platform: process.platform, isGame: cortexIsGame,
+      idleSec: () => powerMonitor?.getSystemIdleTime?.(), onBattery: naBateria, iaConnected: iaConectada, deepReady: janelaPronta,
+      imunidade: espiarImunidade, rotulo: nx.conversaLabel,
       // Saúde: otimizar unidade e SFC como habilidades (sozinho só com elevação silenciosa; senão, um cartão).
       health: cortexHealth,
-      // IA na nuvem conectada: o modo recomendado do Cortex vira "Testar sozinho" (a escolha da pessoa continua valendo).
-      iaConnected: () => { try { return nx.ia.connectedNow(); } catch { return false; } },
-      // Descobertas na internet (0.11.14): busca aberta com o nome do sistema e do processador, a IA lê e o Cortex só
-      // agenda o que o Laboratório já sabe testar. Nada da internet roda direto (src/cortex/descoberta.js).
-      discover: (options) => cortexDescoberta().run(options),
-      // Fase 3 (0.11.16): nomes legíveis, o pacote do que o Cortex sabe e o pensamento em repouso só com IA grátis.
-      rotulo: nx.conversaLabel,
-      pacote: async () => require('../../src/ia/conversa.js').packText(await nx.conversaContext()),
-      pensar: async (messages) => (await nx.ia.ask(comIdioma(messages), { maxTokens: 500, freeOnly: true, origem: 'cortex' })).text,
-      // 0.11.17 (item 29): métodos novos de teste, só dados declarativos validados (nada de código vindo da IA).
-      compositor: require('../forge/test-composer.cjs').createTestComposer({ pensar: async (messages) => (await nx.ia.ask(comIdioma(messages), { maxTokens: 700, freeOnly: true, intencao: 'codigo' })).text }),
-      // Configuração mudou: além da tela, os modos vão pelo barramento até o state.db (voltam depois de reiniciar).
-      emit: (channel, payload) => { sendToWindow(channel, payload); if (payload?.settings) nx.publicarModos(payload.settings); }, log: (entry) => errorLog.record(entry)
+      compositor: require('../forge/test-composer.cjs').createTestComposer({ pensar: pensarCodigo }),
+      emit: emitir, log: (entry) => errorLog.record(entry)
     });
-    await nx.cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
-    nx.retomarModos();
+    return () => nx.cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
+  }
+
+  /** O retrato que o Cortex lê sem esperar quando mora no processo auxiliar (a cada 2 s). */
+  let jogosMandados = '';
+  function ambiente(completo) {
+    const im = espiarImunidade();
+    const biblioteca = nx.library.execNames();
+    const vistos = cortexIsGame.nomes();
+    const jogos = JSON.stringify([biblioteca, vistos]);
+    const mudou = completo || jogos !== jogosMandados;
+    jogosMandados = jogos;
+    return {
+      ociosoSeg: powerMonitor?.getSystemIdleTime?.() ?? 0, bateria: naBateria(), ia: iaConectada(), janela: janelaPronta(),
+      imunidade: im ? { driverMudouEm: im.driverMudouEm ?? null, aberturasDesde: im.aberturasDesde ?? null } : null,
+      ...(mudou ? { biblioteca, vistos } : {})
+    };
+  }
+  /** O Cortex no processo auxiliar (0.11.18, itens 1 e 17), que vira o único a escrever no memoria.db. null: abra aqui. */
+  async function abrirLa() {
+    if (!nx.flags?.valor('app.utilityWorker')) return null;
+    const { platform, ...saude } = cortexHealth;
+    nx.cortexRemoto = criarHospedeiro({
+      host: nx.utility, ambiente, saude, deps: { ...pedidos, pensarCodigo, snapshot: getSystemSnapshot },
+      config: { dir: path.join(app.getPath('userData'), 'cortex'), plataforma: platform, versao: app.getVersion() },
+      aoEmitir: emitir, aoRegistrar: (entry) => errorLog.record(entry),
+      aoDesistir: () => { nx.cortexRemoto = null; ligarCortex(abrirAqui()).catch((error) => registrarMemoria('reabrir', error?.message || error, 'erro')); }
+    });
+    const la = await nx.cortexRemoto.abrir();
+    if (!la) { nx.cortexRemoto = null; return null; }
+    nx.cortex = la.cortex;
+    nx.cortexMemory = la.memoria;
+    return la.comecar;
+  }
+  async function ligarCortex(comecar) {
+    if (nx.cortexMemory) { try { await bindGameMemory(cortexIsGame, nx.cortexMemory); } catch { /* sem os jogos vistos, só aprende de novo */ } }
+    await comecar();
+  }
+  async function startCortex() {
+    await ligarCortex((await abrirLa()) || abrirAqui());
+    await nx.retomarModos();
     startTestLibrary();
+  }
+  /** Ao sair do app. → promessa quando é preciso esperar o processo auxiliar fechar o banco; null quando já fechou. */
+  function fecharCortex() {
+    const remoto = nx.cortexRemoto;
+    nx.cortexRemoto = null;
+    nx.cortex.stop();
+    const memory = nx.cortexMemory;
+    nx.cortexMemory = null;
+    if (remoto) return remoto.fechar();
+    try { memory?.close(); } catch { /* a memória grava o que faltar na próxima abertura */ }
+    return null;
   }
   /**
    * 0.11.17 (itens 30 e 31): a Biblioteca Global de Métodos de Teste, 5 min depois de abrir e a cada 24 h. Baixar e
@@ -248,7 +308,7 @@ module.exports = function instalar(nx) {
     const run = async () => {
       try {
         const cloud = typeof nx.withCloud === 'function' ? await nx.withCloud() : null;
-        if (!cloud?.configured || typeof cloud.testLibrary !== 'function' || typeof nx.cortex?.metodos !== 'function') return;
+        if (!cloud?.configured || typeof cloud.testLibrary !== 'function' || nx.cortex?.ativo === false || typeof nx.cortex?.metodos !== 'function') return;
         const telemetria = Boolean((await cloud.status())?.telemetry);
         await createTestLibraryClient({ cloud, cortex: nx.cortex, composer, hw, telemetria: () => telemetria }).rodar();
       } catch (e) { errorLog.record({ source: 'principal', level: 'aviso', message: 'A biblioteca de métodos de teste falhou', context: { erro: String(e?.message || e).slice(0, 200) } }); }
@@ -263,7 +323,7 @@ module.exports = function instalar(nx) {
    * do Cortex (vira "interrompido", não prova) e espera ele largar o PC — o lab do Cortex volta ao original antes.
    */
   async function yieldCortex() {
-    if (!nx.cortex.cancelActive()) return;
+    if (!(await nx.cortex.cancelActive())) return;
     for (let i = 0; i < 120 && (nx.cortex.rhythm().testando || cortexLab.signal); i += 1) await new Promise((resolve) => { setTimeout(resolve, 500); });
   }
   const cortexInv = (inv) => { const n = Number(inv); if (!Number.isInteger(n) || n <= 0) throw new Error('Investigação inválida.'); return n; };
@@ -276,7 +336,7 @@ module.exports = function instalar(nx) {
   // Sala Laboratório: a memória do lab (evidência, bloqueios e rodadas) mora na memória eterna; recomeçar não apaga nada.
   registerIpcHandler('cortex:lab-memory', async () => nx.cortex.labMemory());
   registerIpcHandler('cortex:migrate-lab', async (_event, local) => nx.cortex.migrateLab(local && typeof local === 'object' ? local : null));
-  registerIpcHandler('cortex:lab-restart', async () => ({ ok: nx.cortex.labRestart() }));
+  registerIpcHandler('cortex:lab-restart', async () => ({ ok: await nx.cortex.labRestart() }));
   registerIpcHandler('cortex:health', async () => nx.cortex.healthView());
-  Object.assign(nx, { cortexGameInForeground, cortexInv, labRecover, startCortex, yieldCortex });
+  Object.assign(nx, { cortexGameInForeground, cortexInv, fecharCortex, labRecover, startCortex, yieldCortex });
 };
