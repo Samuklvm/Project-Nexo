@@ -44,6 +44,8 @@
 
   const still = () => reduce.matches || Nexo.effectsLite || document.hidden || document.body.classList.contains('idle');
   const rand = (a, b) => a + Math.random() * (b - a);
+  // No fundo padrão a serra começa perto de um terço da tela: estrela mais baixa que isso piscaria em cima do campo.
+  const ceuAte = () => (document.documentElement.style.getPropertyValue('--wallpaper-image') ? 0.8 : 0.26);
 
   /* Brilhos pré-desenhados: desenhar um gradiente por partícula a cada quadro sairia caro. */
   function sprite(color, size = 48) {
@@ -76,7 +78,7 @@
     const k = (DENSITY[prefs.density] || 1) * scale;
     const starCount = prefs.twinkle ? Math.round(Math.min(150, Math.max(50, area / 12000)) * k) : 0;
     stars = Array.from({ length: starCount }, () => ({
-      x: Math.random() * width, y: Math.random() ** 1.4 * height * 0.8,
+      x: Math.random() * width, y: Math.random() ** 1.4 * height * ceuAte(),
       r: rand(0.5, 1.5) * ratio, base: rand(0.25, 0.75), speed: rand(0.5, 1.7), phase: Math.random() * Math.PI * 2, bright: Math.random() < 0.08
     }));
     const flyCount = prefs.fireflies ? Math.round(Math.min(34, Math.max(12, area / 55000)) * k) : 0;
@@ -119,8 +121,9 @@
 
     if (stars.length) {
       for (const star of stars) {
-        const twinkle = 0.55 + 0.45 * Math.sin(t * star.speed + star.phase);
-        const alpha = star.base * twinkle;
+        const onda = 0.5 + 0.5 * Math.sin(t * star.speed * 1.6 + star.phase);
+        const twinkle = 0.12 + 1.1 * onda * onda;
+        const alpha = Math.min(1, star.base * twinkle);
         if (star.bright) {
           const s = star.r * 9;
           context.globalAlpha = alpha * 0.9;
@@ -243,6 +246,7 @@
   addEventListener('pointermove', (event) => { pointer = { x: event.clientX * ratio, y: event.clientY * ratio }; }, { passive: true });
   document.addEventListener('pointerleave', () => { pointer = null; });
   document.addEventListener('visibilitychange', wake);
+  Nexo.on('wallpaper', () => { build(); wake(); });
   Nexo.on('idle', wake);
   reduce.addEventListener?.('change', wake);
   // Modo Leve liga/desliga pela classe do body.
