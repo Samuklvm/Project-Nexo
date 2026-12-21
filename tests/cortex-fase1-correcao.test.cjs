@@ -136,8 +136,8 @@ test('I-1: "Recomeçar do zero" antes da migração continua sendo um recomeço 
 
 test('I-1: o processo principal e a tela seguem a regra (migra no começo da rodada; sem a marca, guarda e recomeça no local)', () => {
   const main = joined('main.cjs');
-  assert.match(main, /const source = (?:nx\.)?cortex\.labForRun\(\{ evidence: options\?\.evidence, tabu: options\?\.tabu, runs: options\?\.runs \}\);\s*const memory = NexoLab\.sanitizeMemory\(source\.evidence, source\.tabu\);/);
-  assert.match(main, /const sourceLab = (?:nx\.)?cortex\.labForRun\(\{ evidence: options\?\.labMemory\?\.evidence, tabu: options\?\.labMemory\?\.tabu, runs: options\?\.labMemory\?\.runs \}\);/);
+  assert.match(main, /const source = await (?:nx\.)?cortex\.labForRun\(\{ evidence: options\?\.evidence, tabu: options\?\.tabu, runs: options\?\.runs \}\);\s*const memory = NexoLab\.sanitizeMemory\(source\.evidence, source\.tabu\);/);
+  assert.match(main, /const sourceLab = await (?:nx\.)?cortex\.labForRun\(\{ evidence: options\?\.labMemory\?\.evidence, tabu: options\?\.labMemory\?\.tabu, runs: options\?\.labMemory\?\.runs \}\);/);
   const lab = read('src/view-lab.js');
   assert.match(lab, /evidence: mem\.evidence, tabu: mem\.tabu, runs: mem\.runs \}\)/);
   assert.match(lab, /if \(labView\?\.migrated && !migrated\(\)\)/, 'a marca local segue a memória do Cortex');

@@ -80,16 +80,27 @@ function createIsGame({ matchName = () => null, classify = () => ({ isGame: fals
     while (seen.size > SEEN_MAX) seen.delete(seen.values().next().value);
     onNew = typeof save === 'function' ? save : null;
   };
+  /** Os nomes já vistos (o Cortex no processo auxiliar recebe esta lista). */
+  isGame.nomes = () => [...seen];
   return isGame;
 }
 
 const SEEN_KEY = 'cortex.jogos-vistos';
 const SEEN_MAX = 200;
-/** Liga o isGame à memória do Cortex: os jogos que a sonda viu sobrevivem ao reinício (meta, ≤ 200, minúsculos). */
+/**
+ * Liga o isGame à memória do Cortex: os jogos que a sonda viu sobrevivem ao reinício (meta, ≤ 200, minúsculos). Com a
+ * memória no processo auxiliar, getMeta devolve uma promessa, e a ligação termina quando ela chega.
+ */
 function bindGameMemory(isGame, memory) {
-  let names = [];
-  try { const v = JSON.parse(memory.getMeta(SEEN_KEY) || '[]'); if (Array.isArray(v)) names = v.filter((n) => typeof n === 'string'); } catch { /* meta estragado: recomeça */ }
-  isGame.persist(names, (all) => { memory.setMeta(SEEN_KEY, JSON.stringify(all)); });
+  const ligar = (raw) => {
+    let names = [];
+    try { const v = JSON.parse(raw || '[]'); if (Array.isArray(v)) names = v.filter((n) => typeof n === 'string'); } catch { /* meta estragado: recomeça */ }
+    isGame.persist(names, (all) => { Promise.resolve(memory.setMeta(SEEN_KEY, JSON.stringify(all))).catch(() => { /* guardar é opcional */ }); });
+  };
+  let raw = null;
+  try { raw = memory.getMeta(SEEN_KEY); } catch { /* sem leitura: recomeça */ }
+  if (raw && typeof raw.then === 'function') return raw.then(ligar, () => ligar(null));
+  return ligar(raw);
 }
 
 module.exports = { createBusy, createGameInForeground, createIsGame, bindGameMemory, PROBE_FRESH_MS };

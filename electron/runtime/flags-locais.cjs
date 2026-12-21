@@ -15,8 +15,9 @@
 const fs = require('node:fs');
 
 const PADROES = Object.freeze({
-  // Motor RAGE (18.1c): tarefas pesadas num utilityProcess, com canal direto para a tela. Desligada até a 18.2
-  // mover o SQLite para lá; ligue com --nexo-flag=app.utilityWorker para testar.
+  // Motor RAGE (18.1c): tarefas pesadas num utilityProcess, com canal direto para a tela. O Cortex e a
+  // memória dele (memoria.db) também vão para lá. Desligada até ser conferida num Windows de verdade; ligue com
+  // --nexo-flag=app.utilityWorker para testar.
   'app.utilityWorker': false,
   // O Cortex mudar coisas no PC pela conversa (abrir programa, plano de energia, volume…). Ler continua valendo.
   'ia.ferramentas': true,

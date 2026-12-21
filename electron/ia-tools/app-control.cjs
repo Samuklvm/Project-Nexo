@@ -126,7 +126,7 @@ function createAppTools(deps = {}) {
       params: { properties: {} },
       async run() {
         if (!has(cortex, 'cancelActive')) return none('Parar o Cortex');
-        const ok = cortex.cancelActive() === true;
+        const ok = (await cortex.cancelActive()) === true;
         return { ok: true, resumo: ok ? 'Interrompi o trabalho do Cortex; o que estava em teste voltou ao original.' : 'O Cortex não estava rodando nada.' };
       }
     },
@@ -192,7 +192,7 @@ function createAppTools(deps = {}) {
       params: { properties: {} },
       async run() {
         if (!has(cortex, 'proposals')) return none('O otimizador');
-        const items = (cortex.proposals()?.items || []).slice(0, 8).map((p) => ({ titulo: String(p.title || '').slice(0, 80), status: p.status }));
+        const items = ((await cortex.proposals())?.items || []).slice(0, 8).map((p) => ({ titulo: String(p.title || '').slice(0, 80), status: p.status }));
         return { ok: true, resumo: items.length ? `${items.length} proposta(s).` : 'Nenhuma proposta agora.', dados: { propostas: items } };
       }
     },

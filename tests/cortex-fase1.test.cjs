@@ -297,7 +297,7 @@ test('o laboratório da pessoa e o do otimizador leem e gravam na memória do Co
   assert.equal((main.match(/cortex\.labRemember\(memory, /g) || []).length, 2, 'lab:run e opt:run');
   assert.match(main, /registerIpcHandler\('cortex:lab-memory', async \(\) => (?:nx\.)?cortex\.labMemory\(\)\)/);
   assert.match(main, /registerIpcHandler\('cortex:migrate-lab', async \(_event, local\) => (?:nx\.)?cortex\.migrateLab\(/);
-  assert.match(main, /registerIpcHandler\('cortex:lab-restart', async \(\) => \(\{ ok: (?:nx\.)?cortex\.labRestart\(\) \}\)\)/);
+  assert.match(main, /registerIpcHandler\('cortex:lab-restart', async \(\) => \(\{ ok: await (?:nx\.)?cortex\.labRestart\(\) \}\)\)/);
   const preload = read('preload.cjs');
   for (const name of ['cortexLabMemory', 'cortexMigrateLab', 'cortexLabRestart']) assert.match(preload, new RegExp(`${name}: `));
   const src = read('src/view-lab.js');

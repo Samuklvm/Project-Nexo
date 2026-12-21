@@ -36,10 +36,10 @@ module.exports = function instalar(nx) {
   const caixaPreta = CaixaPreta.criarCaixaPreta({ now: Date.now, anel: anelCaixaPreta });
   const pgStreamer = createPgStreamer();
   const appMetrics = createAppMetrics({ app });
-  function guardarIncidente(inc) {
+  async function guardarIncidente(inc) {
     if (!inc) return null;
     const d = (() => { try { return nx.imunidade.peek?.() || null; } catch { return null; } })();
-    const out = nx.cortex.observeIncidente(inc, { driverMudouEm: d?.driverMudouEm ?? null, aberturasDesde: d?.aberturasDesde ?? null });
+    const out = await nx.cortex.observeIncidente(inc, { driverMudouEm: d?.driverMudouEm ?? null, aberturasDesde: d?.aberturasDesde ?? null });
     if (out) {
       pgStreamer.gravar(path.join(app.getPath('userData'), 'caixa-preta', 'anel.bin'), anelCaixaPreta.exportar())
         .then((r) => { if (!r.ok && !r.cancelada) crumb('caixa-preta', 'anel-disco', r.erro); });
@@ -47,8 +47,8 @@ module.exports = function instalar(nx) {
     return out;
   }
   app.on('before-quit', () => pgStreamer.cancelarTudo());
-  function travouAgora() {
-    const out = guardarIncidente(caixaPreta.marcar());
+  async function travouAgora() {
+    const out = await guardarIncidente(caixaPreta.marcar());
     crumb('caixa-preta', 'travou-agora', out ? String(out.n) : 'sem-memoria');
     return out ? { ok: true, id: out.id, n: out.n, sinais: out.sinais } : { ok: false, reason: 'Não consegui guardar agora: a memória do Cortex não está aberta.' };
   }

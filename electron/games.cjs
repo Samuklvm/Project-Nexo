@@ -439,7 +439,10 @@ function createLibrary({ fs, path, runPowerShell, getFileIcon, coversDir, manual
     return null;
   }
 
-  return { scan, fetchOfficialArt, matchPath, matchName, steamRoot: () => steamRoot, get: (id) => byId.get(id) || null, list: () => games.map(publicView) };
+  /** [executável sem extensão, tipo] dos instalados: a mesma regra do matchName, para levar a outro processo. */
+  const execNames = () => games.filter((g) => g.installed && g.exe).map((g) => [String(g.exe).split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, ''), g.kind === 'app' ? 'app' : 'game']).filter(([nome]) => nome.length >= 3);
+
+  return { scan, fetchOfficialArt, matchPath, matchName, execNames, steamRoot: () => steamRoot, get: (id) => byId.get(id) || null, list: () => games.map(publicView) };
 }
 
 module.exports = { NOT_A_GAME, STEAM_APPS, createLibrary, parseVdf, steamLibraries, parseAppManifest, parseEpicManifest, parseMicrosoftGameConfig, classifyUninstall, mergeGames, publicView, slug, hueOf, SOURCE_LABEL, GAME_FOLDER, REGISTRY_SCRIPT };

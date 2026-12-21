@@ -42,7 +42,7 @@ function checkpointModes({ persist, cortex, reason, now = Date.now }) {
 /**
  * Na abertura, depois do Cortex começar. -> { resumed: boolean, reason, settings? }
  */
-function resumeModes({ persist, cortex, log = () => {} }) {
+async function resumeModes({ persist, cortex, log = () => {} }) {
   const saved = persist.load(KEY);
   const modos = saved && saved.value;
   if (!modos || modos.chosen !== true) return { resumed: false, reason: 'nada-guardado' };
@@ -53,9 +53,9 @@ function resumeModes({ persist, cortex, log = () => {} }) {
   const fresh = persist.intent(id, 'retomar-modos', modos);
   if (!fresh && !persist.pending().some((p) => p.id === id)) return { resumed: false, reason: 'ja-retomado' };
   const patch = { permission: modos.permission, ...(modos.permission !== 'observar' ? { emUso: modos.emUso } : {}) };
-  const out = cortex.setSettings(patch);
+  const out = await cortex.setSettings(patch);
   if (!out || out.ok !== true) { log({ level: 'aviso', source: 'state-persist', message: `retomada dos modos recusada: ${(out && out.reason) || 'sem motivo'}` }); return { resumed: false, reason: 'recusado' }; }
-  if (modos.semInterrupcoes) cortex.setSettings({ semInterrupcoes: true });
+  if (modos.semInterrupcoes) await cortex.setSettings({ semInterrupcoes: true });
   persist.done(id);
   log({ level: 'info', source: 'state-persist', message: `modos do Cortex retomados (${modos.permission}${modos.emUso ? ', em uso' : ''})` });
   return { resumed: true, reason: 'retomado', settings: cortex.settings() };

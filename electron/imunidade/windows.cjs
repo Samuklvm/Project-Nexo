@@ -163,7 +163,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
       platform: 'win32', admin: raw.admin, nvme, dumps, eventos: { whea: raw.whea, tdr: raw.tdr, firmware37: raw.fw37 },
       drivers: { platform: 'win32', drivers: raw.drivers, hvci: raw.hvci, blocklist: raw.blocklist, certPadding: raw.certPadding,
         pawnio: (() => { const p = raw.drivers.find((d) => /^pawnio/i.test(d.nome)); return p ? { presente: true, assinado: /^valid$/i.test(p.status || '') } : null; })() },
-      gpus: raw.gpus, driverMudouEm: drv && drv.desde ? drv.desde : null, aberturasDesde: drv && drv.desde ? gameSessionsSince(drv.desde) : null,
+      gpus: raw.gpus, driverMudouEm: drv && drv.desde ? drv.desde : null, aberturasDesde: drv && drv.desde ? await gameSessionsSince(drv.desde) : null,
       shaders: await shaders(), discoLivreGB: raw.discoLivreGB,
       windowsUpdate: { tarefas: raw.tarefas, servicing: raw.servicing, waketimers: raw.waketimers, pausadoAte: raw.pausadoAte, nexoPausou: Boolean(state.pausa && state.pausa.ate > now()) }
     };

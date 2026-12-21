@@ -61,12 +61,12 @@ test('estágio 2: arquivo ilegível volta da cópia boa mais nova, e o sync devo
   assert.ok(arquivos(dir).some((f) => /^memoria\.corrompido-\d+\.db$/.test(f)));
 
   const store = { cursores: {}, section: () => rows.map((r) => ({ value: { ...r, pc: 'pc1' } })).concat([{ value: { id: 999, at: T0, kind: 'lembranca', data: {}, pc: 'outro' } }]), setCursor(n, v) { this.cursores[n] = v; } };
-  assert.equal(Healer.repullDoSync({ dir, store, memory: m2, deviceId: 'pc1' }), 2);
+  assert.equal(await Healer.repullDoSync({ dir, store, memory: m2, deviceId: 'pc1' }), 2);
   assert.deepEqual(m2.list('lembranca', {}).map((r) => r.id), [depois[0]], 'volta com o mesmo id');
   assert.equal(m2.list('reflexao', {})[0].data.texto, 'depois da cópia 2');
   assert.equal(store.cursores['memoria:registros'], depois[1], 'o cursor do sync acompanha o maior id');
   assert.equal(Healer.lerMarca(dir), null, 'a marca sai depois do re-pull');
-  assert.equal(Healer.repullDoSync({ dir, store, memory: m2, deviceId: 'pc1' }), null, 'sem marca, nada acontece');
+  assert.equal(await Healer.repullDoSync({ dir, store, memory: m2, deviceId: 'pc1' }), null, 'sem marca, nada acontece');
   m2.close();
 });
 
