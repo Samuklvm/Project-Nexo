@@ -83,7 +83,7 @@ export function createTools({ summaryData, usersData, errorListData, errorDetail
     {
       name: 'nexo_vigias',
       title: 'Vigias de erro (avisos por tipo)',
-      description: 'Os AVISOS do app (coisas funcionando de forma estranha, sem chegar a erro) juntados pelo vigia que mandou: leitura-impossivel, sensores-sumiram, fonte-falhando, abertura-lenta, ceu-lento, memoria-alta, contagem-recusada, tela-travada, acao-lenta, processo-travado, janela-sem-resposta, memoria-da-tela, arquivo-nao-carregou, console-aviso (sem vigia = outro). Por vigia: grupos, abertos, PCs, ocorrências, versões e a mensagem mais comum. Para ver um grupo inteiro, use nexo_erros com incluir_avisos e depois nexo_erro.',
+      description: 'Os AVISOS do app (coisas funcionando de forma estranha, sem chegar a erro) juntados pelo vigia que mandou: leitura-impossivel, sensores-sumiram, fonte-falhando, abertura-lenta, ceu-lento, memoria-alta, contagem-recusada, tela-travada, acao-lenta, processo-travado, janela-sem-resposta, queda-nativa, memoria-da-tela, arquivo-nao-carregou, console-aviso (sem vigia = outro). Por vigia: grupos, abertos, PCs, ocorrências, versões e a mensagem mais comum. Para ver um grupo inteiro, use nexo_erros com incluir_avisos e depois nexo_erro.',
       inputSchema: { type: 'object', properties: { dias: { type: 'integer', minimum: 1, maximum: 120, default: 7, description: 'Quantos dias para trás.' } }, additionalProperties: false },
       annotations: READ,
       run: async (args, { env }) => vigias(env, Number.isInteger(args?.dias) ? Math.min(120, Math.max(1, args.dias)) : 7)

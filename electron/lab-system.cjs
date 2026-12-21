@@ -128,7 +128,7 @@ async function quietCheck({ cpuLoad, diskBusy, sleep }) {
 }
 
 function createLabSystem(deps) {
-  const { diskBusy = null, run, runPowerShell, bench, readTemp, cpuLoad, onBattery, isHybrid = async () => null, benchSupport = async () => null, envTag = async () => null, elevate, fs, path, dir, exePath, isPackaged, platform = process.platform, now = Date.now, sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) } = deps;
+  const { diskBusy = null, run, runSync = null, runPowerShell, bench, readTemp, cpuLoad, onBattery, isHybrid = async () => null, benchSupport = async () => null, envTag = async () => null, elevate, fs, path, dir, exePath, isPackaged, platform = process.platform, now = Date.now, sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) } = deps;
   const lockFile = path.join(dir, 'lab-lock.json');
   let session = null;
 
@@ -236,6 +236,15 @@ function createLabSystem(deps) {
       const result = await runPowerShell(script, 15000);
       const count = Number.parseInt(String(result.stdout).trim(), 10);
       return Number.isFinite(count) ? count : 0;
+    },
+    /**
+     * O PC vai dormir agora: ativa o plano da pessoa sem esperar promessa (o Windows suspende assim que o app responde).
+     * O clone e a trava ficam para o restore() de sempre, quando o teste cortado terminar de sair ou na próxima abertura.
+     */
+    restoreNow(prazoMs) {
+      if (!session || !runSync) return false;
+      runSync('powercfg', ['/setactive', session.originalGuid], prazoMs);
+      return true;
     },
     async restore() {
       const lock = session || await readLock();

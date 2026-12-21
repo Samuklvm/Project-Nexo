@@ -7,7 +7,7 @@ const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { memoryAlarm, pulseRefused } = require('../watch-main.cjs');
+const { pulseRefused } = require('../watch-main.cjs');
 const Account = require('../account.cjs');
 const http = require('http');
 const { createCloud, fitTelemetry } = require('../cloud.cjs');
@@ -83,17 +83,6 @@ module.exports = function instalar(nx) {
       errorLog.record({ source: 'principal', level: 'aviso', message: 'O servidor recusou a contagem de uso deste PC', context: { status: result.status, vigia: 'contagem-recusada' } });
     }
   }).catch(() => {});
-  // Vigia "memoria-alta": todos os processos do Nexo somados passando de 1,5 GB (conferido a cada 10 min, um aviso por abertura).
-  let memoryNoted = false;
-  setInterval(() => {
-    if (memoryNoted) return;
-    try {
-      const alarm = memoryAlarm(app.getAppMetrics());
-      if (!alarm) return;
-      memoryNoted = true;
-      errorLog.record({ source: 'principal', level: 'aviso', message: 'O Nexo está usando muita memória', context: { ...alarm, minutosAberto: Math.round((Date.now() - APP_LAUNCHED_AT) / 60000), vigia: 'memoria-alta' } });
-    } catch { /* sem métricas */ }
-  }, 10 * 60 * 1000).unref?.();
   setTimeout(() => { void pulseSoon(); setInterval(() => { void pulseSoon(); }, 60 * 60 * 1000).unref?.(); }, 60 * 1000).unref?.();
   /**
    * Telemetria: o que dá para saber do PC sem nada pessoal. Hardware (fabricante e modelo do processador e da placa

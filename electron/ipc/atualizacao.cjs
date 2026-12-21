@@ -23,7 +23,7 @@ module.exports = function instalar(nx) {
       const started = performance.now();
       let result;
       let failure = null;
-      try { result = await handler(event, ...args); } catch (error) { failure = error || new Error('Falha sem detalhe.'); }
+      try { result = await nx.comEnergia(channel, () => handler(event, ...args)); } catch (error) { failure = error || new Error('Falha sem detalhe.'); }
       // Instrumentação isolada: diag e registro nunca trocam o resultado (nem o erro original) da ação.
       const ms = performance.now() - started;
       diag.ipc(channel, ms, !failure);
