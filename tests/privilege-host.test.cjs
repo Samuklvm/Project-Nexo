@@ -1,0 +1,138 @@
+/* v0.11.18, item 59: o serviço que faz os ajustes de administrador (privilege-host/) e o cliente dele (electron/broker/). */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn, spawnSync } = require('node:child_process');
+const { createBroker, comBroker, lerPublica } = require('../electron/broker/broker-client.cjs');
+const Conversa = require('../electron/broker/conversa.cjs');
+const { doRaioX } = require('../electron/broker/verbos.cjs');
+const { TWEAKS } = require('../electron/system-scan.cjs');
+const { servicoFalso } = require('./helpers/servico-falso.cjs');
+
+const RAIZ = path.join(__dirname, '..');
+const DE_SISTEMA = TWEAKS.find((tweak) => tweak.entries.every((entry) => entry.hive === 'HKLM'));
+const MUDANCA = { id: DE_SISTEMA.id, values: DE_SISTEMA.options[0].values };
+let conta = 0;
+const caminhoNovo = () => { conta += 1; const nome = `nexo-broker-${process.pid}-${conta}`; return process.platform === 'win32' ? `\\\\.\\pipe\\${nome}` : path.join(os.tmpdir(), `${nome}.sock`); };
+
+async function preparar(t, opcoes) {
+  const caminho = caminhoNovo();
+  const servico = await servicoFalso({ caminho, ...opcoes });
+  t.after(servico.fechar);
+  return { servico, caminho, broker: createBroker({ net, platform: 'win32', pipe: caminho, run: servico.run }) };
+}
+
+test('catalogo.json está em dia com o catálogo do Raio-X e só tem HKLM', () => {
+  const { ARQUIVO, montar } = require('../scripts/privilege-catalog.cjs');
+  assert.equal(fs.readFileSync(ARQUIVO, 'utf8'), montar(), 'rode node scripts/privilege-catalog.cjs');
+  const { valores } = JSON.parse(montar());
+  assert.ok(valores.length >= 70);
+  const esperado = new Set(TWEAKS.flatMap((tweak) => tweak.entries).filter((e) => e.hive === 'HKLM').map((e) => `${e.key}|${e.name}`));
+  for (const v of valores) assert.ok(esperado.has(`${v.key}|${v.name}`) || v.name === 'DisabledComponents', `${v.key}|${v.name}`);
+});
+
+test('cliente: aperto de mão, pedido assinado e resposta', async (t) => {
+  const { servico, broker } = await preparar(t, { atender: () => ({ ok: true, steps: 1, failed: [] }) });
+  const r = await broker.pedir('registry-set', { changes: [] });
+  assert.deepEqual(r, { host: '1.0.0', ok: true, steps: 1, failed: [] });
+  assert.deepEqual(servico.pedidos, [{ verb: 'registry-set', args: { changes: [] } }]);
+});
+
+test('cliente: outro programa no lugar do serviço não recebe pedido nenhum', async (t) => {
+  const { servico, caminho } = await preparar(t, { atender: () => ({ ok: true }) });
+  const instalado = await servicoFalso({ caminho: caminhoNovo(), atender: () => ({}) });
+  t.after(instalado.fechar);
+  const broker = createBroker({ net, platform: 'win32', pipe: caminho, run: instalado.run });
+  await assert.rejects(broker.pedir('net-flush'), (erro) => /não é o serviço/.test(erro.message) && erro.enviado === false);
+  assert.equal(servico.pedidos.length, 0);
+});
+
+test('cliente: resposta alterada no caminho é recusada', async (t) => {
+  const { broker } = await preparar(t, { atender: () => ({ ok: false }), estragar: (linha) => linha.replace('\\"ok\\":false', '\\"ok\\":true ') });
+  await assert.rejects(broker.pedir('net-flush'), (erro) => /alterada/.test(erro.message) && erro.enviado === true);
+});
+
+test('cliente: sem serviço instalado ou fora do Windows, status diz que não está ligado', async () => {
+  assert.equal(lerPublica('nada'), null);
+  const sem = createBroker({ net, platform: 'win32', run: async () => ({ code: 1, stdout: '' }) });
+  assert.equal((await sem.status()).ligado, false);
+  const linux = createBroker({ net, platform: 'linux', run: async () => { throw new Error('não era para chamar'); } });
+  assert.equal((await linux.status()).ligado, false);
+});
+
+test('comBroker: tarefa conhecida vai pelo serviço no formato do elevate; desconhecida segue pelo UAC', async (t) => {
+  const { servico, broker } = await preparar(t, { atender: () => ({ ok: true, steps: 1, failed: [] }) });
+  const uac = [];
+  const elevar = comBroker({ broker, elevate: async (task) => { uac.push(task); return { declined: true }; } });
+  const r = await elevar('registry-tweaks', { changes: [MUDANCA] });
+  assert.deepEqual(r, { declined: false, code: 0, result: { ok: true, note: '', steps: 1, failed: [] }, via: 'servico' });
+  assert.deepEqual(servico.pedidos[0].args.changes, doRaioX({ changes: [MUDANCA] }));
+  assert.deepEqual(await elevar('driver-install', {}), { declined: true });
+  assert.deepEqual(uac, ['driver-install']);
+  await assert.rejects(elevar('registry-tweaks', { changes: [{ id: 'inventado', values: [1] }] }), /fora do catálogo/);
+});
+
+test('comBroker: recusado ou ausente cai no UAC; sem resposta não repete', async (t) => {
+  const uac = [];
+  const elevate = async (task) => { uac.push(task); return { declined: false, code: 0, result: { ok: true } }; };
+  const recusa = await preparar(t, { atender: () => { throw new Error('valor fora do catálogo'); } });
+  await comBroker({ broker: recusa.broker, elevate })('net-flush');
+  await comBroker({ broker: createBroker({ net, platform: 'win32', run: async () => ({ code: 1 }) }), elevate })('net-flush');
+  assert.equal(uac.length, 2);
+  const some = await preparar(t, { atender: () => null });
+  const r = await comBroker({ broker: some.broker, elevate })('net-flush');
+  assert.equal(uac.length, 2);
+  assert.equal(r.result.ok, false);
+});
+
+test('serviço: nenhum verbo abre programa, e o pipe tem as travas do roteiro', () => {
+  const pasta = path.join(RAIZ, 'privilege-host');
+  const fontes = fs.readdirSync(pasta).filter((nome) => nome.endsWith('.cs')).map((nome) => fs.readFileSync(path.join(pasta, nome), 'utf8')).join('\n');
+  assert.doesNotMatch(fontes, /Process\.Start|ProcessStartInfo|CreateProcess|ShellExecute|powershell|cmd\.exe/i);
+  assert.match(fontes, /FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_REJECT_REMOTE_CLIENTS, 1,/);
+  assert.match(fontes, /D:P\(D;;GA;;;NU\)/);
+  assert.match(fontes, /S:\(ML;;NW;;;ME\)/);
+  assert.doesNotMatch(fontes, /;;;(?:WD|AU|IU|BU)\)/, 'o pipe não abre para grupos amplos');
+});
+
+/* O C# de verdade contra o cliente de verdade. Precisa do .NET 10 (NEXO_DOTNET=1): roda no CI do serviço. */
+test('serviço em C#: aperto de mão, catálogo, contador e HMAC', { skip: process.env.NEXO_DOTNET ? false : 'sem NEXO_DOTNET=1' }, async () => {
+  const projeto = path.join(RAIZ, 'privilege-host', 'testes', 'Testes.csproj');
+  assert.equal(spawnSync('dotnet', ['build', projeto, '-v', 'q', '-nologo'], { stdio: 'inherit' }).status, 0);
+  const abrir = async () => {
+    const filho = spawn('dotnet', [path.join(path.dirname(projeto), 'bin', 'Debug', 'net10.0', 'Testes.dll')], { stdio: ['pipe', 'pipe', 'inherit'] });
+    const linhas = require('node:readline').createInterface({ input: filho.stdout })[Symbol.asyncIterator]();
+    const ler = async () => (await linhas.next()).value;
+    const conversa = Conversa.abrir(await ler());
+    filho.stdin.write(`${conversa.ola}\n`);
+    conversa.receber(await ler());
+    return { conversa, ler, cru: (linha) => filho.stdin.write(`${linha}\n`), fim: () => filho.stdin.end(),
+      pedir: async (verb, args) => { filho.stdin.write(`${conversa.pedir(JSON.stringify({ verb, args }))}\n`); return JSON.parse(conversa.ler(await ler())); } };
+  };
+  const s = await abrir();
+  const [{ key, name }] = doRaioX({ changes: [MUDANCA] })[0].values;
+  const gravar = (value, outra = {}) => s.pedir('registry-set', { changes: [{ id: 'x', values: [{ key, name, value, ...outra }] }] });
+  assert.deepEqual((await gravar(4294967295)).result.feito, [`${key}|${name}|-1`]);
+  assert.deepEqual((await gravar(null)).result.feito, [`${key}|${name}|apagar`]);
+  for (const ruim of [-1, 1.5, 4294967296, 'texto', true]) assert.equal((await gravar(ruim)).ok, false, String(ruim));
+  assert.match((await gravar(1, { key: 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run' })).error, /fora do catálogo/);
+  assert.match((await gravar(1, { name: 'ImagePath' })).error, /fora do catálogo/);
+  assert.match((await s.pedir('cmd', {})).error, /desconhecido/);
+  assert.equal((await s.pedir('net-dns', { ifIndex: 7, servers: ['1.1.1.1', '2606:4700:4700::1111', '1.0.0.1'] })).result.feito, '(7, 1.1.1.1,1.0.0.1, 2606:4700:4700::1111)');
+  for (const ruim of [{ ifIndex: 0, reset: true }, { ifIndex: 7, servers: [] }, { ifIndex: 7, servers: ['1.1.1.1; calc'] }]) assert.equal((await s.pedir('net-dns', ruim)).ok, false);
+  assert.equal((await s.pedir('restore-point', { description: "Nexo' & calc\n - antes" })).result.feito, 'Nexo    calc  - antes');
+  s.fim();
+  // Uma linha repetida (replay) e uma alterada fecham a conversa.
+  const r = await abrir();
+  const linha = r.conversa.pedir(JSON.stringify({ verb: 'restore-point', args: {} }));
+  r.cru(linha);
+  await r.ler();
+  r.cru(linha);
+  assert.match(await r.ler(), /^RECUSADO mensagem repetida/);
+  const a = await abrir();
+  a.cru(a.conversa.pedir(JSON.stringify({ verb: 'net-dns', args: {} })).replace('net-dns', 'net-foo'));
+  assert.match(await a.ler(), /^RECUSADO mensagem alterada/);
+});

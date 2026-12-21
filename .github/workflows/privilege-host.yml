@@ -1,0 +1,117 @@
+name: Conferir o serviço de ajustes
+
+# O serviço NexoBroker (privilege-host/) roda com permissão de sistema: aqui ele é compilado, instalado e testado num
+# Windows de verdade, com o cliente de verdade do app, antes de ir para uma release.
+
+on:
+  pull_request:
+    paths: ['privilege-host/**', 'electron/broker/**', 'electron/system-scan/**', '.github/workflows/privilege-host.yml']
+  push:
+    branches: [main]
+    paths: ['privilege-host/**', 'electron/broker/**', 'electron/system-scan/**', '.github/workflows/privilege-host.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Protocolo e catálogo (C# contra o cliente do app)
+        env:
+          NEXO_DOTNET: '1'
+        run: node --test tests/privilege-host.test.cjs
+
+      - name: Compilar
+        run: dotnet publish privilege-host/Nexo.PrivilegeHost.csproj -c Release -r win-x64 --self-contained true -o privilege-host/publish
+
+      - name: Instalar o serviço, com uma cópia do node no lugar do Nexo
+        run: |
+          $base = Join-Path $env:ProgramFiles 'Nexo Device Care'
+          New-Item -ItemType Directory -Force "$base\App", "$base\Broker" | Out-Null
+          Copy-Item privilege-host\publish\* "$base\Broker" -Recurse
+          Copy-Item (Get-Command node).Source "$base\App\Nexo Device Care.exe"
+          New-Item 'HKLM:\SOFTWARE\NexoDeviceCare\Broker' -Force | Out-Null
+          Set-ItemProperty 'HKLM:\SOFTWARE\NexoDeviceCare\Broker' App "$base\App\Nexo Device Care.exe"
+          New-Service NexoBroker -BinaryPathName "`"$base\Broker\Nexo.PrivilegeHost.exe`" --service" -StartupType Manual | Out-Null
+          Start-Service NexoBroker
+          for ($i = 0; $i -lt 40 -and -not (Test-Path \\.\pipe\NexoBroker); $i++) { Start-Sleep -Milliseconds 250 }
+          Get-Service NexoBroker
+          "APP=$base\App\Nexo Device Care.exe" >> $env:GITHUB_ENV
+
+      - name: O Nexo é atendido
+        run: '& $env:APP privilege-host/testes/servico-real.cjs aceito'
+
+      - name: Outro programa é recusado
+        run: node privilege-host/testes/servico-real.cjs recusado
+
+      - name: Pela rede, o pipe não abre
+        run: |
+          try {
+            $pipe = [IO.Pipes.NamedPipeClientStream]::new($env:COMPUTERNAME, 'NexoBroker', 'InOut')
+            $pipe.Connect(5000)
+            throw 'ABRIU'
+          } catch { if ("$_" -match 'ABRIU') { throw 'O pipe abriu pela rede.' }; "Recusado: $_" }
+
+      - name: O nome do pipe não se divide com outro programa
+        run: |
+          try {
+            [IO.Pipes.NamedPipeServerStream]::new('NexoBroker', 'InOut', 10) | Out-Null
+            throw 'CRIOU'
+          } catch { if ("$_" -match 'CRIOU') { throw 'Outro programa criou o mesmo pipe.' }; "Recusado: $_" }
+
+      - name: Outra pessoa, sem sessão aberta, não abre o pipe
+        run: |
+          $senha = 'N!' + [guid]::NewGuid().ToString('N').Substring(0, 20)
+          $segura = ConvertTo-SecureString $senha -AsPlainText -Force
+          New-LocalUser nexo-outra -Password $segura | Out-Null
+          $quem = [pscredential]::new("$env:COMPUTERNAME\nexo-outra", $segura)
+          $dir = 'C:\nexo-teste'
+          New-Item -ItemType Directory $dir | Out-Null
+          Copy-Item electron, src, privilege-host\testes -Destination $dir -Recurse
+          New-Item -ItemType Directory "$dir\privilege-host" | Out-Null
+          Move-Item "$dir\testes" "$dir\privilege-host\testes"
+          icacls $dir /grant '*S-1-1-0:(OI)(CI)M' | Out-Null
+          $p = Start-Process $env:APP -ArgumentList "$dir\privilege-host\testes\servico-real.cjs", 'recusado' -Credential $quem -WorkingDirectory $dir -PassThru -Wait -RedirectStandardOutput "$dir\saida.txt" -RedirectStandardError "$dir\erro.txt"
+          Get-Content "$dir\saida.txt", "$dir\erro.txt"
+          if ($p.ExitCode -ne 0) { throw "saiu com $($p.ExitCode)" }
+          if (-not (Select-String 'EPERM|EACCES' "$dir\saida.txt")) { throw 'A recusa deveria vir da permissão do pipe.' }
+
+      - name: As chaves foram copiadas antes da mudança
+        run: |
+          $copias = Get-ChildItem (Join-Path $env:ProgramFiles 'Nexo Device Care\Copias') -Recurse -Filter *.hiv
+          $copias | Select-Object FullName, Length | Format-Table -AutoSize
+
+      - name: DNS (por último, para não derrubar a rede do teste)
+        run: |
+          $placa = (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Sort-Object RouteMetric | Select-Object -First 1).ifIndex
+          & $env:APP privilege-host/testes/servico-real.cjs dns $placa
+
+      - name: O que o serviço registrou
+        if: always()
+        run: |
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-20) } -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -match 'Nexo|\.NET Runtime|Application Error' } | Sort-Object TimeCreated | ForEach-Object { "$($_.TimeCreated.ToString('HH:mm:ss')) [$($_.LevelDisplayName)] $($_.Message)" }
+
+      - name: Parar e remover
+        run: |
+          Stop-Service NexoBroker
+          sc.exe delete NexoBroker

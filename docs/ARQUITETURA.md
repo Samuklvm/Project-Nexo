@@ -49,6 +49,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 |---|---|
 | `db/` | Afinação única do SQLite, esquema canônico e o guardião (cópia, conferência, recuperação) |
 | `lifecycle/` | Decisões do escudo de energia (`power-shield.cjs`) e do vigia (`watchdog.cjs`); retratos de queda nativa, que nunca saem do PC |
+| `broker/` | O cliente do serviço `privilege-host/`: a conversa assinada pelo pipe, a tradução das tarefas do `elevate` em verbos e a volta ao UAC quando o serviço não pode atender |
 | `snapshots/` | Camada A das cópias de segurança: um `.reg` só com os valores que vão mudar, o plano de energia e um LEIA-ME, em até 400 ms e sem administrador. A camada B é o ponto de restauração do Windows, em `elevate/` |
 | `runtime/` | Motor RAGE: barramento, flags, utilityProcess, pool de workers, gravação em pedaços, métricas do próprio app |
 | `workers/` | Entradas dos workers e do utilityProcess (medições do laboratório, testes de disco e memória) |
@@ -136,6 +137,7 @@ Recursos que podem ser desligados sem versão nova (`electron/runtime/flags-loca
 ## Peças fora do Electron
 
 - `sensor-host/`: leitor de sensores em .NET 10 com LibreHardwareMonitor. Só lê e responde em JSON.
+- `privilege-host/`: serviço de ajustes em .NET 10 (`NexoBroker`), que roda como SYSTEM e só cumpre verbos de uma lista fechada (`catalogo.json`, gerado por `scripts/privilege-catalog.cjs`). Nenhum verbo abre programa. O lado do app fica em `electron/broker/`.
 - `installer/` e `installer-launcher/`: instalador NSIS e o instalador visual que o executa.
 - `server/`: servidor em Cloudflare Worker com D1. As rotas ficam em `server/src/routes/`, o painel em `server/src/panel/` e o conector MCP em `server/src/mcp.js`.
 - `third-party/`: PresentMon, com versão e SHA-256 fixados. Sem hash fixado, nada é embutido.
