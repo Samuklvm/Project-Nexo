@@ -82,10 +82,10 @@ void main() {
   float respira = ruido(uc * vec2(7.0, 9.0) + vec2(-t * 0.16, t * 0.05)) + ruido(uc * vec2(15.0, 17.0) + vec2(t * 0.13, t * 0.09)) - 1.0;
   if (v.y < 0.48) { // estrela apagada some na cor do céu em volta dela, em vez de virar um ponto escuro
     vec3 volta = (texture2D(ceu, uc + PX * vec2(5.0, 2.0)).rgb + texture2D(ceu, uc - PX * vec2(5.0, 2.0)).rgb + texture2D(ceu, uc + PX * vec2(-2.0, 5.0)).rgb + texture2D(ceu, uc - PX * vec2(-2.0, 5.0)).rgb) * 0.25;
-    cor = mix(cor, min(cor, volta), forca * estrelas * min(mc.r * 3.0, 1.0) * 0.85 * (1.0 - pisca));
+    cor = mix(cor, min(cor, volta), forca * estrelas * min(mc.r * 3.0, 1.0) * 0.5 * (1.0 - pisca));
   }
-  cor *= 1.0 + forca * (estrelas * mc.r * pisca * 0.9 + mc.b * respira * 0.55);
-  if (v.y < 0.48) cor += forca * estrelas * (0.25 + mc.b) * (poeira(uc, 88.0, 0.12) * 0.8 + poeira(uc + 3.7, 47.0, 0.085)) * vec3(0.72, 0.86, 1.0);
+  cor *= 1.0 + forca * (estrelas * mc.r * pisca * 0.45 + mc.b * respira * 0.28);
+  if (v.y < 0.48) cor += forca * estrelas * (0.13 + mc.b * 0.5) * (poeira(uc, 88.0, 0.12) * 0.8 + poeira(uc + 3.7, 47.0, 0.085)) * vec3(0.72, 0.86, 1.0);
 
   // Serra e campo: um plano só, que se curva mais quanto mais perto. A serra e as ruínas não balançam.
   float perto2 = smoothstep(0.42, 1.0, v.y);
@@ -93,26 +93,26 @@ void main() {
   vec2 ut = v + olhar * PX * mix(4.0, 14.0, perto2);
   float sopro = rajada(v);
   float deita = vento(v, sopro);
-  ut.x -= forca * PX.x * pega * (deita * 40.0 + chega * sign(doMouse.x) * min(abs(doMouse.x) * 90.0, 1.0) * 6.0);
-  ut.y -= forca * PX.y * pega * (sin(v.x * 14.0 - t * 1.9) * 2.0 - deita * 5.0);
+  ut.x -= forca * PX.x * pega * (deita * 20.0 + chega * sign(doMouse.x) * min(abs(doMouse.x) * 90.0, 1.0) * 6.0);
+  ut.y -= forca * PX.y * pega * (sin(v.x * 14.0 - t * 1.9) - deita * 2.5);
   vec4 chao = texture2D(terra, ut);
   vec3 mt = texture2D(mapa, ut).rgb;
   float flor = mt.r * smoothstep(0.44, 0.47, ut.y);
   float pulsa = sin(t * (0.45 + mt.g * 0.5) + mt.g * 41.0) * 0.15;
   // O brilho que corre no capim deitado: riscos inclinados que só acendem dentro da rajada.
-  float lustro = smoothstep(0.55, 0.9, ruido(vec2(ut.x * 120.0 + ut.y * 60.0, ut.y * 24.0 - t * 1.6))) * sopro * sopro * 0.2;
-  chao.rgb *= 1.0 + forca * (flor * (pulsa + sopro * 0.55 + chega * 0.6) + (sopro * 0.16 + lustro) * smoothstep(0.46, 0.6, v.y));
+  float lustro = smoothstep(0.55, 0.9, ruido(vec2(ut.x * 120.0 + ut.y * 60.0, ut.y * 24.0 - t * 1.6))) * sopro * sopro * 0.1;
+  chao.rgb *= 1.0 + forca * (flor * (pulsa + sopro * 0.28 + chega * 0.6) + (sopro * 0.08 + lustro) * smoothstep(0.46, 0.6, v.y));
   cor = mix(cor, chao.rgb, chao.a);
 
   // Névoa rolando com o vento por cima do campo, mais densa perto da serra.
   float bruma = ruido(vec2(v.x * 5.0 - t * 0.34, v.y * 13.0 + t * 0.05)) * 0.65 + ruido(vec2(v.x * 13.0 - t * 0.7, v.y * 31.0)) * 0.35;
   bruma = smoothstep(0.42, 0.85, bruma) * smoothstep(0.4, 0.49, v.y) * (1.0 - 0.75 * smoothstep(0.5, 0.85, v.y));
-  cor += forca * bruma * vec3(0.06, 0.13, 0.16);
+  cor += forca * bruma * vec3(0.03, 0.065, 0.08);
 
   // Juncos: presos embaixo, a ponta anda mais. São o plano mais perto de quem olha.
   float ponta = pow(clamp((1.0 - v.y) / 0.68, 0.0, 1.0), 1.5);
   float lufada = rajada(vec2(v.x, 0.75));
-  float balanco = lufada * 26.0 + sin(t * 1.25 + v.x * 6.0) * (5.0 + lufada * 6.0) + sin(t * 3.1 + v.x * 17.0) * (1.0 + lufada * 3.0);
+  float balanco = lufada * 13.0 + sin(t * 1.25 + v.x * 6.0) * (2.5 + lufada * 3.0) + sin(t * 3.1 + v.x * 17.0) * (0.5 + lufada * 1.5);
   vec2 uj = v + olhar * PX * 24.0;
   uj.x -= forca * PX.x * ponta * (balanco + chega * sign(doMouse.x) * 5.0);
   vec4 junco = texture2D(juncos, uj);
@@ -120,10 +120,10 @@ void main() {
 
   // Pólen e pétalas em três distâncias, só da linha do campo para baixo.
   float voa = petala(26.0, 3.2, 0.2, 0.09) * 0.5 + petala(10.0, 1.7, 0.3, 0.075) * 0.7 + petala(5.5, 1.5, 0.3, 0.07);
-  cor += forca * voa * smoothstep(0.36, 0.56, v.y) * vec3(0.34, 0.66, 0.72);
+  cor += forca * voa * smoothstep(0.36, 0.56, v.y) * vec3(0.17, 0.33, 0.36);
 
   // Vagalumes da pintura: cada um acende, apaga e flutua em volta do próprio lugar.
-  vec2 ul = v + olhar * PX * 16.0 + forca * moscas * PX * vec2(sin(t * 0.47 + v.x * 11.0) * 14.0, cos(t * 0.39 + v.x * 13.0 + v.y * 7.0) * 10.0);
+  vec2 ul = v + olhar * PX * 16.0 + forca * moscas * PX * vec2(sin(t * 0.47 + v.x * 11.0) * 9.0, cos(t * 0.39 + v.x * 13.0 + v.y * 7.0) * 7.0);
   vec4 luz = texture2D(luzes, ul);
   float fase = (luz.a - 0.2) * 1.25;
   float acende = 0.72 + 0.5 * sin(t * (0.6 + fase * 0.8) + fase * 47.0);
@@ -142,7 +142,7 @@ ${CINTILA}
 void main() {
   vec2 lugar = e.xy - olhar * vec2(2.0 / 1376.0, 2.0 / 768.0);
   float c = cintila(e.w);
-  luz = c * forca * estrelas * (0.7 + e.z * 0.8);
+  luz = c * forca * estrelas * (0.35 + e.z * 0.4);
   tom = fract(e.w * 7.0);
   gl_Position = vec4(lugar.x * 2.0 - 1.0, 1.0 - lugar.y * 2.0, 0.0, 1.0);
   gl_PointSize = (12.0 + e.z * e.z * 52.0) * (0.45 + c * 0.55) * escala;
@@ -176,17 +176,17 @@ void main() {
   vec2 p = raiz.xy;
   float s = raiz.w;
   float r = rajada(p);
-  float campo = vento(p, r) * 40.0 * smoothstep(0.52, 1.0, p.y) * 0.8; // a raiz acompanha o chão pintado
+  float campo = vento(p, r) * 20.0 * smoothstep(0.52, 1.0, p.y) * 0.8; // a raiz acompanha o chão pintado
   vec2 doMouse = (p - mouse) * vec2(1.79, 1.0);
   float chega = perto * exp(-dot(doMouse, doMouse) * 60.0) * sign(doMouse.x);
-  float dobra = (s - 0.5) * 0.5 + r * (0.75 + s * 0.35) + sin(t * (2.1 + s * 1.7) + s * 40.0) * (0.1 + r * 0.14) + sin(t * (6.0 + s * 4.0) + s * 90.0) * (0.02 + r * 0.07) + chega * 0.7;
+  float dobra = (s - 0.5) * 0.5 + r * (0.38 + s * 0.18) + sin(t * (2.1 + s * 1.7) + s * 40.0) * (0.05 + r * 0.07) + sin(t * (6.0 + s * 4.0) + s * 90.0) * (0.01 + r * 0.035) + chega * 0.4;
   float a = dobra * onde.x;       // o ângulo cresce da raiz para a ponta: a folha faz um arco e não estica
   vec2 arco = vec2(sin(a * 0.5) * onde.x, -cos(a * 0.5) * onde.x) * raiz.z;
   float grossa = (1.0 - onde.x * onde.x) * (0.7 + raiz.z * 0.022);
   vec2 px = arco + vec2(cos(a), sin(a)) * onde.y * grossa + vec2(campo * forca, 0.0);
   vec2 lugar = p - olhar * mix(4.0, 14.0, smoothstep(0.42, 1.0, p.y)) / vec2(1376.0, 768.0) + px / vec2(1376.0, 768.0);
   gl_Position = vec4(lugar.x * 2.0 - 1.0, 1.0 - lugar.y * 2.0, 0.0, 1.0);
-  vec3 clara = tinta * (0.75 + onde.x * 0.6) + vec3(0.1, 0.27, 0.29) * r * onde.x * onde.x * (0.4 + s * 0.6);
+  vec3 clara = tinta * (0.75 + onde.x * 0.6) + vec3(0.05, 0.14, 0.15) * r * onde.x * onde.x * (0.4 + s * 0.6);
   cor = vec4(clara, 1.0) * forca * smoothstep(0.0, 0.25, onde.x);
 }`;
   const FOLHA_F = 'precision mediump float; varying vec4 cor; void main() { gl_FragColor = cor; }';
