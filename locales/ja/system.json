@@ -10,5 +10,14 @@
   "system.notify.travouTitle": "Nexo: ブラックボックスを保存しました",
   "system.notify.travouSignal": "過去2分間を保存しました: {signal}",
   "system.notify.travouSaved": "過去2分間を保存しました。Cortexの「セッション」から確認してください。",
-  "system.notify.travouFailed": "保存に失敗しました。"
+  "system.notify.travouFailed": "保存に失敗しました。",
+  "system.sleep.stopped": "PCがスリープ状態になったため、テストが停止しました。",
+  "system.watchdog.crashedTitle": "Nexo Device Careの画面が何度も閉じました",
+  "system.watchdog.crashedBody": "データは保存されています。Nexo Device Careを再起動すると通常は解決します。",
+  "system.watchdog.frozenTitle": "Nexo Device Careの画面が応答していません",
+  "system.watchdog.frozenBody": "待機するか、画面を再読み込みしてください。保存されていないデータは失われます。",
+  "system.watchdog.reopen": "Nexo Device Careを再開",
+  "system.watchdog.close": "閉じる",
+  "system.watchdog.reload": "画面を再読み込み",
+  "system.watchdog.wait": "待機する"
 }
