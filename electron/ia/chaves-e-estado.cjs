@@ -2,6 +2,8 @@
  * Chaves, estado e conta: parte de electron/ia.cjs (dividido pela guarda de tamanho, 0.11.17).
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
+const { vaultDe, ehTemporario } = require('../vault-async.cjs');
+
 module.exports = function instalar(ctx) {
   const {
     ALL, API, HEADERS, KEY_RE, PAID, Providers, QUEUE, Stream, anthropic, attemptMs, dir, fetch, fs, home, iaError,
@@ -59,18 +61,17 @@ module.exports = function instalar(ctx) {
   ctx.loaded = false;
   ctx.connecting = false;
 
-  const vault = () => Boolean(safeStorage && safeStorage.isEncryptionAvailable && safeStorage.isEncryptionAvailable());
-  // safeStorage assíncrono quando o Electron tem (não trava o processo principal); senão, o síncrono de sempre.
-  // Ler tenta os dois: arquivos gravados antes continuam abrindo.
-  const cifrar = async (texto) => (typeof safeStorage.encryptStringAsync === 'function' ? safeStorage.encryptStringAsync(texto) : safeStorage.encryptString(texto));
-  async function decifrar(buf) {
-    if (typeof safeStorage.decryptStringAsync === 'function') {
-      try {
-        const r = await safeStorage.decryptStringAsync(buf);
-        return r && typeof r === 'object' && 'result' in r ? r.result : r;
-      } catch { /* gravado pelo síncrono */ }
-    }
-    return safeStorage.decryptString(buf);
+  // Cofre do sistema só assíncrono (0.11.18, item 23): vault() é o último estado conhecido, para o status síncrono.
+  const cofre = vaultDe(safeStorage);
+  ctx.cofreOk = false;
+  const vault = () => ctx.cofreOk;
+  const vaultAgora = async () => { ctx.cofreOk = await cofre.disponivel(); return ctx.cofreOk; };
+  const cifrar = (texto) => cofre.selar(texto);
+  /** Decifra; se a chave do sistema mudou (shouldReEncrypt), grava de novo com `regravar`. */
+  async function decifrar(buf, regravar) {
+    const r = await cofre.abrir(buf);
+    if (r.reselar && regravar) await regravar().catch((e) => log('ia', e));
+    return r.texto;
   }
 
   async function load() {
@@ -79,33 +80,33 @@ module.exports = function instalar(ctx) {
     try { ctx.pub = { ...ctx.pub, ...JSON.parse(await fs.readFile(PUBLIC(), 'utf8')) }; } catch { /* primeira vez */ }
     ctx.pub.paid = { on: ctx.pub.paid?.on === true, capUsd: Number.isFinite(Number(ctx.pub.paid?.capUsd)) ? Math.max(0, Math.min(1000, Number(ctx.pub.paid.capUsd))) : 0 };
     for (const p of ALL) provPub(p.id);
-    if (!vault()) return;
+    if (!(await vaultAgora())) return;
     for (const p of ALL) {
       try {
         // eslint-disable-next-line no-await-in-loop -- poucos arquivos pequenos
-        const g = JSON.parse(await decifrar(await fs.readFile(PROV_SECRET(p.id))));
+        const g = JSON.parse(await decifrar(await fs.readFile(PROV_SECRET(p.id)), () => saveProvider(p.id)));
         if (g && p.keyRe.test(String(g.key || ''))) { keys[p.id] = g; persistentOf[p.id] = true; }
-      } catch { /* sem esse provedor */ }
+      } catch (e) { if (ehTemporario(e)) { ctx.loaded = false; log('ia', e); } /* sem esse provedor */ }
     }
     try {
       const raw = await fs.readFile(SECRET());
-      const parsed = JSON.parse(await decifrar(raw));
+      const parsed = JSON.parse(await decifrar(raw, () => saveSecret()));
       if (parsed && KEY_RE.test(String(parsed.key || ''))) { ctx.secret = parsed; ctx.persistent = true; }
-    } catch { /* nada conectado */ }
+    } catch (e) { if (ehTemporario(e)) { ctx.loaded = false; log('ia', e); } /* nada conectado; chaveiro trancado: tenta de novo na próxima */ }
   }
   async function savePublic() {
     try { await fs.writeFile(PUBLIC(), JSON.stringify(ctx.pub)); } catch (e) { log('ia', e); }
   }
   async function saveSecret() {
     if (!ctx.secret) { ctx.persistent = false; await fs.rm(SECRET(), { force: true }).catch(() => {}); return; }
-    if (!vault()) { ctx.persistent = false; return; } // sem cofre: só na memória
+    if (!(await vaultAgora())) { ctx.persistent = false; return; } // sem cofre: só na memória
     await fs.writeFile(SECRET(), await cifrar(JSON.stringify(ctx.secret)));
     ctx.persistent = true;
   }
 
   async function saveProvider(id) {
     if (!keys[id]) { persistentOf[id] = false; await fs.rm(PROV_SECRET(id), { force: true }).catch(() => {}); return; }
-    if (!vault()) { persistentOf[id] = false; return; }
+    if (!(await vaultAgora())) { persistentOf[id] = false; return; }
     await fs.writeFile(PROV_SECRET(id), await cifrar(JSON.stringify(keys[id])));
     persistentOf[id] = true;
   }

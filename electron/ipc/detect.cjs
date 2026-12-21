@@ -18,6 +18,7 @@ const { createLinuxWatcher } = require('../watcher.cjs');
 const { createLaunchers } = require('../detect/launchers.cjs');
 const { createDetector } = require('../detect/index.cjs');
 const fsSync = require('fs');
+const { vaultDe, ehTemporario } = require('../vault-async.cjs');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 module.exports = function instalar(nx) {
@@ -30,16 +31,23 @@ module.exports = function instalar(nx) {
   // ---- Conexões (Steam deste PC, Xbox, Discord) e capas oficiais ----
   const CONNECTIONS_FILE = () => path.join(app.getPath('userData'), 'connections.bin');
   nx.connections = { steam: null, xbox: null, discord: { enabled: false, showGame: true, showNexo: false } };
+  // connections.bin v2 (0.11.18, item 24): envelope { v: 2, backend, keyEncrypted, data }; os formatos antigos ainda abrem.
+  const cofre = vaultDe(safeStorage);
+  let connectionsTrancadas = false; // chaveiro trancado na leitura: não grava por cima do que está guardado
   async function loadConnections() {
+    let raw;
+    try { raw = await fs.readFile(CONNECTIONS_FILE()); } catch { return; } // nada conectado
     try {
-      const raw = await fs.readFile(CONNECTIONS_FILE());
-      const parsed = JSON.parse(safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(raw) : raw.toString('utf8'));
+      const { texto, reselar, legado } = await cofre.abrirEnvelope(raw);
+      const parsed = JSON.parse(texto);
       nx.connections = { ...nx.connections, ...parsed, discord: { ...nx.connections.discord, ...(parsed.discord || {}) } };
-    } catch { /* nada conectado */ }
+      connectionsTrancadas = false;
+      if (reselar || legado) await saveConnections().catch(() => {});
+    } catch (e) { connectionsTrancadas = ehTemporario(e); if (connectionsTrancadas) { try { nx.errorLog?.record({ source: 'principal', level: 'aviso', message: e.message, context: { etapa: 'conexoes' } }); } catch { /* registro indisponível */ } } }
   }
   async function saveConnections() {
-    const text = JSON.stringify(nx.connections);
-    await fs.writeFile(CONNECTIONS_FILE(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : Buffer.from(text, 'utf8'));
+    if (connectionsTrancadas) throw Object.assign(new Error('O chaveiro do sistema está trancado agora; as conexões não foram alteradas.'), { code: 'COFRE_TEMPORARIO' });
+    await fs.writeFile(CONNECTIONS_FILE(), await cofre.envelope(JSON.stringify(nx.connections)));
   }
   async function integrationConfig() {
     const config = { discordAppId: process.env.NEXO_DISCORD_APP_ID || null, xboxClientId: process.env.NEXO_XBOX_CLIENT_ID || null };

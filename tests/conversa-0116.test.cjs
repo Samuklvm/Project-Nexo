@@ -2,6 +2,7 @@
 // 0.11.16, chat da IA: pensamento visível (sem voltar para a IA), texto melhor, editar a última pergunta, provedor por
 // conversa, fixar, exportar, atalhos das salas e o pacote com a Imunidade e o sismógrafo.
 const test = require('node:test');
+const { cofreFalso } = require('./helpers/cofre-falso.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const C = require('../src/ia/conversa.js');
@@ -20,7 +21,7 @@ const end = () => sse({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }
 function harness(chat) {
   const files = new Map();
   const fs = { readFile: async (p) => { if (!files.has(p)) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); return files.get(p); }, writeFile: async (p, v) => { files.set(p, v); }, rm: async (p) => { files.delete(p); } };
-  const safeStorage = { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(`enc:${s}`), decryptString: (b) => String(b).replace(/^enc:/, '') };
+  const safeStorage = cofreFalso({ disponivel: () => true, cifrar: (s) => Buffer.from(`enc:${s}`), decifrar: (b) => String(b).replace(/^enc:/, '') });
   const json = (status, body) => ({ ok: status < 300, status, headers: { get: () => null }, json: async () => body, body: null });
   const fetch = async (url, init = {}) => {
     const u = url.replace('https://openrouter.ai/api/v1', '');

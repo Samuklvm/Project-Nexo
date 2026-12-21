@@ -4,6 +4,7 @@
  */
 // Parte 2 de 3 de cloud.test.cjs (dividido pela guarda de tamanho).
 const test = require('node:test');
+const { cofreFalso } = require('./helpers/cofre-falso.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -27,7 +28,7 @@ async function idToken(claims = {}) {
 }
 
 /** Cofre do sistema de mentira: "cifra" invertendo os bytes (o suficiente para o token não aparecer no arquivo). */
-const fakeSafeStorage = { isEncryptionAvailable: () => true, encryptString: (value) => Buffer.from(value, 'utf8').reverse(), decryptString: (buffer) => Buffer.from(buffer).reverse().toString('utf8') };
+const fakeSafeStorage = cofreFalso({ disponivel: () => true, cifrar: (value) => Buffer.from(value, 'utf8').reverse(), decifrar: (buffer) => Buffer.from(buffer).reverse().toString('utf8') });
 
 function world() {
   const env = { DB: createD1(), SESSION_SECRET: 's'.repeat(48), DATA_KEY: 'd'.repeat(48), PC_PEPPER: 'p'.repeat(48), GOOGLE_CLIENT_IDS: CLIENT_ID, ADMIN_EMAILS: 'criador@exemplo.com' };
@@ -118,7 +119,7 @@ test('A08: se não der para gravar a escolha, o que liga é desfeito e a tela fi
 test('A13: sem cofre do sistema, o token não vai para o disco', async () => {
   const { client } = world();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-nuvem-'));
-  const noVault = { isEncryptionAvailable: () => false, encryptString: () => { throw new Error('sem cofre'); }, decryptString: () => { throw new Error('sem cofre'); } };
+  const noVault = cofreFalso({ disponivel: () => false, cifrar: () => { throw new Error('sem cofre'); }, decifrar: () => { throw new Error('sem cofre'); } });
   const cloud = client(dir, { safeStorage: noVault });
   const status = await cloud.connect(await idToken());
   assert.equal(status.connected, true, 'vale enquanto o app está aberto');

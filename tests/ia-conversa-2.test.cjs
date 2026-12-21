@@ -4,6 +4,7 @@
 // mensagens (identidade fora do modelo, histórico sem as linhas de erro), o HTML seguro da resposta, o histórico em
 // disco, uma pergunta por vez, cancelar, o passo a passo do rodízio de modelos e a costura da tela.
 const test = require('node:test');
+const { cofreFalso } = require('./helpers/cofre-falso.cjs');
 const assert = require('node:assert/strict');
 const { fs, path, Page, createConversa, createIa, NOW, KEY, ROOT, read, CTX, memFs } = require('./ia-conversa.comum.cjs');
 
@@ -20,7 +21,7 @@ test('ia.ask conta cada modelo tentado (onStep): o recomendado, depois a troca q
     const model = JSON.parse(init.body).model;
     return model.startsWith('big/') ? resp(429, { error: { code: 429, message: 'Rate limit exceeded', metadata: { provider_code: 'pool' } } }) : resp(200, { choices: [{ message: { content: 'oi' } }] });
   };
-  const safeStorage = { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(`enc:${s}`), decryptString: (b) => String(b).replace(/^enc:/, '') };
+  const safeStorage = cofreFalso({ disponivel: () => true, cifrar: (s) => Buffer.from(`enc:${s}`), decifrar: (b) => String(b).replace(/^enc:/, '') });
   const ia = createIa({ fs: mfs, path, dir: '/dados', fetch, safeStorage, now: () => NOW, log: () => {} });
   await ia.setKey(KEY);
   const steps = [];
