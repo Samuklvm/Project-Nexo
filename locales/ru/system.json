@@ -10,5 +10,20 @@
   "system.notify.travouTitle": "Nexo: черный ящик сохранен",
   "system.notify.travouSignal": "Сохранены последние 2 минуты: {signal}",
   "system.notify.travouSaved": "Последние 2 минуты сохранены. Смотрите в Cortex, Сессии.",
-  "system.notify.travouFailed": "Не удалось сохранить данные."
+  "system.notify.travouFailed": "Не удалось сохранить данные.",
+  "system.sleep.stopped": "ПК перешел в спящий режим, поэтому тест остановлен.",
+  "system.watchdog.crashedTitle": "Окно Nexo несколько раз закрывалось",
+  "system.watchdog.crashedBody": "Ваши данные сохранены. Повторное открытие Nexo обычно помогает.",
+  "system.watchdog.frozenTitle": "Окно Nexo не отвечает",
+  "system.watchdog.frozenBody": "Вы можете подождать или перезагрузить окно. Все несохраненное в нем будет потеряно.",
+  "system.watchdog.reopen": "Открыть Nexo снова",
+  "system.watchdog.close": "Закрыть",
+  "system.watchdog.reload": "Перезагрузить окно",
+  "system.watchdog.wait": "Подождать",
+  "system.copies.title": "Копия Nexo Device Care, созданная {when}",
+  "system.copies.what": "Здесь находятся значения, которые были в Windows до изменений Nexo. Обычный способ отмены — через Nexo в разделе «Активность». Используйте эту папку, только если Nexo не открывается.",
+  "system.copies.reg": "antes.reg: откройте двойным кликом и подтвердите. Возвращает только то, что изменил Nexo; после этого перезагрузите ПК.",
+  "system.copies.pow": "plano.pow: весь план электропитания. В командной строке внутри этой папки: powercfg /import \"%CD%\\plano.pow\"",
+  "system.copies.json": "copia.json: полный список, включая то, что не помещается в файл .reg (DNS, сетевая карта, виртуальная память).",
+  "system.copies.local": "Ничего из этой папки не покидает ваш ПК. Nexo хранит {keep} последних копий."
 }

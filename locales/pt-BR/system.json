@@ -10,5 +10,20 @@
   "system.notify.travouTitle": "Nexo: caixa-preta guardada",
   "system.notify.travouSignal": "Guardei os últimos 2 minutos: {signal}",
   "system.notify.travouSaved": "Guardei os últimos 2 minutos. Veja em Cortex, Sessões.",
-  "system.notify.travouFailed": "Não consegui guardar agora."
+  "system.notify.travouFailed": "Não consegui guardar agora.",
+  "system.sleep.stopped": "O PC foi suspenso, então o teste parou.",
+  "system.watchdog.crashedTitle": "A tela do Nexo fechou várias vezes",
+  "system.watchdog.crashedBody": "Seus dados estão guardados. Reabrir o Nexo costuma resolver.",
+  "system.watchdog.frozenTitle": "A tela do Nexo não está respondendo",
+  "system.watchdog.frozenBody": "Você pode esperar ou recarregar a tela. O que ainda não foi salvo nela se perde.",
+  "system.watchdog.reopen": "Reabrir o Nexo",
+  "system.watchdog.close": "Fechar",
+  "system.watchdog.reload": "Recarregar a tela",
+  "system.watchdog.wait": "Esperar",
+  "system.copies.title": "Cópia do Nexo Device Care, feita em {when}",
+  "system.copies.what": "Aqui estão os valores que o Windows tinha antes de o Nexo mudar. O jeito normal de desfazer é pelo Nexo, em Atividade. Use esta pasta só se o Nexo não abrir.",
+  "system.copies.reg": "antes.reg: abra com dois cliques e confirme. Só volta o que o Nexo mudou; depois, reinicie o PC.",
+  "system.copies.pow": "plano.pow: o plano de energia inteiro. No Prompt de Comando, dentro desta pasta: powercfg /import \"%CD%\\plano.pow\"",
+  "system.copies.json": "copia.json: a lista completa, inclusive o que não cabe num arquivo .reg (DNS, placa de rede, memória virtual).",
+  "system.copies.local": "Nada desta pasta sai do seu PC. O Nexo guarda as {keep} cópias mais novas."
 }

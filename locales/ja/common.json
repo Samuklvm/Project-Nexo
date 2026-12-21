@@ -178,5 +178,17 @@
   "copy.sessionsSelected": "選択済み: Ctrl+Cを使用してください。",
   "copy.driverModel": "モデルをコピーしました。サポートサイトの検索に貼り付けてください。",
   "copy.errorsReport": "レポートをコピーしました。メールや「問題の報告」に貼り付けられます。",
-  "copy.errorsFailed": "レポートをコピーできませんでした。"
+  "copy.errorsFailed": "レポートをコピーできませんでした。",
+  "activity.intro": "NexoがこのPCに加えたすべての変更と、直近のアクションの履歴です。",
+  "activity.journal": "変更履歴",
+  "activity.journalNote": "各変更には、以前の値、リスク、承認者、および可能な場合は復元方法が記録されます。",
+  "activity.journalEmpty": "まだ変更はありません。Nexoが何かを変更すると、ここに記録が表示されます。",
+  "activity.others": "その他のアクティビティ",
+  "activity.othersEmpty": "記録されたアクションはありません。",
+  "activity.copies": "バックアップ",
+  "activity.copiesNote": "Windowsを変更する前に、Nexoは以前の値をフォルダに保存します。万が一Nexoが起動しない場合は、ここから復元できます。",
+  "activity.copiesNone": "まだコピーはありません。Nexoが何かを変更すると最初のコピーが作成されます。",
+  "activity.copiesLast": "最後のコピー: {when}。保存数: {count}。",
+  "activity.copiesOpen": "フォルダを開く",
+  "activity.copiesFailed": "フォルダを開けませんでした。"
 }

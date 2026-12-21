@@ -10,5 +10,20 @@
   "system.notify.travouTitle": "Nexo: scatola nera salvata",
   "system.notify.travouSignal": "Ho salvato gli ultimi 2 minuti: {signal}",
   "system.notify.travouSaved": "Ho salvato gli ultimi 2 minuti. Controlla in Cortex, Sessioni.",
-  "system.notify.travouFailed": "Impossibile salvare in questo momento."
+  "system.notify.travouFailed": "Impossibile salvare in questo momento.",
+  "system.sleep.stopped": "Il PC è andato in sospensione, quindi il test è stato interrotto.",
+  "system.watchdog.crashedTitle": "La schermata di Nexo si è chiusa più volte",
+  "system.watchdog.crashedBody": "I tuoi dati sono al sicuro. Di solito, riaprire Nexo risolve il problema.",
+  "system.watchdog.frozenTitle": "La schermata di Nexo non risponde",
+  "system.watchdog.frozenBody": "Puoi attendere o ricaricare la schermata. Eventuali dati non salvati andranno persi.",
+  "system.watchdog.reopen": "Riapri Nexo",
+  "system.watchdog.close": "Chiudi",
+  "system.watchdog.reload": "Ricarica schermata",
+  "system.watchdog.wait": "Attendi",
+  "system.copies.title": "Copia di Nexo Device Care, effettuata il {when}",
+  "system.copies.what": "Ecco i valori che Windows aveva prima delle modifiche di Nexo. Il modo normale per annullare è tramite Nexo, in Attività. Usa questa cartella solo se Nexo non si apre.",
+  "system.copies.reg": "antes.reg: apri con un doppio clic e conferma. Ripristina solo ciò che Nexo ha cambiato; dopodiché, riavvia il PC.",
+  "system.copies.pow": "plano.pow: l'intero piano energetico. Dal Prompt dei comandi, all'interno di questa cartella: powercfg /import \"%CD%\\plano.pow\"",
+  "system.copies.json": "copia.json: l'elenco completo, incluso ciò che non rientra in un file .reg (DNS, scheda di rete, memoria virtuale).",
+  "system.copies.local": "Nulla di questa cartella lascia il tuo PC. Nexo conserva le {keep} copie più recenti."
 }

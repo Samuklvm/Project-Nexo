@@ -10,5 +10,20 @@
   "system.notify.travouTitle": "Nexo: 블랙박스 저장됨",
   "system.notify.travouSignal": "최근 2분 저장 완료: {signal}",
   "system.notify.travouSaved": "최근 2분을 저장했습니다. Cortex의 세션에서 확인하세요.",
-  "system.notify.travouFailed": "지금 저장할 수 없습니다."
+  "system.notify.travouFailed": "지금 저장할 수 없습니다.",
+  "system.sleep.stopped": "PC가 절전 모드로 전환되어 테스트가 중단되었습니다.",
+  "system.watchdog.crashedTitle": "Nexo 화면이 여러 번 종료되었습니다",
+  "system.watchdog.crashedBody": "데이터가 안전하게 저장되어 있습니다. Nexo를 다시 열면 보통 해결됩니다.",
+  "system.watchdog.frozenTitle": "Nexo 화면이 응답하지 않습니다",
+  "system.watchdog.frozenBody": "기다리거나 화면을 새로고침할 수 있습니다. 저장되지 않은 내용은 손실됩니다.",
+  "system.watchdog.reopen": "Nexo 다시 열기",
+  "system.watchdog.close": "닫기",
+  "system.watchdog.reload": "화면 새로고침",
+  "system.watchdog.wait": "기다리기",
+  "system.copies.title": "{when}에 생성된 Nexo Device Care 백업",
+  "system.copies.what": "여기에 Nexo가 변경하기 전의 Windows 설정 값이 있습니다. 정상적인 복구 방법은 Nexo의 '활동' 메뉴를 이용하는 것입니다. 이 폴더는 Nexo가 열리지 않을 때만 사용하세요.",
+  "system.copies.reg": "antes.reg: 더블 클릭하여 확인을 누르세요. Nexo가 변경한 내용만 복구되며, 이후 PC를 재시작해야 합니다.",
+  "system.copies.pow": "plano.pow: 전체 전원 관리 옵션입니다. 이 폴더 내의 명령 프롬프트에서 다음을 입력하세요: powercfg /import \"%CD%\\plano.pow\"",
+  "system.copies.json": "copia.json: .reg 파일에 담을 수 없는 항목(DNS, 네트워크 카드, 가상 메모리 등)을 포함한 전체 목록입니다.",
+  "system.copies.local": "이 폴더의 데이터는 PC 외부로 나가지 않습니다. Nexo는 최신 {keep}개의 백업을 보관합니다."
 }

@@ -11,6 +11,8 @@
  *                           os eventos do processo ('subiu', 'caiu', 'desligado', 'saiu', 'desistiu')
  *   enviar(msg)             manda uma mensagem de serviço → true se o processo está no ar
  *   conferir()              a flag mudou com o app aberto: sobe ou desce o processo na hora
+ *   sumiu(motivo)           o Electron avisou que o processo caiu (child-process-gone): se o 'exit' não vier, trata a queda
+ *   reiniciar()             desce e sobe de novo, sem contar como queda
  *   parar()                 pede para sair e, se não sair em 2 s, encerra
  *   status()                { ligado, modo: 'utility' | 'local', pid, quedas, desistiu, pendentes, canais }
  *
@@ -24,15 +26,22 @@ const Tarefas = require('./utility-tarefas.cjs');
 const MAX_QUEDAS = 3;
 const JANELA_QUEDAS_MS = 60000;
 
+/** O processo ainda existe? (o sinal 0 só pergunta, não mata nada) */
+function processoVivo(pid) {
+  if (!pid) return false;
+  try { process.kill(pid, 0); return true; } catch (erro) { return erro?.code === 'EPERM'; }
+}
+
 function createUtilityHost({
   fork, MessageChannelMain = null, entrada, ligado = () => false, timeoutMs = 15000, now = Date.now,
-  aoEvento = () => {}, agendar = setTimeout, rodarLocal = Tarefas.rodar
+  aoEvento = () => {}, agendar = setTimeout, vivo = processoVivo, rodarLocal = Tarefas.rodar
 } = {}) {
   let proc = null;
   let desistiu = false;
   let serial = 0;
   let parando = false;
   let descendo = false;
+  let motivoDaQueda = null;
   const pendentes = new Map(); // id → { tarefa, dados, resolve, reject, timer }
   const quedas = [];
   const telas = new Set(); // webContents com canal aberto (reabre depois de reiniciar)
@@ -65,10 +74,20 @@ function createUtilityHost({
     const t = now();
     quedas.push(t);
     while (quedas.length && t - quedas[0] > JANELA_QUEDAS_MS) quedas.shift();
-    evento('caiu', { codigo });
+    evento('caiu', { codigo, ...(motivoDaQueda ? { motivo: motivoDaQueda } : {}) });
+    motivoDaQueda = null;
     if (quedas.length >= MAX_QUEDAS) { desistiu = true; evento('desistiu', { quedas: quedas.length }); return; }
     const espera = 1000 * 2 ** (quedas.length - 1);
     const timer = agendar(() => iniciar(), espera);
+    if (timer && typeof timer.unref === 'function') timer.unref();
+  }
+
+  /** O 'exit' costuma vir junto, mas pode faltar ou dar código 0: 1 s depois, se o processo não existe mais, é queda. */
+  function sumiu(motivo) {
+    const p = proc;
+    if (!p) return;
+    motivoDaQueda = motivo || null;
+    const timer = agendar(() => { if (proc === p && !vivo(p.pid)) aoSair(null); }, 1000);
     if (timer && typeof timer.unref === 'function') timer.unref();
   }
 
@@ -146,11 +165,15 @@ function createUtilityHost({
     } catch { return false; }
   }
 
-  function conferir() {
-    if (!proc) { iniciar(); return; }
-    if (flagLigada() || descendo) return;
+  function reiniciar() {
+    if (!proc || descendo) return;
     descendo = true;
     encerrar(proc);
+  }
+
+  function conferir() {
+    if (!proc) { iniciar(); return; }
+    if (!flagLigada()) reiniciar(); // sai a pedido; iniciar() não sobe de novo com a flag desligada
   }
 
   function parar() {
@@ -171,7 +194,7 @@ function createUtilityHost({
     };
   }
 
-  return { iniciar, chamar, abrirCanal, enviar, ligarServico, desligarServico, conferir, parar, status };
+  return { iniciar, chamar, abrirCanal, enviar, ligarServico, desligarServico, conferir, sumiu, reiniciar, parar, status };
 }
 
 module.exports = { MAX_QUEDAS, JANELA_QUEDAS_MS, createUtilityHost };

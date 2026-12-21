@@ -178,5 +178,17 @@
   "copy.sessionsSelected": "Selected: use Ctrl+C.",
   "copy.driverModel": "Model copied. Paste it into the support website search.",
   "copy.errorsReport": "Report copied. You can paste it into an email or \"Report a problem\".",
-  "copy.errorsFailed": "Couldn't copy the report."
+  "copy.errorsFailed": "Couldn't copy the report.",
+  "activity.intro": "The log of everything Nexo has changed on this computer and its latest actions.",
+  "activity.journal": "Change log",
+  "activity.journalNote": "Every change saves the previous value, risk, who authorized it, and the rollback when available.",
+  "activity.journalEmpty": "No changes made yet. When Nexo changes something, the record will show up here.",
+  "activity.others": "Other activities",
+  "activity.othersEmpty": "No actions recorded yet.",
+  "activity.copies": "Backups",
+  "activity.copiesNote": "Before changing Windows, Nexo saves the previous values in a folder. If it ever fails to open, you can restore from here.",
+  "activity.copiesNone": "No backups yet. The first one will appear when Nexo changes something.",
+  "activity.copiesLast": "Last backup: {when}. Saved: {count}.",
+  "activity.copiesOpen": "Open folder",
+  "activity.copiesFailed": "Couldn't open the folder."
 }

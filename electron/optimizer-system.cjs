@@ -117,9 +117,9 @@ const clean = (value, max = 120) => String(value ?? '').replace(/[\u0000-\u001f]
 const PARTES = [require('./optimizer-system/leituras.cjs'), require('./optimizer-system/execucao.cjs')];
 
 function createOptimizerSystem({ runPowerShell, run, elevate, systemScan, fs, path, platform = process.platform, now = Date.now, storeFile, env = process.env,
-  bench, connectTime, findGateway, labPreflight, labRun, powerPlans, setPowerPlan, library = () => [], deepLast = async () => null }) {
+  bench, connectTime, findGateway, labPreflight, labRun, powerPlans, setPowerPlan, library = () => [], deepLast = async () => null, copiar = async () => null }) {
   const ctx = {
-    Actions, GAME_SKIP, STARTUP_SCRIPT, asList, clean, deepLast, elevate, env, fs, gameStateScript, library,
+    Actions, GAME_SKIP, STARTUP_SCRIPT, asList, clean, copiar, deepLast, elevate, env, fs, gameStateScript, library,
     nicScript, now, packagedName, parseJson, path, platform, powerPlans, run, runPowerShell, setPowerPlan,
     systemScan
   };

@@ -17,11 +17,13 @@ const nx = {}; // o que as partes do processo principal (electron/ipc/*.cjs) div
 // Cada parte se instala na ordem em que o código rodava quando tudo morava aqui.
 require('./electron/ipc/registro.cjs')(nx);
 require('./electron/ipc/estado.cjs')(nx);
+require('./electron/ipc/vida.cjs')(nx); // antes de o app ficar pronto: o crashReporter vale para todos os processos
 require('./electron/ipc/sistema.cjs')(nx);
 require('./electron/ipc/sensores.cjs')(nx);
 require('./electron/ipc/atualizacao.cjs')(nx);
 require('./electron/ipc/idioma.cjs')(nx); // depois da atualização: é ela que cria o registerIpcHandler
 require('./electron/ipc/janela.cjs')(nx);
+require('./electron/ipc/copias.cjs')(nx); // antes de quem muda o sistema
 require('./electron/ipc/manutencao.cjs')(nx);
 require('./electron/ipc/bench.cjs')(nx);
 require('./electron/ipc/monitor.cjs')(nx);

@@ -10,5 +10,20 @@
   "system.notify.travouTitle": "Nexo: Blackbox gespeichert",
   "system.notify.travouSignal": "Die letzten 2 Minuten wurden gespeichert: {signal}",
   "system.notify.travouSaved": "Die letzten 2 Minuten wurden gespeichert. Siehe unter Cortex, Sitzungen.",
-  "system.notify.travouFailed": "Speichern fehlgeschlagen."
+  "system.notify.travouFailed": "Speichern fehlgeschlagen.",
+  "system.sleep.stopped": "Der PC befand sich im Energiesparmodus, daher wurde der Test angehalten.",
+  "system.watchdog.crashedTitle": "Der Nexo-Bildschirm wurde mehrmals geschlossen",
+  "system.watchdog.crashedBody": "Deine Daten sind gespeichert. Das erneute Öffnen von Nexo behebt das Problem meistens.",
+  "system.watchdog.frozenTitle": "Der Nexo-Bildschirm reagiert nicht",
+  "system.watchdog.frozenBody": "Du kannst warten oder den Bildschirm neu laden. Nicht gespeicherte Daten darauf gehen verloren.",
+  "system.watchdog.reopen": "Nexo erneut öffnen",
+  "system.watchdog.close": "Schließen",
+  "system.watchdog.reload": "Bildschirm neu laden",
+  "system.watchdog.wait": "Warten",
+  "system.copies.title": "Kopie von Nexo Device Care, erstellt am {when}",
+  "system.copies.what": "Hier sind die Werte, die Windows vor der Änderung durch Nexo hatte. Der normale Weg zum Rückgängigmachen führt über Nexo unter Aktivität. Nutze diesen Ordner nur, wenn Nexo nicht startet.",
+  "system.copies.reg": "antes.reg: Mit Doppelklick öffnen und bestätigen. Stellt nur die von Nexo geänderten Werte wieder her; danach den PC neu starten.",
+  "system.copies.pow": "plano.pow: Der gesamte Energieplan. In der Eingabeaufforderung in diesem Ordner: powercfg /import \"%CD%\\plano.pow\"",
+  "system.copies.json": "copia.json: Die vollständige Liste, einschließlich der Dinge, die nicht in eine .reg-Datei passen (DNS, Netzwerkkarte, virtueller Arbeitsspeicher).",
+  "system.copies.local": "Nichts aus diesem Ordner verlässt deinen PC. Nexo speichert die {keep} neuesten Kopien."
 }

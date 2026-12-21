@@ -26,9 +26,10 @@ test('contagem recusada: só 4xx (sem 429); sem rede, 5xx e sucesso não contam'
 });
 
 test('main: avisos antigos ganham nome de vigia e os vigias novos estão ligados', () => {
-  const main = require('./helpers/fontes.cjs').joined('main.cjs');
+  const main = require('./helpers/fontes.cjs').joined('main.cjs') + fs.readFileSync(path.join(__dirname, '..', 'electron', 'lifecycle', 'watchdog.cjs'), 'utf8');
   for (const vigia of ['acao-lenta', 'processo-travado', 'janela-sem-resposta', 'memoria-alta', 'contagem-recusada', 'fonte-de-driver']) assert.ok(main.includes(`vigia: '${vigia}'`), vigia);
-  assert.match(main, /memoryAlarm\(app\.getAppMetrics\(\)\)/);
+  assert.match(main, /metricas: \(\) => app\.getAppMetrics\(\)/);
+  assert.match(main, /setInterval\(vigia\.conferirMemoria, MEMORIA_CADA_MS\)/);
   assert.match(main, /pulseRefused\(/);
 });
 
