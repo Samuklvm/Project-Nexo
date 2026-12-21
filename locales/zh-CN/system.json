@@ -10,5 +10,14 @@
   "system.notify.travouTitle": "Nexo：黑匣子已保存",
   "system.notify.travouSignal": "已保存最后 2 分钟数据：{signal}",
   "system.notify.travouSaved": "已保存最后 2 分钟数据。请在 Cortex 的“会话”中查看。",
-  "system.notify.travouFailed": "无法保存当前数据。"
+  "system.notify.travouFailed": "无法保存当前数据。",
+  "system.sleep.stopped": "电脑已进入睡眠状态，测试已停止。",
+  "system.watchdog.crashedTitle": "Nexo 界面已多次关闭",
+  "system.watchdog.crashedBody": "您的数据已保存。重新打开 Nexo 通常能解决问题。",
+  "system.watchdog.frozenTitle": "Nexo 界面无响应",
+  "system.watchdog.frozenBody": "您可以等待或重新加载界面。未保存的内容将会丢失。",
+  "system.watchdog.reopen": "重新打开 Nexo",
+  "system.watchdog.close": "关闭",
+  "system.watchdog.reload": "重新加载界面",
+  "system.watchdog.wait": "等待"
 }

@@ -143,7 +143,7 @@ export const PANEL_JS = `
   /* Vigias: avisos por tipo (o nome vem em context.vigia). Clicar num vigia filtra a lista por ele. */
   const VIGIA = { 'leitura-impossivel': 'Leitura impossível', 'sensores-sumiram': 'Sensores sumiram', 'fonte-falhando': 'Fonte de dados falhando', 'abertura-lenta': 'Abertura lenta',
     'ceu-lento': 'Céu lento', 'memoria-alta': 'Memória alta', 'contagem-recusada': 'Contagem recusada', 'tela-travada': 'Tela travada', 'acao-lenta': 'Ação lenta',
-    'processo-travado': 'Processo travado', 'janela-sem-resposta': 'Janela sem resposta', 'memoria-da-tela': 'Memória da tela', 'arquivo-nao-carregou': 'Arquivo não carregou',
+    'processo-travado': 'Processo travado', 'janela-sem-resposta': 'Janela sem resposta', 'queda-nativa': 'Queda nativa', 'memoria-da-tela': 'Memória da tela', 'arquivo-nao-carregou': 'Arquivo não carregou',
     'console-aviso': 'Aviso no console', outro: 'Outros avisos' };
   const vigiaOf = (context) => ((/"vigia"\\s*:\\s*"([a-z0-9-]{1,40})"/i.exec(String(context || '')) || [])[1] || 'outro').toLowerCase();
   let vigiaFilter = null;

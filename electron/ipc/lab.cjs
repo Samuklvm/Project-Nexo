@@ -2,12 +2,14 @@
  * Processo principal · laboratório: temperatura do processador, estado e medições do laboratório de ajustes.
  */
 const { app, powerMonitor } = require('electron');
+const { execFileSync } = require('child_process');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
 const { createLabSystem } = require('../lab-system.cjs');
 const NexoLab = require('../../src/lab.js');
 const { createLinuxLabSystem } = require('../lab-linux.cjs');
+const { systemTool } = require('../system-path.cjs');
 
 module.exports = function instalar(nx) {
   const {
@@ -52,6 +54,7 @@ module.exports = function instalar(nx) {
   const labDiskBusy = require('../disk-busy.cjs').createDiskBusy({ platform: process.platform, runPowerShell: runPowerShellCode, fs });
   const labSystem = IS_LINUX ? createLinuxLabSystem({ linux, run: runCode, bench: labBench, readTemp: () => readCpuTemperature(), cpuLoad: getCpuUsage, diskBusy: labDiskBusy, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()), fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : createLabSystem({
     run: runCode, runPowerShell: runPowerShellCode, diskBusy: labDiskBusy,
+    runSync: (file, args, timeout) => execFileSync(systemTool(file), args, { timeout, windowsHide: true, stdio: 'ignore' }),
     bench: labBench, isHybrid: isHybridCpu, benchSupport: labBenchSupport, envTag: labEnvTag,
     readTemp: readCpuTemperature, cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()),
     elevate, fs, path, dir: path.join(app.getPath('userData'), 'lab'), exePath: process.execPath, isPackaged: app.isPackaged

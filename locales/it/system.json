@@ -10,5 +10,14 @@
   "system.notify.travouTitle": "Nexo: scatola nera salvata",
   "system.notify.travouSignal": "Ho salvato gli ultimi 2 minuti: {signal}",
   "system.notify.travouSaved": "Ho salvato gli ultimi 2 minuti. Controlla in Cortex, Sessioni.",
-  "system.notify.travouFailed": "Impossibile salvare in questo momento."
+  "system.notify.travouFailed": "Impossibile salvare in questo momento.",
+  "system.sleep.stopped": "Il PC è andato in sospensione, quindi il test è stato interrotto.",
+  "system.watchdog.crashedTitle": "La schermata di Nexo si è chiusa più volte",
+  "system.watchdog.crashedBody": "I tuoi dati sono al sicuro. Di solito, riaprire Nexo risolve il problema.",
+  "system.watchdog.frozenTitle": "La schermata di Nexo non risponde",
+  "system.watchdog.frozenBody": "Puoi attendere o ricaricare la schermata. Eventuali dati non salvati andranno persi.",
+  "system.watchdog.reopen": "Riapri Nexo",
+  "system.watchdog.close": "Chiudi",
+  "system.watchdog.reload": "Ricarica schermata",
+  "system.watchdog.wait": "Attendi"
 }

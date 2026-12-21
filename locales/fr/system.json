@@ -10,5 +10,14 @@
   "system.notify.travouTitle": "Nexo : boîte noire sauvegardée",
   "system.notify.travouSignal": "Sauvegarde des 2 dernières minutes : {signal}",
   "system.notify.travouSaved": "Sauvegarde des 2 dernières minutes effectuée. Voir dans Cortex, Sessions.",
-  "system.notify.travouFailed": "Impossible de sauvegarder maintenant."
+  "system.notify.travouFailed": "Impossible de sauvegarder maintenant.",
+  "system.sleep.stopped": "Le PC s'est mis en veille, le test s'est donc arrêté.",
+  "system.watchdog.crashedTitle": "L'écran de Nexo s'est fermé plusieurs fois",
+  "system.watchdog.crashedBody": "Vos données sont sauvegardées. Rouvrir Nexo résout généralement le problème.",
+  "system.watchdog.frozenTitle": "L'écran de Nexo ne répond pas",
+  "system.watchdog.frozenBody": "Vous pouvez patienter ou recharger l'écran. Tout ce qui n'y a pas encore été sauvegardé sera perdu.",
+  "system.watchdog.reopen": "Rouvrir Nexo",
+  "system.watchdog.close": "Fermer",
+  "system.watchdog.reload": "Recharger l'écran",
+  "system.watchdog.wait": "Patienter"
 }

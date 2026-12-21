@@ -27,7 +27,7 @@
       restorePoint: null, baseline: null, arms: [], combos: [], combination: null, adopted: null, evidence: { ...(options.evidence || {}) }, tabu: [...(options.tabu || [])], log: [], restoreFailed: false, budgetHit: false, stats: null };
     const say = (message) => { const entry = { t: now(), message }; result.log.push(entry); emit({ type: 'log', ...entry }); };
     const stage = (name, detail = '') => emit({ type: 'stage', stage: name, detail });
-    const checkCancel = () => { if (signal.cancelled) throw new GuardError('cancelado', 'Você cancelou o teste.'); };
+    const checkCancel = () => { if (signal.cancelled) throw new GuardError('cancelado', signal.motivo || 'Você cancelou o teste.'); };
     const overBudget = () => now() - startedAt > limits.budgetMs;
     let began = false;
     let envTag = null;

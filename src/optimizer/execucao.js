@@ -150,7 +150,7 @@
     const stage = (name, detail = '') => emit({ type: 'stage', stage: name, detail });
     const mark = (step, status, note = '') => { result.steps[step.id] = { status, note }; emit({ type: 'step', id: step.id, category: step.category, status, note }); };
     const cancelled = () => Boolean(signal.cancelled);
-    const checkCancel = () => { if (cancelled()) throw Object.assign(new Error('Você cancelou a otimização.'), { code: 'cancelado' }); };
+    const checkCancel = () => { if (cancelled()) throw Object.assign(new Error(signal.motivo || 'Você cancelou a otimização.'), { code: 'cancelado' }); };
     let applied = false;
 
     const measure = async (side) => {

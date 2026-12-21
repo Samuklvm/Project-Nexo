@@ -10,5 +10,14 @@
   "system.notify.travouTitle": "Nexo: caja negra guardada",
   "system.notify.travouSignal": "Guardé los últimos 2 minutos: {signal}",
   "system.notify.travouSaved": "Guardé los últimos 2 minutos. Mira en Cortex, Sesiones.",
-  "system.notify.travouFailed": "No pude guardar ahora."
+  "system.notify.travouFailed": "No pude guardar ahora.",
+  "system.sleep.stopped": "El PC entró en suspensión, por lo que la prueba se detuvo.",
+  "system.watchdog.crashedTitle": "La pantalla de Nexo se cerró varias veces",
+  "system.watchdog.crashedBody": "Tus datos están guardados. Reabrir Nexo suele solucionarlo.",
+  "system.watchdog.frozenTitle": "La pantalla de Nexo no responde",
+  "system.watchdog.frozenBody": "Puedes esperar o recargar la pantalla. Lo que no se haya guardado en ella se perderá.",
+  "system.watchdog.reopen": "Reabrir Nexo",
+  "system.watchdog.close": "Cerrar",
+  "system.watchdog.reload": "Recargar la pantalla",
+  "system.watchdog.wait": "Esperar"
 }

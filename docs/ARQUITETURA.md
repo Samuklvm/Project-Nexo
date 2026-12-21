@@ -26,6 +26,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 |---|---|
 | `registro` | Registro de erros, contadores anônimos, trilha de migalhas e o abridor de links (`nx.abrirExterno`) |
 | `estado` | Barramento de eventos e `state.db` (os modos do Cortex voltam depois de reiniciar) |
+| `vida` | Vida do app: o escudo de energia, o vigia dos processos e os retratos de queda nativa |
 | `sistema` | PowerShell e programas com tempo-limite, unidades, pedidos HTTP |
 | `sensores` | Temperaturas, sensor-host e retrato do sistema |
 | `atualizacao` | Atualizador e o `registerIpcHandler`, por onde passa todo canal IPC |
@@ -46,6 +47,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | Pasta | Conteúdo |
 |---|---|
 | `db/` | Afinação única do SQLite, esquema canônico e o guardião (cópia, conferência, recuperação) |
+| `lifecycle/` | Decisões do escudo de energia (`power-shield.cjs`) e do vigia (`watchdog.cjs`); retratos de queda nativa, que nunca saem do PC |
 | `runtime/` | Motor RAGE: barramento, flags, utilityProcess, pool de workers, gravação em pedaços, métricas do próprio app |
 | `workers/` | Entradas dos workers e do utilityProcess (medições do laboratório, testes de disco e memória) |
 | `ia/`, `ia-tools/` | Provedores, roteador com troca automática, chaves; ferramentas que a IA pode chamar, com esquema e permissão |
