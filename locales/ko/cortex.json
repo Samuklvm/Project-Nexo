@@ -235,5 +235,6 @@
   "cortex.onboarding.chaveErrada": "이 키는 Groq(gsk_)이나 NVIDIA(nvapi-) 키가 아닌 것 같습니다.",
   "cortex.onboarding.agoraNao": "나중에 하기",
   "cortex.timeline.title": "타임라인",
-  "cortex.timeline.palpite": "AI 예측"
+  "cortex.timeline.palpite": "AI 예측",
+  "cortex.tools.disabled": "이 컴퓨터에서는 대화를 통한 PC 변경이 꺼져 있습니다."
 }
