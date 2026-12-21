@@ -178,5 +178,17 @@
   "copy.sessionsSelected": "Selezionato: usa Ctrl+C.",
   "copy.driverModel": "Modello copiato. Incollalo nella ricerca del sito di supporto.",
   "copy.errorsReport": "Rapporto copiato. Puoi incollarlo in un'e-mail o in \"Segnala un problema\".",
-  "copy.errorsFailed": "Non sono riuscito a copiare il rapporto."
+  "copy.errorsFailed": "Non sono riuscito a copiare il rapporto.",
+  "activity.intro": "Il diario di tutto ciò che Nexo ha modificato su questo computer e le ultime azioni eseguite.",
+  "activity.journal": "Diario delle modifiche",
+  "activity.journalNote": "Ogni modifica salva il valore precedente, il rischio, chi l'ha autorizzata e, se disponibile, la reversione.",
+  "activity.journalEmpty": "Nessuna modifica effettuata ancora. Quando Nexo cambierà qualcosa, il registro apparirà qui.",
+  "activity.others": "Altre attività",
+  "activity.othersEmpty": "Nessuna azione registrata ancora.",
+  "activity.copies": "Copie di backup",
+  "activity.copiesNote": "Prima di modificare Windows, Nexo salva i valori precedenti in una cartella. Se un giorno non dovesse aprirsi, potrai ripristinarli da lì.",
+  "activity.copiesNone": "Nessuna copia ancora. La prima apparirà quando Nexo modificherà qualcosa.",
+  "activity.copiesLast": "Ultima copia: {when}. Salvate: {count}.",
+  "activity.copiesOpen": "Apri la cartella",
+  "activity.copiesFailed": "Impossibile aprire la cartella."
 }

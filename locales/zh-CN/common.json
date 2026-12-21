@@ -178,5 +178,17 @@
   "copy.sessionsSelected": "已选择：请使用 Ctrl+C。",
   "copy.driverModel": "型号已复制。请粘贴到支持网站的搜索栏中。",
   "copy.errorsReport": "报告已复制。您可以将其粘贴到电子邮件或“报告问题”中。",
-  "copy.errorsFailed": "无法复制报告。"
+  "copy.errorsFailed": "无法复制报告。",
+  "activity.intro": "记录 Nexo 在此电脑上所做的所有更改以及其执行的最新操作。",
+  "activity.journal": "更改日志",
+  "activity.journalNote": "每项更改都会保存之前的值、风险等级、授权人以及（如果存在）还原方式。",
+  "activity.journalEmpty": "暂无更改。当 Nexo 做出更改时，记录将显示在此处。",
+  "activity.others": "其他活动",
+  "activity.othersEmpty": "暂无记录的操作。",
+  "activity.copies": "备份",
+  "activity.copiesNote": "在更改 Windows 之前，Nexo 会将之前的值保存在一个文件夹中。如果某天它无法打开，你可以通过此文件夹恢复。",
+  "activity.copiesNone": "暂无备份。当 Nexo 做出更改时，第一个备份将出现。",
+  "activity.copiesLast": "最后备份：{when}。已保存：{count} 个。",
+  "activity.copiesOpen": "打开文件夹",
+  "activity.copiesFailed": "无法打开文件夹。"
 }

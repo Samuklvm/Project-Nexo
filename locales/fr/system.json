@@ -19,5 +19,11 @@
   "system.watchdog.reopen": "Rouvrir Nexo",
   "system.watchdog.close": "Fermer",
   "system.watchdog.reload": "Recharger l'écran",
-  "system.watchdog.wait": "Patienter"
+  "system.watchdog.wait": "Patienter",
+  "system.copies.title": "Sauvegarde Nexo Device Care, effectuée le {when}",
+  "system.copies.what": "Voici les valeurs de Windows avant les modifications de Nexo. La méthode recommandée pour annuler est via Nexo, dans Activité. Utilisez ce dossier uniquement si Nexo ne s'ouvre pas.",
+  "system.copies.reg": "antes.reg : ouvrez avec un double-clic et confirmez. Cela restaure uniquement ce que Nexo a modifié ; redémarrez ensuite le PC.",
+  "system.copies.pow": "plano.pow : le plan d'alimentation complet. Dans l'invite de commande, au sein de ce dossier : powercfg /import \"%CD%\\plano.pow\"",
+  "system.copies.json": "copia.json : la liste complète, y compris ce qui ne tient pas dans un fichier .reg (DNS, carte réseau, mémoire virtuelle).",
+  "system.copies.local": "Rien de ce dossier ne quitte votre PC. Nexo conserve les {keep} sauvegardes les plus récentes."
 }

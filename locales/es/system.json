@@ -19,5 +19,11 @@
   "system.watchdog.reopen": "Reabrir Nexo",
   "system.watchdog.close": "Cerrar",
   "system.watchdog.reload": "Recargar la pantalla",
-  "system.watchdog.wait": "Esperar"
+  "system.watchdog.wait": "Esperar",
+  "system.copies.title": "Copia de Nexo Device Care, realizada el {when}",
+  "system.copies.what": "Aquí están los valores que tenía Windows antes de que Nexo los modificara. La forma normal de deshacerlo es desde Nexo, en Actividad. Usa esta carpeta solo si Nexo no abre.",
+  "system.copies.reg": "antes.reg: ábrelo con dos clics y confirma. Solo revierte lo que Nexo cambió; después, reinicia el PC.",
+  "system.copies.pow": "plano.pow: el plan de energía completo. En el Símbolo del sistema, dentro de esta carpeta: powercfg /import \"%CD%\\plano.pow\"",
+  "system.copies.json": "copia.json: la lista completa, incluido lo que no cabe en un archivo .reg (DNS, tarjeta de red, memoria virtual).",
+  "system.copies.local": "Nada de esta carpeta sale de tu PC. Nexo guarda las {keep} copias más recientes."
 }

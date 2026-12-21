@@ -19,5 +19,11 @@
   "system.watchdog.reopen": "Reopen Nexo",
   "system.watchdog.close": "Close",
   "system.watchdog.reload": "Reload screen",
-  "system.watchdog.wait": "Wait"
+  "system.watchdog.wait": "Wait",
+  "system.copies.title": "Nexo Device Care backup, made on {when}",
+  "system.copies.what": "Here are the values Windows had before Nexo changed them. The normal way to undo is through Nexo, under Activity. Use this folder only if Nexo won't open.",
+  "system.copies.reg": "antes.reg: double-click and confirm. It only restores what Nexo changed; then, restart your PC.",
+  "system.copies.pow": "plano.pow: the entire power plan. In the Command Prompt inside this folder: powercfg /import \"%CD%\\plano.pow\"",
+  "system.copies.json": "copia.json: the complete list, including what doesn't fit in a .reg file (DNS, network adapter, virtual memory).",
+  "system.copies.local": "Nothing in this folder leaves your PC. Nexo keeps the {keep} newest backups."
 }
