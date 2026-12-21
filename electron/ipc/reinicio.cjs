@@ -13,6 +13,7 @@ const { createRebootTest } = require('../reboot-test.cjs');
 const nodeNet = require('net');
 const NetDoctor = require('../net-doctor.cjs');
 const Externos = require('../external-whitelist.cjs');
+const { daRede } = require('../snapshots/registro.cjs');
 
 module.exports = function instalar(nx) {
   const {
@@ -51,6 +52,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
     const windowsOnly = ['dns-publico', 'dns-voltar', 'preferir-ipv4', 'ipv4-voltar', 'desligar-proxy', 'proxy-voltar', 'desligar-autodetect', 'autodetect-voltar', 'abrir-proxy', 'reparo-profundo'];
     if (process.platform !== 'win32' && windowsOnly.includes(id)) throw new Error('Esta correção é só para Windows.');
     const declined = (answer) => (answer.declined ? { declined: true } : null);
+    if (process.platform === 'win32') await nx.copias.guardar({ origem: 'rede', valores: daRede(id) });
     if (id === 'limpar-dns') {
       if (process.platform === 'win32') {
         const plain = await runCode('ipconfig.exe', ['/flushdns'], 20000);
@@ -69,6 +71,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
       if (!ifIndex) throw new Error('Não achei a placa de rede que leva à internet.');
       const before = { ifIndex, adapter: info.adapter?.name || null, dhcp: !(info.staticV4 || []).length && !(info.staticV6 || []).length, servers: [...(info.staticV4 || []), ...(info.staticV6 || [])].slice(0, 6) };
       const servers = [...NetDoctor.PUBLIC[provider].v4, ...NetDoctor.PUBLIC[provider].v6];
+      await nx.copias.guardar({ origem: 'rede', outros: [{ tipo: 'dns', alvo: { ifIndex, adapter: before.adapter }, antes: { dhcp: before.dhcp, servers: before.servers } }] });
       const answer = await elevate('net-dns', { ifIndex, servers });
       if (answer.declined) return { declined: true };
       if (!answer.result?.ok) throw new Error(answer.result?.note || 'O Windows não aceitou trocar o DNS.');
@@ -112,7 +115,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
     throw new Error('Correção desconhecida.');
   });
   // ---- Raio-X do PC (registro e sistema) ----
-  const systemScan = createSystemScan({ runPowerShell: runPowerShellCode, run: runCode, elevate: (task, args) => elevate(task, args) });
+  const systemScan = createSystemScan({ runPowerShell: runPowerShellCode, run: runCode, elevate: (task, args) => elevate(task, args), copiar: nx.copias.guardar });
   registerIpcHandler('scan:run', async () => systemScan.scan());
   registerIpcHandler('scan:apply', async (_event, changes) => {
     if (labState.running) throw new Error('O laboratório está medindo agora; espere ele terminar.');

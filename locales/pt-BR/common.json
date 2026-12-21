@@ -178,5 +178,17 @@
   "copy.sessionsSelected": "Selecionado: use Ctrl+C.",
   "copy.driverModel": "Modelo copiado. Cole na busca do site de suporte.",
   "copy.errorsReport": "Relatório copiado. Dá para colar num e-mail ou em \"Relatar um problema\".",
-  "copy.errorsFailed": "Não consegui copiar o relatório."
+  "copy.errorsFailed": "Não consegui copiar o relatório.",
+  "activity.intro": "O diário de tudo o que o Nexo alterou neste computador e as últimas ações feitas por ele.",
+  "activity.journal": "Diário de alterações",
+  "activity.journalNote": "Cada alteração guarda o valor anterior, o risco, quem autorizou e, quando existe, a reversão.",
+  "activity.journalEmpty": "Nenhuma alteração feita ainda. Quando o Nexo mudar algo, o registro aparece aqui.",
+  "activity.others": "Outras atividades",
+  "activity.othersEmpty": "Nenhuma ação registrada ainda.",
+  "activity.copies": "Cópias de segurança",
+  "activity.copiesNote": "Antes de mudar o Windows, o Nexo salva os valores anteriores numa pasta. Se um dia ele não abrir, dá para voltar por ela.",
+  "activity.copiesNone": "Nenhuma cópia ainda. A primeira aparece quando o Nexo mudar algo.",
+  "activity.copiesLast": "Última cópia: {when}. Guardadas: {count}.",
+  "activity.copiesOpen": "Abrir a pasta",
+  "activity.copiesFailed": "Não consegui abrir a pasta."
 }

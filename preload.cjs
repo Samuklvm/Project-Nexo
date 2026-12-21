@@ -141,6 +141,8 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   exportErrors: () => call('log:export'),
   clearErrors: () => call('log:clear'),
   openErrorFolder: () => call('log:open-folder'),
+  listCopies: () => call('copies:list'),
+  openCopiesFolder: () => call('copies:open-folder'),
   rebootStatus: () => call('reboot:status'),
   rebootStart: (options) => call('reboot:start', options),
   rebootContinue: () => call('reboot:continue'),

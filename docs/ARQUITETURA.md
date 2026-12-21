@@ -32,6 +32,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `atualizacao` | Atualizador e o `registerIpcHandler`, por onde passa todo canal IPC |
 | `idioma` | Textos do idioma escolhido, para a tela e para a bandeja |
 | `janela` | Janela, política de segurança e área de transferência (só escrita) |
+| `copias` | A cópia rápida de antes de cada mudança (`nx.copias.guardar`) e a pasta que a tela abre |
 | `manutencao`, `bench`, `monitor` | Limpeza e energia; testes de desempenho; sonda ao vivo e FPS |
 | `drivers`, `detect`, `lojas` | Drivers com assinatura conferida; jogos e launchers; Steam, Xbox e Discord |
 | `preferencias` | Ajustes do app (`nexo-settings.json`), privacidade, bandeja e início com o sistema |
@@ -48,6 +49,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 |---|---|
 | `db/` | Afinação única do SQLite, esquema canônico e o guardião (cópia, conferência, recuperação) |
 | `lifecycle/` | Decisões do escudo de energia (`power-shield.cjs`) e do vigia (`watchdog.cjs`); retratos de queda nativa, que nunca saem do PC |
+| `snapshots/` | Camada A das cópias de segurança: um `.reg` só com os valores que vão mudar, o plano de energia e um LEIA-ME, em até 400 ms e sem administrador. A camada B é o ponto de restauração do Windows, em `elevate/` |
 | `runtime/` | Motor RAGE: barramento, flags, utilityProcess, pool de workers, gravação em pedaços, métricas do próprio app |
 | `workers/` | Entradas dos workers e do utilityProcess (medições do laboratório, testes de disco e memória) |
 | `ia/`, `ia-tools/` | Provedores, roteador com troca automática, chaves; ferramentas que a IA pode chamar, com esquema e permissão |

@@ -23,6 +23,7 @@ require('./electron/ipc/sensores.cjs')(nx);
 require('./electron/ipc/atualizacao.cjs')(nx);
 require('./electron/ipc/idioma.cjs')(nx); // depois da atualização: é ela que cria o registerIpcHandler
 require('./electron/ipc/janela.cjs')(nx);
+require('./electron/ipc/copias.cjs')(nx); // antes de quem muda o sistema
 require('./electron/ipc/manutencao.cjs')(nx);
 require('./electron/ipc/bench.cjs')(nx);
 require('./electron/ipc/monitor.cjs')(nx);

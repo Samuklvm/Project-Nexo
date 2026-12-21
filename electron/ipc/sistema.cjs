@@ -62,10 +62,11 @@ module.exports = function instalar(nx) {
       });
     });
   }
+  /** Nunca lança: { code, stdout, rodou }. `rodou` é falso quando o programa não abriu ou passou do tempo (o código vira 1). */
   function runCode(file, args, timeout = 20000) {
     return new Promise((resolve) => {
       execFile(systemTool(file), args, { windowsHide: true, timeout, maxBuffer: 2 * 1024 * 1024 }, (error, stdout) => {
-        resolve({ code: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout: String(stdout || '') });
+        resolve({ code: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout: String(stdout || ''), rodou: !error || typeof error.code === 'number' });
       });
     });
   }
