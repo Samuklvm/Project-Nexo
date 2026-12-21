@@ -244,9 +244,9 @@ void main() {
   }
 
   /**
-   * Prepara a cena num canvas. `imagens` traz os cinco planos já decodificados `estrelas` as mais fortes da pintura
-   * (x, y, força e fase, em sequência) e `folhas` o capim solto (ver malha). Devolve null sem WebGL na placa de vídeo (desenhar pelo processador custaria
-   * caro demais para um fundo: fica a imagem parada).
+   * Prepara a cena num canvas. `imagens` traz os cinco planos já decodificados, `estrelas` as mais fortes da pintura
+   * (x, y, força e fase, em sequência) e `folhas` o capim solto (ver malha). Devolve null sem WebGL na placa de vídeo:
+   * desenhar pelo processador custaria caro demais para um fundo, e fica a imagem parada.
    */
   function criar(canvas, imagens, { estrelas, folhas }) {
     const gl = canvas.getContext('webgl', { alpha: false, antialias: true, depth: false, stencil: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true });
