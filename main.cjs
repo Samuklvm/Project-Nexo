@@ -172,7 +172,7 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     try { powerMonitor.on('suspend', () => caixaPreta.pausar()); powerMonitor.on('resume', () => caixaPreta.pausar()); } catch { /* sem powerMonitor */ }
     // O Windows desligando: os modos do Cortex vão para o state.db antes (voltam na próxima abertura).
     try { powerMonitor.on('shutdown', () => nx.pontoDeRetomada('desligar')); } catch { /* sem powerMonitor */ }
-    try { if (!globalShortcut.register(TRAVOU_ATALHO, () => notifyTravou(travouAgora()))) crumb('caixa-preta', 'atalho-ocupado', TRAVOU_ATALHO); } catch { /* sem atalho global */ }
+    try { if (!globalShortcut.register(TRAVOU_ATALHO, async () => notifyTravou(await travouAgora()))) crumb('caixa-preta', 'atalho-ocupado', TRAVOU_ATALHO); } catch { /* sem atalho global */ }
     // Rodando do código (npm start) usa outro ID: senão o Windows grava "Electron" e o ícone do electron.exe
     // no cache do ID do app instalado, e a barra de tarefas mostra isso mesmo depois de reinstalar.
     if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? APP_USER_MODEL_ID : `${APP_USER_MODEL_ID}.dev`);
@@ -241,9 +241,9 @@ app.on('before-quit', (event) => {
   watcher.stop();
   probe.stop();
   nx.pontoDeRetomada('fechar');
-  nx.cortex.stop();
-  try { nx.cortexMemory?.close(); } catch { /* a memória grava o que faltar na próxima abertura */ }
-  nx.cortexMemory = null;
+  // Com o Cortex no processo auxiliar, o app espera ele gravar e soltar o banco (2,5 s no máximo) antes de sair.
+  const fechando = nx.fecharCortex();
+  if (fechando) { event.preventDefault(); fechando.finally(() => app.quit()); }
   nx.fecharEstado();
   // stop() do FPS é assíncrono: a falha ao fechar não pode virar rejeição sem tratamento na saída do app.
   Promise.resolve(fpsRunner.stop()).catch(() => {});

@@ -17,15 +17,7 @@ module.exports = function instalar(nx) {
   } = nx;
   // ---- IA na nuvem (fatia 2: a sala Conversa do Cortex; electron/conversa.cjs + src/ia/conversa.js) ----
   // O pacote do que o Cortex sabe AGORA: só os resumos que a memória já guarda, com rótulos de gente. Nunca o nome do PC.
-  const ConversaSignals = require('../../src/cortex/relations.js').SIGNALS || {};
-  const ConversaKnobs = new Map([...(require('../../src/lab.js').SPACE || []), ...(require('../../src/lab.js').LINUX_SPACE || [])].map((k) => [k.id, k]));
-  function conversaLabel(id) {
-    const raw = String(id || '').split('>')[0];
-    if (raw === 'rotina') return 'a variação normal deste PC';
-    if (raw === 'desconhecida') return 'algo que o Nexo ainda não mede';
-    if (raw.startsWith('ajuste:')) return `o ajuste ${ConversaKnobs.get(raw.slice(7))?.label || raw.slice(7)}`;
-    return ConversaSignals[raw]?.label || raw;
-  }
+  const { rotulo: conversaLabel } = require('../../src/cortex/rotulos.cjs');
   function hottest(readings) {
     let max = null;
     for (const group of Object.values(readings || {})) {
@@ -46,24 +38,29 @@ module.exports = function instalar(nx) {
   }
   async function conversaContext(extra = {}) {
     const snap = await getSystemSnapshot().catch(() => null);
-    const stats = nx.cortex.stats() || {};
-    const views = nx.cortex.views() || {};
+    // o Cortex pode morar no processo auxiliar: tudo dele vem por promessa
+    const [statsLidas, viewsLidas, lista, propostas, lembrancas, incidentes, voz] = await Promise.all([
+      nx.cortex.stats(), nx.cortex.views(), nx.cortex.list({ limit: 10 }), nx.cortex.proposals(),
+      nx.cortex.lembrar(extra && typeof extra.pergunta === 'string' ? extra.pergunta : ''), nx.cortex.incidentes({ limit: 5 }), nx.cortex.tom()
+    ]);
+    const stats = statsLidas || {};
+    const views = viewsLidas || {};
     const inv = stats.investigacoes || {};
     return {
       pc: snap ? { os: snap.operatingSystem, cpu: snap.cpuModel, threads: snap.logicalCpuCount, ramGb: snap.memoryTotalBytes / 1073741824, cpuUse: snap.cpuUsage, memUse: snap.memoryPercent, tempMax: hottest(snap.temperatureReadings) } : {},
       stats: { desde: stats.desde, provadas: stats.provadas, abertas: inv.abertas, aguardando: inv.aguardando, concluidas: inv.concluidas, permission: stats.config?.permission, calibracao: stats.calibracao && stats.calibracao.n >= 5 ? { n: stats.calibracao.n, taxa: stats.calibracao.taxa, brier: stats.calibracao.brier, fala70: stats.calibracao.fala70 } : null },
-      investigacoes: (nx.cortex.list({ limit: 10 }) || []).map((i) => ({ at: i.at, sintoma: conversaLabel(i.symptom), status: i.status, veredito: i.verdict?.status, vencedor: i.verdict?.winner ? conversaLabel(i.verdict.winner) : null, pensamento: i.pensamento })),
+      investigacoes: (lista || []).map((i) => ({ at: i.at, sintoma: conversaLabel(i.symptom), status: i.status, veredito: i.verdict?.status, vencedor: i.verdict?.winner ? conversaLabel(i.verdict.winner) : null, pensamento: i.pensamento })),
       culpados: views.ledger || [],
-      propostas: (nx.cortex.proposals()?.items || []).map((p) => ({ title: p.title, status: p.status })),
+      propostas: (propostas?.items || []).map((p) => ({ title: p.title, status: p.status })),
       analise: views.deep ? { at: views.deep.at, sinais: (views.deep.signals || []).map(conversaLabel) } : null,
       aprendizado: views.learning ? { days: views.learning.days, episodes: views.learning.episodes } : null,
       // 0.11.16: a Imunidade (última leitura) e o sismógrafo da temperatura (vem da tela, onde ele mora).
       imunidade: conversaImunidade(),
       sismografo: extra && extra.sismografo ? extra.sismografo : null,
       // Fase 3: as lembranças que mais pesam para esta pergunta (recência × importância × relevância) e o humor do Cortex.
-      lembrancas: nx.cortex.lembrar(extra && typeof extra.pergunta === 'string' ? extra.pergunta : '') || [],
-      incidentes: (nx.cortex.incidentes({ limit: 5 }) || []).map((i) => ({ at: i.at, porque: i.porque, jogo: i.jogo, sinais: i.sinais.map((x) => x.texto) })),
-      voz: nx.cortex.tom()
+      lembrancas: lembrancas || [],
+      incidentes: (incidentes || []).map((i) => ({ at: i.at, porque: i.porque, jogo: i.jogo, sinais: i.sinais.map((x) => x.texto) })),
+      voz
     };
   }
   const executor = createNexoExecutor(nx, { app, shell });

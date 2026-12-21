@@ -58,7 +58,7 @@ module.exports = function instalar(nx) {
       const server = createServerTransport({ credentials: () => cloud.credentials(), fetchImpl: fetch });
       const engine = createSyncEngine({ store, keyring, transport: server, deviceId: cred.deviceId, name: os.hostname(), appVersion: app.getVersion(), memoryReader, log });
       // a memória do Cortex foi restaurada de uma cópia (auto-cura): o que o sync já tinha guardado depois dela volta
-      try { MemoryHealer.repullDoSync({ dir: path.dirname(memoryFile), store, memory: nx.cortexMemory, deviceId: cred.deviceId }); } catch (error) { log('sync:repull', error); }
+      try { await MemoryHealer.repullDoSync({ dir: path.dirname(memoryFile), store, memory: nx.cortexMemory, deviceId: cred.deviceId }); } catch (error) { log('sync:repull', error); }
       const oauthStore = (name) => E2EE.createKeyring({ fs, file: path.join(DIR(), `${name}.bin`), safeStorage });
       const oauth = {
         drive: async () => createOAuth({ provider: 'google', client: await nx.googleConfig(), store: oauthStore('drive'), fetch, createServer: http.createServer, openExternal: (url) => nx.abrirLogin(url) }),

@@ -73,7 +73,7 @@ module.exports = function instalar(nx) {
     const plan = { ...stored, steps: stored.steps.map((step) => ({ ...step, selected: picked.has(step.id) && !['manual', 'testar'].includes(step.method) && !step.blocked })) };
     const consent = { acknowledged: options?.consent?.acknowledged === true, phrase: String(options?.consent?.phrase || '').slice(0, 40) };
     // O laboratório dentro da otimização lê e grava a mesma memória (eterna depois da migração; antes, a cópia local).
-    const sourceLab = nx.cortex.labForRun({ evidence: options?.labMemory?.evidence, tabu: options?.labMemory?.tabu, runs: options?.labMemory?.runs });
+    const sourceLab = await nx.cortex.labForRun({ evidence: options?.labMemory?.evidence, tabu: options?.labMemory?.tabu, runs: options?.labMemory?.runs });
     const memory = NexoLab.sanitizeMemory(sourceLab.evidence, sourceLab.tabu);
     const allowRisk = ['baixo', 'moderado', 'alto'].includes(options?.allowRisk) ? options.allowRisk : 'moderado';
     const signal = { cancelled: false };

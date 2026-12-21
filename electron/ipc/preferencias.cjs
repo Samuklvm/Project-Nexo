@@ -156,7 +156,7 @@ module.exports = function instalar(nx) {
     return Menu.buildFromTemplate([
       { label: nx.tr('system.tray.open', null, 'Abrir o Nexo'), click: showWindow },
       { label: nx.tr('system.tray.autoSession', null, 'Gravar sessões de jogo sozinho'), type: 'checkbox', checked: nx.settings.autoSession, click: (item) => applySettings({ autoSession: item.checked }) },
-      { label: nx.tr('system.tray.travou', null, 'Travou agora! (guardar a caixa-preta)'), accelerator: TRAVOU_ATALHO, click: () => { const r = travouAgora(); notifyTravou(r); } },
+      { label: nx.tr('system.tray.travou', null, 'Travou agora! (guardar a caixa-preta)'), accelerator: TRAVOU_ATALHO, click: async () => { notifyTravou(await travouAgora()); } },
       { type: 'separator' },
       { label: nx.tr('system.tray.quit', null, 'Sair do Nexo'), click: () => { app.isQuitting = true; app.quit(); } }
     ]);

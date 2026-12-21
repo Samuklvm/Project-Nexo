@@ -117,7 +117,8 @@ test('espaço profundo animado da verificação completa não liga dentro do Cor
 test('processo principal: a análise profunda é instrumento do Cortex e a da pessoa entra na memória dele', () => {
   const main = joined('main.cjs');
   assert.match(main, /deepRun: async \(\) => \{ const result = await deepAnalysis\.run\(\{ origem: 'cortex' \}\);/);
-  assert.match(main, /deepReady: \(\) => Boolean\((?:nx\.)?mainWindow && !(?:nx\.)?mainWindow\.isDestroyed\(\)\)/);
+  assert.match(main, /const janelaPronta = \(\) => Boolean\(nx\.mainWindow && !nx\.mainWindow\.isDestroyed\(\)\)/);
+  assert.match(main, /deepReady: janelaPronta/);
   assert.match(main, /deepCancel: \(\) => deepAnalysis\.cancel\(\)/);
   assert.match(main, /(?:nx\.)?cortex\.observeDeep\(result, 'pessoa'\)/);
   assert.match(main, /registerIpcHandler\('cortex:tool-answer'/);
