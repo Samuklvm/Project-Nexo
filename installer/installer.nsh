@@ -186,6 +186,14 @@ FunctionEnd
     nsExec::Exec `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\resources\admin-task.ps1" -Action register -Exe "$INSTDIR\${APP_EXECUTABLE_FILENAME}"`
   ${EndIf}
   Pop $0
+  ; Serviço de ajustes (installer/servico.ps1): copiado para fora da pasta do app e ligado. Qualquer falha só deixa o
+  ; Nexo pedindo a permissão do Windows, como antes.
+  ${If} ${FileExists} "${NEXO_PS64}"
+    nsExec::Exec `"${NEXO_PS64}" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\resources\servico.ps1" -Action install -Source "$INSTDIR\resources\privilege-host" -App "$INSTDIR\${APP_EXECUTABLE_FILENAME}"`
+  ${Else}
+    nsExec::Exec `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\resources\servico.ps1" -Action install -Source "$INSTDIR\resources\privilege-host" -App "$INSTDIR\${APP_EXECUTABLE_FILENAME}"`
+  ${EndIf}
+  Pop $0
   ; Reparo: o coletor do serviço de sensores mora fora da pasta do app (SensorService); o script confere os arquivos
   ; e grava de novo o que faltar ou estiver diferente. Só age se o serviço existir; falha nenhuma trava a instalação.
   ${If} $NexoRepair == 1
@@ -256,6 +264,15 @@ FunctionEnd
   Push $R1
   ReadEnvStr $R0 "NEXO_KEEP"
   ${If} $R0 == ""
+    ; Serviço de ajustes: sai em toda desinstalação de verdade (sem o Nexo, ele não atende ninguém).
+    ${If} ${FileExists} "$INSTDIR\resources\servico.ps1"
+      ${If} ${FileExists} "${NEXO_PS64}"
+        nsExec::Exec `"${NEXO_PS64}" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\resources\servico.ps1" -Action remove`
+      ${Else}
+        nsExec::Exec `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\resources\servico.ps1" -Action remove`
+      ${EndIf}
+      Pop $0
+    ${EndIf}
     ReadEnvStr $R1 "NEXO_PURGE"
     ${IfNot} ${Silent}
       StrCpy $R1 "1"

@@ -4,7 +4,7 @@
  *   MSIX_IDENTITY_NAME=... MSIX_PUBLISHER="CN=..." npm run dist:msix
  * Os dois valores vêm do Partner Center (Identidade do produto). A Store assina o pacote, então ele não depende do
  * certificado do projeto e não esbarra no Controle Inteligente de Aplicativos. Nada aqui pede administrador (o manifesto
- * não pede elevação): no MSIX o serviço de sensores e as tarefas elevadas não são instalados, e o app usa as
+ * não pede elevação): no MSIX o serviço de sensores, o de ajustes e as tarefas elevadas não são instalados, e o app usa as
  * leituras sem elevação, as mesmas de quem instala sem ser administrador.
  */
 const pkg = require('../package.json');
@@ -24,7 +24,7 @@ function msixConfig(env = process.env) {
   const { nsis: _nsis, publish: _publish, linux: _linux, deb: _deb, ...base } = pkg.build;
   return {
     ...base,
-    win: { ...base.win, target: [{ target: 'appx', arch: ['x64'] }], artifactName: `Nexo-${macro('version')}.${macro('ext')}` },
+    win: { ...base.win, extraResources: base.win.extraResources.filter((item) => item.to !== 'privilege-host'), target: [{ target: 'appx', arch: ['x64'] }], artifactName: `Nexo-${macro('version')}.${macro('ext')}` },
     appx: {
       identityName, publisher, publisherDisplayName: 'Samuklvm', applicationId: 'NexoDeviceCare', displayName: 'Nexo Device Care',
       backgroundColor: '#050818', showNameOnTiles: true, languages: IDIOMAS

@@ -137,3 +137,32 @@ test('serviço em C#: aperto de mão, catálogo, contador e HMAC', { skip: proce
   a.cru(a.conversa.pedir(JSON.stringify({ verb: 'net-dns', args: {} })).replace('net-dns', 'net-foo'));
   assert.match(await a.ler(), /^RECUSADO mensagem alterada/);
 });
+
+test('só o Nexo instalado, no Windows e sem a porta de depuração, usa o serviço', () => {
+  const { podeUsar } = require('../electron/broker/broker-client.cjs');
+  const app = (isPackaged, ...abertos) => ({ isPackaged, commandLine: { hasSwitch: (chave) => abertos.includes(chave) } });
+  assert.equal(podeUsar({ app: app(true), platform: 'win32' }), true);
+  assert.equal(podeUsar({ app: app(false), platform: 'win32' }), false);
+  assert.equal(podeUsar({ app: app(true), platform: 'linux' }), false);
+  assert.equal(podeUsar({ app: app(true, 'remote-debugging-port'), platform: 'win32' }), false);
+  assert.equal(podeUsar({ app: app(true, 'remote-debugging-pipe'), platform: 'win32' }), false);
+});
+
+test('instalador: o serviço vai junto, fica fora da pasta do app e sai na desinstalação', () => {
+  const ler = (...partes) => fs.readFileSync(path.join(__dirname, '..', ...partes), 'utf8').replace(/\r\n/g, '\n');
+  const pkg = JSON.parse(ler('package.json'));
+  assert.ok(pkg.build.extraResources.some((item) => item.from === 'installer/servico.ps1' && item.to === 'servico.ps1'));
+  assert.ok(pkg.build.win.extraResources.some((item) => item.from === 'privilege-host/publish' && item.to === 'privilege-host'));
+  for (const script of ['dist', 'release']) assert.match(pkg.scripts[script], /build:broker && electron-builder/);
+  const nsh = ler('installer', 'installer.nsh');
+  const macro = (nome) => nsh.slice(nsh.indexOf(`!macro ${nome}\n`), nsh.indexOf('!macroend', nsh.indexOf(`!macro ${nome}\n`)));
+  assert.match(macro('customInstall'), /servico\.ps1" -Action install -Source "\$INSTDIR\\resources\\privilege-host" -App "\$INSTDIR\\\$\{APP_EXECUTABLE_FILENAME\}"/);
+  const saida = macro('customUnInstall');
+  assert.ok(saida.indexOf('ReadEnvStr $R0 "NEXO_KEEP"') < saida.indexOf('servico.ps1" -Action remove'), 'uma atualização não tira o serviço');
+  const ps = ler('installer', 'servico.ps1');
+  assert.ok(ps.startsWith('\ufeff'), 'sem o BOM, o Windows PowerShell estraga os acentos da descrição');
+  assert.match(ps, /exit 2/);
+  // Tirar um serviço não pode apagar o que o outro guardou no Registro.
+  const { sensorServiceBody } = require('../electron/elevate.cjs');
+  for (const texto of [ps, sensorServiceBody({ action: 'uninstall' }), ler('sensor-host', 'Program.cs')]) assert.doesNotMatch(texto, /(Remove-Item -LiteralPath 'HKLM:\\SOFTWARE\\NexoDeviceCare' -Recurse|DeleteSubKeyTree\(@"SOFTWARE\\NexoDeviceCare")/);
+});

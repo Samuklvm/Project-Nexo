@@ -8,6 +8,7 @@ const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { createElevator, PAWNIO } = require('../elevate.cjs');
+const { comBroker, createBroker, podeUsar } = require('../broker/broker-client.cjs');
 const { systemTool } = require('../system-path.cjs');
 const { createSensorService } = require('../sensor-service.cjs');
 const nodeNet = require('net');
@@ -18,7 +19,7 @@ const Flags = require('../runtime/flags-locais.cjs');
 
 module.exports = function instalar(nx) {
   const {
-    IS_LINUX, UTF8_PS, WALLPAPER_MAX_BYTES, createWindow, execFileAsync, fetchBytes, linux, registerIpcHandler,
+    IS_LINUX, UTF8_PS, WALLPAPER_MAX_BYTES, createWindow, crumb, execFileAsync, fetchBytes, linux, registerIpcHandler,
     runCode, runPowerShellCode, sendToWindow, temperatureCache, travouAgora
   } = nx;
 
@@ -192,8 +193,10 @@ module.exports = function instalar(nx) {
   registerIpcHandler('settings:get', async () => ({ ...nx.settings, packaged: app.isPackaged, platform: process.platform }));
   registerIpcHandler('settings:set', async (_event, patch) => applySettings(patch));
 
-  // ---- Elevação centralizada (UAC) ----
-  const elevate = createElevator({ runPowerShell: runPowerShellCode, fs, path, dir: path.join(app.getPath('userData'), 'elevate') });
+  // ---- Elevação centralizada: o serviço do Nexo faz o que conhece; o resto (ou sem o serviço) pede a permissão (UAC) ----
+  const pedirUac = createElevator({ runPowerShell: runPowerShellCode, fs, path, dir: path.join(app.getPath('userData'), 'elevate') });
+  const broker = podeUsar({ app }) ? createBroker({ net: nodeNet, run: (file, args) => runCode(file, args, 5000) }) : null;
+  const elevate = broker ? comBroker({ broker, elevate: pedirUac, registrar: (nota) => crumb('servico', nota) }) : pedirUac;
 
   // ---- Serviço de sensores (temperatura do processador com o driver PawnIO) ----
   const sensorService = process.platform === 'win32' ? createSensorService({
@@ -273,7 +276,7 @@ if ($dg) { $vbs = [int]$dg.VirtualizationBasedSecurityStatus; $hvci = [bool](@($
   }
   registerIpcHandler('system:facts', readSystemFacts);
   Object.assign(nx, {
-    AUTOSTART_FILE, TRAVOU_ATALHO, applySettings, applyTray, autoSensorSetup, detectImageExtension, elevate,
+    AUTOSTART_FILE, TRAVOU_ATALHO, applySettings, applyTray, autoSensorSetup, broker, detectImageExtension, elevate,
     loadSettings, machineId, notifyOnce, notifyTravou, readCountPreference, readSharePreference, readSystemFacts,
     sensorService, showWindow, startHidden, writeCountPreference, writeSharePreference
   });

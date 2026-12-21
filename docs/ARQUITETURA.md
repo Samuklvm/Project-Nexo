@@ -123,6 +123,7 @@ O que o Nexo **nunca** faz: mexer em `bcdedit` com BitLocker ou Secure Boot, gra
 | A tela só fala por funções nomeadas do preload; o `ipcRenderer` e o evento nunca chegam a ela | `preload.cjs` |
 | Canal IPC só responde ao documento do próprio app | `registerIpcHandler` |
 | Um único lugar pede administrador, com tarefas de nome fixo e corpo montado ali | `electron/elevate.cjs` |
+| O que o serviço de ajustes conhece vai para ele; o resto, ou sem o serviço, pede a permissão do Windows | `electron/broker/broker-client.cjs` |
 | Link externo só abre se bater com a regra de quem pediu | `electron/external-whitelist.cjs` |
 | Área de transferência só no processo principal, e só para escrever | canal `app:copy-text` |
 | Pasta pessoal, nome, e-mail, IP, MAC e chaves saem antes de ir para o registro, para um relatório ou para uma IA | `electron/scrubber.cjs` |
@@ -137,7 +138,7 @@ Recursos que podem ser desligados sem versão nova (`electron/runtime/flags-loca
 ## Peças fora do Electron
 
 - `sensor-host/`: leitor de sensores em .NET 10 com LibreHardwareMonitor. Só lê e responde em JSON.
-- `privilege-host/`: serviço de ajustes em .NET 10 (`NexoBroker`), que roda como SYSTEM e só cumpre verbos de uma lista fechada (`catalogo.json`, gerado por `scripts/privilege-catalog.cjs`). Nenhum verbo abre programa. O lado do app fica em `electron/broker/`.
+- `privilege-host/`: serviço de ajustes em .NET 10 (`NexoBroker`), que roda como SYSTEM e só cumpre verbos de uma lista fechada (`catalogo.json`, gerado por `scripts/privilege-catalog.cjs`). Nenhum verbo abre programa. O lado do app fica em `electron/broker/`. O instalador o põe em `Arquivos de Programas\Nexo Device Care\Broker` (`installer/servico.ps1`), fora da pasta do app, para não travar a atualização.
 - `installer/` e `installer-launcher/`: instalador NSIS e o instalador visual que o executa.
 - `server/`: servidor em Cloudflare Worker com D1. As rotas ficam em `server/src/routes/`, o painel em `server/src/panel/` e o conector MCP em `server/src/mcp.js`.
 - `third-party/`: PresentMon, com versão e SHA-256 fixados. Sem hash fixado, nada é embutido.
