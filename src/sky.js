@@ -121,8 +121,9 @@
 
     if (stars.length) {
       for (const star of stars) {
-        const twinkle = 0.55 + 0.45 * Math.sin(t * star.speed + star.phase);
-        const alpha = star.base * twinkle;
+        const onda = 0.5 + 0.5 * Math.sin(t * star.speed * 1.6 + star.phase);
+        const twinkle = 0.12 + 1.1 * onda * onda;
+        const alpha = Math.min(1, star.base * twinkle);
         if (star.bright) {
           const s = star.r * 9;
           context.globalAlpha = alpha * 0.9;

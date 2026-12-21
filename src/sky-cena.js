@@ -1,7 +1,7 @@
 /*
  * Fundo padrão do app: o campo de flores (Biome Flowers) vivo. A imagem parada (assets/wallpaper.webp) fica embaixo, e
  * este canvas entra por cima, dentro de .sky-art, começando igual a ela: o movimento cresce aos poucos e nada "pula".
- * Vento no capim, juncos balançando, flores que pulsam e acendem perto do mouse, estrelas piscando e profundidade
+ * Rajadas de vento deitando o campo, pétalas voando, flores que acendem perto do mouse, estrelas cintilando e profundidade
  * quando o mouse anda. O desenho em si está em src/sky-cena/desenho.js.
  *
  * Anda no relógio único (Nexo.clock, no máximo 30 quadros por segundo). Fica só a imagem parada no modo Leve, com
@@ -79,7 +79,7 @@
       canvas.setAttribute('aria-hidden', 'true');
       canvas.addEventListener('webglcontextlost', () => { if (cena) { desistiu = true; desmontar(); } });
       medir();
-      cena = NexoFloresDesenho.criar(canvas, planos);
+      cena = NexoFloresDesenho.criar(canvas, planos, window.NexoFloresCamadas.estrelas);
       if (!cena) { desistiu = true; canvas = null; return; }
       imagens = null; // já estão na placa
       q.forca = 0;

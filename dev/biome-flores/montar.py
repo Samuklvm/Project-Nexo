@@ -15,6 +15,7 @@ Saída:
     terra   serra, ruínas e campo, continuados por trás dos juncos (alfa: o recorte contra o céu)
     juncos  os juncos das bordas
     luzes   os vagalumes e rastros, em luz somada (alfa: a fase de cada um)
+    estrelas  as mais fortes da pintura (x, y, força, fase), para o lampejo
     mapa    R brilho (estrela/flor) · G fase de cada uma · B nebulosa (no céu) ou vento (na terra)
 """
 import base64, glob, os, sys
@@ -125,6 +126,22 @@ pico = borra(ciano, 1.0)
 picos = (pico > 0.1) & (pico >= dilata(pico, 3) - 1e-6)
 fase_flor, n_flor = fases(np.where(yy < 500, picos, borra(ciano, 1.5) > 0.42))
 fase = np.where(terra > 0, fase_flor, fase_est)
+# As mais fortes ganham um lampejo próprio, com a mesma fase do mapa: x, y, força e fase.
+longe_da_serra = dilata(terra, 16) == 0  # o lampejo é desenhado por cima de tudo: não pode cair na frente da serra
+qn, qrot, _, _ = cv2.connectedComponentsWithStats((estrela > 0.12).astype(np.uint8))
+fortes = []
+for i in range(1, qn):
+    ys, xs = np.where(qrot == i)
+    peso = estrela[ys, xs]
+    m = np.argmax(peso)
+    if juncos[ys[m], xs[m]] < 0.02 and longe_da_serra[ys[m], xs[m]]:
+        fortes.append((peso.sum(), xs[m], ys[m]))
+escolhidas = []
+for peso, x, y in sorted(fortes, reverse=True):
+    if len(escolhidas) < 260 and all((x - a) ** 2 + (y - c) ** 2 > 15 ** 2 for _, a, c in escolhidas):
+        escolhidas.append((peso, x, y))
+topo = escolhidas[0][0]
+estrelas = [n for peso, x, y in escolhidas for n in ((x + 0.5) / w, (y + 0.5) / h, min(1, (peso / topo) ** 0.5), round(fase_est[y, x] * 255) / 255)]
 nebulosa = borra(alfa('02', '03', '04', '05'), 16)
 frente = borra(alfa('31', '32', '33', '34', '35', '36', '37', '38'), 20)
 vento = np.clip((yy - 345) / (h - 345), 0, 1) ** 1.15 * 0.7 + frente * 0.3 * (yy > 400)
@@ -199,4 +216,4 @@ with open(os.path.join(ROOT, 'assets', 'wallpaper.webp'), 'wb') as f:
 with open(os.path.join(ROOT, 'assets', 'scene', 'flores-camadas.js'), 'w', newline='\n') as f:
     f.write('/* Gerado por dev/biome-flores/montar.py: não editar. */\nwindow.NexoFloresCamadas = {')
     f.write(','.join(f"{k}:'data:image/webp;base64,{base64.b64encode(v).decode()}'" for k, v in planos.items()))
-    f.write('};\n')
+    f.write(',estrelas:[' + ','.join(f'{n:.4g}' for n in estrelas) + ']};\n')

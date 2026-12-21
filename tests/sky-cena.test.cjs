@@ -42,6 +42,9 @@ test('fundo padrão: as cinco camadas vêm embutidas, em webp, e o vídeo antigo
   const contexto = { window: {} };
   vm.runInNewContext(ler('assets/scene/flores-camadas.js'), contexto);
   const camadas = contexto.window.NexoFloresCamadas;
+  const estrelas = camadas.estrelas;
+  delete camadas.estrelas;
+  assert.ok(estrelas.length >= 160 && estrelas.length % 4 === 0 && estrelas.every((n) => n >= 0 && n <= 1), 'x, y, força e fase de cada estrela');
   assert.deepEqual(Object.keys(camadas), ['ceu', 'terra', 'juncos', 'luzes', 'mapa']);
   for (const [nome, dado] of Object.entries(camadas)) {
     assert.ok(dado.startsWith('data:image/webp;base64,'), `${nome} precisa ser data: (o WebGL recusa imagem de file://)`);
