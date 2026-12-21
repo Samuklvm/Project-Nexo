@@ -86,7 +86,7 @@
     weekday: (i) => ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][i],
     since: (ms) => Date.now() - ms,
     count(list, keyFn) { const out = new Map(); for (const item of list) { const k = keyFn(item); if (k !== null && k !== undefined && k !== '') out.set(k, (out.get(k) || 0) + 1); } return [...out.entries()].sort((a, b) => b[1] - a[1]); },
-    copy: async (text) => { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } },
+    copy: async (text) => { try { await window.nexoDesktop.copyText(text); return true; } catch { return false; } },
     download(name, text, type = 'application/json') {
       const url = URL.createObjectURL(new Blob([text], { type }));
       const link = document.createElement('a'); link.href = url; link.download = name; document.body.append(link); link.click(); link.remove();

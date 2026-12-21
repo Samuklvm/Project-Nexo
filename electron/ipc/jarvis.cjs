@@ -8,6 +8,7 @@ const path = require('path');
 const Imunidade = require('../../src/cortex/imunidade.js');
 const { createConversa } = require('../conversa.cjs');
 const { createNexoExecutor } = require('../ia-tools/montar.cjs');
+const Externos = require('../external-whitelist.cjs');
 
 module.exports = function instalar(nx) {
   const {
@@ -112,11 +113,7 @@ module.exports = function instalar(nx) {
   });
   // Link de uma resposta da IA: só https, sem usuário/senha nem porta. A tela já mostrou o site e a pessoa clicou de novo.
   registerIpcHandler('conversa:open-link', async (_event, url) => {
-    if (typeof url !== 'string' || url.length > 2048) throw new Error('Link não permitido.');
-    let parsed;
-    try { parsed = new URL(url); } catch { throw new Error('Link não permitido.'); }
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) throw new Error('Só abro links https comuns.');
-    await shell.openExternal(parsed.href); // NOSONAR: https conferido pela API de URL e confirmado pela pessoa (dois cliques); o app não faz o pedido
+    try { await nx.abrirExterno(url, Externos.REGRAS.link); } catch { throw new Error('Só abro links https comuns.'); }
     return { ok: true };
   });
   registerIpcHandler('steam:connect', async (_event, steamId) => {

@@ -1,7 +1,7 @@
 /*
  * Processo principal · lojas e presença: entrar com a Steam, conta Xbox e o status no Discord.
  */
-const { app, shell, dialog, net } = require('electron');
+const { app, dialog, net } = require('electron');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
@@ -9,6 +9,7 @@ const SteamLogin = require('../steam-login.cjs');
 const Xbox = require('../xbox.cjs');
 const DiscordRpc = require('../discord.cjs');
 const http = require('http');
+const Externos = require('../external-whitelist.cjs');
 
 module.exports = function instalar(nx) {
   const {
@@ -43,7 +44,7 @@ module.exports = function instalar(nx) {
     if (!base) throw new Error('O servidor do Nexo não está configurado nesta versão.');
     steamLoginBusy = true;
     try {
-      const { pass, steamId } = await SteamLogin.signIn({ serverUrl: base, createServer: http.createServer, openExternal: (url) => shell.openExternal(url) });
+      const { pass, steamId } = await SteamLogin.signIn({ serverUrl: base, createServer: http.createServer, openExternal: (url) => nx.abrirLogin(url) });
       const same = nx.connections.steam?.steamId === steamId ? nx.connections.steam : null;
       nx.connections.steam = { steamId, personaName: same?.personaName || 'Steam', apiKey: same?.apiKey || null, pass, avatarFile: same?.avatarFile || null, visible: null, at: Date.now() };
       nx.ownedCache = { at: 0, key: null, games: [] };
@@ -80,7 +81,7 @@ module.exports = function instalar(nx) {
     const config = await integrationConfig();
     xboxBusy = true;
     try {
-      const result = await Xbox.signIn({ clientId: config.xboxClientId, createServer: http.createServer, openExternal: (url) => shell.openExternal(url), fetch: (url, init) => net.fetch(url, init) });
+      const result = await Xbox.signIn({ clientId: config.xboxClientId, createServer: http.createServer, openExternal: (url) => nx.abrirLogin(url), fetch: (url, init) => net.fetch(url, init) });
       let pictureFile = null;
       if (result.profile.picture) {
         try { const bytes = await fetchBytes(`${result.profile.picture}&w=128`.replace(/\?&/, '?')); if (detectImageExtension(bytes)) { await fs.mkdir(nx.ACCOUNT_DIR(), { recursive: true }); pictureFile = path.join(nx.ACCOUNT_DIR(), `xbox.${detectImageExtension(bytes)}`); await fs.writeFile(pictureFile, bytes); } } catch { /* sem foto */ }

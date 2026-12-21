@@ -15,6 +15,7 @@ const { createAppTools } = require('./app-control.cjs');
 const { createPcTools } = require('./pc-actions.cjs');
 const { createDeteccaoTools } = require('./deteccao.cjs');
 const { createExecutor } = require('./executor.cjs');
+const Externos = require('../external-whitelist.cjs');
 
 const FOLDERS = { downloads: 'downloads', documentos: 'documents', 'area-de-trabalho': 'desktop', imagens: 'pictures', musicas: 'music', videos: 'videos' };
 
@@ -78,9 +79,10 @@ function createNexoExecutor(nx, { app, shell }) {
   });
   const pcTools = createPcTools({
     platform: process.platform, env: process.env, run: runFile, exists: (file) => fsSync.existsSync(file),
-    openExternal: (url) => shell.openExternal(url), openPath: (dir) => shell.openPath(dir), folders: folders(app), topProcesses: () => topProcesses(nx)
+    openExternal: (url) => nx.abrirExterno(url, Externos.REGRAS.link), openPath: (dir) => shell.openPath(dir), folders: folders(app), topProcesses: () => topProcesses(nx)
   });
   const guard = () => {
+    if (nx.flags && !nx.flags.valor('ia.ferramentas')) return nx.tr('cortex.tools.disabled', null, 'As mudanças no PC pela conversa estão desligadas neste computador.');
     const testando = nx.cortex.rhythm?.()?.testando;
     if (testando) return 'O Cortex está no meio de um teste agora; mudo isso quando ele terminar (a saúde do PC vem primeiro).';
     if (nx.activeBench) return 'Tem uma medição rodando agora; tento de novo quando ela terminar.';

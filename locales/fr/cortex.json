@@ -235,5 +235,6 @@
   "cortex.onboarding.chaveErrada": "Cette clé ne ressemble ni à une clé Groq (gsk_) ni NVIDIA (nvapi-).",
   "cortex.onboarding.agoraNao": "Pas maintenant",
   "cortex.timeline.title": "Chronologie",
-  "cortex.timeline.palpite": "suggestion IA"
+  "cortex.timeline.palpite": "suggestion IA",
+  "cortex.tools.disabled": "Les modifications du PC via le chat sont désactivées sur cet ordinateur."
 }

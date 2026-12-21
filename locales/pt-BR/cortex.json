@@ -235,5 +235,6 @@
   "cortex.onboarding.chaveErrada": "Essa chave não parece do Groq (gsk_) nem da NVIDIA (nvapi-).",
   "cortex.onboarding.agoraNao": "Agora não",
   "cortex.timeline.title": "Linha do tempo",
-  "cortex.timeline.palpite": "palpite da IA"
+  "cortex.timeline.palpite": "palpite da IA",
+  "cortex.tools.disabled": "As mudanças no PC pela conversa estão desligadas neste computador."
 }

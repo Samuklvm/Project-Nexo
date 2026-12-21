@@ -2,11 +2,12 @@
  * Processo principal · imunidade: o vigia de ameaças e os canais da tela (nunca desliga VBS, HVCI, Secure Boot ou o
  * Windows Update).
  */
-const { app, shell, dialog } = require('electron');
+const { app, dialog } = require('electron');
 const path = require('path');
 const NexoLab = require('../../src/lab.js');
 const { createImunidade } = require('../imunidade.cjs');
 const Imunidade = require('../../src/cortex/imunidade.js');
+const Externos = require('../external-whitelist.cjs');
 
 module.exports = function instalar(nx) {
   const {
@@ -66,7 +67,7 @@ module.exports = function instalar(nx) {
   registerIpcHandler('cortex:open-fonte', async (_event, id) => {
     const n = String(id || '');
     if (!/^\d{1,12}$/.test(n)) throw new Error('Link não permitido.');
-    await shell.openExternal(`https://superuser.com/q/${n}`);
+    await nx.abrirExterno(`https://superuser.com/q/${n}`, Externos.REGRAS.superuser);
     return { ok: true };
   });
   registerIpcHandler('cortex:tool-answer', async (_event, options) => nx.cortex.answerTool(cortexInv(options?.id), options?.yes === true));

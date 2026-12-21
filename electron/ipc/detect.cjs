@@ -19,12 +19,13 @@ const { createLaunchers } = require('../detect/launchers.cjs');
 const { createDetector } = require('../detect/index.cjs');
 const fsSync = require('fs');
 const { vaultDe, ehTemporario } = require('../vault-async.cjs');
+const Externos = require('../external-whitelist.cjs');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 module.exports = function instalar(nx) {
   const {
-    IS_LINUX, STORE_HOSTS, applySettings, createCoverResolver, createDiscord, detectImageExtension, fetchBytes,
-    fetchJson, isFile, linux, noteInterruption, registerIpcHandler, runPowerShellCode, safeExternalUrl,
+    IS_LINUX, abrirExterno, applySettings, createCoverResolver, createDiscord, detectImageExtension, fetchBytes,
+    fetchJson, isFile, linux, noteInterruption, registerIpcHandler, runPowerShellCode,
     sendToWindow, shrink
   } = nx;
 
@@ -146,17 +147,16 @@ module.exports = function instalar(nx) {
   });
   const STORE_URL = /^https:\/\/(store\.steampowered\.com|steamcommunity\.com|steamstore-a\.akamaihd\.net)\/[\w\-./?=&%#:]*$/;
   registerIpcHandler('app:open-store-url', async (_event, url) => {
-    const safe = typeof url === 'string' && STORE_URL.test(url) ? safeExternalUrl(url, STORE_HOSTS) : null;
-    if (!safe) throw new Error('Link não permitido.');
-    await shell.openExternal(safe);
+    if (typeof url !== 'string' || !STORE_URL.test(url)) throw new Error('Link não permitido.');
+    await abrirExterno(url, Externos.REGRAS.loja);
     return { ok: true };
   });
   registerIpcHandler('games:list', async () => coverUrl(library.list()));
-  const LAUNCH_SCHEMES = /^(steam:\/\/(rungameid|install)\/\d+|com\.epicgames\.launcher:\/\/apps\/[\w%.-]+\?action=launch&silent=true|uplay:\/\/launch\/\d+\/0)$/;
   registerIpcHandler('games:launch', async (_event, id) => {
     const game = library.get(String(id));
     if (!game) throw new Error('Jogo não encontrado; atualize a biblioteca.');
-    if (game.launchUri && LAUNCH_SCHEMES.test(game.launchUri)) { await shell.openExternal(game.launchUri); return { ok: true, via: 'launcher' }; }
+    // Launcher: só os formatos exatos da regra lancador (steam://, Epic, Ubisoft).
+    if (game.launchUri && Externos.conferir(game.launchUri, Externos.REGRAS.lancador)) { await abrirExterno(game.launchUri, Externos.REGRAS.lancador); return { ok: true, via: 'launcher' }; }
     if (game.exe && /\.exe$/i.test(game.exe) && await isFile(game.exe)) { const error = await shell.openPath(game.exe); if (error) { throw new Error(error); } return { ok: true, via: 'executável' }; }
     throw new Error('Este jogo precisa ser aberto pelo próprio launcher.');
   });

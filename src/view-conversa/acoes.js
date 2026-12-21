@@ -7,6 +7,9 @@
     $, I, answerInvite, box, bridge, form, has, input, lastUserIndex, list, loadMind, msgs, openThinks, pack, packBtn,
     paintLive, render, renderList, scrollToEnd, search, send, stopTick, take, tell, tickThink, why
   } = ctx;
+  // Copiar passa pelo processo principal (item 58): a tela não toca na área de transferência.
+  const copiar = (text) => Promise.resolve().then(() => window.nexoDesktop.copyText(text));
+  const trCopy = (key, pt) => { try { const v = window.NexoI18n?.t?.(key, pt); return typeof v === 'string' && v && v !== key ? v : pt; } catch { return pt; } };
   async function load() {
     if (!has('conversaGet')) { render(); return; }
     try {
@@ -141,7 +144,7 @@
     const code = event.target.closest('[data-cv-code]');
     if (code) {
       const text = code.closest('.cv-code')?.querySelector('code')?.textContent || '';
-      navigator.clipboard?.writeText(text).then(() => { code.textContent = 'Copiado'; setTimeout(() => { code.textContent = 'Copiar'; }, 1600); }).catch(() => showToast?.('Não consegui copiar.'));
+      copiar(text).then(() => { code.textContent = trCopy('copy.done', 'Copiado'); setTimeout(() => { code.textContent = trCopy('copy.button', 'Copiar'); }, 1600); }).catch(() => showToast?.(trCopy('copy.failed', 'Não consegui copiar.')));
       return;
     }
     const link = event.target.closest('[data-cv-link]');
@@ -158,10 +161,10 @@
     }
     const copy = event.target.closest('[data-cv-copy]');
     if (copy) {
-      navigator.clipboard?.writeText(msgs()[Number(copy.dataset.cvCopy)]?.text || '').then(() => {
+      copiar(msgs()[Number(copy.dataset.cvCopy)]?.text || '').then(() => {
         copy.innerHTML = I.check; copy.classList.add('is-done');
         setTimeout(() => { copy.innerHTML = I.copy; copy.classList.remove('is-done'); }, 1600);
-      }).catch(() => showToast?.('Não consegui copiar.'));
+      }).catch(() => showToast?.(trCopy('copy.failed', 'Não consegui copiar.')));
       return;
     }
     const rate = event.target.closest('[data-cv-rate]');

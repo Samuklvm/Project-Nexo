@@ -13,7 +13,7 @@ const { tamanhoPool, createWorkerPool } = require('../electron/runtime/worker-po
 const Tarefas = require('../electron/runtime/utility-tarefas.cjs');
 const { instalar } = require('../electron/runtime/utility-servico.cjs');
 const { createUtilityHost, MAX_QUEDAS } = require('../electron/runtime/utility-host.cjs');
-const { createFlagsLocais } = require('../electron/runtime/flags-locais.cjs');
+const { PADROES, createFlagsLocais, limpar } = require('../electron/runtime/flags-locais.cjs');
 const { criarCliente } = require('../src/runtime/utility-canal.js');
 
 const WORKER = path.join(raiz, 'electron', 'workers', 'tarefa.cjs');
@@ -224,9 +224,38 @@ test('flags locais: padrão, arquivo e linha de comando (que vence); chave estra
   assert.equal(createFlagsLocais({ argv: ['--nexo-flag=app.utilityWorker=talvez'] }).valor('app.utilityWorker'), false);
   assert.equal(createFlagsLocais({ arquivo: 'f', lerArquivo: () => { throw new Error('sem arquivo'); } }).valor('app.utilityWorker'), false);
   const f = createFlagsLocais({ arquivo: 'f', lerArquivo: () => arquivo });
-  assert.deepEqual(Object.keys(f.todas()), ['app.utilityWorker']);
+  assert.deepEqual(Object.keys(f.todas()), Object.keys(PADROES));
   f.aplicar({ 'app.utilityWorker': false });
   assert.equal(f.valor('app.utilityWorker'), false);
+});
+
+test('flags no nexo-settings.json (item 28): valem por cima do flags.json, mudam na hora e a linha de comando continua vencendo', () => {
+  const arquivos = { f: JSON.stringify({ 'app.utilityWorker': true, 'sync.lan': false }), a: JSON.stringify({ tray: true, flags: { 'app.utilityWorker': false, estranha: true } }) };
+  const mudou = [];
+  const f = createFlagsLocais({ arquivo: 'f', ajustes: 'a', lerArquivo: (n) => arquivos[n], argv: ['--nexo-flag=ia.ferramentas=0'], aoMudar: (c) => mudou.push(...c) });
+  assert.deepEqual([f.valor('app.utilityWorker'), f.valor('sync.lan'), f.valor('ia.ferramentas')], [false, false, false]);
+  f.aplicar({ 'app.utilityWorker': true, 'ia.ferramentas': true, 'sync.lan': false, tray: true });
+  assert.deepEqual([f.valor('app.utilityWorker'), f.valor('ia.ferramentas')], [true, false], 'a chave da linha de comando não muda');
+  assert.deepEqual(mudou, ['app.utilityWorker'], 'só avisa o que mudou de verdade');
+  assert.deepEqual(limpar({ 'sync.lan': false, 'sync.automatico': 1, x: true }), { 'sync.lan': false });
+  assert.deepEqual(limpar([true]), {});
+});
+
+test('host: desligar a flag com o app aberto desce o processo sem contar queda; religar sobe de novo', () => {
+  let ligada = true; const procs = []; const eventos = [];
+  const host = createUtilityHost({
+    fork: () => { const p = new EventEmitter(); p.pid = procs.length + 1; p.recebidas = []; p.postMessage = (m) => p.recebidas.push(m); p.kill = () => {}; procs.push(p); return p; },
+    entrada: 'x', ligado: () => ligada, agendar: () => ({ unref() {} }), aoEvento: (tipo) => eventos.push(tipo)
+  });
+  host.iniciar();
+  ligada = false; host.conferir(); host.conferir();
+  assert.deepEqual(procs[0].recebidas, [{ tipo: 'fim' }], 'pede para sair uma vez só');
+  procs[0].emit('exit', 0);
+  assert.deepEqual([host.status().modo, host.status().quedas], ['local', 0]);
+  ligada = true; host.conferir();
+  assert.equal(host.status().modo, 'utility');
+  assert.equal(procs.length, 2);
+  assert.ok(!eventos.includes('caiu'));
 });
 
 test('tela: o cliente pega a porta do preload, chama sem o processo principal e reenvia ao trocar de porta', async () => {

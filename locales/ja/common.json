@@ -170,5 +170,13 @@
   "novidades.ok": "OK！",
   "novidades.fallbackTitle": "バージョン {version} の新機能",
   "novidades.fallbackText": "このバージョンのリリースノートを正しく読み込めませんでした。詳細はGitHubでご確認いただけます。",
-  "novidades.fallbackLink": "GitHubでノートを見る"
+  "novidades.fallbackLink": "GitHubでノートを見る",
+  "copy.button": "コピー",
+  "copy.done": "コピー完了",
+  "copy.failed": "コピーできませんでした。",
+  "copy.sessionsLaunch": "起動オプションをコピーしました。",
+  "copy.sessionsSelected": "選択済み: Ctrl+Cを使用してください。",
+  "copy.driverModel": "モデルをコピーしました。サポートサイトの検索に貼り付けてください。",
+  "copy.errorsReport": "レポートをコピーしました。メールや「問題の報告」に貼り付けられます。",
+  "copy.errorsFailed": "レポートをコピーできませんでした。"
 }

@@ -235,5 +235,6 @@
   "cortex.onboarding.chaveErrada": "此密钥看起来不属于 Groq (gsk_) 或 NVIDIA (nvapi-)。",
   "cortex.onboarding.agoraNao": "暂不",
   "cortex.timeline.title": "时间线",
-  "cortex.timeline.palpite": "AI 猜测"
+  "cortex.timeline.palpite": "AI 猜测",
+  "cortex.tools.disabled": "此计算机上的聊天电脑更改功能已关闭。"
 }
