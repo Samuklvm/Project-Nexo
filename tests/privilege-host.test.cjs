@@ -27,7 +27,8 @@ async function preparar(t, opcoes) {
 
 test('catalogo.json está em dia com o catálogo do Raio-X e só tem HKLM', () => {
   const { ARQUIVO, montar } = require('../scripts/privilege-catalog.cjs');
-  assert.equal(fs.readFileSync(ARQUIVO, 'utf8'), montar(), 'rode node scripts/privilege-catalog.cjs');
+  // No Windows, o git entrega o arquivo com \r\n.
+  assert.equal(fs.readFileSync(ARQUIVO, 'utf8').replace(/\r\n/g, '\n'), montar(), 'rode node scripts/privilege-catalog.cjs');
   const { valores } = JSON.parse(montar());
   assert.ok(valores.length >= 70);
   const esperado = new Set(TWEAKS.flatMap((tweak) => tweak.entries).filter((e) => e.hive === 'HKLM').map((e) => `${e.key}|${e.name}`));
