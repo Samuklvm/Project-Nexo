@@ -2,7 +2,7 @@
  * Processo principal · monitor ao vivo: a sonda (probe) com a Caixa-Preta, o contador de quadros (PresentMon e
  * MangoHud), os núcleos e as páginas de configurações do sistema.
  */
-const { app, shell, powerMonitor, dialog } = require('electron');
+const { app, powerMonitor, dialog } = require('electron');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
@@ -15,6 +15,7 @@ const BlackboxRing = require('../../src/blackbox-ring.js');
 const { createPgStreamer } = require('../runtime/pg-streamer.cjs');
 const { createAppMetrics } = require('../runtime/app-metrics.cjs');
 const NexoSessionRules = require('../../src/session.js');
+const Externos = require('../external-whitelist.cjs');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 module.exports = function instalar(nx) {
@@ -147,7 +148,7 @@ module.exports = function instalar(nx) {
     if (IS_LINUX) throw new Error('Esta tela é das Configurações do Windows; no Linux, use as configurações do seu ambiente (GNOME, KDE…).');
     const uri = Object.hasOwn(SETTINGS_PAGES, String(page)) ? SETTINGS_PAGES[page] : null;
     if (!uri) throw new Error('Página de configurações não permitida.');
-    await shell.openExternal(uri);
+    await nx.abrirExterno(uri, Externos.REGRAS.configuracoes);
     return { ok: true };
   });
   Object.assign(nx, { appMetrics, caixaPreta, cortexIsGame, fpsRunner, isFile, probe, probeMatch, sendToWindow, travouAgora });

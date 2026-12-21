@@ -235,5 +235,6 @@
   "cortex.onboarding.chaveErrada": "This key doesn't look like Groq (gsk_) or NVIDIA (nvapi-).",
   "cortex.onboarding.agoraNao": "Not now",
   "cortex.timeline.title": "Timeline",
-  "cortex.timeline.palpite": "AI guess"
+  "cortex.timeline.palpite": "AI guess",
+  "cortex.tools.disabled": "PC changes via chat are turned off on this computer."
 }

@@ -14,6 +14,7 @@ const nodeNet = require('net');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 const { LANGUAGES } = require('../i18n-main.cjs');
+const Flags = require('../runtime/flags-locais.cjs');
 
 module.exports = function instalar(nx) {
   const {
@@ -121,8 +122,8 @@ module.exports = function instalar(nx) {
 
   // ---- Preferências do processo principal (bandeja, início com o Windows, observador, capas online) ----
   const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'nexo-settings.json');
-  const SETTINGS_DEFAULTS = { autoSession: false, tray: false, openAtLogin: false, onlineCovers: false, uiLanguage: '' };
-  const settingOk = (key, value) => (key === 'uiLanguage' ? value === '' || LANGUAGES.includes(value) : key in SETTINGS_DEFAULTS && typeof value === 'boolean');
+  const SETTINGS_DEFAULTS = { autoSession: false, tray: false, openAtLogin: false, onlineCovers: false, uiLanguage: '', flags: {} };
+  const settingOk = (key, value) => (key === 'flags' ? value && typeof value === 'object' && !Array.isArray(value) : key === 'uiLanguage' ? value === '' || LANGUAGES.includes(value) : key in SETTINGS_DEFAULTS && typeof value === 'boolean');
   nx.settings = { ...SETTINGS_DEFAULTS };
   nx.tray = null;
   const startHidden = process.argv.includes('--hidden');
@@ -135,7 +136,7 @@ module.exports = function instalar(nx) {
   async function loadSettings() {
     try { nx.settings = { ...SETTINGS_DEFAULTS, ...JSON.parse(await fs.readFile(SETTINGS_FILE(), 'utf8')) }; } catch { nx.settings = { ...SETTINGS_DEFAULTS }; }
     for (const key of Object.keys(nx.settings)) if (!settingOk(key, nx.settings[key])) delete nx.settings[key];
-    nx.settings = { ...SETTINGS_DEFAULTS, ...nx.settings };
+    nx.settings = { ...SETTINGS_DEFAULTS, ...nx.settings, flags: Flags.limpar(nx.settings.flags) };
   }
   function showWindow() {
     if (!nx.mainWindow) { createWindow(); return; }
@@ -170,7 +171,8 @@ module.exports = function instalar(nx) {
     nx.tray?.setContextMenu(buildTrayMenu());
   }
   async function applySettings(patch) {
-    for (const [key, value] of Object.entries(patch || {})) if (settingOk(key, value)) nx.settings[key] = value;
+    for (const [key, value] of Object.entries(patch || {})) if (settingOk(key, value)) nx.settings[key] = key === 'flags' ? { ...nx.settings.flags, ...Flags.limpar(value) } : value;
+    nx.flags?.aplicar(nx.settings.flags); // kill switch (item 28): vale na hora, sem reabrir o app
     await fs.writeFile(SETTINGS_FILE(), JSON.stringify(nx.settings), 'utf8');
     if (process.platform === 'win32' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: nx.settings.openAtLogin, name: 'NexoDeviceCare', args: ['--hidden'] });
     if (IS_LINUX && app.isPackaged) await setLinuxAutostart(nx.settings.openAtLogin);

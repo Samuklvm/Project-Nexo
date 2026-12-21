@@ -33,7 +33,7 @@ const Models = require('../src/ia/models.js');
 const Stream = require('../src/ia/stream.js');
 const Providers = require('../src/ia/providers.js');
 const { createOpenRouterOAuth } = require('./ia/openrouter-oauth.cjs');
-const { makeRedactor } = require('./error-log.cjs');
+const { makeRedactor } = require('./scrubber.cjs');
 
 const API = 'https://openrouter.ai/api/v1';
 const KEY_RE = /^sk-or-[A-Za-z0-9_-]{20,200}$/;

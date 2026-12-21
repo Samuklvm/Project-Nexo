@@ -170,5 +170,13 @@
   "novidades.ok": "Погнали!",
   "novidades.fallbackTitle": "Что нового в версии {version}",
   "novidades.fallbackText": "Не удалось загрузить заметки о выпуске. Вы можете прочитать их на GitHub.",
-  "novidades.fallbackLink": "Смотреть заметки на GitHub"
+  "novidades.fallbackLink": "Смотреть заметки на GitHub",
+  "copy.button": "Копировать",
+  "copy.done": "Скопировано",
+  "copy.failed": "Не удалось скопировать.",
+  "copy.sessionsLaunch": "Параметр запуска скопирован.",
+  "copy.sessionsSelected": "Выделено: используйте Ctrl+C.",
+  "copy.driverModel": "Модель скопирована. Вставьте её в строку поиска на сайте поддержки.",
+  "copy.errorsReport": "Отчёт скопирован. Его можно вставить в письмо или в раздел «Сообщить о проблеме».",
+  "copy.errorsFailed": "Не удалось скопировать отчёт."
 }

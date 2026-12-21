@@ -7,6 +7,7 @@
  *                           roda aqui mesmo (o resultado é o mesmo: as tarefas são funções puras)
  *   abrirCanal(webContents) MessageChannelMain direto entre o processo auxiliar e a tela ('utility:canal'); volta a
  *                           abrir sozinho se o processo auxiliar for reiniciado
+ *   conferir()              a flag mudou com o app aberto: sobe ou desce o processo na hora
  *   parar()                 pede para sair e, se não sair em 2 s, encerra
  *   status()                { ligado, modo: 'utility' | 'local', pid, quedas, desistiu, pendentes, canais }
  *
@@ -28,6 +29,7 @@ function createUtilityHost({
   let desistiu = false;
   let serial = 0;
   let parando = false;
+  let descendo = false;
   const pendentes = new Map(); // id → { tarefa, dados, resolve, reject, timer }
   const quedas = [];
   const telas = new Set(); // webContents com canal aberto (reabre depois de reiniciar)
@@ -42,6 +44,8 @@ function createUtilityHost({
   function aoSair(codigo) {
     const morto = proc;
     proc = null;
+    const pedido = descendo;
+    descendo = false;
     // o que estava pendente roda aqui: ninguém fica esperando um processo que não existe mais
     for (const [id, p] of pendentes) {
       clearTimeout(p.timer);
@@ -49,6 +53,7 @@ function createUtilityHost({
       local(p.tarefa, p.dados).then(p.resolve, p.reject);
     }
     if (parando || !morto) return;
+    if (pedido) { evento('desligado'); iniciar(); return; } // desceu a pedido: não conta como queda (e volta se religaram)
     const t = now();
     quedas.push(t);
     while (quedas.length && t - quedas[0] > JANELA_QUEDAS_MS) quedas.shift();
@@ -124,10 +129,19 @@ function createUtilityHost({
     } catch { return false; }
   }
 
+  function conferir() {
+    if (!proc) { iniciar(); return; }
+    if (flagLigada() || descendo) return;
+    descendo = true;
+    encerrar(proc);
+  }
+
   function parar() {
     parando = true;
-    const p = proc;
-    if (!p) return;
+    if (proc) encerrar(proc);
+  }
+
+  function encerrar(p) {
     try { p.postMessage({ tipo: 'fim' }); } catch { /* já saiu */ }
     const timer = agendar(() => { try { p.kill(); } catch { /* já saiu */ } }, 2000);
     if (timer && typeof timer.unref === 'function') timer.unref();
@@ -140,7 +154,7 @@ function createUtilityHost({
     };
   }
 
-  return { iniciar, chamar, abrirCanal, parar, status };
+  return { iniciar, chamar, abrirCanal, conferir, parar, status };
 }
 
 module.exports = { MAX_QUEDAS, JANELA_QUEDAS_MS, createUtilityHost };

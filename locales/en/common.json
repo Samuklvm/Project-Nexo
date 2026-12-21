@@ -170,5 +170,13 @@
   "novidades.ok": "Let's go!",
   "novidades.fallbackTitle": "What's new in version {version}",
   "novidades.fallbackText": "The release notes didn't load properly here. You can find them in full on GitHub.",
-  "novidades.fallbackLink": "View notes on GitHub"
+  "novidades.fallbackLink": "View notes on GitHub",
+  "copy.button": "Copy",
+  "copy.done": "Copied",
+  "copy.failed": "Couldn't copy.",
+  "copy.sessionsLaunch": "Launch option copied.",
+  "copy.sessionsSelected": "Selected: use Ctrl+C.",
+  "copy.driverModel": "Model copied. Paste it into the support website search.",
+  "copy.errorsReport": "Report copied. You can paste it into an email or \"Report a problem\".",
+  "copy.errorsFailed": "Couldn't copy the report."
 }

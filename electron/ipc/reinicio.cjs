@@ -2,7 +2,7 @@
  * Processo principal · rede e reinício: o doutor da rede, a varredura do sistema e o teste com reinício (que retoma
  * depois do boot, só com a pessoa presente).
  */
-const { app, shell, powerMonitor } = require('electron');
+const { app, powerMonitor } = require('electron');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
@@ -12,6 +12,7 @@ const Reinicio = require('../../src/cortex/reinicio.cjs');
 const { createRebootTest } = require('../reboot-test.cjs');
 const nodeNet = require('net');
 const NetDoctor = require('../net-doctor.cjs');
+const Externos = require('../external-whitelist.cjs');
 
 module.exports = function instalar(nx) {
   const {
@@ -60,7 +61,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
       const flushed = await runCode('resolvectl', ['flush-caches'], 20000);
       return { ok: flushed.code === 0, note: flushed.code === 0 ? '' : 'Este Linux não tem um cache de DNS do sistema para limpar (ou ele pede senha).' };
     }
-    if (id === 'abrir-proxy') { await shell.openExternal('ms-settings:network-proxy'); return { ok: true }; }
+    if (id === 'abrir-proxy') { await nx.abrirExterno('ms-settings:network-proxy', Externos.REGRAS.configuracoes); return { ok: true }; }
     if (id === 'dns-publico') {
       const provider = NetDoctor.PUBLIC[request?.provider] ? request.provider : 'cloudflare';
       const info = await netDoctor.systemInfo();

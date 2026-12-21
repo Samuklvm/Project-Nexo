@@ -63,8 +63,10 @@
 
   document.getElementById('mango-copy').addEventListener('click', async () => {
     const text = document.getElementById('mango-launch').textContent;
-    try { await navigator.clipboard.writeText(text); showToast('Opção de inicialização copiada.'); }
-    catch { const range = document.createRange(); range.selectNodeContents(document.getElementById('mango-launch')); getSelection().removeAllRanges(); getSelection().addRange(range); showToast('Selecionado: use Ctrl+C.'); }
+    // A área de transferência fica no processo principal (item 58): a tela só pede a cópia.
+    const trCopy = (key, pt) => { try { const v = window.NexoI18n?.t?.(key, pt); return typeof v === 'string' && v && v !== key ? v : pt; } catch { return pt; } };
+    try { await window.nexoDesktop.copyText(text); showToast(trCopy('copy.sessionsLaunch', 'Opção de inicialização copiada.')); }
+    catch { const range = document.createRange(); range.selectNodeContents(document.getElementById('mango-launch')); getSelection().removeAllRanges(); getSelection().addRange(range); showToast(trCopy('copy.sessionsSelected', 'Selecionado: use Ctrl+C.')); }
   });
   document.getElementById('fps-grant').addEventListener('click', () => Nexo.grantFpsAccess());
   document.getElementById('fps-revoke').addEventListener('click', () => Nexo.revokeFpsAccess());

@@ -235,5 +235,6 @@
   "cortex.onboarding.chaveErrada": "このキーは Groq (gsk_) でも NVIDIA (nvapi-) でもなさそうです。",
   "cortex.onboarding.agoraNao": "今はしない",
   "cortex.timeline.title": "タイムライン",
-  "cortex.timeline.palpite": "AIの予測"
+  "cortex.timeline.palpite": "AIの予測",
+  "cortex.tools.disabled": "このコンピューターでは、チャットによるPCの変更が無効になっています。"
 }

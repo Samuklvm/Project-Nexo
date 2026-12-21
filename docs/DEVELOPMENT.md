@@ -26,7 +26,7 @@ npm test          # tests for the analysis engine, sessions, FPS, IPC, lab, libr
 npm run preview   # builds dev/preview.html: the interface in a browser, with sample data
 ```
 
-Technical overview, contracts and phase plan (in Portuguese): [ARQUITETURA.md](ARQUITETURA.md).
+How the code is organised and the rules each part follows (in Portuguese): [ARQUITETURA.md](ARQUITETURA.md).
 
 ## Build the installers
 

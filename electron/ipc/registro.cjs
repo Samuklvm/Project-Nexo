@@ -2,7 +2,7 @@
  * Processo principal · registro de erros e diagnóstico: o log de erros, o diag (contadores anônimos), a trilha de
  * migalhas, as interrupções narradas, os IPCs lentos e os tratadores de exceção e de processo filho que caiu.
  */
-const { app } = require('electron');
+const { app, shell } = require('electron');
 const { execFile } = require('child_process');
 const fs = require('fs/promises');
 const os = require('os');
@@ -16,6 +16,7 @@ const Covers = require('../covers.cjs');
 const DiscordRpc = require('../discord.cjs');
 const { createErrorLog } = require('../error-log.cjs');
 const { createDiag } = require('../diag.cjs');
+const Externos = require('../external-whitelist.cjs');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 module.exports = function instalar(nx) {
@@ -139,8 +140,13 @@ module.exports = function instalar(nx) {
   }
   app.on('child-process-gone', (_event, details) => { if (details?.type === 'GPU' && details?.reason !== 'clean-exit') setTimeout(recoverAfterGpuCrash, 1500); });
   app.on('child-process-gone', (_event, details) => { if (details?.reason !== 'clean-exit') { diag.count(details?.type === 'GPU' ? 'gpuCaiu' : 'processoCaiu'); } if (details?.reason !== 'clean-exit') errorLog.record({ source: 'processo', level: details?.type === 'GPU' ? 'aviso' : 'erro', message: `Processo ${details?.type || '?'} do Nexo caiu (${details?.reason || 'motivo desconhecido'})`, context: { codigo: details?.exitCode, nome: details?.name } }); });
+  // Único caminho para abrir algo fora do app: tudo passa pela lista de external-whitelist.cjs.
+  const abrirExterno = Externos.criarAbridor({
+    shell,
+    log: (motivo, host) => errorLog.record({ source: 'principal', level: 'aviso', message: `Link externo ${motivo}.`, context: { host } })
+  });
   Object.assign(nx, {
-    APP_LAUNCHED_AT, CLEANUP_MAX_FILES, CLEANUP_MIN_AGE_MS, DRIVE_CACHE_TTL_MS, IS_LINUX, LabParsers, SLOW_IPC_MS,
+    abrirExterno, APP_LAUNCHED_AT, CLEANUP_MAX_FILES, CLEANUP_MIN_AGE_MS, DRIVE_CACHE_TTL_MS, IS_LINUX, LabParsers, SLOW_IPC_MS,
     TEMPERATURE_CACHE_TTL_MS, WALLPAPER_MAX_BYTES, createCoverResolver, createDiscord, crumb, diag, errorLog,
     execFileAsync, isBug, noteInterruption, noteSlowIpc, readInstalledUiLanguage, trail, trustedDocumentUrl
   });

@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { createErrorLog, makeRedactor, signatureOf, MAX_BYTES, PER_HOUR } = require('../electron/error-log.cjs');
+const { makeRedactor } = require('../electron/scrubber.cjs');
+const { createErrorLog, signatureOf, MAX_BYTES, PER_HOUR } = require('../electron/error-log.cjs');
 
 const tempDir = () => fs.mkdtemp(path.join(os.tmpdir(), 'nexo-log-'));
 

@@ -1,12 +1,13 @@
 /*
  * Processo principal · conexões de IA: a visão das conexões e os canais da IA (chaves, modelos, provedores).
  */
-const { app, shell, net, safeStorage } = require('electron');
+const { app, net, safeStorage } = require('electron');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
 const http = require('http');
 const { createIa } = require('../ia.cjs');
+const Externos = require('../external-whitelist.cjs');
 
 module.exports = function instalar(nx) {
   const { discord, errorLog, fileUrl, integrationConfig, library, registerIpcHandler, steamAccount } = nx;
@@ -29,7 +30,7 @@ module.exports = function instalar(nx) {
   registerIpcHandler('connections:get', connectionsView);
   const ia = createIa({
     fs, path, dir: app.getPath('userData'), fetch: (url, init) => net.fetch(url, init), safeStorage,
-    openExternal: (url) => shell.openExternal(url), createServer: http.createServer,
+    openExternal: (url) => nx.abrirLogin(url), createServer: http.createServer,
     home: os.homedir(), user: (() => { try { return os.userInfo().username; } catch { return ''; } })(),
     log: (etapa, e, level = 'erro') => { try { errorLog.record({ source: 'principal', level, message: `IA na nuvem: ${String((e && e.message) || e).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
   });

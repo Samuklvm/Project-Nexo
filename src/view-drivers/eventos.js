@@ -101,7 +101,8 @@
     }
     const copy = event.target.closest?.('[data-driver-copy]');
     if (copy) {
-      try { await navigator.clipboard.writeText(copy.dataset.driverCopy); showToast('Modelo copiado. Cole na busca do site de suporte.'); } catch { showToast('Não consegui copiar.'); }
+      const trCopy = (key, pt) => { try { const v = window.NexoI18n?.t?.(key, pt); return typeof v === 'string' && v && v !== key ? v : pt; } catch { return pt; } };
+      try { await window.nexoDesktop.copyText(copy.dataset.driverCopy); showToast(trCopy('copy.driverModel', 'Modelo copiado. Cole na busca do site de suporte.')); } catch { showToast(trCopy('copy.failed', 'Não consegui copiar.')); }
     }
   });
   document.addEventListener('change', (event) => {

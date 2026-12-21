@@ -235,5 +235,6 @@
   "cortex.onboarding.chaveErrada": "Этот ключ не похож на Groq (gsk_) или NVIDIA (nvapi-).",
   "cortex.onboarding.agoraNao": "Не сейчас",
   "cortex.timeline.title": "Хронология",
-  "cortex.timeline.palpite": "подсказка ИИ"
+  "cortex.timeline.palpite": "подсказка ИИ",
+  "cortex.tools.disabled": "Изменения ПК через чат отключены на этом компьютере."
 }

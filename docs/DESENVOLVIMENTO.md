@@ -26,7 +26,7 @@ npm test          # testes do motor de análise, sessões, FPS, IPC, laboratóri
 npm run preview   # gera dev/preview.html: a interface num navegador, com dados fictícios
 ```
 
-Visão técnica, contratos e plano de fases: [ARQUITETURA.md](ARQUITETURA.md).
+Como o código está dividido e as regras de cada parte: [ARQUITETURA.md](ARQUITETURA.md).
 
 ## Gerar os instaladores
 

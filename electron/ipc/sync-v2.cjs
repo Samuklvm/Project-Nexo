@@ -9,7 +9,6 @@ const fsSync = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
-const { shell } = require('electron');
 const E2EE = require('../sync/e2ee.cjs');
 const Delta = require('../sync/delta.cjs');
 const Seed = require('../sync/portable-seed.cjs');
@@ -25,6 +24,7 @@ const { createLanSync } = require('../sync/lan-p2p.cjs');
 const Endpoints = require('../sync/endpoints.cjs');
 const MemoryHealer = require('../../src/cortex/memory-healer.cjs');
 const Local = require('../sync/local-sections.cjs');
+const Externos = require('../external-whitelist.cjs');
 
 const AUTO_MS = 5 * 60 * 1000;
 const LAN_MS = 2 * 60 * 1000;
@@ -61,8 +61,8 @@ module.exports = function instalar(nx) {
       try { MemoryHealer.repullDoSync({ dir: path.dirname(memoryFile), store, memory: nx.cortexMemory, deviceId: cred.deviceId }); } catch (error) { log('sync:repull', error); }
       const oauthStore = (name) => E2EE.createKeyring({ fs, file: path.join(DIR(), `${name}.bin`), safeStorage });
       const oauth = {
-        drive: async () => createOAuth({ provider: 'google', client: await nx.googleConfig(), store: oauthStore('drive'), fetch, createServer: http.createServer, openExternal: (url) => shell.openExternal(url) }),
-        onedrive: async () => { const config = await nx.integrationConfig(); return createOAuth({ provider: 'microsoft', client: { clientId: config.onedriveClientId || config.xboxClientId || null }, store: oauthStore('onedrive'), fetch, createServer: http.createServer, openExternal: (url) => shell.openExternal(url) }); }
+        drive: async () => createOAuth({ provider: 'google', client: await nx.googleConfig(), store: oauthStore('drive'), fetch, createServer: http.createServer, openExternal: (url) => nx.abrirLogin(url) }),
+        onedrive: async () => { const config = await nx.integrationConfig(); return createOAuth({ provider: 'microsoft', client: { clientId: config.onedriveClientId || config.xboxClientId || null }, store: oauthStore('onedrive'), fetch, createServer: http.createServer, openExternal: (url) => nx.abrirLogin(url) }); }
       };
       async function transportOf(kind) {
         if (kind === 'drive') return createFileTransport({ files: createDriveFiles({ oauth: await oauth.drive(), fetch }), deviceId: cred.deviceId });
@@ -169,13 +169,16 @@ module.exports = function instalar(nx) {
   });
 
   /* ---------- Sozinho: a cada 5 min (nuvem) e 2 min (LAN), só com o cofre aberto ---------- */
+  const ligada = (chave) => !nx.flags || nx.flags.valor(chave); // kill switches locais (item 28)
   async function tick() {
+    if (!ligada('sync.automatico')) return;
     try {
       const { engine } = await boot();
       if (await engine.unlock()) await runOnce(null);
     } catch (error) { log('automatico', error); }
   }
   async function lanTick() {
+    if (!ligada('sync.lan')) return;
     try {
       const { engine, store, lan } = await boot();
       if (store.meta('lan', false) !== true || !(await engine.unlock())) return;

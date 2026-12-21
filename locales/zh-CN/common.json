@@ -170,5 +170,13 @@
   "novidades.ok": "走起！",
   "novidades.fallbackTitle": "{version} 版本更新内容",
   "novidades.fallbackText": "此版本的更新说明未能在此处正确加载。你可以在 GitHub 上查看完整内容。",
-  "novidades.fallbackLink": "在 GitHub 上查看说明"
+  "novidades.fallbackLink": "在 GitHub 上查看说明",
+  "copy.button": "复制",
+  "copy.done": "已复制",
+  "copy.failed": "无法复制。",
+  "copy.sessionsLaunch": "已复制启动选项。",
+  "copy.sessionsSelected": "已选择：请使用 Ctrl+C。",
+  "copy.driverModel": "型号已复制。请粘贴到支持网站的搜索栏中。",
+  "copy.errorsReport": "报告已复制。您可以将其粘贴到电子邮件或“报告问题”中。",
+  "copy.errorsFailed": "无法复制报告。"
 }

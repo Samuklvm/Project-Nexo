@@ -54,12 +54,13 @@
     if (!signature) return;
     if (event.target.open) state.open.add(signature); else state.open.delete(signature);
   }, true);
+  const trCopy = (key, pt) => { try { const v = window.NexoI18n?.t?.(key, pt); return typeof v === 'string' && v && v !== key ? v : pt; } catch { return pt; } };
   document.getElementById('errors-copy')?.addEventListener('click', async () => {
     try {
       const text = await bridge.exportErrors();
-      await navigator.clipboard.writeText(text);
-      showToast('Relatório copiado. Dá para colar num e-mail ou em "Relatar um problema".');
-    } catch { showToast('Não consegui copiar o relatório.'); }
+      await window.nexoDesktop.copyText(text);
+      showToast(trCopy('copy.errorsReport', 'Relatório copiado. Dá para colar num e-mail ou em "Relatar um problema".'));
+    } catch { showToast(trCopy('copy.errorsFailed', 'Não consegui copiar o relatório.')); }
   });
   document.getElementById('errors-folder')?.addEventListener('click', () => { bridge.openErrorFolder?.().catch(() => showToast('Não consegui abrir a pasta.')); });
   document.getElementById('errors-clear')?.addEventListener('click', async () => {

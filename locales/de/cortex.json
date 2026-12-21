@@ -235,5 +235,6 @@
   "cortex.onboarding.chaveErrada": "Dieser Schlüssel sieht weder nach Groq (gsk_) noch nach NVIDIA (nvapi-) aus.",
   "cortex.onboarding.agoraNao": "Jetzt nicht",
   "cortex.timeline.title": "Zeitleiste",
-  "cortex.timeline.palpite": "KI-Tipp"
+  "cortex.timeline.palpite": "KI-Tipp",
+  "cortex.tools.disabled": "PC-Änderungen über den Chat sind auf diesem Computer deaktiviert."
 }

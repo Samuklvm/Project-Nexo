@@ -276,6 +276,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   getAppInfo: () => call('app:info'),
   openLink: (key) => call('app:open-link', key),
   openDoc: (url) => call('app:open-doc', url),
+  copyText: (text) => call('app:copy-text', text),
   getWallpaper: () => call('wallpaper:get'),
   setWallpaper: (bytes) => call('wallpaper:set', bytes),
   resetWallpaper: () => call('wallpaper:reset'),

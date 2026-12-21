@@ -170,5 +170,13 @@
   "novidades.ok": "¡Vamos!",
   "novidades.fallbackTitle": "Novedades de la versión {version}",
   "novidades.fallbackText": "Las notas de esta versión no se abrieron bien aquí. Están completas en GitHub.",
-  "novidades.fallbackLink": "Ver las notas en GitHub"
+  "novidades.fallbackLink": "Ver las notas en GitHub",
+  "copy.button": "Copiar",
+  "copy.done": "Copiado",
+  "copy.failed": "No pude copiar.",
+  "copy.sessionsLaunch": "Opción de inicio copiada.",
+  "copy.sessionsSelected": "Seleccionado: usa Ctrl+C.",
+  "copy.driverModel": "Modelo copiado. Pégalo en la búsqueda del sitio de soporte.",
+  "copy.errorsReport": "Informe copiado. Puedes pegarlo en un correo o en \"Informar de un problema\".",
+  "copy.errorsFailed": "No pude copiar el informe."
 }

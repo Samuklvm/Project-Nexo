@@ -1,11 +1,14 @@
 /*
- * Flags do app no próprio PC (v0.11.18): o padrão de cada chave, mudado por `flags.json` na pasta de dados do Nexo ou
- * por `--nexo-flag=chave` / `--nexo-flag=chave=0` na linha de comando (a linha de comando vence o arquivo).
+ * Flags do app no próprio PC (v0.11.18, item 28): kill switches booleanos. O padrão de cada chave muda, nesta ordem, por
+ * `flags.json`, por "flags" no `nexo-settings.json` e por `--nexo-flag=chave` / `--nexo-flag=chave=0` na linha de comando
+ * (a linha de comando vence sempre).
  *
- * É a mesma forma das flags remotas do servidor (/v1/flags, 0.11.17): quando o app passar a buscá-las, elas entram
- * por aplicar() por cima do arquivo. Chave desconhecida é ignorada; valor que não é booleano também.
+ * É a mesma forma das flags remotas do servidor (/v1/flags, 0.11.17): quando o app passar a buscá-las, elas entram por
+ * aplicar(). Chave desconhecida é ignorada; valor que não é booleano também. Quem usa a flag lê valor() na hora, então
+ * mudar uma chave com o app aberto (aplicar) vale na mesma hora.
  *
- *   createFlagsLocais({ arquivo, argv, padroes, lerArquivo }) → { valor(chave), todas(), aplicar(obj) }
+ *   createFlagsLocais({ arquivo, ajustes, argv, padroes, lerArquivo, aoMudar })
+ *     → { valor(chave), todas(), aplicar(obj) }
  */
 'use strict';
 
@@ -14,7 +17,12 @@ const fs = require('node:fs');
 const PADROES = Object.freeze({
   // Motor RAGE (18.1c): tarefas pesadas num utilityProcess, com canal direto para a tela. Desligada até a 18.2
   // mover o SQLite para lá; ligue com --nexo-flag=app.utilityWorker para testar.
-  'app.utilityWorker': false
+  'app.utilityWorker': false,
+  // O Cortex mudar coisas no PC pela conversa (abrir programa, plano de energia, volume…). Ler continua valendo.
+  'ia.ferramentas': true,
+  // Sync 2.0 sozinho: a nuvem a cada 5 min e a rede local a cada 2 min. O botão "Sincronizar agora" continua valendo.
+  'sync.automatico': true,
+  'sync.lan': true
 });
 
 function booleano(texto) {
@@ -23,17 +31,33 @@ function booleano(texto) {
   return null;
 }
 
-function createFlagsLocais({ arquivo = null, argv = [], padroes = PADROES, lerArquivo = (f) => fs.readFileSync(f, 'utf8') } = {}) {
+/** Só as chaves conhecidas e booleanas de um objeto (o que pode ir para o nexo-settings.json). */
+function limpar(obj, padroes = PADROES) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+  return Object.fromEntries(Object.entries(obj).filter(([chave, v]) => Object.hasOwn(padroes, chave) && typeof v === 'boolean'));
+}
+
+function createFlagsLocais({ arquivo = null, ajustes = null, argv = [], padroes = PADROES, lerArquivo = (f) => fs.readFileSync(f, 'utf8'), aoMudar = () => {} } = {}) {
   const valores = { ...padroes };
+  const fixas = new Set(); // vieram da linha de comando: nada muda até o app fechar
   const conhecida = (chave) => Object.hasOwn(padroes, chave);
 
   function aplicar(obj) {
-    if (!obj || typeof obj !== 'object') return;
-    for (const [chave, v] of Object.entries(obj)) if (conhecida(chave) && typeof v === 'boolean') valores[chave] = v;
+    const mudou = [];
+    for (const [chave, v] of Object.entries(limpar(obj, padroes))) {
+      if (fixas.has(chave) || valores[chave] === v) continue;
+      valores[chave] = v;
+      mudou.push(chave);
+    }
+    if (mudou.length) aoMudar(mudou);
   }
-
-  const caminho = typeof arquivo === 'function' ? arquivo() : arquivo;
-  if (caminho) { try { aplicar(JSON.parse(lerArquivo(caminho))); } catch { /* sem arquivo = padrões */ } }
+  function ler(origem, pegar) {
+    const caminho = typeof origem === 'function' ? origem() : origem;
+    if (!caminho) return;
+    try { Object.assign(valores, limpar(pegar(JSON.parse(lerArquivo(caminho))), padroes)); } catch { /* sem arquivo = padrões */ }
+  }
+  ler(arquivo, (obj) => obj);
+  ler(ajustes, (obj) => obj?.flags);
 
   for (const arg of argv) {
     if (typeof arg !== 'string' || !arg.startsWith('--nexo-flag=')) continue;
@@ -41,10 +65,10 @@ function createFlagsLocais({ arquivo = null, argv = [], padroes = PADROES, lerAr
     const igual = resto.indexOf('=');
     const chave = igual < 0 ? resto : resto.slice(0, igual);
     const v = booleano(igual < 0 ? undefined : resto.slice(igual + 1));
-    if (conhecida(chave) && v !== null) valores[chave] = v;
+    if (conhecida(chave) && v !== null) { valores[chave] = v; fixas.add(chave); }
   }
 
   return { valor: (chave) => valores[chave] === true, todas: () => ({ ...valores }), aplicar };
 }
 
-module.exports = { PADROES, createFlagsLocais };
+module.exports = { PADROES, createFlagsLocais, limpar };
