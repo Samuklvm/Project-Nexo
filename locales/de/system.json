@@ -10,5 +10,14 @@
   "system.notify.travouTitle": "Nexo: Blackbox gespeichert",
   "system.notify.travouSignal": "Die letzten 2 Minuten wurden gespeichert: {signal}",
   "system.notify.travouSaved": "Die letzten 2 Minuten wurden gespeichert. Siehe unter Cortex, Sitzungen.",
-  "system.notify.travouFailed": "Speichern fehlgeschlagen."
+  "system.notify.travouFailed": "Speichern fehlgeschlagen.",
+  "system.sleep.stopped": "Der PC befand sich im Energiesparmodus, daher wurde der Test angehalten.",
+  "system.watchdog.crashedTitle": "Der Nexo-Bildschirm wurde mehrmals geschlossen",
+  "system.watchdog.crashedBody": "Deine Daten sind gespeichert. Das erneute Öffnen von Nexo behebt das Problem meistens.",
+  "system.watchdog.frozenTitle": "Der Nexo-Bildschirm reagiert nicht",
+  "system.watchdog.frozenBody": "Du kannst warten oder den Bildschirm neu laden. Nicht gespeicherte Daten darauf gehen verloren.",
+  "system.watchdog.reopen": "Nexo erneut öffnen",
+  "system.watchdog.close": "Schließen",
+  "system.watchdog.reload": "Bildschirm neu laden",
+  "system.watchdog.wait": "Warten"
 }

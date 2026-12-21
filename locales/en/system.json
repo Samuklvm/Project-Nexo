@@ -10,5 +10,14 @@
   "system.notify.travouTitle": "Nexo: black box saved",
   "system.notify.travouSignal": "Saved the last 2 minutes: {signal}",
   "system.notify.travouSaved": "Saved the last 2 minutes. Check it out in Cortex, Sessions.",
-  "system.notify.travouFailed": "Could not save right now."
+  "system.notify.travouFailed": "Could not save right now.",
+  "system.sleep.stopped": "The PC went to sleep, so the test stopped.",
+  "system.watchdog.crashedTitle": "The Nexo screen closed multiple times",
+  "system.watchdog.crashedBody": "Your data is saved. Reopening Nexo usually fixes this.",
+  "system.watchdog.frozenTitle": "The Nexo screen is not responding",
+  "system.watchdog.frozenBody": "You can wait or reload the screen. Anything not yet saved on it will be lost.",
+  "system.watchdog.reopen": "Reopen Nexo",
+  "system.watchdog.close": "Close",
+  "system.watchdog.reload": "Reload screen",
+  "system.watchdog.wait": "Wait"
 }
