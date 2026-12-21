@@ -16,6 +16,7 @@ Saída:
     juncos  os juncos das bordas
     luzes   os vagalumes e rastros, em luz somada (alfa: a fase de cada um)
     estrelas  as mais fortes da pintura (x, y, força, fase), para o lampejo
+    folhas    capim solto que dobra com o vento (x, y, altura, sorte, cor)
     mapa    R brilho (estrela/flor) · G fase de cada uma · B nebulosa (no céu) ou vento (na terra)
 """
 import base64, glob, os, sys
@@ -142,6 +143,22 @@ for peso, x, y in sorted(fortes, reverse=True):
         escolhidas.append((peso, x, y))
 topo = escolhidas[0][0]
 estrelas = [n for peso, x, y in escolhidas for n in ((x + 0.5) / w, (y + 0.5) / h, min(1, (peso / topo) ** 0.5), round(fase_est[y, x] * 255) / 255)]
+# Folhas de capim soltas por cima da pintura, nascendo entre as flores (nunca na frente de uma) e com a cor do lugar.
+dado = np.random.default_rng(5)
+tapa = (dilata(ciano > 0.25, 3) > 0) | (juncos > 0.3)
+cor_do_chao = borra(sem_juncos, 3)
+folhas = []
+for _ in range(60000):
+    x, y = dado.random() * w, 440 + (h + 14 - 440) * dado.random() ** 0.8
+    alto = (9 + 62 * ((y - 440) / (h - 440)) ** 1.25) * (0.65 + 0.6 * dado.random())
+    faixa = tapa[max(0, int(y - alto * 1.02)):min(h, int(y)), max(0, int(x - alto * 0.1)):min(w, int(x + alto * 0.75))]
+    if faixa.size == 0 or faixa.any():
+        continue
+    tom = cor_do_chao[min(h - 1, int(y - alto * 0.3)), min(w - 1, int(x))][::-1] / 255 * dado.choice([0.4, 0.75, 1.25, 1.5])
+    folhas.append((y, [round(x / w * 999, 1), round(y / h * 999, 1), round(alto), int(dado.random() * 999), *(int(min(1, c) * 999) for c in tom)]))
+    if len(folhas) == 1500:
+        break
+folhas = [n for _, f in sorted(folhas, key=lambda f: f[0]) for n in f]  # as de trás primeiro
 nebulosa = borra(alfa('02', '03', '04', '05'), 16)
 frente = borra(alfa('31', '32', '33', '34', '35', '36', '37', '38'), 20)
 vento = np.clip((yy - 345) / (h - 345), 0, 1) ** 1.15 * 0.7 + frente * 0.3 * (yy > 400)
@@ -216,4 +233,4 @@ with open(os.path.join(ROOT, 'assets', 'wallpaper.webp'), 'wb') as f:
 with open(os.path.join(ROOT, 'assets', 'scene', 'flores-camadas.js'), 'w', newline='\n') as f:
     f.write('/* Gerado por dev/biome-flores/montar.py: não editar. */\nwindow.NexoFloresCamadas = {')
     f.write(','.join(f"{k}:'data:image/webp;base64,{base64.b64encode(v).decode()}'" for k, v in planos.items()))
-    f.write(',estrelas:[' + ','.join(f'{n:.4g}' for n in estrelas) + ']};\n')
+    f.write(',estrelas:[' + ','.join(f'{n:.4g}' for n in estrelas) + '],folhas:[' + ','.join(f'{n:g}' for n in folhas) + ']};\n')

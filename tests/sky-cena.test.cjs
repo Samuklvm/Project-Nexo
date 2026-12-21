@@ -43,7 +43,9 @@ test('fundo padrão: as cinco camadas vêm embutidas, em webp, e o vídeo antigo
   vm.runInNewContext(ler('assets/scene/flores-camadas.js'), contexto);
   const camadas = contexto.window.NexoFloresCamadas;
   const estrelas = camadas.estrelas;
+  assert.ok(camadas.folhas.length >= 7000 && camadas.folhas.length % 7 === 0 && camadas.folhas.every(Number.isFinite), 'x, y, altura, sorte e cor de cada folha');
   delete camadas.estrelas;
+  delete camadas.folhas;
   assert.ok(estrelas.length >= 160 && estrelas.length % 4 === 0 && estrelas.every((n) => n >= 0 && n <= 1), 'x, y, força e fase de cada estrela');
   assert.deepEqual(Object.keys(camadas), ['ceu', 'terra', 'juncos', 'luzes', 'mapa']);
   for (const [nome, dado] of Object.entries(camadas)) {

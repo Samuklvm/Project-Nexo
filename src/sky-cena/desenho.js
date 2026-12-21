@@ -14,15 +14,8 @@ float cintila(float f) {
   return lento * lento * (0.6 + 0.4 * tremor);
 }`;
 
-  const FRAGMENTO = `
-precision highp float;
-varying vec2 v;
-uniform sampler2D ceu, terra, juncos, luzes, mapa;
-uniform float t, forca, perto, estrelas, moscas;
-uniform vec2 olhar, mouse;
-const vec2 PX = vec2(1.0 / 1376.0, 1.0 / 768.0);
-${CINTILA}
-
+  // O vento, igual para a pintura e para as folhas de capim: quando a rajada passa, os dois deitam juntos.
+  const AR = `
 float sorte(vec2 p) { return fract(sin(dot(p, vec2(41.7, 289.3))) * 9371.13); }
 float ruido(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -35,8 +28,19 @@ float rajada(vec2 p) { return smoothstep(0.3, 0.78, ruido(vec2(p.x * 2.4 - p.y *
 
 // Quanto o campo deita: a rajada empurra e o capim treme mais enquanto ela passa; sem ela, sobra uma brisa.
 float vento(vec2 p, float r) {
-  return r * 0.8 + sin(p.x * 11.0 + p.y * 6.0 - t * 2.3) * (0.16 + r * 0.16) + sin(p.x * 31.0 - p.y * 17.0 - t * 5.1) * (0.04 + r * 0.12) + sin(p.x * 83.0 + p.y * 47.0 - t * 8.3) * (0.012 + r * 0.03);
-}
+  return r * 0.8 + sin(p.x * 11.0 + p.y * 6.0 - t * 2.3) * (0.16 + r * 0.16) + sin(p.x * 31.0 - p.y * 17.0 - t * 5.1) * (0.04 + r * 0.12) + sin(p.x * 60.0 + p.y * 9.0 - t * 7.6) * (0.012 + r * 0.03);
+}`;
+
+  const FRAGMENTO = `
+precision highp float;
+varying vec2 v;
+uniform sampler2D ceu, terra, juncos, luzes, mapa;
+uniform float t, forca, perto, estrelas, moscas;
+uniform vec2 olhar, mouse;
+const vec2 PX = vec2(1.0 / 1376.0, 1.0 / 768.0);
+${CINTILA}
+
+${AR}
 
 // Poeira de estrelas: pontinhos que faíscam em cima da Via Láctea e da nebulosa.
 float poeira(vec2 p, float escala, float raio) {
@@ -95,7 +99,9 @@ void main() {
   vec3 mt = texture2D(mapa, ut).rgb;
   float flor = mt.r * smoothstep(0.44, 0.47, ut.y);
   float pulsa = sin(t * (0.45 + mt.g * 0.5) + mt.g * 41.0) * 0.15;
-  chao.rgb *= 1.0 + forca * (flor * (pulsa + sopro * 0.55 + chega * 0.6) + sopro * smoothstep(0.46, 0.6, v.y) * 0.2);
+  // O brilho que corre no capim deitado: riscos inclinados que só acendem dentro da rajada.
+  float lustro = smoothstep(0.55, 0.9, ruido(vec2(ut.x * 120.0 + ut.y * 60.0, ut.y * 24.0 - t * 1.6))) * sopro * sopro * 0.2;
+  chao.rgb *= 1.0 + forca * (flor * (pulsa + sopro * 0.55 + chega * 0.6) + (sopro * 0.16 + lustro) * smoothstep(0.46, 0.6, v.y));
   cor = mix(cor, chao.rgb, chao.a);
 
   // Névoa rolando com o vento por cima do campo, mais densa perto da serra.
@@ -136,7 +142,7 @@ ${CINTILA}
 void main() {
   vec2 lugar = e.xy - olhar * vec2(2.0 / 1376.0, 2.0 / 768.0);
   float c = cintila(e.w);
-  luz = c * forca * estrelas * (0.45 + e.z * 0.55);
+  luz = c * forca * estrelas * (0.7 + e.z * 0.8);
   tom = fract(e.w * 7.0);
   gl_Position = vec4(lugar.x * 2.0 - 1.0, 1.0 - lugar.y * 2.0, 0.0, 1.0);
   gl_PointSize = (12.0 + e.z * e.z * 52.0) * (0.45 + c * 0.55) * escala;
@@ -154,6 +160,36 @@ void main() {
   vec3 cor = tom < 0.4 ? vec3(0.5, 0.76, 1.0) : tom < 0.7 ? vec3(0.95, 0.97, 1.0) : tom < 0.88 ? vec3(1.0, 0.82, 0.52) : vec3(1.0, 0.66, 0.84);
   gl_FragColor = vec4(cor * luz * (cruz * 0.8 + halo * 0.75), 1.0);
 }`;
+
+  // Folhas de capim por cima da pintura: cada uma é uma tirinha presa pela raiz, que dobra com a rajada e treme no seu tempo.
+  const DOBRAS = 5;
+  const FOLHA_V = `
+precision highp float;
+attribute vec4 raiz; // x, y, altura, sorte
+attribute vec3 tinta;
+attribute vec2 onde; // altura na folha (0 a 1) e lado (-1 ou 1)
+uniform float t, forca, perto;
+uniform vec2 olhar, mouse;
+varying vec4 cor;
+${AR}
+void main() {
+  vec2 p = raiz.xy;
+  float s = raiz.w;
+  float r = rajada(p);
+  float campo = vento(p, r) * 40.0 * smoothstep(0.52, 1.0, p.y) * 0.8; // a raiz acompanha o chão pintado
+  vec2 doMouse = (p - mouse) * vec2(1.79, 1.0);
+  float chega = perto * exp(-dot(doMouse, doMouse) * 60.0) * sign(doMouse.x);
+  float dobra = (s - 0.5) * 0.5 + r * (0.75 + s * 0.35) + sin(t * (2.1 + s * 1.7) + s * 40.0) * (0.1 + r * 0.14) + sin(t * (6.0 + s * 4.0) + s * 90.0) * (0.02 + r * 0.07) + chega * 0.7;
+  float a = dobra * onde.x;       // o ângulo cresce da raiz para a ponta: a folha faz um arco e não estica
+  vec2 arco = vec2(sin(a * 0.5) * onde.x, -cos(a * 0.5) * onde.x) * raiz.z;
+  float grossa = (1.0 - onde.x * onde.x) * (0.7 + raiz.z * 0.022);
+  vec2 px = arco + vec2(cos(a), sin(a)) * onde.y * grossa + vec2(campo * forca, 0.0);
+  vec2 lugar = p - olhar * mix(4.0, 14.0, smoothstep(0.42, 1.0, p.y)) / vec2(1376.0, 768.0) + px / vec2(1376.0, 768.0);
+  gl_Position = vec4(lugar.x * 2.0 - 1.0, 1.0 - lugar.y * 2.0, 0.0, 1.0);
+  vec3 clara = tinta * (0.75 + onde.x * 0.6) + vec3(0.1, 0.27, 0.29) * r * onde.x * onde.x * (0.4 + s * 0.6);
+  cor = vec4(clara, 1.0) * forca * smoothstep(0.0, 0.25, onde.x);
+}`;
+  const FOLHA_F = 'precision mediump float; varying vec4 cor; void main() { gl_FragColor = cor; }';
 
   const PLANOS = ['ceu', 'terra', 'juncos', 'luzes', 'mapa'];
   const SOLTOS = ['t', 'forca', 'perto', 'estrelas', 'moscas', 'olhar', 'mouse'];
@@ -186,17 +222,34 @@ void main() {
   function pontos(gl, numeros) {
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(numeros), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, numeros instanceof Float32Array ? numeros : new Float32Array(numeros), gl.STATIC_DRAW);
     return buffer;
   }
 
+  /** As folhas viram uma malha só: 7 números de cada (x, y, altura, sorte e cor, de 0 a 999) repetidos por vértice. */
+  function malha(folhas) {
+    const quantas = folhas.length / 7;
+    const vertices = new Float32Array(quantas * DOBRAS * 6 * 9);
+    let n = 0;
+    for (let f = 0; f < quantas; f += 1) {
+      for (let d = 0; d < DOBRAS; d += 1) {
+        for (const [sobe, lado] of [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]]) {
+          for (let k = 0; k < 7; k += 1) vertices[n++] = k === 2 ? folhas[f * 7 + k] : folhas[f * 7 + k] / 999;
+          vertices[n++] = (d + sobe) / DOBRAS;
+          vertices[n++] = lado;
+        }
+      }
+    }
+    return vertices;
+  }
+
   /**
-   * Prepara a cena num canvas. `imagens` traz os cinco planos já decodificados e `estrelas` as mais fortes da pintura
-   * (x, y, força e fase, em sequência). Devolve null sem WebGL na placa de vídeo (desenhar pelo processador custaria
+   * Prepara a cena num canvas. `imagens` traz os cinco planos já decodificados `estrelas` as mais fortes da pintura
+   * (x, y, força e fase, em sequência) e `folhas` o capim solto (ver malha). Devolve null sem WebGL na placa de vídeo (desenhar pelo processador custaria
    * caro demais para um fundo: fica a imagem parada).
    */
-  function criar(canvas, imagens, estrelas) {
-    const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true });
+  function criar(canvas, imagens, { estrelas, folhas }) {
+    const gl = canvas.getContext('webgl', { alpha: false, antialias: true, depth: false, stencil: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true });
     if (!gl) return null;
     const cena = programa(gl, VERTICE, FRAGMENTO);
     const lampejo = programa(gl, LAMPEJO_V, LAMPEJO_F);
@@ -204,14 +257,17 @@ void main() {
     const ceu = pontos(gl, estrelas);
     const p = gl.getAttribLocation(cena, 'p');
     const e = gl.getAttribLocation(lampejo, 'e');
-    gl.enableVertexAttribArray(p);
-    gl.enableVertexAttribArray(e);
-    gl.blendFunc(gl.ONE, gl.ONE);
+    const folha = programa(gl, FOLHA_V, FOLHA_F);
+    const vertices = malha(folhas);
+    const capim = pontos(gl, vertices);
+    const partes = [['raiz', 4, 0], ['tinta', 3, 16], ['onde', 2, 28]].map(([nome, tamanho, inicio]) => ({ lugar: gl.getAttribLocation(folha, nome), tamanho, inicio }));
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.useProgram(cena);
     PLANOS.forEach((nome, i) => { textura(gl, i, imagens[nome]); gl.uniform1i(gl.getUniformLocation(cena, nome), i); });
     const u = {};
     for (const nome of SOLTOS) u[nome] = gl.getUniformLocation(cena, nome);
+    const c = {};
+    for (const nome of ['t', 'forca', 'perto', 'olhar', 'mouse']) c[nome] = gl.getUniformLocation(folha, nome);
     const l = {};
     for (const nome of ['t', 'forca', 'estrelas', 'escala', 'olhar']) l[nome] = gl.getUniformLocation(lampejo, nome);
 
@@ -221,6 +277,7 @@ void main() {
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.useProgram(cena);
         gl.bindBuffer(gl.ARRAY_BUFFER, tela);
+        gl.enableVertexAttribArray(p);
         gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
         gl.uniform1f(u.t, q.t);
         gl.uniform1f(u.forca, q.forca);
@@ -230,16 +287,33 @@ void main() {
         gl.uniform2f(u.olhar, q.olharX, q.olharY);
         gl.uniform2f(u.mouse, q.mouseX, q.mouseY);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
-        if (!q.estrelas || !q.forca) return;
+        if (!q.forca) return;
+        gl.enable(gl.BLEND);
+        gl.useProgram(folha);
+        gl.bindBuffer(gl.ARRAY_BUFFER, capim);
+        for (const parte of partes) {
+          gl.enableVertexAttribArray(parte.lugar);
+          gl.vertexAttribPointer(parte.lugar, parte.tamanho, gl.FLOAT, false, 36, parte.inicio);
+        }
+        gl.uniform1f(c.t, q.t);
+        gl.uniform1f(c.forca, q.forca);
+        gl.uniform1f(c.perto, q.perto);
+        gl.uniform2f(c.olhar, q.olharX, q.olharY);
+        gl.uniform2f(c.mouse, q.mouseX, q.mouseY);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 9);
+        for (const parte of partes) gl.disableVertexAttribArray(parte.lugar);
+        if (!q.estrelas) { gl.disable(gl.BLEND); return; }
         gl.useProgram(lampejo);
         gl.bindBuffer(gl.ARRAY_BUFFER, ceu);
+        gl.enableVertexAttribArray(e);
         gl.vertexAttribPointer(e, 4, gl.FLOAT, false, 0, 0);
         gl.uniform1f(l.t, q.t);
         gl.uniform1f(l.forca, q.forca);
         gl.uniform1f(l.estrelas, q.estrelas);
         gl.uniform1f(l.escala, canvas.width / 1376);
         gl.uniform2f(l.olhar, q.olharX, q.olharY);
-        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
         gl.drawArrays(gl.POINTS, 0, estrelas.length / 4);
         gl.disable(gl.BLEND);
       },
