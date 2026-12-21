@@ -170,6 +170,10 @@ test('a tela: pensamento recolhido, Esc para, ↑ edita, links com confirmação
   assert.match(view, /Clique de novo para abrir/);
   assert.match(view, /sismografo\?\.\(\)/);
   const main = require('./helpers/fontes.cjs').joined('main.cjs');
-  assert.match(main, /registerIpcHandler\('conversa:open-link'[\s\S]{0,400}parsed\.protocol !== 'https:'/);
+  // 0.11.18: a conferência do endereço mora na lista fechada (electron/external-whitelist.cjs).
+  assert.match(main, /registerIpcHandler\('conversa:open-link'[\s\S]{0,120}abrirExterno\(url, Externos\.REGRAS\.link\)/);
+  const { REGRAS, conferir } = require('../electron/external-whitelist.cjs');
+  assert.ok(conferir('https://exemplo.com/a', REGRAS.link));
+  for (const ruim of ['http://exemplo.com', 'javascript:alert(1)', 'file:///etc/passwd']) assert.ok(!conferir(ruim, REGRAS.link), ruim);
   assert.match(main, /onThought: \(add\) =>/);
 });

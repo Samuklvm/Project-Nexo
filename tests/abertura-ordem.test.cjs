@@ -31,6 +31,15 @@ test('abertura: nenhuma parte do processo principal usa de nx algo que só é cr
   assert.ok(ordem.indexOf('idioma') > ordem.indexOf('atualizacao'), 'idioma.cjs vem depois de atualizacao.cjs');
 });
 
+test('docs/ARQUITETURA.md acompanha o código: toda parte do processo principal e toda pasta de electron/ estão lá', () => {
+  const doc = read('docs/ARQUITETURA.md');
+  const partes = fs.readdirSync(path.join(root, 'electron/ipc')).map((f) => f.replace('.cjs', ''));
+  const pastas = fs.readdirSync(path.join(root, 'electron'), { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== 'ipc').map((e) => `${e.name}/`);
+  assert.deepEqual([...partes, ...pastas].filter((nome) => !doc.includes(`\`${nome}\``)), []);
+  const citados = [...doc.matchAll(/`((?:electron|src|scripts|tests)\/[\w./-]+\.(?:cjs|js))`/g)].map((m) => m[1]);
+  assert.deepEqual(citados.filter((f) => !fs.existsSync(path.join(root, f))), [], 'arquivo citado que não existe');
+});
+
 /*
  * Ponte da tela (correção da 0.11.17): a fatia 17.1 tirou do preload os métodos "sem uso", e o getSystemSnapshot foi
  * junto porque só o app.js (na raiz) o chamava. Sem ele a tela mostrava "Abra o app desktop para monitorar" e nenhuma

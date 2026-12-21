@@ -2,7 +2,7 @@
  * Processo principal · a janela: identidade na barra de tarefas, criação da janela (com a política de segurança) e
  * os canais de minimizar, maximizar, fechar e estado.
  */
-const { app, BrowserWindow, ipcMain, shell, screen } = require('electron');
+const { app, BrowserWindow, clipboard, ipcMain, shell, screen } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs/promises');
 const path = require('path');
@@ -93,6 +93,12 @@ module.exports = function instalar(nx) {
     const kind = /^[a-z]{2,10}$/.test(String(payload.kind)) ? payload.kind : 'tela';
     const name = String(payload.name || '').replace(/[^\w.:-]/g, '').slice(0, 40);
     if (name) crumb(kind, name);
+  });
+  // Copiar (item 58): a área de transferência fica aqui, não na tela. Só texto, com teto, sem ler o que já estava lá.
+  registerIpcHandler('app:copy-text', async (_event, text) => {
+    if (typeof text !== 'string' || text.length > 200000) throw new Error('Texto inválido para copiar.');
+    clipboard.writeText(text);
+    return { ok: true };
   });
   registerIpcHandler('log:list', async (_event, options) => errorLog.list({ limit: Math.min(500, Number(options?.limit) || 100) }));
   registerIpcHandler('log:export', async () => errorLog.exportText());

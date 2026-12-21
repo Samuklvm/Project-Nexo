@@ -12,15 +12,7 @@ module.exports = function instalar(ctx) {
   const SECRET = () => path.join(dir, 'ia.bin');
   const PUBLIC = () => path.join(dir, 'ia.json');
   const PROV_SECRET = (id) => path.join(dir, `ia-${id}.bin`);
-  const baseRedact = makeRedactor({ home, user });
-  const redact = (text) => baseRedact(text)
-    .replace(/\bsk-or-[A-Za-z0-9_-]{8,}/g, '<chave oculta>')
-    .replace(/\bgsk_[A-Za-z0-9]{8,}/g, '<chave oculta>')
-    .replace(/\bnvapi-[A-Za-z0-9_-]{8,}/g, '<chave oculta>')
-    .replace(/\bsk-(?!or-)[A-Za-z0-9_-]{16,}/g, '<chave oculta>')
-    .replace(/\bAIza[A-Za-z0-9_-]{20,}/g, '<chave oculta>')
-    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '<ip>')
-    .replace(/\b[0-9A-F]{2}(?:[:-][0-9A-F]{2}){5}\b/gi, '<mac>');
+  const redact = makeRedactor({ home, user }); // electron/scrubber.cjs: o mesmo redator do registro de erros
 
   ctx.secret = null; // { key, source, connectedAt }
   ctx.persistent = false;

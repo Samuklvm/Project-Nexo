@@ -10,30 +10,14 @@ const DriversPage = require('../drivers.cjs');
 const DriverRules = require('../../src/drivers.js');
 const DriverSig = require('../driver-signature.cjs');
 const AmdSite = require('../amd-site.cjs');
+const Externos = require('../external-whitelist.cjs');
 
 module.exports = function instalar(nx) {
   const { errorLog, registerIpcHandler, runPowerShellCode, sendToWindow, withTimeout } = nx;
 
-  /**
-   * Links externos conferidos pela API de URL (não só por regex): https, sem usuário/senha nem porta, host exatamente
-   * igual a um da lista. Devolve o endereço normalizado que vai para o navegador, ou null.
-   */
-  function safeExternalUrl(value, hosts) {
-    if (typeof value !== 'string' || value.length > 2048) return null;
-    let url;
-    try { url = new URL(value); } catch { return null; }
-    if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
-    if (!hosts.includes(url.hostname.toLowerCase())) return null;
-    return url.href;
-  }
-  const DOC_HOSTS = ['learn.microsoft.com', 'support.microsoft.com'];
-  const STORE_HOSTS = ['store.steampowered.com', 'steamcommunity.com', 'steamstore-a.akamaihd.net'];
-  registerIpcHandler('app:open-doc', async (_event, url) => {
-    const safe = safeExternalUrl(url, DOC_HOSTS);
-    if (!safe) throw new Error('Link não permitido.');
-    await shell.openExternal(safe); // NOSONAR: abre no navegador um link https já conferido contra DOC_HOSTS; o app não faz o pedido
-    return { ok: true };
-  });
+  /* Links externos: tudo passa por external-whitelist.cjs (API de URL, https sem usuário, senha nem porta, host da regra). */
+  const { abrirExterno } = nx;
+  registerIpcHandler('app:open-doc', async (_event, url) => { await abrirExterno(url, Externos.REGRAS.docs); return { ok: true }; });
 
   /* Sites oficiais de fabricantes (drivers, BIOS, suporte): só https, só estes domínios e os subdomínios deles. */
   const VENDOR_DOMAINS = ['nvidia.com', 'amd.com', 'intel.com', 'asus.com', 'msi.com', 'gigabyte.com', 'asrock.com', 'biostar.com.tw', 'lenovo.com', 'hp.com', 'dell.com', 'acer.com', 'samsung.com',
@@ -42,13 +26,9 @@ module.exports = function instalar(nx) {
     'aka.ms', 'intel.com.br', 'geforce.com', 'qualcomm.com', 'mediatek.com', 'broadcom.com', 'lg.com', 'positivotecnologia.com.br', 'avell.com.br', 'vaio.com', 'gigabyte.com.br', 'msi.com.br'];
   // Além da lista acima, os sites oficiais dos fabricantes de drivers (src/vendors.js), para o botão de cada driver.
   const DRIVER_VENDOR_DOMAINS = require('../../src/vendors.js').LIST.map((vendor) => vendor.domain);
-  const vendorHost = (host) => [...VENDOR_DOMAINS, ...DRIVER_VENDOR_DOMAINS].some((domain) => host === domain || host.endsWith(`.${domain}`));
+  const REGRA_FABRICANTE = Externos.comHosts({}, { dominios: [...VENDOR_DOMAINS, ...DRIVER_VENDOR_DOMAINS] });
   registerIpcHandler('app:open-vendor', async (_event, url) => {
-    if (typeof url !== 'string' || url.length > 2048) throw new Error('Link não permitido.');
-    let parsed;
-    try { parsed = new URL(url); } catch { throw new Error('Link não permitido.'); }
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port || !vendorHost(parsed.hostname.toLowerCase())) throw new Error('Só sites oficiais de fabricantes.');
-    await shell.openExternal(parsed.href); // NOSONAR: abre no navegador um link https de fabricante já conferido; o app não faz o pedido
+    try { await abrirExterno(url, REGRA_FABRICANTE); } catch { throw new Error('Só sites oficiais de fabricantes.'); }
     return { ok: true };
   });
   // Ícone de arquivo local (o que o Windows mostra para o programa): só caminho que existe, nunca de rede.
@@ -206,7 +186,7 @@ module.exports = function instalar(nx) {
     wc.setWindowOpenHandler(({ url }) => {
       const action = AmdSite.popupAction(url, { visible: !win.isDestroyed() && win.isVisible() });
       if (action === 'stay') win.loadURL(url).catch(() => {});
-      else if (action === 'external') shell.openExternal(url).catch(() => {});
+      else if (action === 'external') abrirExterno(url, Externos.REGRAS.link).catch(() => {});
       return { action: 'deny' };
     });
     wc.on('will-navigate', (event, url) => { if (!AmdSite.allowedNav(url)) event.preventDefault(); });
@@ -329,7 +309,7 @@ module.exports = function instalar(nx) {
   registerIpcHandler('app:open-link', async (_event, key) => {
     const url = Object.hasOwn(EXTERNAL_LINKS, String(key)) ? EXTERNAL_LINKS[key] : null;
     if (!url) throw new Error('Link não permitido.');
-    await shell.openExternal(url);
+    await abrirExterno(url, Externos.REGRAS.fixos);
     return { ok: true };
   });
 
@@ -352,5 +332,4 @@ module.exports = function instalar(nx) {
     userDataPath: app.getPath('userData'),
     userDataBytes: await directorySize(app.getPath('userData'))
   }));
-  Object.assign(nx, { STORE_HOSTS, safeExternalUrl });
 };

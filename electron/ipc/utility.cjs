@@ -16,7 +16,11 @@ const workerFile = (name) => path.join(APP_DIR, 'electron', 'workers', name).rep
 
 module.exports = function instalar(nx) {
   const { crumb, registerIpcHandler } = nx;
-  const flags = createFlagsLocais({ arquivo: () => path.join(app.getPath('userData'), 'flags.json'), argv: process.argv });
+  const noPerfil = (nome) => () => path.join(app.getPath('userData'), nome);
+  const flags = createFlagsLocais({
+    arquivo: noPerfil('flags.json'), ajustes: noPerfil('nexo-settings.json'), argv: process.argv,
+    aoMudar: (chaves) => { if (chaves.includes('app.utilityWorker')) nx.utility?.conferir(); }
+  });
   nx.flags = flags;
 
   const host = createUtilityHost({

@@ -2,7 +2,7 @@
  * Processo principal · conta e sincronização: Google, servidor do Nexo, nuvem, contagem de usuários, telemetria
  * opcional e o envio dos relatórios de erro.
  */
-const { app, shell, dialog, net, safeStorage } = require('electron');
+const { app, dialog, net, safeStorage } = require('electron');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
@@ -12,6 +12,7 @@ const Account = require('../account.cjs');
 const http = require('http');
 const { createCloud, fitTelemetry } = require('../cloud.cjs');
 const { vaultDe } = require('../vault-async.cjs');
+const Externos = require('../external-whitelist.cjs');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 module.exports = function instalar(nx) {
@@ -70,6 +71,9 @@ module.exports = function instalar(nx) {
     return cloud;
   }).catch(() => {});
   const withCloud = async () => { await cloudReady; return cloud; };
+  // O servidor do Nexo (painel, login da Steam) e os logins no navegador: só os hosts de external-whitelist.cjs mais o do servidor.
+  const regraServidor = async (base = {}) => Externos.comHosts(base, { hosts: [Externos.hostDe(await serverUrl().catch(() => null))].filter(Boolean) });
+  const abrirLogin = async (url) => nx.abrirExterno(url, await regraServidor(Externos.REGRAS.oauth));
   // Contagem de uso: o sinal de vida do dia 1 min depois de abrir e a cada hora (o próprio cloud decide se já mandou hoje).
   // Vigia "contagem-recusada": o servidor recusou o sinal de vida (4xx, não falta de rede); um aviso por abertura.
   let pulseRefusedNoted = false;
@@ -156,7 +160,7 @@ module.exports = function instalar(nx) {
       const config = await googleConfig();
       if (!config) throw new Error('O login com Google ainda não foi configurado nesta build.');
       signingIn = true;
-      try { const result = await Account.signIn({ config, createServer: http.createServer, openExternal: (url) => shell.openExternal(url), fetch: (url, init) => net.fetch(url, init) }); freshIdToken = result.idToken ? { value: result.idToken, at: Date.now() } : null; }
+      try { const result = await Account.signIn({ config, createServer: http.createServer, openExternal: abrirLogin, fetch: (url, init) => net.fetch(url, init) }); freshIdToken = result.idToken ? { value: result.idToken, at: Date.now() } : null; }
       finally { signingIn = false; nx.mainWindow?.show(); nx.mainWindow?.focus(); }
     }
     const token = freshIdToken?.value;
@@ -215,7 +219,7 @@ module.exports = function instalar(nx) {
   registerIpcHandler('cloud:admin', async () => {
     const link = await (await withCloud()).adminLink();
     if (!/^https:\/\/[A-Za-z0-9.-]+\/painel\/entrar\?c=[A-Za-z0-9_-]+$/.test(String(link?.url || ''))) throw new Error('O servidor devolveu um link estranho; não abri.');
-    await shell.openExternal(link.url);
+    await nx.abrirExterno(link.url, await regraServidor());
     return { ok: true };
   });
   // Relatórios de erro (se ligados): 2 minutos depois de abrir e a cada 30 minutos.
@@ -228,7 +232,7 @@ module.exports = function instalar(nx) {
     if (!config) throw new Error('O login com Google ainda não foi configurado nesta build.');
     signingIn = true;
     try {
-      const { profile, avatar, idToken } = await Account.signIn({ config, createServer: http.createServer, openExternal: (url) => shell.openExternal(url), fetch: (url, init) => net.fetch(url, init) });
+      const { profile, avatar, idToken } = await Account.signIn({ config, createServer: http.createServer, openExternal: abrirLogin, fetch: (url, init) => net.fetch(url, init) });
       // Guardado só na memória por 50 minutos: se a pessoa ligar a sincronização logo depois, não precisa entrar de novo.
       freshIdToken = idToken ? { value: idToken, at: Date.now() } : null;
       const dir = ACCOUNT_DIR();
@@ -252,5 +256,5 @@ module.exports = function instalar(nx) {
     await fs.writeFile(path.join(app.getPath('userData'), 'google-oauth.json'), JSON.stringify({ installed: { client_id: parsed.clientId, client_secret: parsed.clientSecret } }), 'utf8');
     return accountView();
   });
-  Object.assign(nx, { ACCOUNT_DIR, serverUrl, googleConfig, withCloud }); // googleConfig e withCloud: Sync 2.0 (ipc/sync-v2.cjs)
+  Object.assign(nx, { ACCOUNT_DIR, abrirLogin, serverUrl, googleConfig, withCloud }); // googleConfig e withCloud: Sync 2.0 (ipc/sync-v2.cjs)
 };

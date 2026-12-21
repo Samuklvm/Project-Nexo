@@ -106,16 +106,47 @@ test('vigias: a trilha dos últimos passos vai também nos avisos (o "estranho" 
   assert.doesNotMatch(hook, /entry\.level !== 'aviso'/);
 });
 
+// Todo o código do app (não só as pastas da lista de cima).
+const walk = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((d) => {
+  const rel = `${dir}/${d.name}`;
+  if (d.isDirectory()) return ['node_modules', 'locales', 'assets'].includes(d.name) ? [] : walk(rel);
+  return /\.(c?js|mjs)$/.test(d.name) ? [rel] : [];
+});
+const todos = () => [...walk('electron'), ...walk('src'), 'main.cjs', 'preload.cjs'];
+
 test('safeStorage só assíncrono (0.11.18, item 26): nada de encryptString/decryptString/isEncryptionAvailable no código', () => {
   // O Electron 46 tira o síncrono; tudo passa por electron/vault-async.cjs (encryptStringAsync/decryptStringAsync).
-  const walk = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((d) => {
-    const rel = `${dir}/${d.name}`;
-    if (d.isDirectory()) return ['node_modules', 'locales', 'assets'].includes(d.name) ? [] : walk(rel);
-    return /\.(c?js|mjs)$/.test(d.name) ? [rel] : [];
-  });
-  const arquivos = [...walk('electron'), ...walk('src'), 'main.cjs', 'preload.cjs'];
+  const arquivos = todos();
   assert.ok(arquivos.length > 100);
   for (const file of arquivos) assert.doesNotMatch(read(file), /[.?]\s*(?:encryptString|decryptString|isEncryptionAvailable)\b/, `${file}: use electron/vault-async.cjs`);
   const vault = read('electron/vault-async.cjs');
   for (const api of ['isAsyncEncryptionAvailable', 'encryptStringAsync', 'decryptStringAsync', 'shouldReEncrypt']) assert.match(vault, new RegExp(api));
+});
+
+test('links externos (0.11.18, itens 26 e 29): só electron/external-whitelist.cjs chama shell.openExternal', () => {
+  for (const file of todos()) {
+    if (file === 'electron/external-whitelist.cjs') continue;
+    assert.doesNotMatch(read(file), /shell\s*(?:\?\.|\.)\s*openExternal|\{[^}]*\bopenExternal\b[^}]*\}\s*=\s*(?:require\('electron'\)\.)?shell/, `${file}: use nx.abrirExterno(url, regra)`);
+  }
+  // Nenhuma janela abre outra sozinha nem navega para fora sem conferir.
+  assert.match(read('electron/ipc/janela.cjs'), /setWindowOpenHandler\(\(\) => \(\{ action: 'deny' \}\)\)/);
+});
+
+test('área de transferência (0.11.18, item 58): a tela não toca nela; só o processo principal, e só para escrever', () => {
+  const copiam = todos().filter((file) => /\bclipboard\b/.test(read(file)));
+  assert.deepEqual(copiam, ['electron/ipc/janela.cjs']);
+  assert.doesNotMatch(read('electron/ipc/janela.cjs'), /clipboard\.read/);
+  for (const file of todos()) assert.doesNotMatch(read(file), /execCommand\(\s*['"](?:copy|cut|paste)/, file);
+});
+
+test('preload (0.11.18, item 26): a ponte entrega funções, nunca o ipcRenderer, o evento nem outro módulo', () => {
+  const preload = read('preload.cjs');
+  assert.deepEqual([...preload.matchAll(/require\('([^']+)'\)/g)].map((m) => m[1]), ['electron']);
+  assert.equal((preload.match(/exposeInMainWorld\(/g) || []).length, 1);
+  // ipcRenderer só aparece chamando invoke, send, on ou removeListener (nunca como valor solto na ponte).
+  const usos = [...preload.matchAll(/\bipcRenderer\b(?!\s*\})(\.\w+)?/g)].map((m) => m[1] || '(solto)');
+  assert.deepEqual([...new Set(usos)].sort(), ['.invoke', '.on', '.removeListener', '.send']);
+  assert.doesNotMatch(preload, /process\.env|\bshell\b|\bclipboard\b/);
+  // O assinante recebe só os dados: o IpcRendererEvent (que tem o sender) fica no preload.
+  assert.match(preload, /const listener = \(_event, \w+\) => /);
 });
