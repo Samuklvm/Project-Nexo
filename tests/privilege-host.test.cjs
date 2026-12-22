@@ -106,6 +106,7 @@ test('serviço: nenhum verbo abre programa, e o pipe tem as travas do roteiro', 
   assert.match(fontes, /FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_REJECT_REMOTE_CLIENTS, 1,/);
   assert.match(fontes, /D:P\(D;;GA;;;NU\)/);
   assert.match(fontes, /S:\(ML;;NW;;;ME\)/);
+  assert.match(fontes, /if \(!ContaAdministradora\(dono\)\) throw/, 'conta comum continua precisando da senha de um administrador');
   assert.doesNotMatch(fontes, /;;;(?:WD|AU|IU|BU)\)/, 'o pipe não abre para grupos amplos');
 });
 
