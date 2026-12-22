@@ -10,8 +10,8 @@ test('catálogo do Raio-X: chaves e nomes seguros, opções do tamanho das entra
     assert.ok(tweak.id.length <= 40, `${tweak.id}: id longo demais (a ponte corta em 48)`);
     assert.ok(['baixo', 'moderado', 'alto'].includes(tweak.risk), tweak.id);
     assert.ok(tweak.label && tweak.what && tweak.what.length > 20, tweak.id);
-    assert.ok(Scan.GROUPS[tweak.group], tweak.id);
-    assert.ok(Scan.EVIDENCE[tweak.evidence], tweak.id);
+    assert.ok(Scan.GROUPS.includes(tweak.group), tweak.id);
+    assert.ok(['medido', 'varia', 'controverso', 'mito'].includes(tweak.evidence), tweak.id);
     assert.ok(['nao', 'sessao', 'reiniciar'].includes(tweak.reboot), tweak.id);
     for (const entry of tweak.entries) {
       assert.ok(['HKCU', 'HKLM', 'POWER'].includes(entry.hive));
@@ -203,7 +203,7 @@ test('interface do Raio-X lê o catálogo do mesmo jeito que o app (grupos e con
   assert.deepEqual(result.groups, Scan.GROUPS);
   assert.equal(result.stats.catalog.settings, Scan.TWEAKS.length);
   const view = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'view-scan.js'), 'utf8');
-  for (const group of Object.keys(Scan.GROUPS)) assert.match(view, new RegExp(`(?:get ${group}\\(\\) \\{ return|${group}:) (?:t\\()?'`), group);
+  for (const group of Scan.GROUPS) assert.match(view, new RegExp(`(?:get ${group}\\(\\) \\{ return|${group}:) (?:t\\()?'`), group);
 });
 
 test('leitura: o script inteiro cabe com folga na linha de comando do PowerShell', () => {

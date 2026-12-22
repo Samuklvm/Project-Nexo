@@ -14,6 +14,7 @@
  *    antes de cada um, para o Diário reverter em um clique (como o Raio-X).
  */
 const Scan = require('./system-scan.cjs');
+const { t } = require('../src/i18n.js');
 
 const TWEAK = new Map(Scan.TWEAKS.map((tweak) => [tweak.id, tweak]));
 /** Testes do laboratório que enxergam cada grupo do Raio-X (sem teste que enxergue, o braço não entra). */
@@ -21,7 +22,7 @@ const AFFECTS = {
   jogos: ['frames', 'latency', 'burst'], agendador: ['burst', 'frames', 'latency', 'single'], interface: ['frames', 'latency', 'burst'], entrada: ['latency'],
   memoria: ['burst', 'memory', 'disk'], navegadores: ['burst', 'memory'], rede: ['network', 'latency'], disco: ['disk']
 };
-const GROUPS = { registro: { label: 'Registro do Windows (Raio-X)', hint: 'Ajustes do registro que valem na hora, do catálogo fechado do Raio-X; o valor de antes volta no fim.' } };
+const GROUPS = { registro: { get label() { return t('system.deepLab.registro'); }, get hint() { return t('system.deepLab.registroDica'); } } };
 const EVIDENCE_PRIOR = { medido: 2, varia: 1, controverso: 1, mito: 0 };
 const PERSONALIZADO = 99; // o valor atual não bate com nenhuma opção do catálogo: volta pelo valor bruto guardado
 
@@ -32,9 +33,9 @@ const sameValues = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length ==
 function deepKnobs() {
   return Scan.TWEAKS.filter((tweak) => tweak.reboot === 'nao' && !tweak.entries.some((entry) => entry.kind === 'power') && tweak.options.length >= 2 && tweak.options.length <= 100 && AFFECTS[tweak.group])
     .map((tweak) => ({
-      id: knobIdOf(tweak.id), tweak: tweak.id, group: 'registro', kind: 'registro', origin: tweak.group, label: tweak.label, what: tweak.what || '', risk: tweak.risk,
+      id: knobIdOf(tweak.id), tweak: tweak.id, group: 'registro', kind: 'registro', origin: tweak.group, get label() { return tweak.label; }, get what() { return tweak.what; }, risk: tweak.risk,
       novelty: tweak.evidence === 'mito' ? 'raro' : 'conhecido', evidence: tweak.evidence, admin: tweak.entries.some((entry) => entry.hive === 'HKLM'), reboot: 'nao',
-      values: tweak.options.map((_, index) => index), names: Object.fromEntries(tweak.options.map((option, index) => [index, option.label])), affects: AFFECTS[tweak.group],
+      values: tweak.options.map((_, index) => index), get names() { return Object.fromEntries(tweak.options.map((option, index) => [index, option.label])); }, affects: AFFECTS[tweak.group],
       prior: EVIDENCE_PRIOR[tweak.evidence] ?? 1
     }));
 }
@@ -61,8 +62,12 @@ function createDeepLabSystem({ base, scan, canElevateSilently = async () => fals
   const currentIndex = (knob) => {
     const tweak = TWEAK.get(knob.tweak);
     const item = items.get(knob.tweak);
-    const index = tweak.options.findIndex((option) => sameValues(option.values, item.values) || (item.currentKind !== 'personalizado' && option.label === item.current));
-    return index >= 0 ? index : PERSONALIZADO;
+    const index = tweak.options.findIndex((option) => sameValues(option.values, item.values));
+    if (index >= 0) return index;
+    // Valor ausente que o Windows trata como uma das opções: o Raio-X já disse qual (as opções podem vir filtradas).
+    const igual = item.currentKind === 'personalizado' ? null : item.options?.[item.atual];
+    const mesma = igual ? tweak.options.findIndex((option) => sameValues(option.values, igual.values)) : -1;
+    return mesma >= 0 ? mesma : PERSONALIZADO;
   };
   /** Volta valores brutos guardados (revert: aceita o valor anterior, inclusive "não existia"). */
   async function revert(before) {
@@ -100,20 +105,20 @@ function createDeepLabSystem({ base, scan, canElevateSilently = async () => fals
       const list = [];
       for (const change of registry) {
         const knob = byKnob.get(change.id);
-        if (!usable(knob)) throw new Error(`${knob.label}: fora do que este laboratório pode gravar agora.`);
+        if (!usable(knob)) throw new Error(t('system.deepLab.foraDoAlcance', { ajuste: knob.label }));
         const tweak = TWEAK.get(knob.tweak);
         if (change.value === baselineOf[change.id]) {
           if (touched[knob.tweak]) list.push({ id: knob.tweak, values: touched[knob.tweak], revert: true });
           continue;
         }
         const option = tweak.options[change.value];
-        if (!option || !Number.isInteger(change.value)) throw new Error(`${knob.label}: opção fora do catálogo do Raio-X.`);
+        if (!option || !Number.isInteger(change.value)) throw new Error(t('system.scan.erro.opcao', { ajuste: knob.label }));
         if (!touched[knob.tweak]) { touched[knob.tweak] = [...items.get(knob.tweak).values]; await writeLock(); } // o valor de antes primeiro
         list.push({ id: knob.tweak, values: option.values });
       }
       if (!list.length) return;
       const result = await scan.apply(list);
-      if (result?.failed?.length) throw new Error(`${result.declined ? 'Sem a permissão do Windows' : 'O Windows recusou'}: ${result.failed.slice(0, 3).join(', ')}.`);
+      if (result?.failed?.length) throw new Error(t(result.declined ? 'system.deepLab.semPermissao' : 'system.deepLab.recusou', { nomes: result.failed.slice(0, 3).map((id) => TWEAK.get(id)?.label || id).join(', ') }));
     },
     async restore() {
       const backed = await revert(touched);
@@ -140,7 +145,7 @@ function createDeepLabSystem({ base, scan, canElevateSilently = async () => fals
           registry.push({ id: knob.tweak, label: knob.label, risk: knob.risk, admin: knob.admin, before: { id: knob.tweak, values: item.values, label: item.current }, after: { id: knob.tweak, values: option.values, label: option.label, reboot: 'nao' } });
         }
       }
-      return { ...(adopted || { name: 'Ajustes do Windows', guid: null, before: null }), registry };
+      return { ...(adopted || { name: t('system.deepLab.ajustes'), guid: null, before: null }), registry };
     },
     async hasPendingLock() { return Boolean(await readLock()) || Boolean(await base.hasPendingLock()); },
     /** Na abertura do Nexo: a volta do registro que ficou para trás, depois a do plano de energia. */

@@ -12,13 +12,15 @@
  *  - o resto: a opção marcada como recomendada no Raio-X; sem ela, a primeira alternativa diferente do valor atual;
  *  - evidência "efeito medido" primeiro, "quase mito" por último.
  */
+const { t } = require('../i18n.js');
+
 const RISKS = ['baixo', 'moderado', 'alto'];
 const EVIDENCE_ORDER = { medido: 0, varia: 1, controverso: 2, mito: 3 };
 const VIDEO = ['hags', 'mpo'];
 const GROUPS = {
-  servicos: { label: 'Serviços do Windows', match: (item) => item.group === 'servicos' },
-  rede: { label: 'Rede (TCP/IP)', match: (item) => item.group === 'rede' },
-  video: { label: 'Placa de vídeo', match: (item) => VIDEO.includes(item.id) }
+  servicos: { get label() { return t('system.reinicio.servicos'); }, match: (item) => item.group === 'servicos' },
+  rede: { get label() { return t('system.reinicio.rede'); }, match: (item) => item.group === 'rede' },
+  video: { get label() { return t('system.reinicio.video'); }, match: (item) => VIDEO.includes(item.id) }
 };
 const ORDER = ['servicos', 'rede', 'video'];
 const MAX_CHANGES = 4;

@@ -4,19 +4,12 @@
  */
 const { DWORD_MAX, GROUPS, GUID, HIVES, MAX_CHANGES, SAFE_KEY, SAFE_NAME, SAFE_STRING } = require('./base.cjs');
 const { TWEAKS } = require('./ajustes.cjs');
+const { t } = require('../../src/i18n.js');
 const { doRaioX } = require('../snapshots/registro.cjs');
 
 /** O que o Nexo encontra, explica e se recusa a mudar (deixa o PC menos seguro por um ganho pequeno ou nenhum). */
-const REFUSED = [
-  { id: 'antivirus', label: 'Desligar o antivírus do Windows', reason: 'Ganho de desempenho pequeno e o PC fica aberto a qualquer arquivo malicioso. Se um jogo específico sofre, uma exclusão de pasta no próprio antivírus resolve melhor.' },
-  { id: 'vbs', label: 'Desligar a integridade de memória e a segurança baseada em virtualização', reason: 'Pode render alguns quadros em processadores antigos, mas tira a proteção contra drivers maliciosos. O Nexo só mostra o estado (abaixo) e onde mudar, se você decidir por conta própria.' },
-  { id: 'mitigations', label: 'Desligar as proteções do processador contra Spectre e Meltdown', reason: 'Expõe senhas e dados da memória a sites e programas maliciosos.' },
-  { id: 'uac', label: 'Desligar o Controle de Conta de Usuário (UAC)', reason: 'Qualquer programa passaria a mexer no sistema sem pedir permissão. Não muda o desempenho.' },
-  { id: 'updates', label: 'Desligar as atualizações do Windows', reason: 'Correções de segurança param de chegar. Para não ser interrompido em jogo, o Modo de Jogo e o horário ativo já seguram as atualizações.' },
-  { id: 'myths', label: '"Limpar a RAM" à força de tempos em tempos', reason: 'Mito: memória livre é memória desperdiçada. Esvaziar a RAM obriga o Windows a ler tudo do disco de novo. (LargeSystemCache, DisablePagingExecutive e o Prefetch estão na lista, marcados como "quase mito", para quem quiser testar.)' },
-  { id: 'core-services', label: 'Desligar serviços essenciais (Windows Update, Segurança do Windows, Instalador, Áudio, DNS, DHCP, Firewall)', reason: 'Quebram o Windows, a internet ou a proteção do PC. O Nexo só oferece serviços que dá para desligar sem perder o sistema, e diz o que cada um faz.' },
-  { id: 'remote', label: 'Ligar o Registro Remoto ou a Área de Trabalho Remota', reason: 'Abrem o PC para outros computadores da rede. Não mudam o desempenho.' }
-];
+const REFUSED = ['antivirus', 'vbs', 'mitigations', 'uac', 'updates', 'myths', 'core-services', 'remote']
+  .map((id) => ({ id, get label() { return t(`system.scan.recusado.${id}.nome`); }, get reason() { return t(`system.scan.recusado.${id}.motivo`); } }));
 
 const byId = new Map(TWEAKS.map((tweak) => [tweak.id, tweak]));
 const psQuote = (value) => `'${String(value).replace(/'/g, "''")}'`;
@@ -36,17 +29,17 @@ function validValue(entry, value) {
  */
 function validateChange(change) {
   const tweak = byId.get(change?.id);
-  if (!tweak) throw new Error('Ajuste fora do catálogo do Raio-X.');
+  if (!tweak) throw new Error(t('system.scan.erro.foraDoCatalogo'));
   const values = change.values;
-  if (!Array.isArray(values) || values.length !== tweak.entries.length) throw new Error(`${tweak.label}: valores inválidos.`);
+  if (!Array.isArray(values) || values.length !== tweak.entries.length) throw new Error(t('system.scan.erro.valores', { ajuste: tweak.label }));
   if (change.revert === true) {
-    if (!tweak.entries.every((entry, index) => validValue(entry, values[index]))) throw new Error(`${tweak.label}: valor anterior inválido.`);
+    if (!tweak.entries.every((entry, index) => validValue(entry, values[index]))) throw new Error(t('system.scan.erro.valorAnterior', { ajuste: tweak.label }));
   } else if (!tweak.options.some((option) => option.values.every((value, index) => value === values[index]))) {
-    throw new Error(`${tweak.label}: essa opção não faz parte do catálogo.`);
+    throw new Error(t('system.scan.erro.opcao', { ajuste: tweak.label }));
   }
   for (const entry of tweak.entries) {
-    if (!SAFE_KEY.test(entry.key) || !SAFE_NAME.test(entry.name) || !HIVES[entry.hive]) throw new Error('Catálogo inválido.');
-    if (entry.kind === 'power' && (!GUID.test(entry.sub) || !GUID.test(entry.setting))) throw new Error('Catálogo inválido.');
+    if (!SAFE_KEY.test(entry.key) || !SAFE_NAME.test(entry.name) || !HIVES[entry.hive]) throw new Error(t('system.scan.erro.catalogo'));
+    if (entry.kind === 'power' && (!GUID.test(entry.sub) || !GUID.test(entry.setting))) throw new Error(t('system.scan.erro.catalogo'));
   }
   return tweak;
 }
@@ -169,13 +162,13 @@ function interpret(raw) {
     const match = options.find((option) => option.values.every((value, index) => value === values[index]))
       || options.find((option) => option.values.every((value, index) => (value === null ? effective[index] === null : value === effective[index])));
     return { id: tweak.id, group: tweak.group, label: tweak.label, what: tweak.what, risk: tweak.risk, evidence: tweak.evidence, reboot: tweak.reboot, available,
-      admin: tweak.entries.some((entry) => entry.hive === 'HKLM'), values, current: !available ? 'Não existe neste PC' : match ? match.label : 'Personalizado', currentKind: match?.kind || 'personalizado',
-      options: options.map((option) => ({ values: option.values, label: option.label, kind: option.kind })) };
+      admin: tweak.entries.some((entry) => entry.hive === 'HKLM'), values, current: !available ? t('system.scan.atual.naoExiste') : match ? match.label : t('system.scan.atual.personalizado'), currentKind: match?.kind || 'personalizado',
+      options: options.map((option) => ({ values: option.values, k: option.k || null, label: option.label, kind: option.kind })), atual: available && match ? options.indexOf(match) : -1 };
   });
   const vbs = Number.isInteger(data.__vbs) ? data.__vbs : null;
   const usable = items.filter((item) => item.available);
   return { items, groups: GROUPS, stats: { settings: usable.length, options: usable.reduce((total, item) => total + item.options.length, 0), catalog: catalogStats() },
-    vbs: vbs === 2 ? 'ativa' : vbs === 1 ? 'ligada, sem rodar' : vbs === 0 ? 'desligada' : 'desconhecido', refused: REFUSED };
+    vbs: ['desligada', 'parada', 'ativa'][vbs] || 'desconhecida', refused: REFUSED.map((item) => ({ ...item })) };
 }
 
 /** Junta a leitura do plano de energia ativo (powercfg /qh scheme_current) às chaves "<id>#<i>" da leitura do registro. */
@@ -204,7 +197,7 @@ function createSystemScan({ runPowerShell, run, elevate, copiar = async () => nu
     } catch { return {}; }
   }
   async function scan() {
-    if (platform !== 'win32') return { supported: false, items: [], refused: REFUSED, vbs: 'desconhecido', groups: GROUPS, stats: { settings: 0, options: 0, catalog: catalogStats() } };
+    if (platform !== 'win32') return { supported: false, items: [], refused: REFUSED.map((item) => ({ ...item })), vbs: 'desconhecida', groups: GROUPS, stats: { settings: 0, options: 0, catalog: catalogStats() } };
     const [result, power] = await Promise.all([runPowerShell(readScript(), 30000), readPower()]);
     let parsed = {};
     try { parsed = JSON.parse(String(result.stdout || '{}').trim() || '{}'); } catch { parsed = {}; }
@@ -218,9 +211,9 @@ function createSystemScan({ runPowerShell, run, elevate, copiar = async () => nu
    * elevação. Um valor recusado não derruba os outros: volta em "failed" (o Diário só guarda o que foi gravado).
    */
   async function apply(changes, { deferElevation = false } = {}) {
-    if (platform !== 'win32') throw new Error('O Raio-X funciona no Windows.');
+    if (platform !== 'win32') throw new Error(t('system.scan.erro.soWindows'));
     const list = (Array.isArray(changes) ? changes : []).slice(0, MAX_CHANGES);
-    if (!list.length) throw new Error('Nada para aplicar.');
+    if (!list.length) throw new Error(t('system.scan.erro.nada'));
     const tweaks = list.map(validateChange);
     // O otimizador (deferElevation) já guardou a cópia dele, com o lote inteiro.
     if (!deferElevation) {
@@ -256,7 +249,7 @@ function createSystemScan({ runPowerShell, run, elevate, copiar = async () => nu
       else if (!elevated?.result || !elevated.result.ok) ids.forEach((id) => failed.add(id));
       else for (const id of Array.isArray(elevated.result.failed) ? elevated.result.failed : [elevated.result.failed].filter(Boolean)) failed.add(String(id));
     }
-    if (failed.size === tweaks.length) throw new Error(declined ? 'Você recusou a permissão do Windows; os ajustes do sistema não foram aplicados.' : 'O Windows não aceitou nenhum dos ajustes.');
+    if (failed.size === tweaks.length) throw new Error(t(declined ? 'system.scan.erro.permissao' : 'system.scan.erro.windows'));
     return { ok: failed.size === 0, failed: [...failed], declined, after: await scan() };
   }
 

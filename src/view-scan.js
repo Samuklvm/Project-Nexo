@@ -2,9 +2,9 @@
 (function () {
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const bridge = desktopBridge;
-  const GROUPS = { get jogos() { return t('cortex.scan.jogosCaptura'); }, get agendador() { return t('cortex.scan.agendadorPrioridades'); }, energia: 'Energia', get disco() { return t('cortex.scan.discoArquivos'); }, interface: 'Interface', get entrada() { return t('cortex.scan.mouseTeclado'); }, get memoria() { return t('cortex.scan.memoriaSistema'); }, get navegadores() { return t('cortex.scan.navegadoresSegundoPlano'); }, get rede() { return t('cortex.scan.redeTcpIp'); }, get plano() { return t('cortex.scan.planoEnergiaAtivoTomada'); }, get servicos() { return t('cortex.scan.servicos'); } };
+  const GROUPS = { get jogos() { return t('cortex.scan.jogosCaptura'); }, get agendador() { return t('cortex.scan.agendadorPrioridades'); }, get energia() { return t('cortex.scan.energia'); }, get disco() { return t('cortex.scan.discoArquivos'); }, get interface() { return t('cortex.scan.interface'); }, get entrada() { return t('cortex.scan.mouseTeclado'); }, get memoria() { return t('cortex.scan.memoriaSistema'); }, get navegadores() { return t('cortex.scan.navegadoresSegundoPlano'); }, get rede() { return t('cortex.scan.redeTcpIp'); }, get plano() { return t('cortex.scan.planoEnergiaAtivoTomada'); }, get servicos() { return t('cortex.scan.servicos'); } };
   const RISK_TONE = { baixo: 'risk-baixo', moderado: 'risk-moderado', alto: 'risk-alto' };
-  const EVIDENCE = porIdioma(() => ({ medido: ['efeito medido', 'risk-baixo'], varia: [t('cortex.scan.dependePc'), ''], controverso: ['controverso', 'risk-moderado'], mito: ['quase mito', 'risk-alto'] }));
+  const EVIDENCE = porIdioma(() => ({ medido: [t('cortex.scan.efeitoMedido'), 'risk-baixo'], varia: [t('cortex.scan.dependePc'), ''], controverso: [t('cortex.scan.controverso'), 'risk-moderado'], mito: [t('cortex.scan.quaseMito'), 'risk-alto'] }));
   const REBOOT = { get nao() { return t('cortex.scan.valeHora'); }, get sessao() { return t('cortex.scan.valeEntrarNovoWindows'); }, get reiniciar() { return t('cortex.scan.valeDepoisReiniciar'); } };
   // picks: ajuste marcado → índice da opção escolhida (sobrevive ao filtro e a redesenhos).
   const state = { scan: null, busy: false, filter: '', onlyChanged: false, picks: new Map() };
@@ -18,8 +18,19 @@
     if (!item.available) return false;
     if (state.onlyChanged && item.currentKind === 'padrao') return false;
     if (!state.filter) return true;
-    const text = `${item.label} ${item.what} ${GROUPS[item.group] || ''}`.toLocaleLowerCase('pt-BR');
+    const text = `${item.label} ${item.what} ${GROUPS[item.group] || ''}`.toLocaleLowerCase();
     return state.filter.split(/\s+/).every((word) => text.includes(word));
+  }
+
+  /** O Raio-X chega com os textos do idioma da varredura; se a pessoa troca o idioma, a tela põe os novos sem varrer de novo. */
+  function traduzir(scan) {
+    for (const item of scan?.items || []) {
+      item.label = t(`system.scan.item.${item.id}.nome`);
+      item.what = t(`system.scan.item.${item.id}.explica`);
+      for (const option of item.options) if (option.k) option.label = t(`system.scan.op.${option.k}`);
+      item.current = !item.available ? t('system.scan.atual.naoExiste') : item.options[item.atual]?.label ?? t('system.scan.atual.personalizado');
+    }
+    for (const item of scan?.refused || []) { item.label = t(`system.scan.recusado.${item.id}.nome`); item.reason = t(`system.scan.recusado.${item.id}.motivo`); }
   }
 
   /** Desenha o resultado do Raio-X: grupos de ajustes, o valor de agora, as opções e o que o Nexo se recusa a mudar. */
@@ -35,32 +46,37 @@
     const changed = usable.filter((item) => item.currentKind !== 'padrao').length;
     const options = usable.reduce((total, item) => total + item.options.length, 0);
     const lab = labTotals();
-    const names = scan.groups || GROUPS;
-    const rank = Object.keys(names);
+    const rank = Object.keys(GROUPS);
     const ordered = [...groups].sort((a, b) => (rank.indexOf(a[0]) + 1 || 99) - (rank.indexOf(b[0]) + 1 || 99));
-    const labLine = lab ? `<span>${t('cortex.scan.otimizacaoExtremaInteira')} <strong>${usable.length + lab.knobs}</strong> ajustes e <strong>${options + lab.options}</strong> opções</span>` : '';
+    const labLine = lab ? `<span>${t('cortex.scan.otimizacaoExtremaInteira', { ajustes: `<strong>${usable.length + lab.knobs}</strong>`, opcoes: `<strong>${options + lab.options}</strong>` })}</span>` : '';
     const missingText = missing ? ` · ${t('cortex.scan.naoExistemNestePc', { missing })}` : '';
-    const groupBlock = ([group, items], index) => `<details class="scan-group"${index === 0 || state.filter ? ' open' : ''}><summary><strong>${escapeHtml(names[group] || GROUPS[group] || group)}</strong><span class="muted">${t('cortex.scan.ajustesOpcoes', { items: items.length, options: items.reduce((total, item) => total + item.options.length, 0) })}</span></summary><ul class="scan-list">${items.map(row).join('')}</ul></details>`;
-    const refusedItem = (item) => `<li><div class="scan-main"><strong>${escapeHtml(item.label)}</strong><span class="muted">${escapeHtml(item.reason)}</span></div><span class="chip risk-alto">recusado</span></li>`;
+    const groupBlock = ([group, items], index) => `<details class="scan-group"${index === 0 || state.filter ? ' open' : ''}><summary><strong>${escapeHtml(GROUPS[group] || group)}</strong><span class="muted">${t('cortex.scan.ajustesOpcoes', { items: items.length, options: items.reduce((total, item) => total + item.options.length, 0) })}</span></summary><ul class="scan-list">${items.map(row).join('')}</ul></details>`;
+    const refusedItem = (item) => `<li><div class="scan-main"><strong>${escapeHtml(item.label)}</strong><span class="muted">${escapeHtml(item.reason)}</span></div><span class="chip risk-alto">${t('cortex.scan.recusado')}</span></li>`;
     body().innerHTML = `
-      <div class="scan-summary"><span><strong>${usable.length}</strong> ajustes e <strong>${options}</strong> ${t('cortex.scan.opcoesNestePc')}</span><span><strong>${changed}</strong> ${t('cortex.scan.foraPadraoWindows')}</span>${labLine}<span>${t('cortex.scan.segurancaBaseadaVirtualizacao')} <strong>${escapeHtml(scan.vbs)}</strong></span><span class="muted">${t('cortex.scan.varrido')} ${new Date(scan.scannedAt).toLocaleTimeString('pt-BR')}${missingText}</span></div>
-      <div class="scan-filters"><label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="scan-filter" type="search" placeholder="Filtrar ajustes (ex.: rede, mouse, Xbox)" autocomplete="off" value="${escapeHtml(state.filter)}" /></label><label class="toggle-line"><input type="checkbox" id="scan-only-changed" ${state.onlyChanged ? 'checked' : ''} /> ${t('cortex.scan.soForaPadrao')}</label></div>
+      <div class="scan-summary"><span>${t('cortex.scan.opcoesNestePc', { ajustes: `<strong>${usable.length}</strong>`, opcoes: `<strong>${options}</strong>` })}</span><span>${t('cortex.scan.foraPadraoWindows', { n: `<strong>${changed}</strong>` })}</span>${labLine}<span>${t('cortex.scan.segurancaBaseadaVirtualizacao', { estado: `<strong>${t(`cortex.scan.vbs.${scan.vbs}`)}</strong>` })}</span><span class="muted">${t('cortex.scan.varrido', { hora: NexoI18n.fmtDate(scan.scannedAt, { timeStyle: 'medium' }) })}${missingText}</span></div>
+      <div class="scan-filters"><label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="scan-filter" type="search" placeholder="${t('cortex.scan.filtrar')}" autocomplete="off" value="${escapeHtml(state.filter)}" /></label><label class="toggle-line"><input type="checkbox" id="scan-only-changed" ${state.onlyChanged ? 'checked' : ''} /> ${t('cortex.scan.soForaPadrao')}</label></div>
       ${shown.length ? '' : '<p class="muted">' + t('cortex.scan.nadaEsseFiltro') + '</p>'}
       ${ordered.map(groupBlock).join('')}
       <details class="scan-group refused"><summary><strong>${t('cortex.scan.nexoEncontraRecusaMudar')}</strong><span class="muted">${t('cortex.scan.itens', { refused: scan.refused.length })}</span></summary><ul class="scan-list">${scan.refused.map(refusedItem).join('')}</ul></details>
-      <div class="scan-foot"><button class="btn ghost sm" type="button" id="scan-recommended">${t('cortex.scan.marcarRecomendados')}</button><span class="muted" id="scan-count">${t('cortex.scan.nadaMarcado')}</span>${Nexo.composeRebootTest ? '<button class="btn ghost" type="button" id="scan-reboot-test" disabled title="Reinicia o PC algumas vezes e mede com e sem os ajustes marcados">' + t('cortex.scan.testarReinicio') + '</button>' : ''}<button class="btn danger" type="button" id="scan-apply" disabled>${t('cortex.scan.aplicarMarcados')}</button></div>`;
+      <div class="scan-foot"><button class="btn ghost sm" type="button" id="scan-recommended">${t('cortex.scan.marcarRecomendados')}</button><span class="muted" id="scan-count">${t('cortex.scan.nadaMarcado')}</span>${Nexo.composeRebootTest ? '<button class="btn ghost" type="button" id="scan-reboot-test" disabled title="' + escapeHtml(t('cortex.scan.testarReinicioDica')) + '">' + t('cortex.scan.testarReinicio') + '</button>' : ''}<button class="btn danger" type="button" id="scan-apply" disabled>${t('cortex.scan.aplicarMarcados')}</button></div>`;
     updateCount();
+  }
+
+  /** A opção recomendada leva a marca; a padrão também, quando o próprio nome ainda não diz isso ("Ligada (padrão)"). */
+  function nomeDaOpcao(option) {
+    if (option.kind === 'recomendado') return t('cortex.scan.opcaoRecomendada', { opcao: option.label });
+    return option.kind === 'padrao' && !/^padrao|Padrao/.test(option.k || '') ? t('cortex.scan.opcaoPadrao', { opcao: option.label }) : option.label;
   }
 
   function row(item) {
     const [evidence, tone] = EVIDENCE[item.evidence] || [item.evidence, ''];
-    const currentIndex = item.options.findIndex((option) => option.label === item.current);
+    const currentIndex = item.atual;
     const chosen = state.picks.has(item.id) ? state.picks.get(item.id) : currentIndex;
-    const options = item.options.map((option, index) => `<option value="${index}" ${index === chosen ? 'selected' : ''}>${escapeHtml(option.label)}${option.kind === 'recomendado' ? ' (recomendado)' : option.kind === 'padrao' && !/padrão/i.test(option.label) ? ' (padrão)' : ''}</option>`).join('');
+    const options = item.options.map((option, index) => `<option value="${index}" ${index === chosen ? 'selected' : ''}>${escapeHtml(nomeDaOpcao(option))}</option>`).join('');
     return `<li data-tweak="${escapeHtml(item.id)}"><label class="scan-pick"><span class="check"><input type="checkbox" data-pick ${state.picks.has(item.id) ? 'checked' : ''} /><i></i></span></label>
       <div class="scan-main"><strong>${escapeHtml(item.label)}</strong><span class="muted">${escapeHtml(item.what)}</span>
-        <div class="chips-row"><span class="chip ${tone}">${escapeHtml(evidence)}</span><span class="chip ${RISK_TONE[item.risk] || ''}">risco ${escapeHtml(item.risk)}</span><span class="chip">${escapeHtml(REBOOT[item.reboot] || '')}</span>${item.admin ? `<span class="chip">${t('cortex.scan.pedePermissaoUac')}</span>` : ''}${item.group === 'plano' ? `<span class="chip">${t('cortex.scan.planoEnergiaAtivo')}</span>` : ''}</div></div>
-      <div class="scan-side"><small class="muted">Agora: <strong>${escapeHtml(item.current)}</strong></small><select data-option aria-label="Novo valor de ${escapeHtml(item.label)}">${options}</select></div></li>`;
+        <div class="chips-row"><span class="chip ${tone}">${escapeHtml(evidence)}</span><span class="chip ${RISK_TONE[item.risk] || ''}">${escapeHtml(textoRisco(item.risk))}</span><span class="chip">${escapeHtml(REBOOT[item.reboot] || '')}</span>${item.admin ? `<span class="chip">${t('cortex.scan.pedePermissaoUac')}</span>` : ''}${item.group === 'plano' ? `<span class="chip">${t('cortex.scan.planoEnergiaAtivo')}</span>` : ''}</div></div>
+      <div class="scan-side"><small class="muted">${t('cortex.scan.agora', { valor: `<strong>${escapeHtml(item.current)}</strong>` })}</small><select data-option aria-label="${escapeHtml(t('cortex.scan.novoValor', { ajuste: item.label }))}">${options}</select></div></li>`;
   }
 
   function picked() {
@@ -84,7 +100,7 @@
     const button = document.getElementById('scan-run');
     setButtonBusy(button, true, t('cortex.scan.varrendo'));
     try { state.scan = await bridge.scanSystem(); render(); }
-    catch (error) { body().innerHTML = `<p class="notes-line">${t('cortex.scan.naoConseguiVarrer')} ${escapeHtml(error.message || 'erro desconhecido')}</p>`; }
+    catch (error) { body().innerHTML = `<p class="notes-line">${escapeHtml(t('cortex.scan.naoConseguiVarrer', { erro: error.message || t('cortex.scan.erroDesconhecido') }))}</p>`; }
     finally { button.dataset.idleText = t('cortex.scan.varrerNovo'); setButtonBusy(button, false); }
   }
 
@@ -96,7 +112,7 @@
       title: plural('cortex.scan.aplicarAjustesRegistro', list.length),
       body: t('cortex.scan.opcaoArriscadaMexeConfiguracoes'),
       items: list.map(({ item, option }) => `${item.label}: ${item.current} → ${option.label} (${REBOOT[item.reboot] || ''})`),
-      confirmLabel: 'Aplicar', tone: 'danger'
+      confirmLabel: t('cortex.scan.aplicar'), tone: 'danger'
     });
     if (!ok) return;
     state.busy = true;
@@ -120,13 +136,13 @@
       }
       Nexo.emit('journal');
       const refusedCount = failed.size ? `, ${plural('cortex.scan.recusados', failed.size)}` : '';
-      recordActivity('Raio-X do PC', `${plural('cortex.scan.ajustesAplicados', recorded)}${refusedCount}`);
+      recordActivity(t('cortex.scan.raioXPc'), `${plural('cortex.scan.ajustesAplicados', recorded)}${refusedCount}`);
       state.scan = after || state.scan;
       state.picks.clear();
       render();
       const refusedNames = list.filter(({ item }) => failed.has(item.id)).map(({ item }) => item.label);
-      const moreNames = refusedNames.length > 3 ? ` e mais ${refusedNames.length - 3}` : '';
-      if (refusedNames.length) showToast(t('cortex.scan.restoFoiAplicadoDiario', { declined: result?.declined ? t('cortex.scan.semPermissaoWindows') : t('cortex.scan.windowsRecusou'), join: refusedNames.slice(0, 3).join(', '), moreNames }));
+      const names = refusedNames.length > 3 ? t('cortex.scan.nomesEMais', { nomes: refusedNames.slice(0, 3).join(', '), n: refusedNames.length - 3 }) : refusedNames.join(', ');
+      if (refusedNames.length) showToast(t('cortex.scan.restoFoiAplicadoDiario', { declined: result?.declined ? t('cortex.scan.semPermissaoWindows') : t('cortex.scan.windowsRecusou'), names }));
       else showToast(list.some(({ item }) => item.reboot === 'reiniciar') ? t('cortex.scan.aplicadoReiniciePcValer') : t('cortex.scan.aplicadoReverterPeloDiario'));
     } catch (error) { showToast(error.message || t('cortex.scan.naoFoiPossivelAplicar')); }
     finally { state.busy = false; setButtonBusy(button, false); updateCount(); }
@@ -135,7 +151,7 @@
   document.getElementById('scan-run')?.addEventListener('click', scanNow);
   body()?.addEventListener('input', (event) => {
     if (event.target.id !== 'scan-filter') return;
-    state.filter = event.target.value.trim().toLocaleLowerCase('pt-BR');
+    state.filter = event.target.value.trim().toLocaleLowerCase();
     const caret = event.target.selectionStart;
     render();
     const input = document.getElementById('scan-filter');
@@ -167,6 +183,7 @@
       render();
     }
   });
+  document.addEventListener('nexo:locale-changed', () => { if (state.scan) { traduzir(state.scan); render(); } });
   Nexo.on('scan-changed', () => { if (state.scan) void scanNow(); });
-  Nexo.commands.push({ label: t('cortex.scan.raioXPcRegistro'), hint: t('cortex.scan.otimizacaoExtrema'), run: () => { Nexo.go('lab', { anchor: 'scan-sheet' }); void scanNow(); } });
+  Nexo.commands.push({ get label() { return t('cortex.scan.raioXPcRegistro'); }, get hint() { return t('cortex.scan.otimizacaoExtrema'); }, run: () => { Nexo.go('lab', { anchor: 'scan-sheet' }); void scanNow(); } });
 })();
