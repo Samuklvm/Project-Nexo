@@ -24,13 +24,13 @@
   --h-sm: 32px; --h-md: 38px; --h-lg: 44px;
 
   /* Escada da noite: o índigo de sempre. Cada degrau sobe 0,03 de luz. */
-  --bg: oklch(0.155 0.038 272); --s1: oklch(0.185 0.052 272); --s2: oklch(0.215 0.062 272); --s3: oklch(0.245 0.07 272); --s4: oklch(0.275 0.078 272);
-  --panel: oklch(0.2 0.058 272 / 0.84); --panel-hi: oklch(0.27 0.083 271 / 0.9); --well: oklch(0.15 0.044 272 / 0.62);
+  --bg: oklch(0.17 0.038 272); --s1: oklch(0.2 0.052 272); --s2: oklch(0.23 0.062 272); --s3: oklch(0.26 0.07 272); --s4: oklch(0.29 0.078 272);
+  --panel: oklch(0.215 0.058 272 / 0.82); --panel-hi: oklch(0.27 0.083 271 / 0.9); --well: oklch(0.15 0.044 272 / 0.62);
   --line: oklch(0.8 0.1 270); --hair: oklch(0.8 0.1 270 / 0.16); --hair-hi: oklch(0.8 0.1 270 / 0.3); --spec: inset 0 1px 0 oklch(0.98 0.01 270 / 0.07);
   --fill: oklch(0.8 0.1 270 / 0.09); --fill-hi: oklch(0.8 0.1 270 / 0.17);
 
   /* Tinta: lua e névoa. */
-  --ink: oklch(0.945 0.024 273); --ink-2: oklch(0.785 0.062 271); --ink-3: oklch(0.71 0.066 271); --ink-on: oklch(0.17 0.045 268);
+  --ink: oklch(0.915 0.026 273); --ink-2: oklch(0.775 0.06 271); --ink-3: oklch(0.71 0.066 271); --ink-on: oklch(0.17 0.045 268);
   --gold: oklch(0.878 0.094 89);
 
   /* Estados e séries dos gráficos. */
