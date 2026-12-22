@@ -133,7 +133,9 @@
     const line = /Celeron/i.test(name) ? 'Celeron' : 'Pentium';
     const tier = (name.match(/(?:Pentium|Celeron)(?:\(R\))?\s+(Gold|Silver)/i) || [])[1] || '';
     const family = [line, tier].filter(Boolean).join(' ');
-    const m = name.match(/\b([GJN])\s?(\d{3,4})([A-Z]{0,2})\b/i) || name.match(/\b()(\d{4})([UYE])\b/i) || name.match(/(?:Pentium|Celeron|Gold|Silver)(?:\(R\))?\s+()(\d{4})\b()/i);
+    const comLetra = name.match(/\b([GJN])\s?(\d{3,4})([A-Z]{0,2})\b/i);
+    const soNumero = comLetra ? null : name.match(/\b(\d{4})([UYE])\b/i) || name.match(/(?:Pentium|Celeron|Gold|Silver)(?:\(R\))?\s+(\d{4})\b/i);
+    const m = comLetra || (soNumero && [soNumero[0], '', soNumero[1], soNumero[2]]); // [tudo, letra, número, sufixo]
     const base = { family, model: null, segment: 'entrada', igpu: true, known: false };
     if (!m) return base;
     const letter = m[1].toUpperCase();

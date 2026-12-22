@@ -204,7 +204,7 @@
   /** Acha o chipset no nome da placa ("ROG STRIX B550-F GAMING", "B550M AORUS ELITE", "PRIME Z790-P WIFI"). */
   // Nomes em que o chipset vem colado a um prefixo do fabricante: ASUS P8H61/P8Z77/P9X79, Pcware IPMH310G,
   // Afox IH81, ASRock/Gigabyte AB350/AX370 e as AM3+ M5A97/M5A78L/78LMT.
-  const CHIPSET_ALIASES = [[/^M5A97|^GA-970|\b970A?-/, '970'], [/(?:^M5A78L)|78LMT|(?:^GA-78L)/, '760G'], [/^M5A88|^GA-880G/, '880G'], [/^M5A99X|990X[AT]?-/, '990X']];
+  const CHIPSET_ALIASES = [[/(?:^M5A97)|(?:^GA-970)|(?:\b970A?-)/, '970'], [/(?:^M5A78L)|78LMT|(?:^GA-78L)/, '760G'], [/^(?:M5A88|GA-880G)/, '880G'], [/(?:^M5A99X)|(?:990X[AT]?-)/, '990X']];
   function decodeChipset(product, cpu = null) {
     const raw = str(product, 80).toUpperCase();
     if (!raw) return null;

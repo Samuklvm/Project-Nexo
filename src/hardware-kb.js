@@ -76,7 +76,7 @@
       if (bits.length) out.disk.push(`${disk.model || disk.label}: ${bits.join(' · ')}`);
     }
     for (const controller of p.nvmeControllers || []) if (controller.link?.maxGen) out.disk.push(`${controller.name}: PCIe ${controller.link.gen || '?'}.0 x${controller.link.width || '?'} (aceita ${controller.link.maxGen}.0 x${controller.link.maxWidth || '?'})`);
-    for (const adapter of (p.network || []).filter((item) => item.up && item.wifi)) out.network.push(`Wi-Fi ${adapter.wifi.standard || ''} em ${adapter.wifi.band === 2.4 ? '2,4' : adapter.wifi.band || '?'} GHz, sinal ${adapter.wifi.signal ?? '?'}%`.replace('  ', ' '));
+    for (const adapter of (p.network || []).filter((item) => item.up && item.wifi)) out.network.push(`Wi-Fi ${adapter.wifi.standard || ''} em ${Math.round(adapter.wifi.band * 10) === 24 ? '2,4' : adapter.wifi.band || '?'} GHz, sinal ${adapter.wifi.signal ?? '?'}%`.replace('  ', ' '));
     if (p.battery?.designWh) out.windows.push(`bateria: ${Math.round(p.battery.fullWh || 0)} de ${Math.round(p.battery.designWh)} Wh (${p.battery.wear ?? '?'}% de desgaste)`);
     else if (Number.isFinite(p.battery?.wear)) out.windows.push(`bateria com ${p.battery.wear}% de desgaste`);
     return out;
