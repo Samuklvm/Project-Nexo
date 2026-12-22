@@ -11,6 +11,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NexoJournal = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
+  const { t } = typeof module === 'object' && module.exports ? require('./i18n.js') : self.NexoI18n;
   const MAX_ENTRIES = 100;
   const SCHEMA = 2;
   const REG_TYPES = ['REG_SZ', 'REG_EXPAND_SZ', 'REG_MULTI_SZ', 'REG_DWORD', 'REG_QWORD', 'REG_BINARY', 'REG_NONE', 'AUSENTE'];
@@ -54,7 +55,7 @@
     const save = (entries) => storage.set(entries.slice(-MAX_ENTRIES));
 
     /** status: applied | reverted | failed. `authorization` descreve como o usuário autorizou. */
-    function record({ actionId, title, risk = 'baixo', reversible = false, before = null, after = null, detail = '', status = 'applied', authorization = 'confirmação na interface', riskSession = false, previousRawValue = null, previousRegType = null, requiresReboot = null, evidenceDelta = null, now = Date.now() }) {
+    function record({ actionId, title, risk = 'baixo', reversible = false, before = null, after = null, detail = '', status = 'applied', authorization = t('cortex.diario.confirmacaoInterface'), riskSession = false, previousRawValue = null, previousRegType = null, requiresReboot = null, evidenceDelta = null, now = Date.now() }) {
       const entries = load();
       const reboot = requiresReboot === null ? Boolean(after && after.reboot && after.reboot !== 'nao') : requiresReboot === true;
       const entry = { id: newId(), schema: SCHEMA, at: now, actionId, title, risk, reversible: reversible === true || reversible === 'parcial' ? reversible : false, before, after, detail, status, authorization, riskSession: riskSession === true, measure: null, revertedAt: null, revertNote: '',
@@ -78,35 +79,35 @@
      * `current` é o estado lido agora (ex.: { activeGuid }). Devolve { ok, conflict, reason }.
      */
     function canRevert(entry, current) {
-      if (!entry || entry.status !== 'applied') return { ok: false, conflict: false, reason: 'Esta alteração já foi revertida ou não foi aplicada.' };
-      if (entry.reversible !== true) return { ok: false, conflict: false, reason: 'Esta operação não tem reversão.' };
+      if (!entry || entry.status !== 'applied') return { ok: false, conflict: false, reason: t('cortex.diario.estaAlteracaoJaFoiRevertida') };
+      if (entry.reversible !== true) return { ok: false, conflict: false, reason: t('cortex.diario.estaOperacaoNaoTemReversao') };
       if (entry.actionId === 'power-plan-switch') {
-        if (!entry.before?.guid) return { ok: false, conflict: false, reason: 'O plano anterior não foi guardado.' };
+        if (!entry.before?.guid) return { ok: false, conflict: false, reason: t('cortex.diario.planoAnteriorNaoFoiGuardado') };
         if (current?.activeGuid && current.activeGuid !== entry.after?.guid) {
-          return { ok: true, conflict: true, reason: `O plano ativo mudou depois da alteração do Nexo (agora é ${current.activeName || 'outro'}). Reverter vai sobrescrever essa mudança.` };
+          return { ok: true, conflict: true, reason: current.activeName ? t('cortex.diario.planoMudou', { plano: current.activeName }) : t('cortex.diario.planoMudouOutro') };
         }
         return { ok: true, conflict: false, reason: '' };
       }
       if (entry.actionId === 'perf-log-users') {
-        if (entry.after?.member !== true) return { ok: false, conflict: false, reason: 'O Nexo não chegou a alterar o grupo.' };
-        if (current && current.member === false) return { ok: false, conflict: false, reason: 'O seu usuário já não está no grupo.' };
+        if (entry.after?.member !== true) return { ok: false, conflict: false, reason: t('cortex.diario.nexoNaoChegouAlterarGrupo') };
+        if (current && current.member === false) return { ok: false, conflict: false, reason: t('cortex.diario.seuUsuarioJaNaoEsta') };
         return { ok: true, conflict: false, reason: '' };
       }
       if (entry.actionId === 'registry-tweak') {
-        if (!entry.before?.id || !Array.isArray(entry.before.values)) return { ok: false, conflict: false, reason: 'O valor anterior não foi guardado.' };
+        if (!entry.before?.id || !Array.isArray(entry.before.values)) return { ok: false, conflict: false, reason: t('cortex.diario.valorAnteriorNaoFoiGuardado') };
         const changed = Array.isArray(current?.values) && JSON.stringify(current.values) !== JSON.stringify(entry.after?.values);
-        return { ok: true, conflict: changed, reason: changed ? 'Esse ajuste mudou de novo depois do Nexo. Reverter volta ao valor que existia antes da alteração do Nexo.' : '' };
+        return { ok: true, conflict: changed, reason: changed ? t('cortex.diario.esseAjusteMudouNovoDepois') : '' };
       }
       if (entry.actionId === 'opt-run') {
         // Os valores anteriores ficam no processo principal (registro das otimizações); aqui só o id da otimização.
-        if (!entry.before?.runId) return { ok: false, conflict: false, reason: 'A otimização não foi guardada.' };
+        if (!entry.before?.runId) return { ok: false, conflict: false, reason: t('cortex.diario.otimizacaoNaoFoiGuardada') };
         return { ok: true, conflict: false, reason: '' };
       }
       if (['net-dns', 'net-ipv4-prefer', 'net-proxy-off', 'net-autodetect-off'].includes(entry.actionId)) {
-        if (!entry.before || typeof entry.before !== 'object') return { ok: false, conflict: false, reason: 'O valor anterior não foi guardado.' };
+        if (!entry.before || typeof entry.before !== 'object') return { ok: false, conflict: false, reason: t('cortex.diario.valorAnteriorNaoFoiGuardado') };
         return { ok: true, conflict: false, reason: '' };
       }
-      return { ok: false, conflict: false, reason: 'Não há reversão automática para esta operação.' };
+      return { ok: false, conflict: false, reason: t('cortex.diario.naoHaReversaoAutomaticaEsta') };
     }
 
     return {

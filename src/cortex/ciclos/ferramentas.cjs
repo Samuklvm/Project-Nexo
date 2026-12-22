@@ -199,7 +199,7 @@ function instalarFerramentas(cerebro) {
       if (c.permission === 'pedir') consumeTool(DEEP_TOOL);
       observeDeep(report, 'cortex');
     } catch (e) {
-      if (/já está rodando/i.test(String((e && e.message) || e))) { memory.setMeta('cortex.analise.dia', prevDay); holdFor('ocupado'); } // a da pessoa começou antes: o dia não se perde
+      if (e && e.motivo === 'ocupado') { memory.setMeta('cortex.analise.dia', prevDay); holdFor('ocupado'); } // a da pessoa começou antes: o dia não se perde
       log('analise', e, 'aviso');
     } finally { stopWatch(); cerebro.active = null; }
   }

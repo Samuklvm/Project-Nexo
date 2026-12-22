@@ -11,6 +11,7 @@ const DriverRules = require('../../src/drivers.js');
 const DriverSig = require('../driver-signature.cjs');
 const AmdSite = require('../amd-site.cjs');
 const Externos = require('../external-whitelist.cjs');
+const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
   const { errorLog, registerIpcHandler, runPowerShellCode, sendToWindow, withTimeout } = nx;
@@ -28,7 +29,7 @@ module.exports = function instalar(nx) {
   const DRIVER_VENDOR_DOMAINS = require('../../src/vendors.js').LIST.map((vendor) => vendor.domain);
   const REGRA_FABRICANTE = Externos.comHosts({}, { dominios: [...VENDOR_DOMAINS, ...DRIVER_VENDOR_DOMAINS] });
   registerIpcHandler('app:open-vendor', async (_event, url) => {
-    try { await abrirExterno(url, REGRA_FABRICANTE); } catch { throw new Error('Só sites oficiais de fabricantes.'); }
+    try { await abrirExterno(url, REGRA_FABRICANTE); } catch { throw new Error(t('system.drivers.soSitesOficiaisFabricantes')); }
     return { ok: true };
   });
   // Ícone de arquivo local (o que o Windows mostra para o programa): só caminho que existe, nunca de rede.
@@ -41,12 +42,12 @@ module.exports = function instalar(nx) {
   /** Catálogo do fabricante: HTTPS, só no domínio oficial (conferido de novo depois de redirecionar) e com limite de tamanho. */
   const oemFetchBytes = async (url, { maxBytes = 30 * 1024 * 1024, domains = [], timeoutMs = 60000 } = {}) => {
     const { official } = require('../oem-sources.cjs');
-    if (!official(url, domains)) throw new Error('Endereço fora do site oficial.');
+    if (!official(url, domains)) throw new Error(t('system.drivers.enderecoForaSiteOficial'));
     const response = await net.fetch(url, { signal: withTimeout(Math.min(Math.max(Number(timeoutMs) || 60000, 5000), 120000)), redirect: 'follow' });
-    if (!official(response.url || url, domains)) throw new Error('Redirecionou para fora do site oficial.');
+    if (!official(response.url || url, domains)) throw new Error(t('system.drivers.redirecionouForaSiteOficial'));
     // O código HTTP vai junto: 404 no arquivo do modelo quer dizer "o fabricante não tem lista para ele", não "fora do ar".
     if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
-    if (Number(response.headers.get('content-length')) > maxBytes) throw new Error('Arquivo grande demais.');
+    if (Number(response.headers.get('content-length')) > maxBytes) throw new Error(t('system.drivers.arquivoGrandeDemais'));
     const chunks = [];
     let total = 0;
     const reader = response.body.getReader();
@@ -54,7 +55,7 @@ module.exports = function instalar(nx) {
       const { done, value } = await reader.read();
       if (done) break;
       total += value.length;
-      if (total > maxBytes) { await reader.cancel().catch(() => {}); throw new Error('Arquivo grande demais.'); }
+      if (total > maxBytes) { await reader.cancel().catch(() => {}); throw new Error(t('system.drivers.arquivoGrandeDemais')); }
       chunks.push(Buffer.from(value));
     }
     return Buffer.concat(chunks);
@@ -62,9 +63,9 @@ module.exports = function instalar(nx) {
   /** Catálogo da Microsoft (parte 3): só www.catalog.update.microsoft.com, GET da busca ou POST do diálogo de download. */
   const catalogFetchText = async (url, { method = 'GET', body = null, hosts = [] } = {}) => {
     const allowed = (value) => { try { const u = new URL(value); return u.protocol === 'https:' && hosts.includes(u.hostname.toLowerCase()); } catch { return false; } };
-    if (!allowed(url) || (method !== 'GET' && method !== 'POST')) throw new Error('Endereço fora do Catálogo da Microsoft.');
+    if (!allowed(url) || (method !== 'GET' && method !== 'POST')) throw new Error(t('system.drivers.enderecoForaCatalogoMicrosoft'));
     const response = await net.fetch(url, { method, signal: withTimeout(30000), redirect: 'follow', ...(method === 'POST' ? { body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } } : {}) });
-    if (!allowed(response.url || url)) throw new Error('Redirecionou para fora do Catálogo da Microsoft.');
+    if (!allowed(response.url || url)) throw new Error(t('system.drivers.redirecionouForaCatalogoMicrosoft'));
     if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
     // Lê aos pedaços e para em 3 MB (uma página gigante nunca vai inteira para a memória).
     const reader = response.body?.getReader?.();
@@ -87,7 +88,7 @@ module.exports = function instalar(nx) {
     const response = await net.fetch(url, { signal: withTimeout(12000), headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const body = await response.text();
-    if (body.length > 2 * 1024 * 1024) throw new Error('Resposta grande demais.');
+    if (body.length > 2 * 1024 * 1024) throw new Error(t('system.drivers.respostaGrandeDemais'));
     return JSON.parse(body);
   } });
   let lastDriversModel = null;
@@ -104,7 +105,7 @@ module.exports = function instalar(nx) {
     // Lembrança em disco: reiniciar o app não faz o vigia avisar de novo no mesmo dia.
     if (!driverSourceDaily) driverSourceDaily = require('../once-a-day.cjs').createOnceADay({ file: path.join(app.getPath('userData'), 'vigia-fonte-de-driver.json') });
     if (!(await driverSourceDaily.take(error.source).catch(() => false))) return;
-    errorLog.record({ source: 'principal', level: 'aviso', message: `Fonte de drivers falhando: ${error.source}`, context: { fonte: error.source, etapa: String(error.stage || ''), codigo: String(error.code || ''), vigia: 'fonte-de-driver' } });
+    errorLog.record({ source: 'principal', level: 'aviso', message: t('system.drivers.fonteDriversFalhando', { source: error.source }), context: { fonte: error.source, etapa: String(error.stage || ''), codigo: String(error.code || ''), vigia: 'fonte-de-driver' } });
   }
   const DRIVER_DOWNLOADS_DIR = () => require('../driver-download.cjs').downloadsDir(process.env, app.getPath('userData'), path);
   /** Pedido HTTPS em partes pelo net do Electron (proxy e certificados do sistema), sem seguir redirecionamento sozinho. */
@@ -113,7 +114,7 @@ module.exports = function instalar(nx) {
       const req = net.request({ url, redirect: 'manual', useSessionCookies: false });
       let settled = false;
       const done = (fn, value) => { if (!settled) { settled = true; clearTimeout(timer); fn(value); } };
-      const timer = setTimeout(() => { try { req.abort(); } catch { /* já fechou */ } done(reject, Object.assign(new Error('Tempo esgotado.'), { code: 'ETIMEDOUT' })); }, 30000);
+      const timer = setTimeout(() => { try { req.abort(); } catch { /* já fechou */ } done(reject, Object.assign(new Error(t('system.drivers.tempoEsgotado')), { code: 'ETIMEDOUT' })); }, 30000);
       for (const [key, value] of Object.entries(headers)) req.setHeader(key, String(value));
       req.on('redirect', (status, _method, location) => {
         done(resolve, { status, headers: {}, location, abort: () => {}, body: (async function* empty() {})() });
@@ -132,13 +133,13 @@ module.exports = function instalar(nx) {
     request: driverRequest, fs, path, crypto: require('crypto'), dir: DRIVER_DOWNLOADS_DIR(), runPowerShell: runPowerShellCode,
     elevate: (task, args) => nx.elevate(task, args), emit: (channel, payload) => sendToWindow(channel, payload)
   });
-  const ONLY_WINDOWS = Object.freeze({ ok: false, note: 'Só no Windows.' });
-  const cardId = (id) => { if (typeof id !== 'string' || !id || id.length > 200) throw new Error('Cartão inválido.'); return id; };
+  const ONLY_WINDOWS = Object.freeze({ ok: false, get note() { return t('system.drivers.soWindows'); } });
+  const cardId = (id) => { if (typeof id !== 'string' || !id || id.length > 200) throw new Error(t('system.drivers.cartaoInvalido')); return id; };
   let amdSite = null;
   let amdToken = 0;
   function openAmdSite(id, plan, auto) {
     // Uma página da AMD por vez: abrir outra cancelaria a primeira sem a pessoa perceber.
-    if (amdSite && amdSite.id !== id) throw new Error('Termine o outro download da AMD primeiro.');
+    if (amdSite && amdSite.id !== id) throw new Error(t('system.drivers.termineOutroDownloadAmdPrimeiro'));
     const token = `amd-${++amdToken}`;
     // O pedido entra no motor ANTES da janela: se esse cartão já tem página aberta, nada de janela nova.
     const snap = driverDownloads.external(id, plan, { auto, token });
@@ -150,7 +151,7 @@ module.exports = function instalar(nx) {
     const bounds = fitWorkArea(screen?.getDisplayMatching?.(nx.mainWindow?.getBounds?.() || {})?.workAreaSize, { width: 1180, height: 820, minWidth: 640, minHeight: 480 });
     const win = new BrowserWindow({
       show: !video, parent: nx.mainWindow || undefined, ...bounds, backgroundColor: '#0b1020', autoHideMenuBar: true,
-      title: 'Site da AMD: o Nexo instala o driver que você baixar aqui',
+      title: t('system.drivers.siteAmdNexoInstalaDriver'),
       webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false, spellcheck: false }
     });
     const wc = win.webContents;
@@ -220,7 +221,7 @@ module.exports = function instalar(nx) {
     cardId(id);
     if (process.platform !== 'win32') return { ...ONLY_WINDOWS };
     const plan = DriverRules.downloadFor(lastDriversModel, id);
-    if (!plan) throw new Error('Este driver não tem download direto.');
+    if (!plan) throw new Error(t('system.drivers.esteDriverNaoTemDownload'));
     // "Baixar e instalar": o motor instala sozinho quando o arquivo fica pronto (com ou sem ponto, como a chave manda).
     const auto = options?.install === true ? { restorePoint: options?.restorePoint === true, window: options?.window === true } : null;
     if (plan.via === 'amd-site') return openAmdSite(id, plan, auto);
@@ -263,7 +264,7 @@ module.exports = function instalar(nx) {
     const response = await net.fetch(url, { signal: withTimeout(9000), headers: { Accept: 'text/html,image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5' } });
     if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
     const declared = Number(response.headers.get('content-length'));
-    if (Number.isFinite(declared) && declared > max) throw new Error('Grande demais.');
+    if (Number.isFinite(declared) && declared > max) throw new Error(t('system.drivers.grandeDemais'));
     const reader = response.body.getReader();
     const chunks = [];
     let size = 0;
@@ -271,7 +272,7 @@ module.exports = function instalar(nx) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.length;
-      if (size > max) { try { await reader.cancel(); } catch { /* já fechou */ } throw new Error('Grande demais.'); }
+      if (size > max) { try { await reader.cancel(); } catch { /* já fechou */ } throw new Error(t('system.drivers.grandeDemais')); }
       chunks.push(Buffer.from(value));
     }
     return { url: response.url || url, bytes: Buffer.concat(chunks) };
@@ -279,10 +280,10 @@ module.exports = function instalar(nx) {
   registerIpcHandler('drivers:icons', async (_event, keys) => vendorIcons.icons(keys));
   /* Diagnóstico de Memória do Windows (a ferramenta oficial): agenda o teste para o próximo reinício. */
   registerIpcHandler('system:memtest', async () => {
-    if (process.platform !== 'win32') throw new Error('O teste de memória do Windows é só no Windows.');
+    if (process.platform !== 'win32') throw new Error(t('system.drivers.testeMemoriaWindowsSoWindows'));
     const tool = path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'MdSched.exe');
     const error = await shell.openPath(tool);
-    if (error) throw new Error('Não consegui abrir o Diagnóstico de Memória do Windows.');
+    if (error) throw new Error(t('system.drivers.naoConseguiAbrirDiagnosticoMemoria'));
     return { ok: true };
   });
 
@@ -308,7 +309,7 @@ module.exports = function instalar(nx) {
   };
   registerIpcHandler('app:open-link', async (_event, key) => {
     const url = Object.hasOwn(EXTERNAL_LINKS, String(key)) ? EXTERNAL_LINKS[key] : null;
-    if (!url) throw new Error('Link não permitido.');
+    if (!url) throw new Error(t('system.drivers.linkNaoPermitido'));
     await abrirExterno(url, Externos.REGRAS.fixos);
     return { ok: true };
   });

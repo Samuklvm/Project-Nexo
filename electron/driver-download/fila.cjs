@@ -2,6 +2,8 @@
  * Fila e progresso do download: parte de electron/driver-download.cjs (dividido pela guarda de tamanho, 0.11.17).
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
+const { t } = require('../../src/i18n.js');
+
 module.exports = function instalar(ctx) {
   const {
     ARCHIVES, BUSY, DownloadError, EMIT_EVERY, MAX_BYTES, MAX_REDIRECTS, Sig, crypto, dir, emit, fs, idleMs, now,
@@ -34,7 +36,7 @@ module.exports = function instalar(ctx) {
   const Silent = require('../silent-install.cjs');
   const silentOf = (plan) => {
     if (plan.silent === undefined || plan.silent === null || plan.silent === false) return null;
-    if (!Silent.isName(plan.silent)) throw new Error('Modo silencioso desconhecido.');
+    if (!Silent.isName(plan.silent)) throw new Error(t('system.drivers.modoSilenciosoDesconhecido'));
     return plan.silent;
   };
 
@@ -255,9 +257,9 @@ module.exports = function instalar(ctx) {
    * Devolve `created: true` só quando abriu um pedido novo (aí a janela pode ser criada).
    */
   function external(id, plan, { auto = null, cancel: close = null, token = null } = {}) {
-    if (typeof id !== 'string' || !id || id.length > 200) throw new Error('Cartão inválido.');
+    if (typeof id !== 'string' || !id || id.length > 200) throw new Error(t('system.drivers.cartaoInvalido'));
     const signers = Array.isArray(plan?.signers) ? plan.signers : [];
-    if (!Sig.allowedSigner(signers)) throw new Error('Assinante não permitido.');
+    if (!Sig.allowedSigner(signers)) throw new Error(t('system.drivers.assinanteNaoPermitido'));
     const current = items.get(id);
     if (current && (BUSY.has(current.phase) || current.phase === 'site')) return snapshot(current);
     const frozen = Object.freeze({ url: null, domains: Object.freeze(['drivers.amd.com']), fileName: null, signers: Object.freeze([...signers]), kind: 'exe', hash: null, silent: silentOf(plan || {}) });

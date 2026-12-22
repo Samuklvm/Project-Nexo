@@ -2,6 +2,8 @@
  * Chegada, instalação e limpeza: parte de electron/driver-download.cjs (dividido pela guarda de tamanho, 0.11.17).
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
+const { t } = require('../../src/i18n.js');
+
 module.exports = function instalar(ctx) {
   const {
     BUSY, DownloadError, INDEX, KEEP_INSTALLED, KEEP_PART, SAFE_NAME, Sig, Silent, announceQueue, crypto, dir,
@@ -34,14 +36,14 @@ module.exports = function instalar(ctx) {
     setPhase(item, 'installing');
     let answer = null;
     try {
-      answer = await elevate('driver-install', { file: item.file, dir, signers: [...item.plan.signers], kind: item.plan.kind, sha256: item.sha256, restorePoint, silent: window ? false : (item.plan.silent || false), description: 'Nexo - antes de instalar um driver' });
+      answer = await elevate('driver-install', { file: item.file, dir, signers: [...item.plan.signers], kind: item.plan.kind, sha256: item.sha256, restorePoint, silent: window ? false : (item.plan.silent || false), description: t('system.drivers.nexoAntesInstalarDriver') });
     } catch (error) {
       setPhase(item, 'ready');
-      return { ok: false, restart: false, declined: false, restore: null, note: String(error?.message || 'Não consegui abrir o instalador.').slice(0, 200) };
+      return { ok: false, restart: false, declined: false, restore: null, note: String(error?.message || t('system.drivers.naoConseguiAbrirInstalador')).slice(0, 200) };
     }
     const result = answer?.result;
-    if (answer?.declined) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: true, restore: null, note: 'Você recusou a permissão de administrador.' }; }
-    if (!result) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: false, restore: null, note: 'A instalação ainda pode estar aberta. Termine na janela do fabricante e clique em Conferir de novo.' }; }
+    if (answer?.declined) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: true, restore: null, note: t('system.drivers.voceRecusouPermissaoAdministrador') }; }
+    if (!result) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: false, restore: null, note: t('system.drivers.instalacaoAindaPodeEstarAberta') }; }
     const restore = result.restore || null;
     // A cópia não bate com o que foi baixado, ou o instalador/driver de dentro do pacote não está assinado: apaga e
     // deixa o cartão pronto para baixar de novo.
@@ -50,43 +52,43 @@ module.exports = function instalar(ctx) {
       item.file = null;
       const error = result.changed === true ? 'changed' : 'inner';
       setPhase(item, 'error', { error });
-      return { ok: false, restart: false, declined: false, restore: null, note: error === 'changed' ? 'O arquivo mudou depois do download, então apaguei. Baixe de novo.' : 'O instalador de dentro do pacote não veio assinado pelo fabricante, então apaguei por segurança.' };
+      return { ok: false, restart: false, declined: false, restore: null, note: error === 'changed' ? t('system.drivers.arquivoMudouDepoisDownloadEntao') : t('system.drivers.instaladorDentroPacoteNaoVeio') };
     }
     if (result.signature && result.signature.valid === false) {
       await rm(item.file);
       item.file = null;
       setPhase(item, 'error', { error: 'signature' });
-      return { ok: false, restart: false, declined: false, restore: null, note: 'O arquivo não estava mais assinado pelo fabricante, então apaguei por segurança.' };
+      return { ok: false, restart: false, declined: false, restore: null, note: t('system.drivers.arquivoNaoEstavaMaisAssinado') };
     }
-    if (restore && !restore.ok) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: false, restore, note: `O ponto de restauração não foi criado: ${String(restore.note || 'o Windows não criou').slice(0, 160)}.` }; }
+    if (restore && !restore.ok) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: false, restore, note: t('system.drivers.pontoRestauracaoNaoFoiCriado', { note: String(restore.note || t('system.drivers.windowsNaoCriou')).slice(0, 160) }) }; }
     // Sem janela: o instalador ficou esperando algo na tela (encerrado) → dá para tentar com a janela.
-    if (result.hung === true) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: false, restore, hung: true, note: 'O instalador ficou parado sem janela (queria perguntar algo), então encerrei. Use "Instalar com janela".' }; }
+    if (result.hung === true) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: false, restore, hung: true, note: t('system.drivers.instaladorFicouParadoSemJanela') }; }
     // O código de saída quer dizer coisas diferentes em cada instalador: vale a tabela do perfil.
     if (result.profile && Silent.isName(result.profile) && result.profile !== 'detect') {
       const o = Silent.outcome(result.profile, result.code);
       if (o.nothing) result.nothing = true;
-      else if (o.notApplicable) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: false, restore, notApplicable: true, note: 'Esse pacote não serve neste PC (o instalador do fabricante recusou). Nada mudou.' }; }
+      else if (o.notApplicable) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: false, restore, notApplicable: true, note: t('system.drivers.essePacoteNaoServeNeste') }; }
       else { result.ok = o.ok; if (o.restart) result.code = 3010; }
     }
     // pnputil 259: nenhuma peça precisou do driver (o Windows já usa um igual ou mais novo). Não é "Instalado".
     if (result.nothing === true) {
       setPhase(item, 'ready');
-      if (result.profile) return { ok: false, restart: false, declined: false, restore, nothing: true, note: 'Já estava instalado (o instalador não mudou nada). Nada mudou.' };
+      if (result.profile) return { ok: false, restart: false, declined: false, restore, nothing: true, note: t('system.drivers.jaEstavaInstaladoInstaladorNao') };
       // Pacote só da Microsoft (Catálogo): achado pelo código da peça, mas o Windows não usou em nenhuma.
       const catalog = item.plan.signers.every((s) => /^Microsoft /.test(s));
-      return { ok: false, restart: false, declined: false, restore, nothing: true, note: catalog ? 'Esse driver do Catálogo da Microsoft não serve nesta peça (o Windows não usou em nenhuma). Nada mudou.' : 'O Windows já usa um driver igual ou mais novo para essas peças; nada mudou.' };
+      return { ok: false, restart: false, declined: false, restore, nothing: true, note: catalog ? t('system.drivers.esseDriverCatalogoMicrosoftNao') : t('system.drivers.windowsJaUsaDriverIgual') };
     }
-    if (!result.ok) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: false, restore, note: String(result.note || 'O instalador fechou sem terminar.').slice(0, 200) }; }
+    if (!result.ok) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: false, restore, note: String(result.note || t('system.drivers.instaladorFechouSemTerminar')).slice(0, 200) }; }
     const index = await readIndex();
     index[path.basename(item.file)] = now();
     await writeIndex(index).catch(() => {});
     setPhase(item, 'installed');
-    return { ok: true, restart: result.code === 3010, declined: false, restore, note: result.windowed ? 'Esse instalador não tem modo sem janela conhecido, então ele abriu a janela do fabricante.' : '', ...(result.windowed ? { windowed: true } : {}) };
+    return { ok: true, restart: result.code === 3010, declined: false, restore, note: result.windowed ? t('system.drivers.esseInstaladorNaoTemModo') : '', ...(result.windowed ? { windowed: true } : {}) };
   }
 
   function install(id, { restorePoint = true, window = false } = {}) {
     const item = items.get(id);
-    if (!item || !item.file || (item.phase !== 'ready' && item.phase !== 'installed')) return Promise.reject(new Error('Este driver ainda não foi baixado.'));
+    if (!item || !item.file || (item.phase !== 'ready' && item.phase !== 'installed')) return Promise.reject(new Error(t('system.drivers.esteDriverAindaNaoFoi')));
     setPhase(item, 'install-queued');
     const job = ctx.installChain.then(() => runInstall(item, restorePoint === true, window === true));
     ctx.installChain = job.catch(() => {});
@@ -97,7 +99,7 @@ module.exports = function instalar(ctx) {
     if (!item.auto) return;
     const opts = item.auto;
     item.auto = null;
-    install(item.id, opts).then((result) => emit('drivers:auto-installed', { id: item.id, result }), (error) => emit('drivers:auto-installed', { id: item.id, result: { ok: false, note: String(error?.message || 'Não consegui instalar.').slice(0, 200) } }));
+    install(item.id, opts).then((result) => emit('drivers:auto-installed', { id: item.id, result }), (error) => emit('drivers:auto-installed', { id: item.id, result: { ok: false, note: String(error?.message || t('system.drivers.naoConseguiInstalar')).slice(0, 200) } }));
   }
 
   function pump() {
@@ -131,20 +133,20 @@ module.exports = function instalar(ctx) {
   }
 
   function start(id, plan, { auto = null } = {}) {
-    if (typeof id !== 'string' || !id || id.length > 200) throw new Error('Cartão inválido.');
-    if (!plan) throw new Error('Este driver não tem download direto.');
+    if (typeof id !== 'string' || !id || id.length > 200) throw new Error(t('system.drivers.cartaoInvalido'));
+    if (!plan) throw new Error(t('system.drivers.esteDriverNaoTemDownload'));
     const domains = Array.isArray(plan.domains) ? plan.domains.map(String) : [];
-    if (!SAFE_NAME.test(String(plan.fileName || ''))) throw new Error('Arquivo inválido.');
-    if (!official(plan.url, domains)) throw new Error('Link fora do site oficial.');
+    if (!SAFE_NAME.test(String(plan.fileName || ''))) throw new Error(t('system.drivers.arquivoInvalido'));
+    if (!official(plan.url, domains)) throw new Error(t('system.drivers.linkForaSiteOficial'));
     const signers = Array.isArray(plan.signers) ? plan.signers : [plan.signer];
-    if (!Sig.allowedSigner(signers)) throw new Error('Assinante não permitido.');
+    if (!Sig.allowedSigner(signers)) throw new Error(t('system.drivers.assinanteNaoPermitido'));
     const ext = String(plan.fileName).split('.').pop().toLowerCase();
     const kind = plan.kind === undefined ? ext : plan.kind;
-    if (kind !== ext) throw new Error('O tipo do arquivo não confere.');
+    if (kind !== ext) throw new Error(t('system.drivers.tipoArquivoNaoConfere'));
     const current = items.get(id);
     if (current && (BUSY.has(current.phase) || current.phase === 'ready')) return snapshot(current);
     for (const other of items.values()) {
-      if (other.id !== id && other.plan.fileName === plan.fileName && (other.phase === 'queued' || other.phase === 'downloading' || other.phase === 'verifying')) throw new Error('Esse mesmo arquivo já está sendo baixado em outro cartão.');
+      if (other.id !== id && other.plan.fileName === plan.fileName && (other.phase === 'queued' || other.phase === 'downloading' || other.phase === 'verifying')) throw new Error(t('system.drivers.esseMesmoArquivoJaEsta'));
     }
     // Cópia: depois de começar, o motor não depende mais da leitura (nem de quem mandou o plano).
     const frozen = Object.freeze({ url: plan.url, domains: Object.freeze([...domains]), fileName: plan.fileName, signers: Object.freeze([...signers]), kind, hash: hashOf(plan), silent: silentOf(plan) });
@@ -160,11 +162,11 @@ module.exports = function instalar(ctx) {
     const name = path.basename(String(file || ''));
     const inside = Boolean(file) && path.resolve(path.dirname(String(file))) === path.resolve(dir);
     // Pedido cancelado ou de outra janela: o arquivo não vira instalação (e não fica largado na pasta).
-    if (!owner(item, token)) { if (inside) await rm(file); throw new Error('Esse download não foi pedido.'); }
+    if (!owner(item, token)) { if (inside) await rm(file); throw new Error(t('system.drivers.esseDownloadNaoFoiPedido')); }
     if (!inside || !SAFE_NAME.test(name) || !name.toLowerCase().endsWith('.exe')) {
       if (inside) await rm(file);
       setPhase(item, 'error', { error: 'file', speed: null, eta: null });
-      throw new Error('Arquivo fora da pasta de downloads (não permitido).');
+      throw new Error(t('system.drivers.arquivoForaPastaDownloadsNao'));
     }
     const silent = profile === undefined ? item.plan.silent : (profile === null ? null : (Silent.isName(profile) ? profile : item.plan.silent));
     item.plan = Object.freeze({ ...item.plan, url: String(url || ''), fileName: name, silent });

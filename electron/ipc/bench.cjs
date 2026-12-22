@@ -9,6 +9,7 @@ const path = require('path');
 const { Worker } = require('worker_threads');
 const nodeNet = require('net');
 const { workerResult, runWorkers, latencyPair } = require('../bench-worker.cjs');
+const { t } = require('../../src/i18n.js');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 module.exports = function instalar(nx) {
@@ -87,7 +88,7 @@ module.exports = function instalar(nx) {
   /** Testes extras do laboratório. A pontuação segue a regra dos outros: maior é melhor. */
   async function runLabBench(mode, ms) {
     if (!['latency', 'disk', 'frames', 'timer', 'memory', 'network'].includes(mode)) return runCpuBench(mode, ms);
-    if (nx.activeBench) throw new Error('Já existe um teste em andamento.');
+    if (nx.activeBench) throw new Error(t('system.bench.jaExisteTesteAndamento'));
     const state = { workers: [], cancelled: false };
     nx.activeBench = state;
     let diskProbeFile = null;
@@ -114,7 +115,7 @@ module.exports = function instalar(nx) {
       }
       if (mode === 'network') {
         const target = await findGateway();
-        if (!target) throw new Error('Sem roteador na rede local para medir.');
+        if (!target) throw new Error(t('system.bench.semRoteadorRedeLocalMedir'));
         const times = [];
         const end = performance.now() + ms;
         while (performance.now() < end && !state.cancelled) {
@@ -122,9 +123,9 @@ module.exports = function instalar(nx) {
           if (Number.isFinite(value)) times.push(value);
           await new Promise((resolve) => { setTimeout(resolve, 120); });
         }
-        if (state.cancelled) throw new Error('Teste cancelado.');
+        if (state.cancelled) throw new Error(t('system.bench.testeCancelado'));
         times.sort((a, b) => a - b);
-        if (times.length < 3) throw new Error('O roteador parou de responder.');
+        if (times.length < 3) throw new Error(t('system.bench.roteadorParouResponder'));
         const p50 = times[Math.floor(times.length / 2)];
         const p90 = times[Math.min(times.length - 1, Math.floor(times.length * 0.9))];
         return { mode, threads: 0, ms, mopsPerSec: 1e6 / Math.max(1, (p50 + p90) / 2), detail: { samples: times.length, p50, p90 } };
@@ -156,7 +157,7 @@ module.exports = function instalar(nx) {
 
   /** owner 'deep': o teste da análise profunda (a vigia da verificação do Cortex não conta esse como "ocupado"). */
   async function runCpuBench(mode, ms, owner = null) {
-    if (nx.activeBench) throw new Error('Já existe um teste em andamento.');
+    if (nx.activeBench) throw new Error(t('system.bench.jaExisteTesteAndamento'));
     const threads = mode === 'multi' ? Math.max(1, os.cpus().length - 1) : 1;
     const state = { workers: [], cancelled: false, owner };
     nx.activeBench = state;
@@ -176,17 +177,17 @@ module.exports = function instalar(nx) {
 
   registerIpcHandler('bench:cpu', async (_event, options) => {
     const mode = options?.mode;
-    if (!['single', 'multi', 'burst'].includes(mode)) throw new Error('Modo de teste inválido.');
+    if (!['single', 'multi', 'burst'].includes(mode)) throw new Error(t('system.bench.modoTesteInvalido'));
     await nx.yieldCortex();
-    if (nx.labState.running) throw new Error('O laboratório está medindo agora; espere ele terminar.');
+    if (nx.labState.running) throw new Error(t('system.bench.laboratorioEstaMedindoAgoraEspere'));
     const ms = Math.min(3000, Math.max(200, Math.round(Number(options.ms) || 1200)));
     return runCpuBench(mode, ms);
   });
   registerIpcHandler('bench:local', async (_event, options) => {
     const mode = options?.mode;
-    if (!['memory', 'disk'].includes(mode)) throw new Error('Modo de teste inválido.');
+    if (!['memory', 'disk'].includes(mode)) throw new Error(t('system.bench.modoTesteInvalido'));
     await nx.yieldCortex();
-    if (nx.labState.running) throw new Error('O laboratório está medindo agora; espere ele terminar.');
+    if (nx.labState.running) throw new Error(t('system.bench.laboratorioEstaMedindoAgoraEspere'));
     const ms = Math.min(2000, Math.max(200, Math.round(Number(options.ms) || 1000)));
     return runLabBench(mode, ms);
   });

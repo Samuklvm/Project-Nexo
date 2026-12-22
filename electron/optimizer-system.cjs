@@ -9,6 +9,7 @@
 'use strict';
 
 const Actions = require('./optimizer-actions.cjs');
+const { t } = require('../src/i18n.js');
 
 const UTF8 = '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $ErrorActionPreference = \'SilentlyContinue\'\n';
 const STORE_LIMIT = 12;
@@ -17,15 +18,15 @@ const GAME_SKIP = /^(unins\d*|uninstall|setup|install(er)?|vc_?redist.*|dxsetup|
 /** Nome bonito de um app da Loja a partir da família do pacote. */
 const PACKAGED_NAMES = [
   [/^MSTeams_/i, 'Microsoft Teams'], [/^MicrosoftTeams_/i, 'Microsoft Teams'], [/^SpotifyAB\.SpotifyMusic_/i, 'Spotify'], [/^5319275A\.WhatsAppDesktop_/i, 'WhatsApp'],
-  [/^TelegramMessengerLLP\./i, 'Telegram'], [/^Microsoft\.YourPhone_/i, 'Vincular ao Celular'], [/^Microsoft\.GamingApp_/i, 'Xbox'], [/^Microsoft\.XboxApp_/i, 'Xbox'],
+  [/^TelegramMessengerLLP\./i, 'Telegram'], [/^Microsoft\.YourPhone_/i, () => t('system.otimizador.vincularCelular')], [/^Microsoft\.GamingApp_/i, 'Xbox'], [/^Microsoft\.XboxApp_/i, 'Xbox'],
   [/^Microsoft\.Copilot_/i, 'Copilot'], [/^Microsoft\.MicrosoftEdge/i, 'Microsoft Edge'], [/^Microsoft\.549981C3F5F10_/i, 'Cortana'], [/^Discord/i, 'Discord'],
   [/^Microsoft\.OutlookForWindows_/i, 'Outlook'], [/^Microsoft\.Todos_/i, 'Microsoft To Do'], [/^Microsoft\.SkypeApp_/i, 'Skype'], [/^NVIDIACorp\./i, 'NVIDIA'],
   [/^AdvancedMicroDevicesInc/i, 'AMD Software'], [/^RealtekSemiconductorCorp\./i, 'Realtek Audio Console'], [/^AppUp\.IntelGraphicsExperience_/i, 'Intel Graphics Command Center'],
-  [/^Microsoft\.SecHealthUI_/i, 'Segurança do Windows'], [/^Microsoft\.WindowsTerminal_/i, 'Terminal do Windows']
+  [/^Microsoft\.SecHealthUI_/i, () => t('system.otimizador.segurancaWindows')], [/^Microsoft\.WindowsTerminal_/i, () => t('system.otimizador.terminalWindows')]
 ];
 function packagedName(name) {
   const family = String(name).split('\\')[0];
-  for (const [pattern, label] of PACKAGED_NAMES) if (pattern.test(family)) return label;
+  for (const [pattern, label] of PACKAGED_NAMES) if (pattern.test(family)) return typeof label === 'function' ? label() : label;
   return family.replace(/_[a-z0-9]{13}$/i, '').split('.').pop().replace(/([a-z])([A-Z])/g, '$1 $2');
 }
 
@@ -176,7 +177,7 @@ function createOptimizerSystem({ runPowerShell, run, elevate, systemScan, fs, pa
   async function revertRun(runId, ids = null) {
     const data = await loadStore();
     const runRecord = data.runs.find((item) => item.id === String(runId));
-    if (!runRecord) throw new Error('Essa otimização não está mais no registro do Nexo.');
+    if (!runRecord) throw new Error(t('system.otimizador.essaOtimizacaoNaoEstaMais'));
     const wanted = Array.isArray(ids) ? new Set(ids.map(String)) : null;
     const targets = runRecord.records.filter((record) => record.ok && !record.undone && (!wanted || wanted.has(record.id)));
     if (!targets.length) return { reverted: 0, failed: 0, declined: false, remaining: 0 };

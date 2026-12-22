@@ -15,20 +15,21 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NexoBottleneck = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
+  const { t } = typeof module === 'object' && module.exports ? require('./i18n.js') : self.NexoI18n;
   const finite = (value) => typeof value === 'number' && Number.isFinite(value);
   const LABELS = {
-    gpu: 'Placa de vídeo no limite (desempenho real)',
-    'gpu-energia': 'Placa de vídeo no teto de energia',
-    'gpu-calor': 'Placa de vídeo segurada pelo calor',
-    'gpu-vram': 'Memória de vídeo cheia',
-    'gpu-baixo-clock': 'Placa de vídeo ocupada, mas em clock baixo',
-    'gpu-e-cpu': 'Placa de vídeo e processador no limite juntos',
-    'cpu-thread': 'Um núcleo do processador no limite',
-    'cpu-total': 'Processador inteiro no limite',
-    'cpu-calor': 'Processador segurado pelo calor',
-    memoria: 'Memória RAM no limite',
-    'limite-de-quadros': 'Limite de quadros ou V-Sync (nada no limite)',
-    equilibrado: 'Sem gargalo claro (carga equilibrada)'
+    get gpu() { return t('cortex.gargalo.placaVideoLimiteDesempenhoReal'); },
+    get 'gpu-energia'() { return t('cortex.gargalo.placaVideoTetoEnergia'); },
+    get 'gpu-calor'() { return t('cortex.gargalo.placaVideoSeguradaPeloCalor'); },
+    get 'gpu-vram'() { return t('cortex.gargalo.memoriaVideoCheia'); },
+    get 'gpu-baixo-clock'() { return t('cortex.gargalo.placaVideoOcupadaMasClock'); },
+    get 'gpu-e-cpu'() { return t('cortex.gargalo.placaVideoProcessadorLimiteJuntos'); },
+    get 'cpu-thread'() { return t('cortex.gargalo.nucleoProcessadorLimite'); },
+    get 'cpu-total'() { return t('cortex.gargalo.processadorInteiroLimite'); },
+    get 'cpu-calor'() { return t('cortex.gargalo.processadorSeguradoPeloCalor'); },
+    get memoria() { return t('cortex.gargalo.memoriaRamLimite'); },
+    get 'limite-de-quadros'() { return t('cortex.gargalo.limiteQuadrosOuVSync'); },
+    get equilibrado() { return t('cortex.gargalo.semGargaloClaroCargaEquilibrada'); }
   };
   const GPU_KINDS = new Set(['gpu', 'gpu-energia', 'gpu-calor', 'gpu-vram', 'gpu-baixo-clock', 'gpu-e-cpu']);
 
@@ -119,14 +120,14 @@
 
   /** Explicação curta para a tela: por que a conclusão é essa (com os números que pesaram). */
   function explain(summary) {
-    if (!summary?.verdict) return 'Sem carga suficiente para dizer o que limitou.';
+    if (!summary?.verdict) return t('cortex.gargalo.semCargaSuficienteDizerLimitou');
     const g = summary.gpu || {};
     const parts = [];
-    if (finite(g.saturatedShare)) parts.push(`GPU em 95%+ em ${Math.round(g.saturatedShare * 100)}% do tempo`);
-    if (finite(g.clockRatioP50)) parts.push(`clock da GPU em ${Math.round(g.clockRatioP50 * 100)}% do máximo dela`);
-    if (finite(g.powerPctP50)) parts.push(`energia em ${Math.round(g.powerPctP50)}% do limite`);
-    if (finite(g.frameBoundShare)) parts.push(`quadros segurados pela GPU: ${Math.round(g.frameBoundShare * 100)}%`);
-    if (finite(summary.cpu?.maxCoreP90)) parts.push(`núcleo mais ocupado (p90) ${Math.round(summary.cpu.maxCoreP90)}%`);
+    if (finite(g.saturatedShare)) parts.push(t('cortex.gargalo.gpuCheia', { tempo: Math.round(g.saturatedShare * 100) }));
+    if (finite(g.clockRatioP50)) parts.push(t('cortex.gargalo.clockGpu', { clock: Math.round(g.clockRatioP50 * 100) }));
+    if (finite(g.powerPctP50)) parts.push(t('cortex.gargalo.energia', { energia: Math.round(g.powerPctP50) }));
+    if (finite(g.frameBoundShare)) parts.push(t('cortex.gargalo.quadros', { quadros: Math.round(g.frameBoundShare * 100) }));
+    if (finite(summary.cpu?.maxCoreP90)) parts.push(t('cortex.gargalo.nucleo', { nucleo: Math.round(summary.cpu.maxCoreP90) }));
     return `${summary.label}. ${parts.join(' · ')}.`;
   }
 

@@ -9,6 +9,7 @@
  * Todos os comandos são fixos; powercfg só aceita os verbos da lista ALLOWED_POWERCFG.
  */
 const Lab = require('../src/lab.js');
+const { t } = require('../src/i18n.js');
 
 const LAB_PLAN_NAME = 'Nexo Lab (temporário)';
 const BALANCED = '381b4222-f694-41f0-9685-ff5bb260df2e';
@@ -35,7 +36,7 @@ function parseList(text) {
     // Nome entre parênteses: indexOf em vez de regex (linear mesmo com muitos parênteses).
     const open = line.indexOf('(');
     const close = open >= 0 ? line.indexOf(')', open + 1) : -1;
-    return { guid: guid[0].toLowerCase(), name: close > open ? line.slice(open + 1, close).trim() : 'Plano', active: line.trim().endsWith('*') };
+    return { guid: guid[0].toLowerCase(), name: close > open ? line.slice(open + 1, close).trim() : t('system.laboratorio.plano'), active: line.trim().endsWith('*') };
   }).filter(Boolean);
 }
 const parseDuplicate = parseActive;
@@ -100,10 +101,10 @@ function parseQueryAll(text) {
 }
 
 function interpretRestorePoint(elevated) {
-  if (!elevated) return { ok: false, created: false, note: 'sem resposta' };
-  if (elevated.declined) return { ok: false, created: false, note: 'a permissão de administrador foi recusada' };
+  if (!elevated) return { ok: false, created: false, note: t('system.laboratorio.semResposta') };
+  if (elevated.declined) return { ok: false, created: false, note: t('system.laboratorio.permissaoAdministradorFoiRecusada') };
   const result = elevated.result;
-  if (!result) return { ok: false, created: false, note: `o Windows não respondeu (código ${elevated.code})` };
+  if (!result) return { ok: false, created: false, note: t('system.laboratorio.windowsNaoRespondeuCodigo', { code: elevated.code }) };
   return { ok: Boolean(result.ok), created: Boolean(result.created), note: String(result.note || '').slice(0, 200), sequence: Number.isFinite(result.sequence) ? result.sequence : null, at: typeof result.at === 'string' ? result.at.slice(0, 40) : null };
 }
 
@@ -133,9 +134,9 @@ function createLabSystem(deps) {
   let session = null;
 
   async function powercfg(args) {
-    if (!ALLOWED_POWERCFG.has(args[0])) throw new Error(`powercfg ${args[0]} não é permitido no laboratório.`);
+    if (!ALLOWED_POWERCFG.has(args[0])) throw new Error(t('system.laboratorio.powercfgNaoPermitidoLaboratorio', { args: args[0] }));
     const result = await run('powercfg', args);
-    if (result.code !== 0) throw new Error(`powercfg ${args[0]} falhou (código ${result.code}).`);
+    if (result.code !== 0) throw new Error(t('system.laboratorio.powercfgFalhouCodigo', { args: args[0], code: result.code }));
     return result.stdout;
   }
   const active = async () => parseActive(await powercfg(['/getactivescheme']));
@@ -189,7 +190,7 @@ function createLabSystem(deps) {
       return { platform, activeGuid: scheme, tempC, cpuLoad: load, onBattery: battery, pending, hybrid, benches, env: typeof env === 'string' ? env.slice(0, 80) : null, knobs: await readKnobs(scheme) };
     },
     async createRestorePoint() {
-      return interpretRestorePoint(await elevate('restore-point', { description: 'Nexo - antes do laboratório' }).catch((error) => ({ result: { ok: false, note: error.message } })));
+      return interpretRestorePoint(await elevate('restore-point', { description: t('system.laboratorio.nexoAntesLaboratorio') }).catch((error) => ({ result: { ok: false, note: error.message } })));
     },
     async begin() {
       const originalGuid = await active();
@@ -198,25 +199,25 @@ function createLabSystem(deps) {
       await fs.mkdir(dir, { recursive: true });
       await powercfg(['/export', path.join(dir, `plano-original-${originalGuid}.pow`), originalGuid]).catch(() => {});
       const labGuid = parseDuplicate(await powercfg(['/duplicatescheme', originalGuid]));
-      if (!labGuid) throw new Error('Não consegui clonar o plano de energia.');
-      session = { originalGuid, originalName: original?.name || 'Plano anterior', labGuid, startedAt: now() };
+      if (!labGuid) throw new Error(t('system.laboratorio.naoConseguiClonarPlanoEnergia'));
+      session = { originalGuid, originalName: original?.name || t('system.laboratorio.planoAnterior'), labGuid, startedAt: now() };
       await fs.writeFile(lockFile, JSON.stringify(session), 'utf8');
-      await powercfg(['/changename', labGuid, LAB_PLAN_NAME, 'Plano temporário do laboratório do Nexo; é apagado ao terminar.']);
+      await powercfg(['/changename', labGuid, LAB_PLAN_NAME, t('system.laboratorio.planoTemporarioLaboratorioNexoApagado')]);
       if (isPackaged && exePath) await run('reg', ['add', RUNONCE_KEY, '/v', RUNONCE_VALUE, '/t', 'REG_SZ', '/d', `"${exePath}" --lab-recover`, '/f']);
       await powercfg(['/setactive', labGuid]);
       return { labGuid };
     },
     async readConfig() {
-      if (!session) throw new Error('Ambiente de testes não iniciado.');
+      if (!session) throw new Error(t('system.laboratorio.ambienteTestesNaoIniciado'));
       const knobs = await readKnobs(session.labGuid);
       return Object.fromEntries(Object.entries(knobs).filter(([, knob]) => knob.available).map(([id, knob]) => [id, knob.current]));
     },
     async apply(changes) {
-      if (!session) throw new Error('Ambiente de testes não iniciado.');
+      if (!session) throw new Error(t('system.laboratorio.ambienteTestesNaoIniciado'));
       for (const change of changes) {
         const knob = Lab.knob(change.id);
-        if (!knob || knob.setting !== change.setting || knob.sub !== change.sub || !Number.isInteger(change.value)) throw new Error('Ajuste fora do espaço do laboratório.');
-        if (!fitsPc(change.id, change.value)) throw new Error(`${knob.label}: este PC não aceita o valor ${change.value}.`);
+        if (!knob || knob.setting !== change.setting || knob.sub !== change.sub || !Number.isInteger(change.value)) throw new Error(t('system.laboratorio.ajusteForaEspacoLaboratorio'));
+        if (!fitsPc(change.id, change.value)) throw new Error(t('system.laboratorio.estePcNaoAceitaValor', { label: knob.label, value: change.value }));
         await powercfg(['/setacvalueindex', session.labGuid, ...settingArgs(knob), String(change.value)]);
       }
       // Ativar de novo o plano (que já é o ativo) é o que faz o Windows aplicar os valores novos: sem isso, o
@@ -258,7 +259,7 @@ function createLabSystem(deps) {
     },
     /** Modo assistido: a pessoa adota depois. Parte do plano ATIVO agora e aplica só os valores revisados que mudam. */
     async adoptCurrent(config) {
-      if (session || await readLock()) throw new Error('Termine ou recupere o teste em andamento antes.');
+      if (session || await readLock()) throw new Error(t('system.laboratorio.termineOuRecupereTesteAndamento'));
       const originalGuid = await active();
       const current = await readKnobs(originalGuid);
       const changes = {};
@@ -267,23 +268,23 @@ function createLabSystem(deps) {
         Lab.validateStep(id, value, undefined);
         changes[id] = value;
       }
-      if (!Object.keys(changes).length) throw new Error('O plano ativo já tem esses valores.');
+      if (!Object.keys(changes).length) throw new Error(t('system.laboratorio.planoAtivoJaTemEsses'));
       const original = (await plans()).find((plan) => plan.guid === originalGuid);
-      return system.adopt(changes, { originalGuid, originalName: original?.name || 'Plano anterior' });
+      return system.adopt(changes, { originalGuid, originalName: original?.name || t('system.laboratorio.planoAnterior') });
     },
     async adopt(config, base = null) {
       const lock = base || session || await readLock();
-      if (!lock) throw new Error('Sem sessão do laboratório.');
+      if (!lock) throw new Error(t('system.laboratorio.semSessaoLaboratorio'));
       const guid = parseDuplicate(await powercfg(['/duplicatescheme', lock.originalGuid]));
-      if (!guid) throw new Error('Não consegui criar o plano ajustado.');
+      if (!guid) throw new Error(t('system.laboratorio.naoConseguiCriarPlanoAjustado'));
       const name = `Nexo — Ajustado (${new Date(now()).toLocaleDateString('pt-BR')})`;
-      await powercfg(['/changename', guid, name, 'Criado pelo laboratório do Nexo a partir do seu plano, com os ajustes confirmados por medição.']);
+      await powercfg(['/changename', guid, name, t('system.laboratorio.criadoPeloLaboratorioNexoPartir')]);
       for (const [id, value] of Object.entries(config)) {
         const knob = Lab.validateStep(id, value, value);
         await powercfg(['/setacvalueindex', guid, ...settingArgs(knob), String(value)]);
       }
       await powercfg(['/setactive', guid]);
-      return { guid, name, before: { guid: lock.originalGuid, name: lock.originalName || 'Plano anterior' }, config };
+      return { guid, name, before: { guid: lock.originalGuid, name: lock.originalName || t('system.laboratorio.planoAnterior') }, config };
     },
     async finish() {
       session = null;
