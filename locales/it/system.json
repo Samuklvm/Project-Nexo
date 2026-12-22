@@ -28,5 +28,6 @@
   "system.copies.local": "Nulla di questa cartella lascia il tuo PC. Nexo conserva le {keep} copie più recenti.",
   "system.fpsAccess.title": "Sblocca la misurazione degli FPS",
   "system.fpsAccess.authorization": "servizio di ottimizzazione di Nexo, installato con il tuo permesso",
-  "system.fpsAccess.detail": "Utente aggiunto al gruppo Performance Log Users (S-1-5-32-559), per consentire a Nexo di misurare gli FPS senza privilegi di amministratore. Se annulli questa modifica, Nexo tornerà ad aprirsi come amministratore."
+  "system.fpsAccess.detail": "Utente aggiunto al gruppo Performance Log Users (S-1-5-32-559), per consentire a Nexo di misurare gli FPS senza privilegi di amministratore. Se annulli questa modifica, Nexo tornerà ad aprirsi come amministratore.",
+  "system.ia.limiteDaChave": "La tua chiave di OpenRouter ha raggiunto il limite di spesa impostato da te o dal tuo team. Aumenta il limite sul sito di OpenRouter o attendi il ripristino.{outros}"
 }

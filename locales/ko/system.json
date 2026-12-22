@@ -28,5 +28,6 @@
   "system.copies.local": "이 폴더의 데이터는 PC 외부로 나가지 않습니다. Nexo는 최신 {keep}개의 백업을 보관합니다.",
   "system.fpsAccess.title": "FPS 측정 잠금 해제",
   "system.fpsAccess.authorization": "사용자의 허가로 설치된 Nexo 조정 서비스",
-  "system.fpsAccess.detail": "관리자 권한 없이 Nexo가 FPS를 측정할 수 있도록 Performance Log Users 그룹(S-1-5-32-559)에 사용자가 추가되었습니다. 취소하시면 Nex소가 다시 관리자 권한으로 실행됩니다."
+  "system.fpsAccess.detail": "관리자 권한 없이 Nexo가 FPS를 측정할 수 있도록 Performance Log Users 그룹(S-1-5-32-559)에 사용자가 추가되었습니다. 취소하시면 Nex소가 다시 관리자 권한으로 실행됩니다.",
+  "system.ia.limiteDaChave": "OpenRouter 키가 귀하 또는 팀에서 설정한 사용량 한도에 도달했습니다. OpenRouter 웹사이트에서 한도를 늘리거나 재설정을 기다려 주세요.{outros}"
 }
