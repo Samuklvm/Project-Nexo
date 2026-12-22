@@ -1,7 +1,7 @@
-// O PC de mentira dos testes de recursos: src/features.js e os src/feats-*.js num contexto isolado, vazio ou cheio de dados.
+// O PC de mentira dos testes de recursos: src/features.js e os src/feats-*.js para rodar num contexto isolado, vazio ou
+// cheio de dados. Aqui ficam os dados e a lista de arquivos; quem roda é o teste (tests/*.test.cjs).
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
 const I18n = require('../src/i18n.js');
 
 const root = path.join(__dirname, '..');
@@ -19,7 +19,8 @@ function storage(initial = {}) {
   return { getItem: (k) => (data.has(k) ? data.get(k) : null), setItem: (k, v) => data.set(k, String(v)), removeItem: (k) => data.delete(k), key: (i) => [...data.keys()][i] ?? null, get length() { return data.size; } };
 }
 
-function load(platform, { full = false } = {}) {
+/** { context, scripts }: o contexto pronto e os arquivos do app que o teste roda nele, na ordem do index.html. */
+function montar(platform, { full = false } = {}) {
   const now = Date.now();
   const sample = (t, i) => ({ timestamp: t, cpu: 20 + (i % 50), memory: 40 + (i % 30), disk: 70 + i / 5000, gpu: 10 + (i % 80), acpiTemperature: null, gpuTemperature: 45 + (i % 20), cpuSensorTemperature: 50 + (i % 30), cpuClock: 3600 + (i % 900) });
   const history = full ? Array.from({ length: 7 * 24 * 60 / 2 }, (_, i) => sample(now - (7 * 24 * 60 - i * 2) * MIN, i)) : [];
@@ -87,11 +88,9 @@ function load(platform, { full = false } = {}) {
     sessions: { list: () => context.readJSON('nexo-sessions-v1', []), isRecording: () => false, current: () => null },
     store: { live: () => live, history: () => history, deepMetrics: () => (full ? { cpuClock: 4600, cpuTemperature: 61, gpuTemperature: 47, gpuLoad: 9 } : {}), brain, feedback: () => context.readJSON('nexo-recommendation-feedback', []), lastProcesses: () => null, brainHistory: () => history.map((s) => ({ t: s.timestamp, disk: s.disk, cpu: s.cpu })), hottest: (s) => { const v = [s.cpuSensorTemperature, s.gpuTemperature].filter(Number.isFinite); return v.length ? Math.max(...v) : null; } }
   };
-  vm.createContext(context);
-  vm.runInContext(ATIVIDADES, context);
   const { carga } = require('./helpers/fontes.cjs'); // partes antes do principal, como no index.html
-  for (const file of FEATURE_FILES.flatMap((nome) => carga(`src/${nome}`))) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
-  return context;
+  const arquivos = FEATURE_FILES.flatMap((nome) => carga(`src/${nome}`));
+  return { context, scripts: [{ filename: 'src/core.js', codigo: ATIVIDADES }, ...arquivos.map((filename) => ({ filename, codigo: fs.readFileSync(path.join(root, filename), 'utf8') }))] };
 }
 
-module.exports = { load, VIEWS, ATIVIDADES };
+module.exports = { montar, VIEWS, ATIVIDADES };

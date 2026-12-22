@@ -7,11 +7,19 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
-const { load, VIEWS } = require('./recursos-contexto.cjs');
+const { montar, VIEWS } = require('./recursos-contexto.cjs');
 
 const settle = () => new Promise((resolve) => { setImmediate(resolve); });
+
+function load(platform, opcoes) {
+  const { context, scripts } = montar(platform, opcoes);
+  vm.createContext(context);
+  for (const { codigo, filename } of scripts) vm.runInContext(codigo, context, { filename });
+  return context;
+}
 
 for (const platform of ['win32', 'linux']) {
   test(`recursos (${platform}): pelo menos 30 por tela, sem repetir, com título, ícone e tipo válidos`, () => {

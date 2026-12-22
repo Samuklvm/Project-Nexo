@@ -4,10 +4,16 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const I18n = require('../src/i18n.js');
 const Atlas = require('../src/atlas.js');
-const { load, VIEWS, ATIVIDADES } = require('./recursos-contexto.cjs');
+const { montar, VIEWS, ATIVIDADES } = require('./recursos-contexto.cjs');
 const { comIdiomaFalso } = require('./idioma-falso.cjs');
 
 const settle = () => new Promise((resolve) => { setImmediate(resolve); });
+function load(platform, opcoes) {
+  const { context, scripts } = montar(platform, opcoes);
+  vm.createContext(context);
+  for (const { codigo, filename } of scripts) vm.runInContext(codigo, context, { filename });
+  return context;
+}
 // Texto que sobra depois de tirar as chaves ‹…›: nomes, números e unidades podem; palavra com acento ou frase em português, não.
 const sobra = (texto) => String(texto ?? '').replace(/‹[^›]*›/g, '');
 const PORTUGUES = /[ãõçáéíóúâêô]|\b(de|da|do|para|com|sem|uma?|os|as|nos?|nas?|este|esta|seu|sua|mais|dias?|horas?|agora|ligad[oa]|desligad[oa])\b/i;
