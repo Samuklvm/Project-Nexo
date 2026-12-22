@@ -105,7 +105,7 @@ jobs:
       - name: Quem não está com a sessão aberta não abre o pipe
         run: |
           $dir = 'C:\nexo-teste'
-          Set-Content "$dir\rodar.cmd" "@`"$env:APP`" `"$dir\privilege-host\testes\servico-real.cjs`" recusado > `"$dir\servico.txt`" 2>&1`r`n@echo codigo %errorlevel%>> `"$dir\servico.txt`""
+          Set-Content "$dir\rodar.cmd" "@`"$env:APP`" `"$dir\privilege-host\testes\servico-real.cjs`" recusado > `"$dir\servico.txt`" 2>&1`r`n@>> `"$dir\servico.txt`" echo codigo %errorlevel%"
           $acao = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument "/c `"$dir\rodar.cmd`""
           Register-ScheduledTask nexo-sem-sessao -Action $acao -Principal (New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount) | Out-Null
           Start-ScheduledTask nexo-sem-sessao
