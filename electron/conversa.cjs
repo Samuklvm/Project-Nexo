@@ -153,7 +153,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
       if (typeof onStep === 'function') try { onStep({ step: 'juntando' }); } catch { /* a tela é opcional */ }
       const messages = Conversa.buildMessages({ pack: await pack({ ...(extra || {}), pergunta: question }), history, question, localeName: localeName() });
       const perm = executor ? await Promise.resolve().then(permission).catch(() => 'observar') : 'observar';
-      const { out, acoes } = await askWithTools({ ask: ia.ask, messages, executor, permission: perm, signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
+      const { out, acoes } = await askWithTools({ ask: ia.ask, messages, executor, permission: perm, sessao: executor?.sessaoDe ? executor.sessaoDe(history) : undefined, signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
       const full = String(out.text).trim();
       reply = { role: 'assistant', text: full.slice(0, Conversa.LIMITS.answer), at: now(), model: out.model, via: out.via, ms: now() - started };
       // O raciocínio fica guardado só para a pessoa abrir ("Pensou por N s"); o buildMessages nunca o manda de volta.

@@ -2,9 +2,10 @@
  * A volta das ferramentas na Conversa (0.11.17, itens 22 e 26): pergunta com o catálogo no pedido de sistema, segura os
  * pedidos de ferramenta (<nexo-tool> e os outros dialetos, ver dialetos.cjs) enquanto a resposta chega (a pessoa nunca vê o pedido cru), roda os pedidos pelo executor e, se
  * alguma ação deu resultado, pede à IA uma segunda rodada curta para concluir com o que foi MEDIDO (sem ferramentas:
- * a conclusão nunca pede outra ação sozinha).
+ * a conclusão nunca pede outra ação sozinha). Só quando a IA foi olhar os detalhes de uma ferramenta (tools.discover) ou
+ * errou os argumentos, a segunda rodada ainda pode pedir ações: é a tentativa de acertar, uma vez (0.11.18).
  *
- * askWithTools({ ask, messages, executor, permission, signal, onDelta, onStep, onThought, prefer, maxTokens })
+ * askWithTools({ ask, messages, executor, permission, sessao, signal, onDelta, onStep, onThought, prefer, maxTokens })
  *   -> { out, acoes }   out é o mesmo formato do ia.ask, com o texto limpo (sem blocos) e custo/tokens somados.
  * Sem executor, é o ia.ask de sempre.
  */
@@ -43,47 +44,67 @@ function filtered(onDelta, names = null) {
 
 const step = (onStep, value) => { if (typeof onStep === 'function') try { onStep(value); } catch { /* a tela é opcional */ } };
 
-async function askWithTools({ ask, messages, executor = null, permission = 'observar', signal, onDelta = null, onStep = null, onThought = null, prefer = null, maxTokens = 800 }) {
+const CONCLUA = 'Conclua a resposta à pessoa em poucas frases, com os números medidos. Não peça outra ferramenta nem invente resultado.';
+const CORRIGIR = 'Se ainda falta fazer o que a pessoa pediu, escreva agora o pedido certo (é a última chance nesta resposta). Se não falta, conclua em poucas frases, com os números medidos, sem inventar resultado.';
+const DESCOBRIR = 'nexo_descobrir';
+/** Uma ação que só preparou a próxima: olhou os detalhes de uma ferramenta ou foi recusada com a correção ao lado. */
+const incompleta = (a) => a.tool === DESCOBRIR || Boolean(a.dica);
+/** Os cartões que a pessoa vê: olhar o catálogo é assunto interno. */
+const mostrar = (acoes) => acoes.filter((a) => a.tool !== DESCOBRIR);
+const textoPendente = (acoes) => (acoes.length === 1 ? 'Preparei a ação abaixo; ela só roda quando você confirmar.' : 'Preparei as ações abaixo; elas só rodam quando você confirmar.');
+
+async function askWithTools({ ask, messages, executor = null, permission = 'observar', sessao = undefined, signal, onDelta = null, onStep = null, onThought = null, prefer = null, maxTokens = 800 }) {
   const base = { signal, maxTokens, onStep, onThought, prefer };
   if (!executor) return { out: await ask(messages, { ...base, onDelta }), acoes: [] };
 
   // Os nomes das ferramentas: um JSON solto só conta como pedido se nomear uma delas (senão é só exemplo na resposta).
-  const names = new Set(executor.list().map((t) => t.name));
+  const names = new Set(executor.nomes ? executor.nomes() : executor.list().map((t) => t.name));
   const live = filtered(onDelta, names);
-  const first = await ask(withCatalog(messages, Schema.toolPrompt(executor.list(), { permission })), { ...base, onDelta: live.feed });
+  const comCatalogo = withCatalog(messages, executor.prompt ? executor.prompt({ permission }) : Schema.toolPrompt(executor.list(), { permission }));
+  const first = await ask(comCatalogo, { ...base, onDelta: live.feed });
   live.flush();
   const calls = Schema.parseCalls(first.text, { names });
   const shown = Schema.stripCalls(first.text, { names });
   if (!calls.length) return { out: { ...first, text: shown || String(first.text || '').trim() }, acoes: [] };
 
   step(onStep, { step: 'ferramentas' });
-  const acoes = await executor.handle(calls);
+  let acoes = await executor.handle(calls, { sessao });
   // Só as pendentes (esperando o Confirmar): o cartão já diz tudo, sem gastar outra rodada.
-  if (!acoes.some((a) => a.estado !== 'pendente')) {
-    const text = shown || (acoes.length === 1 ? 'Preparei a ação abaixo; ela só roda quando você confirmar.' : 'Preparei as ações abaixo; elas só rodam quando você confirmar.');
-    return { out: { ...first, text }, acoes };
-  }
+  if (!acoes.some((a) => a.estado !== 'pendente')) return { out: { ...first, text: shown || textoPendente(acoes) }, acoes };
 
+  const corrigir = acoes.some(incompleta); // foi olhar os detalhes ou errou os argumentos: pode pedir de novo, uma vez
   step(onStep, { step: 'concluindo' });
   if (shown && typeof onDelta === 'function') onDelta('\n\n');
-  const follow = [
-    ...messages,
+  const follow = (lista, base0, pedido) => [
+    ...base0,
     { role: 'assistant', content: shown || '(pedi as ferramentas)' },
-    { role: 'user', content: `Resultado das ações que o Nexo rodou agora:\n${executor.resultsText(acoes)}\n\nConclua a resposta à pessoa em poucas frases, com os números medidos. Não peça outra ferramenta nem invente resultado.` }
+    { role: 'user', content: `Resultado das ações que o Nexo rodou agora:\n${executor.resultsText(lista)}\n\n${pedido}` }
   ];
   const tail = filtered(onDelta, names);
-  let second;
+  // Outra etapa da mesma tarefa (17.5): concluir com os números medidos é um resumo; o roteador pode trocar de modelo.
+  const rodada = async (msgs) => { const r = await ask(msgs, { ...base, maxTokens: FOLLOW_TOKENS, onDelta: tail.feed, onThought: null, intencao: 'resumo' }); tail.flush(); return r; };
+  const falhou = (uso) => ({ out: { ...first, ...uso, text: shown || 'Rodei o que você pediu; o resultado está nos cartões abaixo.' }, acoes: mostrar(acoes) });
+  let uso = {};
+  let ultima;
   try {
-    // Outra etapa da mesma tarefa (17.5): concluir com os números medidos é um resumo; o roteador pode trocar de modelo.
-    second = await ask(follow, { ...base, maxTokens: FOLLOW_TOKENS, onDelta: tail.feed, onThought: null, intencao: 'resumo' });
-    tail.flush();
+    ultima = await rodada(follow(acoes, corrigir ? comCatalogo : messages, corrigir ? CORRIGIR : CONCLUA));
+    uso = sumUsage(first, ultima);
+    const outros = corrigir ? Schema.parseCalls(ultima.text, { names }) : [];
+    if (outros.length) {
+      step(onStep, { step: 'ferramentas' });
+      acoes = [...acoes.filter((a) => !incompleta(a)), ...await executor.handle(outros, { sessao })];
+      if (!acoes.some((a) => a.estado !== 'pendente')) return { out: { ...first, ...uso, text: shown || Schema.stripCalls(ultima.text, { names }) || textoPendente(acoes) }, acoes };
+      step(onStep, { step: 'concluindo' });
+      ultima = await rodada(follow(acoes, messages, CONCLUA));
+      uso = sumUsage({ costUsd: uso.costUsd, tokens: uso.tokens }, ultima);
+    }
   } catch (e) {
     if (signal && signal.aborted) throw e;
     // A conclusão falhou, mas as ações rodaram: a resposta fica com o texto da primeira rodada e os cartões.
-    return { out: { ...first, text: shown || 'Rodei o que você pediu; o resultado está nos cartões abaixo.' }, acoes };
+    return falhou(uso);
   }
-  const text = [shown, Schema.stripCalls(second.text, { names })].filter(Boolean).join('\n\n');
-  return { out: { ...first, ...sumUsage(first, second), text, incomplete: first.incomplete || second.incomplete, truncated: first.truncated || second.truncated }, acoes };
+  const text = [shown, Schema.stripCalls(ultima.text, { names })].filter(Boolean).join('\n\n');
+  return { out: { ...first, ...uso, text, incomplete: first.incomplete || ultima.incomplete, truncated: first.truncated || ultima.truncated }, acoes: mostrar(acoes) };
 }
 
 module.exports = { askWithTools, withCatalog };

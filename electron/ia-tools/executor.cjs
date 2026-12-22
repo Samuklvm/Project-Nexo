@@ -1,7 +1,7 @@
 /*
  * Executor das ferramentas da IA (0.11.17, itens 22, 25 e 26): recebe os pedidos que a resposta trouxe, confere cada
- * um contra o schema, decide pela matriz (schema.decide + a permissão do Cortex) e roda, guarda para a pessoa
- * confirmar ou recusa. Cada pedido vira uma "ação" que a Conversa guarda na fala e a tela mostra como cartão:
+ * um contra o schema, decide pela política (electron/mcp/policy-engine.cjs: a matriz, a permissão do Cortex e o que a
+ * conversa já leu) e roda, guarda para a pessoa confirmar ou recusa. Cada pedido vira uma "ação" que a Conversa guarda na fala e a tela mostra como cartão:
  *
  *   { id, tool, classe, args, estado, resumo, medido?, dados?, desfazer?, navegar?, at, motivo? }
  *   estado: feito | falhou | pendente | recusado | desfeito | bloqueado
@@ -15,6 +15,7 @@
 'use strict';
 
 const Schema = require('./schema.cjs');
+const Politica = require('../mcp/policy-engine.cjs');
 
 const RUN_MS = 120000; // teto de uma ferramenta (a Imunidade pode levar ~1 min)
 const RESULT_CHARS = 1500; // o que volta para a IA, por ação
@@ -29,7 +30,7 @@ function clampData(dados) {
   } catch { return undefined; }
 }
 
-function createExecutor({ tools = [], permission = async () => 'observar', guard = async () => null, now = Date.now, log = () => {} } = {}) {
+function createExecutor({ tools = [], permission = async () => 'observar', guard = async () => null, now = Date.now, log = () => {}, tr = (_key, _vars, texto) => texto } = {}) {
   const byName = new Map(tools.filter(Schema.checkTool).map((t) => [t.name, t]));
   let seq = 0;
   const newId = () => { seq += 1; return `a${now().toString(36)}${seq.toString(36)}`; };
@@ -59,27 +60,50 @@ function createExecutor({ tools = [], permission = async () => 'observar', guard
     return acao;
   }
 
+  /** Por que esta ação espera a pessoa (o texto do cartão). */
+  const ESPERA = {
+    contaminada: () => tr('system.ia.politica.contaminada', null, 'Esperando você confirmar: esta conversa leu texto de fora do Nexo, e eu não mudo o PC sem o seu sim depois disso.'),
+    triade: () => tr('system.ia.politica.triade', null, 'Confira antes de confirmar: esta conversa leu texto de fora do Nexo e dados seus. Só confirme se foi você quem pediu isso.'),
+    saida: () => tr('system.ia.politica.saida', null, 'Confira o endereço antes de confirmar: esta conversa leu dados seus.')
+  };
+  const espera = (motivo, classe) => (ESPERA[motivo] ? ESPERA[motivo]() : classe === 'destrutiva' ? 'Esperando você confirmar.' : 'Esperando você confirmar (no "Testar sozinho" isso roda direto).');
+
+  const permissao = () => Promise.resolve().then(permission).catch(() => 'observar');
+  const nova = (nome, tool) => ({ id: newId(), tool: String(nome || '').slice(0, 41), classe: tool ? Politica.classeDe(tool) : 'leitura', args: {}, estado: 'falhou', resumo: '', at: now() });
+  /** Um pedido que nem chegou a rodar. dica: o que a IA precisa para acertar (não é guardada). */
+  const recusada = (nome, resumo, dica = null) => ({ ...nova(nome, byName.get(nome)), resumo, ...(dica ? { dica } : {}) });
+  /** Os argumentos contra o schema: { ok, value } | { ok: false, error }. */
+  const conferir = (nome, args) => { const tool = byName.get(nome); return tool ? Schema.validate(tool.params, args) : { ok: false, error: 'essa ação não está disponível aqui' }; };
+
+  /** Um pedido com argumentos já conferidos: a política decide se roda agora, espera a pessoa ou fica bloqueado. */
+  async function um(nome, args, { sessao, permissao: perm = 'observar' } = {}) {
+    const tool = byName.get(nome);
+    const acao = nova(nome, tool);
+    acao.args = args;
+    const d = Politica.avaliar(tool, perm, sessao);
+    if (d.classe !== 'leitura') {
+      const motivo = await Promise.resolve().then(guard).catch(() => null);
+      if (motivo) return Object.assign(acao, { estado: 'bloqueado', resumo: String(motivo).slice(0, 200) });
+    }
+    if (d.decisao === 'confirmar') return Object.assign(acao, { estado: 'pendente', resumo: espera(d.motivo, d.classe) });
+    await perform(acao, tool);
+    Politica.marcar(sessao, tool); // mesmo a que falhou pode ter trazido texto de fora na mensagem
+    return acao;
+  }
+
   /** Os pedidos de uma resposta -> as ações (na ordem). Depois do teto, os pedidos viram 'falhou' sem rodar. */
-  async function handle(calls) {
-    const perm = await Promise.resolve().then(permission).catch(() => 'observar');
+  async function handle(calls, { sessao = Politica.novaSessao() } = {}) {
+    const perm = await permissao();
     const out = [];
     for (const [i, call] of (Array.isArray(calls) ? calls : []).entries()) {
-      const tool = byName.get(call && call.name);
-      const acao = { id: newId(), tool: String((call && call.name) || '').slice(0, 41), classe: tool ? tool.classe : 'leitura', args: {}, estado: 'falhou', resumo: '', at: now() };
-      out.push(acao);
-      if (i >= Schema.MAX_CALLS) { acao.resumo = `Passou do limite de ${Schema.MAX_CALLS} ações por resposta.`; continue; }
-      if (!tool) { acao.resumo = 'Essa ferramenta não existe no Nexo.'; continue; }
-      if (call.error) { acao.resumo = `Pedido mal escrito (${call.error}).`; continue; }
-      const v = Schema.validate(tool.params, call.args);
-      if (!v.ok) { acao.resumo = `Argumentos recusados: ${v.error}.`; continue; }
-      acao.args = v.value;
-      if (tool.classe !== 'leitura') {
-        const motivo = await Promise.resolve().then(guard).catch(() => null);
-        if (motivo) { acao.estado = 'bloqueado'; acao.resumo = String(motivo).slice(0, 200); continue; }
-      }
-      if (Schema.decide(tool.classe, perm) === 'confirmar') { acao.estado = 'pendente'; acao.resumo = tool.classe === 'destrutiva' ? 'Esperando você confirmar.' : 'Esperando você confirmar (no "Testar sozinho" isso roda direto).'; continue; }
+      const nome = call && call.name;
+      if (i >= Schema.MAX_CALLS) { out.push(recusada(nome, `Passou do limite de ${Schema.MAX_CALLS} ações por resposta.`)); continue; }
+      if (!byName.has(nome)) { out.push(recusada(nome, 'Essa ferramenta não existe no Nexo.')); continue; }
+      if (call.error) { out.push(recusada(nome, `Pedido mal escrito (${call.error}).`)); continue; }
+      const v = conferir(nome, call.args);
+      if (!v.ok) { out.push(recusada(nome, `Argumentos recusados: ${v.error}.`)); continue; }
       // eslint-disable-next-line no-await-in-loop -- uma ação por vez, na ordem que a IA pediu (fluxos de vários passos)
-      await perform(acao, tool);
+      out.push(await um(nome, v.value, { sessao, permissao: perm }));
     }
     return out;
   }
@@ -118,10 +142,13 @@ function createExecutor({ tools = [], permission = async () => 'observar', guard
 
   /** O resultado das ações, para a IA concluir a resposta (nunca leva chave nem caminho do PC). */
   function resultsText(acoes) {
-    return (acoes || []).map((a) => `- ${a.tool} → ${a.estado}: ${a.resumo}${a.medido ? ` (medido: ${a.medido.valor} ${a.medido.unidade})` : ''}${a.dados ? `\n  dados: ${JSON.stringify(a.dados).slice(0, RESULT_CHARS)}` : ''}`).join('\n');
+    return (acoes || []).map((a) => `- ${a.tool} → ${a.estado}: ${a.resumo}${a.medido ? ` (medido: ${a.medido.valor} ${a.medido.unidade})` : ''}${a.dica ? `\n  como corrigir: ${a.dica}` : ''}${a.dados ? `\n  dados: ${JSON.stringify(a.dados).slice(0, a.tool === 'nexo_descobrir' ? DATA_CHARS : RESULT_CHARS)}` : ''}`).join('\n');
   }
 
-  return { answer, handle, list: () => [...byName.values()], resultsText };
+  return {
+    answer, conferir, ferramenta: (nome) => byName.get(nome) || null, handle, list: () => [...byName.values()], permissao, recusada, resultsText,
+    sessaoDe: (msgs) => Politica.sessaoDe(msgs, (nome) => byName.get(nome)), um
+  };
 }
 
 module.exports = { createExecutor };
