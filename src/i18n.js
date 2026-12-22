@@ -32,8 +32,7 @@
   const BASE = (() => { try { return new URL('../locales/', document.currentScript.src).href; } catch { return 'locales/'; } })();
   let locale = DEFAULT;
   let versao = 0; // sobe a cada troca concluída: quem guarda texto montado sabe que envelheceu
-  let doc = null;
-  let pending = null;
+  let [doc, pending] = [null, null];
   let stale = null; // a tabela que veio da cópia local e ainda precisa da versão do disco
   const supported = (value) => LANGUAGES.includes(value);
   const inNode = typeof window === 'undefined' && typeof process === 'object' && Boolean(process.versions && process.versions.node);
@@ -135,10 +134,7 @@
       get: (_, chave) => atual()[chave],
       has: (_, chave) => chave in atual(),
       ownKeys: () => Reflect.ownKeys(atual()),
-      getOwnPropertyDescriptor: (alvo, chave) => {
-        const dono = Object.getOwnPropertyDescriptor(atual(), chave);
-        return dono && { ...dono, configurable: Object.getOwnPropertyDescriptor(alvo, chave)?.configurable ?? true };
-      }
+      getOwnPropertyDescriptor: (alvo, chave) => { const dono = Object.getOwnPropertyDescriptor(atual(), chave); return dono && { ...dono, configurable: Object.getOwnPropertyDescriptor(alvo, chave)?.configurable ?? true }; }
     });
   }
   const fmtList = (items, type = 'conjunction') => new Intl.ListFormat(locale, { type }).format(items.map(String));
@@ -146,14 +142,9 @@
   const fmtNumber = (n, opts) => new Intl.NumberFormat(locale, opts).format(n);
   const fmtPercent = (n, digits = 0) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: digits }).format(n);
   const fmtDate = (ts, opts = { dateStyle: 'short', timeStyle: 'short' }) => new Intl.DateTimeFormat(locale, opts).format(new Date(ts));
-  /** Tamanho em bytes no formato do idioma ("1,5 GB", "1.5 GB"). */
-  function fmtBytes(bytes) {
-    if (!Number.isFinite(bytes) || bytes < 0) return '--';
-    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    let [value, unit] = [bytes, 0];
-    while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
-    const digits = unit === 0 ? 0 : 1;
-    return `${fmtNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${units[unit]}`;
+  function fmtBytes(bytes) { // "1,5 GB", "1.5 GB"
+    const n = bytes >= 1 ? Math.min(4, Math.floor(Math.log2(bytes) / 10)) : 0;
+    return bytes >= 0 && Number.isFinite(bytes) ? `${fmtNumber(bytes / 1024 ** n, { minimumFractionDigits: n && 1, maximumFractionDigits: n && 1 })} ${['B', 'KB', 'MB', 'GB', 'TB'][n]}` : '--';
   }
   function fmtRelative(ms, style = 'long') {
     const steps = [['second', 1000, 60], ['minute', 60000, 60], ['hour', 3600000, 24], ['day', 86400000, 30], ['month', 2592000000, 12], ['year', 31536000000, Infinity]];

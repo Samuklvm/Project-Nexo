@@ -90,7 +90,7 @@ test('ligação: o processo principal passa a busca ao Cortex, abre só a fonte 
   const main = joined('main.cjs');
   assert.match(main, /discover: \(options\) => cortexDescoberta\(\)\.run\(options\)/);
   assert.match(main, /registerIpcHandler\('cortex:discoveries', async \(\) => (?:nx\.)?cortex\.discoveries\(\)\)/);
-  assert.ok(main.includes("if (!/^\\d{1,12}$/.test(n)) throw new Error('Link não permitido.');"), 'só o número da pergunta');
+  assert.ok(main.includes("if (!/^\\d{1,12}$/.test(n)) throw new Error(nx.tr('imunidade.memoria.link'));"), 'só o número da pergunta');
   const preload = read('preload.cjs');
   assert.match(preload, /cortexDiscoveries: \(\) => call\('cortex:discoveries'\)/);
   assert.match(preload, /cortexOpenFonte: \(id\) => call\('cortex:open-fonte', id\)/);

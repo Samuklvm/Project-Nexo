@@ -22,7 +22,7 @@ module.exports = function instalar(nx) {
   const imunidade = createImunidade({
     platform: IS_LINUX ? 'linux' : process.platform, userData: app.getPath('userData'),
     gameSessionsSince: async (t) => (await nx.cortex.gameSessionsSince?.(t)) ?? null, gameRunning: () => cortexGameInForeground(),
-    leituras: nx.leituras, tr: (chave, vars, texto) => nx.tr(chave, vars, texto)
+    leituras: nx.leituras
   });
   registerIpcHandler('imunidade:scan', async (_event, options) => imunidade.scan({ force: options?.force === true }));
   registerIpcHandler('imunidade:adiar', async (_event, horas) => imunidade.adiar(Number(horas) || 2));
@@ -71,31 +71,31 @@ module.exports = function instalar(nx) {
   // A fonte de uma descoberta: só uma pergunta do Super User pelo número (nunca um endereço livre vindo da IA).
   registerIpcHandler('cortex:open-fonte', async (_event, id) => {
     const n = String(id || '');
-    if (!/^\d{1,12}$/.test(n)) throw new Error('Link não permitido.');
+    if (!/^\d{1,12}$/.test(n)) throw new Error(nx.tr('imunidade.memoria.link'));
     await nx.abrirExterno(`https://superuser.com/q/${n}`, Externos.REGRAS.superuser);
     return { ok: true };
   });
   registerIpcHandler('cortex:tool-answer', async (_event, options) => nx.cortex.answerTool(cortexInv(options?.id), options?.yes === true));
   // Cópia da memória do Cortex: a pessoa escolhe onde salvar; a memória viva nunca é sobrescrita.
   registerIpcHandler('cortex:export', async () => {
-    if (!nx.cortexMemory) return { ok: false, reason: 'O Cortex está desligado: a memória dele não abriu, então não há o que exportar.' };
+    if (!nx.cortexMemory) return { ok: false, reason: nx.tr('imunidade.memoria.desligado') };
     const day = new Date();
     const stamp = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
     const picked = await dialog.showSaveDialog(nx.mainWindow, {
-      title: 'Exportar a memória do Cortex', defaultPath: path.join(app.getPath('documents'), `nexo-cortex-memoria-${stamp}.db`),
-      filters: [{ name: 'Memória do Cortex (SQLite)', extensions: ['db'] }]
+      title: nx.tr('imunidade.memoria.exportar'), defaultPath: path.join(app.getPath('documents'), `nexo-cortex-memoria-${stamp}.db`),
+      filters: [{ name: nx.tr('imunidade.memoria.tipo'), extensions: ['db'] }]
     });
     if (picked.canceled || !picked.filePath) return { ok: false, cancelled: true };
     try {
       return { ok: true, file: await nx.cortexMemory.backup(picked.filePath) };
     } catch (error) {
       errorLog.record({ source: 'cortex', level: 'erro', message: `Não consegui exportar a memória: ${error?.message || error}`, context: { etapa: 'exportar' } });
-      return { ok: false, reason: `Não consegui salvar a cópia: ${error?.message || error}` };
+      return { ok: false, reason: nx.tr('imunidade.memoria.falhou', { motivo: String(error?.message || error) }) };
     }
   });
   registerIpcHandler('lab:recover', async () => labRecover());
   registerIpcHandler('lab:adopt', async (_event, config) => {
-    if (labState.running) throw new Error('O laboratório está rodando.');
+    if (labState.running) throw new Error(nx.tr('cortex.ocupado.laboratorio'));
     const clean = {};
     for (const [id, value] of Object.entries(config && typeof config === 'object' ? config : {})) if (NexoLab.knob(id) && Number.isInteger(value)) clean[id] = value;
     return labSystem.adoptCurrent(clean);

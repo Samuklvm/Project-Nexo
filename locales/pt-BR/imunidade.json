@@ -150,5 +150,14 @@
   "imunidade.orgao.emboscada.reinicio": "O Windows espera um reinício para terminar uma atualização: reiniciar antes de jogar evita que ele trabalhe no meio da partida.",
   "imunidade.orgao.emboscada.despertadores_one": "{count} despertador do Windows pode ligar ou acordar o PC sozinho.",
   "imunidade.orgao.emboscada.despertadores_other": "{count} despertadores do Windows podem ligar ou acordar o PC sozinho.",
-  "imunidade.orgao.emboscada.adiadas": "Atualizações adiadas pelo Nexo até {hora}. Elas voltam sozinhas."
+  "imunidade.orgao.emboscada.adiadas": "Atualizações adiadas pelo Nexo até {hora}. Elas voltam sozinhas.",
+  "imunidade.update.soWindows": "Só no Windows.",
+  "imunidade.tela.cacheDesconhecido": "Cache desconhecido.",
+  "imunidade.tela.oraculoNaoLibera": "O oráculo do cache de shader não libera a limpeza agora.",
+  "imunidade.tela.jogoAbertoDepois": "Tem um jogo aberto: limpo depois que ele fechar.",
+  "imunidade.memoria.link": "Link não permitido.",
+  "imunidade.memoria.desligado": "O Cortex está desligado: a memória dele não abriu, então não há o que exportar.",
+  "imunidade.memoria.exportar": "Exportar a memória do Cortex",
+  "imunidade.memoria.tipo": "Memória do Cortex (SQLite)",
+  "imunidade.memoria.falhou": "Não consegui salvar a cópia: {motivo}"
 }

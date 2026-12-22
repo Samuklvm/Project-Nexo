@@ -7,6 +7,7 @@
   else (root.NexoPartes = root.NexoPartes || {})['conversa/mensagens'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(comum) {
   'use strict';
+  const { t: txt } = typeof module === 'object' && module.exports ? require('../../i18n.js') : self.NexoI18n;
   const LIMITS = { question: 2000, answer: 6000, stored: 200, historyMsgs: 12, historyChars: 6000, packChars: 5000, thought: 8000 };
   const ROLES = new Set(['user', 'assistant', 'erro']);
 
@@ -21,12 +22,8 @@
     'Não invente números, modelos de peças nem resultados de testes. Se a pessoa pedir algo fora de PCs e do Nexo, responda rápido e com gentileza, e volte ao assunto se fizer sentido.'
   ].join('\n');
 
-  const SUGESTOES = [
-    'O que você já descobriu neste PC?',
-    'Por que o meu PC ficou lento?',
-    'Vale a pena aplicar alguma proposta?',
-    'O que você está investigando agora?'
-  ];
+  /** As perguntas prontas de uma conversa vazia, no idioma da tela. */
+  const sugestoes = () => ['descobriu', 'lento', 'proposta', 'investigando'].map((id) => txt(`cortex.conversa.ideia.${id}`));
 
   const ACAO_ESTADOS = new Set(['feito', 'falhou', 'pendente', 'recusado', 'desfeito', 'bloqueado']);
   const ACAO_CLASSES = new Set(['leitura', 'reversivel', 'destrutiva']);
@@ -77,6 +74,6 @@
   const VERDICT = { apoiada: 'PROVADO por teste', correlacionada: 'só aparece junto (não provado)', 'nao-resolvido': 'não resolvida' };
   const PROPOSAL = { proposta: 'proposta, ainda não testada', provada: 'provada no laboratório', misto: 'teste misto', 'sem-ganho': 'testada, sem ganho', aplicada: 'aplicada', desfeita: 'aplicada e desfeita', 'volta-falhou': 'teste com volta que falhou' };
   Object.assign(comum, {
-    IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, SUGESTOES, VERDICT, arr, cleanAcoes, comma, day, finite, str
+    IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, VERDICT, arr, cleanAcoes, comma, day, finite, str, sugestoes
   });
 });

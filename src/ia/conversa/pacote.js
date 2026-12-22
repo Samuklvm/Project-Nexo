@@ -7,6 +7,7 @@
   else (root.NexoPartes = root.NexoPartes || {})['conversa/pacote'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(comum) {
   'use strict';
+  const { t: txt, fmtDate } = typeof module === 'object' && module.exports ? require('../../i18n.js') : self.NexoI18n;
   const { IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, VERDICT, arr, cleanAcoes, comma, day, finite, str } = comum;
   /**
    * O pacote do que o Cortex sabe, em texto. ctx (tudo opcional):
@@ -175,10 +176,10 @@
   /** "vendor/nome-do-modelo:free" → nome de gente. */
   function modelName(id) {
     const raw = String(id || '').split('/').pop().replace(/:free$/, '');
-    if (!raw) return 'o modelo';
+    if (!raw) return txt('cortex.conversa.fala.oModelo');
     const NOISE = new Set(['it', 'instruct', 'chat', 'preview', 'latest']); // sufixos técnicos, sem sentido para gente
     const words = raw.split(/[-_]/).filter((w) => w && !NOISE.has(w.toLowerCase()));
-    if (!words.length) return 'o modelo';
+    if (!words.length) return txt('cortex.conversa.fala.oModelo');
     return words.map((w) => (/^\d+(\.\d+)?[bmk]$/i.test(w) || /^a\d+b$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
   }
 
@@ -225,8 +226,8 @@
         let j = i + 1;
         while (j < lines.length && !/^```/.test(lines[j].trim())) { code.push(lines[j]); j += 1; }
         i = j;
-        const lang = fence[1] ? `<span>${esc(fence[1])}</span>` : '<span>código</span>';
-        html.push(`<div class="cv-code"><div class="cv-code-bar">${lang}<button class="cv-code-copy" type="button" data-cv-code>Copiar</button></div><pre><code>${esc(code.join('\n'))}</code></pre></div>`);
+        const lang = fence[1] ? `<span>${esc(fence[1])}</span>` : `<span>${esc(txt('cortex.conversa.fala.codigo'))}</span>`;
+        html.push(`<div class="cv-code"><div class="cv-code-bar">${lang}<button class="cv-code-copy" type="button" data-cv-code>${esc(txt('copy.button'))}</button></div><pre><code>${esc(code.join('\n'))}</code></pre></div>`);
         continue;
       }
       if (/^\|.*\|$/.test(line) && i + 1 < lines.length && TABLE_SEP.test(lines[i + 1].trim())) {
@@ -264,41 +265,49 @@
 
   /*
    * Atalhos para as salas (0.11.16): os lugares do app que a resposta cita pelo nome (com maiúscula, como o app
-   * escreve) viram botões embaixo dela. -> [{ kind: 'sala' | 'tela', id, label }], no máximo 3, sem repetir.
+   * escreve) viram botões embaixo dela. Vale o nome em português e o do idioma da tela. -> [{ kind: 'sala' | 'tela', id, label }], no máximo 3, sem repetir.
    */
   const PLACES = [
-    { re: /\bSaúde\b/, kind: 'sala', id: 'saude', label: 'Saúde' },
-    { re: /\bLaboratório\b/, kind: 'sala', id: 'laboratorio', label: 'Laboratório' },
-    { re: /\bSess(?:ão|ões)\b/, kind: 'sala', id: 'sessoes', label: 'Sessões' },
-    { re: /\bInvestigaç(?:ão|ões)\b/, kind: 'sala', id: 'investigacoes', label: 'Investigações' },
-    { re: /\bAnálise\b/, kind: 'sala', id: 'analise', label: 'Análise' },
-    { re: /\bDrivers\b/, kind: 'tela', id: 'drivers', label: 'Drivers' },
-    { re: /\bAtlas\b/, kind: 'tela', id: 'atlas', label: 'Atlas' },
-    { re: /\bHardware\b/, kind: 'tela', id: 'hardware', label: 'Hardware' },
-    { re: /\bAtividade\b/, kind: 'tela', id: 'activity', label: 'Atividade' },
-    { re: /\bAtualizações\b/, kind: 'tela', id: 'updates', label: 'Atualizações' },
-    { re: /\bAjustes\b/, kind: 'tela', id: 'settings', label: 'Ajustes' },
-    { re: /\bJogos\b/, kind: 'tela', id: 'library', label: 'Jogos' }
+    { re: /\bSaúde\b/, kind: 'sala', id: 'saude', nome: 'cortex.room.saude.name' },
+    { re: /\bLaboratório\b/, kind: 'sala', id: 'laboratorio', nome: 'cortex.room.laboratorio.name' },
+    { re: /\bSess(?:ão|ões)\b/, kind: 'sala', id: 'sessoes', nome: 'cortex.room.sessoes.name' },
+    { re: /\bInvestigaç(?:ão|ões)\b/, kind: 'sala', id: 'investigacoes', nome: 'cortex.room.investigacoes.name' },
+    { re: /\bAnálise\b/, kind: 'sala', id: 'analise', nome: 'cortex.status.sala.analise' },
+    { re: /\bDrivers\b/, kind: 'tela', id: 'drivers', nome: 'nav.drivers' },
+    { re: /\bAtlas\b/, kind: 'tela', id: 'atlas', nome: 'nav.atlas' },
+    { re: /\bHardware\b/, kind: 'tela', id: 'hardware', nome: 'nav.hardware' },
+    { re: /\bAtividade\b/, kind: 'tela', id: 'activity', nome: 'nav.activity' },
+    { re: /\bAtualizações\b/, kind: 'tela', id: 'updates', nome: 'system.ia.area.atualizacoes' },
+    { re: /\bAjustes\b/, kind: 'tela', id: 'settings', nome: 'nav.settings' },
+    { re: /\bJogos\b/, kind: 'tela', id: 'library', nome: 'nav.games' }
   ];
+  const semEspaco = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/; // japonês, chinês e coreano: sem espaço ou com partícula colada
+  /** Onde o texto cita o lugar pelo nome (-1: não cita). */
+  function citado(texto, { re, nome }) {
+    const pt = texto.search(re);
+    if (pt >= 0) return pt;
+    const label = txt(nome);
+    if (semEspaco.test(label)) return texto.indexOf(label);
+    return texto.search(new RegExp(`(?<![\\p{L}\\p{N}])${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u'));
+  }
   function placesIn(text) {
     const t = String(text || '').slice(0, LIMITS.answer);
-    return PLACES.map((p) => ({ p, at: t.search(p.re) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at).slice(0, 3).map(({ p }) => ({ kind: p.kind, id: p.id, label: p.label }));
+    return PLACES.map((p) => ({ p, at: citado(t, p) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at).slice(0, 3).map(({ p }) => ({ kind: p.kind, id: p.id, label: txt(p.nome) }));
   }
 
   /** A conversa em Markdown, para exportar (sem o raciocínio nem as linhas internas). */
   function toMarkdown(conv, at = Date.now()) {
-    const p2 = (n) => String(n).padStart(2, '0');
-    const day = (t) => { const d = new Date(t); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
-    const title = String((conv && conv.titulo) || 'Conversa').replace(/\s+/g, ' ').trim();
-    const out = [`# ${title}`, '', `_Conversa com o Cortex, exportada do Nexo Device Care em ${day(at)}._`, ''];
+    const day = (t) => fmtDate(t, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const title = String((conv && conv.titulo) || txt('system.ia.conversa.titulo')).replace(/\s+/g, ' ').trim();
+    const out = [`# ${title}`, '', `_${txt('system.ia.conversa.exportada', { quando: day(at) })}_`, ''];
     // As linhas de erro ("A IA não respondeu agora") são internas: não vão para o arquivo exportado.
     for (const m of cleanHistory(conv && conv.msgs, { erros: false })) {
-      if (m.role === 'user') out.push(`**Você**${m.at ? ` · ${day(m.at)}` : ''}`, '', m.text, '');
+      if (m.role === 'user') out.push(`**${txt('system.ia.conversa.voce')}**${m.at ? ` · ${day(m.at)}` : ''}`, '', m.text, '');
       else {
-        const who = m.via === 'local' ? 'Nexo (ação local)' : `Cortex${m.model ? ` (${modelName(m.model)})` : ''}`;
+        const who = m.via === 'local' ? txt('system.ia.conversa.nexoLocal') : `Cortex${m.model ? ` (${modelName(m.model)})` : ''}`;
         out.push(`**${who}**${m.at ? ` · ${day(m.at)}` : ''}`, '', m.text, '');
-        if (m.parada) out.push('_(resposta parada no meio)_', '');
-        else if (m.incompleta) out.push('_(resposta incompleta)_', '');
+        if (m.parada) out.push(`_${txt('system.ia.conversa.parada')}_`, '');
+        else if (m.incompleta) out.push(`_${txt('system.ia.conversa.incompleta')}_`, '');
       }
     }
     return `${out.join('\n').trim()}\n`;

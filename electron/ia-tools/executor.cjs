@@ -14,6 +14,7 @@
  */
 'use strict';
 
+const { t } = require('../../src/i18n.js');
 const Schema = require('./schema.cjs');
 const Politica = require('../mcp/policy-engine.cjs');
 
@@ -30,14 +31,14 @@ function clampData(dados) {
   } catch { return undefined; }
 }
 
-function createExecutor({ tools = [], permission = async () => 'observar', guard = async () => null, now = Date.now, log = () => {}, tr = (_key, _vars, texto) => texto } = {}) {
+function createExecutor({ tools = [], permission = async () => 'observar', guard = async () => null, now = Date.now, log = () => {} } = {}) {
   const byName = new Map(tools.filter(Schema.checkTool).map((t) => [t.name, t]));
   let seq = 0;
   const newId = () => { seq += 1; return `a${now().toString(36)}${seq.toString(36)}`; };
 
   function withTimeout(promise) {
     let timer = null;
-    const cut = new Promise((_resolve, reject) => { timer = setTimeout(() => reject(new Error('a ação demorou demais')), RUN_MS); if (timer.unref) timer.unref(); });
+    const cut = new Promise((_resolve, reject) => { timer = setTimeout(() => reject(new Error(t('system.ia.acao.demorou'))), RUN_MS); if (timer.unref) timer.unref(); });
     return Promise.race([promise, cut]).finally(() => clearTimeout(timer));
   }
 
@@ -46,14 +47,14 @@ function createExecutor({ tools = [], permission = async () => 'observar', guard
     try {
       const r = (await withTimeout(Promise.resolve(tool.run.call(tool, acao.args)))) || {};
       acao.estado = r.ok === false ? 'falhou' : 'feito';
-      acao.resumo = String(r.resumo || (r.ok === false ? 'Não deu certo.' : 'Feito.')).slice(0, 300);
+      acao.resumo = String(r.resumo || t(r.ok === false ? 'system.ia.acao.falhou' : 'system.ia.acao.feita')).slice(0, 300);
       if (r.medido && Number.isFinite(r.medido.valor)) acao.medido = { valor: r.medido.valor, unidade: String(r.medido.unidade || '').slice(0, 30) };
       if (r.dados && typeof r.dados === 'object') acao.dados = clampData(r.dados);
       if (r.navegar && typeof r.navegar === 'object') acao.navegar = r.navegar;
       if (acao.estado === 'feito' && r.undo && typeof tool.undo === 'function' && Schema.validate(tool.undoParams || tool.params, r.undo).ok) acao.desfazer = r.undo;
     } catch (e) {
       acao.estado = 'falhou';
-      acao.resumo = `Não deu certo: ${String((e && e.message) || e).slice(0, 200)}`;
+      acao.resumo = t('system.ia.acao.falhouPor', { motivo: String((e && e.message) || e).slice(0, 200) });
       log('ferramenta', `${acao.tool}: ${acao.resumo}`);
     }
     if (acao.dados === undefined) delete acao.dados;
@@ -62,11 +63,11 @@ function createExecutor({ tools = [], permission = async () => 'observar', guard
 
   /** Por que esta ação espera a pessoa (o texto do cartão). */
   const ESPERA = {
-    contaminada: () => tr('system.ia.politica.contaminada', null, 'Esperando você confirmar: esta conversa leu texto de fora do Nexo, e eu não mudo o PC sem o seu sim depois disso.'),
-    triade: () => tr('system.ia.politica.triade', null, 'Confira antes de confirmar: esta conversa leu texto de fora do Nexo e dados seus. Só confirme se foi você quem pediu isso.'),
-    saida: () => tr('system.ia.politica.saida', null, 'Confira o endereço antes de confirmar: esta conversa leu dados seus.')
+    contaminada: () => t('system.ia.politica.contaminada'),
+    triade: () => t('system.ia.politica.triade'),
+    saida: () => t('system.ia.politica.saida')
   };
-  const espera = (motivo, classe) => (ESPERA[motivo] ? ESPERA[motivo]() : classe === 'destrutiva' ? 'Esperando você confirmar.' : 'Esperando você confirmar (no "Testar sozinho" isso roda direto).');
+  const espera = (motivo, classe) => (ESPERA[motivo] ? ESPERA[motivo]() : t(classe === 'destrutiva' ? 'system.ia.acao.espera' : 'system.ia.acao.esperaReversivel'));
 
   const permissao = () => Promise.resolve().then(permission).catch(() => 'observar');
   const nova = (nome, tool) => ({ id: newId(), tool: String(nome || '').slice(0, 41), classe: tool ? Politica.classeDe(tool) : 'leitura', args: {}, estado: 'falhou', resumo: '', at: now() });
@@ -97,11 +98,11 @@ function createExecutor({ tools = [], permission = async () => 'observar', guard
     const out = [];
     for (const [i, call] of (Array.isArray(calls) ? calls : []).entries()) {
       const nome = call && call.name;
-      if (i >= Schema.MAX_CALLS) { out.push(recusada(nome, `Passou do limite de ${Schema.MAX_CALLS} ações por resposta.`)); continue; }
-      if (!byName.has(nome)) { out.push(recusada(nome, 'Essa ferramenta não existe no Nexo.')); continue; }
-      if (call.error) { out.push(recusada(nome, `Pedido mal escrito (${call.error}).`)); continue; }
+      if (i >= Schema.MAX_CALLS) { out.push(recusada(nome, t('system.ia.acao.limite', { n: Schema.MAX_CALLS }))); continue; }
+      if (!byName.has(nome)) { out.push(recusada(nome, t('system.ia.acao.naoExiste'))); continue; }
+      if (call.error) { out.push(recusada(nome, t('system.ia.acao.malEscrito'), `Pedido mal escrito (${call.error}).`)); continue; }
       const v = conferir(nome, call.args);
-      if (!v.ok) { out.push(recusada(nome, `Argumentos recusados: ${v.error}.`)); continue; }
+      if (!v.ok) { out.push(recusada(nome, t('system.ia.acao.argumentos'), `Argumentos recusados: ${v.error}.`)); continue; }
       // eslint-disable-next-line no-await-in-loop -- uma ação por vez, na ordem que a IA pediu (fluxos de vários passos)
       out.push(await um(nome, v.value, { sessao, permissao: perm }));
     }
@@ -111,33 +112,33 @@ function createExecutor({ tools = [], permission = async () => 'observar', guard
   /** A pessoa respondeu ao cartão: 'confirmar' roda a pendente; 'recusar' fecha; 'desfazer' volta a feita. */
   async function answer(acao, op) {
     const tool = byName.get(acao && acao.tool);
-    if (!acao || !tool) throw new Error('Essa ação não existe mais.');
+    if (!acao || !tool) throw new Error(t('system.ia.acao.sumiu'));
     if (op === 'recusar') {
-      if (acao.estado !== 'pendente') throw new Error('Essa ação já foi resolvida.');
-      return { ...acao, estado: 'recusado', resumo: 'Você recusou; nada mudou.' };
+      if (acao.estado !== 'pendente') throw new Error(t('system.ia.acao.resolvida'));
+      return { ...acao, estado: 'recusado', resumo: t('system.ia.acao.recusou') };
     }
     if (op === 'confirmar') {
-      if (acao.estado !== 'pendente') throw new Error('Essa ação já foi resolvida.');
+      if (acao.estado !== 'pendente') throw new Error(t('system.ia.acao.resolvida'));
       const v = Schema.validate(tool.params, acao.args);
-      if (!v.ok) throw new Error('Os argumentos dessa ação não valem mais.');
+      if (!v.ok) throw new Error(t('system.ia.acao.argumentosVelhos'));
       const motivo = await Promise.resolve().then(guard).catch(() => null);
       if (motivo) return { ...acao, estado: 'bloqueado', resumo: String(motivo).slice(0, 200) };
       return perform({ ...acao, args: v.value }, tool);
     }
     if (op === 'desfazer') {
-      if (acao.estado !== 'feito' || !acao.desfazer || typeof tool.undo !== 'function') throw new Error('Essa ação não tem volta guardada.');
+      if (acao.estado !== 'feito' || !acao.desfazer || typeof tool.undo !== 'function') throw new Error(t('system.ia.acao.semVolta'));
       const v = Schema.validate(tool.undoParams || tool.params, acao.desfazer);
-      if (!v.ok) throw new Error('A volta guardada não vale mais.');
+      if (!v.ok) throw new Error(t('system.ia.acao.voltaVelha'));
       try {
         const r = (await withTimeout(Promise.resolve(tool.undo.call(tool, v.value)))) || {};
-        if (r.ok === false) return { ...acao, resumo: `A volta não deu certo: ${String(r.resumo || '').slice(0, 200)}` };
+        if (r.ok === false) return { ...acao, resumo: t('system.ia.acao.voltaFalhou', { motivo: String(r.resumo || '').slice(0, 200) }) };
         const { desfazer: _gone, ...rest } = acao;
-        return { ...rest, estado: 'desfeito', resumo: `Desfeito. ${String(r.resumo || '').slice(0, 200)}`.trim() };
+        return { ...rest, estado: 'desfeito', resumo: t('system.ia.acao.desfeito', { resumo: String(r.resumo || '').slice(0, 200) }).trim() };
       } catch (e) {
-        return { ...acao, resumo: `A volta não deu certo: ${String((e && e.message) || e).slice(0, 200)}` };
+        return { ...acao, resumo: t('system.ia.acao.voltaFalhou', { motivo: String((e && e.message) || e).slice(0, 200) }) };
       }
     }
-    throw new Error('Pedido desconhecido.');
+    throw new Error(t('system.ia.acao.pedidoDesconhecido'));
   }
 
   /** O resultado das ações, para a IA concluir a resposta (nunca leva chave nem caminho do PC). */

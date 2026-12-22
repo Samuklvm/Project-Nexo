@@ -33,6 +33,7 @@
  */
 'use strict';
 
+const { t: txt } = require('../src/i18n.js');
 const Conversa = require('../src/ia/conversa.js');
 const { askWithTools } = require('./ia-tools/loop.cjs');
 
@@ -56,7 +57,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
   const cleanConv = (c) => {
     if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !/^[a-z0-9]{2,40}$/i.test(c.id)) return null;
     const msgs = Conversa.cleanHistory(c.msgs);
-    const out = { id: c.id, titulo: clip(c.titulo, TITLE_MAX) || 'Conversa', criada: Number.isFinite(c.criada) ? c.criada : 0, at: Number.isFinite(c.at) ? c.at : 0, msgs };
+    const out = { id: c.id, titulo: clip(c.titulo, TITLE_MAX) || txt('system.ia.conversa.titulo'), criada: Number.isFinite(c.criada) ? c.criada : 0, at: Number.isFinite(c.at) ? c.at : 0, msgs };
     if (c.fixada === true) out.fixada = true;
     if (typeof c.modelo === 'string' && PREFER_RE.test(c.modelo)) out.modelo = c.modelo;
     return out;
@@ -79,7 +80,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
       const msgs = Conversa.cleanHistory(data.msgs);
       if (msgs.length) {
         const first = msgs.find((m) => m.role === 'user');
-        convs = [{ id: newId(), titulo: titleFrom(first ? first.text : 'Conversa'), criada: msgs[0].at || 0, at: msgs[msgs.length - 1].at || 0, msgs }];
+        convs = [{ id: newId(), titulo: titleFrom(first ? first.text : txt('system.ia.conversa.titulo')), criada: msgs[0].at || 0, at: msgs[msgs.length - 1].at || 0, msgs }];
         atual = convs[0].id;
       }
     }
@@ -100,7 +101,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     return {
       atual,
       convs: convs.map((x) => ({ id: x.id, titulo: x.titulo, at: x.at, n: x.msgs.length, ...(x.fixada ? { fixada: true } : {}) })),
-      conv: c ? { id: c.id, titulo: c.titulo, msgs: c.msgs.slice(), modelo: c.modelo || null } : { id: null, titulo: 'Nova conversa', msgs: [], modelo: preferNova },
+      conv: c ? { id: c.id, titulo: c.titulo, msgs: c.msgs.slice(), modelo: c.modelo || null } : { id: null, titulo: txt('system.ia.conversa.nova'), msgs: [], modelo: preferNova },
       busy: busy ? busy.id : null
     };
   }
@@ -125,8 +126,8 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
   async function send(id, text, { onStep = null, onDelta = null, onThought = null, refazer = false, extra = null } = {}) {
     await load();
     const question = String(text || '').trim().slice(0, Conversa.LIMITS.question);
-    if (!question) throw new Error('Escreva uma pergunta.');
-    if (busy) throw new Error('Ainda estou respondendo a pergunta anterior.');
+    if (!question) throw new Error(txt('system.ia.conversa.escreva'));
+    if (busy) throw new Error(txt('system.ia.conversa.respondendo'));
     const started = now();
     let c = typeof id === 'string' ? find(id) : null;
     if (!c) {
@@ -172,7 +173,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
         reply = { role: 'assistant', text: partial.slice(0, Conversa.LIMITS.answer), at: now(), parada: true, ms: now() - started };
         if (e.reasoning) { reply.pensamento = String(e.reasoning).slice(0, Conversa.LIMITS.thought); reply.pensouMs = e.thinkMs; }
       }
-      else reply = { role: 'erro', text: cut ? 'Pergunta cancelada.' : String((e && e.message) || 'A IA não respondeu agora.').slice(0, 300), at: now(), kind: cut ? 'cancelada' : String((e && e.kind) || 'erro') };
+      else reply = { role: 'erro', text: cut ? txt('system.ia.conversa.cancelada') : String((e && e.message) || txt('system.ia.conversa.semResposta')).slice(0, 300), at: now(), kind: cut ? 'cancelada' : String((e && e.kind) || 'erro') };
     } finally {
       if (busy && busy.controller === controller) busy = null;
     }
@@ -190,12 +191,12 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
   /** O cartão de uma ação: 'confirmar' | 'recusar' | 'desfazer'. A ação resolvida volta para a mesma fala. */
   async function acao(id, index, actionId, op) {
     await load();
-    if (!executor) throw new Error('As ações não estão disponíveis nesta versão.');
+    if (!executor) throw new Error(txt('system.ia.conversa.semAcoes'));
     const c = find(id);
     const i = Number(index);
     const m = c && Number.isInteger(i) && i >= 0 && i < c.msgs.length ? c.msgs[i] : null;
     const at = m && Array.isArray(m.acoes) ? m.acoes.findIndex((a) => a.id === actionId) : -1;
-    if (at < 0) throw new Error('Essa ação não existe mais.');
+    if (at < 0) throw new Error(txt('system.ia.acao.sumiu'));
     const next = await executor.answer(m.acoes[at], op);
     const still = find(id); // pode ter sido apagada enquanto a ação rodava
     if (still && still.msgs[i] === m) {
@@ -225,8 +226,8 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     await load();
     const c = find(id);
     const t = clip(titulo, TITLE_MAX);
-    if (!c) throw new Error('Essa conversa não existe mais.');
-    if (!t) throw new Error('Escreva um nome.');
+    if (!c) throw new Error(txt('system.ia.conversa.sumiu'));
+    if (!t) throw new Error(txt('system.ia.conversa.escrevaNome'));
     c.titulo = t;
     await save();
     return view();
@@ -236,7 +237,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     await load();
     const c = find(id);
     const i = Number(index);
-    if (!c || !Number.isInteger(i) || i < 0 || i >= c.msgs.length || c.msgs[i].role !== 'assistant') throw new Error('Essa resposta não existe mais.');
+    if (!c || !Number.isInteger(i) || i < 0 || i >= c.msgs.length || c.msgs[i].role !== 'assistant') throw new Error(txt('system.ia.conversa.respostaSumiu'));
     if (voto === 'bom' || voto === 'ruim') c.msgs[i].voto = voto; else delete c.msgs[i].voto;
     await save();
     return view();
@@ -247,7 +248,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
   async function fixar(id, on) {
     await load();
     const c = find(id);
-    if (!c) throw new Error('Essa conversa não existe mais.');
+    if (!c) throw new Error(txt('system.ia.conversa.sumiu'));
     if (on) c.fixada = true; else delete c.fixada;
     sortConvs();
     await save();
@@ -268,7 +269,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
   async function exportar(id) {
     await load();
     const c = find(id);
-    if (!c || !c.msgs.length) throw new Error('Essa conversa está vazia.');
+    if (!c || !c.msgs.length) throw new Error(txt('system.ia.conversa.vazia'));
     return { titulo: c.titulo, markdown: Conversa.toMarkdown(c, now()) };
   }
 

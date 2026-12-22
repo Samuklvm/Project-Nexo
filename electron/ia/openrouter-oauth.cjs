@@ -12,6 +12,7 @@
  *  - Quem chama guarda a chave (safeStorage, e o Cofre E2EE leva junto); este módulo não grava nada.
  */
 const crypto = require('node:crypto');
+const { t } = require('../../src/i18n.js');
 
 const AUTH_URL = 'https://openrouter.ai/auth';
 const KEYS_URL = 'https://openrouter.ai/api/v1/auth/keys';
@@ -23,7 +24,8 @@ const HOSTS_OK = new Set(['localhost', '127.0.0.1']);
 
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 
-function oauthError(message, kind) { return Object.assign(new Error(message), { kind }); }
+/** Os motivos (kind) têm a frase em system.ia.falha.login.*. */
+const oauthError = (kind) => Object.assign(new Error(t(`system.ia.falha.login.${kind}`)), { kind });
 
 /** O par PKCE: o verifier (32 bytes aleatórios) e o desafio S256 que vai na URL. */
 function createPkce(randomBytes = crypto.randomBytes) {
@@ -61,7 +63,7 @@ const PAGINA = (ok, texto) => `<!doctype html><meta charset="utf-8"><title>Nexo<
  */
 function createOpenRouterOAuth({ createServer, openExternal, fetch, randomBytes = crypto.randomBytes, timeoutMs = TIMEOUT_MS, label = 'Nexo Device Care', textos = {} }) {
   let pendente = null; // { cancelar } enquanto um login espera o navegador
-  const txt = { ok: () => 'Conta conectada ao Nexo. Pode fechar esta aba.', erro: () => 'O login não deu certo. Volte ao Nexo e tente de novo.', ...textos };
+  const txt = { ok: () => t('system.ia.falha.login.abaOk'), erro: () => t('system.ia.falha.login.abaErro'), ...textos };
 
   function esperarCodigo(pkce, state) {
     return new Promise((resolve, reject) => {
@@ -71,10 +73,10 @@ function createOpenRouterOAuth({ createServer, openExternal, fetch, randomBytes 
         if (r.ignore) { res.writeHead(404); res.end(); return; }
         res.writeHead(r.error ? 400 : 200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(PAGINA(!r.error, r.error ? txt.erro() : txt.ok()));
-        if (r.error) acabar(oauthError(r.error === 'cancelado' ? 'Login cancelado no navegador.' : 'A resposta do login não confere.', r.error));
+        if (r.error) acabar(oauthError(r.error));
         else acabar(null, r.code);
       });
-      const timer = setTimeout(() => acabar(oauthError('O login demorou mais de 5 minutos e foi cancelado.', 'tempo')), timeoutMs);
+      const timer = setTimeout(() => acabar(oauthError('tempo')), timeoutMs);
       if (timer.unref) timer.unref();
       function acabar(error, code) {
         if (fim) return;
@@ -83,7 +85,7 @@ function createOpenRouterOAuth({ createServer, openExternal, fetch, randomBytes 
         try { server.close(); } catch { /* já fechado */ }
         if (error) reject(error); else resolve(code);
       }
-      pendente.cancelar = () => acabar(oauthError('Login cancelado.', 'cancelado'));
+      pendente.cancelar = () => acabar(oauthError('cancelado'));
       server.on('error', (e) => acabar(e));
       server.listen(0, '127.0.0.1', () => {
         const callbackUrl = `http://localhost:${server.address().port}${CALLBACK_PATH}`;
@@ -104,16 +106,16 @@ function createOpenRouterOAuth({ createServer, openExternal, fetch, randomBytes 
       });
       const json = await r.json().catch(() => null);
       const key = r.ok && json && typeof json.key === 'string' ? json.key.trim() : '';
-      if (!OAUTH_KEY_RE.test(key)) throw oauthError('O OpenRouter não devolveu uma chave válida. Tente conectar de novo.', 'chave');
+      if (!OAUTH_KEY_RE.test(key)) throw oauthError('chave');
       return key;
     } catch (e) {
       if (e && e.kind) throw e;
-      throw oauthError('Não consegui falar com o OpenRouter para terminar o login.', 'rede');
+      throw oauthError('rede');
     } finally { clearTimeout(t); }
   }
 
   async function conectar() {
-    if (pendente) throw oauthError('Já tem um login do OpenRouter esperando no navegador.', 'pendente');
+    if (pendente) throw oauthError('pendente');
     pendente = { cancelar: () => {} };
     try {
       let pkce = createPkce(randomBytes);

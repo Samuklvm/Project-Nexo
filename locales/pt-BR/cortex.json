@@ -3461,5 +3461,11 @@
   "cortex.previsao.desce": "cai",
   "cortex.previsao.igual": "fica igual",
   "cortex.previsao.presente": "aparece",
-  "cortex.previsao.ausente": "não aparece"
+  "cortex.previsao.ausente": "não aparece",
+  "cortex.conversa.ideia.descobriu": "O que você já descobriu neste PC?",
+  "cortex.conversa.ideia.lento": "Por que o meu PC ficou lento?",
+  "cortex.conversa.ideia.proposta": "Vale a pena aplicar alguma proposta?",
+  "cortex.conversa.ideia.investigando": "O que você está investigando agora?",
+  "cortex.conversa.fala.oModelo": "o modelo",
+  "cortex.conversa.fala.codigo": "código"
 }
