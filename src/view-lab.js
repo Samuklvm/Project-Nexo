@@ -123,7 +123,7 @@
   /* ---------- Formulário ---------- */
   function updateForm() {
     const ack = document.getElementById('lab-ack').checked;
-    const phrase = document.getElementById('lab-phrase').value.trim().toUpperCase() === NexoLab.CONSENT_PHRASE;
+    const phrase = fraseDoRisco(document.getElementById('lab-phrase').value) === NexoLab.CONSENT_PHRASE;
     document.getElementById('lab-start').disabled = !(ack && phrase) || Nexo.state.labRunning;
     setText('lab-autonomy-note', options.autonomy === 'autonomo' ? t('cortex.lab.testaConfirmaAdotaSozinho') : t('cortex.lab.testaRecomendaVoceDecide'));
     setText('lab-goal-note', GOAL_NOTE[options.goal] || '');
@@ -214,7 +214,7 @@
   /** Começa a sessão de risco depois da confirmação final, com o consentimento e as opções escolhidas. */
   async function startRun() {
     formError('');
-    const consent = { acknowledged: document.getElementById('lab-ack').checked, phrase: document.getElementById('lab-phrase').value };
+    const consent = { acknowledged: document.getElementById('lab-ack').checked, phrase: fraseDoRisco(document.getElementById('lab-phrase').value) };
     if (Nexo.sessions?.isRecording?.()) { formError(t('cortex.lab.pareSessaoObservacaoAntes')); return; }
     const final = await Nexo.confirm({ title: t('cortex.lab.comecarSessaoRisco'), body: t('cortex.lab.nexoVaiTestarAjustes'), items: [t(options.autonomy === 'autonomo' ? 'cortex.lab.autonomiaAutonoma' : 'cortex.lab.autonomiaAssistida'), t('cortex.lab.objetivoNome', { nome: NexoLab.GOALS?.[options.goal]?.label || options.goal }), t({ baixo: 'cortex.lab.riscoSoBaixo', alto: 'cortex.lab.riscoTudo' }[options.allowRisk] || 'cortex.lab.riscoAteModerado'), t(document.getElementById('lab-wild').checked ? 'cortex.lab.limitesComRadical' : 'cortex.lab.limites', { maxArms: options.maxArms, combos: options.combos, budgetText: budgetText() }), document.getElementById('lab-restore').checked ? t('cortex.lab.pontoRestauracaoExigidoWindows') : t('cortex.lab.pontoRestauracaoDispensadoVoce')], confirmLabel: t('cortex.lab.comecar'), tone: 'danger' });
     if (!final) return;

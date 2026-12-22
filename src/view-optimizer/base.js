@@ -75,7 +75,7 @@
       <div class="opt-sections">${sections}</div>
       <div class="opt-go">
         <label class="opt-consent"><input type="checkbox" id="opt-ack" /><span>${t('cortex.otim.entendoNexoVaiMudar')}</span></label>
-        ${phrase ? '<label class="opt-phrase"><span>' + t('cortex.otim.haAjustesRiscoModerado') + ' <b>' + t('cortex.otim.entendoRisco') + '</b></span><input id="opt-phrase" type="text" autocomplete="off" spellcheck="false" maxlength="40" /></label>' : ''}
+        ${phrase ? '<label class="opt-phrase"><span>' + t('cortex.otim.haAjustesRiscoModerado') + ' <b>' + t('common.fraseRisco') + '</b></span><input id="opt-phrase" type="text" autocomplete="off" spellcheck="false" maxlength="60" /></label>' : ''}
         <div class="opt-go-row"><button class="btn ghost" type="button" data-opt-back="1">${t('cortex.otim.voltarRelatorio')}</button><button class="btn primary opt-cta" type="button" data-opt-run="1"${counts.selected ? '' : ' disabled'}>${ico('i-bolt')}${t('cortex.otim.otimizarAgora')}</button></div>
       </div>`;
   }

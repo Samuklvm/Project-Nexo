@@ -206,7 +206,7 @@
 
   /** Pré-condições. Consentimento reforçado: a pessoa digita a frase. */
   function assertRunnable(pre, consent) {
-    if (!consent || consent.acknowledged !== true || String(consent.phrase || '').trim().toUpperCase() !== CONSENT_PHRASE) throw new GuardError('consentimento', t('lab.regra.iniciarMarqueAvisoDigite', { phrase: CONSENT_PHRASE }));
+    if (!consent || consent.acknowledged !== true || String(consent.phrase || '').trim().toUpperCase() !== CONSENT_PHRASE) throw new GuardError('consentimento', t('lab.regra.iniciarMarqueAvisoDigite', { phrase: t('common.fraseRisco') }));
     if (!pre || !['win32', 'linux'].includes(pre.platform)) throw new GuardError('plataforma', t('lab.regra.laboratorioFuncionaWindowsLinux'));
     if (pre.pending) throw new GuardError('pendente', t('lab.regra.existeTesteAnteriorNaoTerminou'));
     if (pre.onBattery) throw new GuardError('bateria', t('lab.regra.liguePcTomadaLaboratorioNao'));

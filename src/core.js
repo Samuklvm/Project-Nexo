@@ -145,6 +145,14 @@ function pctComSinal(value, digits = 1) {
 function textoRisco(nivel) {
   return window.NexoI18n?.t(`common.risco.${nivel}`, String(nivel ?? '')) ?? nivel;
 }
+/**
+ * A frase do consentimento do jeito que o motor confere: a tela mostra a frase no idioma da pessoa e ela digita essa (a
+ * original, em português, também vale). Digitou outra coisa: vai como está, e o motor recusa.
+ */
+function fraseDoRisco(digitado) {
+  const limpa = (texto) => String(texto ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toUpperCase();
+  return limpa(digitado) === limpa(window.NexoI18n?.t('common.fraseRisco')) ? window.NexoLab.CONSENT_PHRASE : limpa(digitado);
+}
 /** "alta", "média"…: a confiança guardada nas medições (os nomes em português são os ids do motor). */
 function textoConfianca(nivel) {
   const id = { alta: 'alta', 'média': 'media', baixa: 'baixa', nenhuma: 'nenhuma' }[nivel];

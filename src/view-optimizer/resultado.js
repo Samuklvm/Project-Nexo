@@ -93,7 +93,7 @@
   async function runNow() {
     const steps = stepsWithPicks();
     const ack = document.getElementById('opt-ack')?.checked === true;
-    const phrase = document.getElementById('opt-phrase')?.value || '';
+    const phrase = fraseDoRisco(document.getElementById('opt-phrase')?.value || '');
     try { Opt.assertConsent(steps, { acknowledged: ack, phrase }); } catch (error) { showToast(error.message); (document.getElementById(ack ? 'opt-phrase' : 'opt-ack'))?.focus(); return; }
     state.running = true;
     state.live = { stage: 'preparar', detail: t('cortex.otim.conferindoMedirDireito'), log: [], steps: {}, startedAt: Date.now(), measure: null, lab: null };

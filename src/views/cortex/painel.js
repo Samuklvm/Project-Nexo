@@ -81,7 +81,7 @@
     if (target.dataset.risk) { pickRisk(target.dataset.risk); return; }
     if (target.hasAttribute('data-consent-cancel')) { cx.pendingRisk = null; cx.pactNote = ''; renderPacts(); return; }
     if (target.hasAttribute('data-consent-go')) {
-      const phrase = panel.querySelector('#cx-consent')?.value || '';
+      const phrase = fraseDoRisco(panel.querySelector('#cx-consent')?.value || '');
       choose({ permission: 'pedir', maxRisk: cx.pendingRisk, consent: phrase }, t('cortex.inv.teto', { nivel: lower(RISK_LABEL[cx.pendingRisk] || '') }));
       return;
     }

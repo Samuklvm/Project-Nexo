@@ -30,7 +30,7 @@
       ${(e.on || extPending) && !blocked ? `<div class="cx-ext-modos" role="radiogroup" aria-label="${t('cortex.lab.comoTesta')}">
         <button type="button" role="radio" data-ext-modo="sozinho" aria-checked="${modo === 'sozinho'}"><strong>${t('cortex.pact.sozinho.title')}</strong><span>${t('cortex.lab.sozinhoTexto')}</span></button>
         <button type="button" role="radio" data-ext-modo="botao" aria-checked="${modo === 'botao'}"><strong>${t('cortex.lab.botao')}</strong><span>${t('cortex.lab.botaoTexto')}</span></button></div>` : ''}
-      ${extPending ? `<div class="cx-consent"><label>${t('cortex.lab.digite')} <strong>ENTENDO O RISCO</strong><input id="cx-ext-consent" type="text" maxlength="30" autocomplete="off" spellcheck="false" /></label><button type="button" class="btn sm primary" data-ext="go">${t('cortex.lab.ligar')}</button><button type="button" class="btn sm" data-ext="cancel">${t('cortex.lab.cancelar')}</button></div>` : ''}
+      ${extPending ? `<div class="cx-consent"><label>${t('cortex.lab.digite')} <strong>${escapeHtml(t('common.fraseRisco'))}</strong><input id="cx-ext-consent" type="text" maxlength="60" autocomplete="off" spellcheck="false" /></label><button type="button" class="btn sm primary" data-ext="go">${t('cortex.lab.ligar')}</button><button type="button" class="btn sm" data-ext="cancel">${t('cortex.lab.cancelar')}</button></div>` : ''}
       ${extNote ? `<p class="cx-note">${escapeHtml(extNote)}</p>` : ''}
       ${e.on && asks.length ? `<ol class="cx-ext-asks">${asks.map((item) => { const k = KNOBS.get(String(item.pedido.target).replace(/^ajuste:/, '')) || {}; return `<li><div><strong>${escapeHtml(k.label || label(item.pedido.target))}</strong> <span class="cx-ext-risk">${t('cortex.lab.risco', { nivel: escapeHtml(k.risk || '?') })}</span><p>${escapeHtml(why(item))} (${t('cortex.lab.daInvestigacao', { n: item.inv })}).</p></div><button type="button" class="btn sm primary" data-ext-now="${item.inv}">${t('cortex.lab.testarAgora')}</button></li>`; }).join('')}</ol>` : ''}`;
     roving(host.querySelector('.cx-ext-modos'), '[role="radio"]');
@@ -65,7 +65,7 @@
       extPending = extPending ? null : { modo: e.modo || 'botao' }; extNote = ''; renderExtremo(); return;
     }
     if (b.dataset.ext === 'cancel') { extPending = null; extNote = ''; renderExtremo(); return; }
-    if (b.dataset.ext === 'go') { const phrase = $id('cx-ext-consent')?.value || ''; await extChoose({ extremo: { on: true, modo: extPending?.modo || 'botao' }, consent: phrase }, t('cortex.lab.modoExtremoLigado')); return; }
+    if (b.dataset.ext === 'go') { const phrase = fraseDoRisco($id('cx-ext-consent')?.value || ''); await extChoose({ extremo: { on: true, modo: extPending?.modo || 'botao' }, consent: phrase }, t('cortex.lab.modoExtremoLigado')); return; }
     if (b.dataset.extModo) { if (extPending) { extPending.modo = b.dataset.extModo; renderExtremo(); } else await extChoose({ extremo: { on: true, modo: b.dataset.extModo } }); return; }
     if (b.dataset.extNow) {
       setButtonBusy(b, true, t('cortex.lab.testando'));

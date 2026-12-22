@@ -2943,5 +2943,6 @@
   "hardware.tipo.condutividade": "Condutividade",
   "hardware.tipo.umidade": "Umidade",
   "hardware.filtroTudo": "Tudo",
-  "hardware.agora": "Agora"
+  "hardware.agora": "Agora",
+  "common.fraseRisco": "ENTENDO O RISCO"
 }
