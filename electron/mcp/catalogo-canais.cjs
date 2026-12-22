@@ -16,7 +16,7 @@
 const META = {
   'app.navigate': { titulo: 'abrir uma parte do Nexo na tela', area: 'inicio', canais: {
     le: 'app:info app:copy-text',
-    mundo: 'app:open-doc app:open-link app:open-store-url app:open-vendor conversa:open-link cortex:open-fonte system:open-settings system:task-manager',
+    mundo: 'app:open-doc app:open-link app:open-store-url app:open-vendor app:openSupportLink conversa:open-link cortex:open-fonte system:open-settings system:task-manager',
     muda: 'window:close window:minimize window:toggle-maximize'
   } },
   'app.settings': { titulo: 'ajustes, permissão e modos do Cortex, Sync e conexões', area: 'ajustes', canais: {

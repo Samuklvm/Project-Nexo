@@ -104,6 +104,7 @@
   });
 
   document.getElementById('open-privacy').addEventListener('click', () => desktopBridge?.openLink?.('privacy'));
+  $$('[data-support]').forEach((button) => button.addEventListener('click', () => desktopBridge?.openSupportLink?.()));
   $$('[data-link]').forEach((button) => button.addEventListener('click', () => desktopBridge?.openLink?.(button.dataset.link)));
 
   const commonItems = () => [t('settings.uninstall.i1'), t('settings.uninstall.i2'), t('settings.uninstall.i7'), t('settings.uninstall.i8')];
