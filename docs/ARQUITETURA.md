@@ -56,6 +56,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `ia/`, `ia-tools/` | Provedores, roteador com troca automática, chaves; ferramentas que a IA pode chamar, com esquema e permissão |
 | `cortex-remoto/` | O Cortex no utilityProcess: a ponte de mensagens, o lado de lá e o hospedeiro que o abre e o traz de volta |
 | `sync/` | Sync 2.0: cifra ponta a ponta, CRDT com relógio híbrido, delta, fila offline, transportes |
+| `telemetria/` | O que o envio único ao servidor usa: escritor de CBOR e t-digest (a distribuição de uma medida em poucos pontos) |
 | `detect/` | Jogos, launchers, anti-cheat, GPU híbrida, telas |
 | `elevate/`, `system-scan/`, `optimizer-system/` | Corpo das tarefas com administrador, catálogo do Raio-X, leitura e aplicação do otimizador |
 | `deep-scan/`, `deep-run/`, `driver-download/`, `imunidade/`, `forge/` | Etapas de cada recurso, separadas do arquivo que as junta |

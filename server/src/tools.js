@@ -10,7 +10,7 @@ const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true 
 const TELEMETRY_BUDGET = 60000;
 const TOP_N = 15;
 /** Partes da telemetria agregada que vêm sempre (as listas entram cortadas no top 15). */
-const ALWAYS = ['installs', 'reports', 'activeByDay', 'numbers'];
+const ALWAYS = ['installs', 'reports', 'activeByDay', 'numbers', 'distribuicoes'];
 
 /** Dias pedidos (nulo ou vazio = o padrão, 30). */
 const dias = (value, max = 120) => (value === null || value === undefined || value === '' ? Math.min(30, max) : clampInt(value, 1, max, 30));
@@ -46,7 +46,7 @@ export function trimTelemetry(aggregate, { partes, days }) {
   return { dias: days, installs: aggregate.installs, reports: aggregate.reports, aviso: 'Grande demais: peça partes específicas.', partes: names };
 }
 
-export function createTools({ summaryData, usersData, errorListData, errorDetailRows, telemetryRows, aggregateTelemetry, markErrorByClaude, claudeHistory, queries, githubTotal, dailyStats, vigias }) {
+export function createTools({ summaryData, usersData, errorListData, errorDetailRows, telemetryRows, aggregateTelemetry, markErrorByClaude, claudeHistory, queries, githubTotal, dailyStats, vigias, porMes }) {
   const github = async (env) => ({ ...((await githubTotal(env)) || { dia: null, total: null, porTag: [] }), impreciso: true, porque: 'O GitHub conta qualquer download do instalador: as atualizações automáticas do app (que baixam o instalador inteiro de novo), quem baixa duas vezes, revisões e robôs. Use a contagem por PC.' });
   return [
     {
@@ -118,7 +118,7 @@ export function createTools({ summaryData, usersData, errorListData, errorDetail
     {
       name: 'nexo_telemetria',
       title: 'Telemetria agregada',
-      description: 'Telemetria anônima agregada do período: PCs ativos por dia, números do dia (mediana e p90: tempo de uso, CPU e memória do Nexo, FPS do céu, travadas, hardware sob carga) e listas (versões, sistemas, hardware, monitores, ajustes, telas e recursos mais usados, canais lentos, falhas). Sem "partes", as listas vêm no top 15 (o tamanho original fica em "cortado"); com "partes", vem só o que pedir.',
+      description: 'Telemetria anônima agregada do período: PCs ativos por dia, números do dia (mediana e p90: tempo de uso, CPU e memória do Nexo, FPS do céu, travadas, hardware sob carga), distribuições de verdade das medidas (mediana, p90 e p99 minuto a minuto, somando todos os PCs) e listas (versões, sistemas, hardware, monitores, ajustes, telas e recursos mais usados, canais lentos, falhas). Sem "partes", as listas vêm no top 15 (o tamanho original fica em "cortado"); com "partes", vem só o que pedir.',
       inputSchema: { type: 'object', properties: {
         dias: { type: 'integer', minimum: 1, maximum: 120, default: 30 },
         partes: { type: 'array', items: { type: 'string' }, description: 'Nomes das partes (ex.: gpus, versions, views, numbers).' }
@@ -129,6 +129,15 @@ export function createTools({ summaryData, usersData, errorListData, errorDetail
         const days = dias(args.dias);
         return trimTelemetry(aggregateTelemetry(await telemetryRows(env, days)), { partes: args.partes, days });
       }
+    },
+    {
+      name: 'nexo_longo_prazo',
+      title: 'Longo prazo, mês a mês',
+      description: 'Até 24 meses, mesmo depois que a telemetria de 120 dias é apagada: por mês, quantos PCs diferentes mandaram telemetria (aproximado, uns 3% de erro), por versão, e a distribuição das medidas (mediana, p90 e p99). Um dia entra 8 dias depois, quando fecha.',
+      inputSchema: { type: 'object', properties: { meses: { type: 'integer', minimum: 1, maximum: 24, default: 12 } }, additionalProperties: false },
+      annotations: READ,
+      heavy: true,
+      run: async (args, { env }) => ({ meses: await porMes(env, clampInt(args.meses, 1, 24, 12)) })
     },
     {
       name: 'nexo_marcar_erro',

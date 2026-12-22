@@ -39,11 +39,15 @@ export function createContagem({ now, limit, ipKey, json, readJson, HttpError })
   const platform = (value) => (PLATFORMS.has(value) ? value : 'win32');
   const ip = async (request, env) => (await ipKey(request, env)).slice(3);
 
-  /** Valida o código, embaralha com o segredo e aplica os limites (por PC e por IP). */
-  async function checkedKey(request, env, body, prefix, perPc, perIp) {
+  /** Valida o código do PC e embaralha com o segredo. */
+  async function pcCode(env, body) {
     const pc = typeof body.pc === 'string' ? body.pc : '';
     if (!PC.test(pc)) throw bad('Código do PC inválido.');
-    const key = await pcKey(env, pc);
+    return pcKey(env, pc);
+  }
+  /** O código embaralhado, depois dos limites (por PC e por IP). */
+  async function checkedKey(request, env, body, prefix, perPc, perIp) {
+    const key = await pcCode(env, body);
     await limit(env, `${prefix}:${key}`, perPc);
     await limit(env, `${prefix}ip:${await ip(request, env)}`, perIp);
     return key;
@@ -56,19 +60,20 @@ export function createContagem({ now, limit, ipKey, json, readJson, HttpError })
   async function pulse(request, env) {
     const body = await readJson(request);
     const key = await checkedKey(request, env, body, 'pulse', 10, 1000);
-    const at = dayStart(now());
-    const day = dayOf(at);
-    const ver = version(body.version);
-    const plat = platform(body.platform);
-    await env.DB.batch([
+    const day = dayOf(now());
+    await env.DB.batch(pulseWrites(env, { key, day, version: version(body.version), platform: platform(body.platform) }));
+    return json({ ok: true, day });
+  }
+  function pulseWrites(env, { key, day, version: ver, platform: plat }) {
+    const at = Date.parse(`${day}T00:00:00Z`);
+    return [
       env.DB.prepare('INSERT OR IGNORE INTO pulses (pc, day, version, platform) VALUES (?, ?, ?, ?)').bind(key, day, ver, plat),
       env.DB.prepare(`INSERT INTO pcs (pc, first_seen, last_seen, first_version, last_version, platform, first_pulse_day, last_pulse_day, days_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
         ON CONFLICT(pc) DO UPDATE SET last_seen = excluded.last_seen, last_version = excluded.last_version, platform = excluded.platform,
           first_pulse_day = COALESCE(pcs.first_pulse_day, excluded.first_pulse_day), last_pulse_day = excluded.last_pulse_day,
           days_active = pcs.days_active + CASE WHEN pcs.last_pulse_day IS NULL OR pcs.last_pulse_day < excluded.last_pulse_day THEN 1 ELSE 0 END,
           uninstalled_at = NULL`).bind(key, at, at, ver, ver, plat, day, day)
-    ]);
-    return json({ ok: true, day });
+    ];
   }
 
   /** Aviso do instalador. "instalou" num PC conhecido soma uma reinstalação; um sinal de vida depois de "desinstalou" limpa a marca. */
@@ -96,15 +101,22 @@ export function createContagem({ now, limit, ipKey, json, readJson, HttpError })
   /** +1 em "desligaram a contagem", só a soma do dia por origem. */
   async function optout(request, env) {
     const body = await readJson(request);
+    const origem = await checkedOptout(request, env, body);
+    await env.DB.batch(optoutWrites(env, { day: dayOf(now()), origem }));
+    return json({ ok: true });
+  }
+  async function checkedOptout(request, env, body) {
     const origem = String(body.origem || '');
     if (!ORIGENS.has(origem)) throw bad('Origem inválida.');
     requirePepper(env);
     await limit(env, `optout:${await ip(request, env)}`, 5);
-    await env.DB.prepare('INSERT INTO optouts (day, origem, n) VALUES (?, ?, 1) ON CONFLICT(day, origem) DO UPDATE SET n = optouts.n + 1').bind(dayOf(now()), origem).run();
-    return json({ ok: true });
+    return origem;
+  }
+  function optoutWrites(env, { day, origem }) {
+    return [env.DB.prepare('INSERT INTO optouts (day, origem, n) VALUES (?, ?, 1) ON CONFLICT(day, origem) DO UPDATE SET n = optouts.n + 1').bind(day, origem)];
   }
 
-  return { pulse, install, optout };
+  return { pulse, install, optout, pcCode, checkedOptout, pulseWrites, optoutWrites };
 }
 
 /* ---------- Números (só contagens: nada daqui leva código de PC) ---------- */

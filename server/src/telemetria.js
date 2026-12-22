@@ -1,6 +1,7 @@
 /*
  * Telemetria agregada para o painel do criador: soma os pacotes diários anônimos em listas, médias e percentis.
  */
+import { distributions } from './longo-prazo.js';
 import { AGE_BANDS, DAY_METRICS, RAM_BANDS, SKY_FLAGS, SYSTEM_FLAGS, band, num } from './cruzar.js';
 
 /** Ajustes contados como estão: campo do resumo → lista no painel. */
@@ -160,6 +161,7 @@ export function aggregateTelemetry(rows) {
     installs: latest.size,
     reports: parsed.length,
     numbers: dayNumbers(metrics),
+    distribuicoes: distributions(parsed.map((row) => row.data)),
     ipcSlow: slowest(maps, 'ipcMsSum', ['ipcCalls']),
     ipcMax,
     sourceSlow: slowest(maps, 'sourceMsSum', ['sourceOk', 'sourceFails']),

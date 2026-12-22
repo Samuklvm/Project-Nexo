@@ -151,7 +151,7 @@ The server runs on **Cloudflare** (Workers and the D1 database), at a `*.workers
   - **Library and lab:** how many games per store and how many installed (**without the names**), how many sessions were recorded and with FPS, and how many Journal changes were applied or reverted that day (by the action's fixed name).
 - **What is never sent:** computer or user name, email, account, folders, file, program or game names, typed text, network address and individual sensor values.
 - **With what:** a random code created on this PC. **No email, no account, no computer name**, even with sync on (telemetry never carries the session).
-- **Retention:** 120 days. The creator's dashboard only shows sums and medians across PCs.
+- **Retention:** 120 days. The creator's dashboard only shows sums and medians across PCs. What the app sends through the single endpoint (`/v1/ingest`) first goes through a queue, already cleaned, and leaves it within minutes; the mark that a given send arrived is gone within 3 days. After the 120 days only two daily summaries remain, for up to 25 months: **how many** different PCs showed up (an approximate calculation that cannot be turned back into any PC's code) and the **distribution** of the measurements added up across all of them.
 
 ### Usage count (on by default)
 

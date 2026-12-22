@@ -15,7 +15,7 @@
  *  POST /v2/sync/cursor            até onde este PC já baixou (para o painel "último cursor por PC")
  *  GET  /v2/sync/status            números do sync da conta
  */
-import { HttpError, json } from '../http.js';
+import { HttpError, json, readBytes } from '../http.js';
 import { open, seal, sha256Hex } from '../crypto.js';
 import { LIMITS, RE, text } from '../validate.js';
 
@@ -46,35 +46,12 @@ export function clampHlc(hlc, now) {
   return Number.parseInt(match[1], 36) > limit ? `${limit.toString(36).padStart(9, '0')}-${match[2]}-${match[3]}` : hlc;
 }
 
-/** Corpo do pedido: JSON puro ou Gzip (Content-Encoding), com teto depois de descomprimir (contra bomba de zip). */
+/** Corpo do pedido: JSON puro ou Gzip, com teto depois de descomprimir. */
 async function readBody(request) {
-  const declared = Number(request.headers.get('content-length') || 0);
-  if (declared > MAX_BODY) throw new HttpError(413, 'Lote grande demais.');
   const hash = request.headers.get('x-payload-blake3');
   if (hash && !HASH.test(hash)) throw new HttpError(400, 'X-Payload-BLAKE3 inválido.');
-  let stream = request.body;
-  if (!stream) return {};
-  if (/gzip/i.test(request.headers.get('content-encoding') || '')) stream = stream.pipeThrough(new DecompressionStream('gzip'));
-  const reader = stream.getReader();
-  const parts = [];
-  let total = 0;
-  try {
-    for (;;) {
-      // eslint-disable-next-line no-await-in-loop -- leitura em pedaços, com teto
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.length;
-      if (total > MAX_BODY) throw new HttpError(413, 'Lote grande demais.');
-      parts.push(value);
-    }
-  } catch (error) {
-    if (error instanceof HttpError) throw error;
-    throw new HttpError(400, 'Corpo estragado (Gzip não confere).');
-  }
-  const bytes = new Uint8Array(total);
-  let at = 0;
-  for (const part of parts) { bytes.set(part, at); at += part.length; }
-  try { return total ? JSON.parse(new TextDecoder().decode(bytes)) : {}; } catch { throw new HttpError(400, 'JSON inválido.'); }
+  const bytes = await readBytes(request, { max: MAX_BODY, tooBig: 'Lote grande demais.' });
+  try { return bytes.length ? JSON.parse(new TextDecoder().decode(bytes)) : {}; } catch { throw new HttpError(400, 'JSON inválido.'); }
 }
 
 /** Mesma conta do app (electron/sync/integrity.cjs): baldes pela 1ª letra da etiqueta, folhas "etiqueta:hlc" em ordem. */
