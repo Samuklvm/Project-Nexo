@@ -115,7 +115,7 @@ function instalarMedicao(cerebro) {
     const mode = measurable().find((b) => !freshRef(readRef(b), b) && memory.getMeta(`cortex.ref-falhou.${b}`) !== day);
     if (!mode) return;
     try { await guardMeasure(); } catch (e) { refusedRef(e); holdFor(e.motivo); return; } // na bateria ou quente: espera, sem marcar o dia
-    cerebro.active = { type: 'referencia', interrupted: false };
+    cerebro.active = { type: 'referencia', alvo: `bench:${mode}`, interrupted: false };
     cerebro.testRan = true;
     try {
       const values = await rounds(mode);
@@ -232,7 +232,7 @@ function instalarMedicao(cerebro) {
     if (!deep() && !(cerebro.forcing != null && cerebro.forcing === inv)) return { observed: 'interrompido' };
     if (await heavyHeld()) return { observed: 'interrompido', motivo: 'ocupado', reason: 'o Windows ainda está terminando uma manutenção' };
     if (cerebro.active) throw new Error('já há um teste do Cortex rodando');
-    cerebro.active = { type: a.type, risk: a.type === 'intervir' ? (Lab.knob(String(a.target).replace(/^ajuste:/, '')) || {}).risk || a.risk : null, interrupted: false };
+    cerebro.active = { type: a.type, alvo: a.target, inv, risk: a.type === 'intervir' ? (Lab.knob(String(a.target).replace(/^ajuste:/, '')) || {}).risk || a.risk : null, interrupted: false };
     cerebro.testRan = true;
     try {
       const o = a.type === 'medir' ? await measure(a.target) : await intervene(a);

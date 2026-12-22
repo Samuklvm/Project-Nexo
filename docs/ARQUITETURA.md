@@ -37,6 +37,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `drivers`, `detect`, `lojas` | Drivers com assinatura conferida; jogos e launchers; Steam, Xbox e Discord |
 | `preferencias` | Ajustes do app (`nexo-settings.json`), privacidade, bandeja e início com o sistema |
 | `lab`, `analise`, `reinicio`, `otimizador` | Laboratório, análise profunda, teste com reinício, plano do otimizador |
+| `mente` | A Caixa de Vidro: a linha do tempo ao vivo do Cortex (`nx.menteViva`) e a porta que a tela abre |
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |
 | `ia`, `jarvis` | Conexões de IA e a Conversa, com as ferramentas que o Cortex pode usar |
 | `utility` | Liga o utilityProcess e as flags locais |
@@ -54,6 +55,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `runtime/` | Motor RAGE: barramento, flags, utilityProcess, pool de workers, gravação em pedaços, métricas do próprio app |
 | `workers/` | Entradas dos workers e do utilityProcess (medições do laboratório, testes de disco e memória) |
 | `ia/`, `ia-tools/` | Provedores, roteador com troca automática, chaves; ferramentas que a IA pode chamar, com esquema e permissão |
+| `mcp/` | O barramento MCP interno por onde a Conversa pede ações: 12 meta-ferramentas pelo SDK oficial, em memória (`app-registry.cjs`), as ações de cada uma (`acoes.cjs`), as leituras feitas pelos canais da tela (`leituras.cjs`), a classe de todo canal (`catalogo-canais.cjs`) e a política por conversa (`policy-engine.cjs`) |
 | `cortex-remoto/` | O Cortex no utilityProcess: a ponte de mensagens, o lado de lá e o hospedeiro que o abre e o traz de volta |
 | `sync/` | Sync 2.0: cifra ponta a ponta, CRDT com relógio híbrido, delta, fila offline, transportes |
 | `telemetria/` | O envio único ao servidor: a fila `telemetry_outbox` (`outbox.cjs`), quem manda e espera o jogo sair (`ingest-client.cjs`), a contagem de uso (`contagem.cjs`), as medidas do dia em t-digest (`medidas.cjs`, `tdigest.cjs`), o corte do resumo (`caber.cjs`) e o escritor de CBOR |

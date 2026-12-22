@@ -5,13 +5,13 @@
 module.exports = function instalar(ctx) {
   const {
     KEY_RE, Models, PAID, PAID_NOTICE, Providers, QUEUE, adopt, anyProvider, ask, byok,
-    iaError, invalidOf, keys, load, log, now, persistentOf, provPub, providerOf,
+    iaError, invalidOf, keys, liberar, load, log, now, persistentOf, provPub, providerOf,
     providerState, refreshKeyInfo, refreshModels, refreshProviderModels, saveProvider,
-    savePublic, saveSecret, utcDay, vault
+    savePublic, saveSecret, serve, utcDay, vault
   } = ctx;
   async function state() {
     await load();
-    if (ctx.secret) await refreshKeyInfo(false).catch(() => null);
+    await Promise.all([ctx.secret && refreshKeyInfo(false).catch(() => null), ctx.acharLocal()]);
     for (const p of QUEUE) if (keys[p.id]) await refreshProviderModels(p, false).catch(() => null); // eslint-disable-line no-await-in-loop
     const ranked = ctx.pub.models ? Models.rankFree(ctx.pub.models.list, now()) : [];
     const providers = QUEUE.map(providerState);
@@ -98,6 +98,8 @@ module.exports = function instalar(ctx) {
     invalidOf[p.id] = false;
     provPub(p.id).limited = {};
     provPub(p.id).pausedUntil = 0;
+    liberar(p.id);
+    if (p.local) ctx.pub.localAuto = true;
     await saveProvider(p.id);
     await savePublic();
     return state();
@@ -106,6 +108,7 @@ module.exports = function instalar(ctx) {
   async function disconnectProvider(id) {
     await load();
     const p = providerOf(id);
+    if (p.local) { ctx.pub.localAuto = false; await savePublic(); } // ela não volta sozinha
     delete keys[p.id];
     invalidOf[p.id] = false;
     await saveProvider(p.id);
@@ -113,6 +116,8 @@ module.exports = function instalar(ctx) {
   }
 
   async function test() {
+    await load();
+    for (const id of ['openrouter', ...QUEUE.map((p) => p.id)]) liberar(id); // a pessoa pediu: tenta mesmo quem estava em pausa
     const started = now();
     const out = await ask([
       { role: 'system', content: 'Você é a IA do Nexo Device Care, um app que cuida de PCs. Responda em português do Brasil, em uma frase curta.' },
@@ -142,7 +147,7 @@ module.exports = function instalar(ctx) {
   /** Resposta na hora (sem rede) para o Cortex: há uma chave guardada e o OpenRouter não a recusou. Na 1ª vez só começa a ler. */
   function connectedNow() {
     if (!ctx.loaded) { load().catch((e) => log('ia', e)); return false; }
-    return (Boolean(ctx.secret) && !(ctx.keyInfo && ctx.keyInfo.invalid)) || QUEUE.some((p) => Boolean(keys[p.id]) && !invalidOf[p.id]);
+    return (Boolean(ctx.secret) && !(ctx.keyInfo && ctx.keyInfo.invalid)) || QUEUE.some((p) => serve(p, true) && !invalidOf[p.id]);
   }
 
   const refreshAll = async (force) => {

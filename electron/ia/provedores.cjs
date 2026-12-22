@@ -21,6 +21,7 @@ module.exports = function instalar(ctx) {
   async function refreshProviderModels(p, force = false, key = keys[p.id] && keys[p.id].key) {
     const g = provPub(p.id);
     if (!key) return g.models;
+    if (keys[p.id] && keys[p.id].auto && key === keys[p.id].key) return g.models; // a lista veio da sonda (local-discovery.cjs)
     if (!force && g.models && now() - g.models.at < MODELS_TTL) return g.models;
     if (p.sdk === 'anthropic') {
       // A lista fixa de modelos pagos já está no Nexo: aqui confere a chave e quais IDs dela a Anthropic lista (item 68).
@@ -90,6 +91,7 @@ module.exports = function instalar(ctx) {
     ctx.secret = { key, source, connectedAt: now() };
     ctx.keyInfo = { at: now(), ...readKeyInfo(r.json) };
     ctx.pub.exhaustedUntil = 0;
+    ctx.liberar('openrouter');
     await saveSecret();
     await savePublic();
   }

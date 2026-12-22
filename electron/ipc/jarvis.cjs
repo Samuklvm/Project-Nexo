@@ -36,6 +36,7 @@ module.exports = function instalar(nx) {
       return { at: d.at, avisos: Imunidade.avisos(r).map((a) => a.texto).slice(0, 4), ssd: vida.slice(0, 2), telasAzuis: r.autopsia ? r.autopsia.casos.length : null };
     } catch { return null; }
   }
+  let vivo = null; // os avisos da pergunta em andamento para a Caixa de Vidro (uma pergunta por vez)
   async function conversaContext(extra = {}) {
     const snap = await getSystemSnapshot().catch(() => null);
     // o Cortex pode morar no processo auxiliar: tudo dele vem por promessa
@@ -43,6 +44,7 @@ module.exports = function instalar(nx) {
       nx.cortex.stats(), nx.cortex.views(), nx.cortex.list({ limit: 10 }), nx.cortex.proposals(),
       nx.cortex.lembrar(extra && typeof extra.pergunta === 'string' ? extra.pergunta : ''), nx.cortex.incidentes({ limit: 5 }), nx.cortex.tom()
     ]);
+    if (lembrancas?.length) vivo?.lembrou(lembrancas.length);
     const stats = statsLidas || {};
     const views = viewsLidas || {};
     const inv = stats.investigacoes || {};
@@ -59,11 +61,12 @@ module.exports = function instalar(nx) {
       sismografo: extra && extra.sismografo ? extra.sismografo : null,
       // Fase 3: as lembranças que mais pesam para esta pergunta (recência × importância × relevância) e o humor do Cortex.
       lembrancas: lembrancas || [],
+      questionado: extra && typeof extra.trace === 'string' ? nx.menteViva.contar(extra.trace) : null, // "Questionar no Chat"
       incidentes: (incidentes || []).map((i) => ({ at: i.at, porque: i.porque, jogo: i.jogo, sinais: i.sinais.map((x) => x.texto) })),
       voz
     };
   }
-  const executor = createNexoExecutor(nx, { app, shell });
+  const executor = createNexoExecutor(nx, { app, shell, aoAgir: (acao) => vivo?.agiu(acao) });
   const conversa = createConversa({
     fs, path, dir: app.getPath('userData'), ia, context: conversaContext, localeName: () => nx.i18nMain?.name || '',
     executor, permission: () => nx.cortex.settings()?.permission || 'observar',
@@ -71,15 +74,19 @@ module.exports = function instalar(nx) {
   });
   registerIpcHandler('conversa:get', async (_event, id) => conversa.get(typeof id === 'string' ? id.slice(0, 40) : undefined));
   registerIpcHandler('conversa:new', async () => conversa.nova());
-  registerIpcHandler('conversa:send', async (event, id, text, options) => conversa.send(typeof id === 'string' ? id.slice(0, 40) : null, String(text || '').slice(0, 4000), {
-    refazer: options?.refazer === true, // 0.11.16: editar a última pergunta
-    extra: options?.sismografo && typeof options.sismografo === 'object' ? { sismografo: options.sismografo } : null,
-    onStep: (step) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:step', { step: String(step?.step || ''), model: step?.model ? String(step.model).slice(0, 120) : null, via: step?.via || null }); } catch { /* janela fechou */ } },
-    // Fatia 3: a resposta chegando ao vivo (só o que entra a mais; a tela junta).
-    onDelta: (add) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:delta', { add: String(add || '').slice(0, 4000) }); } catch { /* janela fechou */ } },
-    // 0.11.16: o raciocínio chegando ("Pensando… N s"), que a tela mostra recolhido.
-    onThought: (add) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:thought', { add: String(add || '').slice(0, 4000) }); } catch { /* janela fechou */ } }
-  }));
+  registerIpcHandler('conversa:send', async (event, id, text, options) => {
+    const minha = vivo ? null : nx.menteViva.conversa(); // já respondendo outra: o send recusa esta logo abaixo
+    vivo = vivo || minha;
+    return conversa.send(typeof id === 'string' ? id.slice(0, 40) : null, String(text || '').slice(0, 4000), {
+      refazer: options?.refazer === true, // 0.11.16: editar a última pergunta
+      extra: { ...(options?.sismografo && typeof options.sismografo === 'object' ? { sismografo: options.sismografo } : {}), ...(typeof options?.trace === 'string' ? { trace: options.trace.slice(0, 40) } : {}) },
+      onStep: (step) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:step', { step: String(step?.step || ''), model: step?.model ? String(step.model).slice(0, 120) : null, via: step?.via || null }); } catch { /* janela fechou */ } },
+      // Fatia 3: a resposta chegando ao vivo (só o que entra a mais; a tela junta).
+      onDelta: (add) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:delta', { add: String(add || '').slice(0, 4000) }); } catch { /* janela fechou */ } },
+      // 0.11.16: o raciocínio chegando ("Pensando… N s"), que a tela mostra recolhido.
+      onThought: (add) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:thought', { add: String(add || '').slice(0, 4000) }); } catch { /* janela fechou */ } }
+    }).finally(() => { if (minha) { minha.fim(); vivo = null; } });
+  });
   // O cartão de uma ação da IA: confirmar, recusar ou desfazer (a matriz e o schema conferem de novo no executor).
   registerIpcHandler('conversa:acao', async (_event, id, index, actionId, op) => conversa.acao(
     String(id || '').slice(0, 40), Number(index), String(actionId || '').slice(0, 40),

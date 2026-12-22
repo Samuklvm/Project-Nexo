@@ -283,6 +283,7 @@ test('chaves pagas: só depois de todos os grátis, com o teto local do mês; o 
     safeStorage: cofreFalso({ disponivel: () => true, cifrar: (x) => Buffer.from(`enc:${x}`), decifrar: (b) => String(b).replace(/^enc:/, '') }),
     fetch: async (url, init = {}) => {
       const body = init.body ? JSON.parse(init.body) : null;
+      if (new URL(url).hostname === '127.0.0.1') throw new Error('ECONNREFUSED'); // nenhuma IA local neste PC
       calls.push({ url, body, auth: init.headers && init.headers.Authorization });
       if (url.endsWith('/models')) return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ data: url.includes('groq') ? [{ id: 'openai/gpt-oss-120b', context_window: 131072 }] : [{ id: 'gpt-6.2-sol' }, { id: 'gpt-6.1-terra' }, { id: 'gpt-6-luna' }] }) }; // o /models lista os três (item 68 confere os IDs)
       if (new URL(url).hostname === 'api.groq.com') return { ok: false, status: 503, headers: { get: () => null }, json: async () => ({ error: { message: 'down' } }) };

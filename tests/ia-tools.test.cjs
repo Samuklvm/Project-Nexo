@@ -10,9 +10,10 @@ const { createExecutor } = require('../electron/ia-tools/executor.cjs');
 const { askWithTools, withCatalog } = require('../electron/ia-tools/loop.cjs');
 const { AREAS, createAppTools } = require('../electron/ia-tools/app-control.cjs');
 const { createPcTools, isProtected } = require('../electron/ia-tools/pc-actions.cjs');
+const { anotar } = require('../electron/mcp/acoes.cjs');
 
 const tool = (name, classe, extra = {}) => ({
-  name, classe, description: `ferramenta de teste ${name}`, params: { properties: { n: { type: 'integer', minimum: 0, maximum: 10 } } },
+  name, classe, description: `ferramenta de teste ${name}`, anotacoes: { readOnlyHint: classe === 'leitura', destructiveHint: classe === 'destrutiva', openWorldHint: false }, params: { properties: { n: { type: 'integer', minimum: 0, maximum: 10 } } },
   async run(args) { return { ok: true, resumo: `rodou ${name}`, undo: { n: 0 }, medido: { valor: args.n ?? 1, unidade: 'x' } }; },
   async undo() { return { ok: true, resumo: 'voltou' }; },
   ...extra
@@ -97,7 +98,7 @@ test('cartão (item 26): confirmar roda a pendente, recusar fecha, desfazer volt
 test('volta da ida e da volta: undoParams aceita o plano antigo por GUID, o resto do schema continua fechado', async () => {
   const runs = [];
   const tools = createPcTools({ platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, run: async (file, args) => { runs.push([file, ...args]); return { code: 0, stdout: args[0] === '/getactivescheme' ? 'GUID: 11111111-2222-3333-4444-555555555555 (Meu)' : '' }; } });
-  const ex = createExecutor({ tools, permission: () => 'sozinho' });
+  const ex = createExecutor({ tools: tools.map(anotar), permission: () => 'sozinho' });
   const [a] = await ex.handle([{ name: 'pc_energia', args: { plano: 'desempenho' } }]);
   assert.equal(a.estado, 'feito');
   assert.deepEqual(a.desfazer, { plano: 'guid:11111111-2222-3333-4444-555555555555' });

@@ -32,6 +32,7 @@ module.exports = function instalar(nx) {
     fs, path, dir: app.getPath('userData'), fetch: (url, init) => net.fetch(url, init), safeStorage,
     openExternal: (url) => nx.abrirLogin(url), createServer: http.createServer,
     home: os.homedir(), user: (() => { try { return os.userInfo().username; } catch { return ''; } })(),
+    tr: (chave, vars, texto) => nx.tr(chave, vars, texto),
     log: (etapa, e, level = 'erro') => { try { errorLog.record({ source: 'principal', level, message: `IA na nuvem: ${String((e && e.message) || e).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
   });
   ia.connectedNow(); // já lê a chave guardada, para o Cortex saber logo se há IA (o recomendado muda com ela)

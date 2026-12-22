@@ -16,14 +16,14 @@
 
 const MAX_ARGS = 2000; // caracteres dos argumentos de um pedido
 const MAX_HOLD = 4000; // o filtro ao vivo nunca segura mais que isso esperando um JSON fechar
-const NAME_RE = /^[a-z][a-z0-9_]{2,40}$/;
+const NAME_RE = /^[a-z][a-z0-9_]{1,40}(?:\.[a-z0-9_]{2,40})?$/; // pc_abrir_app ou jarvis.pc (as meta-ferramentas do MCP)
 const TAGS = [
   { open: '<nexo-tool', close: '</nexo-tool>' },
   { open: '<function_calls', close: '</function_calls>' },
   { open: '<tool_call', close: '</tool_call>' },
   { open: '<invoke', close: '</invoke>' }
 ];
-const NEXO_RE = /<nexo-tool\s+name="([a-z][a-z0-9_]{2,40})"\s*>([\s\S]*?)<\/nexo-tool>/g;
+const NEXO_RE = /<nexo-tool\s+name="([a-z][a-z0-9_.]{2,60})"\s*>([\s\S]*?)<\/nexo-tool>/g;
 const INVOKE_RE = /<invoke\s+name="([^"]{1,60})"\s*>([\s\S]*?)<\/invoke>/g;
 const PARAM_RE = /<parameter\s+name="([^"]{1,60})"\s*>([\s\S]*?)<\/parameter>/g;
 const TOOL_CALL_RE = /<tool_call>([\s\S]*?)<\/tool_call>/g;

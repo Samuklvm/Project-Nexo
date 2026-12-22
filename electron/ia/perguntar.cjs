@@ -2,12 +2,14 @@
  * Perguntar à IA: parte de electron/ia.cjs (dividido pela guarda de tamanho, 0.11.17).
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
+const { ehCredito } = require('./quota-guard.cjs');
+
 module.exports = function instalar(ctx) {
   const {
     Models, PAID, Providers, QUEUE, Stream, THOUGHT_MAX, TRY_MODELS, anyProvider, byok, countUse, freeOf, iaError,
     invalidOf, keys, load, log, now, paidAllowed, persistentOf, provPub, rankedOf, recommend, redact,
-    refreshModels, refreshProviderModels, savePublic, streamChat, utcDay,
-    OPENROUTER, explicitos, medir, ordenarFila, ordenarRota, paraAnel, rotear, tokensPara
+    refreshKeyInfo, refreshModels, refreshProviderModels, savePublic, serve, streamChat, tr, utcDay,
+    OPENROUTER, disjuntor, explicitos, medir, ordenarFila, ordenarRota, paraAnel, rotear, tokensPara
   } = ctx;
   /*
    * Uma pergunta, ao vivo. -> { text, model, via, tried, writers, resumed, thought, incomplete? }
@@ -39,7 +41,10 @@ module.exports = function instalar(ctx) {
       if (typeof onThought === 'function') try { onThought(piece); } catch { /* a tela é opcional */ }
     };
     await load();
-    if (!ctx.secret && !anyProvider()) throw iaError('Conecte o OpenRouter (ou outro provedor grátis) primeiro, em Ajustes, Conexões.', 'desconectado');
+    // A IA local que já roda neste PC: procurada em paralelo; só espera por ela quem não tem outra.
+    const local = fundo ? null : ctx.acharLocal();
+    if (!ctx.secret && !anyProvider(fundo)) await local;
+    if (!ctx.secret && !anyProvider(fundo)) throw iaError('Conecte o OpenRouter (ou outro provedor grátis) primeiro, em Ajustes, Conexões.', 'desconectado');
     const clean = (Array.isArray(messages) ? messages : []).slice(-30).map((m) => ({ role: ['system', 'user', 'assistant'].includes(m && m.role) ? m.role : 'user', content: redact(String((m && m.content) || '')).slice(0, 12000) }));
     if (!clean.length) throw iaError('Pergunta vazia.');
     const rota = rotear(clean, { intencao, origem, imagem });
@@ -165,7 +170,8 @@ module.exports = function instalar(ctx) {
     const done = new Set(); // provedores já tentados nesta pergunta (o preferido da conversa vai antes e não repete)
     const tryQueue = async (p) => {
       done.add(p.id);
-      if (!keys[p.id]) return null;
+      if (p.local) await local;
+      if (!serve(p, fundo)) return null;
       if (invalidOf[p.id]) { stops[p.id] = { kind: 'chave' }; return null; }
       await refreshProviderModels(p, false).catch((e) => log('ia', e));
       const g = provPub(p.id);
@@ -180,6 +186,7 @@ module.exports = function instalar(ctx) {
         if (f.kind === 'limite') g.pausedUntil = now() + Math.max(60000, f.waitMs);
         if (f.kind === 'modelo' && g.models) g.models = { ...g.models, at: 0 };
         if (f.kind === 'chave') invalidOf[p.id] = true;
+        if (p.local && f.semStatus) ctx.perderLocal();
         stops[p.id] = f.stop ? f : { kind: 'limite' };
         if (f.stop || f.kind === 'limite') break;
       }
@@ -215,26 +222,46 @@ module.exports = function instalar(ctx) {
 
     // 1) Os grátis do OpenRouter (se conectado).
     let stop = null;
-    if (ctx.secret && !(ctx.pub.exhaustedUntil > now())) {
+    const adiados = []; // fora do ar há pouco (disjuntor): só se ninguém mais responder
+    const pausa = ctx.secret ? ctx.quarentenaDa('openrouter') : null; // o limite da chave ou o crédito acabou antes
+    const tentarOpenRouter = async () => {
       for (const m of ranked.slice(0, TRY_MODELS)) {
         // eslint-disable-next-line no-await-in-loop -- um modelo por vez: o próximo só se este falhar
         const out = await run(m.id, 'gratis');
-        if (out.done) return finish(out);
+        if (out.done) return out;
         if (out.failure.kind === 'modelo') ctx.pub.models = ctx.pub.models ? { ...ctx.pub.models, at: 0 } : null; // atualiza a lista na próxima
         if (out.failure.stop) { stop = out.failure; break; }
       }
-      if (stop && stop.kind === 'cota-diaria') { ctx.pub.exhaustedUntil = Models.nextUtcMidnight(now()); await savePublic(); }
-    } else if (ctx.secret) stop = { kind: 'cota-diaria' };
+      if (stop && stop.incerto) {
+        // Um 429 sem cabeçalhos não diz se é o limite do minuto ou o do dia; o /key conta quantas perguntas grátis sobram.
+        const { daily } = (await refreshKeyInfo(true).catch(() => null)) || {};
+        if (daily && daily.remaining > 0) stop = { ...stop, kind: 'por-minuto' };
+      }
+      if (stop && stop.kind === 'cota-diaria') { ctx.pub.exhaustedUntil = stop.quarentenaAte || Models.nextUtcMidnight(now()); await savePublic(); }
+      return null;
+    };
+    if (pausa) stop = { kind: ehCredito(pausa.fonte) ? 'sem-credito' : 'cota-diaria', limitSource: pausa.fonte };
+    else if (ctx.secret && ctx.pub.exhaustedUntil > now()) stop = { kind: 'cota-diaria' };
+    else if (ctx.secret && !disjuntor.pode('openrouter')) adiados.push(tentarOpenRouter);
+    else if (ctx.secret) {
+      const out = await tentarOpenRouter();
+      if (out) return finish(out);
+    }
 
     // 2) O resto da fila (o preferido já foi), na ordem do roteador (Zero-Treino na frente).
     for (const p of ordenarFila(QUEUE, rota, { privado, melhores: (q) => (keys[q.id] ? freeOf(q) : []) })) {
       if (done.has(p.id)) continue;
+      if (!disjuntor.pode(p.id)) { adiados.push(() => tryQueue(p)); continue; }
       // eslint-disable-next-line no-await-in-loop -- um provedor por vez
       const out = await tryQueue(p);
       if (out) return finish(out);
     }
+    for (const tentar of adiados) {
+      const out = await tentar(); // eslint-disable-line no-await-in-loop -- um provedor por vez
+      if (out) return finish(out);
+    }
     await savePublic();
-    const asked = QUEUE.filter((p) => keys[p.id]);
+    const asked = QUEUE.filter((p) => serve(p, fundo) || stops[p.id]); // com stops: a IA local que caiu agora já saiu das chaves
 
     const partial = () => (shown.trim() ? finish({ via: lastVia, incomplete: true }) : null);
     if (stop && (stop.kind === 'chave' || stop.kind === 'sem-credito')) {
@@ -271,6 +298,7 @@ module.exports = function instalar(ctx) {
     }
     const names = asked.map((p) => p.name);
     const alsoOthers = names.length ? ` ${names.length === 1 ? `O ${names[0]} também não conseguiu` : `${names.join(', ')} também não conseguiram`} responder agora.` : '';
+    if (stop && stop.kind === 'cota-diaria' && stop.limitSource) throw iaError(tr('system.ia.limiteDaChave', { outros: alsoOthers }, `A sua chave do OpenRouter chegou no limite de gasto que você ou a sua equipe definiu. Aumente o limite no site do OpenRouter ou espere ele voltar.${alsoOthers}`), 'cota-diaria');
     if (stop && stop.kind === 'cota-diaria') throw iaError(`A cota grátis de hoje no OpenRouter acabou. Ela volta à meia-noite (horário universal, 21 h em Brasília).${alsoOthers}`, 'cota-diaria');
     if (stop && stop.kind === 'por-minuto') throw iaError(`Muitas perguntas em pouco tempo. Espere um minuto e tente de novo.${alsoOthers}`, 'por-minuto');
     if (!ranked.length && !names.length) throw iaError('Não achei nenhum modelo grátis no OpenRouter agora. Tente de novo mais tarde.', 'sem-modelo');
@@ -286,11 +314,12 @@ module.exports = function instalar(ctx) {
     const paused = g.pausedUntil > now() ? g.pausedUntil : 0;
     return {
       id: p.id,
-      name: p.name,
+      name: (keys[p.id] && keys[p.id].nome) || p.name, // a IA local achada sozinha diz qual é: Ollama, LM Studio…
+      auto: Boolean(keys[p.id] && keys[p.id].auto),
       keyHint: p.keyHint,
       trains: p.trains,
       connected: Boolean(keys[p.id]),
-      persistent: Boolean(keys[p.id]) && Boolean(persistentOf[p.id]),
+      persistent: Boolean(keys[p.id]) && Boolean(persistentOf[p.id] || keys[p.id].auto),
       invalid: Boolean(invalidOf[p.id]),
       model: free[0] ? { id: free[0].id, name: free[0].name, reasons: free[0].reasons } : null,
       alternatives: free.slice(1, 3).map((m) => ({ id: m.id, name: m.name })),
