@@ -1,0 +1,11 @@
+[Unit]
+Description=Nexo Device Care: pedidos de ajuste do sistema
+
+[Socket]
+ListenStream=/run/nexo-helper.sock
+SocketMode=0666
+Accept=yes
+MaxConnections=8
+
+[Install]
+WantedBy=sockets.target

@@ -4,7 +4,8 @@
  *  - programas: /proc/<pid>/stat e statm;  primeiro plano: xprop (_NET_ACTIVE_WINDOW / _NET_WM_PID; X11 e XWayland);
  *  - energia: power-profiles-daemon (powerprofilesctl, sem root);  inicialização: ~/.config/autostart e /etc/xdg/autostart;
  *  - limpeza: /tmp, miniaturas antigas, relatórios do apport do próprio usuário e a Lixeira (especificação freedesktop).
- * Nada roda como root. O único caso que pede senha (pkexec) é o TRIM, montado em electron/elevate.cjs.
+ * Nada daqui roda como root. O TRIM passa pelo ajudante do pacote .deb (electron/broker/ajudante-linux.cjs) ou, sem
+ * ele, pelo pkexec, que pede a senha (electron/elevate.cjs).
  */
 const REAL_FS = new Set(['ext2', 'ext3', 'ext4', 'btrfs', 'xfs', 'f2fs', 'ntfs', 'ntfs3', 'fuseblk', 'vfat', 'exfat', 'zfs', 'bcachefs', 'jfs', 'reiserfs']);
 const SKIP_MOUNT = /^\/(snap|boot\/efi|var\/lib\/(docker|containers)|run|proc|sys|dev)(\/|$)/;

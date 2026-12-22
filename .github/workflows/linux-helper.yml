@@ -1,0 +1,103 @@
+name: Conferir o ajudante do Linux
+
+# O nexo-helper (installer/linux/) roda como root no pacote .deb: aqui o pacote é montado, instalado e testado num Ubuntu
+# de verdade (systemd, polkit e um disco ext4), com o cliente de verdade do app, antes de ir para uma release.
+
+on:
+  pull_request:
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'tests/ajudante-linux.test.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+  push:
+    branches: [main]
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'tests/ajudante-linux.test.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP: /opt/Nexo Device Care/nexo-device-care
+      TESTE: /opt/teste/installer/linux/testes/ajudante-real.cjs
+      DISCO: /mnt/nexo teste
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Regra, scripts, cliente e ajudante
+        run: node --test tests/ajudante-linux.test.cjs
+
+      - name: Montar o .deb, com uma cópia do node no lugar do Nexo
+        run: |
+          mkdir -p "$RUNNER_TEMP/app/resources"
+          cp "$(command -v node)" "$RUNNER_TEMP/app/nexo-device-care"
+          cp "$(command -v true)" "$RUNNER_TEMP/app/chrome-sandbox"
+          npx electron-builder --linux deb --prepackaged "$RUNNER_TEMP/app" --publish never "-c.directories.output=$RUNNER_TEMP/deb"
+
+      - name: Instalar
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends "$RUNNER_TEMP"/deb/*.deb polkitd
+          systemctl is-enabled nexo-helper.socket
+          systemctl is-active nexo-helper.socket
+          systemd-analyze verify /usr/lib/systemd/system/nexo-helper.socket /usr/lib/systemd/system/nexo-helper@.service
+          systemd-analyze security --no-pager nexo-helper@x.service | tail -1
+          sudo mkdir -p /opt/teste/electron
+          sudo cp -r installer /opt/teste/ && sudo cp -r electron/broker /opt/teste/electron/
+          sudo useradd -m -G sudo dona
+          sudo useradd -m visita
+          truncate -s 300M "$RUNNER_TEMP/disco.img" && mkfs.ext4 -q "$RUNNER_TEMP/disco.img"
+          sudo mkdir -p "$DISCO" && sudo mount -o loop "$RUNNER_TEMP/disco.img" "$DISCO"
+
+      - name: Sem estar sentado no PC, o polkit manda pedir a senha
+        run: |
+          sudo -u dona "$APP" "$TESTE" senha "$DISCO"
+          sudo -u visita "$APP" "$TESTE" senha "$DISCO"
+
+      - name: Outro programa é recusado
+        run: |
+          sudo cp "$(command -v node)" /opt/teste/outro
+          sudo -u dona /opt/teste/outro "$TESTE" programa "$DISCO"
+
+      - name: Sentado no PC, quem administra roda sem senha e os outros não
+        run: |
+          # Uma sessão de verdade do logind no terminal 7, que fica na frente: local e ativa, como na área de trabalho.
+          na_tela() {
+            sudo chvt 7
+            sudo systemd-run --wait --collect --pipe --uid="$1" -p PAMName=login -p TTYPath=/dev/tty7 -p UtmpIdentifier=tty7 \
+              -p UtmpMode=user -E XDG_SEAT=seat0 -E XDG_VTNR=7 "$APP" "$TESTE" "$2" "$3"
+          }
+          sudo dd if=/dev/urandom of="$DISCO/a" bs=1M count=100 status=none; sync; sudo rm "$DISCO/a"; sync
+          antes=$(du -m "$RUNNER_TEMP/disco.img" | cut -f1)
+          na_tela dona autorizado "$DISCO"
+          depois=$(du -m "$RUNNER_TEMP/disco.img" | cut -f1)
+          echo "imagem do disco: ${antes} MB antes do TRIM, ${depois} MB depois"
+          test "$depois" -lt "$((antes - 80))"
+          na_tela dona montagem /etc
+          na_tela visita senha "$DISCO"
+
+      - name: Registro do ajudante
+        if: always()
+        run: |
+          sudo journalctl --no-pager -u 'nexo-helper*' | tail -40
+          sudo journalctl --no-pager -t polkitd | tail -20
+          loginctl list-sessions --no-pager || true
+
+      - name: Remover o pacote leva o ajudante junto
+        run: |
+          sudo umount "$DISCO"
+          sudo apt-get remove -y nexo-device-care
+          test ! -e /usr/lib/nexo-device-care/nexo-helper.py
+          test ! -e /etc/systemd/system/sockets.target.wants/nexo-helper.socket
+          test ! -S /run/nexo-helper.sock || ! systemctl is-active nexo-helper.socket

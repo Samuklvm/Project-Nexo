@@ -74,7 +74,7 @@ O FPS vem do **PresentMon** (Intel, licença MIT), executado como programa separ
 | Energia | planos do Windows (`powercfg`) | perfis do power-profiles-daemon |
 | Laboratório (beta) | 71 ajustes ocultos de energia (processador, núcleos, estados ociosos, núcleos híbridos, SATA/NVMe, PCIe, Wi-Fi), 9 testes, combinações inéditas, ponto de restauração; Raio-X de 109 ajustes (registro, serviços, plano ativo); teste com reinício (ABBA) | perfis de energia, sem root |
 | Limpeza | temporários, relatórios de falha, WER, Lixeira | `/tmp`, miniaturas, relatórios do apport, Lixeira freedesktop |
-| Otimizar unidade | `defrag` (UAC) | `fstrim` (pkexec) |
+| Otimizar unidade | `defrag` (UAC) | ajudante `nexo-helper` do `.deb` (polkit); na AppImage, `fstrim` (pkexec) |
 | SFC, Performance Log Users, jogos do app Xbox | sim | não existem no Linux |
 
 ## Desinstalação completa (Windows)

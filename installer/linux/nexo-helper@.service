@@ -1,0 +1,24 @@
+[Unit]
+Description=Nexo Device Care: ajuste do sistema
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/lib/nexo-device-care/nexo-helper.py
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+RuntimeMaxSec=1h
+# Só o que o TRIM precisa: chamar o FITRIM, abrir a montagem e ler de quem é a conexão.
+# Sem rede (só AF_UNIX). Nada de Protect* nem PrivateTmp: eles mudam as montagens que o processo vê.
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_DAC_READ_SEARCH CAP_SYS_PTRACE
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+UMask=0077
+MemoryMax=128M
+TasksMax=16

@@ -93,7 +93,7 @@ module.exports = function instalar(nx) {
    */
   async function healthWorkRunning(skill) {
     if (IS_LINUX) {
-      const { code } = await runCode('pgrep', ['-x', 'fstrim'], 5000);
+      const { code } = await runCode('pgrep', ['-f', '(^|/)fstrim |/nexo-helper[.]py'], 5000);
       if (code === 0) return true;
       if (code === 1) return false;
       throw new Error('não consegui ler o trabalho do Windows');
@@ -123,7 +123,7 @@ module.exports = function instalar(nx) {
     },
     stop: () => runCode('sc.exe', ['stop', 'defragsvc'], 15000)
   });
-  /** Com o app como administrador (ou no Linux): a ferramenta do sistema abre daqui mesmo. */
+  /** Com o app como administrador: a ferramenta do sistema abre daqui mesmo. */
   const healthRunHere = (skill, target) => new Promise((resolve) => {
     let file; let args;
     if (skill === 'sfc' && process.platform === 'win32') { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'sfc.exe'); args = ['/scannow']; }
@@ -164,8 +164,9 @@ module.exports = function instalar(nx) {
       if (code !== 0 || !stdout.trim()) return {};
       try { const parsed = JSON.parse(stdout); return SalasRules.defragLast(Array.isArray(parsed) ? parsed : [parsed]); } catch { return {}; }
     },
-    canElevateSilently: semPerguntar,
-    run: async (skill, target) => (process.platform === 'win32' && !(await nexoIsAdmin()) ? nx.manutencao.rodar(skill, target) : healthRunHere(skill, target)),
+    // No Linux quem diz é o ajudante do pacote .deb (o polkit deixa quem administra o PC rodar o TRIM sem senha).
+    canElevateSilently: async (skill) => (await semPerguntar()) || (IS_LINUX && skill === 'otimizar-unidade' && nx.manutencao.podeSozinho()),
+    run: async (skill, target) => ((await nexoIsAdmin()) ? healthRunHere(skill, target) : nx.manutencao.rodar(skill, target)),
     // Matar o cliente não cancela o serviço: no defrag, pede ao defragsvc para parar (o Nexo está elevado neste caminho);
     // no SFC, nunca mata o TrustedInstaller no meio de um reparo.
     // O "parar" só mira o que o próprio Cortex começou (n-2), conferido logo antes de disparar (n2-2): sem um processo
