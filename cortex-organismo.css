@@ -60,7 +60,8 @@ body[data-view="cortex"] .stage:has(> [data-view-panel="cortex"][data-part="conv
 [data-view-panel="cortex"] .cv-crumb i { color: var(--ink-3); font-style: normal; }
 [data-view-panel="cortex"] .cv-top h3 { min-width: 0; overflow: hidden; color: var(--ink); font-size: var(--fs-md); font-weight: 450; white-space: nowrap; text-overflow: ellipsis; }
 [data-view-panel="cortex"] .cv-top #cv-export[hidden] { display: none; }
-[data-view-panel="cortex"] .cv-mood { flex: none; padding: 4px 9px; border: 1px solid var(--hair); border-radius: var(--r-sm); color: var(--ink-2); font-size: var(--fs-xs); white-space: nowrap; }
+[data-view-panel="cortex"] .cv-mood { flex: 0 1 auto; min-width: 0; overflow: hidden; padding: 4px 9px; border: 1px solid var(--hair); border-radius: var(--r-sm); background: none; color: var(--ink-2); font: inherit; font-size: var(--fs-xs); white-space: nowrap; text-overflow: ellipsis; cursor: pointer; transition: border-color .15s, color .15s; }
+[data-view-panel="cortex"] .cv-mood:hover { border-color: var(--ink-3); color: var(--ink); }
 [data-view-panel="cortex"] .cv-mood[hidden] { display: none; }
 [data-view-panel="cortex"] .cv-chip { display: inline-flex; align-items: center; gap: 7px; flex: 0 1 auto; min-width: 0; max-width: 40%; padding: 4px 11px; border: 1px solid var(--hair); border-radius: var(--r-sm); background: var(--well); color: var(--ink); font-size: var(--fs-xs); }
 [data-view-panel="cortex"] .cv-chip i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }

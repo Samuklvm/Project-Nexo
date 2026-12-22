@@ -206,6 +206,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   onCortexUpdate: subscribe('cortex:update'),
   // Caixa de Vidro (18.5d): a porta chega por 'mente:porta' (no fim deste arquivo)
   menteAbrir: () => call('mente:abrir'),
+  menteAgora: () => call('mente:agora'),
   menteFechar: () => call('mente:fechar'),
   menteCancelar: () => call('mente:cancelar'),
   // Biblioteca de jogos

@@ -99,7 +99,14 @@ function criarMenteViva({ MessageChannelMain = null, testando = () => null, now 
   /** Voltou logo: não conta como ausência. Voltou depois: espera a tela da Caixa de Vidro abrir para mostrar. */
   const voltou = () => { if (foraDesde !== null && now() - foraDesde < FORA_MIN_MS) foraDesde = null; else mandarFora(); };
 
-  return { abrir, cancelar, contar: linha.contar, conversa, fechar, raciocinar, saiu, ver: linha.ver, voltou };
+  /** Para a linha discreta da Conversa: o estado e, fora da vigia, o que ele está fazendo. */
+  function agora() {
+    const { nome, desde } = linha.estado();
+    const e = linha.ultimo();
+    return { estado: nome, desde, evento: nome !== 'VIGILANCIA_LOCAL' && e?.estado === nome ? { n: e.n, codigo: e.codigo, dados: e.dados } : null };
+  }
+
+  return { abrir, agora, cancelar, contar: linha.contar, conversa, fechar, raciocinar, saiu, ver: linha.ver, voltou };
 }
 
 module.exports = { FORA_MIN_MS, criarMenteViva };
