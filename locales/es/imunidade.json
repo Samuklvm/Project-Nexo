@@ -1,1 +1,6 @@
-{}
+{
+  "imunidade.update.nothingToUndo": "No hay ningún aplazamiento de Nexo para deshacer.",
+  "imunidade.update.pauseRefused": "Windows no permitió posponer (Nexo debe ejecutarse como administrador).",
+  "imunidade.update.serviceSilent": "El servicio de ajustes de Nexo no respondió en este momento. Inténtalo de nuevo en unos instantes.",
+  "imunidade.update.undoRefused": "Windows no permitió deshacer en este momento."
+}

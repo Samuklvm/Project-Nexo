@@ -1,1 +1,6 @@
-{}
+{
+  "imunidade.update.nothingToUndo": "Aucun report de Nexo à annuler.",
+  "imunidade.update.pauseRefused": "Windows n'a pas permis le report (Nexo doit être exécuté en tant qu'administrateur).",
+  "imunidade.update.serviceSilent": "Le service de réglages de Nexo ne répond pas pour le moment. Réessayez dans un instant.",
+  "imunidade.update.undoRefused": "Windows n'a pas permis l'annulation pour le moment."
+}

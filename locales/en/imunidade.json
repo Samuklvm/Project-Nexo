@@ -1,1 +1,6 @@
-{}
+{
+  "imunidade.update.nothingToUndo": "There is no Nexo postponement to undo.",
+  "imunidade.update.pauseRefused": "Windows did not allow postponement (Nexo needs to run as administrator).",
+  "imunidade.update.serviceSilent": "The Nexo adjustment service didn't respond right now. Try again in a moment.",
+  "imunidade.update.undoRefused": "Windows wouldn't let you undo right now."
+}
