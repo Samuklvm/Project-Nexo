@@ -257,7 +257,7 @@ module.exports = function instalar(nx) {
       // Saúde: otimizar unidade e SFC como habilidades (sozinho só com elevação silenciosa; senão, um cartão).
       health: cortexHealth,
       compositor: require('../forge/test-composer.cjs').createTestComposer({ pensar: pensarCodigo }),
-      emit: emitir, viver: nx.menteViva.ver, log: (entry) => errorLog.record(entry)
+      emit: emitir, viver: nx.viver, log: (entry) => errorLog.record(entry)
     });
     return () => nx.cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
   }
@@ -284,7 +284,7 @@ module.exports = function instalar(nx) {
     nx.cortexRemoto = criarHospedeiro({
       host: nx.utility, ambiente, saude, deps: { ...pedidos, pensarCodigo, snapshot: getSystemSnapshot },
       config: { dir: path.join(app.getPath('userData'), 'cortex'), plataforma: platform, versao: app.getVersion() },
-      aoEmitir: emitir, aoViver: nx.menteViva.ver, aoRegistrar: (entry) => errorLog.record(entry),
+      aoEmitir: emitir, aoViver: nx.viver, aoRegistrar: (entry) => errorLog.record(entry),
       aoDesistir: () => { nx.cortexRemoto = null; ligarCortex(abrirAqui()).catch((error) => registrarMemoria('reabrir', error?.message || error, 'erro')); }
     });
     const la = await nx.cortexRemoto.abrir();

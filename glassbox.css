@@ -1,0 +1,77 @@
+/* ===================== Caixa de Vidro: "Mente ao vivo" (Cortex → Investigações) =====================
+   Um fio com oito contas (os estados) e, embaixo, a história do dia. Cada estado tem um tom, sempre junto do nome escrito.
+   Só cores do base.css; os suaves saem por color-mix. Fora da vista, cada bloco nem é desenhado (content-visibility). */
+[data-view-panel="cortex"] .cx-mente { --tom: var(--ink-3); container: mente / inline-size; interpolate-size: allow-keywords; }
+[data-view-panel="cortex"] .cx-mente [data-estado], [data-view-panel="cortex"] .cx-mente[data-estado] { --tom: var(--ink-3); }
+[data-view-panel="cortex"] .cx-mente [data-estado="surpresa"], [data-view-panel="cortex"] .cx-mente[data-estado="surpresa"] { --tom: var(--warn); }
+[data-view-panel="cortex"] .cx-mente [data-estado="lembrando"], [data-view-panel="cortex"] .cx-mente[data-estado="lembrando"] { --tom: var(--c-mem); }
+[data-view-panel="cortex"] .cx-mente [data-estado="pensando"], [data-view-panel="cortex"] .cx-mente[data-estado="pensando"] { --tom: var(--accent); }
+[data-view-panel="cortex"] .cx-mente [data-estado="conferindo"], [data-view-panel="cortex"] .cx-mente[data-estado="conferindo"] { --tom: var(--c-cpu); }
+[data-view-panel="cortex"] .cx-mente [data-estado="usando"], [data-view-panel="cortex"] .cx-mente[data-estado="usando"] { --tom: var(--c-disk); }
+[data-view-panel="cortex"] .cx-mente [data-estado="testando"], [data-view-panel="cortex"] .cx-mente[data-estado="testando"] { --tom: var(--seda); }
+[data-view-panel="cortex"] .cx-mente [data-estado="guardando"], [data-view-panel="cortex"] .cx-mente[data-estado="guardando"] { --tom: var(--good); }
+
+/* Fechada: uma linha. */
+[data-view-panel="cortex"] .cx-mente-caixa { border: 1px solid var(--hair-hi); border-radius: var(--r-md); background: var(--panel-bg); }
+[data-view-panel="cortex"] .cx-mente-caixa > summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border-radius: var(--r-md); cursor: pointer; list-style: none; }
+[data-view-panel="cortex"] .cx-mente-caixa > summary::-webkit-details-marker { display: none; }
+[data-view-panel="cortex"] .cx-mente-caixa > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 4px; border: solid var(--ink-3); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); transition: transform 0.2s var(--ease-out); }
+[data-view-panel="cortex"] .cx-mente-caixa[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+[data-view-panel="cortex"] .cx-mente-nome { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; min-width: 0; }
+[data-view-panel="cortex"] .cx-mente-nome strong { font-family: var(--display); font-size: var(--fs-lg); font-weight: 600; }
+[data-view-panel="cortex"] .cx-mente-agora { display: inline-flex; align-items: center; gap: 9px; color: var(--ink-2); font-size: var(--fs-sm); }
+[data-view-panel="cortex"] .cx-mente-agora::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--tom); }
+[data-view-panel="cortex"] .cx-mente-novo { margin-left: auto; padding: 2px 9px; border: 1px solid color-mix(in oklch, var(--accent) 45%, transparent); border-radius: var(--r-full); color: var(--accent); font-size: var(--fs-xs); }
+[data-view-panel="cortex"] .cx-mente-novo[hidden], [data-view-panel="cortex"] .cx-mente-caixa[open] .cx-mente-novo { display: none; }
+[data-view-panel="cortex"] .cx-mente-caixa::details-content { height: 0; overflow: clip; transition: height 0.24s var(--ease-out), content-visibility 0.24s allow-discrete; }
+[data-view-panel="cortex"] .cx-mente-caixa[open]::details-content { height: auto; }
+
+[data-view-panel="cortex"] .cx-mente-corpo { display: grid; gap: 14px; padding: 2px 16px 16px; }
+[data-view-panel="cortex"] .cx-mente-intro { max-width: 74ch; color: var(--ink-2); font-size: var(--fs-sm); }
+
+/* O fio: oito contas, a de agora acesa. */
+[data-view-panel="cortex"] .cx-fio { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; padding-top: 2px; }
+[data-view-panel="cortex"] .cx-fio::before { content: ""; position: absolute; left: 6.25%; right: 6.25%; top: 8px; height: 1px; background: var(--hair-hi); }
+[data-view-panel="cortex"] .cx-fio li { position: relative; display: grid; justify-items: center; align-content: start; gap: 8px; color: var(--ink-3); font-size: var(--fs-xs); line-height: 1.3; text-align: center; }
+[data-view-panel="cortex"] .cx-fio i { width: 13px; height: 13px; border: 1px solid color-mix(in oklch, var(--tom) 55%, transparent); border-radius: var(--r-full); background: var(--s1); }
+[data-view-panel="cortex"] .cx-fio li[aria-current] { color: var(--ink); font-weight: 550; }
+[data-view-panel="cortex"] .cx-fio li[aria-current] i { border-color: var(--tom); background: var(--tom); box-shadow: 0 0 0 5px color-mix(in oklch, var(--tom) 22%, transparent); }
+
+[data-view-panel="cortex"] .cx-mente-barra { display: flex; flex-wrap: wrap; gap: 8px; }
+[data-view-panel="cortex"] .cx-mente-fora { padding: 0 0 14px; border-bottom: 1px solid var(--hair); }
+[data-view-panel="cortex"] .cx-mente-fora[hidden] { display: none; }
+[data-view-panel="cortex"] .cx-mente-fora strong { font-weight: 600; }
+[data-view-panel="cortex"] .cx-mente-fora p, [data-view-panel="cortex"] .cx-mente-fora li { max-width: 80ch; margin-top: 4px; color: var(--ink-2); font-size: var(--fs-sm); }
+[data-view-panel="cortex"] .cx-mente-fora ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
+[data-view-panel="cortex"] .cx-mente-fora .btn { margin-top: 10px; }
+
+/* A linha do tempo: rola por dentro, com a barra de ações sempre à vista em cima. */
+[data-view-panel="cortex"] .cx-mente-linha { max-height: min(62vh, 640px); overflow-y: auto; border-top: 1px solid var(--hair); scrollbar-width: thin; }
+[data-view-panel="cortex"] .cx-mente-bloco { padding: 12px 6px 12px 0; border-bottom: 1px solid var(--hair); content-visibility: auto; contain-intrinsic-size: auto 92px; }
+[data-view-panel="cortex"] .cx-mente-bloco:last-child { border-bottom: 0; }
+[data-view-panel="cortex"] .cx-mente-bloco > header { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+[data-view-panel="cortex"] .cx-mente-bloco time { color: var(--ink-3); font-family: var(--mono); font-size: var(--fs-xs); }
+[data-view-panel="cortex"] .cx-mente-bloco > header strong { font-size: var(--fs-sm); font-weight: 600; }
+[data-view-panel="cortex"] .cx-mente-bloco > ol, [data-view-panel="cortex"] .cx-mente-raciocinio { margin-left: 64px; }
+[data-view-panel="cortex"] .cx-mente-bloco > ol > li { position: relative; padding: 3px 0; font-size: var(--fs-sm); }
+[data-view-panel="cortex"] .cx-mente-bloco > ol > li::before { content: ""; position: absolute; left: -17px; top: 10px; width: 7px; height: 7px; border-radius: var(--r-full); background: var(--tom); }
+[data-view-panel="cortex"] .cx-mente-bloco p { max-width: 86ch; margin-top: 2px; color: var(--ink-2); overflow-wrap: anywhere; }
+[data-view-panel="cortex"] .cx-mente-corte del { color: var(--ink-3); text-decoration-color: var(--bad); }
+[data-view-panel="cortex"] .cx-mente-raciocinio { margin-top: 6px; font-size: var(--fs-sm); }
+[data-view-panel="cortex"] .cx-mente-raciocinio summary { width: fit-content; color: var(--accent); cursor: pointer; }
+[data-view-panel="cortex"] .cx-mente-raciocinio p { padding: 8px 12px; border-radius: var(--r-sm); background: var(--well); white-space: pre-wrap; }
+[data-view-panel="cortex"] .cx-mente-vazia { padding: 18px 0; color: var(--ink-2); font-size: var(--fs-sm); }
+
+/* "Questionar no Chat": o assunto em cima da caixa de perguntar. */
+[data-view-panel="cortex"] .cv-sobre { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; padding: 2px 4px 2px 14px; border: 1px solid var(--hair-hi); border-radius: var(--r-sm); background: var(--cv-box); color: var(--ink-2); font-size: var(--fs-sm); }
+[data-view-panel="cortex"] .cv-sobre[hidden] { display: none; }
+[data-view-panel="cortex"] .cv-sobre span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-view-panel="cortex"] .cv-sobre svg { width: 12px; height: 12px; }
+
+@container mente (max-width: 760px) {
+  [data-view-panel="cortex"] .cx-fio li:not([aria-current]) span { display: none; }
+  [data-view-panel="cortex"] .cx-fio li[aria-current] span { width: max-content; max-width: 160px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-view-panel="cortex"] .cx-mente-caixa::details-content, [data-view-panel="cortex"] .cx-mente-caixa > summary::after { transition: none; }
+}

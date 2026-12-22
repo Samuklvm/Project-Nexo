@@ -24,5 +24,7 @@ module.exports = function instalar(nx) {
     win.on('restore', viva.voltou);
   });
 
-  Object.assign(nx, { menteViva: viva });
+  /** O que o Cortex conta, com a frase recontada no idioma da tela (idioma.cjs). */
+  const viver = (evento) => viva.ver(nx.narrarEvento(evento));
+  Object.assign(nx, { menteViva: viva, viver });
 };

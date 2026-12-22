@@ -38,5 +38,7 @@ module.exports = function instalar(nx) {
     : Narrate.say(step, { t: (key, vars, pt) => i18n.t(key, vars, pt, 'cortex'), locale: i18n.locale }));
   const narrarLista = (items) => (Array.isArray(items) ? items.map((it) => (it && it.pensamentoStep ? { ...it, pensamento: recontar(it.pensamento, it.pensamentoStep) } : it)) : items);
   const narrarDetalhe = (d) => (d && Array.isArray(d.pensamentos) ? { ...d, pensamentos: d.pensamentos.map((p) => ({ ...p, text: recontar(p.text, p.step) })) } : d);
-  Object.assign(nx, { i18nMain: i18n, iniciarIdioma, narrarDetalhe, narrarLista, tr });
+  /** O mesmo para a Caixa de Vidro: o evento chega com o passo e entra na linha do tempo já no idioma da tela. */
+  const narrarEvento = (e) => (e && e.passo ? { ...e, texto: recontar(e.texto, e.passo) } : e);
+  Object.assign(nx, { i18nMain: i18n, iniciarIdioma, narrarDetalhe, narrarEvento, narrarLista, tr });
 };
