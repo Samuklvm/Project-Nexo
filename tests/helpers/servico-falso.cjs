@@ -43,7 +43,7 @@ async function servicoFalso({ caminho, atender, estragar = (linha) => linha }) {
   });
   await new Promise((resolve) => { servidor.listen(caminho, resolve); });
   const publica = ponto(publicKey).toString('base64');
-  return { publica, pedidos, run: async () => ({ code: 0, stdout: `\r\n    Publica    REG_SZ    ${publica}\r\n` }), fechar: () => new Promise((resolve) => { servidor.close(resolve); }) };
+  return { publica, pedidos, caminho, run: async () => ({ code: 0, stdout: `\r\n    Publica    REG_SZ    ${publica}\r\n` }), fechar: () => new Promise((resolve) => { servidor.close(resolve); }) };
 }
 
 module.exports = { servicoFalso };

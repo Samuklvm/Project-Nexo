@@ -19,8 +19,14 @@ const CHAVE = 'HKLM\\SOFTWARE\\NexoDeviceCare\\Broker';
 const PRAZO_MS = 30000;
 const PRAZOS = { 'restore-point': 180000 };
 const MAX_RESPOSTA = 1024 * 1024;
+// O serviço refaz o pipe quando alguém entra ou sai do Windows; nesse instante o nome some.
+const PIPE_VOLTANDO = new Set(['ENOENT', 'EBUSY']);
+const TENTATIVAS = 8;
+const ENTRE_TENTATIVAS_MS = 125;
 
 const lerPublica = (texto) => /Publica\s+REG_SZ\s+([A-Za-z0-9+/=]{80,100})/.exec(String(texto || ''))?.[1] || null;
+
+const umaLinha = (texto) => String(texto).replace(/\s+/g, ' ').slice(0, 200);
 
 function createBroker({ net, run, platform = process.platform, pipe = PIPE }) {
   async function publica() {
@@ -60,11 +66,9 @@ function createBroker({ net, run, platform = process.platform, pipe = PIPE }) {
         guardado += pedaco;
         if (guardado.length > MAX_RESPOSTA) { fim(new Error('resposta do serviço grande demais')); return; }
         try {
-          for (let i = guardado.indexOf('\n'); i >= 0 && !acabou; i = guardado.indexOf('\n')) {
-            const texto = guardado.slice(0, i);
-            guardado = guardado.slice(i + 1);
-            linha(texto);
-          }
+          const prontas = guardado.split('\n');
+          guardado = prontas.pop();
+          prontas.forEach((texto) => { if (!acabou) linha(texto); });
         } catch (erro) { fim(erro); }
       });
       socket.on('error', (erro) => fim(erro));
@@ -72,10 +76,19 @@ function createBroker({ net, run, platform = process.platform, pipe = PIPE }) {
     });
   }
 
+  async function conversarComEspera(chave, corpo, timeout) {
+    for (let tentativa = 1; ; tentativa += 1) {
+      try { return await conversar(chave, corpo, timeout); } catch (erro) {
+        if (erro.enviado || !PIPE_VOLTANDO.has(erro.code) || tentativa === TENTATIVAS) throw erro;
+        await new Promise((resolve) => { setTimeout(resolve, ENTRE_TENTATIVAS_MS); });
+      }
+    }
+  }
+
   async function pedir(verb, args = {}, { timeout = PRAZOS[verb] || PRAZO_MS } = {}) {
     const chave = await publica();
     if (!chave) throw Object.assign(new Error('o serviço do Nexo não está instalado'), { enviado: false, ausente: true });
-    const r = await conversar(chave, JSON.stringify({ verb, args }), timeout);
+    const r = await conversarComEspera(chave, JSON.stringify({ verb, args }), timeout);
     if (r.ok !== true) throw Object.assign(new Error(String(r.error || 'o serviço do Nexo recusou o pedido').slice(0, 200)), { enviado: true, recusado: true });
     return { host: r.host, ...r.result };
   }
@@ -106,7 +119,7 @@ function comBroker({ broker, elevate, registrar = () => {} }) {
       const result = verbo.ler(await broker.pedir(pedido.verb, pedido.args, options.timeout ? { timeout: options.timeout } : {}));
       return { declined: false, code: 0, result, via: 'servico' };
     } catch (erro) {
-      if (!erro.ausente) registrar(`${task}: ${erro.message}`);
+      if (!erro.ausente) registrar(`${task}: ${umaLinha(erro.message)}`);
       // Recusado: o serviço respondeu que não fez, então o caminho de sempre pode tentar. Enviado e sem resposta: pode ter
       // sido feito, e repetir pediria a permissão do Windows à toa.
       if (!erro.enviado || erro.recusado) return elevate(task, args, options);

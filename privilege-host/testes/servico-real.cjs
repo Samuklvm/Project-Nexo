@@ -36,9 +36,9 @@ const MODOS = {
     console.log('ponto de restauração:', (await elevar('restore-point', { description: 'Nexo - teste' })).result);
     await assert.rejects(broker.pedir('registry-set', { changes: [{ id: 'x', values: [{ key: 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run', name: 'x', value: 'calc' }] }] }), /fora do catálogo/);
     await assert.rejects(broker.pedir('cmd', { file: 'calc' }), /desconhecido/);
-    // Dois pedidos ao mesmo tempo: o serviço atende um por vez, e o segundo não pode se perder.
-    const juntos = await Promise.all([broker.status(), broker.status(), broker.status()]);
-    assert.deepEqual(juntos.map((s) => s.ligado), [true, true, true], JSON.stringify(juntos));
+    // Vários pedidos ao mesmo tempo: o serviço atende um por vez, e nenhum pode se perder.
+    const juntos = await Promise.all(Array.from({ length: 8 }, () => broker.status()));
+    assert.deepEqual(juntos.map((s) => s.ligado), Array(8).fill(true), JSON.stringify(juntos));
     // A chave privada do serviço não se lê, nem como administrador.
     assert.equal(ler(`${CHAVE.slice(5)}\\Segredo`, 'Privada'), null);
   },
