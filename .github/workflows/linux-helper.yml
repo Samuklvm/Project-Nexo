@@ -42,7 +42,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/app/resources"
           cp "$(command -v node)" "$RUNNER_TEMP/app/nexo-device-care"
-          cp "$(command -v true)" "$RUNNER_TEMP/app/chrome-sandbox"
+          cp /usr/bin/true "$RUNNER_TEMP/app/chrome-sandbox"
           npx electron-builder --linux deb --prepackaged "$RUNNER_TEMP/app" --publish never "-c.directories.output=$RUNNER_TEMP/deb"
 
       - name: Instalar
