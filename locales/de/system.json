@@ -25,5 +25,8 @@
   "system.copies.reg": "antes.reg: Mit Doppelklick öffnen und bestätigen. Stellt nur die von Nexo geänderten Werte wieder her; danach den PC neu starten.",
   "system.copies.pow": "plano.pow: Der gesamte Energieplan. In der Eingabeaufforderung in diesem Ordner: powercfg /import \"%CD%\\plano.pow\"",
   "system.copies.json": "copia.json: Die vollständige Liste, einschließlich der Dinge, die nicht in eine .reg-Datei passen (DNS, Netzwerkkarte, virtueller Arbeitsspeicher).",
-  "system.copies.local": "Nichts aus diesem Ordner verlässt deinen PC. Nexo speichert die {keep} neuesten Kopien."
+  "system.copies.local": "Nichts aus diesem Ordner verlässt deinen PC. Nexo speichert die {keep} neuesten Kopien.",
+  "system.fpsAccess.title": "FPS-Messung freigeben",
+  "system.fpsAccess.authorization": "Nexo-Tuning-Dienst, installiert mit Ihrer Erlaubnis",
+  "system.fpsAccess.detail": "Benutzer wurde zur Gruppe der Leistungsprotokoll-Benutzer (S-1-5-32-559) hinzugefügt, damit Nexo FPS ohne Administratorrechte messen kann. Wenn Sie dies rückgängig machen, öffnet sich Nexo wieder als Administrator."
 }

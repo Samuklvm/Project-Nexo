@@ -25,5 +25,8 @@
   "system.copies.reg": "antes.reg: 더블 클릭하여 확인을 누르세요. Nexo가 변경한 내용만 복구되며, 이후 PC를 재시작해야 합니다.",
   "system.copies.pow": "plano.pow: 전체 전원 관리 옵션입니다. 이 폴더 내의 명령 프롬프트에서 다음을 입력하세요: powercfg /import \"%CD%\\plano.pow\"",
   "system.copies.json": "copia.json: .reg 파일에 담을 수 없는 항목(DNS, 네트워크 카드, 가상 메모리 등)을 포함한 전체 목록입니다.",
-  "system.copies.local": "이 폴더의 데이터는 PC 외부로 나가지 않습니다. Nexo는 최신 {keep}개의 백업을 보관합니다."
+  "system.copies.local": "이 폴더의 데이터는 PC 외부로 나가지 않습니다. Nexo는 최신 {keep}개의 백업을 보관합니다.",
+  "system.fpsAccess.title": "FPS 측정 잠금 해제",
+  "system.fpsAccess.authorization": "사용자의 허가로 설치된 Nexo 조정 서비스",
+  "system.fpsAccess.detail": "관리자 권한 없이 Nexo가 FPS를 측정할 수 있도록 Performance Log Users 그룹(S-1-5-32-559)에 사용자가 추가되었습니다. 취소하시면 Nex소가 다시 관리자 권한으로 실행됩니다."
 }
