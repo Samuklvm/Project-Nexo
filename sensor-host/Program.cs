@@ -96,7 +96,8 @@ internal static class ServiceRemoval
             string parent = Path.GetDirectoryName(dest)!;
             if (Directory.Exists(parent) && !Directory.EnumerateFileSystemEntries(parent).Any()) Directory.Delete(parent);
         });
-        BestEffort(() => Microsoft.Win32.Registry.LocalMachine.DeleteSubKeyTree(@"SOFTWARE\NexoDeviceCare", false));
+        // Só a chave dos sensores: ao lado fica a do serviço de ajustes (privilege-host/).
+        BestEffort(() => Microsoft.Win32.Registry.LocalMachine.DeleteSubKeyTree(@"SOFTWARE\NexoDeviceCare\SensorService", false));
         return 0;
     }
 

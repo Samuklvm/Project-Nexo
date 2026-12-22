@@ -5,10 +5,10 @@ name: Conferir o serviço de ajustes
 
 on:
   pull_request:
-    paths: ['privilege-host/**', 'electron/broker/**', 'electron/system-scan/**', '.github/workflows/privilege-host.yml']
+    paths: ['privilege-host/**', 'installer/servico.ps1', 'electron/broker/**', 'electron/system-scan/**', '.github/workflows/privilege-host.yml']
   push:
     branches: [main]
-    paths: ['privilege-host/**', 'electron/broker/**', 'electron/system-scan/**', '.github/workflows/privilege-host.yml']
+    paths: ['privilege-host/**', 'installer/servico.ps1', 'electron/broker/**', 'electron/system-scan/**', '.github/workflows/privilege-host.yml']
   workflow_dispatch:
 
 permissions:
@@ -45,17 +45,25 @@ jobs:
 
       - name: Instalar o serviço, com uma cópia do node no lugar do Nexo
         run: |
-          $base = Join-Path $env:ProgramFiles 'Nexo Device Care'
-          New-Item -ItemType Directory -Force "$base\App", "$base\Broker" | Out-Null
-          Copy-Item privilege-host\publish\* "$base\Broker" -Recurse
-          Copy-Item (Get-Command node).Source "$base\App\Nexo Device Care.exe"
-          New-Item 'HKLM:\SOFTWARE\NexoDeviceCare\Broker' -Force | Out-Null
-          Set-ItemProperty 'HKLM:\SOFTWARE\NexoDeviceCare\Broker' App "$base\App\Nexo Device Care.exe"
-          New-Service NexoBroker -BinaryPathName "`"$base\Broker\Nexo.PrivilegeHost.exe`" --service" -StartupType Manual | Out-Null
-          Start-Service NexoBroker
+          $app = Join-Path $env:ProgramFiles 'Nexo Device Care\App'
+          New-Item -ItemType Directory -Force "$app\resources\privilege-host" | Out-Null
+          Copy-Item privilege-host\publish\*.exe "$app\resources\privilege-host"
+          Copy-Item (Get-Command node).Source "$app\Nexo Device Care.exe"
+          $install = '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'installer\servico.ps1', '-Action', 'install', '-App', "$app\Nexo Device Care.exe", '-Source'
+          # Fora de Arquivos de Programas o script recusa: qualquer programa trocaria o serviço.
+          powershell @install privilege-host\publish
+          if ($LASTEXITCODE -ne 2) { throw "Origem fora de Arquivos de Programas deveria sair com 2, saiu com $LASTEXITCODE." }
+          powershell @install "$app\resources\privilege-host"
+          if ($LASTEXITCODE -ne 0) { throw "servico.ps1 saiu com $LASTEXITCODE" }
+          $publica = (Get-ItemProperty 'HKLM:\SOFTWARE\NexoDeviceCare\Broker').Publica
+          # De novo, como numa atualização: tem que voltar a rodar com a mesma identidade.
+          powershell @install "$app\resources\privilege-host"
+          if ($LASTEXITCODE -ne 0) { throw "servico.ps1 na segunda vez saiu com $LASTEXITCODE" }
           for ($i = 0; $i -lt 40 -and -not (Test-Path \\.\pipe\NexoBroker); $i++) { Start-Sleep -Milliseconds 250 }
-          Get-Service NexoBroker
-          "APP=$base\App\Nexo Device Care.exe" >> $env:GITHUB_ENV
+          if ($publica -and (Get-ItemProperty 'HKLM:\SOFTWARE\NexoDeviceCare\Broker').Publica -ne $publica) { throw 'A identidade do serviço mudou.' }
+          Get-CimInstance Win32_Service -Filter "Name='NexoBroker'" | Format-List Name, State, StartMode, StartName, PathName, Description
+          "Memória: $([int]((Get-Process Nexo.PrivilegeHost).WorkingSet64 / 1MB)) MB"
+          "APP=$app\Nexo Device Care.exe" >> $env:GITHUB_ENV
 
       - name: O Nexo é atendido
         run: '& $env:APP privilege-host/testes/servico-real.cjs aceito'
@@ -125,5 +133,8 @@ jobs:
 
       - name: Parar e remover
         run: |
-          Stop-Service NexoBroker
-          sc.exe delete NexoBroker
+          powershell -NoProfile -ExecutionPolicy Bypass -File installer\servico.ps1 -Action remove
+          if ($LASTEXITCODE -ne 0) { throw "a remoção saiu com $LASTEXITCODE" }
+          Start-Sleep 2
+          if (Get-Service NexoBroker -ErrorAction SilentlyContinue) { throw 'O serviço continua instalado.' }
+          foreach ($sobra in "$env:ProgramFiles\Nexo Device Care\Broker", "$env:ProgramFiles\Nexo Device Care\Copias", 'HKLM:\SOFTWARE\NexoDeviceCare') { if (Test-Path $sobra) { throw "Sobrou: $sobra" } }

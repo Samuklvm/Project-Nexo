@@ -64,7 +64,7 @@ try {
   Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
   $parent = Split-Path $dest -Parent
   if ((Test-Path -LiteralPath $parent) -and -not (Get-ChildItem -LiteralPath $parent -Force)) { Remove-Item -LiteralPath $parent -Force -ErrorAction SilentlyContinue }
-  Remove-Item -LiteralPath 'HKLM:\SOFTWARE\NexoDeviceCare' -Recurse -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $regKey -Recurse -Force -ErrorAction SilentlyContinue # só a dos sensores: ao lado fica a do serviço de ajustes
   $r.ok = $true; $r.service = 'removido'
 } catch { $r.note = $_.Exception.Message }
 ${WRITE_RESULT}`;

@@ -5,15 +5,16 @@ name: Conferir o instalador
 #  - o instalador compila, instala em silêncio sem travar, grava as escolhas e leva o count.ps1 junto;
 #  - a instalação é por máquina (Arquivos de Programas\Nexo Device Care\App) e cria as tarefas de admin sem UAC
 #    (privilégio máximo, sem prazo, prioridade normal, caminho fixo do Nexo);
-#  - a desinstalação de verdade roda o aviso e apaga tudo, inclusive as tarefas.
+#  - o serviço de ajustes (NexoBroker) fica ligado, fora da pasta do app, apontando para o Nexo instalado;
+#  - a desinstalação de verdade roda o aviso e apaga tudo, inclusive as tarefas e o serviço.
 # O servidor do Nexo fica bloqueado no hosts do runner: nenhum teste entra na contagem de verdade.
 
 on:
   pull_request:
-    paths: ['installer/**', 'installer-launcher/**', '.github/workflows/installer-check.yml']
+    paths: ['installer/**', 'installer-launcher/**', 'privilege-host/**', '.github/workflows/installer-check.yml']
   push:
     branches: [main]
-    paths: ['installer/**', 'installer-launcher/**', '.github/workflows/installer-check.yml']
+    paths: ['installer/**', 'installer-launcher/**', 'privilege-host/**', '.github/workflows/installer-check.yml']
   workflow_dispatch:
 
 permissions:
@@ -70,6 +71,7 @@ jobs:
       - name: Montar o instalador (sem publicar)
         run: |
           npm run build:sensors
+          npm run build:broker
           npx electron-builder --win nsis --publish never
 
       - name: Instalar em silêncio, conferir e desinstalar
@@ -102,6 +104,13 @@ jobs:
             if ($task.Settings.Priority -ne 4) { throw "A tarefa $name deveria ter prioridade normal (4), veio $($task.Settings.Priority)." }
             if ($task.Actions[0].Execute -ne $exe) { throw "A tarefa $name aponta para $($task.Actions[0].Execute)." }
           }
+          # Serviço de ajustes: ligado, fora da pasta do app e atendendo este Nexo.
+          $broker = Get-CimInstance Win32_Service -Filter "Name='NexoBroker'"
+          if (-not $broker) { throw 'O instalador não criou o serviço de ajustes.' }
+          if ($broker.State -ne 'Running' -or $broker.StartMode -ne 'Auto') { throw "Serviço de ajustes: $($broker.State), $($broker.StartMode)." }
+          if ($broker.PathName -ne ('"' + (Join-Path $env:ProgramFiles 'Nexo Device Care\Broker\Nexo.PrivilegeHost.exe') + '" --service')) { throw "Serviço de ajustes em $($broker.PathName)." }
+          if ((Get-ItemProperty 'HKLM:\SOFTWARE\NexoDeviceCare\Broker').App -ne $exe) { throw 'O serviço de ajustes não aponta para o Nexo instalado.' }
+          Write-Output "Instalador: $([int]($setup.Length / 1MB)) MB"
           # Fora de Arquivos de Programas o script recusa (pasta gravável = qualquer programa viraria admin).
           $outside = Join-Path $env:TEMP 'nexo-falso.exe'
           Set-Content -Path $outside -Value 'x'
@@ -130,6 +139,7 @@ jobs:
           if (-not (Test-Path (Join-Path $dir 'resources\app.asar'))) { throw 'O reparo não gravou o app.asar de novo.' }
           if ((Get-FileHash $uninstaller.FullName).Hash -eq (Get-FileHash $whoami).Hash) { throw 'O reparo não gravou o desinstalador de novo.' }
           if (-not (Get-ScheduledTask -TaskPath '\NexoDeviceCare\' -TaskName "Abrir-$sid" -ErrorAction SilentlyContinue)) { throw 'O reparo não criou a tarefa de admin de novo.' }
+          if ((Get-Service NexoBroker).Status -ne 'Running') { throw 'O reparo deixou o serviço de ajustes parado.' }
           if (-not (Test-Path (Join-Path $data 'reparo.txt'))) { throw 'O reparo apagou os dados da pessoa.' }
           if ((Get-ItemProperty 'HKCU:\Software\NexoDeviceCare\Privacy' -Name CountOptIn).CountOptIn -ne 1) { throw 'O reparo mexeu nas escolhas de privacidade.' }
           # Reparo do serviço de sensores: um coletor estragado na pasta do serviço volta igual ao do instalador, e a
@@ -157,7 +167,7 @@ jobs:
           Stop-Service NexoSensors -Force -ErrorAction SilentlyContinue
           & sc.exe delete NexoSensors | Out-Null
           $global:LASTEXITCODE = 0
-          Remove-Item 'HKLM:\SOFTWARE\NexoDeviceCare' -Recurse -Force
+          Remove-Item 'HKLM:\SOFTWARE\NexoDeviceCare\SensorService' -Recurse -Force
           Start-Sleep -Seconds 2
           Remove-Item (Join-Path $env:ProgramFiles 'Nexo Device Care\SensorService') -Recurse -Force -ErrorAction SilentlyContinue
           Get-Process -Name 'Nexo Device Care' -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -171,5 +181,7 @@ jobs:
           while ((Test-Path 'HKCU:\Software\NexoDeviceCare') -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
           if (Test-Path 'HKCU:\Software\NexoDeviceCare') { throw 'A desinstalação de verdade deveria apagar o Registro do Nexo.' }
           if (Get-ScheduledTask -TaskPath '\NexoDeviceCare\' -ErrorAction SilentlyContinue) { throw 'A desinstalação deveria apagar as tarefas de admin.' }
+          if (Get-Service NexoBroker -ErrorAction SilentlyContinue) { throw 'A desinstalação deveria apagar o serviço de ajustes.' }
+          foreach ($left in @((Join-Path $env:ProgramFiles 'Nexo Device Care\Broker'), 'HKLM:\SOFTWARE\NexoDeviceCare')) { if (Test-Path $left) { throw "A desinstalação deixou $left." } }
           Write-Output "Desinstalou em $([int]((Get-Date) - $deadline.AddMinutes(-2)).TotalSeconds) s"
           Write-Output 'Instalou, contou (bloqueado) e desinstalou sem travar.'

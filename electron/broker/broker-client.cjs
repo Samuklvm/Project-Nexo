@@ -5,6 +5,7 @@
  * createBroker({ net, run }) →
  *   pedir(verb, args, { timeout })  → o resultado do verbo; lança com `enviado` dizendo se o pedido chegou a sair
  *   status()                        → { ligado, versao, verbos } (nunca lança)
+ * podeUsar({ app, platform })     → este Nexo pode falar com o serviço?
  * comBroker({ broker, elevate, registrar }) → a mesma assinatura do elevate: tenta o serviço e, se ele não puder
  *   atender, pede a permissão do Windows como sempre. Um pedido que ficou sem resposta nunca é repetido pelo outro caminho.
  */
@@ -102,6 +103,13 @@ function createBroker({ net, run, platform = process.platform, pipe = PIPE }) {
   return { pedir, status };
 }
 
+/**
+ * Só o Nexo instalado é atendido. Aberto com a porta de depuração, qualquer programa poderia mandar na tela dele e, por
+ * ela, no serviço: aí o Nexo pede a permissão do Windows como sempre.
+ */
+const DEPURACAO = ['remote-debugging-port', 'remote-debugging-pipe'];
+const podeUsar = ({ app, platform = process.platform }) => platform === 'win32' && app.isPackaged === true && !DEPURACAO.some((chave) => app.commandLine.hasSwitch(chave));
+
 function comBroker({ broker, elevate, registrar = () => {} }) {
   return async function elevar(task, args = {}, options = {}) {
     const verbo = VERBOS[task];
@@ -120,4 +128,4 @@ function comBroker({ broker, elevate, registrar = () => {} }) {
   };
 }
 
-module.exports = { PIPE, CHAVE, comBroker, createBroker, lerPublica };
+module.exports = { PIPE, CHAVE, comBroker, createBroker, lerPublica, podeUsar };
