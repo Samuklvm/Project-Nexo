@@ -6,6 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['lab/medicao'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
+  const { t } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const { DEFAULT_LIMITS, GuardError, bootstrapBlock, finite, median, rng, round1, validateStep } = ctx;
   /**
    * Bootstrap circular por blocos da mediana das razões por par (Blueprints, Algoritmo 2): sorteia o início de cada
@@ -46,9 +47,9 @@
     const mb = median(base);
     const spread = base.filter(finite);
     const noisePct = mb && spread.length > 1 ? ((Math.max(...spread) - Math.min(...spread)) / 2 / mb) * 100 : null;
-    if (pairs.length < 2 || !finite(noisePct)) return { verdict: 'inconclusivo', deltaPct: null, noisePct, consistency: null, confidence: 'baixa', pairs: pairs.length, reason: 'medições insuficientes' };
+    if (pairs.length < 2 || !finite(noisePct)) return { verdict: 'inconclusivo', deltaPct: null, noisePct, consistency: null, confidence: 'baixa', pairs: pairs.length, reason: t('lab.medicao.medicoesInsuficientes') };
     const deltaPct = median(pairs) * 100;
-    if (noisePct > limits.maxNoisePct) return { verdict: 'inconclusivo', deltaPct: round1(deltaPct), noisePct: round1(noisePct), consistency: null, confidence: 'baixa', pairs: pairs.length, reason: 'ruído alto demais' };
+    if (noisePct > limits.maxNoisePct) return { verdict: 'inconclusivo', deltaPct: round1(deltaPct), noisePct: round1(noisePct), consistency: null, confidence: 'baixa', pairs: pairs.length, reason: t('lab.medicao.ruidoAltoDemais') };
     const sign = Math.sign(deltaPct);
     const consistency = sign === 0 ? 0 : pairs.filter((value) => Math.sign(value) === sign).length / pairs.length;
     const threshold = Math.max(limits.minEffectPct, noisePct * 1.5);
@@ -77,7 +78,7 @@
     try { await system.apply(changes); }
     catch (error) {
       for (const change of changes) delete current[change.id];
-      if (arm) throw new GuardError('recusado', `O Windows recusou o ajuste: ${String(error?.message || error).slice(0, 160)}`, { arm, soft: true });
+      if (arm) throw new GuardError('recusado', t('lab.medicao.windowsRecusouAjuste', { message: String(error?.message || error).slice(0, 160) }), { arm, soft: true });
       throw error;
     }
     for (const change of changes) current[change.id] = change.value;

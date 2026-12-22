@@ -6,10 +6,11 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['lab/sessao'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
+  const { t, fmtNumber, fmtPercent } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const {
     DEFAULT_LIMITS, GOALS, GuardError, KNOB, applyConfig, armKey, assertRunnable, benchesOf, chooseCandidates,
     combine, comboKey, deltaText, evaluateGuards, finite, judge, median, rng, round1, spaceStats, updateEvidence,
-    valueLabel
+    signedPct, valueLabel, verdictText
   } = ctx;
   async function run(system, options = {}) {
     const limits = { ...DEFAULT_LIMITS, ...(options.limits || {}) };
@@ -27,7 +28,7 @@
       restorePoint: null, baseline: null, arms: [], combos: [], combination: null, adopted: null, evidence: { ...(options.evidence || {}) }, tabu: [...(options.tabu || [])], log: [], restoreFailed: false, budgetHit: false, stats: null };
     const say = (message) => { const entry = { t: now(), message }; result.log.push(entry); emit({ type: 'log', ...entry }); };
     const stage = (name, detail = '') => emit({ type: 'stage', stage: name, detail });
-    const checkCancel = () => { if (signal.cancelled) throw new GuardError('cancelado', signal.motivo || 'Você cancelou o teste.'); };
+    const checkCancel = () => { if (signal.cancelled) throw new GuardError('cancelado', signal.motivo || t('lab.sessao.voceCancelouTeste')); };
     const overBudget = () => now() - startedAt > limits.budgetMs;
     let began = false;
     let envTag = null;
@@ -127,7 +128,7 @@
         if (now() >= deadline) break;
       }
       result.thermal.unsettled += 1;
-      if (limits.thermalAbort) throw new GuardError('termica-instavel', `A temperatura não voltou à base (${Math.round(thermalTarget)} °C) em ${Math.round(limits.thermalWaitMs / 1000)} s; o teste parou.`);
+      if (limits.thermalAbort) throw new GuardError('termica-instavel', t('lab.sessao.temperaturaNaoVoltouBaseC', { thermalTarget: Math.round(thermalTarget), thermalWaitMs: Math.round(limits.thermalWaitMs / 1000) }));
       return false;
     };
 
@@ -170,19 +171,20 @@
       }
       const results = Object.fromEntries(benches.map((bench) => [bench, judge(base[bench], cand[bench], limits)]));
       // Mais da metade das medições com outro programa pesando: o resultado não vale (nem para o bem, nem para o mal).
-      if (noisy * 2 > sides) for (const bench of benches) results[bench] = { ...results[bench], verdict: 'inconclusivo', confidence: 'baixa', reason: 'outro programa usou o processador ou a temperatura não voltou à base durante a medição' };
+      if (noisy * 2 > sides) for (const bench of benches) results[bench] = { ...results[bench], verdict: 'inconclusivo', confidence: 'baixa', reason: t('lab.sessao.outroProgramaUsouProcessadorOu') };
       // Diferença de temperatura do MESMO teste com e sem o ajuste (os dois lados já estão aquecidos).
       const tempDelta = finite(median(temps.cand)) && finite(median(temps.base)) ? round1(median(temps.cand) - median(temps.base)) : null;
       return { results, tempDelta, noisy, ...combine(results, weights, limits.minEffectPct), raw: { base, cand, temps }, pairsDone: offset + pairs, blocks: (offset + pairs) / 2, sides, noisyRaw: noisy };
     };
     const strip = ({ raw, noisyRaw, sides, ...rest }) => rest;
     const describe = (keys) => keys.map((key) => { const [id, value] = key.split('='); const knob = KNOB.get(id); return `${knob?.label || id} → ${knob ? valueLabel(knob, Number(value)) : value}`; }).join(' + ');
+    const resultText = (outcome) => `${verdictText(outcome.verdict)}${deltaText(outcome)}`;
     const configOf = (keys) => { const config = { ...result.baseline }; for (const key of keys) { const [id, value] = key.split('='); config[id] = Number(value); } return config; };
     const benchesFor = (keys) => [...new Set(keys.flatMap((key) => benchesOf(KNOB.get(key.split('=')[0]), benchSupportRef.value)))];
     const benchSupportRef = { value: null };
 
     try {
-      stage('preflight', 'Conferindo se é seguro começar');
+      stage('preflight', t('lab.sessao.conferindoSeguroComecar'));
       const pre = await system.preflight();
       const available = assertRunnable(pre, options.consent);
       result.thermal.idle = pre.tempC;
@@ -190,40 +192,41 @@
       const support = Object.fromEntries(Object.entries(pre.knobs || {}).filter(([, info]) => info?.available));
       const benchSupport = pre.benches || null;
       benchSupportRef.value = benchSupport;
-      const load = finite(pre.cpuLoad) ? `${Math.round(pre.cpuLoad)}%` : '?';
-      say(`Pré-checagem ok: na tomada, ${Math.round(pre.tempC)} °C, processador ${load} ocupado. Ajustes disponíveis neste PC: ${available.length}${pre.hybrid === true ? ' (processador híbrido)' : ''}. Objetivo: ${GOALS[goal].label}.`);
+      const load = finite(pre.cpuLoad) ? fmtPercent(Math.round(pre.cpuLoad) / 100) : '?';
+      const checked = { tempC: Math.round(pre.tempC), load, available: available.length, label: GOALS[goal].label };
+      say(pre.hybrid === true ? t('lab.sessao.preChecagemOkHibrido', checked) : t('lab.sessao.preChecagemOkTomadaC', checked));
 
-      stage('ponto', 'Criando ponto de restauração do Windows');
+      stage('ponto', t('lab.sessao.criandoPontoRestauracaoWindows'));
       checkCancel();
       result.restorePoint = await system.createRestorePoint();
-      if (result.restorePoint?.ok) say(result.restorePoint.created ? 'Ponto de restauração criado.' : `Ponto de restauração: ${result.restorePoint.note || 'usando um recente'}.`);
-      else if (options.requireRestorePoint !== false) throw new GuardError('sem-ponto', `Sem ponto de restauração o teste não começa (${result.restorePoint?.note || 'motivo desconhecido'}).`);
-      else say(`Seguindo sem ponto de restauração, como você escolheu (${result.restorePoint?.note || 'falhou'}). O plano original continua intacto.`);
+      if (result.restorePoint?.ok) say(result.restorePoint.created ? t('lab.sessao.pontoRestauracaoCriado') : t('lab.sessao.pontoRestauracao', { note: result.restorePoint.note || t('lab.sessao.usandoRecente') }));
+      else if (options.requireRestorePoint !== false) throw new GuardError('sem-ponto', t('lab.sessao.semPontoRestauracaoTesteNao', { note: result.restorePoint?.note || t('lab.sessao.motivoDesconhecido') }));
+      else say(t('lab.sessao.seguindoSemPontoRestauracaoComo', { note: result.restorePoint?.note || t('lab.sessao.falhou') }));
 
-      stage('preparar', 'Clonando o plano de energia para o ambiente de testes');
+      stage('preparar', t('lab.sessao.clonandoPlanoEnergiaAmbienteTestes'));
       checkCancel();
       began = true;
       await system.begin();
       result.baseline = await system.readConfig();
       Object.assign(current, result.baseline);
       result.stats = spaceStats({ baseline: result.baseline, support, hybrid: pre.hybrid ?? null, allowRisk: options.allowRisk || 'moderado', platform: pre.platform });
-      say(`Ambiente de testes pronto: um clone do seu plano, que é apagado no fim. ${result.stats.knobs} ajustes e ${result.stats.options} opções liberados para este PC (cerca de 10^${result.stats.log10} combinações possíveis).`);
+      say(t('lab.sessao.ambienteTestesProntoCloneSeu', { knobs: result.stats.knobs, options: result.stats.options, log10: result.stats.log10 }));
 
       envTag = typeof options.envTag === 'string' && options.envTag ? options.envTag.slice(0, 80) : typeof pre.env === 'string' && pre.env ? pre.env.slice(0, 80) : null;
       result.env = envTag;
       const candidates = chooseCandidates({ baseline: result.baseline, evidence: result.evidence, tabu: result.tabu, count: Math.max(1, Math.min(48, options.maxArms || 4)), allowRisk: options.allowRisk || 'moderado', support, hybrid: pre.hybrid ?? null, benchSupport, only, envTag, now: now() });
       const sessionBenches = [...new Set(candidates.flatMap((arm) => arm.benches))];
-      stage('aquecer', 'Aquecendo para estabilizar a medição');
+      stage('aquecer', t('lab.sessao.aquecendoEstabilizarMedicao'));
       // Aquecimento no plano original: só as guardas absolutas valem aqui; o que ele medir vira o "normal" de cada teste.
       const warmBenches = sessionBenches.length ? sessionBenches : ['single'];
       for (const [index, bench] of warmBenches.entries()) await measure(bench, null, 'warm', index === warmBenches.length - 1);
       const warm = Object.values(refTemp).filter(finite);
-      if (warm.length) say(`Aquecido: ${Math.round(Math.max(...warm))} °C nos testes com o plano original (em repouso estava ${Math.round(pre.tempC)} °C). A guarda de aquecimento compara cada ajuste com isso.`);
+      if (warm.length) say(t('lab.sessao.aquecidoCTestesPlanoOriginal', { max: Math.round(Math.max(...warm)), tempC: Math.round(pre.tempC) }));
       thermalTarget = await stableTemp();
       result.thermal.target = finite(thermalTarget) ? round1(thermalTarget) : null;
-      if (finite(thermalTarget)) say(`Base térmica: ${Math.round(thermalTarget)} °C. Antes de cada lado do A/B/B/A, o laboratório espera a temperatura voltar a ela (±${String(limits.thermalTolC).replace('.', ',')} °C).`);
-      const armLabel = (arm) => `${KNOB.get(arm.knob).label} → ${valueLabel(KNOB.get(arm.knob), arm.value)}${arm.untested ? ' (inédito aqui)' : ''}`;
-      say(candidates.length ? `Ideias escolhidas para hoje: ${candidates.map(armLabel).join('; ')}.` : 'Nenhuma ideia nova: tudo o que o espaço permite já foi testado ou bloqueado.');
+      if (finite(thermalTarget)) say(t('lab.sessao.baseTermicaCAntesCada', { thermalTarget: Math.round(thermalTarget), tolerance: fmtNumber(limits.thermalTolC) }));
+      const armLabel = (arm) => { const name = describe([arm.key]); return arm.untested ? t('lab.sessao.ineditoAqui', { arm: name }) : name; };
+      say(candidates.length ? t('lab.sessao.ideiasEscolhidasHoje', { candidates: candidates.map(armLabel).join('; ') }) : t('lab.sessao.nenhumaIdeiaNovaTudoEspaco'));
 
       /*
        * Eliminação sucessiva (Successive Halving, eta = 3) sobre as propostas do TPE (Blueprints, Laboratório Profundo):
@@ -234,7 +237,7 @@
       const eta = Math.max(2, Math.round(limits.eta || 3));
       const screened = [];
       for (const arm of candidates) {
-        if (overBudget()) { result.budgetHit = true; say('Tempo máximo da sessão atingido; o restante fica para a próxima.'); break; }
+        if (overBudget()) { result.budgetHit = true; say(t('lab.sessao.tempoMaximoSessaoAtingidoRestante')); break; }
         const knob = KNOB.get(arm.knob);
         stage('testar', `${knob.label}: ${valueLabel(knob, result.baseline[arm.knob])} → ${valueLabel(knob, arm.value)}`);
         const config = { ...result.baseline, [arm.knob]: arm.value };
@@ -248,7 +251,7 @@
           const refused = { key: arm.key, knob: arm.knob, group: knob.group, value: arm.value, from: result.baseline[arm.knob], label: knob.label, valueLabel: valueLabel(knob, arm.value), fromLabel: valueLabel(knob, result.baseline[arm.knob]), risk: knob.risk, novelty: arm.novelty, benches: arm.benches, verdict: 'recusado', compositeDelta: null, tempDelta: null, results: {}, reason: error.message };
           result.arms.push(refused);
           emit({ type: 'arm', arm: refused });
-          say(`${knob.label} → ${valueLabel(knob, arm.value)}: ${error.message} Não será mais tentado neste PC.`);
+          say(t('lab.sessao.naoSeraMaisTentadoNeste', { label: knob.label, knob: valueLabel(knob, arm.value), message: error.message }));
           await applyConfig(system, current, result.baseline, result.baseline);
           continue;
         }
@@ -265,10 +268,11 @@
           .sort((a, b) => rankOf(b.outcome) - rankOf(a.outcome))
           .slice(0, Math.max(1, Math.floor(entered / eta)));
         if (!keep.length) break;
-        say(`Eliminação sucessiva, rodada ${rung + 1}: ${keep.length} de ${entered} seguem${keep.length < entered ? ' (o melhor terço)' : ''}, agora com ${target + (target % 2)} pares.`);
+        const cut = { rung: rung + 1, keep: keep.length, entered, target: target + (target % 2) };
+        say(keep.length < entered ? t('lab.sessao.eliminacaoSucessivaMelhorTerco', cut) : t('lab.sessao.eliminacaoSucessivaRodadaSeguemAgora', cut));
         for (const item of keep) {
           if (overBudget()) { result.budgetHit = true; break; }
-          stage('testar', `${item.knob.label}: mais medições (rodada ${rung + 1})`);
+          stage('testar', t('lab.sessao.maisMedicoesRodada', { label: item.knob.label, rung: rung + 1 }));
           item.outcome = await abTest(item.config, target - item.outcome.pairsDone, item.arm, item.arm.benches, item.arm.key, item.outcome);
           item.rung = rung;
         }
@@ -280,9 +284,10 @@
         result.arms.push(record);
         result.evidence = updateEvidence(result.evidence, arm.key, { delta: outcome.compositeDelta, verdict: outcome.verdict, env: envTag }, now());
         emit({ type: 'arm', arm: record });
-        const pairsText = outcome.pairsDone > screenPairs ? `, com ${outcome.pairsDone} pares` : '';
-        const ciText = finite(outcome.compositeLow) && outcome.verdict === 'melhorou' ? `; pior caso provável ${outcome.compositeLow > 0 ? '+' : ''}${outcome.compositeLow}%` : '';
-        say(`${knob.label} → ${record.valueLabel}: ${outcome.verdict}${deltaText(outcome)}${pairsText}${ciText}.`);
+        const details = [resultText(outcome)];
+        if (outcome.pairsDone > screenPairs) details.push(t('lab.sessao.comPares', { pairs: outcome.pairsDone }));
+        if (finite(outcome.compositeLow) && outcome.verdict === 'melhorou') details.push(t('lab.sessao.piorCasoProvavel', { low: signedPct(outcome.compositeLow) }));
+        say(t('lab.sessao.resultadoAjuste', { label: knob.label, value: record.valueLabel, result: details.join('; ') }));
       }
 
       const winners = new Map();
@@ -317,14 +322,14 @@
         novel.push({ key, keys, wild: keys.some((k) => wildPool.some((arm) => arm.key === k)) });
       }
       for (const combo of novel) {
-        if (overBudget()) { result.budgetHit = true; say('Tempo máximo atingido antes de terminar as combinações.'); break; }
-        stage('combinar', `Combinação inédita: ${describe(combo.keys)}`);
+        if (overBudget()) { result.budgetHit = true; say(t('lab.sessao.tempoMaximoAtingidoAntesTerminar')); break; }
+        stage('combinar', t('lab.sessao.combinacaoInedita', { keys: describe(combo.keys) }));
         const outcome = await abTest(configOf(combo.keys), limits.pairs, { knob: 'combo', value: 0, comboKey: combo.key }, benchesFor(combo.keys), 'combinacao');
         const record = { key: combo.key, keys: combo.keys, wild: combo.wild, label: describe(combo.keys), ...strip(outcome) };
         result.combos.push(record);
         result.evidence = updateEvidence(result.evidence, combo.key, { delta: outcome.compositeDelta, verdict: outcome.verdict, env: envTag }, now());
         emit({ type: 'combo', combo: record });
-        say(`Combinação inédita ${describe(combo.keys)}: ${outcome.verdict}${deltaText(outcome)}.`);
+        say(t('lab.sessao.combinacaoInedita2', { keys: describe(combo.keys), result: resultText(outcome) }));
       }
 
       /* Confirmação: a melhor candidata (os vencedores juntos e/ou a melhor combinação inédita) com 5 pares. */
@@ -334,13 +339,12 @@
       if (bestNovel && (!finalists.length || bestNovel.compositeDelta > finalists[0].expected)) finalists.push({ keys: bestNovel.keys, expected: bestNovel.compositeDelta });
       for (const finalist of finalists) {
         if (result.budgetHit || overBudget()) { result.budgetHit = true; break; }
-        const what = finalist.keys.length > 1 ? `a combinação (${finalist.keys.length} ajustes)` : 'o melhor ajuste';
-        stage('confirmar', `Confirmando ${what} com ${limits.confirmPairs} repetições`);
+        stage('confirmar', finalist.keys.length > 1 ? t('lab.sessao.confirmandoCombinacao', { count: finalist.keys.length, pairs: limits.confirmPairs }) : t('lab.sessao.confirmandoMelhorAjuste', { pairs: limits.confirmPairs }));
         const outcome = strip(await abTest(configOf(finalist.keys), limits.confirmPairs, null, benchesFor(finalist.keys), 'combinacao'));
         const confirmed = { config: configOf(finalist.keys), knobs: finalist.keys, replicates: outcome.pairsDone, ...outcome };
         if (finalist.keys.length > 1) result.evidence = updateEvidence(result.evidence, comboKey(finalist.keys), { delta: outcome.compositeDelta, verdict: outcome.verdict, env: envTag }, now());
         emit({ type: 'combination', combination: confirmed });
-        say(`Confirmação de ${describe(finalist.keys)}: ${outcome.verdict}${deltaText(outcome)}.`);
+        say(t('lab.sessao.confirmacao', { keys: describe(finalist.keys), result: resultText(outcome) }));
         const better = !result.combination || (confirmed.verdict === 'melhorou' && (result.combination.verdict !== 'melhorou' || confirmed.compositeDelta > result.combination.compositeDelta));
         if (better) result.combination = confirmed;
       }
@@ -354,27 +358,27 @@
           const key = error.arm.comboKey || armKey(error.arm);
           result.evidence = updateEvidence(result.evidence, key, { guard: true, env: envTag }, now());
           if (!result.tabu.includes(key)) result.tabu.push(key);
-          say(`Guarda disparada durante ${error.arm.comboKey ? 'uma combinação' : key}: ${error.message} ${error.arm.comboKey ? 'Essa combinação' : 'Esse ajuste'} não será mais tentado neste PC.`);
+          say(error.arm.comboKey ? t('lab.sessao.guardaDisparadaDuranteEssaCombinacao', { message: error.message }) : t('lab.sessao.guardaDisparadaDuranteEsseAjuste', { arm: describe([key]), message: error.message }));
         } else say(error.message);
       } else {
         result.status = 'aborted';
-        result.reason = `Erro inesperado: ${error?.message || error}`;
+        result.reason = t('lab.sessao.erroInesperado', { message: error?.message || error });
         say(result.reason);
       }
     } finally {
       if (began) {
-        stage('restaurar', 'Voltando ao plano original');
+        stage('restaurar', t('lab.sessao.voltandoPlanoOriginal'));
         try { const restored = await system.restore(); result.restoreFailed = !restored?.ok; }
         catch { result.restoreFailed = true; }
-        say(result.restoreFailed ? 'ATENÇÃO: não consegui voltar ao plano original agora. O Nexo tenta de novo na próxima abertura (trava de recuperação mantida).' : 'Plano original de volta; o clone de testes foi apagado.');
+        say(result.restoreFailed ? t('lab.sessao.atencaoNaoConseguiVoltarPlano') : t('lab.sessao.planoOriginalVoltaCloneTestes'));
       }
     }
 
     if (began && !result.restoreFailed && result.status === 'completed' && result.combination?.verdict === 'melhorou' && result.autonomy === 'autonomo' && result.combination.replicates >= limits.confirmPairs) {
       try {
         result.adopted = await system.adopt(result.combination.config);
-        say(`Modo autônomo: a combinação confirmada foi adotada como o plano "${result.adopted?.name || 'Nexo — Ajustado'}". Dá para reverter pelo Diário.`);
-      } catch (error) { say(`Não consegui adotar a combinação: ${error?.message || error}.`); }
+        say(t('lab.sessao.modoAutonomoCombinacaoConfirmadaFoi', { name: result.adopted?.name || 'Nexo — Ajustado' }));
+      } catch (error) { say(t('lab.sessao.naoConseguiAdotarCombinacao', { message: error?.message || error })); }
     }
     if (began && !result.restoreFailed) { try { await system.finish(); } catch { /* a trava será limpa na recuperação */ } }
     result.endedAt = now();

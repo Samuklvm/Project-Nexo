@@ -6,8 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['deep-analysis/perfil-e-nota'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
-  const I18n = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
-  const { t, tp, fmtList } = I18n;
+  const { t, tp, fmtList, lowerFirst } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const {
     CAUSE_HOW, F, Hardware, SEVERITY_ORDER, SUSPECTS, backgroundFindings, bugcheckOf, comparisonFindings,
     diskFindings, diskTestFindings, driverFindings, duringFindings, finite, gpuStressFindings, loadFindings,
@@ -17,9 +16,6 @@
   /* ======================================================================================================
    * Retrato em palavras: quem é este PC, o que mais segura ele hoje e o que já está certo
    * ==================================================================================================== */
-  // Siglas e nomes próprios ficam como estão; em alemão, substantivo é sempre com maiúscula.
-  const SEM_MINUSCULA = /^(?:.?\p{Lu}|Windows|Resizable|Ryzen|Intel|Wi-Fi)/u;
-  const lowerFirst = (value) => (value && !SEM_MINUSCULA.test(value) && I18n.locale !== 'de' ? value.charAt(0).toLowerCase() + value.slice(1) : value);
   function diagnose({ profile = {}, health = null, findings = [], memtest = null, stress = null, load = null, during = null, drivers = null, observation = null } = {}) {
     const has = (id) => findings.some((item) => item.id === id || item.id.startsWith(`${id}-`));
     const events = health?.events || {};

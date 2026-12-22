@@ -142,6 +142,7 @@
     });
   }
   const fmtList = (items, type = 'conjunction') => new Intl.ListFormat(locale, { type }).format(items.map(String));
+  const lowerFirst = (s) => (!s || locale === 'de' || /^(?:.\p{Lu}|Windows|Resizable|Ryzen|Intel|Wi-Fi)/u.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1)); // título no meio da frase; sigla, nome próprio e alemão ficam
   const fmtNumber = (n, opts) => new Intl.NumberFormat(locale, opts).format(n);
   const fmtPercent = (n, digits = 0) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: digits }).format(n);
   const fmtDate = (ts, opts = { dateStyle: 'short', timeStyle: 'short' }) => new Intl.DateTimeFormat(locale, opts).format(new Date(ts));
@@ -241,7 +242,7 @@
 
   return {
     LANGUAGES, NAMES, NAMESPACES, DEFAULT, FALLBACK, AUTO, MESSAGES, supported, resolve, merge, t, tp, apply, applyDom: apply,
-    setLanguage, setLocale, loadLocale, init, porIdioma, fmtList, fmtNumber, fmtPercent, fmtDate, fmtRelative,
+    setLanguage, setLocale, loadLocale, init, porIdioma, lowerFirst, fmtList, fmtNumber, fmtPercent, fmtDate, fmtRelative,
     get locale() { return locale; }, get localeName() { return NAMES[locale]; }
   };
 });
