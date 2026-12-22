@@ -162,6 +162,8 @@
   "novidades.fallbackTitle": "Novidades da versão {version}",
   "novidades.fallbackText": "As notas desta versão não abriram direito aqui. Elas estão completas no GitHub.",
   "novidades.fallbackLink": "Ver as notas no GitHub",
+  "novidades.festa": "Fazer chover emojis",
+  "novidades.fim": "Por enquanto é isso. A próxima já está no forno!",
   "copy.button": "Copiar",
   "copy.done": "Copiado",
   "copy.failed": "Não consegui copiar.",

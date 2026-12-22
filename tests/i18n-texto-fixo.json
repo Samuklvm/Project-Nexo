@@ -120,7 +120,7 @@
   "src/ia/conversa/mensagens.js": [14, "ia"],
   "src/ia/conversa/pacote.js": [31, "ia"],
   "src/ia/stream.js": [1, "ia"],
-  "src/novidades-janela.js": [6, "reserva"],
+  "src/novidades-janela.js": [7, "reserva"],
   "src/runtime/asset-stream.js": [1, "interno"],
   "src/runtime/utility-canal.js": [1, "interno"],
   "src/sky-cena.js": [1, "script"],
