@@ -2,6 +2,8 @@
   "app.nav": "주요 탐색",
   "app.search": "검색",
   "app.searchCommands": "명령 검색 (Ctrl+K)",
+  "app.support": "개발자 후원하기",
+  "app.supportHint": "Patreon에서 개발자 후원하기 (브라우저에서 열림)",
   "app.installUpdate": "업데이트 설치",
   "window.controls": "창 제어",
   "window.minimize": "최소화",

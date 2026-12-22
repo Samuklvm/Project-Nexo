@@ -2,6 +2,8 @@
   "app.nav": "メインナビゲーション",
   "app.search": "検索",
   "app.searchCommands": "コマンドを検索 (Ctrl+K)",
+  "app.support": "作者を支援する",
+  "app.supportHint": "Patreonで作者を支援する（ブラウザが開きます）",
   "app.installUpdate": "アップデートをインストール",
   "window.controls": "ウィンドウ操作",
   "window.minimize": "最小化",

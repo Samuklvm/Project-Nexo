@@ -2,6 +2,8 @@
   "app.nav": "Main navigation",
   "app.search": "Search",
   "app.searchCommands": "Search commands (Ctrl+K)",
+  "app.support": "Support the creator",
+  "app.supportHint": "Support the creator on Patreon (opens in browser)",
   "app.installUpdate": "Install update",
   "window.controls": "Window controls",
   "window.minimize": "Minimize",

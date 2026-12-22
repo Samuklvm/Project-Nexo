@@ -2,6 +2,8 @@
   "app.nav": "Hauptnavigation",
   "app.search": "Suchen",
   "app.searchCommands": "Befehle suchen (Strg+K)",
+  "app.support": "Unterstütze den Entwickler",
+  "app.supportHint": "Unterstütze den Entwickler auf Patreon (öffnet im Browser)",
   "app.installUpdate": "Update installieren",
   "window.controls": "Fenstersteuerung",
   "window.minimize": "Minimieren",

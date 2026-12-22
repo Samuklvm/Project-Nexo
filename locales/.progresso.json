@@ -1,5 +1,7 @@
 {
   "en": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467",
     "cortex.conversa.estado.pronto": "039eb59231cce07c",
     "cortex.conversa.grupo.antigas": "11648586c2a55554",
     "cortex.conversa.grupo.fixadas": "725102329e8e6190",
@@ -11,6 +13,8 @@
     "cortex.conversa.ui.packBtn": "455bdb5e09461996"
   },
   "es": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467",
     "cortex.conversa.estado.pronto": "039eb59231cce07c",
     "cortex.conversa.grupo.antigas": "11648586c2a55554",
     "cortex.conversa.grupo.fixadas": "725102329e8e6190",
@@ -22,6 +26,8 @@
     "cortex.conversa.ui.packBtn": "455bdb5e09461996"
   },
   "fr": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467",
     "cortex.conversa.estado.pronto": "039eb59231cce07c",
     "cortex.conversa.grupo.antigas": "11648586c2a55554",
     "cortex.conversa.grupo.fixadas": "725102329e8e6190",
@@ -33,6 +39,8 @@
     "cortex.conversa.ui.packBtn": "455bdb5e09461996"
   },
   "de": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467",
     "cortex.conversa.estado.pronto": "039eb59231cce07c",
     "cortex.conversa.grupo.antigas": "11648586c2a55554",
     "cortex.conversa.grupo.fixadas": "725102329e8e6190",
@@ -42,5 +50,21 @@
     "cortex.conversa.inv.detalhes": "1af216ffe5827179",
     "cortex.conversa.ui.humor": "f56d6848c4a02d2f",
     "cortex.conversa.ui.packBtn": "455bdb5e09461996"
+  },
+  "it": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467"
+  },
+  "ja": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467"
+  },
+  "ko": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467"
+  },
+  "zh-CN": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467"
   }
 }
