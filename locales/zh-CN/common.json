@@ -671,5 +671,8 @@
   "library.anterior": "← 上一张",
   "library.ver": "查看",
   "library.abrindo": "正在打开 {name}…",
-  "library.graficoFps": "每次会话的平均 FPS 和 1% low"
+  "library.graficoFps": "每次会话的平均 FPS 和 1% low",
+  "common.risco.baixo": "低风险",
+  "common.risco.moderado": "中等风险",
+  "common.risco.alto": "高风险"
 }
