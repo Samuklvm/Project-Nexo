@@ -237,9 +237,9 @@
     const host = $id('cx-needs');
     const list = Page.instruments(cx.items.slice(0, DETAIL_MAX).map((item) => detailOf(item.inv)));
     const names = (keys) => keys.map((key) => `“${label(String(key).split('>')[0])}”`);
-    const join = (a) => a.join(', ').replace(/, ([^,]*)$/, ` ${t('cortex.inv.e')} $1`);
     host.innerHTML = list.length ? list.map((need) => {
-      const title = need.goal === 'apoiada' ? `Para provar ${join(names(need.between))}` : `Para separar ${join(names(need.between)) || t('cortex.inv.explicacoes')}`;
+      const quais = window.NexoI18n.fmtList(names(need.between));
+      const title = need.goal === 'apoiada' ? t('cortex.inv.paraProvar', { quais }) : quais ? t('cortex.inv.paraSeparar', { quais }) : t('cortex.inv.paraSepararTodas');
       return `<article class="cx-need"><small>${t('cortex.inv.investigacaoN')} ${Number(need.inv)}</small><strong>${escapeHtml(title)}</strong>
         ${need.reason ? `<p>${escapeHtml(cap(need.reason))}</p>` : ''}
         ${need.missing.length ? `<ul>${need.missing.map((id) => `<li>${escapeHtml(label(id))}</li>`).join('')}</ul>` : ''}
@@ -302,12 +302,12 @@
     const kept = avisos();
     const notes = readKept().filter((k) => k.at >= last.desde && k.at <= last.ate);
     const parts = [
-      done.length ? `${done.length === 1 ? t('cortex.inv.conclui1Investigacao') : t('cortex.inv.concluiN', { n: done.length })}` : '',
-      novas.length ? `${novas.length === 1 ? t('cortex.inv.abri1InvestigacaoNova') : t('cortex.inv.abriN', { n: novas.length })}` : '',
-      kept.length ? `${kept.length === 1 ? t('cortex.inv.1PedidoEsperaResposta') : t('cortex.inv.pedidosN', { n: kept.length })}` : ''
+      done.length ? plural('cortex.inv.conclui', done.length) : '',
+      novas.length ? plural('cortex.inv.abri', novas.length) : '',
+      kept.length ? plural('cortex.inv.pedidosEsperam', kept.length) : ''
     ].filter(Boolean);
-    if (notes.length) parts.push(notes.length === 1 ? t('cortex.inv.aviso1') : t('cortex.inv.avisoN', { n: notes.length }));
-    const said = parts.length ? `${cap(parts.join(', ').replace(/, ([^,]*)$/, ` ${t('cortex.inv.e')} $1`))}.` : t('cortex.inv.nadaNovoSoContinuei');
+    if (notes.length) parts.push(plural('cortex.inv.avisosGuardados', notes.length));
+    const said = parts.length ? `${cap(window.NexoI18n.fmtList(parts))}.` : t('cortex.inv.nadaNovoSoContinuei');
     const noteList = notes.length ? `<ul class="cx-kept-notes">${notes.map((k) => `<li>${escapeHtml(k.texto)}</li>`).join('')}</ul>` : '';
     return `<div class="cx-resumo"><strong>${t('cortex.inv.enquanto', { de: hhmm(last.desde), ate: hhmm(last.ate) })}</strong><p>${escapeHtml(said)}</p>${noteList}${kept.length ? keptList(kept) : ''}<div class="cx-actions"><button type="button" class="btn sm" data-resumo-ok>${t('cortex.inv.entendi')}</button></div></div>`;
   }
@@ -319,7 +319,7 @@
       const kept = avisos();
       host.hidden = !kept.length;
       host.classList.add('is-quiet');
-      host.innerHTML = kept.length ? `<strong>${t('cortex.inv.semInterrupcoes')}</strong><p>${kept.length === 1 ? t('cortex.inv.guardei1') : t('cortex.inv.guardeiN', { n: kept.length })}</p><div class="cx-actions"><button type="button" class="btn sm" data-kept aria-expanded="${cx.keptOpen}">${cx.keptOpen ? t('cortex.inv.esconder') : t('cortex.inv.verGuardei')}</button></div>${cx.keptOpen ? keptList(kept) : ''}` : '';
+      host.innerHTML = kept.length ? `<strong>${t('cortex.inv.semInterrupcoes')}</strong><p>${plural('cortex.inv.guardei', kept.length)}</p><div class="cx-actions"><button type="button" class="btn sm" data-kept aria-expanded="${cx.keptOpen}">${cx.keptOpen ? t('cortex.inv.esconder') : t('cortex.inv.verGuardei')}</button></div>${cx.keptOpen ? keptList(kept) : ''}` : '';
       return;
     }
     host.classList.remove('is-quiet');

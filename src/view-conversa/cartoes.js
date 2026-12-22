@@ -9,28 +9,28 @@
  */
 (window.NexoPartes = window.NexoPartes || {})['view-conversa/cartoes'] = function instalar(ctx) {
   const { bridge, has, why } = ctx;
-  const tr = (key, vars, fallback) => window.NexoI18n?.t(`cortex.conversa.${key}`, vars, fallback) || fallback;
+  const tr = (key, vars) => window.NexoI18n.t(`cortex.conversa.${key}`, vars);
   const ESTADOS = {
-    feito: () => tr('acao.feito', null, 'Feito'), falhou: () => tr('acao.falhou', null, 'Não deu certo'),
-    pendente: () => tr('acao.pendente', null, 'Esperando você'), recusado: () => tr('acao.recusado', null, 'Recusada'),
-    desfeito: () => tr('acao.desfeito', null, 'Desfeita'), bloqueado: () => tr('acao.bloqueado', null, 'Esperando o PC')
+    feito: () => tr('acao.feito'), falhou: () => tr('acao.falhou'),
+    pendente: () => tr('acao.pendente'), recusado: () => tr('acao.recusado'),
+    desfeito: () => tr('acao.desfeito'), bloqueado: () => tr('acao.bloqueado')
   };
   const CLASSES = {
-    leitura: () => tr('classe.leitura', null, 'só leitura'), reversivel: () => tr('classe.reversivel', null, 'reversível'),
-    destrutiva: () => tr('classe.destrutiva', null, 'pede confirmação')
+    leitura: () => tr('classe.leitura'), reversivel: () => tr('classe.reversivel'),
+    destrutiva: () => tr('classe.destrutiva')
   };
-  const toolName = (name) => tr(`tool.${name}`, null, name.replace(/_/g, ' '));
+  const toolName = (name) => { const nome = tr(`tool.${name}`); return nome.startsWith('cortex.') ? name.replace(/_/g, ' ') : nome; };
   const busyCards = new Set(); // cartões com um clique em andamento (o botão fica desligado)
 
   function card(a, i) {
     const busy = busyCards.has(a.id);
     const btn = (op, label, extra = '') => `<button class="btn sm${extra}" type="button" data-cv-acao="${i}:${escapeHtml(a.id)}:${op}"${busy ? ' disabled' : ''}>${label}</button>`;
     const buttons = [
-      a.estado === 'pendente' ? btn('confirmar', tr('btn.confirmar', null, 'Confirmar'), ' primary') + btn('recusar', tr('btn.recusar', null, 'Recusar')) : '',
-      a.estado === 'feito' && a.desfazer ? btn('desfazer', tr('btn.desfazer', null, 'Desfazer')) : '',
-      a.navegar ? `<button class="btn sm" type="button" data-cv-navegar="${i}:${escapeHtml(a.id)}">${tr('btn.abrir', null, 'Abrir')}</button>` : ''
+      a.estado === 'pendente' ? btn('confirmar', tr('btn.confirmar'), ' primary') + btn('recusar', tr('btn.recusar')) : '',
+      a.estado === 'feito' && a.desfazer ? btn('desfazer', tr('btn.desfazer')) : '',
+      a.navegar ? `<button class="btn sm" type="button" data-cv-navegar="${i}:${escapeHtml(a.id)}">${tr('btn.abrir')}</button>` : ''
     ].join('');
-    const medido = a.medido ? `<p class="cv-acao-medido"><b>${escapeHtml(String(a.medido.valor).replace('.', ','))}</b> ${escapeHtml(a.medido.unidade)}</p>` : '';
+    const medido = a.medido ? `<p class="cv-acao-medido"><b>${escapeHtml(window.NexoI18n.fmtNumber(a.medido.valor))}</b> ${escapeHtml(a.medido.unidade)}</p>` : '';
     return `<article class="cv-acao is-${a.estado}" data-classe="${a.classe}">
       <header><span class="cv-acao-dot" aria-hidden="true"></span><b>${escapeHtml(toolName(a.tool))}</b><small>${escapeHtml(CLASSES[a.classe]?.() || '')}</small><em>${escapeHtml(ESTADOS[a.estado]?.() || a.estado)}</em></header>
       ${a.resumo ? `<p>${escapeHtml(a.resumo)}</p>` : ''}${medido}${buttons ? `<div class="cv-acao-btns">${buttons}</div>` : ''}
@@ -39,7 +39,7 @@
   /** Os cartões de uma resposta (i = a posição da fala na conversa). */
   function acoesHtml(m, i) {
     const list = Array.isArray(m?.acoes) ? m.acoes : [];
-    return list.length ? `<div class="cv-acoes" aria-label="${escapeHtml(tr('titulo', null, 'Ações do Cortex'))}">${list.map((a) => card(a, i)).join('')}</div>` : '';
+    return list.length ? `<div class="cv-acoes" aria-label="${escapeHtml(tr('titulo'))}">${list.map((a) => card(a, i)).join('')}</div>` : '';
   }
 
   function navigate(nav) {
@@ -61,7 +61,7 @@
   /** A resposta chegou: o que rodou sozinho entra no Diário e a primeira navegação pedida leva a tela até lá. */
   function afterReply(m) {
     const list = Array.isArray(m?.acoes) ? m.acoes : [];
-    for (const a of list) journal(a, tr('diario.sozinho', null, 'Cortex, pelo modo "Testar sozinho" (pedido na Conversa)'));
+    for (const a of list) journal(a, tr('diario.sozinho'));
     const nav = list.find((a) => a.estado === 'feito' && a.navegar);
     if (nav) navigate(nav.navegar);
   }
@@ -74,8 +74,8 @@
     try {
       const out = await bridge.conversaAcao(convId, i, id, op);
       ctx.take(out);
-      if (op === 'confirmar') journal(out.acao, tr('diario.pessoa', null, 'Você, no cartão da Conversa'));
-      if (op === 'desfazer' && out.acao?.estado === 'desfeito') showToast?.(tr('desfeito', null, 'Desfeito: voltou como estava.'));
+      if (op === 'confirmar') journal(out.acao, tr('diario.pessoa'));
+      if (op === 'desfazer' && out.acao?.estado === 'desfeito') showToast?.(tr('desfeito'));
       if (out.acao?.estado === 'feito' && out.acao.navegar) navigate(out.acao.navegar);
     } catch (error) { showToast?.(why(error)); }
     finally { busyCards.delete(id); ctx.render(); }

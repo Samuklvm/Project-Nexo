@@ -78,7 +78,7 @@ test('parte 3: peça sem driver e sem fabricante conhecido busca no Catálogo da
   assert.deepEqual(card.download.signers, ['Microsoft Corporation']);
   assert.equal(card.download.primary, true);
   assert.match(card.download.label, /Catálogo da Microsoft/);
-  assert.match(card.note, /Catálogo da Microsoft: Fabricante X - Other hardware - Leitor \(1\.3\.0\.0, set\/2026\)/);
+  assert.match(card.note, /Catálogo da Microsoft: Fabricante X - Other hardware - Leitor \(1\.3\.0\.0, set\. de 2026\)/);
   assert.equal(D.downloadFor(model, card.id).fileName, 'catalogo-abcd-1242.cab');
 });
 

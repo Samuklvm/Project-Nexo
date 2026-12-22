@@ -6,6 +6,7 @@
 'use strict';
 
 const Salas = require('../salas.cjs');
+const { t: txt } = require('../../i18n.js');
 const { DAY, HEALTH_IDLE_SEC, MIN, WATCH_MS, finite } = require('./comum.cjs');
 
 function instalarSaude(cerebro) {
@@ -41,12 +42,10 @@ function instalarSaude(cerebro) {
     const deepRow = lastDeep();
     return jobs.map((j) => ({ ...j, ...Salas.healthDue({ skill: j.skill, target: j.target, now: now(), history, windowsLast: win, deep: deepRow }) }));
   }
+  /** O pedido do cartão. `admin`: a tarefa abre a janela de permissão, então só com a pessoa na frente. */
   const HEALTH_TEXT = {
-    'otimizar-unidade': (target, admin) => {
-      const win = /^[A-Z]$/.test(target);
-      return `Quero otimizar a unidade ${target}${win ? ': (TRIM no SSD, desfragmentação no HD), como o Windows faz' : ' (TRIM pelo fstrim do sistema)'}${admin ? `. Ela pede permissão de administrador, então só faço com você aqui: ${win ? 'o Windows vai perguntar' : 'o sistema vai pedir a sua senha'}` : ' com o PC parado e sem jogo; paro na hora se você voltar'}.`;
-    },
-    sfc: (_target, admin) => `Quero conferir os arquivos do sistema (SFC do Windows, alguns minutos)${admin ? '. Ele pede permissão de administrador, então só faço com você aqui: o Windows vai perguntar' : ' com o PC parado e sem jogo; paro na hora se você voltar'}.`
+    'otimizar-unidade': (unidade, admin) => txt(`cortex.saude.pedido.unidade${/^[A-Z]$/.test(unidade) ? 'Windows' : 'Linux'}${admin ? 'Admin' : ''}`, { unidade }),
+    sfc: (_target, admin) => txt(admin ? 'cortex.saude.pedido.sfcAdmin' : 'cortex.saude.pedido.sfc')
   };
   const healthAction = (job, admin) => ({ type: 'manutencao', target: `${job.skill}:${job.target || ''}`, skill: job.skill, drive: job.target || null, ...(admin ? { needsAdmin: true } : {}) });
   /** Resultado de uma habilidade (do Cortex ou da pessoa) na memória eterna. */
@@ -74,7 +73,6 @@ function instalarSaude(cerebro) {
       return ok;
     }, false);
   }
-  const HEALTH_PAUSE = { bateria: 'o PC foi para a bateria', ocupado: 'outro programa começou a usar o PC', voltou: 'você voltou ao PC' };
   function watchHealth(run) {
     const ms = finite(deps.watchMs) && deps.watchMs > 0 ? deps.watchMs : WATCH_MS;
     let timer = null; let stopped = false;
@@ -125,12 +123,10 @@ function instalarSaude(cerebro) {
       const result = await health.run(job.skill, job.target);
       if (run.interrupted || (result && result.cortada)) {
         const motivo = (run.cut && run.cut.motivo) || 'voltou';
-        const why = HEALTH_PAUSE[motivo] || HEALTH_PAUSE.voltou;
-        const what = job.skill === 'sfc' ? 'conferir os arquivos do sistema' : `otimizar a unidade ${job.target}`;
         // Matar o cliente não garante que o serviço do Windows parou. O Cortex solta a vez na hora (a pessoa não espera)
         // e não roda a conferência com ela de volta ao PC (n2-2): a espera, com o resultado pendente, segura o pesado até
         // a primeira conferência no ritmo profundo (ou até o teto).
-        startWait(job.skill, { target: job.target, why, what, motivo });
+        startWait(job.skill, { target: job.target, motivo });
         if (run.cut) holdFor(run.cut.motivo);
         return;
       }

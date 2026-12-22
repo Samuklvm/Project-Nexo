@@ -59,25 +59,15 @@
     return valorDe(aviso.tipo) * Math.min(1, (agora - desde) / DIA);
   }
 
-  const MOTIVO = {
-    'sem-interrupcoes': 'guardado: você pediu sem interrupções',
-    jogo: 'esperando: tem um jogo aberto',
-    'saiu-do-jogo': 'esperando: você acabou de sair de um jogo e pode entrar em outro',
-    uso: 'esperando: você está usando o PC em outra coisa',
-    nexo: 'esperando: você está em outra parte do Nexo',
-    pausa: 'agora é uma boa hora',
-    olhando: 'você está olhando o Cortex'
-  };
-
   function decide(aviso, ctx = {}, agora = Date.now()) {
     const tipo = aviso && VALOR[aviso.tipo] ? aviso.tipo : 'info';
     if (ctx.semInterrupcoes === true) {
-      return { mostrar: false, guardar: true, motivo: MOTIVO['sem-interrupcoes'], ganho: 0, custo: Infinity };
+      return { mostrar: false, guardar: true, motivo: 'sem-interrupcoes', ganho: 0, custo: Infinity };
     }
     const c = custo(ctx, agora);
     const ganho = valorDe(tipo) * fatorSurpresa(aviso, tipo) + espera({ ...aviso, tipo }, agora);
     const mostrar = ganho > c.custo;
-    return { mostrar, guardar: !mostrar, motivo: mostrar ? (c.onde === 'olhando' || c.onde === 'pausa' ? MOTIVO[c.onde] : 'importante o bastante para falar agora') : MOTIVO[c.onde], ganho, custo: c.custo };
+    return { mostrar, guardar: !mostrar, motivo: c.onde, ganho, custo: c.custo };
   }
 
   /** Os avisos guardados para o resumo: mais importantes primeiro, depois os mais antigos; um por id. */

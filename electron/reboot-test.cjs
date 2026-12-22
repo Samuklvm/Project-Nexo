@@ -9,6 +9,7 @@
  *  - reiniciar sozinho só se a pessoa escolheu, com 60 s de aviso e "Não reiniciar" na tela (shutdown /a).
  */
 const RT = require('../src/reboot-test.js');
+const { t, tp, fmtList } = require('../src/i18n.js');
 
 const RUNONCE_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce';
 const RUNONCE_VALUE = 'NexoRebootTest';
@@ -66,10 +67,10 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
   async function restart(delay = 15) {
     // Só reinicia o PC por causa de um teste em andamento (nunca por um pedido solto da interface).
     const current = await load();
-    if (!current || current.status !== 'running') throw new Error('Não há teste com reinício em andamento.');
+    if (!current || current.status !== 'running') throw new Error(t('system.reinicio.naoHaTesteReinicioAndamento'));
     const seconds = Math.max(5, Math.min(600, Math.round(delay)));
-    const outcome = await run('shutdown', ['/r', '/t', String(seconds), '/c', 'Nexo Device Care: teste com reinício. O PC vai reiniciar para medir de novo; salve o que estiver aberto.']);
-    if (outcome.code !== 0) throw new Error('O Windows não aceitou o pedido de reinício.');
+    const outcome = await run('shutdown', ['/r', '/t', String(seconds), '/c', t('system.reinicio.nexoDeviceCareTesteReinicio')]);
+    if (outcome.code !== 0) throw new Error(t('system.reinicio.windowsNaoAceitouPedidoReinicio'));
     restartAt = now() + seconds * 1000;
     return { ok: true, at: restartAt };
   }
@@ -85,11 +86,11 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
       const result = await apply(RT.changesFor(state, config));
       if (result?.failed?.length) {
         const names = state.changes.filter((change) => result.failed.includes(change.id)).map((change) => change.label);
-        return { ok: false, note: `${result.declined ? 'Sem a permissão do Windows' : 'O Windows recusou'}: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` e mais ${names.length - 3}` : ''}.` };
+        return { ok: false, note: t(result.declined ? 'system.reinicio.semPermissaoWindows' : 'system.reinicio.windowsRecusou', { nomes: names.length > 3 ? tp('system.reinicio.eMais', names.length - 3, { nomes: names.slice(0, 3).join(', ') }) : fmtList(names) }) };
       }
       return { ok: true };
     } catch (error) {
-      return { ok: false, note: String(error?.message || 'Não consegui gravar os ajustes.').slice(0, 200) };
+      return { ok: false, note: String(error?.message || t('system.reinicio.naoConseguiGravarAjustes')).slice(0, 200) };
     }
   }
 
@@ -102,7 +103,7 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
       if (samples.length > 5) samples.shift();
       const avg = samples.reduce((a, b) => a + b, 0) / samples.length;
       if (samples.length >= 5 && avg < RT.LIMITS.quietCpuPct) return { quiet: true, avg };
-      progress(`Esperando o processador sossegar (${Math.round(avg)}%)`);
+      progress(t('system.reinicio.esperandoProcessadorSossegar', { avg: Math.round(avg) }));
       await sleep(2000);
     }
     const avg = samples.reduce((a, b) => a + b, 0) / Math.max(1, samples.length);
@@ -119,7 +120,7 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
     while (now() - boot < RT.LIMITS.settleAfterBootMs || now() - launchedAt < RT.LIMITS.settleAfterLaunchMs) {
       if (signal.cancelled) throw new Error('cancelado');
       const left = Math.max(RT.LIMITS.settleAfterBootMs - (now() - boot), RT.LIMITS.settleAfterLaunchMs - (now() - launchedAt));
-      progress(`Esperando o Windows terminar de ligar (${Math.ceil(left / 1000)} s)`);
+      progress(t('system.reinicio.esperandoWindowsTerminarLigarS', { left: Math.ceil(left / 1000) }));
       await sleep(Math.min(5000, Math.max(250, left)));
     }
     const quiet = await waitQuiet(progress);
@@ -140,7 +141,7 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
     if (mem && mem.total > 0) metrics.memUsed = Math.round(((mem.total - mem.free) / 1024 ** 3) * 100) / 100;
     done += 1;
     // 3. Processador em repouso.
-    progress('Medindo o processador em repouso');
+    progress(t('system.reinicio.medindoProcessadorRepouso'));
     const idle = [];
     const idleEnd = now() + RT.LIMITS.idleSampleMs;
     while (now() < idleEnd) {
@@ -155,7 +156,7 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
     for (let round = 0; round < RT.LIMITS.rounds; round += 1) {
       for (const mode of RT.BENCHES) {
         if (signal.cancelled) throw new Error('cancelado');
-        progress(`Teste ${RT.METRIC.get(mode).label.toLowerCase()} (rodada ${round + 1} de ${RT.LIMITS.rounds})`);
+        progress(t('system.reinicio.testeRodada', { label: RT.METRIC.get(mode).label, round: round + 1, rounds: RT.LIMITS.rounds }));
         try {
           const result = await bench(mode);
           const score = Number(result?.mopsPerSec);
@@ -175,12 +176,12 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
     let note = '';
     if (result.keep === 'B' && state.applied !== 'B') {
       const outcome = await switchTo(state, 'B');
-      if (outcome.ok) kept = 'B'; else note = `O teste mostrou ganho, mas não consegui deixar os ajustes: ${outcome.note} Aplique pelo Raio-X.`;
+      if (outcome.ok) kept = 'B'; else note = t('system.reinicio.testeMostrouGanhoMasNao', { note: outcome.note });
     } else if (result.keep === 'A' && state.applied !== 'A') {
       const outcome = await switchTo(state, 'A');
-      if (outcome.ok) kept = 'A'; else note = `Não consegui voltar ao original: ${outcome.note} Reverta pelo Diário.`;
+      if (outcome.ok) kept = 'A'; else note = t('system.reinicio.naoConseguiVoltarOriginalReverta', { note: outcome.note });
     }
-    if (!note && kept === 'B' && state.changes.some((change) => change.reboot !== 'nao')) note = 'Os ajustes ficaram aplicados. Reinicie mais uma vez para todos valerem.';
+    if (!note && kept === 'B' && state.changes.some((change) => change.reboot !== 'nao')) note = t('system.reinicio.ajustesFicaramAplicadosReinicieMais');
     const final = { ...state, status: 'done', phase: 'done', result, kept, applied: kept, note, finishedAt: now() };
     await save(final);
     await disarm();
@@ -206,9 +207,9 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
         if (action.type === 'abandon') { problem('abandonado', action.reason); state = await cancelState(state, action.reason); break; }
         if (action.type === 'finish') { state = await finish(state); break; }
         if (action.type === 'switch') {
-          emit('reboot:progress', { stage: 'trocando', text: action.config === 'B' ? 'Aplicando os ajustes do teste' : 'Voltando aos valores de antes', pct: 0 });
+          emit('reboot:progress', { stage: 'trocando', text: action.config === 'B' ? t('system.reinicio.aplicandoAjustesTeste') : t('system.reinicio.voltandoAosValoresAntes'), pct: 0 });
           const outcome = await switchTo(state, action.config);
-          if (!outcome.ok) { problem('troca-falhou', outcome.note); state = { ...state, note: `${outcome.note} O teste está pausado: tente de novo ou cancele (volta ao original).` }; await save(state); break; }
+          if (!outcome.ok) { problem('troca-falhou', outcome.note); state = { ...state, note: t('system.reinicio.testeEstaPausadoTenteNovo', { note: outcome.note }) }; await save(state); break; }
           state = RT.markSwitched(state, action.config, now());
           await save(state);
           acted = true;
@@ -227,7 +228,7 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
           } catch (error) {
             if (signal.cancelled) break;
             problem('medicao-falhou', error?.message || error);
-            state = { ...RT.markArmed(state, now()), note: `A medição falhou: ${String(error?.message || error).slice(0, 160)}. Reinicie para medir este boot de novo.` };
+            state = { ...RT.markArmed(state, now()), note: t('system.reinicio.medicaoFalhouReinicieMedirEste', { message: String(error?.message || error).slice(0, 160) }) };
             await save(state);
             break;
           }
@@ -248,7 +249,7 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
     let kept = 'A';
     if (state.applied === 'B') {
       const outcome = await switchTo(state, 'A');
-      if (!outcome.ok) { kept = 'B'; note = `${note ? `${note} ` : ''}Não consegui voltar ao original (${outcome.note}); os ajustes ficaram e estão no Diário para reverter.`; }
+      if (!outcome.ok) { kept = 'B'; note = [note, t('system.reinicio.naoConseguiVoltarOriginalAjustes', { note: outcome.note })].filter(Boolean).join(' '); }
     }
     const final = { ...state, status: 'cancelled', phase: 'done', kept, applied: kept, note, result: state.boots.length >= 2 ? RT.verdict(state) : null, finishedAt: now() };
     await save(final);
@@ -259,9 +260,9 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
   }
 
   async function start({ changes, protocol = 'completo', goal = 'jogos', auto = false } = {}) {
-    if (platform !== 'win32') throw new Error('O teste com reinício existe só no Windows.');
+    if (platform !== 'win32') throw new Error(t('system.reinicio.testeReinicioExisteSoWindows'));
     const current = await load();
-    if (current && current.status === 'running') throw new Error('Já existe um teste com reinício em andamento.');
+    if (current && current.status === 'running') throw new Error(t('system.reinicio.jaExisteTesteReinicioAndamento'));
     const list = (Array.isArray(changes) ? changes : []).slice(0, RT.LIMITS.maxChanges);
     // Os dois lados passam pela validação do Raio-X: B só com opções do catálogo, A como reversão de valor válido.
     for (const change of list) { validate({ id: change.id, values: change.after }); validate({ id: change.id, values: change.before, revert: true }); }

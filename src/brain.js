@@ -13,7 +13,7 @@
 })(typeof self !== 'undefined' ? self : this, function (Raciocinio, partes) {
   const parte = { Raciocinio };
   partes.forEach((instalar) => instalar(parte)); // episodios, previsoes-e-avisos
-  const { METRICS, WEEKDAYS, buildInsights, confidenceWith, create, forecastDisk, healthScore } = parte;
+  const { METRICS, buildInsights, confidenceWith, create, forecastDisk, healthScore } = parte;
 
-  return { create, forecastDisk, healthScore, buildInsights, confidenceWith, WEEKDAYS, METRICS };
+  return { create, forecastDisk, healthScore, buildInsights, confidenceWith, METRICS };
 });

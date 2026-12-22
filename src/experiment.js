@@ -6,6 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NexoExperiment = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
+  const { t } = typeof module === 'object' && module.exports ? require('./i18n.js') : self.NexoI18n;
   const finite = (value) => typeof value === 'number' && Number.isFinite(value);
   const clean = (values) => (values || []).filter((value) => finite(value) && value > 0);
 
@@ -35,7 +36,7 @@
     const b = summarize(after);
     const notes = [];
     if (a.n < minRepetitions || b.n < minRepetitions) {
-      return { verdict: 'inconclusivo', deltaPct: null, noisePct: null, confidence: 'nenhuma', a, b, notes: [`São necessárias ao menos ${minRepetitions} repetições por lado.`] };
+      return { verdict: 'inconclusivo', deltaPct: null, noisePct: null, confidence: 'nenhuma', a, b, notes: [t('lab.experimento.saoNecessariasMenosRepeticoesLado', { minRepetitions })] };
     }
     const deltaPct = ((b.median - a.median) / a.median) * 100;
     const noisePct = Math.max(a.noisePct, b.noisePct);
@@ -44,9 +45,9 @@
     let verdict;
     if (Math.abs(deltaPct) <= threshold) verdict = 'sem-diferenca';
     else verdict = deltaPct > 0 ? 'melhorou' : 'piorou';
-    if (noisePct > 8) notes.push('As medições variaram muito entre repetições (acima de 8%). Feche outros programas e repita para um resultado mais confiável.');
+    if (noisePct > 8) notes.push(t('lab.experimento.medicoesVariaramMuitoEntreRepeticoes'));
     const confidence = verdict === 'sem-diferenca' ? 'n/a' : ratio >= 3 ? 'alta' : ratio >= 2 ? 'média' : 'baixa';
-    if (verdict === 'sem-diferenca') notes.push('A diferença ficou dentro do ruído da medição: neste teste, não há efeito mensurável.');
+    if (verdict === 'sem-diferenca') notes.push(t('lab.experimento.diferencaFicouDentroRuidoMedicao'));
     return { verdict, deltaPct, noisePct, confidence, a, b, notes };
   }
 
@@ -70,7 +71,7 @@
     for (let i = 0; i < Math.min((before || []).length, (after || []).length); i += 1) {
       if (finite(before[i]) && finite(after[i]) && before[i] > 0 && after[i] > 0) pairs.push((after[i] / before[i] - 1) * 100);
     }
-    if (pairs.length < minPairs) return { verdict: 'inconclusivo', deltaPct: null, noisePct: null, confidence: 'nenhuma', a, b, pairs: pairs.length, notes: [`São necessários ao menos ${minPairs} pares de medições.`] };
+    if (pairs.length < minPairs) return { verdict: 'inconclusivo', deltaPct: null, noisePct: null, confidence: 'nenhuma', a, b, pairs: pairs.length, notes: [t('lab.experimento.saoNecessariosMenosParesMedicoes', { minPairs })] };
     const deltaPct = signedMedian(pairs);
     const noisePct = (Math.max(...pairs) - Math.min(...pairs)) / 2;
     const sign = Math.sign(deltaPct);
@@ -80,9 +81,9 @@
     let verdict = 'sem-diferenca';
     if (noisePct > maxNoisePct) {
       verdict = 'inconclusivo';
-      notes.push('As medições variaram muito de um par para outro (outro programa pode ter usado o processador). Feche o que estiver aberto e repita.');
+      notes.push(t('lab.experimento.medicoesVariaramMuitoParOutro'));
     } else if (Math.abs(deltaPct) > threshold && consistency >= 0.75) verdict = deltaPct > 0 ? 'melhorou' : 'piorou';
-    else notes.push('A diferença ficou dentro do ruído da medição: neste teste, não há efeito mensurável.');
+    else notes.push(t('lab.experimento.diferencaFicouDentroRuidoMedicao'));
     const ratio = noisePct > 0 ? Math.abs(deltaPct) / noisePct : Infinity;
     let confidence = 'n/a';
     if (verdict === 'melhorou' || verdict === 'piorou') confidence = consistency === 1 && ratio >= 2 ? 'alta' : 'média';
@@ -92,9 +93,9 @@
   /** Avisos de contexto que podem distorcer a comparação (temperatura, carga alheia, bateria). */
   function contextWarnings({ onBattery = false, cpuBefore = null, tempBefore = null, tempAfter = null } = {}) {
     const warnings = [];
-    if (onBattery) warnings.push('O computador está na bateria: o Windows limita o desempenho e o teste consome energia.');
-    if (finite(cpuBefore) && cpuBefore >= 50) warnings.push('O processador já estava ocupado antes do teste; o resultado pode ser influenciado por outros programas.');
-    if (finite(tempBefore) && finite(tempAfter) && tempAfter - tempBefore >= 8) warnings.push(`A temperatura subiu ${Math.round(tempAfter - tempBefore)} °C entre as fases; parte da diferença pode ser térmica.`);
+    if (onBattery) warnings.push(t('lab.experimento.computadorEstaBateriaWindowsLimita'));
+    if (finite(cpuBefore) && cpuBefore >= 50) warnings.push(t('lab.experimento.processadorJaEstavaOcupadoAntes'));
+    if (finite(tempBefore) && finite(tempAfter) && tempAfter - tempBefore >= 8) warnings.push(t('lab.experimento.temperaturaSubiuCEntreFases', { tempAfter: Math.round(tempAfter - tempBefore) }));
     return warnings;
   }
 

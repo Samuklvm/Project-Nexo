@@ -11,6 +11,7 @@ const { toolLauncher } = require('../elevate.cjs');
 const { decodeConsole } = require('../console-text.cjs');
 const { systemTool } = require('../system-path.cjs');
 const { linuxPrivileged } = require('../elevate.cjs');
+const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
   const {
@@ -20,11 +21,11 @@ module.exports = function instalar(nx) {
 
   const LOCAL_APPDATA = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
   const CLEANUP_CATEGORIES = IS_LINUX ? linux.cleanupCategories() : [
-    { id: 'temp', label: 'Temporários antigos', description: 'Arquivos com mais de 7 dias na pasta temporária do usuário (sem subpastas).', recursive: false, roots: () => [os.tmpdir()] },
-    { id: 'crashdumps', label: 'Relatórios de falha de programas', description: 'Despejos de memória (.dmp) de programas que travaram, com mais de 7 dias.', recursive: true, roots: () => [path.join(LOCAL_APPDATA, 'CrashDumps')] },
-    { id: 'wer', label: 'Relatórios de erro do Windows', description: 'Relatórios antigos, enviados ou pendentes, do Relatório de Erros do Windows.', recursive: true,
+    { id: 'temp', get label() { return t('system.manutencao.temporariosAntigos'); }, get description() { return t('system.manutencao.arquivosMais7DiasPasta'); }, recursive: false, roots: () => [os.tmpdir()] },
+    { id: 'crashdumps', get label() { return t('system.manutencao.relatoriosFalhaProgramas'); }, get description() { return t('system.manutencao.despejosMemoriaDmpProgramasTravaram'); }, recursive: true, roots: () => [path.join(LOCAL_APPDATA, 'CrashDumps')] },
+    { id: 'wer', get label() { return t('system.manutencao.relatoriosErroWindows'); }, get description() { return t('system.manutencao.relatoriosAntigosEnviadosOuPendentes'); }, recursive: true,
       roots: () => [path.join(LOCAL_APPDATA, 'Microsoft', 'Windows', 'WER', 'ReportArchive'), path.join(LOCAL_APPDATA, 'Microsoft', 'Windows', 'WER', 'ReportQueue')] },
-    { id: 'recycle', label: 'Lixeira', description: 'Esvazia a sua Lixeira, em todas as unidades. Os arquivos não poderão ser recuperados.', special: true }
+    { id: 'recycle', get label() { return t('system.manutencao.lixeira'); }, get description() { return t('system.manutencao.esvaziaSuaLixeiraTodasUnidades'); }, special: true }
   ];
 
   async function walkFiles(root, recursive, cutoff, limit, depth = 0, out = []) {
@@ -94,14 +95,15 @@ module.exports = function instalar(nx) {
     return relative !== '' && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
   }
   const healthState = { running: false };
+  const recusou = () => Object.assign(new Error(t('system.manutencao.recusou')), { declined: true });
   async function personHealth(skill, target, fn) {
     healthState.running = true;
     try {
       const result = await fn();
-      nx.cortex.observeHealth({ skill, target, ok: result?.ok !== false && !result?.code, code: Number.isFinite(result?.code) ? result.code : 0, resumo: result?.detail || (result?.code ? `concluída com avisos (código ${result.code})` : 'concluída') }, 'pessoa');
+      nx.cortex.observeHealth({ skill, target, ok: result?.ok !== false && !result?.code, code: Number.isFinite(result?.code) ? result.code : 0, resumo: result?.detail || (result?.code ? t('system.manutencao.concluidaAvisos', { codigo: result.code }) : t('system.manutencao.concluida')) }, 'pessoa');
       return result;
     } catch (error) {
-      const declined = /recusou a permissão/i.test(String(error?.message || ''));
+      const declined = error?.declined === true;
       nx.cortex.observeHealth({ skill, target, ok: false, declined, resumo: String(error?.message || error).slice(0, 300) }, 'pessoa');
       throw error;
     } finally { healthState.running = false; }
@@ -115,30 +117,30 @@ module.exports = function instalar(nx) {
   async function optimizeDriveNow(driveLetter) {
     if (IS_LINUX) {
       const drive = (await linux.drives()).find((item) => item.driveLetter === driveLetter);
-      if (!drive) throw new Error('Unidade inválida.');
-      const SEM_TRIM = 'O sistema não aceitou o TRIM nesta unidade (HD comum ou sistema de arquivos sem suporte).';
+      if (!drive) throw new Error(t('system.manutencao.unidadeInvalida'));
+      const SEM_TRIM = t('system.manutencao.sistemaNaoAceitouTrimNesta');
       // O ajudante do pacote .deb faz sem senha para quem administra o PC; sem ele (AppImage), o pkexec pede.
       const feito = await nx.manutencao.trim(drive.driveLetter);
       if (feito.ok) return { ok: true, driveLetter: drive.driveLetter, detail: feito.resumo };
       if (!feito.usarSenha) throw new Error(SEM_TRIM);
       const [file, args] = linuxPrivileged('fstrim', drive.driveLetter);
       const result = await runCode(file, args, 60 * 60 * 1000);
-      if (result.code === 126 || result.code === 127) throw new Error('A senha de administrador foi recusada (ou o pkexec não está instalado).');
+      if (result.code === 126 || result.code === 127) throw new Error(t('system.manutencao.senhaAdministradorFoiRecusadaOu'));
       if (result.code !== 0) throw new Error(SEM_TRIM);
       return { ok: true, driveLetter: drive.driveLetter, detail: result.stdout.trim().slice(0, 200) };
     }
     if (process.platform !== 'win32') {
-      throw new Error('A otimização de unidades está disponível somente no Windows.');
+      throw new Error(t('system.manutencao.otimizacaoUnidadesEstaDisponivelSomente'));
     }
     if (typeof driveLetter !== 'string' || !/^[A-Z]$/i.test(driveLetter)) {
-      throw new Error('Unidade inválida.');
+      throw new Error(t('system.manutencao.unidadeInvalida'));
     }
 
     const letter = driveLetter.toUpperCase();
     // runPowerShell lançaria "Command failed: powershell.exe …" (o script inteiro) como mensagem para a pessoa.
     const result = await runPowerShellCode(toolLauncher('defrag', letter), 60 * 60 * 1000);
-    if (result.code === 1223) throw new Error('Você recusou a permissão do Windows; nada foi feito.');
-    if (result.code !== 0) throw new Error(`O Windows não concluiu a otimização de ${letter}: (código ${result.code}). A unidade pode não aceitar otimização.`);
+    if (result.code === 1223) throw recusou();
+    if (result.code !== 0) throw new Error(t('system.manutencao.windowsNaoConcluiuOtimizacaoCodigo', { letter, code: result.code }));
     return { ok: true, driveLetter: letter };
   }
 
@@ -212,11 +214,11 @@ module.exports = function instalar(nx) {
   registerIpcHandler('system:repair', async () => {
     await nx.yieldCortex();
     if (process.platform !== 'win32') {
-      throw new Error('O SFC é do Windows. No Linux, a verificação do sistema de arquivos é feita pelo próprio sistema na inicialização (fsck).');
+      throw new Error(t('system.manutencao.sfcWindowsLinuxVerificacaoSistema'));
     }
     return personHealth('sfc', null, async () => {
       const result = await runPowerShellCode(toolLauncher('sfc'), 60 * 60 * 1000);
-      if (result.code === 1223) throw new Error('Você recusou a permissão do Windows; nada foi feito.');
+      if (result.code === 1223) throw recusou();
       // O SFC devolve código diferente de 0 quando encontra (e às vezes corrige) problemas: não é falha do Nexo.
       return { ok: true, code: result.code };
     });
@@ -294,7 +296,7 @@ module.exports = function instalar(nx) {
   });
 
   registerIpcHandler('updates:install', async () => {
-    if (!nx.updateDownloaded) throw new Error('Nenhuma atualização foi baixada ainda.');
+    if (!nx.updateDownloaded) throw new Error(t('system.manutencao.nenhumaAtualizacaoFoiBaixadaAinda'));
     autoUpdater.quitAndInstall(true, true);
     return { ok: true };
   });
@@ -303,7 +305,7 @@ module.exports = function instalar(nx) {
   const UTF8_PS = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='SilentlyContinue'; ";
 
   /** Nomes dos planos padrão do Windows (a saída do powercfg vem na página de código do console e estraga acentos). */
-  const KNOWN_PLANS = { '381b4222-f694-41f0-9685-ff5bb260df2e': 'Equilibrado', '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c': 'Alto desempenho', 'a1841308-3541-4fab-bc81-f71556f20b4a': 'Economia de energia', 'e9a42b02-d5df-448d-aa00-03f14749eb61': 'Desempenho máximo' };
+  const KNOWN_PLANS = { get '381b4222-f694-41f0-9685-ff5bb260df2e'() { return t('system.manutencao.equilibrado'); }, get '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'() { return t('system.manutencao.altoDesempenho'); }, get 'a1841308-3541-4fab-bc81-f71556f20b4a'() { return t('system.manutencao.economiaEnergia'); }, get 'e9a42b02-d5df-448d-aa00-03f14749eb61'() { return t('system.manutencao.desempenhoMaximo'); } };
   async function listPowerPlans() {
     if (process.platform !== 'win32') return [];
     let plans = [];
@@ -313,7 +315,7 @@ module.exports = function instalar(nx) {
       if (stdout.trim()) {
         const parsed = JSON.parse(stdout);
         plans = (Array.isArray(parsed) ? parsed : [parsed]).filter((plan) => GUID_PATTERN.test(plan?.guid || ''))
-          .map((plan) => ({ guid: plan.guid.toLowerCase(), name: String(plan.name || 'Plano'), active: Boolean(plan.active) }));
+          .map((plan) => ({ guid: plan.guid.toLowerCase(), name: String(plan.name || t('system.manutencao.plano')), active: Boolean(plan.active) }));
       }
     } catch { /* em alguns PCs o CIM de energia não responde; o powercfg abaixo resolve */ }
     if (plans.length) return plans;
@@ -326,11 +328,11 @@ module.exports = function instalar(nx) {
   registerIpcHandler('power:list', async () => (IS_LINUX ? linux.powerProfiles() : listPowerPlans()));
 
   registerIpcHandler('power:set', async (_event, guid) => {
-    if (nx.labState.running) throw new Error('O laboratório está usando o plano de energia agora; espere ele terminar.');
+    if (nx.labState.running) throw new Error(t('system.manutencao.laboratorioEstaUsandoPlanoEnergia'));
     if (IS_LINUX) { await linux.setPowerProfile(String(guid)); return { ok: true, plans: await linux.powerProfiles() }; }
     const plans = await listPowerPlans();
     const target = plans.find((plan) => plan.guid === String(guid || '').toLowerCase());
-    if (!target) throw new Error('Plano de energia não reconhecido.');
+    if (!target) throw new Error(t('system.manutencao.planoEnergiaNaoReconhecido'));
     await nx.copias.guardar({ origem: 'energia', plano: true });
     await execFileAsync(systemTool('powercfg'), ['/setactive', target.guid], { windowsHide: true, timeout: 10000 });
     return { ok: true, plans: await listPowerPlans() };
@@ -344,7 +346,7 @@ module.exports = function instalar(nx) {
     if (!stdout.trim()) return [];
     const parsed = JSON.parse(stdout);
     return (Array.isArray(parsed) ? parsed : [parsed]).map((item) => ({
-      name: String(item.name || 'Programa').slice(0, 80),
+      name: String(item.name || t('system.manutencao.programa')).slice(0, 80),
       command: String(item.command || '').slice(0, 220),
       location: String(item.location || '').slice(0, 120),
       user: String(item.user || '').slice(0, 60)

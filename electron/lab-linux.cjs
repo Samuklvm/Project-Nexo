@@ -6,6 +6,7 @@
  */
 const Lab = require('../src/lab.js');
 const { quietCheck } = require('./lab-system.cjs');
+const { t } = require('../src/i18n.js');
 
 function createLinuxLabSystem({ linux, run, bench, readTemp, cpuLoad, onBattery, diskBusy = null, fs, path, dir, now = Date.now, sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) }) {
   const lockFile = path.join(dir, 'lab-lock.json');
@@ -22,10 +23,10 @@ function createLinuxLabSystem({ linux, run, bench, readTemp, cpuLoad, onBattery,
       const [tempC, load, battery, pending] = await Promise.all([readTemp(), cpuLoad(), onBattery(), system.hasPendingLock()]);
       return { platform: 'linux', tempC, cpuLoad: load, onBattery: battery, pending, knobs: { ppd: profiles.length >= 2 && active ? { available: true, current: order.indexOf(active) } : { available: false } } };
     },
-    createRestorePoint: async () => ({ ok: true, created: false, note: 'no Linux o laboratório só muda o perfil de energia; o Nexo guarda o perfil original e volta a ele (não há ponto de restauração do sistema)' }),
+    createRestorePoint: async () => ({ ok: true, created: false, note: t('system.laboratorio.linuxLaboratorioSoMudaPerfil') }),
     async begin() {
       const original = await activeProfile();
-      if (!original) throw new Error('O power-profiles-daemon não está respondendo.');
+      if (!original) throw new Error(t('system.laboratorio.powerProfilesDaemonNaoEsta'));
       session = { original, startedAt: now() };
       await fs.mkdir(dir, { recursive: true });
       await fs.writeFile(lockFile, JSON.stringify(session), 'utf8');
@@ -34,7 +35,7 @@ function createLinuxLabSystem({ linux, run, bench, readTemp, cpuLoad, onBattery,
     async apply(changes) {
       for (const change of changes) {
         const knob = Lab.knob(change.id);
-        if (!knob || knob.id !== 'ppd' || !order[change.value]) throw new Error('Ajuste fora do espaço do laboratório.');
+        if (!knob || knob.id !== 'ppd' || !order[change.value]) throw new Error(t('system.laboratorio.ajusteForaEspacoLaboratorio'));
         await linux.setPowerProfile(order[change.value]);
       }
     },
@@ -56,14 +57,14 @@ function createLinuxLabSystem({ linux, run, bench, readTemp, cpuLoad, onBattery,
     async adopt(config) {
       const lock = session || await readLock();
       const target = order[config.ppd];
-      if (!target) throw new Error('Perfil inválido.');
+      if (!target) throw new Error(t('system.laboratorio.perfilInvalido'));
       await linux.setPowerProfile(target);
-      return { guid: target, name: linux.PROFILES[target], before: { guid: lock?.original || 'balanced', name: linux.PROFILES[lock?.original] || 'Equilibrado' }, config };
+      return { guid: target, name: linux.PROFILES[target], before: { guid: lock?.original || 'balanced', name: linux.PROFILES[lock?.original] || t('system.laboratorio.equilibrado') }, config };
     },
     async adoptCurrent(config) {
       const original = await activeProfile();
       const target = order[config?.ppd];
-      if (!target || target === original) throw new Error('O perfil ativo já é esse.');
+      if (!target || target === original) throw new Error(t('system.laboratorio.perfilAtivoJaEsse'));
       await linux.setPowerProfile(target);
       return { guid: target, name: linux.PROFILES[target], before: { guid: original, name: linux.PROFILES[original] }, config: { ppd: config.ppd } };
     },

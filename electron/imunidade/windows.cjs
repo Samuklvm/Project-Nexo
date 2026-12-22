@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
+const { t } = require('../../src/i18n.js');
 const { streamScript } = require('../deep-scan.cjs');
 const { comSaude } = require('../broker/leituras.cjs');
 const {
@@ -60,7 +61,7 @@ function hashLite(s) {
 /* ======================================================================================================
  * Coletor
  * ==================================================================================================== */
-function createImunidade({ platform = process.platform, userData, spawnFn, readDir = fs.promises.readdir, readFile = fs.promises.readFile, stat = fs.promises.stat, unlink = fs.promises.unlink, env = process.env, home = os.homedir(), now = Date.now, gameSessionsSince = () => null, gameRunning = () => false, run, leituras = null, tr = (_chave, _vars, texto) => texto } = {}) {
+function createImunidade({ platform = process.platform, userData, spawnFn, readDir = fs.promises.readdir, readFile = fs.promises.readFile, stat = fs.promises.stat, unlink = fs.promises.unlink, env = process.env, home = os.homedir(), now = Date.now, gameSessionsSince = () => null, gameRunning = () => false, run, leituras = null } = {}) {
   const statePath = userData ? path.join(userData, 'imunidade.json') : null;
   let state = { nvme: {}, driver: null, pausa: null };
   try { if (statePath) state = { ...state, ...JSON.parse(fs.readFileSync(statePath, 'utf8')) }; } catch { /* primeira vez */ }
@@ -224,7 +225,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
   }
 
   async function adiar(horas = 2) {
-    if (platform !== 'win32') return { ok: false, reason: 'Só no Windows.' };
+    if (platform !== 'win32') return { ok: false, reason: t('imunidade.update.soWindows') };
     const h = Math.max(1, Math.min(8, Math.round(Number(horas) || 2)));
     // Um adiamento do script (com o "antes" guardado aqui) termina pelo mesmo caminho em que começou.
     const peloServico = state.pausa && state.pausa.ate > now() && !state.pausa.servico ? null : await leituras?.adiarUpdate(h);
@@ -234,9 +235,9 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
       last = null;
       return { ok: true, ate: state.pausa.ate };
     }
-    if (state.pausa?.servico && state.pausa.ate > now()) return { ok: false, reason: tr('imunidade.update.serviceSilent', null, 'O serviço de ajustes do Nexo não respondeu agora. Tente de novo em instantes.') };
+    if (state.pausa?.servico && state.pausa.ate > now()) return { ok: false, reason: t('imunidade.update.serviceSilent') };
     const r = await runScript(PAUSE_SCRIPT, { NEXO_HOURS: String(h) }, 30000);
-    if (!r || r.ok !== true) return { ok: false, reason: tr('imunidade.update.pauseRefused', null, 'O Windows não deixou adiar (o Nexo precisa estar como administrador).') };
+    if (!r || r.ok !== true) return { ok: false, reason: t('imunidade.update.pauseRefused') };
     const before = {};
     for (const [k, v] of Object.entries(r.before || {})) if (/^Pause\w+Time$/.test(k) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(v)) before[k] = v;
     // Adiar de novo por cima de um adiamento do Nexo: o "antes" continua sendo o de antes do primeiro.
@@ -247,9 +248,9 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     return { ok: true, ate: state.pausa.ate };
   }
   async function desfazer() {
-    if (platform !== 'win32' || !state.pausa) return { ok: false, reason: tr('imunidade.update.nothingToUndo', null, 'Não há adiamento do Nexo para desfazer.') };
+    if (platform !== 'win32' || !state.pausa) return { ok: false, reason: t('imunidade.update.nothingToUndo') };
     const r = state.pausa.servico ? { ok: await leituras?.desfazerUpdate() } : await runScript(UNPAUSE_SCRIPT, { NEXO_BEFORE: JSON.stringify(state.pausa.antes || {}) }, 30000);
-    if (!r || r.ok !== true) return { ok: false, reason: tr('imunidade.update.undoRefused', null, 'O Windows não deixou desfazer agora.') };
+    if (!r || r.ok !== true) return { ok: false, reason: t('imunidade.update.undoRefused') };
     state.pausa = null;
     save();
     last = null;
@@ -259,9 +260,9 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
   /** Apaga só os arquivos de dentro de um cache (nunca pastas), se o oráculo deixar. `pode` vem da análise pura. */
   async function limparShader(id, { pode } = {}) {
     const hit = shaderDirs().find(([cid]) => cid === id);
-    if (!hit) return { ok: false, reason: 'Cache desconhecido.' };
-    if (pode !== true) return { ok: false, reason: 'O oráculo do cache de shader não libera a limpeza agora.' };
-    if ((await gameRunning()) === true) return { ok: false, reason: 'Tem um jogo aberto: limpo depois que ele fechar.' };
+    if (!hit) return { ok: false, reason: t('imunidade.tela.cacheDesconhecido') };
+    if (pode !== true) return { ok: false, reason: t('imunidade.tela.oraculoNaoLibera') };
+    if ((await gameRunning()) === true) return { ok: false, reason: t('imunidade.tela.jogoAbertoDepois') };
     let apagados = 0; let presos = 0; let bytes = 0; let budget = 50000;
     async function walk(dir) {
       let entries;

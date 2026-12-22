@@ -52,6 +52,7 @@
     module.exports = factory(require('./forge.js'), require('./planner.js'), require('./beliefs.js'), require('./narrate.js'), require('./raciocinio.js'));
   } else root.NexoEngine = factory(root.NexoForge, root.NexoPlanner, root.NexoBeliefs, root.NexoNarrate, root.NexoRaciocinio);
 })(typeof self !== 'undefined' ? self : this, function (Forge, Planner, Beliefs, Narrate, Raciocinio) {
+  const { t: txt } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const VOCAB = ['sobe', 'desce', 'igual', 'presente', 'ausente', 'antes', 'depois'];
   const SCAN = 1000; // investigações e conclusões recentes olhadas para achar as abertas
   const ALL = 100000; // teto de registros de um tipo lidos de uma investigação
@@ -61,9 +62,9 @@
   const NO_REFERENCE = 'sem-referencia';
   const counted = (d) => COUNTED.has(d.status) && !(d.status === 'invalido' && d.detail === NO_REFERENCE);
   const PAUSE = {
-    ritmo: 'o próximo passo é um teste pesado, e esse eu só faço com o computador parado',
-    bateria: 'o computador está na bateria, então o ajuste fica para depois',
-    espera: 'o computador ainda não está pronto para um teste pesado (quente, ocupado ou na bateria); tento de novo daqui a pouco',
+    get ritmo() { return txt('cortex.motor.proximoPassoTestePesadoEsse'); },
+    get bateria() { return txt('cortex.motor.computadorEstaBateriaEntaoAjuste'); },
+    get espera() { return txt('cortex.motor.computadorAindaNaoEstaPronto'); },
   };
 
   const idOf = (type, target) => `${type}:${target}`;
@@ -72,10 +73,8 @@
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
   const slimAction = (a) => ({ type: a.type, target: a.target });
   const slimHyp = (h) => ({ key: h.key, cause: h.cause, symptom: h.symptom, source: h.source });
-  const lower = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 
   const relation = Beliefs.relation;
-  const OUTSIDE = 'a causa está fora do que eu consigo medir hoje';
 
   /** A loja não gravou (devolveu -1 ou lançou): o passo para aqui. */
   class WriteFailed extends Error {}
@@ -85,8 +84,8 @@
 
   function createEngine({ store, map, act, ctx, now = Date.now, onThought, correlations } = {}) {
     const parte = {
-      ALL, Beliefs, Forge, Narrate, OUTSIDE, PAUSE, Planner, Raciocinio, SCAN, SUSPECTS, VOCAB, WriteFailed, act,
-      correlations, counted, ctx, finite, idOf, isTest, lower, map, now, onThought, relation, slimAction, slimHyp,
+      ALL, Beliefs, Forge, Narrate, PAUSE, Planner, Raciocinio, SCAN, SUSPECTS, VOCAB, WriteFailed, act,
+      correlations, counted, ctx, finite, idOf, isTest, map, now, onThought, relation, slimAction, slimHyp,
       store
     };
     PARTES.forEach((instalar) => instalar(parte)); // leitura, passos

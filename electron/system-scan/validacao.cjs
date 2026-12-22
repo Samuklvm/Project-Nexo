@@ -12,7 +12,7 @@ const REFUSED = ['antivirus', 'vbs', 'mitigations', 'uac', 'updates', 'myths', '
   .map((id) => ({ id, get label() { return t(`system.scan.recusado.${id}.nome`); }, get reason() { return t(`system.scan.recusado.${id}.motivo`); } }));
 
 const byId = new Map(TWEAKS.map((tweak) => [tweak.id, tweak]));
-const psQuote = (value) => `'${String(value).replace(/'/g, "''")}'`;
+const psQuote = (value) => `'${String(value).replace(/['\u2018\u2019\u201A\u201B]/g, (q) => q + q)}'`;
 const psPath = (entry) => `${entry.hive === 'HKCU' ? 'HKCU:' : 'HKLM:'}\\${entry.key}`;
 
 /** Valida um valor para gravar: DWORD inteiro, texto curto e simples, ou null (apagar o valor). */

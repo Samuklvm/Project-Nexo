@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { PassThrough } = require('node:stream');
 const { EventEmitter } = require('node:events');
 const { createProbe, normalizeProbe, PROBE_SCRIPT } = require('../electron/probe.cjs');
-const { createFpsRunner, ACCESS_HINT } = require('../electron/fps-runner.cjs');
+const { createFpsRunner, accessHint } = require('../electron/fps-runner.cjs');
 const { systemTool } = require('../electron/system-path.cjs');
 
 function fakeChild() {
@@ -91,8 +91,8 @@ test('FPS: falha de permissão vira uma explicação clara, não um erro vago', 
   child.emit('exit', 1);
   const error = events.find(([channel]) => channel === 'fps:error');
   assert.equal(error[1].code, 'acesso-negado');
-  assert.equal(error[1].message, ACCESS_HINT);
-  assert.match(ACCESS_HINT, /Performance Log Users/);
+  assert.equal(error[1].message, accessHint());
+  assert.match(accessHint(), /Performance Log Users/);
   assert.equal(runner.isRunning(), false);
 });
 

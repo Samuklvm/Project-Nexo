@@ -14,19 +14,21 @@
  */
 'use strict';
 
-const psQuote = (value) => `'${String(value).replace(/'/g, "''")}'`;
+const { t } = require('../src/i18n.js');
+
+const psQuote = (value) => `'${String(value).replace(/['\u2018\u2019\u201A\u201B]/g, (q) => q + q)}'`;
 
 /* ---------- Início com o Windows (o mesmo mecanismo do Gerenciador de Tarefas) ---------- */
 const APPROVED_BASE = 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved';
 const PACKAGED_BASE = 'Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData';
 /** Onde cada item do início mora e onde fica o "ligado/desligado" dele. */
 const STARTUP_SOURCES = Object.freeze({
-  'user-run': { hive: 'HKCU', approved: 'Run', elevated: false, label: 'Registro do usuário' },
-  'machine-run': { hive: 'HKLM', approved: 'Run', elevated: true, label: 'Registro do PC (todos os usuários)' },
-  'machine-run32': { hive: 'HKLM', approved: 'Run32', elevated: true, label: 'Registro do PC (programas de 32 bits)' },
-  'user-folder': { hive: 'HKCU', approved: 'StartupFolder', elevated: false, label: 'Pasta Inicializar do usuário' },
-  'machine-folder': { hive: 'HKLM', approved: 'StartupFolder', elevated: true, label: 'Pasta Inicializar de todos' },
-  packaged: { hive: 'HKCU', elevated: false, label: 'App da Microsoft Store' }
+  'user-run': { hive: 'HKCU', approved: 'Run', elevated: false, get label() { return t('system.otimizador.registroUsuario'); } },
+  'machine-run': { hive: 'HKLM', approved: 'Run', elevated: true, get label() { return t('system.otimizador.registroPcTodosUsuarios'); } },
+  'machine-run32': { hive: 'HKLM', approved: 'Run32', elevated: true, get label() { return t('system.otimizador.registroPcProgramas32Bits'); } },
+  'user-folder': { hive: 'HKCU', approved: 'StartupFolder', elevated: false, get label() { return t('system.otimizador.pastaInicializarUsuario'); } },
+  'machine-folder': { hive: 'HKLM', approved: 'StartupFolder', elevated: true, get label() { return t('system.otimizador.pastaInicializarTodos'); } },
+  packaged: { hive: 'HKCU', elevated: false, get label() { return t('system.otimizador.appMicrosoftStore'); } }
 });
 // Nome do valor no registro ou do atalho na pasta: sem caracteres de controle, aspas, barra invertida ou crase.
 const STARTUP_NAME = /^[^\u0000-\u001f"\\`]{1,200}$/;
@@ -53,13 +55,13 @@ function disabledBytes(now = Date.now()) {
 
 function validStartupTarget(change) {
   const source = STARTUP_SOURCES[change?.source];
-  if (!source) throw new Error('Origem do item do início inválida.');
+  if (!source) throw new Error(t('system.otimizador.origemItemInicioInvalida'));
   if (change.source === 'packaged') {
     const [family, task, extra] = String(change.name || '').split('\\');
-    if (extra !== undefined || !PACKAGE_PART.test(family || '') || !PACKAGE_PART.test(task || '')) throw new Error('App da Loja inválido.');
+    if (extra !== undefined || !PACKAGE_PART.test(family || '') || !PACKAGE_PART.test(task || '')) throw new Error(t('system.otimizador.appLojaInvalido'));
     return source;
   }
-  if (!STARTUP_NAME.test(String(change.name || ''))) throw new Error('Nome do item do início inválido.');
+  if (!STARTUP_NAME.test(String(change.name || ''))) throw new Error(t('system.otimizador.nomeItemInicioInvalido'));
   return source;
 }
 const approvedKey = (source, hiveStyle = 'ps') => `${hiveStyle === 'ps' ? `${STARTUP_SOURCES[source].hive}:` : STARTUP_SOURCES[source].hive}\\${APPROVED_BASE}\\${STARTUP_SOURCES[source].approved}`;
@@ -73,13 +75,13 @@ const PROTECTED_EXE = /^(explorer|svchost|csrss|wininit|winlogon|lsass|lsaiso|se
 
 function validExeName(exe) {
   const name = String(exe || '');
-  if (!EXE_NAME.test(name)) throw new Error('Executável do jogo inválido.');
-  if (PROTECTED_EXE.test(name)) throw new Error('Esse programa não é um jogo; o Nexo não mexe nele.');
+  if (!EXE_NAME.test(name)) throw new Error(t('system.otimizador.executavelJogoInvalido'));
+  if (PROTECTED_EXE.test(name)) throw new Error(t('system.otimizador.esseProgramaNaoJogoNexo'));
   return name;
 }
 function validExePath(file) {
   const value = String(file || '');
-  if (!SAFE_WIN_PATH.test(value) || value.includes('..')) throw new Error('Caminho do jogo inválido.');
+  if (!SAFE_WIN_PATH.test(value) || value.includes('..')) throw new Error(t('system.otimizador.caminhoJogoInvalido'));
   validExeName(value.split('\\').pop());
   return value;
 }
@@ -109,15 +111,15 @@ const qosName = (exe) => `Nexo - ${exe}`;
 
 /* ---------- Placa de rede: só estas palavras-chave, só estes valores, só se a placa oferecer ---------- */
 const NIC_TWEAKS = Object.freeze([
-  { keyword: '*EEE', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', label: 'Ethernet com economia de energia (EEE)', why: 'O EEE põe o link para cochilar entre pacotes; ao acordar, os primeiros pacotes atrasam.' },
-  { keyword: 'EEELinkAdvertisement', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', label: 'Anúncio de EEE (Intel)', why: 'O mesmo cochilo do link, na nomenclatura da Intel.' },
-  { keyword: 'AdvancedEEE', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', label: 'EEE avançado (Realtek)', why: 'Versão mais agressiva do cochilo do link nas placas Realtek.' },
-  { keyword: 'EnableGreenEthernet', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', label: 'Green Ethernet (Realtek)', why: 'Reduz a energia do link conforme o cabo; em alguns PCs causa picos de ping.' },
-  { keyword: 'GigaLite', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', label: 'Gigabit Lite (Realtek)', why: 'Pode baixar o link para 500 Mb/s para economizar.' },
-  { keyword: 'PowerSavingMode', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', label: 'Modo de economia de energia (Realtek)', why: 'A placa reduz o próprio consumo quando acha que está parada.' },
-  { keyword: 'ULPMode', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', label: 'Ultra Low Power (Intel)', why: 'Economia extrema do link nas placas Intel.' },
-  { keyword: 'RoamAggressiveness', media: 'wifi', target: '0', from: ['2', '3', '4'], risk: 'moderado', evidence: 'varia', label: 'Busca por outro roteador (roaming)', why: 'Com o roaming alto, o Wi-Fi para de tempos em tempos para procurar outro ponto de acesso, e o ping dá picos. Em redes mesh com vários pontos, pode piorar ao andar pela casa.' },
-  { keyword: 'RoamingPreferredBandType', media: 'wifi', target: '2', from: ['0', '1'], risk: 'baixo', evidence: 'varia', label: 'Preferir 5 GHz', why: 'Em 5 GHz há menos interferência de vizinhos e de aparelhos da casa; se o roteador não tiver 5 GHz, nada muda.' }
+  { keyword: '*EEE', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.ethernetEconomiaEnergiaEee'); }, get why() { return t('system.otimizador.eeePoeLinkCochilarEntre'); } },
+  { keyword: 'EEELinkAdvertisement', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.anuncioEeeIntel'); }, get why() { return t('system.otimizador.mesmoCochiloLinkNomenclaturaIntel'); } },
+  { keyword: 'AdvancedEEE', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.eeeAvancadoRealtek'); }, get why() { return t('system.otimizador.versaoMaisAgressivaCochiloLink'); } },
+  { keyword: 'EnableGreenEthernet', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.greenEthernetRealtek'); }, get why() { return t('system.otimizador.reduzEnergiaLinkConformeCabo'); } },
+  { keyword: 'GigaLite', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.gigabitLiteRealtek'); }, get why() { return t('system.otimizador.podeBaixarLink500Mb'); } },
+  { keyword: 'PowerSavingMode', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.modoEconomiaEnergiaRealtek'); }, get why() { return t('system.otimizador.placaReduzProprioConsumoQuando'); } },
+  { keyword: 'ULPMode', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.ultraLowPowerIntel'); }, get why() { return t('system.otimizador.economiaExtremaLinkPlacasIntel'); } },
+  { keyword: 'RoamAggressiveness', media: 'wifi', target: '0', from: ['2', '3', '4'], risk: 'moderado', evidence: 'varia', get label() { return t('system.otimizador.buscaOutroRoteadorRoaming'); }, get why() { return t('system.otimizador.roamingAltoWiFiTempos'); } },
+  { keyword: 'RoamingPreferredBandType', media: 'wifi', target: '2', from: ['0', '1'], risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.preferir5Ghz'); }, get why() { return t('system.otimizador.5GhzHaMenosInterferencia'); } }
 ]);
 const NIC_BY_KEYWORD = new Map(NIC_TWEAKS.map((item) => [item.keyword, item]));
 const IF_GUID = /^\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}$/;
@@ -125,9 +127,9 @@ const NIC_VALUE = /^[0-9]{1,4}$/;
 
 /* ---------- Modo de energia do Windows 11 (notebooks na tomada) ---------- */
 const POWER_MODES = Object.freeze({
-  'ded574b5-45a0-4f42-8737-46345c09c238': 'Melhor desempenho',
-  '00000000-0000-0000-0000-000000000000': 'Equilibrado',
-  '961cc777-2547-4f9d-8174-7d86181b8a7a': 'Melhor eficiência'
+  get 'ded574b5-45a0-4f42-8737-46345c09c238'() { return t('system.otimizador.melhorDesempenho'); },
+  get '00000000-0000-0000-0000-000000000000'() { return t('system.otimizador.equilibrado'); },
+  get '961cc777-2547-4f9d-8174-7d86181b8a7a'() { return t('system.otimizador.melhorEficiencia'); }
 });
 const POWER_SAVER = 'a1841308-3541-4fab-bc81-f71556f20b4a';
 const BALANCED = '381b4222-f694-41f0-9685-ff5bb260df2e';
@@ -139,54 +141,54 @@ const CHANGE_ID = /^c\d{1,3}$/;
  * só o valor do catálogo. Devolve a mudança normalizada (só os campos conhecidos).
  */
 function validateChange(change) {
-  if (!change || typeof change !== 'object') throw new Error('Mudança inválida.');
-  if (!CHANGE_ID.test(String(change.id || ''))) throw new Error('Identificador da mudança inválido.');
+  if (!change || typeof change !== 'object') throw new Error(t('system.otimizador.mudancaInvalida'));
+  if (!CHANGE_ID.test(String(change.id || ''))) throw new Error(t('system.otimizador.identificadorMudancaInvalido'));
   const revert = change.revert === true;
   switch (change.kind) {
     case 'startup': {
       validStartupTarget(change);
       if (change.source === 'packaged') {
         const value = change.value;
-        if (revert ? !(value === null || (Number.isInteger(value) && value >= 0 && value <= 5)) : value !== 1) throw new Error('Estado do app da Loja inválido.');
+        if (revert ? !(value === null || (Number.isInteger(value) && value >= 0 && value <= 5)) : value !== 1) throw new Error(t('system.otimizador.estadoAppLojaInvalido'));
         return { id: change.id, kind: 'startup', source: change.source, name: change.name, value, revert };
       }
       const value = change.value === null ? null : String(change.value || '').toUpperCase();
-      if (value === null ? !revert : !HEX_APPROVED.test(value) || value.length % 2) throw new Error('Valor do item do início inválido.');
-      if (!revert && approvedEnabled(value)) throw new Error('O otimizador só desliga itens do início.');
+      if (value === null ? !revert : !HEX_APPROVED.test(value) || value.length % 2) throw new Error(t('system.otimizador.valorItemInicioInvalido'));
+      if (!revert && approvedEnabled(value)) throw new Error(t('system.otimizador.otimizadorSoDesligaItensInicio'));
       return { id: change.id, kind: 'startup', source: change.source, name: change.name, value, revert };
     }
     case 'gpu-pref': {
       const exe = validExePath(change.exe);
       const value = change.value === null ? null : String(change.value || '');
-      if (value === null ? !revert : !GPU_VALUE.test(value) || (!revert && parsePairs(value).GpuPreference !== '2')) throw new Error('Preferência de placa de vídeo inválida.');
+      if (value === null ? !revert : !GPU_VALUE.test(value) || (!revert && parsePairs(value).GpuPreference !== '2')) throw new Error(t('system.otimizador.preferenciaPlacaVideoInvalida'));
       return { id: change.id, kind: 'gpu-pref', exe, value, revert };
     }
     case 'priority': {
       const exe = validExeName(change.exe);
       const value = change.value;
-      if (revert ? !(value === null || (Number.isInteger(value) && value >= 1 && value <= 6)) : value !== PRIORITY_HIGH) throw new Error('Prioridade inválida.');
+      if (revert ? !(value === null || (Number.isInteger(value) && value >= 1 && value <= 6)) : value !== PRIORITY_HIGH) throw new Error(t('system.otimizador.prioridadeInvalida'));
       return { id: change.id, kind: 'priority', exe, value, revert };
     }
     case 'qos': {
       const exe = validExeName(change.exe);
-      if (typeof change.on !== 'boolean' || (!revert && !change.on)) throw new Error('Política de QoS inválida.');
+      if (typeof change.on !== 'boolean' || (!revert && !change.on)) throw new Error(t('system.otimizador.politicaQosInvalida'));
       const nla = change.nla === null || change.nla === undefined ? null : String(change.nla);
-      if (nla !== null && !/^[01]$/.test(nla)) throw new Error('Valor de QoS inválido.');
+      if (nla !== null && !/^[01]$/.test(nla)) throw new Error(t('system.otimizador.valorQosInvalido'));
       return { id: change.id, kind: 'qos', exe, on: change.on, nla, revert };
     }
     case 'nic': {
-      if (!IF_GUID.test(String(change.guid || ''))) throw new Error('Placa de rede inválida.');
+      if (!IF_GUID.test(String(change.guid || ''))) throw new Error(t('system.otimizador.placaRedeInvalida'));
       const tweak = NIC_BY_KEYWORD.get(change.keyword);
-      if (!tweak) throw new Error('Propriedade da placa de rede fora do catálogo.');
+      if (!tweak) throw new Error(t('system.otimizador.propriedadePlacaRedeForaCatalogo'));
       const value = String(change.value ?? '');
-      if (!NIC_VALUE.test(value) || (!revert && value !== tweak.target)) throw new Error('Valor da placa de rede inválido.');
+      if (!NIC_VALUE.test(value) || (!revert && value !== tweak.target)) throw new Error(t('system.otimizador.valorPlacaRedeInvalido'));
       return { id: change.id, kind: 'nic', guid: change.guid, keyword: change.keyword, value, revert };
     }
     case 'pagefile': {
-      if (typeof change.auto !== 'boolean' || (!revert && change.auto !== true)) throw new Error('Arquivo de paginação: valor inválido.');
+      if (typeof change.auto !== 'boolean' || (!revert && change.auto !== true)) throw new Error(t('system.otimizador.arquivoPaginacaoValorInvalido'));
       return { id: change.id, kind: 'pagefile', auto: change.auto, revert };
     }
-    default: throw new Error('Tipo de mudança fora do catálogo do otimizador.');
+    default: throw new Error(t('system.otimizador.tipoMudancaForaCatalogoOtimizador'));
   }
 }
 
@@ -239,7 +241,7 @@ function batchStep(change) {
   if (change.kind === 'pagefile') {
     return `T ${id} { $cs = Get-CimInstance Win32_ComputerSystem; Set-CimInstance -InputObject $cs -Property @{ AutomaticManagedPagefile = ${change.auto ? '$true' : '$false'} } -ErrorAction Stop }`;
   }
-  throw new Error('Essa mudança não vai no lote elevado.');
+  throw new Error(t('system.otimizador.essaMudancaNaoVaiLote'));
 }
 const BATCH_EPILOGUE = ['foreach ($n in @($NR.Keys)) { try { Restart-NetAdapter -Name $n -Confirm:$false -ErrorAction Stop } catch {} }'];
 

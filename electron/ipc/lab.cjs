@@ -10,6 +10,7 @@ const { createLabSystem } = require('../lab-system.cjs');
 const NexoLab = require('../../src/lab.js');
 const { createLinuxLabSystem } = require('../lab-linux.cjs');
 const { systemTool } = require('../system-path.cjs');
+const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
   const {
@@ -61,16 +62,16 @@ module.exports = function instalar(nx) {
   });
   registerIpcHandler('lab:status', async () => ({ running: labState.running, pending: await labSystem.hasPendingLock(), platform: process.platform, space: NexoLab.spaceFor(process.platform).map(({ id, group, label, values, risk, novelty, hidden, what, unit, names, affects, hybrid }) => ({ id, group, label, values, risk, novelty, hidden, what, unit, names, affects, hybrid })) }));
   registerIpcHandler('lab:preflight', async () => {
-    if (labState.running) throw new Error('O laboratório já está rodando.');
+    if (labState.running) throw new Error(t('system.laboratorio.laboratorioJaEstaRodando'));
     const pre = await labSystem.preflight();
     return { ...pre, activeGuid: undefined };
   });
   registerIpcHandler('lab:run', async (_event, options) => {
     await nx.yieldCortex();
-    if (labState.running) throw new Error('O laboratório já está rodando.');
-    if (await nx.rebootTest.active()) throw new Error('Há um teste com reinício em andamento; termine ou cancele ele antes (as medidas se misturariam).');
-    if (nx.activeBench) throw new Error('Há um teste de desempenho em andamento.');
-    if (nx.deepAnalysis.isRunning()) throw new Error('A análise profunda está rodando; espere ela terminar.');
+    if (labState.running) throw new Error(t('system.laboratorio.laboratorioJaEstaRodando'));
+    if (await nx.rebootTest.active()) throw new Error(t('system.laboratorio.haTesteReinicioAndamentoTermine'));
+    if (nx.activeBench) throw new Error(t('system.laboratorio.haTesteDesempenhoAndamento'));
+    if (nx.deepAnalysis.isRunning()) throw new Error(t('system.laboratorio.analiseProfundaEstaRodandoEspere'));
     // O motor lê a memória do laboratório da memória eterna do Cortex, migrando antes a cópia local que a tela manda;
     // enquanto a migração não der certo, usa a cópia local (como antes da fusão).
     const source = await nx.cortex.labForRun({ evidence: options?.evidence, tabu: options?.tabu, runs: options?.runs });
@@ -93,7 +94,7 @@ module.exports = function instalar(nx) {
       });
       // Guardas e falhas do laboratório vão para o registro (cancelar pela pessoa, não).
       if (result.status === 'aborted') noteInterruption('laboratorio', result.reason, { guarda: result.guard || 'erro', ajustes: result.arms.length, aquecimento: result.thermal?.idle ?? null, referencia: Math.max(0, ...Object.values(result.thermal?.reference || {}).filter(Number.isFinite)) || null });
-      if (result.restoreFailed) noteInterruption('laboratorio', 'não consegui voltar ao plano de energia original (a recuperação tenta de novo na próxima abertura)', { etapa: 'restaurar' });
+      if (result.restoreFailed) noteInterruption('laboratorio', t('system.laboratorio.naoConseguiVoltarPlanoEnergia'), { etapa: 'restaurar' });
       if (result.noisy) crumb('lab', 'medicoes-ruidosas', String(result.noisy));
       // O que a rodada aprendeu vai para a memória eterna (só acréscimo) e, concluída, vira prova experimental no mapa.
       nx.cortex.labRemember(memory, result, 'pessoa');

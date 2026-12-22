@@ -8,9 +8,9 @@
  * nunca promove sozinho.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('../lab-space.js'));
-  else root.NexoRelations = factory(root.NexoLabSpace);
-})(typeof self !== 'undefined' ? self : this, function (LabSpace) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('../lab-space.js'), require('../i18n.js'));
+  else root.NexoRelations = factory(root.NexoLabSpace, root.NexoI18n);
+})(typeof self !== 'undefined' ? self : this, function (LabSpace, { t }) {
   const STATES = ['semente', 'observada', 'correlacionada', 'suspeita', 'apoiada', 'derrubada'];
   // Degraus que os eventos comuns alcançam (experimento não entra aqui: ele decide por conta própria).
   const RUNG = { visto: 'observada', correlacao: 'correlacionada', suspeita: 'suspeita' };
@@ -19,34 +19,20 @@
 
   const SPACES = [...(LabSpace.SPACE || []), ...(LabSpace.LINUX_SPACE || [])];
 
-  /** Nomes dos testes do laboratório, em linguagem de gente. */
-  const BENCH_LABEL = {
-    single: 'Velocidade de um núcleo', multi: 'Velocidade de todos os núcleos', burst: 'Resposta em rajadas curtas',
-    frames: 'Ritmo de quadros', memory: 'Velocidade da memória', latency: 'Tempo para acordar um núcleo',
-    timer: 'Precisão do relógio do sistema', disk: 'Velocidade do disco', network: 'Rede (ping e estabilidade)'
+  const BENCHES = ['single', 'multi', 'burst', 'frames', 'memory', 'latency', 'timer', 'disk', 'network'];
+  // Os sinais do mapa e a unidade de cada um. Os nomes moram em locales (cortex.signal.<id>) e seguem o que a coluna dos
+  // minutos mede (store.js commitMinute): disk = espaço usado do disco principal (não atividade), temp = o sensor mais
+  // quente (processador, placa de vídeo ou ACPI), cpuTemp = o do processador. driver_antigo e inicio_pesado só a análise
+  // profunda enxerga (src/cortex/skills.cjs): entram no mapa deste PC quando ela acha.
+  const UNITS = {
+    cpu: '%', mem: '%', disk: '%', gpu: '%', temp_cpu: '°C', temp: '°C', clock_queda: null, page_faults: null, travadas: null,
+    quadros_ruins: null, programa_pesado: null, rotina: null, driver_antigo: null, inicio_pesado: null
   };
-
-  const SIGNALS = {
-    cpu: { label: 'Processador ocupado', unit: '%' },
-    mem: { label: 'Memória em uso', unit: '%' },
-    // Os rótulos seguem o que a coluna dos minutos mede (store.js commitMinute): disk = espaço usado do disco principal
-    // (não atividade), temp = o sensor mais quente (processador, placa de vídeo ou ACPI), cpuTemp = o do processador.
-    disk: { label: 'Espaço usado no disco', unit: '%' },
-    gpu: { label: 'Placa de vídeo ocupada', unit: '%' },
-    temp_cpu: { label: 'Temperatura do processador', unit: '°C' },
-    temp: { label: 'Temperatura mais alta do PC', unit: '°C' },
-    clock_queda: { label: 'Processador desacelerando' },
-    page_faults: { label: 'Memória indo para o disco' },
-    travadas: { label: 'Travadas' },
-    quadros_ruins: { label: 'Quadros ruins nos jogos' },
-    programa_pesado: { label: 'Programa pesado aberto' },
-    rotina: { label: 'Rotina do dia a dia' },
-    // Só a análise profunda enxerga (src/cortex/skills.cjs): entram no mapa deste PC quando ela acha.
-    driver_antigo: { label: 'Driver antigo ou com falha' },
-    inicio_pesado: { label: 'Muitos programas abrindo com o sistema' }
-  };
-  for (const [id, label] of Object.entries(BENCH_LABEL)) SIGNALS[`bench:${id}`] = { label };
-  for (const knob of SPACES) SIGNALS[`ajuste:${knob.id}`] = { label: knob.label || knob.id };
+  const SIGNALS = {};
+  const signal = (id, unit) => { SIGNALS[id] = { ...(unit ? { unit } : {}), get label() { return t(`cortex.signal.${id}`); } }; };
+  for (const [id, unit] of Object.entries(UNITS)) signal(id, unit);
+  for (const id of BENCHES) signal(`bench:${id}`);
+  for (const knob of SPACES) signal(`ajuste:${knob.id}`);
 
   // Semente geral: conhecimento de bancada, ainda não confirmado neste PC.
   const GENERAL = [

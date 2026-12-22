@@ -11,6 +11,7 @@
  */
 'use strict';
 
+const { t } = require('../../src/i18n.js');
 const Schema = require('./schema.cjs');
 
 const FOLLOW_TOKENS = 500;
@@ -56,7 +57,7 @@ const DESCOBRIR = 'nexo_descobrir';
 const incompleta = (a) => a.tool === DESCOBRIR || Boolean(a.dica);
 /** Os cartões que a pessoa vê: olhar o catálogo é assunto interno. */
 const mostrar = (acoes) => acoes.filter((a) => a.tool !== DESCOBRIR);
-const textoPendente = (acoes) => (acoes.length === 1 ? 'Preparei a ação abaixo; ela só roda quando você confirmar.' : 'Preparei as ações abaixo; elas só rodam quando você confirmar.');
+const textoPendente = (acoes) => t(acoes.length === 1 ? 'system.ia.acao.preparei' : 'system.ia.acao.prepareiVarias');
 
 async function askWithTools({ ask, messages, executor = null, permission = 'observar', sessao = undefined, signal, onDelta = null, onStep = null, onThought = null, prefer = null, maxTokens = 800 }) {
   const base = { signal, maxTokens, onStep, onThought, prefer };
@@ -88,7 +89,7 @@ async function askWithTools({ ask, messages, executor = null, permission = 'obse
   const tail = filtered(onDelta, names);
   // Outra etapa da mesma tarefa (17.5): concluir com os números medidos é um resumo; o roteador pode trocar de modelo.
   const rodada = async (msgs) => { const r = await ask(msgs, { ...base, maxTokens: FOLLOW_TOKENS, onDelta: tail.feed, onThought: null, intencao: 'resumo' }); tail.flush(); return r; };
-  const falhou = (uso) => ({ out: { ...first, ...uso, text: shown || 'Rodei o que você pediu; o resultado está nos cartões abaixo.' }, acoes: mostrar(acoes) });
+  const falhou = (uso) => ({ out: { ...first, ...uso, text: shown || t('system.ia.acao.rodei') }, acoes: mostrar(acoes) });
   let uso = {};
   let ultima;
   try {

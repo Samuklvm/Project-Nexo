@@ -6,21 +6,22 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['drivers/outros-dispositivos'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
+  const { t, tp, porIdioma, fmtList } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const {
     Oem, PAGES, VIRTUAL_GPU, card, chipMaker, compare, installedOf, monthText, noLatest, nvidiaLine, vendorOf
   } = ctx;
   /* ---------------- Todos os outros dispositivos ---------------- */
-  const CLASS_INFO = {
-    MOUSE: ['i-driver', 'Mouse ou touchpad.'], KEYBOARD: ['i-driver', 'Teclado.'], HIDCLASS: ['i-game', 'Dispositivo de entrada (controle, mesa digitalizadora, botões).'],
-    USB: ['i-driver', 'Controlador ou dispositivo USB.'], CAMERA: ['i-eye', 'Câmera.'], IMAGE: ['i-eye', 'Câmera ou scanner.'], PRINTER: ['i-driver', 'Impressora.'],
-    BIOMETRIC: ['i-user', 'Leitor de digital ou reconhecimento de rosto.'], SENSOR: ['i-spark', 'Sensores (luz, movimento, orientação da tela).'], MONITOR: ['i-win', 'Monitor (cores e taxas de atualização).'],
-    SECURITYDEVICES: ['i-chip', 'Chip de segurança (TPM).'], SMARTCARDREADER: ['i-driver', 'Leitor de cartão.'], PORTS: ['i-driver', 'Porta serial (COM) ou adaptador.'],
-    FIRMWARE: ['i-chip', 'Firmware de uma peça (atualiza pela ferramenta do fabricante).'], DISKDRIVE: ['i-disk', 'Disco.'], CDROM: ['i-disk', 'Leitor de CD/DVD.'],
-    WPD: ['i-driver', 'Celular, câmera ou player conectado.'], AUDIOPROCESSINGOBJECT: ['i-sound', 'Efeitos de áudio (equalizador, som 3D).'], XNACOMPOSITE: ['i-game', 'Controle de videogame.'],
-    XBOXCOMPOSITE: ['i-game', 'Controle de videogame.'], BATTERY: ['i-bolt', 'Bateria.'], NET: ['i-net', 'Rede (adaptador virtual, VPN ou sem fio).'],
-    MEDIA: ['i-sound', 'Áudio, vídeo ou placa de captura.'], DISPLAY: ['i-gpu', 'Vídeo (tela virtual ou transmissão).'], SYSTEM: ['i-chip', 'Componente da placa.'],
-    HDC: ['i-disk', 'Controlador de disco.'], SCSIADAPTER: ['i-disk', 'Controlador de disco.'], BLUETOOTH: ['i-bt', 'Bluetooth.']
-  };
+  const CLASS_INFO = porIdioma(() => ({
+    MOUSE: ['i-driver', t('system.drivers.mouseOuTouchpad')], KEYBOARD: ['i-driver', t('system.drivers.teclado')], HIDCLASS: ['i-game', t('system.drivers.dispositivoEntradaControleMesaDigitalizadora')],
+    USB: ['i-driver', t('system.drivers.controladorOuDispositivoUsb')], CAMERA: ['i-eye', t('system.drivers.camera')], IMAGE: ['i-eye', t('system.drivers.cameraOuScanner')], PRINTER: ['i-driver', t('system.drivers.impressora')],
+    BIOMETRIC: ['i-user', t('system.drivers.leitorDigitalOuReconhecimentoRosto')], SENSOR: ['i-spark', t('system.drivers.sensoresLuzMovimentoOrientacaoTela')], MONITOR: ['i-win', t('system.drivers.monitorCoresTaxasAtualizacao')],
+    SECURITYDEVICES: ['i-chip', t('system.drivers.chipSegurancaTpm')], SMARTCARDREADER: ['i-driver', t('system.drivers.leitorCartao')], PORTS: ['i-driver', t('system.drivers.portaSerialOuAdaptador')],
+    FIRMWARE: ['i-chip', t('system.drivers.firmwarePecaAtualizaPelaFerramenta')], DISKDRIVE: ['i-disk', t('system.drivers.disco')], CDROM: ['i-disk', t('system.drivers.leitorCdDvd')],
+    WPD: ['i-driver', t('system.drivers.celularCameraOuPlayerConectado')], AUDIOPROCESSINGOBJECT: ['i-sound', t('system.drivers.efeitosAudioEqualizadorSom3d')], XNACOMPOSITE: ['i-game', t('system.drivers.controleVideogame')],
+    XBOXCOMPOSITE: ['i-game', t('system.drivers.controleVideogame')], BATTERY: ['i-bolt', t('system.drivers.bateria')], NET: ['i-net', t('system.drivers.redeAdaptadorVirtualVpnOu')],
+    MEDIA: ['i-sound', t('system.drivers.audioVideoOuPlacaCaptura')], DISPLAY: ['i-gpu', t('system.drivers.videoTelaVirtualOuTransmissao')], SYSTEM: ['i-chip', t('system.drivers.componentePlaca')],
+    HDC: ['i-disk', t('system.drivers.controladorDisco')], SCSIADAPTER: ['i-disk', t('system.drivers.controladorDisco')], BLUETOOTH: ['i-bt', 'Bluetooth.']
+  }));
   function otherCards(others, generic, now, support) {
     const seen = new Set();
     const out = [];
@@ -29,13 +30,13 @@
       if (seen.has(key)) continue;
       seen.add(key);
       const vendor = vendorOf(item);
-      const [icon, purpose] = CLASS_INFO[item.cls] || ['i-driver', 'Dispositivo do PC.'];
+      const [icon, purpose] = CLASS_INFO[item.cls] || ['i-driver', t('system.drivers.dispositivoPc')];
       const page = vendor?.drivers || (vendor && support?.maker === vendor.name ? support.url : null) || (vendor ? `https://${vendor.host || `www.${vendor.domain}`}/` : null);
-      const by = vendor ? `Driver da ${vendor.name}.` : item.provider ? `Driver de ${item.provider}.` : '';
-      out.push(card({ id: `outro-${item.name}-${item.version}`, icon, source: item, name: item.name, maker: vendor?.name || item.provider || null, purpose: `${purpose} ${by}`.trim(), installed: installedOf(item), ...noLatest(), action: page ? { label: vendor ? `Site da ${vendor.name}` : 'Site do fabricante', url: page } : null }));
+      const by = vendor ? t('system.drivers.driver', { name: vendor.name }) : item.provider ? t('system.drivers.driver2', { provider: item.provider }) : '';
+      out.push(card({ id: `outro-${item.name}-${item.version}`, icon, source: item, name: item.name, maker: vendor?.name || item.provider || null, purpose: `${purpose} ${by}`.trim(), installed: installedOf(item), ...noLatest(), action: page ? { label: vendor ? t('system.drivers.site', { name: vendor.name }) : t('system.drivers.siteFabricante'), url: page } : null }));
       if (out.length >= 60) break;
     }
-    if (Number.isInteger(generic) && generic > 0) out.push(card({ id: 'outros-windows', icon: 'i-win', brand: 'microsoft', plain: true, name: `${generic} ${generic === 1 ? 'dispositivo usa' : 'dispositivos usam'} o driver do próprio Windows`, purpose: 'Portas USB, monitor, teclado, mouse e outros que funcionam com o driver padrão da Microsoft. Não precisam de nada.', state: 'ok' }));
+    if (Number.isInteger(generic) && generic > 0) out.push(card({ id: 'outros-windows', icon: 'i-win', brand: 'microsoft', plain: true, name: tp('system.drivers.dispositivosUsamDriverProprioWindows', generic), purpose: t('system.drivers.portasUsbMonitorTecladoMouse'), state: 'ok' }));
     return out;
   }
 
@@ -69,22 +70,23 @@
     if (!runtimes) return [];
     const out = [];
     const vcState = (v) => (!v ? 'missing' : compare(v.replace(/^v/i, ''), '14.40') < 0 ? 'old' : 'ok');
-    for (const [arch, label, url] of [['x64', '64 bits', PAGES.vc64], ['x86', '32 bits', PAGES.vc86]]) {
+    for (const [arch, label, url] of [['x64', t('system.drivers.bits64'), PAGES.vc64], ['x86', t('system.drivers.bits32'), PAGES.vc86]]) {
       const v = runtimes.vc?.[arch];
       const state = vcState(v);
-      out.push(card({ id: `vc-${arch}`, icon: 'i-box', brand: 'vs', brandAlt: 'microsoft', name: `Visual C++ (${label})`, maker: 'Microsoft', purpose: `Quase todo jogo ${arch === 'x86' ? 'mais antigo ' : ''}precisa. Sem ele aparece erro de MSVCP140.dll ou VCRUNTIME140.dll.`, installed: v ? { version: v.replace(/^v/i, '') } : null, state, note: state === 'old' ? 'Versão antiga: a atual corrige falhas e é usada pelos jogos novos.' : null, action: { label: state === 'ok' ? 'Baixar da Microsoft' : 'Instalar da Microsoft', url } }));
+      out.push(card({ id: `vc-${arch}`, icon: 'i-box', brand: 'vs', brandAlt: 'microsoft', name: t('system.drivers.visualC', { label }), maker: 'Microsoft', purpose: (arch === 'x86' ? t('system.drivers.quaseTodoJogoMaisAntigo') : t('system.drivers.quaseTodoJogoPrecisaSem')), installed: v ? { version: v.replace(/^v/i, '') } : null, state, note: state === 'old' ? t('system.drivers.versaoAntigaAtualCorrigeFalhas') : null, action: { label: state === 'ok' ? t('system.drivers.baixarMicrosoft') : t('system.drivers.instalarMicrosoft'), url } }));
     }
     const years = new Set((runtimes.uninstall || []).map((item) => (/Visual C\+\+ (\d{4})/i.exec(item.name) || [])[1]).filter(Boolean));
     const old = ['2005', '2008', '2010', '2012', '2013'];
     const have = old.filter((year) => years.has(year));
     // Os que faltam, um cartão cada, com o arquivo oficial da Microsoft (32 bits: é o que os jogos antigos usam).
     for (const year of old.filter((y) => !years.has(y))) {
-      out.push(card({ id: `vc-${year}`, icon: 'i-box', brand: 'vs', brandAlt: 'microsoft', name: `Visual C++ ${year} (32 bits)`, maker: 'Microsoft', purpose: `Só instale se um jogo antigo pedir (erro de MSVCR${VC_DLL[year]}.dll ou MSVCP${VC_DLL[year]}.dll).`, state: 'check', action: { label: 'Página da Microsoft', url: PAGES.vcOld } }));
+      out.push(card({ id: `vc-${year}`, icon: 'i-box', brand: 'vs', brandAlt: 'microsoft', name: t('system.drivers.visualC32Bits', { year }), maker: 'Microsoft', purpose: t('system.drivers.soInstaleJogoAntigoPedir', { dll: VC_DLL[year] }), state: 'check', action: { label: t('system.drivers.paginaMicrosoft'), url: PAGES.vcOld } }));
     }
-    out.push(card({ id: 'vc-antigos', icon: 'i-box', brand: 'vs', brandAlt: 'microsoft', name: 'Visual C++ antigos (2005 a 2013)', maker: 'Microsoft', purpose: have.length < old.length ? 'Jogos antigos ainda pedem estas versões. As que faltam têm cartão próprio logo abaixo; instale só a que um jogo pedir.' : 'Jogos antigos ainda pedem estas versões, e todas estão instaladas.', installed: have.length ? { version: have.join(', ') } : null, state: have.length === old.length ? 'ok' : 'check', note: null, action: { label: 'Página da Microsoft', url: PAGES.vcOld } }));
+    out.push(card({ id: 'vc-antigos', icon: 'i-box', brand: 'vs', brandAlt: 'microsoft', name: t('system.drivers.visualCAntigos20052013'), maker: 'Microsoft', purpose: have.length < old.length ? t('system.drivers.jogosAntigosAindaPedemEstas') : t('system.drivers.jogosAntigosAindaPedemEstas2'), installed: have.length ? { version: have.join(', ') } : null, state: have.length === old.length ? 'ok' : 'check', note: null, action: { label: t('system.drivers.paginaMicrosoft'), url: PAGES.vcOld } }));
     const dx = runtimes.dx || {};
     const dxOk = dx.d3dx9 && dx.xinput13;
-    out.push(card({ id: 'directx9', icon: 'i-game', brand: 'directx', brandAlt: 'microsoft', name: 'DirectX 9 (componentes antigos)', maker: 'Microsoft', purpose: 'O Windows já traz o DirectX 12, mas jogos mais antigos (e alguns novos) pedem peças do DirectX 9, como d3dx9_43.dll e XInput 1.3.', installed: dxOk ? { version: 'instalado' } : null, state: dxOk ? 'ok' : 'missing', note: dxOk ? null : `Falta${!dx.d3dx9 && !dx.xinput13 ? 'm d3dx9_43.dll e xinput1_3.dll' : !dx.d3dx9 ? ' d3dx9_43.dll' : ' xinput1_3.dll'}.`, action: { label: dxOk ? 'Instalador da Microsoft' : 'Instalar da Microsoft', url: PAGES.directx } }));
+    const falta = [!dx.d3dx9 && 'd3dx9_43.dll', !dx.xinput13 && 'xinput1_3.dll'].filter(Boolean);
+    out.push(card({ id: 'directx9', icon: 'i-game', brand: 'directx', brandAlt: 'microsoft', name: t('system.drivers.directx9ComponentesAntigos'), maker: 'Microsoft', purpose: t('system.drivers.windowsJaTrazDirectx12'), installed: dxOk ? { version: 'instalado', get label() { return t('system.drivers.instalado'); } } : null, state: dxOk ? 'ok' : 'missing', note: dxOk ? null : tp('system.drivers.faltamArquivos', falta.length, { files: fmtList(falta) }), action: { label: dxOk ? t('system.drivers.instaladorMicrosoft') : t('system.drivers.instalarMicrosoft'), url: PAGES.directx } }));
     // .NET (para programas, launchers e mods): o mais alto de cada versão instalada contra o índice oficial.
     const byChannel = {};
     for (const v of runtimes.desktop || []) { const channel = v.split('.').slice(0, 2).join('.'); if (!byChannel[channel] || compare(v, byChannel[channel]) > 0) byChannel[channel] = v; }
@@ -92,17 +94,17 @@
       const info = latest?.dotnet?.[channel];
       const newer = info && compare(info.latest, v) > 0;
       const eol = info?.phase === 'eol';
-      out.push(card({ id: `dotnet-${channel}`, icon: 'i-box', brand: 'dotnet', brandAlt: 'microsoft', name: `.NET ${channel} Desktop Runtime`, maker: 'Microsoft', purpose: 'Programas, launchers e ferramentas de mods feitos em .NET usam.', installed: { version: v }, latest: info ? { version: info.latest } : null, state: newer ? 'update' : info ? 'ok' : 'check', note: eol ? `A Microsoft encerrou o suporte do .NET ${channel}${info.eol ? ` em ${monthText(info.eol)}` : ''}; o programa que pediu esta versão pode precisar de atualização.` : null, action: { label: newer ? 'Baixar da Microsoft' : 'Página da Microsoft', url: PAGES.dotnet(channel) } }));
+      out.push(card({ id: `dotnet-${channel}`, icon: 'i-box', brand: 'dotnet', brandAlt: 'microsoft', name: `.NET ${channel} Desktop Runtime`, maker: 'Microsoft', purpose: t('system.drivers.programasLaunchersFerramentasModsFeitos'), installed: { version: v }, latest: info ? { version: info.latest } : null, state: newer ? 'update' : info ? 'ok' : 'check', note: eol ? (info.eol ? t('system.drivers.microsoftEncerrouSuporteNetData', { channel, date: monthText(info.eol) }) : t('system.drivers.microsoftEncerrouSuporteNet', { channel })) : null, action: { label: newer ? t('system.drivers.baixarMicrosoft') : t('system.drivers.paginaMicrosoft'), url: PAGES.dotnet(channel) } }));
     }
     if (runtimes.netfx) {
-      const v = runtimes.netfx >= 533320 ? '4.8.1' : runtimes.netfx >= 528040 ? '4.8' : runtimes.netfx >= 461808 ? '4.7.2' : '4.7 ou anterior';
-      out.push(card({ id: 'netfx', icon: 'i-box', brand: 'dotnet', brandAlt: 'microsoft', name: '.NET Framework', maker: 'Microsoft', purpose: 'Programas mais antigos para Windows (e alguns launchers) usam.', installed: { version: v }, state: runtimes.netfx >= 528040 ? 'ok' : 'old', action: { label: 'Página da Microsoft', url: PAGES.netfx } }));
+      const v = runtimes.netfx >= 533320 ? '4.8.1' : runtimes.netfx >= 528040 ? '4.8' : runtimes.netfx >= 461808 ? '4.7.2' : '4.7 ou anterior'; // código guardado no histórico; o texto da tela é o `label`
+      out.push(card({ id: 'netfx', icon: 'i-box', brand: 'dotnet', brandAlt: 'microsoft', name: '.NET Framework', maker: 'Microsoft', purpose: t('system.drivers.programasMaisAntigosWindowsAlguns'), installed: { version: v, label: runtimes.netfx >= 461808 ? null : t('system.drivers.net47OuAnterior') }, state: runtimes.netfx >= 528040 ? 'ok' : 'old', action: { label: t('system.drivers.paginaMicrosoft'), url: PAGES.netfx } }));
     }
     const hasGpuDriver = devices.some((item) => item.cls === 'DISPLAY' && !VIRTUAL_GPU.test(item.name));
-    out.push(card({ id: 'vulkan', icon: 'i-gpu', brand: 'vulkan', brandAlt: 'khronos', name: 'Vulkan', maker: 'Khronos', purpose: 'Usado por vários jogos e emuladores. Vem junto com o driver de vídeo.', installed: runtimes.vulkan ? { version: runtimes.vulkan } : null, state: runtimes.vulkan ? 'ok' : hasGpuDriver ? 'check' : 'missing', note: runtimes.vulkan ? null : 'Reinstalar o driver de vídeo do fabricante traz o Vulkan de volta.' }));
+    out.push(card({ id: 'vulkan', icon: 'i-gpu', brand: 'vulkan', brandAlt: 'khronos', name: 'Vulkan', maker: 'Khronos', purpose: t('system.drivers.usadoVariosJogosEmuladoresVem'), installed: runtimes.vulkan ? { version: runtimes.vulkan } : null, state: runtimes.vulkan ? 'ok' : hasGpuDriver ? 'check' : 'missing', note: runtimes.vulkan ? null : t('system.drivers.reinstalarDriverVideoFabricanteTraz') }));
     if (devices.some((item) => item.cls === 'DISPLAY' && chipMaker(item) === 'NVIDIA')) {
       const physx = (runtimes.uninstall || []).find((item) => /physx/i.test(item.name));
-      out.push(card({ id: 'physx', icon: 'i-spark', brand: 'physx', brandAlt: 'nvidia', name: 'PhysX', maker: 'NVIDIA', purpose: 'Física de alguns jogos (principalmente os mais antigos). Vem com o driver da NVIDIA.', installed: physx?.version ? { version: physx.version } : null, state: physx ? 'ok' : 'check', note: physx ? null : 'Não encontrado: instale o driver da NVIDIA com o PhysX marcado.', action: { label: 'Site da NVIDIA', url: PAGES.nvidia } }));
+      out.push(card({ id: 'physx', icon: 'i-spark', brand: 'physx', brandAlt: 'nvidia', name: 'PhysX', maker: 'NVIDIA', purpose: t('system.drivers.fisicaAlgunsJogosPrincipalmenteMais'), installed: physx?.version ? { version: physx.version } : null, state: physx ? 'ok' : 'check', note: physx ? null : t('system.drivers.naoEncontradoInstaleDriverNvidia'), action: { label: t('system.drivers.siteNvidia'), url: PAGES.nvidia } }));
     }
     return out;
   }
@@ -131,10 +133,10 @@
       const installed = (Array.isArray(runtimes?.uninstall) ? runtimes.uninstall : []).find((item) => p.app.test(String(item?.name || '')));
       return card({
         id: `perif-${p.key}`, icon: 'i-spark', brand: p.key, name: p.name, maker: p.maker,
-        purpose: `O programa oficial da ${p.maker} para o seu periférico: botões, DPI, iluminação e as atualizações de firmware.`,
+        purpose: t('system.drivers.programaOficialSeuPerifericoBotoes', { maker: p.maker }),
         installed: installed ? { version: installed.version || null } : null, state: installed ? 'ok' : 'check',
-        note: installed ? `O ${p.name} se atualiza sozinho e atualiza o firmware do periférico.` : `Você tem um periférico ${p.maker} e o ${p.name} não está instalado.`,
-        action: { label: `Site da ${p.maker}`, url: p.page }
+        note: installed ? t('system.drivers.atualizaSozinhoAtualizaFirmwarePeriferico', { name: p.name }) : t('system.drivers.voceTemPerifericoNaoEsta', { maker: p.maker, name: p.name }),
+        action: { label: t('system.drivers.site', { name: p.maker }), url: p.page }
       });
     });
   }
@@ -156,7 +158,7 @@
     if (!safe) return null;
     const size = extra.size || null;
     // Já em dia: dá para reinstalar, mas o botão fica discreto (não convida a baixar 1 GB à toa).
-    const verb = extra.reinstall ? 'Reinstalar' : 'Baixar e instalar';
+    const verb = extra.reinstall ? t('system.drivers.reinstalar') : t('system.drivers.baixarInstalar');
     return { url: safe, domains, fileName, signer, ...(extra.sha512 ? { sha512: extra.sha512 } : {}), ...(size ? { size } : {}), primary: !extra.reinstall, label: size ? `${verb} · ${size}` : verb };
   };
   function downloadOf(item, latest, runtimes) {
@@ -167,7 +169,7 @@
       // Vídeo: um clique (o instalador oficial de detecção da AMD). Chipset: a página abre para escolher a placa-mãe.
       // "Atualizar tudo": só o vídeo que precisa de driver (o em dia não é reinstalado toda vez); chipset nunca (pede escolha).
       const need = item.state === 'missing' || item.state === 'generic';
-      return { via: 'amd-site', url: PAGES.amd, domains: ['amd.com'], signers: ['Advanced Micro Devices, Inc.'], kind: 'exe', primary: video || need, bulk: video && need, label: video ? 'Instalar o mais novo da AMD' : 'Escolher e instalar pela AMD', silent: video ? 'amd' : 'detect' };
+      return { via: 'amd-site', url: PAGES.amd, domains: ['amd.com'], signers: ['Advanced Micro Devices, Inc.'], kind: 'exe', primary: video || need, bulk: video && need, label: video ? t('system.drivers.instalarMaisNovoAmd') : t('system.drivers.escolherInstalarPelaAmd'), silent: video ? 'amd' : 'detect' };
     }
     if (item.id.startsWith('video-') && item.maker === 'NVIDIA' && (item.state === 'update' || item.state === 'ok')) {
       const line = nvidiaLine(item.name);
@@ -189,7 +191,7 @@
       const base = dl(fromCatalog.url, CATALOG_HOSTS, `catalogo-${tag}.cab`, null);
       if (!base) return null;
       const { signer, ...rest } = base;
-      return { ...rest, signers: ['Microsoft Corporation'], kind: 'cab', label: 'Instalar do Catálogo da Microsoft' };
+      return { ...rest, signers: ['Microsoft Corporation'], kind: 'cab', label: t('system.drivers.instalarCatalogoMicrosoft') };
     }
     const perif = /^perif-(\w+)$/.exec(item.id);
     if (perif) {
@@ -198,15 +200,15 @@
       const base = dl(p.file.url, p.file.domains, p.file.fileName, null, { reinstall: true });
       if (!base) return null;
       const { signer, ...rest } = base;
-      return { ...rest, signers: [...p.file.signers], label: `Instalar o ${p.name}` };
+      return { ...rest, signers: [...p.file.signers], label: t('system.drivers.instalar', { name: p.name }) };
     }
     const vcOld = /^vc-(2005|2008|2010|2012|2013)$/.exec(item.id);
-    if (vcOld) { const plan = dl(VC_OLD[vcOld[1]], ['download.microsoft.com'], `vcredist-${vcOld[1]}-x86.exe`, SIGNER.microsoft, { reinstall: true }); return plan && { ...plan, label: 'Instalar da Microsoft' }; }
+    if (vcOld) { const plan = dl(VC_OLD[vcOld[1]], ['download.microsoft.com'], `vcredist-${vcOld[1]}-x86.exe`, SIGNER.microsoft, { reinstall: true }); return plan && { ...plan, label: t('system.drivers.instalarMicrosoft') }; }
     // Peça Intel sem pacote do fabricante do PC: o assistente oficial da Intel (vídeo de notebook fica com o fabricante).
     if (item.maker === 'Intel' && INTEL_CARD.test(item.id) && !(item.id.startsWith('video-') && runtimes?.board?.mobile === true) && !hasApp(runtimes, /Driver & Support Assistant/i)) {
       const known = item.state === 'generic' || item.state === 'missing';
       const plan = dl(INTEL_DSA.url, INTEL_DSA.domains, INTEL_DSA.fileName, 'Intel Corporation', { reinstall: !known });
-      return plan && { ...plan, label: 'Instalar o assistente da Intel' };
+      return plan && { ...plan, label: t('system.drivers.instalarAssistenteIntel') };
     }
     if (item.id === 'directx9' && item.state === 'missing') return dl(PAGES.directxFile, MS_DOMAINS, 'dxwebsetup.exe', SIGNER.microsoft);
     const net = /^dotnet-(\d+\.\d+)$/.exec(item.id);

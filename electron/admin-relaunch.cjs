@@ -32,7 +32,7 @@ const NO_ADMIN = '--no-admin';
 /** Quanto a cópia elevada espera a janela sem admin fechar e soltar o "só uma cópia do Nexo". */
 const HANDOFF_MS = 30000;
 
-const psQuote = (value) => `'${String(value).replace(/'/g, "''")}'`;
+const psQuote = (value) => `'${String(value).replace(/['\u2018\u2019\u201A\u201B]/g, (q) => q + q)}'`;
 
 /** Membro do grupo Administradores (aparece no token mesmo filtrado, como "só para negar"). Independe do idioma. */
 const isAdminMember = (groupsText) => String(groupsText || '').toUpperCase().includes(ADMINS_SID);

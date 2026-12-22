@@ -62,7 +62,7 @@
 
   function versionCell(label, info, cls = '') {
     if (!info?.version) return `<div class="${cls}"><dt>${label}</dt><dd class="none">${label === 'Instalado' ? 'nenhum' : 'sem consulta'}</dd></div>`;
-    return `<div class="${cls}"><dt>${label}</dt><dd>${escapeHtml(info.version)}${info.month ? ` <small>${escapeHtml(info.month)}</small>` : ''}</dd></div>`;
+    return `<div class="${cls}"><dt>${label}</dt><dd>${escapeHtml(info.label || info.version)}${info.month ? ` <small>${escapeHtml(info.month)}</small>` : ''}</dd></div>`;
   }
   /** "Game Ready para X e Y, que você tem instalados" (vídeo NVIDIA). */
   function gameLine(item) {

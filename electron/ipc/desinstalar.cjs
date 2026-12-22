@@ -14,7 +14,7 @@ module.exports = function instalar(nx) {
 
   // ---- Desinstalação completa ----
   // A lista de alvos abaixo precisa ficar alinhada com `customUnInstall` em installer/installer.nsh.
-  const psQuote = (value) => `'${String(value).replace(/'/g, "''")}'`;
+  const psQuote = (value) => `'${String(value).replace(/['\u2018\u2019\u201A\u201B]/g, (q) => q + q)}'`;
 
   function buildRemovalScript({ installDir, uninstaller, pid }) {
     return String.raw`

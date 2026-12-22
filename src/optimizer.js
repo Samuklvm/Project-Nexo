@@ -18,6 +18,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory([require('./optimizer/plano.js'), require('./optimizer/execucao.js')]);
   else root.NexoOptimizer = factory(['plano', 'execucao'].map((nome) => root.NexoPartes[`optimizer/${nome}`]));
 })(typeof self !== 'undefined' ? self : this, function (partes) {
+  const { t, tp, fmtList, lowerFirst } = typeof module === 'object' && module.exports ? require('./i18n.js') : self.NexoI18n;
   const ctx = {};
   partes.forEach((instalar) => instalar(ctx)); // plano, execucao
   const {
@@ -43,7 +44,7 @@
     const result = { startedAt: now(), endedAt: null, status: 'running', reason: null, after: null, comparison: {}, undone: [], rebootAgain: false, log: [] };
     const say = (message) => { const entry = { t: now(), message }; result.log.push(entry); emit({ type: 'log', ...entry }); };
     const stage = (name, detail = '') => emit({ type: 'stage', stage: name, detail });
-    const checkCancel = () => { if (signal.cancelled) throw Object.assign(new Error('Você cancelou a conferência.'), { code: 'cancelado' }); };
+    const checkCancel = () => { if (signal.cancelled) throw Object.assign(new Error(t('cortex.otimizacao.voceCancelouConferencia')), { code: 'cancelado' }); };
     const measure = async (side) => {
       const out = Object.fromEntries(METRICS.map((metric) => [metric.id, []]));
       for (let round = 0; round < settings.rounds; round += 1) {
@@ -61,21 +62,21 @@
     };
     const pending = (saved?.records || []).filter((record) => record.ok !== false && !record.undone && record.reboot && record.reboot !== 'nao');
     try {
-      if (!saved?.before || !pending.length) throw Object.assign(new Error('Não há ajuste esperando reinício para conferir.'), { code: 'vazio' });
-      stage('preparar', 'Conferindo se dá para medir direito');
+      if (!saved?.before || !pending.length) throw Object.assign(new Error(t('cortex.otimizacao.naoHaAjusteEsperandoReinicio')), { code: 'vazio' });
+      stage('preparar', t('cortex.otimizacao.conferindoMedirDireito'));
       const pre = await system.preflight();
-      if (pre?.platform !== 'win32') throw Object.assign(new Error('A conferência funciona no Windows.'), { code: 'plataforma' });
+      if (pre?.platform !== 'win32') throw Object.assign(new Error(t('cortex.otimizacao.conferenciaFuncionaWindows')), { code: 'plataforma' });
       if (pre.busy) throw Object.assign(new Error(pre.busy), { code: 'ocupado' });
-      if (pre.onBattery) throw Object.assign(new Error('Ligue o PC na tomada: na bateria, a medição não vale.'), { code: 'bateria' });
-      if (finite(pre.cpuLoad) && pre.cpuLoad >= 50) throw Object.assign(new Error(`O processador está ${Math.round(pre.cpuLoad)}% ocupado (o Windows ainda pode estar terminando de ligar). Tente em alguns minutos.`), { code: 'ocupado' });
-      if (finite(pre.uptimeSec) && pre.uptimeSec < 120) throw Object.assign(new Error('O Windows acabou de ligar e ainda está carregando coisas por trás. Espere uns 2 minutos para a medição ser justa.'), { code: 'cedo' });
-      say(`${pending.length} ${pending.length === 1 ? 'ajuste valia' : 'ajustes valiam'} depois do reinício.`);
-      stage('depois', 'Medindo do mesmo jeito que antes da otimização');
+      if (pre.onBattery) throw Object.assign(new Error(t('cortex.otimizacao.liguePcTomadaBateriaMedicao2')), { code: 'bateria' });
+      if (finite(pre.cpuLoad) && pre.cpuLoad >= 50) throw Object.assign(new Error(t('cortex.otimizacao.processadorEstaOcupadoWindowsAinda', { cpuLoad: Math.round(pre.cpuLoad) })), { code: 'ocupado' });
+      if (finite(pre.uptimeSec) && pre.uptimeSec < 120) throw Object.assign(new Error(t('cortex.otimizacao.windowsAcabouLigarAindaEsta')), { code: 'cedo' });
+      say(tp('cortex.otimizacao.ajustesValiamDepoisReinicio', pending.length));
+      stage('depois', t('cortex.otimizacao.medindoMesmoJeitoAntesOtimizacao'));
       result.after = await measure('depois-do-reinicio');
       result.comparison = compareAll(saved.before, result.after);
       const worse = Object.entries(result.comparison).filter(([, value]) => value.verdict === 'piorou').map(([id]) => id);
       if (worse.length) {
-        stage('conferir', 'Algo piorou: conferindo se não foi acaso');
+        stage('conferir', t('cortex.otimizacao.algoPiorouConferindoNaoFoi'));
         const again = await measure('confirmacao');
         const confirm = compareAll(saved.before, again);
         const still = worse.filter((id) => confirm[id]?.verdict === 'piorou');
@@ -83,16 +84,16 @@
           const groups = new Set(still.map(groupOf));
           const culprits = pending.filter((record) => { const network = ['nic', 'qos'].includes(record.kind); return (groups.has('rede') && network) || (groups.has('processador') && !network); });
           if (culprits.length) {
-            say(`Piorou de verdade: ${still.map((id) => METRIC.get(id).label.toLowerCase()).join(', ')}. Desfazendo ${culprits.length} ${culprits.length === 1 ? 'ajuste de reinício' : 'ajustes de reinício'}.`);
+            say(tp('cortex.otimizacao.piorouVerdadeDesfazendoAjustesReinicio', culprits.length, { still: fmtList(still.map((id) => lowerFirst(METRIC.get(id).label))) }));
             const undo = await system.revert(culprits.map((record) => record.id));
             result.undone = (undo?.records || []).filter((record) => record.ok).map((record) => record.id);
             result.rebootAgain = result.undone.length > 0;
-            if (result.rebootAgain) say('Desfeito. Vale no próximo reinício.');
-          } else say('Piorou, mas não por um ajuste de reinício (o resto já tinha sido medido na hora).');
+            if (result.rebootAgain) say(t('cortex.otimizacao.desfeitoValeProximoReinicio'));
+          } else say(t('cortex.otimizacao.piorouMasNaoAjusteReinicio'));
           result.after = again;
           result.comparison = confirm;
         } else {
-          say('Na segunda medição a diferença sumiu: era oscilação do PC, não o ajuste.');
+          say(t('cortex.otimizacao.segundaMedicaoDiferencaSumiuEra'));
           result.after = again;
           result.comparison = confirm;
         }
@@ -116,17 +117,16 @@
     const done = Object.values(result.steps || {}).filter((step) => step.status === 'feito').length;
     const undone = (result.undone || []).length;
     const failed = Object.values(result.steps || {}).filter((step) => step.status === 'falhou').length;
-    const better = Object.entries(result.comparison || {}).filter(([, value]) => value.verdict === 'melhorou').map(([id]) => METRIC.get(id).label.toLowerCase());
-    const worse = Object.entries(result.comparison || {}).filter(([, value]) => value.verdict === 'piorou').map(([id]) => METRIC.get(id).label.toLowerCase());
-    const join = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`);
-    const headline = result.status !== 'completed' ? (result.status === 'cancelled' ? 'Otimização cancelada' : 'A otimização parou') : done ? `${done} ${done === 1 ? 'ajuste aplicado' : 'ajustes aplicados'}` : 'Nada precisou mudar';
+    const better = Object.entries(result.comparison || {}).filter(([, value]) => value.verdict === 'melhorou').map(([id]) => lowerFirst(METRIC.get(id).label));
+    const worse = Object.entries(result.comparison || {}).filter(([, value]) => value.verdict === 'piorou').map(([id]) => lowerFirst(METRIC.get(id).label));
+    const headline = result.status !== 'completed' ? (result.status === 'cancelled' ? t('cortex.otimizacao.otimizacaoCancelada') : t('cortex.otimizacao.otimizacaoParou')) : done ? tp('cortex.otimizacao.aplicados', done) : t('cortex.otimizacao.nadaPrecisouMudar');
     const lines = [];
-    if (better.length) lines.push(`Melhorou além do ruído: ${join(better)}.`);
-    if (worse.length) lines.push(`Ainda pior que antes: ${join(worse)} (o Nexo não achou um ajuste culpado; pode ser o PC esquentando ou outro programa).`);
-    if (!better.length && !worse.length && result.status === 'completed') lines.push('Nas medições que valem na hora, nada mudou além do ruído (é o esperado para limpeza do início e ajustes que valem depois de reiniciar).');
-    if (undone) lines.push(`${undone} ${undone === 1 ? 'ajuste foi desfeito porque piorou' : 'ajustes foram desfeitos porque pioraram'}.`);
-    if (failed) lines.push(`${failed} não ${failed === 1 ? 'pôde ser aplicado' : 'puderam ser aplicados'}.`);
-    if (result.rebootPending) lines.push('Parte dos ajustes vale depois de reiniciar: o Nexo mede de novo quando você reiniciar.');
+    if (better.length) lines.push(t('cortex.otimizacao.melhorouAlemRuido', { better: fmtList(better) }));
+    if (worse.length) lines.push(t('cortex.otimizacao.aindaPiorAntesNexoNao', { worse: fmtList(worse) }));
+    if (!better.length && !worse.length && result.status === 'completed') lines.push(t('cortex.otimizacao.medicoesValemHoraNadaMudou'));
+    if (undone) lines.push(tp('cortex.otimizacao.desfeitos', undone));
+    if (failed) lines.push(tp('cortex.otimizacao.naoPuderamSerAplicados', failed));
+    if (result.rebootPending) lines.push(t('cortex.otimizacao.parteAjustesValeDepoisReiniciar'));
     const manual = (plan?.steps || []).filter((step) => step.method === 'manual').length;
     return { headline, lines, done, undone, failed, manual };
   }

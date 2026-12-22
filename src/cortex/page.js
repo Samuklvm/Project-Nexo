@@ -12,6 +12,8 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NexoCortexPage = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
+  const { t, tp, fmtNumber, fmtBytes, fmtDate } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
+  const P = 'cortex.pagina';
   const RISKS = ['baixo', 'moderado', 'alto'];
   const DAY = 86400000;
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -109,7 +111,7 @@
     return !hidden && !modalOpen && !showing && firstRun(settings).show;
   }
 
-  const LAB_VERDICT = { melhorou: 'o desempenho subiu', piorou: 'o desempenho caiu', 'sem-diferenca': 'nada mudou acima do ruído', misto: 'o resultado veio misto' };
+  const LAB_VERDICT = { melhorou: 'melhorou', piorou: 'piorou', 'sem-diferenca': 'semDiferenca', misto: 'misto' };
   /**
    * Teste do Cortex no laboratório (payload.lab do cortex:update: { knob, status, verdict, compositeDelta, restoreFailed,
    * comecou }) → { entry, warn }. entry vai para o Diário de alterações, como a sessão de risco do lab da pessoa (null se o
@@ -119,17 +121,19 @@
    */
   function labEntry(lab, info = {}) {
     if (!lab || typeof lab !== 'object' || (lab.status === 'aborted' && !lab.comecou && !lab.restoreFailed)) return { entry: null, warn: null };
-    const name = (info.knob && info.knob.label) || String(lab.knob || 'ajuste');
-    const delta = finite(lab.compositeDelta) && lab.compositeDelta !== 0 ? ` (${lab.compositeDelta > 0 ? '+' : ''}${lab.compositeDelta.toFixed(1).replace('.', ',')}%)` : '';
-    const what = lab.status === 'cancelled' ? 'Interrompido porque você voltou ao PC.'
-      : lab.status === 'aborted' ? 'Parou numa guarda de segurança.'
-        : LAB_VERDICT[lab.verdict] ? `Resultado: ${LAB_VERDICT[lab.verdict]}${delta}.` : 'Sem resultado que valha como evidência.';
-    const back = lab.restoreFailed ? 'A volta ao original falhou; o Nexo tenta de novo na próxima abertura.' : 'O ajuste voltou ao original no fim.';
-    const warn = lab.restoreFailed ? `Não consegui voltar “${name}” ao original. O Nexo tenta de novo na próxima abertura.` : null;
+    const name = (info.knob && info.knob.label) || String(lab.knob || t('cortex.rotulo.ajuste'));
+    const delta = finite(lab.compositeDelta) && lab.compositeDelta !== 0 ? fmtNumber(lab.compositeDelta, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'always' }) : null;
+    const veredito = Object.hasOwn(LAB_VERDICT, String(lab.verdict)) ? LAB_VERDICT[lab.verdict] : null;
+    let what = t(`${P}.teste.semResultado`);
+    if (lab.status === 'cancelled') what = t(`${P}.teste.interrompido`);
+    else if (lab.status === 'aborted') what = t(`${P}.teste.parou`);
+    else if (veredito) what = delta === null ? t(`${P}.teste.${veredito}`) : t(`${P}.teste.${veredito}Com`, { delta });
+    const back = t(lab.restoreFailed ? `${P}.teste.voltaFalhou` : `${P}.teste.voltou`);
+    const warn = lab.restoreFailed ? t(`${P}.teste.avisoVolta`, { nome: name }) : null;
     return {
-      entry: { actionId: 'lab-session', title: `Teste do Cortex: ${name}`, risk: (info.knob && info.knob.risk) || 'baixo', reversible: false, riskSession: true,
+      entry: { actionId: 'lab-session', title: t(`${P}.teste.titulo`, { nome: name }), risk: (info.knob && info.knob.risk) || 'baixo', reversible: false, riskSession: true,
         status: lab.restoreFailed ? 'failed' : 'applied',
-        authorization: info.permission === 'sozinho' ? 'Testar sozinho com o PC parado (escolha na página do Cortex)' : '“Pode testar” na página do Cortex',
+        authorization: t(info.permission === 'sozinho' ? `${P}.teste.autorizacaoSozinho` : `${P}.teste.autorizacaoPedido`),
         detail: `${what} ${back}` },
       warn
     };
@@ -155,7 +159,7 @@
   /** Selo do topo: verde "Ativo" só com a leitura em mãos e o Cortex ligado; qualquer outra coisa é "Desligado". */
   function seal(stats, error) {
     const on = Boolean(stats) && stats.ativo !== false && !error;
-    return on ? { label: 'Ativo', tone: 'on' } : { label: 'Desligado', tone: 'off' };
+    return on ? { label: t(`${P}.selo.ativo`), tone: 'on' } : { label: t(`${P}.selo.desligado`), tone: 'off' };
   }
 
   /**
@@ -175,19 +179,13 @@
     return { kind, delay, duration: AMBIENT[kind].duration };
   }
 
-  const QUESTION = {
-    cpu: 'Por que o processador ficou sobrecarregado', mem: 'Por que a memória chegou ao limite', disk: 'Por que o disco ficou cheio',
-    gpu: 'Por que a placa de vídeo chegou ao limite', temp_cpu: 'Por que o processador esquentou', temp: 'Por que o computador esquentou',
-    clock_queda: 'Por que o processador desacelerou', page_faults: 'Por que a memória foi parar no disco', travadas: 'Por que houve travadas',
-    quadros_ruins: 'Por que os quadros pioraram no jogo'
-  };
-  const pad = (n) => String(n).padStart(2, '0');
+  const QUESTION = new Set(['cpu', 'mem', 'disk', 'gpu', 'temp_cpu', 'temp', 'clock_queda', 'page_faults', 'travadas', 'quadros_ruins']);
   /** A pergunta da investigação, com a data da anomalia. */
   function question(symptom, at, label) {
-    const base = QUESTION[symptom] || `O que causou “${label || symptom}”`;
-    if (!finite(at)) return `${base}?`;
-    const d = new Date(at);
-    return `${base} em ${pad(d.getDate())}/${pad(d.getMonth() + 1)}, às ${pad(d.getHours())}:${pad(d.getMinutes())}?`;
+    const base = QUESTION.has(symptom) ? `${P}.pergunta.${symptom}` : `${P}.pergunta.outro`;
+    const vars = { sinal: label || symptom };
+    if (!finite(at)) return t(base, vars);
+    return t(`${base}Em`, { ...vars, dia: fmtDate(at, { day: '2-digit', month: '2-digit' }), hora: fmtDate(at, { hour: '2-digit', minute: '2-digit' }) });
   }
 
   /** Dias de memória: o primeiro dia já conta como 1; sem memória, 0. */
@@ -202,39 +200,39 @@
    * pessoa), 'risco' (modo extremo), 'olho' (só de olho). sala: para onde o clique leva. Só fatos que o Cortex
    * devolveu: sem dado, a entrada não aparece.
    */
-  const ACTION = { medir: 'Medindo', intervir: 'Testando um ajuste', analise: 'Fazendo a verificação completa', proposta: 'Testando uma proposta', saude: 'Cuidando da saúde do PC' };
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const ACTION = new Set(['medir', 'intervir', 'analise', 'proposta', 'saude']);
   function vigilia(input) {
     const i = input || {};
     const stats = i.stats || null;
     const out = [];
     if (!stats || stats.ativo === false) {
-      out.push({ id: 'desligado', icon: 'lock', estado: 'olho', label: 'Cortex desligado', text: (stats && stats.motivo) || 'Não consegui ler o Cortex agora.', sala: 'investigacoes' });
+      out.push({ id: 'desligado', icon: 'lock', estado: 'olho', label: t(`${P}.vigia.desligado`), text: (stats && stats.motivo) || t(`${P}.vigia.semLeitura`), sala: 'investigacoes' });
       return out;
     }
     const state = (i.rhythm && i.rhythm.state) || stats.ritmo || 'leve';
     const reason = (i.rhythm && i.rhythm.reason) || stats.motivo || '';
     const testando = (i.rhythm && i.rhythm.testando) || stats.testando || null;
-    if (testando) out.push({ id: 'testando', icon: 'flask', estado: 'ativo', label: ACTION[testando] || 'Testando', text: `${ACTION[testando] || 'Testando'} agora, com o PC parado. Se você voltar a usar o PC, eu paro na hora e volto tudo ao original.`, sala: testando === 'saude' ? 'saude' : 'laboratorio' });
+    const acao = ACTION.has(testando) ? testando : 'outra';
+    if (testando) out.push({ id: 'testando', icon: 'flask', estado: 'ativo', label: t(`${P}.acao.${acao}`), text: t(`${P}.acao.${acao}Texto`), sala: testando === 'saude' ? 'saude' : 'laboratorio' });
     out.push(state === 'profundo'
-      ? { id: 'ritmo', icon: 'moon', estado: 'ativo', label: 'Trabalhando com o PC parado', text: `Ritmo profundo${reason ? `: ${reason}` : ''}. É quando eu meço, testo e penso mais fundo.`, sala: 'investigacoes' }
-      : { id: 'ritmo', icon: 'eye', estado: 'olho', label: 'De olho, sem pesar', text: `Ritmo leve${reason ? `: ${reason}` : ''}. Só observo e anoto; o trabalho pesado espera o PC ficar parado.`, sala: 'investigacoes' });
+      ? { id: 'ritmo', icon: 'moon', estado: 'ativo', label: t(`${P}.vigia.profundo`), text: reason ? t(`${P}.vigia.profundoMotivo`, { motivo: reason }) : t(`${P}.vigia.profundoTexto`), sala: 'investigacoes' }
+      : { id: 'ritmo', icon: 'eye', estado: 'olho', label: t(`${P}.vigia.leve`), text: reason ? t(`${P}.vigia.leveMotivo`, { motivo: reason }) : t(`${P}.vigia.leveTexto`), sala: 'investigacoes' });
     const inv = stats.investigacoes || {};
     // Sem interrupções (fatia 4): os pedidos não chamam atenção; viram uma entrada só, discreta, com o que ficou guardado.
     const quiet = i.settings && i.settings.semInterrupcoes && i.settings.semInterrupcoes.on === true;
     if (quiet) {
       const kept = (inv.aguardando > 0 ? inv.aguardando : 0) + (i.toolAsk && i.toolAsk.action ? 1 : 0);
-      out.push({ id: 'silencio', icon: 'quiet', estado: 'olho', label: 'Sem interrupções', text: kept ? `Não chamo a sua atenção agora. ${plural(kept, 'pedido ficou guardado', 'pedidos ficaram guardados')} para quando você quiser; nada muda sem o seu "sim".` : 'Não chamo a sua atenção agora. O que já estava autorizado continua; o resto eu guardo para um resumo.', sala: 'investigacoes' });
+      out.push({ id: 'silencio', icon: 'quiet', estado: 'olho', label: t(`${P}.vigia.silencio`), text: kept ? tp(`${P}.vigia.guardados`, kept) : t(`${P}.vigia.silencioTexto`), sala: 'investigacoes' });
     }
-    if (!quiet && inv.aguardando > 0) out.push({ id: 'aguardando', icon: 'user', estado: 'espera', label: 'Esperando você', text: `${plural(inv.aguardando, 'pedido espera', 'pedidos esperam')} a sua resposta na câmara das investigações.`, sala: 'investigacoes' });
-    if (!quiet && i.toolAsk && i.toolAsk.action) out.push({ id: 'pedido', icon: 'bolt', estado: 'espera', label: 'Um pedido meu', text: i.toolAsk.text || 'Tenho um pedido para você.', sala: i.toolAsk.action.type === 'manutencao' ? 'saude' : 'analise' });
-    if (inv.abertas > 0) out.push({ id: 'investigando', icon: 'search', estado: 'olho', label: `Investigando ${inv.abertas}`, text: `${plural(inv.abertas, 'investigação aberta', 'investigações abertas')}: junto provas, espero repetir e testo quando der.`, sala: 'investigacoes' });
+    if (!quiet && inv.aguardando > 0) out.push({ id: 'aguardando', icon: 'user', estado: 'espera', label: t(`${P}.vigia.esperando`), text: tp(`${P}.vigia.esperandoTexto`, inv.aguardando), sala: 'investigacoes' });
+    if (!quiet && i.toolAsk && i.toolAsk.action) out.push({ id: 'pedido', icon: 'bolt', estado: 'espera', label: t(`${P}.vigia.pedido`), text: i.toolAsk.text || t(`${P}.vigia.pedidoTexto`), sala: i.toolAsk.action.type === 'manutencao' ? 'saude' : 'analise' });
+    if (inv.abertas > 0) out.push({ id: 'investigando', icon: 'search', estado: 'olho', label: t(`${P}.vigia.investigando`, { total: inv.abertas }), text: tp(`${P}.vigia.investigandoTexto`, inv.abertas), sala: 'investigacoes' });
     const e = i.settings && i.settings.extremo;
-    if (e && e.on) out.push({ id: 'extremo', icon: 'fire', estado: 'risco', label: 'Modo extremo ligado', text: e.modo === 'sozinho' ? 'Posso testar ajustes de risco moderado e alto sozinho, com o PC parado, sempre voltando ao original.' : 'Ajustes de risco moderado e alto só rodam quando você aperta "Testar agora" no Laboratório.', sala: 'laboratorio' });
-    if (finite(stats.testesHoje)) out.push({ id: 'testes-hoje', icon: 'timer', estado: 'olho', label: plural(stats.testesHoje, 'teste hoje', 'testes hoje'), text: `Total de hoje: ${stats.testesHoje}. Não há limite diário; cada teste ainda respeita as travas de segurança.`, sala: 'laboratorio' });
+    if (e && e.on) out.push({ id: 'extremo', icon: 'fire', estado: 'risco', label: t(`${P}.vigia.extremo`), text: t(e.modo === 'sozinho' ? `${P}.vigia.extremoSozinho` : `${P}.vigia.extremoBotao`), sala: 'laboratorio' });
+    if (finite(stats.testesHoje)) out.push({ id: 'testes-hoje', icon: 'timer', estado: 'olho', label: tp(`${P}.vigia.testesHoje`, stats.testesHoje), text: t(`${P}.vigia.testesHojeTexto`, { total: stats.testesHoje }), sala: 'laboratorio' });
     if (stats.memoria && finite(stats.memoria.bytes)) {
       const days = memoryDays(stats.desde, i.now || Date.now());
-      out.push({ id: 'memoria', icon: 'book', estado: 'olho', label: 'Memória', text: `${days ? `${plural(days, 'dia', 'dias')} de memória` : 'Memória começando'}, ${(stats.memoria.bytes / 1048576).toFixed(1).replace('.', ',')} MB, só neste PC. Nada é apagado.`, sala: 'investigacoes' });
+      out.push({ id: 'memoria', icon: 'book', estado: 'olho', label: t(`${P}.vigia.memoria`), text: days ? tp(`${P}.vigia.memoriaTexto`, days, { tamanho: fmtBytes(stats.memoria.bytes) }) : t(`${P}.vigia.memoriaComecando`, { tamanho: fmtBytes(stats.memoria.bytes) }), sala: 'investigacoes' });
     }
     return out;
   }
@@ -246,41 +244,41 @@
     const inv = stats.investigacoes || {};
     const testando = (i.rhythm && i.rhythm.testando) || stats.testando || null;
     const e = (i.settings && i.settings.extremo) || { on: false };
-    if (stats.ativo === false) return 'Estou desligado: a minha memória não abriu.';
+    if (stats.ativo === false) return t(`${P}.agora.desligado`);
     if (sala === 'investigacoes') {
-      if (inv.aguardando > 0) return `Tenho ${plural(inv.aguardando, 'pedido', 'pedidos')} esperando a sua resposta aqui embaixo.`;
-      if (testando === 'medir' || testando === 'intervir') return 'Estou testando agora, com o PC parado, para separar uma explicação da outra.';
-      if (inv.abertas > 0) return `Estou com ${plural(inv.abertas, 'investigação aberta', 'investigações abertas')}. Junto as provas e espero o problema repetir.`;
-      return 'Nada em aberto agora. Continuo de olho e só abro investigação quando algo foge do normal deste PC.';
+      if (inv.aguardando > 0) return tp(`${P}.agora.pedidos`, inv.aguardando);
+      if (testando === 'medir' || testando === 'intervir') return t(`${P}.agora.testando`);
+      if (inv.abertas > 0) return tp(`${P}.agora.abertas`, inv.abertas);
+      return t(`${P}.agora.nadaAberto`);
     }
     if (sala === 'analise') {
-      if (testando === 'analise') return 'Estou fazendo a verificação completa agora. Paro na hora se você voltar.';
-      if (i.toolAsk && i.toolAsk.action && i.toolAsk.action.type === 'analise') return 'Quero fazer a verificação completa na próxima vez que o PC ficar parado. Responda o pedido aqui embaixo.';
+      if (testando === 'analise') return t(`${P}.agora.verificando`);
+      if (i.toolAsk && i.toolAsk.action && i.toolAsk.action.type === 'analise') return t(`${P}.agora.queroVerificar`);
       const items = (i.proposals && Array.isArray(i.proposals.items)) ? i.proposals.items : [];
       const proved = items.filter((p) => p.status === 'provada').length;
-      if (items.length) return `Tenho ${plural(items.length, 'proposta', 'propostas')} para este PC${proved ? `, ${proved} já ${proved === 1 ? 'provada' : 'provadas'} no laboratório` : ''}.`;
-      return 'Analiso as peças e o sistema sozinho, no máximo uma vez por dia, com o PC parado.';
+      if (items.length) return proved ? tp(`${P}.agora.propostasProvadas`, items.length, { provadas: proved }) : tp(`${P}.agora.propostas`, items.length);
+      return t(`${P}.agora.analiso`);
     }
     if (sala === 'conversa') {
       const c = i.conversa || {};
-      if (c.busy) return c.model ? `Pensando na sua pergunta, com a ajuda do ${c.model}.` : 'Pensando na sua pergunta.';
-      if (c.connected === false) return 'Para conversar comigo, conecte a IA na nuvem em Ajustes, Conexões. É grátis e opcional.';
-      return 'Pergunte o que quiser sobre este PC. Respondo com o que já sei e digo quando ainda é só suspeita.';
+      if (c.busy) return c.model ? t(`${P}.agora.pensandoCom`, { modelo: c.model }) : t(`${P}.agora.pensando`);
+      if (c.connected === false) return t(`${P}.agora.semIa`);
+      return t(`${P}.agora.pergunte`);
     }
-    if (sala === 'sessoes') return i.recording ? 'Estou gravando a sessão agora. Leio cada minuto quando ela terminar.' : 'Guardo cada sessão para sempre e leio cada uma em busca de travadas e quedas de FPS.';
+    if (sala === 'sessoes') return i.recording ? t(`${P}.agora.gravando`) : t(`${P}.agora.sessoes`);
     if (sala === 'laboratorio') {
-      if (testando === 'intervir' || testando === 'proposta') return 'Estou testando um ajuste agora. No fim, ele volta ao valor original.';
+      if (testando === 'intervir' || testando === 'proposta') return t(`${P}.agora.testandoAjuste`);
       const risky = i.riskyAsks || 0;
-      if (e.on && e.modo === 'botao' && risky) return `${plural(risky, 'teste arriscado espera', 'testes arriscados esperam')} você apertar "Testar agora".`;
-      if (e.on && e.modo === 'sozinho') return 'Modo extremo ligado: testo ajustes arriscados sozinho com o PC parado, sempre com volta ao original.';
-      if (e.on) return 'Modo extremo ligado: os ajustes arriscados esperam o seu "Testar agora".';
-      return 'Testo só ajustes de risco baixo. Para ir mais fundo, ligue o modo extremo aqui.';
+      if (e.on && e.modo === 'botao' && risky) return tp(`${P}.agora.arriscados`, risky);
+      if (e.on && e.modo === 'sozinho') return t(`${P}.agora.extremoSozinho`);
+      if (e.on) return t(`${P}.agora.extremoBotao`);
+      return t(`${P}.agora.riscoBaixo`);
     }
     if (sala === 'saude') {
       const due = i.health && Array.isArray(i.health.next) ? i.health.next.filter((n) => n.due) : [];
-      if (testando === 'saude') return 'Estou cuidando do PC agora (otimizando uma unidade ou verificando o sistema). Paro se você voltar.';
-      if (due.length) return `Tenho ${plural(due.length, 'cuidado', 'cuidados')} na fila para a próxima vez que o PC ficar parado.`;
-      return 'Cuido dos discos e do sistema sozinho, com o PC parado. Nada na fila agora.';
+      if (testando === 'saude') return t(`${P}.agora.cuidando`);
+      if (due.length) return tp(`${P}.agora.cuidados`, due.length);
+      return t(`${P}.agora.nadaNaFila`);
     }
     return '';
   }

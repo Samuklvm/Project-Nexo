@@ -16,7 +16,7 @@
   // faltavam os 4 testes que entraram na 0.8.0 e a tabela mostrava "undefined" (o teste confere).
   const BENCH_SHORT = { get single() { return t('cortex.lab.1Nucleo'); }, multi: 'Todos', burst: 'Rajadas', frames: 'Quadros', get latency() { return t('cortex.lab.latencia'); }, timer: 'Timer', get memory() { return t('cortex.lab.memoria'); }, disk: 'Disco', network: 'Rede' };
   const GOAL_NOTE = { get jogos() { return t('cortex.lab.pesaMaisNucleoRajadas'); }, get geral() { return t('cortex.lab.todosTestesPesoParecido'); }, get pesado() { return t('cortex.lab.pesaMaisTodosNucleos'); }, get resposta() { return t('cortex.lab.pesaMaisLatenciaRajadas'); } };
-  const VERDICT = porIdioma(() => ({ melhorou: ['melhorou', 'risk-baixo'], piorou: ['piorou', 'risk-alto'], misto: ['troca (melhora e piora)', 'risk-moderado'], 'sem-diferenca': [t('cortex.lab.semDiferenca'), ''], inconclusivo: ['inconclusivo', ''], recusado: [t('cortex.lab.pcRecusou'), 'risk-moderado'] }));
+  const VERDICT_TONE = { melhorou: 'risk-baixo', piorou: 'risk-alto', misto: 'risk-moderado', recusado: 'risk-moderado' };
   const NOVELTY = { get 'inedito-aqui'() { return t('cortex.lab.ineditoNestePc'); }, 'pouco-conhecido': 'pouco conhecido', conhecido: 'conhecido', get raro() { return t('cortex.lab.quaseNinguemMexe'); } };
   const options = { autonomy: 'assistido', allowRisk: 'moderado', maxArms: 8, goal: 'jogos', combos: 2, budgetMin: 30 };
   let space = [];
@@ -53,7 +53,7 @@
   const temp = (value) => (Number.isFinite(value) ? `${value > 0 ? '+' : ''}${value.toFixed(1).replace('.', ',')} °C` : '—');
   const signed = (value) => (Number.isFinite(value) ? `${value > 0 ? '+' : ''}${value.toFixed(1).replace('.', ',')}%` : '—');
   const when = (at) => new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-  const verdictChip = (verdict) => { const [label, tone] = VERDICT[verdict] || [verdict || '—', '']; return `<span class="chip ${tone}">${escapeHtml(label)}</span>`; };
+  const verdictChip = (verdict) => `<span class="chip ${VERDICT_TONE[verdict] || ''}">${escapeHtml(NexoLab.verdictText(verdict))}</span>`;
   const knobLabel = (id) => space.find((knob) => knob.id === id)?.label || NexoLab.knob(id)?.label || id;
   const valueText = (id, value) => { const knob = NexoLab.knob(id); return knob ? NexoLab.valueLabel(knob, value) : String(value); };
 
@@ -260,8 +260,8 @@
       saveMemory({ evidence: result.evidence || mem.evidence, tabu: result.tabu || mem.tabu, runs });
     }
     const deltaSuffix = (item) => (Number.isFinite(item.compositeDelta) ? `, ${signed(item.compositeDelta)}` : '');
-    const tested = [...result.arms.map((arm) => `${arm.label}: ${arm.fromLabel} → ${arm.valueLabel} (${VERDICT[arm.verdict]?.[0] || arm.verdict}${deltaSuffix(arm)})`),
-      ...result.combos.map((combo) => t('cortex.lab.combinacaoInedita2', { label: combo.label, verdict: VERDICT[combo.verdict]?.[0] || combo.verdict, combo: deltaSuffix(combo) }))];
+    const tested = [...result.arms.map((arm) => `${arm.label}: ${arm.fromLabel} → ${arm.valueLabel} (${NexoLab.verdictText(arm.verdict)}${deltaSuffix(arm)})`),
+      ...result.combos.map((combo) => t('cortex.lab.combinacaoInedita2', { label: combo.label, verdict: NexoLab.verdictText(combo.verdict), combo: deltaSuffix(combo) }))];
     const testedText = tested.length ? `Testado: ${tested.join('; ')}.` : '';
     if (result.status !== 'aborted' || result.arms.length || result.restorePoint) {
       Nexo.journal.record({ actionId: 'lab-session', title: t('cortex.lab.sessaoRiscoLaboratorio'), risk: 'moderado', reversible: false, riskSession: true, status: result.restoreFailed ? 'failed' : 'applied',

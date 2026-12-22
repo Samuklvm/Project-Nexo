@@ -6,6 +6,7 @@
 'use strict';
 
 const Lab = require('../lab.js');
+const { t: txt } = require('../i18n.js');
 const Relations = require('./relations.js');
 const Rhythm = require('./rhythm.js');
 const {
@@ -53,7 +54,7 @@ function createCortex(origem = {}) {
   const memory = aberta && mente.espiar(aberta);
   if (!memory) {
     log('abrir', (opened && opened.error) || 'memória ausente');
-    return disabled((opened && opened.error) || 'memória ausente');
+    return disabled(opened);
   }
 
   const rhythm = deps.rhythm || Rhythm.createRhythm();
@@ -117,7 +118,7 @@ function createCortex(origem = {}) {
     const next = on ? { on: true, desde: now(), ultimo: cur.ultimo } : { on: false, desde: null, ultimo: { desde: cur.desde || now(), ate: now() } };
     if (!(memory.record('ajuste', { data: { origem: 'cortex.silencio', on } }) > 0) || !memory.setMeta('cortex.silencio', JSON.stringify(next))) {
       log('silencio', 'a chave Sem interrupções não gravou');
-      return { ok: false, reason: 'Não consegui gravar a escolha agora.', settings: cerebro.settings() };
+      return { ok: false, reason: txt('cortex.ciclo.naoConseguiGravarEscolhaAgora'), settings: cerebro.settings() };
     }
     cerebro.quiet = next;
     emit({ settings: cerebro.settings() });
@@ -198,7 +199,8 @@ function createCortex(origem = {}) {
   const WAIT_CAP_MS = { sfc: 90 * MIN, 'otimizar-unidade': 30 * MIN };
   const WAIT_CHECK_MS = 5 * MIN;
   const WAIT_FAILS = 3;
-  const WAIT_WHAT = { sfc: 'conferir os arquivos do sistema', 'otimizar-unidade': 'otimizar a unidade' };
+  /** A frase da tarefa: uma para o SFC, outra para a unidade (cortex.saude.<qual>.sfc | .unidade). */
+  const waitText = (qual, skill, vars) => txt(`cortex.saude.${qual}.${skill === 'sfc' ? 'sfc' : 'unidade'}`, vars);
   function readWait() { try { const w = JSON.parse(memory.getMeta(WAIT_KEY) || 'null'); return w && finite(w.since) && typeof w.skill === 'string' ? w : null; } catch (_) { return null; } }
   function writeWait(w) { if (!memory.setMeta(WAIT_KEY, w ? JSON.stringify(w) : null)) log('saude', 'a espera da manutenção não gravou'); }
   /*
@@ -211,10 +213,10 @@ function createCortex(origem = {}) {
     const p = w.pendente;
     if (!p) return;
     delete w.pendente;
-    cerebro.recordHealth(stopped ? { skill: w.skill, target: p.target, ok: false, cortada: true, resumo: `Cortada: ${p.why}.` }
-      : { skill: w.skill, target: p.target, ok: false, status: 'cancelamento-pedido', resumo: `Cancelamento pedido (${p.why}); o Windows pode levar alguns minutos para encerrar.` }, 'cortex');
-    const text = stopped ? `Parei de ${p.what}: ${p.why}. Tento de novo outro dia.`
-      : `Ao ${p.what}, ${p.why}. Pedi para o Windows parar; ele pode levar alguns minutos para encerrar, e eu não começo nada pesado até ele terminar.`;
+    const vars = { unidade: p.target || '', porque: txt(`cortex.saude.porque.${['bateria', 'ocupado'].includes(p.motivo) ? p.motivo : 'voltou'}`) };
+    cerebro.recordHealth(stopped ? { skill: w.skill, target: p.target, ok: false, cortada: true, resumo: txt('cortex.saude.cortada', vars) }
+      : { skill: w.skill, target: p.target, ok: false, status: 'cancelamento-pedido', resumo: txt('cortex.saude.cancelamentoPedido', vars) }, 'cortex');
+    const text = waitText(stopped ? 'parei' : 'pediParar', w.skill, vars);
     if (!(memory.record('pensamento', { data: { step: { type: 'pausa', instrumento: 'saude', motivo: p.motivo, parou: stopped }, text } }) > 0)) log('saude', 'a pausa da manutenção não gravou');
   }
   function endWait(w, motivo, text) {
@@ -229,11 +231,11 @@ function createCortex(origem = {}) {
     const cap = WAIT_CAP_MS[w.skill] || 30 * MIN;
     // Relógio que voltou (hora gravada no futuro): a espera vale como vencida (n2-1).
     if (w.since > now() + MIN || (finite(w.checkedAt) && w.checkedAt > now() + MIN)) {
-      endWait(w, 'relogio', `O relógio do PC voltou para trás enquanto eu esperava o Windows terminar de ${WAIT_WHAT[w.skill] || 'trabalhar'}; considero a espera encerrada e volto ao meu trabalho.`);
+      endWait(w, 'relogio', waitText('relogio', w.skill));
       return false;
     }
     if (now() - w.since >= cap) {
-      endWait(w, 'teto', `Esperei ${Math.round(cap / MIN)} min o Windows terminar de ${WAIT_WHAT[w.skill] || 'trabalhar'} depois que eu pedi para ele parar. Não sei se ele terminou, mas volto ao meu trabalho.`);
+      endWait(w, 'teto', waitText('teto', w.skill, { min: Math.round(cap / MIN) }));
       return false;
     }
     if (!deep() || now() - (finite(w.checkedAt) ? w.checkedAt : 0) < WAIT_CHECK_MS) return true;
@@ -297,7 +299,7 @@ function createCortex(origem = {}) {
    * a página a mostra concluída. Se alguma gravação falhar, a marca não é posta e a próxima partida completa.
    */
   const ARCHIVE_KEY = 'cortex.v01-arquivo';
-  const ARCHIVE_TEXT = 'Deixei de investigar: isso é a carga normal do computador (ou do jogo), não um problema.';
+  const ARCHIVE_TEXT = txt('cortex.ciclo.deixeiInvestigarIssoCargaNormal');
   const GAME_CHECK_MS = 2 * MIN;
   let gameCheckedAt = -Infinity;
   /** A investigação já recebeu prova de uma lentidão de programa que não é jogo? Então ela não é só "do jogo": nunca arquivar. */

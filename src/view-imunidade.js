@@ -15,7 +15,7 @@
   const DAY = 86400000;
   const ESTADO = { get ok() { return t('imunidade.tela.tudoCerto'); }, get info() { return t('imunidade.tela.saber'); }, get atencao() { return t('imunidade.tela.atencao'); }, get critico() { return t('imunidade.tela.urgente'); } };
   const esc = (v) => (typeof escapeHtml === 'function' ? escapeHtml(v) : String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]));
-  const gb = (bytes) => (Number.isFinite(bytes) ? `${(bytes / 1073741824).toFixed(bytes >= 10737418240 ? 0 : 1).replace('.', ',')} GB` : '--');
+  const gb = (bytes) => (Number.isFinite(bytes) ? window.NexoI18n.fmtBytes(bytes) : '--');
   const toast = (m) => (typeof showToast === 'function' ? showToast(m) : null);
 
   /** Horas de jogo prováveis: a média de uso da placa de vídeo por hora da semana (168 faixas). */
@@ -77,11 +77,12 @@
     }
     const cards = [];
     for (const d of a.nvme) {
-      const extra = Number.isFinite(d.vida) ? `<p class="cx-imu-big"><b>${d.vida}%</b> ${t('imunidade.tela.vidaUtilGarantida')}${Number.isFinite(d.tbEscritos) ? `, ${t('imunidade.tela.tbEscritos', { n: d.tbEscritos.toLocaleString(window.NexoI18n?.locale || 'pt-BR') })}` : ''}${Number.isFinite(d.tempC) ? `, ${d.tempC} °C` : ''}${d.fonte === 'wmi' ? `, ${t('imunidade.tela.peloWindows')}` : ''}</p>` : '';
+      const detalhes = [Number.isFinite(d.tbEscritos) ? t('imunidade.tela.tbEscritos', { n: window.NexoI18n.fmtNumber(d.tbEscritos) }) : '', Number.isFinite(d.tempC) ? `${d.tempC} °C` : '', d.fonte === 'wmi' ? t('imunidade.tela.peloWindows') : ''].filter(Boolean).join(' · ');
+      const extra = Number.isFinite(d.vida) ? `<p class="cx-imu-big"><b>${d.vida}%</b> ${t('imunidade.tela.vidaUtilGarantida')}${detalhes ? ` · ${detalhes}` : ''}</p>` : '';
       cards.push(card(`nvme-${d.id}`, `SSD ${d.nome || ''}`.trim(), d, extra));
     }
     if (a.autopsia) {
-      const casos = a.autopsia.casos.slice(0, 4).map((c) => `<li data-n="info"><b>${esc(new Date(c.at).toLocaleDateString('pt-BR'))} · ${esc(c.nome)}</b> ${esc(c.leitura)}</li>`).join('');
+      const casos = a.autopsia.casos.slice(0, 4).map((c) => `<li data-n="info"><b>${esc(window.NexoI18n.fmtDate(c.at, { dateStyle: 'short' }))} · ${esc(c.nome)}</b> ${esc(c.leitura)}</li>`).join('');
       cards.push(card('autopsia', a.autopsia.casos.length ? `${t('imunidade.tela.telasAzuis')} (${a.autopsia.casos.length})` : t('imunidade.tela.telasAzuis'), { ...a.autopsia, itens: a.autopsia.itens.length || a.autopsia.casos.length ? a.autopsia.itens : [{ nivel: 'ok', texto: t('imunidade.tela.nenhumaTelaAzulGuardada') }] },
         casos ? `<ul class="cx-imu-list cx-imu-cases">${casos}</ul>` : ''));
     }

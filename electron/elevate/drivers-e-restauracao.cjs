@@ -2,9 +2,14 @@
  * Drivers e ponto de restauração: parte de electron/elevate.cjs (dividido pela guarda de tamanho, 0.11.17).
  * O arquivo principal junta as partes.
  */
+const { t } = require('../../src/i18n.js');
+
 const SID_PERF_LOG_USERS = 'S-1-5-32-559';
 const USER_SID = /^S-1-(5-21|12-1)(-\d+){4}$/;
 const psQuote = (value) => `'${String(value).replace(/['\u2018\u2019\u201A\u201B]/g, (q) => q + q)}'`;
+
+/** Texto traduzido, já entre aspas, para o script. */
+const nota = (key, vars) => psQuote(t(key, vars));
 
 const WRITE_RESULT = '$r | ConvertTo-Json -Compress | Set-Content -LiteralPath $NexoOut -Encoding UTF8';
 
@@ -24,10 +29,10 @@ try {
   if ($after.Count -and $after[0].SequenceNumber -ne $seqBefore) {
     $r.ok = $true; $r.created = $true; $r.sequence = [int]$after[0].SequenceNumber
     $r.at = ([Management.ManagementDateTimeConverter]::ToDateTime($after[0].CreationTime)).ToString('o')
-  } else { $r.note = 'o Windows não criou o ponto (a Proteção do Sistema pode estar desligada na unidade C:)' }
+  } else { $r.note = ${nota('system.elevado.pontoNaoCriado')} }
 } catch {
   $m = $_.Exception.Message
-  if ($m -match 'disabled|desativad|desabilitad|0x80042306') { $r.note = 'a Proteção do Sistema está desligada nesta unidade' } else { $r.note = $m }
+  if ($m -match 'disabled|desativad|desabilitad|0x80042306') { $r.note = ${nota('system.elevado.protecaoDesligada')} } else { $r.note = $m }
 } finally {
   if ($null -eq $had) { Remove-ItemProperty -LiteralPath $key -Name 'SystemRestorePointCreationFrequency' -ErrorAction SilentlyContinue }
   else { Set-ItemProperty -LiteralPath $key -Name 'SystemRestorePointCreationFrequency' -Value $had -ErrorAction SilentlyContinue }
@@ -85,7 +90,7 @@ function launchCore(pathExpr, dirExpr, silent = null, ext = 'exe') {
   $p.WaitForExit()` : String.raw`
   if ($nexoKind) {
     if (-not $p.WaitForExit($waitMs)) {
-      $r.hung = $true; $r.note = 'o instalador ficou parado esperando algo na tela, então encerrei'
+      $r.hung = $true; $r.note = ${nota('system.elevado.instaladorParado')}
       try { & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /PID $p.Id /T /F *> $null } catch {}
       ${WRITE_RESULT}; return
     }
@@ -96,22 +101,22 @@ function launchCore(pathExpr, dirExpr, silent = null, ext = 'exe') {
   $psi.WorkingDirectory = ${dirExpr}
   $psi.UseShellExecute = $true${quiet}
   $p = [System.Diagnostics.Process]::Start($psi)
-  if (-not $p) { $r.note = 'o instalador não abriu'; ${WRITE_RESULT}; return }${wait}
+  if (-not $p) { $r.note = ${nota('system.elevado.instaladorNaoAbriu')}; ${WRITE_RESULT}; return }${wait}
   $r.code = [int]$p.ExitCode
   $r.ok = ($r.code -eq 0) -or ($r.code -eq 3010)
-  if (-not $r.ok) { $r.note = "o instalador terminou com o código $($r.code)" }`;
+  if (-not $r.ok) { $r.note = ${nota('system.elevado.instaladorCodigo', { codigo: '{0}' })} -f $r.code }`;
 }
-function driverInstallBody({ file, dir, signer, signers, kind, sha256 = null, restorePoint = false, silent = null, description = 'Nexo - antes de instalar um driver' } = {}) {
+function driverInstallBody({ file, dir, signer, signers, kind, sha256 = null, restorePoint = false, silent = null, description = t('system.elevado.nexoAntesInstalarDriver') } = {}) {
   const Sig = require('../driver-signature.cjs');
   const list = Array.isArray(signers) ? signers : [signer];
-  if (!Sig.insideDir(file, dir)) throw new Error('Arquivo não permitido.');
-  if (!Sig.allowedSigner(list)) throw new Error('Assinante não permitido.');
+  if (!Sig.insideDir(file, dir)) throw new Error(t('system.elevado.arquivoNaoPermitido'));
+  if (!Sig.allowedSigner(list)) throw new Error(t('system.elevado.assinanteNaoPermitido'));
   const name = require('node:path').win32.basename(file);
   const ext = name.split('.').pop().toLowerCase();
   const type = kind === undefined ? ext : kind;
-  if (type !== ext) throw new Error('O tipo do arquivo não confere.');
-  if (silent !== false && silent != null && !require('../silent-install.cjs').isName(silent)) throw new Error('Modo silencioso desconhecido.');
-  if (silent === 'msi' && ext !== 'msi') throw new Error('O modo silencioso não confere com o arquivo.');
+  if (type !== ext) throw new Error(t('system.elevado.tipoArquivoNaoConfere'));
+  if (silent !== false && silent != null && !require('../silent-install.cjs').isName(silent)) throw new Error(t('system.elevado.modoSilenciosoDesconhecido'));
+  if (silent === 'msi' && ext !== 'msi') throw new Error(t('system.elevado.modoSilenciosoNaoConfereArquivo'));
   const quiet = silent !== false && silent != null ? silent : null;
   // Pacote: o instalador de dentro é um .exe que o detect reconhece (ou abre a janela).
   const archive = ARCHIVE_KINDS.has(type);
@@ -120,27 +125,27 @@ function driverInstallBody({ file, dir, signer, signers, kind, sha256 = null, re
   const inner = list.filter((name) => !/^Microsoft /.test(name));
   // Só Microsoft (pacote do Catálogo da Microsoft): não roda instalador nenhum, só o .inf com .cat assinado.
   const hash = /^[0-9a-f]{64}$/i.test(String(sha256 || '')) ? String(sha256).toUpperCase() : null;
-  if (archive && !hash) throw new Error('Pacote sem hash para conferir.');
+  if (archive && !hash) throw new Error(t('system.elevado.pacoteSemHashConferir'));
   const restore = restorePoint === true ? String.raw`
 $r.restore = & { ${restorePointCore(String(description).slice(0, 64))}
 $r }
-if (-not $r.restore.ok) { $r.note = 'ponto de restauração não criado'; ${WRITE_RESULT}; return }` : '';
+if (-not $r.restore.ok) { $r.note = ${nota('system.elevado.semPonto')}; ${WRITE_RESULT}; return }` : '';
   const before = archive ? '' : String.raw`
 ${Sig.signatureCore(file, list)}
 $r.signature = @{ valid = $sig.valid; signer = $sig.org; status = $sig.status }
-if (-not $sig.valid) { $r.note = 'assinatura não confere'; ${WRITE_RESULT}; return }`;
+if (-not $sig.valid) { $r.note = ${nota('system.elevado.assinaturaNaoConfere')}; ${WRITE_RESULT}; return }`;
   const hashCheck = hash ? String.raw`
-  if ([string](Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash -ne '${hash}') { $r.changed = $true; $r.note = 'o arquivo mudou depois do download'; ${WRITE_RESULT}; return }` : '';
+  if ([string](Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash -ne '${hash}') { $r.changed = $true; $r.note = ${nota('system.elevado.arquivoMudou')}; ${WRITE_RESULT}; return }` : '';
   const open = type === 'zip' ? String.raw`
   Expand-Archive -LiteralPath $dst -DestinationPath $x -Force -ErrorAction Stop` : String.raw`
   New-Item -ItemType Directory -Force -Path $x | Out-Null
   & expand.exe -F:* $dst $x | Out-Null
-  if ($LASTEXITCODE -ne 0) { $r.note = 'não consegui abrir o pacote'; ${WRITE_RESULT}; return }`;
+  if ($LASTEXITCODE -ne 0) { $r.note = ${nota('system.elevado.pacoteNaoAbriu')}; ${WRITE_RESULT}; return }`;
   const findSetup = inner.length ? String.raw`foreach ($n in @('setup.exe', 'AsusSetup.exe', 'install.exe')) { $c = Join-Path $root $n; if (Test-Path -LiteralPath $c -PathType Leaf) { $setup = $c; break } }` : '';
   const run = !archive ? String.raw`
 ${Sig.signatureCoreFor('$dst', list)}
   $r.signature = @{ valid = $sig.valid; signer = $sig.org; status = $sig.status }
-  if (-not $sig.valid) { $r.note = 'assinatura não confere'; ${WRITE_RESULT}; return }${restore}
+  if (-not $sig.valid) { $r.note = ${nota('system.elevado.assinaturaNaoConfere')}; ${WRITE_RESULT}; return }${restore}
 ${launchCore('$dst', '$work', quiet, ext)}` : String.raw`
   $x = Join-Path $work 'x'${open}
   $root = $x
@@ -156,16 +161,16 @@ ${Sig.signatureCoreFor('$f', [...new Set([...list, 'Microsoft Corporation'])]).s
   if ($setup) {
     $sig = NexoSig $setup
     $r.signature = @{ valid = $sig.valid; signer = $sig.org; status = $sig.status }
-    if (-not $sig.valid -or ([string]$sig.org) -like 'Microsoft *') { $r.inner = $true; $r.note = 'o instalador de dentro do pacote não está assinado pelo fabricante'; ${WRITE_RESULT}; return }
+    if (-not $sig.valid -or ([string]$sig.org) -like 'Microsoft *') { $r.inner = $true; $r.note = ${nota('system.elevado.instaladorSemAssinatura')}; ${WRITE_RESULT}; return }
     $r.method = 'setup'
   } else {
-    if (@(Get-ChildItem -LiteralPath $root -Filter '*.inf' -File -Recurse).Count -eq 0) { $r.note = 'o pacote não tem instalador nem driver'; ${WRITE_RESULT}; return }
+    if (@(Get-ChildItem -LiteralPath $root -Filter '*.inf' -File -Recurse).Count -eq 0) { $r.note = ${nota('system.elevado.pacoteVazio')}; ${WRITE_RESULT}; return }
     $cats = @(Get-ChildItem -LiteralPath $root -Filter '*.cat' -File -Recurse)
-    if ($cats.Count -eq 0) { $r.note = 'o driver não tem catálogo assinado'; ${WRITE_RESULT}; return }
+    if ($cats.Count -eq 0) { $r.note = ${nota('system.elevado.semCatalogo')}; ${WRITE_RESULT}; return }
     foreach ($cat in $cats) {
       $sig = NexoSig $cat.FullName
       $r.signature = @{ valid = $sig.valid; signer = $sig.org; status = $sig.status }
-      if (-not $sig.valid) { $r.inner = $true; $r.note = 'o driver de dentro do pacote não está assinado'; ${WRITE_RESULT}; return }
+      if (-not $sig.valid) { $r.inner = $true; $r.note = ${nota('system.elevado.driverSemAssinatura')}; ${WRITE_RESULT}; return }
     }
     $r.method = 'inf'
   }${restore}
@@ -175,8 +180,8 @@ ${launchCore('$setup', '(Split-Path -LiteralPath $setup -Parent)', quiet ? 'dete
     $null = & pnputil.exe /add-driver (Join-Path $root '*.inf') /subdirs /install
     $r.code = [int]$LASTEXITCODE
     $r.ok = @(0, 3010, 259) -contains $r.code
-    if ($r.code -eq 259) { $r.nothing = $true; $r.note = 'o Windows já usa um driver igual ou mais novo nessas peças' }
-    if (-not $r.ok) { $r.note = "o Windows recusou o driver (código $($r.code))" }
+    if ($r.code -eq 259) { $r.nothing = $true; $r.note = ${nota('system.elevado.driverIgual')} }
+    if (-not $r.ok) { $r.note = ${nota('system.elevado.driverRecusado', { codigo: '{0}' })} -f $r.code }
   }`;
   return String.raw`
 $r = @{ ok = $false; code = $null; signature = $null; restore = $null; note = ''; method = '${archive ? 'package' : 'installer'}' }
@@ -200,8 +205,8 @@ ${WRITE_RESULT}
 
 /** Adiciona ou remove o usuário (por SID, nunca por nome localizado) do grupo "Performance Log Users". */
 function perfLogUsersBody(action, sid) {
-  if (!USER_SID.test(String(sid))) throw new Error('Identificador do usuário inválido.');
-  if (action !== 'add' && action !== 'remove') throw new Error('Ação inválida.');
+  if (!USER_SID.test(String(sid))) throw new Error(t('system.elevado.identificadorUsuarioInvalido'));
+  if (action !== 'add' && action !== 'remove') throw new Error(t('system.elevado.acaoInvalida'));
   const command = action === 'add' ? 'Add-LocalGroupMember' : 'Remove-LocalGroupMember';
   return String.raw`
 $r = @{ ok = $false; changed = $false; note = '' }
@@ -210,14 +215,14 @@ try {
   $r.ok = $true; $r.changed = $true
 } catch {
   $id = [string]$_.FullyQualifiedErrorId
-  if ($id -like '*MemberExists*' -or $id -like '*MemberNotFound*' -or $id -like '*PrincipalNotFound*') { $r.ok = $true; $r.note = 'já estava assim' } else { $r.note = $_.Exception.Message }
+  if ($id -like '*MemberExists*' -or $id -like '*MemberNotFound*' -or $id -like '*PrincipalNotFound*') { $r.ok = $true; $r.note = ${nota('system.elevado.jaEstavaAssim')} } else { $r.note = $_.Exception.Message }
 }
 ${WRITE_RESULT}`;
 }
 
 /** A permissão do "Testar sozinho" (electron/broker/modo-sozinho.cjs): só esta janela do Windows grava; o serviço confere. */
 function soloModeBody(sid) {
-  if (!USER_SID.test(String(sid))) throw new Error('Identificador do usuário inválido.');
+  if (!USER_SID.test(String(sid))) throw new Error(t('system.elevado.identificadorUsuarioInvalido'));
   return String.raw`
 $r = @{ ok = $false; note = '' }
 try {

@@ -4,6 +4,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const I18n = require('../src/i18n.js');
 const LabSystem = require('../electron/lab-system.cjs');
 const DiskBusy = require('../electron/disk-busy.cjs');
 
@@ -192,7 +193,7 @@ test('48: o lab do Cortex confere lab, benchmark, análise profunda, reinício e
   const fn = main.slice(main.indexOf('function cortexLabBlocker('), main.indexOf('async function cortexLabRun'));
   // Roda a função de verdade com cada trava ligada sozinha (pega promessa tratada como booleano, que a leitura do texto não pega).
   const build = (state, deep = false, bench = state === 'bench' ? {} : null, opt = { running: state === 'opt' }) => new Function('labState', 'activeBench', 'deepAnalysis', 'optState', 'nx', `${fn}; return cortexLabBlocker;`)(
-    { running: state === 'lab' }, bench, { isRunning: () => deep }, opt, { activeBench: bench, optState: opt }); // nx: o estado dividido entre as partes do principal
+    { running: state === 'lab' }, bench, { isRunning: () => deep }, opt, { activeBench: bench, optState: opt, tr: I18n.t }); // nx: o estado dividido entre as partes do principal
   assert.equal(build('nada')(false), null, 'nada rodando: pode começar');
   assert.equal(build('nada')(Promise.resolve(false)), null, 'promessa não pode contar como reinício ativo');
   assert.match(build('nada')(true), /reinício/);

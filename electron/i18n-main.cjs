@@ -1,6 +1,6 @@
 /*
  * Idiomas no processo principal (0.11.17, fatia 17.2): a bandeja, as notificações nativas e os diálogos leem só o
- * locales/<idioma>/system.json do idioma ativo (com en e pt-BR de reserva). A tela pede os textos de um idioma pela
+ * locales/<idioma> do idioma ativo (system.json primeiro; en e pt-BR de reserva). A tela pede os textos de um idioma pela
  * ponte (i18n:load) e avisa quando troca (i18n:set-locale): a bandeja é refeita na hora e o Cortex/IA sabem o idioma.
  */
 const fs = require('node:fs');
@@ -44,12 +44,13 @@ function createMainI18n({ dir, read = (file) => fs.readFileSync(file, 'utf8') } 
     if (!LANGUAGES.includes(code)) throw new RangeError('Idioma não suportado.');
     return Object.fromEntries(NAMESPACES.map((ns) => [ns, part(code, ns)]));
   }
-  /** Texto do idioma ativo (reserva en, pt-BR, e por fim o texto dado). ns: o arquivo (system, por padrão). */
+  /** Texto do idioma ativo (reserva en, pt-BR, e por fim o texto dado). ns: onde procurar primeiro (system); os outros arquivos vêm depois. */
   function t(key, vars, fallback, ns = 'system') {
     let text = null;
+    const ordem = [...new Set([NAMESPACES.includes(ns) ? ns : 'system', ...NAMESPACES])];
     for (const code of [locale, FALLBACK, DEFAULT]) {
-      const v = part(code, NAMESPACES.includes(ns) ? ns : 'system')[key];
-      if (typeof v === 'string' && v) { text = v; break; }
+      const onde = ordem.find((nome) => typeof part(code, nome)[key] === 'string' && part(code, nome)[key]);
+      if (onde) { text = part(code, onde)[key]; break; }
     }
     if (text == null) text = fallback === undefined ? key : fallback;
     return vars ? String(text).replace(/\{(\w+)\}/g, (all, name) => (Object.hasOwn(vars, name) ? String(vars[name]) : all)) : text;

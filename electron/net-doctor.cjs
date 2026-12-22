@@ -13,6 +13,8 @@
  *
  * Nada aqui muda o PC: as correções ficam em main.cjs/elevate.cjs, com confirmação e registro no Diário.
  */
+const { t, tp, fmtNumber } = require('../src/i18n.js');
+
 const NAMES = ['www.google.com', 'www.youtube.com', 'www.wikipedia.org', 'www.microsoft.com', 'www.cloudflare.com', 'www.amazon.com'];
 /*
  * DNS públicos oficiais (Cloudflare e Google). Os endereços fixos são de propósito: são o serviço público documentado
@@ -186,6 +188,13 @@ function createNetDoctor({ dns, net, https, os, fs, platform = process.platform,
   return { measure, systemInfo, analyze, PUBLIC };
 }
 
+/** A frase do topo do diagnóstico. */
+function resumo(problems, warnings) {
+  if (problems && warnings) return t('system.rede.resumoProblemasAvisos', { problemas: tp('system.rede.problemas', problems), avisos: tp('system.rede.avisos', warnings) });
+  if (problems) return tp('system.rede.achamos', problems);
+  return warnings ? tp('system.rede.nadaGrave', warnings) : t('system.rede.tudoCerto');
+}
+
 /**
  * Transforma as medidas em verificações (ok, aviso, problema) e correções sugeridas. Puro, para testar sem rede.
  * Cada correção tem um id fixo que o processo principal sabe executar.
@@ -194,7 +203,7 @@ function analyze(m) {
   const checks = [];
   const fixes = new Map();
   const add = (check) => checks.push(check);
-  const ms = (value) => (Number.isFinite(value) ? `${value} ms` : 'sem resposta');
+  const ms = (value) => (Number.isFinite(value) ? `${value} ms` : t('system.rede.semResposta'));
   const win = m.platform === 'win32';
 
   // DNS: o do PC contra o melhor público.
@@ -207,68 +216,72 @@ function analyze(m) {
   const sysFresh = sysBest?.freshMs;
   const pubFresh = pubBest?.freshMs;
   if (!sys.length) {
-    add({ id: 'dns', level: 'aviso', title: 'DNS do PC', detail: 'Não deu para descobrir qual DNS este PC usa.' });
+    add({ id: 'dns', level: 'aviso', title: t('system.rede.dnsPc'), detail: t('system.rede.naoDeuDescobrirQualDns') });
   } else {
     const slow = (sysFails >= 2) || (Number.isFinite(sysMs) && sysMs > 150) || (Number.isFinite(sysFresh) && sysFresh > 450) || (!Number.isFinite(sysMs));
     const publicHelps = pubBest && Number.isFinite(pubBest.medianMs) && (!Number.isFinite(sysMs) || (pubBest.medianMs * 2 < sysMs && sysMs - pubBest.medianMs > 60) || sysFails >= 2 || (Number.isFinite(sysFresh) && Number.isFinite(pubFresh) && sysFresh > 450 && pubFresh * 2 < sysFresh));
-    const detail = `O DNS deste PC (${sysBest.server}) respondeu em ${ms(sysMs)}${sysFails ? `, com ${sysFails} de ${sysBest.tries} sem resposta` : ''}; um nome novo levou ${ms(sysFresh)}. ${pubBest ? `O DNS ${pubBest.id === 'cloudflare' ? 'da Cloudflare' : 'do Google'} respondeu em ${ms(pubBest.medianMs)} (nome novo: ${ms(pubFresh)}).` : ''}`;
+    const dono = pubBest?.id === 'cloudflare' ? 'Cloudflare' : 'Google';
+    const medido = { servidor: sysBest.server, tempo: ms(sysMs), novo: ms(sysFresh), falhas: sysFails, tentativas: sysBest.tries };
+    const detail = [t(sysFails ? 'system.rede.dnsMedidoFalhas' : 'system.rede.dnsMedido', medido),
+      pubBest && t('system.rede.dnsPublico', { dono, tempo: ms(pubBest.medianMs), novo: ms(pubFresh) })].filter(Boolean).join(' ');
     if (slow && publicHelps) {
-      add({ id: 'dns', level: 'problema', title: 'O DNS da sua rede está lento', detail: `${detail} Cada site novo espera essa resposta antes de começar a abrir: é o motivo mais comum de "internet boa, sites demorando".`, fix: 'dns-publico' });
-      fixes.set('dns-publico', { id: 'dns-publico', provider: pubBest.id, label: `Usar o DNS ${pubBest.id === 'cloudflare' ? 'da Cloudflare' : 'do Google'}`, windowsOnly: true, admin: true, reversible: true });
+      add({ id: 'dns', level: 'problema', title: t('system.rede.dnsSuaRedeEstaLento'), detail: `${detail} ${t('system.rede.dnsLentoDetalhe')}`, fix: 'dns-publico' });
+      fixes.set('dns-publico', { id: 'dns-publico', provider: pubBest.id, label: t('system.rede.usarDns', { dono }), windowsOnly: true, admin: true, reversible: true });
     } else if (slow) {
-      add({ id: 'dns', level: 'aviso', title: 'DNS lento, mas a rede toda está lenta', detail: `${detail} Os DNS públicos também demoraram, então o problema parece estar antes: Wi-Fi, roteador ou a operadora.` });
+      add({ id: 'dns', level: 'aviso', title: t('system.rede.dnsLentoMasRedeToda'), detail: `${detail} ${t('system.rede.redeLentaDetalhe')}` });
     } else {
-      add({ id: 'dns', level: 'ok', title: 'DNS respondendo bem', detail });
+      add({ id: 'dns', level: 'ok', title: t('system.rede.dnsRespondendoBem'), detail });
     }
   }
 
   // Caminho completo do sistema (cache, hosts, DNS).
   if (m.lookup) {
-    if (!m.lookup.ok) add({ id: 'lookup', level: 'problema', title: 'O Windows não conseguiu resolver um site conhecido', detail: `A consulta pelo sistema falhou (${m.lookup.error || 'erro'}) em ${ms(m.lookup.ms)}.`, fix: 'limpar-dns' });
-    else if (m.lookup.ms > 800) add({ id: 'lookup', level: 'aviso', title: 'A consulta de nomes do sistema está lenta', detail: `Levou ${ms(m.lookup.ms)} para achar www.wikipedia.org pelo caminho do sistema. Limpar o cache de DNS costuma resolver quando o cache está ruim.`, fix: 'limpar-dns' });
-    else add({ id: 'lookup', level: 'ok', title: 'Consulta de nomes do sistema', detail: `${ms(m.lookup.ms)} para achar um site conhecido.` });
+    if (!m.lookup.ok) add({ id: 'lookup', level: 'problema', title: t('system.rede.windowsNaoConseguiuResolverSite'), detail: m.lookup.error ? t('system.rede.consultaFalhouErro', { erro: m.lookup.error, tempo: ms(m.lookup.ms) }) : t('system.rede.consultaFalhou', { tempo: ms(m.lookup.ms) }), fix: 'limpar-dns' });
+    else if (m.lookup.ms > 800) add({ id: 'lookup', level: 'aviso', title: t('system.rede.consultaNomesSistemaEstaLenta'), detail: t('system.rede.levouAcharWwwWikipediaOrg', { ms: ms(m.lookup.ms) }), fix: 'limpar-dns' });
+    else add({ id: 'lookup', level: 'ok', title: t('system.rede.consultaNomesSistema'), detail: t('system.rede.acharSiteConhecido', { ms: ms(m.lookup.ms) }) });
   }
 
   // IPv4 e IPv6.
   if (m.ipv4) {
-    if (!m.ipv4.ok) add({ id: 'ipv4', level: 'problema', title: 'Sem conexão direta pela internet (IPv4)', detail: 'Não deu para conectar a 1.1.1.1 na porta 443. Confira o cabo, o roteador ou um firewall/antivírus bloqueando.' });
-    else add({ id: 'ipv4', level: m.ipv4.ms > 120 ? 'aviso' : 'ok', title: 'Conexão pela internet (IPv4)', detail: `${ms(m.ipv4.ms)} até a Cloudflare.${m.ipv4.ms > 120 ? ' Alto para cabo: pode ser Wi-Fi, roteador ou a operadora.' : ''}` });
+    if (!m.ipv4.ok) add({ id: 'ipv4', level: 'problema', title: t('system.rede.semConexaoDiretaPelaInternet'), detail: t('system.rede.naoDeuConectar11') });
+    else add({ id: 'ipv4', level: m.ipv4.ms > 120 ? 'aviso' : 'ok', title: t('system.rede.conexaoPelaInternetIpv4'), detail: t(m.ipv4.ms > 120 ? 'system.rede.ipv4Alto' : 'system.rede.ipv4Tempo', { tempo: ms(m.ipv4.ms) }) });
   }
   if (m.hasIpv6 && m.ipv6) {
     if (!m.ipv6.ok && m.ipv4?.ok) {
-      add({ id: 'ipv6', level: 'problema', title: 'IPv6 configurado, mas sem funcionar', detail: 'O PC tem endereço IPv6 da operadora, mas nenhuma conexão por IPv6 completou. Programas tentam o IPv6 primeiro e esperam antes de cair para o IPv4: isso atrasa a abertura de sites.', fix: 'preferir-ipv4' });
-      fixes.set('preferir-ipv4', { id: 'preferir-ipv4', label: 'Preferir IPv4', windowsOnly: true, admin: true, reversible: true, restart: true });
-    } else if (m.ipv6.ok) add({ id: 'ipv6', level: 'ok', title: 'IPv6 funcionando', detail: `${ms(m.ipv6.ms)} até a Cloudflare por IPv6.` });
-  } else if (m.hasIpv6 === false) add({ id: 'ipv6', level: 'ok', title: 'IPv6', detail: 'Este PC não tem IPv6 público; tudo vai por IPv4 (normal).' });
+      add({ id: 'ipv6', level: 'problema', title: t('system.rede.ipv6ConfiguradoMasSemFuncionar'), detail: t('system.rede.pcTemEnderecoIpv6Operadora'), fix: 'preferir-ipv4' });
+      fixes.set('preferir-ipv4', { id: 'preferir-ipv4', label: t('system.rede.preferirIpv4'), windowsOnly: true, admin: true, reversible: true, restart: true });
+    } else if (m.ipv6.ok) add({ id: 'ipv6', level: 'ok', title: t('system.rede.ipv6Funcionando'), detail: t('system.rede.ipv6Tempo', { tempo: ms(m.ipv6.ms) }) });
+  } else if (m.hasIpv6 === false) add({ id: 'ipv6', level: 'ok', title: 'IPv6', detail: t('system.rede.estePcNaoTemIpv6') });
 
   // Proxy.
   const info = m.info || {};
   if (m.proxy) {
     if (!m.proxy.ok) {
-      add({ id: 'proxy', level: 'problema', title: 'Proxy configurado não responde', detail: `O Windows manda a internet pelo proxy ${m.proxy.server}, que não respondeu. Se você não usa proxy de propósito (empresa, escola), desligue.`, fix: 'desligar-proxy' });
-      fixes.set('desligar-proxy', { id: 'desligar-proxy', label: 'Desligar o proxy', windowsOnly: true, admin: false, reversible: true });
-    } else add({ id: 'proxy', level: 'aviso', title: 'A internet passa por um proxy', detail: `Proxy ${m.proxy.server} respondeu em ${ms(m.proxy.ms)}. Se você não sabe por que ele está aí, vale conferir em Configurações > Rede > Proxy.`, fix: 'abrir-proxy' });
+      add({ id: 'proxy', level: 'problema', title: t('system.rede.proxyConfiguradoNaoResponde'), detail: t('system.rede.windowsMandaInternetPeloProxy', { server: m.proxy.server }), fix: 'desligar-proxy' });
+      fixes.set('desligar-proxy', { id: 'desligar-proxy', label: t('system.rede.desligarProxy'), windowsOnly: true, admin: false, reversible: true });
+    } else add({ id: 'proxy', level: 'aviso', title: t('system.rede.internetPassaProxy'), detail: t('system.rede.proxyRespondeuVoceNaoSabe', { server: m.proxy.server, ms: ms(m.proxy.ms) }), fix: 'abrir-proxy' });
   }
   if (m.proxyLookup) {
     const auto = info.autoDetect === true || Boolean(info.autoConfigUrl);
     if (m.proxyLookup.ms > 1500 && auto) {
-      add({ id: 'wpad', level: 'problema', title: 'A procura automática de proxy demora', detail: `O Windows levou ${(m.proxyLookup.ms / 1000).toFixed(1).replace('.', ',')} s procurando um proxy na rede ("Detectar configurações automaticamente"). Em casa quase nunca existe um, e essa espera pode se repetir em cada programa.`, fix: info.autoDetect === true && !info.autoConfigUrl ? 'desligar-autodetect' : 'abrir-proxy' });
-      if (info.autoDetect === true && !info.autoConfigUrl) fixes.set('desligar-autodetect', { id: 'desligar-autodetect', label: 'Desligar a detecção automática de proxy', windowsOnly: true, admin: false, reversible: true });
-    } else add({ id: 'wpad', level: 'ok', title: 'Configuração de proxy', detail: `${/DIRECT/i.test(m.proxyLookup.result) ? 'Conexão direta, sem proxy' : `Proxy: ${m.proxyLookup.result}`} (${ms(m.proxyLookup.ms)} para decidir).` });
+      add({ id: 'wpad', level: 'problema', title: t('system.rede.procuraAutomaticaProxyDemora'), detail: t('system.rede.proxyDemora', { segundos: fmtNumber(m.proxyLookup.ms / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), fix: info.autoDetect === true && !info.autoConfigUrl ? 'desligar-autodetect' : 'abrir-proxy' });
+      if (info.autoDetect === true && !info.autoConfigUrl) fixes.set('desligar-autodetect', { id: 'desligar-autodetect', label: t('system.rede.desligarDeteccaoAutomaticaProxy'), windowsOnly: true, admin: false, reversible: true });
+    } else add({ id: 'wpad', level: 'ok', title: t('system.rede.configuracaoProxy'), detail: t(/DIRECT/i.test(m.proxyLookup.result) ? 'system.rede.semProxy' : 'system.rede.comProxy', { proxy: m.proxyLookup.result, tempo: ms(m.proxyLookup.ms) }) });
   }
-  if ([...checks].some((c) => c.fix === 'abrir-proxy')) fixes.set('abrir-proxy', { id: 'abrir-proxy', label: 'Abrir as configurações de proxy', windowsOnly: true, admin: false, reversible: false });
+  if ([...checks].some((c) => c.fix === 'abrir-proxy')) fixes.set('abrir-proxy', { id: 'abrir-proxy', label: t('system.rede.abrirConfiguracoesProxy'), windowsOnly: true, admin: false, reversible: false });
 
   // Site de verdade.
   const okProbes = (m.http || []).filter((p) => p.ok);
   if ((m.http || []).length) {
-    if (!okProbes.length) add({ id: 'http', level: 'problema', title: 'Os sites de teste não abriram', detail: `Nenhum dos testes completou (${(m.http || []).map((p) => p.error || p.status).filter(Boolean).join(', ') || 'sem resposta'}). Pode ser firewall, antivírus ou proxy.` });
+    if (!okProbes.length) add({ id: 'http', level: 'problema', title: t('system.rede.sitesTesteNaoAbriram'), detail: t('system.rede.sitesDetalhe', { erros: (m.http || []).map((p) => p.error || p.status).filter(Boolean).join(', ') || ms(null) }) });
     else {
       const best = okProbes.slice().sort((a, b) => a.totalMs - b.totalMs)[0];
       const tls = Number.isFinite(best.tlsMs) && Number.isFinite(best.connectMs) ? best.tlsMs - best.connectMs : null;
       const level = best.firstByteMs > 1500 ? 'problema' : best.firstByteMs > 700 ? 'aviso' : 'ok';
-      const parts = [`nome ${ms(best.dnsMs)}`, `conexão ${ms(Number.isFinite(best.connectMs) && Number.isFinite(best.dnsMs) ? best.connectMs - best.dnsMs : best.connectMs)}`, `criptografia ${ms(tls)}`, `primeira resposta em ${ms(best.firstByteMs)}`];
+      const conexao = Number.isFinite(best.connectMs) && Number.isFinite(best.dnsMs) ? best.connectMs - best.dnsMs : best.connectMs;
+      const etapas = { site: new URL(best.url).hostname, nome: ms(best.dnsMs), conexao: ms(conexao), criptografia: ms(tls), primeira: ms(best.firstByteMs) };
       const slowTls = Number.isFinite(tls) && tls > 600 && Number.isFinite(m.ipv4?.ms) && m.ipv4.ms < 150;
-      add({ id: 'http', level: slowTls && level === 'ok' ? 'aviso' : level, title: level === 'ok' ? 'Abrindo um site de verdade' : 'Um site de verdade demorou', detail: `${new URL(best.url).hostname}: ${parts.join(', ')}.${slowTls ? ' A criptografia demorou bem mais que a conexão: antivírus que inspeciona HTTPS costuma causar isso.' : ''}` });
+      add({ id: 'http', level: slowTls && level === 'ok' ? 'aviso' : level, title: level === 'ok' ? t('system.rede.abrindoSiteVerdade') : t('system.rede.siteVerdadeDemorou'), detail: `${t('system.rede.siteEtapas', etapas)}${slowTls ? ` ${t('system.rede.criptografiaLenta')}` : ''}` });
     }
   }
 
@@ -277,18 +290,18 @@ function analyze(m) {
   if (adapter) {
     const wired = /802\.3/.test(String(adapter.media)) && !/802\.11|wireless|wi-?fi/i.test(`${adapter.media} ${adapter.description}`);
     const mbps = Number(adapter.bps) ? Number(adapter.bps) / 1e6 : null;
-    if (wired && Number.isFinite(mbps) && mbps > 0 && mbps <= 100) add({ id: 'link', level: 'aviso', title: `O cabo conectou a ${adapter.linkSpeed || `${mbps} Mbps`}`, detail: `${adapter.description}: um cabo bom numa porta gigabit deveria conectar a 1 Gbps ou mais. Experimente outra porta do roteador, confira se o conector está bem encaixado e se o driver da placa de rede está atualizado.` });
-    else add({ id: 'link', level: 'ok', title: wired ? 'Cabo de rede' : 'Wi-Fi', detail: `${adapter.description}${adapter.linkSpeed ? `, conectado a ${adapter.linkSpeed}` : ''}.` });
+    if (wired && Number.isFinite(mbps) && mbps > 0 && mbps <= 100) add({ id: 'link', level: 'aviso', title: t('system.rede.caboLento', { velocidade: adapter.linkSpeed || `${mbps} Mbps` }), detail: t('system.rede.caboBomNumaPortaGigabit', { description: adapter.description }) });
+    else add({ id: 'link', level: 'ok', title: wired ? t('system.rede.caboRede') : 'Wi-Fi', detail: adapter.linkSpeed ? t('system.rede.conectadoA', { placa: adapter.description, velocidade: adapter.linkSpeed }) : `${adapter.description}.` });
   }
 
   // Sempre à mão: limpar o cache de DNS; e, só no Windows, o reparo profundo como último recurso.
-  fixes.set('limpar-dns', { id: 'limpar-dns', label: 'Limpar o cache de DNS', windowsOnly: false, admin: false, reversible: false });
-  if (win) fixes.set('reparo-profundo', { id: 'reparo-profundo', label: 'Reparo profundo da rede', windowsOnly: true, admin: true, reversible: false, restart: true, lastResort: true });
+  fixes.set('limpar-dns', { id: 'limpar-dns', label: t('system.rede.limparCacheDns'), windowsOnly: false, admin: false, reversible: false });
+  if (win) fixes.set('reparo-profundo', { id: 'reparo-profundo', label: t('system.rede.reparoProfundoRede'), windowsOnly: true, admin: true, reversible: false, restart: true, lastResort: true });
 
   const problems = checks.filter((c) => c.level === 'problema').length;
   const warnings = checks.filter((c) => c.level === 'aviso').length;
   const usable = [...fixes.values()].filter((fix) => win || !fix.windowsOnly);
-  return { checks, fixes: usable, problems, warnings, summary: problems ? `${problems === 1 ? 'Achamos 1 problema' : `Achamos ${problems} problemas`}${warnings ? ` e ${warnings} ${warnings === 1 ? 'aviso' : 'avisos'}` : ''}.` : warnings ? `Nada grave; ${warnings === 1 ? '1 ponto' : `${warnings} pontos`} para olhar.` : 'Tudo certo com a rede deste PC.' };
+  return { checks, fixes: usable, problems, warnings, summary: resumo(problems, warnings) };
 }
 
 module.exports = { createNetDoctor, analyze, PUBLIC, NAMES, WINDOWS_INFO };

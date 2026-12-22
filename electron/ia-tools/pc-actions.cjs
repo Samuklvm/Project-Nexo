@@ -14,6 +14,7 @@
 
 const path = require('path');
 const { systemTool } = require('../system-path.cjs');
+const { t, fmtList } = require('../../src/i18n.js');
 
 const APP_RE = '^[\\p{L}\\p{N} ._+-]{1,60}$';
 const PROC_RE = '^[\\p{L}\\p{N} ._+-]{1,60}$';
@@ -23,6 +24,8 @@ const PROTECTED = new Set(['system', 'smss', 'csrss', 'wininit', 'winlogon', 'se
   'msmpeng', 'securityhealthservice', 'nexo', 'nexo device care', 'electron', 'systemd', 'init', 'xorg', 'xwayland', 'gnome-shell', 'kwin_x11', 'kwin_wayland', 'plasmashell', 'pipewire', 'pulseaudio', 'dbus-daemon']);
 const PLANS = { equilibrado: '381b4222-f694-41f0-9685-ff5bb260df2e', desempenho: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', economia: 'a1841308-3541-4fab-bc81-f71556f20b4a' };
 const LINUX_PROFILES = { equilibrado: 'balanced', desempenho: 'performance', economia: 'power-saver' };
+/** O plano pelo id daqui; um plano da pessoa (guid:…) ou desconhecido vira "o anterior". */
+const nomePlano = (id) => t(`system.ia.pc.plano.${Object.hasOwn(PLANS, id || '') ? id : 'anterior'}`);
 const GUID_RE = /\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i;
 const BIN_DIRS = ['/usr/bin', '/usr/local/bin', '/bin'];
 
@@ -50,7 +53,7 @@ function createPcTools(deps = {}) {
   const env = deps.env || process.env;
   const exists = typeof deps.exists === 'function' ? deps.exists : () => false;
   const run = async (file, args, timeout = 8000) => {
-    if (typeof deps.run !== 'function') throw new Error('sem execução');
+    if (typeof deps.run !== 'function') throw new Error(t('system.ia.pc.semExecucao'));
     return deps.run(file, args, { timeout });
   };
   /** Ferramenta do Linux pelo caminho fixo (nunca pelo PATH); sem ela, null. */
@@ -72,7 +75,7 @@ function createPcTools(deps = {}) {
       return run(wpctl, ['set-volume', '@DEFAULT_AUDIO_SINK@', `${passos * 2}%${acao === 'subir' ? '+' : '-'}`]);
     }
     const pactl = linuxBin('pactl');
-    if (!pactl) throw new Error('sem wpctl nem pactl');
+    if (!pactl) throw new Error(t('system.ia.pc.faltaPrograma', { nome: 'wpctl' }));
     if (acao === 'mudo') return run(pactl, ['set-sink-mute', '@DEFAULT_SINK@', 'toggle']);
     return run(pactl, ['set-sink-volume', '@DEFAULT_SINK@', `${acao === 'subir' ? '+' : '-'}${passos * 2}%`]);
   }
@@ -92,13 +95,13 @@ function createPcTools(deps = {}) {
     if (win) {
       const guid = plano.startsWith('guid:') ? plano.slice(5) : PLANS[plano];
       const out = await run(systemTool('powercfg', { platform, env }), ['/setactive', guid]);
-      if (out && out.code) throw new Error('o Windows recusou o plano');
+      if (out && out.code) throw new Error(t('system.ia.pc.planoRecusado'));
       return;
     }
     const bin = linuxBin('powerprofilesctl');
-    if (!bin) throw new Error('sem powerprofilesctl');
+    if (!bin) throw new Error(t('system.ia.pc.faltaPrograma', { nome: 'powerprofilesctl' }));
     const out = await run(bin, ['set', LINUX_PROFILES[plano]]);
-    if (out && out.code) throw new Error('o sistema recusou o perfil');
+    if (out && out.code) throw new Error(t('system.ia.pc.planoRecusado'));
   }
   async function brightness() {
     if (win) {
@@ -115,11 +118,11 @@ function createPcTools(deps = {}) {
   async function setBrightness(nivel) {
     if (win) {
       const out = await ps('$m = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop | Select-Object -First 1; Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness -Arguments @{ Timeout = 1; Brightness = [byte][int]$args[0] } | Out-Null', [String(nivel)]);
-      if (out && out.code) throw new Error('o monitor não aceita brilho pelo sistema');
+      if (out && out.code) throw new Error(t('system.ia.pc.semBrilho'));
       return;
     }
     const bin = linuxBin('brightnessctl');
-    if (!bin) throw new Error('sem brightnessctl');
+    if (!bin) throw new Error(t('system.ia.pc.faltaPrograma', { nome: 'brightnessctl' }));
     await run(bin, ['set', `${nivel}%`]);
   }
 
@@ -130,7 +133,7 @@ function createPcTools(deps = {}) {
     async run({ acao, passos = 5 }) {
       if (win) await volumeWin(acao, passos); else await volumeLinux(acao, passos);
       const inverso = acao === 'mudo' ? { acao: 'mudo' } : { acao: acao === 'subir' ? 'descer' : 'subir', passos };
-      return { ok: true, resumo: acao === 'mudo' ? 'Alternei o mudo.' : `Volume ${acao === 'subir' ? 'subiu' : 'desceu'} ~${passos * 2}%.`, undo: inverso };
+      return { ok: true, resumo: t(`system.ia.pc.volume.${acao}`, { n: passos * 2 }), undo: inverso };
     },
     async undo(args) { return this.run(args); }
   };
@@ -142,10 +145,10 @@ function createPcTools(deps = {}) {
       params: { properties: { url: { type: 'string', maxLength: 500, pattern: '^https://' } }, required: ['url'] },
       async run({ url }) {
         let u;
-        try { u = new URL(url); } catch { return { ok: false, resumo: 'Endereço inválido.' }; }
-        if (u.protocol !== 'https:' || u.username || u.password || u.port) return { ok: false, resumo: 'Só abro sites https comuns.' };
+        try { u = new URL(url); } catch { return { ok: false, resumo: t('system.ia.pc.enderecoInvalido') }; }
+        if (u.protocol !== 'https:' || u.username || u.password || u.port) return { ok: false, resumo: t('system.ia.pc.soHttps') };
         await deps.openExternal(u.href);
-        return { ok: true, resumo: `Abri ${u.hostname}.` };
+        return { ok: true, resumo: t('system.ia.pc.abri', { nome: u.hostname }) };
       }
     },
     {
@@ -154,9 +157,9 @@ function createPcTools(deps = {}) {
       params: { properties: { pasta: { type: 'string', enum: ['downloads', 'documentos', 'area-de-trabalho', 'imagens', 'musicas', 'videos'] } }, required: ['pasta'] },
       async run({ pasta }) {
         const dir = deps.folders && deps.folders[pasta];
-        if (!dir) return { ok: false, resumo: 'Não achei essa pasta neste PC.' };
+        if (!dir) return { ok: false, resumo: t('system.ia.pc.semPasta') };
         const err = await deps.openPath(dir);
-        return err ? { ok: false, resumo: `O sistema não abriu a pasta: ${String(err).slice(0, 120)}` } : { ok: true, resumo: `Abri a pasta ${pasta}.` };
+        return err ? { ok: false, resumo: t('system.ia.pc.pastaNaoAbriu', { motivo: String(err).slice(0, 120) }) } : { ok: true, resumo: t('system.ia.pc.abriPasta', { pasta: t(`system.ia.pc.pasta.${pasta}`) }) };
       }
     },
     {
@@ -166,14 +169,14 @@ function createPcTools(deps = {}) {
       async run({ app }) {
         if (win) {
           const out = await ps(OPEN_APP_SCRIPT, [app]);
-          if (!out || out.code) return { ok: false, resumo: `Não achei "${app}" nem no Menu Iniciar.` };
+          if (!out || out.code) return { ok: false, resumo: t('system.ia.pc.semAppMenu', { app }) };
           const nome = String(out.stdout || '').trim().split(/\r?\n/).pop() || app;
-          return { ok: true, resumo: `Abri ${nome.slice(0, 80)}.` };
+          return { ok: true, resumo: t('system.ia.pc.abri', { nome: nome.slice(0, 80) }) };
         }
         const bin = linuxBin('gtk-launch');
-        if (!bin) return { ok: false, resumo: 'Este Linux não tem o gtk-launch para abrir apps.' };
+        if (!bin) return { ok: false, resumo: t('system.ia.pc.faltaPrograma', { nome: 'gtk-launch' }) };
         const out = await run(bin, [app]);
-        return out && out.code ? { ok: false, resumo: `Não achei o app "${app}".` } : { ok: true, resumo: `Abri ${app}.` };
+        return out && out.code ? { ok: false, resumo: t('system.ia.pc.semApp', { app }) } : { ok: true, resumo: t('system.ia.pc.abri', { nome: app }) };
       }
     },
     {
@@ -183,12 +186,12 @@ function createPcTools(deps = {}) {
       async run({ app }) {
         if (win) {
           const out = await ps('if (-not (New-Object -ComObject WScript.Shell).AppActivate($args[0])) { exit 3 }', [app]);
-          return out && out.code ? { ok: false, resumo: `Não achei uma janela de "${app}".` } : { ok: true, resumo: `Trouxe ${app} para a frente.` };
+          return out && out.code ? { ok: false, resumo: t('system.ia.pc.semJanela', { app }) } : { ok: true, resumo: t('system.ia.pc.trouxe', { app }) };
         }
         const bin = linuxBin('wmctrl');
-        if (!bin) return { ok: false, resumo: 'Este Linux não tem o wmctrl para focar janelas.' };
+        if (!bin) return { ok: false, resumo: t('system.ia.pc.faltaPrograma', { nome: 'wmctrl' }) };
         const out = await run(bin, ['-a', app]);
-        return out && out.code ? { ok: false, resumo: `Não achei uma janela de "${app}".` } : { ok: true, resumo: `Trouxe ${app} para a frente.` };
+        return out && out.code ? { ok: false, resumo: t('system.ia.pc.semJanela', { app }) } : { ok: true, resumo: t('system.ia.pc.trouxe', { app }) };
       }
     },
     {
@@ -196,16 +199,16 @@ function createPcTools(deps = {}) {
       description: 'Pede para um programa fechar (o pedido educado: ele pergunta se quer salvar). Nunca força.',
       params: { properties: { processo: { type: 'string', maxLength: 60, pattern: PROC_RE } }, required: ['processo'] },
       async run({ processo }) {
-        if (isProtected(processo)) return { ok: false, resumo: `"${processo}" é do sistema, de um anticheat ou do próprio Nexo: não fecho.` };
+        if (isProtected(processo)) return { ok: false, resumo: t('system.ia.pc.protegido', { app: processo }) };
         if (win) {
           const exe = /\.exe$/i.test(processo) ? processo : `${processo}.exe`;
           const out = await run(systemTool('taskkill', { platform, env }), ['/IM', exe]);
-          return out && out.code ? { ok: false, resumo: `"${processo}" não fechou (talvez não esteja aberto).` } : { ok: true, resumo: `Pedi para ${processo} fechar; se tiver algo sem salvar, ele pergunta.` };
+          return out && out.code ? { ok: false, resumo: t('system.ia.pc.naoFechou', { app: processo }) } : { ok: true, resumo: t('system.ia.pc.pediFechar', { app: processo }) };
         }
         const bin = linuxBin('wmctrl');
-        if (!bin) return { ok: false, resumo: 'Sem o wmctrl eu não consigo pedir para a janela fechar com educação; nada foi fechado.' };
+        if (!bin) return { ok: false, resumo: t('system.ia.pc.semWmctrlFechar') };
         const out = await run(bin, ['-c', processo]);
-        return out && out.code ? { ok: false, resumo: `Não achei uma janela de "${processo}".` } : { ok: true, resumo: `Pedi para ${processo} fechar; se tiver algo sem salvar, ele pergunta.` };
+        return out && out.code ? { ok: false, resumo: t('system.ia.pc.semJanela', { app: processo }) } : { ok: true, resumo: t('system.ia.pc.pediFechar', { app: processo }) };
       }
     },
     {
@@ -213,9 +216,9 @@ function createPcTools(deps = {}) {
       description: 'Lista os programas que mais usam processador e memória agora.',
       params: { properties: {} },
       async run() {
-        if (typeof deps.topProcesses !== 'function') return { ok: false, resumo: 'A lista de processos não está disponível.' };
+        if (typeof deps.topProcesses !== 'function') return { ok: false, resumo: t('system.ia.pc.semProcessos') };
         const list = (await deps.topProcesses() || []).slice(0, 8).map((p) => ({ nome: String(p.name || '').slice(0, 60), cpu: p.cpu ?? null, memMb: p.memMb ?? p.memoryMb ?? null }));
-        return { ok: true, resumo: list.length ? `Os mais pesados agora: ${list.slice(0, 3).map((p) => p.nome).join(', ')}.` : 'Nada pesado rodando.', dados: { processos: list } };
+        return { ok: true, resumo: list.length ? t('system.ia.pc.pesados', { nomes: fmtList(list.slice(0, 3).map((p) => p.nome)) }) : t('system.ia.pc.nadaPesado'), dados: { processos: list } };
       }
     },
     volume,
@@ -226,11 +229,11 @@ function createPcTools(deps = {}) {
       undoParams: { properties: { plano: { type: 'string', pattern: '^(?:equilibrado|desempenho|economia|guid:[0-9a-f-]{36})$' } }, required: ['plano'] },
       async run({ plano }) {
         const antes = await currentPlan().catch(() => null);
-        if (antes === plano) return { ok: true, resumo: `O plano já era ${plano}.` };
+        if (antes === plano) return { ok: true, resumo: t('system.ia.pc.planoJaEra', { plano: nomePlano(plano) }) };
         await setPlan(plano);
-        return { ok: true, resumo: `Plano de energia: ${antes || 'anterior'} → ${plano}.`, undo: antes ? { plano: antes } : null };
+        return { ok: true, resumo: t('system.ia.pc.planoMudou', { antes: nomePlano(antes), depois: nomePlano(plano) }), undo: antes ? { plano: antes } : null };
       },
-      async undo({ plano }) { await setPlan(plano); return { ok: true, resumo: `Plano de energia voltou para ${plano.startsWith('guid:') ? 'o anterior' : plano}.` }; }
+      async undo({ plano }) { await setPlan(plano); return { ok: true, resumo: t('system.ia.pc.planoVoltou', { plano: nomePlano(plano) }) }; }
     },
     {
       name: 'pc_brilho', classe: 'reversivel',
@@ -239,7 +242,7 @@ function createPcTools(deps = {}) {
       async run({ nivel }) {
         const antes = await brightness().catch(() => null);
         await setBrightness(nivel);
-        return { ok: true, resumo: `Brilho: ${antes === null ? '' : `${antes}% → `}${nivel}%.`, undo: antes === null ? null : { nivel: antes }, medido: { valor: nivel, unidade: '%' } };
+        return { ok: true, resumo: antes === null ? t('system.ia.pc.brilho', { nivel }) : t('system.ia.pc.brilhoMudou', { antes, nivel }), undo: antes === null ? null : { nivel: antes }, medido: { valor: nivel, unidade: '%' } };
       },
       async undo(args) { return this.run(args); }
     }

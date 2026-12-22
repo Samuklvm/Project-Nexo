@@ -9,12 +9,12 @@
 
 const Coordenador = require('../coordenador.js');
 const Planner = require('../planner.js');
+const { t } = require('../../i18n.js');
 const { MIN } = require('./comum.cjs');
 
 const HOUR = 60 * MIN;
 
 const META = 'cortex.coordenador';
-const ENCERRA_TEXTO = 'Encerrei esta investigação: ela parou de render (nenhum teste novo separou as explicações há dias). Se o problema voltar, abro um caso novo.';
 
 function instalarCoordenador(cerebro) {
   const { asGame, benchesHere, busy, deep, deps, emit, gameInForeground, held, iaReady, log, memory, now, safe, today } = cerebro;
@@ -41,7 +41,8 @@ function instalarCoordenador(cerebro) {
   /** Fecha uma investigação parada: conclusão 'nao-resolvido' + pensamento 'arquivada', só acrescentando. */
   function encerrar(inv, via, porque) {
     if (memory.latest('conclusao', { inv })) return false;
-    const reason = porque ? `${ENCERRA_TEXTO} ${porque}` : ENCERRA_TEXTO;
+    const encerrei = t('cortex.ciclo.encerreiInvestigacao');
+    const reason = porque ? `${encerrei} ${porque}` : encerrei;
     const done = memory.record('conclusao', { inv, data: { verdict: { status: 'nao-resolvido', winner: null, refuted: [] }, missing: [], leading: null, events: [], reason, via } });
     if (!(done > 0)) { log('coordenador', `a conclusão da investigação ${inv} não gravou`); return false; }
     memory.record('pensamento', { inv, data: { step: { type: 'arquivada', motivo: 'improdutiva', via }, text: reason } });

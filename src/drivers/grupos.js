@@ -6,6 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['drivers/grupos'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
+  const { t } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const {
     GROUPS, INTEL_CARD, audioCards, bluetoothCards, boardCards, diskCards, downloadOf, gameReadyFor, hasApp,
     missingCards, monthText, netCards, nvidiaLine, oemCards, oemInfo, otherCards, peripheralCards, runtimeCards,
@@ -42,12 +43,12 @@
     for (const list of Object.values(items)) for (const item of list) {
       item.download = downloadOf(item, latest, runtimes);
       const found = item.id.startsWith('pnp-') && item.download ? latest?.catalog?.items?.[item.id.slice(4)] : null;
-      if (found) item.note = `Achei no Catálogo da Microsoft: ${found.title} (${found.version}${found.date ? `, ${monthText(found.date)}` : ''}).`;
+      if (found) item.note = t('system.drivers.acheiCatalogoMicrosoft', { title: found.title, version: [found.version, monthText(found.date)].filter(Boolean).join(', ') });
     }
     // Assistente da Intel já instalado: o Nexo não oferece de novo, só diz onde atualizar.
     if (hasApp(runtimes, /Driver & Support Assistant/i)) {
       for (const list of Object.values(items)) for (const item of list) {
-        if (item.maker === 'Intel' && INTEL_CARD.test(item.id) && item.state !== 'ok' && item.state !== 'update') item.note = `${item.note ? `${item.note} ` : ''}O assistente da Intel já está instalado: abra ele para atualizar este driver.`;
+        if (item.maker === 'Intel' && INTEL_CARD.test(item.id) && item.state !== 'ok' && item.state !== 'update') item.note = [item.note, t('system.drivers.assistenteIntelJaEstaInstalado')].filter(Boolean).join(' ');
       }
     }
     // Pacotes do fabricante do PC: primeiro no grupo da peça; a peça coberta deixa o botão do site para o pacote.
@@ -82,7 +83,7 @@
   /* ---------------- Projeto 5: a constelação dos drivers ---------------- */
   // Cor = o que o app SABE: atualização, falta, atenção, em dia; o que ele não sabe fica apagado.
   const TONE = { update: 'update', missing: 'missing', problem: 'missing', generic: 'warn', old: 'warn', ok: 'ok', oem: 'unknown', check: 'unknown', ended: 'unknown' };
-  const SKY_LABEL = { video: 'Vídeo', rede: 'Rede', audio: 'Áudio', placa: 'Placa', disco: 'Discos', bluetooth: 'Bluetooth', semdriver: 'Sem driver', jogos: 'Jogos', outros: 'Outros' };
+  const SKY_LABEL = { get video() { return t('system.drivers.video'); }, get rede() { return t('system.drivers.rede'); }, get audio() { return t('system.drivers.audio'); }, get placa() { return t('system.drivers.placa'); }, get disco() { return t('system.drivers.discos'); }, bluetooth: 'Bluetooth', get semdriver() { return t('system.drivers.semDriver'); }, get jogos() { return t('system.drivers.jogos'); }, get outros() { return t('system.drivers.outros'); } };
   const SIZE = { update: 4.2, missing: 3.8, warn: 3.2, ok: 2.7, unknown: 2 };
   const hashOf = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return h >>> 0; };
   const unit = (seed) => { let t = (seed + 0x6d2b79f5) >>> 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -169,8 +170,8 @@
   /** Os nomes para o "Atualizar tudo?" (o assistente da Intel dito com todas as letras), no máximo `max` e "e mais N". */
   function bulkNames(model, ids, max = 8) {
     const items = new Map((model?.groups || []).flatMap((g) => g.items).map((i) => [i.id, i]));
-    const names = ids.map((id) => { const item = items.get(id); if (!item) return 'driver'; return item.download?.fileName === 'Intel-Driver-and-Support-Assistant-Installer.exe' ? 'Assistente da Intel (programa da Intel que atualiza os drivers Intel)' : item.name; });
-    return names.length > max ? [...names.slice(0, max), `e mais ${names.length - max}`] : names;
+    const names = ids.map((id) => { const item = items.get(id); if (!item) return 'driver'; return item.download?.fileName === 'Intel-Driver-and-Support-Assistant-Installer.exe' ? t('system.drivers.assistenteIntelProgramaIntelAtualiza') : item.name; });
+    return names.length > max ? [...names.slice(0, max), t('system.drivers.mais', { n: names.length - max })] : names;
   }
   Object.assign(ctx, {
     build, bulkNames, chips, constellation, filterModel, navDot, needsAttention, runBulk, sortItems

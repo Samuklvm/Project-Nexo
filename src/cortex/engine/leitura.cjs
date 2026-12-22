@@ -2,9 +2,11 @@
  * Leitura do mapa e das hipóteses: parte de src/cortex/engine.js (dividido pela guarda de tamanho, 0.11.17).
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por parte.
  */
+const { t: txt } = require('../../i18n.js');
+
 module.exports = function instalar(parte) {
   const {
-    ALL, Beliefs, Narrate, OUTSIDE, PAUSE, Raciocinio, SCAN, WriteFailed, counted, finite, idOf, isTest, lower,
+    ALL, Beliefs, Narrate, PAUSE, Raciocinio, SCAN, WriteFailed, counted, finite, idOf, isTest,
     now, onThought, relation, slimAction, store
   } = parte;
   if (!store || typeof store.record !== 'function') throw new TypeError('motor sem loja');
@@ -228,8 +230,8 @@ module.exports = function instalar(parte) {
     if (v.status === 'correlacionada' && v.winner) {
       const tests = unique((byKey.get(v.winner).predictions || []).filter((p) => isTest(p.action) && unseen(p)).map((p) => p.target));
       const reason = tests.length
-        ? 'falta um teste do laboratório que eu ainda não posso fazer (é preciso liberar a medição ou o ajuste) para provar esta causa'
-        : 'não tenho um teste no laboratório que prove esta causa; por enquanto só observei';
+        ? txt('cortex.motor.faltaTesteLaboratorioEuAinda')
+        : txt('cortex.motor.naoTenhoTesteLaboratorioProve');
       data = { goal: 'apoiada', between: [v.winner], reason, missing: tests, outside: false };
     } else {
       const between = need.between || [];
@@ -238,8 +240,8 @@ module.exports = function instalar(parte) {
       const missing = unique(known.filter((h) => (h.predictions || []).some(unseen)).map((h) => h.cause));
       const outside = !missing.length || hs.some((h) => h.source === 'desconhecida');
       const reason = !missing.length
-        ? `já olhei tudo o que as causas que eu conheço previam, e ${OUTSIDE}`
-        : outside ? `${lower(need.reason)} Também pode ser que ${OUTSIDE}` : lower(need.reason);
+        ? txt('cortex.motor.jaOlheiTudo')
+        : txt(outside ? 'cortex.motor.nenhumPassoOuFora' : 'cortex.motor.nenhumPasso');
       data = { goal: 'separar', between, reason, missing, outside };
     }
     // Um passo anterior pode ter gravado a necessidade e falhado na conclusão: não grava de novo.
@@ -262,7 +264,7 @@ module.exports = function instalar(parte) {
 
   function ask(s, a) {
     put('pedido', { inv: s.inv, data: { action: slimAction(a), status: 'pendente' } });
-    think(s.inv, { type: 'pedido', text: 'autorize um teste rápido (eu desfaço tudo no fim)', signal: a.target });
+    think(s.inv, { type: 'pedido', text: txt('cortex.motor.autorizeTesteRapidoEuDesfaco'), signal: a.target });
     return 'aguardando';
   }
   Object.assign(parte, {

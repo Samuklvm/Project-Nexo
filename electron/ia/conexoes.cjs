@@ -6,7 +6,7 @@ const Precos = require('../../src/ia/pricing-catalog.js');
 const { PERFIS, simular } = require('../../src/ia/simulador-custo.js');
 
 /** Os motivos de um login não terminar que têm frase própria (system.ia.falha.login.*). */
-const LOGIN = new Set(['cancelado', 'state', 'tempo', 'chave', 'rede']);
+const LOGIN = new Set(['pendente', 'cancelado', 'state', 'tempo', 'chave', 'rede']);
 
 module.exports = function instalar(ctx) {
   const {

@@ -10,7 +10,6 @@
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   // Copiar passa pelo processo principal (item 58): a tela não toca na área de transferência.
   const copiar = (text) => Promise.resolve().then(() => window.nexoDesktop.copyText(text));
-  const trCopy = (key, pt) => { try { const v = window.NexoI18n?.t?.(key, pt); return typeof v === 'string' && v && v !== key ? v : pt; } catch { return pt; } };
   async function load() {
     if (!has('conversaGet')) { render(); return; }
     try {
@@ -161,7 +160,7 @@
     const code = event.target.closest('[data-cv-code]');
     if (code) {
       const text = code.closest('.cv-code')?.querySelector('code')?.textContent || '';
-      copiar(text).then(() => { code.textContent = trCopy('copy.done', 'Copiado'); setTimeout(() => { code.textContent = trCopy('copy.button', 'Copiar'); }, 1600); }).catch(() => showToast?.(trCopy('copy.failed', 'Não consegui copiar.')));
+      copiar(text).then(() => { code.textContent = t('copy.done'); setTimeout(() => { code.textContent = t('copy.button'); }, 1600); }).catch(() => showToast?.(t('copy.failed')));
       return;
     }
     const link = event.target.closest('[data-cv-link]');
@@ -181,7 +180,7 @@
       copiar(msgs()[Number(copy.dataset.cvCopy)]?.text || '').then(() => {
         copy.innerHTML = I.check; copy.classList.add('is-done');
         setTimeout(() => { copy.innerHTML = I.copy; copy.classList.remove('is-done'); }, 1600);
-      }).catch(() => showToast?.(trCopy('copy.failed', 'Não consegui copiar.')));
+      }).catch(() => showToast?.(t('copy.failed')));
       return;
     }
     const rate = event.target.closest('[data-cv-rate]');

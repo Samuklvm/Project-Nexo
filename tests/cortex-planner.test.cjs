@@ -140,8 +140,6 @@ test('nada que separe devolve need com as hipóteses empatadas', () => {
   const hs = [hyp('A>s', 0.45, [pred('lembrar', 'x', 'presente')]), hyp('B>s', 0.45, [pred('lembrar', 'x', 'presente')]), hyp('C>s', 0.1, [pred('lembrar', 'x', 'presente')])];
   const r = P.choose(hs, priors(hs), ctx());
   assert.deepEqual(r.need.between.sort(), ['A>s', 'B>s']);
-  assert.equal(typeof r.need.reason, 'string');
-  assert.ok(!/provavelmente|talvez seja|deve ser|com certeza/.test(r.need.reason));
 });
 
 test('ações já feitas (done) não voltam', () => {

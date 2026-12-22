@@ -4,6 +4,7 @@
  */
 /* ---------- Rede (diagnóstico de rede: só o que o diagnóstico sugeriu, com dados validados aqui) ---------- */
 const { isIP } = require('node:net');
+const { t } = require('../../src/i18n.js');
 const {
   WRITE_RESULT, driverInstallBody, perfLogUsersBody, psQuote, restorePointBody, restorePointCore, soloModeBody
 } = require('./drivers-e-restauracao.cjs');
@@ -22,12 +23,12 @@ const SAFE_WIN_PATH = /^[A-Za-z]:\\[^"'`$;|&<>\r\n]+$/;
  */
 function sensorServiceBody(args) {
   const action = args?.action;
-  if (action !== 'install' && action !== 'uninstall') throw new Error('Ação inválida.');
+  if (action !== 'install' && action !== 'uninstall') throw new Error(t('system.elevado.acaoInvalida'));
   const source = String(args?.hostDir || '');
   const pawnio = String(args?.pawnioSetup || '');
   if (action === 'install') {
-    if (!SAFE_WIN_PATH.test(source) || !/\\sensor-host$/i.test(source)) throw new Error('Pasta do coletor inválida.');
-    if (!SAFE_WIN_PATH.test(pawnio) || !/\\PawnIO_setup\.exe$/i.test(pawnio)) throw new Error('Arquivo do PawnIO inválido.');
+    if (!SAFE_WIN_PATH.test(source) || !/\\sensor-host$/i.test(source)) throw new Error(t('system.elevado.pastaColetorInvalida'));
+    if (!SAFE_WIN_PATH.test(pawnio) || !/\\PawnIO_setup\.exe$/i.test(pawnio)) throw new Error(t('system.elevado.arquivoPawnioInvalido'));
   }
   const common = String.raw`
 $r = @{ ok = $false; action = '${action}'; pawnio = ''; service = ''; note = '' }
@@ -106,7 +107,7 @@ ${WRITE_RESULT}`;
 function registryTweaksBody(args) {
   const { elevatedBody, MAX_CHANGES } = require('../system-scan.cjs');
   const { prelude, steps } = elevatedBody(Array.isArray(args?.changes) ? args.changes.slice(0, MAX_CHANGES) : []);
-  if (!steps.length) throw new Error('Nada para gravar no sistema.');
+  if (!steps.length) throw new Error(t('system.elevado.nadaGravarSistema'));
   // Cada passo tem o próprio try/catch (um valor recusado não impede os outros); o que falhou volta em "failed".
   return String.raw`
 $r = @{ ok = $false; note = ''; steps = 0; failed = @() }
@@ -130,10 +131,10 @@ function optimizerBatchBody(args) {
   const Actions = require('../optimizer-actions.cjs');
   const { elevatedBody, MAX_CHANGES } = require('../system-scan.cjs');
   const changes = (Array.isArray(args?.changes) ? args.changes : []).slice(0, 120).map(Actions.validateChange);
-  if (changes.some((change) => !Actions.needsElevation(change))) throw new Error('Mudança sem necessidade de administrador no lote elevado.');
+  if (changes.some((change) => !Actions.needsElevation(change))) throw new Error(t('system.elevado.mudancaSemNecessidadeAdministradorLote'));
   const registry = elevatedBody(Array.isArray(args?.registry) ? args.registry.slice(0, MAX_CHANGES) : []);
-  if (!changes.length && !registry.steps.length && args?.restorePoint !== true) throw new Error('Nada para fazer com administrador.');
-  const restore = args?.restorePoint === true ? `$r.restore = & { ${restorePointCore(String(args?.description || 'Nexo - antes de otimizar').slice(0, 64))}\n$r }` : '';
+  if (!changes.length && !registry.steps.length && args?.restorePoint !== true) throw new Error(t('system.elevado.nadaFazerAdministrador'));
+  const restore = args?.restorePoint === true ? `$r.restore = & { ${restorePointCore(String(args?.description || t('system.elevado.nexoAntesOtimizar')).slice(0, 64))}\n$r }` : '';
   const body = String.raw`
 $r = @{ ok = $false; note = ''; steps = 0; failed = @(); done = @(); restore = $null }
 ${restore}
@@ -143,17 +144,17 @@ ${[...registry.steps, ...changes.map(Actions.batchStep), ...Actions.BATCH_EPILOG
   $r.ok = $true
 } catch { $r.note = $_.Exception.Message }
 ${WRITE_RESULT}`;
-  if (body.length > OPTIMIZER_LIMIT + 2600) throw new Error('Lote grande demais para uma permissão só.');
+  if (body.length > OPTIMIZER_LIMIT + 2600) throw new Error(t('system.elevado.loteGrandeDemaisPermissaoSo'));
   return body;
 }
-const ifIndexOf = (value) => { const n = Number(value); if (!Number.isInteger(n) || n < 1 || n > 1000000) { throw new Error('Placa de rede inválida.'); } return n; };
+const ifIndexOf = (value) => { const n = Number(value); if (!Number.isInteger(n) || n < 1 || n > 1000000) { throw new Error(t('system.elevado.placaRedeInvalida')); } return n; };
 
 /** Troca os servidores de DNS de uma placa (ou volta para os da rede, com reset) e limpa o cache de DNS. */
 function netDnsBody(args) {
   const index = ifIndexOf(args?.ifIndex);
   const reset = args?.reset === true;
   const servers = reset ? [] : (Array.isArray(args?.servers) ? args.servers : []).map(String);
-  if (!reset && (!servers.length || servers.length > 6 || servers.some((ip) => !isIP(ip)))) throw new Error('Servidores de DNS inválidos.');
+  if (!reset && (!servers.length || servers.length > 6 || servers.some((ip) => !isIP(ip)))) throw new Error(t('system.elevado.servidoresDnsInvalidos'));
   const set = reset ? `Set-DnsClientServerAddress -InterfaceIndex ${index} -ResetServerAddresses -ErrorAction Stop` : `Set-DnsClientServerAddress -InterfaceIndex ${index} -ServerAddresses @(${servers.map(psQuote).join(', ')}) -ErrorAction Stop`;
   return String.raw`
 $r = @{ ok = $false; note = '' }
@@ -168,7 +169,7 @@ ${WRITE_RESULT}`;
 /** Preferência de IPv4 sobre IPv6 (DisabledComponents, documentado pela Microsoft). null tira o valor (padrão). */
 function netIpv6Body(args) {
   const value = args?.value === null ? null : Number(args?.value);
-  if (value !== null && (!Number.isInteger(value) || value < 0 || value > 255)) throw new Error('Valor inválido.');
+  if (value !== null && (!Number.isInteger(value) || value < 0 || value > 255)) throw new Error(t('system.elevado.valorInvalido'));
   const key = String.raw`HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters`;
   const write = value === null ? `Remove-ItemProperty -LiteralPath '${key}' -Name 'DisabledComponents' -ErrorAction SilentlyContinue` : `New-ItemProperty -LiteralPath '${key}' -Name 'DisabledComponents' -PropertyType DWord -Value ${value} -Force | Out-Null`;
   return String.raw`
@@ -189,7 +190,7 @@ try {
   $i = & netsh.exe int ip reset 2>&1; $r.steps += @{ step = 'ip'; code = $LASTEXITCODE }
   $d = & ipconfig.exe /flushdns 2>&1; $r.steps += @{ step = 'dns'; code = $LASTEXITCODE }
   $r.ok = ($r.steps | Where-Object { $_.code -ne 0 }).Count -eq 0
-  if (-not $r.ok) { $r.note = 'algum passo não terminou bem' }
+  if (-not $r.ok) { $r.note = ${psQuote(t('system.elevado.passoFalhou'))} }
 } catch { $r.note = $_.Exception.Message }
 ${WRITE_RESULT}`;
 }
@@ -231,14 +232,14 @@ ${WRITE_RESULT}`
 /** Ferramentas nativas do Windows chamadas com elevação (sem PowerShell no meio do caminho elevado). */
 const TOOLS = {
   defrag: (letter) => {
-    if (!/^[A-Z]$/.test(String(letter))) throw new Error('Unidade inválida.');
+    if (!/^[A-Z]$/.test(String(letter))) throw new Error(t('system.elevado.unidadeInvalida'));
     return ['defrag.exe', [`${letter}:`, '/O', '/U', '/V']];
   },
   sfc: () => ['sfc.exe', ['/scannow']]
 };
 function toolLauncher(name, arg) {
   const build = TOOLS[name];
-  if (!build) throw new Error('Ferramenta não permitida.');
+  if (!build) throw new Error(t('system.elevado.ferramentaNaoPermitida'));
   const [file, args] = build(arg);
   // Recusar o UAC faz o Start-Process lançar: vira o código 1223 (ERROR_CANCELLED), igual ao resto do Nexo.
   // Caminho completo em System32 (nunca o PATH), montado pelo próprio PowerShell a partir do Windows instalado.
@@ -248,14 +249,14 @@ function toolLauncher(name, arg) {
 /** Linux: pkexec (polkit) mostra a janela de senha do próprio sistema. Só comandos fixos. */
 const LINUX_TOOLS = {
   fstrim: (mount) => {
-    if (typeof mount !== 'string' || !/^\/[\w\-./ @+]*$/.test(mount) || mount.includes('..')) throw new Error('Ponto de montagem inválido.');
+    if (typeof mount !== 'string' || !/^\/[\w\-./ @+]*$/.test(mount) || mount.includes('..')) throw new Error(t('system.elevado.pontoMontagemInvalido'));
     return ['pkexec', ['fstrim', '-v', mount]];
   },
   'remove-deb': () => ['pkexec', ['dpkg', '-r', 'nexo-device-care']]
 };
 function linuxPrivileged(name, arg) {
   const build = LINUX_TOOLS[name];
-  if (!build) throw new Error('Ferramenta não permitida.');
+  if (!build) throw new Error(t('system.elevado.ferramentaNaoPermitida'));
   return build(arg);
 }
 
@@ -267,7 +268,7 @@ const encode = (script) => Buffer.from(script, 'utf16le').toString('base64');
 function createElevator({ runPowerShell, fs, path, dir, now = Date.now }) {
   return async function elevate(task, args = {}, { timeout } = {}) {
     const build = TASKS[task];
-    if (!build) throw new Error('Tarefa de elevação não permitida.');
+    if (!build) throw new Error(t('system.elevado.tarefaElevacaoNaoPermitida'));
     await fs.mkdir(dir, { recursive: true });
     const outPath = path.join(dir, `${task}-${now()}.json`);
     const body = `$ErrorActionPreference = 'Stop'\n$NexoOut = ${psQuote(outPath)}\n${build(args)}`;

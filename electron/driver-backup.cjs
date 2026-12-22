@@ -7,6 +7,7 @@
  */
 'use strict';
 const { psQuote } = require('./driver-signature.cjs');
+const { t } = require('../src/i18n.js');
 
 const WRITE = '$r | ConvertTo-Json -Compress | Set-Content -LiteralPath $NexoOut -Encoding UTF8';
 const META = 'nexo-backup.json';
@@ -32,12 +33,12 @@ function backupRootFor({ documents, home } = {}) {
 // Recusa atalho de pasta (junção/link) na raiz, na pasta do Nexo e na do backup: o administrador não segue um caminho trocado.
 const noReparse = (dirs) => String.raw`
   foreach ($p in @(${dirs.map(psQuote).join(', ')})) {
-    if ((Test-Path -LiteralPath $p) -and (((Get-Item -LiteralPath $p -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) { $r.note = 'a pasta de backups é um atalho, então parei'; ${WRITE}; return }
+    if ((Test-Path -LiteralPath $p) -and (((Get-Item -LiteralPath $p -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) { $r.note = ${psQuote(t('system.drivers.backupAtalho'))}; ${WRITE}; return }
   }`;
 const chain = (dir, root) => [win.dirname(win.resolve(root)), win.resolve(root), win.resolve(dir)];
 
 function driverBackupBody({ dest, root } = {}) {
-  if (!insideRoot(dest, root)) throw new Error('Backup fora da pasta de backups do Nexo.');
+  if (!insideRoot(dest, root)) throw new Error(t('system.drivers.backupForaPastaBackupsNexo'));
   return String.raw`
 $r = @{ ok = $false; code = $null; count = 0; partial = $false; note = '' }
 & {
@@ -49,13 +50,13 @@ try {${noReparse(chain(dest, root))}
   # Código diferente de 0 com drivers na pasta: o Windows exportou quase tudo (algum driver protegido ficou de fora).
   $r.ok = ($r.count -gt 0)
   $r.partial = $r.ok -and ($r.code -ne 0)
-  if (-not $r.ok) { $r.note = "o Windows não exportou os drivers (código $($r.code))" }
+  if (-not $r.ok) { $r.note = ${psQuote(t('system.drivers.backupNaoExportou', { codigo: '{0}' }))} -f $r.code }
 } catch { $r.note = $_.Exception.Message }
 ${WRITE}
 }`;
 }
 function driverRestoreBody({ dir, root } = {}) {
-  if (!insideRoot(dir, root)) throw new Error('Restauração fora da pasta de backups do Nexo.');
+  if (!insideRoot(dir, root)) throw new Error(t('system.drivers.restauracaoForaPastaBackupsNexo'));
   return String.raw`
 $r = @{ ok = $false; code = $null; nothing = $false; note = '' }
 & {
@@ -76,7 +77,7 @@ try {${noReparse(chain(dir, root))}
     [System.IO.File]::Copy($f.FullName, $to, $false)
   }
   $cats = @(Get-ChildItem -LiteralPath $work -Filter '*.cat' -File -Recurse)
-  if ($cats.Count -eq 0) { $r.note = 'o backup não tem drivers assinados'; ${WRITE}; return }
+  if ($cats.Count -eq 0) { $r.note = ${psQuote(t('system.drivers.backupSemAssinados'))}; ${WRITE}; return }
   foreach ($cat in $cats) {
     if ((Get-AuthenticodeSignature -LiteralPath $cat.FullName).Status -ne 'Valid') { $r.note = "um driver do backup não está mais assinado ($($cat.Name)), então parei"; ${WRITE}; return }
   }
@@ -98,23 +99,23 @@ function createDriverBackups({ fs, path, root, elevate, openPath = async () => '
       const name = n === 1 ? stamp : `${stamp} (${n})`;
       try { await fs.stat(path.join(base(), name)); } catch { return name; }
     }
-    throw new Error('Muitos backups no mesmo minuto.');
+    throw new Error(t('system.drivers.muitosBackupsMesmoMinuto'));
   }
   async function create() {
     await fs.mkdir(base(), { recursive: true });
     const name = await freeName();
     const dest = path.join(base(), name);
     let answer;
-    try { answer = await elevate('driver-backup', { dest, root: base() }); } catch (error) { return { ok: false, name: null, count: 0, note: String(error?.message || 'Não consegui fazer o backup.').slice(0, 200) }; }
-    if (answer?.declined) return { ok: false, name: null, count: 0, note: 'Você recusou a permissão de administrador.' };
+    try { answer = await elevate('driver-backup', { dest, root: base() }); } catch (error) { return { ok: false, name: null, count: 0, note: String(error?.message || t('system.drivers.naoConseguiFazerBackup')).slice(0, 200) }; }
+    if (answer?.declined) return { ok: false, name: null, count: 0, note: t('system.drivers.voceRecusouPermissaoAdministrador') };
     const r = answer?.result;
     if (!r?.ok) {
       await fs.rm(dest, { recursive: true, force: true }).catch(() => {});
-      return { ok: false, name: null, count: 0, note: String(r?.note || 'O backup não terminou.').slice(0, 200) };
+      return { ok: false, name: null, count: 0, note: String(r?.note || t('system.drivers.backupNaoTerminou')).slice(0, 200) };
     }
     const count = Number.isInteger(r.count) ? r.count : 0;
     await fs.writeFile(path.join(dest, META), JSON.stringify({ at: now(), count })).catch(() => {});
-    return { ok: true, name, count, note: r.partial ? 'O Windows não deixou copiar alguns drivers (os protegidos do sistema); o resto está no backup.' : '' };
+    return { ok: true, name, count, note: r.partial ? t('system.drivers.windowsNaoDeixouCopiarAlguns') : '' };
   }
   async function list() {
     const names = (await fs.readdir(base()).catch(() => [])).filter(validName);
@@ -129,19 +130,19 @@ function createDriverBackups({ fs, path, root, elevate, openPath = async () => '
     return out.toSorted((a, b) => b.at - a.at).slice(0, 20);
   }
   async function existing(name) {
-    if (!validName(name)) throw new Error('Esse backup não existe.');
+    if (!validName(name)) throw new Error(t('system.drivers.esseBackupNaoExiste'));
     const dir = path.join(base(), name);
-    try { if (!(await fs.stat(dir)).isDirectory()) throw new Error('x'); } catch { throw new Error('Esse backup não existe.'); }
+    try { if (!(await fs.stat(dir)).isDirectory()) throw new Error('x'); } catch { throw new Error(t('system.drivers.esseBackupNaoExiste')); }
     return dir;
   }
   async function restore(name) {
     const dir = await existing(name);
     let answer;
-    try { answer = await elevate('driver-restore', { dir, root: base() }); } catch (error) { return { ok: false, restart: false, note: String(error?.message || 'Não consegui restaurar.').slice(0, 200) }; }
-    if (answer?.declined) return { ok: false, restart: false, note: 'Você recusou a permissão de administrador.' };
+    try { answer = await elevate('driver-restore', { dir, root: base() }); } catch (error) { return { ok: false, restart: false, note: String(error?.message || t('system.drivers.naoConseguiRestaurar')).slice(0, 200) }; }
+    if (answer?.declined) return { ok: false, restart: false, note: t('system.drivers.voceRecusouPermissaoAdministrador') };
     const r = answer?.result;
-    if (r?.nothing) return { ok: false, restart: false, nothing: true, note: 'Nada mudou: o Windows já usa esses drivers ou versões mais novas (restaurar não volta versão).' };
-    if (!r?.ok) return { ok: false, restart: false, note: String(r?.note || 'A restauração não terminou.').slice(0, 200) };
+    if (r?.nothing) return { ok: false, restart: false, nothing: true, note: t('system.drivers.nadaMudouWindowsJaUsa') };
+    if (!r?.ok) return { ok: false, restart: false, note: String(r?.note || t('system.drivers.restauracaoNaoTerminou')).slice(0, 200) };
     return { ok: true, restart: r.code === 3010, note: '' };
   }
   async function open(name) {

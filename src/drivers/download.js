@@ -6,13 +6,14 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['drivers/download'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
+  const { t, tp, fmtDate, fmtList, fmtNumber, fmtPercent } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const {
     GROUP_ICON, GROUP_OF, INBOX, OEM_NAME, OEM_TYPE, Oem, card, compare, dl, installedOf, monthText,
     newestInstalled
   } = ctx;
   /* ---------------- Textos do download (barra e fases) ---------------- */
   const MB = 1024 * 1024;
-  const decimal = (value) => value.toFixed(1).replace('.', ',');
+  const decimal = (value) => fmtNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const sizeText = (bytes) => (bytes >= 1024 * MB ? `${decimal(bytes / (1024 * MB))} GB` : `${Math.round(bytes / MB)} MB`);
   function oemPlan(oem, pkg, primary) {
     const type = OEM_TYPE[oem];
@@ -22,7 +23,7 @@
     const { signer, ...rest } = base;
     return { ...rest, signers: Oem.signersFor(oem), kind: pkg.kind, source: oem,
       ...(pkg.sha256 ? { sha256: pkg.sha256 } : {}), ...(oem === 'dell' && pkg.md5 ? { md5: pkg.md5 } : {}), ...(size ? { size } : {}),
-      label: [primary ? 'Baixar e instalar' : 'Instalar mesmo assim', OEM_NAME[oem], size].filter(Boolean).join(' · ') };
+      label: [primary ? t('system.drivers.baixarInstalar') : t('system.drivers.instalarMesmoAssim'), OEM_NAME[oem], size].filter(Boolean).join(' · ') };
   }
   /** { cards: { grupo: [cartão] }, covered: Map(nome da peça → id do cartão) }. */
   function oemCards(oem, devices, missing) {
@@ -44,9 +45,9 @@
       const covers = [...new Set(hits.map((item) => item.name))];
       const who = OEM_NAME[oem.oem];
       const item = card({
-        id, icon: GROUP_ICON[group], brand: oem.oem, name: pkg.title, maker: who, purpose: `Pacote oficial da ${who} feito para o ${oem.label}.`,
+        id, icon: GROUP_ICON[group], brand: oem.oem, name: pkg.title, maker: who, purpose: t('system.drivers.pacoteOficialFeito', { who, label: oem.label }),
         installed: top ? installedOf(top) : null, latest: { version: pkg.driverVersion || pkg.version || null, date: pkg.date || null, month: monthText(pkg.date) },
-        state, note: state === 'oem' ? `A ${who} numera este pacote de outro jeito, então não dá para comparar com o instalado${pkg.date ? `. Saiu em ${monthText(pkg.date)}` : ''}.` : null
+        state, note: state === 'oem' ? (pkg.date ? t('system.drivers.numeraEstePacoteOutroJeito', { who, date: monthText(pkg.date) }) : t('system.drivers.numeraEstePacoteOutroJeito2', { who })) : null
       });
       item.kind = 'oem';
       item.covers = covers;
@@ -59,35 +60,35 @@
   /** "66% · 12,4 MB/s · faltam 19 s" (sem tamanho total: "450 MB · 12,4 MB/s"). */
   function progressText(item = {}) {
     const parts = [];
-    if (item.total > 0) parts.push(`${Math.min(100, Math.floor((item.received / item.total) * 100))}%`);
+    if (item.total > 0) parts.push(fmtPercent(Math.min(100, Math.floor((item.received / item.total) * 100)) / 100));
     else parts.push(sizeText(item.received || 0));
     if (item.speed > 0) parts.push(item.speed >= MB ? `${decimal(item.speed / MB)} MB/s` : `${Math.max(1, Math.round(item.speed / 1024))} KB/s`);
-    if (Number.isFinite(item.eta) && item.eta !== null) parts.push(item.eta > 90 ? `faltam ${Math.ceil(item.eta / 60)} min` : `faltam ${Math.max(1, Math.round(item.eta))} s`);
+    if (Number.isFinite(item.eta) && item.eta !== null) parts.push(item.eta > 90 ? t('system.drivers.faltamMinutos', { min: Math.ceil(item.eta / 60) }) : t('system.drivers.faltamSegundos', { s: Math.max(1, Math.round(item.eta)) }));
     return parts.join(' · ');
   }
   const ERRORS = {
-    offline: 'Sem internet. Tente de novo.', domain: 'O link saiu do site oficial, então parei.', redirects: 'O site redirecionou demais, então parei.',
-    'too-big': 'O arquivo veio maior que o esperado, então parei.', hash: 'O arquivo não bateu com o oficial, então apaguei por segurança.',
-    signature: 'O arquivo não veio assinado pelo fabricante, então apaguei por segurança.', disk: 'Sem espaço no disco.', http: 'O site do fabricante não respondeu.',
-    file: 'Não consegui gravar o arquivo no disco.', changed: 'O arquivo mudou depois do download, então apaguei. Baixe de novo.',
-    inner: 'O instalador de dentro do pacote não veio assinado pelo fabricante, então apaguei por segurança.',
-    site: 'O site da AMD não abriu. Confira a internet e tente de novo.'
+    get offline() { return t('system.drivers.semInternetTenteNovo'); }, get domain() { return t('system.drivers.linkSaiuSiteOficialEntao'); }, get redirects() { return t('system.drivers.siteRedirecionouDemaisEntaoParei'); },
+    get 'too-big'() { return t('system.drivers.arquivoVeioMaiorEsperadoEntao'); }, get hash() { return t('system.drivers.arquivoNaoBateuOficialEntao'); },
+    get signature() { return t('system.drivers.arquivoNaoVeioAssinadoPelo'); }, get disk() { return t('system.drivers.semEspacoDisco'); }, get http() { return t('system.drivers.siteFabricanteNaoRespondeu'); },
+    get file() { return t('system.drivers.naoConseguiGravarArquivoDisco'); }, get changed() { return t('system.drivers.arquivoMudouDepoisDownloadEntao'); },
+    get inner() { return t('system.drivers.instaladorDentroPacoteNaoVeio'); },
+    get site() { return t('system.drivers.siteAmdNaoAbriuConfira'); }
   };
-  const signerName = (signer) => String(signer || 'fabricante').replace(/\s+(Corporation|Corp\.?|Inc\.?|Ltd\.?)$/i, '');
+  const signerName = (signer) => String(signer || t('system.drivers.fabricante')).replace(/\s+(Corporation|Corp\.?|Inc\.?|Ltd\.?)$/i, '');
   function phaseText(item = {}) {
     switch (item.phase) {
-      case 'queued': return item.position ? `Na fila (${item.position}º)` : 'Na fila';
+      case 'queued': return item.position ? t('system.drivers.fila', { position: item.position }) : t('system.drivers.fila2');
       case 'downloading': return progressText(item);
-      case 'verifying': return 'Conferindo a assinatura…';
+      case 'verifying': return t('system.drivers.conferindoAssinatura');
       // Pacote .zip/.cab: confere o hash agora e a assinatura do instalador de dentro na hora de instalar.
-      case 'ready': return item.signer ? `✓ Assinado pela ${signerName(item.signer)}` : '✓ Baixado e conferido';
-      case 'install-queued': return 'Na fila para instalar';
-      case 'site': return String(item.id || '').startsWith('video-') ? 'Abrindo o site da AMD e pegando o driver oficial…' : 'Escolha o driver da sua placa-mãe na janela da AMD que abriu.';
+      case 'ready': return item.signer ? t('system.drivers.assinadoPela', { signer: signerName(item.signer) }) : t('system.drivers.baixadoConferido');
+      case 'install-queued': return t('system.drivers.filaInstalar');
+      case 'site': return String(item.id || '').startsWith('video-') ? t('system.drivers.abrindoSiteAmdPegandoDriver') : t('system.drivers.escolhaDriverSuaPlacaMae');
       // quiet null: o tipo do instalador ainda vai ser descoberto (pode abrir a janela dele).
-      case 'installing': return item.quiet === null ? 'Instalando…' : item.quiet ? 'Instalando sem janela…' : 'Instalando… siga a janela do fabricante';
-      case 'installed': return '✓ Instalado';
-      case 'canceled': return 'Download cancelado.';
-      case 'error': return ERRORS[item.error] || 'O download não terminou. Tente de novo.';
+      case 'installing': return item.quiet === null ? t('system.drivers.instalando') : item.quiet ? t('system.drivers.instalandoSemJanela') : t('system.drivers.instalandoSigaJanelaFabricante');
+      case 'installed': return t('system.drivers.instaladoOk');
+      case 'canceled': return t('system.drivers.downloadCancelado');
+      case 'error': return ERRORS[item.error] || t('system.drivers.downloadNaoTerminouTenteNovo');
       default: return '';
     }
   }
@@ -128,29 +129,29 @@
     return { oem: oem.oem, label: oem.label || null, at: oem.at || null, error: oem.error || null, bios, disabled: oem.disabled === true, pending: oem.pending === true, noList: oem.noList === true, support: oem.support || null, packages: Array.isArray(oem.packages) ? oem.packages.length : 0 };
   }
 
-  const clock = (at) => { const d = new Date(at); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   /** A linha do topo sobre o fabricante do PC ('' quando o Nexo não identificou o fabricante). */
   function oemLine(oem, now = Date.now()) {
     if (!oem || !oem.oem) return '';
-    const who = OEM_NAME[oem.oem] || 'fabricante';
-    const head = `Seu PC: ${oem.label || who}`;
-    if (oem.pending) return `${head} · lendo a lista oficial da ${who}…`;
-    if (oem.noList) return `${head} · a ${who} não publica lista de drivers para este modelo; use a página de suporte`;
-    if (oem.disabled) return `${head} · os pacotes da ${who} estão pausados por enquanto; o botão abre a página de suporte`;
-    if (oem.error?.stage === 'signature') return `${head} · a lista da ${who} não passou na conferência da assinatura, então ignorei por segurança`;
-    if (oem.error) return `${head} · fonte da ${who} fora do ar agora; tentando de novo mais tarde`;
-    if (!OEM_TYPE[oem.oem]) return `${head} · a ${who} não tem lista pública de drivers; use a página de suporte do modelo`;
+    const who = OEM_NAME[oem.oem] || t('system.drivers.fabricante');
+    const head = t('system.drivers.seuPc', { label: oem.label || who });
+    if (oem.pending) return `${head} · ${t('system.drivers.lendoListaOficial', { who })}`;
+    if (oem.noList) return `${head} · ${t('system.drivers.naoPublicaListaDriversEste', { who })}`;
+    if (oem.disabled) return `${head} · ${t('system.drivers.pacotesEstaoPausadosEnquantoBotao', { who })}`;
+    if (oem.error?.stage === 'signature') return `${head} · ${t('system.drivers.listaNaoPassouConferenciaAssinatura', { who })}`;
+    if (oem.error) return `${head} · ${t('system.drivers.fonteForaArAgoraTentando', { who })}`;
+    if (!OEM_TYPE[oem.oem]) return `${head} · ${t('system.drivers.naoTemListaPublicaDrivers', { who })}`;
     const at = Number(oem.at);
     if (!Number.isFinite(at) || at <= 0) return head;
-    const day = new Date(at).toDateString() === new Date(now).toDateString() ? '' : ` de ${new Date(at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`;
-    return `${head} · lista oficial da ${who} conferida${day} às ${clock(at)}`;
+    const today = new Date(at).toDateString() === new Date(now).toDateString();
+    const when = fmtDate(at, { ...(today ? {} : { day: '2-digit', month: '2-digit' }), hour: '2-digit', minute: '2-digit' });
+    return `${head} · ${t('system.drivers.listaOficialConferida', { who, when })}`;
   }
   /** "Atualiza: A, B e C" / "Atualiza: A, B, C e mais 2". */
   function coversText(names) {
     const list = Array.isArray(names) ? names.filter(Boolean) : [];
     if (!list.length) return '';
-    if (list.length <= 3) return `Atualiza: ${list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} e ${list[list.length - 1]}`}`;
-    return `Atualiza: ${list.slice(0, 3).join(', ')} e mais ${list.length - 3}`;
+    const names3 = list.length <= 3 ? list : [...list.slice(0, 3), t('system.drivers.outrosTantos', { n: list.length - 3 })];
+    return t('system.drivers.atualiza', { names: fmtList(names3) });
   }
 
   /** O modelo inteiro da página. */
@@ -167,11 +168,10 @@
     const yours = all.filter((g) => { const k = gameKey(g); return mine.some((m) => sameGame(m, k)); });
     return { all, yours };
   }
-  const joinNames = (names) => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`);
   function gameReadyText(info) {
     if (!info?.all?.length) return '';
-    if (info.yours?.length) return `Game Ready para ${joinNames(info.yours)}, que você tem ${info.yours.length === 1 ? 'instalado' : 'instalados'}.`;
-    return `Game Ready para ${joinNames(info.all)}.`;
+    if (info.yours?.length) return tp('system.drivers.gameReadyVoceTemInstalados', info.yours.length, { yours: fmtList(info.yours) });
+    return t('system.drivers.gameReady', { all: fmtList(info.all) });
   }
   const HISTORY_MAX = 6;
   /** Guarda a versão de cada driver a cada leitura; devolve o histórico novo e os cartões cuja versão mudou agora. */
@@ -199,20 +199,20 @@
   function historyText(list) {
     if (!Array.isArray(list) || list.length < 2) return '';
     const prev = list[list.length - 2];
-    const day = new Date(prev.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-    return `Antes: ${prev.v} (${day})`;
+    const day = fmtDate(prev.at, { day: '2-digit', month: '2-digit' });
+    return t('system.drivers.antes', { version: prev.v, day });
   }
   /** A frase do topo da página. */
   function headline(summary) {
     const parts = [];
-    if (summary.update) parts.push(`${summary.update} ${summary.update === 1 ? 'atualização disponível' : 'atualizações disponíveis'}`);
-    if (summary.missing) parts.push(`${summary.missing} ${summary.missing === 1 ? 'item faltando' : 'itens faltando'}`);
-    if (summary.old) parts.push(`${summary.old} ${summary.old === 1 ? 'driver desatualizado' : 'drivers desatualizados'}`);
-    if (summary.generic) parts.push(`${summary.generic} com o driver básico do Windows`);
-    if (!parts.length) return summary.total ? 'Tudo em dia' : 'Nenhum driver lido ainda';
-    return parts.length === 1 ? parts[0].charAt(0).toUpperCase() + parts[0].slice(1) : `${parts.slice(0, -1).join(', ').replace(/^./, (c) => c.toUpperCase())} e ${parts[parts.length - 1]}`;
+    if (summary.update) parts.push(tp('system.drivers.resumoAtualizacoes', summary.update));
+    if (summary.missing) parts.push(tp('system.drivers.resumoFaltando', summary.missing));
+    if (summary.old) parts.push(tp('system.drivers.resumoDesatualizados', summary.old));
+    if (summary.generic) parts.push(t('system.drivers.driverBasicoWindows', { generic: summary.generic }));
+    if (!parts.length) return summary.total ? t('system.drivers.tudoDia') : t('system.drivers.nenhumDriverLidoAinda');
+    return fmtList(parts);
   }
-  const STATES = { update: 'Atualização disponível', ok: 'Em dia', missing: 'Falta', problem: 'Com erro', old: 'Desatualizado', generic: 'Driver genérico', check: 'Confira no site', ended: 'Sem versão nova', oem: 'Pacote do fabricante disponível' };
+  const STATES = { get update() { return t('system.drivers.atualizacaoDisponivel2'); }, get ok() { return t('system.drivers.dia'); }, get missing() { return t('system.drivers.falta'); }, get problem() { return t('system.drivers.erro'); }, get old() { return t('system.drivers.desatualizado'); }, get generic() { return t('system.drivers.driverGenerico'); }, get check() { return t('system.drivers.confiraSite'); }, get ended() { return t('system.drivers.semVersaoNova'); }, get oem() { return t('system.drivers.pacoteFabricanteDisponivel'); } };
   /** As chaves de ícone que a página vai mostrar (para pedir só essas). */
   const brands = (model) => [...new Set([model?.support?.brand, ...(model?.groups || []).flatMap((group) => group.items.flatMap((item) => [item.brand, item.brandAlt]))].filter(Boolean))];
   /*
