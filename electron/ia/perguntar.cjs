@@ -8,9 +8,9 @@ const Precos = require('../../src/ia/pricing-catalog.js');
 
 module.exports = function instalar(ctx) {
   const {
-    Models, PAID, Providers, QUEUE, Stream, THOUGHT_MAX, TRY_MODELS, anyProvider, byok, countUse, freeOf, iaError,
+    Models, PAID, Providers, QUEUE, Stream, THOUGHT_MAX, TRY_MODELS, anyProvider, byok, countUse, falha, frase, freeOf,
     invalidOf, keys, load, log, now, paidAllowed, persistentOf, provPub, rankedOf, recommend, redact,
-    refreshKeyInfo, refreshModels, refreshProviderModels, savePublic, serve, streamChat, tr, utcDay,
+    refreshKeyInfo, refreshModels, refreshProviderModels, savePublic, serve, streamChat, utcDay,
     OPENROUTER, disjuntor, explicitos, medir, ordenarFila, ordenarRota, paraAnel, rotear, teto, tokensPara
   } = ctx;
   /*
@@ -52,9 +52,9 @@ module.exports = function instalar(ctx) {
     // A IA local que já roda neste PC: procurada em paralelo; só espera por ela quem não tem outra.
     const local = fundo ? null : ctx.acharLocal();
     if (!ctx.secret && !anyProvider(fundo)) await local;
-    if (!ctx.secret && !anyProvider(fundo)) throw iaError('Conecte o OpenRouter (ou outro provedor grátis) primeiro, em Ajustes, Conexões.', 'desconectado');
+    if (!ctx.secret && !anyProvider(fundo)) throw falha('desconectado', null, 'desconectado');
     const clean = (Array.isArray(messages) ? messages : []).slice(-30).map((m) => ({ role: ['system', 'user', 'assistant'].includes(m && m.role) ? m.role : 'user', ...limpar(m) }));
-    if (!clean.length) throw iaError('Pergunta vazia.');
+    if (!clean.length) throw falha('perguntaVazia');
     const rota = rotear(clean, { intencao, origem, imagem });
     const rOpts = { fundo, privado };
     let ranked = [];
@@ -289,7 +289,7 @@ module.exports = function instalar(ctx) {
     const partial = () => (shown.trim() ? finish({ via: lastVia, incomplete: true }) : null);
     if (stop && (stop.kind === 'chave' || stop.kind === 'sem-credito')) {
       if (partial()) return partial();
-      throw iaError(stop.kind === 'chave' ? 'O OpenRouter recusou a chave. Conecte de novo.' : 'A conta do OpenRouter está com crédito negativo, e isso bloqueia até os modelos grátis. Resolva no site do OpenRouter.', stop.kind);
+      throw falha(stop.kind === 'chave' ? 'chaveRecusadaOpenrouter' : 'semCredito', null, stop.kind);
     }
     // 3) Pago: só se a pessoa ligou, com teto, e se os grátis (OpenRouter e Groq) não deram conta.
     if (!freeOnly && ctx.secret && ctx.pub.paid.on) {
@@ -313,21 +313,22 @@ module.exports = function instalar(ctx) {
     if (!ctx.secret) {
       if (asked.length === 1) {
         const p = asked[0];
-        if (stops[p.id] && stops[p.id].kind === 'chave') throw iaError(`O ${p.name} recusou a chave. Cole uma chave nova em Ajustes, Conexões.`, 'chave');
-        if (!rankedOf(p).length) throw iaError(`Não achei nenhum modelo de conversa no ${p.name} agora. Tente de novo mais tarde.`, 'sem-modelo');
-        throw iaError(`Os modelos grátis do ${p.name} estão ocupados ou no limite agora. Tente de novo em alguns minutos.`, 'ocupado');
+        if (stops[p.id] && stops[p.id].kind === 'chave') throw falha('chaveRecusada', { name: p.name }, 'chave');
+        if (!rankedOf(p).length) throw falha('semModelo', { name: p.name }, 'sem-modelo');
+        throw falha('ocupado', { name: p.name }, 'ocupado');
       }
       const refused = asked.filter((p) => stops[p.id] && stops[p.id].kind === 'chave');
-      if (refused.length === asked.length) throw iaError(`${refused.map((p) => p.name).join(' e ')} recusaram a chave. Cole chaves novas em Ajustes, Conexões.`, 'chave');
-      throw iaError(`Os provedores grátis (${asked.map((p) => p.name).join(', ')}) estão ocupados ou no limite agora. Tente de novo em alguns minutos.`, 'ocupado');
+      if (refused.length === asked.length) throw falha('chavesRecusadas', { names: refused.map((p) => p.name).join(', ') }, 'chave');
+      throw falha('ocupados', { names: asked.map((p) => p.name).join(', ') }, 'ocupado');
     }
     const names = asked.map((p) => p.name);
-    const alsoOthers = names.length ? ` ${names.length === 1 ? `O ${names[0]} também não conseguiu` : `${names.join(', ')} também não conseguiram`} responder agora.` : '';
-    if (stop && stop.kind === 'cota-diaria' && stop.limitSource) throw iaError(tr('system.ia.limiteDaChave', { outros: alsoOthers }, `A sua chave do OpenRouter chegou no limite de gasto que você ou a sua equipe definiu. Aumente o limite no site do OpenRouter ou espere ele voltar.${alsoOthers}`), 'cota-diaria');
-    if (stop && stop.kind === 'cota-diaria') throw iaError(`A cota grátis de hoje no OpenRouter acabou. Ela volta à meia-noite (horário universal, 21 h em Brasília).${alsoOthers}`, 'cota-diaria');
-    if (stop && stop.kind === 'por-minuto') throw iaError(`Muitas perguntas em pouco tempo. Espere um minuto e tente de novo.${alsoOthers}`, 'por-minuto');
-    if (!ranked.length && !names.length) throw iaError('Não achei nenhum modelo grátis no OpenRouter agora. Tente de novo mais tarde.', 'sem-modelo');
-    throw iaError(`Os modelos grátis estão todos ocupados agora. Tente de novo em instantes.${names.length ? ` (Tentei também: ${names.join(', ')}.)` : ''}`, 'ocupado');
+    /** A frase do motivo e, se alguém mais foi tentado, quem também não conseguiu. */
+    const comOutros = (id, kind) => { const e = falha(id, null, kind); if (names.length) e.message += ` ${frase('outros', { names: names.join(', ') })}`; return e; };
+    if (stop && stop.kind === 'cota-diaria' && stop.limitSource) throw comOutros('limiteDaChave', 'cota-diaria');
+    if (stop && stop.kind === 'cota-diaria') throw comOutros('cotaDoDia', 'cota-diaria');
+    if (stop && stop.kind === 'por-minuto') throw comOutros('porMinuto', 'por-minuto');
+    if (!ranked.length && !names.length) throw falha('semModeloOpenrouter', null, 'sem-modelo');
+    throw comOutros('todosOcupados', 'ocupado');
   }
 
   /** O resumo de um provedor da fila para a tela (sem a chave). */
@@ -341,7 +342,6 @@ module.exports = function instalar(ctx) {
       id: p.id,
       name: (keys[p.id] && keys[p.id].nome) || p.name, // a IA local achada sozinha diz qual é: Ollama, LM Studio…
       auto: Boolean(keys[p.id] && keys[p.id].auto),
-      keyHint: p.keyHint,
       trains: p.trains,
       connected: Boolean(keys[p.id]),
       persistent: Boolean(keys[p.id]) && Boolean(persistentOf[p.id] || keys[p.id].auto),

@@ -5,10 +5,13 @@
 const Precos = require('../../src/ia/pricing-catalog.js');
 const { PERFIS, simular } = require('../../src/ia/simulador-custo.js');
 
+/** Os motivos de um login não terminar que têm frase própria (system.ia.falha.login.*). */
+const LOGIN = new Set(['cancelado', 'state', 'tempo', 'chave', 'rede']);
+
 module.exports = function instalar(ctx) {
   const {
-    KEY_RE, Models, PAID, PAID_NOTICE, Providers, QUEUE, adopt, anyProvider, ask, byok,
-    iaError, invalidOf, keys, liberar, load, log, now, persistentOf, provPub, providerOf,
+    KEY_RE, Models, PAID, Providers, QUEUE, adopt, anyProvider, ask, byok,
+    falha, frase, invalidOf, keys, liberar, load, log, now, persistentOf, provPub, providerOf,
     providerState, refreshKeyInfo, refreshModels, refreshProviderModels, saveProvider,
     savePublic, saveSecret, serve, utcDay, vault
   } = ctx;
@@ -27,7 +30,7 @@ module.exports = function instalar(ctx) {
       return { id: m.id, label: m.label, in: p.in, out: p.out, mes, ...(virada ? { virada } : {}) };
     };
     const paidKeys = PAID.map((p) => ({
-      id: p.id, name: p.name, keyHint: p.keyHint,
+      id: p.id, name: p.name,
       connected: Boolean(keys[p.id]), persistent: Boolean(keys[p.id]) && Boolean(persistentOf[p.id]), invalid: Boolean(invalidOf[p.id]),
       model: (ctx.pagoEscolhido(p, b.model[p.id]) || Providers.paidModel(p, b.model[p.id])).id,
       models: ctx.pagosValidos(p).map(pagoPub)
@@ -51,20 +54,20 @@ module.exports = function instalar(ctx) {
       changed: ctx.pub.changed,
       exhaustedUntil: ctx.pub.exhaustedUntil > now() ? ctx.pub.exhaustedUntil : 0,
       usedToday: ctx.pub.count && ctx.pub.count.day === utcDay(now()) ? ctx.pub.count.n : 0,
-      paid: { ...ctx.pub.paid },
-      paidNotice: PAID_NOTICE
+      paid: { ...ctx.pub.paid }
     };
   }
 
   /** OpenRouter em 1 clique (A1): PKCE + loopback em electron/ia/openrouter-oauth.cjs; aqui só guarda a chave. */
   async function connectOAuth() {
     await load();
-    if (ctx.oauth.hasOAuthCallbackPending()) throw iaError('Já tem uma conexão em andamento. Termine no navegador ou espere 5 minutos.');
+    if (ctx.oauth.hasOAuthCallbackPending()) throw falha('emAndamento');
     let key;
     try { key = await ctx.oauth.conectar(); } catch (e) {
-      throw iaError(e && e.message ? e.message : 'O login do OpenRouter não deu certo.', e && e.kind === 'cancelado' ? 'cancelado' : 'erro');
+      const kind = e && e.kind;
+      throw falha(LOGIN.has(kind) ? `login.${kind}` : 'login.erro', null, kind === 'cancelado' ? 'cancelado' : 'erro');
     }
-    if (!KEY_RE.test(key)) throw iaError('O OpenRouter não devolveu a chave. Tente conectar de novo.');
+    if (!KEY_RE.test(key)) throw falha('login.chave');
     await adopt(key, 'oauth');
     return state();
   }
@@ -72,7 +75,7 @@ module.exports = function instalar(ctx) {
   async function setKey(value) {
     await load();
     const key = String(value || '').trim();
-    if (!KEY_RE.test(key)) throw iaError('Isso não parece uma chave do OpenRouter (ela começa com "sk-or-").', 'chave');
+    if (!KEY_RE.test(key)) throw falha('naoEChaveInicio', { name: 'OpenRouter', prefix: 'sk-or-' }, 'chave');
     await adopt(key, 'manual');
     return state();
   }
@@ -98,11 +101,11 @@ module.exports = function instalar(ctx) {
     const p = providerOf(id);
     let key = String(value || '').trim();
     if (p.local) { while (key.endsWith('/')) key = key.slice(0, -1); if (key.endsWith('/v1')) key = key.slice(0, -3); }
-    if (!p.keyRe.test(key)) throw iaError(p.local ? 'Use o endereço do llama-server neste PC, como http://127.0.0.1:8080.' : `Isso não parece uma chave do ${p.name} (${p.keyHint}).`, 'chave');
+    if (!p.keyRe.test(key)) throw falha(p.local ? 'enderecoLocal' : p.inicio ? 'naoEChaveInicio' : 'naoEChave', { name: p.name, prefix: p.inicio }, 'chave');
     const models = await refreshProviderModels(p, true, key);
     if (models && models.failure) {
-      if (models.failure === 'chave') throw iaError(`O ${p.name} não aceitou essa chave. Confira se ela foi copiada inteira ou crie outra.`, 'chave');
-      throw iaError(p.local ? 'Não achei o llama-server nesse endereço. Confira se ele está rodando.' : `Não consegui falar com o ${p.name} agora. Tente de novo em instantes.`, models.failure);
+      if (models.failure === 'chave') throw falha('chaveNaoAceita', { name: p.name }, 'chave');
+      throw falha(p.local ? 'localNaoAchei' : 'semContato', { name: p.name }, models.failure);
     }
     keys[p.id] = { key, connectedAt: now() };
     invalidOf[p.id] = false;
@@ -130,8 +133,8 @@ module.exports = function instalar(ctx) {
     for (const id of ['openrouter', ...QUEUE.map((p) => p.id)]) liberar(id); // a pessoa pediu: tenta mesmo quem estava em pausa
     const started = now();
     const out = await ask([
-      { role: 'system', content: 'Você é a IA do Nexo Device Care, um app que cuida de PCs. Responda em português do Brasil, em uma frase curta.' },
-      { role: 'user', content: 'Diga em uma frase que a conexão está funcionando.' }
+      { role: 'system', content: frase('testeSistema') },
+      { role: 'user', content: frase('testePergunta') }
     ], { maxTokens: 120 });
     return { ...out, ms: now() - started, state: await state() };
   }

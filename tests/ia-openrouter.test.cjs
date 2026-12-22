@@ -33,8 +33,8 @@ test('recomendação: ferramentas e tamanho pesam; vem com os motivos', () => {
   ];
   const ranked = Models.rankFree(list, NOW);
   assert.equal(ranked[0].id, 'big/nemotron-120b-a12b:free');
-  assert.ok(ranked[0].reasons.includes('usa ferramentas'));
-  assert.ok(ranked[0].reasons.some((r) => /120 bilhões/.test(r)));
+  assert.ok(ranked[0].reasons.some((r) => r.c === 'tools'));
+  assert.ok(ranked[0].reasons.some((r) => r.c === 'params' && r.n === 120));
   assert.equal(ranked.at(-1).id, 'small/chat-8b:free');
   assert.deepEqual(Models.paidTwin(list, 'big/nemotron-120b-a12b:free').id, 'big/nemotron-120b-a12b');
   assert.equal(Models.paidTwin(list, 'mid/llama-70b:free'), null);
@@ -141,7 +141,6 @@ test('pago: desligado por padrão; ligado só entra quando os grátis falham e s
   assert.equal(out.via, 'pago'); assert.equal(out.model, 'big/nemotron-120b-a12b');
   h.env.usageMonthly = 2.5; // passou do teto
   await assert.rejects(h.ia.ask([{ role: 'user', content: 'oi' }]), /cota grátis/);
-  assert.match((await h.ia.state()).paidNotice, /mudar/);
 });
 
 test('o recomendado deixou de ser grátis: troca e avisa', async () => {
@@ -193,7 +192,7 @@ test('lista real (dez/2026): apelidos, modelos de música e modelos minúsculos 
   ];
   const ranked = Models.rankFree(list, NOW);
   assert.deepEqual(ranked.map((m) => m.id), ['google/gemma-4-31b-it:free', 'liquid/lfm-3-1.7b:free']);
-  assert.ok(ranked[1].reasons.some((r) => /modelo pequeno \(1,7 bilhões/.test(r)));
+  assert.ok(ranked[1].reasons.some((r) => r.c === 'small' && r.n === 1.7));
 });
 
 test('connectedNow (para o Cortex): sem rede, responde na hora; segue a chave conectada e desconectada', async () => {

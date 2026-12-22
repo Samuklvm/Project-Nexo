@@ -6,14 +6,14 @@ const { validarIds } = require('./discovery-api.cjs');
 
 module.exports = function instalar(ctx) {
   const {
-    API, KEY_INFO_TTL, MAX_PAGES, MODELS_TTL, Models, Providers, anthropicClient, iaError, invalidOf, keys, load,
+    API, KEY_INFO_TTL, MAX_PAGES, MODELS_TTL, Models, Providers, anthropicClient, falha, invalidOf, keys, load,
     now, provPub, request, savePublic, saveSecret, sdkFailure
   } = ctx;
   // ---------- provedores da fila (Groq, NVIDIA, Gemini, Mistral) ----------
 
   const providerOf = (id) => {
     const p = Providers.byId(id);
-    if (!p) throw iaError('Provedor desconhecido.');
+    if (!p) throw falha('provedor');
     return p;
   };
 
@@ -85,8 +85,8 @@ module.exports = function instalar(ctx) {
     const r = await request('/key', { key, ms: 20000 });
     if (!r.ok) {
       const f = Models.classifyFailure({ status: r.status, headers: r.headers, body: r.json, timeout: r.timeout });
-      if (f.kind === 'chave') throw iaError('O OpenRouter não aceitou essa chave. Confira se ela foi copiada inteira ou crie outra.', 'chave');
-      throw iaError('Não consegui falar com o OpenRouter agora. Tente de novo em instantes.', f.kind);
+      if (f.kind === 'chave') throw falha('chaveNaoAceita', { name: 'OpenRouter' }, 'chave');
+      throw falha('semContato', { name: 'OpenRouter' }, f.kind);
     }
     ctx.secret = { key, source, connectedAt: now() };
     ctx.keyInfo = { at: now(), ...readKeyInfo(r.json) };

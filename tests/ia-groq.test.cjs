@@ -28,7 +28,7 @@ const GROQ_MODELS = [
 test('modelos do Groq: só os de conversa, do maior para o menor; voz, guardas, compound e inativos ficam de fora', () => {
   const ranked = P.rankGroq(GROQ_MODELS);
   assert.deepEqual(ranked.map((m) => m.id), ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']);
-  assert.ok(ranked[0].reasons.some((r) => /120 bilhões/.test(r)));
+  assert.ok(ranked[0].reasons.some((r) => r.c === 'params' && r.n === 120));
   assert.deepEqual(P.rankGroq(null), []);
   assert.ok(P.GROQ.keyRe.test(GROQ_KEY));
   assert.ok(!P.GROQ.keyRe.test(OR_KEY));

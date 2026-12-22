@@ -21,9 +21,9 @@
         const size = Models.sizeB({ id: m.id });
         const context = Number(m.context_window) || 0;
         const reasons = [];
-        if (size) reasons.push(`${String(size).replace('.', ',')} bilhões de parâmetros`);
-        if (context >= 8000) reasons.push(`contexto de ${Math.round(context / 1000)} mil tokens`);
-        reasons.push('muito rápido (hardware próprio do Groq)');
+        if (size) reasons.push({ c: 'params', n: size });
+        if (context >= 8000) reasons.push(Models.contexto(context));
+        reasons.push({ c: 'groqFast' });
         return { id: m.id, name: m.id, size, context, reasons };
       })
       .sort((a, b) => b.size - a.size || b.context - a.context || cmp(a.id, b.id))
@@ -44,9 +44,9 @@
       .map((m) => {
         const size = Models.sizeB({ id: m.id });
         const reasons = [];
-        if (size) reasons.push(`${String(size).replace('.', ',')} bilhões de parâmetros`);
-        reasons.push('roda nos servidores da NVIDIA');
-        reasons.push('a NVIDIA não treina com o que você manda');
+        if (size) reasons.push({ c: 'params', n: size });
+        reasons.push({ c: 'nvidiaHost' });
+        reasons.push({ c: 'nvidiaNoTrain' });
         return { id: m.id, name: m.id, size: size || NV_UNKNOWN_SIZE, reasons };
       })
       .sort((a, b) => b.size - a.size || cmp(a.id, b.id))
@@ -68,14 +68,14 @@
         if (/^gemma-/i.test(id)) {
           const size = Models.sizeB({ id });
           score = size / 10; // o Gemma (aberto) fica depois de qualquer Gemini
-          if (size) reasons.push(`${String(size).replace('.', ',')} bilhões de parâmetros`);
-          reasons.push('modelo aberto do Google');
+          if (size) reasons.push({ c: 'params', n: size });
+          reasons.push({ c: 'googleOpen' });
         } else {
           const v = Number((id.match(/^gemini-(\d+(?:\.\d+)?)/i) || [])[1]) || 0;
           const tier = /flash-lite/i.test(id) ? 1 : /flash/i.test(id) ? 3 : /pro/i.test(id) ? 2 : 0;
           score = v * 10 + tier - (/preview|exp/i.test(id) ? 2 : 0);
-          reasons.push(tier === 3 ? 'rápido e com cota grátis maior (Flash)' : tier === 2 ? 'o mais capaz do Google (cota grátis pequena)' : 'leve e rápido');
-          reasons.push('contexto de até 1 milhão de tokens');
+          reasons.push({ c: tier === 3 ? 'flash' : tier === 2 ? 'pro' : 'light' });
+          reasons.push({ c: 'contextM', n: 1 });
         }
         return { id, name: id, score, reasons };
       })
@@ -92,9 +92,9 @@
       .map((m) => {
         const size = Models.sizeB({ id: m.id });
         const reasons = [];
-        if (size) reasons.push(`${String(size).replace('.', ',')} bilhões de parâmetros`);
-        reasons.push('roda na rede da Cloudflare');
-        reasons.push('a Cloudflare não treina com o que você manda');
+        if (size) reasons.push({ c: 'params', n: size });
+        reasons.push({ c: 'cfHost' });
+        reasons.push({ c: 'cfNoTrain' });
         return { id: m.id, name: m.id.replace(/^@cf\//, ''), size: size || NV_UNKNOWN_SIZE, reasons };
       })
       .sort((a, b) => b.size - a.size || cmp(a.id, b.id))
@@ -107,7 +107,7 @@
   function rankLocal(models) {
     return (Array.isArray(models) ? models : [])
       .filter((m) => m && typeof m.id === 'string' && m.id && !/embed|rerank|(?:[:-]cloud$)/i.test(m.id))
-      .map((m) => ({ id: m.id, name: m.id.split(/[\\/]/).pop(), reasons: ['roda no seu PC: nada sai dele', 'sem cota'] }));
+      .map((m) => ({ id: m.id, name: m.id.split(/[\\/]/).pop(), reasons: [{ c: 'local' }, { c: 'noQuota' }] }));
   }
 
   // ---------- Mistral ----------
@@ -130,9 +130,9 @@
       .map((m) => {
         const context = Number(m.max_context_length) || 0;
         const reasons = [];
-        if (context >= 8000) reasons.push(`contexto de ${Math.round(context / 1000)} mil tokens`);
-        if (m.capabilities && m.capabilities.function_calling) reasons.push('usa ferramentas');
-        reasons.push('modelo europeu da Mistral');
+        if (context >= 8000) reasons.push(Models.contexto(context));
+        if (m.capabilities && m.capabilities.function_calling) reasons.push({ c: 'tools' });
+        reasons.push({ c: 'mistralEu' });
         return { id: m.id, name: m.id, tier: miTier(m.id), context, reasons };
       })
       .sort((a, b) => b.tier - a.tier || b.context - a.context || cmp(a.id, b.id))
