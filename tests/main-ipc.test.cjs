@@ -224,10 +224,25 @@ test('sessão: amostra do sistema por núcleo, sonda e FPS têm retorno seguro f
 });
 
 test.after(() => {
-  // Fecha como o app de verdade (o before-quit fecha a memória do Cortex): no Windows um arquivo aberto não pode ser apagado.
-  for (const fn of appEvents['before-quit'] || []) { try { fn({ preventDefault() {} }); } catch { /* o resto ainda fecha */ } }
+  // Fecha como o app de verdade: o before-quit fecha a memória do Cortex e o will-quit, a fila de envio (envio.db).
+  // No Windows um arquivo aberto não pode ser apagado, e a limpeza abaixo derruba a montagem do instalador.
+  for (const evento of ['before-quit', 'will-quit']) {
+    for (const fn of appEvents[evento] || []) { try { fn({ preventDefault() {} }); } catch { /* o resto ainda fecha */ } }
+  }
+  const presos = bancosAbertosEm(sandbox);
   fs.rmSync(sandbox, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  assert.deepEqual(presos, [], 'o app saiu deixando banco aberto');
 });
+
+/**
+ * Bancos SQLite que este processo ainda segura na pasta. Só o Linux conta (/proc), e assim o erro do Windows aparece aqui.
+ * Um arquivo comum no meio da gravação não entra: ele fecha sozinho e o rmSync tenta de novo.
+ */
+function bancosAbertosEm(pasta) {
+  let ids = [];
+  try { ids = fs.readdirSync('/proc/self/fd'); } catch { return []; }
+  return ids.map((id) => { try { return fs.readlinkSync(`/proc/self/fd/${id}`); } catch { return ''; } }).filter((alvo) => alvo.startsWith(pasta) && /\.db(-wal|-shm)?$/.test(alvo));
+}
 
 test('0.5.0: canais novos de laboratório, biblioteca, conta, acesso ao FPS e preferências', async () => {
   for (const channel of ['lab:status', 'lab:preflight', 'lab:run', 'lab:cancel', 'lab:recover', 'games:scan', 'games:list', 'games:launch', 'games:set-cover', 'games:add', 'account:get', 'account:sign-in', 'account:sign-out', 'account:import-config', 'fps:access', 'fps:service-grant', 'fps:grant', 'fps:revoke', 'settings:get', 'settings:set', 'system:facts', 'watch:current']) {
