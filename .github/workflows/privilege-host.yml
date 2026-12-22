@@ -86,22 +86,34 @@ jobs:
             throw 'CRIOU'
           } catch { if ("$_" -match 'CRIOU') { throw 'Outro programa criou o mesmo pipe.' }; "Recusado: $_" }
 
-      - name: Outra pessoa, sem sessão aberta, não abre o pipe
+      # O "executar como outra pessoa" dá ao programa o passe da sessão de quem abriu: o pipe abre, e quem barra é a conferência da conta.
+      - name: Uma conta comum é recusada, mesmo aberta de dentro da sessão do administrador
         run: |
           $senha = 'N!' + [guid]::NewGuid().ToString('N').Substring(0, 20)
           $segura = ConvertTo-SecureString $senha -AsPlainText -Force
           New-LocalUser nexo-outra -Password $segura | Out-Null
           $quem = [pscredential]::new("$env:COMPUTERNAME\nexo-outra", $segura)
           $dir = 'C:\nexo-teste'
-          New-Item -ItemType Directory $dir | Out-Null
-          Copy-Item electron, src, privilege-host\testes -Destination $dir -Recurse
-          New-Item -ItemType Directory "$dir\privilege-host" | Out-Null
-          Move-Item "$dir\testes" "$dir\privilege-host\testes"
+          New-Item -ItemType Directory "$dir\privilege-host" -Force | Out-Null
+          Copy-Item electron, src -Destination $dir -Recurse
+          Copy-Item privilege-host\testes -Destination "$dir\privilege-host" -Recurse
           icacls $dir /grant '*S-1-1-0:(OI)(CI)M' | Out-Null
           $p = Start-Process $env:APP -ArgumentList "$dir\privilege-host\testes\servico-real.cjs", 'recusado' -Credential $quem -WorkingDirectory $dir -PassThru -Wait -RedirectStandardOutput "$dir\saida.txt" -RedirectStandardError "$dir\erro.txt"
           Get-Content "$dir\saida.txt", "$dir\erro.txt"
           if ($p.ExitCode -ne 0) { throw "saiu com $($p.ExitCode)" }
-          if (-not (Select-String 'EPERM|EACCES' "$dir\saida.txt")) { throw 'A recusa deveria vir da permissão do pipe.' }
+
+      - name: Quem não está com a sessão aberta não abre o pipe
+        run: |
+          $dir = 'C:\nexo-teste'
+          Set-Content "$dir\rodar.cmd" "@`"$env:APP`" `"$dir\privilege-host\testes\servico-real.cjs`" recusado > `"$dir\servico.txt`" 2>&1`r`n@echo codigo %errorlevel%>> `"$dir\servico.txt`""
+          $acao = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument "/c `"$dir\rodar.cmd`""
+          Register-ScheduledTask nexo-sem-sessao -Action $acao -Principal (New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount) | Out-Null
+          Start-ScheduledTask nexo-sem-sessao
+          for ($i = 0; $i -lt 60 -and -not (Select-String 'codigo' "$dir\servico.txt" -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
+          Get-Content "$dir\servico.txt"
+          Unregister-ScheduledTask nexo-sem-sessao -Confirm:$false
+          if (-not (Select-String 'codigo 0' "$dir\servico.txt")) { throw 'O serviço atendeu quem não está com a sessão aberta.' }
+          if (-not (Select-String 'EPERM|EACCES' "$dir\servico.txt")) { throw 'A recusa deveria vir da permissão do pipe.' }
 
       - name: As chaves foram copiadas antes da mudança
         run: |
