@@ -75,12 +75,14 @@
   ];
   iaState.providers = MOCK_PROV.map(({ re, model, alternatives, ...p }) => ({ ...p, connected: false, persistent: true, invalid: false, model: null, alternatives: [], modelCount: 0, limitedUntil: 0, usedToday: 0 }));
   iaState.groq = iaState.providers[0];
-  iaState.byok = { capUsd: 0, spentUsd: 0, month: new Date().toISOString().slice(0, 7) };
-  iaState.paidKeys = [
-    { id: 'openai', name: 'OpenAI', keyHint: 'começa com “sk-”', connected: false, persistent: true, invalid: false, model: 'gpt-6.2-sol', models: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', in: 2, out: 10 }, { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', in: 1, out: 5 }, { id: 'gpt-6-luna', label: 'GPT-6 Luna', in: 0.1, out: 0.5 }] },
-    { id: 'googlepago', name: 'Google (chave paga)', keyHint: 'começa com “AIza”, de um projeto com faturamento', connected: false, persistent: true, invalid: false, model: 'gemini-3.5-flash', models: [{ id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash', in: 1.5, out: 9 }, { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', in: 1.25, out: 10 }, { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', in: 0.3, out: 2.5 }] },
-    { id: 'anthropic', name: 'Anthropic (Claude)', keyHint: 'começa com “sk-ant-”', connected: false, persistent: true, invalid: false, model: 'claude-haiku-5-5', models: [{ id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', in: 0.1, out: 0.5 }, { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', in: 2, out: 10 }, { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', in: 4, out: 20 }] }
-  ];
+  iaState.byok = { capUsd: 0, spentUsd: 0, month: new Date().toISOString().slice(0, 7), nivel: 'desligado', fracao: 0, tokensHoje: 0, tokensDia: 0 };
+  // Modelos, preços e contas saem do catálogo e do simulador de verdade (dev/build-preview.cjs carrega os dois).
+  const paidModels = (inicio) => NexoIaPrecos.MODELOS.filter((m) => m.id.startsWith(inicio)).map((m) => {
+    const p = NexoIaPrecos.precoEm(m, Date.now()), virada = NexoIaPrecos.proximaVirada(m, Date.now());
+    return { id: m.id, label: m.label, in: p.in, out: p.out, mes: Object.fromEntries(Object.keys(NexoIaSimulador.PERFIS).map((k) => [k, NexoIaSimulador.simular(m, k, Date.now())])), ...(virada ? { virada } : {}) };
+  });
+  iaState.paidKeys = [{ id: 'openai', name: 'OpenAI', inicio: 'gpt-' }, { id: 'googlepago', name: 'Google (chave paga)', inicio: 'gemini-' }, { id: 'anthropic', name: 'Anthropic (Claude)', inicio: 'claude-' }]
+    .map(({ inicio, ...k }) => { const models = paidModels(inicio); return { ...k, connected: false, persistent: true, invalid: false, model: models[0].id, models }; });
   const iaReady = () => { iaState.ready = iaState.connected || iaState.providers.some((p) => p.connected); };
   const provOn = async (id, key) => {
     await wait(400);
@@ -107,7 +109,7 @@
     iaDisconnectGroq: async () => provOff('groq'),
     iaSetProviderKey: (id, key) => provOn(id, key),
     iaDisconnectProvider: async (id) => provOff(id),
-    iaSetByok: async (patch) => { if (Number.isFinite(patch.capUsd)) iaState.byok.capUsd = patch.capUsd; for (const [k, v] of Object.entries(patch.model || {})) { const pk = iaState.paidKeys.find((x) => x.id === k); if (pk) pk.model = v; } return JSON.parse(JSON.stringify(iaState)); },
+    iaSetByok: async (patch) => { const b = iaState.byok; if (Number.isFinite(patch.capUsd)) b.capUsd = patch.capUsd; if (Number.isFinite(patch.tokensDia)) b.tokensDia = patch.tokensDia; b.fracao = b.capUsd > 0 ? b.spentUsd / b.capUsd : 0; b.nivel = b.capUsd > 0 ? 'livre' : 'desligado'; for (const [k, v] of Object.entries(patch.model || {})) { const pk = iaState.paidKeys.find((x) => x.id === k); if (pk) pk.model = v; } return JSON.parse(JSON.stringify(iaState)); },
     iaSetPaid: async (p) => { iaState.paid = { on: p.on ?? iaState.paid.on, capUsd: Number.isFinite(p.capUsd) ? p.capUsd : iaState.paid.capUsd }; return JSON.parse(JSON.stringify(iaState)); },
     iaRefreshModels: async () => { await wait(500); iaState.modelsAt = Date.now(); return JSON.parse(JSON.stringify(iaState)); },
     iaDismissChange: async () => { iaState.changed = null; return JSON.parse(JSON.stringify(iaState)); },
