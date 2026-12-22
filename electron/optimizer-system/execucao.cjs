@@ -179,7 +179,7 @@ module.exports = function instalar(ctx) {
       const result = answer?.result || null;
       const failed = new Set(asList(result?.failed).map(String));
       const done = new Set(asList(result?.done).map(String));
-      restore = restorePoint ? interpretRestore(result?.restore, declined) : null;
+      restore = restorePoint ? interpretRestore(result?.restore, declined && !result?.restore) : null;
       for (const { record, change } of elevated) {
         const ok = Boolean(result?.ok) && done.has(change.id) && !failed.has(change.id);
         records.push({ ...record, ok, error: ok ? null : declined ? 'sem a permissão do Windows' : 'o Windows recusou' });

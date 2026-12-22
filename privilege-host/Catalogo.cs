@@ -31,7 +31,11 @@ internal sealed partial class Catalogo
     {
         foreach (JsonNode? item in raiz["valores"]!.AsArray())
             _textoPorValor.Add(Id((string)item!["key"]!, (string)item["name"]!), (string)item["type"]! == "sz");
+        Passos = new Passos(raiz["otimizador"]!.AsObject());
     }
+
+    /// <summary>O que o "Otimizar este PC" pode pedir.</summary>
+    public Passos Passos { get; }
 
     public int Total => _textoPorValor.Count;
 
