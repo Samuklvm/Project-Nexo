@@ -71,14 +71,18 @@ function catalog(tools) {
   return tools.map((t) => `- ${t.name} [${t.classe}]: ${t.description}\n  schema: ${JSON.stringify({ type: 'object', properties: t.params.properties || {}, required: t.params.required || [], additionalProperties: false })}`).join('\n');
 }
 
-/** O trecho do pedido de sistema que ensina o protocolo (português; a resposta sai no idioma da pessoa). */
-function toolPrompt(tools, { permission = 'observar' } = {}) {
+/**
+ * O trecho do pedido de sistema que ensina o protocolo (português; a resposta sai no idioma da pessoa). catalogo e
+ * exemplo: os do barramento (electron/mcp/app-registry.cjs), no lugar da lista de ferramentas com schema.
+ */
+function toolPrompt(tools, { permission = 'observar', catalogo = null, exemplo = null } = {}) {
   return [
     'FERRAMENTAS DO NEXO (você controla o app e o PC por elas, nunca por texto solto):',
-    catalog(tools),
+    catalogo || catalog(tools),
+    ...(exemplo ? [`Cada ferramenta tem ações: diga qual em "fazer" e ponha os argumentos dela junto. Exemplo: ${exemplo}`, 'Em dúvida sobre uma ação, ou se ela não está na lista: tools.discover com ferramenta ou busca. O que é só pela tela, abra a área certa com app.navigate.'] : []),
     `Para usar uma, escreva sozinha numa linha: ${OPEN} name="NOME">{"arg": valor}${CLOSE} (JSON válido, só os argumentos do schema). Use só esse formato: nada de <function_calls>, <tool_call> nem JSON solto, e nunca mostre o pedido à pessoa como texto.`,
     `No máximo ${MAX_CALLS} por resposta. Use só quando a pessoa pedir uma ação ou um dado que a ferramenta traz; numa pergunta comum, só responda.`,
-    'Classes: leitura roda já; reversivel roda já só no modo "Testar sozinho" (senão a pessoa confirma); destrutiva sempre espera a pessoa confirmar.',
+    'Classes: leitura (a que não tem marca) roda já; reversivel roda já só no modo "Testar sozinho" (senão a pessoa confirma); destrutiva sempre espera a pessoa confirmar.',
     `Permissão atual do Cortex: ${permission}. A saúde e o desempenho do PC vêm primeiro: nunca proponha ação que atrapalhe um jogo ou um teste do Cortex em andamento.`,
     'Depois de pedir a ferramenta, pare: o Nexo roda, mostra o cartão com o resultado e o botão Desfazer, e te devolve o resultado para você concluir em poucas frases.'
   ].join('\n');
@@ -93,4 +97,4 @@ function checkTool(t) {
     && t.params && typeof t.params === 'object' && typeof t.run === 'function');
 }
 
-module.exports = { CLASSES, MAX_CALLS, checkTool, createToolFilter, decide, parseCalls, stripCalls, toolPrompt, validate };
+module.exports = { CLASSES, CLOSE, MAX_CALLS, OPEN, checkTool, createToolFilter, decide, parseCalls, stripCalls, toolPrompt, validate };

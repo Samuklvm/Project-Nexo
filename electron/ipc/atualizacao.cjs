@@ -15,7 +15,16 @@ module.exports = function instalar(nx) {
     nx.mainWindow.webContents.send('updates:status', { state, ...details });
   }
 
+  /** Os mesmos tratadores da tela, para as leituras da IA (electron/mcp/leituras.cjs escolhe quais e o que sai). */
+  const canais = new Map();
+  async function chamarCanal(channel, ...args) {
+    const handler = canais.get(channel);
+    if (!handler) throw new Error('Essa leitura não está disponível nesta versão do Nexo.');
+    return nx.comEnergia(channel, () => handler(null, ...args));
+  }
+
   function registerIpcHandler(channel, handler) {
+    canais.set(channel, handler);
     ipcMain.handle(channel, async (event, ...args) => {
       if (event.senderFrame?.url !== trustedDocumentUrl) {
         throw new Error('Origem não autorizada para esta operação.');
@@ -113,5 +122,5 @@ module.exports = function instalar(nx) {
     bytesPerSecond: nx.updateProgress?.bytesPerSecond || 0,
     canRetry: Boolean(nx.updateAvailableVersion)
   }));
-  Object.assign(nx, { publishUpdateStatus, registerIpcHandler, releaseFields });
+  Object.assign(nx, { chamarCanal, publishUpdateStatus, registerIpcHandler, releaseFields });
 };
