@@ -63,6 +63,12 @@ test('o hospedeiro oferece todos os métodos do Cortex de verdade, e nenhum a ma
   opened.memory.close();
 });
 
+test('com a memória fechada, o Cortex desligado ainda responde a todos os métodos (a Conversa e as salas não quebram)', () => {
+  const desligado = createCortex({ memory: { ok: false } });
+  assert.equal(desligado.ativo, false);
+  assert.deepEqual([...METODOS, 'settings', 'rhythm'].filter((m) => typeof desligado[m] !== 'function'), []);
+});
+
 test('ponte: os dois lados pedem ao mesmo tempo, o erro leva o motivo e o que não atravessa vira erro', async () => {
   const lados = {};
   const liga = (outro) => (m) => { const c = structuredClone(m); setImmediate(() => lados[outro].receber(c)); };
