@@ -32,6 +32,61 @@
     return antes;
   }
 
+  // ---------- a cor e a festa da versão ----------
+
+  const FONTE = '48px "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  const linear = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  /** Os eixos de cor (a, b) do OKLab: o mesmo espaço do oklch() que o CSS usa. */
+  function corDe(r8, g8, b8) {
+    const [r, g, b] = [linear(r8), linear(g8), linear(b8)];
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  }
+  /** O matiz que domina o desenho do emoji, em graus, ou null (cinza, ou sem fonte de emoji neste sistema). */
+  function matizDe(emoji) {
+    const tela = document.createElement('canvas');
+    tela.width = 64; tela.height = 64;
+    const c = tela.getContext('2d', { willReadFrequently: true });
+    if (!c) return null;
+    c.font = FONTE; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(emoji, 32, 34);
+    const px = c.getImageData(0, 0, 64, 64).data;
+    let x = 0; let y = 0; let pontos = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] < 128) continue;
+      const [a, b] = corDe(px[i], px[i + 1], px[i + 2]);
+      x += a; y += b; pontos += 1;
+    }
+    return pontos > 100 && Math.hypot(x, y) / pontos > 0.02 ? (Math.atan2(y, x) * 180 / Math.PI + 360) % 360 : null;
+  }
+  const matizes = new Map();
+  const matiz = (emoji) => { if (!matizes.has(emoji)) { try { matizes.set(emoji, matizDe(emoji)); } catch { matizes.set(emoji, null); } } return matizes.get(emoji); };
+  /** A janela toda toma a cor do emoji da versão. Sem fonte de emoji (um Linux enxuto), voltam os desenhos do tom. */
+  function vestir(card, nota) {
+    card.classList.toggle('nv-sem-emoji', matiz('🌸') === null);
+    const h = nota ? matiz(nota.emoji) : null;
+    if (h === null) card.style.removeProperty('--nv-h'); else card.style.setProperty('--nv-h', h.toFixed(0));
+  }
+  const parado = () => Nexo.effectsLite || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Os emojis da versão caem uma vez pela janela e somem. */
+  function chover(card, emojis) {
+    if (parado() || !emojis.length || card.classList.contains('nv-sem-emoji')) return;
+    card.querySelector('.nv-chuva')?.remove();
+    const chuva = document.createElement('div');
+    chuva.className = 'nv-chuva';
+    chuva.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 18; i += 1) {
+      const gota = document.createElement('span');
+      gota.textContent = emojis[i % emojis.length];
+      for (const [k, v] of Object.entries({ x: `${(i * 37 + Math.random() * 12) % 100}%`, giro: `${Math.round(Math.random() * 240 - 120)}deg`, espera: `${Math.round(Math.random() * 600)}ms`, dura: `${1500 + Math.round(Math.random() * 900)}ms` })) gota.style.setProperty(`--${k}`, v);
+      chuva.append(gota);
+    }
+    card.append(chuva);
+    setTimeout(() => chuva.remove(), 3200);
+  }
+
   const focaveis = (card) => [...card.querySelectorAll('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')];
   const visivel = (card) => {
     if (!card.isConnected) return false;
@@ -55,16 +110,18 @@
         if (!list.length) throw new Error('nenhuma nota legível');
         card.innerHTML = janela().montar(list, index, { i18n: window.NexoI18n });
         card.classList.remove('is-reserva');
+        vestir(card, list[index]);
       } catch (error) {
         relatar(`a versão ${version} não montou (${error?.message || error})`, error);
         card.innerHTML = janela()?.reserva ? janela().reserva(version, { i18n: window.NexoI18n }) : '<div class="nv-main nv-reserva"><footer class="nv-foot"><button type="button" class="btn primary" data-nv="close">OK</button></footer></div>';
         card.classList.add('is-reserva');
+        try { vestir(card, null); } catch { /* só a cor */ }
       }
       card.querySelector('.nv-body')?.scrollTo?.(0, 0);
       card.querySelector('.nv-rail [aria-current]')?.scrollIntoView?.({ block: 'nearest' });
       card.querySelector('.btn.primary')?.focus();
     };
-    const ir = (novo) => { if (novo >= 0 && novo < list.length && novo !== index) { index = novo; paint(); } };
+    const ir = (novo) => { if (novo >= 0 && novo < list.length && novo !== index) { card.dataset.lado = novo > index ? 'antes' : 'depois'; index = novo; paint(); } };
     const close = () => { onClosed?.(); backdrop.classList.add('out'); setTimeout(() => backdrop.remove(), 200); document.removeEventListener('keydown', onKey, true); open = null; };
     const onKey = (event) => {
       if (event.key === 'Escape') { event.stopPropagation(); close(); }
@@ -84,6 +141,7 @@
       if (event.target === backdrop || action === 'close') close();
       if (action === 'older') ir(index + 1);
       if (action === 'newer') ir(index - 1);
+      if (action === 'festa') chover(card, [list[index].emoji]);
       if (action === 'github') desktopBridge?.openLink?.('releases')?.catch?.(() => {});
       if (alvo?.dataset.nvIr) ir(Number(alvo.dataset.nvIr));
     });
@@ -100,6 +158,7 @@
         if (!card.classList.contains('is-reserva')) { card.innerHTML = janela()?.reserva?.(version, { i18n: window.NexoI18n }) || card.innerHTML; card.classList.add('is-reserva'); }
       }
       if (visivel(card)) onShown?.();
+      if (visivel(card) && !card.classList.contains('is-reserva')) chover(card, [list[index].emoji, ...janela().emojisDe(list[index])]);
       else { relatar(`a janela da ${version} continua invisível; fica para o próximo início`); close(); }
     }));
     if (!Nexo.effectsLite) setTimeout(() => Nexo.sky?.shower?.(true), 350);

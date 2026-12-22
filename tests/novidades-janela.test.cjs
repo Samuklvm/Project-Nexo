@@ -132,3 +132,40 @@ test('novidades: estilo próprio, sem animação infinita nem branco e preto pur
   assert.ok(html.indexOf('src/novidades-janela.js') < html.indexOf('src/view-novidades.js'));
   assert.ok(JSON.parse(read('package.json')).build.files.includes('novidades.css'));
 });
+
+test('novidades: cada item real mostra o emoji dele, e a versão veste o seu', () => {
+  const lista = notasReais().map(J.normalizar);
+  lista.forEach((nota, i) => {
+    const html = J.montar(lista, i);
+    assert.match(nota.emoji, /\p{Extended_Pictographic}/u, `${nota.version} sem emoji`);
+    for (const parte of nota.sections) for (const item of parte.items) {
+      assert.match(item.emoji, /\p{Extended_Pictographic}|\p{Regional_Indicator}/u, `${nota.version}: ${item.title} sem emoji`);
+      assert.ok(html.includes(`>${item.emoji}</span>`), `${nota.version}: ${item.title}`);
+    }
+    assert.ok(J.emojisDe(nota).length > 0);
+  });
+  assert.match(J.montar(lista, 0), /data-nv="festa"/, 'o emoji grande é um botão');
+});
+
+test('novidades: emoji que não é emoji vira o do tom', () => {
+  const nota = J.normalizar({ version: '1.0.0', emoji: 'abc', sections: [{ tone: 'fix', emoji: 7, items: [{ emoji: '<b>', title: 'x' }] }] });
+  assert.equal(nota.emoji, '✨');
+  assert.equal(nota.sections[0].items[0].emoji, '🛠️');
+});
+
+test('novidades: data recente vira "hoje" ou "há N dias"; antiga ou inválida some', () => {
+  const agora = new Date('2026-12-22T15:00:00').getTime();
+  assert.equal(J.faz('2026-12-22', 'pt-BR', agora), 'hoje');
+  assert.equal(J.faz('2026-12-21', 'pt-BR', agora), 'ontem');
+  assert.equal(J.faz('2026-12-16', 'pt-BR', agora), 'há 6 dias');
+  for (const iso of ['2026-10-01', '2026-12-24', '', 'ontem']) assert.equal(J.faz(iso, 'pt-BR', agora), '', iso);
+});
+
+test('novidades: a chuva de emojis respeita modo leve e movimento reduzido, e cai uma vez', () => {
+  const tela = read('src/view-novidades.js');
+  const css = read('novidades.css');
+  assert.match(tela, /prefers-reduced-motion/);
+  assert.match(tela, /Nexo\.effectsLite/);
+  assert.match(css, /body\.lite \.nv-backdrop \*/);
+  assert.match(css, /\.nv-chuva \{[^}]*pointer-events: none/);
+});

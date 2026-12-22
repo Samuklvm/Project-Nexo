@@ -21,13 +21,17 @@
     'novidades.older': 'Anterior', 'novidades.newer': 'Mais nova', 'novidades.position': '{index} de {total}',
     'novidades.close': 'Fechar', 'novidades.ok': 'Bora!', 'novidades.fallbackTitle': 'Novidades da versão {version}',
     'novidades.fallbackText': 'As notas desta versão não abriram direito aqui. Elas estão completas no GitHub.',
-    'novidades.fallbackLink': 'Ver as notas no GitHub'
+    'novidades.fallbackLink': 'Ver as notas no GitHub', 'novidades.festa': 'Fazer chover emojis',
+    'novidades.fim': 'Por enquanto é isso. A próxima já está no forno!'
   };
 
   const texto = (valor, max = 400) => (typeof valor === 'string' || typeof valor === 'number' ? String(valor).trim().slice(0, max) : '');
   const escapar = (valor) => String(valor).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  /** Ícone pelo tom, desenhado no CSS (novidades.css): os emojis das notas mudavam de cara em cada sistema. */
-  const icone = (tom) => `<span class="nv-ico" data-tone="${tom}" aria-hidden="true"></span>`;
+  const DO_TOM = { new: '✨', up: '⚡', fix: '🛠️' };
+  /** Só emoji de verdade passa (nada de letra ou marcação); sem ele, o do tom. */
+  const emojiDe = (valor, reserva) => { const e = texto(valor, 16); return /\p{Extended_Pictographic}/u.test(e) && !/[\p{L}<>&"']/u.test(e) ? e : reserva; };
+  /** O emoji da nota. Num sistema sem fonte de emoji, novidades.css troca pelo desenho do tom (.nv-sem-emoji). */
+  const icone = (emoji, tom, classe = '') => `<span class="nv-emo${classe}" data-tone="${tom}" aria-hidden="true">${emoji}</span>`;
 
   /** Tradutor com reserva em português (a janela abre mesmo se o i18n ainda não carregou). */
   function tradutor(i18n) {
@@ -53,12 +57,14 @@
       if (!parte || typeof parte !== 'object') return null;
       const items = (Array.isArray(parte.items) ? parte.items : [])
         .filter((it) => it && typeof it === 'object')
-        .map((it) => ({ title: texto(it.title, 160), text: texto(it.text, 600) }))
+        .map((it) => ({ emoji: emojiDe(it.emoji, ''), title: texto(it.title, 160), text: texto(it.text, 600) }))
         .filter((it) => it.title || it.text);
-      return items.length ? { title: texto(parte.title, 120), tone: TONS.includes(parte.tone) ? parte.tone : 'new', items } : null;
+      const tone = TONS.includes(parte.tone) ? parte.tone : 'new';
+      const emoji = emojiDe(parte.emoji, DO_TOM[tone]);
+      return items.length ? { emoji, title: texto(parte.title, 120), tone, items: items.map((it) => ({ ...it, emoji: it.emoji || emoji })) } : null;
     }).filter(Boolean);
     const date = /^\d{4}-\d{2}-\d{2}$/.test(texto(entrada.date, 10)) ? texto(entrada.date, 10) : '';
-    return { version, date, title: texto(entrada.title, 160) || version, tagline: texto(entrada.tagline, 400), sections: secoes };
+    return { version, date, emoji: emojiDe(entrada.emoji, DO_TOM.new), title: texto(entrada.title, 160) || version, tagline: texto(entrada.tagline, 400), sections: secoes };
   }
 
   /** Quantos itens de cada tom a versão tem (o resumo do topo). */
@@ -68,44 +74,60 @@
     return conta;
   }
 
-  function data(iso, locale) {
+  function data(iso, locale, mes = 'long') {
     if (!iso) return '';
-    try { return new Date(`${iso}T12:00:00`).toLocaleDateString(locale || 'pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return iso; }
+    try { return new Date(`${iso}T12:00:00`).toLocaleDateString(locale || 'pt-BR', { day: 'numeric', month: mes, year: 'numeric' }); } catch { return iso; }
+  }
+
+  /** "hoje", "ontem", "há 3 dias": só no primeiro mês; depois a data já basta. */
+  function faz(iso, locale, agora) {
+    if (!iso) return '';
+    const dias = Math.round((new Date(new Date(agora).setHours(12, 0, 0, 0)) - new Date(`${iso}T12:00:00`)) / 86400000);
+    if (dias < 0 || dias > 30) return '';
+    try { return new Intl.RelativeTimeFormat(locale || 'pt-BR', { numeric: 'auto' }).format(-dias, 'day'); } catch { return ''; }
+  }
+  /** Os emojis dos assuntos da versão, sem repetir: os adesivos do topo e a chuva da abertura. */
+  function emojisDe(nota) {
+    const dosItens = nota.sections.flatMap((parte) => parte.items.map((it) => it.emoji));
+    return [...new Set(dosItens)].filter((e) => e !== nota.emoji && !Object.values(DO_TOM).includes(e));
   }
 
   /** Trilho lateral com as versões (só aparece em janela larga; nas estreitas, as setas do rodapé). */
   function trilho(lista, indice, t, locale) {
-    const botoes = lista.map((nota, i) => `<li><button type="button" data-nv-ir="${i}"${i === indice ? ' aria-current="true"' : ''}><span class="nv-rail-ver">${escapar(nota.version)}</span><small>${escapar(data(nota.date, locale))}</small></button></li>`).join('');
+    const botoes = lista.map((nota, i) => `<li><button type="button" data-nv-ir="${i}"${i === indice ? ' aria-current="true"' : ''}>${icone(nota.emoji, 'new')}<span class="nv-rail-ver">${escapar(nota.version)}</span><small>${escapar(data(nota.date, locale, 'short'))}</small></button></li>`).join('');
     return `<nav class="nv-rail" aria-label="${escapar(t('novidades.versions'))}"><ol>${botoes}</ol></nav>`;
   }
 
   /** Monta a janela inteira de uma versão. `lista` já normalizada. Pode lançar erro: quem chama cai na reserva(). */
-  function montar(lista, indice, { i18n = null } = {}) {
+  function montar(lista, indice, { i18n = null, agora = Date.now() } = {}) {
     const { t, tp } = tradutor(i18n);
     const nota = lista[indice];
     if (!nota) throw new Error(`Novidades: versão ${indice} não existe`);
     const locale = i18n?.locale;
     const conta = resumo(nota);
     const quando = data(nota.date, locale);
+    const ha = faz(nota.date, locale, agora);
+    const adesivos = emojisDe(nota).slice(0, 5).map((e) => `<span>${e}</span>`).join('');
     const chips = TONS.filter((tom) => conta[tom]).map((tom) => `<li data-tone="${tom}">${escapar(tp(`novidades.count.${tom}`, conta[tom]))}</li>`).join('');
-    const item = (it, i) => `<li data-css="--i:${Math.min(i, 12)}"><div>${it.title ? `<strong>${escapar(it.title)}</strong>` : ''}${it.text ? `<p>${escapar(it.text)}</p>` : ''}</div></li>`;
+    const item = (tom) => (it, i) => `<li data-css="--i:${Math.min(i, 12)}">${icone(it.emoji, tom)}<div>${it.title ? `<strong>${escapar(it.title)}</strong>` : ''}${it.text ? `<p>${escapar(it.text)}</p>` : ''}</div></li>`;
     const secao = (parte) => `<section class="nv-section" data-tone="${parte.tone}">
-          <h3>${icone(parte.tone)}<span class="nv-section-title">${escapar(parte.title)}</span><em>${escapar(t(`novidades.tone.${parte.tone}`))}</em></h3>
-          <ul>${parte.items.map(item).join('')}</ul>
+          <h3>${icone(parte.emoji, parte.tone)}<span class="nv-section-title">${escapar(parte.title)}</span><em>${escapar(t(`novidades.tone.${parte.tone}`))}</em></h3>
+          <ul>${parte.items.map(item(parte.tone)).join('')}</ul>
         </section>`;
     return `${lista.length > 1 ? trilho(lista, indice, t, locale) : ''}
       <div class="nv-main">
         <header class="nv-head">
-          <div class="nv-mark" aria-hidden="true"></div>
+          <button class="nv-mark" type="button" data-nv="festa" aria-label="${escapar(t('novidades.festa'))}">${icone(nota.emoji, 'new')}</button>
           <div class="nv-titles">
-            <p class="nv-meta"><span class="nv-chip">${escapar(t('novidades.version', { version: nota.version }))}</span>${quando ? `<time datetime="${escapar(nota.date)}">${escapar(quando)}</time>` : ''}</p>
+            <p class="nv-meta"><span class="nv-chip">${escapar(t('novidades.version', { version: nota.version }))}</span>${quando ? `<time datetime="${escapar(nota.date)}">${escapar(quando)}</time>${ha ? `<span class="nv-ha">${escapar(ha)}</span>` : ''}` : ''}</p>
             <h2 id="nv-title">${escapar(nota.title)}</h2>
             ${nota.tagline ? `<p class="nv-tagline">${escapar(nota.tagline)}</p>` : ''}
             ${chips ? `<ul class="nv-sum">${chips}</ul>` : ''}
           </div>
+          ${adesivos ? `<div class="nv-stickers" aria-hidden="true">${adesivos}</div>` : ''}
           <button class="nv-close" type="button" data-nv="close" aria-label="${escapar(t('novidades.close'))}">×</button>
         </header>
-        <div class="nv-body">${nota.sections.map(secao).join('') || `<p class="nv-empty">${escapar(t('novidades.fallbackText'))}</p>`}</div>
+        <div class="nv-body">${nota.sections.length ? `${nota.sections.map(secao).join('')}${indice ? '' : `<p class="nv-fim">${escapar(t('novidades.fim'))}</p>`}` : `<p class="nv-empty">${escapar(t('novidades.fallbackText'))}</p>`}</div>
         <footer class="nv-foot">
           <div class="nv-nav">
             <button type="button" class="btn sm ghost" data-nv="older"${indice >= lista.length - 1 ? ' disabled' : ''}>‹ ${escapar(t('novidades.older'))}</button>
@@ -122,7 +144,7 @@
     const { t } = tradutor(i18n);
     return `<div class="nv-main nv-reserva">
         <header class="nv-head">
-          <div class="nv-mark" aria-hidden="true"></div>
+          <div class="nv-mark" aria-hidden="true">${icone(DO_TOM.new, 'new')}</div>
           <div class="nv-titles"><h2 id="nv-title">${escapar(t('novidades.fallbackTitle', { version: texto(version, 24) || '?' }))}</h2><p class="nv-tagline">${escapar(t('novidades.fallbackText'))}</p></div>
           <button class="nv-close" type="button" data-nv="close" aria-label="${escapar(t('novidades.close'))}">×</button>
         </header>
@@ -133,5 +155,5 @@
       </div>`;
   }
 
-  return { TONS, RESERVA, normalizar, resumo, montar, reserva, escapar };
+  return { TONS, RESERVA, normalizar, resumo, emojisDe, faz, montar, reserva, escapar };
 });
