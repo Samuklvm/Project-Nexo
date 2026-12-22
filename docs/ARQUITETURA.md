@@ -86,6 +86,12 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - O Jornal do Guardião (`jornal.cjs` e `ciclos/jornal.cjs`) nota quando a pessoa volta depois de 4 horas ou mais e escolhe até quatro pontos do que a memória ganhou nesse tempo, mais o próximo passo. São fatos já gravados: nenhuma IA é chamada. Ele espera no Início e na Conversa, sem notificação.
 - `electron/ia/orcamento-fundo.cjs` diz quanto: metade de cada limite grátis é sempre da pessoa, e o resto é espalhado até a cota renovar, em rodízio entre os modelos.
 
+**Quando uma IA trava ou cai no meio.** `electron/ia/midstream-resume.cjs` tem o vigia, o portão e a emenda:
+
+- Na conversa, uma IA grátis tem 12 s para dar o primeiro sinal e 8 s entre dois pedaços. Quem pensa antes, quem costuma demorar, a IA local, a paga e o trabalho de fundo esperam mais. Se nenhuma responder, a primeira que demorou ganha outra chance, com calma.
+- Um pedido de ferramenta ou um JSON pela metade não entra na resposta: o próximo modelo escreve o pedido inteiro. Num bloco de código só saem linhas inteiras, e a emenda é por linha.
+- Todo JSON escrito por IA é lido por `src/ia/json-tolerante.js` e conferido pelo contrato em `src/ia/esquema-json.cjs` (Zod). Resposta cortada vale até o último valor inteiro; o que vai agir (método de teste, ferramenta) só aceita JSON inteiro.
+
 **Em qual processo ele roda.** Por padrão, no principal. Com a flag `app.utilityWorker`, o Cortex e a memória vão para o utilityProcess, e a tela deixa de dividir o processo com o SQLite e com as contas das investigações:
 
 - Um processo só abre `memoria.db` por vez. O principal não abre o arquivo enquanto o outro o tem; se o utilityProcess desistir ou a flag for desligada, ele larga o banco antes de o principal abrir.

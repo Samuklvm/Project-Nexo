@@ -12,6 +12,7 @@
 const { createQuotaGuard } = require('./quota-guard.cjs');
 const { createCircuitBreaker } = require('./circuit-breaker.cjs');
 const { createHealthMeter } = require('./health-meter.cjs');
+const { limites } = require('./midstream-resume.cjs');
 const { createProfiler, fortesEFracos } = require('./profiler.cjs');
 const { createRouter, scrubDuplo, anelDe, tokensPara } = require('./router.cjs');
 const { classificar } = require('./intent-classifier.cjs');
@@ -174,6 +175,13 @@ module.exports = function instalar(ctx) {
     return f;
   }
 
+  /** Os prazos de uma tentativa (midstream-resume.cjs), com o tempo que este modelo costuma levar para começar. */
+  function esperaDe(provedor, modelo, { curto, pensa }) {
+    pronto();
+    const s = curto ? health.ler((provedor || OPENROUTER).id, modelo) : null;
+    return limites({ curto, pensa, ttft: s ? s.ttft : null, timeoutMs: ctx.timeoutMs, idleMs: ctx.idleMs });
+  }
+
   /** As mensagens para um provedor Com-Treino passam pelo redator mais uma vez (e sem vestígio do nome de usuário). */
   const paraAnel = (provedor, msgs) => (provedor && anelDe(provedor) === 'com-treino' ? msgs.map((m) => ({ ...m, content: scrub2(m.content) })) : msgs);
 
@@ -223,5 +231,5 @@ module.exports = function instalar(ctx) {
   function liberar(id) { pronto(); quota.liberar(id); disjuntor.normalizar(id); guardar(); }
   const quarentenaDa = (id) => { pronto(); return quota.quarentenaDa(id); };
   function profilerDe() { pronto(); return profiler; }
-  Object.assign(ctx, { disjuntor, liberar, quarentenaDa, rotear, ordenarRota: ordenar, ordenarFila, medir, paraAnel, explicitos, folga, vezDoFundo, raioXRota: raioX, raioXAgora, perfilar, tokensPara, discovery, OPENROUTER, perguntarModelo, profilerDe });
+  Object.assign(ctx, { disjuntor, esperaDe, liberar, quarentenaDa, rotear, ordenarRota: ordenar, ordenarFila, medir, paraAnel, explicitos, folga, vezDoFundo, raioXRota: raioX, raioXAgora, perfilar, tokensPara, discovery, OPENROUTER, perguntarModelo, profilerDe });
 };

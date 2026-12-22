@@ -16,6 +16,7 @@
 const { blake3 } = require('@noble/hashes/blake3');
 const { bytesToHex } = require('@noble/hashes/utils');
 const Evidence = require('../../src/cortex/evidencia.cjs');
+const Json = require('../../src/ia/json-tolerante.js');
 
 const VERSAO = 1;
 const SINAIS = ['tempC', 'cpuLoad'];
@@ -185,14 +186,6 @@ function pedido({ sintoma, entre = [], benches = [], tentados = [] }) {
   ];
 }
 
-function primeiroJson(t) {
-  if (typeof t !== 'string') return null;
-  const i = t.indexOf('{');
-  const f = t.lastIndexOf('}');
-  if (i < 0 || f <= i) return null;
-  try { return JSON.parse(t.slice(i, f + 1)); } catch (_) { return null; }
-}
-
 /**
  * Fábrica: deps { pensar(messages) → texto (IA grátis), benches: string[] }. projetar(ctx) aceita ctx.benches (os testes
  * desta máquina, que o Cortex conhece); sem eles, vale a lista da fábrica.
@@ -202,7 +195,7 @@ function createTestComposer({ pensar, benches = [] } = {}) {
     if (typeof pensar !== 'function') return { ok: false, erros: ['sem IA'] };
     const aqui = Array.isArray(ctx.benches) ? ctx.benches : benches;
     const t = await Promise.resolve().then(() => pensar(pedido({ ...ctx, benches: aqui }))).catch(() => '');
-    const bruto = primeiroJson(t);
+    const bruto = Json.ler(t, { inteiro: true }); // um método cortado no meio nunca é executado
     return bruto ? validar(bruto, { benches: aqui }) : { ok: false, erros: ['a IA não devolveu um protocolo'] };
   }
   return { projetar, executar, validar: (p, opts = {}) => validar(p, { benches: Array.isArray(opts.benches) ? opts.benches : benches }), hash: hashDe };

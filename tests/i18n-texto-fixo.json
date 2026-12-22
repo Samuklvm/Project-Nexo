@@ -35,6 +35,7 @@
   "electron/ia/discovery-api.cjs": [1, "nome"],
   "electron/ia/embeddings/modelo.cjs": [1, "registro"],
   "electron/ia/embeddings/motor.cjs": [2, "registro"],
+  "electron/ia/midstream-resume.cjs": [2, "ia"],
   "electron/ia/perguntar.cjs": [1, "interno"],
   "electron/ia/profiler.cjs": [3, "ia"],
   "electron/ipc/copias.cjs": [5, "reserva"],

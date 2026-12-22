@@ -205,4 +205,4 @@ function createToolFilter({ names = null } = {}) {
   return { feed, flush };
 }
 
-module.exports = { createToolFilter, parseCalls, stripCalls, jsonEnd };
+module.exports = { TAGS, createToolFilter, parseCalls, stripCalls, jsonEnd };

@@ -4,6 +4,7 @@
  */
 const { vaultDe, ehTemporario } = require('../vault-async.cjs');
 const Capacidades = require('../../src/ia/capacidades.js');
+const { criarVigia, limites } = require('./midstream-resume.cjs');
 
 module.exports = function instalar(ctx) {
   const {
@@ -153,13 +154,10 @@ module.exports = function instalar(ctx) {
     const json = e && e.error && typeof e.error === 'object' ? e.error : null;
     return { ok: false, status, headers: (e && e.headers) || null, json, timeout: !status };
   };
-  async function streamAnthropic(body, { signal, onContent, onHidden, to, cred = credOf(to) }) {
+  async function streamAnthropic(body, { signal, onContent, onHidden, to, espera = null, cred = credOf(to) }) {
     if (!cred) return { ok: false, status: 401, headers: null, json: null, timeout: false };
     const local = new AbortController();
-    let why = null;
-    let timer = null;
-    const arm = (ms, reason) => { clearTimeout(timer); timer = setTimeout(() => { why = reason; local.abort(); }, ms); };
-    const total = setTimeout(() => { why = 'demorou'; local.abort(); }, attemptMs);
+    const vigia = criarVigia({ limite: espera || limites({ timeoutMs, idleMs }), totalMs: attemptMs, parar: () => local.abort() });
     const sig = signal ? AbortSignal.any([signal, local.signal]) : local.signal;
     const userCut = () => Boolean(signal && signal.aborted);
     let wrote = false;
@@ -173,11 +171,10 @@ module.exports = function instalar(ctx) {
       usage.input = u.input_tokens + usage.lidos + usage.escritos;
     };
     try {
-      arm(timeoutMs, 'sem-resposta');
       try {
         const stream = anthropicClient(cred).messages.stream(Providers.anthropicBody(body.model, body.messages, body.max_tokens), { signal: sig });
         for await (const ev of stream) {
-          arm(idleMs, 'parado');
+          vigia.sinal(ev.type === 'content_block_delta' ? (ev.delta && ev.delta.type === 'thinking_delta' ? 'pensando' : 'texto') : 'rede');
           if (ev.type === 'message_start' && ev.message && ev.message.usage) lerEntrada(ev.message.usage);
           else if (ev.type === 'content_block_delta' && ev.delta) {
             if (ev.delta.type === 'text_delta' && ev.delta.text) { wrote = true; onContent(ev.delta.text); }
@@ -194,45 +191,41 @@ module.exports = function instalar(ctx) {
         if (userCut()) throw falha('cancelado', null, 'cancelado');
         if (Number(e && e.status)) return { ...sdkFailure(e), finish: 'error', midStream: wrote };
         // Sem status: a conexão caiu, passou do tempo ou veio um erro no meio do fluxo (sobrecarga): outro modelo tenta.
-        log('ia', `${body.model}: fluxo cortado (${why || (e && e.message) || 'rede'})`, 'aviso');
-        return { ok: false, status: 0, headers: null, json: null, timeout: true, cut: wrote, midStream: wrote };
+        log('ia', `${body.model}: fluxo cortado (${vigia.motivo || (e && e.message) || 'rede'})`, 'aviso');
+        return { ok: false, status: 0, headers: null, json: null, timeout: true, cut: wrote, midStream: wrote, parado: vigia.motivo };
       }
       if (userCut()) throw falha('cancelado', null, 'cancelado');
       if (!finish) return { ok: false, status: 0, headers: null, json: null, timeout: true, cut: true, midStream: true };
       return { ok: true, status: 200, headers: null, json: null, finish, usage: { prompt_tokens: usage.input, completion_tokens: usage.output, prompt_tokens_details: { cached_tokens: usage.lidos, cache_write_tokens: usage.escritos } } };
     } finally {
-      clearTimeout(timer);
-      clearTimeout(total);
+      vigia.fim();
     }
   }
-  async function streamChat(pedido, { signal, onContent, onHidden, to = null }) {
+  async function streamChat(pedido, { signal, onContent, onHidden, to = null, espera = null }) {
     const body = Capacidades.sanear(pedido); // sem o que este modelo recusa com 400
     const cred = credOf(to);
     if (!cred) return { ok: false, status: 401, headers: null, json: null, timeout: false };
-    if (to && to.sdk === 'anthropic') return streamAnthropic(body, { signal, onContent, onHidden, to, cred });
+    if (to && to.sdk === 'anthropic') return streamAnthropic(body, { signal, onContent, onHidden, to, cred, espera });
     const local = new AbortController();
-    let why = null;
-    let timer = null;
-    const arm = (ms, reason) => { clearTimeout(timer); timer = setTimeout(() => { why = reason; local.abort(); }, ms); };
-    const total = setTimeout(() => { why = 'demorou'; local.abort(); }, attemptMs);
+    const vigia = criarVigia({ limite: espera || limites({ timeoutMs, idleMs }), totalMs: attemptMs, parar: () => local.abort() });
     const sig = signal ? AbortSignal.any([signal, local.signal]) : local.signal;
     const userCut = () => Boolean(signal && signal.aborted);
     const token = to ? Providers.tokenOf(to, cred) : cred;
     const headers = { ...(to ? {} : HEADERS), ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' };
     try {
-      arm(timeoutMs, 'sem-resposta');
       let response;
       try {
         response = await fetch(`${to ? Providers.apiOf(to, cred) : API}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal: sig });
       } catch (e) {
         if (userCut()) throw falha('cancelado', null, 'cancelado');
-        return { ok: false, status: 0, headers: null, json: null, timeout: true, error: e };
+        return { ok: false, status: 0, headers: null, json: null, timeout: true, parado: vigia.motivo, error: e };
       }
       const type = String((response.headers && typeof response.headers.get === 'function' && response.headers.get('content-type')) || '');
       if (!response.ok || !/event-stream/i.test(type) || !response.body) {
         let json = null;
         try { json = await response.json(); } catch { json = null; }
         if (userCut()) throw falha('cancelado', null, 'cancelado');
+        if (!json && vigia.motivo) return { ok: false, status: 0, headers: response.headers, json: null, timeout: true, parado: vigia.motivo };
         // Falha dentro de um HTTP 200 (A3-p2): { error } no corpo, ou a escolha com finish_reason "error" e um pedaço do
         // texto. O pedaço não aparece: o próximo modelo responde do começo.
         const escolha = (json && Array.isArray(json.choices) && json.choices[0]) || {};
@@ -260,7 +253,8 @@ module.exports = function instalar(ctx) {
         if (ch.error) { error = ch.error; return; }
         const d = ch.delta || ch.message || {};
         const why = d.reasoning || d.reasoning_content; // OpenRouter manda reasoning; Groq/DeepSeek, reasoning_content
-        if (why) onHidden('raciocinio', String(why));
+        if (why) { vigia.sinal('pensando'); onHidden('raciocinio', String(why)); }
+        if (d.content || d.tool_calls) vigia.sinal('texto');
         if (Array.isArray(d.tool_calls) && d.tool_calls.length) onHidden('ferramenta', JSON.stringify(d.tool_calls).slice(0, 4000));
         if (typeof d.content === 'string' && d.content) onContent(d.content);
         if (ch.finish_reason) finish = ch.finish_reason;
@@ -268,9 +262,9 @@ module.exports = function instalar(ctx) {
       const decoder = new TextDecoder();
       let cut = false;
       try {
-        arm(idleMs, 'parado');
+        vigia.sinal('rede');
         for await (const chunk of response.body) {
-          arm(idleMs, 'parado');
+          vigia.sinal('rede');
           parser.feed(typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true }));
           if (parser.done || error) break;
         }
@@ -279,7 +273,7 @@ module.exports = function instalar(ctx) {
       } catch (e) {
         if (userCut()) throw falha('cancelado', null, 'cancelado');
         cut = true;
-        log('ia', `${body.model}: fluxo cortado (${why || (e && e.message) || 'rede'})`, 'aviso');
+        log('ia', `${body.model}: fluxo cortado (${vigia.motivo || (e && e.message) || 'rede'})`, 'aviso');
       }
       if (userCut()) throw falha('cancelado', null, 'cancelado');
       if (error) {
@@ -287,11 +281,10 @@ module.exports = function instalar(ctx) {
       }
       if (finish === 'error') return { ok: false, status: 502, headers: response.headers, json: null, finish, midStream: true };
       // Sem [DONE] e sem motivo de fim: a conexão caiu no meio.
-      if (cut || (!parser.done && !finish)) return { ok: false, status: 0, headers: response.headers, json: null, timeout: true, cut: true, midStream: true };
+      if (cut || (!parser.done && !finish)) return { ok: false, status: 0, headers: response.headers, json: null, timeout: true, cut: true, midStream: true, parado: vigia.motivo };
       return { ok: true, status: response.status, headers: response.headers, json: null, finish: finish || 'stop', usage };
     } finally {
-      clearTimeout(timer);
-      clearTimeout(total);
+      vigia.fim();
     }
   }
   /** Para o cofre de contas do Sync 2.0: as chaves conectadas (nunca o endereço local do llama.cpp). */
