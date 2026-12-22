@@ -32,9 +32,9 @@
 
 ---
 
-## Novidades da 0.11.17
+## Novidades da 0.11.18
 
-**O Cortex que põe a mão na massa.** A Conversa passa a controlar o app e o PC (testes, Imunidade, rede, volume, brilho, janelas e programas, sempre com confirmação e Desfazer), o Nexo fala 10 idiomas, sincroniza criptografado de ponta a ponta entre os seus PCs (servidor, Google Drive, OneDrive ou rede de casa) e escolhe sozinho a IA grátis certa para cada pedido sem esbarrar no limite. A Biblioteca reconhece Riot, Battle.net e Lutris, e a tela Jogos ganha a guarda do Vanguard. Cada release agora traz o `SHA256SUMS.txt` para conferir o download.
+**O Nexo de cara nova e o Cortex à vista.** As telas foram reorganizadas, o fundo virou um campo de flores animado e a "Mente ao vivo" mostra o que o Cortex faz, passo a passo. O Nexo abre sem administrador: um serviço pequeno faz os ajustes do sistema. Antes de cada mudança no Windows, ele guarda uma cópia que dá para restaurar sem o app. O guia da IA compara as opções grátis com a chave própria, e o teto de gasto é conferido antes de cada pergunta. A tradução para os outros 9 idiomas ainda está incompleta, e o app avisa quando faltam partes.
 
 | Versão | O que mudou |
 |---|---|
@@ -48,13 +48,14 @@
 | 0.11.15 | Laboratório profundo com o registro do Windows e testes com reinício, abertura como administrador, mais IAs grátis e locais, raciocínio sem chute e a Imunidade na sala Saúde. |
 | 0.11.16 | Conversa que mostra o raciocínio e pensa sozinha com o PC parado, memória entre conversas, Cortex que pesa os ajustes do Diário e a caixa-preta das travadas. |
 | 0.11.17 | Conversa que controla o app e o PC, 10 idiomas, Sync 2.0 criptografado, roteador de IAs grátis, Biblioteca Global de Métodos e Riot, Battle.net e Lutris na Biblioteca. |
+| 0.11.18 | Interface reorganizada, fundo Biome Flowers, Mente ao vivo do Cortex, Nexo sem administrador, cópia antes de cada mudança, guia e teto da IA e mais partes traduzidas (tradução ainda incompleta). |
 
-[Versão 0.11.17](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.17) · [Notas detalhadas](docs/releases/v0.11.17.md) · [Histórico completo](CHANGELOG.md#português)
+[Versão 0.11.18](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.18) · [Notas detalhadas](docs/releases/v0.11.18.md) · [Histórico completo](CHANGELOG.md#português)
 
 ## 📥 Instalação
 
 > [!NOTE]
-> Os instaladores de Windows da 0.11.17 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
+> Os instaladores de Windows da 0.11.18 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
 
 1. Baixe na [última release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
    - **Windows:** `Nexo-Instalador-*.exe` (instalador visual) ou `Nexo-Setup-*.exe`.

@@ -1,6 +1,6 @@
 {
   "name": "nexo-device-care",
-  "version": "0.11.17",
+  "version": "0.11.18",
   "private": true,
   "description": "Nexo Device Care: cuidado e otimização do seu PC (Windows e Linux), com análise local que aprende a sua rotina",
   "main": "main.cjs",
@@ -33,6 +33,7 @@
     "http-cache-semantics": "^4.3.0",
     "cross-spawn": "^7.1.2",
     "tar": "^8.1.2",
+    "plist": "^5.2.2",
     "electron-updater": {
       "semver": "^7.8.6"
     },
