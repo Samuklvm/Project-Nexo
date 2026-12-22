@@ -124,7 +124,8 @@
       const waitMs = Number.isFinite(retry) && retry > 0 ? retry * 1000 : Number.isFinite(reset) && reset > 0 ? Math.max(0, reset - Date.now()) : 0;
       // Limite por minuto (20/min) se volta em menos de 2 min; senão é o do dia.
       if (waitMs > 0 && waitMs <= 120000) return { kind: 'por-minuto', retryOther: false, stop: true, waitMs };
-      return { kind: 'cota-diaria', retryOther: false, stop: true, waitMs };
+      // incerto: sem cabeçalhos, não dá para saber se é o do dia ou o do minuto (quem chama confere no /key).
+      return { kind: 'cota-diaria', retryOther: false, stop: true, waitMs, ...(waitMs === 0 && h('x-ratelimit-limit') == null ? { incerto: true } : {}) };
     }
     if (code === 404 || (code === 400 && /model/i.test(String(err.message || '')))) return { kind: 'modelo', retryOther: true, stop: false, waitMs: 0 };
     if (code >= 500) return { kind: 'ocupado', retryOther: true, stop: false, waitMs: 0 };

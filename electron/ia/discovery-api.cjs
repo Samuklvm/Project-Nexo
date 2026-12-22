@@ -31,8 +31,8 @@ const PLATAFORMAS = Object.freeze([
   { id: 'vercel', nome: 'Vercel AI Gateway', modelos: 'https://ai-gateway.vercel.sh/v1/models', formato: 'openai', publico: true, conectavel: false, treina: false },
   { id: 'cerebras', nome: 'Cerebras', modelos: 'https://api.cerebras.ai/v1/models', formato: 'openai', publico: false, conectavel: false, treina: false, rebaixado: 'teste de 30 dias' },
   { id: 'llamacpp', nome: 'llama.cpp (neste PC)', modelos: 'http://127.0.0.1:8080/v1/models', formato: 'openai', publico: true, conectavel: true, treina: false, local: true },
-  { id: 'ollama', nome: 'Ollama (neste PC)', modelos: 'http://127.0.0.1:11434/api/tags', formato: 'ollama', publico: true, conectavel: false, treina: false, local: true },
-  { id: 'lmstudio', nome: 'LM Studio (neste PC)', modelos: 'http://127.0.0.1:1234/v1/models', formato: 'openai', publico: true, conectavel: false, treina: false, local: true }
+  { id: 'ollama', nome: 'Ollama (neste PC)', modelos: 'http://127.0.0.1:11434/api/tags', formato: 'ollama', publico: true, conectavel: true, treina: false, local: true },
+  { id: 'lmstudio', nome: 'LM Studio (neste PC)', modelos: 'http://127.0.0.1:1234/v1/models', formato: 'openai', publico: true, conectavel: true, treina: false, local: true }
 ]);
 const REMOVIDOS = Object.freeze([
   { id: 'huggingface', nome: 'Hugging Face (grátis)', motivo: '402' },
@@ -43,7 +43,7 @@ const REMOVIDOS = Object.freeze([
 function idsDe(formato, json) {
   if (!json) return [];
   let lista = [];
-  if (formato === 'ollama') lista = (json.models || []).map((m) => m && (m.name || m.model));
+  if (formato === 'ollama') lista = (json.models || []).filter((m) => m && !m.remote_host && !m.remote_model).map((m) => m.name || m.model); // só os que rodam aqui
   else if (formato === 'cohere') lista = (json.models || []).map((m) => m && m.name);
   else if (formato === 'cloudflare') lista = (json.result || []).map((m) => m && m.name);
   else if (Array.isArray(json)) lista = json.map((m) => (typeof m === 'string' ? m : m && (m.id || m.name)));

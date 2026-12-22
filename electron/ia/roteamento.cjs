@@ -10,6 +10,7 @@
  * O estado (bandit, saúde, sondas) vive em ctx.pub e é gravado com o resto (savePublic).
  */
 const { createQuotaGuard } = require('./quota-guard.cjs');
+const { createCircuitBreaker } = require('./circuit-breaker.cjs');
 const { createHealthMeter } = require('./health-meter.cjs');
 const { createProfiler, fortesEFracos } = require('./profiler.cjs');
 const { createRouter, scrubDuplo, anelDe, tokensPara } = require('./router.cjs');
@@ -23,6 +24,7 @@ module.exports = function instalar(ctx) {
   const { now, redact, user, fetch, QUEUE, Stream, streamChat } = ctx;
   const quota = createQuotaGuard({ now });
   const health = createHealthMeter({ now });
+  const disjuntor = createCircuitBreaker({ now });
   let profiler = null;
   let router = null;
   const scrub2 = scrubDuplo(redact, user);
@@ -45,12 +47,13 @@ module.exports = function instalar(ctx) {
     if (router) return;
     const g = ctx.pub.roteamento || {};
     health.carregar(g.saude);
+    quota.carregar(g.quarentena);
     profiler = createProfiler({ health, now, estado: g.perfis, perguntarModelo });
     router = createRouter({ profiler, health, quota, now, estado: g.bandit });
   }
   function guardar() {
     if (!router) return;
-    ctx.pub.roteamento = { saude: health.snapshot(), perfis: profiler.snapshot(), bandit: router.snapshot() };
+    ctx.pub.roteamento = { saude: health.snapshot(), perfis: profiler.snapshot(), bandit: router.snapshot(), quarentena: quota.snapshot() };
   }
 
   /** A intenção do pedido: a última mensagem da pessoa (ou a dada pela etapa). */
@@ -104,6 +107,7 @@ module.exports = function instalar(ctx) {
     pronto();
     const p = provedor || OPENROUTER;
     const c = quota.observar(p.id, modelo, r && r.headers);
+    disjuntor.registrar(p.id, r);
     const ok = Boolean(r && r.ok);
     const ttft = t.ttft ? t.ttft - t.t0 : null;
     health.registrar(p.id, modelo, { ok, ttftMs: ttft, tokens: t.tokens, duracaoMs: now() - t.t0, status: r ? r.status : 0, finish: r && r.finish, cota: c ? c.frac : undefined });
@@ -163,6 +167,9 @@ module.exports = function instalar(ctx) {
     return { medidos };
   }
   const discovery = createDiscovery({ fetch, now });
+  /** Chave nova ou teste pedido pela pessoa: o provedor recomeça sem quarentena e com o disjuntor fechado. */
+  function liberar(id) { pronto(); quota.liberar(id); disjuntor.normalizar(id); guardar(); }
+  const quarentenaDa = (id) => { pronto(); return quota.quarentenaDa(id); };
   function profilerDe() { pronto(); return profiler; }
-  Object.assign(ctx, { rotear, ordenarRota: ordenar, ordenarFila, medir, paraAnel, explicitos, raioXRota: raioX, raioXAgora, perfilar, tokensPara, discovery, OPENROUTER, perguntarModelo, profilerDe });
+  Object.assign(ctx, { disjuntor, liberar, quarentenaDa, rotear, ordenarRota: ordenar, ordenarFila, medir, paraAnel, explicitos, raioXRota: raioX, raioXAgora, perfilar, tokensPara, discovery, OPENROUTER, perguntarModelo, profilerDe });
 };

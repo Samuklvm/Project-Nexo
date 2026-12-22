@@ -28,5 +28,6 @@
   "system.copies.local": "Nothing in this folder leaves your PC. Nexo keeps the {keep} newest backups.",
   "system.fpsAccess.title": "Unlock FPS monitoring",
   "system.fpsAccess.authorization": "Nexo tuning service, installed with your permission",
-  "system.fpsAccess.detail": "User added to the Performance Log Users group (S-1-5-32-559), allowing Nexo to measure FPS without being an administrator. If you undo this, Nexo will go back to launching as administrator."
+  "system.fpsAccess.detail": "User added to the Performance Log Users group (S-1-5-32-559), allowing Nexo to measure FPS without being an administrator. If you undo this, Nexo will go back to launching as administrator.",
+  "system.ia.limiteDaChave": "Your OpenRouter key has reached the spending limit set by you or your team. Increase the limit on the OpenRouter website or wait for it to reset.{outros}"
 }
