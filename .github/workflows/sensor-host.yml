@@ -5,10 +5,10 @@ name: Conferir o coletor de sensores
 
 on:
   pull_request:
-    paths: ['sensor-host/**', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', '.github/workflows/sensor-host.yml']
+    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', '.github/workflows/sensor-host.yml']
   push:
     branches: [main]
-    paths: ['sensor-host/**', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', '.github/workflows/sensor-host.yml']
+    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', '.github/workflows/sensor-host.yml']
   workflow_dispatch:
 
 permissions:
@@ -30,16 +30,29 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: npm
       - name: Set up .NET
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
       - name: Compilar
-        run: npm run build:sensors
+        run: |
+          npm ci --ignore-scripts
+          node node_modules/electron/install.js
+          npm run build:sensors
+          npm run build:shm
       - name: A conversa com o app
-        run: node --test tests/win-events.test.cjs
+        run: node --test tests/win-events.test.cjs tests/shm-reader.test.cjs
       - name: Janelas, leitura completa e fim do processo
         run: node sensor-host/testes/sessao-real.cjs sensor-host\publish\Nexo.SensorHost.exe
+      - name: O anel de sensores, dentro do Electron
+        env:
+          ELECTRON_RUN_AS_NODE: '1'
+        run: |
+          # O Start-Process espera o fim: no PowerShell, um programa de janela não segura o passo sozinho.
+          $p = Start-Process node_modules\electron\dist\electron.exe -ArgumentList 'sensor-host/testes/anel-real.cjs', 'sensor-host\publish\Nexo.SensorHost.exe' -NoNewWindow -PassThru -Wait -RedirectStandardOutput anel.txt -RedirectStandardError anel-erro.txt
+          Get-Content anel.txt, anel-erro.txt
+          if ($p.ExitCode -ne 0) { throw "saiu com $($p.ExitCode)" }
       - name: Os modos de antes continuam
         run: |
           $versao = & sensor-host\publish\Nexo.SensorHost.exe --version

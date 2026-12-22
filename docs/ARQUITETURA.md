@@ -28,7 +28,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `estado` | Barramento de eventos e `state.db` (os modos do Cortex voltam depois de reiniciar) |
 | `vida` | Vida do app: o escudo de energia, o vigia dos processos e os retratos de queda nativa |
 | `sistema` | PowerShell e programas com tempo-limite, unidades, pedidos HTTP |
-| `sensores` | Temperaturas, sensor-host, avisos de troca de janela (`nx.winEvents`) e retrato do sistema |
+| `sensores` | Temperaturas, sensor-host, avisos de troca de janela (`nx.winEvents`), anel de sensores (`nx.anel`) e retrato do sistema |
 | `atualizacao` | Atualizador e o `registerIpcHandler`, por onde passa todo canal IPC |
 | `idioma` | Textos do idioma escolhido, para a tela e para a bandeja |
 | `janela` | Janela, política de segurança e área de transferência (só escrita) |
@@ -138,7 +138,8 @@ Recursos que podem ser desligados sem versão nova (`electron/runtime/flags-loca
 
 ## Peças fora do Electron
 
-- `sensor-host/`: leitor de sensores em .NET 10 com LibreHardwareMonitor. Só lê e responde em JSON. No modo `--session` ele roda com as permissões da pessoa, avisa quando a janela da frente muda e faz a leitura da sonda de sessão (`electron/win-events-s1.cjs`); sem ele, `electron/sonda-fonte.cjs` volta ao PowerShell. O CI o testa num Windows de verdade em `sensor-host.yml`.
+- `sensor-host/`: leitor de sensores em .NET 10 com LibreHardwareMonitor. Só lê e responde em JSON. No modo `--session` ele roda com as permissões da pessoa, avisa quando a janela da frente muda e faz a leitura da sonda de sessão (`electron/win-events-s1.cjs`); sem ele, `electron/sonda-fonte.cjs` volta ao PowerShell. O resumo do PC (processador, placa, temperaturas) vai por 320 bytes de memória compartilhada (`ShmRing.cs`), que o app lê com `electron/shm-reader.cjs`. O CI testa tudo num Windows de verdade em `sensor-host.yml`.
+- `native/shm/`: a peça em C que copia essa memória para o app (`npm run build:shm`). Sempre uma cópia: o Electron não aceita memória de fora.
 - `privilege-host/`: serviço de ajustes em .NET 10 (`NexoBroker`), que roda como SYSTEM e só cumpre verbos de uma lista fechada (`catalogo.json`, gerado por `scripts/privilege-catalog.cjs`). Nenhum verbo abre programa. O lado do app fica em `electron/broker/`. O instalador o põe em `Arquivos de Programas\Nexo Device Care\Broker` (`installer/servico.ps1`), fora da pasta do app, para não travar a atualização.
 - `installer/` e `installer-launcher/`: instalador NSIS e o instalador visual que o executa.
 - `installer/linux/`: o que só o pacote `.deb` leva: o ajudante `nexo-helper.py` (root, aberto pelo systemd a cada pedido, só faz o TRIM), a regra do polkit e os scripts de instalação. O lado do app é `electron/broker/ajudante-linux.cjs`; o CI instala e testa tudo em `linux-helper.yml`.
