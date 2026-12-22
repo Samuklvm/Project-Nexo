@@ -136,7 +136,7 @@ test('Anthropic: chave recusada (401) não conecta; limite (429) pausa o provedo
 test('Anthropic na tela e no app: card das chaves pagas, link da chave, SDK nas dependências e na privacidade', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.ok(pkg.dependencies['@anthropic-ai/sdk'], 'o SDK vai no app (dependência, não de desenvolvimento)');
-  const view = read('src/view-ia.js');
+  const view = require('./helpers/fontes.cjs').comTextos('src/view-ia.js');
   assert.match(view, /anthropic: 'anthropickeys'/);
   assert.match(view, /anthropic: 'sk-ant-…'/);
   assert.match(view, /OpenAI, Google e Anthropic/);

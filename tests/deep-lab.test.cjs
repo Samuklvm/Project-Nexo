@@ -285,7 +285,7 @@ test('admin sem UAC (Arquivos de Programas): tarefa por conta, só em pasta prot
 test('instalador por máquina: pasta App (fora do serviço de sensores), tarefas criadas e removidas, fusíveis do Electron', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
   assert.equal(pkg.build.nsis.perMachine, true);
-  assert.ok(pkg.build.extraResources.some((item) => item.from === 'installer/admin-task.ps1' && item.to === 'admin-task.ps1'));
+  assert.ok(pkg.build.win.extraResources.some((item) => item.from === 'installer/admin-task.ps1' && item.to === 'admin-task.ps1'));
   // Com admin sem UAC, variáveis de ambiente da conta não podem virar código como admin.
   assert.deepEqual(pkg.build.electronFuses, { runAsNode: false, enableNodeOptionsEnvironmentVariable: false, enableNodeCliInspectArguments: false });
   const nsh = fs.readFileSync(path.join(__dirname, '..', 'installer', 'installer.nsh'), 'utf8').replace(/\r\n/g, '\n');
@@ -312,7 +312,7 @@ test('instalador por máquina: pasta App (fora do serviço de sensores), tarefas
 test('instalador de novo com o Nexo instalado = reparo: arquivos gravados de novo, serviço de sensores conferido, dados mantidos', () => {
   const root = path.join(__dirname, '..');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.ok(pkg.build.extraResources.some((item) => item.from === 'installer/repair.ps1' && item.to === 'repair.ps1'));
+  assert.ok(pkg.build.win.extraResources.some((item) => item.from === 'installer/repair.ps1' && item.to === 'repair.ps1'));
   const nsh = fs.readFileSync(path.join(root, 'installer', 'installer.nsh'), 'utf8').replace(/\r\n/g, '\n');
   const init = nsh.slice(nsh.indexOf('!macro customInit'), nsh.indexOf('!macroend', nsh.indexOf('!macro customInit')));
   // Reparo = já havia um Nexo e não é a atualização automática; lido antes do desinstalador antigo rodar.

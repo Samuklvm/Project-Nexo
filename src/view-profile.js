@@ -4,52 +4,44 @@
   Nexo.profile = { id: NexoProfiles.isValid(saved) ? saved : null };
   Nexo.profileData = () => NexoProfiles.get(Nexo.profile.id || NexoProfiles.DEFAULT);
 
-  const cardsHtml = (selected) => NexoProfiles.list().map((profile) => `<button class="pcard" type="button" role="radio" aria-checked="${profile.id === selected}" data-id="${profile.id}"><strong>${escapeHtml(profile.nome)}</strong><span>${escapeHtml(profile.resumo)}</span><small>${escapeHtml(profile.detalhe)}</small></button>`).join('');
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
+  const rowsHtml = (name, selected) => NexoProfiles.list().map(({ id }) => `<label class="choice"><input type="radio" name="${name}" value="${id}"${id === selected ? ' checked' : ''} /><span><strong>${escapeHtml(NexoProfiles.nome(id))}</strong><small>${escapeHtml(`${NexoProfiles.resumo(id)} ${NexoProfiles.detalhe(id)}`)}</small></span></label>`).join('');
+  const current = () => Nexo.profile.id || NexoProfiles.DEFAULT;
 
   function render() {
-    const data = Nexo.profileData();
-    setText('hero-profile', `Perfil: ${data.nome}`);
-    setText('sess-profile-chip', `Perfil: ${data.nome}`);
-    setText('power-tip', data.dicas.energia);
-    const cards = document.getElementById('profile-cards');
-    if (cards) cards.innerHTML = cardsHtml(Nexo.profile.id || NexoProfiles.DEFAULT);
+    const label = t('home.profile.chip', { name: NexoProfiles.nome(current()) });
+    setText('hero-profile', label);
+    setText('sess-profile-chip', label);
+    setText('power-tip', NexoProfiles.dica(current()));
+    const list = document.getElementById('profile-cards');
+    if (list) list.innerHTML = rowsHtml('set-profile', current());
   }
 
   Nexo.setProfile = function setProfile(id) {
     if (!NexoProfiles.isValid(id)) return false;
     Nexo.profile.id = id;
-    if (!writeJSON(Nexo.keys.profile, id)) showToast('Não foi possível guardar o perfil neste computador.');
+    if (!writeJSON(Nexo.keys.profile, id)) showToast(t('home.profile.saveFail'));
     render();
     Nexo.emit('profile', id);
     Nexo.emit('learned'); // recalcula índice, observações e análise com os novos pesos
     return true;
   };
 
-  /** Pergunta o perfil de uso (Jogos, Trabalho e criação ou Uso geral); na primeira vez, "geral" fica se a pessoa pular. */
-  Nexo.chooseProfile = async function chooseProfile({ first = false } = {}) {
-    let selected = Nexo.profile.id || NexoProfiles.DEFAULT;
+  /** Troca o perfil de uso numa janela (a primeira escolha é feita em src/boas-vindas.js). */
+  Nexo.chooseProfile = async function chooseProfile() {
     const dialog = Nexo.dialog({
-      title: first ? 'Como você usa o seu PC?' : 'Perfil de uso', wide: true, dismissible: !first,
-      html: `<p>${first ? 'Escolha o perfil que mais combina com você. Ele muda só a ênfase do Nexo e pode ser trocado em Ajustes.' : 'O perfil muda o peso de cada fator no Índice Nexo, a ordem das observações e o que as sessões destacam.'}</p><div class="pcards" id="dialog-cards">${cardsHtml(selected)}</div>`,
-      actions: [{ id: 'later', label: first ? 'Usar o geral por enquanto' : 'Cancelar' }, { id: 'save', label: 'Usar este perfil', tone: 'primary' }]
+      title: t('home.profile.title'), wide: true,
+      html: `<p class="muted">${t('home.profile.body')}</p><div class="choice-list" id="dialog-profiles" role="radiogroup">${rowsHtml('dialog-profile', current())}</div>`,
+      actions: [{ id: 'later', label: t('app.cancel') }, { id: 'save', label: t('home.profile.use'), tone: 'primary' }]
     });
-    document.getElementById('dialog-cards').addEventListener('click', (event) => {
-      const card = event.target.closest('[data-id]');
-      if (!card) return;
-      selected = card.dataset.id;
-      $$('#dialog-cards .pcard').forEach((element) => element.setAttribute('aria-checked', String(element === card)));
-    });
-    const answer = await dialog.done;
-    if (answer === 'save') Nexo.setProfile(selected);
-    else if (first && !Nexo.profile.id) Nexo.setProfile(NexoProfiles.DEFAULT);
+    let selected = current();
+    document.getElementById('dialog-profiles').addEventListener('change', (event) => { selected = event.target.value; });
+    if (await dialog.done === 'save') Nexo.setProfile(selected);
   };
 
-  document.getElementById('profile-cards')?.addEventListener('click', (event) => {
-    const card = event.target.closest('[data-id]');
-    if (card && Nexo.setProfile(card.dataset.id)) showToast(`Perfil: ${NexoProfiles.get(card.dataset.id).nome}.`);
-  });
+  document.getElementById('profile-cards')?.addEventListener('change', (event) => { if (Nexo.setProfile(event.target.value)) showToast(t('home.profile.changed', { name: NexoProfiles.nome(event.target.value) })); });
   document.getElementById('hero-profile')?.addEventListener('click', () => Nexo.chooseProfile());
   document.getElementById('sess-profile-chip')?.addEventListener('click', () => Nexo.chooseProfile());
+  document.addEventListener('nexo:language-changed', render);
   render();
-  if (!Nexo.profile.id) setTimeout(() => Nexo.chooseProfile({ first: true }), 1400);
 })();

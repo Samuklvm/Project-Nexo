@@ -7,6 +7,7 @@
     $, I, answerInvite, box, bridge, form, has, input, lastUserIndex, list, loadMind, msgs, openThinks, pack, packBtn,
     paintLive, render, renderList, scrollToEnd, search, send, stopTick, take, tell, tickThink, why
   } = ctx;
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   // Copiar passa pelo processo principal (item 58): a tela não toca na área de transferência.
   const copiar = (text) => Promise.resolve().then(() => window.nexoDesktop.copyText(text));
   const trCopy = (key, pt) => { try { const v = window.NexoI18n?.t?.(key, pt); return typeof v === 'string' && v && v !== key ? v : pt; } catch { return pt; } };
@@ -68,10 +69,10 @@
     packBtn.classList.toggle('is-on', open);
     if (!open || !has('conversaPreview')) return;
     const body = $('cv-pack-body');
-    body.innerHTML = '<p class="cv-note">Montando…</p>';
+    body.innerHTML = '<p class="cv-note">…</p>';
     try {
       const p = await bridge.conversaPreview();
-      body.innerHTML = `<p class="cv-note">Junto com cada pergunta vão as últimas falas desta conversa e este resumo, montado na hora a partir da memória do Cortex. Antes de sair do PC, o Nexo ainda esconde o seu usuário, a pasta pessoal, e-mails, IPs, endereços MAC e chaves. Nada muda no PC por causa da conversa.</p><pre>${escapeHtml(p.pack)}</pre>`;
+      body.innerHTML = `<p class="cv-note">${t('cortex.conversa.pack.texto')}</p><pre>${escapeHtml(p.pack)}</pre>`;
     } catch (error) { body.innerHTML = `<p class="cv-note">${escapeHtml(why(error))}</p>`; }
   }
 
@@ -156,7 +157,7 @@
       // Primeiro clique mostra para onde vai; o segundo (em 5 s) abre no navegador. Nada abre sozinho.
       if (ctx.armedLink && ctx.armedLink.url === url && ctx.armedLink.until > Date.now() && has('conversaOpenLink')) { ctx.armedLink = null; bridge.conversaOpenLink(url).catch((e) => showToast?.(why(e))); return; }
       ctx.armedLink = { url, until: Date.now() + 5000 };
-      showToast?.(`Este link abre ${host} no navegador. Clique de novo para abrir.`);
+      showToast?.(t('cortex.conversa.link.confirmar', { host }));
       return;
     }
     const copy = event.target.closest('[data-cv-copy]');
@@ -179,12 +180,12 @@
     const col = event.target.closest('[data-cv-col]');
     if (col && has('cortexColateral')) { bridge.cortexColateral(col.dataset.cvCol, col.dataset.resp).catch((e) => showToast?.(why(e))).finally(() => { void loadMind(); }); return; }
     const action = event.target.closest('[data-cv]')?.dataset.cv;
-    if (action === 'parar-teste' && has('cortexCancelActive')) { bridge.cortexCancelActive().then(() => showToast?.('Parei o teste. Ele volta tudo ao original e não conta.')).catch((e) => showToast?.(why(e))); return; }
+    if (action === 'parar-teste' && has('cortexCancelActive')) { bridge.cortexCancelActive().then(() => showToast?.(t('cortex.conversa.inv.parei'))).catch((e) => showToast?.(why(e))); return; }
     if (action === 'conectar') Nexo.spotlight?.(document.getElementById('ia-sheet'));
     if (action === 'pack') void togglePack();
     if (action === 'nova' && !ctx.busy) { pack.hidden = true; ctx.redo = false; void act(bridge.conversaNew()).then(() => input.focus()); }
     if (action === 'exportar' && ctx.data.conv?.id && has('conversaExport')) {
-      bridge.conversaExport(ctx.data.conv.id).then((r) => { if (r?.ok) showToast?.('Conversa exportada em Markdown.'); }).catch((e) => showToast?.(why(e)));
+      bridge.conversaExport(ctx.data.conv.id).then((r) => { if (r?.ok) showToast?.(t('cortex.conversa.ui.exportada')); }).catch((e) => showToast?.(why(e)));
     }
     if (action === 'fim') { scrollToEnd(); $('cv-end').hidden = true; }
   });

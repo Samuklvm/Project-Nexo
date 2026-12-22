@@ -79,9 +79,9 @@ test('tela do laboratório: todo teste tem nome curto na tabela de resultados (n
   const fs = require('node:fs');
   const path = require('node:path');
   const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'view-lab.js'), 'utf8');
-  const literal = /const BENCH_SHORT = (\{[^}]+\});/.exec(source);
+  const literal = /const BENCH_SHORT = (\{.+\});/.exec(source);
   assert.ok(literal, 'BENCH_SHORT em src/view-lab.js');
-  const short = Function(`return (${literal[1]});`)();
+  const short = Function('t', `return (${literal[1]});`)(require('./helpers/fontes.cjs').texto);
   for (const bench of Lab.BENCHES) assert.ok(typeof short[bench] === 'string' && short[bench].length > 0, `falta o nome curto de "${bench}"`);
 });
 

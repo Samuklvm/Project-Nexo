@@ -1,5 +1,6 @@
 /* Hardware: explorador de sensores (somente leitura, dados locais). */
 (function () {
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const sensorRefreshButton = document.getElementById('sensor-refresh');
   const sensorExportButton = document.getElementById('sensor-export');
   const sensorDeviceList = document.getElementById('sensor-device-list');
@@ -9,20 +10,20 @@
   let selectedSensorCategory = 'all';
   let sensorRefreshInProgress = false;
 
-  const sensorTypeLabels = {
-    Motherboard: 'Placa-mãe', SuperIO: 'Controlador da placa-mãe', Cpu: 'Processador', Memory: 'Memória',
-    GpuNvidia: 'GPU NVIDIA', GpuAmd: 'GPU AMD', GpuIntel: 'GPU Intel', Storage: 'Armazenamento',
-    Network: 'Rede', Cooler: 'Refrigeração', EmbeddedController: 'Controlador embarcado', Psu: 'Fonte',
-    Battery: 'Bateria', PowerMonitor: 'Medidor de energia'
-  };
+  const sensorTypeLabels = porIdioma(() => ({
+    Motherboard: t('hardware.placaMae'), SuperIO: t('hardware.controladorPlacaMae'), Cpu: 'Processador', Memory: t('hardware.memoria'),
+    GpuNvidia: t('hardware.gpuNvidia'), GpuAmd: t('hardware.gpuAmd'), GpuIntel: t('hardware.gpuIntel'), Storage: 'Armazenamento',
+    Network: 'Rede', Cooler: t('hardware.refrigeracao'), EmbeddedController: t('hardware.controladorEmbarcado'), Psu: 'Fonte',
+    Battery: 'Bateria', PowerMonitor: t('hardware.medidorEnergia')
+  }));
   /** Sensor que é um limite configurado (aviso/crítico), não uma leitura: nunca entra em "maior temperatura". */
   const isLimit = (sensor) => sensor.type === 'Temperature' && /warning|critical|limit|threshold|shutdown|t\s*j\s*max/i.test(String(sensor.name || ''));
-  const sensorMetricLabels = {
-    Voltage: 'Tensão', Current: 'Corrente', Power: 'Potência', Clock: 'Clock', Temperature: 'Temperatura',
-    Load: 'Uso', Frequency: 'Frequência', Fan: 'Ventoinha', Flow: 'Fluxo', Control: 'Controle', Level: 'Nível',
-    Factor: 'Fator', Data: 'Dados', SmallData: 'Dados', Throughput: 'Transferência', TimeSpan: 'Tempo', Timing: 'Latência',
-    Energy: 'Energia', Noise: 'Ruído', Conductivity: 'Condutividade', Humidity: 'Umidade'
-  };
+  const sensorMetricLabels = porIdioma(() => ({
+    Voltage: t('hardware.tensao'), Current: 'Corrente', Power: t('hardware.potencia'), Clock: 'Clock', Temperature: 'Temperatura',
+    Load: 'Uso', Frequency: t('hardware.frequencia'), Fan: 'Ventoinha', Flow: 'Fluxo', Control: 'Controle', Level: t('hardware.nivel'),
+    Factor: 'Fator', Data: 'Dados', SmallData: 'Dados', Throughput: t('hardware.transferencia'), TimeSpan: 'Tempo', Timing: t('hardware.latencia'),
+    Energy: 'Energia', Noise: t('hardware.ruido'), Conductivity: 'Condutividade', Humidity: 'Umidade'
+  }));
 
   /*
    * Unidade pelo tipo do sensor: no LibreHardwareMonitor "Data" vem em GB e "SmallData" em MB. O serviço antigo
@@ -54,6 +55,11 @@
     const devices = (Array.isArray(snapshot.devices) ? snapshot.devices : []).filter((device) => !(device.type === 'Network' && VIRTUAL_NET.test(String(device.name))));
     const query = (sensorSearchInput?.value || '').trim().toLocaleLowerCase('pt-BR');
     const includeAdvanced = Boolean(sensorAdvancedToggle?.checked);
+    const total = devices.reduce((sum, device) => sum + (device.sensors?.length || 0), 0);
+    // Sem nenhuma leitura, busca, filtros e "Exportar" só ocupariam espaço.
+    const tools = document.getElementById('sensor-tools');
+    if (tools) tools.hidden = !total;
+    if (sensorExportButton) sensorExportButton.disabled = !total;
     const categories = [...new Set(devices.map((device) => device.type))];
     const filterLabels = ['all', ...categories];
     const filterKey = `${filterLabels.join('|')}#${selectedSensorCategory}`;
@@ -81,14 +87,14 @@
     });
 
     if (snapshot.status !== 'ready') {
-      const message = snapshot.issues?.[0]?.message || 'O coletor detalhado ainda não está disponível.';
+      const message = snapshot.issues?.[0]?.message || t('hardware.coletorDetalhadoAindaNao');
       sensorDeviceList.dataset.structure = "";
-      sensorDeviceList.innerHTML = `<article class="sheet sensor-empty"><strong>Não foi possível ler os sensores</strong><span>${escapeHtml(message)}</span><small>As leituras básicas do painel continuam funcionando.</small></article>`;
+      sensorDeviceList.innerHTML = `<article class="sheet sensor-empty"><strong>${t('hardware.naoFoiPossivelLer')}</strong><span>${escapeHtml(message)}</span><small>${t('hardware.leiturasBasicasPainelContinuam')}</small></article>`;
       return;
     }
     if (!visibleDevices.length) {
       sensorDeviceList.dataset.structure = "";
-      sensorDeviceList.innerHTML = `<article class="sheet sensor-empty"><strong>${devices.length ? 'Nenhum sensor corresponde ao filtro' : 'Nenhum sensor foi exposto'}</strong><span>${devices.length ? 'Tente outra busca ou categoria, ou inclua sensores avançados.' : 'O Windows, firmware ou os componentes deste PC não disponibilizaram leituras ao Nexo nesta sessão.'}</span></article>`;
+      sensorDeviceList.innerHTML = `<article class="sheet sensor-empty"><strong>${devices.length ? t('hardware.nenhumSensorCorrespondeFiltro') : t('hardware.nenhumSensorFoiExposto')}</strong><span>${devices.length ? t('hardware.tenteOutraBusca') : t('hardware.semLeituras')}</span></article>`;
       return;
     }
 
@@ -99,7 +105,7 @@
       const extreme = (value) => (value === null || value === undefined || (temp && value <= 0) ? '—' : formatSensorValue(value, unitOf(sensor)));
       // Limites do fabricante (NVMe "Warning/Critical Temperature") são fixos: sem mínimo e máximo.
       if (isLimit(sensor)) return [formatSensorValue(sensor.value, unitOf(sensor)), '—', '—'];
-      return [sensor.value === null ? 'Indisponível' : noAccess ? 'Sem acesso ao sensor' : formatSensorValue(sensor.value, unitOf(sensor)), extreme(sensor.min), extreme(sensor.max)];
+      return [sensor.value === null ? t('hardware.indisponivel') : noAccess ? t('hardware.semAcessoSensor') : formatSensorValue(sensor.value, unitOf(sensor)), extreme(sensor.min), extreme(sensor.max)];
     };
     // Com leituras a cada 2 s, reconstruir centenas de linhas travaria a rolagem: se a estrutura é a mesma,
     // só os números mudam (o resto da tabela, a rolagem e a seleção ficam intactos).
@@ -124,12 +130,12 @@
     sensorDeviceList.innerHTML = visibleDevices.map((device) => {
       const sensorRows = device.visibleSensors.map((sensor) => {
         const [state, minimum, maximum] = cells(sensor);
-        return `<tr data-sensor-row class="${sensor.advanced ? 'is-advanced' : ''}"><td><span>${escapeHtml(sensor.name)}</span>${sensor.advanced ? '<small>Avançado</small>' : ''}</td><td>${escapeHtml(isLimit(sensor) ? 'Limite (fixo)' : sensorMetricLabels[sensor.type] || sensor.type)}</td><td class="sensor-current-value${isLimit(sensor) ? ' is-limit' : ''}">${escapeHtml(state)}</td><td>${escapeHtml(minimum)}</td><td>${escapeHtml(maximum)}</td></tr>`;
+        return `<tr data-sensor-row class="${sensor.advanced ? 'is-advanced' : ''}"><td><span>${escapeHtml(sensor.name)}</span>${sensor.advanced ? `<small>${t('hardware.avancado')}</small>` : ''}</td><td>${escapeHtml(isLimit(sensor) ? 'Limite (fixo)' : sensorMetricLabels[sensor.type] || sensor.type)}</td><td class="sensor-current-value${isLimit(sensor) ? ' is-limit' : ''}">${escapeHtml(state)}</td><td>${escapeHtml(minimum)}</td><td>${escapeHtml(maximum)}</td></tr>`;
       }).join('');
       const deviceCategory = sensorTypeLabels[device.type] || device.type;
       const noSensor = !device.visibleSensors.length;
-      const table = noSensor ? '<p class="sensor-no-readings">Hardware identificado; nenhum valor de sensor disponível.</p>' : `<div class="sensor-table-wrap"><table class="sensor-table"><thead><tr><th>Sensor</th><th>Métrica</th><th>Agora</th><th>Mín.</th><th>Máx.</th></tr></thead><tbody>${sensorRows}</tbody></table></div>`;
-      return `<article class="sheet sensor-device-card"><header class="sensor-device-heading"><div><span class="sensor-device-category">${escapeHtml(deviceCategory)}</span><h3>${escapeHtml(device.name)}</h3><small>${escapeHtml(device.path || deviceCategory)}</small></div><span class="sensor-device-total">${device.visibleSensors.length} leituras</span></header>${table}</article>`;
+      const table = noSensor ? '<p class="sensor-no-readings">' + t('hardware.hardwareIdentificadoNenhumValor') + '</p>' : `<div class="sensor-table-wrap"><table class="sensor-table"><thead><tr><th>Sensor</th><th>${t('hardware.metrica')}</th><th>Agora</th><th>${t('hardware.min')}</th><th>${t('hardware.max')}</th></tr></thead><tbody>${sensorRows}</tbody></table></div>`;
+      return `<article class="sheet sensor-device-card"><header class="sensor-device-heading"><div><h3>${escapeHtml(device.name)}</h3><small>${escapeHtml(deviceCategory)}</small></div><span class="sensor-device-total">${escapeHtml(plural('hardware.leituras', device.visibleSensors.length))}</span></header>${table}</article>`;
     }).join('');
   }
 
@@ -139,32 +145,31 @@
     // Atualização automática (a cada 2 s): sem piscar o título nem desabilitar o botão; só os números mudam.
     const quiet = silent && Nexo.state.sensors?.status === 'ready';
     if (!desktopBridge?.getHardwareSensors) {
-      Nexo.state.sensors = { status: 'unavailable', devices: [], sensorCount: 0, issues: [{ message: 'Abra o Nexo para computador para acessar os sensores.' }] };
+      Nexo.state.sensors = { status: 'unavailable', devices: [], sensorCount: 0, issues: [{ message: t('hardware.abraNexoComputadorAcessar') }] };
       renderSensorExplorer();
       return Nexo.state.sensors;
     }
     sensorRefreshInProgress = true;
     if (!quiet) {
       if (sensorRefreshButton) sensorRefreshButton.disabled = true;
-      setText('sensor-status-title', 'Lendo hardware localmente');
-      setText('sensor-status-detail', 'Atualizando os sensores disponíveis; essa leitura fica neste computador.');
+      setText('sensor-status-title', t('hardware.lendoHardwareLocalmente'));
+      setText('sensor-status-detail', t('hardware.atualizandoSensoresDisponiveisEssa'));
     }
     try {
       Nexo.state.sensors = await desktopBridge.getHardwareSensors();
       Nexo.state.sensorsAt = Date.now(); // quando chegou: leitura velha não vale como "agora" (store.js)
       const snapshot = Nexo.state.sensors;
-      setText('sensor-count', Number(snapshot.sensorCount || 0).toLocaleString('pt-BR'));
       const time = snapshot.collectedAt ? new Date(snapshot.collectedAt) : new Date();
-      setText('sensor-updated-at', `Atualizado às ${time.toLocaleTimeString('pt-BR')}`);
+      setText('sensor-updated-at', t('hardware.atualizadoAs', { time: time.toLocaleTimeString('pt-BR') }));
       if (snapshot.status === 'ready') {
-        setText('sensor-status-title', `${snapshot.sensorCount || 0} leituras disponíveis`);
+        setText('sensor-status-title', plural('hardware.leiturasDisponiveis', snapshot.sensorCount || 0));
         const deviceCount = (snapshot.devices || []).length;
         const issueCount = (snapshot.issues || []).length;
-        const issues = issueCount ? ` · ${issueCount} componente(s) não responderam` : '';
-        setText('sensor-status-detail', `${deviceCount} componentes detectados · somente leitura local${issues}.`);
+        const issues = issueCount ? ` · ${plural('hardware.semResposta', issueCount)}` : '';
+        setText('sensor-status-detail', `${plural('hardware.componentes', deviceCount)}${issues}.`);
       } else {
-        setText('sensor-status-title', 'Leitura detalhada indisponível');
-        setText('sensor-status-detail', snapshot.issues?.[0]?.message || 'Este sistema não disponibilizou o coletor de hardware.');
+        setText('sensor-status-title', t('hardware.leituraDetalhadaIndisponivel'));
+        setText('sensor-status-detail', snapshot.issues?.[0]?.message || t('hardware.sistemaNaoDisponibilizouColetor'));
       }
       if (!quiet || Nexo.state.view === 'hardware') renderSensorExplorer();
       Nexo.emit('sensors', snapshot);
@@ -185,30 +190,39 @@
     serviceBox.hidden = false;
     const ok = state.running && !state.needsInstall;
     serviceBox.dataset.state = ok ? 'ok' : state.setupRunning ? 'busy' : 'off';
-    setText('sensor-service-title', ok ? 'Leitura completa ativa' : state.setupRunning ? 'Ativando a leitura completa…' : state.installed ? 'Serviço de sensores precisa ser atualizado' : 'Leitura completa desligada');
-    setText('sensor-service-detail', ok ? 'Temperatura do processador e da placa-mãe pelo serviço “Nexo Device Care: sensores”.' : state.setupRunning ? 'O Windows vai pedir permissão (UAC) para instalar o driver PawnIO e o serviço.' : 'Sem o serviço, o Windows não deixa ler a temperatura do processador. Ativar pede permissão de administrador uma vez.');
+    setText('sensor-service-title', ok ? t('hardware.leituraCompletaAtiva') : state.setupRunning ? t('hardware.ativandoLeituraCompleta') : state.installed ? t('hardware.servicoSensoresPrecisaSer') : t('hardware.leituraCompletaDesligada'));
+    setText('sensor-service-detail', ok ? t('hardware.temperaturaProcessadorPlacaMae') : state.setupRunning ? t('hardware.windowsVaiPedirPermissao') : t('hardware.semServicoWindowsNao'));
     serviceButton.hidden = ok || state.setupRunning;
   }
   serviceButton?.addEventListener('click', async () => {
-    setButtonBusy(serviceButton, true, 'Aguardando o Windows…');
-    try { await desktopBridge.installSensorService(); } catch (error) { showToast(error.message || 'Não foi possível ativar.'); }
+    setButtonBusy(serviceButton, true, t('hardware.aguardandoWindows'));
+    try { await desktopBridge.installSensorService(); } catch (error) { showToast(error.message || t('hardware.naoFoiPossivelAtivar')); }
     finally { setButtonBusy(serviceButton, false); renderSensorService(); refreshHardwareSensors?.(); }
   });
   desktopBridge?.onSensorSetup?.((event) => {
-    if (event.phase === 'start') showToast('Ativando a leitura de temperatura: o Windows vai pedir permissão.');
+    if (event.phase === 'start') showToast(t('hardware.ativandoLeituraTemperaturaWindows'));
     else if (event.ok) {
-      showToast('Leitura completa ativa: temperatura do processador liberada.');
+      showToast(t('hardware.leituraCompletaAtivaTemperatura'));
       // Instalar driver e serviço é uma mudança no sistema: fica no Diário, como tudo o que o Nexo altera.
-      Nexo.journal.record({ actionId: 'sensor-service', title: 'Ativar a leitura completa de sensores', risk: 'baixo', reversible: false,
-        authorization: 'permissão de administrador (UAC) do Windows', detail: `Serviço “Nexo Device Care: sensores”${event.pawnio === 'instalado' ? ' e driver PawnIO instalados' : event.pawnio === 'já instalado' ? ' instalado (o PawnIO já estava no PC)' : ' instalado'}. Saem ao desinstalar o Nexo.` });
+      Nexo.journal.record({ actionId: 'sensor-service', title: t('hardware.ativarLeituraCompletaSensores'), risk: 'baixo', reversible: false,
+        authorization: t('hardware.permissaoAdministradorUacWindows'), detail: `Serviço “Nexo Device Care: sensores”${event.pawnio === 'instalado' ? ' e driver PawnIO instalados' : event.pawnio === 'já instalado' ? t('hardware.instaladoPawnioJaEstava') : ' instalado'}. Saem ao desinstalar o Nexo.` });
       Nexo.emit('journal');
-      recordActivity('Leitura completa de sensores', 'serviço ativo');
+      recordActivity('Leitura completa de sensores', t('hardware.servicoAtivo'));
     }
-    else if (event.declined) showToast('Tudo bem: a leitura completa fica desligada. Dá para ativar em Hardware quando quiser.');
-    else showToast(event.note ? `Não foi possível ativar a leitura completa: ${event.note}` : 'Não foi possível ativar a leitura completa.');
+    else if (event.declined) showToast(t('hardware.tudoBemLeituraCompleta'));
+    else showToast(event.note ? `Não foi possível ativar a leitura completa: ${event.note}` : t('hardware.naoFoiPossivelAtivar2'));
     renderSensorService();
   });
-  Nexo.on?.('view', (view) => { if (view === 'hardware') renderSensorService(); });
+  /* ---------- Linux: o que a página Drivers mostraria (kernel, sessão gráfica, energia) ---------- */
+  async function renderFacts() {
+    const box = document.getElementById('hw-facts');
+    if (!box || Nexo.platform !== 'linux' || !desktopBridge?.getSystemFacts) return;
+    const facts = await desktopBridge.getSystemFacts().catch(() => null);
+    const rows = [[t('hardware.kernel'), facts?.kernel], [t('hardware.sessaoGrafica'), facts?.session], [t('hardware.driverVideo'), facts?.gpuDriver], [t('hardware.perfilEnergia'), facts?.powerProfile]].filter(([, value]) => value);
+    box.hidden = !rows.length;
+    box.innerHTML = rows.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('');
+  }
+  Nexo.on?.('view', (view) => { if (view === 'hardware') { renderSensorService(); renderFacts(); } });
 
   sensorCategoryFilters?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-sensor-category]');
@@ -228,7 +242,7 @@
     return `"${safe.replace(/"/g, '""')}"`;
   };
   sensorExportButton?.addEventListener('click', () => {
-    const rows = [['Componente', 'Categoria', 'Sensor', 'Métrica', 'Valor', 'Unidade', 'Mínimo', 'Máximo', 'Avançado']];
+    const rows = [['Componente', 'Categoria', 'Sensor', t('hardware.metrica'), 'Valor', 'Unidade', t('hardware.minimo'), t('hardware.maximo'), t('hardware.avancado')]];
     for (const device of Nexo.state.sensors?.devices || []) {
       for (const sensor of device.sensors || []) {
         rows.push([device.path || device.name, sensorTypeLabels[device.type] || device.type, sensor.name,
@@ -236,7 +250,7 @@
       }
     }
     if (rows.length === 1) {
-      showToast('Ainda não há sensores para exportar.');
+      showToast(t('hardware.aindaNaoHaSensores'));
       return;
     }
     const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(';')).join('\r\n')}`;
@@ -246,11 +260,11 @@
     link.download = `nexo-sensores-${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
     link.click();
     URL.revokeObjectURL(url);
-    showToast('Arquivo CSV salvo localmente.');
+    showToast(t('hardware.arquivoCsvSalvoLocalmente'));
   });
 
 
   Nexo.refreshSensors = () => refreshHardwareSensors({ silent: true }).catch(() => {});
   Nexo.on('view', (view) => { if (view === 'hardware') refreshHardwareSensors().catch(() => {}); });
-  Nexo.commands.push({ label: 'Exportar sensores em CSV', hint: 'Hardware', run: () => { Nexo.go('hardware'); sensorExportButton.click(); } });
+  Nexo.commands.push({ label: t('hardware.exportarSensoresCsv'), hint: 'Hardware', run: () => { Nexo.go('hardware'); sensorExportButton.click(); } });
 })();

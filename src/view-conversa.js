@@ -1,9 +1,9 @@
 /*
- * Cortex → sala Conversa ("A Câmara dos Ecos"; IA na nuvem, fatia 2). A pessoa pergunta; o Cortex responde com a
+ * Cortex → sala Conversa (IA na nuvem, fatia 2). A pessoa pergunta; o Cortex responde com a
  * memória dele (o pacote vai junto a cada pergunta, src/ia/conversa.js) e o modelo grátis que o Nexo escolheu.
  *
  * Um app de chat como o do Claude, embutido na sala (abaixo do cabeçalho da câmara), num painel escuro translúcido
- * por cima do cenário do Sonho (o cenário aparece de leve através):
+ * por cima do papel de parede padrão (Biome Flowers), que aparece vivo em volta e de leve através:
  *  - à esquerda, a barra das conversas: "Nova conversa", "Procurar" e a lista (abrir, renomear, apagar);
  *  - em cima, "Cortex / nome da conversa" e o modelo;
  *  - no meio, a conversa rolando: a fala da pessoa em balão à direita, a do Cortex em texto corrido com
@@ -34,7 +34,7 @@
   if (!box || !C) return;
 
   Object.assign(ctx, { C, box, bridge });
-  ['base', 'pensamento', 'acoes', 'cartoes', 'status'].map((nome) => window.NexoPartes[`view-conversa/${nome}`]).forEach((instalar) => instalar(ctx)); // base, pensamento, acoes, cartoes, status
+  ['base', 'pensamento', 'acoes', 'cartoes'].map((nome) => window.NexoPartes[`view-conversa/${nome}`]).forEach((instalar) => instalar(ctx)); 
   const {
     $, act, has, load, loadMind, log, nearEnd, openThinks, paintLive, render, renderPick, scroller, stopTick, tell
   } = ctx;

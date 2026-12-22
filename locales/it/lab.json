@@ -86,5 +86,15 @@
   "analysis.episodesCount": "episodi",
   "analysis.desktopOnly": "La lettura dei processi è disponibile nell’app desktop.",
   "analysis.measuring": "Misurazione…",
-  "analysis.measureFailed": "Impossibile leggere i processi."
+  "analysis.measureFailed": "Impossibile leggere i processi.",
+  "analysis.leituraProcessosDisponivelAplicativo": "La lettura dei processi è disponibile nell'applicazione desktop.",
+  "analysis.medindo": "Misurazione in corso…",
+  "analysis.naoFoiPossivelLer": "Impossibile leggere i processi.",
+  "analysis.cortexViuProblemaReal": "Cortex ha rilevato un problema reale negli ultimi minuti e ha avviato un'indagine.",
+  "analysis.monitoramentoAtivo": "Monitoraggio attivo",
+  "analysis.analiseConcluidaNadaPreocupante": "Analisi completata: nulla di preoccupante.",
+  "insight.memory.summary_linux": "Con poca RAM libera il sistema usa il disco come supporto, rallentando tutto.",
+  "insight.uptime.summary_linux": "Riavviare pulisce le perdite di memoria e applica gli aggiornamenti di sistema in sospeso.",
+  "insight.session.memory.summary_linux": "Avvicinarsi al 100% di RAM costringe il sistema a usare il disco come supporto, causando blocchi.",
+  "analysis.analiseConcluida": "Analisi completata: {count} {count2}."
 }

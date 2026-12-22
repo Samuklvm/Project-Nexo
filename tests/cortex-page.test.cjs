@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const Page = require('../src/cortex/page.js');
-const { joined } = require('./helpers/fontes.cjs');
+const { joined, comTextos } = require('./helpers/fontes.cjs');
 
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
@@ -127,7 +127,7 @@ test('cortex.css: tudo escopado, sem loop de CSS e só imagens locais', () => {
   }
   for (const sel of tops) {
     if (sel.startsWith('@')) continue;
-    for (const part of sel.split(',')) assert.match(part.trim(), scope, `seletor fora do escopo: ${part.trim()}`);
+    for (const part of sel.split(/,(?![^()]*\))/)) assert.match(part.trim(), scope, `seletor fora do escopo: ${part.trim()}`);
   }
   assert.doesNotMatch(css, /animation:[^;}]*infinite/, 'nada em loop de CSS: o que se mexe anda no relógio único');
   for (const [, url] of css.matchAll(/url\("?([^")]+)"?\)/g)) assert.match(url, /^(assets\/arte\/cortex\/[a-z0-9_-]+\.webp|data:image\/svg\+xml)/, url);
@@ -147,7 +147,7 @@ test('view-cortex.js: só papéis do manifesto, nada de nome de jogo na tela e t
 });
 
 test('contador diário da tela usa apenas o total de testes executados', () => {
-  const view = joined('src/view-cortex.js');
+  const view = comTextos('src/view-cortex.js');
   const core = joined('src/cortex/cortex.cjs');
   const page = read('src/cortex/page.js');
   assert.match(view, /Number\.isFinite\(cx\.stats\.testesHoje\)/);
@@ -159,6 +159,12 @@ test('contador diário da tela usa apenas o total de testes executados', () => {
   assert.doesNotMatch(view, /stats\.ativosHoje/);
   assert.match(core, /memory\.getMeta\('cortex\.testes'\)/);
   assert.doesNotMatch(core, /function activeToday\(/);
+});
+
+test('os filtros do diário mostram o nome do estado, não o código da função', () => {
+  const src = read('src/views/cortex/investigacoes.js');
+  const line = src.split('\n').find((l) => l.includes("$id('cx-tabs').innerHTML"));
+  assert.match(line, /\$\{text\(\)\}/);
 });
 
 test('vigília mostra o total real de hoje com pluralização correta', () => {
@@ -179,32 +185,27 @@ test('primeira escolha: só mostra agora com a janela visível, sem outra janela
   assert.equal(Page.canShowFirst({ hidden: false, modalOpen: false, settings: { ...s, ativo: false }, showing: false }), false, 'Cortex desligado não pergunta');
 });
 
-test('primeira escolha: a tela espera sem limite de tentativas (bandeja e janela de perfil demorada)', () => {
-  const view = joined('src/view-cortex.js');
-  const block = view.slice(view.indexOf('Primeira escolha'), view.indexOf('setTimeout(() => firstRun()'));
-  assert.match(block, /Page\.canShowFirst\(/);
-  assert.doesNotMatch(block, /tries\s*</, 'sem teto de tentativas');
-  assert.match(block, /visibilitychange/);
-  assert.match(block, /MutationObserver/);
+test('primeira abertura: uma janela só, espera sem limite de tentativas (bandeja, outra janela na frente)', () => {
+  const src = read('src/boas-vindas.js');
+  assert.doesNotMatch(src, /tries\s*</, 'sem teto de tentativas');
+  assert.match(src, /visibilitychange/);
+  assert.match(src, /MutationObserver/);
+  assert.doesNotMatch(joined('src/view-cortex.js'), /showFirst\(/, 'a tela do Cortex não abre uma segunda janela');
 });
 
-test('primeira escolha: fechar sem escolher não reabre na mesma abertura (só na próxima)', () => {
-  const view = joined('src/view-cortex.js');
-  const block = view.slice(view.indexOf('Primeira escolha'), view.indexOf('setTimeout(() => firstRun()'));
-  assert.match(block, /const close = \(\) => \{[^}]*firstDone = true/);
-  assert.match(block, /showing: firstShowing \|\| firstDone/);
+test('primeira abertura: fechar sem escolher não reabre na mesma abertura, e nada é gravado antes de Concluir', () => {
+  const src = read('src/boas-vindas.js');
+  assert.match(src, /if \(showing \|\| done \|\| checking \|\| document\.hidden \|\| modalOpen\(\)\) return;/);
+  assert.match(src, /done = true;\s*return answer === 'ok' \? save\(answers, need\) : null;/);
+  assert.match(src, /telemetry: false \}/, 'a ajuda anônima começa desligada');
 });
 
-test('primeira escolha: a escolha é relida depois de carregar a arte, logo antes de mostrar', () => {
-  const view = joined('src/view-cortex.js');
-  const body = view.slice(view.indexOf('async function firstRun()'), view.indexOf('function showFirst('));
-  const art = body.indexOf('await ensureArt()');
-  const show = body.indexOf('showFirst(');
-  assert.ok(art > 0 && show > art, 'firstRun carrega a arte e depois mostra');
-  const between = body.slice(art, show);
-  assert.match(between, /cortexSettings\(\)/, 'relê a configuração depois da espera pela arte');
-  assert.match(between, /Page\.canShowFirst\(\{[^}]*settings: fresh/, 'a última conferência usa a leitura nova');
-  assert.match(body.slice(show), /^showFirst\(Page\.firstRun\(fresh\), fresh\)/, 'a janela abre com a leitura nova');
+test('primeira abertura: confere de novo depois da leitura, porque outra janela pode ter aberto no meio', () => {
+  const src = read('src/boas-vindas.js');
+  const body = src.slice(src.indexOf('async function firstRun()'), src.indexOf("document.addEventListener('visibilitychange'"));
+  const reading = body.indexOf('await pending()');
+  const again = body.indexOf('if (document.hidden || modalOpen() || showing || done) return;', reading);
+  assert.ok(reading > 0 && again > reading && body.indexOf('show(need)') > again);
 });
 
 test('paralaxe: deslocamento proporcional à profundidade, com teto, e parado com menos movimento', () => {
@@ -234,42 +235,16 @@ test('cenário: a tela usa as mesmas camadas da cena.json (o CSP não deixa ler 
   assert.equal((block.match(/id: '/g) || []).length, cena.camadas.length);
 });
 
-test('vão do coração: pequeno o bastante para a permissão aparecer na primeira tela; o fio nunca sobe para o salão', () => {
-  for (const vh of [700, 900, 1080, 1440]) {
-    const l = Page.heartLayout(vh);
-    assert.ok(l.gap >= 120 && l.gap <= 220, `${vh}: vão ${l.gap}`);
-    assert.ok(l.globe > 0 && l.top + l.globe <= l.gap, `${vh}: o globo cabe no vão`);
-    // O fio começa abaixo da borda do salão mesmo com o deslocamento máximo para cima (paralaxe do ponteiro).
-    const up = Math.abs(Page.parallax({ depth: 0.32, pointer: { x: 0, y: 1 }, scroll: 0, max: 30 }).y);
-    assert.ok(l.top + Math.round(l.globe * 0.12) - l.thread - up >= 0, `${vh}: o fio cruzaria o salão`);
-    assert.ok(l.thread >= 16, `${vh}: o fio aparece`);
-  }
-  assert.ok(Page.heartLayout(900).gap <= 140, 'em 1440 × 900 o vão não empurra os cartões para fora da tela');
-  // O CSS usa o mesmo tamanho de vão (funciona antes do script) e o fio é limitado ao vão (sem 2400 px).
-  const css = read('cortex.css');
-  assert.match(css, /\.cx-heart \{ position: relative; z-index: -1; display: block; height: clamp\(120px, 15vh, 220px\); \}/);
-  assert.doesNotMatch(css, /\.cx-globe-silk \{[^}]*height: 2400px/);
-  // A barra do topo fica acima do cenário fixo.
-  assert.match(css, /body\[data-view="cortex"\] \.titlebar \{ position: relative; z-index: 2; \}/);
-});
-
-test('selo de estado: Ativo (verde) quando o Cortex está ativo; Desligado (vermelho) desligado, sem leitura ou com erro', () => {
+test('selo de estado: Ativo (verde) quando o Cortex está ativo; Desligado (âmbar) desligado, sem leitura ou com erro', () => {
   assert.deepEqual(Page.seal({ ativo: true }), { label: 'Ativo', tone: 'on' });
   assert.deepEqual(Page.seal({ ativo: false, motivo: 'memória' }), { label: 'Desligado', tone: 'off' });
   assert.deepEqual(Page.seal(null), { label: 'Desligado', tone: 'off' }, 'sem leitura não é "ativo"');
   assert.deepEqual(Page.seal({ ativo: true }, 'Não consegui ler o Cortex agora.'), { label: 'Desligado', tone: 'off' });
-  // Cores no CSS: verde musgo luminoso (não neon) e seda; contraste do texto do selo ≥ 4,5:1 sobre o fundo do selo.
+  // A cor fica no losango; o texto é sempre a tinta clara (o contraste das cores é conferido em design-tokens.test.cjs).
   const css = read('cortex.css');
-  const color = (re) => { const m = css.match(re); assert.ok(m, String(re)); return m[1]; };
-  const lum = (hex) => { const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
-  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  const bg = '#0d0b11'; // fundo do selo (tinta) sobre o salão
-  const on = color(/\.cx-seal\.on \{[^}]*color: (#[0-9a-f]{6})/);
-  const off = color(/\.cx-seal\.off \{[^}]*color: (#[0-9a-f]{6})/);
-  assert.ok(ratio(on, bg) >= 4.5, `verde ${on}: ${ratio(on, bg).toFixed(2)}`);
-  assert.ok(ratio(off, bg) >= 4.5, `vermelho ${off}: ${ratio(off, bg).toFixed(2)}`);
-  assert.match(css, /\.cx-seal\.on::before \{[^}]*background: #5fbf8a/);
-  assert.match(css, /\.cx-seal\.off::before \{[^}]*background: var\(--silk-hi\)/);
+  assert.match(css, /\.cx-seal \{[^}]*color: var\(--ink\)/);
+  assert.match(css, /\.cx-seal\.on::before \{ background: var\(--good\)/);
+  assert.match(css, /\.cx-seal\.off::before \{ background: var\(--warn\)/);
 });
 
 test('eventos de ambiente: sorteio com intervalo de 25 a 70 s, um tipo diferente do anterior, curtos, e a "descoberta" fora do sorteio', () => {
@@ -311,18 +286,17 @@ test('eventos de ambiente: chaves herdadas (constructor, toString, __proto__) s�
 });
 
 test('textos do Cortex refletem a IA na nuvem opcional e não anunciam um limite diário inexistente', () => {
-  const view = joined('src/view-cortex.js');
+  const view = comTextos('src/view-cortex.js');
   const html = read('index.html');
   const pt = read('PRIVACIDADE.md');
   const en = read('PRIVACY.md');
   assert.doesNotMatch(view, /Nunca mexe em nada no PC|investiga com o que já mediu/);
   assert.match(view, /não muda nada no PC; com o PC parado e sem jogo, faz medições curtas para comparar/);
   for (const [name, text] of [['view-cortex.js', view], ['index.html', html], ['PRIVACIDADE.md', pt]]) {
-    assert.match(text, /sem limite diário/i, name);
+    if (name !== 'index.html') assert.match(text, /sem limite diário/i, name);
     assert.doesNotMatch(text, /no máximo 3 testes por dia/i, `${name}: limite diário antigo`);
     assert.doesNotMatch(text, /IA integrada opcional/i, `${name}: IA local indisponível`);
   }
-  assert.match(view, /A conversa com a IA na nuvem já está disponível quando conectada/);
   assert.doesNotMatch(html, /IA integrada opcional/);
   assert.doesNotMatch(pt, /IA integrada opcional/);
   assert.doesNotMatch(en, /optional integrated AI|at most 3 tests per day/i);

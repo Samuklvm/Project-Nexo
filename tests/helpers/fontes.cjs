@@ -53,4 +53,17 @@ const carga = (file) => {
   return lista.length > 1 ? [...lista.slice(1), lista[0]] : lista;
 };
 
-module.exports = { PARTES, partes, joined, carga };
+/* Os textos da tela moram em locales/pt-BR (0.11.18). */
+const textos = Object.assign({}, ...['common', 'settings', 'cortex', 'lab', 'imunidade', 'system'].map((n) => JSON.parse(fs.readFileSync(path.join(root, 'locales', 'pt-BR', `${n}.json`), 'utf8'))));
+/** O texto em português de uma chave (falha se ela não existir). */
+const texto = (key) => {
+  if (!Object.hasOwn(textos, key)) throw new Error(`falta a chave ${key} em locales/pt-BR`);
+  return textos[key];
+};
+/** joined(), com cada t('chave') e data-i18n trocado pelo português: o teste lê o que a pessoa lê. */
+const comTextos = (file) => joined(file)
+  .replace(/\$\{t\('([\w.-]+)'\)\}/g, (all, key) => textos[key] ?? all)
+  .replace(/\bt\('([\w.-]+)'\)/g, (all, key) => (Object.hasOwn(textos, key) ? `'${textos[key]}'` : all))
+  .replace(/\bt\('([\w.-]+)', /g, (all, key) => (Object.hasOwn(textos, key) ? `t('${textos[key]}', ` : all));
+
+module.exports = { PARTES, partes, joined, carga, texto, comTextos };

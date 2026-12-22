@@ -145,13 +145,10 @@
       return (p, t, dt) => { el.style.opacity = (ease(p) * 0.6).toFixed(3); rise(p, t, dt); };
     }
   };
-  /** Fagulhas que sobem do globo (ou do meio da cena, sem o globo à vista). */
+  /** Fagulhas que sobem do meio da cena. */
   function sparks(count, spread) {
     const ctx = evCanvas();
-    const host = sceneRect();
-    const g = scene.globe?.getBoundingClientRect();
-    const visible = g && g.bottom > host.top && g.top < host.bottom;
-    const from = visible ? { x: g.left - host.left + g.width / 2, y: g.top - host.top + g.height * 0.45 } : toScreen(1200, 520);
+    const from = toScreen(1200, 520);
     for (let i = 0; i < count; i += 1) amb.parts.push({ x: from.x + cx.rnd(-14, 14) * spread, y: from.y + cx.rnd(-10, 10), vx: cx.rnd(-14, 14) * spread, vy: -cx.rnd(40, 90) * (i ? 0.8 : 1.2), r: i ? cx.rnd(0.8, 1.8) : 2.6, d: i ? cx.rnd(0, 0.4) : 0, ph: cx.rnd(0, 6) });
     return (p, t, dt) => {
       ctx.clearRect(0, 0, amb.canvas.width, amb.canvas.height);
@@ -202,7 +199,6 @@
     if (!scene.on) return;
     sceneHost.classList.remove('moving');
     for (const layer of scene.layers) layer.el.style.transform = '';
-    cx.dream?.still();
     if (scene.glow) { scene.glow.style.opacity = ''; scene.glow.style.transform = ''; }
     if (scene.core) scene.core.style.opacity = '';
   }

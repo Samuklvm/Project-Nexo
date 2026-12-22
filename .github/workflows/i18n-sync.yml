@@ -48,6 +48,7 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           I18N_MODEL: ${{ vars.I18N_MODEL }}
+          I18N_MAX_MIN: 22 # abaixo do timeout do job: uma remessa grande grava em partes em vez de se perder
         run: |
           if [ -z "$GEMINI_API_KEY$GROQ_API_KEY$OPENROUTER_API_KEY" ]; then
             echo "::warning::Nenhuma chave grátis (GEMINI_API_KEY, GROQ_API_KEY ou OPENROUTER_API_KEY) nos segredos do repositório: nada traduzido."

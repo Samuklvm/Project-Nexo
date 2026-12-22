@@ -30,9 +30,9 @@ const AREAS = {
   atlas: { view: 'atlas' },
   biblioteca: { view: 'library' },
   hardware: { view: 'hardware' },
-  atualizacoes: { view: 'updates' },
+  atualizacoes: { view: 'settings', anchor: 'update-panel' },
   ajustes: { view: 'settings' },
-  aparencia: { view: 'settings' },
+  aparencia: { view: 'settings', anchor: 'sky-settings' },
   sync: { view: 'settings', anchor: 'sync2-sheet' },
   conexoes: { view: 'settings', anchor: 'connections-sheet' },
   ia: { view: 'settings', anchor: 'ia-sheet' }

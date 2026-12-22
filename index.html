@@ -6,11 +6,12 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: blob: https://shared.akamai.steamstatic.com https://shared.cloudflare.steamstatic.com https://shared.fastly.steamstatic.com https://cdn.akamai.steamstatic.com https://cdn.cloudflare.steamstatic.com https://cdn.fastly.steamstatic.com https://clan.akamai.steamstatic.com https://clan.cloudflare.steamstatic.com https://clan.fastly.steamstatic.com https://store.akamai.steamstatic.com https://store.cloudflare.steamstatic.com https://store.fastly.steamstatic.com https://avatars.steamstatic.com https://avatars.akamai.steamstatic.com https://avatars.cloudflare.steamstatic.com https://avatars.fastly.steamstatic.com https://community.akamai.steamstatic.com https://community.cloudflare.steamstatic.com https://community.fastly.steamstatic.com https://steamcdn-a.akamaihd.net; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="theme-color" content="#060919" />
   <title>Nexo Device Care</title>
+  <link rel="stylesheet" href="base.css" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="theme.css" />
   <link rel="stylesheet" href="novidades.css" />
   <link rel="stylesheet" href="rage.css" />
-  <link rel="stylesheet" href="santuario.css" />
+  <link rel="stylesheet" href="ajustes.css" />
   <link rel="stylesheet" href="sync2.css" />
   <link rel="stylesheet" href="cortex.css" />
   <link rel="stylesheet" href="cortex-organismo.css" />
@@ -52,7 +53,7 @@
     </defs>
   </svg>
 
-  <div class="sky" aria-hidden="true"><div class="sky-art"></div><div class="aurora"><i></i><i></i><i></i></div><div class="space-page" id="space-page"></div><canvas id="ambient"></canvas></div>
+  <div class="sky" aria-hidden="true"><div class="sky-art"></div><div class="space-page" id="space-page"></div><canvas id="ambient"></canvas></div>
 
   <div class="app">
     <nav class="rail" id="rail" aria-label="Navegação principal" data-i18n-aria-label="app.nav">
@@ -65,14 +66,13 @@
         <button class="rail-item active" type="button" data-view="home" aria-current="page"><svg><use href="#i-home"/></svg><span class="rail-label" data-i18n="nav.home">Início</span></button>
         <button class="rail-item rail-cortex" type="button" data-view="cortex"><svg><use href="#i-spool"/></svg><span class="rail-label" data-i18n="nav.cortex">Cortex</span><i class="rail-dot" id="cortex-nav-indicator" hidden></i></button>
         <button class="rail-item" type="button" data-view="library"><svg><use href="#i-game"/></svg><span class="rail-label" data-i18n="nav.games">Jogos</span></button>
-        <button class="rail-item" type="button" data-view="drivers"><svg><use href="#i-driver"/></svg><span class="rail-label" data-i18n="nav.drivers">Drivers</span><i class="rail-dot" id="drivers-nav-indicator" hidden></i></button>
+        <button class="rail-item" type="button" data-view="drivers" data-only="win32"><svg><use href="#i-driver"/></svg><span class="rail-label" data-i18n="nav.drivers">Drivers</span><i class="rail-dot" id="drivers-nav-indicator" hidden></i></button>
         <button class="rail-item" type="button" data-view="atlas"><svg><use href="#i-map"/></svg><span class="rail-label" data-i18n="nav.atlas">Atlas</span></button>
         <button class="rail-item" type="button" data-view="hardware"><svg><use href="#i-chip"/></svg><span class="rail-label" data-i18n="nav.hardware">Hardware</span></button>
       </div>
       <div class="rail-items rail-bottom">
         <button class="rail-item" type="button" data-view="activity"><svg><use href="#i-clock"/></svg><span class="rail-label" data-i18n="nav.activity">Atividade</span></button>
-        <button class="rail-item" type="button" data-view="updates"><svg><use href="#i-refresh"/></svg><span class="rail-label" data-i18n="nav.updates">Atualizações</span><i class="rail-dot" id="update-nav-indicator" hidden></i></button>
-        <button class="rail-item" type="button" data-view="settings"><svg><use href="#i-sliders"/></svg><span class="rail-label" data-i18n="nav.settings">Ajustes</span></button>
+        <button class="rail-item" type="button" data-view="settings"><svg><use href="#i-sliders"/></svg><span class="rail-label" data-i18n="nav.settings">Ajustes</span><i class="rail-dot" id="update-nav-indicator" hidden></i></button>
       </div>
     </nav>
 
@@ -118,40 +118,40 @@
           </div>
         </div>
 
-        <div class="live" aria-label="Medições ao vivo" data-i18n-aria-label="home.live">
-          <div class="metric"><span class="metric-label" data-i18n="home.cpu">Processador</span><strong id="cpu-usage-value">--%</strong><small id="cpu-usage-state" data-i18n="home.waiting">Aguardando leitura</small><span class="aria-skip" aria-hidden="true"><canvas class="spark" data-spark="cpu"></canvas></span></div>
-          <div class="metric"><span class="metric-label" data-i18n="home.memory">Memória</span><strong id="memory-usage-value">--%</strong><small id="memory-usage-state" data-i18n="home.waiting">Aguardando leitura</small><span class="aria-skip" aria-hidden="true"><canvas class="spark" data-spark="memory"></canvas></span></div>
-          <div class="metric"><span class="metric-label" data-i18n="home.storage">Armazenamento</span><strong id="disk-usage-value">--%</strong><small id="disk-usage-state" data-i18n="home.waiting">Aguardando leitura</small><span class="aria-skip" aria-hidden="true"><canvas class="spark" data-spark="disk"></canvas></span></div>
-          <div class="metric"><span class="metric-label" data-i18n="home.gpu">Placa de vídeo</span><strong id="gpu-usage-value">--</strong><small id="gpu-usage-state" data-i18n="home.sensorMissing">Sensor não detectado</small><span class="aria-skip" aria-hidden="true"><canvas class="spark" data-spark="gpu"></canvas></span></div>
-          <div class="metric"><span class="metric-label" data-i18n="home.temperature">Temperatura</span><strong id="system-temperature-value">--</strong><small id="system-temperature-state" data-i18n="home.noCompatibleSensor">Sem sensor compatível</small><span class="aria-skip" aria-hidden="true"><canvas class="spark" data-spark="temp"></canvas></span></div>
-          <div class="metric"><span class="metric-label" data-i18n="home.uptime">Ligado há</span><strong id="uptime-value">--</strong><small id="uptime-detail" data-i18n="home.startup">Desde a última inicialização</small></div>
-        </div>
-
-        <section class="sheet orbit" aria-label="Mapa do sistema" data-i18n-aria-label="home.map">
+        <section class="sheet orbit" aria-labelledby="orbit-t">
           <div class="orbit-copy">
-            <h3 data-i18n="home.map">Mapa do sistema</h3>
-            <p data-i18n="home.mapDescription">Cada planeta é um componente do seu PC. Quanto mais carga, maior ele fica e mais rápido gira. Planetas que esquentam ficam avermelhados.</p>
-            <ul class="orbit-legend" id="orbit-legend"></ul>
+            <h2 id="orbit-t" data-i18n="home.map">Mapa do sistema</h2>
+            <p data-i18n="home.mapDescription">Cada planeta é um componente: com mais carga, ele cresce e acelera. Toque num deles para ver o histórico.</p>
+            <div class="live" role="group" aria-label="Medições ao vivo" data-i18n-aria-label="home.live">
+              <button class="metric" type="button" data-metric="cpu" aria-controls="trend-cpu" aria-pressed="true"><i class="metric-planet" data-css="color:var(--c-cpu)" aria-hidden="true"></i><span class="metric-label" data-i18n="home.cpu">Processador</span><strong id="cpu-usage-value">--%</strong><small id="cpu-usage-state" data-i18n="home.waiting">Aguardando leitura</small></button>
+              <button class="metric" type="button" data-metric="memory" aria-controls="trend-memory" aria-pressed="false"><i class="metric-planet" data-css="color:var(--c-mem)" aria-hidden="true"></i><span class="metric-label" data-i18n="home.memory">Memória</span><strong id="memory-usage-value">--%</strong><small id="memory-usage-state" data-i18n="home.waiting">Aguardando leitura</small></button>
+              <button class="metric" type="button" data-metric="disk" aria-controls="trend-disk" aria-pressed="false"><i class="metric-planet" data-css="color:var(--c-disk)" aria-hidden="true"></i><span class="metric-label" data-i18n="home.storage">Armazenamento</span><strong id="disk-usage-value">--%</strong><small id="disk-usage-state" data-i18n="home.waiting">Aguardando leitura</small></button>
+              <button class="metric" type="button" data-metric="gpu" aria-controls="trend-gpu" aria-pressed="false"><i class="metric-planet" data-css="color:var(--c-gpu)" aria-hidden="true"></i><span class="metric-label" data-i18n="home.gpu">Placa de vídeo</span><strong id="gpu-usage-value">--</strong><small id="gpu-usage-state" data-i18n="home.sensorMissing">Sensor não detectado</small></button>
+              <button class="metric" type="button" data-metric="temperature" aria-controls="trend-temperature" aria-pressed="false"><i class="metric-planet" data-css="color:var(--c-temp)" aria-hidden="true"></i><span class="metric-label" data-i18n="home.temperature">Temperatura</span><strong id="system-temperature-value">--</strong><small id="system-temperature-state" data-i18n="home.noCompatibleSensor">Sem sensor compatível</small></button>
+              <div class="metric"><svg class="metric-planet" aria-hidden="true"><use href="#i-star"/></svg><span class="metric-label" data-i18n="home.uptime">Ligado há</span><strong id="uptime-value">--</strong><small id="uptime-detail" data-i18n="home.startup">Desde a última inicialização</small></div>
+            </div>
           </div>
-          <div class="aria-skip" role="img" aria-label="Mapa em órbitas do uso de cada componente"><canvas id="orbit-canvas"></canvas></div>
+          <div class="orbit-sky aria-skip" aria-hidden="true"><canvas id="orbit-canvas"></canvas></div>
         </section>
 
-        <div class="section-head">
-          <div><h2 data-i18n="home.performance">Desempenho ao longo do tempo</h2><p data-i18n="home.historyNote">Leitura a cada 5 s; o histórico fica só neste computador, por até 7 dias.</p></div>
-          <div class="segmented" role="group" aria-label="Período do histórico" data-i18n-aria-label="home.historyPeriod">
-            <button type="button" data-history-range="5m" aria-pressed="true" data-i18n="home.range5m">5 min</button>
-            <button type="button" data-history-range="30m" aria-pressed="false" data-i18n="home.range30m">30 min</button>
-            <button type="button" data-history-range="24h" aria-pressed="false" data-i18n="home.range24h">24 h</button>
-            <button type="button" data-history-range="7d" aria-pressed="false" data-i18n="home.range7d">7 dias</button>
+        <section class="sheet trend" aria-labelledby="trend-t">
+          <div class="trend-head">
+            <div><h2 id="trend-t" data-i18n="home.performance">Desempenho ao longo do tempo</h2><p data-i18n="home.trendNote">A faixa avermelhada marca onde começa a pesar.</p></div>
+            <div class="segmented" role="group" aria-label="Período do histórico" data-i18n-aria-label="home.historyPeriod">
+              <button type="button" data-history-range="5m" aria-pressed="true" data-i18n="home.range5m">5 min</button>
+              <button type="button" data-history-range="30m" aria-pressed="false" data-i18n="home.range30m">30 min</button>
+              <button type="button" data-history-range="24h" aria-pressed="false" data-i18n="home.range24h">24 h</button>
+              <button type="button" data-history-range="7d" aria-pressed="false" data-i18n="home.range7d">7 dias</button>
+            </div>
           </div>
-        </div>
-        <div class="chart-grid">
-          <article class="sheet chart span-7"><header><h3 data-i18n="home.cpu">Processador</h3><strong id="chart-cpu-value">--%</strong></header><div class="chart-body" role="img" aria-label="Histórico de uso do processador" data-i18n-aria-label="home.chartCpu"><canvas id="chart-cpu"></canvas></div><footer><span id="chart-cpu-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
-          <article class="sheet chart span-5"><header><h3 data-i18n="home.memory">Memória</h3><strong id="chart-memory-value">--%</strong></header><div class="chart-body" role="img" aria-label="Histórico de uso da memória" data-i18n-aria-label="home.chartMemory"><canvas id="chart-memory"></canvas></div><footer><span id="chart-memory-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
-          <article class="sheet chart span-6"><header><h3 data-i18n="home.temperature">Temperatura</h3><strong id="chart-temperature-value">--</strong></header><div class="chart-legend"><span><i data-css="background:var(--c-cpu)"></i><span data-i18n="home.cpu">Processador</span></span><span><i data-css="background:var(--c-gpu)"></i><span data-i18n="home.video">Vídeo</span></span><span><i data-css="background:var(--c-acpi)"></i><span data-i18n="home.acpi">Zona ACPI</span></span></div><div class="chart-body" role="img" aria-label="Histórico de temperaturas" data-i18n-aria-label="home.chartTemperature"><canvas id="chart-temperature"></canvas></div><footer><span id="chart-temperature-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
-          <article class="sheet chart span-3"><header><h3 data-i18n="home.video">Vídeo</h3><strong id="chart-gpu-value">--</strong></header><div class="chart-body" role="img" aria-label="Histórico de uso da placa de vídeo" data-i18n-aria-label="home.chartGpu"><canvas id="chart-gpu"></canvas></div><footer><span id="chart-gpu-summary" data-i18n="home.sensorUnavailable">Sensor indisponível</span><span data-history-window>5 min</span></footer></article>
-          <article class="sheet chart span-3"><header><h3 id="chart-disk-name" data-i18n="home.disk">Disco</h3><strong id="chart-disk-value">--%</strong></header><div class="chart-body" role="img" aria-label="Histórico de ocupação do disco" data-i18n-aria-label="home.chartDisk"><canvas id="chart-disk"></canvas></div><footer><span id="chart-disk-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
-        </div>
+          <div class="chart-grid">
+            <article class="chart" id="trend-cpu"><header><h3 data-i18n="home.cpu">Processador</h3></header><div class="chart-body" role="img" aria-label="Histórico de uso do processador" data-i18n-aria-label="home.chartCpu"><canvas id="chart-cpu"></canvas></div><footer><span id="chart-cpu-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
+            <article class="chart" id="trend-memory" hidden><header><h3 data-i18n="home.memory">Memória</h3></header><div class="chart-body" role="img" aria-label="Histórico de uso da memória" data-i18n-aria-label="home.chartMemory"><canvas id="chart-memory"></canvas></div><footer><span id="chart-memory-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
+            <article class="chart" id="trend-temperature" hidden><header><h3 data-i18n="home.temperature">Temperatura</h3></header><div class="chart-legend"><span><i data-css="background:var(--c-cpu)"></i><span data-i18n="home.cpu">Processador</span></span><span><i data-css="background:var(--c-gpu)"></i><span data-i18n="home.video">Vídeo</span></span><span><i data-css="background:var(--c-acpi)"></i><span data-i18n="home.acpi">Zona ACPI</span></span></div><div class="chart-body" role="img" aria-label="Histórico de temperaturas" data-i18n-aria-label="home.chartTemperature"><canvas id="chart-temperature"></canvas></div><footer><span id="chart-temperature-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
+            <article class="chart" id="trend-gpu" hidden><header><h3 data-i18n="home.video">Vídeo</h3></header><div class="chart-body" role="img" aria-label="Histórico de uso da placa de vídeo" data-i18n-aria-label="home.chartGpu"><canvas id="chart-gpu"></canvas></div><footer><span id="chart-gpu-summary" data-i18n="home.sensorUnavailable">Sensor indisponível</span><span data-history-window>5 min</span></footer></article>
+            <article class="chart" id="trend-disk" hidden><header><h3 id="chart-disk-name" data-i18n="home.disk">Disco</h3></header><div class="chart-body" role="img" aria-label="Histórico de ocupação do disco" data-i18n-aria-label="home.chartDisk"><canvas id="chart-disk"></canvas></div><footer><span id="chart-disk-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
+          </div>
+        </section>
 
         <div class="section-head"><div><h2 data-i18n="home.noticed">O que o Nexo notou</h2><p data-i18n="home.insightsNote">Observações baseadas na sua rotina, com a evidência de cada uma.</p></div><button class="link" type="button" data-goto="analysis" data-i18n="home.fullAnalysis">Ver análise completa</button></div>
         <div class="sheet" id="home-insights" aria-live="polite"></div>
@@ -160,101 +160,87 @@
       <!-- CORTEX (o cérebro do Nexo: memória eterna e investigações) -->
       <section class="view cortex" data-view-panel="cortex">
         <div class="cx-scene" id="cx-scene" aria-hidden="true"></div>
-        <div class="cx-atmos" aria-hidden="true"><i class="cx-dust"></i><i class="cx-dust cx-dust-far"></i><i class="cx-mist"></i></div>
         <header class="cx-hall" id="cx-hall">
           <canvas class="cx-fx" id="cx-fx" aria-hidden="true" tabindex="-1"></canvas>
-          <div class="cx-title">
-            <i class="cx-orn cx-orn-top" aria-hidden="true"></i>
-            <p class="cx-pre">O cérebro do Nexo</p>
-            <h2>Cortex</h2>
-            <i class="cx-orn cx-orn-base" aria-hidden="true"></i>
-            <p class="cx-sub">Uma memória que não esquece e um investigador que só afirma o que testou.</p>
-            <p class="cx-skills" id="cx-skills">Vigia o PC, investiga o que pesa, analisa as peças e o sistema e propõe otimizações; quando você deixa, testa as de risco baixo antes de recomendar.</p>
-            <div class="cx-state" id="cx-state" aria-live="polite"></div>
-          </div>
-          <div class="cx-frame cx-stats" id="cx-stats" aria-label="O Cortex em números"></div>
+          <h2>Cortex</h2>
+          <div class="cx-state" id="cx-state" aria-live="polite"></div>
+          <div class="cx-stats" id="cx-stats" data-i18n-aria-label="cortex.hall.stats" aria-label="O Cortex em números"></div>
         </header>
         <div class="cx-banner" id="cx-banner" hidden></div>
-        <i class="cx-divider" aria-hidden="true"></i>
-        <div class="cx-heart" id="cx-heart" aria-hidden="true"></div>
-        <nav class="cx-parts" id="cx-parts" role="tablist" aria-label="Salas do Cortex">
-          <button type="button" class="cx-part-tab cx-part-conversa" role="tab" id="cx-part-conversa" data-cx-part="conversa" aria-controls="cx-conversa" aria-selected="true"><svg aria-hidden="true"><use href="#i-chat"/></svg>Conversa</button>
-          <button type="button" class="cx-part-tab" role="tab" id="cx-part-investigacoes" data-cx-part="investigacoes" aria-controls="cx-investigacoes" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-search"/></svg>Investigações</button>
-          <button type="button" class="cx-part-tab" role="tab" id="cx-part-analise" data-cx-part="analise" aria-controls="cx-analise" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-spark"/></svg>Análise e otimização</button>
-          <button type="button" class="cx-part-tab" role="tab" id="cx-part-sessoes" data-cx-part="sessoes" aria-controls="cx-sessoes" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-record"/></svg>Sessões</button>
-          <button type="button" class="cx-part-tab cx-risco" role="tab" id="cx-part-laboratorio" data-cx-part="laboratorio" aria-controls="cx-laboratorio" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-flask"/></svg>Laboratório <em>beta</em></button>
-          <button type="button" class="cx-part-tab" role="tab" id="cx-part-saude" data-cx-part="saude" aria-controls="cx-saude" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-wrench"/></svg>Saúde</button>
+        <nav class="cx-parts" id="cx-parts" role="tablist" data-i18n-aria-label="cortex.hall.rooms" aria-label="Áreas do Cortex">
+          <button type="button" class="cx-part-tab cx-part-conversa" role="tab" id="cx-part-conversa" data-cx-part="conversa" aria-controls="cx-conversa" aria-selected="true"><svg aria-hidden="true"><use href="#i-chat"/></svg><span data-i18n="cortex.room.conversa.name">Conversa</span></button>
+          <button type="button" class="cx-part-tab" role="tab" id="cx-part-investigacoes" data-cx-part="investigacoes" aria-controls="cx-investigacoes" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-search"/></svg><span data-i18n="cortex.room.investigacoes.name">Investigações</span></button>
+          <button type="button" class="cx-part-tab" role="tab" id="cx-part-analise" data-cx-part="analise" aria-controls="cx-analise" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-spark"/></svg><span data-i18n="cortex.room.analise.name">Análise e otimização</span></button>
+          <button type="button" class="cx-part-tab" role="tab" id="cx-part-sessoes" data-cx-part="sessoes" aria-controls="cx-sessoes" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-record"/></svg><span data-i18n="cortex.room.sessoes.name">Sessões</span></button>
+          <button type="button" class="cx-part-tab cx-risco" role="tab" id="cx-part-laboratorio" data-cx-part="laboratorio" aria-controls="cx-laboratorio" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-flask"/></svg><span data-i18n="cortex.room.laboratorio.name">Laboratório</span> <em data-i18n="cortex.hall.beta">beta</em></button>
+          <button type="button" class="cx-part-tab" role="tab" id="cx-part-saude" data-cx-part="saude" aria-controls="cx-saude" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-wrench"/></svg><span data-i18n="cortex.room.saude.name">Saúde</span></button>
         </nav>
         <!-- Pedido de instrumento (verificação completa, teste de uma proposta, manutenção): visível em todas as salas. -->
         <div class="cx-ask-tool" id="cx-tool-ask" hidden aria-live="polite"></div>
-        <!-- O organismo: a câmara da sala aberta (cabeçalho único com o que o Cortex faz ali agora) e a vigília ao lado. -->
+        <!-- A área aberta: um cabeçalho só, com o que o Cortex faz ali agora, as leituras e as ações rápidas. -->
         <div class="cx-organismo" id="cx-organismo">
         <div class="cx-camara">
-        <header class="cx-camara-head" id="cx-camara-head" aria-live="polite"></header>
+        <header class="cx-camara-head">
+          <div class="cx-camara-id" id="cx-camara-head" aria-live="polite"></div>
+          <div class="cx-camara-tools"><details class="cx-pop" id="cx-vigilia"></details><details class="cx-pop" id="cx-hab"></details></div>
+        </header>
         <div class="cx-part" id="cx-investigacoes" role="tabpanel" aria-labelledby="cx-part-investigacoes" hidden>
-          <section class="cx-sec" aria-labelledby="cx-pact-t">
-            <header class="cx-head"><h3 id="cx-pact-t">Até onde o Cortex pode ir</h3></header>
-            <p class="cx-flavor">Você decide. O Cortex nunca passa do que foi escolhido aqui, e tudo o que ele testa volta ao original.</p>
-            <div class="cx-pacts" id="cx-pacts" role="radiogroup" aria-labelledby="cx-pact-t"></div>
-          </section>
+          <p class="cx-thought" id="cx-thought" hidden></p>
           <section class="cx-sec" aria-labelledby="cx-journal-t">
-            <header class="cx-head"><h3 id="cx-journal-t">Diário de investigações</h3></header>
-            <nav class="cx-tabs" id="cx-tabs" aria-label="Investigações por estado"></nav>
+            <header class="section-head"><h2 id="cx-journal-t" data-i18n="cortex.inv.journal">Diário de investigações</h2><nav class="segmented" id="cx-tabs" data-i18n-aria-label="cortex.inv.byState" aria-label="Investigações por estado"></nav></header>
             <div class="cx-journal">
-              <ol class="cx-list" id="cx-list" aria-label="Investigações"></ol>
-              <article class="cx-frame cx-page" id="cx-page" aria-live="polite"></article>
+              <ol class="cx-list" id="cx-list" data-i18n-aria-label="cortex.room.investigacoes.name" aria-label="Investigações"></ol>
+              <article class="sheet cx-page" id="cx-page" aria-live="polite"></article>
             </div>
           </section>
+          <section class="cx-sec" aria-labelledby="cx-pact-t">
+            <header class="section-head"><div><h2 id="cx-pact-t" data-i18n="cortex.inv.pactTitle">Até onde o Cortex pode ir</h2><p data-i18n="cortex.inv.pactText">Você decide. O Cortex nunca passa do que foi escolhido aqui, e tudo o que ele testa volta ao original.</p></div></header>
+            <div class="cx-pacts" id="cx-pacts" role="radiogroup" aria-labelledby="cx-pact-t"></div>
+          </section>
           <section class="cx-sec" aria-labelledby="cx-beasts-t">
-            <header class="cx-head"><h3 id="cx-beasts-t">Diário de causas</h3></header>
-            <p class="cx-flavor">Cada causa que o Cortex já investigou neste PC. Fica na sombra enquanto é só suspeita e ganha cor quando um teste prova.</p>
+            <header class="section-head"><div><h2 id="cx-beasts-t" data-i18n="cortex.inv.causesTitle">Diário de causas</h2><p data-i18n="cortex.inv.causesText">Cada causa que o Cortex já investigou neste PC. Fica na sombra enquanto é só suspeita e ganha cor quando um teste prova.</p></div></header>
             <div class="cx-bestiary" id="cx-bestiary"></div>
           </section>
           <section class="cx-sec" aria-labelledby="cx-needs-t">
-            <header class="cx-head"><h3 id="cx-needs-t">Instrumentos que faltaram</h3></header>
-            <p class="cx-flavor">O que o Cortex precisaria medir para separar uma explicação da outra ou para provar a que está na frente.</p>
+            <header class="section-head"><div><h2 id="cx-needs-t" data-i18n="cortex.inv.needsTitle">O que faltou medir</h2><p data-i18n="cortex.inv.needsText">O que o Cortex precisaria medir para separar uma explicação da outra ou para provar a que está na frente.</p></div></header>
             <div class="cx-needs" id="cx-needs"></div>
           </section>
         </div>
         <div class="cx-part cx-sala cx-analise" id="cx-analise" role="tabpanel" aria-labelledby="cx-part-analise" hidden>
-          <header class="cx-ana-head">
-            <div><h3>Análise e otimização</h3><p class="cx-flavor">Aqui o Nexo analisa o seu PC e propõe otimizações. O Cortex guarda cada resultado na memória dele, usa os achados para investigar sozinho o que está por trás das lentidões e, quando você deixa, testa os ajustes de risco baixo antes de recomendar. Aplicar de vez é sempre escolha sua, com volta no Diário de alterações.</p></div>
-            <div class="page-actions"><button class="btn" id="run-quick" type="button" title="Mede os programas agora (cerca de um segundo)">Rápida</button><button class="btn primary" id="run-diagnosis" type="button">Análise profunda</button></div>
-          </header>
-          <section class="cx-sec cx-proposals" id="cx-proposals" aria-labelledby="cx-proposals-t" hidden></section>
-          <section class="cx-sec cx-discoveries" id="cx-discoveries" aria-labelledby="cx-discoveries-t" hidden></section>
-          <section class="cx-sec cx-discoveries cx-reboot" id="cx-reboot" aria-labelledby="cx-reboot-t" hidden></section>
+          <div class="cx-sala-acts"><p data-i18n="cortex.analise.intro">Aplicar de vez é sempre escolha sua, com volta no Diário de alterações.</p><div class="page-actions"><button class="btn" id="run-quick" type="button" data-i18n="cortex.analise.quick" data-i18n-title="cortex.analise.quickTitle" title="Mede os programas agora (cerca de um segundo)">Análise rápida</button><button class="btn primary" id="run-diagnosis" type="button" data-i18n="cortex.analise.deep">Análise profunda</button></div></div>
           <section class="sheet opt-afterboot" id="opt-afterboot" hidden aria-live="polite"></section>
           <section class="sheet deep" id="deep-panel" aria-labelledby="deep-title">
             <div class="deep-intro" id="deep-intro">
               <div class="deep-intro-art" aria-hidden="true"><svg class="deep-sky deep-mini" id="deep-intro-sky" viewBox="0 0 640 280"></svg></div>
               <div class="deep-intro-text">
-                <span class="deep-kicker">Verificação completa</span>
-                <h3 id="deep-title">Conheça o seu PC de verdade</h3>
-                <p>Por cerca de 10 minutos, o Nexo entende cada peça (o chipset da placa-mãe, a geração do processador, cada pente de memória, o link da placa de vídeo e a porta do monitor), testa a estabilidade da memória, põe a placa de vídeo, o disco e o processador para trabalhar, confere os drivers, lê 30 dias de eventos, mede a rede e observa o que roda por trás. No fim, cruza as pistas de todas as etapas para achar a causa de cada problema.</p>
+                <h3 id="deep-title" data-i18n="cortex.analise.conhecaPcVerdade">Conheça o seu PC de verdade</h3>
+                <p data-i18n="cortex.analise.nexoExaminaCadaPeca">O Nexo examina cada peça, testa a memória, a placa de vídeo, o disco e o processador, confere os drivers, lê 30 dias de eventos e mede a rede. No fim, cruza as pistas para achar a causa de cada problema.</p>
                 <ul class="deep-promises">
-                  <li><svg aria-hidden="true"><use href="#i-chip"/></svg>Peças entendidas, não só listadas</li>
-                  <li><svg aria-hidden="true"><use href="#i-eye"/></svg>O que pesa por trás do jogo</li>
-                  <li><svg aria-hidden="true"><use href="#i-flask"/></svg>Um plano feito para este PC</li>
+                  <li><svg aria-hidden="true"><use href="#i-chip"/></svg><span data-i18n="cortex.analise.cadaPecaEntregaOnde">O que cada peça entrega e onde ela limita</span></li>
+                  <li><svg aria-hidden="true"><use href="#i-eye"/></svg><span data-i18n="cortex.analise.pesaTrasJogo">O que pesa por trás do jogo</span></li>
+                  <li><svg aria-hidden="true"><use href="#i-flask"/></svg><span data-i18n="cortex.analise.planoFeitoPc">Um plano feito para este PC</span></li>
                 </ul>
-                <div class="deep-intro-actions"><button class="btn primary" id="deep-start" type="button">Fazer a verificação completa</button><small class="muted" id="deep-last-info">cerca de 10 minutos · só mede, não muda nada no PC · feche os jogos antes (os testes usam o PC inteiro)</small></div>
+                <div class="deep-intro-actions"><button class="btn primary" id="deep-start" type="button" data-i18n="cortex.analise.fazerVerificacaoCompleta">Fazer a verificação completa</button><small class="muted" id="deep-last-info" data-i18n="cortex.analise.levaCerca10Minutos">Leva cerca de 10 minutos e não muda nada no PC. Feche os jogos antes.</small></div>
               </div>
             </div>
             <div class="deep-run" id="deep-run" hidden>
-              <svg class="deep-sky" id="deep-sky" viewBox="0 -6 640 306" role="img" aria-label="Constelação do PC: cada peça acende e ganha o nome quando é examinada"></svg>
-              <div class="deep-now"><i class="deep-dot" aria-hidden="true"></i><strong id="deep-action" aria-live="polite">Começando…</strong></div>
+              <svg class="deep-sky" id="deep-sky" viewBox="0 -6 640 306" role="img" aria-label="Constelação do PC: cada peça acende e ganha o nome quando é examinada" data-i18n-aria-label="cortex.analise.constelacaoPcCadaPeca"></svg>
+              <div class="deep-now"><i class="deep-dot" aria-hidden="true"></i><strong id="deep-action" aria-live="polite" data-i18n="cortex.analise.comecando">Começando…</strong></div>
               <ul class="deep-facts" id="deep-facts" aria-live="polite"></ul>
-              <ol class="deep-stages" id="deep-stages" aria-label="Etapas da análise"></ol>
+              <ol class="deep-stages" id="deep-stages" aria-label="Etapas da análise" data-i18n-aria-label="cortex.analise.etapasAnalise"></ol>
               <div class="deep-progress">
-                <div class="deep-bar" id="deep-bar" role="progressbar" aria-label="Progresso da análise" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><i id="deep-bar-fill"></i></div>
+                <div class="deep-bar" id="deep-bar" role="progressbar" aria-label="Progresso da análise" data-i18n-aria-label="cortex.analise.progressoAnalise" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><i id="deep-bar-fill"></i></div>
                 <span id="deep-count">1 de 10</span><span class="deep-time" id="deep-time">0:00</span>
-                <button class="btn sm" id="deep-cancel" type="button">Cancelar</button>
+                <button class="btn sm" id="deep-cancel" type="button" data-i18n="cortex.lab.cancelar">Cancelar</button>
               </div>
             </div>
             <div class="deep-report" id="deep-report" hidden></div>
             <div class="deep-opt" id="deep-opt" hidden aria-live="polite"></div>
           </section>
-          <header class="section-divider"><h3>Sua rotina</h3><p>O que o Nexo aprende sozinho, minuto a minuto, enquanto você usa o PC.</p></header>
+          <section class="cx-sec cx-proposals" id="cx-proposals" aria-labelledby="cx-proposals-t" hidden></section>
+          <section class="cx-sec cx-discoveries" id="cx-discoveries" aria-labelledby="cx-discoveries-t" hidden></section>
+          <section class="cx-sec cx-discoveries cx-reboot" id="cx-reboot" aria-labelledby="cx-reboot-t" hidden></section>
+          <header class="section-divider"><h3 data-i18n="cortex.analise.rotina">Sua rotina</h3><p data-i18n="cortex.analise.nexoAprendeSozinhoMinuto">O que o Nexo aprende sozinho, minuto a minuto, enquanto você usa o PC.</p></header>
           <div class="learn sheet" id="learn-strip" aria-label="O que o Nexo já aprendeu" data-i18n-aria-label="analysis.ariaLabel">
             <div><strong id="learn-days">0</strong><span data-i18n="analysis.learnDays">dias de convivência</span></div>
             <div><strong id="learn-coverage">0%</strong><span data-i18n="analysis.learnCoverage">da sua rotina semanal conhecida</span></div>
@@ -269,9 +255,9 @@
             </div>
           </div>
           <section class="sheet">
-            <div class="sheet-head"><h3 data-i18n="analysis.habit">Sua rotina na semana</h3><div class="segmented sm" role="group" aria-label="Métrica da rotina" data-i18n-aria-label="analysis.metric"><button type="button" data-habit="cpu" aria-pressed="true">Processador</button><button type="button" data-habit="mem" aria-pressed="false">Memória</button></div></div>
+            <div class="sheet-head"><h3 data-i18n="analysis.habit">Sua rotina na semana</h3><div class="segmented sm" role="group" aria-label="Métrica da rotina" data-i18n-aria-label="analysis.metric"><button type="button" data-habit="cpu" aria-pressed="true" data-i18n="cortex.analise.processador">Processador</button><button type="button" data-habit="mem" aria-pressed="false" data-i18n="cortex.analise.memoria">Memória</button></div></div>
             <div class="habit" id="habit-grid" role="img" aria-label="Mapa de uso médio por dia da semana e hora" data-i18n-aria-label="analysis.habitMap"></div>
-            <p class="muted" id="habit-caption">O mapa se completa conforme o Nexo observa o uso do computador.</p>
+            <p class="muted" id="habit-caption" data-i18n="cortex.analise.mapaCompletaConformeNexo">O mapa se completa conforme o Nexo observa o uso do computador.</p>
           </section>
           <section class="sheet process-insights">
             <div class="sheet-head"><h3 data-i18n="analysis.processes">Quem está usando mais agora</h3><button class="btn sm" type="button" id="refresh-processes" data-i18n="analysis.measureNow">Medir agora</button></div>
@@ -280,89 +266,82 @@
           </section>
         </div>
         <div class="cx-part cx-sala cx-sessoes" id="cx-sessoes" role="tabpanel" aria-labelledby="cx-part-sessoes" hidden>
-          <header class="cx-ana-head">
-            <div><h3>Sessões</h3><p class="cx-flavor">Grave o que acontece no PC enquanto você joga ou trabalha e receba um relatório com evidências e limites claros. O resumo de cada sessão fica para sempre na memória do Cortex, que lê cada uma: travadas ou quadros caindo fora do normal viram investigação. Tudo fica neste computador.</p></div>
-            <div class="page-actions"><button class="chip-button" id="sess-profile-chip" type="button">Perfil: Uso geral</button></div>
-          </header>
+          <div class="cx-sala-acts"><p data-i18n="cortex.sessoes.intro">Tudo fica neste computador.</p><div class="page-actions"><button class="btn sm" id="sess-profile-chip" type="button"></button></div></div>
           <section class="sheet rec" id="rec-panel">
             <div class="rec-main">
-              <button class="rec-button" id="rec-toggle" type="button" aria-label="Iniciar sessão"><i></i></button>
-              <div class="rec-copy"><strong id="rec-state">Pronto para gravar</strong><span id="rec-sub">Escolha as opções e inicie. Você pode usar o PC normalmente.</span></div>
+              <button class="rec-button" id="rec-toggle" type="button" aria-label="Iniciar sessão" data-i18n-aria-label="cortex.sessoes.iniciarSessao"><i aria-hidden="true"></i><span id="rec-label" data-i18n="cortex.sess.gravar">Gravar</span></button>
+              <div class="rec-copy"><strong id="rec-state" data-i18n="cortex.sessoes.prontoGravar">Pronto para gravar</strong><span id="rec-sub" data-i18n="cortex.sessoes.escolhaOpcoesInicieVoce">Escolha as opções e inicie. Você pode usar o PC normalmente.</span></div>
               <div class="rec-clock" id="rec-clock">00:00</div>
             </div>
             <div class="rec-options" id="rec-options">
-              <label class="field"><span>Nome (opcional)</span><input id="sess-name" type="text" maxlength="60" placeholder="Ex.: Jogo X, render de 1 h" autocomplete="off" /></label>
-              <label class="switch compact"><input id="sess-probe" type="checkbox" checked /><i></i><span>Observação detalhada<small>Programa em primeiro plano, detecção de jogo e uso de CPU e GPU por programa.</small></span></label>
-              <label class="switch compact"><input id="sess-fps" type="checkbox" /><i></i><span><span data-only="win32">Medir FPS com o PresentMon</span><span data-only="linux">Medir FPS com o MangoHud</span><small id="fps-note">Verificando o componente…</small></span></label>
+              <label class="field"><span data-i18n="cortex.sessoes.nomeOpcional">Nome (opcional)</span><input id="sess-name" type="text" maxlength="60" placeholder="Ex.: Jogo X, render de 1 h" data-i18n-placeholder="cortex.sessoes.exJogoXRender" autocomplete="off" /></label>
+              <label class="switch compact"><input id="sess-probe" type="checkbox" checked /><i></i><span><strong data-i18n="cortex.sessoes.observacaoDetalhada">Observação detalhada</strong><small data-i18n="cortex.sessoes.programaPrimeiroPlanoDeteccao">Programa em primeiro plano, detecção de jogo e uso de CPU e GPU por programa.</small></span></label>
+              <label class="switch compact"><input id="sess-fps" type="checkbox" /><i></i><span><span data-only="win32" data-i18n="cortex.sessoes.medirFpsPresentmon">Medir FPS com o PresentMon</span><span data-only="linux" data-i18n="cortex.sessoes.medirFpsMangohud">Medir FPS com o MangoHud</span><small id="fps-note" data-i18n="cortex.sessoes.verificandoComponente">Verificando o componente…</small></span></label>
             </div>
             <div class="rec-live" id="rec-live" hidden>
               <div class="live-grid">
-                <div><span>Processador</span><strong id="live-cpu">--</strong></div>
-                <div><span>Núcleo mais ocupado</span><strong id="live-core">--</strong></div>
-                <div><span>Vídeo</span><strong id="live-gpu">--</strong></div>
-                <div><span>Memória</span><strong id="live-mem">--</strong></div>
-                <div><span>Temperatura</span><strong id="live-temp">--</strong></div>
-                <div><span>FPS</span><strong id="live-fps">--</strong></div>
+                <div><span data-i18n="cortex.analise.processador">Processador</span><strong id="live-cpu">--</strong></div>
+                <div><span data-i18n="cortex.sessoes.nucleoMaisOcupado">Núcleo mais ocupado</span><strong id="live-core">--</strong></div>
+                <div><span data-i18n="cortex.sessoes.video">Vídeo</span><strong id="live-gpu">--</strong></div>
+                <div><span data-i18n="cortex.analise.memoria">Memória</span><strong id="live-mem">--</strong></div>
+                <div><span data-i18n="cortex.sessoes.temperatura">Temperatura</span><strong id="live-temp">--</strong></div>
+                <div><span data-i18n="cortex.sessoes.fps">FPS</span><strong id="live-fps">--</strong></div>
               </div>
-              <div class="live-fg"><span class="chip" id="live-fg">Aguardando o primeiro plano…</span><button class="btn sm ghost" id="live-mark-game" type="button" hidden>Marcar como jogo</button><button class="btn sm ghost" id="live-fps-now" type="button" hidden>Medir FPS deste programa</button><button class="btn sm ghost" id="live-froze" type="button" title="Guarda os últimos 2 minutos da caixa-preta. Atalho com o jogo na frente: Ctrl+Alt+F11">Travou agora!</button></div>
-              <div class="chart-body live-chart" role="img" aria-label="Últimos dois minutos da sessão"><canvas id="live-chart"></canvas></div>
-              <p class="muted" id="live-overhead">Custo do Nexo: medindo…</p>
+              <div class="live-fg"><span class="chip" id="live-fg" data-i18n="cortex.sessoes.aguardandoPrimeiroPlano">Aguardando o primeiro plano…</span><button class="btn sm ghost" id="live-mark-game" type="button" hidden data-i18n="cortex.sessoes.marcarComoJogo">Marcar como jogo</button><button class="btn sm ghost" id="live-fps-now" type="button" hidden data-i18n="cortex.sessoes.medirFpsDestePrograma">Medir FPS deste programa</button><button class="btn sm ghost" id="live-froze" type="button" title="Guarda os últimos 2 minutos da caixa-preta. Atalho com o jogo na frente: Ctrl+Alt+F11" data-i18n-title="cortex.sessoes.guardaUltimos2Minutos" data-i18n="cortex.sessoes.travouAgora">Travou agora!</button></div>
+              <div class="chart-body live-chart" role="img" aria-label="Últimos dois minutos da sessão" data-i18n-aria-label="cortex.sessoes.ultimosDoisMinutosSessao"><canvas id="live-chart"></canvas></div>
+              <p class="muted" id="live-overhead" data-i18n="cortex.sessoes.custoNexoMedindo">Custo do Nexo: medindo…</p>
               <p class="notes-line" id="live-error" hidden></p>
             </div>
           </section>
           <section class="sheet bb" id="bb-panel" hidden aria-labelledby="bb-t">
-            <div class="sheet-head"><div><h3 id="bb-t">Caixa-preta</h3><p class="muted">Enquanto a sessão grava, o Nexo guarda os últimos minutos num anel na memória. Quando o FPS despenca, um quadro trava ou o PC para de responder (ou você aperta “Travou agora!”, Ctrl+Alt+F11 mesmo com o jogo na frente), esses 2 minutos ficam guardados com o que eles mostram.</p></div></div>
+            <div class="sheet-head"><div><h3 id="bb-t" data-i18n="cortex.sessoes.caixaPreta">Caixa-preta</h3><p class="muted" data-i18n="cortex.sessoes.enquantoSessaoGravaNexo">Enquanto a sessão grava, o Nexo guarda os últimos minutos num anel na memória. Quando o FPS despenca, um quadro trava ou o PC para de responder (ou você aperta “Travou agora!”, Ctrl+Alt+F11 mesmo com o jogo na frente), esses 2 minutos ficam guardados com o que eles mostram.</p></div></div>
             <ol class="bb-list" id="bb-list"></ol>
           </section>
-          <div class="section-head"><div><h2>Sessões salvas</h2><p id="sess-count">Todas as sessões que o Cortex guardou, das mais recentes para as mais antigas. O resumo de cada uma fica para sempre, só neste computador; a linha do tempo detalhada fica 7 dias.</p></div></div>
+          <div class="section-head"><div><h2 data-i18n="cortex.sessoes.sessoesSalvas">Sessões salvas</h2><p id="sess-count" data-i18n="cortex.sessoes.todasSessoesCortexGuardou">Todas as sessões que o Cortex guardou, das mais recentes para as mais antigas. O resumo de cada uma fica para sempre, só neste computador; a linha do tempo detalhada fica 7 dias.</p></div></div>
           <div class="sess-list" id="sess-list" aria-live="polite"></div>
-          <div class="sess-more"><button class="btn sm" id="sess-more" type="button" hidden>Mostrar mais sessões</button></div>
+          <div class="sess-more"><button class="btn sm" id="sess-more" type="button" hidden data-i18n="cortex.sessoes.mostrarMaisSessoes">Mostrar mais sessões</button></div>
           <section class="sheet components">
-            <div class="sheet-head"><div><h3>Componentes e diagnóstico</h3><p class="muted" data-only="linux">No Linux o FPS vem do MangoHud (licença MIT): o jogo grava um log e o Nexo só lê esse arquivo enquanto a sessão grava. A sonda lê o primeiro plano pelo xprop (X11 e XWayland).</p><p class="muted" data-only="win32">O FPS vem do PresentMon (Intel, licença MIT), que o Nexo executa só quando você pede. Ele exige que o seu usuário esteja no grupo “Performance Log Users” (ou seja administrador).</p></div></div>
-            <div class="comp-row" data-only="linux"><div><strong>MangoHud (FPS no Linux)</strong><span class="muted" id="mango-status">Verificando…</span><code class="launch-opt" id="mango-launch"></code></div><div class="btn-row"><button class="btn sm" id="mango-copy" type="button">Copiar opção de inicialização</button></div></div>
-            <div class="comp-row" data-only="win32"><div><strong>PresentMon</strong><span class="muted" id="fps-status-text">Verificando…</span></div><div class="btn-row"><button class="btn sm" id="fps-choose" type="button">Escolher PresentMon…</button><button class="btn sm ghost" id="fps-clear" type="button" hidden>Usar o embutido</button><button class="btn sm ghost" id="fps-download" type="button">Página oficial de downloads</button></div></div>
-            <div class="comp-row" data-only="win32"><div><strong>Acesso ao FPS</strong><span class="muted" id="fps-access-text">Verificando o grupo “Performance Log Users”…</span></div><div class="btn-row"><button class="btn sm primary" id="fps-grant" type="button" hidden>Liberar automaticamente</button><button class="btn sm ghost" id="fps-revoke" type="button" hidden>Tirar do grupo</button></div></div>
-            <div class="comp-row"><div><strong>Sonda de programas</strong><span class="muted" id="probe-result">Lê o programa em primeiro plano e o uso de CPU e GPU por programa. Teste para ver se funciona neste PC.</span></div><div class="btn-row"><button class="btn sm" id="probe-test" type="button">Testar sonda</button></div></div>
+            <div class="sheet-head"><div><h3 data-i18n="cortex.sessoes.componentesDiagnostico">Componentes e diagnóstico</h3><p class="muted" data-only="linux" data-i18n="cortex.sessoes.linuxFpsVemMangohud">No Linux o FPS vem do MangoHud (licença MIT): o jogo grava um log e o Nexo só lê esse arquivo enquanto a sessão grava. A sonda lê o primeiro plano pelo xprop (X11 e XWayland).</p><p class="muted" data-only="win32" data-i18n="cortex.sessoes.fpsVemPresentmonIntel">O FPS vem do PresentMon (Intel, licença MIT), que o Nexo executa só quando você pede. Ele exige que o seu usuário esteja no grupo “Performance Log Users” (ou seja administrador).</p></div></div>
+            <div class="comp-row" data-only="linux"><div><strong data-i18n="cortex.sessoes.mangohudFpsLinux">MangoHud (FPS no Linux)</strong><span class="muted" id="mango-status" data-i18n="cortex.saude.verificando">Verificando…</span><code class="launch-opt" id="mango-launch"></code></div><div class="btn-row"><button class="btn sm" id="mango-copy" type="button" data-i18n="cortex.sessoes.copiarOpcaoInicializacao">Copiar opção de inicialização</button></div></div>
+            <div class="comp-row" data-only="win32"><div><strong data-i18n="cortex.sessoes.presentmon">PresentMon</strong><span class="muted" id="fps-status-text" data-i18n="cortex.saude.verificando">Verificando…</span></div><div class="btn-row"><button class="btn sm" id="fps-choose" type="button" data-i18n="cortex.sessoes.escolherPresentmon">Escolher PresentMon…</button><button class="btn sm ghost" id="fps-clear" type="button" hidden data-i18n="cortex.sessoes.usarEmbutido">Usar o embutido</button><button class="btn sm ghost" id="fps-download" type="button" data-i18n="cortex.sessoes.paginaOficialDownloads">Página oficial de downloads</button></div></div>
+            <div class="comp-row" data-only="win32"><div><strong data-i18n="cortex.sessoes.acessoFps">Acesso ao FPS</strong><span class="muted" id="fps-access-text" data-i18n="cortex.sessoes.verificandoGrupoPerformanceLog">Verificando o grupo “Performance Log Users”…</span></div><div class="btn-row"><button class="btn sm primary" id="fps-grant" type="button" hidden data-i18n="cortex.sessoes.liberarAutomaticamente">Liberar automaticamente</button><button class="btn sm ghost" id="fps-revoke" type="button" hidden data-i18n="cortex.sessoes.tirarGrupo">Tirar do grupo</button></div></div>
+            <div class="comp-row"><div><strong data-i18n="cortex.sessoes.sondaProgramas">Sonda de programas</strong><span class="muted" id="probe-result" data-i18n="cortex.sessoes.leProgramaPrimeiroPlano">Lê o programa em primeiro plano e o uso de CPU e GPU por programa. Teste para ver se funciona neste PC.</span></div><div class="btn-row"><button class="btn sm" id="probe-test" type="button" data-i18n="cortex.sessoes.testarSonda">Testar sonda</button></div></div>
           </section>
         </div>
         <div class="cx-part cx-sala cx-laboratorio cx-risco lab-view" id="cx-laboratorio" role="tabpanel" aria-labelledby="cx-part-laboratorio" hidden>
           <section class="cx-extremo" id="cx-extremo" aria-labelledby="cx-extremo-t"></section>
-          <header class="cx-ana-head">
-            <div><h3>Laboratório</h3><p class="cx-flavor">A antiga Otimização extrema. O Nexo testa ajustes escondidos neste PC e mede contra o ruído. O que o laboratório aprende (a evidência de cada ajuste, os valores que o PC recusou e cada rodada) fica para sempre na memória do Cortex, que usa os resultados como prova experimental. O modo de risco continua opcional e marcado.</p></div>
-          </header>
-          <div class="hazard" role="note" aria-label="Aviso de risco">
+          <div class="hazard" role="note" aria-label="Aviso de risco" data-i18n-aria-label="cortex.laboratorio.avisoRisco">
             <div class="hazard-tape" aria-hidden="true"></div>
             <div class="hazard-body">
-              <div class="hazard-badges"><span class="badge beta">BETA</span><span class="badge risk">OPÇÃO ARRISCADA</span></div>
-              <h2>Otimização extrema</h2>
-              <p>O Nexo vira um laboratório: inventa combinações entre dezenas de ajustes ocultos do processador, dos núcleos, do sono do processador, do SSD e do PCI Express que quase ninguém mexe, testa cada uma <strong>na hora, neste PC</strong>, e mede contra o ruído. Nada de receita da internet: só fica o que a medição provar.</p>
+              <h2><span data-i18n="cortex.laboratorio.otimizacaoExtrema">Otimização extrema</span><span class="badge risk" data-i18n="cortex.laboratorio.testeRisco">Em teste, com risco</span></h2>
+              <p data-i18n="cortex.laboratorio.nexoCombinaAjustesOcultos">O Nexo combina ajustes ocultos do processador, do SSD e do PCI Express, testa cada combinação neste PC e compara com o ruído normal das medições. Só fica o que a medição provar.</p>
               <div class="hazard-cols">
-                <div><h4>O que pode acontecer</h4><ul><li>O PC esquenta e as ventoinhas aceleram por alguns minutos.</li><li>Uma pausa curta ou engasgo enquanto um ajuste é aplicado.</li><li>Num caso raro de instabilidade, o sistema pode precisar reiniciar.</li><li>É beta: ainda não foi validado em muitos PCs reais.</li></ul></div>
-                <div><h4>O que protege você</h4><ul><li data-only="win32">Ponto de restauração do Windows antes de começar.</li><li data-only="win32">Testes só num <strong>clone</strong> do seu plano de energia; o original nunca é editado.</li><li data-only="linux">No Linux, só o perfil de energia muda (power-profiles-daemon, sem root); o original é guardado e volta no fim.</li><li>Guardas: tomada, temperatura, aquecimento e erros graves do sistema param tudo na hora.</li><li>Volta automática ao original no fim, e na próxima abertura se o PC travar.</li></ul></div>
+                <div><h4 data-i18n="cortex.laboratorio.podeAcontecer">O que pode acontecer</h4><ul><li data-i18n="cortex.laboratorio.pcEsquentaVentoinhasAceleram">O PC esquenta e as ventoinhas aceleram por alguns minutos.</li><li data-i18n="cortex.laboratorio.pausaCurtaOuEngasgo">Uma pausa curta ou engasgo enquanto um ajuste é aplicado.</li><li data-i18n="cortex.laboratorio.numCasoRaroInstabilidade">Num caso raro de instabilidade, o sistema pode precisar reiniciar.</li><li data-i18n="cortex.laboratorio.betaAindaNaoFoi">É beta: ainda não foi validado em muitos PCs reais.</li></ul></div>
+                <div><h4 data-i18n="cortex.laboratorio.protegeVoce">O que protege você</h4><ul><li data-only="win32" data-i18n="cortex.laboratorio.pontoRestauracaoWindowsAntes">Ponto de restauração do Windows antes de começar.</li><li data-only="win32" data-i18n="cortex.laboratorio.testesNumaCopiaPlano">Testes numa cópia do seu plano de energia; o original nunca é editado.</li><li data-only="linux" data-i18n="cortex.laboratorio.linuxSoPerfilEnergia">No Linux, só o perfil de energia muda (power-profiles-daemon, sem root); o original é guardado e volta no fim.</li><li data-i18n="cortex.laboratorio.guardasTomadaTemperaturaAquecimento">Guardas: tomada, temperatura, aquecimento e erros graves do sistema param tudo na hora.</li><li data-i18n="cortex.laboratorio.voltaAutomaticaOriginalFim">Volta automática ao original no fim, e na próxima abertura se o PC travar.</li></ul></div>
               </div>
             </div>
           </div>
           <div class="split lab-split">
             <section class="sheet lab-console" id="lab-console">
               <div id="lab-form">
-                <div class="sheet-head"><div><h3>Nova sessão de risco</h3><p class="muted"><span id="lab-estimate">Leva cerca de 6 minutos.</span> Feche jogos e programas pesados e deixe o notebook na tomada.</p></div></div>
-                <div class="lab-field"><span>Autonomia</span><div class="segmented" role="group" aria-label="Autonomia"><button type="button" data-lab-autonomy="assistido" aria-pressed="true">Assistida</button><button type="button" data-lab-autonomy="autonomo" aria-pressed="false">Autônoma</button></div><small id="lab-autonomy-note">Testa e recomenda. Você decide o que adotar.</small></div>
-                <div class="lab-field"><span>Objetivo</span><div class="segmented" role="group" aria-label="Objetivo"><button type="button" data-lab-goal="jogos" aria-pressed="true">Jogos</button><button type="button" data-lab-goal="geral" aria-pressed="false">Uso geral</button><button type="button" data-lab-goal="pesado" aria-pressed="false">Trabalho pesado</button><button type="button" data-lab-goal="resposta" aria-pressed="false">Resposta</button></div><small id="lab-goal-note">Pesa mais um núcleo, rajadas e latência.</small></div>
-                <div class="lab-field"><span>Risco permitido</span><div class="segmented" role="group" aria-label="Risco permitido"><button type="button" data-lab-risk="baixo" aria-pressed="false">Só baixo</button><button type="button" data-lab-risk="moderado" aria-pressed="true">Até moderado</button><button type="button" data-lab-risk="alto" aria-pressed="false">Tudo, inclusive alto</button></div><small id="lab-risk-note"></small></div>
-                <div class="lab-field"><span>Ideias por sessão</span><div class="segmented" role="group" aria-label="Ideias por sessão"><button type="button" data-lab-arms="4" aria-pressed="false">4</button><button type="button" data-lab-arms="8" aria-pressed="true">8</button><button type="button" data-lab-arms="16" aria-pressed="false">16</button><button type="button" data-lab-arms="32" aria-pressed="false">32</button></div></div>
-                <div class="lab-field"><span>Combinações inéditas</span><div class="segmented" role="group" aria-label="Combinações inéditas"><button type="button" data-lab-combos="0" aria-pressed="false">0</button><button type="button" data-lab-combos="2" aria-pressed="true">2</button><button type="button" data-lab-combos="4" aria-pressed="false">4</button><button type="button" data-lab-combos="8" aria-pressed="false">8</button></div><small>Misturas de ajustes que o Nexo sorteia e testa juntas, nunca testadas neste PC.</small></div>
-                <div class="lab-field"><span>Duração máxima</span><div class="segmented" role="group" aria-label="Duração máxima"><button type="button" data-lab-budget="15" aria-pressed="false">15 min</button><button type="button" data-lab-budget="30" aria-pressed="true">30 min</button><button type="button" data-lab-budget="60" aria-pressed="false">60 min</button><button type="button" data-lab-budget="120" aria-pressed="false">2 h</button></div><small>Se o tempo acabar, o que faltou fica para a próxima sessão.</small></div>
-                <label class="switch compact"><input id="lab-wild" type="checkbox" /><i></i><span>Exploração radical <small>As combinações inéditas também puxam ajustes que ninguém testou neste PC, de grupos diferentes, mesmo sem sinal de ganho sozinhos.</small></span></label>
-                <label class="switch compact" data-only="win32"><input id="lab-restore" type="checkbox" checked /><i></i><span>Exigir ponto de restauração <small>Recomendado. O Windows pede permissão de administrador (UAC) para criar.</small></span></label>
+                <div class="sheet-head"><div><h3 data-i18n="cortex.laboratorio.novaSessaoRisco">Nova sessão de risco</h3><p class="muted"><span id="lab-estimate" data-i18n="cortex.laboratorio.levaCerca6Minutos">Leva cerca de 6 minutos.</span> <span data-i18n="cortex.laboratorio.fecheJogosProgramasPesados">Feche jogos e programas pesados e deixe o notebook na tomada.</span></p></div></div>
+                <div class="lab-field"><span data-i18n="cortex.laboratorio.autonomia">Autonomia</span><div class="segmented" role="group" aria-label="Autonomia" data-i18n-aria-label="cortex.laboratorio.autonomia"><button type="button" data-lab-autonomy="assistido" aria-pressed="true" data-i18n="cortex.laboratorio.assistida">Assistida</button><button type="button" data-lab-autonomy="autonomo" aria-pressed="false" data-i18n="cortex.laboratorio.autonoma">Autônoma</button></div><small id="lab-autonomy-note" data-i18n="cortex.laboratorio.testaRecomendaVoceDecide">Testa e recomenda. Você decide o que adotar.</small></div>
+                <div class="lab-field"><span data-i18n="cortex.laboratorio.objetivo">Objetivo</span><div class="segmented" role="group" aria-label="Objetivo" data-i18n-aria-label="cortex.laboratorio.objetivo"><button type="button" data-lab-goal="jogos" aria-pressed="true" data-i18n="cortex.laboratorio.jogos">Jogos</button><button type="button" data-lab-goal="geral" aria-pressed="false" data-i18n="cortex.laboratorio.usoGeral">Uso geral</button><button type="button" data-lab-goal="pesado" aria-pressed="false" data-i18n="cortex.laboratorio.trabalhoPesado">Trabalho pesado</button><button type="button" data-lab-goal="resposta" aria-pressed="false" data-i18n="cortex.laboratorio.resposta">Resposta</button></div><small id="lab-goal-note" data-i18n="cortex.laboratorio.pesaMaisNucleoRajadas">Pesa mais um núcleo, rajadas e latência.</small></div>
+                <div class="lab-field"><span data-i18n="cortex.laboratorio.riscoPermitido">Risco permitido</span><div class="segmented" role="group" aria-label="Risco permitido" data-i18n-aria-label="cortex.laboratorio.riscoPermitido"><button type="button" data-lab-risk="baixo" aria-pressed="false" data-i18n="cortex.inv.soBaixo">Só baixo</button><button type="button" data-lab-risk="moderado" aria-pressed="true" data-i18n="cortex.inv.ateModerado">Até moderado</button><button type="button" data-lab-risk="alto" aria-pressed="false" data-i18n="cortex.laboratorio.tudoInclusiveAlto">Tudo, inclusive alto</button></div><small id="lab-risk-note"></small></div>
+                <div class="lab-field"><span data-i18n="cortex.laboratorio.ideiasSessao">Ideias por sessão</span><div class="segmented" role="group" aria-label="Ideias por sessão" data-i18n-aria-label="cortex.laboratorio.ideiasSessao"><button type="button" data-lab-arms="4" aria-pressed="false">4</button><button type="button" data-lab-arms="8" aria-pressed="true">8</button><button type="button" data-lab-arms="16" aria-pressed="false">16</button><button type="button" data-lab-arms="32" aria-pressed="false">32</button></div></div>
+                <div class="lab-field"><span data-i18n="cortex.laboratorio.combinacoesIneditas">Combinações inéditas</span><div class="segmented" role="group" aria-label="Combinações inéditas" data-i18n-aria-label="cortex.laboratorio.combinacoesIneditas"><button type="button" data-lab-combos="0" aria-pressed="false">0</button><button type="button" data-lab-combos="2" aria-pressed="true">2</button><button type="button" data-lab-combos="4" aria-pressed="false">4</button><button type="button" data-lab-combos="8" aria-pressed="false">8</button></div><small data-i18n="cortex.laboratorio.misturasAjustesNexoSorteia">Misturas de ajustes que o Nexo sorteia e testa juntas, nunca testadas neste PC.</small></div>
+                <div class="lab-field"><span data-i18n="cortex.laboratorio.duracaoMaxima">Duração máxima</span><div class="segmented" role="group" aria-label="Duração máxima" data-i18n-aria-label="cortex.laboratorio.duracaoMaxima"><button type="button" data-lab-budget="15" aria-pressed="false">15 min</button><button type="button" data-lab-budget="30" aria-pressed="true">30 min</button><button type="button" data-lab-budget="60" aria-pressed="false">60 min</button><button type="button" data-lab-budget="120" aria-pressed="false">2 h</button></div><small data-i18n="cortex.laboratorio.tempoAcabarFaltouFica">Se o tempo acabar, o que faltou fica para a próxima sessão.</small></div>
+                <label class="switch compact"><input id="lab-wild" type="checkbox" /><i></i><span><strong data-i18n="cortex.laboratorio.exploracaoRadical">Exploração radical</strong><small data-i18n="cortex.laboratorio.combinacoesIneditasTambemPuxam">As combinações inéditas também puxam ajustes que ninguém testou neste PC, de grupos diferentes, mesmo sem sinal de ganho sozinhos.</small></span></label>
+                <label class="switch compact" data-only="win32"><input id="lab-restore" type="checkbox" checked /><i></i><span><strong data-i18n="cortex.laboratorio.exigirPontoRestauracao">Exigir ponto de restauração</strong><small data-i18n="cortex.laboratorio.recomendadoWindowsPedePermissao">Recomendado. O Windows pede permissão de administrador (UAC) para criar.</small></span></label>
                 <div class="consent">
-                  <label class="consent-check"><span class="check"><input id="lab-ack" type="checkbox" /><i></i></span><span>Li o aviso. Entendo que é uma opção arriscada, em beta, e que o Nexo vai testar ajustes sozinho neste PC.</span></label>
-                  <label class="field"><span>Para liberar, digite <strong>ENTENDO O RISCO</strong></span><input id="lab-phrase" type="text" maxlength="30" autocomplete="off" spellcheck="false" /></label>
+                  <label class="consent-check"><span class="check"><input id="lab-ack" type="checkbox" /><i></i></span><span data-i18n="cortex.laboratorio.liAvisoEntendoOpcao">Li o aviso. Entendo que é uma opção arriscada, em beta, e que o Nexo vai testar ajustes sozinho neste PC.</span></label>
+                  <label class="field"><span><span data-i18n="cortex.laboratorio.liberarDigite">Para liberar, digite</span> <strong data-i18n="cortex.laboratorio.entendoRisco">ENTENDO O RISCO</strong></span><input id="lab-phrase" type="text" maxlength="30" autocomplete="off" spellcheck="false" /></label>
                 </div>
-                <div class="btn-row"><button class="btn danger" id="lab-start" type="button" disabled><svg><use href="#i-flask"/></svg>Iniciar sessão de risco</button><button class="btn ghost sm" id="lab-check" type="button">Só conferir se dá para rodar</button></div>
+                <div class="btn-row"><button class="btn danger" id="lab-start" type="button" disabled><svg><use href="#i-flask"/></svg><span data-i18n="cortex.laboratorio.iniciarSessaoRisco">Iniciar sessão de risco</span></button><button class="btn ghost sm" id="lab-check" type="button" data-i18n="cortex.laboratorio.soConferirRodar">Só conferir se dá para rodar</button></div>
                 <p class="notes-line" id="lab-form-error" hidden></p>
               </div>
               <div id="lab-run" hidden>
-                <div class="sheet-head"><div><span class="badge risk">SESSÃO DE RISCO</span><h3 id="lab-run-title">Preparando</h3><p class="muted" id="lab-run-detail">—</p></div><button class="btn danger sm" id="lab-cancel" type="button">Cancelar e restaurar</button></div>
+                <div class="sheet-head"><div><span class="badge risk" data-i18n="cortex.laboratorio.sessaoRisco">Sessão de risco</span><h3 id="lab-run-title" data-i18n="cortex.laboratorio.preparando">Preparando</h3><p class="muted" id="lab-run-detail">—</p></div><button class="btn danger sm" id="lab-cancel" type="button" data-i18n="cortex.laboratorio.cancelarRestaurar">Cancelar e restaurar</button></div>
                 <ol class="lab-steps" id="lab-steps"></ol>
                 <div class="progress-track"><span id="lab-progress"></span></div>
                 <div class="lab-arms" id="lab-arms"></div>
@@ -371,98 +350,89 @@
               <div id="lab-result" hidden></div>
             </section>
             <div class="stack">
-              <section class="sheet"><div class="sheet-head"><div><h3>Espaço de ajustes</h3><p class="muted">O laboratório só mexe nisto. Tudo reversível, revisado e aplicado num plano temporário.</p></div></div><div class="lab-stats" id="lab-space-stats"></div><div class="knob-groups" id="lab-knobs"></div></section>
-              <section class="sheet"><div class="sheet-head"><div><h3>Sessões de risco</h3><p class="muted">Cada execução fica marcada como sessão de risco, com o que foi testado e o resultado, para sempre na memória do Cortex.</p></div><button class="link" id="lab-forget" type="button">Recomeçar do zero</button></div><ul class="lab-history" id="lab-history"></ul></section>
+              <section class="sheet"><div class="sheet-head"><div><h3 data-i18n="cortex.laboratorio.espacoAjustes">Espaço de ajustes</h3><p class="muted" data-i18n="cortex.laboratorio.laboratorioSoMexeNisto">O laboratório só mexe nisto. Tudo reversível, revisado e aplicado num plano temporário.</p></div></div><div class="lab-stats" id="lab-space-stats"></div><div class="knob-groups" id="lab-knobs"></div></section>
+              <section class="sheet"><div class="sheet-head"><div><h3 data-i18n="cortex.laboratorio.sessoesRisco">Sessões de risco</h3><p class="muted" data-i18n="cortex.laboratorio.cadaExecucaoFicaMarcada">Cada execução fica marcada como sessão de risco, com o que foi testado e o resultado, para sempre na memória do Cortex.</p></div><button class="link nowrap" id="lab-forget" type="button" data-i18n="cortex.laboratorio.recomecarZero">Recomeçar do zero</button></div><ul class="lab-history" id="lab-history"></ul></section>
             </div>
           </div>
           <section class="sheet scan-sheet" id="scan-sheet" data-only="win32">
-            <div class="sheet-head"><div><span class="badge risk sm">RAIO-X</span><h3>Raio-X do PC: registro e sistema</h3><p class="muted">O Nexo varre o registro e o sistema atrás de ajustes de desempenho, mostra o valor de agora e o que a evidência diz de cada um. Você escolhe o que aplicar; tudo vai para o Diário com o valor anterior, para reverter quando quiser.</p></div><button class="btn primary" id="scan-run" type="button">Varrer o PC</button></div>
-            <div id="scan-body"><p class="muted">Ainda não varrido. A leitura não muda nada e não pede permissão.</p></div>
+            <div class="sheet-head"><div><h3 data-i18n="cortex.laboratorio.raioXPcRegistro">Raio-X do PC: registro e sistema</h3><p class="muted" data-i18n="cortex.laboratorio.nexoVarreRegistroSistema">O Nexo varre o registro e o sistema atrás de ajustes de desempenho, mostra o valor de agora e o que a evidência diz de cada um. Você escolhe o que aplicar; tudo vai para o Diário com o valor anterior, para reverter quando quiser.</p></div><button class="btn primary" id="scan-run" type="button" data-i18n="cortex.laboratorio.varrerPc">Varrer o PC</button></div>
+            <div id="scan-body"><p class="muted" data-i18n="cortex.laboratorio.aindaNaoVarridoLeitura">Ainda não varrido. A leitura não muda nada e não pede permissão.</p></div>
             <div class="reboot-test" id="reboot-test" hidden></div>
           </section>
         </div>
         <div class="cx-part cx-sala cx-saude" id="cx-saude" role="tabpanel" aria-labelledby="cx-part-saude" hidden>
-          <header class="cx-ana-head">
-            <div><h3>Saúde</h3><p class="cx-flavor">Limpeza, plano de energia, o que abre com o sistema, a rede e as ferramentas do sistema. Nada muda sem você ver antes o que será feito. O Cortex guarda cada resultado na memória dele e, quando você deixa, otimiza as unidades e confere os arquivos do sistema sozinho, com o PC parado.</p></div>
-          </header>
           <section class="cx-sec cx-health" id="cx-health" aria-labelledby="cx-health-t" hidden></section>
           <section class="cx-sec cx-imunidade" id="cx-imunidade" aria-labelledby="cx-imunidade-t" hidden></section>
           <div class="split maint-top">
             <section class="sheet" id="cleanup-sheet">
-              <div class="sheet-head"><div><h3>Limpeza segura</h3><p class="muted">Só arquivos antigos que o Windows e os programas recriam sozinhos.</p></div><button class="btn sm" id="cleanup-rescan" type="button">Recalcular</button></div>
+              <div class="sheet-head"><div><h3 data-i18n="cortex.saude.limpezaSegura">Limpeza segura</h3><p class="muted" data-i18n="cortex.saude.soArquivosAntigosSistema">Só arquivos antigos que o sistema e os programas recriam sozinhos.</p></div><button class="btn sm" id="cleanup-rescan" type="button" data-i18n="cortex.saude.recalcular">Recalcular</button></div>
               <ul class="cleanup-list" id="cleanup-list" aria-live="polite"><li class="empty"><span class="skeleton"></span><span class="skeleton short"></span></li></ul>
-              <div class="cleanup-foot"><div class="cleanup-total"><strong id="cleanup-total">0 B</strong><span id="cleanup-total-detail">nada selecionado</span></div><button class="btn primary" id="run-cleanup" type="button" disabled>Limpar selecionados</button></div>
-              <label class="switch auto-clean"><input id="auto-clean-toggle" type="checkbox" /><i></i><span><strong>Limpeza automática dos temporários</strong><small>Age depois de quatro leituras seguidas com o disco acima de 90%, no máximo uma vez por hora. Só remove temporários antigos; não fecha programas nem altera configurações do Windows.</small></span></label>
+              <div class="cleanup-foot"><div class="cleanup-total"><strong id="cleanup-total">0 B</strong><span id="cleanup-total-detail" data-i18n="cortex.saude.nadaSelecionado">nada selecionado</span></div><button class="btn primary" id="run-cleanup" type="button" disabled data-i18n="cortex.saude.limparSelecionados">Limpar selecionados</button></div>
+              <label class="switch auto-clean"><input id="auto-clean-toggle" type="checkbox" /><i></i><span><strong data-i18n="cortex.saude.limpezaAutomaticaTemporarios">Limpeza automática dos temporários</strong><small data-i18n="cortex.saude.ageDepoisQuatroLeituras">Age depois de quatro leituras seguidas com o disco acima de 90%, no máximo uma vez por hora. Só remove temporários antigos; não fecha programas nem muda configurações do sistema.</small></span></label>
             </section>
             <div class="stack">
-              <section class="sheet"><div class="sheet-head"><div><h3>Plano de energia <button class="info" type="button" data-op="power-plan-switch" aria-label="Detalhes da operação: plano de energia">i</button></h3><p class="muted">Define o quanto o Windows pode acelerar o processador. Ao escolher um plano, o Nexo pode medir se ele ajuda neste PC.</p><p class="tip" id="power-tip"></p></div></div><div id="power-list" aria-live="polite"><p class="empty">Lendo os planos disponíveis…</p></div></section>
-              <section class="sheet"><div class="sheet-head"><div><h3>Início com o sistema</h3><p class="muted">Programas que abrem sozinhos ao ligar o PC (somente leitura).</p></div></div><ul class="startup-list" id="startup-list" aria-live="polite"><li class="empty">Lendo a lista…</li></ul><button class="btn sm" id="open-startup-settings" type="button" data-only="win32">Gerenciar no Windows</button></section>
+              <section class="sheet"><div class="sheet-head"><div><h3><span data-i18n="cortex.conversa.tool.pc_energia">Plano de energia</span> <button class="info" type="button" data-op="power-plan-switch" aria-label="Detalhes da operação: plano de energia" data-i18n-aria-label="cortex.saude.detalhesOperacaoPlanoEnergia">i</button></h3><p class="muted" data-i18n="cortex.saude.defineQuantoSistemaPode">Define o quanto o sistema pode acelerar o processador. Ao escolher um plano, o Nexo pode medir se ele ajuda neste PC.</p><p class="tip" id="power-tip"></p></div></div><div id="power-list" aria-live="polite"><p class="empty" data-i18n="cortex.saude.lendoPlanosDisponiveis">Lendo os planos disponíveis…</p></div></section>
+              <section class="sheet"><div class="sheet-head"><div><h3 data-i18n="cortex.forja.inicioSistema">Início com o sistema</h3><p class="muted" data-i18n="cortex.saude.programasAbremSozinhosLigar">Programas que abrem sozinhos ao ligar o PC (somente leitura).</p></div></div><ul class="startup-list" id="startup-list" aria-live="polite"><li class="empty" data-i18n="cortex.saude.lendoLista">Lendo a lista…</li></ul><button class="btn sm" id="open-startup-settings" type="button" data-only="win32" data-i18n="cortex.saude.gerenciarWindows">Gerenciar no Windows</button></section>
             </div>
           </div>
           <div class="split even">
             <section class="sheet" data-only="win32">
-              <div class="sheet-head"><div><h3>Verificar arquivos do sistema <button class="info" type="button" data-op="sfc-scan" aria-label="Detalhes da operação: SFC">i</button></h3><p class="muted">Executa o SFC do Windows, que confere e repara arquivos protegidos.</p></div></div>
-              <dl class="facts"><div><dt>Ferramenta</dt><dd>SFC do Windows</dd></div><div><dt>Permissão</dt><dd>Administrador</dd></div><div><dt>Situação</dt><dd id="repair-status">Sob demanda</dd></div></dl>
-              <button class="btn primary" id="run-repair" type="button">Verificar e reparar</button>
+              <div class="sheet-head"><div><h3><span data-i18n="cortex.saude.verificarArquivosSistema2">Verificar arquivos do sistema</span> <button class="info" type="button" data-op="sfc-scan" aria-label="Detalhes da operação: SFC" data-i18n-aria-label="cortex.saude.detalhesOperacaoSfc">i</button></h3><p class="muted" data-i18n="cortex.saude.executaSfcWindowsConfere">Executa o SFC do Windows, que confere e repara arquivos protegidos.</p></div></div>
+              <dl class="facts"><div><dt data-i18n="cortex.saude.ferramenta">Ferramenta</dt><dd data-i18n="cortex.saude.sfcWindows">SFC do Windows</dd></div><div><dt data-i18n="cortex.saude.permissao">Permissão</dt><dd data-i18n="cortex.saude.administrador">Administrador</dd></div><div><dt data-i18n="cortex.saude.situacao">Situação</dt><dd id="repair-status" data-i18n="cortex.saude.sobDemanda">Sob demanda</dd></div></dl>
+              <button class="btn primary" id="run-repair" type="button" data-i18n="cortex.saude.verificarReparar">Verificar e reparar</button>
             </section>
             <section class="sheet drive-panel">
-              <div class="sheet-head"><div><h3>Unidades de armazenamento <button class="info" type="button" data-op="drive-optimize" aria-label="Detalhes da operação: otimizar unidade">i</button></h3><p class="muted"><span data-only="win32">Otimização feita pelo Windows (TRIM em SSD, desfragmentação em HD).</span><span data-only="linux">TRIM pelo fstrim do sistema; pede a sua senha (pkexec).</span></p></div><label class="select"><span class="sr-only">Unidade</span><select id="drive-select"><option value="">Carregando unidades…</option></select></label></div>
-              <div class="drive-head"><span class="drive-type" id="drive-type">Unidade local</span><strong id="drive-model">Carregando…</strong></div>
-              <div class="capacity"><div class="capacity-labels"><span>Espaço usado</span><strong><span id="drive-used-capacity">--</span> <small>de <span id="drive-total-capacity">--</span></small></strong></div><div class="capacity-track"><span id="drive-capacity-bar" data-css="width:0%"></span></div><div class="capacity-legend"><span id="drive-used-label">-- usados</span><span id="drive-free-label">-- livres</span></div></div>
-              <dl class="facts"><div><dt>Formato</dt><dd id="drive-format">--</dd></div><div><dt>Temperatura</dt><dd id="drive-temp">Não medida</dd></div><div><dt>Estado</dt><dd id="drive-state">Aguardando leitura</dd></div></dl>
-              <div class="drive-op"><div><strong id="drive-operation-title">Otimização do Windows</strong><p class="muted" id="drive-operation-description">O Windows seleciona a operação adequada para a unidade.</p></div><span class="pill" id="drive-method">Otimizar</span></div>
-              <button class="btn primary" id="drive-optimize" type="button">Otimizar unidade</button>
+              <div class="sheet-head"><div><h3><span data-i18n="cortex.saude.unidadesArmazenamento">Unidades de armazenamento</span> <button class="info" type="button" data-op="drive-optimize" aria-label="Detalhes da operação: otimizar unidade" data-i18n-aria-label="cortex.saude.detalhesOperacaoOtimizarUnidade">i</button></h3><p class="muted"><span data-only="win32" data-i18n="cortex.saude.otimizacaoFeitaPeloWindows">Otimização feita pelo Windows (TRIM em SSD, desfragmentação em HD).</span><span data-only="linux" data-i18n="cortex.saude.avisaSsdQuaisBlocos">Avisa o SSD quais blocos estão livres (TRIM). O sistema pede a sua senha.</span></p></div><label class="select"><span class="sr-only" data-i18n="cortex.saude.unidade">Unidade</span><select id="drive-select"><option value="" data-i18n="cortex.saude.carregandoUnidades">Carregando unidades…</option></select></label></div>
+              <div class="drive-head"><span class="drive-type" id="drive-type" data-i18n="cortex.saude.unidadeLocal">Unidade local</span><strong id="drive-model" data-i18n="cortex.saude.carregando">Carregando…</strong></div>
+              <div class="capacity"><div class="capacity-labels"><span data-i18n="cortex.saude.espacoUsado">Espaço usado</span><strong><span id="drive-used-capacity">--</span> <small>de <span id="drive-total-capacity">--</span></small></strong></div><div class="capacity-track"><span id="drive-capacity-bar" data-css="width:0%"></span></div><div class="capacity-legend"><span id="drive-used-label" data-i18n="cortex.saude.usados">-- usados</span><span id="drive-free-label" data-i18n="cortex.saude.livres">-- livres</span></div></div>
+              <dl class="facts"><div><dt data-i18n="cortex.saude.formato">Formato</dt><dd id="drive-format">--</dd></div><div><dt data-i18n="cortex.sessoes.temperatura">Temperatura</dt><dd id="drive-temp" data-i18n="cortex.saude.naoMedida">Não medida</dd></div><div><dt data-i18n="cortex.saude.estado">Estado</dt><dd id="drive-state" data-i18n="cortex.saude.aguardandoLeitura">Aguardando leitura</dd></div></dl>
+              <div class="drive-op"><div><strong id="drive-operation-title" data-i18n="cortex.saude.otimizacaoUnidade">Otimização da unidade</strong><p class="muted" id="drive-operation-description" data-i18n="cortex.saude.sistemaEscolheOperacaoAdequada">O sistema escolhe a operação adequada para a unidade.</p></div><span class="pill" id="drive-method" data-i18n="cortex.saude.otimizar">Otimizar</span></div>
+              <button class="btn primary" id="drive-optimize" type="button" data-i18n="cortex.saude.otimizarUnidade2">Otimizar unidade</button>
             </section>
           </div>
           <section class="sheet net-doctor" id="net-doctor">
-            <div class="sheet-head"><div><h3>Internet lenta? Diagnóstico de rede <button class="info" type="button" data-op="net-dns" aria-label="Detalhes da operação: diagnóstico de rede">i</button></h3><p class="muted">Para quando a internet está boa, mas os sites demoram para abrir. Mede o DNS, o IPv6, o proxy, o cabo e um site de verdade, e sugere a correção. Nada muda sem você confirmar.</p></div>
-              <button class="btn primary" id="net-run" type="button">Diagnosticar a rede</button></div>
-            <div id="net-result"><p class="muted">Leva uns 15 segundos e não muda nada no PC.</p></div>
+            <div class="sheet-head"><div><h3><span data-i18n="cortex.saude.internetLentaDiagnosticoRede">Internet lenta? Diagnóstico de rede</span> <button class="info" type="button" data-op="net-dns" aria-label="Detalhes da operação: diagnóstico de rede" data-i18n-aria-label="cortex.saude.detalhesOperacaoDiagnosticoRede">i</button></h3><p class="muted" data-i18n="cortex.saude.quandoInternetBoaMas">Para quando a internet está boa, mas os sites demoram para abrir. Mede o DNS, o IPv6, o proxy, o cabo e um site de verdade, e sugere a correção. Nada muda sem você confirmar.</p></div>
+              <button class="btn primary" id="net-run" type="button" data-i18n="cortex.saude.diagnosticarRede">Diagnosticar a rede</button></div>
+            <div id="net-result"><p class="muted" data-i18n="cortex.saude.levaUns15Segundos">Leva uns 15 segundos e não muda nada no PC.</p></div>
           </section>
         </div>
         <div class="cx-part cx-sala cx-conversa" id="cx-conversa" role="tabpanel" aria-labelledby="cx-part-conversa">
-          <!-- 0.11.17 (item 20): a Conversa é a tela principal do Cortex; a barra mostra o estado ao vivo e leva às outras salas. -->
-          <nav class="cv-status" id="cv-status" aria-label="O Cortex agora" aria-live="polite"></nav>
-          <div class="cv-onboarding" id="cv-onboarding" hidden></div>
-          <div class="cv-off" id="cv-off" hidden></div>
+          <div class="cv-start"><div class="cv-off" id="cv-off" hidden></div><div class="cv-onboarding" id="cv-onboarding" hidden></div></div>
           <div class="cv-app" id="cv-room">
-            <aside class="cv-side" aria-label="Conversas com o Cortex">
-              <button class="cv-side-btn" type="button" data-cv="nova"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Nova conversa</button>
-              <label class="cv-side-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 16l4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span class="sr-only">Procurar conversas</span><input id="cv-search" type="search" placeholder="Procurar" autocomplete="off" /></label>
-              <p class="cv-side-head">Conversas</p>
+            <aside class="cv-side" aria-label="Conversas com o Cortex" data-i18n-aria-label="cortex.conversa.ui.lista">
+              <button class="cv-side-btn" type="button" data-cv="nova"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-i18n="cortex.conversa.ui.nova">Nova conversa</span></button>
+              <label class="cv-side-search"><svg aria-hidden="true"><use href="#i-search"/></svg><span class="sr-only" data-i18n="cortex.conversa.ui.procurarRotulo">Procurar conversas</span><input id="cv-search" type="search" placeholder="Procurar" data-i18n-placeholder="cortex.conversa.ui.procurar" autocomplete="off" /></label>
+              <p class="cv-side-head" data-i18n="cortex.conversa.lista.titulo">Conversas</p>
               <ol class="cv-side-list" id="cv-list"></ol>
             </aside>
-            <section class="cv-main" aria-label="Conversa aberta">
-              <header class="cv-top"><nav class="cv-crumb" aria-label="Onde você está"><span>Cortex</span><i aria-hidden="true">/</i><strong id="cv-title">Nova conversa</strong></nav><button class="cv-icon" id="cv-export" type="button" data-cv="exportar" aria-label="Exportar a conversa em Markdown" title="Exportar em Markdown" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="cv-mood" id="cv-mood" hidden></span><span class="cv-chip" id="cv-chip"><i aria-hidden="true"></i><span id="cv-chip-text">IA na nuvem</span></span></header>
-              <div class="cv-scroll" id="cv-scroll"><ol class="cv-log" id="cv-log" aria-live="polite" aria-label="Conversa com o Cortex"></ol></div>
-              <button class="cv-end" id="cv-end" type="button" data-cv="fim" aria-label="Ir para o fim da conversa" title="Ir para o fim" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <section class="cv-main" aria-label="Conversa aberta" data-i18n-aria-label="cortex.conversa.ui.aberta">
+              <header class="cv-top" id="cv-top"><div class="cv-crumb"><span>Cortex</span><i aria-hidden="true">/</i><h3 id="cv-title" data-i18n="cortex.conversa.ui.nova">Nova conversa</h3></div><button class="cv-icon" id="cv-export" type="button" data-cv="exportar" aria-label="Exportar a conversa em Markdown" data-i18n-aria-label="cortex.conversa.ui.exportarRotulo" title="Exportar em Markdown" data-i18n-title="cortex.conversa.ui.exportar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="cv-mood" id="cv-mood" hidden></span><span class="cv-chip" id="cv-chip"><i aria-hidden="true"></i><span id="cv-chip-text"></span></span></header>
+              <div class="cv-scroll" id="cv-scroll"><ol class="cv-log" id="cv-log" aria-live="polite" aria-label="Conversa com o Cortex" data-i18n-aria-label="cortex.conversa.ui.falas"></ol></div>
+              <button class="cv-end" id="cv-end" type="button" data-cv="fim" aria-label="Ir para o fim da conversa" data-i18n-aria-label="cortex.conversa.ui.fimRotulo" title="Ir para o fim" data-i18n-title="cortex.conversa.ui.fim" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
               <div class="cv-dock" id="cv-dock">
-                <section class="cv-invite" id="cv-invite" hidden aria-label="O Cortex quer falar com você"></section>
+                <section class="cv-invite" id="cv-invite" hidden aria-label="O Cortex quer falar com você" data-i18n-aria-label="cortex.conversa.ui.convite"></section>
                 <section class="cv-pack" id="cv-pack" hidden aria-labelledby="cv-pack-t">
-                  <header><strong id="cv-pack-t">O que vai junto com a pergunta</strong><button class="cv-icon" type="button" data-cv="pack" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></header>
+                  <header><strong id="cv-pack-t" data-i18n="cortex.conversa.ui.pack">O que vai junto com a pergunta</strong><button class="cv-icon" type="button" data-cv="pack" aria-label="Fechar" data-i18n-aria-label="cortex.conversa.ui.fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></header>
                   <div class="cv-pack-body" id="cv-pack-body"></div>
                 </section>
                 <form class="cv-form" id="cv-form">
-                  <label class="sr-only" for="cv-input">Pergunta para o Cortex</label>
-                  <textarea id="cv-input" rows="1" maxlength="2000" placeholder="Pergunte ao Cortex sobre este PC"></textarea>
-                  <button class="cv-send" id="cv-send" type="submit" aria-label="Perguntar" title="Perguntar (Enter)"></button>
+                  <label class="sr-only" for="cv-input" data-i18n="cortex.conversa.ui.perguntaRotulo">Pergunta para o Cortex</label>
+                  <textarea id="cv-input" rows="1" maxlength="2000"></textarea>
+                  <button class="cv-send" id="cv-send" type="submit" aria-label="Perguntar" data-i18n-aria-label="cortex.conversa.perguntar"></button>
                 </form>
                 <div class="cv-bar">
-                  <div class="cv-bar-side">
-                    <button class="cv-icon" id="cv-pack-btn" type="button" data-cv="pack" aria-label="O que vai junto com a pergunta" title="O que vai junto com a pergunta" aria-expanded="false" aria-controls="cv-pack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.6 6.5-9.5 6.5S2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
-                  </div>
-                  <p class="cv-disclaimer">O Cortex é uma IA e pode cometer erros.</p>
-                  <div class="cv-bar-side end"><label class="sr-only" for="cv-pick">Quem responde nesta conversa</label><select class="cv-pick" id="cv-pick" title="Quem responde nesta conversa: automático (a fila de sempre) ou um provedor conectado" hidden><option value="auto">Automático</option></select><span class="cv-model" id="cv-model">Cortex</span><span class="cv-tier" id="cv-tier">Grátis</span></div>
+                  <div class="cv-bar-side"><button class="cv-icon" id="cv-pack-btn" type="button" data-cv="pack" aria-label="O que vai junto com a pergunta" data-i18n-aria-label="cortex.conversa.ui.pack" title="O que vai junto com a pergunta" data-i18n-title="cortex.conversa.ui.pack" aria-expanded="false" aria-controls="cv-pack"><svg aria-hidden="true"><use href="#i-eye"/></svg></button></div>
+                  <p class="cv-disclaimer" data-i18n="cortex.conversa.ui.aviso">O Cortex é uma IA e pode errar. Confira o que for importante.</p>
+                  <div class="cv-bar-side end"><label class="sr-only" for="cv-pick" data-i18n="cortex.conversa.ui.quemRotulo">Quem responde nesta conversa</label><select class="cv-pick" id="cv-pick" title="Quem responde nesta conversa: automático (a fila de sempre) ou um provedor conectado" data-i18n-title="cortex.conversa.ui.quem" hidden></select><span class="cv-tier" id="cv-tier"></span></div>
                 </div>
-                <div class="cv-ideas" id="cv-ideas" aria-label="Sugestões de pergunta"></div>
+                <div class="cv-ideas" id="cv-ideas" aria-label="Sugestões de pergunta" data-i18n-aria-label="cortex.conversa.ui.sugestoes"></div>
               </div>
             </section>
           </div>
         </div>
         </div>
-        <aside class="cx-vigilia" id="cx-vigilia" aria-label="O que o Cortex está fazendo e vigiando agora"><ol class="cx-vig-list" id="cx-vig-list"></ol></aside>
         </div>
-        <p class="cx-foot">Tudo o que o Cortex lembra fica só neste computador. Na Conversa, só um resumo vai junto com a sua pergunta, e você pode ver qual.</p>
+        <p class="cx-foot" data-i18n="cortex.foot">Tudo o que o Cortex lembra fica só neste computador. Na Conversa, só um resumo vai junto com a sua pergunta, e você pode ver qual.</p>
       </section>
 
       <!-- JOGOS -->
@@ -471,8 +441,8 @@
           <div class="lib-hero" id="lib-hero">
             <div class="lib-hero-art" id="lib-hero-art" aria-hidden="true"></div>
             <div class="lib-hero-copy">
-              <span class="eyebrow" id="lib-hero-eyebrow">Sua biblioteca</span>
-              <div class="lib-hero-title" id="lib-hero-title"><h2>Procurando seus jogos…</h2></div>
+              <span class="eyebrow" id="lib-hero-eyebrow"></span>
+              <div class="lib-hero-title" id="lib-hero-title"><h2 data-i18n="library.procurandoSeusJogos">Procurando seus jogos…</h2></div>
               <p id="lib-hero-sub">Steam, Epic, GOG, Xbox, EA, Ubisoft, Battle.net, Riot, Rockstar e os que você adicionar.</p>
               <div class="hero-stats" id="lib-hero-stats"></div>
               <div class="btn-row" id="lib-hero-actions"></div>
@@ -484,34 +454,36 @@
             <div class="progress-track" id="art-progress-wrap" hidden><span id="art-progress"></span></div>
             <button class="btn primary sm" id="art-fetch" type="button">Buscar capas oficiais</button>
           </div>
-          <section class="shelf" id="shelf-recent" hidden><header><h3>Continue jogando</h3><span class="muted" id="shelf-recent-note"></span></header><div class="shelf-row" id="shelf-recent-row"></div></section>
-          <section class="shelf" id="shelf-top" hidden><header><h3>Mais jogados</h3><span class="muted">pelo tempo de jogo da sua conta</span></header><div class="shelf-row" id="shelf-top-row"></div></section>
-          <div class="lib-toolbar">
-            <h3 class="lib-count" id="lib-count">Biblioteca</h3>
-            <label class="search"><span class="sr-only">Buscar na biblioteca</span><svg aria-hidden="true"><use href="#i-search"/></svg><input id="lib-search" type="search" placeholder="Buscar na biblioteca" autocomplete="off" /></label>
-            <div class="segmented sm" role="group" aria-label="Ordenar"><button type="button" data-lib-sort="recent" aria-pressed="true">Recentes</button><button type="button" data-lib-sort="playtime" aria-pressed="false">Mais jogados</button><button type="button" data-lib-sort="name" aria-pressed="false">A–Z</button><button type="button" data-lib-sort="size" aria-pressed="false">Tamanho</button></div>
+          <section class="shelf" id="shelf-recent" hidden><header><h3 data-i18n="library.continueJogando">Continue jogando</h3><span class="muted" id="shelf-recent-note"></span></header><div class="shelf-row" id="shelf-recent-row"></div></section>
+          <section class="shelf" id="shelf-top" hidden><header><h3 data-i18n="library.maisJogados">Mais jogados</h3><span class="muted" data-i18n="library.peloTempoJogoConta">pelo tempo de jogo da sua conta</span></header><div class="shelf-row" id="shelf-top-row"></div></section>
+          <div class="lib-toolbar" id="lib-toolbar" hidden>
+            <h3 class="lib-count" id="lib-count">Todos os jogos</h3>
+            <label class="search"><span class="sr-only" data-i18n="library.buscarBiblioteca">Buscar na biblioteca</span><svg aria-hidden="true"><use href="#i-search"/></svg><input id="lib-search" type="search" placeholder="Buscar na biblioteca" data-i18n-placeholder="library.buscarBiblioteca" autocomplete="off" /></label>
+            <div class="segmented sm" role="group" aria-label="Ordenar" data-i18n-aria-label="library.ordenar"><button type="button" data-lib-sort="recent" aria-pressed="true" data-i18n="library.recentes">Recentes</button><button type="button" data-lib-sort="playtime" aria-pressed="false" data-i18n="library.maisJogados">Mais jogados</button><button type="button" data-lib-sort="name" aria-pressed="false">A–Z</button><button type="button" data-lib-sort="size" aria-pressed="false" data-i18n="library.tamanho">Tamanho</button></div>
             <div class="bar-spacer"></div>
-            <button class="btn sm" id="lib-add" type="button"><svg><use href="#i-plus"/></svg>Adicionar jogo</button>
-            <button class="btn sm" id="lib-rescan" type="button"><svg><use href="#i-refresh"/></svg>Atualizar</button>
+            <button class="btn sm" id="lib-add" type="button"><svg><use href="#i-plus"/></svg><span data-i18n="library.adicionarJogo">Adicionar jogo</span></button>
+            <button class="btn sm" id="lib-rescan" type="button"><svg><use href="#i-refresh"/></svg><span data-i18n="library.atualizar">Atualizar</span></button>
           </div>
-          <div class="chips lib-filters" id="lib-sources" role="group" aria-label="Filtrar"></div>
+          <div class="chips lib-filters" id="lib-sources" role="group" aria-label="Filtrar" data-i18n-aria-label="library.filtrar"></div>
           <div class="lib-grid" id="lib-grid" aria-live="polite"></div>
-          <label class="switch lib-auto"><input id="lib-auto" type="checkbox" /><i></i><span><strong>Gravar uma sessão sozinho quando eu abrir um jogo</strong><small>O Nexo observa só o programa em primeiro plano (a cada 3 s). Quando um jogo da biblioteca abre, grava a sessão; quando fecha, guarda o relatório. Combine com “Ficar na bandeja” em Ajustes para funcionar com a janela fechada.</small></span></label>
-          <p class="muted footnote">O Nexo lê os manifestos dos launchers, o Registro e as pastas dos jogos. Capas: primeiro o cache que cada loja já guardou no PC; as que faltam vêm das lojas oficiais (Steam e Microsoft Store), só se você permitir. Nunca arte de fã.</p>
+          <section class="sheet lib-foot">
+            <label class="switch lib-auto"><input id="lib-auto" type="checkbox" /><i></i><span><strong data-i18n="library.gravarSessaoSozinhoQuando">Gravar uma sessão sozinho quando eu abrir um jogo</strong><small data-i18n="library.nexoObservaSoPrograma">O Nexo observa só o programa em primeiro plano (a cada 3 s). Quando um jogo da biblioteca abre, grava a sessão; quando fecha, guarda o relatório. Combine com “Ficar na bandeja” em Ajustes para funcionar com a janela fechada.</small></span></label>
+          <details class="how"><summary data-i18n="library.ondeVemJogosCapas">De onde vêm os jogos e as capas</summary><p class="muted" data-i18n="library.nexoLeManifestosLaunchers">O Nexo lê os manifestos dos launchers, o Registro e as pastas dos jogos. Capas: primeiro o cache que cada loja já guardou no PC; as que faltam vêm das lojas oficiais (Steam e Microsoft Store), só se você permitir. Nunca arte de fã.</p></details>
+          </section>
         </div>
         <article class="game-page" id="game-page" hidden></article>
       </section>
 
       <!-- DRIVERS -->
       <section class="view drivers-view" data-view-panel="drivers">
-        <header class="page-head"><div><h2>Drivers</h2><p>O driver de cada peça do PC, para que ele serve e se existe versão mais nova no site oficial do fabricante.</p></div><button class="btn sm" id="drivers-refresh" type="button" data-only="win32"><svg aria-hidden="true"><use href="#i-refresh"/></svg>Conferir de novo</button></header>
+        <header class="page-head"><div><h2 data-i18n="drivers.drivers">Drivers</h2><p data-i18n="drivers.driverCadaPecaPc">O driver de cada peça do PC, para que ele serve e se existe versão mais nova no site oficial do fabricante.</p></div><button class="btn sm" id="drivers-refresh" type="button" data-only="win32"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span data-i18n="drivers.conferirNovo">Conferir de novo</span></button></header>
         <section class="drivers-sky" id="drivers-sky" data-only="win32" hidden></section>
         <section class="sheet drivers-hero" id="drivers-hero" aria-live="polite"></section>
         <div class="drivers-bar" id="drivers-bar" data-only="win32" hidden>
-          <div class="db-chips" id="drivers-chips" role="navigation" aria-label="Grupos de drivers"></div>
+          <div class="db-chips" id="drivers-chips" role="navigation" aria-label="Grupos de drivers" data-i18n-aria-label="drivers.gruposDrivers"></div>
           <div class="db-tools">
-            <label class="db-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="drivers-search" type="search" placeholder="Buscar driver, peça ou fabricante" autocomplete="off" spellcheck="false" aria-label="Buscar nos drivers" /></label>
-            <label class="switch compact db-attention"><span>Só o que precisa de atenção</span><input id="drivers-attention" type="checkbox" /><i></i></label>
+            <label class="db-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="drivers-search" type="search" placeholder="Buscar driver, peça ou fabricante" data-i18n-placeholder="drivers.buscarDriverPecaOu" autocomplete="off" spellcheck="false" aria-label="Buscar nos drivers" data-i18n-aria-label="drivers.buscarNosDrivers" /></label>
+            <label class="switch compact db-attention"><span data-i18n="drivers.soPrecisaAtencao">Só o que precisa de atenção</span><input id="drivers-attention" type="checkbox" /><i></i></label>
           </div>
         </div>
         <div class="drivers-groups" id="drivers-groups"></div>
@@ -520,32 +492,30 @@
       
       <!-- ATLAS -->
       <section class="view" data-view-panel="atlas">
-        <header class="page-head"><div><h2>Atlas de opções</h2><p>Todas as alavancas de desempenho que valem conhecer: as famosas, as que quase ninguém mexe e os boatos. Para cada uma, o que o Nexo faz e por quê, e o que ele já conferiu neste PC.</p></div><div class="page-actions"><button class="btn" id="atlas-refresh" type="button">Conferir este PC</button></div></header>
-        <div class="atlas-stats" id="atlas-stats"></div>
-        <div class="atlas-filters"><label class="search"><span class="sr-only">Buscar opção</span><svg aria-hidden="true"><use href="#i-search"/></svg><input id="atlas-search" type="search" placeholder="Buscar opção" autocomplete="off" /></label><div class="chips" id="atlas-status" role="group" aria-label="Filtrar"></div></div>
+        <header class="page-head"><div><h2 data-i18n="atlas.atlasOpcoes">Atlas de opções</h2><p data-i18n="atlas.todasAlavancasDesempenhoValem">Todas as alavancas de desempenho que valem conhecer: as famosas, as que quase ninguém mexe e os boatos. Para cada uma, o que o Nexo faz e por quê, e o que ele já conferiu neste PC.</p></div><div class="page-actions"><button class="btn" id="atlas-refresh" type="button" data-i18n="atlas.conferirPc">Conferir este PC</button></div></header>
+        <div class="atlas-stats" id="atlas-status" role="group" aria-label="Filtrar" data-i18n-aria-label="atlas.filtrar"></div>
+        <div class="atlas-filters"><label class="search"><span class="sr-only" data-i18n="atlas.buscarOpcao">Buscar opção</span><svg aria-hidden="true"><use href="#i-search"/></svg><input id="atlas-search" type="search" placeholder="Buscar opção" data-i18n-placeholder="atlas.buscarOpcao" autocomplete="off" /></label><div class="chips" id="atlas-extra" role="group" aria-label="Mostrar" data-i18n-aria-label="atlas.mostrar"></div></div>
         <div class="atlas-grid" id="atlas-grid"></div>
       </section>
 
       <!-- HARDWARE -->
       <section class="view" data-view-panel="hardware">
-        <header class="page-head"><div><h2>Explorador de hardware</h2><p>Leituras detalhadas dos componentes e sensores que este computador expõe.</p></div><div class="page-actions"><button class="btn" id="sensor-export" type="button">Exportar CSV</button><button class="btn primary" id="sensor-refresh" type="button">Atualizar sensores</button></div></header>
-        <section class="sheet sensor-status">
-          <svg aria-hidden="true"><use href="#i-chip"/></svg>
-          <div><strong id="sensor-status-title">Iniciando leitura local</strong><span id="sensor-status-detail">Nenhum dado é enviado. A disponibilidade depende dos sensores expostos pelo hardware e pelo firmware.</span></div>
-          <div class="sensor-count"><strong id="sensor-count">--</strong><span>sensores</span></div>
+        <header class="page-head"><div><h2 data-i18n="hardware.exploradorHardware">Explorador de hardware</h2><p data-i18n="hardware.leiturasDetalhadasComponentesSensores">Leituras detalhadas dos componentes e sensores que este computador expõe.</p></div><div class="page-actions"><button class="btn" id="sensor-export" type="button" disabled data-i18n="hardware.exportarCsv">Exportar CSV</button><button class="btn primary" id="sensor-refresh" type="button" data-i18n="hardware.atualizarSensores">Atualizar sensores</button></div></header>
+        <section class="sheet sensor-head">
+          <div class="sensor-line"><div><strong id="sensor-status-title">Iniciando leitura local</strong><span id="sensor-status-detail">Nenhum dado é enviado. A disponibilidade depende dos sensores expostos pelo hardware e pelo firmware.</span></div><span class="muted" id="sensor-updated-at">Aguardando leitura</span></div>
+          <dl class="hw-facts" id="hw-facts" hidden></dl>
+          <div class="sensor-toolbar" id="sensor-tools" hidden>
+            <label class="search"><span class="sr-only" data-i18n="hardware.buscarComponenteOuSensor">Buscar componente ou sensor</span><svg aria-hidden="true"><use href="#i-search"/></svg><input id="sensor-search" type="search" placeholder="Buscar componente ou sensor" data-i18n-placeholder="hardware.buscarComponenteOuSensor" autocomplete="off" /></label>
+            <div class="chips" id="sensor-category-filters" role="group" aria-label="Filtrar categorias de sensores" data-i18n-aria-label="hardware.filtrarCategoriasSensores"></div>
+            <label class="switch compact"><input id="sensor-advanced" type="checkbox" /><i></i><span data-i18n="hardware.incluirSensoresAvancados">Incluir sensores avançados</span></label>
+          </div>
         </section>
         <section class="sheet sensor-service" id="sensor-service" data-only="win32" hidden>
           <div><strong id="sensor-service-title">Leitura completa dos sensores</strong><span class="muted" id="sensor-service-detail">Temperatura do processador e da placa-mãe pelo serviço de sensores do Nexo.</span></div>
-          <button class="btn primary sm" id="sensor-service-install" type="button" hidden>Ativar leitura completa</button>
+          <button class="btn primary sm" id="sensor-service-install" type="button" hidden data-i18n="hardware.ativarLeituraCompleta">Ativar leitura completa</button>
         </section>
-        <div class="sensor-toolbar">
-          <label class="search"><span class="sr-only">Buscar componente ou sensor</span><svg aria-hidden="true"><use href="#i-search"/></svg><input id="sensor-search" type="search" placeholder="Buscar componente ou sensor" autocomplete="off" /></label>
-          <label class="switch compact"><input id="sensor-advanced" type="checkbox" /><i></i><span>Incluir sensores avançados</span></label>
-          <span class="muted" id="sensor-updated-at">Aguardando leitura</span>
-        </div>
-        <div class="chips" id="sensor-category-filters" role="group" aria-label="Filtrar categorias de sensores"></div>
-        <div class="sensor-grid" id="sensor-device-list" aria-live="polite"><article class="sheet sensor-empty"><strong>Preparando o explorador</strong><span>As categorias e leituras aparecem quando o coletor local terminar a primeira varredura.</span></article></div>
-        <p class="muted footnote" data-only="win32">No Windows, a temperatura do processador e da placa-mãe vem do serviço de sensores do Nexo, que usa o driver PawnIO (assinado e de código aberto, o mesmo do LibreHardwareMonitor). O serviço só lê sensores, aparece em Serviços do Windows como “Nexo Device Care: sensores” e sai junto quando você desinstala o Nexo. Alguns sensores dependem do fabricante e podem continuar indisponíveis.</p><p class="muted footnote" data-only="linux">No Linux, as leituras vêm do próprio kernel (hwmon), sem driver extra.</p>
+        <div class="sensor-grid" id="sensor-device-list" aria-live="polite"><article class="sheet sensor-empty"><strong data-i18n="hardware.preparandoExplorador">Preparando o explorador</strong><span data-i18n="hardware.categoriasLeiturasAparecemQuando">As categorias e leituras aparecem quando o coletor local terminar a primeira varredura.</span></article></div>
+        <details class="sheet how" data-only="win32"><summary data-i18n="hardware.ondeVemTemperaturaProcessador">De onde vem a temperatura do processador</summary><p class="muted" data-i18n="hardware.windowsTemperaturaProcessadorPlaca">No Windows, a temperatura do processador e da placa-mãe vem do serviço de sensores do Nexo, que usa o driver PawnIO (assinado e de código aberto, o mesmo do LibreHardwareMonitor). O serviço só lê sensores, aparece em Serviços do Windows como “Nexo Device Care: sensores” e sai junto quando você desinstala o Nexo. Alguns sensores dependem do fabricante e podem continuar indisponíveis.</p></details>
       </section>
 
       
@@ -557,190 +527,181 @@
           <ul class="journal" id="journal-list"></ul>
           <p class="empty" id="journal-empty" data-i18n="activity.journalEmpty">Nenhuma alteração feita ainda. Quando o Nexo mudar algo, o registro aparece aqui.</p>
         </section>
-        <section class="sheet" id="copies-panel" data-only="win32">
-          <div class="sheet-head"><div><h3 data-i18n="activity.copies">Cópias de segurança</h3><p class="muted" data-i18n="activity.copiesNote">Antes de mudar o Windows, o Nexo salva os valores anteriores numa pasta. Se um dia ele não abrir, dá para voltar por ela.</p></div><button class="btn sm" type="button" id="copies-open" data-i18n="activity.copiesOpen">Abrir a pasta</button></div>
-          <p class="muted" id="copies-status" aria-live="polite"></p>
+        <section class="sheet copies" id="copies-panel" data-only="win32">
+          <div><h3 data-i18n="activity.copies">Cópias de segurança</h3><p class="muted" data-i18n="activity.copiesNote">Antes de mudar o Windows, o Nexo salva os valores anteriores numa pasta. Se um dia ele não abrir, dá para voltar por ela.</p><p class="muted" id="copies-status" aria-live="polite"></p></div>
+          <button class="btn sm" type="button" id="copies-open" data-i18n="activity.copiesOpen">Abrir a pasta</button>
         </section>
-        <section class="sheet"><div class="sheet-head"><h3 data-i18n="activity.others">Outras atividades</h3></div><ul class="activity-list" id="activity-list"></ul><p class="empty" id="activity-empty" data-i18n="activity.othersEmpty">Nenhuma ação registrada ainda.</p></section>
+        <section class="sheet" id="activity-others" hidden><div class="sheet-head"><h3 data-i18n="activity.others">Outras atividades</h3></div><ul class="activity-list" id="activity-list"></ul></section>
       </section>
 
-      <!-- ATUALIZAÇÕES -->
-      <section class="view" data-view-panel="updates">
-        <header class="page-head"><div><h2>Atualizações</h2><p>Versões, melhorias e segurança do aplicativo.</p></div><span class="pill">Versão <strong id="updates-current-version">--</strong></span></header>
-        <article class="sheet update-panel" id="update-panel" data-state="checking" aria-live="polite">
-          <div class="update-orbit" aria-hidden="true"><svg><use href="#i-refresh"/></svg></div>
-          <div class="update-copy">
-            <span class="muted" id="update-state-eyebrow">Central de atualizações</span>
-            <h3 id="update-state-heading">Verificando atualizações</h3>
-            <p id="update-state-detail">Estamos conferindo se existe uma versão mais recente do Nexo.</p>
-            <span class="pill" id="update-version-chip" hidden></span>
+      <!-- AJUSTES: seis abas (src/ajustes.js). A busca mostra só o que bate, de todas as abas. -->
+      <section class="view ajustes" data-view-panel="settings">
+        <div class="aj-bar">
+          <div class="aj-tabs" id="aj-tabs" role="tablist" aria-label="Seções dos Ajustes" data-i18n-aria-label="settings.sections">
+            <button type="button" role="tab" id="aj-tab-geral" data-aj-tab="geral" aria-controls="aj-geral" aria-selected="true" data-i18n="settings.tab.general">Geral</button>
+            <button type="button" role="tab" id="aj-tab-conta" data-aj-tab="conta" aria-controls="aj-conta" aria-selected="false" tabindex="-1" data-i18n="settings.tab.account">Conta e nuvem</button>
+            <button type="button" role="tab" id="aj-tab-aparencia" data-aj-tab="aparencia" aria-controls="aj-aparencia" aria-selected="false" tabindex="-1" data-i18n="settings.tab.appearance">Aparência</button>
+            <button type="button" role="tab" id="aj-tab-desempenho" data-aj-tab="desempenho" aria-controls="aj-desempenho" aria-selected="false" tabindex="-1" data-i18n="settings.tab.performance">Desempenho</button>
+            <button type="button" role="tab" id="aj-tab-privacidade" data-aj-tab="privacidade" aria-controls="aj-privacidade" aria-selected="false" tabindex="-1" data-i18n="settings.tab.privacy">Privacidade</button>
+            <button type="button" role="tab" id="aj-tab-sobre" data-aj-tab="sobre" aria-controls="aj-sobre" aria-selected="false" tabindex="-1"><span data-i18n="settings.tab.about">Sobre e versão</span><i class="aj-dot" id="aj-update-dot" hidden></i></button>
           </div>
-          <div class="update-progress" id="update-progress-wrap" hidden>
-            <div class="row"><span id="update-progress-label">Preparando download</span><strong id="update-progress-percent">0%</strong></div>
-            <div class="progress-track" id="update-progress-track" role="progressbar" aria-label="Progresso da atualização" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="update-progress-fill"></span></div>
-            <div class="row muted"><span id="update-progress-size">Aguardando transferência</span><span id="update-progress-speed"></span></div>
-          </div>
-          <section class="release-notes" id="update-release-notes" aria-label="Novidades desta versão" hidden><h4 id="update-release-heading">Novidades</h4><ul id="update-release-list"></ul></section>
-          <div class="update-actions">
-            <button class="btn" id="check-updates" type="button">Verificar novamente</button>
-            <button class="btn" id="defer-update" type="button" hidden>Agora não</button>
-            <button class="btn primary" id="download-update" type="button" hidden>Baixar atualização</button>
-            <button class="btn primary" id="install-update-page" type="button" hidden>Instalar e reiniciar</button>
-          </div>
-        </article>
-        <p class="muted footnote">O download só começa quando você confirma, e o Nexo não fecha o app até você escolher <strong>Instalar e reiniciar</strong>.</p>
-      </section>
-
-      <!-- AJUSTES -->
-      <section class="view santuario" data-view-panel="settings">
-        <header class="sanct-hall" id="sanct-hall">
-          <canvas class="sanct-embers" id="sanct-embers" aria-hidden="true" tabindex="-1"></canvas>
-          <div class="sanct-arches" aria-hidden="true"></div>
-          <div class="sanct-runes" id="sanct-runes" aria-hidden="true"></div>
-          <div class="sanct-title">
-            <p class="sanct-kicker" data-i18n="settings.kicker">Santuário do Nexo</p>
-              <h2 data-i18n="settings.title">Ajustes</h2>
-              <p class="sanct-sub" data-i18n="settings.intro">A luz, as contas, a privacidade e tudo o que é seu, num lugar só.</p>
-          </div>
-          <nav class="sanct-lanterns" id="sanct-lanterns" aria-label="Seções dos Ajustes" data-i18n-aria-label="settings.sections"></nav>
-        </header>
-
-        <div class="sanct-bar" id="sanct-bar">
-          <nav class="sanct-chips" id="sanct-chips" aria-label="Ir para a seção" data-i18n-aria-label="settings.goToSection"></nav>
-          <label class="sanct-search"><svg aria-hidden="true"><use href="#i-search"/></svg><span class="sr-only" data-i18n="settings.search">Procurar um ajuste</span><input id="sanct-search" type="search" placeholder="Procurar um ajuste…" data-i18n-placeholder="settings.searchPlaceholder" autocomplete="off" spellcheck="false" /></label>
+          <label class="search aj-search"><svg aria-hidden="true"><use href="#i-search"/></svg><span class="sr-only" data-i18n="settings.search">Procurar um ajuste</span><input id="aj-search" type="search" placeholder="Procurar um ajuste…" data-i18n-placeholder="settings.searchPlaceholder" autocomplete="off" spellcheck="false" /></label>
         </div>
-        <p class="sanct-empty" id="sanct-empty" hidden></p>
+        <p class="aj-empty" id="aj-empty" role="status" hidden></p>
 
-        <section class="sanct-sec" id="sec-encantos" data-sec="encantos" aria-labelledby="sec-encantos-t">
-          <header class="sanct-sec-head"><div><h3 id="sec-encantos-t" data-i18n="settings.section.charms">Encantos</h3><p class="sanct-flavor" data-i18n="settings.flavor.charms">Um toque e o Nexo muda de humor.</p></div></header>
-          <div class="sanct-charms" id="sanct-charms"></div>
-        </section>
+        <div class="aj-panel" id="aj-geral" role="tabpanel" aria-labelledby="aj-tab-geral" data-aj-panel="geral">
+          <section class="sheet" data-keywords="modos prontos encantos espetáculo jogo bateria economia">
+            <div class="sheet-head"><div><h3 data-i18n="settings.modes.title">Modos prontos</h3><p class="muted" data-i18n="settings.modes.intro">Um clique muda vários ajustes de uma vez, e dá para desfazer.</p></div></div>
+            <div class="aj-modes" id="aj-modes"></div>
+          </section>
+          <section class="sheet profile-sheet" data-keywords="perfil jogos trabalho geral índice nexo peso">
+            <div class="sheet-head"><div><h3 data-i18n="settings.profile.title">Como você usa o PC</h3><p class="muted" data-i18n="settings.profile.intro">Muda o que pesa mais no Índice Nexo e o que aparece primeiro nas observações. Dá para trocar quando quiser.</p></div></div>
+            <div class="choice-list" id="profile-cards" role="radiogroup" aria-label="Perfil de uso" data-i18n-aria-label="settings.profile.group"></div>
+          </section>
+          <section class="sheet">
+            <div class="setting-row" data-setting="language" data-keywords="idioma language langue idioma sprache lingua 言語 언어 语言 язык">
+              <div><strong data-i18n="settings.language">Idioma da interface</strong><p class="muted" data-i18n="settings.languageHelp">Escolha o idioma usado na interface do aplicativo.</p></div>
+              <label class="select"><span class="sr-only" data-i18n="settings.language">Idioma da interface</span><select id="ui-language" aria-label="Idioma da interface" data-i18n-aria-label="settings.language"><option value="auto" data-i18n="settings.languageAuto">Automático (idioma do sistema)</option><option value="pt-BR">Português (Brasil)</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="zh-CN">简体中文</option><option value="ru">Русский</option></select></label>
+            </div>
+          </section>
+        </div>
 
-        <section class="sanct-sec" id="sec-conta" data-sec="conta" aria-labelledby="sec-conta-t">
-          <header class="sanct-sec-head"><div><h3 id="sec-conta-t" data-i18n="settings.section.account">Conta</h3><p class="sanct-flavor" data-i18n="settings.flavor.account">Quem você é, guardado com cuidado.</p></div></header>
+        <div class="aj-panel" id="aj-conta" role="tabpanel" aria-labelledby="aj-tab-conta" data-aj-panel="conta" hidden>
           <section class="sheet account-sheet" id="account-sheet" data-keywords="google login entrar conta perfil e-mail email sair">
             <div class="account-row">
-              <span class="medallion" aria-hidden="true"><span class="avatar lg" id="account-avatar-lg"><svg><use href="#i-user"/></svg></span></span>
-              <div class="account-copy"><p class="account-kicker" id="account-kicker">Conta do Nexo</p><h3 id="account-name">Conta</h3><p class="muted" id="account-detail">Entre com a sua conta Google para ter o seu perfil no Nexo.</p></div>
+              <span class="avatar lg" id="account-avatar-lg" aria-hidden="true"><svg><use href="#i-user"/></svg></span>
+              <div class="account-copy"><h3 id="account-name">Conta do Nexo</h3><p class="muted" id="account-detail">Entre com a sua conta Google para ter o seu perfil no Nexo.</p></div>
               <div class="btn-row" id="account-actions"></div>
             </div>
-            <ul class="account-perks" id="account-perks" aria-label="O que a conta libera"></ul>
-            <p class="muted footnote" id="account-note">Opcional. O login acontece no seu navegador; o Nexo guarda só nome, e-mail e foto neste PC (cifrados pelo Windows) e não guarda senhas nem tokens do Google.</p>
+            <ul class="account-perks" id="account-perks" aria-label="O que a conta libera" data-i18n-aria-label="settings.account.perks"></ul>
+            <p class="muted footnote" id="account-note">Opcional. O login acontece no seu navegador; o Nexo guarda só nome, e-mail e foto neste PC (cifrados pelo sistema) e não guarda senhas nem tokens do Google.</p>
           </section>
-          <section class="sheet cloud-sheet" id="cloud-sheet" data-keywords="sincronizar sincronização nuvem servidor outro pc backup apagar meus dados do servidor">
-            <div class="sheet-head"><div><h3>Sincronização entre PCs</h3><p class="muted">Com o seu login do Google, cada PC guarda uma cópia criptografada no servidor do Nexo. Em outro PC, você escolhe de qual PC e o que trazer. Desligado por padrão.</p></div></div>
-            <div id="cloud-sync-body"><p class="muted">Carregando…</p></div>
-          </section>
-          <section class="sheet sync2-sheet" id="sync2-sheet" data-keywords="sync 2.0 cofre criptografia ponta a ponta 24 palavras google drive onedrive rede lan backup nexoseed integridade aprovar pc">
-            <div class="sheet-head"><div><h3 data-i18n="settings.sync2.title">Sync 2.0, criptografado de ponta a ponta</h3><p class="muted" data-i18n="settings.sync2.intro">Só os seus PCs leem os seus dados.</p></div></div>
+          <section class="sheet sync2-sheet" id="sync2-sheet" data-keywords="sync 2.0 sincronizar sincronização cofre criptografia ponta a ponta 24 palavras google drive onedrive rede lan backup nexoseed integridade aprovar pc nuvem">
+            <div class="sheet-head"><div><h3 data-i18n="settings.sync.title">Sincronização entre PCs</h3><p class="muted" data-i18n="settings.sync.intro">Leva as suas preferências, sessões e conversas para os seus outros PCs. A chave nasce aqui: quem transporta guarda tudo embaralhado.</p></div></div>
             <div id="sync2-body" aria-live="polite"><p class="muted" data-i18n="settings.sync2.loading">Carregando…</p></div>
+            <details class="aj-more cloud-sheet" id="cloud-sheet" data-keywords="cópia servidor outro pc apagar meus dados do servidor">
+              <summary data-i18n="settings.cloud.title">Cópia simples no servidor do Nexo</summary>
+              <p class="muted" data-i18n="settings.cloud.intro">O jeito antigo, sem as 24 palavras: cada PC guarda uma cópia no servidor e você escolhe o que trazer.</p>
+              <div id="cloud-sync-body"><p class="muted" data-i18n="settings.sync2.loading">Carregando…</p></div>
+            </details>
           </section>
-        </section>
-
-        <section class="sanct-sec" id="sec-conexoes" data-sec="conexoes" aria-labelledby="sec-conexoes-t">
-          <header class="sanct-sec-head"><div><h3 id="sec-conexoes-t" data-i18n="settings.section.connections">Conexões</h3><p class="sanct-flavor" data-i18n="settings.flavor.connections">Os portões para as suas outras terras.</p></div></header>
           <section class="sheet connections-sheet" id="connections-sheet" data-keywords="steam xbox discord biblioteca conquistas jogos login chave api status">
-            <div class="sheet-head"><div><h3>Contas e conexões</h3><p class="muted">Ligue o Nexo às suas plataformas para completar a biblioteca, trazer tempo de jogo e capas oficiais e mostrar no Discord o que você está jogando. Tudo opcional e desconectável.</p></div><button class="btn sm ghost" id="integrations-import" type="button" hidden>Importar configuração (desenvolvedor)</button></div>
+            <div class="sheet-head"><div><h3 data-i18n="settings.connections.title">Contas de jogos e Discord</h3><p class="muted" data-i18n="settings.connections.intro">Completam a biblioteca com tempo de jogo, conquistas e capas oficiais. Cada uma é opcional e sai quando você quiser.</p></div><button class="btn sm ghost" id="integrations-import" type="button" hidden data-i18n="settings.connections.import">Importar (desenvolvedor)</button></div>
             <div class="conn-grid" id="conn-grid"></div>
           </section>
           <section class="sheet ia-sheet" id="ia-sheet" data-keywords="ia inteligência artificial openrouter modelo grátis chave cota nuvem">
-            <div class="sheet-head"><div><h3>IA na nuvem</h3><p class="muted">Opcional. Com ela o Cortex fica bem mais esperto; sem ela, o Nexo continua completo.</p></div></div>
+            <div class="sheet-head"><div><h3 data-i18n="settings.ai.title">IA na nuvem</h3><p class="muted" data-i18n="settings.ai.intro">Opcional. Com ela o Cortex conversa e explica melhor; sem ela, o Nexo continua completo.</p></div></div>
             <div class="ia-host" id="ia-card"></div>
           </section>
-        </section>
+        </div>
 
-        <section class="sanct-sec" id="sec-perfil" data-sec="perfil" aria-labelledby="sec-perfil-t">
-          <header class="sanct-sec-head"><div><h3 id="sec-perfil-t" data-i18n="settings.section.profile">Perfil de uso</h3><p class="sanct-flavor" data-i18n="settings.flavor.profile">O que pesa mais na sua jornada.</p></div></header>
-          <section class="sheet profile-sheet" data-keywords="perfil jogos trabalho geral índice nexo peso">
-            <div class="sheet-head"><div><h3>Como você usa o PC</h3><p class="muted">Muda o peso de cada fator no Índice Nexo, a ordem das observações e o que as sessões destacam. Não muda o que é verdade sobre o seu PC, e você pode trocar quando quiser.</p></div></div>
-            <div class="pcards" id="profile-cards" role="radiogroup" aria-label="Perfil de uso"></div>
-          </section>
-        </section>
-
-        <section class="sanct-sec" id="sec-aparencia" data-sec="aparencia" aria-labelledby="sec-aparencia-t">
-          <header class="sanct-sec-head"><div><h3 id="sec-aparencia-t" data-i18n="settings.section.appearance">Aparência</h3><p class="sanct-flavor" data-i18n="settings.flavor.appearance">A luz, as cores e o céu do seu santuário.</p></div><button class="sanct-reset" type="button" data-reset-sec="aparencia" data-i18n="settings.reset" hidden>Restaurar o padrão</button></header>
+        <div class="aj-panel" id="aj-aparencia" role="tabpanel" aria-labelledby="aj-tab-aparencia" data-aj-panel="aparencia" hidden>
           <section class="sheet">
-            <div class="wall-row" data-setting="wallpaper" data-keywords="papel de parede fundo imagem wallpaper"><div class="wall-preview" id="wall-preview" aria-hidden="true"></div><div><strong>Papel de parede</strong><p class="muted">Imagens PNG, JPEG ou WebP (o Nexo reduz o tamanho antes de guardar), ou o Santuário: ruínas, lanternas e névoa desenhadas a pena.</p><div class="btn-row"><button class="btn sm" id="choose-wallpaper" type="button">Escolher imagem</button><button class="btn sm" id="wallpaper-santuario" type="button">Usar o Santuário</button><button class="btn sm ghost" id="reset-wallpaper" type="button" hidden>Restaurar padrão</button></div><label class="sr-only" for="wallpaper-file">Imagem do papel de parede</label><input id="wallpaper-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Imagem do papel de parede" hidden /></div></div>
-            <div class="setting-row" data-setting="effects" data-keywords="efeitos visuais leve completo vidro desfoque animação gpu bateria"><div><strong>Efeitos visuais</strong><p class="muted">O modo leve desliga o desfoque de vidro e as animações de fundo para poupar GPU e bateria.</p><p class="sanct-auto-note" id="effects-auto-note" hidden></p></div><div class="segmented sm" role="group" aria-label="Efeitos visuais"><button type="button" data-effects="full" aria-pressed="true">Completo</button><button type="button" data-effects="lite" aria-pressed="false">Leve</button></div></div>
-            <div class="setting-row" data-setting="language" data-keywords="idioma language langue idioma sprache lingua 言語 언어 语言 язык">
-              <div><strong data-i18n="settings.language">Idioma da interface</strong><p class="muted" data-i18n="settings.languageHelp">Escolha o idioma dos controles já traduzidos. Mais telas serão traduzidas nas próximas atualizações.</p></div>
-              <label class="select"><span class="sr-only" data-i18n="settings.language">Idioma da interface</span><select id="ui-language" aria-label="Idioma da interface" data-i18n-aria-label="settings.language"><option value="auto" data-i18n="settings.languageAuto">Automático (idioma do sistema)</option><option value="pt-BR">Português (Brasil)</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="zh-CN">简体中文</option><option value="ru">Русский</option></select></label>
-            </div>
-            <div class="setting-row" data-setting="accent" data-keywords="cor de destaque neon tema cor"><div><strong>Cor de destaque</strong><p class="muted">Muda o neon do app inteiro: botões, brilhos, barra lateral e gráficos de destaque.</p></div><div class="accent-picker" id="accent-picker" role="group" aria-label="Cor de destaque"></div></div>
+            <div class="sheet-head"><h3 data-i18n="settings.look.title">Aparência</h3><button class="btn sm ghost" type="button" data-reset-sec="aparencia" hidden data-i18n="settings.reset">Restaurar o padrão</button></div>
+            <div class="wall-row" data-setting="wallpaper" data-keywords="papel de parede fundo imagem wallpaper"><div class="wall-preview" id="wall-preview" aria-hidden="true"></div><div><strong data-i18n="settings.wallpaper.title">Papel de parede</strong><p class="muted" data-i18n="settings.wallpaper.help">Uma imagem sua (PNG, JPEG ou WebP) ou o desenho a pena das ruínas, que já vem com o Nexo.</p><div class="btn-row"><button class="btn sm" id="choose-wallpaper" type="button" data-i18n="settings.wallpaper.choose">Escolher imagem</button><button class="btn sm" id="wallpaper-santuario" type="button" data-i18n="settings.wallpaper.ruins">Usar as ruínas</button><button class="btn sm ghost" id="reset-wallpaper" type="button" hidden data-i18n="settings.wallpaper.reset">Voltar ao padrão</button></div><label class="sr-only" for="wallpaper-file" data-i18n="settings.wallpaper.file">Imagem do papel de parede</label><input id="wallpaper-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Imagem do papel de parede" data-i18n-aria-label="settings.wallpaper.file" hidden /></div></div>
+            <div class="setting-row" data-setting="effects" data-keywords="efeitos visuais leve completo vidro desfoque animação gpu bateria"><div><strong data-i18n="settings.effects.title">Efeitos visuais</strong><p class="muted" data-i18n="settings.effects.help">O modo Leve desliga o desfoque e as animações de fundo para poupar placa de vídeo e bateria.</p><p class="aj-note" id="effects-auto-note" hidden></p></div><div class="segmented sm" role="group" aria-label="Efeitos visuais" data-i18n-aria-label="settings.effects.title"><button type="button" data-effects="full" aria-pressed="true" data-i18n="settings.effects.full">Completo</button><button type="button" data-effects="lite" aria-pressed="false" data-i18n="settings.effects.lite">Leve</button></div></div>
+            <div class="setting-row" data-setting="accent" data-keywords="cor de destaque tema cor"><div><strong data-i18n="settings.accent.title">Cor de destaque</strong><p class="muted" data-i18n="settings.accent.help">Colore o que está ligado, o foco do teclado, os links e os gráficos.</p></div><div class="accent-picker" id="accent-picker" role="group" aria-label="Cor de destaque" data-i18n-aria-label="settings.accent.title"></div></div>
             <div class="sky-settings" id="sky-settings" data-setting="sky" data-keywords="céu vivo vagalumes estrelas meteoros chuva hora"></div>
           </section>
-        </section>
+        </div>
 
-        <section class="sanct-sec" id="sec-desempenho" data-sec="desempenho" aria-labelledby="sec-desempenho-t">
-          <header class="sanct-sec-head"><div><h3 id="sec-desempenho-t" data-i18n="settings.section.performance">Desempenho do Nexo</h3><p class="sanct-flavor" data-i18n="settings.flavor.performance">Quanto o Nexo pesa, e como ele respira.</p></div><button class="sanct-reset" type="button" data-reset-sec="desempenho" data-i18n="settings.reset" hidden>Restaurar o padrão</button></header>
+        <div class="aj-panel" id="aj-desempenho" role="tabpanel" aria-labelledby="aj-tab-desempenho" data-aj-panel="desempenho" hidden>
           <section class="sheet">
-            <div class="self-meter" data-keywords="custo cpu memória processos peso consumo"><div><strong data-i18n="settings.selfMeter.title">Custo do Nexo agora</strong><p class="muted" data-i18n="settings.selfMeter.help">Medido pelo próprio Electron. Com a janela sem foco, animações param e as leituras ficam 6× mais espaçadas.</p></div><dl><div><dt data-i18n="settings.selfMeter.cpu">CPU</dt><dd id="self-cpu">--</dd></div><div><dt data-i18n="settings.selfMeter.memory">Memória</dt><dd id="self-mem">--</dd></div><div><dt data-i18n="settings.selfMeter.processes">Processos</dt><dd id="self-proc">--</dd></div><div><dt data-i18n="settings.selfMeter.heap">Heap do processo principal</dt><dd id="self-heap">--</dd></div><div><dt data-i18n="settings.selfMeter.mode">Modo da tela</dt><dd id="self-rage">--</dd></div></dl><div class="progress-track slim"><span id="self-bar"></span></div></div>
-            <div class="setting-row" data-setting="liveRate" data-keywords="velocidade das leituras tempo real equilibrada econômica atualização sensores"><div><strong>Velocidade das leituras</strong><p class="muted">Tempo real atualiza o painel a cada segundo e os sensores a cada 2 s, sem travar: as leituras rodam fora da tela e uma só começa quando a anterior termina. Sem a janela em foco, o Nexo lê a cada 30 s.</p></div><div class="segmented sm" role="group" aria-label="Velocidade das leituras"><button type="button" data-live-rate="realtime" aria-pressed="true">Tempo real</button><button type="button" data-live-rate="balanced" aria-pressed="false">Equilibrada</button><button type="button" data-live-rate="eco" aria-pressed="false">Econômica</button></div></div>
+            <div class="sheet-head"><h3 data-i18n="settings.perf.title">Peso do Nexo no PC</h3><button class="btn sm ghost" type="button" data-reset-sec="desempenho" hidden data-i18n="settings.reset">Restaurar o padrão</button></div>
+            <div class="self-meter" data-keywords="custo cpu memória processos peso consumo"><dl><div><dt data-i18n="settings.selfMeter.cpu">CPU</dt><dd id="self-cpu">--</dd></div><div><dt data-i18n="settings.selfMeter.memory">Memória</dt><dd id="self-mem">--</dd></div><div><dt data-i18n="settings.selfMeter.processes">Processos</dt><dd id="self-proc">--</dd></div><div><dt data-i18n="settings.selfMeter.heap">Heap do processo principal</dt><dd id="self-heap">--</dd></div><div><dt data-i18n="settings.selfMeter.mode">Modo da tela</dt><dd id="self-rage">--</dd></div></dl><div class="progress-track slim"><span id="self-bar"></span></div><p class="muted" data-i18n="settings.selfMeter.help">Medido pelo próprio Electron. Com a janela sem foco, animações param e as leituras ficam 6× mais espaçadas.</p></div>
+            <div class="setting-row" data-setting="liveRate" data-keywords="velocidade das leituras tempo real equilibrada econômica atualização sensores"><div><strong data-i18n="settings.liveRate.title">Velocidade das leituras</strong><p class="muted" data-i18n="settings.liveRate.help">Em tempo real, o painel muda a cada segundo e os sensores a cada 2 s. Sem a janela em foco, o Nexo lê a cada 30 s.</p></div><div class="segmented sm" role="group" aria-label="Velocidade das leituras" data-i18n-aria-label="settings.liveRate.title"><button type="button" data-live-rate="realtime" aria-pressed="true" data-i18n="settings.liveRate.realtime">Tempo real</button><button type="button" data-live-rate="balanced" aria-pressed="false" data-i18n="settings.liveRate.balanced">Equilibrada</button><button type="button" data-live-rate="eco" aria-pressed="false" data-i18n="settings.liveRate.eco">Econômica</button></div></div>
             <div class="auto-lite" data-setting="autoLite" data-keywords="modo leve automático bateria notebook jogo sessão">
-              <div><strong>Modo leve automático</strong><p class="muted">O Nexo liga o modo leve sozinho e volta ao que você escolheu quando a situação passa. Não muda a sua escolha em Efeitos visuais.</p></div>
-              <div class="bg-grid two">
-                <label class="switch compact"><input id="auto-lite-battery" type="checkbox" /><i></i><span><strong>Na bateria</strong><small>Quando o notebook sai da tomada. Num PC de mesa, nunca acontece.</small></span></label>
-                <label class="switch compact"><input id="auto-lite-game" type="checkbox" /><i></i><span><strong>Durante uma sessão de jogo</strong><small>Enquanto o Nexo grava uma sessão, sobra mais placa de vídeo para o jogo. Junto com “Gravar sessões de jogo sozinho”, liga quando o jogo abre.</small></span></label>
+              <div><strong data-i18n="settings.autoLite.title">Modo Leve automático</strong><p class="muted" data-i18n="settings.autoLite.help">O Nexo liga o modo Leve sozinho e volta ao que você escolheu quando a situação passa.</p></div>
+              <div class="bg-grid">
+                <label class="switch compact"><input id="auto-lite-battery" type="checkbox" /><i></i><span><strong data-i18n="settings.autoLite.battery">Na bateria</strong><small data-i18n="settings.autoLite.batteryHelp">Quando o notebook sai da tomada.</small></span></label>
+                <label class="switch compact"><input id="auto-lite-game" type="checkbox" /><i></i><span><strong data-i18n="settings.autoLite.game">Durante uma sessão de jogo</strong><small data-i18n="settings.autoLite.gameHelp">Sobra mais placa de vídeo para o jogo enquanto o Nexo grava.</small></span></label>
               </div>
             </div>
           </section>
-        </section>
-
-        <section class="sanct-sec" id="sec-privacidade" data-sec="privacidade" aria-labelledby="sec-privacidade-t">
-          <header class="sanct-sec-head"><div><h3 id="sec-privacidade-t" data-i18n="settings.section.privacy">Privacidade e dados</h3><p class="sanct-flavor" data-i18n="settings.flavor.privacy">Cada fio que sai deste PC, à vista.</p></div></header>
-          <section class="sheet privacy-sheet" data-keywords="privacidade dados telemetria contagem relatórios de erro e-mail exportar apagar aprendizado política">
-            <div class="privacy-map" id="privacy-map" aria-label="Para onde vão os seus dados"></div>
-            <div class="privacy-cols">
-              <div class="privacy-switches">
-                <label class="switch" data-flow="contagem"><input id="cloud-count" type="checkbox" checked /><i></i><span><strong>Contar este PC nas estatísticas do Nexo</strong><small>Ligado por padrão. Uma vez por dia o Nexo avisa só "este PC abriu hoje", com a versão e o sistema, usando um código do PC embaralhado (não dá para saber de quem é, nem cruzar com outro app). É o que faz o criador saber quantas pessoas usam o Nexo de verdade. Desligar para de contar na hora.</small></span></label>
-                <label class="switch" data-flow="telemetria"><input id="cloud-telemetry" type="checkbox" /><i></i><span><strong>Ajudar a melhorar o Nexo (telemetria)</strong><small>Desligado por padrão. Um resumo por dia (o de hoje vai parcial, no máximo a cada 3 h), sem nada pessoal: versão, hardware e monitores, quanto o Nexo pesa no PC, médias do dia, o que limitou o PC, ajustes do app, quais telas e recursos foram usados e o que falhou no app. Nada de nomes, pastas, programas ou e-mail; vai com um código aleatório deste PC.</small></span></label>
-                <label class="switch" data-flow="erros"><input id="cloud-errors" type="checkbox" checked /><i></i><span><strong>Relatórios de erro</strong><small>Ligados por padrão. Os erros e os avisos do registro abaixo (coisas funcionando de um jeito estranho) vão para o criador corrigir, sem o seu nome de usuário nem as suas pastas. Dá para desligar quando quiser.</small></span></label>
-                <label class="switch sub" id="cloud-email-row"><input id="cloud-error-email" type="checkbox" /><i></i><span><strong>Incluir meu e-mail nos relatórios</strong><small>Ligado por padrão com a conta Google entrada no Nexo, para o criador avisar você quando o erro for corrigido. Desmarcar tira o e-mail também dos relatórios que já foram. Com a sincronização ligada, o servidor ainda confirma o e-mail com o Google.</small></span></label>
-              </div>
-              <div class="privacy-local">
-                <p class="muted">A memória do Cortex fica só neste PC, para sempre, e não é enviada a lugar nenhum. A única exceção é a sala Conversa: quando a IA na nuvem está conectada, cada pergunta leva um resumo do que o Cortex sabe, sem o nome do PC, e você pode conferir esse resumo antes de enviar. A memória inclui o resumo de cada sessão gravada, o que o laboratório aprendeu e cada otimização de unidade e verificação do sistema. Não existe botão para apagá-la: dá para exportar uma cópia. Você escolhe um de três modos na página do Cortex; os testes e as permissões locais são independentes da IA opcional da conversa. Só observar, modo padrão até você escolher: não muda ajustes; com o PC parado e sem jogo aberto, pode fazer medições curtas de desempenho, sem limite diário. Pedir antes de testar: cada teste de ajuste espera o seu OK; você pode liberar risco maior digitando uma confirmação. Testar sozinho com o PC parado: testa apenas ajustes de risco baixo, sem limite diário de testes, somente com o PC parado e sem jogo; cada ajuste volta ao original, e o Nexo avisa se a restauração falhar. Verificações profundas e manutenções seguem seus próprios intervalos. Nesse modo, o Cortex também pode otimizar unidades e conferir os arquivos do sistema, mas nunca abre a permissão de administrador do Windows com você longe: sem ela, só pede.</p>
-                <p class="muted">Tudo o que o Nexo aprende fica neste computador. Saem só a consulta pública de atualizações ao GitHub, a contagem de uso e os relatórios de erro (ligados por padrão, desligáveis, sem nada pessoal) e o que você ligar: login com o Google, capas da CDN da Steam, a sincronização e a telemetria.</p>
-                <dl class="facts"><div><dt>Dados locais</dt><dd id="data-size">--</dd></div><div><dt>Pasta</dt><dd class="path" id="data-path">--</dd></div></dl>
-                <div class="btn-row"><button class="btn sm" id="export-data" type="button">Exportar meus dados</button><button class="btn sm" id="export-cortex" type="button" hidden>Exportar memória do Cortex</button><button class="btn sm" id="erase-learning" type="button">Apagar aprendizado e histórico</button><button class="btn sm ghost" id="open-privacy" type="button">Política completa</button></div>
-              </div>
-            </div>
-          </section>
-        </section>
-
-        <section class="sanct-sec" id="sec-segundo-plano" data-sec="segundo-plano" aria-labelledby="sec-segundo-plano-t">
-          <header class="sanct-sec-head"><div><h3 id="sec-segundo-plano-t" data-i18n="settings.section.background">Em segundo plano</h3><p class="sanct-flavor" data-i18n="settings.flavor.background">O que o Nexo faz enquanto você não olha.</p></div><button class="sanct-reset" type="button" data-reset-sec="segundo-plano" data-i18n="settings.reset" hidden>Restaurar o padrão</button></header>
           <section class="sheet">
-            <p class="muted sheet-lead">Tudo desligado por padrão. Ligue só o que você quer.</p>
+            <div class="sheet-head"><div><h3 data-i18n="settings.background.title">Em segundo plano</h3><p class="muted" data-i18n="settings.background.intro">Tudo desligado por padrão. Ligue só o que você quer.</p></div><button class="btn sm ghost" type="button" data-reset-sec="segundo-plano" hidden data-i18n="settings.reset">Restaurar o padrão</button></div>
             <div class="bg-grid">
-              <label class="switch" data-setting="tray" data-keywords="bandeja fechar minimizar relógio"><input id="set-tray" type="checkbox" /><i></i><span><strong>Ficar na bandeja ao fechar</strong><small>O botão fechar esconde a janela; o Nexo continua perto do relógio. Para sair de verdade, use o menu do ícone.</small></span></label>
-              <label class="switch" data-setting="autoSession" data-keywords="gravar sessões jogo automático"><input id="set-auto" type="checkbox" /><i></i><span><strong>Gravar sessões de jogo sozinho</strong><small>Quando um jogo da biblioteca abre, o Nexo grava; quando fecha, guarda o relatório.</small></span></label>
-              <label class="switch" data-setting="openAtLogin" data-keywords="iniciar com o sistema windows inicialização ligar pc"><input id="set-login" type="checkbox" /><i></i><span><strong>Iniciar com o sistema (escondido)</strong><small>Abre direto na bandeja. Só na versão instalada.</small></span></label>
-              <label class="switch" data-setting="onlineCovers" data-keywords="capas oficiais internet steam microsoft store"><input id="set-covers" type="checkbox" /><i></i><span><strong>Buscar capas oficiais na internet</strong><small>Desligado: só as capas que as lojas já guardaram no PC. Ligado: as que faltam vêm da Steam e da Microsoft Store (só arte oficial); essas lojas recebem o nome ou o número de cada jogo pesquisado.</small></span></label>
+              <label class="switch" data-setting="tray" data-keywords="bandeja fechar minimizar relógio"><input id="set-tray" type="checkbox" /><i></i><span><strong data-i18n="settings.background.tray">Ficar na bandeja ao fechar</strong><small data-i18n="settings.background.trayHelp">O botão fechar só esconde a janela. Para sair de verdade, use o menu do ícone perto do relógio.</small></span></label>
+              <label class="switch" data-setting="autoSession" data-keywords="gravar sessões jogo automático"><input id="set-auto" type="checkbox" /><i></i><span><strong data-i18n="settings.background.session">Gravar sessões de jogo sozinho</strong><small data-i18n="settings.background.sessionHelp">Quando um jogo da biblioteca abre, o Nexo grava; quando fecha, guarda o relatório.</small></span></label>
+              <label class="switch" data-setting="openAtLogin" data-keywords="iniciar com o sistema windows inicialização ligar pc"><input id="set-login" type="checkbox" /><i></i><span><strong data-i18n="settings.background.login">Iniciar com o sistema</strong><small data-i18n="settings.background.loginHelp">Abre escondido, direto na bandeja. Só na versão instalada.</small></span></label>
+              <label class="switch" data-setting="onlineCovers" data-keywords="capas oficiais internet steam microsoft store"><input id="set-covers" type="checkbox" /><i></i><span><strong data-i18n="settings.background.covers">Buscar capas oficiais na internet</strong><small data-only="win32" data-i18n="settings.background.coversHelp">As capas que faltam vêm da Steam e da Microsoft Store, que recebem o nome ou o número de cada jogo pesquisado.</small><small data-only="linux" data-i18n="settings.background.coversHelpLinux">As capas que faltam vêm da Steam, que recebe o nome ou o número de cada jogo pesquisado.</small></span></label>
             </div>
           </section>
-        </section>
+        </div>
 
-        <section class="sanct-sec" id="sec-avancado" data-sec="avancado" aria-labelledby="sec-avancado-t">
-          <header class="sanct-sec-head"><div><h3 id="sec-avancado-t" data-i18n="settings.section.advanced">Avançado</h3><p class="sanct-flavor" data-i18n="settings.flavor.advanced">O porão: cópias, registros e despedidas.</p></div></header>
+        <div class="aj-panel" id="aj-privacidade" role="tabpanel" aria-labelledby="aj-tab-privacidade" data-aj-panel="privacidade" hidden>
+          <section class="sheet privacy-sheet" data-keywords="privacidade dados telemetria mapa para onde vão">
+            <div class="sheet-head"><h3 data-i18n="settings.privacy.title">Para onde vão os seus dados</h3></div>
+            <div class="privacy-map" id="privacy-map" aria-label="Para onde vão os seus dados" data-i18n-aria-label="settings.privacy.map"></div>
+            <ul class="privacy-facts">
+              <li><strong data-i18n="settings.privacy.fact1">O que o Nexo aprende fica neste PC.</strong> <span data-i18n="settings.privacy.fact1More">Nada é vendido e não existe anúncio.</span></li>
+              <li><strong data-i18n="settings.privacy.fact2">Sai pouco, e sem nada pessoal.</strong> <span data-i18n="settings.privacy.fact2More">A pergunta “tem versão nova?”, a contagem de uso e os relatórios de erro. Os dois últimos você desliga aqui embaixo.</span></li>
+              <li><strong data-i18n="settings.privacy.fact3">O resto só sai se você ligar.</strong> <span data-i18n="settings.privacy.fact3More">Login, capas de jogos, sincronização, telemetria e IA na nuvem.</span></li>
+            </ul>
+            <details class="aj-more"><summary data-i18n="settings.privacy.cortexTitle">Como o Cortex guarda a memória e o que ele pode fazer</summary>
+              <p class="muted" data-i18n="settings.privacy.cortex1">A memória do Cortex fica só neste PC, para sempre, e não é enviada a lugar nenhum. A única exceção é a sala Conversa: quando a IA na nuvem está conectada, cada pergunta leva um resumo do que o Cortex sabe, sem o nome do PC, e você pode conferir esse resumo antes de enviar.</p>
+              <p class="muted" data-i18n="settings.privacy.cortex2">Ela inclui o resumo de cada sessão gravada, o que o laboratório aprendeu e cada manutenção. Não existe botão para apagá-la, mas dá para exportar uma cópia.</p>
+              <p class="muted" data-i18n="settings.privacy.cortex3">Só observar, o modo até você escolher outro: não muda ajustes; com o PC parado e sem jogo aberto, pode fazer medições curtas de desempenho.</p>
+              <p class="muted" data-i18n="settings.privacy.cortex4">Pedir antes de testar: cada teste de ajuste espera o seu OK, e você pode liberar risco maior digitando uma confirmação.</p>
+              <p class="muted" data-i18n="settings.privacy.cortex5">Testar sozinho com o PC parado: testa apenas ajustes de risco baixo, sem jogo aberto; cada ajuste volta ao original e o Nexo avisa se a restauração falhar. Também pode otimizar unidades e conferir os arquivos do sistema, mas nunca abre um pedido de administrador com você longe.</p>
+            </details>
+          </section>
+          <section class="sheet privacy-sheet" data-keywords="contagem relatórios de erro e-mail telemetria desligar">
+            <div class="sheet-head"><h3 data-i18n="settings.share.title">O que você compartilha</h3></div>
+            <div class="privacy-switches">
+              <label class="switch" data-flow="contagem"><input id="cloud-count" type="checkbox" checked /><i></i><span><strong data-i18n="settings.share.count">Contar este PC nas estatísticas</strong><small data-i18n="settings.share.countHelp">Ligado por padrão. Uma vez por dia o Nexo avisa “este PC abriu hoje”, com a versão e o sistema, usando um código embaralhado que não diz de quem é.</small></span></label>
+              <label class="switch" data-flow="telemetria"><input id="cloud-telemetry" type="checkbox" /><i></i><span><strong data-i18n="settings.share.telemetry">Ajudar a melhorar o Nexo (telemetria)</strong><small data-i18n="settings.share.telemetryHelp">Desligado por padrão. Um resumo anônimo por dia: versão, hardware, quanto o Nexo pesa, quais telas foram usadas e o que falhou. Nada de nomes, pastas, programas ou e-mail.</small></span></label>
+              <label class="switch" data-flow="erros"><input id="cloud-errors" type="checkbox" checked /><i></i><span><strong data-i18n="settings.share.errors">Relatórios de erro</strong><small data-i18n="settings.share.errorsHelp">Ligados por padrão. Os erros e os avisos do registro abaixo (na aba Sobre) vão para o criador corrigir, sem o seu nome de usuário nem as suas pastas.</small></span></label>
+              <label class="switch sub" id="cloud-email-row"><input id="cloud-error-email" type="checkbox" /><i></i><span><strong data-i18n="settings.share.email">Incluir meu e-mail nos relatórios</strong><small data-i18n="settings.share.emailHelp">Ligado por padrão quando você entra com a conta Google, para o criador avisar quando o erro for corrigido. Desmarcar tira o e-mail também dos relatórios que já foram.</small></span></label>
+            </div>
+          </section>
+          <section class="sheet" data-keywords="dados locais pasta exportar apagar aprendizado política cópia">
+            <div class="sheet-head"><h3 data-i18n="settings.data.title">Seus dados neste PC</h3><button class="btn sm ghost" id="open-privacy" type="button" data-i18n="settings.data.policy">Política completa</button></div>
+            <dl class="facts"><div><dt data-i18n="settings.data.size">Tamanho</dt><dd id="data-size">--</dd></div><div><dt data-i18n="settings.data.folder">Pasta</dt><dd class="path" id="data-path">--</dd></div></dl>
+            <div class="btn-row"><button class="btn sm" id="export-data" type="button" data-i18n="settings.data.export">Exportar meus dados</button><button class="btn sm" id="export-cortex" type="button" hidden data-i18n="settings.data.exportCortex">Exportar memória do Cortex</button><button class="btn sm danger" id="erase-learning" type="button" data-i18n="settings.data.erase">Apagar aprendizado e histórico</button></div>
+          </section>
+        </div>
+
+        <div class="aj-panel" id="aj-sobre" role="tabpanel" aria-labelledby="aj-tab-sobre" data-aj-panel="sobre" hidden>
+          <article class="sheet update-panel" id="update-panel" data-state="checking" aria-live="polite" data-keywords="atualização versão nova baixar instalar github">
+            <div class="update-copy">
+              <h3 id="update-state-heading">Verificando atualizações</h3>
+              <p class="muted" id="update-state-detail">Estamos conferindo se existe uma versão mais recente do Nexo.</p>
+              <p class="update-versions"><span class="pill"><span data-i18n="settings.update.installed">Instalada</span> <b class="mono" id="updates-current-version">--</b></span><span class="pill" id="update-version-chip" hidden></span></p>
+            </div>
+            <div class="update-actions">
+              <button class="btn primary" id="install-update-page" type="button" hidden data-i18n="settings.update.install">Instalar e reiniciar</button>
+              <button class="btn primary" id="download-update" type="button" hidden>Baixar atualização</button>
+              <button class="btn" id="check-updates" type="button">Verificar novamente</button>
+              <button class="btn ghost" id="defer-update" type="button" hidden data-i18n="settings.update.later">Agora não</button>
+            </div>
+            <div class="update-progress" id="update-progress-wrap" hidden>
+              <div class="row"><span id="update-progress-label">Preparando download</span><strong id="update-progress-percent">0%</strong></div>
+              <div class="progress-track" id="update-progress-track" role="progressbar" aria-label="Progresso da atualização" data-i18n-aria-label="settings.update.progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="update-progress-fill"></span></div>
+              <div class="row muted"><span id="update-progress-size">Aguardando transferência</span><span id="update-progress-speed"></span></div>
+            </div>
+            <section class="release-notes" id="update-release-notes" aria-label="Novidades desta versão" data-i18n-aria-label="settings.update.notes" hidden><h4 id="update-release-heading">Novidades</h4><ul id="update-release-list"></ul></section>
+            <p class="muted update-foot" data-i18n="settings.update.foot">O download só começa quando você confirma, e o Nexo só fecha quando você mandar instalar.</p>
+          </article>
           <section class="sheet backup-sheet" data-keywords="backup cópia dos ajustes exportar importar arquivo">
-            <div class="sheet-head"><div><h3>Cópia dos ajustes</h3><p class="muted">Guarda num arquivo a aparência, o desempenho e o segundo plano, para trazer de volta depois ou levar a outro PC sem sincronização. O papel de parede, as contas e a privacidade não entram.</p></div><div class="btn-row"><button class="btn sm" id="settings-export" type="button">Salvar cópia</button><button class="btn sm" id="settings-import" type="button">Trazer de um arquivo</button></div></div>
-            <label class="sr-only" for="settings-file">Arquivo de cópia dos ajustes</label><input id="settings-file" type="file" accept="application/json,.json" hidden />
+            <div class="sheet-head"><div><h3 data-i18n="settings.backup.title">Cópia dos ajustes</h3><p class="muted" data-i18n="settings.backup.help">Guarda num arquivo a aparência, o desempenho e o segundo plano. Papel de parede, contas e privacidade não entram.</p></div><div class="btn-row"><button class="btn sm" id="settings-export" type="button" data-i18n="settings.backup.save">Salvar cópia</button><button class="btn sm" id="settings-import" type="button" data-i18n="settings.backup.load">Trazer de um arquivo</button></div></div>
+            <label class="sr-only" for="settings-file" data-i18n="settings.backup.file">Arquivo de cópia dos ajustes</label><input id="settings-file" type="file" accept="application/json,.json" hidden />
           </section>
           <section class="sheet errors-sheet" id="errors-sheet" data-keywords="registro de erros log avisos relatório copiar pasta">
-            <div class="sheet-head"><div><h3>Registro de erros</h3><p class="muted">Quando algo dá errado, o Nexo anota aqui, sem o seu nome de usuário nem as suas pastas. Erros iguais ficam juntos, com quantas vezes aconteceram. Os erros vão para o criador corrigir; os avisos ficam só neste computador.</p></div><button class="btn sm ghost" id="errors-refresh" type="button">Atualizar</button></div>
-            <div class="errors-filters"><label class="toggle-line"><input type="checkbox" id="errors-warnings" /> Mostrar também avisos (ações que não deram certo, como uma permissão recusada)</label></div>
-            <div id="errors-body"><p class="muted">Carregando…</p></div>
-            <div class="btn-row"><button class="btn sm" id="errors-copy" type="button">Copiar relatório</button><button class="btn sm" id="errors-folder" type="button">Abrir a pasta</button><button class="btn sm ghost" id="errors-clear" type="button">Limpar o registro</button></div>
-          </section>
-          <section class="sheet danger-zone" data-keywords="desinstalar remover apagar tudo">
-            <div class="sheet-head"><div><h3>Desinstalar completamente</h3><p class="muted" data-only="win32">Remove o programa, os dados e as preferências, os atalhos e as entradas do Registro, e limpa os rastros que o próprio Windows guarda sobre o Nexo (MuiCache, UserAssist e Recentes). Ao final, mostra o que não conseguiu apagar, se houver.</p><p class="muted" data-only="linux">Apaga os dados e preferências (~/.config e ~/.cache do Nexo) e a entrada de inicialização; depois remove a própria AppImage ou, se instalado pelo pacote .deb, desinstala o pacote (o sistema pede a sua senha).</p></div><button class="btn danger" id="uninstall-app" type="button">Desinstalar o Nexo</button></div>
+            <div class="sheet-head"><div><h3 data-i18n="settings.errors.title">Registro de erros</h3><p class="muted" data-i18n="settings.errors.help">O que deu errado neste PC, sem o seu nome de usuário nem as suas pastas. Erros iguais ficam juntos.</p></div><button class="btn sm ghost" id="errors-refresh" type="button" data-i18n="settings.errors.refresh">Ler de novo</button></div>
+            <div class="errors-filters"><label class="toggle-line"><input type="checkbox" id="errors-warnings" /> <span data-i18n="settings.errors.warnings">Mostrar também os avisos, como uma permissão recusada</span></label></div>
+            <div id="errors-body"><p class="muted" data-i18n="settings.sync2.loading">Carregando…</p></div>
+            <div class="btn-row"><button class="btn sm" id="errors-copy" type="button" data-i18n="settings.errors.copy">Copiar relatório</button><button class="btn sm" id="errors-folder" type="button" data-i18n="settings.errors.folder">Abrir a pasta</button><button class="btn sm ghost" id="errors-clear" type="button" data-i18n="settings.errors.clear">Limpar o registro</button></div>
           </section>
           <section class="sheet about" data-keywords="sobre versão github criador problema">
-            <span class="about-seal" aria-hidden="true"><img src="assets/nexo-star.png" alt="" /></span>
-            <div><strong>Nexo Device Care</strong><span class="muted">Versão <span id="about-version">--</span> · gratuito · código aberto (GPL-3.0)</span></div>
-            <div class="btn-row"><button class="btn sm ghost" data-link="repo" type="button">Projeto no GitHub</button><button class="btn sm ghost" data-link="issues" type="button">Relatar um problema</button><button class="btn sm ghost" data-link="creator" type="button">Criador</button></div>
+            <img class="about-mark" src="assets/nexo-star.png" alt="" width="40" height="40" />
+            <div><h3>Nexo Device Care</h3><p class="muted"><span data-i18n="settings.about.version">Versão</span> <span class="mono" id="about-version">--</span>. <span data-i18n="settings.about.license">Gratuito e de código aberto (GPL-3.0).</span></p></div>
+            <div class="btn-row"><button class="btn sm ghost" data-link="repo" type="button" data-i18n="settings.about.repo">Projeto no GitHub</button><button class="btn sm ghost" data-link="issues" type="button" data-i18n="settings.about.issue">Relatar um problema</button><button class="btn sm ghost" data-link="creator" type="button" data-i18n="settings.about.creator">Criador</button></div>
           </section>
-        </section>
+          <section class="sheet danger-zone" data-keywords="desinstalar remover apagar tudo">
+            <div class="sheet-head"><div><h3 data-i18n="settings.uninstall.title">Desinstalar completamente</h3><p class="muted" data-only="win32" data-i18n="settings.uninstall.win">Remove o programa, os dados, os atalhos e as entradas do Registro, e limpa os rastros que o próprio Windows guarda sobre o Nexo. No fim, mostra o que não conseguiu apagar, se houver.</p><p class="muted" data-only="linux" data-i18n="settings.uninstall.linux">Apaga os dados e preferências (~/.config e ~/.cache do Nexo) e a entrada de inicialização; depois remove a AppImage ou o pacote .deb (o sistema pede a sua senha).</p></div><button class="btn danger" id="uninstall-app" type="button" data-i18n="settings.uninstall.button">Desinstalar o Nexo</button></div>
+          </section>
+        </div>
       </section>
     </main>
   </div>
@@ -817,7 +778,6 @@
   <script src="src/view-home.js"></script>
   <script src="src/orbit.js"></script>
   <script src="src/view-analysis.js"></script>
-  <script src="src/cortex/sonho.js"></script>
   <script src="src/views/cortex/base.js"></script>
   <script src="src/views/cortex/investigacoes.js"></script>
   <script src="src/views/cortex/forja.js"></script>
@@ -868,6 +828,7 @@
   <script src="src/view-cloud.js"></script>
   <script src="src/view-sync2/painel.js"></script>
   <script src="src/view-sync2.js"></script>
+  <script src="src/views/library/grafico.js"></script>
   <script src="src/view-library.js"></script>
   <script src="src/views/library/vanguard.js"></script>
   <script src="src/view-lab.js"></script>
@@ -885,12 +846,11 @@
   <script src="src/view-conversa/pensamento.js"></script>
   <script src="src/view-conversa/acoes.js"></script>
   <script src="src/view-conversa/cartoes.js"></script>
-  <script src="src/view-conversa/status.js"></script>
   <script src="src/view-conversa.js"></script>
   <script src="src/views/cortex/ia-onboarding.js"></script>
   <script src="src/settings-hub.js"></script>
   <script src="src/privacy-map.js"></script>
-  <script src="src/santuario.js"></script>
+  <script src="src/ajustes.js"></script>
   <script src="src/features/base.js"></script>
   <script src="src/features/filtros-e-fixos.js"></script>
   <script src="src/features/tela.js"></script>
@@ -904,6 +864,7 @@
   <script src="src/novidades.js"></script>
   <script src="src/novidades-janela.js"></script>
   <script src="src/view-novidades.js"></script>
+  <script src="src/boas-vindas.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

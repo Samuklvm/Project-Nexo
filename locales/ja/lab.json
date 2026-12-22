@@ -86,5 +86,15 @@
   "analysis.episodesCount": "件",
   "analysis.desktopOnly": "プロセス測定はデスクトップアプリで利用できます。",
   "analysis.measuring": "測定中…",
-  "analysis.measureFailed": "プロセスを読み取れませんでした。"
+  "analysis.measureFailed": "プロセスを読み取れませんでした。",
+  "analysis.leituraProcessosDisponivelAplicativo": "プロセスの読み取りはデスクトップアプリで利用可能です。",
+  "analysis.medindo": "測定中…",
+  "analysis.naoFoiPossivelLer": "プロセスを読み取れませんでした。",
+  "analysis.cortexViuProblemaReal": "Cortexがここ数分で実際の問題を検出し、調査を開始しました。",
+  "analysis.monitoramentoAtivo": "監視中",
+  "analysis.analiseConcluidaNadaPreocupante": "分析完了：問題ありません。",
+  "insight.memory.summary_linux": "空きRAMが少ないとシステムはディスクをメモリとして使用するため、すべてが遅くなります。",
+  "insight.uptime.summary_linux": "再起動するとメモリリークが解消され、保留中のシステムアップデートが適用されます。",
+  "insight.session.memory.summary_linux": "RAM使用率が100%に近づくと、システムはディスクをメモリとして使用し、動作が重くなります。",
+  "analysis.analiseConcluida": "分析完了：{count} {count2}。"
 }

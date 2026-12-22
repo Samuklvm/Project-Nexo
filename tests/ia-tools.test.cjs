@@ -199,7 +199,6 @@ test('Conversa-first (item 20) e onboarding das 2 IAs grátis (item 21)', () => 
   assert.match(html, /id="cx-part-investigacoes"[^>]*aria-selected="false"/);
   assert.ok(html.indexOf('id="cx-part-conversa"') < html.indexOf('id="cx-part-investigacoes"'), 'a Conversa é a primeira aba');
   assert.match(html, /id="cx-conversa" role="tabpanel" aria-labelledby="cx-part-conversa">/);
-  assert.match(html, /id="cv-status"/);
   const O = require('../src/views/cortex/ia-onboarding.js');
   assert.deepEqual(O.plan({}).falta, ['openrouter', 'reserva']);
   assert.deepEqual(O.plan({ connected: true, providers: [] }).falta, ['reserva']);

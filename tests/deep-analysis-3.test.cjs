@@ -28,7 +28,7 @@ test('m-9: a verificação que o Cortex fez sozinho fica marcada no relatório (
   assert.equal(report.origem, 'cortex');
   const mine = await analysis.run();
   assert.equal(mine.origem, 'pessoa');
-  assert.match(require('./helpers/fontes.cjs').joined('src/view-deep.js'), /report\.origem === 'cortex' \? 'Feita pelo Cortex com o PC parado'/);
+  assert.match(require('./helpers/fontes.cjs').comTextos('src/view-deep.js'), /report\.origem === 'cortex' \? 'Feita pelo Cortex com o PC parado'/);
 });
 
 test('R-1: o teste de carga da própria verificação não conta como "ocupado" para a vigia do Cortex (createBusy real)', { timeout: 60000 }, async () => {

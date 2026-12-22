@@ -1,5 +1,6 @@
 /* Nexo Device Care — inicialização: laços de leitura, comandos e primeira renderização. */
 (function () {
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   /* Ritmo das leituras (Ajustes → Velocidade das leituras). Tempo real = painel a cada 1 s e sensores a cada 2 s.
      Nada disso trava: CPU e memória vêm direto do sistema (sem PowerShell), os sensores vêm do serviço por um pipe
      local, e cada leitura só começa quando a anterior terminou. Sem foco, tudo espaça para 30 s. */
@@ -12,7 +13,7 @@
 
   /** Lê o estado do PC (CPU, memória, discos) e atualiza o painel; mais espaçado com a janela escondida e pausado durante as medições. */
   async function refreshSnapshot() {
-    if (!desktopBridge?.getSystemSnapshot) { setAppStatus('Abra o app desktop para monitorar'); return; }
+    if (!desktopBridge?.getSystemSnapshot) { setAppStatus(t('app.status.desktop')); return; }
     if (snapshotBusy || Nexo.state.labRunning || Nexo.state.rebootMeasuring) return; // durante as medições, nada de carga extra atrapalhando
     // Janela escondida ou sem foco: uma leitura a cada 30 s (o aprendizado continua, o custo quase some).
     if (Nexo.isIdle?.() && !Nexo.sessions?.isRecording?.() && Date.now() - lastSnapshotAt < IDLE_SNAPSHOT_MS) return;
@@ -24,21 +25,29 @@
       Nexo.emit('snapshot', snapshot);
       // Índice e sugestões dependem de médias de minutos: recalcular a cada 5 s basta (os números ao vivo seguem a 1 s).
       if (Date.now() - lastSamplesAt >= 4500) { lastSamplesAt = Date.now(); Nexo.emit('samples'); }
-      setAppStatus('Monitoramento ativo');
+      setAppStatus(t('app.status.on'));
     } catch (error) {
-      setAppStatus('Falha ao ler o sistema');
+      setAppStatus(t('app.status.fail'));
       console.error(error);
     } finally { snapshotBusy = false; }
   }
 
   // Sessões, laboratório e manutenção são salas do Cortex: a busca acha pelos nomes novos e pelos antigos.
-  const pages = [['home', 'Início'], ['cortex', 'Cortex'], ['analysis', 'Análise e otimização (Cortex)'], ['sessions', 'Sessões (Cortex)'], ['library', 'Jogos'], ['lab', 'Laboratório (Otimização extrema, beta)'], ['atlas', 'Atlas de opções'], ['hardware', 'Hardware'], ['maintenance', 'Saúde (Manutenção)'], ['activity', 'Atividade'], ['updates', 'Atualizações'], ['settings', 'Ajustes']];
+  const PAGE = (key) => () => t(key);
+  const pages = [
+    ['home', PAGE('page.home')], ['cortex', PAGE('page.cortex')], ['analysis', () => t('page.analysis')], ['sessions', () => t('page.sessions')],
+    ['library', PAGE('page.library')], ['lab', () => t('page.lab')], ['atlas', PAGE('page.atlas')], ['hardware', PAGE('page.hardware')],
+    ['maintenance', () => t('page.maintenance')], ['activity', PAGE('page.activity')], ['settings', PAGE('page.settings')]
+  ];
+  if (Nexo.platform !== 'linux') pages.splice(6, 0, ['drivers', PAGE('page.drivers')]);
+  const command = (label, hint, run) => ({ get label() { return label(); }, get hint() { return hint(); }, run });
+  const lab = { page: () => t('app.hint.page'), cortex: PAGE('page.cortex'), settings: PAGE('page.settings'), system: () => t('app.hint.system') };
   Nexo.commands.unshift(
-    ...pages.map(([view, label]) => ({ label: `Ir para ${label}`, hint: 'Página', run: () => Nexo.go(view) })),
-    { label: 'Analisar agora', hint: 'Análise inteligente', run: () => { Nexo.go('analysis'); Nexo.runAnalysis(); } },
-    { label: 'Recalcular a limpeza segura', hint: 'Saúde', run: () => { Nexo.go('optimize'); Nexo.scanCleanup(); } },
-    { label: 'Abrir o Gerenciador de Tarefas', hint: 'Sistema', run: () => desktopBridge?.openTaskManager?.()?.catch((error) => showToast(error.message)) },
-    { label: 'Alternar efeitos visuais (completo/leve)', hint: 'Ajustes', run: () => Nexo.setEffects(Nexo.effectsLite ? 'full' : 'lite') }
+    ...pages.map(([view, name]) => command(() => t('app.goTo', { page: name() }), lab.page, () => Nexo.go(view))),
+    command(PAGE('home.analyze'), lab.cortex, () => { Nexo.go('analysis'); Nexo.runAnalysis(); }),
+    command(() => t('app.cmd.cleanup'), lab.cortex, () => { Nexo.go('optimize'); Nexo.scanCleanup(); }),
+    command(() => t('app.cmd.taskManager'), lab.system, () => desktopBridge?.openTaskManager?.()?.catch((error) => showToast(error.message))),
+    command(() => t('app.cmd.effects'), lab.settings, () => Nexo.setEffects(Nexo.effectsLite ? 'full' : 'lite'))
   );
 
   renderActivity();
@@ -65,22 +74,4 @@
     return Nexo.state.sensors?.source === 'service' ? rate().sensors : rate().slowSensors;
   });
   Nexo.on('learned', () => Nexo.refreshHome());
-
-  // No Linux não há assistente de instalação com os avisos: o próprio app mostra na primeira abertura.
-  let noticed = true;
-  try { noticed = localStorage.getItem('nexo-linux-notice') === '1'; } catch { noticed = true; }
-  if (Nexo.platform === 'linux' && !noticed && desktopBridge) {
-    setTimeout(() => {
-      const dialog = Nexo.dialog({ title: 'Bem-vindo ao Nexo no Linux', wide: true, dismissible: false,
-        html: `<ul>
-          <li>Os indicadores e as recomendações são heurísticos: não garantem ganho de desempenho nem substituem avaliação técnica.</li>
-          <li>Tudo o que o Nexo aprende fica neste computador (em ~/.config/Nexo Device Care). Ele consulta o GitHub para atualizações, manda os relatórios de erro ao servidor do Nexo e, fora isso, só usa a internet para os recursos opcionais que você ligar (capas e dados das lojas, contas, login com Google, telemetria e sincronização).</li>
-          <li>Nada roda como root. O TRIM e a remoção do pacote .deb pedem a sua senha pela janela do próprio sistema (pkexec).</li>
-          <li>A Otimização extrema (beta) é arriscada: no Linux ela testa os perfis de energia do power-profiles-daemon e volta ao original no fim.</li>
-          <li>Para medir FPS, o Nexo lê o log do MangoHud; para detectar o jogo em primeiro plano, usa o xprop (X11 e XWayland).</li>
-          <li>Os relatórios de erro vêm ligados e vão ao servidor do Nexo (dá para desligar em Ajustes): os erros do app e os últimos passos antes de cada um, sem o seu nome de usuário, as suas pastas ou o que você digitou. Com a conta Google entrada, o e-mail vai junto para o criador avisar quando corrigir (dá para tirar em Ajustes). A telemetria (um resumo anônimo por dia) e a sincronização são opcionais e começam desligadas.</li></ul>`,
-        actions: [{ id: 'policy', label: 'Política completa', keepOpen: true, onClick: () => desktopBridge.openLink?.('privacy') }, { id: 'ok', label: 'Entendi', tone: 'primary' }] });
-      dialog.done.then(() => { try { localStorage.setItem('nexo-linux-notice', '1'); } catch { /* sem armazenamento */ } return true; }).catch(() => {});
-    }, 900);
-  }
 })();

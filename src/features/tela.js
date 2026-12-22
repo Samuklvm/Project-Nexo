@@ -77,27 +77,21 @@
     if (!panel) return null;
     let section = panel.querySelector(':scope > .feats');
     if (section) return section;
-    section = document.createElement('section');
+    section = document.createElement('details'); // fechada: as leituras só são feitas quando a pessoa abre
     section.className = 'feats';
     section.dataset.feats = view;
     const filterButton = ([id, key]) => `<button type="button" data-filter="${id}" aria-pressed="false">${escapeHtml(t(key))}</button>`;
     const filters = [['todos', 'features.all'], ['leitura', 'features.readings'], ['ferramenta', 'features.tools'], ['acao', 'features.actions'], ['fixados', 'features.pinned']].map(filterButton).join('');
-    section.innerHTML = `<header class="feats-head"><div><h2>${escapeHtml(t('features.resources'))} <span class="feats-count"></span></h2><p>${escapeHtml(t('features.description'))}</p></div>
+    section.innerHTML = `<summary>${escapeHtml(t('features.resources'))} <span class="feats-count"></span></summary>
       <div class="feats-tools"><div class="segmented sm" role="group" aria-label="${escapeHtml(t('features.filter'))}">${filters}</div>
-      <input type="search" placeholder="${escapeHtml(t('features.search'))}" aria-label="${escapeHtml(t('features.search'))}" data-feat-search /></div></header>
+      <input type="search" placeholder="${escapeHtml(t('features.search'))}" aria-label="${escapeHtml(t('features.search'))}" data-feat-search /></div>
       <div class="feats-body"></div>`;
     panel.append(section);
     section.addEventListener('click', (event) => onClick(view, event));
     section.querySelector('[data-feat-search]').addEventListener('input', (event) => { search[view] = event.target.value.trim().toLowerCase(); render(view); });
     // Para a telemetria conta só QUE houve uma busca (nunca o texto buscado).
     section.querySelector('[data-feat-search]').addEventListener('change', () => Nexo.emit('feat-use', { kind: 'busca', view }));
-    section.addEventListener('pointermove', (event) => {
-      const tile = event.target.closest('.feat');
-      if (!tile) return;
-      const box = tile.getBoundingClientRect();
-      tile.style.setProperty('--fx', `${event.clientX - box.left}px`);
-      tile.style.setProperty('--fy', `${event.clientY - box.top}px`);
-    }, { passive: true });
+    section.addEventListener('toggle', () => { if (section.open) render(view); });
     return section;
   }
 
@@ -112,6 +106,7 @@
     const query = search[view] || '';
     section.querySelectorAll('[data-filter]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.filter === filter)));
     section.querySelector('.feats-count').textContent = String(defs.length);
+    if (!section.open) return;
     for (const name of new Set(defs.flatMap((def) => def.needs || []))) source(name);
     const ctx = makeContext();
     const list = defs
@@ -131,7 +126,7 @@
       const open = expandedOf(view);
       // Duas linhas cheias, quantas colunas couberem (3 numa tela comum, 4 numa larga).
       const width = body.clientWidth || section.clientWidth;
-      const GROUP_LIMIT = width ? Math.max(2, Math.floor((width + 16) / (290 + 16))) * 2 : 6;
+      const GROUP_LIMIT = width ? Math.max(2, Math.floor((width + 1) / (270 + 1))) * 2 : 6;
       const groups = [['fixados', 'features.pinned', 'features.pinnedDescription', list.filter((def) => pinned.includes(def.id))]]
         .concat(GROUPS.map(([kind, titleKey, textKey]) => [kind, titleKey, textKey, list.filter((def) => def.kind === kind && !pinned.includes(def.id))]))
         .filter(([, , , defs2]) => defs2.length);
@@ -151,6 +146,7 @@
   function refresh(view, { sync = false } = {}) {
     const section = document.querySelector(`[data-feats="${view}"]`);
     if (!section) return render(view);
+    if (!section.open) return;
     compartilhado.pass += 1;
     const token = compartilhado.pass;
     const ctx = makeContext();

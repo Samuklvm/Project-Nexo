@@ -3,6 +3,7 @@
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
 (window.NexoPartes = window.NexoPartes || {})['view-drivers/eventos'] = function instalar(ctx) {
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const {
     ATTENTION_KEY, D, RESTORE_KEY, SILENT_KEY, afterInstall, bridge, downloads, filter, groupsBox, load,
     loadBackups, logos, notes, remember, render, renderHero, restoreLine, runBulk, silentConsent, store, timeText,
@@ -11,7 +12,7 @@
   document.addEventListener('click', async (event) => {
     const open = event.target.closest?.('[data-driver-url]');
     if (open && open.closest('.drivers-view')) {
-      try { await bridge.openVendorPage(open.dataset.driverUrl); } catch (error) { showToast(error?.message || 'Não consegui abrir o site.'); }
+      try { await bridge.openVendorPage(open.dataset.driverUrl); } catch (error) { showToast(error?.message || t('drivers.naoConseguiAbrirSite')); }
       return;
     }
     const down = event.target.closest?.('[data-driver-download]');
@@ -23,13 +24,13 @@
       notes.delete(id);
       remember(id);
       // Um clique: baixa e instala sozinho quando o arquivo fica pronto (o resultado chega por onDriverAutoInstalled).
-      try { const item = await bridge.downloadDriver(id, { install: true, restorePoint: ctx.restoreOn, window: !ctx.silentOn }); if (item?.id) { downloads.set(item.id, { ...downloads.get(item.id), ...item }); updateCard(item.id); } else if (item?.note) showToast(item.note); } catch (error) { showToast(error?.message || 'Não consegui começar o download.'); down.disabled = false; }
+      try { const item = await bridge.downloadDriver(id, { install: true, restorePoint: ctx.restoreOn, window: !ctx.silentOn }); if (item?.id) { downloads.set(item.id, { ...downloads.get(item.id), ...item }); updateCard(item.id); } else if (item?.note) showToast(item.note); } catch (error) { showToast(error?.message || t('drivers.naoConseguiComecarDownload')); down.disabled = false; }
       return;
     }
     const stop = event.target.closest?.('[data-driver-cancel]');
     if (stop && stop.closest('.drivers-view')) { try { await bridge.cancelDriverDownload(stop.dataset.driverCancel); } catch { /* já terminou */ } return; }
     const folder = event.target.closest?.('[data-driver-folder]');
-    if (folder && folder.closest('.drivers-view')) { try { await bridge.showDriverFile(folder.dataset.driverFolder); } catch { showToast('Não consegui abrir a pasta.'); } return; }
+    if (folder && folder.closest('.drivers-view')) { try { await bridge.showDriverFile(folder.dataset.driverFolder); } catch { showToast(t('drivers.naoConseguiAbrirPasta')); } return; }
     const inst = event.target.closest?.('[data-driver-install]');
     if (inst && inst.closest('.drivers-view')) {
       const id = inst.dataset.driverInstall;
@@ -41,7 +42,7 @@
       notes.delete(id);
       remember(id);
       let result = null;
-      try { result = await bridge.installDriver(id, { restorePoint: withPoint, window: withWindow }); } catch (error) { result = { ok: false, note: error?.message || 'Não consegui abrir o instalador.' }; }
+      try { result = await bridge.installDriver(id, { restorePoint: withPoint, window: withWindow }); } catch (error) { result = { ok: false, note: error?.message || t('drivers.naoConseguiAbrirInstalador') }; }
       await afterInstall(id, result);
       return;
     }
@@ -54,7 +55,7 @@
     if (event.target.closest?.('[data-driver-bulk]') && event.target.closest('.drivers-view')) {
       const ids = D.updatePlan(ctx.model);
       if (!ids.length || !(await silentConsent())) return;
-      const ok = await Nexo.confirm({ title: `Atualizar ${ids.length} ${ids.length === 1 ? 'item' : 'itens'}?`, body: `O Nexo baixa tudo do site oficial e instala um por vez, na ordem certa (placa primeiro, vídeo por último).${ctx.restoreOn ? ' Antes do primeiro, cria um ponto de restauração.' : ''}${ctx.silentOn ? ' Tudo sem janelas: pode continuar usando o PC.' : ' Cada instalador abre na sua frente.'}`, items: D.bulkNames(ctx.model, ids, 8), confirmLabel: 'Atualizar tudo' });
+      const ok = await Nexo.confirm({ title: `Atualizar ${ids.length} ${ids.length === 1 ? 'item' : 'itens'}?`, body: t('drivers.nexoBaixaTudoSite', { restoreOn: ctx.restoreOn ? t('drivers.antesPrimeiroCriaPonto') : '', silentOn: ctx.silentOn ? t('drivers.tudoSemJanelasPode') : t('drivers.cadaInstaladorAbreFrente') }), items: D.bulkNames(ctx.model, ids, 8), confirmLabel: t('drivers.atualizarTudo') });
       if (ok) runBulk().catch(() => { ctx.bulk = null; renderHero(); });
       return;
     }
@@ -65,23 +66,23 @@
       let r = null;
       try { r = await bridge.backupDrivers(); } catch (error) { r = { ok: false, note: error?.message }; }
       ctx.backupBusy = '';
-      showToast(r?.ok ? `Backup feito: ${r.count} drivers guardados.${r.note ? ` ${r.note}` : ''} Use "Abrir" para ver a pasta.` : r?.note || 'O backup não terminou.');
+      showToast(r?.ok ? t('drivers.backupFeitoDriversGuardados', { count: r.count, note: r.note ? ` ${r.note}` : '' }) : r?.note || t('drivers.backupNaoTerminou'));
       await loadBackups();
       return;
     }
     const bOpen = event.target.closest?.('[data-driver-backup-open]');
-    if (bOpen && bOpen.closest('.drivers-view')) { try { await bridge.openDriverBackup(bOpen.dataset.driverBackupOpen); } catch (error) { showToast(error?.message || 'Não consegui abrir a pasta.'); } return; }
+    if (bOpen && bOpen.closest('.drivers-view')) { try { await bridge.openDriverBackup(bOpen.dataset.driverBackupOpen); } catch (error) { showToast(error?.message || t('drivers.naoConseguiAbrirPasta')); } return; }
     const bRestore = event.target.closest?.('[data-driver-backup-restore]');
     if (bRestore && bRestore.closest('.drivers-view') && !ctx.bulk && !ctx.backupBusy) {
       const name = bRestore.dataset.driverBackupRestore;
-      const ok = await Nexo.confirm({ title: 'Restaurar os drivers deste backup?', body: `O Windows reinstala os drivers do backup de ${(() => { const b = (ctx.backups || []).find((x) => x.name === name); return b ? `${new Date(b.at).toLocaleDateString('pt-BR')}, ${timeText(b.at)}` : name; })()}, só nas peças deste PC; nada é apagado. Restaurar não volta versão: se uma peça já tem driver igual ou mais novo, ela fica como está.`, confirmLabel: 'Restaurar' });
+      const ok = await Nexo.confirm({ title: t('drivers.restaurarDriversDesteBackup'), body: `O Windows reinstala os drivers do backup de ${(() => { const b = (ctx.backups || []).find((x) => x.name === name); return b ? `${new Date(b.at).toLocaleDateString('pt-BR')}, ${timeText(b.at)}` : name; })()}, só nas peças deste PC; nada é apagado. Restaurar não volta versão: se uma peça já tem driver igual ou mais novo, ela fica como está.`, confirmLabel: 'Restaurar' });
       if (!ok) return;
       ctx.backupBusy = 'restore';
       renderHero();
       let r = null;
       try { r = await bridge.restoreDriverBackup(name); } catch (error) { r = { ok: false, note: error?.message }; }
       ctx.backupBusy = '';
-      showToast(r?.ok ? (r.restart ? 'Drivers restaurados. Reinicie o PC para terminar.' : 'Drivers restaurados.') : r?.note || 'A restauração não terminou.');
+      showToast(r?.ok ? (r.restart ? t('drivers.driversRestauradosReiniciePc') : t('drivers.driversRestaurados')) : r?.note || t('drivers.restauracaoNaoTerminou'));
       if (r?.nothing) { await loadBackups(); return; }
       await load(true);
       return;
@@ -96,13 +97,13 @@
         render();
       }
       const target = find();
-      if (target) { target.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); target.classList.remove('flash'); void target.offsetWidth; target.classList.add('flash'); setTimeout(() => target.classList.remove('flash'), 1800); }
+      if (target) { target.closest('details')?.setAttribute('open', ''); target.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); target.classList.remove('flash'); void target.offsetWidth; target.classList.add('flash'); setTimeout(() => target.classList.remove('flash'), 1800); }
       return;
     }
     const copy = event.target.closest?.('[data-driver-copy]');
     if (copy) {
       const trCopy = (key, pt) => { try { const v = window.NexoI18n?.t?.(key, pt); return typeof v === 'string' && v && v !== key ? v : pt; } catch { return pt; } };
-      try { await window.nexoDesktop.copyText(copy.dataset.driverCopy); showToast(trCopy('copy.driverModel', 'Modelo copiado. Cole na busca do site de suporte.')); } catch { showToast(trCopy('copy.failed', 'Não consegui copiar.')); }
+      try { await window.nexoDesktop.copyText(copy.dataset.driverCopy); showToast(trCopy('copy.driverModel', t('drivers.modeloCopiadoColeBusca'))); } catch { showToast(trCopy('copy.failed', t('drivers.naoConseguiCopiar'))); }
     }
   });
   document.addEventListener('change', (event) => {
@@ -112,7 +113,7 @@
       const label = event.target.closest('.drivers-silent');
       label?.classList.toggle('on', ctx.silentOn);
       const small = label?.querySelector('small');
-      if (small) small.textContent = ctx.silentOn ? 'Aceita a licença do fabricante e recusa telemetria onde dá' : 'Cada instalador abre a janela dele';
+      if (small) small.textContent = ctx.silentOn ? t('drivers.aceitaLicencaFabricanteRecusa') : t('drivers.cadaInstaladorAbreJanela');
       return;
     }
     if (event.target?.id !== 'drivers-restore') return;

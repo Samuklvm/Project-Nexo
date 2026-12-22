@@ -54,7 +54,9 @@ test('desinstalação do app abre o assistente NSIS visível e preserva instala�
 
 test('o build leva o count.ps1 para resources e o instalador visual tem a opção', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.ok(pkg.build.extraResources.some((item) => item.from === 'installer/count.ps1' && item.to === 'count.ps1'));
+  assert.ok(pkg.build.win.extraResources.some((item) => item.from === 'installer/count.ps1' && item.to === 'count.ps1'));
+  // O .deb não leva script de PowerShell: a lista comum aos dois sistemas não tem nenhum.
+  assert.ok(!pkg.build.extraResources.some((item) => /\.ps1$/.test(String(item.from))));
   assert.match(read('installer-launcher/index.html'), /id="o-count"[^>]*checked/);
   assert.match(read('installer-launcher/main.cjs'), /CountOptIn/);
 });

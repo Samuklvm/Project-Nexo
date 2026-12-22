@@ -306,6 +306,6 @@ test('o laboratório da pessoa e o do otimizador leem e gravam na memória do Co
   assert.match(src, /bridge\.cortexLabRestart\(\)/);
   assert.doesNotMatch(src, /function feedCortexLab/, 'o processo principal grava o resultado (sem duplicar pela tela)');
   assert.doesNotMatch(src, /saveMemory\(\{ evidence: \{\}, tabu: \[\], runs: \[\] \}\)/, 'recomeçar não apaga nada');
-  assert.match(read('index.html'), /id="lab-forget" type="button">Recomeçar do zero</);
+  assert.match(read('index.html'), /id="lab-forget" type="button"[^>]*>Recomeçar do zero</);
   assert.ok(require('../src/cortex/memory.cjs').KINDS.includes('laboratorio') && require('../src/cortex/memory.cjs').KINDS.includes('rodada'));
 });

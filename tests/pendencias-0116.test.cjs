@@ -153,7 +153,7 @@ test('40: sem catálogo vale "alto" só por enquanto; um minuto depois o catálo
 test('41: com "reduzir movimento", toda transição e animação do Cortex fica instantânea', () => {
   const css = read('cortex.css');
   const block = css.slice(css.indexOf('item 41'));
-  assert.match(block, /\[data-view-panel="cortex"\] \*::after,\s*\n\s*\.cx-first, \.cx-first \*/);
+  assert.match(block, /\[data-view-panel="cortex"\] \*::before, \[data-view-panel="cortex"\] \*::after \{/);
   assert.match(block, /transition-duration: 0\.01ms !important/);
   assert.match(block, /animation-iteration-count: 1 !important/);
   const before = css.slice(0, css.indexOf('item 41'));
