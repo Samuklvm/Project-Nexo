@@ -142,7 +142,6 @@
   "settings.raiox.platform.demoted": "우선순위 낮음 ({why})",
   "settings.raiox.probeDone": "{n}개 모델을 측정했습니다.",
   "settings.raiox.probeNone": "현재 측정할 항목이 없습니다 (하루 최대 6회 제한).",
-  "settings.selfMeter.title": "현재 Nexo 비용",
   "settings.selfMeter.help": "Electron 자체 측정. 창이 포커스되지 않으면 애니메이션이 중지되고 읽기 간격이 6배 늘어납니다.",
   "settings.selfMeter.cpu": "CPU",
   "settings.selfMeter.memory": "메모리",

@@ -142,7 +142,6 @@
   "settings.raiox.platform.demoted": "in fondo alla coda ({why})",
   "settings.raiox.probeDone": "Misurati {n} modelli.",
   "settings.raiox.probeNone": "Niente da misurare ora (il limite è 6 al giorno).",
-  "settings.selfMeter.title": "Costo di Nexo ora",
   "settings.selfMeter.help": "Misurato da Electron stesso. Con la finestra non a fuoco, le animazioni si fermano e le letture sono 6× più distanziate.",
   "settings.selfMeter.cpu": "CPU",
   "settings.selfMeter.memory": "Memoria",

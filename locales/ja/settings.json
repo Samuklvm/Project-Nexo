@@ -142,7 +142,6 @@
   "settings.raiox.platform.demoted": "キューの最後尾 ({why})",
   "settings.raiox.probeDone": "{n}個のモデルを測定しました。",
   "settings.raiox.probeNone": "現在測定できるものはありません（1日最大6回まで）。",
-  "settings.selfMeter.title": "現在の Nexo の負荷",
   "settings.selfMeter.help": "Electron自身による計測。ウィンドウが非フォーカス時はアニメーションが停止し、更新頻度が6倍低下します。",
   "settings.selfMeter.cpu": "CPU",
   "settings.selfMeter.memory": "メモリ",
