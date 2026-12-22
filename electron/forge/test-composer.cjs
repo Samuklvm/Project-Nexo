@@ -27,7 +27,7 @@ const TEXTO_MAX = 200;
 
 function inteiro(v) {
   if (Number.isInteger(v)) return v;
-  return Number.isFinite(v) ? Math.round(v) : NaN;
+  return Number.isFinite(v) ? Math.round(v) : Number.NaN;
 }
 // eslint-disable-next-line no-control-regex
 const texto = (v, max = TEXTO_MAX) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -49,7 +49,7 @@ async function lerBench(io, bench) {
   try {
     return await io.bench(bench);
   } catch {
-    return NaN;
+    return Number.NaN;
   }
 }
 const hashDe = (protocolo) => bytesToHex(blake3(new TextEncoder().encode(canonico(protocolo))));

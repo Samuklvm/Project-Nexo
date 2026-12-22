@@ -22,7 +22,7 @@ function perfilEstatico(m = {}) {
   const mods = (m.architecture && m.architecture.input_modalities) || [];
   const params = Array.isArray(m.supported_parameters) ? m.supported_parameters : [];
   const ctx = Number(m.context_length) || 0;
-  const tam = /(\d+(?:\.\d+)?)b\b/.exec(nome);
+  const tam = /(\d{1,5}(?:\.\d{1,4})?)b\b/.exec(nome);
   const bilhoes = tam ? Number(tam[1]) : null;
   const p = { raciocinio: 0.5, codigo: 0.5, ferramentas: 0.4, velocidade: 0.5, visaoContexto: 0.4 };
   if (/\b(r1|think|thinking|reason|qwq|o\d|ultra|nemotron|deepseek)\b|-r1|reasoning/.test(nome)) p.raciocinio += 0.3;
@@ -63,7 +63,7 @@ const SONDAS = [
   {
     eixo: 'ferramentas',
     messages: [{ role: 'user', content: 'Responda APENAS com este JSON, sem texto antes ou depois: {"ok":true,"soma":17}' }],
-    nota: (t) => { try { const j = JSON.parse(String(t).trim().replace(/^```(?:json)?\s*|\s*```$/g, '')); return j.ok === true && j.soma === 17 ? 1 : 0.4; } catch { return 0; } }
+    nota: (t) => { try { const j = JSON.parse(String(t).trim().replace(/^```(?:json)?/, '').replace(/```$/, '').trim()); return j.ok === true && j.soma === 17 ? 1 : 0.4; } catch { return 0; } }
   },
   {
     eixo: 'raciocinio',

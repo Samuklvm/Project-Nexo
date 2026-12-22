@@ -132,7 +132,7 @@ longe_da_serra = dilata(terra, 16) == 0  # o lampejo é desenhado por cima de tu
 qn, qrot, _, _ = cv2.connectedComponentsWithStats((estrela > 0.12).astype(np.uint8))
 fortes = []
 for i in range(1, qn):
-    ys, xs = np.where(qrot == i)
+    ys, xs = np.nonzero(qrot == i)
     peso = estrela[ys, xs]
     m = np.argmax(peso)
     if juncos[ys[m], xs[m]] < 0.02 and longe_da_serra[ys[m], xs[m]]:
