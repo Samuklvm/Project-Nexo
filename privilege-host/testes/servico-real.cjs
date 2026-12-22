@@ -11,6 +11,7 @@ const { CHAVE, createBroker, comBroker } = require('../../electron/broker/broker
 const { createManutencao } = require('../../electron/broker/manutencao.cjs');
 const { createLeituras } = require('../../electron/broker/leituras.cjs');
 const { TWEAKS } = require('../../electron/system-scan.cjs');
+const POWERSHELL = `${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
 
 const run = (file, args) => new Promise((resolve) => { execFile(file, args, (error, stdout) => resolve({ code: error ? 1 : 0, stdout: String(stdout || '') })); });
 const broker = createBroker({ net, run });
@@ -59,7 +60,7 @@ const MODOS = {
     assert.equal(await leituras.desfazerUpdate(), false, 'não há o que desfazer');
     await assert.rejects(broker.pedir('update-pause', { hours: 9 }), /inválida/);
     // O grupo de medição de FPS recebe só a conta de quem pediu.
-    const noGrupo = () => execFileSync('powershell', ['-NoProfile', '-Command', "@(Get-LocalGroupMember -SID 'S-1-5-32-559' | Where-Object { $_.SID.Value -eq [Security.Principal.WindowsIdentity]::GetCurrent().User.Value }).Count"]).toString().trim();
+    const noGrupo = () => execFileSync(POWERSHELL, ['-NoProfile', '-Command', "@(Get-LocalGroupMember -SID 'S-1-5-32-559' | Where-Object { $_.SID.Value -eq [Security.Principal.WindowsIdentity]::GetCurrent().User.Value }).Count"]).toString().trim();
     const estava = noGrupo();
     assert.equal((await elevar('perf-log-users', { action: 'add', sid: 'S-1-5-18' })).result.ok, true);
     assert.equal(noGrupo(), '1');
@@ -103,7 +104,7 @@ const MODOS = {
   },
   async dns() {
     const ifIndex = Number(process.argv[3]);
-    const servidores = () => execFileSync('powershell', ['-NoProfile', '-Command', `(Get-DnsClientServerAddress -InterfaceIndex ${ifIndex} -AddressFamily IPv4).ServerAddresses -join ','`]).toString().trim();
+    const servidores = () => execFileSync(POWERSHELL, ['-NoProfile', '-Command', `(Get-DnsClientServerAddress -InterfaceIndex ${ifIndex} -AddressFamily IPv4).ServerAddresses -join ','`]).toString().trim();
     const antes = servidores();
     const troca = await elevar('net-dns', { ifIndex, servers: ['1.1.1.1', '1.0.0.1'] });
     assert.equal(troca.result.ok, true, troca.result.note);
