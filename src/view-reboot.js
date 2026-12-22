@@ -151,7 +151,7 @@
         detail: t('cortex.reboot.mantidoPeloTesteReinicio', { beforeLabel: change.beforeLabel, afterLabel: change.afterLabel, overall: state.result ? RT.OVERALL_TEXT[state.result.overall] : t('cortex.reboot.semVeredito') }) });
     }
     Nexo.emit('journal');
-    recordActivity('Teste com reinício', plural('cortex.reboot.ajustesMantidos', state.changes.length));
+    recordActivity('teste-com-reinicio', plural('cortex.reboot.ajustesMantidos', state.changes.length));
     await bridge.rebootAck(state.id).catch(() => {});
     view.status = { ...view.status, state: { ...state, journaled: true } };
   }

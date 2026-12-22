@@ -3,7 +3,7 @@
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const bridge = desktopBridge;
   const state = { status: 'all', query: '', findings: {}, checked: false };
-  const STATE_LABEL = { ok: 'ok neste PC', atencao: 'vale olhar', info: 'neste PC', get desconhecido() { return t('atlas.naoFoiPossivelConferir'); } };
+  const STATE_LABEL = { get ok() { return t('atlas.estado.ok'); }, get atencao() { return t('atlas.estado.atencao'); }, get info() { return t('atlas.estado.info'); }, get desconhecido() { return t('atlas.naoFoiPossivelConferir'); } };
 
   /** O botão diz para onde leva: um "Abrir" solto não contava nada. */
   function goLabel(item) {
@@ -23,11 +23,11 @@
 
   /** Desenha os cartões do Atlas de opções conforme o filtro e a busca. */
   function renderGrid() {
-    const query = state.query.toLocaleLowerCase('pt-BR');
+    const query = state.query.toLocaleLowerCase();
     const items = NexoAtlas.forPlatform(Nexo.platform).filter((item) => {
       if (state.status === 'atencao') { if (state.findings[item.fact]?.state !== 'atencao') return false; }
       else if (state.status !== 'all' && item.status !== state.status) return false;
-      return !query || `${item.titulo} ${item.resumo} ${item.porque}`.toLocaleLowerCase('pt-BR').includes(query);
+      return !query || NexoAtlas.busca(item).includes(query);
     });
     // O que pede atenção neste PC vem primeiro; o resto mantém a ordem do catálogo.
     const first = (item) => (state.findings[item.fact]?.state === 'atencao' ? 0 : 1);
@@ -40,7 +40,7 @@
       else if (item.fact && !state.checked) findingHtml = '<div class="atlas-finding" data-state="pending"><b>' + t('atlas.aindaNaoConferido') + '</b><span>' + t('atlas.useConferirPc') + '</span></div>';
       const actionRow = action ? `<div class="btn-row">${action}</div>` : '';
       return `<article class="atlas-card" data-status="${item.status}">
-        <header><span class="atlas-tag">${escapeHtml(NexoAtlas.STATUS[item.status])}</span><span class="atlas-meta">${escapeHtml(NexoAtlas.AREA[item.area])}, ${escapeHtml(NexoAtlas.FAME[item.fama].toLocaleLowerCase())}</span></header>
+        <header><span class="atlas-tag">${escapeHtml(NexoAtlas.STATUS[item.status])}</span><span class="atlas-meta">${escapeHtml(NexoAtlas.AREA[item.area])}, ${escapeHtml(window.NexoI18n.lowerFirst(NexoAtlas.FAME[item.fama]))}</span></header>
         <h3>${escapeHtml(item.titulo)}</h3><p>${escapeHtml(item.resumo)}</p><p class="muted">${escapeHtml(item.porque)}</p>
         ${findingHtml}
         ${actionRow}</article>`;
@@ -73,7 +73,8 @@
     const page = event.target.closest('[data-settings]'); if (page) bridge?.openWindowsSettings?.(page.dataset.settings).catch((error) => showToast(error.message));
   });
   Nexo.on('view', (view) => { if (view === 'atlas' && !state.checked) void check(); });
-  Nexo.commands.push({ label: t('atlas.abrirAtlasOpcoes'), hint: 'Atlas', run: () => Nexo.go('atlas') });
+  Nexo.commands.push({ get label() { return t('atlas.abrirAtlasOpcoes'); }, hint: 'Atlas', run: () => Nexo.go('atlas') });
+  document.addEventListener('nexo:locale-changed', () => { if (state.checked) void check(); renderStats(); renderGrid(); });
   renderStats();
   renderGrid();
 })();

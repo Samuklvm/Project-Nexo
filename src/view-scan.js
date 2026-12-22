@@ -136,7 +136,7 @@
       }
       Nexo.emit('journal');
       const refusedCount = failed.size ? `, ${plural('cortex.scan.recusados', failed.size)}` : '';
-      recordActivity(t('cortex.scan.raioXPc'), `${plural('cortex.scan.ajustesAplicados', recorded)}${refusedCount}`);
+      recordActivity('raio-x-do-pc', `${plural('cortex.scan.ajustesAplicados', recorded)}${refusedCount}`);
       state.scan = after || state.scan;
       state.picks.clear();
       render();

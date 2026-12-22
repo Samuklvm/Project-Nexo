@@ -42,7 +42,7 @@
     box.innerHTML = '<div class="net-wait"><span class="spinner" aria-hidden="true"></span><p>' + t('cortex.net.medindoDnsIpv6Proxy') + '</p></div>';
     try {
       render(await bridge.diagnoseNetwork());
-      recordActivity('Diagnóstico de rede', last.summary);
+      recordActivity('diagnostico-de-rede', last.summary);
     } catch (error) { box.innerHTML = `<p class="notes-line">${escapeHtml(error.message || t('cortex.net.naoDeuMedirRede'))}</p>`; }
     finally { setButtonBusy(run, false); }
   }
@@ -71,7 +71,7 @@
       if (entry) Nexo.journal.record({ actionId: entry.actionId, title: entry.title(result), risk: entry.risk, reversible: true, before: result.before, after: result.after, detail: t('cortex.net.peloDiagnosticoRede', { restart: result.restart ? t('cortex.net.valeDepoisReiniciar') : '' }) });
       if (id === 'reparo-profundo') Nexo.journal.record({ actionId: 'net-reset', title: t('cortex.net.reparoProfundoRedeWinsock'), risk: 'moderado', reversible: false, detail: t('cortex.net.valeDepoisReiniciarPc') });
       if (entry || id === 'reparo-profundo') Nexo.emit('journal');
-      recordActivity('Correção de rede', fix.label);
+      recordActivity('correcao-de-rede', fix.label);
       showToast(result.restart ? t('cortex.net.feitoReiniciePcValer', { label: fix.label }) : id === 'abrir-proxy' ? t('cortex.net.abrindoConfiguracoesProxy') : `${fix.label}: feito.${entry ? t('cortex.net.desfazerPeloDiarioAtividade') : ''}`);
       if (!result.restart && id !== 'abrir-proxy' && !fromReport) setTimeout(diagnose, 600);
     } catch (error) { showToast(error.message || t('cortex.net.naoDeuCerto')); }

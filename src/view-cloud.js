@@ -212,7 +212,7 @@
       const only = picked.includes('preferencias') ? [...picked, 'preferenciasapp'] : picked;
       const data = await bridge.cloudPull(device.deviceId, only);
       for (const name of picked) { try { SECTIONS[name].apply(data?.sections?.[name]); } catch { /* uma parte ruim não impede as outras */ } }
-      recordActivity('Sincronização', t('settings.cloud.pulledLog', { name: device.name, n: picked.length }));
+      recordActivity('sincronizacao', t('settings.cloud.pulledLog', { name: device.name, n: picked.length }));
       showToast(t('settings.cloud.pulled', { parts: picked.map((name) => SECTIONS[name].label.toLowerCase()).join(', '), name: device.name }));
     } catch (error) { showToast(error.message || t('settings.cloud.naoConseguiTrazerDados')); }
   }

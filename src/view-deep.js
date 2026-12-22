@@ -46,7 +46,7 @@
       }
       renderReport(report);
       const bad = report.findings.filter((item) => item.severity === 'alta' || item.severity === 'media').length;
-      recordActivity('Verificação completa', bad ? t('cortex.deep.ajustarNota', { bad, bad2: bad > 1 ? 'pontos' : 'ponto', report: scoreOf(report) }) : `nada importante · nota ${scoreOf(report)}`);
+      recordActivity('verificacao-completa', bad ? plural('common.atividade.notaAjustar', bad, { nota: scoreOf(report) }) : t('common.atividade.notaNada', { nota: scoreOf(report) }));
       showToast(bad ? t('cortex.deep.verificacaoCompletaConcluidaAjustar', { bad, bad2: bad > 1 ? 'pontos' : 'ponto' }) : t('cortex.deep.verificacaoCompletaConcluidaNada'));
       Nexo.emit?.('deep-analysis', report);
     } catch (error) {

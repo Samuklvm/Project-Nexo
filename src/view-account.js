@@ -57,7 +57,7 @@
     const button = document.getElementById('account-in');
     brandBusy(button, true, t('settings.account.opening'));
     showToast(t('settings.account.wait'));
-    try { account = await bridge.signIn(); render(); Nexo.emit('account', account); showToast(t('settings.account.hello', { name: account.profile.name.split(' ')[0] })); recordActivity('Conta Google conectada', account.profile.email); }
+    try { account = await bridge.signIn(); render(); Nexo.emit('account', account); showToast(t('settings.account.hello', { name: account.profile.name.split(' ')[0] })); recordActivity('conta-google-conectada', account.profile.email); }
     catch (error) { showToast(error.message || t('settings.account.fail')); render(); }
   }
 

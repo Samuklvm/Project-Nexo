@@ -273,7 +273,7 @@
       Nexo.loadPower?.();
     }
     Nexo.emit('journal');
-    recordActivity('Sessão de risco (laboratório)', headlineOf(result));
+    recordActivity('sessao-de-risco-laboratorio', headlineOf(result));
     document.getElementById('lab-run').hidden = true;
     const box = document.getElementById('lab-result');
     const combo = result.combination;

@@ -207,7 +207,7 @@
       Nexo.journal.record({ actionId: 'sensor-service', title: t('hardware.ativarLeituraCompletaSensores'), risk: 'baixo', reversible: false,
         authorization: t('hardware.permissaoAdministradorUacWindows'), detail: `Serviço “Nexo Device Care: sensores”${event.pawnio === 'instalado' ? ' e driver PawnIO instalados' : event.pawnio === 'já instalado' ? t('hardware.instaladoPawnioJaEstava') : ' instalado'}. Saem ao desinstalar o Nexo.` });
       Nexo.emit('journal');
-      recordActivity('Leitura completa de sensores', t('hardware.servicoAtivo'));
+      recordActivity('leitura-completa-de-sensores', t('hardware.servicoAtivo'));
     }
     else if (event.declined) showToast(t('hardware.tudoBemLeituraCompleta'));
     else showToast(event.note ? `Não foi possível ativar a leitura completa: ${event.note}` : t('hardware.naoFoiPossivelAtivar2'));

@@ -83,7 +83,7 @@
     }
     Nexo.emit('journal');
     try { localStorage.setItem(LAST_KEY, JSON.stringify({ at: Date.now(), id: result.id || null, headline: result.summary?.headline || '', status: result.status })); } catch { /* só nesta sessão */ }
-    recordActivity('Otimizar este PC', result.summary?.headline || result.status);
+    recordActivity('otimizar-este-pc', result.summary?.headline || result.status);
     showToast(result.status === 'completed' ? t('cortex.otim.otimizacaoConcluida2', { toLowerCase: (result.summary?.headline || '').toLowerCase() }) : result.reason || t('cortex.otim.otimizacaoParou'));
     renderResult();
     celebrate();

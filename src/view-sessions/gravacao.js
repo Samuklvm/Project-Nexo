@@ -32,7 +32,7 @@
       if (result.changed) {
         Nexo.journal.record({ actionId: 'perf-log-users', title: t('cortex.sess.liberarMedicaoFps'), risk: 'baixo', reversible: true, before: { member: false }, after: { member: true }, authorization: t('cortex.sess.permissaoAdministradorUacWindows'), detail: t('cortex.sess.usuarioAdicionadoGrupoPerformance') });
         Nexo.emit('journal');
-        recordActivity('Acesso ao FPS liberado', t('cortex.sess.grupoPerformanceLogUsers'));
+        recordActivity('acesso-ao-fps-liberado', t('cortex.sess.grupoPerformanceLogUsers'));
       }
       if (result.access?.needsRelogin) await Nexo.confirm({ title: t('cortex.sess.faltaSoPasso'), body: t('cortex.sess.windowsSoAplicaMudanca'), confirmLabel: 'Entendi', cancelLabel: 'Fechar' });
       else showToast(t('cortex.sess.medicaoFpsLiberada'));
@@ -155,7 +155,7 @@
     try { Promise.resolve(bridge?.cortexSession?.({ id: finished.id, summary: { game: report.game?.name || null, meta: report.meta, findings: report.findings, bottleneck: report.bottleneck, fps: report.fps }, record, samples: finished.samples })).then(() => renderList(), () => {}); } catch { /* sem ponte */ }
     const list = load(); list.unshift(record); persist(list);
     void renderList();
-    recordActivity('Sessão de observação', `${label} · ${clock(report.meta.durationS)}`);
+    recordActivity('sessao-de-observacao', `${label} · ${clock(report.meta.durationS)}`);
     setAppStatus(t('cortex.sess.monitoramentoAtivo'));
     Nexo.emit('learned');
     Nexo.emit('session-state');

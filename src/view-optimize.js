@@ -72,7 +72,7 @@
       const result = await desktopBridge.runCleanup(chosen.map((category) => category.id));
       const message = result.removedCount ? t('cortex.opt.itensRemovidosLiberados', { removedCount: result.removedCount.toLocaleString('pt-BR'), bytesFreed: formatBytes(result.bytesFreed) }) : t('cortex.opt.nadaPrecisouSerRemovido');
       showToast(message);
-      recordActivity('Limpeza segura', t('cortex.opt.itens3', { removedCount: result.removedCount, bytesFreed: formatBytes(result.bytesFreed) }));
+      recordActivity('limpeza-segura', t('cortex.opt.itens3', { removedCount: result.removedCount, bytesFreed: formatBytes(result.bytesFreed) }));
       for (const item of result.results || []) {
         if (!item.removedCount && !item.bytesFreed) continue;
         const info = NexoCatalog.get(`cleanup-${item.id}`);
@@ -114,7 +114,7 @@
       markCleanupRun();
       if (result.removedCount > 0) {
         showToast(t('cortex.opt.limpezaAutomaticaTemporariosRemovidos', { removedCount: result.removedCount, bytesFreed: formatBytes(result.bytesFreed) }));
-        recordActivity('Limpeza automática', `${result.removedCount} arquivos`);
+        recordActivity('limpeza-automatica', plural('common.atividade.arquivos', result.removedCount));
         Nexo.journal.record({ actionId: 'cleanup-temp', title: t('cortex.opt.limpezaAutomaticaTemporarios'), risk: 'baixo', reversible: false, after: { removedCount: result.removedCount, bytesFreed: result.bytesFreed }, authorization: t('cortex.opt.limpezaAutomaticaConsentimentoDado') });
         Nexo.emit('journal');
       }
@@ -173,7 +173,7 @@
     const entry = Nexo.journal.record({ actionId: 'power-plan-switch', title: t('cortex.opt.planoEnergia'), risk: 'baixo', reversible: true, before: before ? { guid: before.guid, name: before.name } : null, after: { guid: target.guid, name: target.name } });
     renderPower();
     Nexo.emit('journal');
-    recordActivity('Plano de energia', target.name);
+    recordActivity('plano-de-energia', target.name);
     if (notify) showToast(t('cortex.opt.planoEnergia2', { name: target.name }), before ? { label: 'Desfazer', run: () => Nexo.revertJournal(entry.id) } : null);
     return entry;
   };

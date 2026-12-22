@@ -83,7 +83,7 @@
     try {
       await desktopBridge.optimizeDrive(drive.driveLetter);
       showToast(t('cortex.saude.otimizou', { letra: drive.driveLetter }));
-      recordActivity(t('cortex.saude.regOtimizacao'), `${drive.driveLetter}:`);
+      recordActivity('otimizacao-de-unidade', `${drive.driveLetter}:`);
       Nexo.journal.record({ actionId: 'drive-optimize', title: t('cortex.saude.otimizarUnidade3', { driveLetter: drive.driveLetter }), risk: 'baixo', reversible: false, detail: t('cortex.saude.concluidaPeloWindows') });
       void renderHealth();
       Nexo.emit('journal');
@@ -114,7 +114,7 @@
       const clean = !result?.code;
       setText('repair-status', clean ? t('cortex.saude.verificacaoConcluida') : t('cortex.saude.concluidaAvisos'));
       showToast(clean ? t('cortex.saude.windowsConcluiuVerificacaoSfc') : t('cortex.saude.sfcAchou', { arquivo: 'C:\\Windows\\Logs\\CBS\\CBS.log' }));
-      recordActivity(t('cortex.saude.regSfc'), clean ? t('cortex.saude.regConcluida') : t('cortex.saude.regAvisos', { codigo: result.code }));
+      recordActivity('verificacao-sfc', clean ? t('cortex.saude.regConcluida') : t('cortex.saude.regAvisos', { codigo: result.code }));
       Nexo.journal.record({ actionId: 'sfc-scan', title: t('cortex.saude.verificarArquivosSistemaSfc'), risk: 'baixo', reversible: false, detail: clean ? t('cortex.saude.concluidaPeloWindows') : t('cortex.saude.regAvisos', { codigo: result.code }) });
       void renderHealth();
       Nexo.emit('journal');

@@ -179,7 +179,7 @@
     await renderAll();
     const count = Nexo.currentInsights().length;
     setAppStatus(t('analysis.monitoramentoAtivo'));
-    recordActivity('Análise inteligente', count ? `${count} ${count > 1 ? 'observações' : 'observação'}` : 'nada preocupante');
+    recordActivity('analise-inteligente', count ? plural('common.atividade.observacoes', count) : t('common.atividade.nadaPreocupante'));
     showToast(count ? t('analysis.analiseConcluida', { count, count2: count > 1 ? 'observações' : 'observação' }) : t('analysis.analiseConcluidaNadaPreocupante'));
   };
 

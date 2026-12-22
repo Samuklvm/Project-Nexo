@@ -154,7 +154,7 @@
       }).done;
       if (decision === 'revert') await Nexo.revertJournal(entry.id);
       else showToast(t('cortex.exp.mantidoVocePodeReverter', { name: target.name }));
-      recordActivity('Experimento de energia', `${target.name}: ${verdict.replace('-', ' ')}`);
+      recordActivity('experimento-de-energia', `${target.name}: ${verdict.replace('-', ' ')}`);
     } catch (error) {
       dialog.close('error');
       if (!entry && ctx.active !== current.guid) {

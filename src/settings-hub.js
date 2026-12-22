@@ -178,7 +178,7 @@
     const undoable = items.filter((item) => !item.noUndo);
     const name = SECTION_KEYS[sec] ? t(SECTION_KEYS[sec]) : sec;
     showToast(t('settings.resetDone', { name }), undoable.length ? undoTo(() => Object.fromEntries(undoable.map((item) => [item.id, before[item.id]]))) : null);
-    recordActivity(t('settings.hint'), t('settings.resetLog', { name }));
+    recordActivity('ajustes', t('settings.resetLog', { name }));
   });
 
   /* ===================== Modos prontos (vários ajustes num clique) ===================== */
@@ -214,7 +214,7 @@
     const before = snapshot(Object.keys(values));
     applyQuiet(values);
     showToast(t('settings.modes.done', { name: mode.name() }), undoTo(() => before));
-    recordActivity(t('settings.hint'), t('settings.modes.log', { name: mode.name() }));
+    recordActivity('ajustes', t('settings.modes.log', { name: mode.name() }));
   }
   box('aj-modes')?.addEventListener('click', (event) => { const button = event.target.closest('[data-use-mode]'); if (button) useMode(button.dataset.useMode); });
 
@@ -250,7 +250,7 @@
       const before = snapshot(ids);
       applyQuiet(accepted);
       showToast(t('settings.backup.loaded', { count: ids.length }), undoTo(() => before));
-      recordActivity(t('settings.hint'), t('settings.backup.log'));
+      recordActivity('ajustes', t('settings.backup.log'));
     } catch (error) { showToast(error instanceof SyntaxError ? t('settings.backup.notOurs') : error.message); }
   });
 

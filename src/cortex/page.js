@@ -131,7 +131,7 @@
     const back = t(lab.restoreFailed ? `${P}.teste.voltaFalhou` : `${P}.teste.voltou`);
     const warn = lab.restoreFailed ? t(`${P}.teste.avisoVolta`, { nome: name }) : null;
     return {
-      entry: { actionId: 'lab-session', title: t(`${P}.teste.titulo`, { nome: name }), risk: (info.knob && info.knob.risk) || 'baixo', reversible: false, riskSession: true,
+      entry: { actionId: 'lab-session', title: t(`${P}.teste.titulo`, { nome: name }), risk: (info.knob && info.knob.risk) || 'baixo', reversible: false, riskSession: true, origem: 'cortex',
         status: lab.restoreFailed ? 'failed' : 'applied',
         authorization: t(info.permission === 'sozinho' ? `${P}.teste.autorizacaoSozinho` : `${P}.teste.autorizacaoPedido`),
         detail: `${what} ${back}` },

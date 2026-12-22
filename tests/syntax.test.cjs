@@ -50,7 +50,6 @@ test('telemetria: todo título de atividade está na lista fixa de recursos (o r
   const list = cloud.match(/const FEATURES = new Set\(\[([^\]]+)\]\)/);
   assert.ok(list, 'lista FEATURES em src/telemetry.js');
   const features = new Set([...list[1].matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1]));
-  const slug = (value) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 39);
   const titles = new Set();
   const srcFiles = ['src', 'src/views/cortex'].flatMap((dir) => fs.readdirSync(path.join(root, dir)).filter((name) => name.endsWith('.js')).map((name) => `${dir}/${name}`));
   for (const file of srcFiles) {
@@ -59,7 +58,11 @@ test('telemetria: todo título de atividade está na lista fixa de recursos (o r
     assert.ok(!/recordActivity\(\s*`/.test(source), `${file}: título de atividade com template (pode levar dado pessoal)`);
   }
   assert.ok(titles.size >= 15);
-  for (const title of titles) assert.ok(features.has(slug(title)), `"${title}" falta em FEATURES`);
+  const textos = JSON.parse(fs.readFileSync(path.join(root, 'locales', 'pt-BR', 'common.json'), 'utf8'));
+  for (const tipo of titles) {
+    assert.ok(features.has(tipo), `"${tipo}" falta em FEATURES`);
+    assert.ok(textos[`common.atividade.tipo.${tipo}`], `"${tipo}" sem nome em locales/pt-BR/common.json (common.atividade.tipo.*)`);
+  }
 });
 
 test('instalador: todo arquivo que o index.html carrega entra no pacote', () => {

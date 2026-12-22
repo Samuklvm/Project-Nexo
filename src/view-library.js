@@ -378,7 +378,7 @@
     if (!game) return;
     try {
       await bridge.launchGame(id);
-      recordActivity(game.installed ? t('library.jogoAberto') : t('library.instalacaoPedida'), game.name);
+      recordActivity(game.installed ? 'jogo-aberto' : 'instalacao-pedida', game.name);
       if (record && game.installed && !Nexo.sessions.isRecording()) {
         await Nexo.sessions.start({ name: game.name, gameId: game.id });
         showToast(t('library.gravandoSessaoPareSessoes', { name: game.name }), { label: t('library.ver'), run: () => Nexo.go('sessions') });

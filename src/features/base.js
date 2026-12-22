@@ -7,11 +7,8 @@
   const REG = {};
   const PIN_KEY = 'nexo-feats-pins';
   const FILTER_KEY = 'nexo-feats-filter';
-  const t = (key, fallback = key) => window.NexoI18n?.t(key, fallback) || fallback;
-  const message = (key, values, fallback) => Object.entries(values).reduce(
-    (text, [name, value]) => text.replaceAll(`{${name}}`, value),
-    t(key, fallback)
-  );
+  const { t, fmtDate, fmtNumber, fmtRelative } = window.NexoI18n;
+  const message = t;
   const KINDS = { leitura: 'features.kindReading', ferramenta: 'features.kindTool', acao: 'features.kindAction' };
   // Recursos que moram dentro do Cortex: os de cada antiga página ficam na sala dela (sala → recursos).
   const HOSTED = { analise: 'analysis', sessoes: 'sessions', laboratorio: 'lab', saude: 'maintenance' };
@@ -27,7 +24,7 @@
   const H = {
     fin,
     // Arredonda antes de formatar: -0,04 vira "0,0", nunca "-0,0".
-    nf: (value, digits = 0) => { if (!fin(value)) { return '--'; } let v = Number(Number(value).toFixed(digits)); if (v === 0) { v = 0; } return v.toLocaleString(window.NexoI18n?.locale || 'pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits }); },
+    nf: (value, digits = 0) => { if (!fin(value)) { return '--'; } let v = Number(Number(value).toFixed(digits)); if (v === 0) { v = 0; } return fmtNumber(v, { minimumFractionDigits: digits, maximumFractionDigits: digits }); },
     /** Programas (processos de mesmo nome somados), do serviço se ele já mandar, senão agrupados aqui. */
     programs(result, by = 'cpu') {
       const ready = by === 'cpu' ? result?.programsByCpu : result?.programsByMemory;
@@ -53,20 +50,21 @@
     dur(seconds) {
       if (!fin(seconds) || seconds < 0) return '--';
       const s = Math.round(seconds);
-      if (s < 60) return `${s} s`;
-      const m = Math.floor(s / 60); if (m < 60) return `${m} min`;
-      const h = Math.floor(m / 60); const minutes = m % 60 ? `${m % 60} min` : ''; if (h < 48) return `${h} h ${minutes}`.trim();
-      return `${Math.floor(h / 24)} d ${h % 24} h`;
+      if (s < 60) return t('common.tempo.s', { s });
+      const m = Math.floor(s / 60); if (m < 60) return t('common.tempo.min', { min: m });
+      const h = Math.floor(m / 60); if (h < 48) return m % 60 ? t('common.tempo.hMin', { h, min: m % 60 }) : t('common.tempo.h', { h });
+      return t('common.tempo.dH', { d: Math.floor(h / 24), h: h % 24 });
     },
     ago(ts, now = Date.now()) {
-      if (!fin(ts) || ts <= 0) return 'nunca';
-      const s = Math.max(0, (now - ts) / 1000);
-      if (s < 60) return 'agora mesmo';
-      if (s < 3600) return `há ${Math.round(s / 60)} min`;
-      if (s < 86400) return `há ${Math.round(s / 3600)} h`;
-      const d = Math.round(s / 86400); return d === 1 ? 'ontem' : `há ${d} dias`;
+      if (!fin(ts) || ts <= 0) return t('common.tempo.nunca');
+      const ms = Math.max(0, now - ts);
+      return ms < 60e3 ? t('common.tempo.agoraMesmo') : fmtRelative(-ms);
     },
-    when: (ts) => (fin(ts) ? new Date(ts).toLocaleString(window.NexoI18n?.locale || 'pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '--'),
+    when: (ts) => (fin(ts) ? fmtDate(ts, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '--'),
+    time: (ts) => fmtDate(ts, { hour: '2-digit', minute: '2-digit' }),
+    /** Hora cheia do dia (0 a 23), como a pessoa lê: "14:00", "2:00 PM". */
+    hour: (h) => fmtDate(new Date(2023, 0, 1, h), { hour: '2-digit', minute: '2-digit' }),
+    of: (part, total) => t('recursos.parteDeTotal', { parte: part, total }),
     vals: (list, key) => (list || []).map((item) => (typeof key === 'function' ? key(item) : item?.[key])).filter(fin),
     avg: (list) => (list.length ? list.reduce((a, v) => a + v, 0) / list.length : null),
     max: (list) => (list.length ? Math.max(...list) : null),
@@ -82,8 +80,7 @@
     },
     clamp: (v, a, b) => Math.min(b, Math.max(a, v)),
     tone: (value, warn, bad, higherIsWorse = true) => (!fin(value) ? undefined : higherIsWorse ? (value >= bad ? 'bad' : value >= warn ? 'warn' : 'good') : (value <= bad ? 'bad' : value <= warn ? 'warn' : 'good')),
-    plural: (n, one, many) => `${H.nf(n)} ${n === 1 ? one : many}`,
-    weekday: (i) => ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][i],
+    weekday: (i) => fmtDate(new Date(2023, 0, 1 + i), { weekday: 'long' }), // 01/01/2023 foi um domingo
     since: (ms) => Date.now() - ms,
     count(list, keyFn) { const out = new Map(); for (const item of list) { const k = keyFn(item); if (k !== null && k !== undefined && k !== '') out.set(k, (out.get(k) || 0) + 1); } return [...out.entries()].sort((a, b) => b[1] - a[1]); },
     copy: async (text) => { try { await window.nexoDesktop.copyText(text); return true; } catch { return false; } },
@@ -127,15 +124,26 @@
   const invalidate = (name) => { if (cache[name]) cache[name].at = 0; };
 
   /* ---------- Registro ---------- */
-  function add(view, defs) {
+  // Cada tela entrega uma função que devolve os recursos dela: quando o idioma muda, a lista é montada de novo.
+  const montagens = [];
+  let idioma = window.NexoI18n.locale;
+  function montar(view, defs) {
     const list = (REG[view] ||= []);
-    for (const def of defs) {
+    for (const def of defs()) {
       if (!def.id || !def.title || typeof def.compute !== 'function') throw new Error(`recurso inválido em ${view}: ${def.id}`);
       if (list.some((item) => item.id === def.id)) throw new Error(`recurso repetido em ${view}: ${def.id}`);
       list.push({ kind: 'leitura', icon: 'spark', ...def, view });
     }
   }
-  const forView = (view) => (REG[view] || []).filter((item) => !item.os || item.os === Nexo.platform);
+  function add(view, defs) { montagens.push([view, defs]); montar(view, defs); }
+  function forView(view) {
+    if (idioma !== window.NexoI18n.locale) {
+      idioma = window.NexoI18n.locale;
+      for (const nome of Object.keys(REG)) REG[nome] = [];
+      for (const [nome, defs] of montagens) montar(nome, defs);
+    }
+    return (REG[view] || []).filter((item) => !item.os || item.os === Nexo.platform);
+  }
 
   /* ---------- Ícones (traço simples, 24×24) ---------- */
   const ICONS = {

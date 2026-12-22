@@ -55,10 +55,10 @@
     const save = (entries) => storage.set(entries.slice(-MAX_ENTRIES));
 
     /** status: applied | reverted | failed. `authorization` descreve como o usuário autorizou. */
-    function record({ actionId, title, risk = 'baixo', reversible = false, before = null, after = null, detail = '', status = 'applied', authorization = t('cortex.diario.confirmacaoInterface'), riskSession = false, previousRawValue = null, previousRegType = null, requiresReboot = null, evidenceDelta = null, now = Date.now() }) {
+    function record({ actionId, title, risk = 'baixo', reversible = false, before = null, after = null, detail = '', status = 'applied', authorization = t('cortex.diario.confirmacaoInterface'), riskSession = false, origem = '', previousRawValue = null, previousRegType = null, requiresReboot = null, evidenceDelta = null, now = Date.now() }) {
       const entries = load();
       const reboot = requiresReboot === null ? Boolean(after && after.reboot && after.reboot !== 'nao') : requiresReboot === true;
-      const entry = { id: newId(), schema: SCHEMA, at: now, actionId, title, risk, reversible: reversible === true || reversible === 'parcial' ? reversible : false, before, after, detail, status, authorization, riskSession: riskSession === true, measure: null, revertedAt: null, revertNote: '',
+      const entry = { id: newId(), schema: SCHEMA, at: now, actionId, title, risk, reversible: reversible === true || reversible === 'parcial' ? reversible : false, before, after, detail, status, authorization, riskSession: riskSession === true, ...(origem ? { origem } : {}), measure: null, revertedAt: null, revertNote: '',
         previousRawValue: rawFrom(previousRawValue), previousRegType: REG_TYPES.includes(previousRegType) ? previousRegType : null, requiresReboot: reboot, evidenceDelta: typeof evidenceDelta === 'number' && Number.isFinite(evidenceDelta) ? evidenceDelta : null };
       entries.push(entry);
       save(entries);

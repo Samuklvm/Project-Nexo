@@ -205,13 +205,20 @@ function showToast(message, action = null) {
 function iconUse(id) { return `<svg aria-hidden="true"><use href="#${id}"/></svg>`; }
 
 /* ---------- Atividades (as últimas 20 ações, só neste PC) ---------- */
-function recordActivity(title, detail) {
+/** Cada atividade guarda o tipo (nome fixo, o mesmo da telemetria); o título sai no idioma da tela. Registro antigo só tem o título. */
+const tipoDeAtividade = (entry) => entry.tipo || String(entry.title).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const tituloDeAtividade = (entry) => window.NexoI18n.t(`common.atividade.tipo.${tipoDeAtividade(entry)}`, String(entry.title));
+/** As atividades guardadas, com o tipo e o título no idioma da tela. */
+Nexo.atividades = () => { const list = readJSON(Nexo.keys.activity, []); return (Array.isArray(list) ? list : []).filter((a) => a && typeof a.title === 'string').map((a) => ({ ...a, tipo: tipoDeAtividade(a), title: tituloDeAtividade(a) })); };
+/** tipo: um dos nomes de common.atividade.tipo.* (o teste confere). */
+function recordActivity(tipo, detail) {
+  const title = tituloDeAtividade({ tipo, title: tipo });
   const entries = readJSON(Nexo.keys.activity, []);
   const list = Array.isArray(entries) ? entries : [];
   const [last] = list;
-  // Repetições seguidas (ex.: "Análise inteligente · nada preocupante") viram uma linha só, com contador.
-  if (last && last.title === String(title) && last.detail === String(detail) && Date.now() - last.timestamp < 12 * 3600e3) { last.timestamp = Date.now(); last.count = (Number(last.count) || 1) + 1; }
-  else list.unshift({ title: String(title), detail: String(detail), timestamp: Date.now() });
+  // Repetições seguidas (ex.: a mesma análise sem achados) viram uma linha só, com contador.
+  if (last && tipoDeAtividade(last) === tipo && last.detail === String(detail) && Date.now() - last.timestamp < 12 * 3600e3) { last.timestamp = Date.now(); last.count = (Number(last.count) || 1) + 1; }
+  else list.unshift({ tipo, title, detail: String(detail), timestamp: Date.now() });
   if (!writeJSON(Nexo.keys.activity, list.slice(0, 20))) showToast(window.NexoI18n.t('common.atividade.soNestaSessao'));
   renderActivity(list.slice(0, 20));
 }
@@ -228,7 +235,7 @@ function renderActivity(entries = readJSON(Nexo.keys.activity, [])) {
     const item = document.createElement('li');
     const label = document.createElement('strong');
     const meta = document.createElement('span');
-    label.textContent = entry.title;
+    label.textContent = tituloDeAtividade(entry);
     const when = window.NexoI18n.fmtDate(entry.timestamp, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     const repeated = entry.count > 1 ? ` · ${plural('common.atividade.vezes', entry.count)}` : '';
     meta.textContent = `${when} · ${entry.detail || ''}${repeated}`;
