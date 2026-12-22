@@ -10,8 +10,7 @@
  *  - refletirLocal(lembrancas): a reflexão sem IA (o que se repete, o que foi provado), para o Cortex nunca ficar mudo.
  *  - pedidoReflexao / lerReflexao: a conversa com a IA no repouso (só modelos grátis; quem chama garante).
  *  - pedidoPreparada / lerPreparada: a "resposta preparada" para a pergunta que a pessoa provavelmente fará.
- *  - repousoPode(estado): só com o PC parado (10 min sem mexer), sem jogo, na tomada, sem teste do Cortex rodando,
- *    com a IA conectada e dentro da cota do dia (MAX_POR_DIA pensamentos).
+ * Quando pensar é com src/cortex/pensamento24h.cjs.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -21,9 +20,6 @@
   const HORA = 3600000;
   const LIMIAR = 150; // Generative Agents: refletir quando a importância somada dos eventos novos passa de 150
   const DECAIMENTO = 0.995; // por hora
-  const MAX_POR_DIA = 6; // pensamentos em repouso por dia (cota grátis das IAs)
-  const OCIOSO_S = 600; // 10 min sem teclado/mouse
-  const INTERVALO = 45 * 60000; // entre dois pensamentos em repouso
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const limpa = (s, n = 400) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -136,7 +132,7 @@
     return out.slice(0, 3);
   }
 
-  const SISTEMA = 'Você é o Cortex, a parte do Nexo Device Care que cuida deste PC. Agora o PC está parado e você está pensando sozinho, sem ninguém perguntando. Responda curto, sem inventar dado que não está nas lembranças, e diga "suspeita" quando algo não foi testado.';
+  const SISTEMA = 'Você é o Cortex, a parte do Nexo Device Care que cuida deste PC. Agora você está pensando sozinho, sem ninguém perguntando. Responda curto, sem inventar dado que não está nas lembranças, e diga "suspeita" quando algo não foi testado.';
 
   /** As mensagens para a IA refletir sobre as lembranças (o "o que eu aprendi com isso?"). */
   function pedidoReflexao(lembrancas, { pacote = '' } = {}) {
@@ -177,20 +173,5 @@
   }
   const lerPreparada = (texto) => limpa(String(texto || '').replace(/\*\*/g, ''), 700);
 
-  /**
-   * estado: { idleSec, jogo, bateria, testando, iaConectada, feitosHoje, ultimoEm, agora, semInterrupcoes }
-   * -> { pode, motivo }
-   */
-  function repousoPode(e = {}) {
-    if (!e.iaConectada) return { pode: false, motivo: 'sem-ia' };
-    if (!finite(e.idleSec) || e.idleSec < OCIOSO_S) return { pode: false, motivo: 'em-uso' };
-    if (e.jogo) return { pode: false, motivo: 'jogo' };
-    if (e.bateria) return { pode: false, motivo: 'bateria' };
-    if (e.testando) return { pode: false, motivo: 'testando' };
-    if (finite(e.feitosHoje) && e.feitosHoje >= MAX_POR_DIA) return { pode: false, motivo: 'cota' };
-    if (finite(e.ultimoEm) && finite(e.agora) && e.agora - e.ultimoEm < INTERVALO) return { pode: false, motivo: 'intervalo' };
-    return { pode: true, motivo: null };
-  }
-
-  return { LIMIAR, DECAIMENTO, MAX_POR_DIA, OCIOSO_S, INTERVALO, importancia, textoDe, pontuar, escolher, reflexaoDevida, refletirLocal, pedidoReflexao, lerReflexao, perguntaProvavel, pedidoPreparada, lerPreparada, repousoPode };
+  return { LIMIAR, DECAIMENTO, SISTEMA, importancia, textoDe, pontuar, escolher, reflexaoDevida, refletirLocal, pedidoReflexao, lerReflexao, perguntaProvavel, pedidoPreparada, lerPreparada };
 });

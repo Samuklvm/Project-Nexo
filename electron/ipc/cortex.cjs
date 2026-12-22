@@ -220,6 +220,7 @@ module.exports = function instalar(nx) {
   };
   /** IA na nuvem conectada: o modo recomendado do Cortex vira "Testar sozinho" (a escolha da pessoa continua valendo). */
   const iaConectada = () => { try { return nx.ia.connectedNow(); } catch { return false; } };
+  const folgaDaIa = () => { try { return nx.ia.folga(); } catch { return null; } }; // quanto da cota grátis sobra para o Cortex
   // A carga da placa de vídeo da verificação é desenhada na janela (oculta na bandeja também serve): sem ela, não roda.
   const janelaPronta = () => Boolean(nx.mainWindow && !nx.mainWindow.isDestroyed());
   const naBateria = () => Boolean(powerMonitor?.isOnBatteryPower?.());
@@ -242,7 +243,8 @@ module.exports = function instalar(nx) {
     discover: (options) => cortexDescoberta().run(options),
     // Fase 3 (0.11.16): o pacote do que o Cortex sabe e o pensamento em repouso só com IA grátis.
     pacote: async () => require('../../src/ia/conversa.js').packText(await nx.conversaContext()),
-    pensar: pensar({ maxTokens: 500, origem: 'cortex' })
+    pensar: pensar({ maxTokens: 500, origem: 'cortex' }),
+    cancelarPensar: () => { nx.menteViva.cancelar(); }
   };
   // 0.11.17 (item 29): métodos novos de teste, só dados declarativos validados (nada de código vindo da IA).
   const pensarCodigo = pensar({ maxTokens: 700, intencao: 'codigo' });
@@ -253,7 +255,7 @@ module.exports = function instalar(nx) {
     nx.cortexMemory = opened.ok ? opened.memory : null;
     nx.cortex = createCortex({
       ...pedidos, memory: opened, rhythm: createRhythm(), now: Date.now, platform: process.platform, isGame: cortexIsGame,
-      idleSec: () => powerMonitor?.getSystemIdleTime?.(), onBattery: naBateria, iaConnected: iaConectada, deepReady: janelaPronta,
+      idleSec: () => powerMonitor?.getSystemIdleTime?.(), onBattery: naBateria, iaConnected: iaConectada, iaFolga: folgaDaIa, deepReady: janelaPronta,
       imunidade: espiarImunidade, rotulo: nx.conversaLabel,
       // Saúde: otimizar unidade e SFC como habilidades (sozinho só com elevação silenciosa; senão, um cartão).
       health: cortexHealth,
@@ -273,7 +275,7 @@ module.exports = function instalar(nx) {
     const mudou = completo || jogos !== jogosMandados;
     jogosMandados = jogos;
     return {
-      idioma: nx.i18nMain?.locale, ociosoSeg: powerMonitor?.getSystemIdleTime?.() ?? 0, bateria: naBateria(), ia: iaConectada(), janela: janelaPronta(),
+      idioma: nx.i18nMain?.locale, ociosoSeg: powerMonitor?.getSystemIdleTime?.() ?? 0, bateria: naBateria(), ia: iaConectada(), folga: folgaDaIa(), janela: janelaPronta(),
       imunidade: im ? { driverMudouEm: im.driverMudouEm ?? null, aberturasDesde: im.aberturasDesde ?? null } : null,
       ...(mudou ? { biblioteca, vistos } : {})
     };

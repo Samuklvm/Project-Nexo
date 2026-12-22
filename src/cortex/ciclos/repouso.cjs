@@ -1,17 +1,17 @@
 /*
  * Cortex · ciclo de repouso: lembrar (busca nas lembranças), a voz (o tom do Cortex), a reflexão local quando fica
- * devida e o repouso com o PC parado.
+ * devida e o que a Conversa mostra do que ele pensou sozinho (o pensamento em si é de pensamento.cjs).
  * Parte do orquestrador src/cortex/index.cjs.
  */
 'use strict';
 
 const Lembrancas = require('../lembrancas.js');
 const Voz = require('../voz.js');
-const { DAY, MIN, finite } = require('./comum.cjs');
+const { DAY } = require('./comum.cjs');
 
 function instalarRepouso(cerebro) {
   const {
-    asGame, deps, emit, gameInForeground, iaReady, list, log, memory, now, onBattery, proposals, safe, today
+    deps, emit, iaReady, log, memory, now, safe
   } = cerebro;
 
   // ---------- Cortex 2.0 (fase 3, 0.11.16): lembranças, reflexões, repouso, voz, replay, retificação, colateral ----------
@@ -90,58 +90,19 @@ function instalarRepouso(cerebro) {
     return n;
   }
 
-  /*
-   * Pensamento contínuo (item 16): com o PC parado (10 min sem mexer), sem jogo, na tomada e sem teste do Cortex, ele
-   * pensa sozinho com a IA grátis (deps.pensar nunca usa chave paga): reflete sobre as lembranças e prepara a resposta
-   * da pergunta que a pessoa provavelmente fará. No máximo 6 por dia, 45 min entre um e outro.
-   */
-  const REPOUSO_KEY = 'cortex.repouso';
-  let repousando = false;
-  function readRepouso() { try { const r = JSON.parse(memory.getMeta(REPOUSO_KEY) || 'null'); return r && typeof r === 'object' ? r : {}; } catch (_) { return {}; } }
-  async function repousoInstrument() {
-    if (repousando || typeof deps.pensar !== 'function') return;
-    const st = readRepouso();
-    const feitosHoje = st.dia === today() ? Number(st.feitos) || 0 : 0;
-    // A ociosidade da última volta do ritmo; velha (mais de 2 min) ou ausente, lê de novo.
-    const idle = cerebro.lastIdle.at && now() - cerebro.lastIdle.at < 2 * MIN ? cerebro.lastIdle.sec : safe('ocioso', () => Number(typeof deps.idleSec === 'function' ? deps.idleSec() : Number.NaN), Number.NaN);
-    const base = { iaConectada: iaReady(), idleSec: finite(idle) ? idle : null, bateria: onBattery(), testando: !!cerebro.active || cerebro.forcing != null, feitosHoje, ultimoEm: Number(st.ultimoEm) || 0, agora: now() };
-    if (!Lembrancas.repousoPode({ ...base, jogo: false }).pode) return; // o barato primeiro; o primeiro plano só se o resto deixar
-    const game = await Promise.resolve().then(gameInForeground).catch(() => true);
-    if (!Lembrancas.repousoPode({ ...base, jogo: asGame(game) !== false }).pode) return;
-    repousando = true;
-    try {
-      if (!memory.setMeta(REPOUSO_KEY, JSON.stringify({ dia: today(), feitos: feitosHoje + 1, ultimoEm: now() }))) { log('repouso', 'a cota do repouso não gravou', 'aviso'); return; }
-      const pacote = typeof deps.pacote === 'function' ? String(await Promise.resolve().then(deps.pacote).catch(() => '') || '') : '';
-      let pensou = 0;
-      const d = desdeReflexao();
-      if (d.devida && d.rows.length) {
-        const recentes = d.rows.slice(-30);
-        const texto = await deps.pensar(Lembrancas.pedidoReflexao(recentes, { pacote }), { motivo: 'reflexao' }).catch((e) => { log('repouso', e, 'aviso'); return ''; });
-        const daIa = Lembrancas.lerReflexao(texto, recentes);
-        pensou += guardarReflexoes(daIa.length ? daIa : Lembrancas.refletirLocal(recentes), daIa.length ? 'ia' : 'local');
-      }
-      const pergunta = Lembrancas.perguntaProvavel({
-        investigacoes: list({ limit: 10 }).map((i) => ({ sintoma: rotulo(i.symptom), status: i.status })),
-        propostas: proposals().items
-      });
-      const resposta = Lembrancas.lerPreparada(await deps.pensar(Lembrancas.pedidoPreparada(pergunta, pacote), { motivo: 'preparar' }).catch((e) => { log('repouso', e, 'aviso'); return ''; }));
-      if (resposta && memory.record('lembranca', { data: { tipo: 'preparada', pergunta, texto: resposta, importancia: 5 } }) > 0) pensou += 1;
-      if (!pensou) sentir('ocioso');
-      emit({ repouso: true });
-    } catch (e) { log('repouso', e, 'aviso'); } finally { repousando = false; }
-  }
-  /** O que o Cortex pensou sozinho (para a Conversa): reflexões e respostas preparadas dos últimos 3 dias. */
+  /** O que o Cortex pensou sozinho (para a Conversa): reflexões, respostas preparadas e achados dos últimos 3 dias. */
+  const GUARDOU = ['preparada', 'achado'];
   function repouso() {
+    const conta = () => ({ ...cerebro.pensamentoHoje(), ativo: iaReady() && typeof deps.pensar === 'function' });
     return safe('repouso', () => {
       const since = now() - 3 * DAY;
       const itens = [...memory.list('reflexao', { since, limit: 12 }).map((r) => ({ at: r.at, tipo: 'reflexao', texto: r.data.texto, via: r.data.via || null })),
-        ...memory.list('lembranca', { since, limit: 12 }).filter((r) => r.data && r.data.tipo === 'preparada').map((r) => ({ at: r.at, tipo: 'preparada', pergunta: r.data.pergunta || null, texto: r.data.texto }))]
+        ...memory.list('lembranca', { since, limit: 24 }).filter((r) => r.data && GUARDOU.includes(r.data.tipo)).map((r) => ({ at: r.at, tipo: r.data.tipo, pergunta: r.data.pergunta || null, texto: r.data.texto }))]
         .filter((x) => typeof x.texto === 'string' && x.texto).sort((a, b) => b.at - a.at).slice(0, 6);
-      const st = readRepouso();
-      return { itens, humor: tom(), hoje: st.dia === today() ? Number(st.feitos) || 0 : 0, max: Lembrancas.MAX_POR_DIA, ativo: iaReady() && typeof deps.pensar === 'function' };
-    }, { itens: [], humor: null, hoje: 0, max: Lembrancas.MAX_POR_DIA, ativo: false });
+      return { itens, humor: tom(), ...conta() };
+    }, { itens: [], humor: null, hoje: 0, max: 0, ativo: false });
   }
-  Object.assign(cerebro, { lembrar, refletirLocal, repouso, repousoInstrument, rotulo, sentir, sentirConclusao, tom });
+  Object.assign(cerebro, { desdeReflexao, guardarReflexoes, lembrar, refletirLocal, repouso, rotulo, sentir, sentirConclusao, tom });
 }
 
 module.exports = { instalarRepouso };

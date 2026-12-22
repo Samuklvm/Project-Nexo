@@ -250,10 +250,13 @@
       temp: hottest(committed), cpuTemp, clock, clockRatio: brain.clockRatio(clock), culprit
     };
     brain.ingest(minute);
-    feedCortex('cortexMinute', minute);
+    feedCortex('cortexMinute', { ...minute, bateria: carga ? Math.round(carga.level * 100) : null });
     persist();
     Nexo.emit('learned');
   }
+
+  let carga = null; // a bateria deste PC (a carga vai com o minuto); sem ela, fica nulo
+  navigator.getBattery?.().then((b) => { carga = b; }).catch(() => { /* sem informação de bateria */ });
 
   /*
    * Grava o cérebro PRIMEIRO e separado do histórico: antes, se o histórico estourasse a cota do armazenamento, o

@@ -73,6 +73,12 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - `memory-healer.cjs` cuida de uma memória corrompida em três estágios, do que perde menos para o que perde mais, e nunca apaga o arquivo estragado.
 - `portao.js`, `planner.js` e `evidencia.cjs` são as travas: o que pode ser testado, em que ordem e quanto cada resultado pesa.
 
+**O pensamento 24 horas.** Com uma IA grátis conectada, o Cortex se faz uma pergunta por vez (`ciclos/pensamento.cjs`):
+
+- `pensamento24h.cjs` diz quando: a cada 10 min com o PC parado, a cada 20 min em uso, nunca durante um jogo. Bateria abaixo de 25%, calor, jogo e "Pausar 24/7" cortam a pergunta no meio.
+- `agenda.cjs` diz o quê: a pergunta mais importante que tem número novo. `curiosidades.cjs` junta os números; a resposta só é guardada se todo número dela estiver neles.
+- `electron/ia/orcamento-fundo.cjs` diz quanto: metade de cada limite grátis é sempre da pessoa, e o resto é espalhado até a cota renovar, em rodízio entre os modelos.
+
 **Em qual processo ele roda.** Por padrão, no principal. Com a flag `app.utilityWorker`, o Cortex e a memória vão para o utilityProcess, e a tela deixa de dividir o processo com o SQLite e com as contas das investigações:
 
 - Um processo só abre `memoria.db` por vez. O principal não abre o arquivo enquanto o outro o tem; se o utilityProcess desistir ou a flag for desligada, ele larga o banco antes de o principal abrir.

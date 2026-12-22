@@ -9,6 +9,7 @@ const path = require('node:path');
 const G = require('../src/cortex/glassbox.js');
 const { ESTADOS: NOMES, createLiveStream } = require('../src/cortex/live-stream.js');
 const { GUARDADOS, PASSOS, TRABALHOS, doRegistro } = require('../src/cortex/ciclos/mente.cjs');
+const { MOTIVO } = require('../src/cortex/ciclos/pensamento.cjs');
 const Narrate = require('../src/cortex/narrate.js');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n');
@@ -92,12 +93,12 @@ test('os 8 estados têm nome, contagem e cor próprios', () => {
 });
 
 test('todo código que o Cortex conta tem a frase dele, e nenhuma frase sobra', () => {
-  const fontes = ['src/cortex/ciclos/ajustes.cjs', 'src/cortex/ciclos/coordenador-ia.cjs', 'src/cortex/ciclos/repouso.cjs', 'src/cortex/ciclos/mente.cjs', 'electron/runtime/mente-viva.cjs'].map(read).join('\n');
-  const codigos = new Set(['pensamento', 'plano', 'ia.pensar', ...Object.values(PASSOS).map((p) => p[1]), ...Object.values(GUARDADOS), ...Object.keys(TRABALHOS).map((k) => `trabalho.${k}`)]);
+  const fontes = ['src/cortex/ciclos/ajustes.cjs', 'src/cortex/ciclos/coordenador-ia.cjs', 'src/cortex/ciclos/pensamento.cjs', 'src/cortex/ciclos/mente.cjs', 'electron/runtime/mente-viva.cjs'].map(read).join('\n');
+  const codigos = new Set(['pensamento', 'plano', 'ia.pensar', ...Object.values(PASSOS).map((p) => p[1]), ...Object.values(GUARDADOS), ...Object.keys(TRABALHOS).map((k) => `trabalho.${k}`), ...Object.values(MOTIVO).map((m) => `ia.${m}`)]);
   for (const [, c] of fontes.matchAll(/codigo: '([a-z.-]+)'/g)) codigos.add(c);
   for (const [, on, off] of fontes.matchAll(/codigo: \w+ \? '(\w+)' : '(\w+)'/g)) { codigos.add(on); codigos.add(off); }
   for (const [, c] of fontes.matchAll(/'(mcp\.[a-z]+)'/g)) codigos.add(c);
-  for (const [, m] of fontes.matchAll(/\{ motivo: '(reflexao|preparar|coordenador)' \}/g)) codigos.add(`ia.${m}`);
+  for (const [, m] of fontes.matchAll(/\{ motivo: '(coordenador)' \}/g)) codigos.add(`ia.${m}`);
   const comNumero = new Set(['conversa.lembrou']);
   for (const c of codigos) {
     const chave = `ev.${G.chaveDe(c)}`;

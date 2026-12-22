@@ -72,7 +72,7 @@ function instalarAjustes(cerebro) {
     const next = { on, desde: on ? now() : null };
     if (!memory.setMeta('cortex.pausa', JSON.stringify(next))) return { ok: false, reason: txt('cortex.ciclo.naoConseguiGravarEscolhaAgora'), settings: settings() };
     cerebro.pausa = next;
-    if (on) safe('cancelar', interruptActive, null);
+    if (on) { safe('cancelar', interruptActive, null); cerebro.cancelarPensamento(); }
     cerebro.mente.contar({ estado: 'VIGILANCIA_LOCAL', codigo: on ? 'pausou' : 'voltou' });
     emit({ settings: settings() });
     return { ok: true, settings: settings() };

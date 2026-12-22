@@ -185,6 +185,7 @@ function instalarObservacao(cerebro) {
       if (!m || typeof m !== 'object') return;
       const row = { t: Number(m.t) };
       for (const k of ['cpu', 'mem', 'disk', 'gpu', 'temp', 'cpuTemp', 'clock', 'clockRatio']) row[k] = finite(m[k]) ? m[k] : null;
+      cerebro.leitura = { t: now(), cpuTemp: row.cpuTemp, bateria: finite(m.bateria) ? m.bateria : null }; // o pensamento 24 horas confere calor e carga
       row.culprit = typeof m.culprit === 'string' ? m.culprit.slice(0, 80) : null;
       memory.addMinute(row);
     }, null);

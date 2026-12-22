@@ -82,7 +82,7 @@ function criarHospedeiro({ host, config, deps, saude = {}, ambiente, aoEmitir = 
     volta?.reject(caiuNoMeio());
     pronto = new Promise((resolve, reject) => { volta = { resolve, reject }; });
     pronto.catch(() => {});
-    for (const cortar of ['labCancel', 'deepCancel']) { try { deps[cortar]?.(); } catch { /* nada rodando */ } }
+    for (const cortar of ['labCancel', 'deepCancel', 'cancelarPensar']) { try { deps[cortar]?.(); } catch { /* nada rodando */ } }
     for (const avisa of saiu.splice(0)) avisa();
   }
 

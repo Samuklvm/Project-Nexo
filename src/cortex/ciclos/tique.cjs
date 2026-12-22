@@ -215,10 +215,10 @@ function instalarTique(cerebro) {
       if (!worked && !cerebro.testRan) await call('analise', deepInstrument, null);
       if (!worked && !cerebro.testRan) await call('proposta', proposalInstrument, null);
       if (!worked && !cerebro.testRan) await call('saude', healthInstrument, null);
-      // Fase 3 (0.11.16): aprender com o próprio erro e refletir são leituras da memória (baratos); o repouso usa a IA
-      // grátis por fora, só com o PC parado.
+      // Fase 3 (0.11.16): aprender com o próprio erro e refletir são leituras da memória (baratos). O pensamento 24 horas
+      // (0.11.19) usa a IA grátis por fora e decide sozinho quando.
       if (!worked && !cerebro.testRan) { safe('replay', cerebro.replayInstrument, null); safe('reflexao', cerebro.refletirLocal, 0); }
-      if (!cerebro.testRan) cerebro.repousoInstrument().catch((e) => log('repouso', e, 'aviso'));
+      if (!cerebro.testRan) cerebro.pensamentoInstrument().catch((e) => log('pensamento', e, 'aviso'));
       // 0.11.17 (item 28): o coordenador científico encerra casos parados e, com a IA e o PC parado, escolhe o próximo passo.
       if (!worked && !cerebro.testRan) { safe('coordenador', cerebro.encerrarParadas, 0); cerebro.coordenadorInstrument().catch((e) => log('coordenador', e, 'aviso')); }
       // Item 29: o catálogo não separou uma investigação? A IA projeta um método novo (teste ativo: um por tique, no profundo).
