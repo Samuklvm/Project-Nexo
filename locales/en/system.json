@@ -25,5 +25,8 @@
   "system.copies.reg": "antes.reg: double-click and confirm. It only restores what Nexo changed; then, restart your PC.",
   "system.copies.pow": "plano.pow: the entire power plan. In the Command Prompt inside this folder: powercfg /import \"%CD%\\plano.pow\"",
   "system.copies.json": "copia.json: the complete list, including what doesn't fit in a .reg file (DNS, network adapter, virtual memory).",
-  "system.copies.local": "Nothing in this folder leaves your PC. Nexo keeps the {keep} newest backups."
+  "system.copies.local": "Nothing in this folder leaves your PC. Nexo keeps the {keep} newest backups.",
+  "system.fpsAccess.title": "Unlock FPS monitoring",
+  "system.fpsAccess.authorization": "Nexo tuning service, installed with your permission",
+  "system.fpsAccess.detail": "User added to the Performance Log Users group (S-1-5-32-559), allowing Nexo to measure FPS without being an administrator. If you undo this, Nexo will go back to launching as administrator."
 }

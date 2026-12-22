@@ -46,7 +46,7 @@ require('./electron/ipc/desinstalar.cjs')(nx);
 const {
   APP_LAUNCHED_AT, APP_USER_MODEL_ID, TRAVOU_ATALHO, applyTray, autoSensorSetup, caixaPreta, createWindow, crumb,
   diag, discord, errorLog, fpsRunner, labRecover, labState, library, loadConnections, loadSettings, notifyTravou,
-  probe, readInstalledUiLanguage, rebootTest, resumeRebootTest, runCode, sendToWindow, showWindow, startCortex,
+  probe, readInstalledUiLanguage, rebootTest, resumeRebootTest, runCode, sendToWindow, servicoBasta, showWindow, startCortex,
   startHidden, travouAgora, watcher
 } = nx;
 
@@ -140,11 +140,11 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     // Cópia elevada: espera a janela sem admin fechar (ela fecha ao receber o aviso desta tentativa). Sem lugar no prazo,
     // fecha quieta: a outra continua aberta.
     if (!gotSingleLock && !(await AdminRelaunch.waitForLock({ requestLock: () => app.requestSingleInstanceLock() }))) { app.quit(); return false; }
-    // Sempre como administrador (Windows instalado): sem admin numa conta administradora, pede o UAC uma vez.
+    // Com o serviço de ajustes, o Nexo fica sem administrador. Sem ele, numa conta administradora, pede o UAC uma vez.
     // A conferência só segura a janela quando o trabalho vem antes dela ('antes'); no normal, roda com a janela já aberta.
     let adminCheckOnce = null;
     const checkAdmin = () => {
-      adminCheckOnce ||= AdminRelaunch.shouldRelaunch({ isPackaged: app.isPackaged, argv: process.argv, run: (file, args) => runCode(file, args, ADMIN_PROBE_MS) })
+      adminCheckOnce ||= AdminRelaunch.shouldRelaunch({ isPackaged: app.isPackaged, argv: process.argv, run: (file, args) => runCode(file, args, ADMIN_PROBE_MS), servicoBasta })
         .catch(() => ({ relaunch: false, admin: null, timing: 'nunca', sid: null }))
         .then((check) => { if (check.admin !== null) nx.nexoAdminCache = check.admin; return check; });
       return adminCheckOnce;

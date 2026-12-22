@@ -25,5 +25,8 @@
   "system.copies.reg": "antes.reg: ダブルクリックして確認してください。Nexoが変更した項目のみが戻ります。その後、PCを再起動してください。",
   "system.copies.pow": "plano.pow: 電源プラン全体です。このフォルダ内でコマンドプロンプトを開き、次を実行してください: powercfg /import \"%CD%\\plano.pow\"",
   "system.copies.json": "copia.json: .regファイルに収まらない項目（DNS、ネットワークアダプター、仮想メモリなど）を含む完全なリストです。",
-  "system.copies.local": "このフォルダ内のデータはPC外へ送信されません。Nexoは最新の {keep} 個のコピーを保持します。"
+  "system.copies.local": "このフォルダ内のデータはPC外へ送信されません。Nexoは最新の {keep} 個のコピーを保持します。",
+  "system.fpsAccess.title": "FPS計測を有効化",
+  "system.fpsAccess.authorization": "Nexo調整サービス（お客様の許可を得てインストールされます）",
+  "system.fpsAccess.detail": "ユーザーがPerformance Log Usersグループ（S-1-5-32-559）に追加され、Nexoが管理者権限なしでFPSを計測できるようになります。元に戻すと、Nexoは再度管理者として起動します。"
 }
