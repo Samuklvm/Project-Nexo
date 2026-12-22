@@ -109,7 +109,7 @@ jobs:
           $acao = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument "/c `"$dir\rodar.cmd`""
           Register-ScheduledTask nexo-sem-sessao -Action $acao -Principal (New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount) | Out-Null
           Start-ScheduledTask nexo-sem-sessao
-          for ($i = 0; $i -lt 60 -and -not (Select-String 'codigo' "$dir\servico.txt" -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
+          for ($i = 0; $i -lt 60 -and -not ((Test-Path "$dir\servico.txt") -and (Get-Content "$dir\servico.txt" -Raw) -match 'codigo'); $i++) { Start-Sleep -Milliseconds 500 }
           Get-Content "$dir\servico.txt"
           Unregister-ScheduledTask nexo-sem-sessao -Confirm:$false
           if (-not (Select-String 'codigo 0' "$dir\servico.txt")) { throw 'O serviço atendeu quem não está com a sessão aberta.' }
