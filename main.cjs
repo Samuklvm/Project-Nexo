@@ -33,6 +33,7 @@ require('./electron/ipc/detect.cjs')(nx);
 require('./electron/ipc/lab.cjs')(nx);
 require('./electron/ipc/analise.cjs')(nx);
 require('./electron/ipc/reinicio.cjs')(nx);
+require('./electron/ipc/mente.cjs')(nx); // antes de quem pensa
 require('./electron/ipc/cortex.cjs')(nx);
 require('./electron/ipc/imunidade.cjs')(nx);
 require('./electron/ipc/otimizador.cjs')(nx);

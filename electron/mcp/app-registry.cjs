@@ -49,7 +49,7 @@ function createDescobrir({ porNome, tr = (_k, _v, texto) => texto }) {
   };
 }
 
-function createBarramento({ executor, sdk = () => ({ ...require('@modelcontextprotocol/client'), ...require('@modelcontextprotocol/server') }), versao = '0', log = () => {} }) {
+function createBarramento({ executor, sdk = () => ({ ...require('@modelcontextprotocol/client'), ...require('@modelcontextprotocol/server') }), versao = '0', log = () => {}, aoAgir = () => {} }) {
   const porNome = (nome) => executor.ferramenta(nome);
   const sessoes = new Map(); // pedido em andamento -> as marcas da conversa (contaminada, pessoal)
   let ligacao = null;
@@ -124,15 +124,17 @@ function createBarramento({ executor, sdk = () => ({ ...require('@modelcontextpr
       const mcp = await cliente().catch((e) => { log('mcp', `o barramento não abriu: ${String(e?.message || e).slice(0, 200)}`); return null; });
       for (const [i, call] of (Array.isArray(calls) ? calls : []).entries()) {
         const alvo = resolver(call || {});
-        const recusar = (resumo, dica) => out.push(executor.recusada(alvo.nome || call?.name, resumo, dica));
+        const guardar = (...acoes) => { out.push(...acoes); acoes.forEach((a) => aoAgir(a)); };
+        const recusar = (resumo, dica) => guardar(executor.recusada(alvo.nome || call?.name, resumo, dica));
         if (i >= Schema.MAX_CALLS) { recusar(`Passou do limite de ${Schema.MAX_CALLS} ações por resposta.`); continue; }
         if (call?.error) { recusar(`Pedido mal escrito (${call.error}).`, 'Escreva o pedido de novo com JSON válido.'); continue; }
-        if (!mcp && !alvo.erro) { out.push(...await executor.handle([{ name: alvo.nome, args: alvo.args }], { sessao })); continue; }
+        if (!alvo.erro) aoAgir({ tool: alvo.nome }); // começou: a Caixa de Vidro mostra enquanto roda
+        if (!mcp && !alvo.erro) { guardar(...await executor.handle([{ name: alvo.nome, args: alvo.args }], { sessao })); continue; }
         if (!mcp) { recusar('Essa ação não existe no Nexo.', alvo.erro); continue; }
         try {
           // eslint-disable-next-line no-await-in-loop -- uma ação por vez, na ordem que a IA pediu
           const r = await mcp.callTool({ name: alvo.meta || String(call?.name || ''), arguments: { fazer: alvo.acao, ...alvo.args }, _meta: { [SESSAO]: id } }, { timeout: PRAZO_MS });
-          out.push(r.structuredContent.acao);
+          guardar(r.structuredContent.acao);
         } catch (e) {
           if (e?.code !== INVALIDO) throw e;
           recusar(alvo.erro ? 'Essa ação não existe no Nexo.' : 'O pedido veio com argumentos errados; nada mudou.', e.message);

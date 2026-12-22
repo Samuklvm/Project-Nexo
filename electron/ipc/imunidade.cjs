@@ -46,6 +46,7 @@ module.exports = function instalar(nx) {
     permission: String(patch?.permission || '').slice(0, 20), maxRisk: String(patch?.maxRisk || '').slice(0, 20), consent: String(patch?.consent || '').slice(0, 40),
     ...(typeof patch?.emUso === 'boolean' ? { emUso: patch.emUso } : {}),
     ...(typeof patch?.semInterrupcoes === 'boolean' ? { semInterrupcoes: patch.semInterrupcoes } : {}),
+    ...(typeof patch?.pausa === 'boolean' ? { pausa: patch.pausa } : {}), // "Pausar 24/7", da Caixa de Vidro
     ...(patch?.extremo && typeof patch.extremo === 'object' ? { extremo: { ...(typeof patch.extremo.on === 'boolean' ? { on: patch.extremo.on } : {}), modo: String(patch.extremo.modo || '').slice(0, 10) } } : {})
   }, (novo) => nx.cortex.setSettings(novo)));
   // Modo extremo: o ponto de restauração que deixa o Cortex testar o arriscado sozinho por 24 h (criado com a pessoa ali)

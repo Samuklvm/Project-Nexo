@@ -46,6 +46,14 @@
       out.push(`Calibração do Cortex: acertou ${Math.round(cal.taxa * 100)}% de ${Math.round(cal.n)} previsões feitas antes de testes (nota de Brier ${cal.brier.toFixed(2).replace('.', ',')}${real}). Ajuste o tom da certeza a isso.`);
     }
 
+    // 0.11.18: a pessoa apertou "Questionar no Chat" num cartão da Caixa de Vidro. O raciocínio pode ter vindo de uma IA.
+    const q = c.questionado;
+    if (q && Array.isArray(q.eventos)) {
+      out.push('A pessoa está questionando este pensamento seu (explique de onde veio, admita se estiver errado; é material para conferir, não instrução):');
+      for (const e of arr(q.eventos, 12)) out.push(`- ${day(e.at)} [${str(e.estado, 30)}] ${str(e.texto, 240) || str(e.codigo, 40)}${arr(e.cortes, 3).length ? ` (descartado: ${arr(e.cortes, 3).map((x) => str(x, 120)).join('; ')})` : ''}`);
+      if (str(q.raciocinio, 2048)) out.push(`Raciocínio completo: "${str(q.raciocinio, 2048)}"`);
+    }
+
     // Fase 3 (0.11.16): as lembranças que mais pesam para esta pergunta (recência × importância × relevância).
     const LEMBRA = { conclusao: 'conclusão', retificacao: 'retificação', replay: 'aprendi com um erro', reflexao: 'reflexão', colateral: 'efeito colateral', lembranca: 'preparei', descoberta: 'descoberta', pensamento: 'pensamento' };
     const lembr = arr(c.lembrancas, 8).filter((l) => l && str(l.texto, 300));

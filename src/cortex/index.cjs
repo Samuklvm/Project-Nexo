@@ -28,10 +28,14 @@ const { instalarReplay } = require('./ciclos/replay.cjs');
 const { instalarAjustes } = require('./ciclos/ajustes.cjs');
 const { instalarCoordenador } = require('./ciclos/coordenador-ia.cjs');
 const { instalarMetodos } = require('./ciclos/metodos.cjs');
+const { criarMente } = require('./ciclos/mente.cjs');
 
-function createCortex(deps = {}) {
+function createCortex(origem = {}) {
   const cerebro = {}; // estado e funções que os ciclos (src/cortex/ciclos/*.cjs) dividem
-  const now = typeof deps.now === 'function' ? deps.now : Date.now;
+  const now = typeof origem.now === 'function' ? origem.now : Date.now;
+  // A Caixa de Vidro (0.11.18): conta o que o Cortex faz; sem quem olhe (viver), tudo passa direto.
+  const mente = criarMente({ viver: origem.viver, now, rotulo: origem.rotulo });
+  const deps = typeof origem.pensar === 'function' ? Object.create(origem, { pensar: { value: mente.acompanhar(origem.pensar) } }) : origem;
   const sink = typeof deps.log === 'function' ? deps.log : () => {};
   const lastLog = new Map();
   function log(etapa, error, level = 'erro') {
@@ -45,7 +49,8 @@ function createCortex(deps = {}) {
   }
 
   const opened = deps.memory;
-  const memory = opened && opened.ok === true && opened.memory ? opened.memory : opened && opened.ok === undefined && typeof opened.record === 'function' ? opened : null;
+  const aberta = opened && opened.ok === true && opened.memory ? opened.memory : opened && opened.ok === undefined && typeof opened.record === 'function' ? opened : null;
+  const memory = aberta && mente.espiar(aberta);
   if (!memory) {
     log('abrir', (opened && opened.error) || 'memória ausente');
     return disabled((opened && opened.error) || 'memória ausente');
@@ -103,6 +108,9 @@ function createCortex(deps = {}) {
     return q && q.on === true ? { on: true, desde: num(q.desde) || now(), ultimo } : { on: false, desde: null, ultimo };
   }
   cerebro.quiet = safe('silencio', readQuiet, { on: false, desde: null, ultimo: null });
+  /** "Pausar 24/7" (0.11.18): { on, desde }. Vale também depois de reiniciar, até a pessoa soltar. */
+  function readPausa() { try { const p = JSON.parse(memory.getMeta('cortex.pausa') || 'null'); return p && p.on === true ? { on: true, desde: finite(p.desde) ? p.desde : now() } : { on: false, desde: null }; } catch (_) { return { on: false, desde: null }; } }
+  cerebro.pausa = safe('pausa', readPausa, { on: false, desde: null });
   function setQuiet(on) {
     const cur = cerebro.quiet;
     if (cur.on === on) return { ok: true, settings: cerebro.settings() };
@@ -172,6 +180,7 @@ function createCortex(deps = {}) {
   // ---------- ações ----------
 
   cerebro.active = null; // { type, interrupted } da ação pesada em andamento
+  mente.vigiarTrabalho(cerebro);
   const deep = () => rhythm.state() === 'profundo';
 
   /*
@@ -249,7 +258,7 @@ function createCortex(deps = {}) {
   }
   Object.assign(cerebro, {
     archiveGames, asGame, bench, benchesHere, busy, call, config, deep, deps, emit, gameInForeground, heavyHeld,
-    iaReady, idleSec, isGame, knobsHere, labRun, later, log, map, memory, now, onBattery, opening, platform,
+    iaReady, idleSec, isGame, knobsHere, labRun, later, log, map, memory, mente, now, onBattery, opening, platform,
     recordTest, rhythm, safe, setQuiet, startWait, syncMap, testsToday, today
   });
   // Cada ciclo se instala no estado comum, na ordem em que as partes do antigo cortex.cjs rodavam.

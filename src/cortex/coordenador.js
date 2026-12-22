@@ -144,18 +144,23 @@
 
   /**
    * Lê e valida a resposta: tudo que não bate com os dados (investigação que não está aberta, medição fora das
-   * candidatas, encerramento fora do permitido) cai fora. -> { hipoteses, medir, encerrar } | null
+   * candidatas, encerramento fora do permitido) cai fora e entra em `cortadas`. -> { hipoteses, medir, encerrar, cortadas: { total, textos } } | null
    */
   function ler(texto, { resumos = [], podeEncerrar = new Set(), rotulo = null } = {}) {
     const v = primeiroJson(texto);
     if (!v) return null;
     const porInv = new Map(resumos.map((r) => [r.inv, r]));
     const hipoteses = [];
+    const cortadas = { total: 0, textos: [] };
     const porCaso = new Map();
     for (const h of Array.isArray(v.hipoteses) ? v.hipoteses : []) {
       const inv = Number(h && h.inv);
       const texto = humaniza(limpa(h && h.texto), rotulo);
-      if (!porInv.has(inv) || texto.length < TEXTO_MIN || (porCaso.get(inv) || 0) >= 2 || hipoteses.length >= MAX_HIPOTESES) continue;
+      if (!porInv.has(inv) || texto.length < TEXTO_MIN || (porCaso.get(inv) || 0) >= 2 || hipoteses.length >= MAX_HIPOTESES) {
+        cortadas.total += 1;
+        if (texto) cortadas.textos.push(texto); // sem texto: era código cru, só entra na conta
+        continue;
+      }
       porCaso.set(inv, (porCaso.get(inv) || 0) + 1);
       hipoteses.push({ inv, texto });
     }
@@ -165,13 +170,14 @@
       const acao = typeof v.medir.acao === 'string' ? v.medir.acao : '';
       const r = porInv.get(inv);
       if (r && (r.medicoes || []).some((m) => m.acao === acao)) medir = { inv, acao, porque: limpa(v.medir.porque, 200) };
+      else cortadas.total += 1;
     }
     const encerrar = [];
     for (const e of Array.isArray(v.encerrar) ? v.encerrar : []) {
       const inv = Number(e && e.inv);
       if (podeEncerrar.has(inv) && !encerrar.some((x) => x.inv === inv)) encerrar.push({ inv, porque: limpa(e && e.porque, 200) });
     }
-    return { hipoteses, medir, encerrar };
+    return { hipoteses, medir, encerrar, cortadas };
   }
 
   return { DAY, FOCO_VALE, HARD_IDADE, HARD_PARADA, INTERVALO, MAX_POR_DIA, PREFER_BONUS, SOFT_IDADE, SOFT_PARADA, humaniza, improdutivas, ler, limpa, pedido, podeRodar, resumo, ultimaAtividade };

@@ -37,6 +37,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `drivers`, `detect`, `lojas` | Drivers com assinatura conferida; jogos e launchers; Steam, Xbox e Discord |
 | `preferencias` | Ajustes do app (`nexo-settings.json`), privacidade, bandeja e início com o sistema |
 | `lab`, `analise`, `reinicio`, `otimizador` | Laboratório, análise profunda, teste com reinício, plano do otimizador |
+| `mente` | A Caixa de Vidro: a linha do tempo ao vivo do Cortex (`nx.menteViva`) e a porta que a tela abre |
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |
 | `ia`, `jarvis` | Conexões de IA e a Conversa, com as ferramentas que o Cortex pode usar |
 | `utility` | Liga o utilityProcess e as flags locais |
