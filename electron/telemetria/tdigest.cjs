@@ -1,7 +1,7 @@
 /*
  * t-digest: a distribuição de uma medida ao longo do dia em até 32 pontos [média, peso], com mais precisão nas pontas
- * (é onde mora o p99 de uma temperatura). O servidor junta os de todos os PCs (server/src/sketch.js, mesmo cálculo) e
- * tira a mediana e o p99 de verdade, sem receber leitura nenhuma de ninguém.
+ * (é onde mora o p99 de uma temperatura). O servidor junta os de todos os PCs (server/src/sketch.js usa este arquivo) e
+ * tira a mediana e o p99 de verdade, sem receber a hora de nenhuma leitura.
  */
 'use strict';
 
@@ -9,8 +9,9 @@ const POINTS = 32;
 const BUFFER = 128;
 const scale = (q) => (POINTS / (2 * Math.PI)) * Math.asin(2 * q - 1);
 
+/** Junta pontos [média, peso] em ordem até o limite que a escala k1 permite em cada trecho. */
 function compress(points) {
-  const sorted = [...points].sort((a, b) => a[0] - b[0]);
+  const sorted = points.map(([mean, weight]) => [mean, weight]).sort((a, b) => a[0] - b[0]);
   const total = sorted.reduce((sum, point) => sum + point[1], 0);
   const out = [];
   let done = 0;
@@ -63,4 +64,4 @@ function createDigest(saved = null) {
   };
 }
 
-module.exports = { createDigest, POINTS };
+module.exports = { createDigest, compress, POINTS };

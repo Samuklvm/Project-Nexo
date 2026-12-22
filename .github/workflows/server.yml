@@ -13,7 +13,7 @@ name: Publicar servidor
 on:
   push:
     branches: [main]
-    paths: ['server/**', 'tests/server*.cjs', 'tests/helpers/**', '.github/workflows/server.yml', 'config/google-client.json']
+    paths: ['server/**', 'electron/telemetria/tdigest.cjs', 'tests/server*.cjs', 'tests/helpers/**', '.github/workflows/server.yml', 'config/google-client.json']
   workflow_dispatch:
 permissions:
   contents: read

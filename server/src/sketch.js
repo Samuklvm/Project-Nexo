@@ -1,40 +1,20 @@
 /*
  * Resumos que se somam sem guardar os dados de ninguém:
  *  - t-digest: a distribuição de uma medida (ex.: temperatura da placa minuto a minuto) em poucos pontos [média, peso],
- *    com mais precisão nas pontas (p99). O app faz o do dia dele; aqui eles são juntados. O mesmo cálculo mora no app
- *    (electron/telemetria/tdigest.cjs) e os testes comparam os dois.
+ *    com mais precisão nas pontas (p99). O app faz o do dia dele; aqui eles são juntados, com o mesmo cálculo
+ *    (electron/telemetria/tdigest.cjs, que o wrangler embute no Worker).
  *  - HyperLogLog: quantos PCs diferentes apareceram, em 1 KB por dia, com erro de uns 3%. Dias diferentes se unem sem
  *    contar o mesmo PC duas vezes, e do resumo não dá para voltar a nenhum PC.
  */
 import { blake3Hex } from './blake3.js';
+import tdigest from '../../electron/telemetria/tdigest.cjs';
 
-export const DIGEST_POINTS = 32;
+const { compress } = tdigest;
+export const DIGEST_POINTS = tdigest.POINTS;
 const HLL_BITS = 10;
 const HLL_SIZE = 1 << HLL_BITS;
 
 /* ---------- t-digest ---------- */
-
-const scale = (q) => (DIGEST_POINTS / (2 * Math.PI)) * Math.asin(2 * q - 1);
-
-/** Junta pontos [média, peso] em ordem até o limite que a escala k1 permite em cada trecho. */
-function compress(points) {
-  const sorted = points.filter(([, weight]) => weight > 0).sort((a, b) => a[0] - b[0]);
-  const total = sorted.reduce((sum, [, weight]) => sum + weight, 0);
-  const out = [];
-  let done = 0;
-  let floor = scale(0);
-  for (const [mean, weight] of sorted) {
-    const last = out[out.length - 1];
-    if (last && scale(Math.min(1, (done + last[1] + weight) / total)) - floor <= 1) {
-      last[0] += ((mean - last[0]) * weight) / (last[1] + weight);
-      last[1] += weight;
-    } else {
-      if (last) { done += last[1]; floor = scale(Math.min(1, done / total)); }
-      out.push([mean, weight]);
-    }
-  }
-  return out;
-}
 
 const finite = (value) => typeof value === 'number' && Number.isFinite(value);
 
