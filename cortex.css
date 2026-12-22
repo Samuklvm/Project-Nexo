@@ -6,7 +6,7 @@
    raiz. Nada de animação de CSS em laço: o que se mexe anda no relógio único (Nexo.clock), só com a página aberta. */
 
 [data-view-panel="cortex"] { position: relative; isolation: isolate; max-width: 1480px; color: var(--ink);
-  --seda: oklch(0.606 0.19 21); --needle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l5 11-5 11-5-11z' fill='%23000'/%3E%3C/svg%3E"); }
+  --seda: oklch(0.606 0.19 21); --shade: linear-gradient(90deg, transparent, color-mix(in oklch, var(--bg) 74%, transparent) 14px 50%, transparent 82%); --needle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l5 11-5 11-5-11z' fill='%23000'/%3E%3C/svg%3E"); }
 [data-view-panel="cortex"][data-part="conversa"] { --seda: oklch(0.8 0.115 215); }
 [data-view-panel="cortex"] ::selection { background: var(--accent-soft); color: var(--ink); }
 
@@ -102,7 +102,7 @@ body[data-view="cortex"] .titlebar { position: relative; z-index: 2; }
 [data-view-panel="cortex"][data-part="conversa"] .cx-parts { margin-bottom: 12px; }
 
 /* ---------- Cabeçalho da área e os dois menus ---------- */
-[data-view-panel="cortex"] .cx-camara-head { position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px 28px; margin-bottom: 20px; }
+[data-view-panel="cortex"] .cx-camara-head { position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px 28px; margin: 0 -14px; padding: 6px 14px 14px; background: var(--shade); }
 [data-view-panel="cortex"] .cx-camara-id { min-width: 0; }
 [data-view-panel="cortex"] .cx-camara-id p { max-width: 86ch; color: var(--ink); }
 [data-view-panel="cortex"] .cx-camara-id .cx-agora { display: flex; align-items: baseline; gap: 9px; margin-top: 3px; color: var(--ink-2); font-size: var(--fs-sm); }
@@ -147,7 +147,7 @@ body[data-view="cortex"] .titlebar { position: relative; z-index: 2; }
 [data-view-panel="cortex"] .cx-sec > .section-head { margin: 0 0 12px; }
 [data-view-panel="cortex"] .cx-sala .section-head { margin: 28px 0 12px; }
 [data-view-panel="cortex"] .cx-sala > .sheet, [data-view-panel="cortex"] .cx-sala > .split { margin-top: 16px; }
-[data-view-panel="cortex"] .cx-sala-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 16px; }
+[data-view-panel="cortex"] .cx-sala-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin: 0 -14px 8px; padding: 0 14px 8px; background: var(--shade); }
 [data-view-panel="cortex"] .cx-sala-acts p { color: var(--ink-2); font-size: var(--fs-sm); }
 [data-view-panel="cortex"] .cx-empty { padding: 16px 0; color: var(--ink-2); }
 [data-view-panel="cortex"] .cx-note { margin-top: 10px; color: var(--warn); font-size: var(--fs-sm); }
