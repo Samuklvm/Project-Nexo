@@ -9,6 +9,7 @@
   'use strict';
   const { t: txt } = typeof module === 'object' && module.exports ? require('../../i18n.js') : self.NexoI18n;
   const { limparImagem, textoDaImagem } = typeof module === 'object' && module.exports ? require('./imagem.js') : self.NexoIaImagem;
+  const { quadroDaConversa } = typeof module === 'object' && module.exports ? require('./quadro.js') : self.NexoIaQuadro;
   const LIMITS = { question: 2000, answer: 6000, stored: 200, historyMsgs: 12, historyChars: 6000, packChars: 5000, thought: 8000 };
   const ROLES = new Set(['user', 'assistant', 'erro']);
 
@@ -75,6 +76,6 @@
   const VERDICT = { apoiada: 'PROVADO por teste', correlacionada: 'só aparece junto (não provado)', 'nao-resolvido': 'não resolvida' };
   const PROPOSAL = { proposta: 'proposta, ainda não testada', provada: 'provada no laboratório', misto: 'teste misto', 'sem-ganho': 'testada, sem ganho', aplicada: 'aplicada', desfeita: 'aplicada e desfeita', 'volta-falhou': 'teste com volta que falhou' };
   Object.assign(comum, {
-    IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, VERDICT, arr, cleanAcoes, comma, day, finite, limparImagem, str, sugestoes, textoDaImagem
+    IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, VERDICT, arr, cleanAcoes, comma, day, finite, limparImagem, quadroDaConversa, str, sugestoes, textoDaImagem
   });
 });

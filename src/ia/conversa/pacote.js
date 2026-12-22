@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function instalar(comum) {
   'use strict';
   const { t: txt, fmtDate } = typeof module === 'object' && module.exports ? require('../../i18n.js') : self.NexoI18n;
-  const { IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, VERDICT, arr, cleanAcoes, comma, day, finite, limparImagem, str, textoDaImagem } = comum;
+  const { IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, VERDICT, arr, cleanAcoes, comma, day, finite, limparImagem, quadroDaConversa, str, textoDaImagem } = comum;
   /**
    * O pacote do que o Cortex sabe, em texto. ctx (tudo opcional):
    *  pc { os, cpu, threads, ramGb, cpuUse, memUse, tempMax }
@@ -167,7 +167,8 @@
   const comImagem = (texto, imagem) => (imagem ? `${texto}\n\n${textoDaImagem(imagem)}` : texto);
   function buildMessages({ pack, history, question, imagem = null, identity = IDENTITY, localeName = '' } = {}) {
     const q = comImagem(String(question || '').trim().slice(0, LIMITS.question), limparImagem(imagem));
-    const talk = cleanHistory(history, { erros: false }).slice(-LIMITS.historyMsgs);
+    const tudo = cleanHistory(history, { erros: false });
+    const talk = tudo.slice(-LIMITS.historyMsgs);
     let total = 0;
     const kept = [];
     for (let i = talk.length - 1; i >= 0; i -= 1) {
@@ -177,7 +178,10 @@
       kept.unshift({ role: talk[i].role, content });
     }
     while (kept.length && kept[0].role !== 'user') kept.shift(); // a conversa recomeça sempre numa fala da pessoa
-    const lang = /^[\p{L} ()]{2,30}$/u.test(String(localeName)) ? `\nIdioma da interface: ${localeName}. Responda nesse idioma; se a pessoa escrever em outra língua, responda na língua dela.` : ''; const fixo = `${identity}${lang}`; const system = `${fixo}\n\nO que o Cortex sabe deste PC agora:\n${String(pack || '').slice(0, LIMITS.packChars + 80)}`;
+    const lang = /^[\p{L} ()]{2,30}$/u.test(String(localeName)) ? `\nIdioma da interface: ${localeName}. Responda nesse idioma; se a pessoa escrever em outra língua, responda na língua dela.` : '';
+    const fixo = `${identity}${lang}`;
+    const quadro = quadroDaConversa(tudo, tudo.length - kept.length);
+    const system = `${fixo}${quadro ? `\n\n${quadro}` : ''}\n\nO que o Cortex sabe deste PC agora:\n${String(pack || '').slice(0, LIMITS.packChars + 80)}`;
     return [{ role: 'system', content: system, fixo: fixo.length }, ...kept, { role: 'user', content: q }];
   }
 
