@@ -62,16 +62,16 @@
     detected: [{ steamId: '76561198000000001', personaName: 'Viajante', avatar: null, mostRecent: true }] }, xbox: { configured: false, connected: false }, discord: { configured: true, enabled: false, showGame: true, showNexo: false, ready: false } };
   // IA na nuvem (OpenRouter): conectar simula o navegador; "Testar" responde depois de um instante.
   const iaState = { connected: false, source: null, persistent: true, vault: true, invalid: false, key: null, recommended: null, alternatives: [], freeCount: 0, modelsAt: null, changed: null, exhaustedUntil: 0, usedToday: 0,
-    paid: { on: false, capUsd: 0 }, paidNotice: 'Chaves e modelos pagos ainda estão em construção: essa parte deve mudar nas próximas versões. O que você configurar aqui continua funcionando.',
+    paid: { on: false, capUsd: 0 },
     ready: false, groq: null, providers: [] };
   // A fila depois do OpenRouter (0.11.15): Groq → NVIDIA NIM → Google AI Studio → Mistral.
   const MOCK_PROV = [
-    { id: 'groq', name: 'Groq', keyHint: 'começa com “gsk_”', trains: false, re: /^gsk_[A-Za-z0-9]{20,200}$/, model: { id: 'openai/gpt-oss-120b', name: 'openai/gpt-oss-120b', reasons: ['120 bilhões de parâmetros', 'contexto de 131 mil tokens', 'muito rápido (hardware próprio do Groq)'] }, alternatives: [{ id: 'qwen/qwen3.8-27b', name: 'qwen/qwen3.8-27b' }] },
-    { id: 'nvidia', name: 'NVIDIA NIM', keyHint: 'começa com “nvapi-”', trains: false, re: /^nvapi-[A-Za-z0-9_-]{20,200}$/, model: { id: 'nvidia/llama-3.1-nemotron-ultra-253b-v1', name: 'nvidia/llama-3.1-nemotron-ultra-253b-v1', reasons: ['253 bilhões de parâmetros', 'roda nos servidores da NVIDIA', 'a NVIDIA não treina com o que você manda'] }, alternatives: [{ id: 'meta/llama-3.3-70b-instruct', name: 'meta/llama-3.3-70b-instruct' }] },
-    { id: 'cloudflare', name: 'Cloudflare Workers AI', keyHint: 'o ID da conta e um token de API', trains: false, re: /^[a-f0-9]{32}:[A-Za-z0-9_-]{35,80}$/, model: { id: '@cf/openai/gpt-oss-120b', name: 'openai/gpt-oss-120b', reasons: ['120 bilhões de parâmetros', 'roda na rede da Cloudflare', 'a Cloudflare não treina com o que você manda'] }, alternatives: [{ id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', name: 'meta/llama-3.3-70b-instruct-fp8-fast' }] },
-    { id: 'gemini', name: 'Google AI Studio', keyHint: 'começa com “AIza”', trains: true, re: /^AIza[A-Za-z0-9_-]{30,60}$/, model: { id: 'gemini-2.5-flash', name: 'gemini-2.5-flash', reasons: ['rápido e com cota grátis maior (Flash)', 'contexto de até 1 milhão de tokens'] }, alternatives: [{ id: 'gemini-2.5-flash-lite', name: 'gemini-2.5-flash-lite' }] },
-    { id: 'mistral', name: 'Mistral', keyHint: '32 letras e números', trains: true, re: /^[A-Za-z0-9]{32}$/, model: { id: 'mistral-medium-latest', name: 'mistral-medium-latest', reasons: ['contexto de 131 mil tokens', 'usa ferramentas', 'modelo europeu da Mistral'] }, alternatives: [{ id: 'mistral-small-latest', name: 'mistral-small-latest' }] },
-    { id: 'llamacpp', name: 'llama.cpp no seu PC', keyHint: 'o endereço do llama-server, como http://127.0.0.1:8080', trains: false, re: /^http:\/\/(?:127\.0\.0\.1|localhost):\d{2,5}\/?$/, model: { id: 'qwen3-8b-q4_k_m.gguf', name: 'qwen3-8b-q4_k_m.gguf', reasons: ['roda no seu PC: nada sai dele', 'sem cota'] }, alternatives: [] }
+    { id: 'groq', name: 'Groq', trains: false, re: /^gsk_[A-Za-z0-9]{20,200}$/, model: { id: 'openai/gpt-oss-120b', name: 'openai/gpt-oss-120b', reasons: [{ c: 'params', n: 120 }, { c: 'contextK', n: 131 }, { c: 'groqFast' }] }, alternatives: [{ id: 'qwen/qwen3.8-27b', name: 'qwen/qwen3.8-27b' }] },
+    { id: 'nvidia', name: 'NVIDIA NIM', trains: false, re: /^nvapi-[A-Za-z0-9_-]{20,200}$/, model: { id: 'nvidia/llama-3.1-nemotron-ultra-253b-v1', name: 'nvidia/llama-3.1-nemotron-ultra-253b-v1', reasons: [{ c: 'params', n: 253 }, { c: 'nvidiaHost' }, { c: 'nvidiaNoTrain' }] }, alternatives: [{ id: 'meta/llama-3.3-70b-instruct', name: 'meta/llama-3.3-70b-instruct' }] },
+    { id: 'cloudflare', name: 'Cloudflare Workers AI', trains: false, re: /^[a-f0-9]{32}:[A-Za-z0-9_-]{35,80}$/, model: { id: '@cf/openai/gpt-oss-120b', name: 'openai/gpt-oss-120b', reasons: [{ c: 'params', n: 120 }, { c: 'cfHost' }, { c: 'cfNoTrain' }] }, alternatives: [{ id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', name: 'meta/llama-3.3-70b-instruct-fp8-fast' }] },
+    { id: 'gemini', name: 'Google AI Studio', trains: true, re: /^AIza[A-Za-z0-9_-]{30,60}$/, model: { id: 'gemini-2.5-flash', name: 'gemini-2.5-flash', reasons: [{ c: 'flash' }, { c: 'contextM', n: 1 }] }, alternatives: [{ id: 'gemini-2.5-flash-lite', name: 'gemini-2.5-flash-lite' }] },
+    { id: 'mistral', name: 'Mistral', trains: true, re: /^[A-Za-z0-9]{32}$/, model: { id: 'mistral-medium-latest', name: 'mistral-medium-latest', reasons: [{ c: 'contextK', n: 131 }, { c: 'tools' }, { c: 'mistralEu' }] }, alternatives: [{ id: 'mistral-small-latest', name: 'mistral-small-latest' }] },
+    { id: 'llamacpp', name: 'llama.cpp', trains: false, re: /^http:\/\/(?:127\.0\.0\.1|localhost):\d{2,5}\/?$/, model: { id: 'qwen3-8b-q4_k_m.gguf', name: 'qwen3-8b-q4_k_m.gguf', reasons: [{ c: 'local' }, { c: 'noQuota' }] }, alternatives: [] }
   ];
   iaState.providers = MOCK_PROV.map(({ re, model, alternatives, ...p }) => ({ ...p, connected: false, persistent: true, invalid: false, model: null, alternatives: [], modelCount: 0, limitedUntil: 0, usedToday: 0 }));
   iaState.groq = iaState.providers[0];
@@ -81,7 +81,7 @@
     const p = NexoIaPrecos.precoEm(m, Date.now()), virada = NexoIaPrecos.proximaVirada(m, Date.now());
     return { id: m.id, label: m.label, in: p.in, out: p.out, mes: Object.fromEntries(Object.keys(NexoIaSimulador.PERFIS).map((k) => [k, NexoIaSimulador.simular(m, k, Date.now())])), ...(virada ? { virada } : {}) };
   });
-  iaState.paidKeys = [{ id: 'openai', name: 'OpenAI', inicio: 'gpt-' }, { id: 'googlepago', name: 'Google (chave paga)', inicio: 'gemini-' }, { id: 'anthropic', name: 'Anthropic (Claude)', inicio: 'claude-' }]
+  iaState.paidKeys = [{ id: 'openai', name: 'OpenAI', inicio: 'gpt-' }, { id: 'googlepago', name: 'Google Gemini API', inicio: 'gemini-' }, { id: 'anthropic', name: 'Anthropic (Claude)', inicio: 'claude-' }]
     .map(({ inicio, ...k }) => { const models = paidModels(inicio); return { ...k, connected: false, persistent: true, invalid: false, model: models[0].id, models }; });
   const iaReady = () => { iaState.ready = iaState.connected || iaState.providers.some((p) => p.connected); };
   const provOn = async (id, key) => {
@@ -90,14 +90,14 @@
     if (paidKey) { if (String(key || '').trim().length < 20) throw new Error('Chave curta demais.'); paidKey.connected = true; return JSON.parse(JSON.stringify(iaState)); }
     const m = MOCK_PROV.find((p) => p.id === id);
     const st = iaState.providers.find((p) => p.id === id);
-    if (!m || !m.re.test(String(key || '').trim())) throw new Error(`Isso não parece uma chave do ${m ? m.name : id} (ela ${m ? m.keyHint : ''}).`);
+    if (!m || !m.re.test(String(key || '').trim())) throw new Error(`Isso não parece uma chave do ${m ? m.name : id}.`);
     Object.assign(st, { connected: true, model: m.model, alternatives: m.alternatives, modelCount: 1 + m.alternatives.length });
     iaReady(); return JSON.parse(JSON.stringify(iaState));
   };
   const provOff = (id) => { const pk = iaState.paidKeys.find((k) => k.id === id); if (pk) { pk.connected = false; return JSON.parse(JSON.stringify(iaState)); } return provOffQueue(id); };
   const provOffQueue = (id) => { Object.assign(iaState.providers.find((p) => p.id === id), { connected: false, model: null, alternatives: [], modelCount: 0 }); iaReady(); return JSON.parse(JSON.stringify(iaState)); };
   const iaOn = () => Object.assign(iaState, { connected: true, source: 'oauth', key: { freeTier: true, daily: { used: 3, limit: 50, remaining: 47 }, usageMonthly: 0, limitRemaining: null },
-    recommended: { id: 'nvidia/nemotron-3-super-120b-a12b:free', name: 'NVIDIA: Nemotron 3 Super (free)', reasons: ['usa ferramentas', 'responde em JSON estrito', 'contexto de 262 mil tokens', '120 bilhões de parâmetros'] },
+    recommended: { id: 'nvidia/nemotron-3-super-120b-a12b:free', name: 'NVIDIA: Nemotron 3 Super (free)', reasons: [{ c: 'tools' }, { c: 'json' }, { c: 'contextK', n: 262 }, { c: 'params', n: 120 }] },
     alternatives: [{ id: 'google/gemma-4-31b-it:free', name: 'Google: Gemma 4 31B (free)' }, { id: 'qwen/qwen3-coder:free', name: 'Qwen3 Coder (free)' }], freeCount: 23, modelsAt: Date.now() });
   if (/[?&]ia\b/.test(location.search)) { iaOn(); iaReady(); }
   Object.assign(window.nexoDesktop, {

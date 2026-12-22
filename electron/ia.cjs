@@ -35,6 +35,7 @@
 const Models = require('../src/ia/models.js');
 const Stream = require('../src/ia/stream.js');
 const Providers = require('../src/ia/providers.js');
+const { criarFalhas } = require('./ia/falhas.cjs');
 const { createOpenRouterOAuth } = require('./ia/openrouter-oauth.cjs');
 const { criarTeto } = require('./ia/teto-gasto.cjs');
 const { makeRedactor } = require('./scrubber.cjs');
@@ -46,13 +47,10 @@ const KEY_INFO_TTL = 300000; // o resumo da chave (cota do dia, gasto) vale 5 mi
 const MAX_PAGES = 6;
 const TRY_MODELS = 3; // modelos grátis tentados por pergunta antes de desistir
 const THOUGHT_MAX = 8000; // o raciocínio guardado por resposta (o "Pensou por N s" da Conversa)
-const PAID_NOTICE = 'Chaves e modelos pagos ainda estão em construção: essa parte deve mudar nas próximas versões. O que você configurar aqui continua funcionando.';
 const HEADERS = { 'HTTP-Referer': 'https://nexodevicecare.vercel.app', 'X-Title': 'Nexo Device Care' };
 const QUEUE = Providers.QUEUE; // a fila depois do OpenRouter: Groq → NVIDIA → Cloudflare → Gemini → Mistral → llama.cpp
 const PAID = Providers.PAID; // chaves pagas de outros provedores, com teto local (só depois de todos os grátis)
 const ALL = [...QUEUE, ...PAID];
-
-function iaError(message, kind = 'erro') { return Object.assign(new Error(message), { kind }); }
 
 /** O cliente oficial da Anthropic (o pacote só é carregado quando alguém usa uma chave dela). */
 function anthropicSdk(options) {
@@ -65,14 +63,15 @@ function anthropicSdk(options) {
 const PARTES = [require('./ia/chaves-e-estado.cjs'), require('./ia/provedores.cjs'), require('./ia/roteamento.cjs'), require('./ia/local-discovery.cjs').instalar, require('./ia/perguntar.cjs'), require('./ia/conexoes.cjs')];
 
 function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, anthropic = anthropicSdk, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {}, aoTeto = () => {}, tr = (_chave, _vars, texto) => texto }) {
+  const { falha, frase } = criarFalhas(tr);
   const ctx = {}; // as partes (electron/ia/) leem e escrevem aqui
   Object.assign(ctx, {
-    ALL, API, HEADERS, KEY_INFO_TTL, KEY_RE, MAX_PAGES, MODELS_TTL, Models, PAID, PAID_NOTICE, Providers,
-    QUEUE, Stream, THOUGHT_MAX, TRY_MODELS, anthropic, attemptMs, createServer, dir, fetch, fs, home, iaError,
+    ALL, API, HEADERS, KEY_INFO_TTL, KEY_RE, MAX_PAGES, MODELS_TTL, Models, PAID, Providers,
+    QUEUE, Stream, THOUGHT_MAX, TRY_MODELS, anthropic, attemptMs, createServer, dir, falha, fetch, frase, fs, home,
     idleMs, log, makeRedactor, now, openExternal, path, randomBytes, safeStorage, timeoutMs,
-    tr, user
+    user
   });
-  ctx.oauth = createOpenRouterOAuth({ createServer, openExternal, fetch, ...(randomBytes ? { randomBytes } : {}) });
+  ctx.oauth = createOpenRouterOAuth({ createServer, openExternal, fetch, textos: { ok: () => frase('login.abaOk'), erro: () => frase('login.abaErro') }, ...(randomBytes ? { randomBytes } : {}) });
   ctx.teto = criarTeto({ byok: () => ctx.byok(), now, avisar: aoTeto });
   PARTES.forEach((instalar) => instalar(ctx)); // na ordem de PARTES
   const {
@@ -94,4 +93,4 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
   };
 }
 
-module.exports = { createIa, KEY_RE, PAID_NOTICE };
+module.exports = { createIa, KEY_RE };

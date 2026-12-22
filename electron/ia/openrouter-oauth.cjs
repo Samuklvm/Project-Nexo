@@ -57,11 +57,11 @@ const PAGINA = (ok, texto) => `<!doctype html><meta charset="utf-8"><title>Nexo<
 /**
  * createOpenRouterOAuth({ createServer, openExternal, fetch, randomBytes?, timeoutMs?, label?, textos? })
  *  -> { conectar(): Promise<chave>, hasOAuthCallbackPending(): boolean, cancelar() }
- * textos: { ok, erro } — o que a aba do navegador mostra no fim (quem chama manda já traduzido).
+ * textos: { ok(), erro() } — o que a aba do navegador mostra no fim, pedido na hora (o idioma pode mudar).
  */
 function createOpenRouterOAuth({ createServer, openExternal, fetch, randomBytes = crypto.randomBytes, timeoutMs = TIMEOUT_MS, label = 'Nexo Device Care', textos = {} }) {
   let pendente = null; // { cancelar } enquanto um login espera o navegador
-  const txt = { ok: 'Conta conectada ao Nexo. Pode fechar esta aba.', erro: 'O login não deu certo. Volte ao Nexo e tente de novo.', ...textos };
+  const txt = { ok: () => 'Conta conectada ao Nexo. Pode fechar esta aba.', erro: () => 'O login não deu certo. Volte ao Nexo e tente de novo.', ...textos };
 
   function esperarCodigo(pkce, state) {
     return new Promise((resolve, reject) => {
@@ -70,7 +70,7 @@ function createOpenRouterOAuth({ createServer, openExternal, fetch, randomBytes 
         const r = lerRetorno(req.url, req.headers && req.headers.host, state);
         if (r.ignore) { res.writeHead(404); res.end(); return; }
         res.writeHead(r.error ? 400 : 200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(PAGINA(!r.error, r.error ? txt.erro : txt.ok));
+        res.end(PAGINA(!r.error, r.error ? txt.erro() : txt.ok()));
         if (r.error) acabar(oauthError(r.error === 'cancelado' ? 'Login cancelado no navegador.' : 'A resposta do login não confere.', r.error));
         else acabar(null, r.code);
       });
