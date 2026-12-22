@@ -1,0 +1,111 @@
+/*
+ * Cortex · ciclo do enxame (v0.11.19, fatia 19.2): decide o esforço de cada pergunta (effort-controller.cjs), chama
+ * várias IAs grátis de uma vez quando vale a pena e devolve uma resposta só, já conferida (bon-mav.cjs).
+ *
+ *  - esforcoDe(c, estado)      o nível desta pergunta agora
+ *  - responderJunto(c, msgs, esforco, ...) -> { texto } ou { eleitas } e { chamadas }
+ * O voto de cada IA pesa pelo que ela já acertou neste PC: as chances que deu às causas que o Laboratório depois
+ * confirmou ou derrubou, e quantas respostas dela os verificadores cortaram. Isso fica no meta cortex.enxame.
+ * Parte do orquestrador src/cortex/index.cjs.
+ */
+'use strict';
+
+const Bon = require('../bon-mav.cjs');
+const Calibragem = require('../enxame/calibragem.cjs');
+const { nivelPara } = require('../effort-controller.cjs');
+const Raciocinio = require('../raciocinio.js');
+const Relations = require('../relations.js');
+const { t: txt } = require('../../i18n.js');
+const { DAY, MINE_DAYS } = require('./comum.cjs');
+
+const META = 'cortex.enxame';
+const VOZES_MIN = 3; // com menos respostas boas que isso, o nível máximo pergunta de novo
+
+function instalarEnxame(cerebro) {
+  const { deps, log, map, memory, mente, now, onBattery, rotulo, safe } = cerebro;
+
+  function conferidas() {
+    try { const r = JSON.parse(memory.getMeta(META) || 'null'); return r && typeof r === 'object' && r.modelos ? r.modelos : {}; } catch { return {}; }
+  }
+  function guardarConferidas(resultados) {
+    if (!memory.setMeta(META, JSON.stringify({ modelos: Calibragem.anotarConferencia(conferidas(), resultados, now()) }))) log('enxame', 'a conferência das IAs não gravou', 'aviso');
+  }
+  const pesos = () => Calibragem.criarPesos(Calibragem.paresPorModelo(map.edges(), map.state), conferidas());
+
+  /** e: { folga }. A pergunta que não paga por mais vozes volta 'baixo' sem olhar mais nada. */
+  function esforcoDe(c, { folga = null } = {}) {
+    if (c.tipo !== 'forense' && typeof deps.pensarEmGrupo !== 'function') return nivelPara({});
+    return safe('esforco', () => nivelPara({
+      tipo: c.tipo, bits: c.bits, folga, bateria: onBattery(), patamar: cerebro.patamarSubiu(),
+      brier: Raciocinio.brier(memory.list('previsao', { limit: 200 }).map((r) => r.data).filter(Boolean))
+    }), nivelPara({}));
+  }
+
+  const derrubadas = () => map.edges().filter((e) => e.type === 'causa' && map.state(e.id) === 'derrubada').map((e) => ({ id: e.from, causa: rotulo(e.from), sintoma: rotulo(e.to) }));
+
+  async function responderJunto(c, mensagens, esforco, { motivo, cortado = () => false }) {
+    let chamadas = 0;
+    const grupo = async (msgs, opcoes) => {
+      if (cortado()) throw new Error('enxame cortado');
+      const r = await deps.pensarEmGrupo(msgs, { motivo, ...opcoes });
+      chamadas += r.pedidos;
+      return r.respostas;
+    };
+    const pesoDe = pesos();
+    const contexto = { caso: c.caso, mensagens, derrubadas: derrubadas(), pesoDe };
+    if (c.tipo === 'hipotese') {
+      const minutos = memory.minutes({ from: now() - MINE_DAYS * DAY, limit: MINE_DAYS * 1440 });
+      contexto.derrubadas = contexto.derrubadas.filter((d) => d.sintoma === c.caso.nome);
+      contexto.correlacao = (causa) => Relations.correlacaoEntre(minutos, causa, c.caso.sintoma);
+    }
+    const votar = c.tipo === 'hipotese' ? Bon.votarCausas : Bon.votarTexto;
+
+    // 1) As vozes. No nível máximo, uma segunda rodada quando faltou resposta boa ou elas não se entenderam.
+    let respostas = await grupo(mensagens, { fase: 'grupo', n: esforco.vozes });
+    if (!respostas.length) throw new Error('nenhuma IA do enxame respondeu'); // a pergunta volta para a fila
+    let voto = votar(respostas, contexto);
+    const boas = () => voto.conferidas.filter((x) => !x.cortada).length;
+    if (esforco.rodadas > 1 && (voto.disputa || boas() < VOZES_MIN)) {
+      const mais = await grupo(mensagens, { fase: 'grupo', n: esforco.vozes }).catch((e) => { log('enxame', e, 'aviso'); return []; });
+      respostas = [...respostas, ...mais];
+      voto = votar(respostas, contexto);
+    }
+    if (voto.conferidas.length) guardarConferidas(voto.conferidas);
+    if (voto.cortes.length) mente.contar({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.cortou', cortes: voto.cortes.map((x) => x.texto || txt(`cortex.mente.corte.${x}`)).slice(0, 4) });
+
+    // 2) O conselheiro só entra no empate do nível máximo, e só se a pessoa ligou a chave paga para isso.
+    let resultado = c.tipo === 'hipotese' ? { eleitas: voto.eleitas } : { texto: voto.ordem[0]?.texto || '', nada: voto.nada };
+    if (esforco.conselheiro && voto.disputa) resultado = await desempatar(resultado, voto, mensagens, motivo);
+
+    // 3) Quem confere é de outra família e só vê os dados e as afirmações soltas.
+    if (esforco.conferentes) resultado = await conferir(resultado, c, mensagens, { n: esforco.conferentes, evitar: respostas.map((r) => r.familia), grupo });
+    return { ...resultado, chamadas, vozes: respostas.length };
+  }
+
+  async function desempatar(resultado, voto, mensagens, motivo) {
+    if (typeof deps.desempatar !== 'function') return resultado;
+    const opcoes = resultado.eleitas ? resultado.eleitas.map((h) => (h.motivo ? `${h.nome}: ${h.motivo}` : h.nome)) : voto.ordem.slice(0, 2).map((o) => o.texto);
+    if (opcoes.length < 2) return resultado;
+    const r = await deps.desempatar(Bon.pedidoDesempate(opcoes, mensagens), { motivo, fase: 'desempate' }).catch((e) => { log('enxame', e, 'aviso'); return null; });
+    const i = r ? Bon.lerDesempate(r.texto, opcoes.length) : null;
+    if (i === null) return resultado;
+    if (i < 0) return resultado.eleitas ? { eleitas: [] } : { texto: '', nada: true };
+    return resultado.eleitas ? { eleitas: [resultado.eleitas[i], ...resultado.eleitas.filter((_, k) => k !== i)] } : { texto: opcoes[i] };
+  }
+
+  async function conferir(resultado, c, mensagens, { n, evitar, grupo }) {
+    const alegacoes = resultado.eleitas ? resultado.eleitas.map((h) => txt('cortex.hipotese.alegacao', { causa: h.nome, sintoma: c.caso.nome })) : Bon.alegacoesDoTexto(resultado.texto);
+    if (!alegacoes.length) return resultado;
+    const pareceres = await grupo(Bon.pedidoConferencia(alegacoes, mensagens), { fase: 'conferente', n, evitar: [...new Set(evitar)] })
+      .then((rs) => rs.map((r) => Bon.lerConferencia(r.texto, alegacoes.length)), (e) => { log('enxame', `sem conferente: ${e?.message || e}`, 'aviso'); return []; });
+    const fora = new Set(Bon.derrubadasPor(pareceres, alegacoes.length));
+    if (!fora.size) return resultado;
+    mente.contar({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.cortou', cortes: [...fora].map((i) => alegacoes[i].slice(0, 200)) });
+    if (resultado.eleitas) return { eleitas: resultado.eleitas.filter((_, i) => !fora.has(i)) };
+    return { texto: alegacoes.filter((_, i) => !fora.has(i)).join(' ') };
+  }
+
+  Object.assign(cerebro, { esforcoDe, responderJunto });
+}
+
+module.exports = { instalarEnxame };

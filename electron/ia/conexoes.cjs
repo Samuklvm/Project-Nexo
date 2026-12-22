@@ -40,7 +40,7 @@ module.exports = function instalar(ctx) {
       groq: providers[0],
       providers,
       paidKeys,
-      byok: { capUsd: b.capUsd, spentUsd: b.spentUsd, month: b.month, ...ctx.teto.estado() },
+      byok: { capUsd: b.capUsd, spentUsd: b.spentUsd, month: b.month, desempate: b.desempate, ...ctx.teto.estado() },
       connected: Boolean(ctx.secret),
       source: ctx.secret ? ctx.secret.source : null,
       persistent: Boolean(ctx.secret) && ctx.persistent,
@@ -148,6 +148,7 @@ module.exports = function instalar(ctx) {
     const tk = Number(patch.tokensDia);
     if (Number.isFinite(tk)) b.tokensDia = Math.max(0, Math.min(1e8, Math.round(tk)));
     if (Number.isFinite(cap) || Number.isFinite(tk)) b.avisados = []; // teto novo: os avisos valem de novo
+    if (typeof patch.desempate === 'boolean') b.desempate = patch.desempate;
     if (patch.model && typeof patch.model === 'object') {
       for (const p of PAID) {
         const id = patch.model[p.id];

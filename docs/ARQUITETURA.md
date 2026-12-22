@@ -91,7 +91,16 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - `manifesto.cjs`: o índice, com até 10 mil caracteres. Cada linha tem um ponteiro (`e:812`, `r:93`, `m:2026-12-20`) que abre o original inteiro.
 - `rlm-repl.cjs`: os comandos de leitura, com contrato. Nada que a IA escreve roda como código. O `sub_llm_map` recusa texto com menos de 4 KB, lê até 4 blocos e não abre outro dentro dele.
 - `forense.cjs` e `macros.cjs`: a linha do tempo de uma travada com a idade de cada leitura, e os três exames prontos.
-- `investigador.cjs`: até 5 chamadas de IA por investigação. Quem usa: `ciclos/forense.cjs` (sozinho, uma por janela de 4 h com travada) e a Conversa, pela `memory.query`.
+- `investigador.cjs`: de 4 a 8 chamadas de IA por investigação, conforme o esforço (abaixo). Quem usa: `ciclos/forense.cjs` (sozinho, uma por janela de 4 h com travada) e a Conversa, pela `memory.query`.
+
+**Quando uma pergunta vale mais que uma IA.** Só o pensamento de fundo faz isso; a Conversa segue com uma resposta só.
+
+- `src/cortex/effort-controller.cjs`: quatro níveis de esforço, de 1 a 14 pedidos. Sobe quando a pergunta decide o que o Laboratório vai testar, a surpresa foi grande, a temperatura mudou de patamar ou as previsões andam erradas. Desce com pouca cota ou na bateria, e uma pergunta nunca leva mais que um décimo do que ainda cabe no dia.
+- `electron/ia/enxame.cjs`: a pergunta sai ao mesmo tempo para até 5 IAs grátis de famílias diferentes, uma tentativa cada. A chave paga nunca entra aqui; ela só desempata, se a pessoa ligar "Desempate" nos Ajustes, dentro do teto do mês.
+- `src/cortex/enxame/verificadores.cjs`: quatro conferências sem IA nenhuma (número que ninguém mediu, pedido perigoso, causa já derrubada, conta que não fecha).
+- `src/cortex/bon-mav.cjs`: o voto. Quem confere é de outra família e só recebe os dados e as afirmações soltas, nunca a resposta inteira nem quem a deu.
+- `src/cortex/enxame/calibragem.cjs`: o peso de cada IA neste PC, pelas chances que ela deu às causas que um teste depois confirmou ou derrubou (Brier) e pelas respostas dela que foram cortadas.
+- `src/cortex/ciclos/enxame.cjs` junta tudo. Concordância entre IAs nunca confirma uma causa: ela entra no mapa como suspeita fraca, e só um experimento a promove.
 
 **Quando uma IA trava ou cai no meio.** `electron/ia/midstream-resume.cjs` tem o vigia, o portão e a emenda:
 

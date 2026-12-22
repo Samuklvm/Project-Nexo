@@ -56,11 +56,11 @@ const CASO = { sintoma: 'travadas', nome: 'Travadas', candidatas: [{ id: 'gpu', 
 
 test('hipóteses: só código da lista, sem repetir, no máximo três, e motivo com número inventado cai', () => {
   const m = Mind.pedidoHipoteses(CASO);
-  const resposta = ['Vou sugerir:', '- **gpu** | a placa chegou a 97%', '- `ajuste:aspm` | economia do link, que dura 300 ms', '- driver_magico | não existe', '- gpu | de novo', '3. temp | pode ser calor', '- inicio_pesado | a quarta'].join('\n');
+  const resposta = ['Vou sugerir:', '- **gpu** | a placa chegou a 97%', '- `ajuste:aspm` | 70% | economia do link, que dura 300 ms', '- driver_magico | não existe', '- gpu | de novo', '3. temp | pode ser calor', '- inicio_pesado | a quarta'].join('\n');
   assert.deepEqual(Mind.lerHipoteses(resposta, CASO, m), [
-    { causa: 'gpu', nome: 'Placa de vídeo ocupada', motivo: 'a placa chegou a 97%' },
-    { causa: 'ajuste:aspm', nome: 'ASPM', motivo: null },
-    { causa: 'temp', nome: 'Temperatura', motivo: 'pode ser calor' }
+    { causa: 'gpu', nome: 'Placa de vídeo ocupada', motivo: 'a placa chegou a 97%', p: null },
+    { causa: 'ajuste:aspm', nome: 'ASPM', motivo: null, p: 0.7 },
+    { causa: 'temp', nome: 'Temperatura', motivo: 'pode ser calor', p: null }
   ]);
   assert.deepEqual(Mind.lerHipoteses('[NADA]', CASO, m), []);
   assert.deepEqual(Mind.lerHipoteses(null, CASO, m), []);
@@ -76,6 +76,7 @@ test('hipóteses: os minutos medidos dizem com que força a sugestão nasce, sem
   assert.equal(Relations.correlacaoEntre(minutos, 'travadas', 'temp'), null, 'sem coluna, não dá para medir');
   assert.equal(Relations.correlacaoEntre(minutos.slice(0, 100), 'cpu', 'temp'), null, 'pouco dado');
   assert.equal(Mind.pesoDe(null), 0.3);
+  assert.deepEqual([Mind.pesoDe(null, 0.9), Mind.pesoDe(junto, 0.95), Mind.pesoDe(null, 0.25)], [0.372, 0.45, 0.255], 'a chance que as IAs deram mexe pouco, e nunca passa do teto');
 });
 
 test('Cortex: sem causa, pergunta à IA; a causa nova entra no mapa como semente e a investigação volta sozinha', async () => {

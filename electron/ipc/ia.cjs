@@ -56,7 +56,7 @@ module.exports = function instalar(nx) {
   registerIpcHandler('ia:disconnect-groq', async () => ia.disconnectGroq());
   registerIpcHandler('ia:set-provider-key', async (_event, id, key) => ia.setProviderKey(String(id || '').slice(0, 20), String(key || '').slice(0, 300)));
   registerIpcHandler('ia:disconnect-provider', async (_event, id) => ia.disconnectProvider(String(id || '').slice(0, 20)));
-  registerIpcHandler('ia:set-byok', async (_event, patch) => ia.setByok({ capUsd: Number(patch?.capUsd), tokensDia: Number(patch?.tokensDia), model: patch?.model && typeof patch.model === 'object' ? Object.fromEntries(Object.entries(patch.model).slice(0, 4).map(([k, v]) => [String(k).slice(0, 20), String(v).slice(0, 60)])) : undefined }));
+  registerIpcHandler('ia:set-byok', async (_event, patch) => ia.setByok({ capUsd: Number(patch?.capUsd), tokensDia: Number(patch?.tokensDia), desempate: typeof patch?.desempate === 'boolean' ? patch.desempate : undefined, model: patch?.model && typeof patch.model === 'object' ? Object.fromEntries(Object.entries(patch.model).slice(0, 4).map(([k, v]) => [String(k).slice(0, 20), String(v).slice(0, 60)])) : undefined }));
   registerIpcHandler('ia:set-paid', async (_event, patch) => ia.setPaid({ on: patch?.on === true ? true : patch?.on === false ? false : undefined, capUsd: Number(patch?.capUsd) }));
   registerIpcHandler('ia:refresh-models', async () => ia.refreshModels(true));
   registerIpcHandler('ia:dismiss-change', async () => ia.dismissChange());

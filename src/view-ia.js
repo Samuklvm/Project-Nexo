@@ -187,9 +187,10 @@
 
   host.addEventListener('change', async (event) => {
     if (event.target.name === 'ia-guia') { picked = event.target.value; render(); host.querySelector(`[name="ia-guia"][value="${picked}"]`)?.focus(); return; }
-    const sel = event.target.closest('[data-byok-model]');
+    const sel = event.target.closest('[data-byok-model], [data-byok-on]');
     if (!sel || !bridge?.iaSetByok) return;
-    try { state = await bridge.iaSetByok({ model: { [sel.dataset.byokModel]: sel.value } }); showToast(t('settings.ia.modeloPagoSalvo')); } catch (error) { showToast(why(error)); }
+    const chave = sel.dataset.byokOn; // um liga e desliga; sem ele, é a escolha do modelo
+    try { state = await bridge.iaSetByok(chave ? { [chave]: sel.checked } : { model: { [sel.dataset.byokModel]: sel.value } }); if (!chave) showToast(t('settings.ia.modeloPagoSalvo')); } catch (error) { showToast(why(error)); }
     render();
   });
 

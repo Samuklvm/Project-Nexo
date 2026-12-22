@@ -27,10 +27,11 @@ module.exports = function instalar(ctx) {
    * intencao/origem/imagem (17.5): a etapa da tarefa (jarvis, reflexao, visao…); sem intencao, o classificador local
    *   decide pela última mensagem. O roteador ordena modelos e provedores por ela. privado: só provedores Zero-Treino.
    *   fundo (padrão = freeOnly): trabalho em segundo plano não usa modelo com menos de 15% da cota.
+   * soPago: só as chaves pagas com teto, sem passar pelos grátis (o desempate do enxame.cjs).
    * Se todos caírem depois de já ter texto, a resposta parcial volta com incomplete: true (nada do que a pessoa já leu
    * some). Cancelar: erro 'cancelado' com o texto que já tinha chegado em partial.
    */
-  async function ask(messages, { signal, maxTokens = 400, onStep = null, onDelta = null, onThought = null, prefer = null, freeOnly = false, intencao = null, origem = 'conversa', imagem = false, privado = false, fundo = freeOnly } = {}) {
+  async function ask(messages, { signal, maxTokens = 400, onStep = null, onDelta = null, onThought = null, prefer = null, freeOnly = false, intencao = null, origem = 'conversa', imagem = false, privado = false, fundo = freeOnly, soPago = false } = {}) {
     // fixo: onde acaba a parte igual em toda pergunta (o cache do provedor pago usa); o redator passa em cada lado.
     const limpar = (m) => {
       const texto = String((m && m.content) || '');
@@ -248,6 +249,13 @@ module.exports = function instalar(ctx) {
       return null;
     };
 
+    if (soPago) {
+      for (const p of PAID) {
+        const out = await tryPaid(p); // eslint-disable-line no-await-in-loop -- um provedor por vez
+        if (out) return finish(out);
+      }
+      throw falha('desconectado', null, 'desconectado');
+    }
     // 0) O provedor escolhido para esta conversa (0.11.16) vai primeiro; se ele não der conta, segue a fila de sempre.
     // freeOnly (0.11.16): o pensamento em repouso do Cortex nunca gasta chave paga (pula o preferido pago e os passos 3 e 4).
     const preferred = escolhido ? QUEUE.find((p) => p.id === escolhido) || (freeOnly ? null : PAID.find((p) => p.id === escolhido)) : null;

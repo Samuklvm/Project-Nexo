@@ -244,6 +244,9 @@ module.exports = function instalar(nx) {
     // Fase 3 (0.11.16): o pacote do que o Cortex sabe e o pensamento em repouso só com IA grátis.
     pacote: async () => require('../../src/ia/conversa.js').packText(await nx.conversaContext({ semSintese: true })), // ele não relê a própria síntese
     pensar: pensar({ maxTokens: 500, origem: 'cortex' }),
+    // 0.11.19: a mesma pergunta a várias IAs grátis de uma vez, e o desempate da IA paga (só se a pessoa ligou).
+    pensarEmGrupo: (messages, { trace = null, n, evitar } = {}) => nx.menteViva.raciocinar(trace, ({ signal }) => nx.ia.enxame(comIdioma(messages), { signal, n, evitar, maxTokens: 500 })),
+    desempatar: (messages, { trace = null } = {}) => nx.menteViva.raciocinar(trace, ({ signal }) => nx.ia.desempatar(comIdioma(messages), { signal })),
     cancelarPensar: () => { nx.menteViva.cancelar(); }
   };
   // 0.11.17 (item 29): métodos novos de teste, só dados declarativos validados (nada de código vindo da IA).

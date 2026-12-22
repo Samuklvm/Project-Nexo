@@ -25,7 +25,7 @@ const ESPELHO_MS = 1000;
 /** O que o app pode pedir à memória sem passar pelo Cortex: o meta, a cópia que a pessoa exporta e a volta do sync. */
 const MEMORIA = Object.freeze(['getMeta', 'setMeta', 'backup', 'reimportar', 'cura']);
 /** Dependências que são só um pedido e a resposta. */
-const PEDIDOS = ['bench', 'busy', 'deepHeat', 'deepRun', 'discover', 'gameInForeground', 'labRun', 'pacote', 'pensar', 'quiet', 'restorePoint', 'sample'];
+const PEDIDOS = ['bench', 'busy', 'deepHeat', 'deepRun', 'desempatar', 'discover', 'gameInForeground', 'labRun', 'pacote', 'pensar', 'pensarEmGrupo', 'quiet', 'restorePoint', 'sample'];
 
 function criarLado({ enviar, now = Date.now, criarMemoria = createMemory, criarCortex = createCortex }) {
   let aberta = null; // o resultado de createMemory

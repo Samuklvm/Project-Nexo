@@ -53,7 +53,8 @@ module.exports = function instalar(ctx) {
       tokensDia: Math.max(0, Math.min(1e8, Math.round(Number(b.tokensDia)) || 0)), // 0 = sem teto por dia
       dia: b.dia && typeof b.dia.em === 'string' && Number(b.dia.tokens) >= 0 ? { em: b.dia.em, tokens: Number(b.dia.tokens) } : null,
       avisados: mesmo && Array.isArray(b.avisados) ? b.avisados : [],
-      model: b.model && typeof b.model === 'object' ? b.model : {}
+      model: b.model && typeof b.model === 'object' ? b.model : {},
+      desempate: b.desempate === true // a chave paga pode desempatar as IAs grátis (enxame.cjs): só se a pessoa ligar
     };
     return ctx.pub.byok;
   };

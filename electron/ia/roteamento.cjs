@@ -154,6 +154,15 @@ module.exports = function instalar(ctx) {
     return vez && vez.provedor !== 'openrouter' ? vez.provedor : null;
   }
 
+  /** Para o enxame (enxame.cjs): quem do fundo aguenta um pedido deste tamanho agora, do menos usado ao mais usado. */
+  function candidatosDoFundo(tokens) {
+    pronto();
+    lerChave();
+    const cabem = doFundo().filter((c) => orcamento.pode(c.provedor.id, c.modelo.id, tokens) && quota.pode(c.provedor.id, c.modelo.id, { fundo: true }) && disjuntor.pode(c.provedor.id));
+    return orcamento.rodizio(cabem, (c) => ({ provedor: c.provedor.id, modelo: c.modelo.id }));
+  }
+  const sobraDoFundo = (c, tokens) => orcamento.sobra(c.provedor.id, c.modelo.id, tokens);
+
   /** Depois de cada tentativa. r: o resultado do streamChat; t: { t0, ttft, tokens }. -> a falha refinada (ou null). */
   function medir(provedor, modelo, rota, r, t, falha = null) {
     pronto();
@@ -231,5 +240,5 @@ module.exports = function instalar(ctx) {
   function liberar(id) { pronto(); quota.liberar(id); disjuntor.normalizar(id); guardar(); }
   const quarentenaDa = (id) => { pronto(); return quota.quarentenaDa(id); };
   function profilerDe() { pronto(); return profiler; }
-  Object.assign(ctx, { disjuntor, esperaDe, liberar, quarentenaDa, rotear, ordenarRota: ordenar, ordenarFila, medir, paraAnel, explicitos, folga, vezDoFundo, raioXRota: raioX, raioXAgora, perfilar, tokensPara, discovery, OPENROUTER, perguntarModelo, profilerDe });
+  Object.assign(ctx, { candidatosDoFundo, sobraDoFundo, disjuntor, esperaDe, liberar, quarentenaDa, rotear, ordenarRota: ordenar, ordenarFila, medir, paraAnel, explicitos, folga, vezDoFundo, raioXRota: raioX, raioXAgora, perfilar, tokensPara, discovery, OPENROUTER, perguntarModelo, profilerDe });
 };

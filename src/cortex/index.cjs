@@ -28,6 +28,7 @@ const { instalarRepouso } = require('./ciclos/repouso.cjs');
 const { instalarForense } = require('./ciclos/forense.cjs');
 const { instalarPensamento } = require('./ciclos/pensamento.cjs');
 const { instalarSintese } = require('./ciclos/sintese.cjs');
+const { instalarEnxame } = require('./ciclos/enxame.cjs');
 const { instalarCientista } = require('./ciclos/cientista.cjs');
 const { instalarJornal } = require('./ciclos/jornal.cjs');
 const { instalarReplay } = require('./ciclos/replay.cjs');
@@ -41,7 +42,7 @@ function createCortex(origem = {}) {
   const now = typeof origem.now === 'function' ? origem.now : Date.now;
   // A Caixa de Vidro (0.11.18): conta o que o Cortex faz; sem quem olhe (viver), tudo passa direto.
   const mente = criarMente({ viver: origem.viver, now, rotulo: origem.rotulo });
-  const deps = typeof origem.pensar === 'function' ? Object.create(origem, { pensar: { value: mente.acompanhar(origem.pensar) } }) : origem;
+  const deps = mente.acompanharTudo(origem);
   const sink = typeof deps.log === 'function' ? deps.log : () => {};
   const lastLog = new Map();
   function log(etapa, error, level = 'erro') {
@@ -284,6 +285,7 @@ function createCortex(origem = {}) {
   instalarCientista(cerebro);
   instalarJornal(cerebro);
   instalarForense(cerebro);
+  instalarEnxame(cerebro);
   instalarPensamento(cerebro);
   instalarReplay(cerebro);
   instalarAjustes(cerebro);

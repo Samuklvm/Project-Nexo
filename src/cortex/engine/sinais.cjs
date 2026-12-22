@@ -93,13 +93,15 @@ function createSinais({ memory, now = Date.now, imunidade = () => null } = {}) {
     }
 
     if (SINTOMAS_CALOR.has(sintoma) && sintoma !== 'temp_cpu') {
-      const subida = calor(t);
-      if (subida && t - subida.at <= 3 * DIA) out.push(ligacao('temp_cpu', sintoma, 0.5, 'cusum'));
+      if (patamar(t)) out.push(ligacao('temp_cpu', sintoma, 0.5, 'cusum'));
     }
     return out;
   }
 
-  return { correlations, limparCache: () => { cache = null; } };
+  /** A temperatura do processador mudou de patamar para cima há menos de 3 dias? */
+  const patamar = (t = now()) => { const subida = calor(t); return Boolean(subida) && t - subida.at <= 3 * DIA; };
+
+  return { correlations, patamar, limparCache: () => { cache = null; } };
 }
 
 module.exports = { createSinais, contarIncidentes, deriva, CAUSA_DO_SINAL };
