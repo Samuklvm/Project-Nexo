@@ -8,17 +8,7 @@
     room, row, scroller, search, send, stepText, thinkBlock, toHtml, tool, whole, why
   } = ctx;
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
-  /* ---------- Fase 3: pensamento em repouso, humor e convites ---------- */
-  const MOOD_ICON = { animado: '✦', curioso: '◇', tranquilo: '○', gentil: '◌', alerta: '△', preocupado: '◬', sério: '□', humilde: '▽' };
-  function renderMood() {
-    const el = $('cv-mood');
-    if (!el) return;
-    const h = ctx.mind?.humor;
-    el.hidden = !h || !h.humor;
-    if (el.hidden) return;
-    el.textContent = `${MOOD_ICON[h.humor] || '○'} ${h.humor}`;
-    el.title = t('cortex.conversa.ui.humorDica');
-  }
+  /* ---------- Fase 3: convites (o humor e o que ele pensou sozinho estão em mente.js) ---------- */
   function renderInvites() {
     const host = $('cv-invite');
     if (!host) return;
@@ -58,21 +48,6 @@
     if (days === 1) return t('cortex.conversa.quando.ontem');
     if (days < 7) return t('cortex.conversa.quando.dias', { n: days });
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
-  }
-  /** O Jornal do Guardião (0.11.19): o que aconteceu desde a última vez que a pessoa usou o PC. */
-  function newsHtml() {
-    const j = window.NexoJornal?.visivel(ctx.jornal) ? ctx.jornal : null;
-    if (!j) return '';
-    const passo = j.passo ? `<li><p>${escapeHtml(t('cortex.jornal.proximo', { passo: j.passo }))}</p></li>` : '';
-    return `<li class="cv-mind"><h4>${t('cortex.jornal.titulo')}</h4><ul>${j.pontos.map((p) => `<li><p>${escapeHtml(p.texto)}</p></li>`).join('')}${passo}</ul></li>`;
-  }
-  function mindHtml() {
-    const itens = Array.isArray(ctx.mind?.itens) ? ctx.mind.itens.slice(0, 4) : [];
-    if (!itens.length) return '';
-    const item = (x) => x.tipo === 'preparada'
-      ? `<li><small>${t('cortex.conversa.mente.preparada', { quando: escapeHtml(when(x.at)) })}</small><p><b>${escapeHtml(x.pergunta || t('cortex.conversa.mente.provavel'))}</b> ${escapeHtml(x.texto)}</p>${x.pergunta ? `<button type="button" class="btn sm" data-cv-idea="${escapeHtml(x.pergunta)}">${t('cortex.conversa.mente.perguntar')}</button>` : ''}</li>`
-      : `<li><small>${t('cortex.conversa.mente.reflexao', { quando: escapeHtml(when(x.at)) })}</small><p>${escapeHtml(x.texto)}</p></li>`;
-    return `<li class="cv-mind"><h4>${t('cortex.conversa.mente.titulo')}</h4><ul>${itens.map(item).join('')}</ul></li>`;
   }
   function renderList() {
     const q = search.value.trim().toLowerCase();
@@ -163,7 +138,7 @@
     // O raciocínio ao vivo tem rolagem própria: guarda onde a pessoa estava nele antes de redesenhar (0.11.18).
     const antes = log.querySelector('.cv-think.is-live .cv-think-body, .cv-live .cv-think-body');
     const onde = antes ? { top: antes.scrollTop, fim: antes.scrollHeight - antes.scrollTop - antes.clientHeight < 24 } : null;
-    log.innerHTML = (empty ? welcome() + newsHtml() + mindHtml() : '') + items.join('');
+    log.innerHTML = (empty ? welcome() + ctx.newsHtml() + ctx.mindHtml() : '') + items.join('');
     const depois = onde && log.querySelector('.cv-think.is-live .cv-think-body, .cv-live .cv-think-body');
     if (depois) depois.scrollTop = onde.fim ? depois.scrollHeight : onde.top;
     ideas.hidden = !empty;
@@ -198,7 +173,7 @@
     ctx.jornal = j;
     if (m) ctx.mind = m;
     if (c) ctx.invites = c;
-    renderMood(); renderInvites();
+    ctx.mostrarMente(); void ctx.acompanhar(); renderInvites();
     if (!msgs().length && !ctx.busy) render();
   }
   async function answerInvite(inv, escolha) {
@@ -262,6 +237,6 @@
   const take = (out) => { if (out && Array.isArray(out.convs)) ctx.data = out; };
   Object.assign(ctx, {
     answerInvite, loadMind, nearEnd, paintLive, render, renderList, renderPick, scrollToEnd, stopTick, take, tell,
-    tickThink
+    tickThink, when
   });
 };

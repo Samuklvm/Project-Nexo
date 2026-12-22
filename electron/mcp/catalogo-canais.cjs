@@ -28,7 +28,7 @@ const META = {
     segredo: 'account:get account:import-config account:sign-in account:sign-out cloud:admin cloud:connect cloud:delete-remote cloud:disconnect cloud:forget ia:connect ia:disconnect ia:disconnect-groq ia:disconnect-provider ia:set-groq-key ia:set-key ia:set-provider-key steam:connect steam:disconnect steam:set-key steam:sign-in xbox:sign-in xbox:sign-out'
   } },
   'cortex.investigate': { titulo: 'investigações, testes e propostas do Cortex', area: 'investigacoes', canais: {
-    le: 'mente:abrir mente:fechar cortex:list cortex:get cortex:stats cortex:views cortex:proposals cortex:rhythm cortex:repouso cortex:jornal cortex:convites cortex:health analysis:deep-last analysis:deep-status',
+    le: 'mente:abrir mente:agora mente:fechar cortex:list cortex:get cortex:stats cortex:views cortex:proposals cortex:rhythm cortex:repouso cortex:jornal cortex:convites cortex:health analysis:deep-last analysis:deep-status',
     mundo: 'cortex:discoveries',
     muda: 'cortex:approve cortex:deny cortex:test-now cortex:cancel-active mente:cancelar cortex:convite cortex:jornal-lido cortex:colateral cortex:event cortex:minute cortex:quick cortex:travou-agora analysis:deep-run analysis:deep-cancel',
     apaga: 'cortex:reboot-plan reboot:start reboot:restart reboot:continue'

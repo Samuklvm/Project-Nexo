@@ -52,10 +52,11 @@
     const now = Page.vigilia({ stats: cx.stats, settings: cx.settings, rhythm: cx.rhythm, toolAsk: cx.toolAsk })
       .map((entry) => (entry.id === 'testes-hoje' ? { ...entry, label: t('cortex.todayTestsLabel'), text: t('cortex.todayTestsDetail', { count: String(cx.stats.testesHoje) }) } : entry));
     const readings = (window.NexoFeatures?.forSala?.(cx.part)?.readings || []).slice(0, 8);
+    const mente = cx.part === 'conversa' ? window.NexoMenteViva?.linhas() || [] : [];
     const calls = now.filter((e) => e.estado === 'espera').length;
     const row = (e) => `<li data-estado="${e.estado}"><button type="button" data-vig-sala="${e.sala || ''}">${icon(e.icon)}<span><strong>${escapeHtml(e.label)}</strong>${escapeHtml(e.text)}</span></button></li>`;
     const read = (r) => `<li data-tone="${escapeHtml(r.tone)}"><div>${icon(r.icon)}<span><strong>${escapeHtml(`${r.title}: ${r.value}`)}</strong>${escapeHtml(r.detail)}</span></div></li>`;
-    menu.innerHTML = `<summary class="btn sm">${t('cortex.room.watching')}${calls ? `<b data-calls>${calls}</b>` : ''}</summary><ul>${now.map(row).join('')}${readings.map(read).join('')}</ul>`;
+    menu.innerHTML = `<summary class="btn sm">${t('cortex.room.watching')}${calls ? `<b data-calls>${calls}</b>` : ''}</summary><ul>${mente.map(row).join('')}${now.map(row).join('')}${readings.map(read).join('')}</ul>`;
   }
   // Os dois menus: um aberto por vez; clique fora e Esc fecham (o foco volta para o botão).
   const menus = [...panel.querySelectorAll('.cx-pop')];

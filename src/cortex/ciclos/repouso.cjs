@@ -104,8 +104,9 @@ function instalarRepouso(cerebro) {
         ...memory.list('receita', { since, limit: 6 }).map((r) => ({ at: r.at, tipo: 'receita', texto: r.data.texto })),
         ...memory.list('lembranca', { since, limit: 24 }).filter((r) => r.data && GUARDOU.includes(r.data.tipo)).map((r) => ({ at: r.at, tipo: r.data.tipo, pergunta: r.data.pergunta || null, texto: r.data.texto }))]
         .filter((x) => typeof x.texto === 'string' && x.texto).sort((a, b) => b.at - a.at).slice(0, 6);
-      return { itens, humor: tom(), ...conta() };
-    }, { itens: [], humor: null, hoje: 0, max: 0, ativo: false });
+      const proximo = safe('repouso', () => cerebro.textoDoPasso(cerebro.proximoPasso()), null);
+      return { itens, humor: tom(), proximo, ...conta() };
+    }, { itens: [], humor: null, proximo: null, hoje: 0, max: 0, ativo: false });
   }
   Object.assign(cerebro, { comTexto, desdeReflexao, guardarReflexoes, lembrar, refletirLocal, repouso, rotulo, sentir, sentirConclusao, tom });
 }

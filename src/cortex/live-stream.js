@@ -10,7 +10,7 @@
  * Nada daqui vai para o disco nem para a rede: fechou o app, sumiu. Tetos: 3.600 eventos, 120 traces e o peso em bytes
  * (japonês e russo ocupam o dobro), para ficar abaixo de 3 MB em qualquer idioma (tests/mente-viva.test.cjs).
  *
- * createLiveStream({ now }) → { ver, pensar, fechar, conectar, contar, resumo, pagina, estado }
+ * createLiveStream({ now }) → { ver, pensar, fechar, conectar, contar, resumo, pagina, estado, ultimo }
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -165,7 +165,7 @@
       return () => { ouvintes.delete(ouvir); if (relogio !== null) desagendar(relogio); relogio = null; lote = null; };
     }
 
-    return { ver, pensar, fechar, conectar, contar, resumo, pagina, estado: () => ({ ...estado }) };
+    return { ver, pensar, fechar, conectar, contar, resumo, pagina, estado: () => ({ ...estado }), ultimo: () => eventos.at(-1) || null };
   }
 
   return { COALESCE_MS, DIA, ESTADOS, MAX, REPOUSO, createLiveStream };

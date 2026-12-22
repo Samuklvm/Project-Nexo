@@ -30,7 +30,7 @@ const PARTES = {
   'electron/elevate.cjs': ['electron/elevate.cjs', 'electron/elevate/drivers-e-restauracao.cjs', 'electron/elevate/servicos-e-ajustes.cjs'],
   'electron/imunidade.cjs': ['electron/imunidade.cjs', 'electron/imunidade/despejo.cjs', 'electron/imunidade/windows.cjs'],
   'src/features.js': ['src/features.js', 'src/features/base.js', 'src/features/filtros-e-fixos.js', 'src/features/tela.js'],
-  'src/view-conversa.js': ['src/view-conversa.js', 'src/view-conversa/base.js', 'src/view-conversa/pensamento.js', 'src/view-conversa/acoes.js'],
+  'src/view-conversa.js': ['src/view-conversa.js', 'src/view-conversa/base.js', 'src/view-conversa/mente.js', 'src/view-conversa/pensamento.js', 'src/view-conversa/acoes.js'],
   'src/view-deep.js': ['src/view-deep.js', 'src/view-deep/constelacao.js', 'src/view-deep/progresso.js', 'src/view-deep/relatorio.js'],
   'src/view-drivers.js': ['src/view-drivers.js', 'src/view-drivers/base.js', 'src/view-drivers/cartoes-e-backups.js', 'src/view-drivers/eventos.js'],
   'src/view-optimizer.js': ['src/view-optimizer.js', 'src/view-optimizer/base.js', 'src/view-optimizer/resultado.js', 'src/view-optimizer/achados.js'],

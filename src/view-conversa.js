@@ -34,7 +34,7 @@
   if (!box || !C) return;
 
   Object.assign(ctx, { C, box, bridge });
-  ['base', 'pensamento', 'acoes', 'cartoes'].map((nome) => window.NexoPartes[`view-conversa/${nome}`]).forEach((instalar) => instalar(ctx)); 
+  ['base', 'mente', 'pensamento', 'acoes', 'cartoes'].map((nome) => window.NexoPartes[`view-conversa/${nome}`]).forEach((instalar) => instalar(ctx)); 
   const {
     $, act, has, load, loadMind, log, nearEnd, openThinks, paintLive, render, renderPick, scroller, stopTick, tell
   } = ctx;

@@ -68,11 +68,12 @@ function instalarCientista(cerebro) {
 
   /** O que ele vai fazer em seguida, na ordem em que o tique trabalha. null: nada na fila. */
   function proximoPasso() {
-    const aberta = list({ limit: 50 }).find((i) => i.status === 'aberta');
+    const todas = list({ limit: 50 });
+    const aberta = todas.find((i) => i.status === 'aberta');
     if (aberta) return { tipo: 'investigar', alvo: rotulo(aberta.symptom) };
     const [retestar] = cerebro.readRetestar();
     if (retestar) return { tipo: 'retestar', alvo: rotulo(`ajuste:${retestar}`) };
-    const esperando = list({ limit: 50 }).find((i) => i.status === 'esperando');
+    const esperando = todas.find((i) => i.status === 'esperando');
     return esperando ? { tipo: 'esperar', alvo: rotulo(esperando.symptom) } : null;
   }
   const textoDoPasso = (p) => (p ? txt(`cortex.cientista.passo.${p.tipo}`, { alvo: p.alvo }) : null);

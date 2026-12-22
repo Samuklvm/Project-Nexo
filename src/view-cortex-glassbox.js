@@ -48,6 +48,7 @@
     const frase = typeof e.dados?.n === 'number' ? tn(chave, e.dados.n) : t(chave);
     return alvo && !frase.includes(alvo) ? `${frase}: ${alvo}` : frase;
   }
+  cx.tituloDaMente = titulo; // a Conversa conta o mesmo passo com a mesma frase
   const linhaHtml = (e) => `<li data-estado="${G.curto(e.estado)}"><span class="cx-mente-passo">${escapeHtml(titulo(e))}</span>${e.texto ? `<p>${escapeHtml(e.texto)}</p>` : ''}${(e.cortes || []).map((c) => `<p class="cx-mente-corte"><span>${escapeHtml(t('cortou'))}</span> <del>${escapeHtml(c)}</del></p>`).join('')}</li>`;
   function blocoHtml(b) {
     const ultimo = b.eventos.at(-1);

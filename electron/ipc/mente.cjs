@@ -10,6 +10,7 @@ module.exports = function instalar(nx) {
   const viva = criarMenteViva({ MessageChannelMain, testando: () => nx.cortex?.rhythm?.()?.testando ?? null });
 
   registerIpcHandler('mente:abrir', async (event) => ({ ok: viva.abrir(event.sender) }));
+  registerIpcHandler('mente:agora', async () => viva.agora());
   registerIpcHandler('mente:fechar', async () => ({ ok: viva.fechar() }));
   // Cancelar: a pergunta à IA que está no ar e o teste em andamento (que volta ao original, como sempre).
   registerIpcHandler('mente:cancelar', async () => {

@@ -300,7 +300,8 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
       },
       cortexArmExtremo: async () => ({ ok: true }),
       // Fase 3 (0.11.16): pensamento em repouso, humor e convites.
-      cortexRepouso: async () => ({ ativo: true, hoje: 37, max: 144, humor: { humor: 'curioso', instrucao: 'fale com entusiasmo curioso', intensidade: 0.4 }, itens: [
+      menteAgora: async () => ({ estado: 'TESTANDO_HIPOTESE', desde: now - 90000, evento: { n: 7, codigo: 'trabalho.medir', dados: { alvo: 'Plano de energia equilibrado' } } }),
+      cortexRepouso: async () => ({ ativo: true, proximo: 'Continuar a investigação de “Processador quente”', hoje: 37, max: 144, humor: { humor: 'curioso', instrucao: 'fale com entusiasmo curioso', intensidade: 0.4 }, itens: [
         { at: now - 40 * 60000, tipo: 'reflexao', texto: '"Lentidão do processador" voltou 4 vezes desde a última vez que pensei nisso: é um padrão deste PC, não um acaso.' },
         { at: now - 90 * 60000, tipo: 'preparada', pergunta: 'Como está o meu PC hoje?', texto: 'Tudo estável: a temperatura com carga ficou no patamar de sempre e nenhuma investigação nova abriu desde ontem.' }] }),
       cortexJornal: async () => (jornalLido ? { ...jornalDemo, lido: true } : jornalDemo),
