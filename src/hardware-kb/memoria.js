@@ -6,6 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['hardware-kb/memoria'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
+  const { t, porIdioma } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const { ageDays, cleanName, finite, str } = ctx;
   /* ======================================================================================================
    * Memória
@@ -104,7 +105,7 @@
       return {
         slot: str(module.locator, 40) || null, bank: str(module.bank, 40) || null, channel: channelOf(module.locator, module.bank),
         capacityBytes: module.capacity, maker: str(module.manufacturer, 40) || rated?.brand || null, part: str(module.part, 40) || null,
-        type: MEM_TYPES[module.type] || null, spd, configured, rated: rated?.speed || spd, ratedSource: rated?.speed ? 'código do pente' : spd ? 'informado pelo pente' : null,
+        type: MEM_TYPES[module.type] || null, spd, configured, rated: rated?.speed || spd, ratedSource: rated?.speed ? 'codigo' : spd ? 'pente' : null,
         cl: rated?.cl || null, jedec: rated ? rated.jedec : null, formFactor: module.formFactor === 12 ? 'SODIMM' : module.formFactor === 8 ? 'DIMM' : null
       };
     });
@@ -121,7 +122,7 @@
     if (cpu?.efficiencyOnly && layout !== 'single') layout = 'single-by-design';
     const configured = Math.min(...modules.map((module) => module.configured).filter(finite)) || null;
     const rated = Math.min(...modules.map((module) => module.rated).filter(finite)) || null;
-    const xmpKnown = modules.some((module) => module.jedec === false && module.ratedSource === 'código do pente');
+    const xmpKnown = modules.some((module) => module.jedec === false && module.ratedSource === 'codigo');
     const mixed = new Set(modules.map((module) => `${module.part}|${module.capacityBytes}`)).size > 1;
     const slots = finite(raw.slots) && raw.slots > 0 && raw.slots <= 16 ? raw.slots : null;
     return {
@@ -135,20 +136,20 @@
   /* ======================================================================================================
    * Placa de vídeo
    * ==================================================================================================== */
-  const NV_FAMILIES = [
-    [/RTX\s*50\d{2}/i, { family: 'GeForce RTX 50', architecture: 'Blackwell', year: 2025, rebar: true, features: ['DLSS 4 com geração de vários quadros', 'Reflex', 'AV1'] }],
-    [/RTX\s*40\d{2}/i, { family: 'GeForce RTX 40', architecture: 'Ada Lovelace', year: 2022, rebar: true, features: ['DLSS 3 com geração de quadros', 'Reflex', 'AV1'] }],
+  const NV_FAMILIES = porIdioma(() => [
+    [/RTX\s*50\d{2}/i, { family: 'GeForce RTX 50', architecture: 'Blackwell', year: 2025, rebar: true, features: [t('cortex.hw.mem.dlss4GeracaoVariosQuadros'), 'Reflex', 'AV1'] }],
+    [/RTX\s*40\d{2}/i, { family: 'GeForce RTX 40', architecture: 'Ada Lovelace', year: 2022, rebar: true, features: [t('cortex.hw.mem.dlss3GeracaoQuadros'), 'Reflex', 'AV1'] }],
     [/RTX\s*30\d{2}/i, { family: 'GeForce RTX 30', architecture: 'Ampere', year: 2020, rebar: true, features: ['DLSS 2', 'Reflex'] }],
     [/RTX\s*20\d{2}/i, { family: 'GeForce RTX 20', architecture: 'Turing', year: 2018, rebar: false, features: ['DLSS 2', 'Reflex'] }],
-    [/GTX\s*16\d{2}/i, { family: 'GeForce GTX 16', architecture: 'Turing (sem RTX)', year: 2019, rebar: false, features: ['Reflex'] }],
+    [/GTX\s*16\d{2}/i, { family: 'GeForce GTX 16', architecture: t('cortex.hw.mem.turingSemRtx'), year: 2019, rebar: false, features: ['Reflex'] }],
     [/GTX\s*10\d{2}|GT\s*10\d{2}/i, { family: 'GeForce GTX 10', architecture: 'Pascal', year: 2016, rebar: false, features: [], legacyDriver: true }],
     [/GTX\s*9\d{2}|GTX\s*750/i, { family: 'GeForce GTX 900', architecture: 'Maxwell', year: 2014, rebar: false, features: [], legacyDriver: true }],
     [/GTX\s*[67]\d{2}|GT\s*[67]\d{2}/i, { family: 'GeForce 600/700', architecture: 'Kepler', year: 2012, rebar: false, features: [], legacyDriver: true }],
     [/\bMX\s*\d{3}/i, { family: 'GeForce MX', architecture: null, year: 2018, rebar: false, features: [], entry: true }]
-  ];
-  const AMD_FAMILIES = [
+  ], []);
+  const AMD_FAMILIES = porIdioma(() => [
     [/RX\s*9\d{3}/i, { family: 'Radeon RX 9000', architecture: 'RDNA 4', year: 2025, rebar: true, features: ['FSR 4', 'Anti-Lag 2', 'AV1'] }],
-    [/RX\s*7\d{3}/i, { family: 'Radeon RX 7000', architecture: 'RDNA 3', year: 2022, rebar: true, features: ['FSR 3 com geração de quadros', 'Anti-Lag 2', 'AV1'] }],
+    [/RX\s*7\d{3}/i, { family: 'Radeon RX 7000', architecture: 'RDNA 3', year: 2022, rebar: true, features: [t('cortex.hw.mem.fsr3GeracaoQuadros'), 'Anti-Lag 2', 'AV1'] }],
     [/RX\s*6\d{3}/i, { family: 'Radeon RX 6000', architecture: 'RDNA 2', year: 2020, rebar: true, features: ['FSR 3', 'Smart Access Memory'] }],
     [/RX\s*5\d{3}/i, { family: 'Radeon RX 5000', architecture: 'RDNA', year: 2019, rebar: false, features: ['FSR'] }],
     [/Vega\s*(?:56|64)|Radeon\s+VII/i, { family: 'Radeon Vega', architecture: 'GCN 5', year: 2017, rebar: false, features: ['FSR'] }],
@@ -156,15 +157,15 @@
     [/R[579]\s*\d{3}/i, { family: 'Radeon R5/R7/R9', architecture: 'GCN', year: 2013, rebar: false, features: [], legacyDriver: true }],
     [/HD\s*[78]\d{3}/i, { family: 'Radeon HD 7000/8000', architecture: 'GCN 1', year: 2012, rebar: false, features: [], legacyDriver: true }],
     [/HD\s*[56]\d{3}/i, { family: 'Radeon HD 5000/6000', architecture: 'TeraScale', year: 2010, rebar: false, features: [], legacyDriver: true }],
-    [/Pro\s+W7\d{3}/i, { family: 'Radeon Pro W7000 (estação de trabalho)', architecture: 'RDNA 3', year: 2023, rebar: true, features: ['AV1'], workstation: true }],
-    [/Pro\s+W6\d{3}/i, { family: 'Radeon Pro W6000 (estação de trabalho)', architecture: 'RDNA 2', year: 2021, rebar: true, features: [], workstation: true }],
-    [/Pro\s+W5\d{3}/i, { family: 'Radeon Pro W5000 (estação de trabalho)', architecture: 'RDNA', year: 2019, rebar: false, features: [], workstation: true }],
-    [/Pro\s+WX\s*\d{4}/i, { family: 'Radeon Pro WX (estação de trabalho)', architecture: 'Polaris', year: 2016, rebar: false, features: [], workstation: true }]
-  ];
+    [/Pro\s+W7\d{3}/i, { family: t('cortex.hw.mem.radeonProW7000EstacaoTrabalho'), architecture: 'RDNA 3', year: 2023, rebar: true, features: ['AV1'], workstation: true }],
+    [/Pro\s+W6\d{3}/i, { family: t('cortex.hw.mem.radeonProW6000EstacaoTrabalho'), architecture: 'RDNA 2', year: 2021, rebar: true, features: [], workstation: true }],
+    [/Pro\s+W5\d{3}/i, { family: t('cortex.hw.mem.radeonProW5000EstacaoTrabalho'), architecture: 'RDNA', year: 2019, rebar: false, features: [], workstation: true }],
+    [/Pro\s+WX\s*\d{4}/i, { family: t('cortex.hw.mem.radeonProWxEstacaoTrabalho'), architecture: 'Polaris', year: 2016, rebar: false, features: [], workstation: true }]
+  ], []);
   // Placas de estação de trabalho da NVIDIA (vêm antes das GeForce: "RTX 4000 Ada" não é uma RTX 40 de jogo).
   const NV_PRO = [
-    [/RTX\s+\d{4}\s+Ada/i, { family: 'NVIDIA RTX Ada (estação de trabalho)', architecture: 'Ada Lovelace', year: 2023, rebar: true, features: ['DLSS 3', 'AV1'], workstation: true }],
-    [/RTX\s+A\d{3,4}/i, { family: 'NVIDIA RTX série A (estação de trabalho)', architecture: 'Ampere', year: 2021, rebar: null, features: ['DLSS 2'], workstation: true }],
+    [/RTX\s+\d{4}\s+Ada/i, { get family() { return t('cortex.hw.mem.nvidiaRtxAdaEstacaoTrabalho'); }, architecture: 'Ada Lovelace', year: 2023, rebar: true, features: ['DLSS 3', 'AV1'], workstation: true }],
+    [/RTX\s+A\d{3,4}/i, { get family() { return t('cortex.hw.mem.nvidiaRtxSerieEstacaoTrabalho'); }, architecture: 'Ampere', year: 2021, rebar: null, features: ['DLSS 2'], workstation: true }],
     [/Quadro\s+RTX|Quadro\s+T\d|\bT(400|600|1000|1200|2000)\b|TITAN\s+RTX/i, { family: 'Quadro / NVIDIA T (Turing)', architecture: 'Turing', year: 2018, rebar: false, features: [], workstation: true }],
     [/GTX\s+TITAN/i, { family: 'GeForce GTX TITAN (Kepler/Maxwell)', architecture: 'Kepler / Maxwell', year: 2013, rebar: false, features: [], legacyDriver: true }],
     [/Quadro\s+P\d|TITAN\s+Xp\b|NVIDIA\s+TITAN\s+X\b/i, { family: 'Quadro / TITAN (Pascal)', architecture: 'Pascal', year: 2016, rebar: false, features: [], workstation: true, legacyDriver: true }],
@@ -173,10 +174,10 @@
   ];
   // Vídeo integrado da AMD pela família (o nome diz a geração).
   const AMD_IGPU = [
-    [/Radeon\s+(8060S|8050S|8040S|890M|880M|860M|840M|820M)/i, { family: 'Radeon integrada (RDNA 3.5)', architecture: 'RDNA 3.5', year: 2024, features: ['FSR 3', 'AV1'] }],
-    [/Radeon\s+(780M|760M|740M)/i, { family: 'Radeon integrada (RDNA 3)', architecture: 'RDNA 3', year: 2023, features: ['FSR 3', 'AV1'] }],
-    [/Radeon\s+(680M|660M|610M)|Custom GPU 0(405|932)/i, { family: 'Radeon integrada (RDNA 2)', architecture: 'RDNA 2', year: 2022, features: ['FSR'] }],
-    [/Vega\s*\d+/i, { family: 'Radeon Vega integrada', architecture: 'GCN 5 (Vega)', year: 2018, features: ['FSR'] }]
+    [/Radeon\s+(8060S|8050S|8040S|890M|880M|860M|840M|820M)/i, { get family() { return t('cortex.hw.mem.radeonIntegradaRdna35'); }, architecture: 'RDNA 3.5', year: 2024, features: ['FSR 3', 'AV1'] }],
+    [/Radeon\s+(780M|760M|740M)/i, { get family() { return t('cortex.hw.mem.radeonIntegradaRdna3'); }, architecture: 'RDNA 3', year: 2023, features: ['FSR 3', 'AV1'] }],
+    [/Radeon\s+(680M|660M|610M)|Custom GPU 0(405|932)/i, { get family() { return t('cortex.hw.mem.radeonIntegradaRdna2'); }, architecture: 'RDNA 2', year: 2022, features: ['FSR'] }],
+    [/Vega\s*\d+/i, { get family() { return t('cortex.hw.mem.radeonVegaIntegrada'); }, architecture: 'GCN 5 (Vega)', year: 2018, features: ['FSR'] }]
   ];
   const INTEGRATED = /Custom GPU 0(405|932)|Adreno|UHD Graphics|HD Graphics|Iris|Intel\(?R?\)?\s*Graphics|Radeon(?:\(TM\))?\s+RX\s+Vega\s+\d+\s+Graphics|Radeon(?:\(TM\))?\s+R[2-7]\s+Graphics|Arc(?:\(TM\))?\s+(?:\d{3}V\s+)?(?:GPU|Graphics)$|Radeon(?:\(TM\))?\s+Graphics|Radeon\s+Vega\s+\d+\s+Graphics|Radeon(?:\(TM\))?\s+\d{3}M|Radeon\s+\d{4}S|Vega\s+\d\b/i;
 
@@ -192,19 +193,19 @@
     const raw = gpu && typeof gpu === 'object' ? gpu : {};
     const name = cleanName(raw.name);
     const vendorId = str(raw.vendorId, 4).toUpperCase();
-    const vendor = vendorId === '10DE' || /NVIDIA|GeForce|Quadro/i.test(name) ? 'NVIDIA' : vendorId === '1002' || /AMD|Radeon/i.test(name) ? 'AMD' : vendorId === '8086' || /Intel/i.test(name) ? 'Intel' : vendorId === '1414' || /Basic Display|Microsoft/i.test(name) ? 'Microsoft' : vendorId === '5143' || vendorId === 'QCOM' || /Qualcomm|Adreno/i.test(name) ? 'Qualcomm' : null;
+    const vendor = vendorId === '10DE' || /NVIDIA|GeForce|Quadro/i.test(name) ? 'NVIDIA' : vendorId === '1002' || /AMD|Radeon/i.test(name) ? 'AMD' : vendorId === '8086' || /Intel/i.test(name) ? t('cortex.hw.mem.intel') : vendorId === '1414' || /Basic Display|Microsoft/i.test(name) ? t('cortex.hw.mem.microsoft') : vendorId === '5143' || vendorId === 'QCOM' || /Qualcomm|Adreno/i.test(name) ? t('cortex.hw.mem.qualcomm') : null;
     let info = null;
     if (vendor === 'NVIDIA') info = (NV_PRO.find(([pattern]) => pattern.test(name)) || NV_FAMILIES.find(([pattern]) => pattern.test(name)))?.[1] || null;
     if (vendor === 'AMD' && !INTEGRATED.test(name)) info = AMD_FAMILIES.find(([pattern]) => pattern.test(name))?.[1] || null;
     if (vendor === 'AMD' && INTEGRATED.test(name)) info = AMD_IGPU.find(([pattern]) => pattern.test(name))?.[1] || null;
-    if (vendor === 'Intel' && /Arc(\(TM\))?\s*Pro\s+A\d{2}\b/i.test(name)) info = { family: 'Arc Pro (estação de trabalho)', architecture: 'Alchemist', year: 2022, rebar: true, features: ['XeSS', 'AV1'], workstation: true };
+    if (vendor === 'Intel' && /Arc(\(TM\))?\s*Pro\s+A\d{2}\b/i.test(name)) info = { family: t('cortex.hw.mem.arcProEstacaoTrabalho'), architecture: 'Alchemist', year: 2022, rebar: true, features: ['XeSS', 'AV1'], workstation: true };
     else if (vendor === 'Intel' && !/Arc.*\b[AB]\d{3}/i.test(name)) {
-      if (/\b1[234]0V\b/i.test(name)) info = { family: 'Arc integrada (Xe2)', architecture: 'Xe2', year: 2024, features: ['XeSS', 'AV1'] };
-      else if (/Arc/i.test(name) || /^Intel(\(R\))?\s*Graphics$/i.test(name)) info = { family: 'Arc integrada', architecture: 'Xe-LPG', year: 2023, features: ['XeSS', 'AV1'] };
-      else if (/Iris.*Xe|UHD Graphics\s*7\d{2}/i.test(name)) info = { family: /Iris/i.test(name) ? 'Iris Xe' : 'UHD (Xe)', architecture: 'Xe-LP', year: 2020, features: ['AV1 (só reprodução)'] };
+      if (/\b1[234]0V\b/i.test(name)) info = { family: t('cortex.hw.mem.arcIntegradaXe2'), architecture: 'Xe2', year: 2024, features: ['XeSS', 'AV1'] };
+      else if (/Arc/i.test(name) || /^Intel(\(R\))?\s*Graphics$/i.test(name)) info = { family: t('cortex.hw.mem.arcIntegrada'), architecture: 'Xe-LPG', year: 2023, features: ['XeSS', 'AV1'] };
+      else if (/Iris.*Xe|UHD Graphics\s*7\d{2}/i.test(name)) info = { family: /Iris/i.test(name) ? 'Iris Xe' : 'UHD (Xe)', architecture: 'Xe-LP', year: 2020, features: [t('cortex.hw.mem.av1SoReproducao')] };
     }
-    if (vendor === 'Intel' && /Arc.*\bB\d{3}/i.test(name)) info = { family: 'Arc série B', architecture: 'Battlemage', year: 2024, rebar: true, needsRebar: true, features: ['XeSS', 'AV1'] };
-    else if (vendor === 'Intel' && /Arc.*\bA\d{3}/i.test(name)) info = { family: 'Arc série A', architecture: 'Alchemist', year: 2022, rebar: true, needsRebar: true, features: ['XeSS', 'AV1'] };
+    if (vendor === 'Intel' && /Arc.*\bB\d{3}/i.test(name)) info = { family: t('cortex.hw.mem.arcSerieB'), architecture: 'Battlemage', year: 2024, rebar: true, needsRebar: true, features: ['XeSS', 'AV1'] };
+    else if (vendor === 'Intel' && /Arc.*\bA\d{3}/i.test(name)) info = { family: t('cortex.hw.mem.arcSerie'), architecture: 'Alchemist', year: 2022, rebar: true, needsRebar: true, features: ['XeSS', 'AV1'] };
     // Adaptador de máquina virtual (Hyper-V, VMware, VirtualBox…) não é "sem driver": é o vídeo da VM.
     const virtual = /Hyper-V|VMware|VirtualBox|QXL|Virtio|Parallels|Red Hat|Citrix|Remote Display|Indirect Display|Virtual ?Display|Virtual ?Monitor|Virtual Adapter|Parsec|spacedesk|Mirage|Sunshine|Idd(Sample|Driver)|Oray|ToDesk|AnyDesk|TeamViewer|RustDesk|NoMachine|Duet Display|Splashtop|DisplayLink|usbmmidd|Amyuni|Mirror Driver/i.test(name);
     const basicDriver = !virtual && (/Basic Display|Básico|Basic Render/i.test(name) || (vendor === 'Microsoft' && !/Remote|Indirect/i.test(name)));

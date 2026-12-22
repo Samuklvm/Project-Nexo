@@ -6,6 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['hardware-kb/telas-discos-rede'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
+  const { t, fmtNumber } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const {
     GB, INTEGRATED, ageDays, cleanName, decodeChipset, decodeCpu, decodeGpu, decodeLink, decodeMemory, finite,
     maker, product, str
@@ -40,7 +41,7 @@
     // Sem tipo informado (MediaType "Unspecified", comum em controladoras RAID/AHCI antigas): o modelo entrega.
     else if (SSD_MODEL.test(model)) kind = 'ssd';
     else if (HDD_MODEL.test(model)) kind = 'hdd';
-    const label = { nvme: 'SSD NVMe', ssd: 'SSD SATA', hdd: 'HD (disco mecânico)', usb: 'unidade USB', desconhecido: 'unidade' }[kind];
+    const label = { nvme: 'SSD NVMe', ssd: 'SSD SATA', hdd: t('cortex.hw.resumo.hdDiscoMecanico'), usb: 'unidade USB', desconhecido: 'unidade' }[kind];
     const n = (value, max) => (finite(value) && value >= 0 && value <= max ? value : null);
     return {
       model: model || null, kind, label, bus: bus || null, sizeBytes: n(raw.size, 1e15), system: raw.system === true, health: str(raw.health, 20) || null,
@@ -65,7 +66,7 @@
   }
 
   const CHASSIS = { 3: 'desktop', 4: 'desktop', 5: 'desktop', 6: 'desktop', 7: 'desktop', 15: 'desktop', 16: 'desktop', 8: 'laptop', 9: 'laptop', 10: 'laptop', 14: 'laptop', 31: 'laptop', 32: 'laptop', 30: 'laptop', 11: 'handheld', 13: 'aio', 35: 'minipc', 36: 'minipc' };
-  const KIND_LABEL = { desktop: 'PC de mesa', laptop: 'notebook', handheld: 'portátil de jogos', aio: 'tudo-em-um', minipc: 'mini PC', virtual: 'máquina virtual' };
+  const KIND_LABEL = { get desktop() { return t('cortex.hw.resumo.pcMesa'); }, laptop: 'notebook', get handheld() { return t('cortex.hw.resumo.portatilJogos'); }, aio: 'tudo-em-um', minipc: 'mini PC', get virtual() { return t('cortex.hw.resumo.maquinaVirtual'); } };
   // Máquina virtual: as "peças" são virtuais (disco que parece mecânico, vídeo da VM); vários conselhos não valem.
   const VIRTUAL_SYSTEM = /Virtual Machine|VMware|VirtualBox|QEMU|KVM|Bochs|Parallels|Xen|HVM domU|Standard PC \(|Google Compute|Amazon EC2|BHYVE|Cloud Hypervisor|Firecracker/i;
   const HANDHELDS = /Steam Deck|Jupiter|Galileo|ROG Ally|RC71L|RC72LA|Legion Go|83E1|Claw|MSI Claw|ONEXPLAYER|AYANEO|GPD Win/i;
@@ -88,7 +89,7 @@
   function decodeOs(os) {
     const raw = os && typeof os === 'object' ? os : {};
     const build = Number.isInteger(raw.build) ? raw.build : null;
-    if (raw.platform === 'linux') return { name: str(raw.name, 60) || 'Linux', kernel: str(raw.kernel, 40) || null, build: null, windows10: false, platform: 'linux' };
+    if (raw.platform === 'linux') return { name: str(raw.name, 60) || t('cortex.hw.resumo.linux'), kernel: str(raw.kernel, 40) || null, build: null, windows10: false, platform: 'linux' };
     const label = build ? (WINDOWS_BUILDS.find(([min]) => build >= min) || [null, null])[1] : null;
     return { name: label || str(raw.caption, 60) || null, caption: str(raw.caption, 60) || null, build, windows10: Boolean(build && build < 22000), platform: 'win32' };
   }
@@ -115,7 +116,7 @@
     const gpus = (Array.isArray(inv.gpus) ? inv.gpus : []).slice(0, 6).map((gpu) => decodeGpu(gpu, now)).filter((gpu) => gpu.name);
     const displays = (Array.isArray(inv.displays) ? inv.displays : []).slice(0, 8).map((display) => decodeDisplay(display, gpus));
     const disks = (Array.isArray(inv.disks) ? inv.disks : []).slice(0, 12).map(decodeDisk).filter((disk) => !disk.sizeBytes || disk.sizeBytes >= 1e9)
-      .map((disk) => (system.virtual && !disk.model ? { ...disk, kind: 'virtual', label: 'disco virtual' } : disk));
+      .map((disk) => (system.virtual && !disk.model ? { ...disk, kind: 'virtual', label: t('cortex.hw.resumo.discoVirtual') } : disk));
     const network = (Array.isArray(inv.network) ? inv.network : []).slice(0, 8).map(decodeNetwork);
     return {
       kind: system.kind, kindLabel: system.kindLabel, virtual: system.virtual, system: { maker: system.maker, model: system.model }, cpu, board,
@@ -127,11 +128,14 @@
   /* ======================================================================================================
    * Frases curtas para a constelação e para o cartão "Seu PC"
    * ==================================================================================================== */
+  const decimal = (value) => fmtNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  /** "BIOS F20 de 2024-08-01": nome, versão (quando há) e data, na ordem de cada idioma. */
+  const versionLine = (name, version, date) => (version ? t('cortex.hw.resumo.versaoEData', { name, version, date }) : t('cortex.hw.resumo.nomeEData', { name, date }));
   const gbText = (bytes) => {
     const value = bytes / GB;
-    return `${value >= 10 || Number.isInteger(value) ? Math.round(value) : value.toFixed(1).replace('.', ',')} GB`;
+    return `${value >= 10 || Number.isInteger(value) ? Math.round(value) : decimal(value)} GB`;
   };
-  const LAYOUT_TEXT = { single: 'canal único', 'single-by-design': 'canal único (projeto do processador)', dual: 'dual channel', quad: 'quatro canais', 'same-channel': 'pentes no mesmo canal', desconhecido: null };
+  const LAYOUT_TEXT = { get single() { return t('cortex.hw.resumo.canalUnico'); }, get 'single-by-design'() { return t('cortex.hw.resumo.canalUnicoProjetoProcessador'); }, get dual() { return t('cortex.hw.resumo.dualChannel'); }, get quad() { return t('cortex.hw.resumo.quatroCanais'); }, get 'same-channel'() { return t('cortex.hw.resumo.pentesMesmoCanal'); }, desconhecido: null };
 
   /** Nome como vem na caixa: "Intel Core i7-13650HX", "AMD Ryzen 7 5800X3D". */
   function cpuTitle(cpu, { vendor = true } = {}) {
@@ -141,11 +145,11 @@
   }
 
   function cpuLine(cpu) {
-    const head = cpuTitle(cpu) || 'Processador';
+    const head = cpuTitle(cpu) || t('cortex.hw.resumo.processador');
     const bits = [cpu.architecture, cpu.generationLabel && !String(cpu.architecture || '').includes(cpu.generationLabel) ? cpu.generationLabel : null].filter(Boolean);
     const threads = cpu.threads && cpu.threads !== cpu.cores ? ` / ${cpu.threads} threads` : '';
-    const cores = cpu.cores ? `${cpu.cores} núcleos${threads}` : null;
-    const extra = [cores, cpu.hybrid ? 'núcleos P e E' : null, cpu.x3d ? '3D V-Cache' : null, cpu.socket].filter(Boolean);
+    const cores = cpu.cores ? t('cortex.hw.resumo.nucleos', { cores: cpu.cores, threads }) : null;
+    const extra = [cores, cpu.hybrid ? t('cortex.hw.resumo.nucleosP') : null, cpu.x3d ? '3D V-Cache' : null, cpu.socket].filter(Boolean);
     return [head, bits.join(', '), extra.join(', ')].filter(Boolean).join(' · ');
   }
 
@@ -155,12 +159,12 @@
     const sizes = count ? [...new Set(memory.modules.map((module) => gbText(module.capacityBytes)))] : [];
     // Pentes iguais: "2 pentes de 8 GB"; diferentes: "3 pentes (8 GB + 8 GB + 4 GB)".
     let head = gbText(memory.totalBytes);
-    if (memory.soldered) head = `${gbText(memory.totalBytes)} soldados na placa`;
-    else if (count === 1) head = `1 pente de ${sizes[0]}`;
-    else if (count && sizes.length === 1) head = `${count} pentes de ${sizes[0]}`;
+    if (memory.soldered) head = t('cortex.hw.resumo.soldadosPlaca', { totalBytes: gbText(memory.totalBytes) });
+    else if (count === 1) head = t('cortex.hw.resumo.1Pente', { sizes: sizes[0] });
+    else if (count && sizes.length === 1) head = t('cortex.hw.resumo.pentes', { total: count, sizes: sizes[0] });
     else if (count) head = `${count} pentes (${memory.modules.map((module) => gbText(module.capacityBytes)).join(' + ')})`;
     const speed = memory.configured ? (memory.type ? memory.type + '-' : '') + memory.configured : memory.type;
-    const layoutText = memory.layout === 'dual' && memory.channels === 3 ? 'três canais' : LAYOUT_TEXT[memory.layout];
+    const layoutText = memory.layout === 'dual' && memory.channels === 3 ? t('cortex.hw.resumo.tresCanais') : LAYOUT_TEXT[memory.layout];
     return [head, layoutText, speed].filter(Boolean).join(', ');
   }
 
@@ -172,10 +176,10 @@
   }
 
   function gpuLine(gpu) {
-    let kind = 'placa de vídeo';
-    if (gpu.basicDriver) kind = 'sem driver de vídeo';
-    else if (gpu.virtual) kind = 'vídeo de máquina virtual';
-    else if (gpu.integrated) kind = 'vídeo integrado';
+    let kind = t('cortex.hw.resumo.placaVideo');
+    if (gpu.basicDriver) kind = t('cortex.hw.resumo.semDriverVideo');
+    else if (gpu.virtual) kind = t('cortex.hw.resumo.videoMaquinaVirtual');
+    else if (gpu.integrated) kind = t('cortex.hw.resumo.videoIntegrado');
     else if (gpu.family) kind = `${gpu.family}, ${gpu.architecture}`;
     const vram = gpu.vramBytes && !gpu.integrated ? gbText(gpu.vramBytes) : null;
     return `${gpu.name} · ${[kind, vram].filter(Boolean).join(', ')}`;
@@ -183,15 +187,15 @@
 
   function displayLine(display) {
     if (!display.width || !display.hz) return null;
-    const max = display.maxHz && display.maxHz > display.hz ? ` (aceita até ${display.maxHz} Hz)` : '';
-    return `${display.name || 'Monitor'}: ${display.width}×${display.height} a ${display.hz} Hz${max}`;
+    const max = display.maxHz && display.maxHz > display.hz ? ` ${t('cortex.hw.resumo.aceitaAteHz', { maxHz: display.maxHz })}` : '';
+    return `${display.name || t('cortex.hw.resumo.monitor')}: ${display.width}×${display.height} a ${display.hz} Hz${max}`;
   }
 
-  function diskLine(disk, system = 'o Windows') {
+  function diskLine(disk, system = t('cortex.hw.resumo.windows')) {
     let size = null;
-    if (disk.sizeBytes >= 1e12) size = `${(disk.sizeBytes / 1e12).toFixed(1).replace('.', ',').replace(',0', '')} TB`;
+    if (disk.sizeBytes >= 1e12) size = `${fmtNumber(disk.sizeBytes / 1e12, { maximumFractionDigits: 1 })} TB`;
     else if (disk.sizeBytes) size = `${Math.round(disk.sizeBytes / 1e9)} GB`;
-    const details = [disk.label, size, disk.system ? `com ${system}` : null];
+    const details = [disk.label, size, disk.system ? t('cortex.hw.resumo.com', { system }) : null];
     return disk.model ? `${disk.model}: ${details.filter(Boolean).join(', ')}` : details.filter(Boolean).join(', ');
   }
 
@@ -208,7 +212,7 @@
     const names = {};
     const cpu = p.cpu || {};
     let cpuName = cpu.family ? cpuTitle(cpu, { vendor: false }) : cleanName(cpu.name).replace(/\b(Processor|CPU)\b.*$/i, '').replace(/@.*$/, '');
-    if (/^Steam Deck/.test(cpu.generationLabel || '')) cpuName = 'APU do Steam Deck';
+    if (/^Steam Deck/.test(cpu.generationLabel || '')) cpuName = t('cortex.hw.resumo.apuSteamDeck');
     else if (cpu.arm && cpu.family) cpuName = cpu.family;
     if (cpuName) names.cpu = cut(cpuName.replace(/\bCPU\s+/i, ''));
     const board = p.board || {};
@@ -216,7 +220,7 @@
     else if (board.chipset?.id) names.board = cut([board.maker, board.chipset.id].filter(Boolean).join(' '));
     else if (p.kind === 'laptop' && p.system?.model) names.board = cut(p.system.model);
     else if (board.product) names.board = cut([board.maker, board.product].filter(Boolean).join(' '));
-    else if (p.virtual) names.board = 'máquina virtual';
+    else if (p.virtual) names.board = t('cortex.hw.resumo.maquinaVirtual');
     const memory = p.memory || {};
     if (memory.totalBytes) {
       const sizes = [...new Set((memory.modules || []).map((module) => module.capacityBytes))];
@@ -230,21 +234,21 @@
       let name = gpu.name.replace(/\((R|TM)\)/gi, '').replace(/\s*\(\d+\s*GB\)/i, '').replace(/^NVIDIA\s+/i, '').replace(/^GeForce\s+(?=RTX|GTX|GT|MX)/i, '')
         .replace(/^(AMD\s+)?Radeon\s+(?=RX|Pro|R\d|Vega|HD)/i, '').replace(/^AMD\s+(?=Radeon\s+VII)/i, '').replace(/^AMD\s+(?=Radeon\s+\d)/i, '').replace(/^(Intel|Qualcomm)\s+/i, '')
         .replace(/(?:\s+(?:Laptop GPU|Ada Generation|GPU|Graphics|Series|Laptop(?! GPU)))+$/i, '').replace(/\s+Graphics\b/i, '').replace(/\s+/g, ' ').trim();
-      if (gpu.integrated && /^(AMD\s+)?Radeon$/i.test(name)) name = 'Radeon integrada';
-      else if (gpu.integrated && /^(Arc|Graphics|)$/i.test(name)) name = gpu.vendor === 'Intel' ? 'vídeo Intel integrado' : 'vídeo integrado';
-      if (/Custom GPU 0(405|932)/i.test(gpu.name)) name = 'vídeo do Steam Deck';
+      if (gpu.integrated && /^(AMD\s+)?Radeon$/i.test(name)) name = t('cortex.hw.resumo.radeonIntegrada');
+      else if (gpu.integrated && /^(Arc|Graphics|)$/i.test(name)) name = gpu.vendor === 'Intel' ? t('cortex.hw.resumo.videoIntelIntegrado') : t('cortex.hw.resumo.videoIntegrado');
+      if (/Custom GPU 0(405|932)/i.test(gpu.name)) name = t('cortex.hw.resumo.videoSteamDeck');
       if (/RTX\s+\d{4}\s+Ada/i.test(gpu.name)) name = `${name} Ada`;
-      if (gpu.virtual) name = /Hyper-V/i.test(gpu.name) ? 'vídeo Hyper-V' : 'vídeo virtual';
-      if (gpu.basicDriver) name = 'sem driver';
+      if (gpu.virtual) name = /Hyper-V/i.test(gpu.name) ? t('cortex.hw.resumo.videoHyperV') : t('cortex.hw.resumo.videoVirtual');
+      if (gpu.basicDriver) name = t('cortex.hw.resumo.semDriver');
       names.gpu = cut(name);
     }
     const disks = p.disks || [];
     const disk = disks.find((item) => item.system) || disks[0];
     if (disk) {
       let size = '';
-      if (disk.sizeBytes >= 1e12) size = `${(disk.sizeBytes / 1e12).toFixed(1).replace('.', ',').replace(',0', '')} TB`;
+      if (disk.sizeBytes >= 1e12) size = `${fmtNumber(disk.sizeBytes / 1e12, { maximumFractionDigits: 1 })} TB`;
       else if (disk.sizeBytes) size = `${Math.round(disk.sizeBytes / 1e9)} GB`;
-      const label = { nvme: 'SSD NVMe', ssd: 'SSD', hdd: 'HD', usb: 'USB', virtual: 'disco virtual' }[disk.kind] || 'disco';
+      const label = { nvme: 'SSD NVMe', ssd: 'SSD', hdd: 'HD', usb: 'USB', virtual: t('cortex.hw.resumo.discoVirtual') }[disk.kind] || 'disco';
       const more = disks.length > 1 ? ` +${disks.length - 1}` : '';
       names.disk = cut(`${label} ${size}`.trim() + more);
     }
@@ -252,15 +256,15 @@
     const net = adapters.find((item) => item.kind === 'ethernet' && item.linkMbps) || adapters.find((item) => item.kind === 'wifi') || adapters[0];
     if (net) {
       const WIFI = { be: 'Wi-Fi 7', ax: 'Wi-Fi 6', ac: 'Wi-Fi 5', n: 'Wi-Fi 4' };
-      const speed = (mbps) => (mbps >= 1000 ? `${String(Math.round(mbps / 100) / 10).replace('.', ',')} Gb/s` : `${mbps} Mb/s`);
+      const speed = (mbps) => (mbps >= 1000 ? `${fmtNumber(mbps / 1000, { maximumFractionDigits: 1 })} Gb/s` : `${mbps} Mb/s`);
       if (net.kind === 'wifi') names.network = WIFI[(net.wifi?.standard || '').replace('802.11', '')] || 'Wi-Fi';
-      else names.network = net.linkMbps ? `cabo ${speed(net.linkMbps)}` : 'cabo';
+      else names.network = net.linkMbps ? t('cortex.hw.resumo.caboVelocidade', { speed: speed(net.linkMbps) }) : t('cortex.hw.resumo.cabo');
     }
     if (p.os?.name) names.windows = cut(p.os.name.replace(/^Microsoft\s+/i, ''));
     return names;
   }
   Object.assign(ctx, {
     LAYOUT_TEXT, boardLine, cpuLine, cpuTitle, decodeDisk, decodeDisplay, decodeNetwork, decodeOs, decodeSystem,
-    diskLine, displayLine, gbText, gpuLine, identify, memoryLine, shortNames
+    diskLine, displayLine, gbText, gpuLine, identify, memoryLine, shortNames, versionLine
   });
 });

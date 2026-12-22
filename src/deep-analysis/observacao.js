@@ -6,6 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['deep-analysis/observacao'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
+  const { t } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const { MB, avg, base, classifyProcess, finite, max, min, round } = ctx;
   /* ======================================================================================================
    * Observação: do que roda por trás
@@ -140,11 +141,11 @@
     const before = samples.slice(0, -2);
     const cpuBefore = avg(before.map((tick) => tick.cpu?.total)) || 0;
     const cpuNow = max(last.map((tick) => tick.cpu?.total)) || 0;
-    if (cpuNow >= 30 && cpuNow > cpuBefore * 2) return 'o processador subiu agora; observando mais um pouco para ver quem foi';
+    if (cpuNow >= 30 && cpuNow > cpuBefore * 2) return t('cortex.da.obs.processadorSubiuAgoraObservandoMais');
     const dpcNow = max(last.map((tick) => tick.cpu?.dpc)) || 0;
-    if (dpcNow >= 6 && dpcNow > (avg(before.map((tick) => tick.cpu?.dpc)) || 0) * 3) return 'apareceu um pico de interrupções (DPC); confirmando se ele se repete';
+    if (dpcNow >= 6 && dpcNow > (avg(before.map((tick) => tick.cpu?.dpc)) || 0) * 3) return t('cortex.da.obs.apareceuPicoInterrupcoesDpcConfirmando');
     const diskNow = max(last.map((tick) => tick.disk?.busy)) || 0;
-    if (diskNow >= 85 && diskNow > (avg(before.map((tick) => tick.disk?.busy)) || 0) * 2) return 'o disco ficou ocupado agora; vendo quem está usando';
+    if (diskNow >= 85 && diskNow > (avg(before.map((tick) => tick.disk?.busy)) || 0) * 2) return t('cortex.da.obs.discoFicouOcupadoAgoraVendo');
     return null;
   }
 
