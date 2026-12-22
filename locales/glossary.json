@@ -2,6 +2,7 @@
   "note": "Termos que o npm run i18n:sync nunca traduz (protected) e as traduções oficiais do site para nomes do Nexo (terms: { \"termo em pt-BR\": { \"idioma\": \"tradução\" } }).",
   "protected": ["Nexo", "Nexo Device Care", "Cortex", "PresentMon", "PawnIO", "NVMe", "VRR", "FPS", "BSOD", "WHEA", "Windows", "Linux", "Steam", "Groq", "OpenRouter", "Gemini", "Ctrl+K"],
   "terms": {
-    "Travou agora!": { "en": "Froze just now!" }
+    "Travou agora!": { "en": "Froze just now!" },
+    "1% baixo": { "en": "1% low", "es": "1% low", "fr": "1% low", "de": "1% low", "it": "1% low", "ja": "1% low", "ko": "1% low", "zh-CN": "1% low", "ru": "1% low" }
   }
 }
