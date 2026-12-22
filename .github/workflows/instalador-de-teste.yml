@@ -1,0 +1,102 @@
+name: Montar um instalador de teste
+
+# Instalador do Windows para experimentar o que já está na main antes da release. Só roda à mão (Actions > Run workflow).
+# Nada é publicado: não cria tag nem release, então a atualização automática de ninguém enxerga este arquivo. Ele fica
+# guardado na própria execução por 14 dias.
+# A versão é a próxima com "-beta.N": instala por cima do Nexo do PC (mesmo app, mesmos dados) e, quando a versão de
+# verdade sair, a atualização automática a oferece, porque 0.11.18 vem depois de 0.11.18-beta.N.
+
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: Próxima versão, sem o "-beta" (ex. 0.11.18)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: instalador-de-teste
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Apply pinned dependency compatibility patches
+        run: node node_modules/patch-package/index.js
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Marcar como versão de teste
+        shell: pwsh
+        run: |
+          if ($env:VERSAO -notmatch '^\d+\.\d+\.\d+$') { throw 'Informe a versão no formato 0.11.18.' }
+          npm version "${env:VERSAO}-beta.${env:GITHUB_RUN_NUMBER}" --no-git-tag-version --allow-same-version --ignore-scripts
+        env:
+          VERSAO: ${{ inputs.versao }}
+
+      - name: Fetch PresentMon (version and SHA-256 pinned)
+        continue-on-error: true
+        run: node scripts/fetch-presentmon.cjs
+
+      - name: Write Google OAuth client (optional)
+        run: node scripts/write-google-oauth.cjs
+        env:
+          GOOGLE_OAUTH_JSON: ${{ secrets.GOOGLE_OAUTH_JSON }}
+
+      # O canal fica "latest": sem isso, o "-beta" da versão mudaria o arquivo que a atualização automática procura.
+      - name: Montar o instalador (sem publicar)
+        run: |
+          npm run build:sensors
+          npm run build:broker
+          npm run build:shm
+          npx electron-builder --win nsis --publish never -c.detectUpdateChannel=false
+
+      # A primeira 0.11.17 ficava viva sem janela: aqui o Nexo montado tem de abrir uma janela de verdade.
+      - name: O Nexo montado abre
+        shell: pwsh
+        run: |
+          Add-Content -Path "$env:SystemRoot\System32\drivers\etc\hosts" -Value "`n127.0.0.1 nexo-api.nexo-device-care.workers.dev"
+          Start-Process -FilePath 'release\win-unpacked\Nexo Device Care.exe'
+          $prazo = (Get-Date).AddSeconds(90); $janela = $null
+          while (-not $janela -and (Get-Date) -lt $prazo) {
+            Start-Sleep -Seconds 3
+            $janela = Get-Process -Name 'Nexo Device Care' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          }
+          Start-Sleep -Seconds 15
+          Get-Process -Name 'Nexo Device Care' -ErrorAction SilentlyContinue | Format-Table Id, MainWindowTitle, WorkingSet64
+          Get-ChildItem (Join-Path $env:APPDATA 'nexo-device-care\logs') -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 60 }
+          $vivo = Get-Process -Name 'Nexo Device Care' -ErrorAction SilentlyContinue
+          $vivo | Stop-Process -Force -ErrorAction SilentlyContinue
+          if (-not $janela) { throw 'O Nexo não abriu nenhuma janela em 90 s.' }
+          if (-not $vivo) { throw 'O Nexo abriu e fechou sozinho.' }
+
+      - name: Guardar o instalador
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false # o .exe direto, sem .zip em volta
+          path: release/Nexo-Setup-*.exe
+          retention-days: 14
+          if-no-files-found: error
