@@ -55,7 +55,7 @@ test('registro de erros: a mensagem traduzida volta ao português, para o mesmo 
 });
 
 test('frase de consentimento: vale a que a tela mostra e a original, com qualquer caixa e espaço', () => {
-  const core = fs.readFileSync(path.join(RAIZ, 'src/core.js'), 'utf8');
+  const core = fs.readFileSync(path.join(RAIZ, 'src/core.js'), 'utf8').replace(/\r\n/g, '\n'); // no Windows o checkout vem com CRLF
   const fonte = core.slice(core.indexOf('function fraseDoRisco'), core.indexOf('\n}\n', core.indexOf('function fraseDoRisco')) + 2);
   const com = (frase) => vm.runInNewContext(`${fonte}; fraseDoRisco`, { window: { NexoI18n: { t: () => frase }, NexoLab: { CONSENT_PHRASE: 'ENTENDO O RISCO' } } });
   assert.equal(com('I UNDERSTAND THE RISK')('  i understand  the risk '), 'ENTENDO O RISCO');
