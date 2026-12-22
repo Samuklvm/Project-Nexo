@@ -75,7 +75,7 @@ const FONTES = {
   },
   pecas({ pc }, por) {
     const cpu = limpo(pc && pc.cpu);
-    if (cpu && finito(pc.ramGb)) por(['pecas'], 90, f('pecas', { cpu, ram: fmtNumber(Math.round(pc.ramGb)), sistema: limpo(pc.os, 60) || '?' }));
+    if (cpu && finito(pc.ramGb)) por(['pecas'], 60, f('pecas', { cpu, ram: fmtNumber(Math.round(pc.ramGb)), sistema: limpo(pc.os, 60) || '?' }));
     if (pc && finito(pc.ramGb)) por(['memoria'], 20, f('ram', { ram: fmtNumber(Math.round(pc.ramGb)) }));
   },
   sismografo({ sismografo: s }, por) {
@@ -157,7 +157,7 @@ function quadro(contexto, pergunta = '') {
 /** 2. O controle: o que vale para estes assuntos, do mais pesado ao mais leve, sem repetir frase. */
 function escolher(fatos, temas) {
   const principal = temas[0];
-  const vale = (x) => (temas.length ? x.temas.some((tema) => temas.includes(tema)) : true);
+  const vale = (x) => (temas.length ? x.temas.some((tema) => temas.includes(tema)) : x.peso >= 25);
   const nota = (x) => x.peso + (principal && x.temas[0] === principal ? 15 : 0);
   const vistos = new Set();
   return fatos.filter(vale).sort((a, b) => nota(b) - nota(a)).filter((x) => !vistos.has(x.texto) && vistos.add(x.texto)).slice(0, 1 + MAX_APOIO);
