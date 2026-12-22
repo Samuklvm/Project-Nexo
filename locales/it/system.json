@@ -34,7 +34,6 @@
   "system.ia.teto.bloqueado": "Il limite di {teto} di questo mese non copre un'altra risposta a pagamento. Nexo continua con le IA gratuite.",
   "system.ia.teto.dia": "Il limite di token odierno per le chiavi a pagamento è terminato. Nexo continua con le IA gratuite fino a domani.",
   "system.ia.leitura.pronta": "Lettura completata.",
-  "system.ia.leitura.itens": "Lettura completata: {n} elementi.",
   "system.ia.politica.contaminada": "In attesa della tua conferma: questa chat ha letto testo esterno a Nexo, e io non modifico il PC senza il tuo sì dopo questo.",
   "system.ia.politica.triade": "Controlla prima di confermare: questa chat ha letto testo esterno a Nexo e i tuoi dati. Conferma solo se lo hai chiesto tu.",
   "system.ia.politica.saida": "Controlla l'indirizzo prima di confermare: questa chat ha letto i tuoi dati.",
