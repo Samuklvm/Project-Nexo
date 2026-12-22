@@ -98,7 +98,7 @@
   "src/cortex/ciclos/sessoes.cjs": [5, "registro"],
   "src/cortex/ciclos/tique.cjs": [5, "registro"],
   "src/cortex/coordenador.js": [8, "ia"],
-  "src/cortex/curiosidades.cjs": [10, "ia"],
+  "src/cortex/curiosidades.cjs": [17, "ia"],
   "src/cortex/descoberta.js": [5, "ia"],
   "src/cortex/engine/leitura.cjs": [1, "registro"],
   "src/cortex/engine/passos.cjs": [1, "registro"],

@@ -55,6 +55,23 @@ function linhaDaSessao({ at, data: d }) {
   return `${diaDe(at)} ${d.game || 'jogo'}: ${partes.join(', ')}`;
 }
 
+const USO = { jogo: 'com um jogo aberto', uso: 'com o PC em uso', parado: 'com o PC parado', incerto: 'com o PC ligado (sem saber se havia jogo)' };
+const UNIDADE = { cpu: '%', mem: '%', gpu: '%', vramShr: ' MB', dpc: '%', intr: '%', temp: ' °C', tempGpu: ' °C', cpuTemp: ' °C', clockRatio: ' da frequência normal (1 = normal)', dwmCpu: '%', dwmGpu: '%', nexoCpu: '%', nexoMem: ' MB' };
+/** Um evento 'surpresa' do pulso e o que havia em volta: os minutos de perto e o que mudou no PC nas 24 horas antes. nome(campo): o nome da medida. */
+function linhasDaSurpresa({ at, data: d }, { nome, minutos = [], diario = [] }) {
+  const linhas = [`${diaDe(at)} às ${new Date(at).getHours()}h, ${USO[d.contexto] || USO.incerto}`];
+  for (const m of d.medidas.filter((x) => UNIDADE[x.campo])) {
+    const un = UNIDADE[m.campo];
+    const casas = (v) => (Math.abs(v) < 10 ? Math.round(v * 100) / 100 : um(v));
+    linhas.push(`${nome(m.campo)}: nesse uso costuma ficar em ${casas(m.antes)}${un}, foi para ${casas(m.agora)}${un} (${m.agora > m.antes ? 'quase nunca passa' : 'quase nunca desce'} de ${casas(m.raro)}${un})`);
+  }
+  if (d.rajada?.engasgos) linhas.push(`nos 2 minutos seguintes o PC engasgou ${d.rajada.engasgos} vezes, a pior de ${d.rajada.piorMs} ms`);
+  if (d.rajada?.nucleoCheio >= 20) linhas.push(`um núcleo do processador ficou cheio em ${d.rajada.nucleoCheio}% desses 2 minutos`);
+  linhas.push(...culpados(minutos, 2).map((c) => `programa mais pesado perto dali: ${c}`));
+  linhas.push(...diario.slice(0, 5).map((t) => `mudou no PC nas 24 horas antes: ${String(t).slice(0, 100)}`));
+  return linhas;
+}
+
 const CAMPOS = [['cpu', 'processador', '%'], ['mem', 'memória', '%'], ['gpu', 'placa de vídeo', '%'], ['disk', 'disco', '%'], ['cpuTemp', 'temperatura do processador', ' °C']];
 /** A última hora ao lado da mesma conta nas 24 horas antes dela: o pulso do dia. */
 function ultimaHora({ minutos, agora }) {
@@ -96,4 +113,4 @@ function curiosidades(dados) {
     .map((c) => ({ ...c, marca: marcaDe(c.dados) }));
 }
 
-module.exports = { CURIOSIDADES, curiosidades, linhaDaSessao };
+module.exports = { CURIOSIDADES, curiosidades, linhaDaSessao, linhasDaSurpresa };

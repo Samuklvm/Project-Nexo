@@ -39,6 +39,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `lab`, `analise`, `reinicio`, `otimizador` | Laboratório, análise profunda, teste com reinício, plano do otimizador |
 | `mente` | A Caixa de Vidro: a linha do tempo ao vivo do Cortex (`nx.menteViva`) e a porta que a tela abre |
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |
+| `pulso` | A leitura de cada segundo (`nx.pulso`): os anéis em memória e a surpresa que vira assunto para o Cortex |
 | `ia`, `jarvis` | Conexões de IA e a Conversa, com as ferramentas que o Cortex pode usar |
 | `utility` | Liga o utilityProcess e as flags locais |
 | `sync`, `sync-v2` | Conta, nuvem e telemetria; Sync 2.0 |

@@ -12,7 +12,7 @@
 const Agenda = require('../agenda.cjs');
 const Lembrancas = require('../lembrancas.js');
 const Ritmo = require('../pensamento24h.cjs');
-const { curiosidades, linhaDaSessao } = require('../curiosidades.cjs');
+const { curiosidades, linhaDaSessao, linhasDaSurpresa } = require('../curiosidades.cjs');
 const { t: txt } = require('../../i18n.js');
 const { DAY, FG_LEVE_BACKOFF_MS, MIN, finite } = require('./comum.cjs');
 
@@ -20,9 +20,9 @@ const ESTADO = 'cortex.repouso'; // o mesmo meta do repouso da 0.11.16: a conta 
 const VIGIA_MS = 5000;
 const JOGO_A_CADA = 2; // a consulta do primeiro plano pode custar um PowerShell: a cada duas voltas da vigia
 const LEITURA_VALE = 5 * MIN; // carga da bateria e temperatura vêm com o minuto
-const POS_JOGO_VALE = 6 * 60 * MIN;
+const URGENTE_VALE = 6 * 60 * MIN; // o jogo que acabou ou a surpresa de ontem não são mais urgentes
 const SEM_ASSUNTO = 10 * MIN;
-const MOTIVO = Object.freeze({ 'pos-jogo': 'jogo', reflexao: 'reflexao', investigacao: 'investigar', preparar: 'preparar', curiosidade: 'curiosidade' });
+const MOTIVO = Object.freeze({ 'pos-jogo': 'jogo', surpresa: 'surpresa', reflexao: 'reflexao', investigacao: 'investigar', preparar: 'preparar', curiosidade: 'curiosidade' });
 
 function instalarPensamento(cerebro) {
   const { asGame, deps, emit, gameInForeground, iaReady, list, log, map, memory, mente, now, onBattery, proposals, rotulo, safe, today } = cerebro;
@@ -52,7 +52,7 @@ function instalarPensamento(cerebro) {
   /** A última sessão de jogo das últimas horas, se ela ainda não foi pensada e cabe na conta do dia. */
   function posJogo(st) {
     if (!Ritmo.cabeUrgente('pos-jogo', st.urgentes)) return null;
-    const [e] = memory.events({ kind: 'sessao', from: now() - POS_JOGO_VALE, limit: 1, order: 'desc' });
+    const [e] = memory.events({ kind: 'sessao', from: now() - URGENTE_VALE, limit: 1, order: 'desc' });
     const chave = e?.data?.jogo && !e.data.migrada ? `pos-jogo:${e.id}` : null;
     return chave && !st.agenda[chave] ? { e, chave } : null;
   }
@@ -60,6 +60,22 @@ function instalarPensamento(cerebro) {
     const antes = memory.events({ kind: 'sessao', to: e.at - 1, limit: 60, order: 'desc' }).filter((s) => s.data?.jogo && s.data.game === e.data.game).slice(0, 5);
     const dados = [`agora: ${linhaDaSessao(e)}`, ...antes.map((s) => `antes: ${linhaDaSessao(s)}`)];
     return { chave, tipo: 'pos-jogo', marca: String(e.id), pergunta: txt('cortex.curiosidade.posJogo', { jogo: e.data.game || txt('cortex.curiosidade.umJogo') }), dados };
+  }
+  /** A maior surpresa do pulso nas últimas horas que ainda não foi pensada e cabe na conta do dia. */
+  function surpresa(st) {
+    if (!Ritmo.cabeUrgente('surpresa', st.urgentes)) return null;
+    const novas = memory.events({ kind: 'surpresa', from: now() - URGENTE_VALE, limit: 20, order: 'desc' })
+      .filter((e) => e.data?.bits >= Ritmo.SURPRESA_BITS && e.data.medidas?.length && !st.agenda[`surpresa:${e.id}`]);
+    return novas.sort((a, b) => b.data.bits - a.data.bits)[0] || null;
+  }
+  function daSurpresa(e) {
+    const nome = (campo) => txt(`cortex.medida.${campo}`);
+    const dados = linhasDaSurpresa(e, {
+      nome,
+      minutos: memory.minutes({ from: e.at - 15 * MIN, to: e.at + 5 * MIN, limit: 30 }),
+      diario: memory.events({ kind: 'diario', from: e.at - DAY, to: e.at, limit: 20, order: 'desc' }).filter((x) => ['applied', 'reverted'].includes(x.data?.status)).map((x) => x.data.title)
+    });
+    return { chave: `surpresa:${e.id}`, tipo: 'surpresa', marca: String(e.id), pergunta: txt('cortex.curiosidade.surpresa', { medida: nome(e.data.medidas[0].campo) }), dados };
   }
   function dasInvestigacoes() {
     return list({ limit: 20 }).filter((i) => i.status === 'aberta' || i.status === 'esperando').slice(0, 3).map((i) => {
@@ -79,10 +95,12 @@ function instalarPensamento(cerebro) {
   }
   function candidatas(st) {
     const jogo = posJogo(st);
+    const s = surpresa(st);
     const d = cerebro.desdeReflexao();
     const pergunta = Lembrancas.perguntaProvavel({ investigacoes: list({ limit: 10 }).map((i) => ({ sintoma: rotulo(i.symptom), status: i.status })), propostas: proposals().items });
     return [
       ...(jogo ? [doJogo(jogo)] : []),
+      ...(s ? [daSurpresa(s)] : []),
       ...(d.devida && d.rows.length ? [{ chave: 'reflexao', tipo: 'reflexao', marca: String(d.rows.at(-1).id), recentes: d.rows.slice(-30) }] : []),
       ...dasInvestigacoes(),
       { chave: 'preparar', tipo: 'preparar', marca: `${pergunta}:${Math.floor(now() / (4 * 60 * MIN))}`, pergunta },
@@ -136,7 +154,7 @@ function instalarPensamento(cerebro) {
   async function pensamentoInstrument() {
     if (pensando || typeof deps.pensar !== 'function') return;
     const st = lerEstado();
-    const urgente = posJogo(st) !== null;
+    const urgente = posJogo(st) !== null || surpresa(st) !== null;
     const e = agora(st, urgente);
     if (now() < jogoAte || (now() < semAssuntoAte && !urgente) || !Ritmo.podePensar({ ...e, jogo: false }).pode) return;
     pensando = true;
