@@ -86,5 +86,15 @@
   "analysis.episodesCount": "회",
   "analysis.desktopOnly": "프로세스 측정은 데스크톱 앱에서 사용할 수 있습니다.",
   "analysis.measuring": "측정 중…",
-  "analysis.measureFailed": "프로세스를 읽을 수 없습니다."
+  "analysis.measureFailed": "프로세스를 읽을 수 없습니다.",
+  "analysis.leituraProcessosDisponivelAplicativo": "프로세스 읽기는 데스크톱 앱에서 사용할 수 있습니다.",
+  "analysis.medindo": "측정 중…",
+  "analysis.naoFoiPossivelLer": "프로세스를 읽을 수 없습니다.",
+  "analysis.cortexViuProblemaReal": "Cortex가 최근 몇 분 동안 실제 문제를 감지하여 조사를 시작했습니다.",
+  "analysis.monitoramentoAtivo": "모니터링 활성화됨",
+  "analysis.analiseConcluidaNadaPreocupante": "분석 완료: 걱정할 만한 사항이 없습니다.",
+  "insight.memory.summary_linux": "사용 가능한 RAM이 부족하면 시스템이 디스크를 스왑으로 사용하여 속도가 느려집니다.",
+  "insight.uptime.summary_linux": "재부팅하면 메모리 누수가 정리되고 보류 중인 시스템 업데이트가 적용됩니다.",
+  "insight.session.memory.summary_linux": "RAM 사용량이 100%에 가까워지면 시스템이 디스크를 스왑으로 사용하게 되어 끊김 현상이 발생합니다.",
+  "analysis.analiseConcluida": "분석 완료: {count} {count2}."
 }
