@@ -1,7 +1,7 @@
 /*
  * Processo principal · conexões de IA: a visão das conexões e os canais da IA (chaves, modelos, provedores).
  */
-const { app, net, safeStorage } = require('electron');
+const { app, net, powerMonitor, safeStorage } = require('electron');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
@@ -45,6 +45,8 @@ module.exports = function instalar(nx) {
     home: os.homedir(), user: (() => { try { return os.userInfo().username; } catch { return ''; } })(),
     tr: (chave, vars, texto) => nx.tr(chave, vars, texto),
     aoTeto: avisarTeto,
+    // O que diz se a IA deste PC pode trabalhar agora (ia/local-quando.cjs). Nada aqui dispara leitura nova.
+    estadoPC: () => ({ jogo: nx.emJogo?.() ?? null, ociosoS: powerMonitor?.getSystemIdleTime?.(), bateria: Boolean(powerMonitor?.isOnBatteryPower?.()), livre: os.freemem() }),
     log: (etapa, e, level = 'erro') => { try { errorLog.record({ source: 'principal', level, message: `IA na nuvem: ${String((e && e.message) || e).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
   });
   ia.connectedNow(); // já lê a chave guardada, para o Cortex saber logo se há IA (o recomendado muda com ela)

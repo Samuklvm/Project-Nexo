@@ -32,7 +32,10 @@ const PLATAFORMAS = Object.freeze([
   { id: 'cerebras', nome: 'Cerebras', modelos: 'https://api.cerebras.ai/v1/models', formato: 'openai', publico: false, conectavel: false, treina: false, rebaixado: 'teste de 30 dias' },
   { id: 'llamacpp', nome: 'llama.cpp (neste PC)', modelos: 'http://127.0.0.1:8080/v1/models', formato: 'openai', publico: true, conectavel: true, treina: false, local: true },
   { id: 'ollama', nome: 'Ollama (neste PC)', modelos: 'http://127.0.0.1:11434/api/tags', formato: 'ollama', publico: true, conectavel: true, treina: false, local: true },
-  { id: 'lmstudio', nome: 'LM Studio (neste PC)', modelos: 'http://127.0.0.1:1234/v1/models', formato: 'openai', publico: true, conectavel: true, treina: false, local: true }
+  { id: 'lmstudio', nome: 'LM Studio (neste PC)', modelos: 'http://127.0.0.1:1234/v1/models', formato: 'openai', publico: true, conectavel: true, treina: false, local: true },
+  { id: 'jan', nome: 'Jan (neste PC)', modelos: 'http://127.0.0.1:1337/v1/models', formato: 'openai', publico: true, conectavel: true, treina: false, local: true },
+  { id: 'koboldcpp', nome: 'KoboldCpp (neste PC)', modelos: 'http://127.0.0.1:5001/v1/models', formato: 'openai', publico: true, conectavel: true, treina: false, local: true },
+  { id: 'gpt4all', nome: 'GPT4All (neste PC)', modelos: 'http://127.0.0.1:4891/v1/models', formato: 'openai', publico: true, conectavel: true, treina: false, local: true }
 ]);
 const REMOVIDOS = Object.freeze([
   { id: 'huggingface', nome: 'Hugging Face (grátis)', motivo: '402' },

@@ -86,7 +86,16 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - O cientista noturno (`ciclos/cientista.cjs`) roda uma vez por noite, com o PC parado e na tomada, e só lê a memória. `cientista.cjs` compara os últimos 7 dias com os 7 anteriores e acha o que se repete. `receitas.cjs` guarda como fato a combinação de ajustes que o laboratório deste PC confirmou, e registra quando ela deixa de se confirmar. A síntese da noite, escrita pela IA grátis, já vai pronta para a Conversa.
 - A memória é lida de dois jeitos (`memory/vetores.cjs`): por palavra (FTS5) e, com o modelo baixado nos Ajustes, por sentido. Cada texto vira 256 números de 1 byte, o vizinho mais próximo é exato e as duas listas se juntam por posição (RRF, k = 60). Quem calcula é `electron/ia/embeddings.cjs` numa thread própria (`ipc/embeddings.cjs` liga ao app), com o PC na tomada e sem jogo. A tabela `busca_vetor` se refaz dos registros.
 - O Jornal do Guardião (`jornal.cjs` e `ciclos/jornal.cjs`) nota quando a pessoa volta depois de 4 horas ou mais e escolhe até quatro pontos do que a memória ganhou nesse tempo, mais o próximo passo. São fatos já gravados: nenhuma IA é chamada. Ele espera no Início e na Conversa, sem notificação.
-- `electron/ia/orcamento-fundo.cjs` diz quanto: metade de cada limite grátis é sempre da pessoa, e o resto é espalhado até a cota renovar, em rodízio entre os modelos.
+- `consolidador.cjs` faz as contas da mesma noite, sem IA: o que é normal neste PC (p50, p95 e p99 de 14 dias, por t-digest), o dia em que uma medida mudou de patamar (CUSUM sobre a mediana de cada dia, guardada por até 400 dias), o que sobe e desce junto e a nota das previsões (Brier). O retrato vai para a IA e para a resposta sem IA.
+- `electron/ia/orcamento-fundo.cjs` diz quanto: de metade a 90% de cada limite grátis é da pessoa, pelo dia em que ela mais usou nas últimas duas semanas. O resto é espalhado até a cota renovar, em rodízio entre os modelos.
+
+**Quem passa na frente.** Toda pergunta a uma IA passa por `electron/ia/governador.cjs`: a pessoa (P0) e o apoio a um pedido dela (P1) nunca esperam; o fundo (P2) espera os dois acabarem e mais 5 s. Se o fundo está usando a IA deste PC, a pergunta da pessoa o corta. A mesma pergunta mais de 3 vezes em 6 h, ou mais de 30 trabalhos de fundo por hora, é recusada antes de sair.
+
+**A IA deste PC.** O Nexo não instala nem carrega modelo: usa o que já estiver aberto em 127.0.0.1.
+
+- `local-discovery.cjs` procura seis programas nas portas de fábrica, `local-capacidades.cjs` lê qual é, os modelos, o tamanho e o que já está na memória, e `local-quando.cjs` decide se dá para usar agora.
+- O fundo só usa com o PC parado, na tomada e sem jogo. A que o Nexo achou sozinho, só com modelo menor que 9 bilhões de parâmetros, e nunca liga o pensamento do Cortex por conta própria.
+- No llama.cpp, `llamacpp-llguidance.cjs` pede primeiro a análise livre e depois o JSON com contrato. O texto que veio do PC vai em tokens comuns, então um registro não consegue se passar por ordem. O Nexo nunca manda `%llguidance`: servidor montado sem esse suporte se encerra ao receber isso.
 
 **Como a IA consulta anos de memória.** `src/cortex/rlm/` não despeja a memória na conversa: entrega um índice e abre o pedaço pedido.
 
@@ -128,7 +137,7 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - Um pedido de ferramenta ou um JSON pela metade não entra na resposta: o próximo modelo escreve o pedido inteiro. Num bloco de código só saem linhas inteiras, e a emenda é por linha.
 - Todo JSON escrito por IA é lido por `src/ia/json-tolerante.js` e conferido pelo contrato em `src/ia/esquema-json.cjs` (Zod). Resposta cortada vale até o último valor inteiro; o que vai agir (método de teste, ferramenta) só aceita JSON inteiro.
 
-**Quando nenhuma IA responde.** A fila cai em três degraus: as IAs da nuvem, a IA local (Ollama, LM Studio, llama.cpp) e, por último, nenhuma IA.
+**Quando nenhuma IA responde.** A fila cai em três degraus: as IAs da nuvem, a IA local (Ollama, LM Studio, llama.cpp, Jan, KoboldCpp, GPT4All) e, por último, nenhuma IA.
 
 - `src/ia/offline-blackboard.js` recebe o mesmo contexto que iria para o modelo. Cada fonte (leitura de agora, sismógrafo, travadas, investigações, propostas, Imunidade…) pendura fatos num quadro, com peso tirado do próprio número; o controle escolhe pelo assunto da pergunta e a redação junta resposta, apoio e próximo passo.
 - As frases vêm de `cortex.offline.*`, inclusive as palavras que dizem o assunto, então vale nos 10 idiomas. Sem medição sobre o assunto, ele diz que não tem.

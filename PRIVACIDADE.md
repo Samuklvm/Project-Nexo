@@ -122,7 +122,7 @@ Conectado, o Nexo consulta a lista pública de modelos do OpenRouter (no máximo
 
 Chaves pagas de outros provedores (OpenAI, Google e Anthropic) são opcionais e ficam cifradas neste PC. Com uma delas, a pergunta (o mesmo texto redigido acima) vai direto para o provedor: `api.openai.com`, `generativelanguage.googleapis.com` ou `api.anthropic.com` (a da Anthropic pelo SDK oficial dela). Elas só são usadas quando todos os grátis falham e até o teto do mês que você escolher; o Nexo soma o custo de cada resposta pelos tokens que o provedor informa. No plano pago, nenhum desses três usa os pedidos para treinar modelos. **Desconectar** apaga a chave deste PC.
 
-Se você já roda uma IA neste PC (Ollama, LM Studio ou llama.cpp), o Nexo a encontra sozinho: ao abrir a tela de IA ou fazer uma pergunta, ele olha só o próprio computador (`127.0.0.1`, portas 11434, 1234 e 8080). As perguntas que vão para ela não saem do PC pelo Nexo, e os modelos que o Ollama roda na nuvem dele ficam de fora. **Desconectar** faz o Nexo parar de procurar.
+Se você já roda uma IA neste PC (Ollama, LM Studio, llama.cpp, Jan, KoboldCpp ou GPT4All), o Nexo a encontra sozinho: ao abrir a tela de IA, fazer uma pergunta ou quando a cota das IAs da internet acaba, ele olha só o próprio computador (`127.0.0.1`, portas 11434, 1234, 8080, 1337, 5001 e 4891) e pergunta ao programa que modelos ele tem e qual já está na memória. As perguntas que vão para ela não saem do PC pelo Nexo, e os modelos que o Ollama roda na nuvem dele ficam de fora. **Desconectar** faz o Nexo parar de procurar.
 
 ### Busca por sentido (opcional)
 

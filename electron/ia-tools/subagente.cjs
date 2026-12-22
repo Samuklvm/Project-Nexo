@@ -37,7 +37,7 @@ function emBlocos(texto) {
   return blocos;
 }
 
-/** pensar(mensagens, { sinal }) -> texto: uma chamada de IA grátis, sem histórico. */
+/** pensar(mensagens, { sinal, esquema }) -> texto: uma chamada de IA grátis, sem histórico. */
 function criarSubagente({ pensar, prazoMs = PRAZO_MS }) {
   let rodando = null;
 
@@ -59,7 +59,7 @@ function criarSubagente({ pensar, prazoMs = PRAZO_MS }) {
         let resposta;
         try {
           // eslint-disable-next-line no-await-in-loop -- um bloco por vez: a cota grátis é por minuto
-          resposta = await pensar([{ role: 'system', content: PAPEL }, { role: 'user', content: `Pergunta: ${String(pergunta).slice(0, 300)}\n\nBloco:\n${bloco}` }], { sinal: controle.signal });
+          resposta = await pensar([{ role: 'system', content: PAPEL }, { role: 'user', content: `Pergunta: ${String(pergunta).slice(0, 300)}\n\nBloco:\n${bloco}` }], { sinal: controle.signal, esquema: CONTRATO });
         } catch (e) {
           if (!lidos && !controle.signal.aborted) throw e;
           cortado = 'ia';

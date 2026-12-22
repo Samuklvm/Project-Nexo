@@ -31,7 +31,7 @@ function createDescoberta({ fetch, ia, context = async () => ({}), log = () => {
     if (!results.length) return { ok: false, ideas: [], results, reason: t('descoberta.semNada') };
     let out;
     try {
-      out = await ia.ask(D.prompt(pc, results.slice(0, 14), knobs), { signal, maxTokens: 900 });
+      out = await ia.ask(D.prompt(pc, results.slice(0, 14), knobs), { signal, maxTokens: 900, freeOnly: true, origem: 'cortex', esquema: D.RESPOSTA });
     } catch (e) {
       return { ok: false, ideas: [], results, reason: (e && e.message) || t('descoberta.iaNaoRespondeu') };
     }

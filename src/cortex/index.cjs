@@ -391,7 +391,7 @@ function createCortex(origem = {}) {
     gameSessionsSince: (t) => safe('sessoes-desde', () => memory.events({ kind: 'sessao', from: Number(t) || 0, limit: 1000 }).filter((e) => e && e.data && e.data.game).length, null),
     labMemory: cerebro.labMemory, labForRun: cerebro.labForRun, labRemember: cerebro.labRemember, labRestart: cerebro.labRestart, migrateLab: cerebro.migrateLab, observeHealth: cerebro.observeHealth, healthView: cerebro.healthView,
     // Fase 3 (0.11.16): memória ponderada, voz, repouso, convites e efeitos colaterais.
-    lembrar: cerebro.lembrar, vetoresPendentes: cerebro.vetoresPendentes, guardarVetores: cerebro.guardarVetores, sintesePronta: cerebro.sintesePronta, jornal: cerebro.jornal, jornalLido: cerebro.jornalLido, sentir: cerebro.sentir, tom: cerebro.tom, repouso: cerebro.repouso, convites: cerebro.convites, responderConvite: cerebro.responderConvite, responderColateral: cerebro.responderColateral,
+    lembrar: cerebro.lembrar, vetoresPendentes: cerebro.vetoresPendentes, guardarVetores: cerebro.guardarVetores, sintesePronta: cerebro.sintesePronta, retrato: cerebro.retrato, jornal: cerebro.jornal, jornalLido: cerebro.jornalLido, sentir: cerebro.sentir, tom: cerebro.tom, repouso: cerebro.repouso, convites: cerebro.convites, responderConvite: cerebro.responderConvite, responderColateral: cerebro.responderColateral,
     // Fase 4 (0.11.16): a caixa-preta.
     observeIncidente: cerebro.observeIncidente, incidentes: cerebro.incidentes, observeWhea: cerebro.observeWhea, consultar: cerebro.consultar, paginaDaMemoria: cerebro.paginaDaMemoria,
     // 0.11.17 (item 28): o coordenador científico da IA.

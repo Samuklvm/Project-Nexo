@@ -37,8 +37,8 @@ module.exports = function instalar(ctx) {
     normalized.add(ctx.pub[id]);
     return ctx.pub[id];
   };
-  /** fundo: o trabalho de fundo não conta com a IA local achada sozinha (local-discovery.cjs). */
-  const serve = (p, fundo) => Boolean(keys[p.id]) && !(fundo && keys[p.id].auto);
+  /** A IA deste PC só entra quando ele deixa (local-discovery.cjs): nunca atrapalha um jogo, e no fundo só com o PC livre. */
+  const serve = (p, fundo) => Boolean(keys[p.id]) && (!p.local || ctx.localPode(fundo).pode);
   const anyProvider = (fundo = false) => QUEUE.some((p) => serve(p, fundo)) || (PAID.some((p) => keys[p.id]) && byok().capUsd > 0);
   const monthOf = (t) => new Date(t).toISOString().slice(0, 7);
   /** O teto local das chaves pagas (o gasto e os avisos zeram a cada mês, UTC). A conta fica em teto-gasto.cjs. */

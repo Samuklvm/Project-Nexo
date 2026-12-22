@@ -47,8 +47,8 @@ const media = (vs) => vs.reduce((s, v) => s + v, 0) / vs.length;
 const mediana = (vs) => { const o = [...vs].sort((a, b) => a - b); const m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
 const diaDe = (t) => { const d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 
-/** A mediana de cada dia com minutos bastantes. */
-function porDia(minutos, { campo, serve }) {
+/** Map dia -> mediana, só dos dias com minutos bastantes. */
+function medianasPorDia(minutos, { campo, serve }) {
   const dias = new Map();
   for (const r of minutos) {
     if (!finite(r[campo]) || (serve && !serve(r))) continue;
@@ -56,8 +56,9 @@ function porDia(minutos, { campo, serve }) {
     if (!dias.has(d)) dias.set(d, []);
     dias.get(d).push(r[campo]);
   }
-  return [...dias.values()].filter((vs) => vs.length >= MINUTOS_DIA).map(mediana);
+  return new Map([...dias].filter(([, vs]) => vs.length >= MINUTOS_DIA).map(([d, vs]) => [d, mediana(vs)]));
 }
+const porDia = (minutos, m) => [...medianasPorDia(minutos, m).values()];
 
 /** A chance de a diferença entre as médias ser só a ordem dos dias: conta todas as divisões possíveis (7 e 7 = 3.432). */
 function permutacao(antes, depois) {
@@ -136,4 +137,4 @@ function lerSintese(resposta, mensagens) {
   return linhas.length >= 2 ? linhas : [];
 }
 
-module.exports = { ATRASADO, DESCANSO, MEDIDAS, PARADO_S, assinatura, impedimento, lerSintese, oQueMudou, oQueRepete, pedidoSintese, permutacao };
+module.exports = { ATRASADO, DESCANSO, MEDIDAS, PARADO_S, assinatura, diaDe, impedimento, lerSintese, medianasPorDia, oQueMudou, oQueRepete, pedidoSintese, permutacao };

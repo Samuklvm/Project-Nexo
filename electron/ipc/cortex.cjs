@@ -226,7 +226,7 @@ module.exports = function instalar(nx) {
   const naBateria = () => Boolean(powerMonitor?.isOnBatteryPower?.());
   // 0.11.18 (item 70): o driver de vídeo trocado há pouco vira pista do motor (o mesmo peek da Caixa-Preta).
   const espiarImunidade = () => { try { return nx.imunidade?.peek?.() || null; } catch { return null; } };
-  const pensar = (extra) => async (messages, { trace = null } = {}) => (await nx.menteViva.raciocinar(trace, (vivo) => nx.ia.ask(comIdioma(messages), { freeOnly: true, ...extra, ...vivo }))).text;
+  const pensar = (extra) => async (messages, { trace = null, esquema = null } = {}) => (await nx.menteViva.raciocinar(trace, (vivo) => nx.ia.ask(comIdioma(messages), { freeOnly: true, esquema, ...extra, ...vivo }))).text;
   /** O que o Cortex pede ao app e espera a resposta: vale igual com ele aqui ou no processo auxiliar. */
   const pedidos = {
     labRun: cortexLabRun, labCancel: () => { if (cortexLab.signal) cortexLab.signal.cancelled = true; },

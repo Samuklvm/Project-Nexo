@@ -181,5 +181,5 @@
     return { hipoteses, medir, encerrar, cortadas };
   }
 
-  return { DAY, FOCO_VALE, HARD_IDADE, HARD_PARADA, INTERVALO, MAX_POR_DIA, PREFER_BONUS, SOFT_IDADE, SOFT_PARADA, humaniza, improdutivas, ler, limpa, pedido, podeRodar, resumo, ultimaAtividade };
+  return { DAY, FOCO_VALE, HARD_IDADE, HARD_PARADA, INTERVALO, MAX_POR_DIA, PREFER_BONUS, RESPOSTA, SOFT_IDADE, SOFT_PARADA, humaniza, improdutivas, ler, limpa, pedido, podeRodar, resumo, ultimaAtividade };
 });

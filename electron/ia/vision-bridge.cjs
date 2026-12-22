@@ -70,7 +70,8 @@ function instalar(ctx) {
   });
 
   /** -> { modelo, tipo, programa, resumo, textos, medidas }. Falha com kind 'imagem' (ou 'cancelado'). */
-  async function verImagem(dados, pergunta = '', { signal = null, onStep = null } = {}) {
+  const verImagem = (dados, pergunta = '', opcoes = {}) => ctx.governar(0, { signal: opcoes.signal }, () => olhar(dados, pergunta, opcoes));
+  async function olhar(dados, pergunta, { signal = null, onStep = null }) {
     await load();
     if (!ctx.secret) throw falha('imagemSemConta', null, 'imagem');
     const imagem = conferirImagem(dados);
@@ -88,7 +89,7 @@ function instalar(ctx) {
       if (typeof onStep === 'function') onStep({ step: 'olhando', model: modelo.id, via: 'gratis' });
       // eslint-disable-next-line no-await-in-loop -- um modelo por vez: o próximo só se este falhar
       const r = await ctx.perguntarUma({ provedor: OPENROUTER, modelo }, [{ role: 'system', content: PEDIDO }, { role: 'user', content: conteudo }], {
-        signal, maxTokens: 900, rota: ROTA, quem: 'imagem', aoFalhar: (f) => { motivo = f; },
+        signal, maxTokens: 900, rota: ROTA, quem: 'imagem', pessoa: true, aoFalhar: (f) => { motivo = f; },
         extra: modelo.caps.reasoning ? { reasoning: { effort: 'low' } } : {}
       });
       const lida = r && lerResposta(r.texto, modelo.id);

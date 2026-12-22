@@ -59,6 +59,13 @@
     const sintese = c.sintese && finite(c.sintese.at) ? arr(c.sintese.linhas, 8).map((l) => str(l, 300)).filter(Boolean) : [];
     if (sintese.length) out.push(`Síntese que você preparou em ${day(c.sintese.at)}, com o PC parado (se algo aqui discordar dela, vale o que está aqui):`, ...sintese.map((l) => `- ${l}`));
 
+    // 0.11.19: o normal deste PC (contas da noite). Sem ele a IA compara com um PC de livro.
+    const rt = c.retrato || {};
+    const MEDIDA = { calorLeve: 'processador em uso leve', calorCarga: 'processador ocupado', memoria: 'memória em uso', processador: 'uso do processador', placa: 'uso da placa de vídeo' };
+    const normais = arr(rt.medidas, 5).filter((m) => m && MEDIDA[m.id] && finite(m.p50) && finite(m.p95));
+    if (normais.length) out.push(`O normal deste PC em 14 dias (metade do tempo até / 95% do tempo até): ${normais.map((m) => `${MEDIDA[m.id]} ${m.p50} / ${m.p95} ${str(m.un, 3)}`).join('; ')}.`);
+    for (const v of arr(rt.viradas, 3)) if (v && MEDIDA[v.id] && finite(v.desde)) out.push(`Mudou de patamar em ${day(v.desde)}: ${MEDIDA[v.id]}, de ${v.antes} para ${v.depois} ${str(v.un, 3)} num dia comum (medido; a causa não está provada).`);
+
     // Fase 3 (0.11.16): as lembranças que mais pesam para esta pergunta (recência × importância × relevância).
     const LEMBRA = { conclusao: 'conclusão', retificacao: 'retificação', replay: 'aprendi com um erro', reflexao: 'reflexão', colateral: 'efeito colateral', receita: 'provado neste PC', lembranca: 'preparei', descoberta: 'descoberta', pensamento: 'pensamento' };
     const lembr = arr(c.lembrancas, 8).filter((l) => l && str(l.texto, 300));

@@ -27,11 +27,12 @@ module.exports = function instalar(ctx) {
    * intencao/origem/imagem (17.5): a etapa da tarefa (jarvis, reflexao, visao…); sem intencao, o classificador local
    *   decide pela última mensagem. O roteador ordena modelos e provedores por ela. privado: só provedores Zero-Treino.
    *   fundo (padrão = freeOnly): trabalho em segundo plano não usa modelo com menos de 15% da cota.
+   * esquema: o formato do JSON esperado (o contrato de src/ia/esquema-json.cjs); a IA deste PC pode obrigar o modelo a ele.
    * soPago: só as chaves pagas com teto, sem passar pelos grátis (o desempate do enxame.cjs).
    * Se todos caírem depois de já ter texto, a resposta parcial volta com incomplete: true (nada do que a pessoa já leu
    * some). Cancelar: erro 'cancelado' com o texto que já tinha chegado em partial.
    */
-  async function ask(messages, { signal, maxTokens = 400, onStep = null, onDelta = null, onThought = null, prefer = null, freeOnly = false, intencao = null, origem = 'conversa', imagem = false, privado = false, fundo = freeOnly, soPago = false } = {}) {
+  async function ask(messages, { signal, maxTokens = 400, onStep = null, onDelta = null, onThought = null, prefer = null, freeOnly = false, intencao = null, origem = 'conversa', imagem = false, privado = false, fundo = freeOnly, soPago = false, esquema = null } = {}) {
     // fixo: onde acaba a parte igual em toda pergunta (o cache do provedor pago usa); o redator passa em cada lado.
     const limpar = (m) => {
       const texto = String((m && m.content) || '');
@@ -53,15 +54,15 @@ module.exports = function instalar(ctx) {
     };
     await load();
     // A IA local que já roda neste PC: procurada em paralelo; só espera por ela quem não tem outra.
-    const local = fundo ? null : ctx.acharLocal();
+    const local = ctx.acharLocal();
     if (!ctx.secret && !anyProvider(fundo)) await local;
-    if (!ctx.secret && !anyProvider(fundo)) throw falha('desconectado', null, 'desconectado');
+    if (!ctx.secret && !anyProvider(fundo)) throw ctx.localEspera(fundo) ? falha('localEspera', null, 'ocupado') : falha('desconectado', null, 'desconectado');
     const clean = (Array.isArray(messages) ? messages : []).slice(-30).map((m) => ({ role: ['system', 'user', 'assistant'].includes(m && m.role) ? m.role : 'user', ...limpar(m) }));
     if (!clean.length) throw falha('perguntaVazia');
     const rota = rotear(clean, { intencao, origem, imagem });
     // O fundo (0.11.19) só usa a parte dele da cota e reveza entre os provedores: orcamento-fundo.cjs.
     const entrada = Math.ceil(clean.reduce((n, m) => n + m.content.length, 0) / 4);
-    const rOpts = { fundo, privado, tokens: entrada + maxTokens };
+    const rOpts = { fundo, apoio: freeOnly && !fundo, privado, tokens: entrada + maxTokens };
     if (fundo && ctx.secret) await refreshKeyInfo(false).catch(() => null);
     const escolhido = prefer || (fundo ? ctx.vezDoFundo(rOpts.tokens) : null);
     let ranked = [];
@@ -106,7 +107,7 @@ module.exports = function instalar(ctx) {
       let wrote = false;
       let thinkingSaid = false;
       let recebido = ''; // tudo o que chegou, visível ou não: é o que a chave paga cobra
-      const t = { t0: now(), ttft: 0, tokens: 0, entrada, pago: via === 'pago' }; // telemetria viva (health-meter)
+      const t = { t0: now(), ttft: 0, tokens: 0, entrada, pago: via === 'pago', pessoa: !fundo }; // telemetria viva (health-meter)
       const push = (visible, final = false) => {
         let add = visible;
         if (pending !== null) {
@@ -149,7 +150,7 @@ module.exports = function instalar(ctx) {
         if (u.inTokens !== undefined || u.outTokens !== undefined) tokensUsed = { in: (tokensUsed ? tokensUsed.in : 0) + (u.inTokens || 0), out: (tokensUsed ? tokensUsed.out : 0) + (u.outTokens || 0) };
       };
       let r;
-      try { r = await streamChat(body(model, enviadas, to), { signal, onContent, onHidden, to, espera }); } catch (e) {
+      try { r = await streamChat(body(model, enviadas, to), { signal, onContent, onHidden, to, espera, esquema }); } catch (e) {
         cobrar(null); // cancelada no meio: o provedor cobra o que já processou
         await savePublic();
         throw e;

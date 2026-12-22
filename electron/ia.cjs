@@ -30,6 +30,8 @@
  *    anel de privacidade), com o Raio-X na tela de Ajustes.
  *  - 0.11.18 (fatia 18.5): a IA que já roda neste PC entra sozinha no fim da fila (ia/local-discovery.cjs) e um provedor
  *    fora do ar vai para o fim em vez de atrasar cada pergunta (ia/circuit-breaker.cjs).
+ *  - 0.11.19 (fatia 19.3): quem pergunta tem prioridade (ia/governador.cjs), e a IA deste PC só trabalha no fundo com ele
+ *    livre (ia/local-quando.cjs).
  *  - 0.11.18 (fatia 18.6): o teto das chaves pagas virou um disjuntor com pré-voo, reserva e aviso (ia/teto-gasto.cjs).
  */
 const Models = require('../src/ia/models.js');
@@ -60,15 +62,21 @@ function anthropicSdk(options) {
 }
 
 // As partes de createIa (electron/ia/), instaladas na ordem do código original.
-const PARTES = [require('./ia/chaves-e-estado.cjs'), require('./ia/provedores.cjs'), require('./ia/roteamento.cjs'), require('./ia/local-discovery.cjs').instalar, require('./ia/perguntar.cjs'), require('./ia/enxame.cjs').instalar, require('./ia/vision-bridge.cjs').instalar, require('./ia/conexoes.cjs')];
+const Governador = require('./ia/governador.cjs');
 
-function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, anthropic = anthropicSdk, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {}, aoTeto = () => {}, tr = (_chave, _vars, texto) => texto }) {
+const PARTES = [
+  require('./ia/chaves-e-estado.cjs'), require('./ia/llamacpp-llguidance.cjs').instalar, Governador.instalar, require('./ia/provedores.cjs'),
+  require('./ia/roteamento.cjs'), require('./ia/local-discovery.cjs').instalar, require('./ia/perguntar.cjs'), Governador.envolver,
+  require('./ia/enxame.cjs').instalar, require('./ia/vision-bridge.cjs').instalar, require('./ia/conexoes.cjs')
+];
+
+function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, anthropic = anthropicSdk, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {}, aoTeto = () => {}, estadoPC = () => null, governo = {}, tr = (_chave, _vars, texto) => texto }) {
   const { falha, frase } = criarFalhas(tr);
   const ctx = {}; // as partes (electron/ia/) leem e escrevem aqui
   Object.assign(ctx, {
     ALL, API, HEADERS, KEY_INFO_TTL, KEY_RE, MAX_PAGES, MODELS_TTL, Models, PAID, Providers,
     QUEUE, Stream, THOUGHT_MAX, TRY_MODELS, anthropic, attemptMs, createServer, dir, falha, fetch, frase, fs, home,
-    idleMs, log, makeRedactor, now, openExternal, path, randomBytes, safeStorage, timeoutMs,
+    estadoPC, idleMs, log, makeRedactor, now, opcoesDoGoverno: governo, openExternal, path, randomBytes, safeStorage, timeoutMs,
     user
   });
   ctx.oauth = createOpenRouterOAuth({ createServer, openExternal, fetch, textos: { ok: () => frase('login.abaOk'), erro: () => frase('login.abaErro') }, ...(randomBytes ? { randomBytes } : {}) });
