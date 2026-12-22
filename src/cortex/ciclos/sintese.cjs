@@ -57,13 +57,14 @@ function instalarSintese(cerebro) {
       return { chave: `hipotese:${x.sintoma}`, tipo: 'hipotese', marca: String(x.inv.id), pergunta: txt('cortex.curiosidade.hipotese', { sintoma: caso.nome }), caso };
     }).filter((c) => c.caso.candidatas.length);
   }
-  /** As sugestões entram no mapa; -> quantas. */
+  /** As sugestões entram no mapa; -> quantas. resposta: o texto de uma IA, ou { eleitas } do enxame, com a chance e os votos. */
   function guardarHipoteses(c, resposta, mensagens) {
     const { sintoma, nome } = c.caso;
     const minutos = memory.minutes({ from: now() - MINE_DAYS * DAY, limit: MINE_DAYS * 1440 });
-    const novas = Mind.lerHipoteses(resposta, c.caso, mensagens).filter((h) => {
+    const sugeridas = Array.isArray(resposta?.eleitas) ? resposta.eleitas : Mind.lerHipoteses(resposta, c.caso, mensagens);
+    const novas = sugeridas.filter((h) => {
       const correlacao = Relations.correlacaoEntre(minutos, h.causa, sintoma);
-      const edge = Relations.makeEdge(h.causa, sintoma, 'causa', Mind.pesoDe(correlacao), 'ia', { motivo: h.motivo, inv: Number(c.marca), ...(correlacao || {}) });
+      const edge = Relations.makeEdge(h.causa, sintoma, 'causa', Mind.pesoDe(correlacao, h.votos ? h.p : null), 'ia', { motivo: h.motivo, inv: Number(c.marca), ...(correlacao || {}), ...(h.votos ? { p: h.p, votos: h.votos } : {}) });
       return memory.record('relacao', { data: { edgeId: edge.id, kind: 'sugestao', at: now(), edge } }) > 0;
     });
     if (!novas.length) return 0;

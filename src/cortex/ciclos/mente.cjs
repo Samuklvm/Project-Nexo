@@ -5,7 +5,8 @@
  * Em vez de espalhar avisos pelos ciclos, três pontos por onde tudo passa contam sozinhos:
  *   memory.record    todo pensamento, conclusão, reflexão e lembrança que o Cortex grava;
  *   cerebro.active   todo teste, medição e manutenção (entrou = começou, virou null = voltou a vigiar);
- *   deps.pensar      toda pergunta à IA nos ciclos 24/7 (o raciocínio chega ao vivo pelo processo principal).
+ *   deps.pensar      toda pergunta à IA nos ciclos 24/7 (o raciocínio chega ao vivo pelo processo principal);
+ *                    pensarEmGrupo e desempatar (0.11.19) são a mesma coisa com várias IAs, ou com a IA paga.
  *
  * Os eventos saem por deps.viver(evento), no formato de src/cortex/live-stream.js.
  * Parte do orquestrador src/cortex/index.cjs.
@@ -34,6 +35,12 @@ const PLANOS = Object.freeze({ lembrar: 'RECUPERANDO_MEMORIA', esperar: 'VIGILAN
 const TRABALHOS = Object.freeze({
   medir: 'TESTANDO_HIPOTESE', intervir: 'TESTANDO_HIPOTESE', referencia: 'TESTANDO_HIPOTESE', metodo: 'TESTANDO_HIPOTESE',
   proposta: 'TESTANDO_HIPOTESE', analise: 'EXECUTANDO_FERRAMENTA', saude: 'EXECUTANDO_FERRAMENTA'
+});
+/** O papel de cada pergunta do enxame (ciclos/enxame.cjs). */
+const FASES = Object.freeze({
+  grupo: { estado: 'RACIOCINANDO_LIVRE', codigo: 'ia.grupo' },
+  conferente: { estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.conferente' },
+  desempate: { estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.desempate' }
 });
 const GUARDADOS = Object.freeze({ reflexao: 'reflexao', lembranca: 'lembranca', retificacao: 'retificacao', replay: 'replay', receita: 'receita' });
 
@@ -87,17 +94,21 @@ function criarMente({ viver, now = Date.now, rotulo = (k) => k } = {}) {
     });
   }
 
-  /** deps.pensar com nome e trace: o app manda o raciocínio ao vivo para este trace enquanto a IA responde. */
+  /**
+   * deps.pensar com nome e trace: o app manda o raciocínio ao vivo para este trace enquanto a IA responde. fase: o papel
+   * desta pergunta no enxame; o motivo só aparece na primeira, para a linha do tempo dizer por que ele perguntou.
+   */
   function acompanhar(pensar) {
     if (!ligada || typeof pensar !== 'function') return pensar;
-    return async (mensagens, { motivo = 'pensar' } = {}) => {
+    return async (mensagens, { motivo = 'pensar', fase = null, ...opcoes } = {}) => {
       seq += 1;
       const trace = `ia-${now().toString(36)}-${seq}`;
-      contar({ estado: 'RACIOCINANDO_LIVRE', codigo: `ia.${motivo}`, trace });
+      if (!fase || fase === 'grupo') contar({ estado: 'RACIOCINANDO_LIVRE', codigo: `ia.${motivo}`, trace });
+      if (fase) contar({ ...FASES[fase], trace });
       try {
-        const texto = await pensar(mensagens, { trace });
+        const resposta = await pensar(mensagens, { ...opcoes, trace });
         contar({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.conferindo', trace });
-        return texto;
+        return resposta;
       } catch (e) {
         contar({ estado: 'VIGILANCIA_LOCAL', codigo: 'ia.falhou', trace });
         throw e;
@@ -105,7 +116,13 @@ function criarMente({ viver, now = Date.now, rotulo = (k) => k } = {}) {
     };
   }
 
-  return { acompanhar, contar, espiar, vigiar, vigiarTrabalho };
+  /** As dependências do app com as perguntas à IA à vista. Uma que falta continua faltando. */
+  function acompanharTudo(origem) {
+    const perguntas = ['pensar', 'pensarEmGrupo', 'desempatar'].filter((nome) => typeof origem[nome] === 'function');
+    return perguntas.length ? Object.create(origem, Object.fromEntries(perguntas.map((nome) => [nome, { value: acompanhar(origem[nome]) }]))) : origem;
+  }
+
+  return { acompanhar, acompanharTudo, contar, espiar, vigiar, vigiarTrabalho };
 }
 
 module.exports = { GUARDADOS, PASSOS, PLANOS, TRABALHOS, criarMente, doRegistro };

@@ -32,12 +32,13 @@
       ? `<div><meter class="ia-cap-meter" min="0" max="1" value="${Number(b.fracao) || 0}" data-nivel="${esc(b.nivel)}" aria-label="${esc(t('settings.ia.cap.meter'))}"></meter></div>`
       : '';
     const hoje = b.tokensDia > 0 ? t('settings.ia.cap.todayOf', { n: num(b.tokensHoje || 0), max: num(b.tokensDia) }) : t('settings.ia.cap.today', { n: num(b.tokensHoje || 0) });
+    const desempate = `<label class="switch"><input type="checkbox" data-byok-on="desempate"${b.desempate ? ' checked' : ''} /><i></i><span><strong>${esc(t('settings.ia.cap.tie'))}</strong><small>${esc(t('settings.ia.cap.tieHelp'))}</small></span></label>`;
     return `${medidor}<p class="${aviso ? 'notes-line warn' : 'muted'}">${esc(texto)}</p>
       <div class="ia-cap-fields" data-ia-form>
         <label class="field"><span>${esc(t('settings.ia.cap.month', { spent: money(b.spentUsd) }))}</span><input data-campo="teto" type="number" min="0" max="1000" step="0.5" value="${Number(b.capUsd) || 0}" /></label>
         <label class="field"><span>${esc(t('settings.ia.cap.tokens'))} ${esc(hoje)}</span><input data-campo="tokens" type="number" min="0" max="100000000" step="10000" value="${Number(b.tokensDia) || 0}" /></label>
         <button class="btn sm" type="button" data-ia="byok-cap">${esc(t('settings.ia.cap.save'))}</button>
-      </div>`;
+      </div>${desempate}`;
   }
 
   /** A virada de preço já anunciada pelo provedor (item 34): o dia, e quantas vezes o preço muda. */

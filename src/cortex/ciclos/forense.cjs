@@ -36,11 +36,11 @@ function instalarForense(cerebro) {
     return [{ chave: `forense:${Math.floor(e.at / UMA_A_CADA)}`, tipo: 'forense', marca: 'uma', pergunta: txt('cortex.curiosidade.travada', { quando }), evento: e }];
   }
   /** cortado(): a pessoa voltou, abriu um jogo ou pausou. Entre uma chamada e outra não há o que cancelar, só não seguir. */
-  function investigarTravada(c, { motivo, cortado = () => false }) {
+  function investigarTravada(c, { motivo, cortado = () => false, chamadas = Investigador.LIMITES.chamadas }) {
     const exame = MACROS.diagnose_stutter_chain({ memory, evento: c.evento });
     return Investigador.investigar({
       pergunta: c.pergunta, manifesto: indice(Manifesto.MAX_CHARS), pistas: [`diagnose_stutter_chain de e:${c.evento.id}: ${JSON.stringify(exame).slice(0, 2500)}`],
-      memory, agora: now, indice,
+      memory, agora: now, indice, limites: { ...Investigador.LIMITES, chamadas },
       pensar: (mensagens) => { if (cortado()) throw new Error('investigação cortada'); return deps.pensar(mensagens, { motivo }); }
     });
   }

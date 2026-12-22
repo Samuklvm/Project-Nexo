@@ -75,7 +75,7 @@
   ];
   iaState.providers = MOCK_PROV.map(({ re, model, alternatives, ...p }) => ({ ...p, connected: false, persistent: true, invalid: false, model: null, alternatives: [], modelCount: 0, limitedUntil: 0, usedToday: 0 }));
   iaState.groq = iaState.providers[0];
-  iaState.byok = { capUsd: 0, spentUsd: 0, month: new Date().toISOString().slice(0, 7), nivel: 'desligado', fracao: 0, tokensHoje: 0, tokensDia: 0 };
+  iaState.byok = { capUsd: 0, spentUsd: 0, month: new Date().toISOString().slice(0, 7), nivel: 'desligado', fracao: 0, tokensHoje: 0, tokensDia: 0, desempate: false };
   // Modelos, preços e contas saem do catálogo e do simulador de verdade (dev/build-preview.cjs carrega os dois).
   const paidModels = (inicio) => NexoIaPrecos.MODELOS.filter((m) => m.id.startsWith(inicio)).map((m) => {
     const p = NexoIaPrecos.precoEm(m, Date.now()), virada = NexoIaPrecos.proximaVirada(m, Date.now());
@@ -115,7 +115,7 @@
     iaDisconnectGroq: async () => provOff('groq'),
     iaSetProviderKey: (id, key) => provOn(id, key),
     iaDisconnectProvider: async (id) => provOff(id),
-    iaSetByok: async (patch) => { const b = iaState.byok; if (Number.isFinite(patch.capUsd)) b.capUsd = patch.capUsd; if (Number.isFinite(patch.tokensDia)) b.tokensDia = patch.tokensDia; b.fracao = b.capUsd > 0 ? b.spentUsd / b.capUsd : 0; b.nivel = b.capUsd > 0 ? 'livre' : 'desligado'; for (const [k, v] of Object.entries(patch.model || {})) { const pk = iaState.paidKeys.find((x) => x.id === k); if (pk) pk.model = v; } return JSON.parse(JSON.stringify(iaState)); },
+    iaSetByok: async (patch) => { const b = iaState.byok; if (Number.isFinite(patch.capUsd)) b.capUsd = patch.capUsd; if (Number.isFinite(patch.tokensDia)) b.tokensDia = patch.tokensDia; if (typeof patch.desempate === 'boolean') b.desempate = patch.desempate; b.fracao = b.capUsd > 0 ? b.spentUsd / b.capUsd : 0; b.nivel = b.capUsd > 0 ? 'livre' : 'desligado'; for (const [k, v] of Object.entries(patch.model || {})) { const pk = iaState.paidKeys.find((x) => x.id === k); if (pk) pk.model = v; } return JSON.parse(JSON.stringify(iaState)); },
     iaSetPaid: async (p) => { iaState.paid = { on: p.on ?? iaState.paid.on, capUsd: Number.isFinite(p.capUsd) ? p.capUsd : iaState.paid.capUsd }; return JSON.parse(JSON.stringify(iaState)); },
     iaRefreshModels: async () => { await wait(500); iaState.modelsAt = Date.now(); return JSON.parse(JSON.stringify(iaState)); },
     iaDismissChange: async () => { iaState.changed = null; return JSON.parse(JSON.stringify(iaState)); },

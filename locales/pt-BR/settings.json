@@ -683,6 +683,8 @@
   "settings.ia.cap.over": "O teto deste mês foi atingido. As chaves pagas voltam no mês que vem, ou se você aumentar o teto.",
   "settings.ia.cap.save": "Salvar limites",
   "settings.ia.cap.spentOf": "{spent} de {cap}",
+  "settings.ia.cap.tie": "Desempate com a IA paga",
+  "settings.ia.cap.tieHelp": "Nas perguntas mais difíceis, o Cortex consulta várias IAs grátis. Se elas não se entenderem, a sua chave paga escolhe entre as respostas. Fica dentro do teto do mês.",
   "settings.ia.cap.today": "Hoje foram {n}.",
   "settings.ia.cap.todayOf": "Hoje foram {n} de {max}.",
   "settings.ia.cap.tokens": "Limite de tokens por dia (0 = sem limite).",

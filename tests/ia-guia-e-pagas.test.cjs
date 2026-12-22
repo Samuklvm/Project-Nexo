@@ -53,6 +53,12 @@ test('teto: cada nível do motor tem a frase dele, e o medidor some quando não 
   assert.match(dia, /Hoje foram 10 de 10\./);
 });
 
+test('chaves pagas: o desempate é uma chave própria, desligada até a pessoa ligar', () => {
+  const caixa = (b) => /<input type="checkbox" data-byok-on="desempate"[^>]*>/.exec(Pagas.cartao(estado(b), ctx(), AGORA))[0];
+  assert.doesNotMatch(caixa(), /checked/);
+  assert.match(caixa({ desempate: true }), /checked/);
+});
+
 test('chaves pagas: aviso da virada de preço só no modelo escolhido, e a chave nunca aparece', () => {
   const html = Pagas.cartao(estado(), ctx(), AGORA);
   assert.match(html, /Gemini 3\.8 Flash: o preço muda em 2027-01-01, para 2 vezes o de hoje/);

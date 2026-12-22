@@ -1,7 +1,8 @@
 /*
  * Cortex · ciclo do pensamento 24 horas (v0.11.19, fatia 19.1): de tempos em tempos ele escolhe uma pergunta da agenda
  * e a leva a uma IA grátis (deps.pensar nunca usa chave paga). O ritmo é de src/cortex/pensamento24h.cjs, a fila de
- * src/cortex/agenda.cjs e os números de src/cortex/curiosidades.cjs. Uma pergunta por vez, uma chamada por pergunta.
+ * src/cortex/agenda.cjs e os números de src/cortex/curiosidades.cjs. Uma pergunta por vez. As que valem
+ * mais vão a várias IAs que se conferem (enxame.cjs), e cada chamada entra na conta do dia.
  *
  * Enquanto a IA responde, a cada 5 s ele confere se pode continuar: jogo aberto, pouca bateria, calor ou "Pausar 24/7"
  * cortam a chamada no meio, e a pergunta volta para a fila.
@@ -78,7 +79,7 @@ function instalarPensamento(cerebro) {
       minutos: memory.minutes({ from: e.at - 15 * MIN, to: e.at + 5 * MIN, limit: 30 }),
       diario: memory.events({ kind: 'diario', from: e.at - DAY, to: e.at, limit: 20, order: 'desc' }).filter((x) => ['applied', 'reverted'].includes(x.data?.status)).map((x) => x.data.title)
     });
-    return { chave: `surpresa:${e.id}`, tipo: 'surpresa', marca: String(e.id), pergunta: txt('cortex.curiosidade.surpresa', { medida: nome(e.data.medidas[0].campo) }), dados };
+    return { chave: `surpresa:${e.id}`, tipo: 'surpresa', marca: String(e.id), bits: e.data.bits, pergunta: txt('cortex.curiosidade.surpresa', { medida: nome(e.data.medidas[0].campo) }), dados };
   }
   function dasInvestigacoes() {
     return list({ limit: 20 }).filter((i) => i.status === 'aberta' || i.status === 'esperando').slice(0, 3).map((i) => {
@@ -125,7 +126,15 @@ function instalarPensamento(cerebro) {
     if (c.tipo === 'preparar') return Lembrancas.pedidoPreparada(c.pergunta, pacote);
     return Agenda.pedidoAchado(c.pergunta, c.dados, { pacote });
   }
-  /** -> quantas lembranças novas a resposta deixou */
+  /** A pergunta vai a uma IA, a várias ou ao exame em passos, conforme o esforço que ela merece agora. */
+  function perguntar(c, mensagens, { folga, cortado }) {
+    const motivo = MOTIVO[c.tipo];
+    const esforco = cerebro.esforcoDe(c, { folga });
+    if (c.tipo === 'forense') return cerebro.investigarTravada(c, { motivo, cortado, chamadas: esforco.passos });
+    if (esforco.vozes > 1) return cerebro.responderJunto(c, mensagens, esforco, { motivo, cortado });
+    return deps.pensar(mensagens, { motivo });
+  }
+  /** resposta: o texto de uma IA, ou o que o enxame ou o exame decidiram. -> quantas lembranças novas ela deixou */
   function guardar(c, resposta, mensagens) {
     if (c.tipo === 'reflexao') {
       const daIa = Lembrancas.lerReflexao(resposta, c.recentes);
@@ -137,8 +146,8 @@ function instalarPensamento(cerebro) {
     let achado;
     if (c.tipo === 'preparar') achado = { texto: Lembrancas.lerPreparada(resposta) };
     else if (c.tipo === 'forense') achado = resposta; // o investigador já conferiu os números com tudo o que leu
-    else achado = Agenda.lerAchado(resposta, mensagens);
-    if (achado.motivo === 'numero') mente.contar({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.cortou', cortes: [String(achado.recusada || resposta).slice(0, 200)] });
+    else achado = Agenda.lerAchado(typeof resposta === 'string' ? resposta : resposta.texto, mensagens);
+    if (achado.motivo === 'numero') mente.contar({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.cortou', cortes: [String(achado.recusada || resposta?.texto || resposta).slice(0, 200)] });
     if (!achado.texto) return 0;
     const data = { tipo: c.tipo === 'preparar' ? 'preparada' : 'achado', pergunta: c.pergunta, texto: achado.texto, importancia: 5, ...(c.tipo === 'preparar' ? {} : { chave: c.chave }) };
     return memory.record('lembranca', { data }) > 0 ? 1 : 0;
@@ -183,10 +192,9 @@ function instalarPensamento(cerebro) {
       if (!gravar({ ...conta, agenda: st.agenda })) { log('pensamento', 'a conta do pensamento não gravou', 'aviso'); return; }
       const pacote = typeof deps.pacote === 'function' ? String(await Promise.resolve().then(deps.pacote).catch(() => '') || '') : '';
       vigia = vigiar();
-      const motivo = MOTIVO[c.tipo];
       const mensagens = c.tipo === 'forense' ? [] : mensagensDe(c, pacote);
-      const resposta = c.tipo === 'forense' ? await cerebro.investigarTravada(c, { motivo, cortado: () => Boolean(vigia.motivo) }) : await deps.pensar(mensagens, { motivo });
-      if (resposta?.chamadas > 1) conta.feitos += resposta.chamadas - 1; // cada passo gasta cota igual
+      const resposta = await perguntar(c, mensagens, { folga: e.folga, cortado: () => Boolean(vigia.motivo) });
+      if (resposta?.chamadas > 1) conta.feitos += resposta.chamadas - 1; // cada voz e cada passo gastam cota igual
       gravar({ ...conta, agenda: Agenda.anotar(st.agenda, c, now()) });
       if (!guardar(c, resposta, mensagens)) cerebro.sentir('ocioso');
       emit({ repouso: true });

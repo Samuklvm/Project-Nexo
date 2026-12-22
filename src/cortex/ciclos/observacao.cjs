@@ -263,9 +263,11 @@ function instalarObservacao(cerebro) {
     return safe('incidente', () => memory.events({ kind: 'incidente', from: now() - 30 * DAY, limit: Math.max(1, Math.min(100, Number(limit) || 12)), order: 'desc' })
       .map((e) => ({ id: e.id, at: e.at, motivo: e.data.motivo, porque: CaixaPreta.MOTIVO[e.data.motivo] || e.data.motivo, jogo: e.data.jogo === true, sinais: Array.isArray(e.data.sinais) ? e.data.sinais : [], n: e.data.n || 0 })), []);
   }
+  /** A temperatura do processador mudou de patamar nos últimos 3 dias? (effort-controller.cjs) */
+  const patamarSubiu = () => safe('sinais', () => sinais.patamar(), false);
   Object.assign(cerebro, {
     anomaliesOf, changed, engine, enqueue, incidentes, markDone, noteLab, observeEvent, observeIncidente,
-    observeMinute, observeQuick, pending, queueEvent, queued, reloadQueue, views
+    observeMinute, observeQuick, patamarSubiu, pending, queueEvent, queued, reloadQueue, views
   });
 }
 
