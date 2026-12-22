@@ -14,6 +14,7 @@
 const zlib = require('node:zlib');
 const { encodeCbor } = require('./cbor.cjs');
 const { blake3Hex } = require('../sync/payload.cjs');
+const { t } = require('../../src/i18n.js');
 
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
@@ -66,7 +67,7 @@ function createIngestClient({ outbox, pedir, contexto, emJogo = async () => fals
       return false;
     }
     // Página de login de Wi-Fi público também responde 200: só vale a resposta do Nexo.
-    if (data?.ok !== true) throw Object.assign(new Error('A resposta não veio do servidor do Nexo.'), { offline: true });
+    if (data?.ok !== true) throw Object.assign(new Error(t('servidor.respostaDeOutro')), { offline: true });
     return data;
   }
 

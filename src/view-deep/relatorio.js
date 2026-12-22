@@ -4,16 +4,17 @@
  */
 (window.NexoPartes = window.NexoPartes || {})['view-deep/relatorio'] = function instalar(ctx) {
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
+  const tp = (key, count, vars) => window.NexoI18n?.tp(key, count, vars) ?? key;
   const {
     AREA_NODE, CHART, EDGES, NODES, TOP, behindHtml, bridge, calm, cardTitle, duration, el, findingHtml, icon,
-    labelOf, list, n, paintStates, pcHtml, planHtml, plural, reportBox, show, softDef, space, starGlow, starSpark,
+    labelOf, list, n, paintStates, pcHtml, planHtml, reportBox, show, softDef, space, starGlow, starSpark,
     toneOf, veil
   } = ctx;
   /**
-   * Termômetro de 30 °C até o limite da peça: verde com folga, amarelo perto, vermelho no limite. `limitText` diz o que é
-   * o limite ("o limite do processador" ou "o ponto em que a maioria das placas começa a frear").
+   * Termômetro de 30 °C até o limite da peça: verde com folga, amarelo perto, vermelho no limite. `placa`: o limite é o
+   * ponto em que a maioria das placas de vídeo começa a frear, não um limite que a própria peça informa.
    */
-  function meterHtml(label, value, limit, limitText = t('cortex.deep.limite')) {
+  function meterHtml(label, value, limit, placa = false) {
     if (!Number.isFinite(value)) return '';
     const low = 30;
     const pct = Math.max(0, Math.min(100, ((value - low) / (limit - low)) * 100));
@@ -21,8 +22,8 @@
     let zone = 'cool';
     if (room <= 5) zone = 'hot';
     else if (room <= 15) zone = 'warm';
-    const where = limitText.includes('°C') ? limitText : limitText + ' (' + limit + ' °C)';
-    const note = room > 0.5 ? t('cortex.deep.cFolgaAte', { room: Math.round(room), where }) : `chegou ${/^os? /.test(where) ? 'a' + where : 'a ' + where}`;
+    const note = room > 0.5 ? t(placa ? 'cortex.deep.folgaAtePlaca' : 'cortex.deep.folgaAteLimite', { room: Math.round(room), limite: limit })
+      : t(placa ? 'cortex.deep.chegouPlaca' : 'cortex.deep.chegouLimite', { limite: limit });
     return `<div class="meter" data-zone="${zone}"><div class="meter-head">${el('span', '', label)}<strong>${n(value)} °C</strong></div><div class="meter-track"><i data-css="left:${pct.toFixed(1)}%"></i></div>${el('small', '', note)}</div>`;
   }
 
@@ -34,9 +35,9 @@
     const now = gen ? `PCIe ${gen}.0 x${width}` : `x${width}`;
     const betterGen = maxGen && gen && maxGen > gen;
     const wider = maxWidth && maxWidth > width;
-    let note = t('cortex.deep.uso', { width: plural(width, 'pista', 'pistas') });
+    let note = tp('cortex.deep.pistasEmUso', width);
     const accepts = [betterGen ? 'PCIe ' + maxGen + '.0' : '', wider ? 'x' + maxWidth : ''].filter(Boolean).join(' ');
-    if (accepts) note = t('cortex.deep.placaAceita') + accepts;
+    if (accepts) note = t('cortex.deep.placaAceitaLink', { link: accepts });
     return `<div class="lanes"><div class="meter-head">${el('span', '', t('cortex.deep.linkPlacaVideo'))}<strong>${escapeHtml(now)}</strong></div><div class="lane-row" aria-hidden="true">${lanes}</div>${el('small', '', note)}</div>`;
   }
 
@@ -46,14 +47,14 @@
     if (!tests) return '';
     const rows = [];
     const gb = (mb) => NexoHardware.gbText(mb * 1048576);
-    if (tests.memtest?.testedMB) rows.push(['memory', 'i-ram', t('cortex.deep.memoria'), t('cortex.deep.gravadosConferidos', { testedMB: gb(tests.memtest.testedMB), passes: plural(tests.memtest.passes, 'passada', 'passadas') }), tests.memtest.errors ? `${plural(tests.memtest.errors, 'erro', 'erros')}` : 'nenhum erro', tests.memtest.errors ? 'warn' : 'ok']);
-    if (Number.isFinite(tests.gpuStress?.tempPeak)) rows.push(['gpu', 'i-gpu', t('cortex.deep.placaVideo'), `${tests.gpuStress.seconds || 45} s sob carga${Number.isFinite(tests.gpuStress.clockEnd) ? t('cortex.deep.mhzFim', { clockEnd: n(tests.gpuStress.clockEnd) }) : ''}`, `${tests.gpuStress.tempPeak} °C`, tests.gpuStress.thermalHits >= 2 ? 'warn' : 'ok']);
-    if (Number.isFinite(tests.diskTest?.seqWriteMBs)) rows.push(['disk', 'i-disk', 'Disco', `${tests.diskTest.sizeMB} MB gravados${tests.diskTest.latency ? t('cortex.deep.respostaMs', { p50Ms: n(tests.diskTest.latency.p50Ms, 1) }) : ''}`, `${n(tests.diskTest.seqWriteMBs)} MB/s`, 'ok']);
+    if (tests.memtest?.testedMB) rows.push(['memory', 'i-ram', t('cortex.deep.memoria'), tp('cortex.deep.gravadosEmPassadas', tests.memtest.passes, { tamanho: gb(tests.memtest.testedMB) }), tests.memtest.errors ? tp('cortex.deep.nErros', tests.memtest.errors) : t('cortex.deep.nenhumErro'), tests.memtest.errors ? 'warn' : 'ok']);
+    if (Number.isFinite(tests.gpuStress?.tempPeak)) rows.push(['gpu', 'i-gpu', t('cortex.deep.placaVideo'), [t('cortex.deep.sSobCarga', { s: tests.gpuStress.seconds || 45 }), Number.isFinite(tests.gpuStress.clockEnd) ? t('cortex.deep.mhzNoFim', { mhz: n(tests.gpuStress.clockEnd) }) : ''].filter(Boolean).join(' · '), `${tests.gpuStress.tempPeak} °C`, tests.gpuStress.thermalHits >= 2 ? 'warn' : 'ok']);
+    if (Number.isFinite(tests.diskTest?.seqWriteMBs)) rows.push(['disk', 'i-disk', t('cortex.deep.disco'), [t('cortex.deep.mbGravados', { mb: tests.diskTest.sizeMB }), tests.diskTest.latency ? t('cortex.deep.respostaDeMs', { ms: n(tests.diskTest.latency.p50Ms, 1) }) : ''].filter(Boolean).join(' · '), `${n(tests.diskTest.seqWriteMBs)} MB/s`, 'ok']);
     const net = tests.network?.internet;
-    if (net) rows.push(['network', 'i-net', 'Rede', Number.isFinite(net.ms) ? `${net.count} medidas; oscila ${n(net.jitter, 1)} ms${tests.network.gateway && Number.isFinite(tests.network.gateway.ms) ? `, roteador ${n(tests.network.gateway.ms, 1)} ms` : ''}` : t('cortex.deep.semRespostaInternet'), Number.isFinite(net.ms) ? `${n(net.ms)} ms · ${n(net.loss, 0)}% perdido` : '—', !Number.isFinite(net.ms) || net.loss >= 2 ? 'warn' : 'ok']);
+    if (net) rows.push(['network', 'i-net', t('cortex.deep.rede'), Number.isFinite(net.ms) ? [tp('cortex.deep.medidasOscila', net.count, { ms: n(net.jitter, 1) }), tests.network.gateway && Number.isFinite(tests.network.gateway.ms) ? t('cortex.deep.roteadorMs', { ms: n(tests.network.gateway.ms, 1) }) : ''].filter(Boolean).join(' · ') : t('cortex.deep.semRespostaInternet'), Number.isFinite(net.ms) ? t('cortex.deep.msEPerda', { ms: n(net.ms), pct: n(net.loss, 0) }) : '—', !Number.isFinite(net.ms) || net.loss >= 2 ? 'warn' : 'ok']);
     const driverCount = tests.drivers ? Object.values(tests.drivers).reduce((sum, items) => sum + items.length, 0) : 0;
-    if (driverCount) rows.push(['board', 'i-chip', 'Drivers', t('cortex.deep.videoRedeAudioChipset'), `${driverCount} conferidos`, 'ok']);
-    if (tests.during) { const bad = (tests.during.whea || 0) + (tests.during.tdr || 0) + (tests.during.disk || 0); rows.push(['windows', 'i-alert', t('cortex.deep.duranteTestes'), t('cortex.deep.errosHardwareVideoDisco'), bad ? `${plural(bad, 'erro', 'erros')}` : 'nenhum erro', bad ? 'warn' : 'ok']); }
+    if (driverCount) rows.push(['board', 'i-chip', 'Drivers', t('cortex.deep.videoRedeAudioChipset'), tp('cortex.deep.conferidos', driverCount), 'ok']);
+    if (tests.during) { const bad = (tests.during.whea || 0) + (tests.during.tdr || 0) + (tests.during.disk || 0); rows.push(['windows', 'i-alert', t('cortex.deep.duranteTestes'), t('cortex.deep.errosHardwareVideoDisco'), bad ? tp('cortex.deep.nErros', bad) : t('cortex.deep.nenhumErro'), bad ? 'warn' : 'ok']); }
     if (!rows.length) return '';
     return `<section class="deep-card deep-tests">${cardTitle('i-flask', t('cortex.deep.foiTestado'))}<ul class="test-rows">${list(rows, ([node, ico, label, detail, result, tone]) => `<li data-node="${node}" data-tone="${tone}"><span class="test-ico">${icon(ico)}</span><div>${el('strong', '', label)}${el('small', '', detail)}</div>${el('b', 'test-result', result)}</li>`)}</ul></section>`;
   }
@@ -69,18 +70,18 @@
     const maxWidth = gpuInfo.pcieWidthMax || linkFromDevice?.maxWidth || null;
     const maxGen = gpuInfo.pcieGenMax || linkFromDevice?.maxGen || null;
     const clocks = [[load.clock?.allCoreMHz, t('cortex.deep.todosNucleos')], [load.clock?.singleMHz, t('cortex.deep.nucleoTurbo')]].filter(([value]) => Number.isFinite(value) && value > 0);
-    const nums = clocks.length ? '<div class="load-nums">' + list(clocks, ([value, label]) => `<div><strong>${n(value)}</strong><span>${t('cortex.deep.mhz')} ${escapeHtml(label)}</span></div>`) + '</div>' : '';
-    const cpuMeter = meterHtml(t('cortex.deep.temperaturaPico'), load.temps?.cpuPeak, NexoDeep.tjMaxOf ? NexoDeep.tjMaxOf(cpu) : 100, t('cortex.deep.limite'));
+    const nums = clocks.length ? '<div class="load-nums">' + list(clocks, ([value, label]) => `<div><strong>${n(value)}</strong><span>${escapeHtml(`MHz · ${label}`)}</span></div>`) + '</div>' : '';
+    const cpuMeter = meterHtml(t('cortex.deep.temperaturaPico'), load.temps?.cpuPeak, NexoDeep.tjMaxOf ? NexoDeep.tjMaxOf(cpu) : 100);
     const cpuBlock = nums || cpuMeter ? `<div class="load-block" data-node="cpu">${el('span', 'load-cap', t('cortex.deep.processadorCarga'))}${nums}${cpuMeter}</div>` : '';
-    const gpuMeter = meterHtml(t('cortex.deep.temperaturaPico'), load.temps?.gpuPeak, 90, t('cortex.deep.90COndeMaioria'));
+    const gpuMeter = meterHtml(t('cortex.deep.temperaturaPico'), load.temps?.gpuPeak, 90, true);
     const lanes = lanesHtml(gen, width, maxWidth, maxGen);
     const gpuBlock = gpuMeter || lanes ? `<div class="load-block" data-node="gpu">${el('span', 'load-cap', t('cortex.deep.placaVideoAcordada'))}${gpuMeter}${lanes}</div>` : '';
     const single = load.bench?.single ? '<strong>' + n(load.bench.single, 0) + '</strong>' + el('small', '', t('cortex.deep.nucleo')) : '';
-    const bench = load.bench?.multi ? `<div class="load-bench" data-node="board">${el('span', '', t('cortex.deep.pontuacaoNexo'))}<strong>${n(load.bench.multi, 0)}</strong>${el('small', '', 'todos os núcleos')}${single}</div>` : '';
+    const bench = load.bench?.multi ? `<div class="load-bench" data-node="board">${el('span', '', t('cortex.deep.pontuacaoNexo'))}<strong>${n(load.bench.multi, 0)}</strong>${el('small', '', t('cortex.deep.todosNucleos'))}${single}</div>` : '';
     const signed = (value, digits) => (value >= 0 ? '+' : '') + n(value, digits);
     const changes = (report.comparison?.changes || []).map((item) => (item.pct === undefined ? `${item.label}: ${signed(item.delta, 0)} °C` : `${item.label}: ${signed(item.pct, 1)}%`));
     const body = cpuBlock || gpuBlock ? `<div class="load-grid">${cpuBlock}${gpuBlock}</div>${bench}` : `${bench}<p class="muted">${t('cortex.deep.semLeiturasSensoresNeste')}</p>`;
-    const since = changes.length ? el('p', 'muted load-since', t('cortex.deep.desdeAnalise', { toLocaleDateString: new Date(report.comparison.at).toLocaleDateString('pt-BR'), join: changes.join('; ') })) : '';
+    const since = changes.length ? el('p', 'muted load-since', t('cortex.deep.desdeAnalise', { toLocaleDateString: window.NexoI18n.fmtDate(report.comparison.at, { dateStyle: 'short' }), join: changes.join('; ') })) : '';
     return `<section class="deep-card deep-load">${cardTitle('i-bolt', t('cortex.deep.testeCarga'))}${body}${since}</section>`;
   }
 
@@ -105,7 +106,7 @@
       const name = item.id.startsWith('fundo-') ? nameKey(item.id.replace(/^fundo-(presenca-)?/, '')) : null;
       const past = name ? routine.byName.get(name) : null;
       if (!past) return item;
-      const note = t('cortex.deep.nexoJaViuEle', { events: plural(past.events, 'lentidão', 'lentidões'), minutes: past.minutes });
+      const note = tp('cortex.deep.jaViuPorTras', past.events, { minutes: past.minutes });
       return { ...item, severity: item.severity === 'baixa' ? 'media' : item.severity, confidence: 'alta', evidence: [...(item.evidence || []), note] };
     });
   }
@@ -113,11 +114,11 @@
   function routineHtml(routine) {
     if (!routine) return '';
     const { info, ledger, now, episodes } = routine;
-    const facts = [t('cortex.deep.convivencia', { days: plural(info.days, 'dia', 'dias') }), t('cortex.deep.rotinaSemanalConhecida', { coverage: info.coverage }), plural(episodes.length, t('cortex.deep.lentidaoNosUltimos14'), t('cortex.deep.lentidoesNosUltimos14'))];
+    const facts = [tp('cortex.deep.diasConvivencia', info.days), t('cortex.deep.rotinaSemanalConhecida', { coverage: info.coverage }), tp('cortex.deep.lentidoesEm14Dias', episodes.length)];
     const rows = ledger.slice(0, 4).map((entry) => {
       const live = now.get(nameKey(entry.name));
-      const stats = plural(entry.events, 'episódio', 'episódios') + ' · ' + entry.minutes + ' min';
-      return `<li>${el('strong', '', entry.name)}${el('span', '', stats)}${live ? '<span class="pill" data-role="now">pesando agora</span>' : ''}</li>`;
+      const stats = tp('cortex.deep.episodios', entry.events, { min: entry.minutes });
+      return `<li>${el('strong', '', entry.name)}${el('span', '', stats)}${live ? `<span class="pill" data-role="now">${t('cortex.deep.pesandoAgora')}</span>` : ''}</li>`;
     }).join('');
     const empty = info.days < 1 ? el('p', 'muted', t('cortex.deep.nexoAindaConhecendoRotina')) : '';
     return `<section class="deep-card deep-routine">${cardTitle('i-clock', t('cortex.deep.rotina'))}${el('p', 'muted', facts.join(' · '))}${rows ? '<ul class="routine-list">' + rows + '</ul>' : ''}${empty}</section>`;
@@ -134,19 +135,12 @@
     return `<svg class="deep-trend" viewBox="0 0 120 34" role="img" aria-label="${escapeHtml(label)}"><polyline points="${line}" /><circle cx="${xs[xs.length - 1].toFixed(1)}" cy="${ys[ys.length - 1].toFixed(1)}" r="2.6" /></svg>`;
   }
 
-  function headline(main, more, ok, count) {
-    const parts = [count('alta') ? t('cortex.deep.resolver2', { count: count('alta') }) : null, count('media') ? `${count('media')} que vale ajustar` : null, more.length ? plural(more.length, 'sugestão', 'sugestões') : null].filter(Boolean);
-    const right = ok.length ? ` e ${plural(ok.length, t('cortex.deep.coisaJaCerta'), t('cortex.deep.coisasJaCertas'))}` : '';
-    if (parts.length) return `${parts.join(', ')}${right}.`;
-    return ok.length ? t('cortex.deep.nadaResolver2', { ok: plural(ok.length, 'coisa conferida e certa', 'coisas conferidas e certas') }) : t('cortex.deep.nadaResolver');
-  }
-
   function stamp(report, fromDisk) {
     const when = new Date(report.at);
     const comparison = report.comparison;
-    const since = comparison ? [comparison.resolved?.length ? plural(comparison.resolved.length, 'resolvido', 'resolvidos') + t('cortex.deep.desdeUltimaAnalise') : null, comparison.appeared?.length ? plural(comparison.appeared.length, 'novo', 'novos') : null].filter(Boolean).join(', ') : '';
-    const time = when.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    return [`${fromDisk ? t('cortex.deep.ultimaAnalise') : ''}${when.toLocaleDateString('pt-BR')} às ${time}`, t('cortex.deep.analise', { durationMs: duration(report.durationMs) }), report.onBattery ? t('cortex.deep.bateria') : null, since || null].filter(Boolean).join(' · ');
+    const since = comparison ? [comparison.resolved?.length ? tp('cortex.deep.resolvidosDesde', comparison.resolved.length) : null, comparison.appeared?.length ? tp('cortex.deep.novosDesde', comparison.appeared.length) : null].filter(Boolean).join(' · ') : '';
+    const quando = window.NexoI18n.fmtDate(when, { dateStyle: 'short', timeStyle: 'short' });
+    return [fromDisk ? t('cortex.deep.ultimaAnaliseEm', { quando }) : quando, t('cortex.deep.analise', { durationMs: duration(report.durationMs) }), report.onBattery ? t('cortex.deep.bateria') : null, since || null].filter(Boolean).join(' · ');
   }
 
   /**
@@ -180,9 +174,9 @@
   function tallyHtml(count, more, ok) {
     const chips = [
       ['alta', count('alta'), t('cortex.deep.resolver'), 'findings'],
-      ['media', count('media'), count('media') === 1 ? 'vale ajustar' : 'valem ajustar', 'findings'],
-      ['baixa', more.length, more.length === 1 ? 'sugestão' : 'sugestões', 'more'],
-      ['ok', ok.length, ok.length === 1 ? t('cortex.deep.jaCerta') : t('cortex.deep.jaCertas'), 'ok']
+      ['media', count('media'), tp('cortex.deep.ficha.media', count('media')), 'findings'],
+      ['baixa', more.length, tp('cortex.deep.ficha.baixa', more.length), 'more'],
+      ['ok', ok.length, tp('cortex.deep.ficha.ok', ok.length), 'ok']
     ].filter(([, value]) => value > 0);
     return chips.length ? '<div class="deep-tally">' + list(chips, ([sev, value, label, jump]) => `<button type="button" class="tally" data-sev="${sev}" data-jump="${jump}"><b>${value}</b>${escapeHtml(label)}</button>`) + '</div>' : '';
   }
@@ -199,9 +193,9 @@
     for (const star of chart.querySelectorAll('.deep-star')) {
       star.setAttribute('tabindex', '0');
       star.setAttribute('role', 'button');
-      const label = star.querySelector('.deep-label')?.textContent || 'peça';
+      const label = star.querySelector('.deep-label')?.textContent || t('cortex.deep.peca');
       const name = star.querySelector('.deep-name')?.textContent;
-      star.setAttribute('aria-label', 'Ver ' + (name ? label + ': ' + name : label) + ' em Seu PC');
+      star.setAttribute('aria-label', t('cortex.deep.verEmSeuPc', { peca: name ? `${label}: ${name}` : label }));
       star.style.setProperty('--i', star.dataset.order || '0');
     }
     paintStates(chart, Object.fromEntries([...chart.querySelectorAll('.deep-star')].map((star) => [star.dataset.node, star.dataset.state])));
@@ -223,8 +217,8 @@
     const more = findings.filter((item) => item.severity === 'baixa' || item.severity === 'info');
     const ok = findings.filter((item) => item.severity === 'ok');
     const mainHtml = main.length ? list(main, findingHtml) : '<p class="deep-clean">' + t('cortex.deep.nadaImportanteResolver') + '</p>';
-    const moreHtml = more.length ? `<details class="deep-more"${main.length ? '' : ' open'}><summary>${plural(more.length, 'sugestão', t('cortex.deep.sugestoesObservacoes'))}</summary>${list(more, findingHtml)}</details>` : '';
-    const resolved = comparison?.resolved?.length ? el('p', 'deep-resolved', t('cortex.deep.resolvidoDesdeUltimaVez') + comparison.resolved.join('; ')) : '';
+    const moreHtml = more.length ? `<details class="deep-more"${main.length ? '' : ' open'}><summary>${tp('cortex.deep.sugestoesEObservacoes', more.length)}</summary>${list(more, findingHtml)}</details>` : '';
+    const resolved = comparison?.resolved?.length ? el('p', 'deep-resolved', t('cortex.deep.resolvidoDesde', { lista: comparison.resolved.join('; ') })) : '';
     const okHtml = ok.length ? `<section class="deep-card deep-ok">${cardTitle('i-check', t('cortex.deep.jaCerto'))}<ul>` + list(ok, (item) => el('li', '', item.title)) + '</ul></section>' : '';
     const score = scoreOf(report);
     let story = { identity: '', verdict: '', good: null };
@@ -245,9 +239,9 @@
         <div class="deep-hero-top">
           <div class="deep-score-box"><div class="deep-score" data-tone="${toneOf(score)}"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="ring-ticks">${ticks}</g><circle class="ring-bg" cx="50" cy="50" r="42" /><circle class="ring" cx="50" cy="50" r="42" stroke-dasharray="${ring.toFixed(1)}" stroke-dashoffset="${ring.toFixed(1)}" data-target="${(ring * (1 - score / 100)).toFixed(1)}" /></svg><strong>${score}</strong><span>${t('cortex.deep.100')}</span></div>${scoreTrend(report.history)}</div>
           <div class="deep-head-text">${el('span', 'deep-kicker', report.origem === 'cortex' ? t('cortex.deep.feitaPeloCortexPc') : fromDisk ? t('cortex.deep.pcUltimaAnalise') : t('cortex.deep.pcEntendido'))}${el('h3', '', story.identity || (main.length ? t('cortex.deep.encontreiPc') : t('cortex.deep.pcOrdem')))}${story.verdict ? el('p', 'deep-verdict', story.verdict) : ''}${story.good ? el('p', 'deep-good', story.good) : ''}${tallyHtml(count, more, ok)}</div>
-          <div class="deep-hero-actions">${Nexo.platform === 'win32' && bridge?.planOptimization ? `<button class="btn primary opt-cta" type="button" data-deep-optimize="1">${icon('i-bolt')}Otimizar este PC</button><button class="btn" type="button" data-deep-again="1">Analisar de novo</button>` : '<button class="btn primary" type="button" data-deep-again="1">' + t('cortex.deep.analisarNovo') + '</button>'}${el('small', 'muted', stamp(report, fromDisk))}</div>
+          <div class="deep-hero-actions">${Nexo.platform === 'win32' && bridge?.planOptimization ? `<button class="btn primary opt-cta" type="button" data-deep-optimize="1">${icon('i-bolt')}${t('cortex.deep.otimizarPc')}</button><button class="btn" type="button" data-deep-again="1">${t('cortex.deep.analisarNovo')}</button>` : '<button class="btn primary" type="button" data-deep-again="1">' + t('cortex.deep.analisarNovo') + '</button>'}${el('small', 'muted', stamp(report, fromDisk))}</div>
         </div>
-        <svg class="deep-sky deep-chart" id="deep-report-sky" viewBox="0 0 1000 320" role="group" aria-label="Carta celeste do seu PC: cada estrela é uma peça; as alaranjadas, com um número, têm algo para ajustar. Toque numa para ver a peça.">${chartSvg(names, nodes, counts, report.platform || report.profile?.os?.platform)}</svg>
+        <svg class="deep-sky deep-chart" id="deep-report-sky" viewBox="0 0 1000 320" role="group" aria-label="${escapeHtml(t('cortex.deep.cartaCeleste'))}">${chartSvg(names, nodes, counts, report.platform || report.profile?.os?.platform)}</svg>
         <p class="deep-chart-hint">${t('cortex.deep.cadaEstrelaPecaPc')}</p>
       </div>
       <div class="deep-grid">

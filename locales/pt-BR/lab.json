@@ -64,8 +64,6 @@
   "analysis.noProcesses": "Nenhum programa em destaque nesta amostra.",
   "analysis.noEpisodes": "Nenhuma lentidão sustentada registrada. Quando houver, ela aparece aqui com o programa que mais pesou.",
   "analysis.noLedger": "Ainda não identifiquei programas recorrentes. Isso depende de acontecerem lentidões enquanto o Nexo observa.",
-  "analysis.days": "dias",
-  "analysis.day": "dia",
   "analysis.savedSlowdown": "lentidão guardada",
   "analysis.savedSlowdowns": "lentidões guardadas",
   "analysis.learningStatus": "{samples} amostras locais e {feedback} avaliações{memory}. Os dados não saem deste computador.",
@@ -94,7 +92,6 @@
   "insight.memory.summary_linux": "Com pouca RAM livre o sistema passa a usar o disco como apoio, e tudo fica mais lento.",
   "insight.uptime.summary_linux": "Reiniciar limpa vazamentos de memória e aplica atualizações pendentes do sistema.",
   "insight.session.memory.summary_linux": "Ficar perto de 100% de RAM obriga o sistema a usar o disco como apoio e causa travadas.",
-  "analysis.analiseConcluida": "Análise concluída: {count} {count2}.",
   "lab.espaco.motorDesempenho": "Motor de desempenho",
   "lab.espaco.comoWindowsSobeDesceFrequencia": "Como o Windows sobe e desce a frequência do processador.",
   "lab.espaco.turbo": "Turbo",
@@ -446,5 +443,13 @@
   "insight.regime.title": "O processador passou a esquentar mais com carga",
   "insight.regime.summary": "A média das horas com carga mudou de patamar: de {antes} °C para {depois} °C. Não foi um pico solto: o aumento se manteve hora após hora. Poeira, ventoinha mais lenta ou pasta térmica envelhecendo costumam fazer isso.",
   "insight.regime.evidence.when": "Mudança notada em {date}.",
-  "insight.regime.evidence.quantis": "Com carga: metade do tempo até {p50} °C; 99% do tempo até {p99} °C."
+  "insight.regime.evidence.quantis": "Com carga: metade do tempo até {p50} °C; 99% do tempo até {p99} °C.",
+  "analysis.analiseConcluidaN_one": "Análise concluída: {count} observação.",
+  "analysis.analiseConcluidaN_other": "Análise concluída: {count} observações.",
+  "analysis.processo": "Processo",
+  "analysis.analisando": "Analisando",
+  "lab.reinicio.testeReinicioExisteSoWindows": "O teste com reinício existe só no Windows.",
+  "lab.reinicio.ajusteDesteTesteMexeriaBoot": "Um ajuste deste teste mexeria no boot do Windows. O Nexo nunca grava no BCD; o teste foi bloqueado.",
+  "lab.reinicio.bitlockerOuSecureBootAtivos": "BitLocker ou Secure Boot ativos: o teste só troca ajustes do registro e de serviços, nunca o boot.",
+  "lab.reinicio.nenhumAjusteTesteTocaBoot": "Nenhum ajuste do teste toca no boot."
 }

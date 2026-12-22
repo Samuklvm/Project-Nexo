@@ -41,8 +41,9 @@ class CotaEsgotada extends Error {
 const peso = (id) => (/lite/i.test(id) ? 0 : 2) + (/preview|latest/i.test(id) ? 1 : 0);
 const versao = (id) => Number((/(\d+(?:\.\d+)?)/.exec(id) || [])[1] || 0);
 const geminis = (ids) => ids.filter((id) => /flash/i.test(id) && !/image|tts|audio|live|thinking|exp/i.test(id)).sort((a, b) => peso(a) - peso(b) || versao(b) - versao(a));
+const bilhoes = (id) => Number(/(?<!\d)(\d+)b/i.exec(id)?.[1] || 0);
 /** Reserva final: os Gemma têm cota grátis própria na mesma chave. Os maiores primeiro. */
-const gemmas = (ids) => ids.filter((id) => /^gemma-\d.*-it$/i.test(id)).sort((a, b) => versao(b) - versao(a) || Number(/(\d+)b/i.exec(b)?.[1] || 0) - Number(/(\d+)b/i.exec(a)?.[1] || 0));
+const gemmas = (ids) => ids.filter((id) => /^gemma-\d.*-it$/i.test(id)).sort((a, b) => versao(b) - versao(a) || bilhoes(b) - bilhoes(a));
 
 // Cada provedor dá uma lista de modelos: se a cota grátis do dia de um acaba, a rodada segue no próximo.
 const PROVIDERS = [

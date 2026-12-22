@@ -13,6 +13,8 @@
  */
 'use strict';
 
+const { t } = require('../src/i18n.js');
+
 function failed(message) { const e = new Error(message); e.benchFailed = true; return e; }
 
 function workerResult(worker, { state = {}, watchdogMs = 0 } = {}) {
@@ -27,11 +29,11 @@ function workerResult(worker, { state = {}, watchdogMs = 0 } = {}) {
     };
     worker.once('message', (value) => finish(resolve, value));
     worker.once('error', (error) => finish(reject, error));
-    worker.once('exit', (code) => finish(reject, state.cancelled ? new Error('Teste cancelado.') : failed(`O teste de desempenho parou sem resultado (código ${code}).`)));
+    worker.once('exit', (code) => finish(reject, state.cancelled ? new Error(t('teste.testeCancelado')) : failed(t('teste.testeDesempenhoParouSemResultado', { code }))));
     if (watchdogMs > 0) {
       timer = setTimeout(() => {
         try { worker.terminate(); } catch { /* já saiu */ }
-        finish(reject, state.cancelled ? new Error('Teste cancelado.') : failed('O teste de desempenho não respondeu a tempo e foi encerrado.'));
+        finish(reject, state.cancelled ? new Error(t('teste.testeCancelado')) : failed(t('teste.testeDesempenhoNaoRespondeuTempo')));
       }, watchdogMs);
     }
   });

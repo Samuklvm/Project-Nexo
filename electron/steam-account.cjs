@@ -6,6 +6,7 @@
  * Opcional: com uma chave da Steam Web API (da própria pessoa), lista também os jogos da conta que não estão instalados.
  */
 const { parseVdf } = require('./games.cjs');
+const { t } = require('../src/i18n.js');
 
 const STEAM64_BASE = 76561197960265728n;
 const ID64 = /^7656119\d{10}$/;
@@ -55,11 +56,11 @@ function createSteamAccount({ fs, path, fetchJson }) {
 
   /** Steam Web API (opcional, chave da própria pessoa): jogos da conta, inclusive não instalados. */
   async function ownedGames(key, steamId) {
-    if (!/^[0-9A-F]{32}$/i.test(String(key)) || !ID64.test(String(steamId))) throw new Error('Chave da Steam Web API ou conta inválida.');
+    if (!/^[0-9A-F]{32}$/i.test(String(key)) || !ID64.test(String(steamId))) throw new Error(t('conta.steam.chaveSteamWebApiOu'));
     const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${key}&steamid=${steamId}&include_appinfo=1&include_played_free_games=1&format=json`;
     const data = await fetchJson(url);
     const games = data?.response?.games;
-    if (!Array.isArray(games)) throw new Error('A Steam não devolveu a lista. Confira se “Detalhes do jogo” está público no seu perfil.');
+    if (!Array.isArray(games)) throw new Error(t('conta.steam.steamNaoDevolveuListaConfira'));
     return games.filter((game) => Number.isInteger(game.appid) && game.name).map((game) => ({
       appid: String(game.appid), name: String(game.name).slice(0, 120), playtimeMin: Number(game.playtime_forever) || 0, lastPlayed: Number(game.rtime_last_played) ? game.rtime_last_played * 1000 : null
     }));

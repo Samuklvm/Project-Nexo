@@ -9,6 +9,8 @@
  */
 'use strict';
 
+const { t } = require('../src/i18n.js');
+
 const MAX = 2048;
 
 /* Hosts exatos de cada uso. Uma regra pode ter hosts (iguais), dominios (o domínio e os subdomínios dele),
@@ -64,7 +66,7 @@ function conferir(valor, regra) {
 }
 
 function recusa() {
-  const erro = new Error('Link não permitido.');
+  const erro = new Error(t('biblioteca.main.linkNaoPermitido'));
   erro.code = 'LINK_RECUSADO';
   return erro;
 }

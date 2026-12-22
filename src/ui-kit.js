@@ -157,8 +157,8 @@
   let selected = 0;
 
   function renderPalette() {
-    const query = input.value.trim().toLocaleLowerCase('pt-BR');
-    shown = Nexo.commands.filter((command) => !query || `${command.label} ${command.hint || ''}`.toLocaleLowerCase('pt-BR').includes(query));
+    const query = input.value.trim().toLocaleLowerCase();
+    shown = Nexo.commands.filter((command) => !query || `${command.label} ${command.hint || ''}`.toLocaleLowerCase().includes(query));
     selected = Math.min(selected, Math.max(0, shown.length - 1));
     list.innerHTML = shown.length
       ? shown.map((command, index) => `<li role="option" data-index="${index}" aria-selected="${index === selected}"><span>${escapeHtml(command.label)}</span><small>${escapeHtml(command.hint || '')}</small></li>`).join('')

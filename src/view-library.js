@@ -58,17 +58,17 @@
 
   /* ---------- Filtros ---------- */
   function visible() {
-    const query = state.query.toLocaleLowerCase('pt-BR');
+    const query = state.query.toLocaleLowerCase();
     const list = state.games.filter((game) => {
       const isApp = game.kind === 'app';
-      if (state.filter === 'apps') return isApp && (!query || game.name.toLocaleLowerCase('pt-BR').includes(query));
+      if (state.filter === 'apps') return isApp && (!query || game.name.toLocaleLowerCase().includes(query));
       if (isApp) return false;
       if (state.filter === 'installed' && !game.installed) return false;
       if (state.filter === 'account' && game.installed) return false;
       if (!['installed', 'account', 'all'].includes(state.filter) && game.source !== state.filter) return false;
-      return !query || game.name.toLocaleLowerCase('pt-BR').includes(query);
+      return !query || game.name.toLocaleLowerCase().includes(query);
     });
-    const sorters = { recent: (a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || a.name.localeCompare(b.name, 'pt-BR'), name: (a, b) => a.name.localeCompare(b.name, 'pt-BR'),
+    const sorters = { recent: (a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || a.name.localeCompare(b.name, window.NexoI18n.locale), name: (a, b) => a.name.localeCompare(b.name, window.NexoI18n.locale),
       size: (a, b) => (b.sizeBytes || 0) - (a.sizeBytes || 0), playtime: (a, b) => (b.playtimeMin || 0) - (a.playtimeMin || 0) || (b.lastPlayed || 0) - (a.lastPlayed || 0) };
     return list.sort(sorters[state.sort]);
   }
@@ -378,7 +378,7 @@
     if (!game) return;
     try {
       await bridge.launchGame(id);
-      recordActivity(game.installed ? t('library.jogoAberto') : t('library.instalacaoPedida'), game.name);
+      recordActivity(game.installed ? 'jogo-aberto' : 'instalacao-pedida', game.name);
       if (record && game.installed && !Nexo.sessions.isRecording()) {
         await Nexo.sessions.start({ name: game.name, gameId: game.id });
         showToast(t('library.gravandoSessaoPareSessoes', { name: game.name }), { label: t('library.ver'), run: () => Nexo.go('sessions') });
@@ -433,6 +433,6 @@
   Nexo.on('connections', (connections) => { state.connections = connections; details.clear(); if (Nexo.state.view === 'library') void scan(); else state.stale = true; });
   Nexo.on('learned', () => { if (Nexo.state.view === 'library') render(); });
   Nexo.on('view', (name) => { if (name === 'library') { void syncAuto(); if (!state.loaded || state.stale) { state.stale = false; void scan(); } else render(); } });
-  Nexo.commands.push({ label: t('library.abrirBibliotecaJogos'), hint: t('nav.games'), run: () => Nexo.go('library') }, { label: t('library.procurarJogosInstaladosNovo'), hint: t('nav.games'), run: () => { Nexo.go('library'); void scan(); } });
+  Nexo.commands.push({ get label() { return t('library.abrirBibliotecaJogos'); }, get hint() { return t('nav.games'); }, run: () => Nexo.go('library') }, { get label() { return t('library.procurarJogosInstaladosNovo'); }, get hint() { return t('nav.games'); }, run: () => { Nexo.go('library'); void scan(); } });
   render();
 })();

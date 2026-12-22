@@ -132,9 +132,31 @@ function setText(id, value) {
 function plural(key, count, vars) {
   return window.NexoI18n?.tp(key, count, vars) ?? key;
 }
+/** Número com casas fixas, no formato do idioma: "4,2", "4.2". */
+function numeroFixo(value, digits = 1) {
+  return window.NexoI18n.fmtNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+/** Diferença com sinal, no formato do idioma: "+4,2%", "-1.0%". */
+function pctComSinal(value, digits = 1) {
+  if (!Number.isFinite(value)) return '--';
+  return `${value > 0 ? '+' : ''}${numeroFixo(value, digits)}%`;
+}
 /** "risco baixo", no idioma da tela (nivel: baixo, moderado, alto). */
 function textoRisco(nivel) {
   return window.NexoI18n?.t(`common.risco.${nivel}`, String(nivel ?? '')) ?? nivel;
+}
+/**
+ * A frase do consentimento do jeito que o motor confere: a tela mostra a frase no idioma da pessoa e ela digita essa (a
+ * original, em português, também vale). Digitou outra coisa: vai como está, e o motor recusa.
+ */
+function fraseDoRisco(digitado) {
+  const limpa = (texto) => String(texto ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toUpperCase();
+  return limpa(digitado) === limpa(window.NexoI18n?.t('common.fraseRisco')) ? window.NexoLab.CONSENT_PHRASE : limpa(digitado);
+}
+/** "alta", "média"…: a confiança guardada nas medições (os nomes em português são os ids do motor). */
+function textoConfianca(nivel) {
+  const id = { alta: 'alta', 'média': 'media', baixa: 'baixa', nenhuma: 'nenhuma' }[nivel];
+  return id ? window.NexoI18n.t(`common.confianca.${id}`) : String(nivel ?? '');
 }
 /**
  * Tabela de textos montada na abertura (listas de etapas, nomes de estado): refeita sozinha quando o idioma muda, para
@@ -205,13 +227,20 @@ function showToast(message, action = null) {
 function iconUse(id) { return `<svg aria-hidden="true"><use href="#${id}"/></svg>`; }
 
 /* ---------- Atividades (as últimas 20 ações, só neste PC) ---------- */
-function recordActivity(title, detail) {
+/** Cada atividade guarda o tipo (nome fixo, o mesmo da telemetria); o título sai no idioma da tela. Registro antigo só tem o título. */
+const tipoDeAtividade = (entry) => entry.tipo || String(entry.title).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const tituloDeAtividade = (entry) => window.NexoI18n.t(`common.atividade.tipo.${tipoDeAtividade(entry)}`, String(entry.title));
+/** As atividades guardadas, com o tipo e o título no idioma da tela. */
+Nexo.atividades = () => { const list = readJSON(Nexo.keys.activity, []); return (Array.isArray(list) ? list : []).filter((a) => a && typeof a.title === 'string').map((a) => ({ ...a, tipo: tipoDeAtividade(a), title: tituloDeAtividade(a) })); };
+/** tipo: um dos nomes de common.atividade.tipo.* (o teste confere). */
+function recordActivity(tipo, detail) {
+  const title = tituloDeAtividade({ tipo, title: tipo });
   const entries = readJSON(Nexo.keys.activity, []);
   const list = Array.isArray(entries) ? entries : [];
   const [last] = list;
-  // Repetições seguidas (ex.: "Análise inteligente · nada preocupante") viram uma linha só, com contador.
-  if (last && last.title === String(title) && last.detail === String(detail) && Date.now() - last.timestamp < 12 * 3600e3) { last.timestamp = Date.now(); last.count = (Number(last.count) || 1) + 1; }
-  else list.unshift({ title: String(title), detail: String(detail), timestamp: Date.now() });
+  // Repetições seguidas (ex.: a mesma análise sem achados) viram uma linha só, com contador.
+  if (last && tipoDeAtividade(last) === tipo && last.detail === String(detail) && Date.now() - last.timestamp < 12 * 3600e3) { last.timestamp = Date.now(); last.count = (Number(last.count) || 1) + 1; }
+  else list.unshift({ tipo, title, detail: String(detail), timestamp: Date.now() });
   if (!writeJSON(Nexo.keys.activity, list.slice(0, 20))) showToast(window.NexoI18n.t('common.atividade.soNestaSessao'));
   renderActivity(list.slice(0, 20));
 }
@@ -228,7 +257,7 @@ function renderActivity(entries = readJSON(Nexo.keys.activity, [])) {
     const item = document.createElement('li');
     const label = document.createElement('strong');
     const meta = document.createElement('span');
-    label.textContent = entry.title;
+    label.textContent = tituloDeAtividade(entry);
     const when = window.NexoI18n.fmtDate(entry.timestamp, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     const repeated = entry.count > 1 ? ` · ${plural('common.atividade.vezes', entry.count)}` : '';
     meta.textContent = `${when} · ${entry.detail || ''}${repeated}`;

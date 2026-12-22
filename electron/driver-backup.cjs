@@ -79,7 +79,7 @@ try {${noReparse(chain(dir, root))}
   $cats = @(Get-ChildItem -LiteralPath $work -Filter '*.cat' -File -Recurse)
   if ($cats.Count -eq 0) { $r.note = ${psQuote(t('system.drivers.backupSemAssinados'))}; ${WRITE}; return }
   foreach ($cat in $cats) {
-    if ((Get-AuthenticodeSignature -LiteralPath $cat.FullName).Status -ne 'Valid') { $r.note = "um driver do backup não está mais assinado ($($cat.Name)), então parei"; ${WRITE}; return }
+    if ((Get-AuthenticodeSignature -LiteralPath $cat.FullName).Status -ne 'Valid') { $r.note = ${psQuote(t('system.drivers.backupDriverSemAssinatura', { nome: '{0}' }))} -f $cat.Name; ${WRITE}; return }
   }
   $null = & pnputil.exe /add-driver (Join-Path $work '*.inf') /subdirs /install
   $r.code = [int]$LASTEXITCODE

@@ -28,13 +28,13 @@
     const extra = result.fixes.filter((fix) => fix.lastResort || !result.checks.some((check) => check.fix === fix.id));
     const checkItem = (check) => `<li data-level="${check.level}"><span class="net-dot" aria-hidden="true">${ICON[check.level] || '•'}</span><div><b>${escapeHtml(check.title)}</b><p>${escapeHtml(check.detail)}</p></div></li>`;
     const mainFixes = main.length ? `<div class="net-fixes"><h4>${t('cortex.net.correcoesSugeridas')}</h4>${main.map((fix) => fixRow(fix, true)).join('')}</div>` : '';
-    box.innerHTML = `<p class="net-summary ${result.problems ? 'bad' : result.warnings ? 'warn' : 'good'}">${escapeHtml(result.summary)} <small>Medido ${escapeHtml(new Date(result.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))}.</small></p>
+    box.innerHTML = `<p class="net-summary ${result.problems ? 'bad' : result.warnings ? 'warn' : 'good'}">${escapeHtml(result.summary)} <small>${escapeHtml(t('cortex.net.medidoAs', { hora: window.NexoI18n.fmtDate(result.at, { hour: '2-digit', minute: '2-digit' }) }))}</small></p>
       <ul class="net-checks">${result.checks.map(checkItem).join('')}</ul>
       ${mainFixes}
       <details class="net-more"><summary>${t('cortex.net.outrasFerramentasRede')}</summary>${extra.map((fix) => fixRow(fix, false)).join('')}</details>`;
   }
   const fixRow = (fix, primary) => `<div class="net-fix${fix.lastResort ? ' danger' : ''}"><div><b>${escapeHtml(fix.label)}</b><p class="muted">${escapeHtml((FIX_TEXT[fix.id] || (() => ''))(fix))}</p></div>
-    <button class="btn sm${primary ? ' primary' : fix.lastResort ? ' danger' : ''}" type="button" data-net-fix="${escapeHtml(fix.id)}">${fix.id === 'abrir-proxy' ? 'Abrir' : fix.lastResort ? 'Reparar' : 'Corrigir'}</button></div>`;
+    <button class="btn sm${primary ? ' primary' : fix.lastResort ? ' danger' : ''}" type="button" data-net-fix="${escapeHtml(fix.id)}">${fix.id === 'abrir-proxy' ? t('recursos.abrir') : fix.lastResort ? t('cortex.net.reparar') : t('cortex.net.corrigir')}</button></div>`;
 
   async function diagnose() {
     if (!bridge?.diagnoseNetwork) { showToast(t('cortex.net.disponivelAplicativoDesktop')); return; }
@@ -42,7 +42,7 @@
     box.innerHTML = '<div class="net-wait"><span class="spinner" aria-hidden="true"></span><p>' + t('cortex.net.medindoDnsIpv6Proxy') + '</p></div>';
     try {
       render(await bridge.diagnoseNetwork());
-      recordActivity('Diagnóstico de rede', last.summary);
+      recordActivity('diagnostico-de-rede', last.summary);
     } catch (error) { box.innerHTML = `<p class="notes-line">${escapeHtml(error.message || t('cortex.net.naoDeuMedirRede'))}</p>`; }
     finally { setButtonBusy(run, false); }
   }
@@ -59,7 +59,7 @@
     const fix = given || last?.fixes.find((item) => item.id === id);
     if (!fix) return;
     if (id !== 'abrir-proxy' && id !== 'limpar-dns') {
-      const ok = await Nexo.confirm({ title: fix.label, body: (FIX_TEXT[id] || (() => ''))(fix), confirmLabel: fix.lastResort ? t('cortex.net.repararReiniciarDepois') : 'Corrigir', tone: fix.lastResort ? 'danger' : undefined });
+      const ok = await Nexo.confirm({ title: fix.label, body: (FIX_TEXT[id] || (() => ''))(fix), confirmLabel: fix.lastResort ? t('cortex.net.repararReiniciarDepois') : t('cortex.net.corrigir'), tone: fix.lastResort ? 'danger' : undefined });
       if (!ok) return;
     }
     setButtonBusy(button, true, t('cortex.net.aplicando'));
@@ -71,7 +71,7 @@
       if (entry) Nexo.journal.record({ actionId: entry.actionId, title: entry.title(result), risk: entry.risk, reversible: true, before: result.before, after: result.after, detail: t('cortex.net.peloDiagnosticoRede', { restart: result.restart ? t('cortex.net.valeDepoisReiniciar') : '' }) });
       if (id === 'reparo-profundo') Nexo.journal.record({ actionId: 'net-reset', title: t('cortex.net.reparoProfundoRedeWinsock'), risk: 'moderado', reversible: false, detail: t('cortex.net.valeDepoisReiniciarPc') });
       if (entry || id === 'reparo-profundo') Nexo.emit('journal');
-      recordActivity('Correção de rede', fix.label);
+      recordActivity('correcao-de-rede', fix.label);
       showToast(result.restart ? t('cortex.net.feitoReiniciePcValer', { label: fix.label }) : id === 'abrir-proxy' ? t('cortex.net.abrindoConfiguracoesProxy') : `${fix.label}: feito.${entry ? t('cortex.net.desfazerPeloDiarioAtividade') : ''}`);
       if (!result.restart && id !== 'abrir-proxy' && !fromReport) setTimeout(diagnose, 600);
     } catch (error) { showToast(error.message || t('cortex.net.naoDeuCerto')); }

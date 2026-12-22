@@ -6,6 +6,13 @@
  * Tudo passa pelo processo principal; respostas ficam em cache (loja 7 dias, novidades 3 h, conquistas 10 min).
  * Textos vindos da Steam são reduzidos a texto puro antes de chegar à interface.
  */
+const NexoI18n = require('../src/i18n.js');
+
+const { t } = NexoI18n;
+/** Nome do idioma da pessoa para a loja da Steam (a descrição do jogo e as conquistas vêm nele). */
+const IDIOMA_STEAM = { 'pt-BR': 'brazilian', en: 'english', es: 'spanish', fr: 'french', de: 'german', it: 'italian', ja: 'japanese', ko: 'koreana', 'zh-CN': 'schinese', ru: 'russian' };
+const idiomaSteam = () => IDIOMA_STEAM[NexoI18n.locale] || 'english';
+
 const TTL = { store: 7 * 24 * 3600e3, news: 3 * 3600e3, achievements: 10 * 60e3 };
 /*
  * Servidores de imagem da Steam aceitos (lista fechada, a MESMA da política de segurança do index.html — um teste
@@ -44,7 +51,7 @@ function parseAppDetails(data, appid) {
     description: toText(d.short_description, 600), about: toText(d.about_the_game, 2400),
     developers: Array.isArray(d.developers) ? d.developers.map(String).slice(0, 6) : [], publishers: Array.isArray(d.publishers) ? d.publishers.map(String).slice(0, 6) : [],
     genres: list(d.genres), categories: list(d.categories), release: d.release_date?.date ? String(d.release_date.date) : null, comingSoon: Boolean(d.release_date?.coming_soon),
-    price: d.price_overview?.final_formatted || (d.is_free ? 'Gratuito' : null), metacritic: Number.isFinite(d.metacritic?.score) ? d.metacritic.score : null,
+    price: d.price_overview?.final_formatted || (d.is_free ? t('conta.steam.gratuito') : null), metacritic: Number.isFinite(d.metacritic?.score) ? d.metacritic.score : null,
     recommendations: Number.isFinite(d.recommendations?.total) ? d.recommendations.total : null, achievementsTotal: Number.isFinite(d.achievements?.total) ? d.achievements.total : null,
     header: safeImage(d.header_image), background: safeImage(d.background_raw || d.background),
     screenshots: (Array.isArray(d.screenshots) ? d.screenshots : []).map((shot) => ({ thumb: safeImage(shot.path_thumbnail), full: safeImage(shot.path_full) })).filter((shot) => shot.thumb && shot.full).slice(0, 12),
@@ -62,7 +69,7 @@ function parseNews(data) {
     const official = item.feedname === 'steam_community_announcements' || item.feed_type === 1;
     const isUpdate = tags.includes('patchnotes') || (official && PATCH.test(String(item.title)));
     return { id: String(item.gid || ''), title: toText(item.title, 160), date: Number(item.date) ? item.date * 1000 : null, author: toText(item.author, 60) || null,
-      source: official ? 'Anúncio oficial' : toText(item.feedlabel, 60) || 'Notícia', kind: isUpdate ? 'atualizacao' : official ? 'anuncio' : 'noticia',
+      source: official ? t('conta.steam.anuncioOficial') : toText(item.feedlabel, 60) || t('conta.steam.noticia'), kind: isUpdate ? 'atualizacao' : official ? 'anuncio' : 'noticia',
       summary: toText(item.contents, 420), url: /^https:\/\/(store\.steampowered\.com|steamcommunity\.com|steamstore-a\.akamaihd\.net)\//.test(item.url) ? item.url : null };
   }).filter((item) => item.title);
 }
@@ -109,7 +116,8 @@ function createSteamDetails({ fetchJson, fs, path, cacheDir, now = Date.now }) {
     return value;
   }
 
-  const store = (appid) => cached(`store-${appid}`, TTL.store, async () => parseAppDetails(await fetchJson(`https://store.steampowered.com/api/appdetails?appids=${appid}&l=brazilian&cc=BR`), appid));
+  // O preço sai em reais só para quem usa o app em português; nos outros, a loja decide pelo país da conexão.
+  const store = (appid) => cached(`store-${appid}-${idiomaSteam()}`, TTL.store, async () => parseAppDetails(await fetchJson(`https://store.steampowered.com/api/appdetails?appids=${appid}&l=${idiomaSteam()}${idiomaSteam() === 'brazilian' ? '&cc=BR' : ''}`), appid));
   const news = (appid) => cached(`news-${appid}`, TTL.news, async () => parseNews(await fetchJson(`https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${appid}&count=12&maxlength=1200&format=json`)));
 
   /** `viaServer`: com o "Entrar com a Steam", busca pelo servidor do Nexo (sem chave da pessoa). */
@@ -117,9 +125,9 @@ function createSteamDetails({ fetchJson, fs, path, cacheDir, now = Date.now }) {
     if (!steamId) return { state: 'needs-steam', unlocked: 0, total: 0, list: [] };
     if (!key && viaServer) return cached(`ach-${steamId}-${appid}`, TTL.achievements, async () => fromServer(await viaServer(appid)));
     if (!key) return { state: 'needs-key', unlocked: 0, total: 0, list: [] };
-    return cached(`ach-${steamId}-${appid}`, TTL.achievements, async () => {
+    return cached(`ach-${steamId}-${appid}-${idiomaSteam()}`, TTL.achievements, async () => {
       const base = 'https://api.steampowered.com/ISteamUserStats';
-      const schema = await fetchJson(`${base}/GetSchemaForGame/v2/?key=${key}&appid=${appid}&l=brazilian`).catch(() => null);
+      const schema = await fetchJson(`${base}/GetSchemaForGame/v2/?key=${key}&appid=${appid}&l=${idiomaSteam()}`).catch(() => null);
       if (!schema?.game?.availableGameStats?.achievements?.length) return { state: 'none', unlocked: 0, total: 0, list: [] };
       let player = null;
       try { player = await fetchJson(`${base}/GetPlayerAchievements/v1/?key=${key}&steamid=${steamId}&appid=${appid}`); }

@@ -35,7 +35,7 @@
     setPreset('santuario');
     applyWallpaper(presetUrl());
     showToast(t('settings.wallpaper.ruinsOn'));
-    recordActivity('Papel de parede', t('settings.data.ruinas'));
+    recordActivity('papel-de-parede', t('settings.data.ruinas'));
   });
 
   document.getElementById('choose-wallpaper').addEventListener('click', () => fileInput.click());
@@ -50,7 +50,7 @@
       if (desktopBridge?.setWallpaper) applyWallpaper((await desktopBridge.setWallpaper(bytes)).url);
       else applyWallpaper(URL.createObjectURL(new Blob([bytes])));
       showToast(t('settings.data.papelParedeAtualizado'));
-      recordActivity('Papel de parede', 'imagem personalizada');
+      recordActivity('papel-de-parede', t('common.atividade.imagemPersonalizada'));
     } catch (error) { showToast(error.message || t('settings.data.naoFoiPossivelUsar')); }
   });
   resetButton.addEventListener('click', async () => {
@@ -99,7 +99,7 @@
     if (!confirmed) return;
     Nexo.store.eraseLearning();
     showToast(t('settings.data.aprendizadoHistoricoApagados'));
-    recordActivity('Dados locais', 'aprendizado apagado');
+    recordActivity('dados-locais', t('common.atividade.aprendizadoApagado'));
     void refreshInfo();
   });
 

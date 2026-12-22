@@ -4,6 +4,7 @@
  */
 (window.NexoPartes = window.NexoPartes || {})['view-drivers/base'] = function instalar(ctx) {
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
+  const tp = (key, count, vars) => window.NexoI18n?.tp(key, count, vars) ?? key;
   const bridge = desktopBridge;
   const D = NexoDrivers;
   ctx.model = null;
@@ -58,10 +59,10 @@
     const logo = pick(brand) || pick(alt);
     return `<span class="${cls}${logo ? ' has-logo' : ''}"${brand ? ` data-brand="${escapeHtml(brand)}"` : ''}${alt ? ` data-brand-alt="${escapeHtml(alt)}"` : ''}>${logo ? `<img class="driver-logo" src="${escapeHtml(logo)}" alt="" decoding="async" draggable="false" />` : ''}<span class="driver-glyph">${ico(icon)}</span></span>`;
   };
-  const timeText = (at) => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const timeText = (at) => window.NexoI18n.fmtDate(at, { hour: '2-digit', minute: '2-digit' });
 
   function versionCell(label, info, cls = '') {
-    if (!info?.version) return `<div class="${cls}"><dt>${label}</dt><dd class="none">${label === 'Instalado' ? 'nenhum' : 'sem consulta'}</dd></div>`;
+    if (!info?.version) return `<div class="${cls}"><dt>${label}</dt><dd class="none">${cls === 'latest' ? t('drivers.semConsulta') : t('drivers.nenhumInstalado')}</dd></div>`;
     return `<div class="${cls}"><dt>${label}</dt><dd>${escapeHtml(info.label || info.version)}${info.month ? ` <small>${escapeHtml(info.month)}</small>` : ''}</dd></div>`;
   }
   /** "Game Ready para X e Y, que você tem instalados" (vídeo NVIDIA). */
@@ -75,23 +76,23 @@
     const text = D.historyText(ctx.history[item.id]);
     return text ? `<span class="driver-history">${ico('i-clock')}<span>${escapeHtml(text)}</span></span>` : '';
   }
-  const oemName = () => D.OEM_NAME[ctx.model?.oem?.oem] || 'fabricante';
+  const oemName = () => D.OEM_NAME[ctx.model?.oem?.oem] || t('drivers.fabricante');
   /** O selo do pacote do fabricante do PC (de onde ele vem). */
   function oemSeal(item) {
     if (item.kind !== 'oem') return '';
-    return `<span class="driver-seal">${ico('i-shield')}Pacote oficial · ${escapeHtml(oemName())}</span>`;
+    return `<span class="driver-seal">${ico('i-shield')}${escapeHtml(t('drivers.pacoteOficialDe', { marca: oemName() }))}</span>`;
   }
   /** A peça que o pacote do fabricante atualiza: aponta para ele no lugar do botão do site. */
   function covered(item) {
     if (!item.coveredBy) return '';
-    return `<span class="driver-covered">${ico('i-check')}<span>${t('drivers.atualizadoPeloPacoteOficial')} ${escapeHtml(oemName())}</span><button class="driver-jump" type="button" data-driver-jump="${escapeHtml(item.coveredBy)}">${t('drivers.verPacote')}</button></span>`;
+    return `<span class="driver-covered">${ico('i-check')}<span>${escapeHtml(t('drivers.atualizadoPeloPacoteDe', { marca: oemName() }))}</span><button class="driver-jump" type="button" data-driver-jump="${escapeHtml(item.coveredBy)}">${t('drivers.verPacote')}</button></span>`;
   }
   /** Botões e barra do download direto de um cartão, conforme a fase. */
   function downloadZone(item, dl) {
     const id = escapeHtml(item.id);
     const phase = dl?.phase || 'idle';
     const note = notes.get(item.id);
-    const noteHtml = note ? `<p class="dl-note" data-tone="${escapeHtml(note.tone)}">${escapeHtml(note.text)}${note.retry ? ` <button class="btn sm ghost" type="button" data-driver-install="${id}" data-no-restore="1">Instalar sem ponto</button>` : ''}${note.window ? ` <button class="btn sm ghost" type="button" data-driver-install="${id}" data-window="1">Instalar com janela</button>` : ''}</p>` : '';
+    const noteHtml = note ? `<p class="dl-note" data-tone="${escapeHtml(note.tone)}">${escapeHtml(note.text)}${note.retry ? ` <button class="btn sm ghost" type="button" data-driver-install="${id}" data-no-restore="1">${t('drivers.instalarSemPonto')}</button>` : ''}${note.window ? ` <button class="btn sm ghost" type="button" data-driver-install="${id}" data-window="1">${t('drivers.instalarComJanela')}</button>` : ''}</p>` : '';
     const button = (label, attr, cls = 'primary', icon = 'i-down') => `<button class="btn sm ${cls}" type="button" ${attr}="${id}">${ico(icon)}${escapeHtml(label)}</button>`;
     if (phase === 'idle' || phase === 'canceled' || phase === 'error') {
       const error = phase === 'error' ? `<p class="dl-note" data-tone="bad">${escapeHtml(D.phaseText(dl))}</p>` : '';
@@ -104,13 +105,13 @@
       // Esperando o site da AMD: sem barra de porcentagem (ainda não há download), só o brilho de "trabalhando".
       return {
         // Conferindo a assinatura não dá para cancelar (é rapidinho): sem botão que não faz nada.
-        side: phase === 'verifying' ? '' : `<button class="btn sm ghost dl-cancel" type="button" data-driver-cancel="${id}" aria-label="${phase === 'site' ? 'Fechar o site da AMD' : 'Cancelar o download'}">${ico('i-close')}</button>`,
-        below: phase === 'site' ? `<div class="dl" data-phase="site"><div class="dl-bar dl-wait"><i data-css="width: 100%"></i></div><span class="dl-text">${escapeHtml(text)}</span></div>` : `<div class="dl" data-phase="${escapeHtml(phase)}"><div class="dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-label="Download de ${escapeHtml(item.name)}"><i data-css="width: ${phase === 'downloading' ? pct.toFixed(1) : 100}%"></i></div><span class="dl-text">${escapeHtml(text)}</span></div>`
+        side: phase === 'verifying' ? '' : `<button class="btn sm ghost dl-cancel" type="button" data-driver-cancel="${id}" aria-label="${phase === 'site' ? t('drivers.fecharSiteAmd') : t('drivers.cancelarDownload')}">${ico('i-close')}</button>`,
+        below: phase === 'site' ? `<div class="dl" data-phase="site"><div class="dl-bar dl-wait"><i data-css="width: 100%"></i></div><span class="dl-text">${escapeHtml(text)}</span></div>` : `<div class="dl" data-phase="${escapeHtml(phase)}"><div class="dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-label="${escapeHtml(t('drivers.downloadDe', { nome: item.name }))}"><i data-css="width: ${phase === 'downloading' ? pct.toFixed(1) : 100}%"></i></div><span class="dl-text">${escapeHtml(text)}</span></div>`
       };
     }
     if (phase === 'ready') {
       return {
-        side: `${button('Instalar', 'data-driver-install', 'primary', 'i-check')}<button class="btn sm ghost" type="button" data-driver-folder="${id}">Pasta</button>`,
+        side: `${button(t('recursos.instalar'), 'data-driver-install', 'primary', 'i-check')}<button class="btn sm ghost" type="button" data-driver-folder="${id}">${t('settings.data.folder')}</button>`,
         below: `<div class="dl" data-phase="ready"><span class="dl-seal">${escapeHtml(D.phaseText(dl))}</span></div>${noteHtml}`
       };
     }
@@ -128,7 +129,7 @@
     return `<li class="driver${zone.below ? ' has-dl' : ''}${item.kind === 'oem' ? ' is-oem' : ''}${item.coveredBy ? ' is-covered' : ''}${celebrate.has(item.id) ? ' celebrate' : ''}" data-state="${escapeHtml(item.state)}" data-id="${escapeHtml(item.id)}"${dl ? ` data-dl="${escapeHtml(dl.phase)}"` : ''}>
       ${tile(item.brand, item.icon, 'driver-ico', item.brandAlt)}
       <div class="driver-main">${oemSeal(item)}<strong class="driver-name">${escapeHtml(item.name)}</strong><span class="driver-purpose">${escapeHtml(item.purpose)}</span>${item.covers?.length ? `<span class="driver-covers">${escapeHtml(D.coversText(item.covers))}</span>` : ''}${item.note ? `<span class="driver-note">${escapeHtml(item.note)}</span>` : ''}${gameLine(item)}${historyLine(item)}${covered(item)}${extra}</div>
-      ${item.plain ? '<span class="driver-ver"></span>' : `<dl class="driver-ver">${versionCell('Instalado', item.installed)}${latest}</dl>`}
+      ${item.plain ? '<span class="driver-ver"></span>' : `<dl class="driver-ver">${versionCell(t('drivers.instalado'), item.installed)}${latest}</dl>`}
       <div class="driver-side"><span class="driver-state">${escapeHtml(D.STATES[item.state] || '')}</span><div class="driver-actions">${zone.side}${action}</div></div>${zone.below}
     </li>`;
   }
@@ -175,8 +176,8 @@
   }
   /** Chips dos grupos (com a contagem do que pede atenção), a busca e o filtro. */
   /** Projeto 5: o céu do topo, uma estrela por driver (clicar leva ao cartão). */
-  const SKY_TONES = porIdioma(() => [['update', 'atualização'], ['missing', 'falta'], ['warn', t('drivers.driverBasicoOuAntigo')], ['ok', 'em dia'], ['unknown', t('drivers.semComoSaberDaqui')]]);
-  const STATE_WORD = { get update() { return t('drivers.atualizacaoDisponivel'); }, missing: 'falta', get warn() { return t('drivers.pedeAtencao'); }, ok: 'em dia', get unknown() { return t('drivers.confiraSite'); } };
+  const SKY_TONES = porIdioma(() => [['update', t('drivers.ceuAtualizacao')], ['missing', t('drivers.ceuFalta')], ['warn', t('drivers.driverBasicoOuAntigo')], ['ok', t('drivers.emDia')], ['unknown', t('drivers.semComoSaberDaqui')]]);
+  const STATE_WORD = { get update() { return t('drivers.atualizacaoDisponivel'); }, get missing() { return t('drivers.ceuFalta'); }, get warn() { return t('drivers.pedeAtencao'); }, get ok() { return t('drivers.emDia'); }, get unknown() { return t('drivers.confiraSite'); } };
   let skyFor = null;
   function renderSky() {
     const box = document.getElementById('drivers-sky');
@@ -190,7 +191,7 @@
     const count = (tone) => sky.stars.filter((s) => s.tone === tone).length;
     const label = t('drivers.constelacaoDriversDriversAtualizacao', { stars: sky.stars.length, count: count('update'), count2: count('missing'), count3: count('ok') });
     const lines = sky.lines.map((l) => `<line class="ds-line" x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}"/>`).join('');
-    const stars = sky.stars.map((st) => `<g class="ds-star" data-tone="${st.tone}" data-driver-jump="${escapeHtml(st.id)}" tabindex="-1" aria-label="${escapeHtml(`${st.name}: ${st.covered ? 'atendida pelo pacote do fabricante' : STATE_WORD[st.tone]}`)}"><circle class="ds-halo" cx="${st.x}" cy="${st.y}" r="${Math.round(st.r * 3.2 * 10) / 10}"/><circle class="ds-core" cx="${st.x}" cy="${st.y}" r="${st.r}"/><title>${escapeHtml(`${st.name} · ${st.covered ? t('drivers.atendidaPeloPacoteFabricante') : STATE_WORD[st.tone]}`)}</title></g>`).join('');
+    const stars = sky.stars.map((st) => `<g class="ds-star" data-tone="${st.tone}" data-driver-jump="${escapeHtml(st.id)}" tabindex="-1" aria-label="${escapeHtml(`${st.name}: ${st.covered ? t('drivers.atendidaPeloPacoteFabricante') : STATE_WORD[st.tone]}`)}"><circle class="ds-halo" cx="${st.x}" cy="${st.y}" r="${Math.round(st.r * 3.2 * 10) / 10}"/><circle class="ds-core" cx="${st.x}" cy="${st.y}" r="${st.r}"/><title>${escapeHtml(`${st.name} · ${st.covered ? t('drivers.atendidaPeloPacoteFabricante') : STATE_WORD[st.tone]}`)}</title></g>`).join('');
     const labels = sky.groups.map((g) => `<text class="ds-label" x="${g.x}" y="${g.y}" text-anchor="middle">${escapeHtml(g.title)}</text>`).join('');
     const legend = SKY_TONES.filter(([tone]) => count(tone)).map(([tone, text]) => `<span data-tone="${tone}"><i></i>${escapeHtml(text)} <b>${count(tone)}</b></span>`).join('');
     box.innerHTML = `<svg class="ds-svg" viewBox="0 0 1000 150" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${escapeHtml(label)}">${lines}${stars}${labels}</svg><div class="ds-legend">${legend}</div>`;
@@ -215,18 +216,19 @@
     if (ctx.bulk) {
       const total = ctx.bulk.ids.length;
       const step = Math.min(ctx.bulk.index + 1, total);
-      const what = ctx.bulk.current ? `${ctx.bulk.phase === 'install' ? 'instalando' : 'baixando'} ${nameOf(ctx.bulk.current)}` : 'terminando';
-      update = `<div class="dt-bulk" role="status"><span class="dt-bulk-ico">${ico('i-refresh')}</span><div><strong>${t('drivers.atualizandoTudo')} ${step} de ${total}</strong><span>${escapeHtml(what)}${ctx.bulk.failed.length ? ` · ${t('drivers.nao', { failed: ctx.bulk.failed.length, failed2: ctx.bulk.failed.length === 1 ? 'foi' : 'foram' })}` : ''}</span><i class="dt-bar"><b data-css="width:${Math.round((ctx.bulk.done.length / Math.max(1, total)) * 100)}%"></b></i></div><button class="btn sm ghost" type="button" data-driver-bulk-stop${ctx.bulk.stop ? ' disabled' : ''}>${ctx.bulk.stop ? t('drivers.parando') : t('drivers.pararDepoisDeste')}</button></div>`;
+      const what = ctx.bulk.current ? t(ctx.bulk.phase === 'install' ? 'drivers.instalandoNome' : 'drivers.baixandoNome', { nome: nameOf(ctx.bulk.current) }) : t('drivers.terminando');
+      update = `<div class="dt-bulk" role="status"><span class="dt-bulk-ico">${ico('i-refresh')}</span><div><strong>${t('drivers.atualizandoTudoPasso', { step, total })}</strong><span>${escapeHtml(what)}${ctx.bulk.failed.length ? ` · ${tp('drivers.naoForam', ctx.bulk.failed.length)}` : ''}</span><i class="dt-bar"><b data-css="width:${Math.round((ctx.bulk.done.length / Math.max(1, total)) * 100)}%"></b></i></div><button class="btn sm ghost" type="button" data-driver-bulk-stop${ctx.bulk.stop ? ' disabled' : ''}>${ctx.bulk.stop ? t('drivers.parando') : t('drivers.pararDepoisDeste')}</button></div>`;
     } else if (plan.length) {
-      update = `<button class="btn primary dt-all" type="button" data-driver-bulk>${ico('i-down')}Atualizar tudo <span class="dt-count">${plan.length}</span></button>`;
+      update = `<button class="btn primary dt-all" type="button" data-driver-bulk>${ico('i-down')}${t('drivers.atualizarTudo')} <span class="dt-count">${plan.length}</span></button>`;
     }
     const last = ctx.backups?.[0];
-    const lastLine = ctx.backupBusy === 'backup' ? t('drivers.fazendoBackupWindowsCopia') : ctx.backupBusy === 'restore' ? t('drivers.restaurando') : last ? t('drivers.ultimoBackup', { month: new Date(last.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), at: timeText(last.at), count: Number.isInteger(last.count) ? ` · ${last.count} drivers` : '' }) : t('drivers.nenhumBackupAinda');
-    const backup = `<div class="dt-backup"><span class="dt-backup-ico">${ico('i-box')}</span><div class="dt-backup-text"><strong>${t('drivers.backupDrivers')}</strong><small>${escapeHtml(lastLine)}</small></div><div class="dt-backup-actions"><button class="btn sm" type="button" data-driver-backup${ctx.backupBusy || ctx.bulk ? ' disabled' : ''}>${t('drivers.fazerBackup')}</button>${last ? `<button class="btn sm ghost" type="button" data-driver-backup-open="${escapeHtml(last.name)}">Abrir</button><button class="btn sm ghost" type="button" data-driver-backup-restore="${escapeHtml(last.name)}"${ctx.backupBusy || ctx.bulk ? ' disabled' : ''}>Restaurar</button>` : ''}</div></div>`;
+    const when = (b) => window.NexoI18n.fmtDate(b.at, { dateStyle: 'short', timeStyle: 'short' });
+    const countText = (b) => (Number.isInteger(b.count) ? tp('drivers.nDrivers', b.count) : '');
+    const lastLine = ctx.backupBusy === 'backup' ? t('drivers.fazendoBackupWindowsCopia') : ctx.backupBusy === 'restore' ? t('drivers.restaurando') : last ? [t('drivers.ultimoBackupEm', { quando: when(last) }), countText(last)].filter(Boolean).join(' · ') : t('drivers.nenhumBackupAinda');
+    const backup = `<div class="dt-backup"><span class="dt-backup-ico">${ico('i-box')}</span><div class="dt-backup-text"><strong>${t('drivers.backupDrivers')}</strong><small>${escapeHtml(lastLine)}</small></div><div class="dt-backup-actions"><button class="btn sm" type="button" data-driver-backup${ctx.backupBusy || ctx.bulk ? ' disabled' : ''}>${t('drivers.fazerBackup')}</button>${last ? `<button class="btn sm ghost" type="button" data-driver-backup-open="${escapeHtml(last.name)}">${t('recursos.abrir')}</button><button class="btn sm ghost" type="button" data-driver-backup-restore="${escapeHtml(last.name)}"${ctx.backupBusy || ctx.bulk ? ' disabled' : ''}>${t('recursos.restaurar')}</button>` : ''}</div></div>`;
     // Todos os backups (não só o último): cada um com abrir e restaurar.
     const off = ctx.backupBusy || ctx.bulk ? ' disabled' : '';
-    const when = (b) => `${new Date(b.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}, ${timeText(b.at)}`;
-    const all = (ctx.backups || []).length > 1 ? `<details class="dt-list"><summary>${t('drivers.todosBackups')} <span class="dt-count">${ctx.backups.length}</span></summary><ul>${ctx.backups.map((b) => `<li><span class="dt-list-when">${escapeHtml(when(b))}</span><span class="dt-list-count">${Number.isInteger(b.count) ? `${b.count} drivers` : ''}</span><button class="btn sm ghost" type="button" data-driver-backup-open="${escapeHtml(b.name)}">Abrir</button><button class="btn sm ghost" type="button" data-driver-backup-restore="${escapeHtml(b.name)}"${off}>Restaurar</button></li>`).join('')}</ul></details>` : '';
+    const all = (ctx.backups || []).length > 1 ? `<details class="dt-list"><summary>${t('drivers.todosBackups')} <span class="dt-count">${ctx.backups.length}</span></summary><ul>${ctx.backups.map((b) => `<li><span class="dt-list-when">${escapeHtml(when(b))}</span><span class="dt-list-count">${countText(b)}</span><button class="btn sm ghost" type="button" data-driver-backup-open="${escapeHtml(b.name)}">${t('recursos.abrir')}</button><button class="btn sm ghost" type="button" data-driver-backup-restore="${escapeHtml(b.name)}"${off}>${t('recursos.restaurar')}</button></li>`).join('')}</ul></details>` : '';
     return `<div class="drivers-tools">${update}${backup}${all}</div>`;
   }
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -246,8 +248,8 @@
     if (!ctx.restoreOn) return t('drivers.instalaDiretoSemPonto');
     const at = Date.parse(ctx.restoreAt || '');
     if (!Number.isFinite(at)) return t('drivers.nenhumPontoCriadoPelo');
-    const day = new Date(at).toDateString() === new Date().toDateString() ? 'hoje' : new Date(at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-    return t('drivers.ultimoPonto', { day, at: timeText(at) });
+    if (new Date(at).toDateString() === new Date().toDateString()) return t('drivers.ultimoPontoHoje', { at: timeText(at) });
+    return t('drivers.ultimoPonto', { day: window.NexoI18n.fmtDate(at, { day: '2-digit', month: '2-digit' }), at: timeText(at) });
   }
   function silentSwitch() {
     return `<label class="switch compact drivers-restore drivers-silent${ctx.silentOn ? ' on' : ''}"><span class="dr-shield">${ico('i-bolt')}</span><span class="dr-text"><strong>${t('drivers.instalarSemJanelas2')}</strong><small>${escapeHtml(ctx.silentOn ? t('drivers.aceitaLicencaFabricanteRecusa') : t('drivers.cadaInstaladorAbreJanela'))}</small></span><input id="drivers-silent" type="checkbox"${ctx.silentOn ? ' checked' : ''} /><i></i></label>`;

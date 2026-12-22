@@ -51,7 +51,7 @@
       get brain() { return Nexo.store?.brain; },
       get journal() { return once('journal', () => [...(Nexo.journal?.list?.() || [])].sort((a, b) => (b.at || 0) - (a.at || 0))); },
       get sessions() { return once('sessions', () => Nexo.sessions?.list?.() || readJSON(Nexo.keys.sessions, []) || []); },
-      get activity() { return once('activity', () => { const a = readJSON(Nexo.keys.activity, []); return Array.isArray(a) ? a : []; }); },
+      get activity() { return once('activity', () => Nexo.atividades?.() || []); },
       get lab() { return once('lab', () => readJSON('nexo-lab-v1', null) || { evidence: {}, tabu: [], runs: [] }); },
       get feedback() { return once('feedback', () => Nexo.store?.feedback?.() || []); },
       get processes() { return Nexo.state.processes || Nexo.store?.lastProcesses?.() || null; },
@@ -135,7 +135,7 @@
         const shown = all ? defs2 : defs2.slice(0, GROUP_LIMIT);
         const rest = defs2.length - GROUP_LIMIT;
         const title = t(titleKey);
-        const moreLabel = all ? t('features.showLess') : message('features.more', { count: rest, group: title.toLocaleLowerCase(window.NexoI18n?.locale || 'pt-BR') });
+        const moreLabel = all ? t('features.showLess') : message('features.more', { count: rest, group: window.NexoI18n.lowerFirst(title) });
         const more = defs2.length > GROUP_LIMIT + 2 && kind !== 'fixados'
           ? `<button class="feats-more-btn" type="button" data-more="${kind}" aria-expanded="${String(all)}">${escapeHtml(moreLabel)}</button>` : '';
         return `<div class="feats-group" data-group="${kind}"><div class="feats-group-head"><h3>${escapeHtml(title)} <span>${defs2.length}</span></h3><p>${escapeHtml(t(textKey))}</p></div>${grid(shown)}${more}</div>`;
@@ -206,7 +206,7 @@
         const message = await def.action.run(makeContext(), act);
         if (message) showToast(message);
         for (const name of def.action.invalidates || def.needs || []) invalidate(name);
-      } catch (error) { showToast(error?.message || 'Não deu certo.'); }
+      } catch (error) { showToast(error?.message || t('common.naoDeuCerto')); }
       finally { act.disabled = false; setTimeout(() => refresh(view, { sync: true }), 200); }
       const tile = document.querySelector(`[data-feats="${view}"] .feat[data-id="${def.id}"]`);
       tile?.classList.add('flash');
@@ -259,7 +259,7 @@
       const message = await def.action.run(makeContext(), null);
       for (const name of def.action.invalidates || def.needs || []) invalidate(name);
       return message || null;
-    } catch (error) { return error?.message || 'Não deu certo.'; }
+    } catch (error) { return error?.message || t('common.naoDeuCerto'); }
   }
   Nexo.on('view', (page) => { const view = regOf(page); if (REG[view]) { render(view); } });
   Nexo.on('cortex-part', () => { const view = regOf(Nexo.state.view); if (Nexo.state.view === 'cortex' && REG[view]) { render(view); } });

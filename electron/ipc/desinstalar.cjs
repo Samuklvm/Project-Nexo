@@ -8,6 +8,7 @@ const os = require('os');
 const path = require('path');
 const { systemTool } = require('../system-path.cjs');
 const { linuxPrivileged } = require('../elevate.cjs');
+const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
   const { AUTOSTART_FILE, IS_LINUX, labRecover, registerIpcHandler } = nx;
@@ -99,12 +100,12 @@ if ($left.Count -eq 0) {
       return { ok: true };
     }
     if (process.platform !== 'win32' || !app.isPackaged) {
-      throw new Error('A desinstalação completa só está disponível na versão instalada do Nexo.');
+      throw new Error(t('desinstalar.desinstalacaoCompletaSoEstaDisponivel'));
     }
     const installDir = path.dirname(process.execPath);
     const names = await fs.readdir(installDir);
     const uninstallerName = names.find((name) => /^Uninstall .*\.exe$/i.test(name));
-    if (!uninstallerName) throw new Error('Não encontrei o desinstalador desta instalação.');
+    if (!uninstallerName) throw new Error(t('desinstalar.naoEncontreiDesinstaladorDestaInstalacao'));
     const script = buildRemovalScript({ installDir, uninstaller: path.join(installDir, uninstallerName), pid: process.pid });
     const helper = spawn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', script], {
       detached: true, stdio: 'ignore', windowsHide: true

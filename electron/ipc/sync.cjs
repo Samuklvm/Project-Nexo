@@ -16,6 +16,7 @@ const { createMedidas } = require('../telemetria/medidas.cjs');
 const { createColetaRapida } = require('../telemetria/ingest-client.cjs');
 const { vaultDe } = require('../vault-async.cjs');
 const Externos = require('../external-whitelist.cjs');
+const { t } = require('../../src/i18n.js');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 module.exports = function instalar(nx) {
@@ -158,12 +159,12 @@ module.exports = function instalar(nx) {
   /** Liga a sincronização: usa o login recente ou abre o login do Google de novo. */
   registerIpcHandler('cloud:connect', async () => {
     const target = await withCloud();
-    if (!target.configured) throw new Error('O servidor do Nexo não está configurado nesta versão.');
+    if (!target.configured) throw new Error(t('conta.steam.servidorNexoNaoEstaConfigurado'));
     if ((await target.status()).connected) return target.setOptions({ sync: true });
     if (!freshIdToken || Date.now() - freshIdToken.at > 50 * 60 * 1000) {
-      if (signingIn) throw new Error('Já existe um login em andamento no navegador.');
+      if (signingIn) throw new Error(t('sincronia.jaExisteLoginAndamentoNavegador'));
       const config = await googleConfig();
-      if (!config) throw new Error('O login com Google ainda não foi configurado nesta build.');
+      if (!config) throw new Error(t('sincronia.loginGoogleAindaNaoFoi'));
       signingIn = true;
       try { const result = await Account.signIn({ config, createServer: http.createServer, openExternal: abrirLogin, fetch: (url, init) => net.fetch(url, init) }); freshIdToken = result.idToken ? { value: result.idToken, at: Date.now() } : null; }
       finally { signingIn = false; nx.mainWindow?.show(); nx.mainWindow?.focus(); }
@@ -175,7 +176,7 @@ module.exports = function instalar(nx) {
   registerIpcHandler('cloud:disconnect', async () => (await withCloud()).disconnect());
   registerIpcHandler('cloud:delete-remote', async () => (await withCloud()).deleteRemote());
   registerIpcHandler('cloud:push', async (_event, sections) => {
-    if (!sections || typeof sections !== 'object' || Array.isArray(sections)) throw new Error('Nada para sincronizar.');
+    if (!sections || typeof sections !== 'object' || Array.isArray(sections)) throw new Error(t('sincronia.nadaSincronizar'));
     const clean = {};
     for (const [name, value] of Object.entries(sections).slice(0, 12)) if (/^[a-z][a-z0-9]{1,23}$/.test(name)) clean[name] = value;
     // Preferências do processo principal vão junto (só as que fazem sentido em outro PC).
@@ -200,7 +201,7 @@ module.exports = function instalar(nx) {
     const status = await target.status();
     if (!status.telemetry) return { skipped: true };
     const day = /^\d{4}-\d{2}-\d{2}$/.test(String(packet?.day || '')) ? packet.day : null;
-    if (!day) throw new Error('Dia inválido.');
+    if (!day) throw new Error(t('sincronia.diaInvalido'));
     const partial = packet?.partial === true;
     const summary = packet?.data && typeof packet.data === 'object' && !Array.isArray(packet.data) ? packet.data : {};
     const data = Object.fromEntries(TELEMETRY_PARTS.filter((key) => summary[key] && typeof summary[key] === 'object').map((key) => [key, summary[key]]));
@@ -223,7 +224,7 @@ module.exports = function instalar(nx) {
   }
   registerIpcHandler('cloud:admin', async () => {
     const link = await (await withCloud()).adminLink();
-    if (!/^https:\/\/[A-Za-z0-9.-]+\/painel\/entrar\?c=[A-Za-z0-9_-]+$/.test(String(link?.url || ''))) throw new Error('O servidor devolveu um link estranho; não abri.');
+    if (!/^https:\/\/[A-Za-z0-9.-]+\/painel\/entrar\?c=[A-Za-z0-9_-]+$/.test(String(link?.url || ''))) throw new Error(t('sincronia.servidorDevolveuLinkEstranhoNao'));
     await nx.abrirExterno(link.url, await regraServidor());
     return { ok: true };
   });
@@ -234,9 +235,9 @@ module.exports = function instalar(nx) {
   errorLog.onRecord(createColetaRapida({ coletar: sendErrorsQuietly }));
 
   registerIpcHandler('account:sign-in', async () => {
-    if (signingIn) throw new Error('Já existe um login em andamento no navegador.');
+    if (signingIn) throw new Error(t('sincronia.jaExisteLoginAndamentoNavegador'));
     const config = await googleConfig();
-    if (!config) throw new Error('O login com Google ainda não foi configurado nesta build.');
+    if (!config) throw new Error(t('sincronia.loginGoogleAindaNaoFoi'));
     signingIn = true;
     try {
       const { profile, avatar, idToken } = await Account.signIn({ config, createServer: http.createServer, openExternal: abrirLogin, fetch: (url, init) => net.fetch(url, init) });
@@ -255,11 +256,11 @@ module.exports = function instalar(nx) {
   });
   registerIpcHandler('account:sign-out', async () => { await cloud.disconnect().catch(() => {}); freshIdToken = null; await fs.rm(ACCOUNT_DIR(), { recursive: true, force: true }); return accountView(); });
   registerIpcHandler('account:import-config', async () => {
-    const picked = await dialog.showOpenDialog(nx.mainWindow, { title: 'Credenciais OAuth do Google Cloud (JSON)', properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+    const picked = await dialog.showOpenDialog(nx.mainWindow, { title: t('sincronia.credenciaisOauthGoogleCloudJson'), properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
     if (picked.canceled || !picked.filePaths[0]) return accountView();
     let parsed = null;
     try { parsed = Account.parseClientConfig(JSON.parse(await fs.readFile(picked.filePaths[0], 'utf8'))); } catch { parsed = null; }
-    if (!parsed) throw new Error('Esse arquivo não parece o JSON de um cliente OAuth "App para computador" do Google Cloud.');
+    if (!parsed) throw new Error(t('sincronia.esseArquivoNaoPareceJson'));
     await fs.writeFile(path.join(app.getPath('userData'), 'google-oauth.json'), JSON.stringify({ installed: { client_id: parsed.clientId, client_secret: parsed.clientSecret } }), 'utf8');
     return accountView();
   });

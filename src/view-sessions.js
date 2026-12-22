@@ -28,7 +28,7 @@
     try { items = await bridge.cortexIncidentes(); } catch { items = []; }
     host.hidden = !Array.isArray(items) || !items.length;
     if (host.hidden) { list.innerHTML = ''; return; }
-    const when = (at) => new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const when = (at) => window.NexoI18n.fmtDate(at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     list.innerHTML = items.slice(0, 8).map((x) => `<li class="bb-item"><div class="bb-head"><strong>${escapeHtml(when(x.at))}${x.jogo ? t('cortex.sess.jogo') : ''}</strong>${chip(x.porque || 'travada')}</div>
       ${x.sinais.length ? `<ul>${x.sinais.map((g) => `<li class="${BB_NIVEL[g.nivel] || ''}">${escapeHtml(g.texto)}</li>`).join('')}</ul>` : '<p class="muted">' + t('cortex.sess.nenhumSinalForteNos') + '</p>'}</li>`).join('');
   }
@@ -56,8 +56,8 @@
       const result = await bridge.testProbe();
       if (!result.ok) { setText('probe-result', result.reason); return; }
       const { sample } = result;
-      const foreground = sample.fg ? `${sample.fg.name}${sample.fg.isGame ? ' (jogo)' : ''}` : 'nenhum';
-      setText('probe-result', t('cortex.sess.funcionouPrimeiroPlanoCpu', { foreground, cpu: sample.cpu.length ? 'sim' : 'nenhum programa se destacou agora', gpu: sample.gpu === null ? t('cortex.sess.contadorGpuIndisponivelAgora') : sample.gpu?.length ? 'sim' : t('cortex.sess.nenhumProgramaUsandoGpu'), cpu2: dec(sample.self?.cpu), memMB: dec(sample.self?.memMB, 0) }));
+      const foreground = sample.fg ? (sample.fg.isGame ? t('cortex.sess.nomeJogo', { nome: sample.fg.name }) : sample.fg.name) : t('cortex.sess.nenhumPrograma');
+      setText('probe-result', t('cortex.sess.funcionouPrimeiroPlanoCpu', { foreground, cpu: sample.cpu.length ? t('cortex.sess.simFunciona') : t('cortex.sess.nenhumSeDestacou'), gpu: sample.gpu === null ? t('cortex.sess.contadorGpuIndisponivelAgora') : sample.gpu?.length ? t('cortex.sess.simFunciona') : t('cortex.sess.nenhumProgramaUsandoGpu'), cpu2: dec(sample.self?.cpu), memMB: dec(sample.self?.memMB, 0) }));
     } catch (error) { setText('probe-result', error.message || t('cortex.sess.testeFalhou')); }
     finally { setButtonBusy(button, false); }
   });
@@ -67,11 +67,11 @@
     // A área de transferência fica no processo principal (item 58): a tela só pede a cópia.
     const trCopy = (key, pt) => { try { const v = window.NexoI18n?.t?.(key, pt); return typeof v === 'string' && v && v !== key ? v : pt; } catch { return pt; } };
     try { await window.nexoDesktop.copyText(text); showToast(trCopy('copy.sessionsLaunch', t('cortex.sess.opcaoInicializacaoCopiada'))); }
-    catch { const range = document.createRange(); range.selectNodeContents(document.getElementById('mango-launch')); getSelection().removeAllRanges(); getSelection().addRange(range); showToast(trCopy('copy.sessionsSelected', 'Selecionado: use Ctrl+C.')); }
+    catch { const range = document.createRange(); range.selectNodeContents(document.getElementById('mango-launch')); getSelection().removeAllRanges(); getSelection().addRange(range); showToast(trCopy('copy.sessionsSelected', t('cortex.sess.selecionadoCtrlC'))); }
   });
   document.getElementById('fps-grant').addEventListener('click', () => Nexo.grantFpsAccess());
   document.getElementById('fps-revoke').addEventListener('click', () => Nexo.revokeFpsAccess());
-  document.getElementById('sess-fps').addEventListener('change', (event) => { try { localStorage.setItem(FPS_PREF, event.target.checked ? '1' : '0'); } catch { /* só nesta sessão */ } if (event.target.checked && fps.access && fps.access.platform === 'win32' && !fps.access.ready) showToast(fps.access.needsRelogin ? t('cortex.sess.fpsSaiaEntreNovo') : t('cortex.sess.fpsPrecisaLiberacaoWindows'), fps.access.needsRelogin ? null : { label: 'Liberar', run: () => Nexo.grantFpsAccess() }); });
+  document.getElementById('sess-fps').addEventListener('change', (event) => { try { localStorage.setItem(FPS_PREF, event.target.checked ? '1' : '0'); } catch { /* só nesta sessão */ } if (event.target.checked && fps.access && fps.access.platform === 'win32' && !fps.access.ready) showToast(fps.access.needsRelogin ? t('cortex.sess.fpsSaiaEntreNovo') : t('cortex.sess.fpsPrecisaLiberacaoWindows'), fps.access.needsRelogin ? null : { label: t('cortex.sess.liberar'), run: () => Nexo.grantFpsAccess() }); });
   // Sessão automática: o observador do processo principal avisa quando um jogo abre e fecha.
   bridge?.onWatchGame?.((event) => {
     if (event.type === 'start' && !ctx.rec) start({ auto: true, name: event.name, gameId: event.gameId, pid: event.pid });

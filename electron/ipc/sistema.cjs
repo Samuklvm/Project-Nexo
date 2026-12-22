@@ -10,6 +10,7 @@ const path = require('path');
 const { systemTool } = require('../system-path.cjs');
 const { DISK_MODEL_SCRIPT, parseDiskModels } = require('../disk-models.cjs');
 const { createLinux } = require('../linux.cjs');
+const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
   const { DRIVE_CACHE_TTL_MS, IS_LINUX, execFileAsync, noteInterruption } = nx;
@@ -36,7 +37,7 @@ module.exports = function instalar(nx) {
   }
   function runPowerShell(script, timeout = 15000) {
     if (process.platform !== 'win32') {
-      throw new Error('Esta operação está disponível somente no Windows.');
+      throw new Error(t('sistema.estaOperacaoEstaDisponivelSomente'));
     }
 
     return execFileAsync(systemTool('powershell.exe'), [
@@ -116,8 +117,8 @@ module.exports = function instalar(nx) {
     return {
       id: driveLetter,
       driveLetter,
-      name: `${driveLetter}: ${label || 'Unidade local'}`,
-      fileSystem: String(item.fileSystem || 'Desconhecido'),
+      name: `${driveLetter}: ${label || t('sistema.unidadeLocal')}`,
+      fileSystem: String(item.fileSystem || t('sistema.desconhecido')),
       sizeBytes,
       freeBytes,
       usedBytes,
@@ -163,8 +164,8 @@ module.exports = function instalar(nx) {
     const stats = await fs.statfs(root, { bigint: true });
     return [normalizeDrive({
       letter: root || '/',
-      label: 'Volume principal',
-      fileSystem: 'Desconhecido',
+      label: t('sistema.volumePrincipal'),
+      fileSystem: t('sistema.desconhecido'),
       sizeBytes: Number(stats.blocks * stats.bsize),
       freeBytes: Number(stats.bavail * stats.bsize)
     })];

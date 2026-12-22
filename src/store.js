@@ -268,7 +268,7 @@
     let historyOk = writeJSON(Nexo.keys.history, compact);
     for (let tries = 0; !historyOk && tries < 4 && compact.length > 60; tries += 1) { compact = compact.slice(Math.floor(compact.length / 4)); historyOk = writeJSON(Nexo.keys.history, compact); }
     writeJSON(BN_KEY, bnDays);
-    if (!brainOk || !historyOk) setText('diagnosis-learning-status', brainOk ? 'O espaço local encheu: o histórico mais antigo foi descartado para o aprendizado continuar.' : 'O aprendizado local não pôde ser salvo agora (espaço cheio); a análise atual continua disponível.');
+    if (!brainOk || !historyOk) setText('diagnosis-learning-status', window.NexoI18n.t(brainOk ? 'analysis.espacoEncheu' : 'analysis.aprendizadoNaoSalvo'));
     if (!brainOk || !historyOk) console.warn('[armazenamento] cota local cheia', { cerebro: brainOk, historico: historyOk });
   }
 
@@ -320,7 +320,7 @@
       const entries = Nexo.store.feedback();
       entries.push({ category, helpful, timestamp: Date.now() });
       const ok = writeJSON(Nexo.keys.feedback, entries.slice(-100));
-      showToast(ok ? 'Obrigado! O Nexo ajusta a confiança desse tipo de sugestão, só neste computador.' : 'Não foi possível salvar o feedback local.');
+      showToast(window.NexoI18n.t(ok ? 'analysis.obrigadoFeedback' : 'analysis.feedbackNaoSalvo'));
       Nexo.emit('learned');
     },
     lastProcesses: () => lastProcesses,

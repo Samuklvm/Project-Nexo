@@ -57,7 +57,7 @@
     const button = document.getElementById('account-in');
     brandBusy(button, true, t('settings.account.opening'));
     showToast(t('settings.account.wait'));
-    try { account = await bridge.signIn(); render(); Nexo.emit('account', account); showToast(t('settings.account.hello', { name: account.profile.name.split(' ')[0] })); recordActivity('Conta Google conectada', account.profile.email); }
+    try { account = await bridge.signIn(); render(); Nexo.emit('account', account); showToast(t('settings.account.hello', { name: account.profile.name.split(' ')[0] })); recordActivity('conta-google-conectada', account.profile.email); }
     catch (error) { showToast(error.message || t('settings.account.fail')); render(); }
   }
 
@@ -181,7 +181,7 @@
       }
       if (action === 'xbox-in') { showToast(t('settings.account.wait')); changed(await bridge.signInXbox()); showToast(t('settings.conn.xboxOk', { name: connections.xbox.gamertag })); }
       if (action === 'xbox-off') changed(await bridge.signOutXbox());
-    } catch (error) { showToast(error.message || t('settings.conn.fail')); if (/perfil|privad|público|lista/i.test(error.message || '')) bridge.openLink('steamprivacy'); }
+    } catch (error) { showToast(error.message || t('settings.conn.fail')); if (String(error.message).includes(t('conta.steam.steamNaoDevolveuListaConfira'))) bridge.openLink('steamprivacy'); }
   });
   document.getElementById('conn-grid').addEventListener('change', async (event) => {
     const key = event.target.dataset.discord;

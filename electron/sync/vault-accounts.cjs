@@ -10,6 +10,8 @@
  */
 'use strict';
 
+const { t } = require('../../src/i18n.js');
+
 /**
  * Contas. ia: { exportKeys(), importKey(id, key) }. steam: { get() → { steamId, personaName, pass, apiKey }, set(value) }.
  * Devolve as fontes que existem neste PC.
@@ -19,7 +21,7 @@ function sourcesFrom({ ia = null, steam = null } = {}) {
   if (ia?.exportKeys) {
     list.push({
       prefix: 'ia',
-      label: 'Chaves de IA',
+      label: t('sincronia.chavesIa'),
       async read() { return Object.entries(await ia.exportKeys()).map(([id, value]) => ({ id: `cofre/ia.${id}`, value: { provider: id, key: value.key, connectedAt: value.connectedAt || null } })); },
       async write(record, mine) {
         const provider = String(record.value?.provider || '');

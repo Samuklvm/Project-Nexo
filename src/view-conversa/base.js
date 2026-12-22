@@ -45,10 +45,10 @@
   const msgs = () => ctx.data.conv?.msgs || [];
 
   const why = (error) => String((error && error.message) || '').replace(/^Error invoking remote method '[^']*': (?:[A-Za-z]*Error: )?/, '') || t('cortex.conversa.falha');
-  const secs = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
-  const whole = (ms) => `${Math.max(1, Math.round(ms / 1000))} s`;
-  const usd = (v) => `US$ ${v < 0.01 ? v.toFixed(4) : v.toFixed(2)}`.replace('.', ',');
-  const nf = (n) => Math.round(n).toLocaleString('pt-BR');
+  const secs = (ms) => t('common.tempo.s', { s: numeroFixo(ms / 1000) });
+  const whole = (ms) => t('common.tempo.s', { s: Math.max(1, Math.round(ms / 1000)) });
+  const usd = (v) => `US$ ${numeroFixo(v, v < 0.01 ? 4 : 2)}`;
+  const nf = (n) => window.NexoI18n.fmtNumber(Math.round(n));
   const pad = (n) => String(n).padStart(2, '0');
   const hm = (t) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const toHtml = (text) => C.toHtml(text, escapeHtml);

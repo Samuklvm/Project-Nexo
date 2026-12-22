@@ -35,12 +35,12 @@
         return;
       }
       const undone = result.undone?.length || 0;
-      const text = undone ? t('cortex.otim.desfazerValeProximoReinicio', { undone, undone2: undone === 1 ? 'ajuste piorou e foi desfeito' : 'ajustes pioraram e foram desfeitos' }) : t('cortex.otim.medidoMesmoJeitoAntes');
-      sheet.innerHTML = `${head(undone ? t('cortex.otim.conferidoDesfizPiorou') : t('cortex.otim.conferidoDepoisReinicio'), text)}${metricRows(result)}<div class="ab-actions">${result.rebootAgain ? '<button class="btn sm primary" type="button" data-afterboot-restart>' + t('cortex.otim.reiniciarAgora') + '</button>' : ''}<button class="btn sm ghost" type="button" data-afterboot-close>Fechar</button></div>`;
+      const text = undone ? plural('cortex.otim.pioraramDesfeitos', undone) : t('cortex.otim.medidoMesmoJeitoAntes');
+      sheet.innerHTML = `${head(undone ? t('cortex.otim.conferidoDesfizPiorou') : t('cortex.otim.conferidoDepoisReinicio'), text)}${metricRows(result)}<div class="ab-actions">${result.rebootAgain ? '<button class="btn sm primary" type="button" data-afterboot-restart>' + t('cortex.otim.reiniciarAgora') + '</button>' : ''}<button class="btn sm ghost" type="button" data-afterboot-close>${t('window.close')}</button></div>`;
       return;
     }
-    const when = new Date(info.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-    sheet.innerHTML = `${head(t('cortex.otim.faltaConferirOtimizacao', { count: info.count, count2: info.count === 1 ? 'ajuste' : 'ajustes', when }), t('cortex.otim.depoisReiniciarNexoMede', { count: info.count === 1 ? t('cortex.otim.eleSoValia') : t('cortex.otim.elesSoValiam') }))}<div class="ab-actions"><button class="btn sm primary" type="button" data-afterboot-run>${t('cortex.otim.conferirAgora')}</button><button class="btn sm ghost" type="button" data-afterboot-close>Depois</button></div>`;
+    const when = window.NexoI18n.fmtDate(info.at, { day: '2-digit', month: '2-digit' });
+    sheet.innerHTML = `${head(plural('cortex.otim.faltaConferirN', info.count, { when }), t('cortex.otim.depoisReiniciarNexoMede', { count: info.count === 1 ? t('cortex.otim.eleSoValia') : t('cortex.otim.elesSoValiam') }))}<div class="ab-actions"><button class="btn sm primary" type="button" data-afterboot-run>${t('cortex.otim.conferirAgora')}</button><button class="btn sm ghost" type="button" data-afterboot-close>${t('cortex.conversa.inv.depois')}</button></div>`;
   }
   function onAfterBootEvent(event) {
     if (!afterBoot.running) return;
@@ -77,7 +77,7 @@
     if (!target || !target.closest('#opt-afterboot')) return;
     if (target.hasAttribute('data-afterboot-close')) { afterBoot.info = null; afterBoot.result = null; paintAfterBoot(); return; }
     if (target.hasAttribute('data-afterboot-restart')) {
-      const ok = await Nexo.confirm({ title: t('cortex.otim.reiniciarAgora2'), body: t('cortex.otim.salveEstiverAbertoWindows'), confirmLabel: 'Reiniciar' });
+      const ok = await Nexo.confirm({ title: t('cortex.otim.reiniciarAgora2'), body: t('cortex.otim.salveEstiverAbertoWindows'), confirmLabel: t('cortex.reboot.reiniciar') });
       if (ok) { try { await bridge.restartComputer({}); } catch (error) { showToast(error?.message || t('cortex.otim.naoConseguiReiniciar')); } }
       return;
     }

@@ -419,7 +419,7 @@ test('m-6/m-8: o aviso da manutenção leva o id e o modo; a tela põe no Diári
   assert.ok(items[0].id > 0, 'a sala recebe o id (a tela põe no Diário o que ficou para trás)');
   const page = comTextos('src/view-cortex.js');
   assert.match(page, /HEALTH_JOURNAL_KEY = 'nexo-saude-diario-ate'/);
-  assert.match(page, /o Cortex, no modo "\{modo\}"', \{ modo: MODE_NAME\[h\.permission \|\| h\.modo\] \|\| 'Testar sozinho com o PC parado' \}/);
+  assert.match(page, /o Cortex, no modo "\{modo\}"', \{ modo: MODE_NAME\[h\.permission \|\| h\.modo\] \|\| MODE_NAME\.sozinho \}/);
   assert.match(page, /async function catchUpHealthJournal\(\)/);
 });
 

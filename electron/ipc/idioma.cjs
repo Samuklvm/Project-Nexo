@@ -8,6 +8,7 @@ const path = require('path');
 const { createMainI18n, resolveLocale, LANGUAGES } = require('../i18n-main.cjs');
 const Narrate = require('../../src/cortex/narrate.js');
 const Textos = require('../../src/i18n.js'); // o mesmo motor da tela: os módulos sem `nx` (Raio-X, otimizador) leem daqui
+const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
   const { registerIpcHandler } = nx;
@@ -26,7 +27,7 @@ module.exports = function instalar(nx) {
   registerIpcHandler('i18n:load', async (_event, code) => i18n.bundle(String(code || '').slice(0, 10)));
   registerIpcHandler('i18n:set-locale', async (_event, code) => {
     const value = String(code || '').slice(0, 10);
-    if (!LANGUAGES.includes(value)) throw new Error('Idioma não suportado.');
+    if (!LANGUAGES.includes(value)) throw new Error(t('idioma.idiomaNaoSuportado'));
     const changed = i18n.setLocale(value);
     Textos.setLanguage(value);
     if (nx.settings && nx.settings.uiLanguage !== value) await nx.applySettings({ uiLanguage: value });

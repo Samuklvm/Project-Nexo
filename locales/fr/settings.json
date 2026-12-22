@@ -142,7 +142,6 @@
   "settings.raiox.platform.demoted": "en fin de file ({why})",
   "settings.raiox.probeDone": "{n} modèles mesurés.",
   "settings.raiox.probeNone": "Rien à mesurer pour l'instant (limite de 6 par jour).",
-  "settings.selfMeter.title": "Coût de Nexo maintenant",
   "settings.selfMeter.help": "Mesuré par Electron lui-même. Lorsque la fenêtre n'a pas le focus, les animations s'arrêtent et les lectures sont espacées de 6×.",
   "settings.selfMeter.cpu": "CPU",
   "settings.selfMeter.memory": "Mémoire",

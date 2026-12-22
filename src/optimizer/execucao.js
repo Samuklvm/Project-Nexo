@@ -14,7 +14,7 @@
   }
   function assertConsent(steps, consent) {
     if (!consent || consent.acknowledged !== true) throw Object.assign(new Error(t('cortex.otimizacao.confirmeAvisoComecar')), { code: 'consentimento' });
-    if (needsPhrase(steps) && String(consent.phrase || '').trim().toUpperCase() !== CONSENT_PHRASE) throw Object.assign(new Error(t('cortex.otimizacao.haAjustesRiscoModeradoMarcados', { phrase: CONSENT_PHRASE })), { code: 'consentimento' });
+    if (needsPhrase(steps) && String(consent.phrase || '').trim().toUpperCase() !== CONSENT_PHRASE) throw Object.assign(new Error(t('cortex.otimizacao.haAjustesRiscoModeradoMarcados', { phrase: t('common.fraseRisco') })), { code: 'consentimento' });
   }
 
   /* ======================================================================================================

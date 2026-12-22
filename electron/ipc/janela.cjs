@@ -8,6 +8,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const { fitWorkArea } = require('../window-bounds.cjs');
 const { systemMonitor } = require('../system-path.cjs');
+const { t } = require('../../src/i18n.js');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 module.exports = function instalar(nx) {
@@ -96,7 +97,7 @@ module.exports = function instalar(nx) {
   });
   // Copiar (item 58): a área de transferência fica aqui, não na tela. Só texto, com teto, sem ler o que já estava lá.
   registerIpcHandler('app:copy-text', async (_event, text) => {
-    if (typeof text !== 'string' || text.length > 200000) throw new Error('Texto inválido para copiar.');
+    if (typeof text !== 'string' || text.length > 200000) throw new Error(t('janela.textoInvalidoCopiar'));
     clipboard.writeText(text);
     return { ok: true };
   });
@@ -134,7 +135,7 @@ module.exports = function instalar(nx) {
   registerIpcHandler('system:task-manager', async () => {
     // Windows: o Gerenciador de Tarefas. Linux: o monitor de sistema da área de trabalho (GNOME, KDE, Xfce…).
     const monitor = systemMonitor();
-    if (!monitor) throw new Error('Não achei um monitor do sistema instalado (como o Monitor do Sistema do GNOME ou do KDE).');
+    if (!monitor) throw new Error(t('janela.naoAcheiMonitorSistemaInstalado'));
 
     await new Promise((resolve, reject) => {
       const taskManager = spawn(monitor, [], { detached: true, stdio: 'ignore' });

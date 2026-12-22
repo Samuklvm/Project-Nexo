@@ -16,6 +16,7 @@ const { createPgStreamer } = require('../runtime/pg-streamer.cjs');
 const { createAppMetrics } = require('../runtime/app-metrics.cjs');
 const NexoSessionRules = require('../../src/session.js');
 const Externos = require('../external-whitelist.cjs');
+const { t } = require('../../src/i18n.js');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 module.exports = function instalar(nx) {
@@ -50,7 +51,7 @@ module.exports = function instalar(nx) {
   async function travouAgora() {
     const out = await guardarIncidente(caixaPreta.marcar());
     crumb('caixa-preta', 'travou-agora', out ? String(out.n) : 'sem-memoria');
-    return out ? { ok: true, id: out.id, n: out.n, sinais: out.sinais } : { ok: false, reason: 'Não consegui guardar agora: a memória do Cortex não está aberta.' };
+    return out ? { ok: true, id: out.id, n: out.n, sinais: out.sinais } : { ok: false, reason: t('monitor.naoConseguiGuardarAgoraMemoria') };
   }
   const onProbeSample = (sample) => {
     nx.lastProbeSample = { at: Date.now(), sample };
@@ -123,11 +124,11 @@ module.exports = function instalar(nx) {
     return fpsStatus();
   });
   registerIpcHandler('fps:choose', async () => {
-    if (IS_LINUX) throw new Error('No Linux o FPS vem do MangoHud: instale pelo gerenciador de pacotes e use a opção de inicialização mostrada.');
-    const result = await dialog.showOpenDialog(nx.mainWindow, { title: 'Escolha o PresentMon', properties: ['openFile'], filters: [{ name: 'PresentMon', extensions: ['exe'] }] });
+    if (IS_LINUX) throw new Error(t('monitor.linuxFpsVemMangohudInstale'));
+    const result = await dialog.showOpenDialog(nx.mainWindow, { title: t('monitor.escolhaPresentmon'), properties: ['openFile'], filters: [{ name: 'PresentMon', extensions: ['exe'] }] });
     if (result.canceled || !result.filePaths[0]) return { canceled: true, ...(await fpsStatus()) };
     const chosen = result.filePaths[0];
-    if (!/^presentmon.*\.exe$/i.test(path.basename(chosen))) throw new Error('Escolha o executável do PresentMon (um arquivo PresentMon….exe).');
+    if (!/^presentmon.*\.exe$/i.test(path.basename(chosen))) throw new Error(t('monitor.escolhaExecutavelPresentmonArquivoPresentmon'));
     await fs.writeFile(PRESENTMON_PATH_FILE(), chosen, 'utf8');
     return fpsStatus();
   });
@@ -145,9 +146,9 @@ module.exports = function instalar(nx) {
     windowsupdate: 'ms-settings:windowsupdate', gamebar: 'ms-settings:gaming-gamebar', wifi: 'ms-settings:network-wifi', bluetooth: 'ms-settings:bluetooth', sound: 'ms-settings:sound',
     defaultapps: 'ms-settings:defaultapps', backgroundapps: 'ms-settings:privacy-backgroundapps', battery: 'ms-settings:batterysaver' };
   registerIpcHandler('system:open-settings', async (_event, page) => {
-    if (IS_LINUX) throw new Error('Esta tela é das Configurações do Windows; no Linux, use as configurações do seu ambiente (GNOME, KDE…).');
+    if (IS_LINUX) throw new Error(t('monitor.estaTelaConfiguracoesWindowsLinux'));
     const uri = Object.hasOwn(SETTINGS_PAGES, String(page)) ? SETTINGS_PAGES[page] : null;
-    if (!uri) throw new Error('Página de configurações não permitida.');
+    if (!uri) throw new Error(t('monitor.paginaConfiguracoesNaoPermitida'));
     await nx.abrirExterno(uri, Externos.REGRAS.configuracoes);
     return { ok: true };
   });

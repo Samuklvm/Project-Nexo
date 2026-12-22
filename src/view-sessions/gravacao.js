@@ -28,13 +28,13 @@
     try {
       const result = await bridge.grantFpsAccess();
       if (result.declined) { showToast(t('cortex.sess.voceRecusouPermissaoWindows')); return false; }
-      if (!result.ok) { showToast(t('cortex.sess.windowsNaoAceitou', { note: result.note || 'motivo desconhecido' })); return false; }
+      if (!result.ok) { showToast(t('cortex.sess.windowsNaoAceitou', { note: result.note || t('cortex.sess.motivoDesconhecido') })); return false; }
       if (result.changed) {
         Nexo.journal.record({ actionId: 'perf-log-users', title: t('cortex.sess.liberarMedicaoFps'), risk: 'baixo', reversible: true, before: { member: false }, after: { member: true }, authorization: t('cortex.sess.permissaoAdministradorUacWindows'), detail: t('cortex.sess.usuarioAdicionadoGrupoPerformance') });
         Nexo.emit('journal');
-        recordActivity('Acesso ao FPS liberado', t('cortex.sess.grupoPerformanceLogUsers'));
+        recordActivity('acesso-ao-fps-liberado', t('cortex.sess.grupoPerformanceLogUsers'));
       }
-      if (result.access?.needsRelogin) await Nexo.confirm({ title: t('cortex.sess.faltaSoPasso'), body: t('cortex.sess.windowsSoAplicaMudanca'), confirmLabel: 'Entendi', cancelLabel: 'Fechar' });
+      if (result.access?.needsRelogin) await Nexo.confirm({ title: t('cortex.sess.faltaSoPasso'), body: t('cortex.sess.windowsSoAplicaMudanca'), confirmLabel: t('cortex.sess.entendi'), cancelLabel: t('window.close') });
       else showToast(t('cortex.sess.medicaoFpsLiberada'));
       return true;
     } catch (error) { showToast(error.message || t('cortex.sess.naoFoiPossivelLiberar')); return false; }
@@ -44,7 +44,7 @@
     let result;
     try { result = await bridge.revokeFpsAccess(); } catch (error) { showToast(error.message || t('cortex.sess.naoFoiPossivelTirar')); return false; }
     if (result.declined) { showToast(t('cortex.sess.voceRecusouPermissaoWindows')); return false; }
-    if (!result.ok) { showToast(t('cortex.sess.windowsNaoAceitou', { note: result.note || 'motivo desconhecido' })); return false; }
+    if (!result.ok) { showToast(t('cortex.sess.windowsNaoAceitou', { note: result.note || t('cortex.sess.motivoDesconhecido') })); return false; }
     refreshAccess();
     showToast(t('cortex.sess.usuarioSaiuGrupoVale'));
     return true;
@@ -155,13 +155,13 @@
     try { Promise.resolve(bridge?.cortexSession?.({ id: finished.id, summary: { game: report.game?.name || null, meta: report.meta, findings: report.findings, bottleneck: report.bottleneck, fps: report.fps }, record, samples: finished.samples })).then(() => renderList(), () => {}); } catch { /* sem ponte */ }
     const list = load(); list.unshift(record); persist(list);
     void renderList();
-    recordActivity('Sessão de observação', `${label} · ${clock(report.meta.durationS)}`);
+    recordActivity('sessao-de-observacao', `${label} · ${clock(report.meta.durationS)}`);
     setAppStatus(t('cortex.sess.monitoramentoAtivo'));
     Nexo.emit('learned');
     Nexo.emit('session-state');
     // "Sem interrupções" (Cortex): o aviso pós-partida fica guardado para o resumo em vez de aparecer.
     // Sessão automática nunca abre o relatório sozinha: com o aviso guardado, nada aparece (antes caía no openReport).
-    if (finished.auto) { if (!Nexo.cortexKeep?.(t('cortex.sess.relatorioSessaoFicouPronto', { label }))) showToast(t('cortex.sess.relatorioSessaoPronto', { label }), { label: 'Ver', run: () => { Nexo.go('sessions'); void openReport(record.id); } }); } else void openReport(record.id);
+    if (finished.auto) { if (!Nexo.cortexKeep?.(t('cortex.sess.relatorioSessaoFicouPronto', { label }))) showToast(t('cortex.sess.relatorioSessaoPronto', { label }), { label: t('cortex.sess.ver'), run: () => { Nexo.go('sessions'); void openReport(record.id); } }); } else void openReport(record.id);
   }
 
   /* ---------- Relatório ---------- */
@@ -179,18 +179,18 @@
   function reportHtml(record) {
     const r = record.report;
     const m = r.meta;
-    const fgItem = (item) => `<li><span>${escapeHtml(item.name)}</span><b>${clock(item.seconds)}</b>${item.isGame ? chip('jogo', 'risk-baixo') : ''}</li>`;
-    const fg = r.foreground?.length ? `<ul class="fg-list">${r.foreground.map(fgItem).join('')}</ul>` : '<p class="muted">Sem dados de primeiro plano (observação detalhada desligada ou indisponível).</p>';
+    const fgItem = (item) => `<li><span>${escapeHtml(item.name)}</span><b>${clock(item.seconds)}</b>${item.isGame ? chip(t('cortex.sess.jogo'), 'risk-baixo') : ''}</li>`;
+    const fg = r.foreground?.length ? `<ul class="fg-list">${r.foreground.map(fgItem).join('')}</ul>` : `<p class="muted">${t('cortex.sess.semDadosPrimeiroPlano')}</p>`;
     r.background = r.background || {};
     const bg = [r.background.cpu ? t('cortex.sess.cpuMediaLeituras', { name: r.background.cpu.name, avg: dec(r.background.cpu.avg), presence: dec(r.background.cpu.presence * 100, 0) }) : null, r.background.gpu ? t('cortex.sess.gpuMedia', { name: r.background.gpu.name, avg: dec(r.background.gpu.avg) }) : null].filter(Boolean);
     const durationChip = chip(t('cortex.sess.sessao5', { durationS: clock(m.durationS || 0) }));
-    const gameChip = r.game ? chip(`Jogo: ${r.game.name}`, 'risk-baixo') : '';
+    const gameChip = r.game ? chip(t('cortex.sess.jogoNome', { nome: r.game.name }), 'risk-baixo') : '';
     const background = bg.length ? `<h4>${t('cortex.sess.quemPesouSegundoPlano')}</h4><ul>${bg.map(lineItem).join('')}</ul>` : '';
-    const overhead = r.overhead ? `<h4>${t('cortex.sess.custoNexo')}</h4><p>${t('cortex.sess.cpuPicoMb', { v: t('cortex.sess.media'), cpuAvg: dec(r.overhead.cpuAvg), cpuMax: dec(r.overhead.cpuMax), memMB: dec(r.overhead.memMB, 0), note: escapeHtml(r.overhead.note) })}</p>` : '';
+    const overhead = r.overhead ? `<h4>${t('cortex.sess.custoNexo')}</h4><p>${t('cortex.sess.cpuPicoMb', { cpuAvg: dec(r.overhead.cpuAvg), cpuMax: dec(r.overhead.cpuMax), memMB: dec(r.overhead.memMB, 0), note: escapeHtml(r.overhead.note) })}</p>` : '';
     return `<div class="chips-row">${durationChip}${chip(NexoProfiles.nome(record.profile))}${gameChip}${chip(m.hasFps ? t('cortex.sess.fpsMedido') : t('cortex.sess.semFps'))}${chip(m.hasGpuSensor ? t('cortex.sess.sensorGpu') : t('cortex.sess.semSensorGpu'))}</div>
       <p class="verdict">${escapeHtml(r.conclusion)}</p>
       <div class="findings">${(r.findings || []).map(findingHtml).join('')}</div>
-      <h4>${t('cortex.sess.linhaTempo')}</h4>${record.timeline?.length ? '<div class="chart-body rep-chart"><canvas id="rep-chart" role="img" aria-label="Uso de CPU, vídeo e memória ao longo da sessão"></canvas></div>' : `<p class="muted">${t('cortex.sess.linhaTempoDetalhadaDesta')}</p>`}
+      <h4>${t('cortex.sess.linhaTempo')}</h4>${record.timeline?.length ? `<div class="chart-body rep-chart"><canvas id="rep-chart" role="img" aria-label="${t('cortex.sess.graficoLinhaTempo')}"></canvas></div>` : `<p class="muted">${t('cortex.sess.linhaTempoDetalhadaDesta')}</p>`}
       ${r.fps ? fpsHtml(r.fps, record.fpsSeries?.length > 1) : ''}
       <h4>${t('cortex.sess.programasPrimeiroPlano')}</h4>${fg}
       ${background}
@@ -232,7 +232,7 @@
     more.hidden = !listState.next;
     more.disabled = listState.loading;
     const count = listState.source === 'memoria'
-      ? t('cortex.sess.memoriaCortexMaisRecentes', { total: listState.total === 1 ? t('cortex.sess.sessao3') : t('cortex.sess.sessoes', { total: listState.total }) })
+      ? plural('cortex.sess.naMemoriaDoCortex', listState.total)
       : t('cortex.sess.10MaisRecentesFicam');
     setText('sess-count', count);
   }

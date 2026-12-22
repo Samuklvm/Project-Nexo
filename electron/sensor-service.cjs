@@ -6,6 +6,8 @@
  *  - install(): baixa o instalador oficial do PawnIO (versão e SHA-256 fixados), confere o hash aqui e de novo
  *    no passo elevado, e pede ao Windows (UAC) para instalar o driver e o serviço. A pessoa pode recusar.
  */
+const { t } = require('../src/i18n.js');
+
 const PIPE = '\\\\.\\pipe\\NexoSensors';
 const REG_KEY = 'HKLM\\SOFTWARE\\NexoDeviceCare\\SensorService';
 
@@ -73,7 +75,7 @@ function createSensorService({ net, fs, path, crypto, run, fetchBuffer, elevate,
     const existing = await fs.readFile(file).catch(() => null);
     if (existing && hashOf(existing) === pawnio.sha256) return file;
     const bytes = await fetchBuffer(pawnio.url);
-    if (hashOf(bytes) !== pawnio.sha256) throw new Error('O instalador do PawnIO baixado não confere com o hash fixado. Nada foi instalado.');
+    if (hashOf(bytes) !== pawnio.sha256) throw new Error(t('sensores.instaladorPawnioBaixadoNaoConfere'));
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(file, bytes);
     return file;

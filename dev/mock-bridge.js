@@ -63,7 +63,7 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     const t1 = now - 3 * DAY - 5 * 3600e3;
     const t2 = now - 26 * 3600e3;
     const H = (cause, symptom, prior, source = 'mapa') => ({ key: `${cause}>${symptom}`, cause, symptom, source, prior, via: source === 'mapa' ? [`${cause}>${symptom}`] : [] });
-    const thought = (at, step) => ({ at, text: say(step), type: step.type });
+    const thought = (at, step) => ({ at, get text() { return say(step); }, type: step.type }); // na hora de mostrar: os textos carregam depois da ponte
     const inv1 = {
       inv: 1, at: t1, symptom: 'clock_queda', status: 'concluida',
       anomaly: { kind: 'lentidao', symptom: 'clock_queda', at: t1, window: { from: t1 - 12 * MIN, to: t1 }, data: { culprit: null } },

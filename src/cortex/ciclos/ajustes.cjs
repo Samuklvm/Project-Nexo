@@ -107,7 +107,7 @@ function instalarAjustes(cerebro) {
         extremo = { ...extremo, on: false };
       }
       if (wantsOn && extremo.on && String(p.consent || '').trim().toUpperCase() !== Lab.CONSENT_PHRASE) {
-        return { ok: false, reason: txt('cortex.ciclo.ligarModoExtremoDigite', { CONSENTPHRASE: Lab.CONSENT_PHRASE }), settings: settings() };
+        return { ok: false, reason: txt('cortex.ciclo.ligarModoExtremoDigite', { CONSENTPHRASE: txt('common.fraseRisco') }), settings: settings() };
       }
       const emUso = permission !== 'observar' && (typeof p.emUso === 'boolean' ? p.emUso : cur.emUso === true);
       // A pessoa mexeu na chave do modo extremo: daqui em diante vale a escolha dela, com ou sem IA.

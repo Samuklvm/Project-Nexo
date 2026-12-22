@@ -21,6 +21,7 @@ const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.c
 
 const { LANGUAGES } = require('../i18n-main.cjs');
 const Flags = require('../runtime/flags-locais.cjs');
+const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
   const {
@@ -53,9 +54,9 @@ module.exports = function instalar(nx) {
 
   registerIpcHandler('wallpaper:set', async (_event, data) => {
     const bytes = Buffer.from(data instanceof ArrayBuffer ? new Uint8Array(data) : data);
-    if (!bytes.length || bytes.length > WALLPAPER_MAX_BYTES) throw new Error('Escolha uma imagem de até 12 MB.');
+    if (!bytes.length || bytes.length > WALLPAPER_MAX_BYTES) throw new Error(t('ajustes.main.escolhaImagemAte12Mb'));
     const extension = detectImageExtension(bytes);
-    if (!extension) throw new Error('Use uma imagem PNG, JPEG ou WebP.');
+    if (!extension) throw new Error(t('biblioteca.main.useImagemPngJpegOu'));
     for (const other of WALLPAPER_EXTENSIONS) await fs.rm(wallpaperFile(other), { force: true });
     await fs.writeFile(wallpaperFile(extension), bytes);
     return { url: await currentWallpaperUrl() };
@@ -219,7 +220,7 @@ module.exports = function instalar(nx) {
   let sensorSetupRunning = false;
   const SENSOR_SETUP_FILE = () => path.join(app.getPath('userData'), 'sensor-setup.json');
   async function runSensorSetup(trigger) {
-    if (!sensorService || sensorSetupRunning) return { ok: false, note: 'indisponível' };
+    if (!sensorService || sensorSetupRunning) return { ok: false, note: t('ajustes.main.indisponivel') };
     sensorSetupRunning = true;
     sendToWindow('sensors:setup', { phase: 'start', trigger });
     try {
@@ -260,7 +261,7 @@ module.exports = function instalar(nx) {
   for (const [channel, action] of [['fps:grant', 'add'], ['fps:revoke', 'remove']]) {
     registerIpcHandler(channel, async () => {
       const before = await readAccess();
-      if (!before.sid) throw new Error('Não consegui identificar o seu usuário do Windows.');
+      if (!before.sid) throw new Error(t('ajustes.main.naoConseguiIdentificarSeuUsuario'));
       const elevated = await elevate('perf-log-users', { action, sid: before.sid });
       const after = await readAccess();
       return { declined: elevated.declined, ok: Boolean(elevated.result?.ok), changed: Boolean(elevated.result?.changed), note: String(elevated.result?.note || '').slice(0, 200), access: publicAccess(after) };

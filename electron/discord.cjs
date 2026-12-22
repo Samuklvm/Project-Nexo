@@ -4,6 +4,8 @@
  * o que você escolher: o jogo que o Nexo está gravando e/ou "Cuidando do PC com o Nexo".
  * Exige o "Application ID" de um app criado no Discord Developer Portal (configurado na build ou importado).
  */
+const { t } = require('../src/i18n.js');
+
 const OP = { HANDSHAKE: 0, FRAME: 1, CLOSE: 2 };
 const APP_ID = /^\d{17,20}$/;
 /** App oficial "Nexo Device Care" no Discord (o Application ID é público; ícone e arte "nexo" ficam no portal do Discord). */
@@ -38,7 +40,7 @@ function decode(buffer) {
 /** Atividade limitada aos campos e tamanhos que o Discord aceita. */
 function buildActivity({ details, state, startedAt, image = 'nexo', imageText = 'Nexo Device Care' }) {
   const clip = (value, max) => String(value || '').slice(0, max) || undefined;
-  return { details: clip(details, 128), state: clip(state, 128), timestamps: Number.isFinite(startedAt) ? { start: Math.floor(startedAt / 1000) } : undefined, assets: { large_image: clip(image, 256), large_text: clip(imageText, 128) }, buttons: [{ label: 'Conhecer o Nexo', url: DOWNLOAD_URL }], instance: false };
+  return { details: clip(details, 128), state: clip(state, 128), timestamps: Number.isFinite(startedAt) ? { start: Math.floor(startedAt / 1000) } : undefined, assets: { large_image: clip(image, 256), large_text: clip(imageText, 128) }, buttons: [{ label: t('conta.discord.conhecerNexo'), url: DOWNLOAD_URL }], instance: false };
 }
 
 /** Onde o Discord escuta: named pipe no Windows; socket Unix no Linux (nativo, Flatpak ou Snap). */
@@ -62,8 +64,8 @@ function createDiscord({ connect, pid = process.pid, platform = process.platform
   }
 
   async function open(clientId) {
-    if (platform !== 'win32' && platform !== 'linux') throw new Error('Disponível no Windows e no Linux.');
-    if (!APP_ID.test(String(clientId))) throw new Error('O Discord ainda não foi configurado nesta build (falta o Application ID).');
+    if (platform !== 'win32' && platform !== 'linux') throw new Error(t('conta.discord.disponivelWindowsLinux'));
+    if (!APP_ID.test(String(clientId))) throw new Error(t('conta.discord.discordAindaNaoFoiConfigurado'));
     if (ready && appId === clientId) return true;
     close();
     for (const pipe of ipcPaths(platform, env)) {
@@ -77,13 +79,13 @@ function createDiscord({ connect, pid = process.pid, platform = process.platform
       socket = attempt;
       appId = clientId;
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => { close(); reject(new Error('O Discord não respondeu.')); }, 5000);
+        const timer = setTimeout(() => { close(); reject(new Error(t('conta.discord.discordNaoRespondeu'))); }, 5000);
         socket.on('data', (chunk) => {
           const { frames, rest } = decode(Buffer.concat([pending, chunk]));
           pending = rest;
           for (const frame of frames) {
             if (frame.op === OP.FRAME && frame.data?.evt === 'READY') { ready = true; clearTimeout(timer); resolve(true); }
-            if (frame.op === OP.CLOSE) { clearTimeout(timer); close(); reject(new Error(frame.data?.message || 'O Discord recusou a conexão.')); }
+            if (frame.op === OP.CLOSE) { clearTimeout(timer); close(); reject(new Error(frame.data?.message || t('conta.discord.discordRecusouConexao'))); }
           }
         });
         socket.on('close', () => { ready = false; socket = null; });
@@ -91,7 +93,7 @@ function createDiscord({ connect, pid = process.pid, platform = process.platform
         socket.write(encode(OP.HANDSHAKE, { v: 1, client_id: String(clientId) }));
       });
     }
-    throw new Error('O Discord não está aberto neste PC.');
+    throw new Error(t('conta.discord.discordNaoEstaAbertoNeste'));
   }
 
   async function setActivity(clientId, activity) {

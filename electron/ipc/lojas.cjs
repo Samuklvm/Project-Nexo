@@ -10,6 +10,7 @@ const Xbox = require('../xbox.cjs');
 const DiscordRpc = require('../discord.cjs');
 const http = require('http');
 const Externos = require('../external-whitelist.cjs');
+const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
   const {
@@ -21,7 +22,7 @@ module.exports = function instalar(nx) {
   let steamLoginBusy = false;
   async function steamServer(route) {
     const steam = nx.connections.steam;
-    if (!steam?.pass) throw new Error('Entre com a Steam primeiro.');
+    if (!steam?.pass) throw new Error(t('conta.lojas.entreSteamPrimeiro'));
     const base = await nx.serverUrl();
     try {
       return await SteamLogin.api({ serverUrl: base, fetchImpl: (url, init) => net.fetch(url, init), pass: steam.pass, route, version: app.getVersion() });
@@ -39,9 +40,9 @@ module.exports = function instalar(nx) {
     }));
   }
   registerIpcHandler('steam:sign-in', async () => {
-    if (steamLoginBusy) throw new Error('Já existe um login da Steam aberto no navegador.');
+    if (steamLoginBusy) throw new Error(t('conta.lojas.jaExisteLoginSteamAberto'));
     const base = await nx.serverUrl();
-    if (!base) throw new Error('O servidor do Nexo não está configurado nesta versão.');
+    if (!base) throw new Error(t('conta.steam.servidorNexoNaoEstaConfigurado'));
     steamLoginBusy = true;
     try {
       const { pass, steamId } = await SteamLogin.signIn({ serverUrl: base, createServer: http.createServer, openExternal: (url) => nx.abrirLogin(url) });
@@ -66,7 +67,7 @@ module.exports = function instalar(nx) {
     } finally { steamLoginBusy = false; }
   });
   registerIpcHandler('steam:set-key', async (_event, key) => {
-    if (!nx.connections.steam) throw new Error('Conecte a conta Steam primeiro.');
+    if (!nx.connections.steam) throw new Error(t('conta.lojas.conecteContaSteamPrimeiro'));
     const clean = String(key || '').trim();
     if (!clean) { nx.connections.steam.apiKey = null; nx.ownedCache = { at: 0, key: null, games: [] }; await saveConnections(); return connectionsView(); }
     const games = await steamAccount.ownedGames(clean, nx.connections.steam.steamId);
@@ -77,7 +78,7 @@ module.exports = function instalar(nx) {
   });
   let xboxBusy = false;
   registerIpcHandler('xbox:sign-in', async () => {
-    if (xboxBusy) throw new Error('Já existe um login da Microsoft em andamento no navegador.');
+    if (xboxBusy) throw new Error(t('conta.lojas.jaExisteLoginMicrosoftAndamento'));
     const config = await integrationConfig();
     xboxBusy = true;
     try {
@@ -102,8 +103,8 @@ module.exports = function instalar(nx) {
     if (!config.discordAppId) return;
     const prefs = nx.connections.discord;
     if (!prefs.enabled) { await discord.clear(config.discordAppId).catch(() => {}); return; }
-    if (presence?.kind === 'game' && prefs.showGame) await discord.setActivity(config.discordAppId, { details: `Jogando ${presence.name}`, state: 'Desempenho medido pelo Nexo', startedAt: presence.startedAt });
-    else if (prefs.showNexo) await discord.setActivity(config.discordAppId, { details: 'Cuidando do PC com o Nexo', state: presence?.kind === 'lab' ? 'Laboratório em ação' : undefined });
+    if (presence?.kind === 'game' && prefs.showGame) await discord.setActivity(config.discordAppId, { details: t('conta.lojas.jogando', { name: presence.name }), state: t('conta.lojas.desempenhoMedidoPeloNexo'), startedAt: presence.startedAt });
+    else if (prefs.showNexo) await discord.setActivity(config.discordAppId, { details: t('conta.lojas.cuidandoPcNexo'), state: presence?.kind === 'lab' ? t('conta.lojas.laboratorioAcao') : undefined });
     else await discord.clear(config.discordAppId);
   }
   registerIpcHandler('discord:set', async (_event, patch) => {
@@ -118,10 +119,10 @@ module.exports = function instalar(nx) {
     return { ok: true };
   });
   registerIpcHandler('integrations:import', async () => {
-    const picked = await dialog.showOpenDialog(nx.mainWindow, { title: 'Configuração das integrações (JSON)', properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+    const picked = await dialog.showOpenDialog(nx.mainWindow, { title: t('conta.lojas.configuracaoIntegracoesJson'), properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
     if (picked.canceled || !picked.filePaths[0]) return connectionsView();
     let parsed;
-    try { parsed = JSON.parse(await fs.readFile(picked.filePaths[0], 'utf8')); } catch { throw new Error('Arquivo JSON inválido.'); }
+    try { parsed = JSON.parse(await fs.readFile(picked.filePaths[0], 'utf8')); } catch { throw new Error(t('conta.lojas.arquivoJsonInvalido')); }
     const clean = {};
     if (DiscordRpc.APP_ID.test(String(parsed.discordAppId || ''))) clean.discordAppId = String(parsed.discordAppId);
     if (Xbox.CLIENT_ID.test(String(parsed.xboxClientId || ''))) clean.xboxClientId = String(parsed.xboxClientId);

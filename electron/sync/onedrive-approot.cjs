@@ -5,6 +5,7 @@
  */
 'use strict';
 const { authorized, dateOf } = require('./cloud-oauth.cjs');
+const { t } = require('../../src/i18n.js');
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 const SIMPLE_MAX = 4 * 1024 * 1024;
@@ -42,7 +43,7 @@ function createOneDriveFiles({ oauth, fetch }) {
         return { id: data.id, name: data.name };
       }
       const session = await (await call(`${pathOf(name)}/createUploadSession`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'replace' } }) }, 'abrir envio')).json();
-      if (!/^https:\/\/[^/]+\.(?:sharepoint\.com|onedrive\.com|live\.com|microsoft\.com)\//.test(String(session.uploadUrl || ''))) throw new Error('OneDrive devolveu um endereço de envio estranho.');
+      if (!/^https:\/\/[^/]+\.(?:sharepoint\.com|onedrive\.com|live\.com|microsoft\.com)\//.test(String(session.uploadUrl || ''))) throw new Error(t('sincronia.onedriveEnderecoEstranho'));
       let data = null;
       for (let start = 0; start < buffer.length; start += CHUNK) {
         const part = buffer.subarray(start, Math.min(buffer.length, start + CHUNK));

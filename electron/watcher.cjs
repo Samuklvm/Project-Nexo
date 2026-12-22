@@ -7,6 +7,7 @@
 const { spawn } = require('child_process');
 const Session = require('../src/session.js');
 const { abrirFonte } = require('./sonda-fonte.cjs');
+const { t } = require('../src/i18n.js');
 
 const WATCH_SCRIPT = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
@@ -74,7 +75,7 @@ function createWatchLogic({ match = () => null, alive = defaultAlive, onStart = 
       const classified = game ? { isGame: game.kind !== 'app' } : Session.classifyForeground({ name: reading.name, path: reading.path, fullscreen: reading.fullscreen === true });
       if (!classified.isGame) { candidate = null; return; }
       if (candidate && candidate.pid === reading.pid) {
-        current = { pid: reading.pid, name: game?.name || String(reading.name || 'Jogo').slice(0, 60), gameId: game?.id || null, since: Date.now() };
+        current = { pid: reading.pid, name: game?.name || String(reading.name || t('biblioteca.main.jogo')).slice(0, 60), gameId: game?.id || null, since: Date.now() };
         candidate = null;
         onStart({ ...current });
       } else candidate = { pid: reading.pid };

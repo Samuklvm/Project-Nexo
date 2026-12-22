@@ -4,6 +4,7 @@
  */
 const { app, ipcMain } = require('electron');
 const { autoUpdater } = require('electron-updater');
+const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
   const { SLOW_IPC_MS, crumb, diag, errorLog, isBug, noteInterruption, noteSlowIpc, trustedDocumentUrl } = nx;
@@ -19,7 +20,7 @@ module.exports = function instalar(nx) {
   const canais = new Map();
   async function chamarCanal(channel, ...args) {
     const handler = canais.get(channel);
-    if (!handler) throw new Error('Essa leitura não está disponível nesta versão do Nexo.');
+    if (!handler) throw new Error(t('atualizacao.main.essaLeituraNaoEstaDisponivel'));
     return nx.comEnergia(channel, () => handler(null, ...args));
   }
 
@@ -27,12 +28,12 @@ module.exports = function instalar(nx) {
     canais.set(channel, handler);
     ipcMain.handle(channel, async (event, ...args) => {
       if (event.senderFrame?.url !== trustedDocumentUrl) {
-        throw new Error('Origem não autorizada para esta operação.');
+        throw new Error(t('atualizacao.main.origemNaoAutorizadaEstaOperacao'));
       }
       const started = performance.now();
       let result;
       let failure = null;
-      try { result = await nx.comEnergia(channel, () => handler(event, ...args)); } catch (error) { failure = error || new Error('Falha sem detalhe.'); }
+      try { result = await nx.comEnergia(channel, () => handler(event, ...args)); } catch (error) { failure = error || new Error(t('atualizacao.main.falhaSemDetalhe')); }
       // Instrumentação isolada: diag e registro nunca trocam o resultado (nem o erro original) da ação.
       const ms = performance.now() - started;
       diag.ipc(channel, ms, !failure);

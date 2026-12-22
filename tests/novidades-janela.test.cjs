@@ -15,7 +15,7 @@ const J = require('../src/novidades-janela.js');
 const ptBR = JSON.parse(read('locales/pt-BR/common.json'));
 
 function notasReais() {
-  const ctx = vm.createContext({});
+  const ctx = vm.createContext({ NexoI18n: require('../src/i18n.js') });
   for (const file of ['src/novidades/0.11.4-a-0.11.11.js', 'src/novidades/0.8.0-a-0.11.3.js', 'src/novidades.js']) vm.runInContext(read(file), ctx, { filename: file });
   return vm.runInContext('globalThis.NexoNovidades.versions', ctx);
 }

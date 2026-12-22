@@ -143,7 +143,6 @@
   "settings.raiox.platform.demoted": "no fim da fila ({why})",
   "settings.raiox.probeDone": "Medi {n} modelos.",
   "settings.raiox.probeNone": "Nada para medir agora (o limite é de 6 por dia).",
-  "settings.selfMeter.title": "Custo do Nexo agora",
   "settings.selfMeter.help": "Medido pelo próprio Electron. Com a janela sem foco, animações param e as leituras ficam 6× mais espaçadas.",
   "settings.selfMeter.cpu": "CPU",
   "settings.selfMeter.memory": "Memória",
@@ -789,5 +788,6 @@
   "settings.ia.why.cfNoTrain": "a Cloudflare não treina com o que você manda",
   "settings.ia.why.local": "roda no seu PC: nada sai dele",
   "settings.ia.why.noQuota": "sem cota",
-  "settings.ia.why.mistralEu": "modelo europeu da Mistral"
+  "settings.ia.why.mistralEu": "modelo europeu da Mistral",
+  "settings.cloud.nenhumOutroPc": "Nenhum outro PC com cópia nesta conta. Ligue a sincronização no outro PC e ele aparece aqui."
 }

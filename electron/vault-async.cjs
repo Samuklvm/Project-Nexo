@@ -12,11 +12,13 @@
  */
 'use strict';
 
+const { t } = require('../src/i18n.js');
+
 const TEMPORARIO = /temporar|locked|unavailable|not available|no such interface|timed? ?out/i;
 const cache = new WeakMap();
 
 function erroTemporario(causa) {
-  const e = new Error('O chaveiro do sistema está trancado ou indisponível agora. O Nexo não mexe no que está guardado e tenta de novo depois.');
+  const e = new Error(t('sincronia.cofre.chaveiroSistemaEstaTrancadoOu'));
   e.code = 'COFRE_TEMPORARIO';
   e.cause = causa;
   return e;
@@ -49,21 +51,21 @@ function createVault({ safeStorage, platform = process.platform } = {}) {
   }
 
   async function selar(texto) {
-    if (!(await disponivel())) throw Object.assign(new Error('Sem cofre do sistema neste PC.'), { code: 'SEM_COFRE' });
+    if (!(await disponivel())) throw Object.assign(new Error(t('sincronia.cofre.semCofreSistemaNestePc')), { code: 'SEM_COFRE' });
     try { return Buffer.from(await safeStorage.encryptStringAsync(String(texto))); } catch (e) {
       throw TEMPORARIO.test(String(e?.message || e)) ? erroTemporario(e) : e;
     }
   }
 
   async function abrir(buf) {
-    if (!(await disponivel())) throw Object.assign(new Error('Sem cofre do sistema neste PC.'), { code: 'SEM_COFRE' });
+    if (!(await disponivel())) throw Object.assign(new Error(t('sincronia.cofre.semCofreSistemaNestePc')), { code: 'SEM_COFRE' });
     let r;
     try { r = await safeStorage.decryptStringAsync(Buffer.from(buf)); } catch (e) {
       throw TEMPORARIO.test(String(e?.message || e)) ? erroTemporario(e) : e;
     }
     if (r && typeof r === 'object' && r.isTemporarilyUnavailable === true) throw erroTemporario(null);
     const texto = typeof r === 'string' ? r : r?.result;
-    if (typeof texto !== 'string') throw new Error('O cofre devolveu um valor inválido.');
+    if (typeof texto !== 'string') throw new Error(t('sincronia.cofre.cofreDevolveuValorInvalido'));
     return { texto, reselar: Boolean(r && r.shouldReEncrypt === true) };
   }
 

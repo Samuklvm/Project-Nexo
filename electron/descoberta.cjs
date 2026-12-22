@@ -4,13 +4,14 @@
  * resultados. As regras do que vale ficam em src/cortex/descoberta.js; quem decide quando rodar é o Cortex.
  */
 const D = require('../src/cortex/descoberta.js');
+const { t } = require('../src/i18n.js');
 
 function createDescoberta({ fetch, ia, context = async () => ({}), log = () => {}, timeoutMs = 20000 }) {
   async function search(q, signal) {
     const url = `${D.SOURCE.api}?${new URLSearchParams({ order: 'desc', sort: 'relevance', q, site: D.SOURCE.site, pagesize: '6' })}`;
     const sig = signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
     const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: sig });
-    if (!r || !r.ok) throw new Error(`a busca respondeu ${r ? r.status : 'nada'}`);
+    if (!r || !r.ok) throw new Error(t('descoberta.buscaRespondeu', { status: r?.status ?? '-' }));
     return D.parseResults(await r.json());
   }
 
@@ -27,12 +28,12 @@ function createDescoberta({ fetch, ia, context = async () => ({}), log = () => {
         log('descoberta', `busca "${q}": ${(e && e.message) || e}`);
       }
     }
-    if (!results.length) return { ok: false, ideas: [], results, reason: 'a busca não trouxe nada agora' };
+    if (!results.length) return { ok: false, ideas: [], results, reason: t('descoberta.semNada') };
     let out;
     try {
       out = await ia.ask(D.prompt(pc, results.slice(0, 14), knobs), { signal, maxTokens: 900 });
     } catch (e) {
-      return { ok: false, ideas: [], results, reason: (e && e.message) || 'a IA não respondeu' };
+      return { ok: false, ideas: [], results, reason: (e && e.message) || t('descoberta.iaNaoRespondeu') };
     }
     const ideas = D.parseIdeas(out && out.text, { results, knobs });
     return { ok: true, ideas, results, model: out && out.model, via: out && out.via };

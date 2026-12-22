@@ -5,6 +5,8 @@
  *    Boot ativos pode cair na tela de recuperação. A guarda confere que nenhum ajuste do teste toca no boot; se algum
  *    tocasse, o teste seria bloqueado. A recuperação fica no RunOnce, nos clones do plano e no Diário.
  */
+const { t } = require('../src/i18n.js');
+
 const SCRIPT = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
 $o = @{}
@@ -37,15 +39,15 @@ function interpret(raw) {
 
 /** -> { ok, secureBoot, bitlocker, bcd, motivo } */
 async function check({ runPowerShell, changes = [], tweaks = [], platform = process.platform, bitlocker = async () => null }) {
-  if (platform !== 'win32') return { ok: false, secureBoot: 'desconhecido', bitlocker: 'desconhecido', bcd: 'nunca-gravado', motivo: 'O teste com reinício existe só no Windows.' };
+  if (platform !== 'win32') return { ok: false, secureBoot: 'desconhecido', bitlocker: 'desconhecido', bcd: 'nunca-gravado', motivo: t('lab.reinicio.testeReinicioExisteSoWindows') };
   let raw = null;
   try { raw = JSON.parse(String((await runPowerShell(SCRIPT, 20000)).stdout || '{}').trim() || '{}'); } catch { raw = null; }
   // O BitLocker só aparece para administradores: sem isso, quem lê é o serviço de ajustes.
   if (raw && !raw.protection) Object.assign(raw, (await bitlocker()) || {});
   const state = interpret(raw);
-  if (touchesBoot(changes, tweaks)) return { ok: false, ...state, bcd: 'nunca-gravado', motivo: 'Um ajuste deste teste mexeria no boot do Windows. O Nexo nunca grava no BCD; o teste foi bloqueado.' };
+  if (touchesBoot(changes, tweaks)) return { ok: false, ...state, bcd: 'nunca-gravado', motivo: t('lab.reinicio.ajusteDesteTesteMexeriaBoot') };
   const protegido = state.bitlocker === 'ativo' || state.secureBoot === 'ativo';
-  return { ok: true, ...state, bcd: 'nunca-gravado', motivo: protegido ? 'BitLocker ou Secure Boot ativos: o teste só troca ajustes do registro e de serviços, nunca o boot.' : 'Nenhum ajuste do teste toca no boot.' };
+  return { ok: true, ...state, bcd: 'nunca-gravado', motivo: protegido ? t('lab.reinicio.bitlockerOuSecureBootAtivos') : t('lab.reinicio.nenhumAjusteTesteTocaBoot') };
 }
 
 module.exports = { check, interpret, touchesBoot, SCRIPT, BOOT_KEY };
