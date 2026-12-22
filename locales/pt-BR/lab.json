@@ -64,8 +64,6 @@
   "analysis.noProcesses": "Nenhum programa em destaque nesta amostra.",
   "analysis.noEpisodes": "Nenhuma lentidão sustentada registrada. Quando houver, ela aparece aqui com o programa que mais pesou.",
   "analysis.noLedger": "Ainda não identifiquei programas recorrentes. Isso depende de acontecerem lentidões enquanto o Nexo observa.",
-  "analysis.days": "dias",
-  "analysis.day": "dia",
   "analysis.savedSlowdown": "lentidão guardada",
   "analysis.savedSlowdowns": "lentidões guardadas",
   "analysis.learningStatus": "{samples} amostras locais e {feedback} avaliações{memory}. Os dados não saem deste computador.",
