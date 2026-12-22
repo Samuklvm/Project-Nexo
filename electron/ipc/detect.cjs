@@ -20,6 +20,7 @@ const { createDetector } = require('../detect/index.cjs');
 const fsSync = require('fs');
 const { vaultDe, ehTemporario } = require('../vault-async.cjs');
 const Externos = require('../external-whitelist.cjs');
+const { t } = require('../../src/i18n.js');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 module.exports = function instalar(nx) {
@@ -47,7 +48,7 @@ module.exports = function instalar(nx) {
     } catch (e) { connectionsTrancadas = ehTemporario(e); if (connectionsTrancadas) { try { nx.errorLog?.record({ source: 'principal', level: 'aviso', message: e.message, context: { etapa: 'conexoes' } }); } catch { /* registro indisponível */ } } }
   }
   async function saveConnections() {
-    if (connectionsTrancadas) throw Object.assign(new Error('O chaveiro do sistema está trancado agora; as conexões não foram alteradas.'), { code: 'COFRE_TEMPORARIO' });
+    if (connectionsTrancadas) throw Object.assign(new Error(t('biblioteca.main.chaveiroSistemaEstaTrancadoAgora')), { code: 'COFRE_TEMPORARIO' });
     await fs.writeFile(CONNECTIONS_FILE(), await cofre.envelope(JSON.stringify(nx.connections)));
   }
   async function integrationConfig() {
@@ -131,7 +132,7 @@ module.exports = function instalar(nx) {
   const steamDetails = createSteamDetails({ fetchJson, fs, path, cacheDir: path.join(app.getPath('userData'), 'details') });
   registerIpcHandler('games:details', async (_event, id) => {
     const game = library.get(String(id));
-    if (!game) throw new Error('Jogo não encontrado; atualize a biblioteca.');
+    if (!game) throw new Error(t('biblioteca.main.jogoNaoEncontradoAtualizeBiblioteca'));
     if (!nx.settings.onlineCovers) return { consent: false };
     let appid = game.appid || null;
     let matched = false;
@@ -147,35 +148,35 @@ module.exports = function instalar(nx) {
   });
   const STORE_URL = /^https:\/\/(store\.steampowered\.com|steamcommunity\.com|steamstore-a\.akamaihd\.net)\/[\w\-./?=&%#:]*$/;
   registerIpcHandler('app:open-store-url', async (_event, url) => {
-    if (typeof url !== 'string' || !STORE_URL.test(url)) throw new Error('Link não permitido.');
+    if (typeof url !== 'string' || !STORE_URL.test(url)) throw new Error(t('biblioteca.main.linkNaoPermitido'));
     await abrirExterno(url, Externos.REGRAS.loja);
     return { ok: true };
   });
   registerIpcHandler('games:list', async () => coverUrl(library.list()));
   registerIpcHandler('games:launch', async (_event, id) => {
     const game = library.get(String(id));
-    if (!game) throw new Error('Jogo não encontrado; atualize a biblioteca.');
+    if (!game) throw new Error(t('biblioteca.main.jogoNaoEncontradoAtualizeBiblioteca'));
     // Launcher: só os formatos exatos da regra lancador (steam://, Epic, Ubisoft).
     if (game.launchUri && Externos.conferir(game.launchUri, Externos.REGRAS.lancador)) { await abrirExterno(game.launchUri, Externos.REGRAS.lancador); return { ok: true, via: 'launcher' }; }
-    if (game.exe && /\.exe$/i.test(game.exe) && await isFile(game.exe)) { const error = await shell.openPath(game.exe); if (error) { throw new Error(error); } return { ok: true, via: 'executável' }; }
-    throw new Error('Este jogo precisa ser aberto pelo próprio launcher.');
+    if (game.exe && /\.exe$/i.test(game.exe) && await isFile(game.exe)) { const error = await shell.openPath(game.exe); if (error) { throw new Error(error); } return { ok: true, via: t('biblioteca.main.executavel') }; }
+    throw new Error(t('biblioteca.main.esteJogoPrecisaSerAberto'));
   });
   registerIpcHandler('games:reveal', async (_event, id) => {
     const game = library.get(String(id));
-    if (!game?.installDir) throw new Error('Pasta do jogo desconhecida.');
+    if (!game?.installDir) throw new Error(t('biblioteca.main.pastaJogoDesconhecida'));
     const error = await shell.openPath(game.installDir);
     if (error) throw new Error(error);
     return { ok: true };
   });
   registerIpcHandler('games:set-cover', async (_event, id) => {
     const game = library.get(String(id));
-    if (!game) throw new Error('Jogo não encontrado.');
-    const picked = await dialog.showOpenDialog(nx.mainWindow, { title: `Capa de ${game.name}`, properties: ['openFile'], filters: [{ name: 'Imagens', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
+    if (!game) throw new Error(t('biblioteca.main.jogoNaoEncontrado'));
+    const picked = await dialog.showOpenDialog(nx.mainWindow, { title: t('biblioteca.main.capa', { name: game.name }), properties: ['openFile'], filters: [{ name: t('biblioteca.main.imagens'), extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
     if (picked.canceled || !picked.filePaths[0]) return { canceled: true };
     const bytes = await fs.readFile(picked.filePaths[0]);
-    if (bytes.length > 8 * 1024 * 1024) throw new Error('Use uma imagem de até 8 MB.');
+    if (bytes.length > 8 * 1024 * 1024) throw new Error(t('biblioteca.main.useImagemAte8Mb'));
     const extension = detectImageExtension(bytes);
-    if (!extension) throw new Error('Use uma imagem PNG, JPEG ou WebP.');
+    if (!extension) throw new Error(t('biblioteca.main.useImagemPngJpegOu'));
     const dir = path.join(app.getPath('userData'), 'covers');
     await fs.mkdir(dir, { recursive: true });
     for (const name of await fs.readdir(dir)) if (name.startsWith(`custom-${game.id}.`)) await fs.rm(path.join(dir, name), { force: true });
@@ -184,7 +185,7 @@ module.exports = function instalar(nx) {
   });
   const MANUAL_FILE = () => path.join(app.getPath('userData'), 'games-manual.json');
   registerIpcHandler('games:add', async () => {
-    const picked = await dialog.showOpenDialog(nx.mainWindow, { title: 'Escolha o executável do jogo', properties: ['openFile'], filters: [{ name: 'Programas', extensions: ['exe'] }] });
+    const picked = await dialog.showOpenDialog(nx.mainWindow, { title: t('biblioteca.main.escolhaExecutavelJogo'), properties: ['openFile'], filters: [{ name: t('biblioteca.main.programas'), extensions: ['exe'] }] });
     if (picked.canceled || !picked.filePaths[0]) return { canceled: true };
     let list = [];
     try { list = JSON.parse(await fs.readFile(MANUAL_FILE(), 'utf8')); } catch { list = []; }
@@ -195,7 +196,7 @@ module.exports = function instalar(nx) {
   });
   registerIpcHandler('games:remove-manual', async (_event, id) => {
     const game = library.get(String(id));
-    if (!game || game.source !== 'manual') throw new Error('Só jogos adicionados por você podem ser removidos daqui.');
+    if (!game || game.source !== 'manual') throw new Error(t('biblioteca.main.soJogosAdicionadosVocePodem'));
     let list = [];
     try { list = JSON.parse(await fs.readFile(MANUAL_FILE(), 'utf8')); } catch { list = []; }
     await fs.writeFile(MANUAL_FILE(), JSON.stringify(list.filter((item) => item.exe !== game.exe)), 'utf8');

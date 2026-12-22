@@ -7,9 +7,11 @@
  * Nada daqui roda como root. O TRIM passa pelo ajudante do pacote .deb (electron/broker/ajudante-linux.cjs) ou, sem
  * ele, pelo pkexec, que pede a senha (electron/elevate.cjs).
  */
+const { t } = require('../src/i18n.js');
+
 const REAL_FS = new Set(['ext2', 'ext3', 'ext4', 'btrfs', 'xfs', 'f2fs', 'ntfs', 'ntfs3', 'fuseblk', 'vfat', 'exfat', 'zfs', 'bcachefs', 'jfs', 'reiserfs']);
 const SKIP_MOUNT = /^\/(snap|boot\/efi|var\/lib\/(docker|containers)|run|proc|sys|dev)(\/|$)/;
-const PROFILES = { 'power-saver': 'Economia de energia', balanced: 'Equilibrado', performance: 'Desempenho' };
+const PROFILES = { get 'power-saver'() { return t('linux.economiaEnergia'); }, get balanced() { return t('linux.equilibrado'); }, get performance() { return t('linux.desempenho'); } };
 const PROFILE_ORDER = ['power-saver', 'balanced', 'performance'];
 
 /* ---------- Leitores puros (testáveis com texto) ---------- */
@@ -74,7 +76,9 @@ function hwmonType(name) {
   if (/^(iwlwifi|r8169|mt7921)/.test(name)) return 'Network';
   return 'Motherboard';
 }
-const HWMON_LABEL = { coretemp: 'Processador (Intel)', k10temp: 'Processador (AMD)', zenpower: 'Processador (AMD)', amdgpu: 'Placa de vídeo AMD', nouveau: 'Placa de vídeo NVIDIA (nouveau)', i915: 'Vídeo Intel', xe: 'Vídeo Intel', nvme: 'SSD NVMe', drivetemp: 'Disco', acpitz: 'Zona térmica ACPI' };
+// Nomes técnicos iguais aos do Windows (LibreHardwareMonitor): as telas procuram "Core #1" para achar o clock.
+const SEM_ROTULO = { temp: 'Temperature', fan: 'Fan', in: 'Voltage', power: 'Power', freq: 'Clock' };
+const HWMON_LABEL = { coretemp: 'Processador (Intel)', k10temp: 'Processador (AMD)', zenpower: 'Processador (AMD)', get amdgpu() { return t('linux.placaVideoAmd'); }, get nouveau() { return t('linux.placaVideoNvidiaNouveau'); }, get i915() { return t('linux.videoIntel'); }, get xe() { return t('linux.videoIntel'); }, nvme: 'SSD NVMe', get drivetemp() { return t('linux.disco'); }, get acpitz() { return t('linux.zonaTermicaAcpi'); } };
 
 function createLinux({ fs, path, os, run, env = process.env }) {
   const home = () => env.HOME || os.homedir();
@@ -120,7 +124,7 @@ function createLinux({ fs, path, os, run, env = process.env }) {
         const match = file.match(/^(temp|fan|in|power|freq)(\d+)_(input|average)$/);
         if (!match) continue;
         const raw = Number(await read(path.join(dir, file)));
-        const label = await read(path.join(dir, `${match[1]}${match[2]}_label`)) || `${match[1] === 'temp' ? 'Temperatura' : match[1] === 'fan' ? 'Ventoinha' : match[1] === 'in' ? 'Tensão' : match[1] === 'power' ? 'Potência' : 'Frequência'} ${match[2]}`;
+        const label = await read(path.join(dir, `${match[1]}${match[2]}_label`)) || `${SEM_ROTULO[match[1]] || 'Clock'} #${match[2]}`;
         if (match[1] === 'temp') add(label, 'Temperature', raw / 1000, '°C');
         if (match[1] === 'fan') add(label, 'Fan', raw, 'RPM', true);
         if (match[1] === 'in') add(label, 'Voltage', raw / 1000, 'V', true);
@@ -139,19 +143,19 @@ function createLinux({ fs, path, os, run, env = process.env }) {
     }
     if (clocks.length) {
       let cpu = devices.find((device) => device.type === 'Cpu');
-      if (!cpu) { cpu = { name: os.cpus()[0]?.model || 'Processador', type: 'Cpu', path: '/cpufreq', sensors: [] }; devices.unshift(cpu); }
+      if (!cpu) { cpu = { name: os.cpus()[0]?.model || t('linux.processador'), type: 'Cpu', path: '/cpufreq', sensors: [] }; devices.unshift(cpu); }
       cpu.name = os.cpus()[0]?.model || cpu.name;
-      for (const [entry, mhz] of clocks) cpu.sensors.push({ name: `Núcleo ${Number(entry.slice(3)) + 1}`, type: 'Clock', value: Math.round(mhz), min: Math.round(mhz), max: Math.round(mhz), unit: 'MHz', advanced: false });
+      for (const [entry, mhz] of clocks) cpu.sensors.push({ name: `Core #${Number(entry.slice(3)) + 1}`, type: 'Clock', value: Math.round(mhz), min: Math.round(mhz), max: Math.round(mhz), unit: 'MHz', advanced: false });
     }
     const count = devices.reduce((sum, device) => sum + device.sensors.length, 0);
-    return { status: count ? 'ready' : 'unavailable', collectedAt: new Date().toISOString(), devices, sensorCount: count, issues: count ? [] : [{ device: 'Coletor', message: 'Este Linux não expõe sensores em /sys/class/hwmon (talvez falte o módulo do chip, como "k10temp" ou "coretemp", ou o pacote lm-sensors).' }] };
+    return { status: count ? 'ready' : 'unavailable', collectedAt: new Date().toISOString(), devices, sensorCount: count, issues: count ? [] : [{ device: 'Coletor', message: t('linux.esteLinuxNaoExpoeSensores') }] };
   }
 
   async function temperatures() {
     const zones = [];
     for (const entry of (await list('/sys/class/thermal')).filter((name) => name.startsWith('thermal_zone'))) {
       const celsius = Number(await read(path.join('/sys/class/thermal', entry, 'temp'))) / 1000;
-      if (Number.isFinite(celsius) && celsius > 0 && celsius < 125) zones.push({ name: `Zona ${zones.length + 1}`, celsius });
+      if (Number.isFinite(celsius) && celsius > 0 && celsius < 125) zones.push({ name: t('linux.zona', { zones: zones.length + 1 }), celsius });
     }
     return zones;
   }
@@ -208,9 +212,9 @@ function createLinux({ fs, path, os, run, env = process.env }) {
   async function setPowerProfile(id) {
     // O valor que vai para o comando sai da lista fixa (não do que chegou da tela).
     const profile = PROFILE_ORDER.find((name) => name === id);
-    if (!profile) throw new Error('Perfil de energia não reconhecido.');
+    if (!profile) throw new Error(t('linux.perfilNaoReconhecido'));
     const result = await run('powerprofilesctl', ['set', profile]);
-    if (result.code !== 0) throw new Error('O power-profiles-daemon recusou a troca de perfil.');
+    if (result.code !== 0) throw new Error(t('linux.powerProfilesDaemonRecusouTroca'));
   }
 
   async function startupItems() {
@@ -219,7 +223,7 @@ function createLinux({ fs, path, os, run, env = process.env }) {
     for (const dir of ['/etc/xdg/autostart', userDir]) {
       for (const file of (await list(dir)).filter((name) => name.endsWith('.desktop'))) {
         const entry = parseDesktop(await read(path.join(dir, file)) || '');
-        byFile.set(file, { ...entry, location: dir === userDir ? 'Usuário' : 'Sistema' });
+        byFile.set(file, { ...entry, location: dir === userDir ? t('linux.usuario') : t('linux.sistema') });
       }
     }
     return [...byFile.values()].filter((entry) => entry.Name && entry.Hidden !== 'true' && entry['X-GNOME-Autostart-enabled'] !== 'false' && !entry.OnlyShowIn)
@@ -248,10 +252,10 @@ function createLinux({ fs, path, os, run, env = process.env }) {
   }
 
   const cleanupCategories = () => [
-    { id: 'temp', label: 'Temporários antigos', description: 'Arquivos seus com mais de 7 dias na pasta temporária (sem subpastas). Arquivos de outros usuários são ignorados.', recursive: false, roots: () => [os.tmpdir()] },
-    { id: 'thumbnails', label: 'Miniaturas antigas', description: 'Miniaturas de imagens e vídeos com mais de 7 dias; o gerenciador de arquivos recria quando precisar.', recursive: true, roots: () => [path.join(env.XDG_CACHE_HOME || path.join(home(), '.cache'), 'thumbnails')] },
-    { id: 'crash', label: 'Relatórios de falha seus', description: 'Relatórios antigos de programas que travaram (apport), só os do seu usuário.', recursive: false, roots: () => ['/var/crash'] },
-    { id: 'recycle', label: 'Lixeira', description: 'Esvazia a sua Lixeira. Os arquivos não poderão ser recuperados.', special: true }
+    { id: 'temp', label: t('linux.temporariosAntigos'), description: t('linux.arquivosSeusMais7Dias'), recursive: false, roots: () => [os.tmpdir()] },
+    { id: 'thumbnails', label: t('linux.miniaturasAntigas'), description: t('linux.miniaturasImagensVideosMais7'), recursive: true, roots: () => [path.join(env.XDG_CACHE_HOME || path.join(home(), '.cache'), 'thumbnails')] },
+    { id: 'crash', label: t('linux.relatoriosFalhaSeus'), description: t('linux.relatoriosAntigosProgramasTravaramApport'), recursive: false, roots: () => ['/var/crash'] },
+    { id: 'recycle', label: t('linux.lixeira'), description: t('linux.esvaziaSuaLixeiraArquivosNao'), special: true }
   ];
 
   return { drives, sensors, temperatures, topProcesses, processSample, foreground, powerProfiles, setPowerProfile, startupItems, scanTrash, emptyTrash, cleanupCategories, which, PROFILES, PROFILE_ORDER };

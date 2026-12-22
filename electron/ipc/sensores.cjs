@@ -10,6 +10,7 @@ const os = require('os');
 const path = require('path');
 const readline = require('readline');
 const { nvidiaSmi } = require('../system-path.cjs');
+const { t } = require('../../src/i18n.js');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 module.exports = function instalar(nx) {
@@ -29,7 +30,7 @@ module.exports = function instalar(nx) {
         if (IS_LINUX) return linux.temperatures();
         // O anel do coletor (sem PowerShell e sem administrador); o WMI só entra se ele não funciona neste PC.
         const anel = await nx.anel.ler();
-        if (anel) return (anel.zonas || []).map((celsius, index) => ({ name: `Zona ACPI ${index + 1}`, celsius }));
+        if (anel) return (anel.zonas || []).map((celsius, index) => ({ name: t('sensores.zonaAcpi', { index: index + 1 }), celsius }));
         const script = String.raw`
 $sensors = @(Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | ForEach-Object {
   $celsius = [Math]::Round(([double]$_.CurrentTemperature / 10) - 273.15, 1)
@@ -44,7 +45,7 @@ $sensors | ConvertTo-Json -Compress
           if (!stdout.trim()) return [];
           const result = JSON.parse(stdout);
           return (Array.isArray(result) ? result : [result]).map((sensor, index) => ({
-            name: `Zona ACPI ${index + 1}`,
+            name: t('sensores.zonaAcpi', { index: index + 1 }),
             celsius: Number(sensor.celsius)
           })).filter((sensor) => Number.isFinite(sensor.celsius));
         } catch {
@@ -126,7 +127,7 @@ $sensors | ConvertTo-Json -Compress
       try {
         nx.sensorRequestPending.resolve(JSON.parse(line));
       } catch {
-        nx.sensorRequestPending.resolve({ status: 'error', devices: [], sensorCount: 0, issues: [{ device: 'Coletor', message: 'Resposta de sensor inválida.' }] });
+        nx.sensorRequestPending.resolve({ status: 'error', devices: [], sensorCount: 0, issues: [{ device: t('sensores.coletor'), message: t('sensores.respostaSensorInvalida') }] });
       }
       clearTimeout(nx.sensorRequestPending.timeout);
       nx.sensorRequestPending = null;
@@ -137,7 +138,7 @@ $sensors | ConvertTo-Json -Compress
       nx.sensorHost = null;
       if (nx.sensorRequestPending) {
         clearTimeout(nx.sensorRequestPending.timeout);
-        nx.sensorRequestPending.resolve({ status: 'unavailable', devices: [], sensorCount: 0, issues: [{ device: 'Coletor', message: 'O coletor de sensores não foi encontrado nesta instalação. Reinstale o Nexo pela última versão no GitHub.' }] });
+        nx.sensorRequestPending.resolve({ status: 'unavailable', devices: [], sensorCount: 0, issues: [{ device: t('sensores.coletor'), message: t('sensores.coletorSensoresNaoFoiEncontrado') }] });
         nx.sensorRequestPending = null;
       }
     });
@@ -147,7 +148,7 @@ $sensors | ConvertTo-Json -Compress
       nx.sensorHost = null;
       if (nx.sensorRequestPending) {
         clearTimeout(nx.sensorRequestPending.timeout);
-        nx.sensorRequestPending.resolve({ status: 'unavailable', devices: [], sensorCount: 0, issues: [{ device: 'Coletor', message: 'O coletor de sensores foi encerrado.' }] });
+        nx.sensorRequestPending.resolve({ status: 'unavailable', devices: [], sensorCount: 0, issues: [{ device: t('sensores.coletor'), message: t('sensores.coletorSensoresFoiEncerrado') }] });
         nx.sensorRequestPending = null;
       }
     });
@@ -195,13 +196,13 @@ $sensors | ConvertTo-Json -Compress
       nx.sensorHost?.kill();
       nx.sensorHost = null;
       noteInterruption('sensores', 'a leitura detalhada passou de 20 s e foi interrompida', { fonte: 'coletor' }, 'aviso');
-      pending.resolve({ status: 'timeout', collectedAt: new Date().toISOString(), devices: [], sensorCount: 0, issues: [{ device: 'Coletor', message: 'A leitura de sensores demorou demais e foi interrompida.' }] });
+      pending.resolve({ status: 'timeout', collectedAt: new Date().toISOString(), devices: [], sensorCount: 0, issues: [{ device: t('sensores.coletor'), message: t('sensores.leituraSensoresDemorouDemaisFoi') }] });
     }, 20000);
     host.stdin.write('{"command":"sample"}\n', (error) => {
       if (!error || nx.sensorRequestPending !== pending) return;
       clearTimeout(pending.timeout);
       nx.sensorRequestPending = null;
-      pending.resolve({ status: 'unavailable', collectedAt: new Date().toISOString(), devices: [], sensorCount: 0, issues: [{ device: 'Coletor', message: 'Não foi possível iniciar a leitura detalhada.' }] });
+      pending.resolve({ status: 'unavailable', collectedAt: new Date().toISOString(), devices: [], sensorCount: 0, issues: [{ device: t('sensores.coletor'), message: t('sensores.naoFoiPossivelIniciarLeitura') }] });
     });
     return promise;
   }
@@ -228,7 +229,7 @@ $sensors | ConvertTo-Json -Compress
     return {
       hostname: os.hostname(),
       operatingSystem: `${os.type()} ${os.release()}`,
-      cpuModel: cpuInformation[0]?.model || 'Processador',
+      cpuModel: cpuInformation[0]?.model || t('linux.processador'),
       logicalCpuCount: cpuInformation.length,
       cpuUsage,
       cpuMaxCore: nx.lastMaxCore,

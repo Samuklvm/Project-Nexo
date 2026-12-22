@@ -16,6 +16,7 @@
  */
 const crypto = require('crypto');
 const { cleanContext, makeRedactor } = require('./scrubber.cjs');
+const { emPortugues } = require('./texto-original.cjs');
 
 const MAX_BYTES = 512 * 1024;
 const MAX_MESSAGE = 600;
@@ -70,7 +71,7 @@ function createErrorLog({ fs, path, dir, version = '0.0.0', platform = process.p
 
   function clean(input = {}) {
     const source = SOURCES[input.source] ? input.source : 'principal';
-    const message = redact(String(input.message || 'Erro sem mensagem')).slice(0, MAX_MESSAGE);
+    const message = redact(emPortugues(input.message || 'Erro sem mensagem')).slice(0, MAX_MESSAGE);
     const stack = input.stack ? redact(String(input.stack)).slice(0, MAX_STACK) : '';
     let context = '';
     if (input.context !== undefined && input.context !== null) {

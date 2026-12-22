@@ -18,6 +18,7 @@ const Session = require('../../src/session.js');
 const Textos = require('../../src/i18n.js');
 const { createIsGame } = require('../cortex-host.cjs');
 const { criarPonte } = require('./ponte.cjs');
+const { t } = require('../../src/i18n.js');
 
 const AMBIENTE_VELHO_MS = 10000;
 const ESPELHO_MS = 1000;
@@ -93,11 +94,11 @@ function criarLado({ enviar, now = Date.now, criarMemoria = createMemory, criarC
     if (nome === 'ambiente') return receberAmbiente(args[0]);
     if (nome === 'abrir') return abrir(args[0] || {});
     if (nome === 'largar') return fechar();
-    if (!cortex) throw new Error('o Cortex ainda está abrindo');
+    if (!cortex) throw new Error(t('cortexMotor.cortexAindaEstaAbrindo'));
     if (nome === 'comecar') { await cortex.start({ snapshot: () => ponte.pedir('dep.snapshot'), version: args[0] }); espelhar(); return true; }
     if (nome.startsWith('memoria.')) {
       const metodo = nome.slice(8);
-      if (!MEMORIA.includes(metodo) || !aberta.ok) throw new Error('memória indisponível');
+      if (!MEMORIA.includes(metodo) || !aberta.ok) throw new Error(t('cortexMotor.memoriaIndisponivel'));
       return aberta.memory[metodo](...args);
     }
     const metodo = nome.startsWith('cortex.') ? nome.slice(7) : '';

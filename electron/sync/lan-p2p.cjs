@@ -17,6 +17,7 @@ const tlsDefault = require('node:tls');
 const Mdns = require('./mdns.cjs');
 const Payload = require('./payload.cjs');
 const Queue = require('./queue.cjs');
+const { t } = require('../../src/i18n.js');
 
 const CIPHERS = 'ECDHE-PSK-CHACHA20-POLY1305:ECDHE-PSK-AES256-CBC-SHA';
 // TLS 1.3 quando os dois lados têm; 1.2 com ECDHE-PSK só se o outro lado não fizer PSK no 1.3.
@@ -48,7 +49,7 @@ function reader(socket) {
       if (waiting.length) waiting.shift().resolve(value); else ready.push(value);
     }
   });
-  const fail = (error) => { failure = failure || error || new Error('Conexão LAN fechada.'); while (waiting.length) waiting.shift().reject(failure); };
+  const fail = (error) => { failure = failure || error || new Error(t('sincronia.lanFechada')); while (waiting.length) waiting.shift().reject(failure); };
   socket.on('error', fail);
   socket.on('close', () => fail());
   return () => (ready.length ? Promise.resolve(ready.shift()) : failure ? Promise.reject(failure) : new Promise((resolve, reject) => waiting.push({ resolve, reject })));
@@ -57,7 +58,7 @@ function reader(socket) {
 function createLanSync({ engine, store, deviceId, now = Date.now, tls = tlsDefault, openSocket = Mdns.openSocket, hostName = deviceId, log = () => {} }) {
   let server = null; let mdns = null; let port = 0;
   const peers = new Map(); // deviceId → { host, port, seenAt }
-  const lanKey = () => { const keys = engine.keys(); if (!keys) throw new Error('Sem chave do sync neste PC.'); return keys.lan; };
+  const lanKey = () => { const keys = engine.keys(); if (!keys) throw new Error(t('sincronia.semChaveSyncNestePc')); return keys.lan; };
   const withVault = () => engine.categories().cofre === true;
 
   /** O que este PC tem de mais novo que `since` (selado como delta, igual ao que vai para a nuvem). O que nasceu no

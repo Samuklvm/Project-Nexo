@@ -9,6 +9,8 @@
  *   .podeSozinho()          → true se o TRIM roda sem perguntar nada (ajudante instalado e polkit de acordo)
  *   .trim(montagem)         → { ok: true, resumo } | { ok: false, motivo, usarSenha } | { ok: false, cortada: true }
  */
+const { t } = require('../../src/i18n.js');
+
 const CAMINHO = '/run/nexo-helper.sock';
 const TETO_RESPOSTA = 4096;
 const ESPERA_STATUS_MS = 30 * 1000;
@@ -68,7 +70,7 @@ function createAjudante({ net = require('node:net'), caminho = CAMINHO, now = Da
   }
 
   async function rodar(skill, montagem) {
-    if (skill !== 'otimizar-unidade') return { ok: false, resumo: 'habilidade indisponível neste sistema' };
+    if (skill !== 'otimizar-unidade') return { ok: false, resumo: t('ajustes.servico.habilidadeIndisponivelNesteSistema') };
     const feito = await trim(montagem);
     if (feito.cortada) return feito;
     return feito.ok ? { ok: true, code: 0, resumo: feito.resumo } : { ok: false, code: null, resumo: `ajudante: ${feito.motivo}` };

@@ -190,7 +190,7 @@
     return `<div class="chips-row">${durationChip}${chip(NexoProfiles.nome(record.profile))}${gameChip}${chip(m.hasFps ? t('cortex.sess.fpsMedido') : t('cortex.sess.semFps'))}${chip(m.hasGpuSensor ? t('cortex.sess.sensorGpu') : t('cortex.sess.semSensorGpu'))}</div>
       <p class="verdict">${escapeHtml(r.conclusion)}</p>
       <div class="findings">${(r.findings || []).map(findingHtml).join('')}</div>
-      <h4>${t('cortex.sess.linhaTempo')}</h4>${record.timeline?.length ? '<div class="chart-body rep-chart"><canvas id="rep-chart" role="img" aria-label="Uso de CPU, vídeo e memória ao longo da sessão"></canvas></div>' : `<p class="muted">${t('cortex.sess.linhaTempoDetalhadaDesta')}</p>`}
+      <h4>${t('cortex.sess.linhaTempo')}</h4>${record.timeline?.length ? `<div class="chart-body rep-chart"><canvas id="rep-chart" role="img" aria-label="${t('cortex.sess.graficoLinhaTempo')}"></canvas></div>` : `<p class="muted">${t('cortex.sess.linhaTempoDetalhadaDesta')}</p>`}
       ${r.fps ? fpsHtml(r.fps, record.fpsSeries?.length > 1) : ''}
       <h4>${t('cortex.sess.programasPrimeiroPlano')}</h4>${fg}
       ${background}

@@ -20,6 +20,7 @@ const crypto = require('node:crypto');
 const fsSync = require('node:fs');
 const path = require('node:path');
 const { argon2idAsync } = require('@noble/hashes/argon2');
+const { t } = require('../../src/i18n.js');
 
 const VERSION = 1;
 const IV_BYTES = 12;
@@ -38,7 +39,7 @@ const normalizeWord = (word) => String(word || '').trim().toLowerCase().normaliz
 
 const randomKey = () => crypto.randomBytes(32);
 const isKey = (key) => Buffer.isBuffer(key) && key.length === 32;
-const assertKey = (key) => { if (!isKey(key)) throw new Error('Chave do sync inválida.'); };
+const assertKey = (key) => { if (!isKey(key)) throw new Error(t('sincronia.chaveSyncInvalida')); };
 
 /** 24 palavras a partir da chave-mestra (BIP39: 256 bits + os 8 primeiros bits do SHA-256 dela). */
 function phraseFromKey(key, lang = 'pt') {
@@ -52,16 +53,16 @@ function phraseFromKey(key, lang = 'pt') {
 /** Chave-mestra a partir das 24 palavras (português ou inglês, acentos e maiúsculas tanto faz). Erro diz o porquê. */
 function keyFromPhrase(phrase) {
   const given = (Array.isArray(phrase) ? phrase : String(phrase || '').split(/\s+/)).map(normalizeWord).filter(Boolean);
-  if (given.length !== 24) throw Object.assign(new Error(`A frase tem ${given.length} palavras; são 24.`), { code: 'tamanho' });
+  if (given.length !== 24) throw Object.assign(new Error(t('sincronia.fraseTemPalavrasSao24', { given: given.length })), { code: 'tamanho' });
   for (const lang of ['pt', 'en']) {
     const index = new Map(wordlist(lang).map((w, i) => [normalizeWord(w), i]));
     if (!given.every((w) => index.has(w))) continue;
     const bits = given.map((w) => index.get(w).toString(2).padStart(11, '0')).join('');
     const key = Buffer.from(Array.from({ length: 32 }, (_, i) => Number.parseInt(bits.slice(i * 8, i * 8 + 8), 2)));
-    if (crypto.createHash('sha256').update(key).digest()[0] !== Number.parseInt(bits.slice(256), 2)) throw Object.assign(new Error('Alguma palavra está trocada (a conferência não bate).'), { code: 'conferencia' });
+    if (crypto.createHash('sha256').update(key).digest()[0] !== Number.parseInt(bits.slice(256), 2)) throw Object.assign(new Error(t('sincronia.algumaPalavraEstaTrocadaConferencia')), { code: 'conferencia' });
     return key;
   }
-  throw Object.assign(new Error('Há palavras que não são da lista de recuperação.'), { code: 'palavra' });
+  throw Object.assign(new Error(t('sincronia.haPalavrasNaoSaoLista')), { code: 'palavra' });
 }
 
 /** Subchave para um uso (HKDF-SHA256 com rótulo fixo). */
@@ -80,12 +81,12 @@ function encrypt(key, plain, aad = '') {
 function decrypt(key, box, aad = '') {
   assertKey(key);
   const raw = Buffer.from(String(box || ''), 'base64url');
-  if (raw.length < 1 + IV_BYTES + TAG_BYTES || raw[0] !== VERSION) throw Object.assign(new Error('Dado cifrado com formato desconhecido.'), { code: 'formato' });
+  if (raw.length < 1 + IV_BYTES + TAG_BYTES || raw[0] !== VERSION) throw Object.assign(new Error(t('sincronia.dadoCifradoFormatoDesconhecido')), { code: 'formato' });
   const decipher = crypto.createDecipheriv('aes-256-gcm', key, raw.subarray(1, 1 + IV_BYTES));
   decipher.setAAD(Buffer.from(String(aad)));
   decipher.setAuthTag(raw.subarray(raw.length - TAG_BYTES));
   try { return Buffer.concat([decipher.update(raw.subarray(1 + IV_BYTES, raw.length - TAG_BYTES)), decipher.final()]); }
-  catch { throw Object.assign(new Error('Não abriu: chave errada ou dado alterado.'), { code: 'autenticacao' }); }
+  catch { throw Object.assign(new Error(t('sincronia.naoAbriuChaveErradaOu')), { code: 'autenticacao' }); }
 }
 const encryptJson = (key, value, aad) => encrypt(key, JSON.stringify(value), aad);
 const decryptJson = (key, box, aad) => JSON.parse(decrypt(key, box, aad).toString('utf8'));
@@ -98,23 +99,23 @@ const keyProof = (master) => crypto.createHmac('sha256', subkey(master, 'prova')
 /** Argon2id de uma senha (assíncrono: não trava a janela). */
 async function passwordKey(password, salt, params = ARGON) {
   const text = String(password || '');
-  if (text.length < 8) throw Object.assign(new Error('A senha precisa de pelo menos 8 caracteres.'), { code: 'senha-curta' });
+  if (text.length < 8) throw Object.assign(new Error(t('sincronia.senhaPrecisaPeloMenos8')), { code: 'senha-curta' });
   return Buffer.from(await argon2idAsync(text, salt, { ...params, dkLen: 32 }));
 }
 const clampInt = (value, min, max) => Math.min(max, Math.max(min, Math.floor(Number(value)) || min));
 async function wrapWithPassword(master, password, params = ARGON) {
-  if (params.t < ARGON.t || params.m < ARGON.m) throw new Error('Parâmetros do Argon2id abaixo do mínimo.');
+  if (params.t < ARGON.t || params.m < ARGON.m) throw new Error(t('sincronia.parametrosArgon2idAbaixoMinimo'));
   const salt = crypto.randomBytes(16);
   const key = await passwordKey(password, salt, params);
   return { kdf: 'argon2id', t: params.t, m: params.m, p: params.p, salt: salt.toString('base64url'), box: encrypt(key, master, 'nexo-chave-mestra') };
 }
 async function unwrapWithPassword(wrapped, password) {
-  if (wrapped?.kdf !== 'argon2id') throw new Error('Embrulho de senha desconhecido.');
+  if (wrapped?.kdf !== 'argon2id') throw new Error(t('sincronia.embrulhoSenhaDesconhecido'));
   // O arquivo diz os parâmetros, mas nunca abaixo do mínimo (um arquivo forjado não rebaixa o custo do Argon2id).
   const params = { t: clampInt(wrapped.t, ARGON.t, 10), m: clampInt(wrapped.m, ARGON.m, 262144), p: clampInt(wrapped.p, ARGON.p, 4) };
   const key = await passwordKey(password, Buffer.from(String(wrapped.salt), 'base64url'), params);
   try { return decrypt(key, wrapped.box, 'nexo-chave-mestra'); }
-  catch { throw Object.assign(new Error('Senha errada.'), { code: 'senha' }); }
+  catch { throw Object.assign(new Error(t('sincronia.senhaErrada')), { code: 'senha' }); }
 }
 
 /* ---------- PC novo: par ECDH P-384 e embrulho da chave-mestra para ele ---------- */

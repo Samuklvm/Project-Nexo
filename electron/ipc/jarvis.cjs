@@ -9,6 +9,7 @@ const Imunidade = require('../../src/cortex/imunidade.js');
 const { createConversa } = require('../conversa.cjs');
 const { createNexoExecutor } = require('../ia-tools/montar.cjs');
 const Externos = require('../external-whitelist.cjs');
+const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
   const {
@@ -32,7 +33,7 @@ module.exports = function instalar(nx) {
     try {
       const nvme = (d.nvme || []).map((disk) => (disk.log ? { ...Imunidade.nvme(disk.log, disk.historico || []), id: disk.id, nome: disk.nome } : null)).filter(Boolean);
       const r = { nvme, autopsia: d.platform === 'win32' ? Imunidade.autopsia(d.dumps || [], d.eventos || {}) : null, drivers: Imunidade.drivers(d.drivers || {}) };
-      const vida = nvme.filter((x) => Number.isFinite(x.vida)).map((x) => `${x.nome || 'SSD'} com ${x.vida}% de vida`);
+      const vida = nvme.filter((x) => Number.isFinite(x.vida)).map((x) => t('jarvis.vida', { nome: x.nome || 'SSD', vida: x.vida }));
       return { at: d.at, avisos: Imunidade.avisos(r).map((a) => a.texto).slice(0, 4), ssd: vida.slice(0, 2), telasAzuis: r.autopsia ? r.autopsia.casos.length : null };
     } catch { return null; }
   }
@@ -108,7 +109,7 @@ module.exports = function instalar(nx) {
     const { titulo, markdown } = await conversa.exportar(String(id || '').slice(0, 40));
     const name = String(titulo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'conversa';
     const picked = await dialog.showSaveDialog(nx.mainWindow, {
-      title: 'Exportar a conversa', defaultPath: path.join(app.getPath('documents'), `cortex-${name}.md`),
+      title: t('jarvis.exportarConversa'), defaultPath: path.join(app.getPath('documents'), `cortex-${name}.md`),
       filters: [{ name: 'Markdown', extensions: ['md'] }]
     });
     if (picked.canceled || !picked.filePath) return { ok: false, cancelled: true };
@@ -117,13 +118,13 @@ module.exports = function instalar(nx) {
   });
   // Link de uma resposta da IA: só https, sem usuário/senha nem porta. A tela já mostrou o site e a pessoa clicou de novo.
   registerIpcHandler('conversa:open-link', async (_event, url) => {
-    try { await nx.abrirExterno(url, Externos.REGRAS.link); } catch { throw new Error('Só abro links https comuns.'); }
+    try { await nx.abrirExterno(url, Externos.REGRAS.link); } catch { throw new Error(t('jarvis.soAbroLinksHttpsComuns')); }
     return { ok: true };
   });
   registerIpcHandler('steam:connect', async (_event, steamId) => {
     const detected = await steamAccount.detect(library.steamRoot());
     const user = detected.users.find((item) => item.steamId === String(steamId));
-    if (!user) throw new Error('Essa conta não entrou na Steam deste PC.');
+    if (!user) throw new Error(t('jarvis.essaContaNaoEntrouSteam'));
     const same = nx.connections.steam?.steamId === user.steamId ? nx.connections.steam : null;
     nx.connections.steam = { steamId: user.steamId, personaName: user.personaName, apiKey: same?.apiKey || null, pass: same?.pass || null, avatarFile: same?.avatarFile || null, visible: same?.visible ?? null, at: Date.now() };
     await saveConnections();

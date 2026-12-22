@@ -8,6 +8,8 @@
  * velha ou revogada não entra. Chave que a pessoa já tem neste PC não é trocada. O login Google de cada PC não viaja:
  * é ele que dá acesso ao cofre.
  */
+const { t } = require('../../src/i18n.js');
+
 'use strict';
 
 /**
@@ -19,7 +21,7 @@ function sourcesFrom({ ia = null, steam = null } = {}) {
   if (ia?.exportKeys) {
     list.push({
       prefix: 'ia',
-      label: 'Chaves de IA',
+      label: t('sincronia.chavesIa'),
       async read() { return Object.entries(await ia.exportKeys()).map(([id, value]) => ({ id: `cofre/ia.${id}`, value: { provider: id, key: value.key, connectedAt: value.connectedAt || null } })); },
       async write(record, mine) {
         const provider = String(record.value?.provider || '');

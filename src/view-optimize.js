@@ -31,7 +31,7 @@
       const checked = !empty && !category.destructive;
       const count = empty ? t('cortex.opt.nadaLimpar') : plural('cortex.opt.nItens', category.fileCount);
       return `<li data-id="${category.id}"><label class="check"><input type="checkbox" ${checked ? 'checked' : ''} ${empty ? 'disabled' : ''} aria-label="${escapeHtml(category.label)}"><i></i></label>
-        <div><strong>${escapeHtml(category.label)}<button class="info" type="button" data-op="cleanup-${category.id}" aria-label="Detalhes da operação: ${escapeHtml(category.label)}">i</button>${category.destructive ? `<span class="warn-tag">${t('cortex.opt.naoPodeSerDesfeito')}</span>` : ''}</strong><small>${escapeHtml(category.description)}</small></div>
+        <div><strong>${escapeHtml(category.label)}<button class="info" type="button" data-op="cleanup-${category.id}" aria-label="${escapeHtml(t('cortex.opt.detalhesDaOperacao', { nome: category.label }))}">i</button>${category.destructive ? `<span class="warn-tag">${t('cortex.opt.naoPodeSerDesfeito')}</span>` : ''}</strong><small>${escapeHtml(category.description)}</small></div>
         <div class="size">${empty ? '—' : formatBytes(category.bytes)}<small>${count}</small></div></li>`;
     }).join('');
     $$('input', list()).forEach((input) => input.addEventListener('change', updateTotals));

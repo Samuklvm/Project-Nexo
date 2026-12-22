@@ -9,6 +9,7 @@
  * vêm de config/google-oauth.json na build, de google-oauth.json na pasta de dados, ou das variáveis de ambiente.
  */
 const crypto = require('crypto');
+const { t } = require('../src/i18n.js');
 
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -46,13 +47,13 @@ function buildAuthUrl({ clientId, redirectUri, challenge, state, loginHint = nul
  */
 function parseCallback(url, expectedState, { issuedAt = null, maxAgeMs = 5 * 60 * 1000, now = Date.now(), used = false } = {}) {
   let parsed;
-  try { parsed = new URL(url, 'http://127.0.0.1'); } catch { return { error: 'endereço inválido' }; }
+  try { parsed = new URL(url, 'http://127.0.0.1'); } catch { return { error: t('conta.login.enderecoInvalido') }; }
   const params = parsed.searchParams;
-  if (params.get('error')) return { error: params.get('error') === 'access_denied' ? 'você cancelou o login' : `o Google respondeu: ${params.get('error')}` };
+  if (params.get('error')) return { error: params.get('error') === 'access_denied' ? t('conta.login.voceCancelouLogin') : t('conta.login.googleRespondeu', { get: params.get('error') }) };
   if (!params.get('code')) return { ignore: true };
-  if (params.get('state') !== expectedState) return { error: 'resposta de login não confere (state)' };
-  if (used) return { error: 'este login já foi usado; comece de novo pelo Nexo' };
-  if (Number.isFinite(issuedAt) && now - issuedAt > maxAgeMs) return { error: 'o login venceu; comece de novo pelo Nexo' };
+  if (params.get('state') !== expectedState) return { error: t('conta.login.respostaLoginNaoConfereState') };
+  if (used) return { error: t('conta.login.esteLoginJaFoiUsado') };
+  if (Number.isFinite(issuedAt) && now - issuedAt > maxAgeMs) return { error: t('conta.login.loginVenceuComeceNovoPelo') };
   return { code: params.get('code') };
 }
 
@@ -64,24 +65,24 @@ function decodeJwtPayload(token) {
 
 /** O id_token veio direto do endpoint de token do Google por TLS; mesmo assim conferimos emissor, público e validade. */
 function validateIdToken(payload, clientId, nowMs = Date.now()) {
-  if (!payload) return { ok: false, reason: 'sem identidade na resposta' };
-  if (!ISSUERS.has(payload.iss)) return { ok: false, reason: 'emissor inesperado' };
+  if (!payload) return { ok: false, reason: t('conta.login.semIdentidadeResposta') };
+  if (!ISSUERS.has(payload.iss)) return { ok: false, reason: t('conta.login.emissorInesperado') };
   const audience = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-  if (!audience.includes(clientId)) return { ok: false, reason: 'token emitido para outro aplicativo' };
-  if (!Number.isFinite(payload.exp) || payload.exp * 1000 < nowMs - 60000) return { ok: false, reason: 'token expirado' };
-  if (!payload.sub) return { ok: false, reason: 'conta sem identificador' };
-  return { ok: true, profile: { sub: String(payload.sub).slice(0, 64), name: String(payload.name || payload.given_name || 'Conta Google').slice(0, 80), email: String(payload.email || '').slice(0, 120),
+  if (!audience.includes(clientId)) return { ok: false, reason: t('conta.login.tokenEmitidoOutroAplicativo') };
+  if (!Number.isFinite(payload.exp) || payload.exp * 1000 < nowMs - 60000) return { ok: false, reason: t('conta.login.tokenExpirado') };
+  if (!payload.sub) return { ok: false, reason: t('conta.login.contaSemIdentificador') };
+  return { ok: true, profile: { sub: String(payload.sub).slice(0, 64), name: String(payload.name || payload.given_name || t('conta.login.contaGoogle')).slice(0, 80), email: String(payload.email || '').slice(0, 120),
     emailVerified: payload.email_verified === true || payload.email_verified === 'true', picture: typeof payload.picture === 'string' && /^https:\/\/[\w.-]+\.googleusercontent\.com\//.test(payload.picture) ? payload.picture : null } };
 }
 
-const DONE_PAGE = (ok, message) => `<!doctype html><meta charset="utf-8"><title>Nexo</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:#060919;color:#e4eaff;font:16px "Segoe UI",system-ui,sans-serif}main{text-align:center;max-width:42ch}b{display:block;font-size:22px;margin-bottom:8px;color:${ok ? '#6ef2c2' : '#ff7a95'}}</style><main><b>${ok ? 'Pronto!' : 'Não deu certo'}</b>${message}</main>`;
+const DONE_PAGE = (ok, message) => `<!doctype html><meta charset="utf-8"><title>Nexo</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:#060919;color:#e4eaff;font:16px "Segoe UI",system-ui,sans-serif}main{text-align:center;max-width:42ch}b{display:block;font-size:22px;margin-bottom:8px;color:${ok ? '#6ef2c2' : '#ff7a95'}}</style><main><b>${ok ? t('conta.login.pronto') : t('conta.login.naoDeuCerto')}</b>${String(message).replace(/[<>&]/g, '')}</main>`;
 
 /**
  * Faz o login inteiro. Dependências injetadas para teste: createServer (http), openExternal, fetch.
  * Devolve { profile, avatar } — avatar são os bytes da foto (ou null).
  */
 function signIn({ config, createServer, openExternal, fetch, randomBytes = crypto.randomBytes, timeoutMs = 5 * 60 * 1000, now = Date.now }) {
-  if (!config?.clientId) return Promise.reject(new Error('O login com Google não foi configurado nesta build.'));
+  if (!config?.clientId) return Promise.reject(new Error(t('conta.login.loginGoogleNaoFoiConfigurado')));
   const pkce = createPkce(randomBytes);
   const state = base64url(randomBytes(24));
   const issuedAt = now();
@@ -93,14 +94,14 @@ function signIn({ config, createServer, openExternal, fetch, randomBytes = crypt
       if (result.ignore) { response.writeHead(404); response.end(); return; }
       if (result.code) used = true;
       const finish = (ok, message) => { response.writeHead(ok ? 200 : 400, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); response.end(DONE_PAGE(ok, message)); };
-      if (result.error) { finish(false, `${result.error}. Pode fechar esta aba.`); done(new Error(result.error)); return; }
+      if (result.error) { finish(false, t('conta.login.podeFecharEstaAba', { error: result.error })); done(new Error(result.error)); return; }
       try {
         const { port } = server.address();
         const body = new URLSearchParams({ code: result.code, client_id: config.clientId, redirect_uri: `http://127.0.0.1:${port}`, grant_type: 'authorization_code', code_verifier: pkce.verifier });
         if (config.clientSecret) body.set('client_secret', config.clientSecret);
         const tokenResponse = await fetch(TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() });
         const tokens = await tokenResponse.json();
-        if (!tokenResponse.ok) throw new Error(tokens.error_description || tokens.error || 'o Google recusou o código');
+        if (!tokenResponse.ok) throw new Error(tokens.error_description || tokens.error || t('conta.login.googleRecusouCodigo'));
         const checked = validateIdToken(decodeJwtPayload(tokens.id_token), config.clientId, now());
         if (!checked.ok) throw new Error(checked.reason);
         let avatar = null;
@@ -108,12 +109,12 @@ function signIn({ config, createServer, openExternal, fetch, randomBytes = crypt
           try { const picture = await fetch(checked.profile.picture); if (picture.ok) avatar = Buffer.from(await picture.arrayBuffer()); } catch { /* sem foto */ }
         }
         if (tokens.access_token) fetch(REVOKE_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: tokens.access_token }).toString() }).catch(() => {});
-        finish(true, 'Você entrou no Nexo. Pode fechar esta aba e voltar ao aplicativo.');
+        finish(true, t('conta.login.voceEntrouNexoPodeFechar'));
         // O id_token só passa adiante (para o servidor do Nexo, se a pessoa ligar a sincronização); nunca é salvo.
         done(null, { profile: checked.profile, avatar, idToken: typeof tokens.id_token === 'string' ? tokens.id_token : null });
-      } catch (error) { finish(false, `${error.message}. Pode fechar esta aba e tentar de novo.`); done(error); }
+      } catch (error) { finish(false, t('conta.login.podeFecharEstaAbaTentar', { message: error.message })); done(error); }
     });
-    const timer = setTimeout(() => done(new Error('o login demorou demais e foi cancelado')), timeoutMs);
+    const timer = setTimeout(() => done(new Error(t('conta.login.loginDemorouDemaisFoiCancelado'))), timeoutMs);
     function done(error, value) {
       if (settled) return;
       settled = true;
@@ -145,10 +146,10 @@ function loopbackAuthorize({ buildUrl, createServer, openExternal, randomBytes =
       const result = parseCallback(request.url, state, { issuedAt, maxAgeMs: timeoutMs, used: settled });
       if (result.ignore) { response.writeHead(404); response.end(); return; }
       response.writeHead(result.error ? 400 : 200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      response.end(DONE_PAGE(!result.error, result.error ? `${result.error}. Pode fechar esta aba.` : `Conta conectada ao ${appName}. Pode fechar esta aba e voltar ao aplicativo.`));
+      response.end(DONE_PAGE(!result.error, result.error ? t('conta.login.podeFecharEstaAba', { error: result.error }) : t('conta.login.contaConectadaPodeFecharEsta', { appName })));
       if (result.error) done(new Error(result.error)); else done(null, { code: result.code, redirectUri, verifier: pkce.verifier });
     });
-    const timer = setTimeout(() => done(new Error('o login demorou demais e foi cancelado')), timeoutMs);
+    const timer = setTimeout(() => done(new Error(t('conta.login.loginDemorouDemaisFoiCancelado'))), timeoutMs);
     function done(error, value) {
       if (settled) return;
       settled = true;

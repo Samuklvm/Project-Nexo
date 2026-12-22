@@ -8,6 +8,7 @@
  */
 'use strict';
 const Payload = require('./payload.cjs');
+const { t } = require('../../src/i18n.js');
 
 const TIMEOUT_MS = 30000;
 
@@ -15,19 +16,19 @@ function createServerTransport({ credentials, fetchImpl, onServerTime = null, ti
   const api = { onServerTime }; // o motor troca por um que acerta o relógio híbrido
   async function call(method, route, body) {
     const cred = await credentials();
-    if (!cred?.base) throw Object.assign(new Error('O servidor do Nexo não está configurado nesta versão.'), { code: 'sem-servidor' });
-    if (!cred.token) throw Object.assign(new Error('Entre com a conta Google e ligue a sincronização.'), { code: 'sem-sessao', status: 401 });
+    if (!cred?.base) throw Object.assign(new Error(t('conta.steam.servidorNexoNaoEstaConfigurado')), { code: 'sem-servidor' });
+    if (!cred.token) throw Object.assign(new Error(t('servidor.entreContaGoogleLigueSincronizacao')), { code: 'sem-sessao', status: 401 });
     const headers = { accept: 'application/json', authorization: `Bearer ${cred.token}`, 'user-agent': `NexoDeviceCare/${cred.version || '0'}` };
     let payload;
     if (body !== undefined) { const packed = Payload.forRequest(body); Object.assign(headers, packed.headers); payload = packed.body; }
     const signal = AbortSignal.timeout(timeoutMs);
     let response;
     try { response = await fetchImpl(`${cred.base}${route}`, { method, headers, body: payload, signal }); }
-    catch (error) { throw Object.assign(new Error(signal.aborted ? 'O servidor do Nexo demorou demais.' : 'Sem conexão com o servidor do Nexo agora.'), { offline: true, cause: error }); }
+    catch (error) { throw Object.assign(new Error(signal.aborted ? t('servidor.servidorNexoDemorouDemais') : t('conta.steam.semConexaoServidorNexoAgora')), { offline: true, cause: error }); }
     let data = {};
     try { data = await response.json(); } catch { data = {}; }
     if (Number.isFinite(data?.serverTime)) api.onServerTime?.(data.serverTime);
-    if (!response.ok) throw Object.assign(new Error(data.error || `O servidor respondeu ${response.status}.`), { status: response.status, permanent: response.status >= 400 && response.status < 500 && response.status !== 429 && response.status !== 408 });
+    if (!response.ok) throw Object.assign(new Error(data.error || t('conta.steam.servidorRespondeu', { status: response.status })), { status: response.status, permanent: response.status >= 400 && response.status < 500 && response.status !== 429 && response.status !== 408 });
     return data;
   }
   const pullAll = async (route, cursor) => {

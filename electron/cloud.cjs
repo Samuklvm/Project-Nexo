@@ -20,6 +20,7 @@ const { vaultDe } = require('./vault-async.cjs');
 const { createIngestClient, fatiar } = require('./telemetria/ingest-client.cjs');
 const { createContagem, pcCodeFrom } = require('./telemetria/contagem.cjs');
 const { fitTelemetry, TELEMETRY_BUDGET } = require('./telemetria/caber.cjs');
+const { t, tp } = require('../src/i18n.js');
 
 const DAY = 24 * 3600 * 1000;
 const ROLE_CHECK_MS = 10 * 60 * 1000;
@@ -108,10 +109,10 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
   }
 
   async function request(method, route, { body, raw = null, auth = true, optionalAuth = false } = {}) {
-    if (!base) throw new Error('O servidor do Nexo não está configurado nesta versão.');
+    if (!base) throw new Error(t('conta.steam.servidorNexoNaoEstaConfigurado'));
     const headers = { accept: 'application/json', 'user-agent': `NexoDeviceCare/${version}` };
     const bearer = auth || optionalAuth ? token() : null;
-    if (auth && !bearer) throw Object.assign(new Error('Ative a sincronização para usar a sua conta no servidor.'), { status: 401 });
+    if (auth && !bearer) throw Object.assign(new Error(t('servidor.ativeSincronizacaoUsarSuaConta')), { status: 401 });
     if (bearer) headers.authorization = `Bearer ${bearer}`;
     if (raw) Object.assign(headers, raw.headers);
     else if (body !== undefined) headers['content-type'] = 'application/json';
@@ -121,11 +122,11 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null; // sempre limpo no finally
     try {
       try { response = await fetchImpl(`${base}${route}`, { method, headers, body: raw ? raw.body : body === undefined ? undefined : JSON.stringify(body), signal: controller?.signal }); }
-      catch (error) { throw Object.assign(new Error(controller?.signal.aborted ? `O servidor do Nexo não respondeu em ${Math.round(timeoutMs / 1000)} s.` : 'Sem conexão com o servidor do Nexo agora.'), { offline: true, timeout: Boolean(controller?.signal.aborted), cause: error }); }
+      catch (error) { throw Object.assign(new Error(controller?.signal.aborted ? t('servidor.servidorNexoNaoRespondeuS', { timeoutMs: Math.round(timeoutMs / 1000) }) : t('conta.steam.semConexaoServidorNexoAgora')), { offline: true, timeout: Boolean(controller?.signal.aborted), cause: error }); }
       try { data = await response.json(); } catch { data = {}; }
     } finally { if (timer) clearTimeout(timer); }
     if (response.status === 401 && auth) { state.session = null; state.sync = false; memoryToken = null; await save().catch(() => {}); }
-    if (!response.ok) throw Object.assign(new Error(data.error || `O servidor respondeu ${response.status}.`), { status: response.status, code: data.code || null });
+    if (!response.ok) throw Object.assign(new Error(data.error || t('conta.steam.servidorRespondeu', { status: response.status })), { status: response.status, code: data.code || null });
     return data;
   }
 
@@ -139,7 +140,7 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
   }
   /** Como foi um envio da fila: aparece em Privacidade; o que o servidor recusou de vez também vai para o registro. */
   function delivered({ tipo, error = null, recusados = [], deVez = false }) {
-    const refused = recusados.length ? `O servidor recusou ${recusados.length} item(ns): ${recusados.map((item) => item.code).join(', ')}` : null;
+    const refused = recusados.length ? tp('servidor.recusouItens', recusados.length, { codigos: recusados.map((item) => item.code).join(', ') }) : null;
     const message = error ? String(error.message || error).slice(0, 160) : refused;
     const problem = message ? { at: now(), status: error?.status || null, message } : null;
     if (tipo === 'errors') { state.errorsProblem = problem; if (!error) state.lastErrorsSentAt = now(); }
@@ -185,7 +186,7 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
     catch (error) {
       for (const key of ['telemetry', 'errors', 'errorEmail', 'sync', 'count']) state[key] = Boolean(before[key] && state[key]);
       state.optoutPending = before.optoutPending === true;
-      throw Object.assign(new Error(`Não consegui salvar a sua escolha no disco (${error?.code || 'erro'}). Nada foi ligado; tente de novo.`), { code: 'nao-salvou' });
+      throw Object.assign(new Error(t('servidor.naoConseguiSalvarSuaEscolha', { code: error?.code || 'erro' })), { code: 'nao-salvou' });
     }
     // Desmarcou "incluir meu e-mail": o servidor tira o e-mail dos relatórios que este PC já mandou. Sem conexão agora,
     // fica pendente e é tentado de novo no próximo envio de erros (ou na próxima vez que mudar a escolha).
@@ -209,7 +210,7 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
       await save().catch(() => {});
       return { cleared: Number(data?.cleared) || 0 };
     } catch (error) {
-      state.errorsProblem = { at: now(), message: `Não consegui tirar o seu e-mail dos relatórios ainda: ${String(error?.message || error).slice(0, 120)}` };
+      state.errorsProblem = { at: now(), message: t('servidor.naoConseguiTirarSeuMail', { message: String(error?.message || error).slice(0, 120) }) };
       await save().catch(() => {});
       throw error;
     }
@@ -218,7 +219,7 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
   /** Entra no servidor com o id_token do Google (vindo de um login feito agora). */
   async function connect(idToken, { sync = true } = {}) {
     await load();
-    if (!idToken) throw new Error('Faça o login com o Google de novo para ligar a sincronização.');
+    if (!idToken) throw new Error(t('servidor.facaLoginGoogleNovoLigar'));
     const data = await request('POST', '/v1/auth/google', { auth: false, body: { idToken, deviceId: state.deviceId } });
     state.session = { token: await sealToken(String(data.token)), expiresAt: Number(data.expiresAt) || now() + 300 * DAY, email: String(data.user?.email || ''), admin: data.admin === true };
     if (sync) state.sync = true;
@@ -260,13 +261,13 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
   async function devices() { await load(); return request('GET', '/v1/sync'); }
   async function pull(deviceId, only = []) {
     await load();
-    if (!/^[A-Za-z0-9_-]{8,64}$/.test(String(deviceId))) throw new Error('PC inválido.');
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(String(deviceId))) throw new Error(t('servidor.pcInvalido'));
     const query = only.length ? `?only=${only.filter((name) => /^[a-z][a-z0-9]{1,23}$/.test(name)).join(',')}` : '';
     return request('GET', `/v1/sync/${encodeURIComponent(deviceId)}${query}`);
   }
   async function forget(deviceId) {
     await load();
-    if (!/^[A-Za-z0-9_-]{8,64}$/.test(String(deviceId))) throw new Error('PC inválido.');
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(String(deviceId))) throw new Error(t('servidor.pcInvalido'));
     return request('DELETE', `/v1/sync/${encodeURIComponent(deviceId)}`);
   }
 

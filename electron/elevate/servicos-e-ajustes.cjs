@@ -77,7 +77,7 @@ try {
   $setup = Join-Path $dest 'PawnIO_setup.exe'
   Copy-Item -LiteralPath ${psQuote(pawnio)} -Destination $setup -Force
   $hash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
-  if ($hash -ne '${PAWNIO.sha256}') { Remove-Item -LiteralPath $setup -Force; throw 'O instalador do PawnIO não confere com o hash fixado.' }
+  if ($hash -ne '${PAWNIO.sha256}') { Remove-Item -LiteralPath $setup -Force; throw ${psQuote(t('sensores.pawnioHash'))} }
   $existing = Find-PawnIO
   if ($existing) { $r.pawnio = 'já instalado' } else {
     $x = Start-Process -FilePath $setup -ArgumentList @('-install','-silent') -Wait -PassThru -WindowStyle Hidden
@@ -90,7 +90,7 @@ try {
   if (Test-Path -LiteralPath $hostDest) { Remove-Item -LiteralPath $hostDest -Recurse -Force }
   Copy-Item -LiteralPath ${psQuote(source)} -Destination $hostDest -Recurse -Force
   $exe = Join-Path $hostDest 'Nexo.SensorHost.exe'
-  if (-not (Test-Path -LiteralPath $exe)) { throw 'O coletor não foi encontrado na instalação do Nexo.' }
+  if (-not (Test-Path -LiteralPath $exe)) { throw ${psQuote(t('sensores.coletorSumiu'))} }
   New-Service -Name '${SENSOR_SERVICE}' -BinaryPathName ('"' + $exe + '" --service') -DisplayName 'Nexo Device Care: sensores' -Description 'Lê temperaturas e sensores para o Nexo Device Care. Só responde leituras, pelo pipe local NexoSensors.' -StartupType Automatic | Out-Null
   & sc.exe failure '${SENSOR_SERVICE}' reset= 86400 actions= restart/5000/restart/30000/restart/60000 | Out-Null
   Start-Service -Name '${SENSOR_SERVICE}'

@@ -8,6 +8,7 @@
  * Exige um app registrado no Azure (ID do cliente, tipo "cliente público", redirecionamento http://localhost).
  */
 const { loopbackAuthorize } = require('./account.cjs');
+const { t } = require('../src/i18n.js');
 
 const AUTHORITY = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
 const SCOPE = 'XboxLive.signin';
@@ -39,7 +40,7 @@ function parseProfile(data) {
 }
 
 async function signIn({ clientId, createServer, openExternal, fetch }) {
-  if (!CLIENT_ID.test(String(clientId))) throw new Error('A conta Xbox ainda não foi configurada nesta build.');
+  if (!CLIENT_ID.test(String(clientId))) throw new Error(t('conta.xbox.contaXboxAindaNaoFoi'));
   const { code, redirectUri, verifier } = await loopbackAuthorize({ host: '127.0.0.1', redirectHost: 'localhost', appName: 'Nexo', createServer, openExternal,
     buildUrl: ({ redirectUri: uri, challenge, state }) => buildMicrosoftUrl({ clientId, redirectUri: uri, challenge, state }) });
   const json = async (url, init) => { const response = await fetch(url, init); const body = await response.json().catch(() => ({})); if (!response.ok) { throw new Error(body.error_description || body.Message || `${new URL(url).host} respondeu ${response.status}`); } return body; };
@@ -50,7 +51,7 @@ async function signIn({ clientId, createServer, openExternal, fetch }) {
   const xsts = await json('https://xsts.auth.xboxlive.com/xsts/authorize', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-xbl-contract-version': '1' },
     body: JSON.stringify({ RelyingParty: 'http://xboxlive.com', /* NOSONAR: idem */ TokenType: 'JWT', Properties: { SandboxId: 'RETAIL', UserTokens: [user.Token] } }) });
   const claims = xsts.DisplayClaims?.xui?.[0] || {};
-  if (!claims.uhs || !claims.xid) throw new Error('A Xbox Live não devolveu a identificação da conta (a conta precisa ter um perfil Xbox).');
+  if (!claims.uhs || !claims.xid) throw new Error(t('conta.xbox.xboxLiveNaoDevolveuIdentificacao'));
   const auth = { Authorization: `XBL3.0 x=${claims.uhs};${xsts.Token}`, 'x-xbl-contract-version': '2', Accept: 'application/json', 'Accept-Language': 'pt-BR' };
   const profile = parseProfile(await json(`https://profile.xboxlive.com/users/xuid(${claims.xid})/profile/settings?settings=Gamertag,GameDisplayPicRaw`, { headers: auth }));
   const titles = parseTitleHistory(await json(`https://titlehub.xboxlive.com/users/xuid(${claims.xid})/titles/titlehistory/decoration/image,detail`, { headers: auth }).catch(() => ({ titles: [] })));

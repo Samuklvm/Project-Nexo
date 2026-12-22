@@ -9,6 +9,7 @@
 'use strict';
 const E2EE = require('./e2ee.cjs');
 const Payload = require('./payload.cjs');
+const { t } = require('../../src/i18n.js');
 
 const FORMAT = 'nexoseed';
 const VERSION = 1;
@@ -16,7 +17,7 @@ const MAX_FILE = 64 * 1024 * 1024;
 
 /** Monta o arquivo. withVault: incluir o cofre de contas (padrão: não). Devolve Buffer (JSON). */
 async function exportSeed({ store, master, password, deviceName = 'PC', appVersion = null, withVault = false, now = Date.now, argon }) {
-  if (!E2EE.isKey(master)) throw new Error('Sem chave do sync neste PC: crie o cofre ou entre com as 24 palavras antes.');
+  if (!E2EE.isKey(master)) throw new Error(t('sincronia.semChaveSyncNestePc2'));
   const records = store.all().filter((record) => withVault || record.kind !== 'cofre');
   const packed = Payload.pack({ records, cursors: store.cursors().filter((c) => c.name.startsWith('memoria:')) });
   const envelope = {
@@ -30,10 +31,10 @@ async function exportSeed({ store, master, password, deviceName = 'PC', appVersi
 
 /** Lê o cabeçalho sem senha (para a tela mostrar "de onde e de quando"). */
 function peekSeed(buffer) {
-  if (buffer.length > MAX_FILE) throw new Error('Arquivo grande demais para ser um .nexoseed.');
+  if (buffer.length > MAX_FILE) throw new Error(t('sincronia.arquivoGrandeDemaisSerNexoseed'));
   let envelope;
-  try { envelope = JSON.parse(buffer.toString('utf8')); } catch { throw Object.assign(new Error('Isso não é um arquivo .nexoseed.'), { code: 'formato' }); }
-  if (envelope?.format !== FORMAT || envelope.v !== VERSION || !envelope.key || typeof envelope.data !== 'string') throw Object.assign(new Error('Isso não é um arquivo .nexoseed desta versão.'), { code: 'formato' });
+  try { envelope = JSON.parse(buffer.toString('utf8')); } catch { throw Object.assign(new Error(t('sincronia.issoNaoArquivoNexoseed')), { code: 'formato' }); }
+  if (envelope?.format !== FORMAT || envelope.v !== VERSION || !envelope.key || typeof envelope.data !== 'string') throw Object.assign(new Error(t('sincronia.issoNaoArquivoNexoseedDesta')), { code: 'formato' });
   return { envelope, info: { createdAt: envelope.createdAt, from: envelope.from, appVersion: envelope.appVersion, count: envelope.count, withVault: envelope.withVault } };
 }
 
@@ -46,7 +47,7 @@ async function openSeed(buffer, password) {
   const master = await E2EE.unwrapWithPassword(envelope.key, password);
   let content;
   try { content = Payload.unpackJson(E2EE.decrypt(E2EE.subkey(master, 'seed'), envelope.data, 'nexoseed-v1')); }
-  catch (error) { throw Object.assign(new Error(`O arquivo abriu, mas os dados estão estragados (${error.code || 'erro'}).`), { code: 'estragado' }); }
+  catch (error) { throw Object.assign(new Error(t('sincronia.arquivoAbriuMasDadosEstao', { code: error.code || 'erro' })), { code: 'estragado' }); }
   const records = Array.isArray(content.records) ? content.records : [];
   return { master, records, info };
 }

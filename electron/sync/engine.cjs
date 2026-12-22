@@ -14,6 +14,7 @@ const Queue = require('./queue.cjs');
 const Integrity = require('./integrity.cjs');
 const Store = require('./store.cjs');
 const { createHlc } = require('./crdt.cjs');
+const { t } = require('../../src/i18n.js');
 
 const PULL_PAGES = 20;
 
@@ -71,7 +72,7 @@ function createSyncEngine({ store, keyring, transport, deviceId, name = 'PC', ap
   async function joinWithPhrase(words) { return joinWithKey(E2EE.keyFromPhrase(words)); }
   /** Entra no cofre com a chave-mestra (das 24 palavras ou de um backup .nexoseed): o servidor confere a prova. */
   async function joinWithKey(master) {
-    if (!E2EE.isKey(master)) throw new Error('Chave do sync inválida.');
+    if (!E2EE.isKey(master)) throw new Error(t('sincronia.chaveSyncInvalida'));
     const pair = await devicePair();
     if (transport?.register) await transport.register({ publicKey: pair.publicKey, proof: E2EE.keyProof(master), name, appVersion });
     const saved = await remember(master);
@@ -100,7 +101,7 @@ function createSyncEngine({ store, keyring, transport, deviceId, name = 'PC', ap
   }
   /** Este PC (já no cofre) aprova outro. `publicKey`: a que a pessoa conferiu pelo código. */
   async function approveDevice(target, publicKey) {
-    if (!(await unlock())) throw new Error('Este PC ainda não tem a chave do sync.');
+    if (!(await unlock())) throw new Error(t('sincronia.estePcAindaNaoTem'));
     return transport.approve(target, E2EE.wrapForDevice(keys.master, publicKey), publicKey);
   }
   async function listDevices() {
@@ -108,7 +109,7 @@ function createSyncEngine({ store, keyring, transport, deviceId, name = 'PC', ap
     return { ...data, devices: (data.devices || []).map((device) => ({ ...device, code: device.publicKey ? E2EE.approvalCode(device.publicKey) : null })) };
   }
   /** As 24 palavras de novo (para anotar), só com a chave aberta neste PC. */
-  async function phrase(lang = 'pt') { if (!(await unlock())) throw new Error('Sem chave do sync neste PC.'); return E2EE.phraseFromKey(keys.master, lang); }
+  async function phrase(lang = 'pt') { if (!(await unlock())) throw new Error(t('sincronia.semChaveSyncNestePc')); return E2EE.phraseFromKey(keys.master, lang); }
 
   /* ---------- Ciclo ---------- */
   /** O que a tela mandou (seções) + a memória nova do Cortex entram no store. */
@@ -124,7 +125,7 @@ function createSyncEngine({ store, keyring, transport, deviceId, name = 'PC', ap
    * de API nunca fica em claro no disco. Valor igual não muda nada (o hash é do valor aberto, guardado junto).
    */
   function captureVault(records) {
-    if (!keys) throw new Error('Sem chave do sync neste PC.');
+    if (!keys) throw new Error(t('sincronia.semChaveSyncNestePc'));
     let changed = 0;
     store.tx(() => {
       for (const record of records) {
@@ -226,7 +227,7 @@ function createSyncEngine({ store, keyring, transport, deviceId, name = 'PC', ap
     return running;
   }
   async function verify() {
-    if (!(await unlock())) throw new Error('Sem chave do sync neste PC.');
+    if (!(await unlock())) throw new Error(t('sincronia.semChaveSyncNestePc'));
     const report = await Integrity.verify({ store, keys, transport, applyDeltas: async (deltas) => applyDeltas(deltas) });
     note({ integridade: report });
     return report;

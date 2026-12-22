@@ -13,6 +13,7 @@
 const { spawn } = require('child_process');
 const Session = require('../src/session.js');
 const { abrirFonte } = require('./sonda-fonte.cjs');
+const { t } = require('../src/i18n.js');
 
 /** O detector do primeiro plano (janela ativa, processo dono e tela cheia): o mesmo na sonda e na consulta única. */
 const FG_TYPE = String.raw`Add-Type -TypeDefinition @'
@@ -191,7 +192,7 @@ function normalizeProbe(raw, match = () => null) {
   if (!raw || typeof raw !== 'object' || raw.error) return null;
   const foreground = raw.fg && raw.fg.name ? raw.fg : null;
   const libraryGame = foreground ? match(foreground.path) || (!foreground.path ? match.byName?.(foreground.name) || null : null) : null;
-  const classification = libraryGame ? (libraryGame.kind === 'app' ? { isGame: false, reason: 'é um programa da sua biblioteca, não um jogo' } : { isGame: true, reason: 'é um jogo da sua biblioteca' }) : foreground ? Session.classifyForeground({ name: foreground.name, path: foreground.path, fullscreen: foreground.fullscreen === true }) : null;
+  const classification = libraryGame ? (libraryGame.kind === 'app' ? { isGame: false, reason: t('sonda.programaSuaBibliotecaNaoJogo') } : { isGame: true, reason: t('sonda.jogoSuaBiblioteca') }) : foreground ? Session.classifyForeground({ name: foreground.name, path: foreground.path, fullscreen: foreground.fullscreen === true }) : null;
   return {
     t: Number.isFinite(raw.t) ? raw.t : Date.now(),
     fg: foreground ? { pid: Number(foreground.pid) || 0, name: text(foreground.name), isGame: classification.isGame, reason: classification.reason, gameId: libraryGame?.id || null, gameName: libraryGame ? text(libraryGame.name, 80) : null, fullscreen: foreground.fullscreen === true } : null,
@@ -218,7 +219,7 @@ function createProbe({ spawnFn = spawn, eventos = null, emit = () => {}, platfor
 
   function start() {
     if (child) return { ok: true };
-    if (platform !== 'win32') return { ok: false, reason: 'A sonda só existe no Windows.' };
+    if (platform !== 'win32') return { ok: false, reason: t('sonda.sondaSoExisteWindows') };
     const aoLer = (lida) => {
       const sample = normalizeProbe(lida, match);
       if (!sample) return;
@@ -238,7 +239,7 @@ function createProbe({ spawnFn = spawn, eventos = null, emit = () => {}, platfor
     return new Promise((resolve) => {
       const finish = (result) => { clearTimeout(timer); waiters.delete(onSample); if (startedHere) { stop(); } resolve(result); };
       const onSample = (sample) => finish({ ok: true, sample });
-      const timer = setTimeout(() => finish({ ok: false, reason: 'A sonda não respondeu a tempo. O Windows pode ter bloqueado o PowerShell ou o contador de GPU.' }), timeoutMs);
+      const timer = setTimeout(() => finish({ ok: false, reason: t('sonda.sondaNaoRespondeuTempoWindows') }), timeoutMs);
       waiters.add(onSample);
     });
   }
@@ -291,7 +292,7 @@ function createLinuxProbe({ linux, emit = () => {}, match = () => null, interval
     return new Promise((resolve) => {
       const finish = (result) => { clearTimeout(limit); waiters.delete(onSample); if (startedHere) { stop(); } resolve(result); };
       const onSample = (sample) => { if (sample.cpu.length || sample.fg || previous) finish({ ok: true, sample }); };
-      const limit = setTimeout(() => finish({ ok: false, reason: 'A sonda não respondeu a tempo.' }), timeoutMs);
+      const limit = setTimeout(() => finish({ ok: false, reason: t('sonda.sondaNaoRespondeuTempo') }), timeoutMs);
       waiters.add(onSample);
     });
   }

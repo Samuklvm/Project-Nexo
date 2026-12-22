@@ -3648,5 +3648,7 @@
   "cortex.sess.ver": "Ver",
   "cortex.opt.planoAtualGuardado": "o plano atual fica guardado no Diário e você pode voltar a qualquer momento.",
   "cortex.opt.planoAtualNomeGuardado": "o plano atual ({nome}) fica guardado no Diário e você pode voltar a qualquer momento.",
-  "cortex.otim.otimizarAgora": "Otimizar agora"
+  "cortex.otim.otimizarAgora": "Otimizar agora",
+  "cortex.opt.detalhesDaOperacao": "Detalhes da operação: {nome}",
+  "cortex.sess.graficoLinhaTempo": "Uso de CPU, vídeo e memória ao longo da sessão"
 }

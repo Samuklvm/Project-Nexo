@@ -43,7 +43,7 @@ function createOAuth({ provider, client, store, fetch, createServer, openExterna
     const response = await fetch(spec.tokenUrl, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString() });
     let data = {};
     try { data = await response.json(); } catch { data = {}; }
-    if (!response.ok || !data.access_token) throw Object.assign(new Error(data.error_description || data.error || `O ${spec.label} recusou o login.`), { status: response.status, code: data.error || null });
+    if (!response.ok || !data.access_token) throw Object.assign(new Error(data.error_description || data.error || t('sincronia.recusouLogin', { label: spec.label })), { status: response.status, code: data.error || null });
     access = { token: data.access_token, until: now() + Math.max(60, Number(data.expires_in) || 3600) * 1000 - 60000 };
     if (data.refresh_token) await store.save({ refresh: data.refresh_token, at: now() });
     return access.token;
@@ -54,7 +54,7 @@ function createOAuth({ provider, client, store, fetch, createServer, openExterna
     async connected() { return Boolean((await store.load())?.refresh); },
     /** Abre o navegador e pede a permissão da pasta do app. */
     async signIn() {
-      if (!client?.clientId) throw new Error(`O ${spec.label} ainda não foi configurado nesta build.`);
+      if (!client?.clientId) throw new Error(t('sincronia.aindaNaoFoiConfiguradoNesta', { label: spec.label }));
       const { code, redirectUri, verifier } = await loopbackAuthorize({
         createServer, openExternal,
         buildUrl: ({ redirectUri: uri, challenge, state }) => `${spec.authUrl}?${new URLSearchParams({ client_id: client.clientId, redirect_uri: uri, response_type: 'code', scope: spec.scope, code_challenge: challenge, code_challenge_method: 'S256', state, ...spec.extra })}`
@@ -66,7 +66,7 @@ function createOAuth({ provider, client, store, fetch, createServer, openExterna
     async token() {
       if (access && access.until > now()) return access.token;
       const saved = await store.load();
-      if (!saved?.refresh) throw Object.assign(new Error(`Conecte o ${spec.label} para usar o sync por ele.`), { code: 'sem-login', status: 401 });
+      if (!saved?.refresh) throw Object.assign(new Error(t('sincronia.conecteUsarSyncEle', { label: spec.label })), { code: 'sem-login', status: 401 });
       try { return await exchange({ grant_type: 'refresh_token', refresh_token: saved.refresh, ...(provider === 'microsoft' ? { scope: spec.scope } : {}) }); }
       catch (error) {
         if (error.code === 'invalid_grant') await store.clear(); // acesso revogado pela pessoa: pede login de novo

@@ -25,6 +25,7 @@ const Endpoints = require('../sync/endpoints.cjs');
 const MemoryHealer = require('../../src/cortex/memory-healer.cjs');
 const Local = require('../sync/local-sections.cjs');
 const Externos = require('../external-whitelist.cjs');
+const { t } = require('../../src/i18n.js');
 
 const AUTO_MS = 5 * 60 * 1000;
 const LAN_MS = 2 * 60 * 1000;
@@ -132,7 +133,7 @@ module.exports = function instalar(nx) {
   handle('sync2:categories', async (_event, patch) => (await boot()).engine.setCategories(patch || {}));
   handle('sync2:transport', async (_event, kind) => {
     const { engine, store, transportOf, oauth } = await boot();
-    if (!TRANSPORTS.includes(kind)) throw Object.assign(new Error('Transporte desconhecido.'), { code: 'transporte' });
+    if (!TRANSPORTS.includes(kind)) throw Object.assign(new Error(t('sincronia.transporteDesconhecido')), { code: 'transporte' });
     if (kind !== 'servidor') { const auth = await oauth[kind](); if (!(await auth.connected())) await auth.signIn(); }
     store.setMeta('transporte', kind);
     engine.setTransport(await transportOf(kind));
@@ -147,8 +148,8 @@ module.exports = function instalar(nx) {
   });
   handle('sync2:seed-export', async (_event, options) => {
     const { engine, store } = await boot();
-    if (!(await engine.unlock())) throw Object.assign(new Error('Crie o cofre ou entre nele antes de gerar o backup.'), { code: 'sem-cofre' });
-    const picked = await dialog.showSaveDialog(nx.mainWindow, { title: 'Backup portátil do Nexo', defaultPath: `nexo-${new Date().toISOString().slice(0, 10)}.nexoseed`, filters: [{ name: 'Nexo', extensions: ['nexoseed'] }] });
+    if (!(await engine.unlock())) throw Object.assign(new Error(t('sincronia.crieCofreOuEntreNele')), { code: 'sem-cofre' });
+    const picked = await dialog.showSaveDialog(nx.mainWindow, { title: t('sincronia.backupPortatilNexo'), defaultPath: `nexo-${new Date().toISOString().slice(0, 10)}.nexoseed`, filters: [{ name: 'Nexo', extensions: ['nexoseed'] }] });
     if (picked.canceled || !picked.filePath) return { canceled: true };
     const file = await Seed.exportSeed({ store, master: engine.keys().master, password: String(options?.password || ''), deviceName: os.hostname(), appVersion: app.getVersion(), withVault: options?.withVault === true });
     await fs.writeFile(picked.filePath, file);
@@ -156,7 +157,7 @@ module.exports = function instalar(nx) {
   });
   handle('sync2:seed-import', async (_event, options) => {
     const { engine, store } = await boot();
-    const picked = await dialog.showOpenDialog(nx.mainWindow, { title: 'Abrir backup .nexoseed', properties: ['openFile'], filters: [{ name: 'Nexo', extensions: ['nexoseed'] }] });
+    const picked = await dialog.showOpenDialog(nx.mainWindow, { title: t('sincronia.abrirBackupNexoseed'), properties: ['openFile'], filters: [{ name: 'Nexo', extensions: ['nexoseed'] }] });
     if (picked.canceled || !picked.filePaths[0]) return { canceled: true };
     const opened = await Seed.openSeed(await fs.readFile(picked.filePaths[0]), String(options?.password || ''));
     // PC novo: entra no mesmo cofre (com o servidor, a prova da chave já aprova este PC; sem servidor, só guarda a chave).

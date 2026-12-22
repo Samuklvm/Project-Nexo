@@ -17,6 +17,7 @@ const { bindGameMemory, createBusy, createGameInForeground } = require('../corte
 const { criarHospedeiro } = require('../cortex-remoto/hospedeiro.cjs');
 const SalasRules = require('../../src/cortex/salas.cjs');
 const { createStopDefrag, parseDefragList } = require('../health-stop.cjs');
+const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
   const {
@@ -25,7 +26,7 @@ module.exports = function instalar(nx) {
     registerIpcHandler, runCode, runPowerShellCode, sendToWindow, systemScan
   } = nx;
   // Até a memória abrir (depois do app.whenReady), os canais respondem com um Cortex desligado.
-  nx.cortex = createCortex({ memory: { ok: false, motivo: 'abrindo', error: 'o Cortex ainda está abrindo' } });
+  nx.cortex = createCortex({ memory: { ok: false, motivo: 'abrindo', get error() { return t('cortexMotor.cortexAindaEstaAbrindo'); } } });
   nx.cortexMemory = null;
   const cortexLab = { signal: null };
   /** O Nexo já roda como administrador (o Windows não pergunta nada ao gravar em HKLM). Lido uma vez por abertura. */
@@ -73,7 +74,7 @@ module.exports = function instalar(nx) {
       const system = { ...deepLabSystem(presente === true), createRestorePoint: async () => restorePoint || { ok: false, created: false, note: nx.tr('cortex.ocupado.semPontoSozinho') } };
       const result = await NexoLab.run(system, { ...rest, signal: labState.signal });
       if (result.status === 'aborted') noteInterruption('laboratorio', result.reason, { guarda: result.guard || 'erro', origem: 'cortex' });
-      if (result.restoreFailed) noteInterruption('laboratorio', 'não consegui voltar ao plano de energia original (a recuperação tenta de novo na próxima abertura)', { etapa: 'restaurar', origem: 'cortex' });
+      if (result.restoreFailed) noteInterruption('laboratorio', t('cortexMotor.naoConseguiVoltarPlanoEnergia'), { etapa: 'restaurar', origem: 'cortex' });
       return result;
     } finally { labState.running = false; labState.signal = null; cortexLab.signal = null; }
   }
@@ -101,7 +102,7 @@ module.exports = function instalar(nx) {
     if (process.platform !== 'win32') return false;
     if (!(await nexoIsAdmin())) { // sem administrador, o Windows não mostra a CPU desses processos: quem lê é o serviço
       const usada = await nx.manutencao.cpuUsada(skill);
-      if (usada === null) throw new Error('não consegui ler o trabalho do Windows');
+      if (usada === null) throw new Error(t('cortexMotor.naoConseguiLerTrabalhoWindows'));
       return usada > 0.5;
     }
     const names = skill === 'sfc' ? "'sfc','TiWorker','TrustedInstaller'" : "'defrag'";
@@ -110,7 +111,7 @@ module.exports = function instalar(nx) {
     const { code, stdout } = await runPowerShellCode(script, 30000);
     let used = null;
     try { used = SalasRules.workCpuUsed(JSON.parse(String(stdout).trim())); } catch { used = null; }
-    if (code !== 0 || !Number.isFinite(used)) throw new Error('não consegui ler o trabalho do Windows');
+    if (code !== 0 || !Number.isFinite(used)) throw new Error(t('cortexMotor.naoConseguiLerTrabalhoWindows'));
     return used > 0.5; // mais de meio segundo de CPU em 5 s: ainda trabalhando
   }
   const stopDefrag = createStopDefrag({
@@ -118,7 +119,7 @@ module.exports = function instalar(nx) {
     listDefrag: async () => {
       const script = "@(Get-Process -Name defrag,dfrgui -ErrorAction SilentlyContinue | ForEach-Object { $s = $_.StartTime; [pscustomobject]@{ pid = [int]$_.Id; name = [string]$_.ProcessName; start = $(if ($s) { [int64]([DateTimeOffset]$s).ToUnixTimeMilliseconds() } else { 0 }) } }) | ConvertTo-Json -Compress"; // início ilegível (0) nunca passa por ser o do Cortex
       const { code, stdout } = await runPowerShellCode(script, 15000);
-      if (code !== 0) throw new Error('não consegui listar o defrag');
+      if (code !== 0) throw new Error(t('cortexMotor.naoConseguiListarDefrag'));
       return parseDefragList(stdout);
     },
     stop: () => runCode('sc.exe', ['stop', 'defragsvc'], 15000)

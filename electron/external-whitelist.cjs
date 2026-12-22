@@ -7,6 +7,8 @@
  * conferir(valor, regra) -> endereço normalizado ou null
  * criarAbridor({ shell, log }) -> abrir(valor, regra) (lança LINK_RECUSADO quando não passa)
  */
+const { t } = require('../src/i18n.js');
+
 'use strict';
 
 const MAX = 2048;
@@ -62,7 +64,7 @@ function conferir(valor, regra) {
 }
 
 function recusa() {
-  const erro = new Error('Link não permitido.');
+  const erro = new Error(t('biblioteca.main.linkNaoPermitido'));
   erro.code = 'LINK_RECUSADO';
   return erro;
 }

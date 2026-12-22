@@ -449,5 +449,9 @@
   "analysis.analiseConcluidaN_one": "Análise concluída: {count} observação.",
   "analysis.analiseConcluidaN_other": "Análise concluída: {count} observações.",
   "analysis.processo": "Processo",
-  "analysis.analisando": "Analisando"
+  "analysis.analisando": "Analisando",
+  "lab.reinicio.testeReinicioExisteSoWindows": "O teste com reinício existe só no Windows.",
+  "lab.reinicio.ajusteDesteTesteMexeriaBoot": "Um ajuste deste teste mexeria no boot do Windows. O Nexo nunca grava no BCD; o teste foi bloqueado.",
+  "lab.reinicio.bitlockerOuSecureBootAtivos": "BitLocker ou Secure Boot ativos: o teste só troca ajustes do registro e de serviços, nunca o boot.",
+  "lab.reinicio.nenhumAjusteTesteTocaBoot": "Nenhum ajuste do teste toca no boot."
 }

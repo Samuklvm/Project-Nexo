@@ -6,6 +6,7 @@
 
 const { validateChange } = require('../system-scan.cjs');
 const { daRede } = require('../snapshots/registro.cjs');
+const { t } = require('../../src/i18n.js');
 
 /** Os valores de HKLM de cada ajuste do Raio-X (a parte de HKCU o app grava sozinho). */
 function doRaioX({ changes } = {}) {
@@ -28,7 +29,7 @@ const VERBOS = {
       const [{ key, name }] = daRede('preferir-ipv4');
       return { verb: 'registry-set', args: { changes: [{ id: 'ipv6', values: [{ key, name, value: args?.value ?? null }] }] } };
     },
-    ler: (r) => ({ ok: r.ok === true && !lista(r.failed).length, note: lista(r.failed).length ? 'o Windows recusou o valor' : '' })
+    ler: (r) => ({ ok: r.ok === true && !lista(r.failed).length, note: lista(r.failed).length ? t('ajustes.servico.windowsRecusouValor') : '' })
   },
   'net-dns': {
     montar: (args) => ({ verb: 'net-dns', args: args?.reset === true ? { ifIndex: args.ifIndex, reset: true } : { ifIndex: args?.ifIndex, servers: lista(args?.servers) } }),
@@ -38,7 +39,7 @@ const VERBOS = {
   // O serviço põe no grupo a conta de quem pediu; o SID que a tela mandou não é usado.
   'perf-log-users': {
     montar: (args) => ({ verb: 'fps-access', args: { action: args?.action === 'remove' ? 'remove' : 'add' } }),
-    ler: (r) => ({ ok: r.ok === true, changed: r.changed === true, note: r.changed === true ? '' : 'já estava assim' })
+    ler: (r) => ({ ok: r.ok === true, changed: r.changed === true, note: r.changed === true ? '' : t('ajustes.servico.jaEstavaAssim') })
   },
   'restore-point': {
     montar: (args) => ({ verb: 'restore-point', args: { description: String(args?.description || 'Nexo').slice(0, 64) } }),

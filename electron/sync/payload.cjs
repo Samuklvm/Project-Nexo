@@ -11,6 +11,7 @@
 'use strict';
 const zlib = require('node:zlib');
 const { blake3 } = require('@noble/hashes/blake3');
+const { t } = require('../../src/i18n.js');
 
 const MAGIC = Buffer.from('NXB1');
 const HASH_BYTES = 32;
@@ -37,12 +38,12 @@ function pack(data, { quality = 9 } = {}) {
 /** Abre o que `pack` fez; recusa cabeçalho errado, conteúdo grande demais ou hash que não bate. Devolve Buffer. */
 function unpack(blob, { maxBytes = MAX_BYTES } = {}) {
   const buffer = toBuffer(blob);
-  if (buffer.length < MAGIC.length + HASH_BYTES || !buffer.subarray(0, MAGIC.length).equals(MAGIC)) throw Object.assign(new Error('Arquivo de sync com formato desconhecido.'), { code: 'formato' });
+  if (buffer.length < MAGIC.length + HASH_BYTES || !buffer.subarray(0, MAGIC.length).equals(MAGIC)) throw Object.assign(new Error(t('sincronia.arquivoSyncFormatoDesconhecido')), { code: 'formato' });
   const expected = buffer.subarray(MAGIC.length, MAGIC.length + HASH_BYTES);
   let raw;
   try { raw = zlib.brotliDecompressSync(buffer.subarray(MAGIC.length + HASH_BYTES), { maxOutputLength: maxBytes }); }
-  catch (error) { throw Object.assign(new Error(error?.code === 'ERR_BUFFER_TOO_LARGE' ? 'Arquivo de sync grande demais.' : 'Arquivo de sync estragado (não descomprime).'), { code: 'estragado' }); }
-  if (!Buffer.from(blake3(raw)).equals(expected)) throw Object.assign(new Error('Arquivo de sync estragado (BLAKE3 não confere).'), { code: 'hash' });
+  catch (error) { throw Object.assign(new Error(error?.code === 'ERR_BUFFER_TOO_LARGE' ? t('sincronia.arquivoSyncGrandeDemais') : t('sincronia.arquivoSyncEstragadoNaoDescomprime')), { code: 'estragado' }); }
+  if (!Buffer.from(blake3(raw)).equals(expected)) throw Object.assign(new Error(t('sincronia.arquivoSyncEstragadoBlake3Nao')), { code: 'hash' });
   return raw;
 }
 const unpackJson = (blob, options) => JSON.parse(unpack(blob, options).toString('utf8'));
@@ -63,9 +64,9 @@ function forRequest(value) {
 function fromResponse(buffer, { encoding = '', hash = '', maxBytes = MAX_BYTES } = {}) {
   let raw = toBuffer(buffer);
   if (/gzip/i.test(encoding)) {
-    try { raw = zlib.gunzipSync(raw, { maxOutputLength: maxBytes }); } catch { throw Object.assign(new Error('Resposta do sync estragada (Gzip).'), { code: 'estragado' }); }
+    try { raw = zlib.gunzipSync(raw, { maxOutputLength: maxBytes }); } catch { throw Object.assign(new Error(t('sincronia.respostaSyncEstragadaGzip')), { code: 'estragado' }); }
   }
-  if (hash && !sameHash(blake3Hex(raw), String(hash).toLowerCase())) throw Object.assign(new Error('Resposta do sync estragada (BLAKE3 não confere).'), { code: 'hash' });
+  if (hash && !sameHash(blake3Hex(raw), String(hash).toLowerCase())) throw Object.assign(new Error(t('sincronia.respostaSyncEstragadaBlake3Nao')), { code: 'hash' });
   return JSON.parse(raw.toString('utf8'));
 }
 

@@ -181,7 +181,7 @@
       }
       if (action === 'xbox-in') { showToast(t('settings.account.wait')); changed(await bridge.signInXbox()); showToast(t('settings.conn.xboxOk', { name: connections.xbox.gamertag })); }
       if (action === 'xbox-off') changed(await bridge.signOutXbox());
-    } catch (error) { showToast(error.message || t('settings.conn.fail')); if (/perfil|privad|público|lista/i.test(error.message || '')) bridge.openLink('steamprivacy'); }
+    } catch (error) { showToast(error.message || t('settings.conn.fail')); if (String(error.message).includes(t('conta.steam.steamNaoDevolveuListaConfira'))) bridge.openLink('steamprivacy'); }
   });
   document.getElementById('conn-grid').addEventListener('change', async (event) => {
     const key = event.target.dataset.discord;
