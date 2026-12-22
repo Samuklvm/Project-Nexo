@@ -238,6 +238,11 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   iaDismissChange: () => call('ia:dismiss-change'),
   iaTest: () => call('ia:test'),
   iaRaioX: () => call('ia:raio-x'),
+  iaSentido: () => call('ia:sentido'),
+  iaSentidoAquecer: () => call('ia:sentido-aquecer'),
+  iaSentidoBaixar: () => call('ia:sentido-baixar'),
+  iaSentidoCancelar: () => call('ia:sentido-cancelar'),
+  iaSentidoRemover: () => call('ia:sentido-remover'),
   iaPerfilar: () => call('ia:perfilar'),
   iaDescobrir: () => call('ia:descobrir'),
   // Sala Conversa do Cortex (IA na nuvem, fatia 2)

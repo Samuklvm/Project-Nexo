@@ -38,12 +38,17 @@ module.exports = function instalar(nx) {
     } catch { return null; }
   }
   let vivo = null; // os avisos da pergunta em andamento para a Caixa de Vidro (uma pergunta por vez)
+  /** As lembranças para esta pergunta: por palavra e, com o modelo baixado, também por sentido (0.11.19). */
+  async function lembrar(extra) {
+    const pergunta = typeof extra?.pergunta === 'string' ? extra.pergunta : '';
+    return nx.cortex.lembrar(pergunta, await nx.embeddings.daPergunta(pergunta));
+  }
   async function conversaContext(extra = {}) {
     const snap = await getSystemSnapshot().catch(() => null);
     // o Cortex pode morar no processo auxiliar: tudo dele vem por promessa
     const [statsLidas, viewsLidas, lista, propostas, lembrancas, incidentes, voz, sintese] = await Promise.all([
       nx.cortex.stats(), nx.cortex.views(), nx.cortex.list({ limit: 10 }), nx.cortex.proposals(),
-      nx.cortex.lembrar(extra && typeof extra.pergunta === 'string' ? extra.pergunta : ''), nx.cortex.incidentes({ limit: 5 }), nx.cortex.tom(),
+      lembrar(extra), nx.cortex.incidentes({ limit: 5 }), nx.cortex.tom(),
       extra?.semSintese ? null : nx.cortex.sintesePronta()
     ]);
     if (lembrancas?.length) vivo?.lembrou(lembrancas.length);

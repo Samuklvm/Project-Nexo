@@ -124,6 +124,10 @@ Chaves pagas de outros provedores (OpenAI, Google e Anthropic) são opcionais e 
 
 Se você já roda uma IA neste PC (Ollama, LM Studio ou llama.cpp), o Nexo a encontra sozinho: ao abrir a tela de IA ou fazer uma pergunta, ele olha só o próprio computador (`127.0.0.1`, portas 11434, 1234 e 8080). As perguntas que vão para ela não saem do PC pelo Nexo, e os modelos que o Ollama roda na nuvem dele ficam de fora. **Desconectar** faz o Nexo parar de procurar.
 
+### Busca por sentido (opcional)
+
+Em Ajustes, na parte de IA, você pode baixar um modelo pequeno (`bekko-embedding-v1-a8m`, licença MIT, cerca de 164 MB) que ajuda o Cortex a achar lembranças pela ideia, e não só pelas mesmas palavras. O download só acontece quando você toca em **Baixar**, vem de `huggingface.co` e é conferido por SHA-256; o site pode receber os metadados comuns de qualquer conexão HTTP, como o endereço IP. Depois disso tudo roda neste PC: nem a pergunta nem as lembranças saem dele. **Remover** apaga o modelo.
+
 ## Conexões de rede
 
 Ao iniciar, a versão empacotada consulta as releases públicas do GitHub para verificar se existe uma atualização. Como qualquer conexão HTTP, o GitHub pode receber metadados técnicos da solicitação, incluindo endereço IP, horário, URL consultada e identificação do cliente. O Nexo não anexa a essa consulta inventário do computador, nomes de processos, arquivos, histórico, papel de parede ou feedback. Nenhuma atualização é baixada até a pessoa escolher **Baixar e atualizar**. Os relatórios de erro vão para o servidor do Nexo enquanto estiverem ligados (vêm ligados; veja abaixo). As outras conexões só acontecem se você usar os recursos opcionais acima: abrir um jogo pelo launcher dele, capas oficiais, entrar com a Steam, chave da Steam Web API, conta Xbox, login com o Google, a IA na nuvem pelo OpenRouter e a sincronização e a telemetria do servidor do Nexo (cada uma só se ligada).

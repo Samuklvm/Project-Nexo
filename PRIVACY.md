@@ -126,6 +126,10 @@ Paid keys from other providers (OpenAI, Google and Anthropic) are optional and s
 
 If you already run an AI on this PC (Ollama, LM Studio or llama.cpp), Nexo finds it by itself: when you open the AI screen or ask a question, it looks only at this computer (`127.0.0.1`, ports 11434, 1234 and 8080). Questions sent to it do not leave the PC through Nexo, and the models Ollama runs in its own cloud are left out. **Disconnect** makes Nexo stop looking.
 
+### Search by meaning (optional)
+
+In Settings, in the AI section, you can download a small model (`bekko-embedding-v1-a8m`, MIT license, about 164 MB) that helps the Cortex find memories by idea, not only by the same words. The download only happens when you press **Download**, comes from `huggingface.co` and is checked with SHA-256; the site may receive the usual metadata of any HTTP connection, such as the IP address. After that everything runs on this PC: neither the question nor the memories leave it. **Remove** deletes the model.
+
 ## Network connections
 
 At launch, the packaged version checks GitHub's public releases to see whether an update exists. Like any HTTP connection, GitHub may receive technical request metadata, including IP address, time, requested URL and client identification. Nexo attaches no computer inventory, process names, files, history, wallpaper or feedback to that check. No update is downloaded until the person chooses **Download and update**. Error reports go to the Nexo server while they are on (they start on; see below). Other connections only happen if you use the optional features above: opening a game through its launcher, official covers, signing in with Steam, the Steam Web API key, the Xbox account, Google sign-in, cloud AI through OpenRouter and the Nexo server's sync and telemetry (each one only when on).

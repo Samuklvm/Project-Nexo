@@ -110,7 +110,7 @@ function abrir(file, busyMs) {
 }
 
 // As partes de createMemory (src/cortex/memory/), instaladas na ordem do código original.
-const PARTES = [require('./memory/gravacao-e-leitura.cjs'), require('./memory/rollup.cjs'), require('./memory/canonico.cjs')];
+const PARTES = [require('./memory/gravacao-e-leitura.cjs'), require('./memory/rollup.cjs'), require('./memory/canonico.cjs'), require('./memory/vetores.cjs')];
 
 function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CAMERA_MAX_BYTES, cameraMaxAgeMs = CAMERA_MAX_AGE_MS, busyMs = 5000, log = () => {} } = {}) {
   const ctx = {}; // as partes (src/cortex/memory/) leem e escrevem aqui
@@ -133,10 +133,10 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
     DESDE, FUTURO_MAX, KINDS, MIN, TEXTO_DE, cameraMaxAgeMs, cameraMaxBytes, canonico, consultaFts, flushMs, now,
     num, parse, rowOf, textoDe
   });
-  PARTES.forEach((instalar) => instalar(ctx)); // gravacao-e-leitura, rollup (resumo por hora), canonico (9 tabelas)
+  PARTES.forEach((instalar) => instalar(ctx)); // gravacao-e-leitura, rollup (resumo por hora), canonico (9 tabelas), vetores (busca por sentido)
   const {
-    addEvent, addMachine, addMinute, batch, buscar, camera, countEvents, events, findEvent, flush, horaBoa,
-    inserirMinuto, latest, leitura, list, minuteBuckets, minutes, record, saude, seguro, sql, transacao
+    addEvent, addMachine, addMinute, batch, buscar, camera, countEvents, events, findEvent, flush, guardarVetores, horaBoa,
+    inserirMinuto, latest, leitura, list, minuteBuckets, minutes, record, saude, seguro, sql, transacao, vetoresPendentes
   } = ctx;
 
   /** Cópia consistente (API de backup do SQLite) uma vez por dia; guarda só as 3 últimas diárias. */
@@ -215,7 +215,7 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
   return {
     ok: true,
     memory: {
-      addMinute, addEvent, addMachine, record, latest, list, buscar, temBusca: () => Boolean(ctx.fts), minutes, minuteBuckets, events, countEvents, findEvent, batch, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush, manutencao, canonico: ctx.canonico,
+      addMinute, addEvent, addMachine, record, latest, list, buscar, guardarVetores, vetoresPendentes, temBusca: () => Boolean(ctx.fts), minutes, minuteBuckets, events, countEvents, findEvent, batch, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush, manutencao, canonico: ctx.canonico,
       /** Como a memória abriu: { estagio: 0 (direto) | 1 | 2 | 3, ... } (auto-cura, 0.11.18). */
       cura: () => ({ estagio: ctx.cura.estagio, guardado: ctx.cura.guardado || null, copia: ctx.cura.copia ? path.basename(ctx.cura.copia) : null }),
       /** Re-pull E2EE depois de uma cura: os registros do sync posteriores à cópia voltam com o mesmo id. */

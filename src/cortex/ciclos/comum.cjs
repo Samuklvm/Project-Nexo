@@ -168,7 +168,7 @@ function disabled(opened) {
     labForRun: (local) => { const l = local && typeof local === 'object' ? local : {}; const c = Lab.sanitizeMemory(l.evidence, l.tabu); return { evidence: c.evidence, tabu: c.tabu, eternal: false }; }, labRestart: () => false, migrateLab: () => ({ ok: false, migrated: 0 }),
     observeHealth: () => false, healthView: async () => ({ items: [], next: [], permission: 'observar', needsAdmin: null, ativo: false }),
     stats: () => ({ ativo: false, motivo: porqueDaMemoria(opened) }),
-    lembrar: () => [], sintesePronta: () => null, jornal: () => null, jornalLido: () => false, sentir: () => null, tom: () => null, repouso: () => ({ itens: [], humor: null, proximo: null, hoje: 0, max: 0, ativo: false }),
+    lembrar: () => [], vetoresPendentes: () => [], guardarVetores: () => 0, sintesePronta: () => null, jornal: () => null, jornalLido: () => false, sentir: () => null, tom: () => null, repouso: () => ({ itens: [], humor: null, proximo: null, hoje: 0, max: 0, ativo: false }),
     observeIncidente: () => null, incidentes: () => [],
     coordenador: () => ({ hoje: 0, max: 0, foco: null, ativo: false }), coordenar: async () => null, encerrarParadas: () => 0,
     metodos: () => ({ itens: [], max: 0, catalogo: [] }), adotarMetodo: () => false, ajustarMetodos: () => false, testarMetodo: async () => null,

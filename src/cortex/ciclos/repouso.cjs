@@ -31,14 +31,15 @@ function instalarRepouso(cerebro) {
     return { ...r, data: { ...(r.data || {}), texto } };
   }
   /**
-   * Memória ponderada (item 14): o que vai no pacote da Conversa para esta pergunta. Candidatos = o que a busca de texto
-   * completo acha (relevância) + o que é importante e recente (60 dias), e o Lembrancas.escolher pesa os três.
+   * Memória ponderada (item 14): o que vai no pacote da Conversa para esta pergunta. Candidatos = o que a busca acha
+   * (por palavra e, com o `vetor` da pergunta, também por sentido: 0.11.19) + o que é importante e recente (60 dias), e
+   * o Lembrancas.escolher pesa os três.
    */
-  function lembrar(pergunta, { k = 6 } = {}) {
+  function lembrar(pergunta, { k = 6, vetor = null, modelo = null } = {}) {
     return safe('lembrar', () => {
       const cands = new Map();
       const q = typeof pergunta === 'string' ? pergunta.slice(0, 400) : '';
-      if (q && typeof memory.buscar === 'function') for (const r of memory.buscar(q, { limit: 30, kinds: LEMBRAVEIS })) cands.set(r.id, r);
+      if (q && typeof memory.buscar === 'function') for (const r of memory.buscar(q, { limit: 30, kinds: LEMBRAVEIS, vetor, modelo })) cands.set(r.id, r);
       for (const kind of ['conclusao', 'retificacao', 'replay', 'reflexao', 'colateral', 'receita', 'lembranca']) {
         for (const r of memory.list(kind, { since: now() - 60 * DAY, limit: 15 })) if (!cands.has(r.id)) cands.set(r.id, { ...r, rank: 0 });
       }
@@ -108,7 +109,10 @@ function instalarRepouso(cerebro) {
       return { itens, humor: tom(), proximo, ...conta() };
     }, { itens: [], humor: null, proximo: null, hoje: 0, max: 0, ativo: false });
   }
-  Object.assign(cerebro, { comTexto, desdeReflexao, guardarReflexoes, lembrar, refletirLocal, repouso, rotulo, sentir, sentirConclusao, tom });
+  /** Os textos da memória que ainda não têm vetor e a gravação deles (quem calcula é electron/ia/embeddings.cjs). */
+  const vetoresPendentes = (pedido) => safe('vetores', () => memory.vetoresPendentes(pedido), []);
+  const guardarVetores = (pedido) => safe('vetores', () => memory.guardarVetores(pedido), 0);
+  Object.assign(cerebro, { comTexto, desdeReflexao, guardarReflexoes, guardarVetores, lembrar, refletirLocal, repouso, rotulo, sentir, sentirConclusao, tom, vetoresPendentes });
 }
 
 module.exports = { instalarRepouso };

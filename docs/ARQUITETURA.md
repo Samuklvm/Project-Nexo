@@ -41,6 +41,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |
 | `pulso` | A leitura de cada segundo (`nx.pulso`): os anéis em memória e a surpresa que vira assunto para o Cortex |
 | `ia`, `jarvis` | Conexões de IA e a Conversa, com as ferramentas que o Cortex pode usar |
+| `embeddings` | Busca por sentido: o modelo baixado, a thread dele e os vetores da memória |
 | `utility` | Liga o utilityProcess e as flags locais |
 | `sync`, `sync-v2` | Conta, nuvem e telemetria; Sync 2.0 |
 | `desinstalar` | Remove o Nexo e tudo o que ele criou |
@@ -81,6 +82,7 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - O pulso (`electron/runtime/pulso.cjs`, com `aneis.cjs` e `surpresas.cjs`) lê o PC de 1 em 1 segundo, só na memória, e avisa quando algo foge do normal daquele uso: a surpresa vira a próxima pergunta.
 - `ciclos/sintese.cjs` guarda o que muda o que ele sabe. Investigação que terminou sem causa: a IA sugere outras (`mind.js`), que entram no mapa como semente fraca e só um experimento promove. Reflexões que se acumulam: viram uma de um nível acima (`arvore.cjs`), com as folhas apontando para os registros medidos e a certeza da fonte mais fraca.
 - O cientista noturno (`ciclos/cientista.cjs`) roda uma vez por noite, com o PC parado e na tomada, e só lê a memória. `cientista.cjs` compara os últimos 7 dias com os 7 anteriores e acha o que se repete. `receitas.cjs` guarda como fato a combinação de ajustes que o laboratório deste PC confirmou, e registra quando ela deixa de se confirmar. A síntese da noite, escrita pela IA grátis, já vai pronta para a Conversa.
+- A memória é lida de dois jeitos (`memory/vetores.cjs`): por palavra (FTS5) e, com o modelo baixado nos Ajustes, por sentido. Cada texto vira 256 números de 1 byte, o vizinho mais próximo é exato e as duas listas se juntam por posição (RRF, k = 60). Quem calcula é `electron/ia/embeddings.cjs` numa thread própria (`ipc/embeddings.cjs` liga ao app), com o PC na tomada e sem jogo. A tabela `busca_vetor` se refaz dos registros.
 - O Jornal do Guardião (`jornal.cjs` e `ciclos/jornal.cjs`) nota quando a pessoa volta depois de 4 horas ou mais e escolhe até quatro pontos do que a memória ganhou nesse tempo, mais o próximo passo. São fatos já gravados: nenhuma IA é chamada. Ele espera no Início e na Conversa, sem notificação.
 - `electron/ia/orcamento-fundo.cjs` diz quanto: metade de cada limite grátis é sempre da pessoa, e o resto é espalhado até a cota renovar, em rodízio entre os modelos.
 

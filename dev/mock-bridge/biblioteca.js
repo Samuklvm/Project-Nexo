@@ -99,12 +99,18 @@
   const iaOn = () => Object.assign(iaState, { connected: true, source: 'oauth', key: { freeTier: true, daily: { used: 3, limit: 50, remaining: 47 }, usageMonthly: 0, limitRemaining: null },
     recommended: { id: 'nvidia/nemotron-3-super-120b-a12b:free', name: 'NVIDIA: Nemotron 3 Super (free)', reasons: [{ c: 'tools' }, { c: 'json' }, { c: 'contextK', n: 262 }, { c: 'params', n: 120 }] },
     alternatives: [{ id: 'google/gemma-4-31b-it:free', name: 'Google: Gemma 4 31B (free)' }, { id: 'qwen/qwen3-coder:free', name: 'Qwen3 Coder (free)' }], freeCount: 23, modelsAt: Date.now() });
+  const sentido = { id: 'bekko-v1-a8m-256', nome: 'bekko-embedding-v1-a8m', bytes: 164400000, instalado: false, baixando: false, pct: 0, erro: null };
   if (/[?&]ia\b/.test(location.search)) { iaOn(); iaReady(); }
   Object.assign(window.nexoDesktop, {
     iaGet: async () => JSON.parse(JSON.stringify(iaState)),
     iaConnect: async () => { await wait(900); iaOn(); iaReady(); return JSON.parse(JSON.stringify(iaState)); },
     iaSetKey: async () => { await wait(400); iaOn(); iaReady(); iaState.source = 'manual'; return JSON.parse(JSON.stringify(iaState)); },
     iaDisconnect: async () => { Object.assign(iaState, { connected: false, source: null, key: null }); iaReady(); return JSON.parse(JSON.stringify(iaState)); },
+    iaSentido: async () => { if (sentido.baixando && (sentido.pct += 9) >= 100) Object.assign(sentido, { baixando: false, instalado: true, pct: 100 }); return { ...sentido }; },
+    iaSentidoAquecer: async () => {},
+    iaSentidoBaixar: async () => ({ ...Object.assign(sentido, { baixando: true, pct: 4 }) }),
+    iaSentidoCancelar: async () => ({ ...Object.assign(sentido, { baixando: false }) }),
+    iaSentidoRemover: async () => ({ ...Object.assign(sentido, { instalado: false, pct: 0 }) }),
     iaSetGroqKey: (key) => provOn('groq', key),
     iaDisconnectGroq: async () => provOff('groq'),
     iaSetProviderKey: (id, key) => provOn(id, key),
