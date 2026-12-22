@@ -320,8 +320,11 @@ test('servidor do Nexo: canais registrados; sincronização e telemetria desliga
   assert.ok(!errorsResult?.skipped, `relatórios de erro não ficam parados: ${JSON.stringify(errorsResult)}`);
   // Ligada, a telemetria vai para o endereço do servidor (e um erro do servidor não derruba nada).
   await call('cloud:set', { telemetry: true });
-  await assert.rejects(call('cloud:telemetry', { day: new Date().toISOString().slice(0, 10), data: { usage: { views: { home: 1 } } } }), /503/);
-  assert.equal(netCalls.at(-1), `${shipped}/v1/telemetry`);
+  assert.deepEqual(await call('cloud:telemetry', { day: new Date().toISOString().slice(0, 10), data: { usage: { views: { home: 1 } } } }), { sent: true });
+  assert.ok(fs.existsSync(path.join(userData, 'envio.db')), 'espera na fila, no disco');
+  for (let i = 0; i < 150 && !(await call('cloud:status')).telemetryProblem; i += 1) await new Promise((resolve) => { setTimeout(resolve, 100); });
+  assert.match((await call('cloud:status')).telemetryProblem?.message || '', /503/);
+  assert.equal(netCalls.at(-1), `${shipped}/v1/ingest`);
   await call('cloud:set', { telemetry: false });
 });
 

@@ -17,7 +17,7 @@ O que cada parte guarda, por quanto tempo e como apagar está em [PRIVACIDADE.md
 
 ## Plano gratuito
 
-O plano grátis da Cloudflare dá 100 mil pedidos por dia, 10 ms de CPU por pedido e 5 GB no D1. O conector do Claude tem limite próprio: 2.000 chamadas de ferramenta por dia para cada conexão. O app faz poucos pedidos por PC: telemetria (se ligada): um resumo por dia, mais o parcial de hoje no máximo a cada 3 horas; erros só quando há erro novo (no máximo a cada 30 min) e uma cópia da sincronização a cada 30 min, se ligada.
+O plano grátis da Cloudflare dá 100 mil pedidos por dia, 10 ms de CPU por pedido e 5 GB no D1. O conector do Claude tem limite próprio: 2.000 chamadas de ferramenta por dia para cada conexão. O app faz poucos pedidos por PC: telemetria (se ligada): um resumo por dia, mais o parcial de hoje no máximo a cada 2 horas; erros só quando há erro novo (no máximo a cada 15 min) e uma cópia da sincronização a cada 30 min, se ligada.
 
 ## Testar sem a Cloudflare
 
@@ -67,6 +67,7 @@ Desde a 0.11.18 o app manda tudo por uma rota só (`server/src/routes/ingest.js`
 - **Resposta:** 202 com `accepted` e `refused` (o índice do item e o motivo). Repetir o mesmo `id` devolve `repeated: true` e não conta de novo. Passou do dia (120 envelopes por instalação, 10 sinais por PC, 600 pedidos por IP): 429.
 - **Fila:** o pedido confere, limpa e faz uma gravação em `ingest_raw` (mais o contador do limite por IP). O cron `*/2 * * * *` leva até 10 envelopes por rodada para as tabelas de sempre, cada um numa transação. Um que falha é tentado 5 vezes, com 10 minutos entre elas.
 - **Longo prazo:** com a fila vazia, o mesmo cron resume em `sketch_daily` o dia de 8 dias atrás: HyperLogLog dos PCs (no total e por versão) e t-digest das medidas. O conector lê isso em `nexo_longo_prazo`.
+- **No app:** `electron/telemetria/` guarda erros e telemetria na fila `telemetry_outbox` (`envio.db`, SQLite WAL) e manda um tipo por envelope, com cerca de 24 KB. Com um jogo na frente nada da fila sai; ela volta de 5 a 45 s depois. Sem rede ou com erro 5xx, tenta de novo cada vez mais espaçado (até 2 h), sempre com o mesmo `id`. 429 espera o dia virar, e 400, 413 ou 422 tira da fila e vira o aviso `envio-recusado`. Se a rota não existir (404), usa as antigas.
 
 ## Contagem de usuários
 
