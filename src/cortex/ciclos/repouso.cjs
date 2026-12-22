@@ -107,7 +107,7 @@ function instalarRepouso(cerebro) {
       return { itens, humor: tom(), ...conta() };
     }, { itens: [], humor: null, hoje: 0, max: 0, ativo: false });
   }
-  Object.assign(cerebro, { desdeReflexao, guardarReflexoes, lembrar, refletirLocal, repouso, rotulo, sentir, sentirConclusao, tom });
+  Object.assign(cerebro, { comTexto, desdeReflexao, guardarReflexoes, lembrar, refletirLocal, repouso, rotulo, sentir, sentirConclusao, tom });
 }
 
 module.exports = { instalarRepouso };

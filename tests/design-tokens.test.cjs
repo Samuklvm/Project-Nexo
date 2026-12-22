@@ -10,7 +10,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
 const css = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, '');
-const FOLHAS = ['base.css', 'style.css', 'theme.css', 'cortex.css', 'cortex-organismo.css', 'ajustes.css', 'novidades.css', 'conversa-acoes.css', 'ia-raiox.css', 'rage.css', 'sync2.css', 'glassbox.css'];
+const FOLHAS = ['base.css', 'style.css', 'theme.css', 'cortex.css', 'cortex-organismo.css', 'ajustes.css', 'novidades.css', 'conversa-acoes.css', 'ia-raiox.css', 'rage.css', 'sync2.css', 'glassbox.css', 'jornal.css'];
 
 /** Cor "oklch(L C H / a)" de um token do base.css. */
 function token(name, from = read('base.css')) {

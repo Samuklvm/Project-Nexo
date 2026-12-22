@@ -28,6 +28,7 @@ const { instalarRepouso } = require('./ciclos/repouso.cjs');
 const { instalarPensamento } = require('./ciclos/pensamento.cjs');
 const { instalarSintese } = require('./ciclos/sintese.cjs');
 const { instalarCientista } = require('./ciclos/cientista.cjs');
+const { instalarJornal } = require('./ciclos/jornal.cjs');
 const { instalarReplay } = require('./ciclos/replay.cjs');
 const { instalarAjustes } = require('./ciclos/ajustes.cjs');
 const { instalarCoordenador } = require('./ciclos/coordenador-ia.cjs');
@@ -280,6 +281,7 @@ function createCortex(origem = {}) {
   instalarRepouso(cerebro);
   instalarSintese(cerebro);
   instalarCientista(cerebro);
+  instalarJornal(cerebro);
   instalarPensamento(cerebro);
   instalarReplay(cerebro);
   instalarAjustes(cerebro);
@@ -385,7 +387,7 @@ function createCortex(origem = {}) {
     gameSessionsSince: (t) => safe('sessoes-desde', () => memory.events({ kind: 'sessao', from: Number(t) || 0, limit: 1000 }).filter((e) => e && e.data && e.data.game).length, null),
     labMemory: cerebro.labMemory, labForRun: cerebro.labForRun, labRemember: cerebro.labRemember, labRestart: cerebro.labRestart, migrateLab: cerebro.migrateLab, observeHealth: cerebro.observeHealth, healthView: cerebro.healthView,
     // Fase 3 (0.11.16): memória ponderada, voz, repouso, convites e efeitos colaterais.
-    lembrar: cerebro.lembrar, sintesePronta: cerebro.sintesePronta, sentir: cerebro.sentir, tom: cerebro.tom, repouso: cerebro.repouso, convites: cerebro.convites, responderConvite: cerebro.responderConvite, responderColateral: cerebro.responderColateral,
+    lembrar: cerebro.lembrar, sintesePronta: cerebro.sintesePronta, jornal: cerebro.jornal, jornalLido: cerebro.jornalLido, sentir: cerebro.sentir, tom: cerebro.tom, repouso: cerebro.repouso, convites: cerebro.convites, responderConvite: cerebro.responderConvite, responderColateral: cerebro.responderColateral,
     // Fase 4 (0.11.16): a caixa-preta.
     observeIncidente: cerebro.observeIncidente, incidentes: cerebro.incidentes,
     // 0.11.17 (item 28): o coordenador científico da IA.

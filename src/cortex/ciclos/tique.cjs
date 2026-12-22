@@ -35,6 +35,7 @@ function instalarTique(cerebro) {
       const raw = Number(await Promise.resolve().then(idleSec).catch(() => Number.NaN));
       const validIdle = Number.isFinite(raw) && raw >= 0;
       cerebro.lastIdle = { sec: validIdle ? raw : null, at: now() };
+      safe('jornal', () => cerebro.presenca(cerebro.lastIdle.sec), null); // voltou depois de horas? o Jornal do Guardião (0.11.19)
       // "Testar mesmo com você usando" (pedido na Conversa): a ociosidade conta como suficiente; o jogo continua mandando.
       const emUso = validIdle && safe('config', () => config().emUso, false);
       const idle = emUso ? Math.max(raw, ENTER_IDLE_SEC) : raw;
