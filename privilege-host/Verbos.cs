@@ -1,0 +1,128 @@
+using System.Diagnostics;
+using System.Management;
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
+
+namespace Nexo.PrivilegeHost;
+
+/*
+ * Tudo o que o serviço sabe fazer. Um pedido é { verb, args }; um verbo que não está aqui é recusado. Nenhum verbo
+ * recebe comando, caminho de arquivo ou chave livre do Registro.
+ */
+internal sealed class Verbos(ILogger<Verbos> log)
+{
+    private const string FrequenciaChave = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore", FrequenciaNome = "SystemRestorePointCreationFrequency";
+    private const int CopiasGuardadas = 10;
+    private static readonly TimeSpan PrazoDasCopias = TimeSpan.FromMilliseconds(400);
+    private readonly Catalogo _catalogo = Catalogo.Embutido();
+    private readonly bool _backup = Nativo.LigarBackup();
+
+    public JsonObject Executar(JsonObject pedido)
+    {
+        string verbo = (string?)pedido["verb"] ?? "";
+        JsonObject args = pedido["args"] as JsonObject ?? [];
+        JsonObject resultado = verbo switch
+        {
+            "status" => new JsonObject { ["ok"] = true, ["verbs"] = new JsonArray("status", "registry-set", "net-dns", "net-flush", "restore-point"), ["catalog"] = _catalogo.Total },
+            "registry-set" => Gravar(_catalogo.Ler(args)),
+            "net-dns" => Dns(args),
+            "net-flush" => new JsonObject { ["ok"] = Nativo.LimparDns() },
+            "restore-point" => PontoDeRestauracao(Catalogo.LerDescricao(args)),
+            _ => throw new ArgumentException("verbo desconhecido")
+        };
+        if (verbo != "status") log.LogInformation("{Verbo}: ok={Ok}", verbo, (bool?)resultado["ok"]);
+        return resultado;
+    }
+
+    /// <summary>Grava ajuste por ajuste. O que o Windows recusar volta em "failed" e os outros seguem.</summary>
+    private JsonObject Gravar(IReadOnlyList<Ajuste> ajustes)
+    {
+        using RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        int copiadas = CopiarChaves(hklm, [.. ajustes.SelectMany(ajuste => ajuste.Valores).Select(valor => valor.Chave).Distinct(StringComparer.OrdinalIgnoreCase)]);
+        var falhas = new JsonArray();
+        int feitos = 0;
+        foreach (Ajuste ajuste in ajustes)
+        {
+            try
+            {
+                foreach (Gravacao valor in ajuste.Valores) Um(hklm, valor);
+                feitos++;
+            }
+            catch (Exception erro)
+            {
+                log.LogWarning("registry-set: {Id} falhou: {Erro}", ajuste.Id, erro.Message);
+                falhas.Add(ajuste.Id);
+            }
+        }
+        return new JsonObject { ["ok"] = true, ["steps"] = feitos, ["failed"] = falhas, ["keys"] = copiadas };
+    }
+
+    private static void Um(RegistryKey hklm, Gravacao valor)
+    {
+        if (valor.Dado is null)
+        {
+            using RegistryKey? aberta = hklm.OpenSubKey(valor.Chave, true);
+            aberta?.DeleteValue(valor.Nome, false);
+            return;
+        }
+        using RegistryKey chave = hklm.CreateSubKey(valor.Chave, true);
+        chave.SetValue(valor.Nome, valor.Dado, valor.Texto ? RegistryValueKind.String : RegistryValueKind.DWord);
+    }
+
+    /// <summary>
+    /// Antes de gravar, uma cópia das chaves inteiras, até o prazo. É um cuidado a mais: o valor anterior de cada ajuste
+    /// já está no Diário e na pasta de cópias do app. Uma falha aqui não impede a mudança.
+    /// </summary>
+    private int CopiarChaves(RegistryKey hklm, IReadOnlyList<string> chaves)
+    {
+        if (!_backup) return 0;
+        var relogio = Stopwatch.StartNew();
+        int copiadas = 0;
+        try
+        {
+            DirectoryInfo pasta = Instalacao.PastaDasChaves();
+            DirectoryInfo desta = pasta.CreateSubdirectory(DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"));
+            foreach (string nome in chaves)
+            {
+                if (relogio.Elapsed > PrazoDasCopias) break;
+                using RegistryKey? chave = hklm.OpenSubKey(nome);
+                if (chave is not null && Nativo.SalvarChave(chave, Path.Combine(desta.FullName, $"{copiadas:00}-{nome.Replace('\\', '_')}.hiv"))) copiadas++;
+            }
+            foreach (DirectoryInfo velha in pasta.GetDirectories().OrderByDescending(item => item.Name, StringComparer.Ordinal).Skip(CopiasGuardadas)) velha.Delete(true);
+        }
+        catch (Exception erro) { log.LogWarning("cópia das chaves: {Erro}", erro.Message); }
+        return copiadas;
+    }
+
+    private static JsonObject Dns(JsonObject args)
+    {
+        (uint placa, string v4, string v6) = Catalogo.LerDns(args);
+        Nativo.TrocarDns(placa, v4, v6);
+        return new JsonObject { ["ok"] = true };
+    }
+
+    /// <summary>O mesmo que o Checkpoint-Computer faz, sem o limite de um ponto a cada 24 h; o valor do limite volta no fim.</summary>
+    private static JsonObject PontoDeRestauracao(string descricao)
+    {
+        using RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        using RegistryKey chave = hklm.CreateSubKey(FrequenciaChave, true);
+        object? antes = chave.GetValue(FrequenciaNome);
+        try
+        {
+            chave.SetValue(FrequenciaNome, 0, RegistryValueKind.DWord);
+            using var classe = new ManagementClass(@"\\.\root\default", "SystemRestore", null);
+            const uint MODIFY_SETTINGS = 12, BEGIN_SYSTEM_CHANGE = 100;
+            uint codigo = Convert.ToUInt32(classe.InvokeMethod("CreateRestorePoint", [descricao, MODIFY_SETTINGS, BEGIN_SYSTEM_CHANGE]));
+            const uint DESLIGADA = 1058; // ERROR_SERVICE_DISABLED
+            string nota = codigo == 0 ? "" : codigo == DESLIGADA ? "a Proteção do Sistema está desligada nesta unidade" : $"o Windows não criou o ponto (código {codigo})";
+            return new JsonObject { ["ok"] = codigo == 0, ["created"] = codigo == 0, ["note"] = nota };
+        }
+        catch (ManagementException) { return new JsonObject { ["ok"] = false, ["created"] = false, ["note"] = "este Windows não tem a Restauração do Sistema" }; }
+        finally
+        {
+            if (antes is null) chave.DeleteValue(FrequenciaNome, false);
+            else chave.SetValue(FrequenciaNome, antes);
+        }
+    }
+}
