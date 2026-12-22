@@ -2,7 +2,7 @@
 /*
  * Idiomas da interface (0.11.17, fatia 17.2): o motor. Os textos moram em locales/<idioma>/<namespace>.json; o pt-BR é
  * a fonte única (os outros 9 vêm do npm run i18n:sync). Na tela, só o idioma ativo (mais en e pt-BR de reserva) fica
- * na memória; no Node (testes e processo principal), todos os idiomas são lidos do disco.
+ * na memória; no Node (testes e processo principal), cada idioma é lido do disco quando alguém pede.
  *
  * Garantias: troca atômica (carrega tudo do idioma novo antes de trocar, nunca uma tela meio traduzida), reserva
  * ativo -> en -> pt-BR -> texto de reserva, plural pelo Intl.PluralRules (sufixos _zero, _one, _two, _few, _many,
@@ -35,7 +35,8 @@
   let pending = null;
   let stale = null; // a tabela que veio da cópia local e ainda precisa da versão do disco
   const supported = (value) => LANGUAGES.includes(value);
-  const store = () => { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } };
+  const inNode = typeof window === 'undefined' && typeof process === 'object' && Boolean(process.versions && process.versions.node);
+  const store = () => { if (inNode && !doc) return null; try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } };
 
   /** Um código qualquer (do sistema, do navegador) para um dos 10: pt-* vira pt-BR, zh-* vira zh-CN, o resto cai no en. */
   function resolve(code) {
@@ -70,8 +71,16 @@
     }
     return merge(bundle);
   }
-  const inNode = typeof window === 'undefined' && typeof process === 'object' && Boolean(process.versions && process.versions.node);
-  if (inNode) for (const code of LANGUAGES) tables[code] = readFromDisk(code);
+  // Cada idioma só é lido quando alguém pede: o processo principal usa um ou dois, não os dez.
+  if (inNode) {
+    for (const code of LANGUAGES) {
+      Object.defineProperty(tables, code, { configurable: true, enumerable: true, get() {
+        const table = readFromDisk(code);
+        Object.defineProperty(tables, code, { configurable: true, enumerable: true, writable: true, value: table });
+        return table;
+      } });
+    }
+  }
 
   /** Na tela: pela ponte do app (i18n:load) ou, na prévia do navegador, pelos arquivos. */
   async function fetchBundle(code) {

@@ -132,6 +132,10 @@ function setText(id, value) {
 function plural(key, count, vars) {
   return window.NexoI18n?.tp(key, count, vars) ?? key;
 }
+/** "risco baixo", no idioma da tela (nivel: baixo, moderado, alto). */
+function textoRisco(nivel) {
+  return window.NexoI18n?.t(`common.risco.${nivel}`, String(nivel ?? '')) ?? nivel;
+}
 /**
  * Tabela de textos montada na abertura (listas de etapas, nomes de estado): refeita sozinha quando o idioma muda, para
  * quem guardou a tabela nunca mostrar o idioma antigo.

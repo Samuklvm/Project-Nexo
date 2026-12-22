@@ -11,11 +11,11 @@
  *  - o que reduz a segurança do PC (antivírus, integridade de memória, mitigações do processador, UAC, atualizações)
  *    fica na lista de recusados: aparece com o motivo, nunca é aplicado.
  */
-const { DWORD_MAX, EVIDENCE, GROUPS, MAX_CHANGES } = require('./system-scan/base.cjs');
+const { DWORD_MAX, GROUPS, MAX_CHANGES } = require('./system-scan/base.cjs');
 const {
   ELEVATED_LIMIT, ELEVATED_PRELUDE, REFUSED, catalogStats, createSystemScan, elevatedBody, elevatedSize,
   elevationChunks, interpret, mergePower, readScript, validateChange
 } = require('./system-scan/validacao.cjs');
 const { TWEAKS } = require('./system-scan/ajustes.cjs');
 
-module.exports = { createSystemScan, TWEAKS, REFUSED, GROUPS, EVIDENCE, validateChange, elevatedBody, elevationChunks, elevatedSize, readScript, interpret, mergePower, catalogStats, DWORD_MAX, MAX_CHANGES, ELEVATED_PRELUDE, ELEVATED_LIMIT };
+module.exports = { createSystemScan, TWEAKS, REFUSED, GROUPS, validateChange, elevatedBody, elevationChunks, elevatedSize, readScript, interpret, mergePower, catalogStats, DWORD_MAX, MAX_CHANGES, ELEVATED_PRELUDE, ELEVATED_LIMIT };

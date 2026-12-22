@@ -102,7 +102,7 @@ test('grava a opção do catálogo, guarda o valor de antes na trava e volta tud
   assert.deepEqual(scan.values.gamedvr, before);
   assert.equal(fs.files.has(path.join('/lab', 'deep-lock.json')), false);
   assert.equal(base.state.restored, 1);
-  await assert.rejects(() => deep.apply([{ id: 'rx-gamedvr', value: 77 }]), /fora do catálogo/);
+  await assert.rejects(() => deep.apply([{ id: 'rx-gamedvr', value: 77 }]), /não faz parte do catálogo/);
 });
 
 test('volta que falha: a trava fica e a recuperação na próxima abertura devolve o valor de antes', async () => {

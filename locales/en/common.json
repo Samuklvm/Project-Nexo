@@ -671,5 +671,8 @@
   "library.anterior": "← Previous",
   "library.ver": "View",
   "library.abrindo": "Opening {name}…",
-  "library.graficoFps": "Average FPS and 1% low per session"
+  "library.graficoFps": "Average FPS and 1% low per session",
+  "common.risco.baixo": "low risk",
+  "common.risco.moderado": "moderate risk",
+  "common.risco.alto": "high risk"
 }

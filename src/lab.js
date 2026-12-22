@@ -52,13 +52,14 @@
    */
   const DEEP = [];
   function registerKnobs(list, groups = {}) {
-    for (const [id, group] of Object.entries(groups || {})) if (!GROUPS[id] && group && typeof group.label === 'string') GROUPS[id] = { label: group.label, hint: String(group.hint || '') };
+    for (const [id, group] of Object.entries(groups || {})) if (!GROUPS[id] && group && typeof group.label === 'string') GROUPS[id] = { get label() { return group.label; }, get hint() { return String(group.hint || ''); } };
     let added = 0;
     for (const knob of Array.isArray(list) ? list : []) {
       if (!knob || typeof knob.id !== 'string' || KNOB.has(knob.id) || !/^[a-z0-9-]{2,48}$/.test(knob.id)) continue;
       if (!Array.isArray(knob.values) || knob.values.length < 2 || !knob.values.every((value) => Number.isInteger(value) && value >= 0 && value <= 100)) continue;
       if (!RISK_RANK[knob.risk] || !GROUPS[knob.group]) continue;
-      const frozen = Object.freeze({ ...knob, deep: true, values: Object.freeze([...knob.values]) });
+      // Cópia que mantém os textos vivos (nome, explicação e opções acompanham o idioma da tela).
+      const frozen = Object.freeze(Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(knob), deep: { value: true, enumerable: true }, values: { value: Object.freeze([...knob.values]), enumerable: true } }));
       DEEP.push(frozen);
       ALL.push(frozen);
       KNOB.set(frozen.id, frozen);

@@ -671,5 +671,8 @@
   "library.anterior": "← 前へ",
   "library.ver": "表示",
   "library.abrindo": "{name}を起動中…",
-  "library.graficoFps": "セッション別の平均FPSと1% low"
+  "library.graficoFps": "セッション別の平均FPSと1% low",
+  "common.risco.baixo": "低リスク",
+  "common.risco.moderado": "中リスク",
+  "common.risco.alto": "高リスク"
 }

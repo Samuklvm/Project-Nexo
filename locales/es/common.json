@@ -671,5 +671,8 @@
   "library.anterior": "← Anterior",
   "library.ver": "Ver",
   "library.abrindo": "Abriendo {name}…",
-  "library.graficoFps": "FPS medio y 1% low por sesión"
+  "library.graficoFps": "FPS medio y 1% low por sesión",
+  "common.risco.baixo": "riesgo bajo",
+  "common.risco.moderado": "riesgo moderado",
+  "common.risco.alto": "riesgo alto"
 }
