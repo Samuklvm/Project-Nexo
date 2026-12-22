@@ -11,6 +11,9 @@ const { pulseRefused } = require('../watch-main.cjs');
 const Account = require('../account.cjs');
 const http = require('http');
 const { createCloud, fitTelemetry } = require('../cloud.cjs');
+const { createOutbox } = require('../telemetria/outbox.cjs');
+const { createMedidas } = require('../telemetria/medidas.cjs');
+const { createColetaRapida } = require('../telemetria/ingest-client.cjs');
 const { vaultDe } = require('../vault-async.cjs');
 const Externos = require('../external-whitelist.cjs');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
@@ -61,13 +64,25 @@ module.exports = function instalar(nx) {
   // E-mail da conta Google entrada no app: vai com os erros (marcado como "informado pelo app") quando a pessoa marcou
   // "incluir meu e-mail" e não ligou a sincronização (sem ela o servidor não tem como confirmar o e-mail).
   const accountEmail = async () => { const profile = await readProfile().catch(() => null); return profile?.email || null; };
+  // A fila do envio único (0.11.18): se o SQLite não abrir, o cloud manda direto, como antes. Com um jogo na frente, espera.
+  let outbox = { ok: false };
+  function abrirFila() {
+    outbox = createOutbox({ file: path.join(app.getPath('userData'), 'envio.db') });
+    if (outbox.ok) nx.medidas = createMedidas({ outbox });
+    else errorLog.record({ source: 'principal', level: 'aviso', message: `A fila de envio não abriu: ${String(outbox.error).slice(0, 200)}`, context: { etapa: 'envio', vigia: 'fila-de-envio' } });
+    return outbox;
+  }
+  const emJogo = async () => (nx.cortexGameInForeground ? nx.cortexGameInForeground() : false);
+  app.on('will-quit', () => { cloud.ingest?.parar(); try { nx.medidas?.gravar(); } catch { /* disco cheio: perde os últimos minutos */ } outbox.close?.(); });
   let cloud = createCloud({ fs, path, dir: app.getPath('userData'), serverUrl: null, fetchImpl: (url, init) => net.fetch(url, init), safeStorage, version: app.getVersion(), errorLog, accountEmail, machineId, readCountPreference });
   const cloudReady = serverUrl().then(async (url) => {
-    cloud = createCloud({ fs, path, dir: app.getPath('userData'), serverUrl: url, fetchImpl: (url2, init) => net.fetch(url2, init), safeStorage, version: app.getVersion(), errorLog, accountEmail, machineId, readCountPreference });
+    cloud = createCloud({ fs, path, dir: app.getPath('userData'), serverUrl: url, fetchImpl: (url2, init) => net.fetch(url2, init), safeStorage, version: app.getVersion(), errorLog, accountEmail, machineId, readCountPreference, outbox: url ? abrirFila() : null, emJogo });
     // Quem marcou "Ajudar a melhorar o Nexo" no instalador já respondeu: liga a telemetria e o app não pergunta de novo.
     // (Os relatórios de erro vêm ligados por padrão e têm o próprio interruptor em Ajustes; não dependem dessa caixa.)
     const status = await cloud.status();
     if (status.configured && !status.asked && (await readSharePreference()).shareWithCreator) await cloud.setOptions({ telemetry: true, asked: true });
+    nx.medidas?.ligar((await cloud.status()).telemetry);
+    cloud.ingest?.acordar(60 * 1000); // o que ficou na fila da última vez
     return cloud;
   }).catch(() => {});
   const withCloud = async () => { await cloudReady; return cloud; };
@@ -134,6 +149,7 @@ module.exports = function instalar(nx) {
   });
   registerIpcHandler('cloud:set', async (_event, options) => {
     const status = await (await withCloud()).setOptions({ telemetry: options?.telemetry, errors: options?.errors, errorEmail: options?.errorEmail, sync: options?.sync, asked: options?.asked, count: options?.count });
+    nx.medidas?.ligar(status.telemetry);
     // O Registro acompanha a escolha, para o instalador mostrar a caixa certa numa reinstalação.
     if (typeof options?.telemetry === 'boolean') writeSharePreference(status.telemetry).catch(() => {});
     if (typeof options?.count === 'boolean') writeCountPreference(status.count).catch(() => {});
@@ -191,7 +207,7 @@ module.exports = function instalar(nx) {
     const extra = await telemetryHardware();
     diag.flush();
     // Cabe no limite do servidor: se passar, saem primeiro os detalhes menos importantes (antes o pacote todo era recusado).
-    const fitted = fitTelemetry({ ...data, hw: extra.hw, sensors: extra.sensors, system: extra.system, diag: diag.summary(day) || undefined });
+    const fitted = fitTelemetry({ ...data, hw: extra.hw, sensors: extra.sensors, system: extra.system, diag: diag.summary(day) || undefined, sketches: nx.medidas?.doDia(day) });
     try { return await target.sendTelemetry(fitted.data, day, { partial }); }
     catch (error) {
       // Telemetria que não chega precisa aparecer no registro: 4xx = algo errado no pacote (vai como erro); sem rede = aviso.
@@ -214,6 +230,8 @@ module.exports = function instalar(nx) {
   // Relatórios de erro (se ligados): 2 minutos depois de abrir e a cada 30 minutos.
   setTimeout(sendErrorsQuietly, 2 * 60 * 1000).unref?.();
   setInterval(sendErrorsQuietly, 30 * 60 * 1000).unref?.();
+  // Erro novo sai em segundos (item 56); se vierem muitos, no máximo uma leva a cada 15 min.
+  errorLog.onRecord(createColetaRapida({ coletar: sendErrorsQuietly }));
 
   registerIpcHandler('account:sign-in', async () => {
     if (signingIn) throw new Error('Já existe um login em andamento no navegador.');

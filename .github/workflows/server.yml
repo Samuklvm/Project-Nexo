@@ -14,15 +14,33 @@ on:
   push:
     branches: [main]
     paths: ['server/**', 'electron/telemetria/tdigest.cjs', 'tests/server*.cjs', 'tests/helpers/**', '.github/workflows/server.yml', 'config/google-client.json']
+  # Num PR só os testes rodam: a publicação é sempre da main.
+  pull_request:
+    paths: ['server/**', 'electron/telemetria/tdigest.cjs', 'tests/server*.cjs', 'tests/helpers/**', '.github/workflows/server.yml', 'config/google-client.json']
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: server-deploy
-  cancel-in-progress: false
 jobs:
-  deploy:
+  testes:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Os testes comparam o servidor com o app, que usa pacotes do npm (@noble/hashes). O servidor em si não usa nenhum.
+      # Fica num trabalho à parte: nenhum pacote baixado aqui roda perto dos segredos da Cloudflare.
+      - name: Dependências dos testes
+        run: npm ci --ignore-scripts --omit=dev --no-audit --no-fund
+      - name: Testes do servidor
+        run: node --test "tests/server*.test.cjs"
+  deploy:
+    needs: testes
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: server-deploy
+      cancel-in-progress: false
     env:
       WRANGLER: npx --yes wrangler@4
     steps:
@@ -30,8 +48,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Testes do servidor
-        run: node --test "tests/server*.test.cjs"
       # Colar o token às vezes traz espaço, quebra de linha ou texto junto: fica só o token (e o ID da conta).
       - name: Conferir os segredos
         id: check

@@ -82,7 +82,7 @@
 
   /*
    * ---------- Telemetria (src/telemetry.js monta o resumo) ----------
-   * Cada dia fechado sai uma vez; o dia de HOJE sai como parcial (no máximo a cada 3 h, o processo principal controla),
+   * Cada dia fechado sai uma vez; o dia de HOJE sai como parcial (no máximo a cada 2 h, o processo principal controla),
    * para quem usa o app um dia só também aparecer. Roda ao abrir e a cada 30 min (o app pode ficar dias aberto na
    * bandeja). Falha não some mais em silêncio: vai para o registro de erros e para a linha de estado em Privacidade.
    */
