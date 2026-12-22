@@ -68,6 +68,17 @@ Desde a 0.11.18 o app manda tudo por uma rota só (`server/src/routes/ingest.js`
 - **Fila:** o pedido confere, limpa e faz uma gravação em `ingest_raw` (mais o contador do limite por IP). O cron `*/2 * * * *` leva até 10 envelopes por rodada para as tabelas de sempre, cada um numa transação. Um que falha é tentado 5 vezes, com 10 minutos entre elas.
 - **Longo prazo:** com a fila vazia, o mesmo cron resume em `sketch_daily` o dia de 8 dias atrás: HyperLogLog dos PCs (no total e por versão) e t-digest das medidas. O conector lê isso em `nexo_longo_prazo`.
 
+## Listas na CDN (`nexo-cdn`)
+
+O que todo PC lê igual não precisa passar pelo Worker. A cada 30 minutos, `.github/workflows/cdn.yml` lê `GET /v1/cdn/flags.json` e `GET /v1/cdn/biblioteca.json` (`server/src/routes/cdn.js`), confere a forma com `scripts/cdn-build.mjs` e, se algo mudou, publica em dois lugares grátis:
+
+1. **`nexo-cdn`**, um Worker só de arquivos na Cloudflare. Pedido a arquivo estático não conta na cota e sai com `ETag`: quem já tem a lista recebe 304, sem corpo.
+2. **A branch `cdn`** deste repositório, que o jsDelivr serve como reserva (`cdn.jsdelivr.net/gh/Samuklvm/Project-Nexo@cdn/…`). Lá uma mudança pode levar até 12 horas para aparecer.
+
+As listas são públicas: as regras das flags (sem a nota nem quem mudou) e os métodos de teste com o placar por classe de hardware. O texto não leva horário, então só muda quando o conteúdo muda. Se o servidor não responde, ou responde fora do formato, o fluxo falha e a CDN fica com a versão anterior.
+
+Para um kill switch valer antes dos 30 minutos, rode o fluxo à mão em Actions, **Publicar listas na CDN**, **Run workflow**. O GitHub pausa fluxos agendados depois de 60 dias sem commits no repositório; se isso acontecer, reative-o na mesma tela.
+
 ## Contagem de usuários
 
 O app e os instaladores contam **PCs**, não downloads (o número do GitHub soma toda baixada do instalador, inclusive as atualizações automáticas e quem baixa duas vezes, então aparece só como referência, marcado como impreciso). Rotas anônimas, sem login:
