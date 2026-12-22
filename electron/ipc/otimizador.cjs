@@ -12,6 +12,7 @@ const NexoOptimizer = require('../../src/optimizer.js');
 const NexoDeepRules = require('../../src/deep-analysis.js');
 const OptimizerActions = require('../optimizer-actions.cjs');
 const { createOptimizerSystem } = require('../optimizer-system.cjs');
+const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
   const {
@@ -35,20 +36,20 @@ module.exports = function instalar(nx) {
   const publicPlan = (plan) => ({ ...plan, steps: plan.steps.map(({ change, ...step }) => ({ ...step, changes: change?.kind === 'reboot-test' ? change.changes : undefined, node: change?.kind === 'pagefile' ? 'memory' : undefined })) });
   const publicRun = (result) => ({ ...result, records: (result.records || []).map(({ id, stepId, kind, title, category, risk, reboot, undone }) => ({ id, stepId, kind, title, category, risk, reboot, undone: Boolean(undone) })) });
   async function optimizerBusy() {
-    if (labState.running) return 'O laboratório está medindo agora; espere ele terminar.';
-    if (deepAnalysis.isRunning()) return 'A análise profunda está rodando; espere ela terminar.';
-    if (nx.activeBench) return 'Há um teste de desempenho em andamento; espere ele terminar.';
-    if (await rebootTest.active()) return 'Há um teste com reinício em andamento; termine ou cancele ele antes (as medidas se misturariam).';
+    if (labState.running) return t('system.otimizador.laboratorioEstaMedindoAgoraEspere');
+    if (deepAnalysis.isRunning()) return t('system.otimizador.analiseProfundaEstaRodandoEspere');
+    if (nx.activeBench) return t('system.otimizador.haTesteDesempenhoAndamentoEspere');
+    if (await rebootTest.active()) return t('system.otimizador.haTesteReinicioAndamentoTermine');
     return null;
   }
   registerIpcHandler('opt:games', async () => optimizerSystem.games());
   /** Lê o PC e monta o plano (guardado aqui: a interface só devolve os ids do que marcou). */
   async function buildOptimizerPlan(options) {
     const report = await deepAnalysis.last();
-    if (!report?.profile) throw new Error('Faça a análise profunda primeiro: o plano sai dela.');
+    if (!report?.profile) throw new Error(t('system.otimizador.facaAnaliseProfundaPrimeiroPlano'));
     const gameKey = typeof options?.game === 'string' ? options.game.slice(0, 120) : '';
     const game = gameKey ? await optimizerSystem.resolveGame(gameKey) : null;
-    if (gameKey && !game) throw new Error('Não achei o executável desse jogo. Abra o jogo uma vez e tente de novo.');
+    if (gameKey && !game) throw new Error(t('system.otimizador.naoAcheiExecutavelDesseJogo'));
     const allowRisk = ['baixo', 'moderado', 'alto'].includes(options?.allowRisk) ? options.allowRisk : 'moderado';
     const [scan, startup, nics, power, pre] = await Promise.all([systemScan.scan().catch(() => null), optimizerSystem.readStartup().catch(() => []), optimizerSystem.readNics().catch(() => []), optimizerSystem.readPower().catch(() => null), labSystem.preflight().catch(() => null)]);
     const sensors = Number.isFinite(pre?.tempC);
@@ -59,16 +60,16 @@ module.exports = function instalar(nx) {
   }
   registerIpcHandler('opt:plan', async (_event, options) => {
     if (process.platform !== 'win32') return { supported: false };
-    if (optState.running) throw new Error('A otimização já está rodando.');
+    if (optState.running) throw new Error(t('system.otimizador.otimizacaoJaEstaRodando'));
     return buildOptimizerPlan(options);
   });
   registerIpcHandler('opt:run', async (_event, options) => {
-    if (optState.running) throw new Error('A otimização já está rodando.');
+    if (optState.running) throw new Error(t('system.otimizador.otimizacaoJaEstaRodando'));
     await yieldCortex();
     const busy = await optimizerBusy();
     if (busy) throw new Error(busy);
     const stored = optState.plan;
-    if (!stored || Date.now() - stored.at > PLAN_TTL_MS) throw new Error('O plano ficou velho; monte de novo para o Nexo ler o PC como está agora.');
+    if (!stored || Date.now() - stored.at > PLAN_TTL_MS) throw new Error(t('system.otimizador.planoFicouVelhoMonteNovo'));
     const picked = new Set((Array.isArray(options?.selected) ? options.selected : []).slice(0, 400).map(String));
     const plan = { ...stored, steps: stored.steps.map((step) => ({ ...step, selected: picked.has(step.id) && !['manual', 'testar'].includes(step.method) && !step.blocked })) };
     const consent = { acknowledged: options?.consent?.acknowledged === true, phrase: String(options?.consent?.phrase || '').slice(0, 40) };
@@ -94,7 +95,7 @@ module.exports = function instalar(nx) {
         labState.running = true;
         labState.signal = signal;
         try {
-          const labRunner = { ...labSystem, createRestorePoint: async () => restore || { ok: false, created: false, note: 'criado só quando há ajustes de sistema' } };
+          const labRunner = { ...labSystem, createRestorePoint: async () => restore || { ok: false, created: false, note: t('system.otimizador.criadoSoQuandoHaAjustes') } };
           const labResult = await NexoLab.run(labRunner, {
             consent: labOptions.consent, autonomy: 'autonomo', allowRisk: labOptions.allowRisk, maxArms: labOptions.maxArms, goal: labOptions.goal, combos: 1, wild: false,
             limits: { budgetMs: labOptions.budgetMin * 60 * 1000 }, requireRestorePoint: false, evidence: memory.evidence, tabu: memory.tabu, signal,
@@ -119,8 +120,8 @@ module.exports = function instalar(nx) {
   });
   /* "Resolver agora" num achado da análise: só os passos daquele achado, sem a medição longa. */
   registerIpcHandler('opt:fix', async (_event, options) => {
-    if (process.platform !== 'win32') throw new Error('A correção automática funciona no Windows.');
-    if (optState.running) throw new Error('A otimização está rodando; espere ela terminar.');
+    if (process.platform !== 'win32') throw new Error(t('system.otimizador.correcaoAutomaticaFuncionaWindows'));
+    if (optState.running) throw new Error(t('system.otimizador.otimizacaoEstaRodandoEspereEla'));
     await yieldCortex();
     const ids = (Array.isArray(options?.ids) ? options.ids : []).slice(0, 60).map((value) => String(value).slice(0, 80));
     if (!optState.plan || Date.now() - optState.plan.at > PLAN_TTL_MS) await buildOptimizerPlan({});
@@ -146,18 +147,18 @@ module.exports = function instalar(nx) {
   });
   /* Reiniciar agora (reinício pendente) ou direto na BIOS/UEFI (para ligar XMP, Resizable BAR...): só com o clique. */
   registerIpcHandler('system:restart', async (_event, options) => {
-    if (process.platform !== 'win32') throw new Error('Reinicie pelo menu do sistema.');
+    if (process.platform !== 'win32') throw new Error(t('system.otimizador.reiniciePeloMenuSistema'));
     const firmware = options?.firmware === true;
     if (firmware) {
       nx.pontoDeRetomada('reiniciar');
       const answer = await elevate('restart-firmware', {});
       if (answer.declined) return { declined: true };
-      if (!answer.result?.ok) throw new Error(answer.result?.note || 'Este PC não aceitou reiniciar direto na BIOS. Reinicie e aperte Del (ou F2) na tela do fabricante.');
+      if (!answer.result?.ok) throw new Error(answer.result?.note || t('system.otimizador.estePcNaoAceitouReiniciar'));
       return { ok: true, seconds: 15 };
     }
     nx.pontoDeRetomada('reiniciar');
-    const result = await runCode(systemTool('shutdown'), ['/r', '/t', '15', '/c', 'O Nexo vai reiniciar o PC em 15 segundos (você pediu). Salve o que estiver aberto.'], 10000);
-    if (result.code !== 0) throw new Error('O Windows não aceitou reiniciar agora.');
+    const result = await runCode(systemTool('shutdown'), ['/r', '/t', '15', '/c', t('system.otimizador.nexoVaiReiniciarPc15')], 10000);
+    if (result.code !== 0) throw new Error(t('system.otimizador.windowsNaoAceitouReiniciarAgora'));
     return { ok: true, seconds: 15 };
   });
   registerIpcHandler('system:restart-abort', async () => { await runCode(systemTool('shutdown'), ['/a'], 10000); return { ok: true }; });
@@ -174,10 +175,10 @@ module.exports = function instalar(nx) {
   }
   registerIpcHandler('opt:after-boot', async () => pendingAfterBoot());
   registerIpcHandler('opt:after-boot-run', async () => {
-    if (optState.running) throw new Error('A otimização já está rodando.');
+    if (optState.running) throw new Error(t('system.otimizador.otimizacaoJaEstaRodando'));
     await yieldCortex();
     const pending = await pendingAfterBoot();
-    if (!pending) throw new Error('Não há ajuste esperando reinício para conferir.');
+    if (!pending) throw new Error(t('system.otimizador.naoHaAjusteEsperandoReinicio'));
     const store = await optimizerSystem.loadStore();
     const saved = store.runs.find((item) => item.id === pending.id);
     const signal = { cancelled: false };
@@ -208,7 +209,7 @@ module.exports = function instalar(nx) {
     } finally { optState.running = false; optState.signal = null; }
   });
   registerIpcHandler('opt:revert', async (_event, options) => {
-    if (optState.running) throw new Error('A otimização está rodando; espere ela terminar.');
+    if (optState.running) throw new Error(t('system.otimizador.otimizacaoEstaRodandoEspereEla'));
     const runId = String(options?.runId || '').slice(0, 40);
     const ids = Array.isArray(options?.ids) ? options.ids.slice(0, 400).map((value) => String(value).slice(0, 8)) : null;
     return optimizerSystem.revertRun(runId, ids);

@@ -154,7 +154,7 @@ test('contador diário da tela usa apenas o total de testes executados', () => {
   assert.match(view, /testes executados hoje/);
   assert.match(view, /nexo:language-changed[\s\S]*?Nexo\.state\?\.view === 'cortex'[\s\S]*?renderAll\(\)/);
   assert.match(page, /finite\(stats\.testesHoje\)/);
-  assert.match(page, /plural\(stats\.testesHoje, 'teste hoje', 'testes hoje'\)/);
+  assert.match(page, /tp\(`\$\{P\}\.vigia\.testesHoje`, stats\.testesHoje\)/);
   assert.doesNotMatch(page, /stats\.ativosHoje/);
   assert.doesNotMatch(view, /stats\.ativosHoje/);
   assert.match(core, /memory\.getMeta\('cortex\.testes'\)/);

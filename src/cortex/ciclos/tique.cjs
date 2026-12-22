@@ -7,6 +7,7 @@
 
 const Narrate = require('../narrate.js');
 const Relations = require('../relations.js');
+const { t: txt } = require('../../i18n.js');
 const {
   BACKUP_RETRY_MS, CURIOUS, DAY, ENTER_IDLE_SEC, EXIT_IDLE_SEC, FG_DEEP_MS, FG_LEVE_BACKOFF_MS, FLUSH_MS,
   GAME_PAD_MIN, HOT_C, HOT_MINUTES, MIN, MINE_DAYS, finite
@@ -22,7 +23,7 @@ function instalarTique(cerebro) {
 
   // ---------- ritmo ----------
 
-  cerebro.lastRhythm = { state: rhythm.state(), reason: 'começando no ritmo leve', at: now() };
+  cerebro.lastRhythm = { state: rhythm.state(), reason: txt('cortex.ciclo.comecandoRitmoLeve'), at: now() };
   safe('ritmo', () => memory.setFlushMs(FLUSH_MS.leve), null);
 
   let lastGame = { value: null, at: -Infinity };

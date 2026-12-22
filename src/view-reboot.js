@@ -6,7 +6,7 @@
   if (!bridge?.rebootStatus || !RT) return;
   const el = () => document.getElementById('reboot-test');
   const BOOT_MINUTES = 5.5; // reinício + espera do Windows sossegar + medição
-  const VERDICT = porIdioma(() => ({ melhorou: ['melhorou', 'risk-baixo'], piorou: ['piorou', 'risk-alto'], 'sem-diferenca': [t('cortex.reboot.semDiferenca'), ''], inconclusivo: ['inconclusivo', 'risk-moderado'] }));
+  const VERDICT_TONE = { melhorou: 'risk-baixo', piorou: 'risk-alto', inconclusivo: 'risk-moderado' };
   const OVERALL = { ganho: ['GANHO', 'risk-baixo'], perda: ['PERDA', 'risk-alto'], misto: ['MISTO', 'risk-moderado'], empate: ['EMPATE', ''], inconclusivo: ['INCONCLUSIVO', 'risk-moderado'] };
   const CONFIG = { get A() { return t('cortex.reboot.semAjustesValoresAntes'); }, get B() { return t('cortex.reboot.ajustes'); } };
   const view = { status: null, progress: null, composing: null, options: { protocol: 'completo', goal: 'jogos', auto: false }, hidden: false, timer: null, rescanned: null };
@@ -42,7 +42,7 @@
     const rows = result.metrics.filter((item) => item.a.length || item.b.length);
     const row = (item) => {
       const metric = RT.METRIC.get(item.id);
-      const [label, tone] = VERDICT[item.verdict] || [item.verdict, ''];
+      const [label, tone] = [NexoLab.verdictText(item.verdict), VERDICT_TONE[item.verdict] || ''];
       const note = metric.note ? `<small class="muted"> (${escapeHtml(metric.note)})</small>` : '';
       const noise = Number.isFinite(item.noisePct) ? `±${dec(item.noisePct)}%` : '--';
       return `<tr><td>${escapeHtml(item.label)}${note}</td><td>${metricValue(metric, item.medianA)}</td><td>${metricValue(metric, item.medianB)}</td><td>${signed(item.gainPct)}</td><td>${noise}</td><td><span class="chip ${tone}">${label}</span></td></tr>`;

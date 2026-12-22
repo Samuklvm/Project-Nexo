@@ -9,7 +9,7 @@
 const { NOMES_SERVICO, PADROES_DRIVER } = require('./anticheat.cjs');
 const { lerStatLinux } = require('./process-tree.cjs');
 
-const psLista = (itens) => itens.map((i) => `'${String(i).replace(/'/g, "''")}'`).join(',');
+const psLista = (itens) => itens.map((i) => `'${String(i).replace(/['\u2018\u2019\u201A\u201B]/g, (q) => q + q)}'`).join(',');
 const filtroDriver = PADROES_DRIVER.map((p) => `Name LIKE '${p.replace(/\*/g, '%')}'`).join(' OR ');
 
 const SCRIPT_WINDOWS = String.raw`

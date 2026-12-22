@@ -6,15 +6,17 @@
  */
 'use strict';
 
+const { t, fmtList } = require('../../src/i18n.js');
+
 function resumir(d) {
   const partes = [];
-  if (d.jogos?.length) partes.push(`jogo: ${d.jogos[0].titulo || d.jogos[0].nome}`);
+  if (d.jogos?.length) partes.push(t('system.ia.pc.ctx.jogo', { nome: d.jogos[0].titulo || d.jogos[0].nome }));
   const ativos = (d.antiCheats || []).filter((a) => a.ativo).map((a) => a.nome);
-  if (ativos.length) partes.push(`anti-cheat ativo: ${ativos.join(', ')}`);
-  if (d.hibrido) partes.push('GPU híbrida');
+  if (ativos.length) partes.push(t('system.ia.pc.ctx.antiCheat', { nomes: fmtList(ativos) }));
+  if (d.hibrido) partes.push(t('system.ia.pc.ctx.hibrida'));
   if (d.apps?.resumo) partes.push(d.apps.resumo);
-  if (d.energia?.bateria) partes.push(d.energia.tomada === false ? 'na bateria' : 'na tomada');
-  return partes.length ? partes.join(' · ') : 'Nada de especial rodando agora.';
+  if (d.energia?.bateria) partes.push(t(d.energia.tomada === false ? 'system.ia.pc.ctx.bateria' : 'system.ia.pc.ctx.tomada'));
+  return partes.length ? partes.join(' · ') : t('system.ia.pc.ctx.nada');
 }
 
 function createDeteccaoTools({ detector } = {}) {
@@ -24,7 +26,7 @@ function createDeteccaoTools({ detector } = {}) {
       description: 'Retrato do PC agora: jogo aberto (com os sinais que confirmam), anti-cheats, GPU integrada/dedicada e em qual o jogo roda, telas (Hz, VRR), tomada ou bateria, chamada/gravação/compilação em curso, BIOS e chipset.',
       params: { properties: { gpu: { type: 'boolean', description: 'Medir o uso de GPU por processo (leva ~1 s a mais).' } } },
       async run({ gpu } = {}) {
-        if (!detector || typeof detector.contexto !== 'function') return { ok: false, resumo: 'A detecção não está disponível nesta versão do Nexo. Nada mudou.' };
+        if (!detector || typeof detector.contexto !== 'function') return { ok: false, resumo: t('system.ia.app.semPeca.deteccao') };
         const d = await detector.contexto({ gpu3d: gpu === true });
         const vg = typeof detector.vanguard === 'function' ? await detector.vanguard().catch(() => null) : null;
         const dados = {

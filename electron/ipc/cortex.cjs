@@ -25,7 +25,7 @@ module.exports = function instalar(nx) {
     registerIpcHandler, runCode, runPowerShellCode, sendToWindow, systemScan
   } = nx;
   // Até a memória abrir (depois do app.whenReady), os canais respondem com um Cortex desligado.
-  nx.cortex = createCortex({ memory: { ok: false, error: 'o Cortex ainda está abrindo' } });
+  nx.cortex = createCortex({ memory: { ok: false, motivo: 'abrindo', error: 'o Cortex ainda está abrindo' } });
   nx.cortexMemory = null;
   const cortexLab = { signal: null };
   /** O Nexo já roda como administrador (o Windows não pergunta nada ao gravar em HKLM). Lido uma vez por abertura. */
@@ -51,11 +51,11 @@ module.exports = function instalar(nx) {
    * seria verdadeira); o resto é conferido e marcado no mesmo passo síncrono, então nada começa no meio.
    */
   function cortexLabBlocker(rebooting) {
-    if (labState.running) return 'O laboratório já está rodando.';
-    if (nx.activeBench) return 'Um teste de desempenho está rodando.';
-    if (deepAnalysis.isRunning()) return 'A análise profunda está rodando.';
-    if (rebooting === true) return 'Um teste com reinício está em andamento.';
-    if (nx.optState.running) return 'A otimização do PC está rodando.';
+    if (labState.running) return nx.tr('cortex.ocupado.laboratorio');
+    if (nx.activeBench) return nx.tr('cortex.ocupado.teste');
+    if (deepAnalysis.isRunning()) return nx.tr('cortex.ocupado.analise');
+    if (rebooting === true) return nx.tr('cortex.ocupado.reinicio');
+    if (nx.optState.running) return nx.tr('cortex.ocupado.otimizacao');
     return null;
   }
   async function cortexLabRun(options) {
@@ -70,7 +70,7 @@ module.exports = function instalar(nx) {
       // O Cortex nunca cria ponto de restauração aqui (o UAC abriria com o PC desacompanhado): acima do risco baixo ele
       // traz o ponto criado no "Pode testar"; no risco baixo segue sem ponto.
       const { restorePoint, presente, ...rest } = options || {};
-      const system = { ...deepLabSystem(presente === true), createRestorePoint: async () => restorePoint || { ok: false, created: false, note: 'o Cortex não cria ponto de restauração sem você presente' } };
+      const system = { ...deepLabSystem(presente === true), createRestorePoint: async () => restorePoint || { ok: false, created: false, note: nx.tr('cortex.ocupado.semPontoSozinho') } };
       const result = await NexoLab.run(system, { ...rest, signal: labState.signal });
       if (result.status === 'aborted') noteInterruption('laboratorio', result.reason, { guarda: result.guard || 'erro', origem: 'cortex' });
       if (result.restoreFailed) noteInterruption('laboratorio', 'não consegui voltar ao plano de energia original (a recuperação tenta de novo na próxima abertura)', { etapa: 'restaurar', origem: 'cortex' });
@@ -129,7 +129,7 @@ module.exports = function instalar(nx) {
     if (skill === 'sfc' && process.platform === 'win32') { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'sfc.exe'); args = ['/scannow']; }
     else if (skill === 'otimizar-unidade' && process.platform === 'win32' && /^[A-Z]$/i.test(String(target || ''))) { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'defrag.exe'); args = [`${String(target).toUpperCase()}:`, '/O', '/U', '/V']; }
     else if (skill === 'otimizar-unidade' && IS_LINUX && fstrimPath() && /^\/[\w\-./ @+]*$/.test(String(target || '')) && !String(target).includes('..')) { file = fstrimPath(); args = ['-v', String(target)]; }
-    else { resolve({ ok: false, resumo: 'habilidade indisponível neste sistema' }); return; }
+    else { resolve({ ok: false, resumo: nx.tr('cortex.ocupado.semHabilidade') }); return; }
     cortexHealthRun.cancelled = false;
     const chunks = [];
     let child;
@@ -272,7 +272,7 @@ module.exports = function instalar(nx) {
     const mudou = completo || jogos !== jogosMandados;
     jogosMandados = jogos;
     return {
-      ociosoSeg: powerMonitor?.getSystemIdleTime?.() ?? 0, bateria: naBateria(), ia: iaConectada(), janela: janelaPronta(),
+      idioma: nx.i18nMain?.locale, ociosoSeg: powerMonitor?.getSystemIdleTime?.() ?? 0, bateria: naBateria(), ia: iaConectada(), janela: janelaPronta(),
       imunidade: im ? { driverMudouEm: im.driverMudouEm ?? null, aberturasDesde: im.aberturasDesde ?? null } : null,
       ...(mudou ? { biblioteca, vistos } : {})
     };
@@ -342,7 +342,7 @@ module.exports = function instalar(nx) {
     if (!(await nx.cortex.cancelActive())) return;
     for (let i = 0; i < 120 && (nx.cortex.rhythm().testando || cortexLab.signal); i += 1) await new Promise((resolve) => { setTimeout(resolve, 500); });
   }
-  const cortexInv = (inv) => { const n = Number(inv); if (!Number.isInteger(n) || n <= 0) throw new Error('Investigação inválida.'); return n; };
+  const cortexInv = (inv) => { const n = Number(inv); if (!Number.isInteger(n) || n <= 0) throw new Error(nx.tr('cortex.ocupado.investigacaoInvalida')); return n; };
   registerIpcHandler('cortex:minute', async (_event, minute) => { nx.cortex.observeMinute(minute); try { nx.medidas?.observar(minute); } catch { /* envio.db ocupado: a próxima gravação leva */ } return { ok: true }; });
   registerIpcHandler('cortex:event', async (_event, event) => { nx.cortex.observeEvent(event); return { ok: true }; });
   registerIpcHandler('cortex:session', async (_event, session) => { nx.cortex.observeSession(session); return { ok: true }; });

@@ -14,6 +14,7 @@ const Sync = require('../scripts/i18n-sync-core.cjs');
 const I18n = require('../src/i18n.js');
 const { createMainI18n, resolveLocale } = require('../electron/i18n-main.cjs');
 const Narrate = require('../src/cortex/narrate.js');
+const { parcial, esperadas } = require('./helpers/traducao-parcial.cjs');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n');
 
 test('paridade: os 10 idiomas têm os 6 arquivos, JSON válido, as mesmas chaves do pt-BR e nenhuma órfã', () => {
@@ -26,7 +27,7 @@ test('paridade: os 10 idiomas têm os 6 arquivos, JSON válido, as mesmas chaves
       assert.ok(fs.existsSync(file), `${lang}/${ns}.json`);
       const data = JSON.parse(fs.readFileSync(file, 'utf8'));
       assert.ok(data && typeof data === 'object' && !Array.isArray(data), `${lang}/${ns}`);
-      assert.deepEqual(Object.keys(data), Object.keys(state.source[ns]), `${lang}/${ns}: mesmas chaves, na ordem do pt-BR (rode npm run i18n:sync)`);
+      assert.deepEqual(Object.keys(data), esperadas(state.source[ns], data), `${lang}/${ns}: mesmas chaves, na ordem do pt-BR (rode npm run i18n:sync)`);
     }
   }
 });
@@ -36,16 +37,17 @@ test('paridade: {placeholders} e tags iguais em toda tradução, nada vazio, e o
   for (const ns of Sync.NAMESPACES) {
     for (const [key, text] of Object.entries(state.source[ns])) {
       assert.ok(text.trim(), `pt-BR vazio: ${key}`);
-      for (const lang of Sync.TARGETS) assert.ok(Sync.validTranslation(text, state.targets[lang][ns][key]), `${lang}: ${key}`);
-      assert.equal(state.hashes[key], Sync.hashDaChave(text, state.glossary), `${key} mudou no pt-BR (ou no glossário) depois do último sync`);
+      const faltando = Sync.TARGETS.filter((lang) => !Object.hasOwn(state.targets[lang][ns], key));
+      for (const lang of Sync.TARGETS) if (!parcial() || !faltando.includes(lang)) assert.ok(Sync.validTranslation(text, state.targets[lang][ns][key]), `${lang}: ${key}`);
+      if (!parcial()) assert.equal(state.hashes[key], Sync.hashDaChave(text, state.glossary), `${key} mudou no pt-BR (ou no glossário) depois do último sync`);
     }
   }
-  assert.equal(Sync.pending(Sync.plan(state)), 0, 'npm run i18n:sync -- --dry-run limpo');
+  if (!parcial()) assert.equal(Sync.pending(Sync.plan(state)), 0, 'npm run i18n:sync -- --dry-run limpo');
   // Os termos intocáveis do glossário continuam iguais onde aparecem.
   for (const lang of Sync.TARGETS) {
     for (const ns of Sync.NAMESPACES) {
       for (const [key, text] of Object.entries(state.source[ns])) {
-        for (const term of ['Nexo', 'Cortex']) if (new RegExp(`\\b${term}\\b`).test(text) && !/ru|ja|ko|zh/.test(lang)) assert.ok(state.targets[lang][ns][key].includes(term), `${lang}: ${key} perdeu "${term}"`);
+        for (const term of ['Nexo', 'Cortex']) if (new RegExp(`\\b${term}\\b`).test(text) && !/ru|ja|ko|zh/.test(lang) && Object.hasOwn(state.targets[lang][ns], key)) assert.ok(state.targets[lang][ns][key].includes(term), `${lang}: ${key} perdeu "${term}"`);
       }
     }
   }

@@ -14,6 +14,7 @@
  */
 'use strict';
 
+const { t } = require('../../src/i18n.js');
 const { TIPO, criarPonte } = require('./ponte.cjs');
 
 const AMBIENTE_MS = 2000;
@@ -29,7 +30,7 @@ const METODOS = Object.freeze([
 ]);
 /** Quem chama estes não espera resposta: a falha vira registro, nunca uma rejeição solta. */
 const SO_AVISA = /^(observe\w+|sentir|labRemember)$/;
-const FORA = Object.freeze({ ativo: false, settings: { ativo: false, permission: 'observar' }, rhythm: { state: 'leve', reason: 'Cortex abrindo', at: null, testando: null } });
+const FORA = Object.freeze({ ativo: false, settings: { ativo: false, permission: 'observar' }, rhythm: { state: 'leve', get reason() { return t('cortex.ocupado.abrindo'); }, at: null, testando: null } });
 
 function criarHospedeiro({ host, config, deps, saude = {}, ambiente, aoEmitir = () => {}, aoViver = () => {}, aoRegistrar = () => {}, aoDesistir = () => {}, tempo = { setInterval, clearInterval, setTimeout, clearTimeout } }) {
   let espelho = FORA;
@@ -71,7 +72,7 @@ function criarHospedeiro({ host, config, deps, saude = {}, ambiente, aoEmitir = 
     return vez;
   }
 
-  const caiuNoMeio = () => Object.assign(new Error('O Cortex reiniciou no meio. Tente de novo.'), { code: 'CORTEX_REINICIOU' });
+  const caiuNoMeio = () => Object.assign(new Error(t('cortex.ocupado.reiniciouNoMeio')), { code: 'CORTEX_REINICIOU' });
   /** O processo saiu: solta quem esperava e corta o que o Cortex tinha mandado fazer no PC. */
   function limpar() {
     if (relogio) tempo.clearInterval(relogio);

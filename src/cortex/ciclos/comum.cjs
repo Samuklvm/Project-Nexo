@@ -6,6 +6,7 @@
 'use strict';
 
 const Lab = require('../../lab.js');
+const { t: txt } = require('../../i18n.js');
 
 const MIN = 60000;
 const DAY = 1440 * MIN;
@@ -103,13 +104,13 @@ function machineOf(snapshot) {
 const LAB_OBSERVED = { melhorou: 'sobe', piorou: 'desce', 'sem-diferenca': 'igual', misto: 'igual' };
 /** Resultado do NexoLab.run (um braço só) no vocabulário do motor. Cancelado = interrompido; guarda/erro/inconclusivo lançam. */
 function labOutcome(result, knob) {
-  if (!result || typeof result !== 'object') throw new Error('o laboratório não devolveu resultado');
+  if (!result || typeof result !== 'object') throw new Error(txt('cortex.ciclo.laboratorioNaoDevolveuResultado'));
   if (result.status === 'cancelled') return { observed: 'interrompido' };
-  if (result.status !== 'completed') throw new Error(`o laboratório parou: ${result.reason || 'motivo desconhecido'}`);
+  if (result.status !== 'completed') throw new Error(txt('cortex.ciclo.laboratorioParou', { motivo: result.reason || txt('cortex.ciclo.motivoDesconhecido') }));
   const arm = (Array.isArray(result.arms) ? result.arms : []).find((a) => a && a.knob === knob);
-  if (!arm) throw new Error(`o laboratório não testou o ajuste ${knob}`);
+  if (!arm) throw new Error(txt('cortex.ciclo.laboratorioNaoTestouAjuste', { knob }));
   const observed = LAB_OBSERVED[arm.verdict];
-  if (!observed) throw new Error(`medição ${arm.verdict || 'sem veredito'}: não vale como evidência`);
+  if (!observed) throw new Error(txt('cortex.ciclo.medicaoSemEvidencia'));
   const strong = (observed === 'sobe' || observed === 'desce') && arm.verdict !== 'misto'
     && ((result.combination && result.combination.verdict === arm.verdict) || Object.values(arm.results || {}).some((r) => r && r.verdict === arm.verdict && r.confidence && r.confidence !== 'baixa'));
   return { observed, significant: !!strong };
@@ -143,28 +144,34 @@ const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const valueOf = (row, col) => (finite(row[col]) ? (col === 'clockRatio' ? 1 - row[col] : row[col]) : null);
 
 /** Cortex desligado (a memória não abriu): tudo responde, nada acontece. */
-function disabled(reason) {
+const MEMORIA_FECHADA = new Set(['abrindo', 'semPasta', 'ilegivel', 'naoAbriu']);
+/** Por que a memória não está aberta, no idioma de agora (o erro técnico vai para o registro). */
+function porqueDaMemoria(opened) {
+  const { motivo, detalhe } = opened || {};
+  return MEMORIA_FECHADA.has(motivo) ? txt(`cortex.memoria.${motivo}`, { detalhe }) : txt('cortex.ciclo.memoriaIndisponivel');
+}
+function disabled(opened) {
   const nothing = () => undefined;
   return {
     ativo: false,
     observeMinute: nothing, observeEvent: nothing, observeSession: nothing, importLegacy: () => ({ ok: false }),
-    tick: async () => {}, checkRhythm: async () => ({ state: 'leve', changed: false, reason: 'Cortex desligado' }), start: async () => {}, stop: nothing, cancelActive: () => false,
-    settings: () => ({ ...DEFAULT_CONFIG, ativo: false, semInterrupcoes: { on: false, desde: null, ultimo: null } }), setSettings: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
-    approve: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), deny: () => false,
-    armExtremo: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), testNow: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), list: () => [], get: () => null,
+    tick: async () => {}, checkRhythm: async () => ({ state: 'leve', changed: false, reason: txt('cortex.ciclo.cortexDesligado') }), start: async () => {}, stop: nothing, cancelActive: () => false,
+    settings: () => ({ ...DEFAULT_CONFIG, ativo: false, semInterrupcoes: { on: false, desde: null, ultimo: null } }), setSettings: () => ({ ok: false, reason: txt('cortex.ciclo.cortexEstaDesligadoMemoriaDele') }),
+    approve: async () => ({ ok: false, reason: txt('cortex.ciclo.cortexEstaDesligadoMemoriaDele') }), deny: () => false,
+    armExtremo: async () => ({ ok: false, reason: txt('cortex.ciclo.cortexEstaDesligadoMemoriaDele') }), testNow: async () => ({ ok: false, reason: txt('cortex.ciclo.cortexEstaDesligadoMemoriaDele') }), list: () => [], get: () => null,
     observeDeep: () => false, observeQuick: () => ({ ok: false }), views: () => null, toolAsk: () => null,
-    observePlan: () => false, observeOptimization: () => false, proposals: () => ({ at: null, items: [] }), discoveries: () => ({ at: null, tried: null, ativo: false, items: [] }), answerTool: () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }),
+    observePlan: () => false, observeOptimization: () => false, proposals: () => ({ at: null, items: [] }), discoveries: () => ({ at: null, tried: null, ativo: false, items: [] }), answerTool: () => ({ ok: false, reason: txt('cortex.ciclo.cortexEstaDesligadoMemoriaDele') }),
     // Sem a memória, a sala Sessões mostra o armazenamento local (items null) e a migração espera a próxima abertura.
     sessionsPage: () => ({ items: null, next: null, total: 0 }), sessionGet: () => null, gameSessionsSince: () => null, migrateSessions: () => ({ ok: false, migrated: 0 }),
     // Sem a memória, o laboratório usa a cópia local que a tela manda (como antes) e a migração espera.
     labMemory: () => ({ ok: false, migrated: false, evidence: {}, tabu: [], runs: [], totalRuns: 0 }), labRemember: () => false,
     labForRun: (local) => { const l = local && typeof local === 'object' ? local : {}; const c = Lab.sanitizeMemory(l.evidence, l.tabu); return { evidence: c.evidence, tabu: c.tabu, eternal: false }; }, labRestart: () => false, migrateLab: () => ({ ok: false, migrated: 0 }),
     observeHealth: () => false, healthView: async () => ({ items: [], next: [], permission: 'observar', needsAdmin: null, ativo: false }),
-    stats: () => ({ ativo: false, motivo: String(reason || 'memória indisponível') }),
+    stats: () => ({ ativo: false, motivo: porqueDaMemoria(opened) }),
     lembrar: () => [], sentir: () => null, tom: () => null, repouso: () => ({ itens: [], humor: null, hoje: 0, max: 0, ativo: false }),
     observeIncidente: () => null, incidentes: () => [],
-    convites: () => ({ itens: [], testando: null }), responderConvite: async () => ({ ok: false, reason: 'O Cortex está desligado: a memória dele não abriu.' }), responderColateral: () => ({ ok: false }),
-    rhythm: () => ({ state: 'leve', reason: 'Cortex desligado', at: null, testando: null }),
+    convites: () => ({ itens: [], testando: null }), responderConvite: async () => ({ ok: false, reason: txt('cortex.ciclo.cortexEstaDesligadoMemoriaDele') }), responderColateral: () => ({ ok: false }),
+    rhythm: () => ({ state: 'leve', reason: txt('cortex.ciclo.cortexDesligado'), at: null, testando: null }),
     _act: async () => null
   };
 }

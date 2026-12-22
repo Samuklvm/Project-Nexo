@@ -85,20 +85,19 @@ function createNexoExecutor(nx, { app, shell, aoAgir }) {
     openExternal: (url) => nx.abrirExterno(url, Externos.REGRAS.link), openPath: (dir) => shell.openPath(dir), folders: folders(app), topProcesses: () => topProcesses(nx)
   });
   const guard = () => {
-    if (nx.flags && !nx.flags.valor('ia.ferramentas')) return nx.tr('cortex.tools.disabled', null, 'As mudanças no PC pela conversa estão desligadas neste computador.');
+    if (nx.flags && !nx.flags.valor('ia.ferramentas')) return nx.tr('cortex.tools.disabled');
     const testando = nx.cortex.rhythm?.()?.testando;
-    if (testando) return 'O Cortex está no meio de um teste agora; mudo isso quando ele terminar (a saúde do PC vem primeiro).';
-    if (nx.activeBench) return 'Tem uma medição rodando agora; tento de novo quando ela terminar.';
-    if (nx.labState?.running) return 'O laboratório está medindo agora; espere ele terminar.';
+    if (testando) return nx.tr('system.ia.acao.cortexTestando');
+    if (nx.activeBench) return nx.tr('system.ia.acao.medicaoRodando');
+    if (nx.labState?.running) return nx.tr('system.ia.acao.labMedindo');
     return null;
   };
-  const tr = (...args) => nx.tr(...args);
   const log = (etapa, message) => { try { nx.errorLog.record({ source: 'principal', level: 'aviso', message: `Ferramenta: ${String(message).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } };
-  const leituras = createLeituras({ canal: (...args) => nx.chamarCanal(...args), tr });
+  const leituras = createLeituras({ canal: (...args) => nx.chamarCanal(...args) });
   const deteccao = createDeteccaoTools({ detector: { contexto: (o) => nx.detector.contexto(o), vanguard: () => nx.detector.vanguard() } });
-  const descobrir = createDescobrir({ porNome: (nome) => executor.ferramenta(nome), tr });
+  const descobrir = createDescobrir({ porNome: (nome) => executor.ferramenta(nome) });
   const executor = createExecutor({
-    tools: [...appTools, ...pcTools, ...deteccao, ...leituras, descobrir].map(anotar), guard, tr, permission: () => nx.cortex.settings()?.permission || 'observar',
+    tools: [...appTools, ...pcTools, ...deteccao, ...leituras, descobrir].map(anotar), guard, permission: () => nx.cortex.settings()?.permission || 'observar',
     log
   });
   // A Conversa fala com o barramento MCP interno: 12 meta-ferramentas, política por conversa (0.11.18, fatia 18.5c).

@@ -11,6 +11,7 @@
  */
 'use strict';
 
+const { t, tp } = require('../../src/i18n.js');
 const Schema = require('../ia-tools/schema.cjs');
 const { ACOES, POR_FERRAMENTA, assinatura } = require('./acoes.cjs');
 const { META, visiveis } = require('./catalogo-canais.cjs');
@@ -27,7 +28,7 @@ const acoesDe = (meta, porNome) => Object.entries(ACOES[meta] || {}).map(([acao,
 const schemaJson = (params) => ({ type: 'object', properties: params?.properties || {}, required: params?.required || [], additionalProperties: false });
 
 /** A ferramenta do segundo nível: o que cada meta-ferramenta faz, com schema, e o que só a pessoa faz na tela. */
-function createDescobrir({ porNome, tr = (_k, _v, texto) => texto }) {
+function createDescobrir({ porNome }) {
   return {
     name: DESCOBRIR, classe: 'leitura',
     description: 'Mostra o schema completo das ações de uma ferramenta e o que só a pessoa faz pela tela.',
@@ -44,7 +45,7 @@ function createDescobrir({ porNome, tr = (_k, _v, texto) => texto }) {
         const detalhe = ({ acao, tool }) => (ferramenta ? { fazer: acao, classe: classeDe(tool), descricao: tool.description, schema: schemaJson(tool.params) } : assinatura(acao, tool.params));
         return { ferramenta: meta, acoes: acoes.map(detalhe), soPelaTela: canais.length ? { area: META[meta].area, canais: canais.slice(0, ferramenta ? 40 : 8) } : undefined };
       }).filter(Boolean);
-      return { ok: true, resumo: tr('system.ia.leitura.itens', { n: achados.length }, `Leitura feita: ${achados.length} itens.`), dados: { achados } };
+      return { ok: true, resumo: tp('system.ia.leitura.itens', achados.length), dados: { achados } };
     }
   };
 }
@@ -126,18 +127,18 @@ function createBarramento({ executor, sdk = () => ({ ...require('@modelcontextpr
         const alvo = resolver(call || {});
         const guardar = (...acoes) => { out.push(...acoes); acoes.forEach((a) => aoAgir(a)); };
         const recusar = (resumo, dica) => guardar(executor.recusada(alvo.nome || call?.name, resumo, dica));
-        if (i >= Schema.MAX_CALLS) { recusar(`Passou do limite de ${Schema.MAX_CALLS} ações por resposta.`); continue; }
-        if (call?.error) { recusar(`Pedido mal escrito (${call.error}).`, 'Escreva o pedido de novo com JSON válido.'); continue; }
+        if (i >= Schema.MAX_CALLS) { recusar(t('system.ia.acao.limite', { n: Schema.MAX_CALLS })); continue; }
+        if (call?.error) { recusar(t('system.ia.acao.malEscrito'), `Pedido mal escrito (${call.error}). Escreva o pedido de novo com JSON válido.`); continue; }
         if (!alvo.erro) aoAgir({ tool: alvo.nome }); // começou: a Caixa de Vidro mostra enquanto roda
         if (!mcp && !alvo.erro) { guardar(...await executor.handle([{ name: alvo.nome, args: alvo.args }], { sessao })); continue; }
-        if (!mcp) { recusar('Essa ação não existe no Nexo.', alvo.erro); continue; }
+        if (!mcp) { recusar(t('system.ia.acao.naoExiste'), alvo.erro); continue; }
         try {
           // eslint-disable-next-line no-await-in-loop -- uma ação por vez, na ordem que a IA pediu
           const r = await mcp.callTool({ name: alvo.meta || String(call?.name || ''), arguments: { fazer: alvo.acao, ...alvo.args }, _meta: { [SESSAO]: id } }, { timeout: PRAZO_MS });
           guardar(r.structuredContent.acao);
         } catch (e) {
           if (e?.code !== INVALIDO) throw e;
-          recusar(alvo.erro ? 'Essa ação não existe no Nexo.' : 'O pedido veio com argumentos errados; nada mudou.', e.message);
+          recusar(t(alvo.erro ? 'system.ia.acao.naoExiste' : 'system.ia.acao.argumentos'), e.message);
         }
       }
     } finally { sessoes.delete(id); }

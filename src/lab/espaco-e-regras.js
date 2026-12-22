@@ -6,6 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['lab/espaco-e-regras'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
+  const { t, tp, fmtNumber } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const { LabSpace } = ctx;
   /** Espaço fechado de ajustes (src/lab-space.js). Nada fora daqui pode ser aplicado (validateStep). */
   const { SPACE, GROUPS, LINUX_SPACE } = LabSpace;
@@ -18,14 +19,14 @@
     schedpolicy: 2, shortschedpolicy: 2, perfepp1: 2, cpconcurrency: 2, dectime: 2, perfcheck: 2, maxcores: 1, cooling: 1, diskidle: 0, distributeutil: 0, perfhistory: 1, heteropolicy: 1 };
 
   const BENCHES = ['single', 'multi', 'burst', 'frames', 'latency', 'timer', 'memory', 'disk', 'network'];
-  const BENCH_LABEL = { single: 'um núcleo', multi: 'todos os núcleos', burst: 'rajadas curtas (resposta)', frames: 'ritmo de quadros (simulação de jogo)', latency: 'latência para acordar um núcleo',
-    timer: 'precisão do timer', memory: 'latência da memória', disk: 'disco (gravações curtas com pausas)', network: 'resposta do roteador' };
+  const BENCH_LABEL = { get single() { return t('lab.regra.nucleo'); }, get multi() { return t('lab.regra.todosNucleos'); }, get burst() { return t('lab.regra.rajadasCurtasResposta'); }, get frames() { return t('lab.regra.ritmoQuadrosSimulacaoJogo'); }, get latency() { return t('lab.regra.latenciaAcordarNucleo'); },
+    get timer() { return t('lab.regra.precisaoTimer'); }, get memory() { return t('lab.regra.latenciaMemoria'); }, get disk() { return t('lab.regra.discoGravacoesCurtasPausas'); }, get network() { return t('lab.regra.respostaRoteador'); } };
   /** Objetivo da sessão: o peso de cada teste no ganho composto. */
   const GOALS = {
-    jogos: { label: 'Jogos', weights: { single: 0.2, burst: 0.2, frames: 0.35, latency: 0.2, timer: 0.15, multi: 0.1, memory: 0.1, disk: 0.1, network: 0.2 } },
-    geral: { label: 'Uso geral', weights: { single: 0.2, multi: 0.2, burst: 0.2, frames: 0.1, latency: 0.15, timer: 0.05, memory: 0.1, disk: 0.2, network: 0.1 } },
-    pesado: { label: 'Trabalho pesado', weights: { multi: 0.5, single: 0.2, burst: 0.1, frames: 0.05, latency: 0.05, timer: 0.02, memory: 0.15, disk: 0.15, network: 0.05 } },
-    resposta: { label: 'Resposta instantânea', weights: { burst: 0.3, latency: 0.35, timer: 0.15, frames: 0.15, single: 0.1, memory: 0.05, disk: 0.2, network: 0.2 } }
+    jogos: { get label() { return t('lab.regra.jogos'); }, weights: { single: 0.2, burst: 0.2, frames: 0.35, latency: 0.2, timer: 0.15, multi: 0.1, memory: 0.1, disk: 0.1, network: 0.2 } },
+    geral: { get label() { return t('lab.regra.usoGeral'); }, weights: { single: 0.2, multi: 0.2, burst: 0.2, frames: 0.1, latency: 0.15, timer: 0.05, memory: 0.1, disk: 0.2, network: 0.1 } },
+    pesado: { get label() { return t('lab.regra.trabalhoPesado'); }, weights: { multi: 0.5, single: 0.2, burst: 0.1, frames: 0.05, latency: 0.05, timer: 0.02, memory: 0.15, disk: 0.15, network: 0.05 } },
+    resposta: { get label() { return t('lab.regra.respostaInstantanea'); }, weights: { burst: 0.3, latency: 0.35, timer: 0.15, frames: 0.15, single: 0.1, memory: 0.05, disk: 0.2, network: 0.2 } }
   };
   const DEFAULT_LIMITS = { maxTempC: 88, maxTempRiseC: 12, minEffectPct: 3, maxNoisePct: 12, settleMs: 1500, screenPairs: 2, pairs: 4, confirmPairs: 6, budgetMs: 20 * 60 * 1000,
     thermalTolC: 1.5, thermalSlopeCps: 0.08, thermalWaitMs: 120 * 1000, thermalAbort: false, bootstrapResamples: 2000, bootstrapAlpha: 0.05, bootstrapMinBlock: 4, bootstrapAdaptive: true, eta: 3 };
@@ -45,9 +46,17 @@
   const round1 = (value) => Math.round(value * 10) / 10;
   const armKey = (arm) => `${arm.knob}=${arm.value}`;
   const comboKey = (keys) => `combo:${[...keys].sort((a, b) => (a < b ? -1 : Number(a > b))).join('+')}`;
-  const valueLabel = (knob, value) => (knob.names?.[value] ? `${knob.names[value]}` : `${String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}${knob.unit || ''}`);
+  const valueLabel = (knob, value) => (knob.names?.[value] ? `${knob.names[value]}` : `${fmtNumber(value)}${knob.unit || ''}`);
   /** " (+1,2%)" depois do veredito, quando a medição deu um ganho ou uma perda. */
-  const deltaText = (outcome) => (finite(outcome?.compositeDelta) ? ` (${outcome.compositeDelta > 0 ? '+' : ''}${outcome.compositeDelta}%)` : '');
+  /** Ganho com sinal, do jeito do idioma da tela: "+3,2%". */
+  const signedPct = (value) => fmtNumber(value / 100, { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' });
+  /** O veredito por extenso (o código `verdict` é o que se compara e se guarda). */
+  const VERDICT_TEXT = {
+    get melhorou() { return t('lab.regra.vereditoMelhorou'); }, get piorou() { return t('lab.regra.vereditoPiorou'); }, get misto() { return t('lab.regra.vereditoMisto'); },
+    get 'sem-diferenca'() { return t('lab.regra.vereditoSemDiferenca'); }, get inconclusivo() { return t('lab.regra.vereditoInconclusivo'); }, get recusado() { return t('lab.regra.vereditoRecusado'); }
+  };
+  const verdictText = (verdict) => VERDICT_TEXT[verdict] || String(verdict ?? '—');
+  const deltaText = (outcome) => (finite(outcome?.compositeDelta) ? ` (${signedPct(outcome.compositeDelta)})` : '');
   /** Testes que medem o ajuste; `benchSupport` tira os que este PC não consegue rodar (ex.: rede sem roteador). */
   const benchesOf = (knob, benchSupport = null) => (knob?.affects || ['single', 'multi', 'burst']).filter((bench) => BENCHES.includes(bench) && (!benchSupport || benchSupport[bench] !== false));
 
@@ -63,11 +72,11 @@
   /** Só valores do espaço fechado — ou o valor original deste PC, para poder voltar a ele. */
   function validateStep(knobId, value, baselineValue) {
     const knob = KNOB.get(knobId);
-    if (!knob) throw new GuardError('fora-do-espaco', `Ajuste desconhecido: ${String(knobId).slice(0, 40)}.`);
+    if (!knob) throw new GuardError('fora-do-espaco', t('lab.regra.ajusteDesconhecido', { knobId: String(knobId).slice(0, 40) }));
     const max = finite(knob.max) ? Math.max(100, knob.max) : 100;
     const isBaseline = value === baselineValue && Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
-    if (!isBaseline && (!Number.isInteger(value) || value < 0 || value > max)) throw new GuardError('fora-do-espaco', `Valor inválido para ${knob.label}.`);
-    if (!knob.values.includes(value) && !isBaseline) throw new GuardError('fora-do-espaco', `${valueLabel(knob, value)} não faz parte do espaço revisado de ${knob.label}.`);
+    if (!isBaseline && (!Number.isInteger(value) || value < 0 || value > max)) throw new GuardError('fora-do-espaco', t('lab.regra.valorInvalido', { label: knob.label }));
+    if (!knob.values.includes(value) && !isBaseline) throw new GuardError('fora-do-espaco', t('lab.regra.naoFazParteEspacoRevisado', { knob: valueLabel(knob, value), label: knob.label }));
     return knob;
   }
 
@@ -185,27 +194,27 @@
 
   /** Guardas avaliadas depois de CADA medição. */
   function evaluateGuards({ sample, startTemp, errorCount = 0, limits = DEFAULT_LIMITS }) {
-    if (sample?.onBattery) return { ok: false, code: 'bateria', reason: 'O PC passou a usar a bateria; o teste parou.' };
-    if (!finite(sample?.tempC)) return { ok: false, code: 'sem-temperatura', reason: 'A leitura de temperatura sumiu; sem ela o laboratório não continua.' };
-    if (sample.tempC >= limits.maxTempC) return { ok: false, code: 'temperatura', reason: `O processador chegou a ${Math.round(sample.tempC)} °C (limite ${limits.maxTempC} °C).` };
+    if (sample?.onBattery) return { ok: false, code: 'bateria', reason: t('lab.regra.pcPassouUsarBateriaTeste') };
+    if (!finite(sample?.tempC)) return { ok: false, code: 'sem-temperatura', reason: t('lab.regra.leituraTemperaturaSumiuSemEla') };
+    if (sample.tempC >= limits.maxTempC) return { ok: false, code: 'temperatura', reason: t('lab.regra.processadorChegouCLimiteC', { tempC: Math.round(sample.tempC), maxTempC: limits.maxTempC }) };
     // startTemp é a temperatura NORMAL deste mesmo teste no plano original (medida no aquecimento e no lado "base" de
     // cada par) — não a temperatura em repouso: rodar o teste já esquenta o processador, e isso não é culpa do ajuste.
-    if (finite(startTemp) && sample.tempC - startTemp >= limits.maxTempRiseC) return { ok: false, code: 'aquecimento', reason: `Com o ajuste ligado, o processador ficou ${Math.round(sample.tempC - startTemp)} °C mais quente que o normal neste mesmo teste (limite ${limits.maxTempRiseC} °C).` };
-    if (errorCount > 0) return { ok: false, code: 'erros-windows', reason: `O Windows registrou ${errorCount} erro(s) grave(s) de hardware, energia ou vídeo durante o teste.` };
+    if (finite(startTemp) && sample.tempC - startTemp >= limits.maxTempRiseC) return { ok: false, code: 'aquecimento', reason: t('lab.regra.ajusteLigadoProcessadorFicouC', { tempC: Math.round(sample.tempC - startTemp), maxTempRiseC: limits.maxTempRiseC }) };
+    if (errorCount > 0) return { ok: false, code: 'erros-windows', reason: tp('lab.regra.windowsRegistrouErros', errorCount) };
     return { ok: true };
   }
 
   /** Pré-condições. Consentimento reforçado: a pessoa digita a frase. */
   function assertRunnable(pre, consent) {
-    if (!consent || consent.acknowledged !== true || String(consent.phrase || '').trim().toUpperCase() !== CONSENT_PHRASE) throw new GuardError('consentimento', `Para iniciar, marque o aviso e digite "${CONSENT_PHRASE}".`);
-    if (!pre || !['win32', 'linux'].includes(pre.platform)) throw new GuardError('plataforma', 'O laboratório funciona no Windows e no Linux.');
-    if (pre.pending) throw new GuardError('pendente', 'Existe um teste anterior que não terminou. Use "Recuperar" antes de começar outro.');
-    if (pre.onBattery) throw new GuardError('bateria', 'Ligue o PC na tomada: o laboratório não roda na bateria.');
-    if (!finite(pre.tempC)) throw new GuardError('sem-temperatura', 'Sem leitura de temperatura do processador o laboratório não roda (é uma das guardas).');
-    if (pre.tempC >= 80) throw new GuardError('quente', `O processador já está a ${Math.round(pre.tempC)} °C. Espere esfriar.`);
-    if (finite(pre.cpuLoad) && pre.cpuLoad >= 50) throw new GuardError('ocupado', `O processador está ${Math.round(pre.cpuLoad)}% ocupado. Feche programas pesados para a medição ser justa.`);
+    if (!consent || consent.acknowledged !== true || String(consent.phrase || '').trim().toUpperCase() !== CONSENT_PHRASE) throw new GuardError('consentimento', t('lab.regra.iniciarMarqueAvisoDigite', { phrase: CONSENT_PHRASE }));
+    if (!pre || !['win32', 'linux'].includes(pre.platform)) throw new GuardError('plataforma', t('lab.regra.laboratorioFuncionaWindowsLinux'));
+    if (pre.pending) throw new GuardError('pendente', t('lab.regra.existeTesteAnteriorNaoTerminou'));
+    if (pre.onBattery) throw new GuardError('bateria', t('lab.regra.liguePcTomadaLaboratorioNao'));
+    if (!finite(pre.tempC)) throw new GuardError('sem-temperatura', t('lab.regra.semLeituraTemperaturaProcessadorLaboratorio'));
+    if (pre.tempC >= 80) throw new GuardError('quente', t('lab.regra.processadorJaEstaCEspere', { tempC: Math.round(pre.tempC) }));
+    if (finite(pre.cpuLoad) && pre.cpuLoad >= 50) throw new GuardError('ocupado', t('lab.regra.processadorEstaOcupadoFecheProgramas', { cpuLoad: Math.round(pre.cpuLoad) }));
     const available = ALL.filter((knob) => pre.knobs?.[knob.id]?.available);
-    if (!available.length) throw new GuardError('sem-ajustes', 'Este PC não expõe nenhum dos ajustes do laboratório.');
+    if (!available.length) throw new GuardError('sem-ajustes', t('lab.regra.estePcNaoExpoeNenhum'));
     return available.map((knob) => knob.id);
   }
 
@@ -268,6 +277,6 @@
     ALL, BENCHES, BENCH_LABEL, CONSENT_PHRASE, DEFAULT_LIMITS, GOALS, GROUPS, GuardError, KNOB, LINUX_SPACE,
     RISK_RANK, SPACE, armKey, assertRunnable, benchesOf, bootstrapBlock, chooseCandidates, combine, comboKey,
     deltaText, evaluateGuards, finite, median, rng, round1, spaceStats, supportedValues, tpeScores, updateEvidence,
-    validateStep, valueLabel
+    signedPct, validateStep, valueLabel, verdictText
   });
 });

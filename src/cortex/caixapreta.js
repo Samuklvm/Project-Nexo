@@ -16,6 +16,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NexoCaixaPreta = factory();
 })(typeof self !== 'undefined' ? self : this, () => {
+  const { t: txt, fmtDate, fmtNumber } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const CAMPOS = ['t', 'fps', 'worstMs', 'cpu', 'gpu', 'dwmCpu', 'dwmGpu', 'dpc', 'intr', 'intrSeg', 'vramDed', 'vramShr', 'jogo', 'ocioso'];
   const CAP = 900; // 15 min a 1 Hz (com o FPS) ou 1 h a cada 4 s (só a sonda)
   const JANELA_MS = 120000; // o incidente guarda os últimos 2 minutos
@@ -25,7 +26,7 @@
   const CARENCIA_SHADER = 5; // as mesmas 5 aberturas da Imunidade
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
   const num = (v) => (finite(v) ? v : Number.NaN);
-  const comma = (v, d = 0) => (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',');
+  const comma = (v, d = 0) => fmtNumber(v, { minimumFractionDigits: d, maximumFractionDigits: d });
 
   function criarAnel(cap = CAP) {
     const n = Math.max(16, Math.min(100000, Math.floor(cap) || CAP));
@@ -87,21 +88,22 @@
     const subiu = Math.max(...shr) - quantil(shr.slice(0, Math.max(1, Math.ceil(shr.length / 4))), 0);
     const cheia = quantil(ded, 0.9) >= Math.max(...ded) * 0.95;
     if (subiu < 400 || !cheia) return null;
-    return { id: 'vram', nivel: 'aviso', texto: `A memória da placa de vídeo encheu e o jogo passou a usar a RAM do PC (a memória compartilhada subiu ${comma(subiu / 1024, 1)} GB). Isso trava: baixe a qualidade das texturas ou a resolução.`, valor: Math.round(subiu) };
+    return { id: 'vram', nivel: 'aviso', texto: txt('cortex.caixaPreta.memoriaPlacaVideoEncheuJogo', { subiu: comma(subiu / 1024, 1) }), valor: Math.round(subiu) };
   }
   function dwm(amostras) {
     const jogo = amostras.filter((a) => a.jogo);
     const cpu = media(col(jogo, 'dwmCpu'));
     const gpu = media(col(jogo, 'dwmGpu'));
     if (!(cpu >= 4) && !(gpu >= 15)) return null;
-    const partes = [finite(cpu) && cpu >= 4 ? `${comma(cpu, 1)}% do processador` : null, finite(gpu) && gpu >= 15 ? `${comma(gpu)}% da placa de vídeo` : null].filter(Boolean);
-    return { id: 'dwm', nivel: 'info', texto: `O compositor do Windows (DWM) estava pesando no jogo: ${partes.join(' e ')}. Tela cheia de verdade (não "janela sem borda"), menos sobreposições abertas e o HDR automático desligado costumam aliviar.`, valor: Math.round(Math.max(cpu || 0, gpu || 0)) };
+    const [usaCpu, usaGpu] = [finite(cpu) && cpu >= 4, finite(gpu) && gpu >= 15];
+    const chave = usaCpu && usaGpu ? 'dwm' : usaCpu ? 'dwmCpu' : 'dwmGpu';
+    return { id: 'dwm', nivel: 'info', texto: txt(`cortex.caixaPreta.${chave}`, { cpu: usaCpu ? comma(cpu, 1) : '', gpu: usaGpu ? comma(gpu) : '' }), valor: Math.round(Math.max(cpu || 0, gpu || 0)) };
   }
   function audio(amostras) {
     const altos = amostras.filter((a) => (finite(a.dpc) && a.dpc >= 2) || (finite(a.intr) && a.intr >= 2));
     if (altos.length < 2) return null;
     const pico = Math.max(...altos.map((a) => Math.max(a.dpc || 0, a.intr || 0)));
-    return { id: 'audio', nivel: 'aviso', texto: `O processador gastou até ${comma(pico, 1)}% do tempo atendendo drivers (DPC e interrupções). Acima de 2% é o que costuma causar estalo no áudio e travadinha: drivers de rede (Wi-Fi), de áudio e de USB são os suspeitos de sempre.`, valor: Math.round(pico * 10) / 10 };
+    return { id: 'audio', nivel: 'aviso', texto: txt('cortex.caixaPreta.processadorGastouAteTempoAtendendo', { pico: comma(pico, 1) }), valor: Math.round(pico * 10) / 10 };
   }
   function mouse8k(amostras) {
     const parado = col(amostras, 'intrSeg', (a) => finite(a.ocioso) && a.ocioso >= 30);
@@ -110,15 +112,14 @@
     const base = parado.length >= 2 ? quantil(parado, 0.5) : quantil(col(amostras, 'intrSeg'), 0.1);
     const subida = quantil(mexendo, 0.5) - base;
     if (!(subida >= 6000)) return null;
-    return { id: 'mouse8k', nivel: 'info', texto: `As interrupções subiram uns ${comma(subida / 1000)} mil por segundo enquanto você mexia: é o que um mouse em 8 kHz faz. Ele pesa no processador; se o jogo travar, teste o mouse em 1 ou 2 kHz no programa dele.`, valor: Math.round(subida) };
+    return { id: 'mouse8k', nivel: 'info', texto: txt('cortex.caixaPreta.mouse8k', { subida: comma(Math.round(subida / 1000) * 1000) }), valor: Math.round(subida) };
   }
   /** ctx: { driverMudouEm, aberturasDesde }. Travada de jogo nas primeiras aberturas depois de driver novo. */
   function shader(incidente, ctx = {}) {
     if (!incidente || !incidente.jogo || !['fps', 'travadinha', 'manual'].includes(incidente.motivo)) return null;
     if (!finite(ctx.driverMudouEm) || incidente.at < ctx.driverMudouEm) return null;
     if (finite(ctx.aberturasDesde) && ctx.aberturasDesde >= CARENCIA_SHADER) return null;
-    const d = new Date(ctx.driverMudouEm);
-    return { id: 'shader', nivel: 'info', texto: `O driver de vídeo mudou em ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} e esta é uma das primeiras aberturas de jogo depois disso: o jogo provavelmente estava recompilando o cache de shader. Costuma sumir sozinho depois de algumas aberturas; não apague o cache agora.`, valor: finite(ctx.aberturasDesde) ? ctx.aberturasDesde : null };
+    return { id: 'shader', nivel: 'info', texto: txt('cortex.caixaPreta.driverVideoMudouEstaPrimeiras', { driverMudouEm: fmtDate(ctx.driverMudouEm, { day: '2-digit', month: '2-digit' }) }), valor: finite(ctx.aberturasDesde) ? ctx.aberturasDesde : null };
   }
   function analisar(amostras, incidente = null, ctx = {}) {
     const a = Array.isArray(amostras) ? amostras : [];
@@ -189,7 +190,10 @@
     return { anel, sonda, fps, marcar, pausar, estado: () => ({ ...estado }) };
   }
 
-  const MOTIVO = { congelou: 'o PC parou de responder', fps: 'o FPS caiu pela metade', travadinha: 'um quadro demorou demais', manual: 'você marcou "Travou agora!"' };
+  const MOTIVO = {
+    get congelou() { return txt('cortex.caixaPreta.motivo.congelou'); }, get fps() { return txt('cortex.caixaPreta.motivo.fps'); },
+    get travadinha() { return txt('cortex.caixaPreta.motivo.travadinha'); }, get manual() { return txt('cortex.caixaPreta.motivo.manual'); }
+  };
 
   return { CAMPOS, CAP, JANELA_MS, ESPERA_MS, CONGELOU_MS, QUADRO_RUIM_MS, CARENCIA_SHADER, MOTIVO, criarAnel, criarCaixaPreta, analisar, vram, dwm, audio, mouse8k, shader };
 });

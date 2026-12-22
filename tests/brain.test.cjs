@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Brain = require('../src/brain.js');
+const I18n = require('../src/i18n.js');
 
 const MIN = 60000, DAY = 86400000;
 // Semana simulada: 10 dias, 1 amostra por minuto, hora local.
@@ -80,14 +81,22 @@ test('insights: culpado recorrente e confiança ajustada por feedback', () => {
   assert.ok(lowered.confidence < base.confidence);
 });
 
-test('insights use translated copy when available and keep Portuguese fallbacks otherwise', () => {
-  const ctx = { snapshot: { cpuUsage: 96 }, t: (key, fallback) => key === 'insight.cpu.title' ? 'Processor overload' : fallback, locale: 'en' };
-  const translated = Brain.buildInsights(ctx).find((insight) => insight.id === 'cpu-now');
-  const fallback = Brain.buildInsights({ snapshot: { cpuUsage: 96 } }).find((insight) => insight.id === 'cpu-now');
-
-  assert.equal(translated.title, 'Processor overload');
-  assert.equal(translated.evidence[0], 'Uso agora: 96%.');
-  assert.equal(fallback.title, 'O processador está sobrecarregado');
+test('observações e índice saem no idioma escolhido, com os mesmos ids, pontos e níveis', () => {
+  const ler = () => ({
+    obs: Brain.buildInsights({ snapshot: { cpuUsage: 96 } }).find((insight) => insight.id === 'cpu-now'),
+    nota: Brain.healthScore({ now: 1e12, history: [], cpu: 40, mem: 95, disk: 96, temp: 88, uptimeSeconds: 40 * DAY / 1000, forecast: { daysToFull: 2 } })
+  });
+  const pt = ler();
+  assert.equal(pt.obs.title, 'O processador está sobrecarregado');
+  assert.match(pt.nota.factors.find((f) => f.id === 'disk').detail, /^Cheio em cerca de 2 dias/);
+  I18n.setLanguage('en');
+  try {
+    const en = ler();
+    assert.equal(en.obs.title, 'The processor is overloaded');
+    assert.equal(en.obs.evidence[0], 'Current usage: 96%.');
+    const semTexto = (nota) => [nota.score, nota.nivel, nota.factors.map((f) => [f.id, f.points, f.status, f.soLeitura])];
+    assert.deepEqual(semTexto(en.nota), semTexto(pt.nota));
+  } finally { I18n.setLanguage('pt-BR'); }
 });
 
 test('limpa o estado com reset', () => {

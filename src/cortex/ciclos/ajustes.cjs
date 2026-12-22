@@ -6,6 +6,7 @@
 'use strict';
 
 const Lab = require('../../lab.js');
+const { t: txt } = require('../../i18n.js');
 const Raciocinio = require('../raciocinio.js');
 const {
   EXTREMO_MODOS, EXTREMO_OFF, PERMISSIONS, POINT_MAX_AGE, POINT_RENEW_MS, RISKS, finite, riskRank
@@ -49,7 +50,7 @@ function instalarAjustes(cerebro) {
       return { ativo: true, ritmo: rhythm.state(), motivo: cerebro.lastRhythm.reason, memoria: { bytes, saude: memory.health() },
         investigacoes: { abertas, aguardando, concluidas }, ativosHoje: tests, testesHoje: tests, testando: cerebro.active ? cerebro.active.type : null, config: settings(),
         desde: first && finite(first.t) ? first.t : null, provadas, calibracao: safe('calibracao', calibration, null) };
-    }, { ativo: true, ritmo: rhythm.state(), motivo: cerebro.lastRhythm.reason, erro: 'não consegui ler a memória agora' });
+    }, { ativo: true, ritmo: rhythm.state(), motivo: cerebro.lastRhythm.reason, erro: txt('cortex.ciclo.naoConseguiLerMemoriaAgora') });
   }
 
   /*
@@ -69,7 +70,7 @@ function instalarAjustes(cerebro) {
   function setPausa(on) {
     if (cerebro.pausa.on === on) return { ok: true, settings: settings() };
     const next = { on, desde: on ? now() : null };
-    if (!memory.setMeta('cortex.pausa', JSON.stringify(next))) return { ok: false, reason: 'Não consegui gravar a escolha agora.', settings: settings() };
+    if (!memory.setMeta('cortex.pausa', JSON.stringify(next))) return { ok: false, reason: txt('cortex.ciclo.naoConseguiGravarEscolhaAgora'), settings: settings() };
     cerebro.pausa = next;
     if (on) safe('cancelar', interruptActive, null);
     cerebro.mente.contar({ estado: 'VIGILANCIA_LOCAL', codigo: on ? 'pausou' : 'voltou' });
@@ -102,11 +103,11 @@ function instalarAjustes(cerebro) {
       }
       const wantsOn = extremo.on && !(cur.chosen && cur.extremo.on) && !iaReady(); // com a IA, ligar não pede a frase
       if (extremo.on && permission === 'observar') {
-        if (p.extremo) return { ok: false, reason: 'No "Só observar" o Cortex não mexe em nada. Para ligar o modo extremo, escolha antes "Pedir antes de testar" ou "Testar sozinho".', settings: settings() };
+        if (p.extremo) return { ok: false, reason: txt('cortex.ciclo.soObservarCortexNaoMexe'), settings: settings() };
         extremo = { ...extremo, on: false };
       }
       if (wantsOn && extremo.on && String(p.consent || '').trim().toUpperCase() !== Lab.CONSENT_PHRASE) {
-        return { ok: false, reason: `Para ligar o modo extremo, digite "${Lab.CONSENT_PHRASE}".`, settings: settings() };
+        return { ok: false, reason: txt('cortex.ciclo.ligarModoExtremoDigite', { CONSENTPHRASE: Lab.CONSENT_PHRASE }), settings: settings() };
       }
       const emUso = permission !== 'observar' && (typeof p.emUso === 'boolean' ? p.emUso : cur.emUso === true);
       // A pessoa mexeu na chave do modo extremo: daqui em diante vale a escolha dela, com ou sem IA.
@@ -116,7 +117,7 @@ function instalarAjustes(cerebro) {
       const next = { permission, extremo: keep, chosen: true, emUso, ...(extremoEscolhido ? { extremoEscolhido: true } : {}) };
       if (!(memory.record('ajuste', { data: { origem: 'cortex.config', config: next } }) > 0) || !memory.setMeta('cortex.config', JSON.stringify(next))) {
         log('config', 'a configuração não gravou');
-        return { ok: false, reason: 'Não consegui gravar a escolha agora.', settings: settings() };
+        return { ok: false, reason: txt('cortex.ciclo.naoConseguiGravarEscolhaAgora'), settings: settings() };
       }
       cerebro.stored = next;
       const after = config().extremo;
@@ -130,7 +131,7 @@ function instalarAjustes(cerebro) {
       if (permission === 'observar') safe('pedido', () => closeToolAsks((a) => a.type === 'manutencao' || a.type === 'proposta', 'cancelado'), null);
       emit({ settings: settings() });
       return { ok: true, settings: settings() };
-    }, { ok: false, reason: 'Não consegui gravar a escolha agora.' });
+    }, { ok: false, reason: txt('cortex.ciclo.naoConseguiGravarEscolhaAgora') });
   }
 
   /*
@@ -140,7 +141,7 @@ function instalarAjustes(cerebro) {
    */
   async function armExtremo() {
     const c = config();
-    if (!c.extremo.on) return { ok: false, reason: 'O modo extremo está desligado.' };
+    if (!c.extremo.on) return { ok: false, reason: txt('cortex.ciclo.modoExtremoEstaDesligado') };
     return createPoint('arriscado');
   }
   async function createPoint(risk) {
@@ -149,11 +150,11 @@ function instalarAjustes(cerebro) {
     if (!p || p.ok !== true) {
       const note = p && p.note ? ` (${String(p.note).slice(0, 160)})` : '';
       log('ponto', `ponto de restauração não criado${note}`, 'aviso');
-      return { ok: false, reason: `Não consegui criar o ponto de restauração do sistema${note}. Sem ele, o Cortex não testa ajustes de risco ${risk}.` };
+      return { ok: false, reason: txt({ moderado: 'cortex.ciclo.semPontoModerado', alto: 'cortex.ciclo.semPontoAlto' }[risk] || 'cortex.ciclo.semPontoArriscado', { note }) };
     }
     if (!memory.setMeta('cortex.ponto', JSON.stringify({ at: now(), note: typeof p.note === 'string' ? p.note.slice(0, 160) : null }))) {
       log('ponto', 'o ponto de restauração foi criado, mas a marca dele não gravou');
-      return { ok: false, reason: 'Não consegui gravar a resposta agora.' };
+      return { ok: false, reason: txt('cortex.ciclo.naoConseguiGravarRespostaAgora') };
     }
     emit({ ponto: true });
     return { ok: true };
@@ -173,7 +174,7 @@ function instalarAjustes(cerebro) {
    * pedido não é aprovado e continua aberto. -> { ok, reason? }
    */
   async function approve(inv) {
-    const closed = { ok: false, reason: 'Esse pedido já não está mais aberto.' };
+    const closed = { ok: false, reason: txt('cortex.ciclo.essePedidoJaNaoEsta') };
     try {
       const id = Number(inv);
       const st = statusOf(id);
@@ -189,7 +190,7 @@ function instalarAjustes(cerebro) {
       return answer(id, true) ? { ok: true } : closed;
     } catch (e) {
       log('pedido', e);
-      return { ok: false, reason: 'Não consegui responder ao pedido agora.' };
+      return { ok: false, reason: txt('cortex.ciclo.naoConseguiResponderPedidoAgora') };
     }
   }
   Object.assign(cerebro, { CONFIRM_KNOBS, answer, approve, armExtremo, pick, setSettings, settings, stats });

@@ -8,6 +8,7 @@
 const CaixaPreta = require('../caixapreta.js');
 const Engine = require('../engine.js');
 const Skills = require('../skills.cjs');
+const { t: txt, tp: txp } = require('../../i18n.js');
 const { createSinais } = require('../engine/sinais.cjs');
 const {
   DAY, GAME_LOAD, HOT_C, HOT_MINUTES, MIN, QUEUE_KINDS, QUEUE_MAX, diarioKnobs, finite, labMapEvents, machineOf,
@@ -75,15 +76,15 @@ function instalarObservacao(cerebro) {
       const insights = [];
       const top = ledger[0];
       if (top && top.events >= 2) {
-        insights.push({ category: 'cortex-culpado', severity: 'warn', confidence: Math.min(90, 40 + top.events * 10), title: `${top.name} aparece nas lentidões que o Cortex guardou`,
-          summary: 'Na memória do Cortex, este programa estava em primeiro plano quando o processador ou a memória pesaram. Ele vira uma pista nas investigações de lentidão.',
-          evidence: [`${top.events} lentidões nos últimos 30 dias, somando ${top.minutes} min.`], actions: [{ type: 'task-manager', label: 'Ver processos' }] });
+        insights.push({ category: 'cortex-culpado', severity: 'warn', confidence: Math.min(90, 40 + top.events * 10), title: txt('cortex.ciclo.apareceLentidoesCortexGuardou', { name: top.name }),
+          summary: txt('cortex.ciclo.memoriaCortexEsteProgramaEstava'),
+          evidence: [txp('cortex.ciclo.lentidoesDoPrograma', top.events, { minutos: top.minutes })], actions: [{ type: 'task-manager', label: txt('cortex.ciclo.verProcessos') }] });
       }
       if (deepLast && deepLast.data) {
         const problems = (deepLast.data.findings || []).filter((f) => ['alta', 'media'].includes(f.severity)).length;
-        insights.push({ category: 'cortex-analise', severity: 'info', confidence: 80, title: deepLast.data.origem === 'cortex' ? 'O Cortex fez a verificação completa sozinho' : 'A verificação completa está na memória do Cortex',
-          summary: 'Os achados dela viram pistas para as investigações: o Cortex sabe, por exemplo, se havia driver antigo ou programas demais no início quando uma lentidão aconteceu.',
-          evidence: [`${problems} ${problems === 1 ? 'ponto para ajustar' : 'pontos para ajustar'} na última verificação.`], actions: [] });
+        insights.push({ category: 'cortex-analise', severity: 'info', confidence: 80, title: deepLast.data.origem === 'cortex' ? txt('cortex.ciclo.cortexFezVerificacaoCompletaSozinho') : txt('cortex.ciclo.verificacaoCompletaEstaMemoriaCortex'),
+          summary: txt('cortex.ciclo.achadosDelaViramPistasInvestigacoes'),
+          evidence: [txp('cortex.ciclo.pontosParaAjustar', problems)], actions: [] });
       }
       return { learning: { days, coverage: habit.cpu.coverage, episodes: slow.length, culprits: ledger.length }, episodes, ledger: ledger.slice(0, 6), habit,
         quick: quickLast ? { at: quickLast.at, programs: (quickLast.data && quickLast.data.programs) || [] } : null,

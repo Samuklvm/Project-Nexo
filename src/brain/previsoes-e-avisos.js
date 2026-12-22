@@ -6,7 +6,9 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['brain/previsoes-e-avisos'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(parte) {
-  const { DAY, MIN, Raciocinio, clamp, comma, finite, pl } = parte;
+  const { DAY, MIN, Raciocinio, clamp, finite } = parte;
+  const { t, tp, fmtNumber, fmtBytes, fmtDate } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
+  const comma = (value, digits = 1) => fmtNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   /** Previsão linear de ocupação do disco principal (amostras {t, disk}). */
   function forecastDisk(history, now = Date.now()) {
     const points = history.filter((s) => finite(s.disk) && s.t >= now - 7 * DAY).map((s) => [(s.t - now) / DAY, s.disk]);
@@ -35,40 +37,45 @@
     return values.length >= 3 ? values.reduce((a, v) => a + v, 0) / values.length : null;
   }
 
-  /** Índice Nexo: heurístico, explicável, sem promessa de desempenho. */
+  const NOME = { cpu: 'home.cpu', memory: 'home.memory', disk: 'home.storage', thermal: 'home.temperature', throttle: 'home.factorThrottleTitle', slowdowns: 'home.factorSlowTitle', uptime: 'home.factorUptimeTitle' };
+  const VEREDITO = { otimo: 'home.verdictExcellent', bom: 'home.verdictGood', atencao: 'home.verdictAttention', cuidado: 'home.verdictCare' };
+  /**
+   * Índice Nexo: heurístico, explicável, sem promessa de desempenho. Cada fator traz id, pontos, estado e o texto já no
+   * idioma; `soLeitura` = o detalhe só repete a leitura de agora, que a tela já mostra em outro lugar.
+   */
   function healthScore(ctx) {
     const now = ctx.now ?? Date.now();
     const history = ctx.history || [];
     const factors = [];
     const weights = ctx.weights || {};
-    const add = (id, label, points, detail, warnAt = 4, badAt = 10) => {
+    const add = (id, points, detail, { warnAt = 4, badAt = 10, soLeitura = false } = {}) => {
       const rounded = Math.round(points * (weights[id] ?? 1));
-      factors.push({ id, label, points: rounded, status: rounded >= badAt ? 'bad' : rounded >= warnAt ? 'warn' : 'ok', detail });
+      factors.push({ id, label: t(NOME[id]), points: rounded, status: rounded >= badAt ? 'bad' : rounded >= warnAt ? 'warn' : 'ok', detail, soLeitura });
     };
     const cpuAvg = average(history, 'cpu', 30 * MIN, now) ?? ctx.cpu;
     const memAvg = average(history, 'mem', 30 * MIN, now) ?? ctx.mem;
-    if (finite(cpuAvg)) add('cpu', 'Processador', clamp((cpuAvg - 60) / 40, 0, 1) * 20 + (ctx.cpu >= 90 ? 3 : 0), `Média de ${Math.round(cpuAvg)}% nos últimos 30 min`);
-    if (finite(memAvg)) add('memory', 'Memória', clamp((memAvg - 70) / 30, 0, 1) * 22, `Média de ${Math.round(memAvg)}% em uso`);
+    if (finite(cpuAvg)) add('cpu', clamp((cpuAvg - 60) / 40, 0, 1) * 20 + (ctx.cpu >= 90 ? 3 : 0), t('home.factorCpu', { value: Math.round(cpuAvg) }));
+    if (finite(memAvg)) add('memory', clamp((memAvg - 70) / 30, 0, 1) * 22, t('home.factorMemory', { value: Math.round(memAvg) }));
     if (finite(ctx.disk)) {
       const f = ctx.forecast;
       const soon = (f?.daysToFull ?? null) !== null ? (f.daysToFull <= 3 ? 10 : f.daysToFull <= 14 ? 6 : 0) : 0;
-      add('disk', 'Armazenamento', clamp((ctx.disk - 80) / 20, 0, 1) * 18 + soon, (f?.daysToFull ?? null) !== null && soon ? `${Math.round(ctx.disk)}% ocupado; cheio em cerca de ${pl(Math.max(1, Math.round(f.daysToFull)), 'dia', 'dias')} no ritmo atual` : `${Math.round(ctx.disk)}% ocupado`);
+      add('disk', clamp((ctx.disk - 80) / 20, 0, 1) * 18 + soon, soon ? tp('home.factorDiskForecast', Math.max(1, Math.round(f.daysToFull))) : t('home.factorDisk', { value: Math.round(ctx.disk) }), { soLeitura: !soon });
     }
-    if (finite(ctx.temp)) add('thermal', 'Temperatura', clamp((ctx.temp - 75) / 20, 0, 1) * 18, `${Math.round(ctx.temp)} °C reportados`);
+    if (finite(ctx.temp)) add('thermal', clamp((ctx.temp - 75) / 20, 0, 1) * 18, t('home.factorTemp', { value: Math.round(ctx.temp) }), { soLeitura: true });
     const day = 24 * 60 * MIN;
     const { brain } = ctx;
     const throttles = brain ? brain.recentEpisodes(day, now, ['throttle']).length : 0;
-    if (brain) add('throttle', 'Limites de desempenho', throttles ? 8 : 0, throttles ? `${pl(throttles, 'queda', 'quedas')} de clock com calor nas últimas 24 h` : 'Nenhuma queda de clock com calor nas últimas 24 h');
+    if (brain) add('throttle', throttles ? 8 : 0, throttles ? tp('home.factorThrottle', throttles) : t('home.factorThrottleNone'));
     const slow = brain ? brain.recentEpisodes(day, now, ['cpu', 'memory']).length : 0;
-    if (brain) add('slowdowns', 'Lentidões recentes', Math.min(slow, 5) * 2, slow ? `${pl(slow, 'episódio', 'episódios')} de CPU ou memória nas últimas 24 h` : 'Nenhum episódio nas últimas 24 h');
+    if (brain) add('slowdowns', Math.min(slow, 5) * 2, slow ? tp('home.factorSlow', slow) : t('home.factorSlowNone'));
     if (finite(ctx.uptimeSeconds)) {
       const days = ctx.uptimeSeconds / 86400;
-      add('uptime', 'Tempo ligado', days > 30 ? 6 : days > 14 ? 3 : 0, `${days >= 1 ? pl(Math.floor(days), 'dia', 'dias') : 'menos de 1 dia'} sem reiniciar`, 3, 6);
+      add('uptime', days > 30 ? 6 : days > 14 ? 3 : 0, days >= 1 ? tp('home.factorUptime', Math.floor(days)) : t('home.factorUptimeLess'), { warnAt: 3, badAt: 6 });
     }
     const total = factors.reduce((sum, f) => sum + f.points, 0);
     const score = Math.round(clamp(100 - total, 5, 100));
-    const verdict = score >= 90 ? 'Tudo certo' : score >= 75 ? 'Bom, com pontos de atenção' : score >= 55 ? 'Merece atenção' : 'Precisa de cuidado';
-    return { score, verdict, factors: factors.toSorted((a, b) => b.points - a.points) };
+    const nivel = score >= 90 ? 'otimo' : score >= 75 ? 'bom' : score >= 55 ? 'atencao' : 'cuidado';
+    return { score, nivel, verdict: t(VEREDITO[nivel]), factors: factors.toSorted((a, b) => b.points - a.points) };
   }
 
   const SEVERITY_RANK = { bad: 0, warn: 1, info: 2 };
@@ -80,22 +87,9 @@
     return { value: Math.round(base * 0.7 + rate * 100 * 0.3), votes: entries.length };
   }
 
-  const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-  const fmtBytes = (bytes) => {
-    if (!finite(bytes) || bytes < 0) return '--';
-    const units = ['B', 'KB', 'MB', 'GB', 'TB']; let v = bytes; let i = 0;
-    while (v >= 1024 && i < units.length - 1) { v /= 1024; i += 1; }
-    return `${v.toFixed(i === 0 ? 0 : 1).replace('.', ',')} ${units[i]}`;
-  };
-
   /** Explicações com evidência. ctx: {brain, snapshot, processes, cleanup, sensors, power, history, feedback, now} */
   function buildInsights(ctx) {
     const now = ctx.now ?? Date.now();
-    const text = (key, fallback, values = {}) => Object.entries(values).reduce(
-      (message, [name, value]) => message.replaceAll(`{${name}}`, value),
-      ctx.t ? ctx.t(key, fallback) : fallback
-    );
-    const localeNumber = (value, digits = 0) => new Intl.NumberFormat(ctx.locale || 'pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
     const s = ctx.snapshot || {};
     const { brain } = ctx;
     const history = ctx.history || [];
@@ -111,46 +105,44 @@
     const expectedCpu = brain?.expected('cpu', now);
 
     if (s.cpuUsage >= 85 || (zCpu !== null && zCpu >= 3 && s.cpuUsage >= 60)) {
-      const evidence = [text('insight.cpu.evidence.now', `Uso agora: ${Math.round(s.cpuUsage)}%.`, { value: Math.round(s.cpuUsage) })];
-      if (expectedCpu) evidence.push(text('insight.cpu.evidence.expected', `Neste horário da semana o normal é ${Math.round(expectedCpu.mean)}% (${expectedCpu.n} registros).`, { value: Math.round(expectedCpu.mean), count: expectedCpu.n }));
-      if (cpuLead && cpuLead.cpuPercent >= 5) evidence.push(text('insight.cpu.evidence.lead', `${cpuLead.name} liderou a amostra com ${Math.round(cpuLead.cpuPercent)}%.`, { name: cpuLead.name, value: Math.round(cpuLead.cpuPercent) }));
+      const evidence = [t('insight.cpu.evidence.now', { value: Math.round(s.cpuUsage) })];
+      if (expectedCpu) evidence.push(t('insight.cpu.evidence.expected', { value: Math.round(expectedCpu.mean), count: expectedCpu.n }));
+      if (cpuLead && cpuLead.cpuPercent >= 5) evidence.push(t('insight.cpu.evidence.lead', { name: cpuLead.name, value: Math.round(cpuLead.cpuPercent) }));
       push({
-        id: 'cpu-now', category: 'cpu', severity: s.cpuUsage >= 95 ? 'bad' : 'warn', title: text('insight.cpu.title', 'O processador está sobrecarregado'),
-        summary: cpuLead && cpuLead.cpuPercent >= 5 ? text('insight.cpu.summary.lead', `${cpuLead.name} é o principal consumidor neste momento.`, { name: cpuLead.name }) : text('insight.cpu.summary.shared', 'Nenhum programa isolado explica o uso; pode ser soma de vários.'),
-        evidence, actions: [{ type: 'task-manager', label: text('insight.action.processes', 'Ver processos') }],
+        id: 'cpu-now', category: 'cpu', severity: s.cpuUsage >= 95 ? 'bad' : 'warn', title: t('insight.cpu.title'),
+        summary: cpuLead && cpuLead.cpuPercent >= 5 ? t('insight.cpu.summary.lead', { name: cpuLead.name }) : t('insight.cpu.summary.shared'),
+        evidence, actions: [{ type: 'task-manager', label: t('insight.action.processes') }],
         confidence: cpuLead && cpuLead.cpuPercent >= 5 ? (zCpu >= 3 ? 82 : 70) : 48
       });
     }
     if (s.memoryPercent >= 85) {
-      const evidence = [text('insight.memory.evidence.usage', `RAM em ${Math.round(s.memoryPercent)}% (${fmtBytes(s.memoryUsedBytes)} de ${fmtBytes(s.memoryTotalBytes)}).`, { value: Math.round(s.memoryPercent), used: fmtBytes(s.memoryUsedBytes), total: fmtBytes(s.memoryTotalBytes) })];
-      if (memLead) evidence.push(text('insight.memory.evidence.lead', `${memLead.name} usa ${fmtBytes(memLead.memoryBytes)}.`, { name: memLead.name, value: fmtBytes(memLead.memoryBytes) }));
+      const evidence = [t('insight.memory.evidence.usage', { value: Math.round(s.memoryPercent), used: fmtBytes(s.memoryUsedBytes), total: fmtBytes(s.memoryTotalBytes) })];
+      if (memLead) evidence.push(t('insight.memory.evidence.lead', { name: memLead.name, value: fmtBytes(memLead.memoryBytes) }));
       push({
-        id: 'memory-now', category: 'memory', severity: s.memoryPercent >= 93 ? 'bad' : 'warn', title: text('insight.memory.title', 'A memória está quase cheia'),
-        summary: text('insight.memory.summary', 'Com pouca RAM livre o Windows passa a usar o disco como apoio, e tudo fica mais lento.'),
-        evidence, actions: [{ type: 'task-manager', label: text('insight.action.processes', 'Ver processos') }], confidence: memLead ? 72 : 52
+        id: 'memory-now', category: 'memory', severity: s.memoryPercent >= 93 ? 'bad' : 'warn', title: t('insight.memory.title'),
+        summary: t('insight.memory.summary'),
+        evidence, actions: [{ type: 'task-manager', label: t('insight.action.processes') }], confidence: memLead ? 72 : 52
       });
     }
     const disk = s.primaryDrive?.usedPercent;
     const forecast = ctx.forecast ?? forecastDisk(history, now);
     if (finite(disk) && (disk >= 90 || ((forecast?.daysToFull ?? null) !== null && forecast.daysToFull <= 21))) {
-      const evidence = [text('insight.disk.evidence.usage', `Unidade ${s.primaryDrive.driveLetter}: com ${Math.round(disk)}% ocupado e ${fmtBytes(s.primaryDrive.freeBytes)} livres.`, { drive: s.primaryDrive.driveLetter, value: Math.round(disk), free: fmtBytes(s.primaryDrive.freeBytes) })];
-      if ((forecast?.daysToFull ?? null) !== null) evidence.push(text('insight.disk.evidence.forecast', `No ritmo dos últimos ${comma(forecast.spanDays)} dias (+${comma(forecast.slopePerDay, 2)} ponto por dia), o disco enche em cerca de ${pl(Math.max(1, Math.round(forecast.daysToFull)), 'dia', 'dias')}.`, {
-        span: localeNumber(forecast.spanDays, 1), slope: localeNumber(forecast.slopePerDay, 2), days: Math.max(1, Math.round(forecast.daysToFull))
-      }));
-      if (ctx.cleanup?.bytes > 0) evidence.push(text('insight.disk.evidence.cleanup', `${fmtBytes(ctx.cleanup.bytes)} podem ser liberados com a limpeza segura.`, { value: fmtBytes(ctx.cleanup.bytes) }));
+      const evidence = [t('insight.disk.evidence.usage', { drive: s.primaryDrive.driveLetter, value: Math.round(disk), free: fmtBytes(s.primaryDrive.freeBytes) })];
+      if ((forecast?.daysToFull ?? null) !== null) evidence.push(tp('insight.disk.evidence.forecast', Math.max(1, Math.round(forecast.daysToFull)), { span: comma(forecast.spanDays), slope: comma(forecast.slopePerDay, 2) }));
+      if (ctx.cleanup?.bytes > 0) evidence.push(t('insight.disk.evidence.cleanup', { value: fmtBytes(ctx.cleanup.bytes) }));
       push({
         id: 'disk-space', category: 'disk', severity: disk >= 95 || ((forecast?.daysToFull ?? null) !== null && forecast.daysToFull <= 5) ? 'bad' : 'warn',
-        title: text((forecast?.daysToFull ?? null) !== null && disk < 90 ? 'insight.disk.title.filling' : 'insight.disk.title.low', (forecast?.daysToFull ?? null) !== null && disk < 90 ? 'O disco está enchendo' : 'Pouco espaço livre no disco'),
-        summary: text('insight.disk.summary', 'Discos muito cheios perdem desempenho e deixam de receber atualizações e arquivos temporários.'),
-        evidence, actions: ctx.cleanup?.bytes > 0 ? [{ type: 'goto-optimize', label: text('insight.action.cleanup', 'Abrir limpeza') }] : [], confidence: (forecast?.daysToFull ?? null) !== null ? clamp(Math.round(55 + forecast.r2 * 35), 55, 90) : 70
+        title: t((forecast?.daysToFull ?? null) !== null && disk < 90 ? 'insight.disk.title.filling' : 'insight.disk.title.low'),
+        summary: t('insight.disk.summary'),
+        evidence, actions: ctx.cleanup?.bytes > 0 ? [{ type: 'goto-optimize', label: t('insight.action.cleanup') }] : [], confidence: (forecast?.daysToFull ?? null) !== null ? clamp(Math.round(55 + forecast.r2 * 35), 55, 90) : 70
       });
     }
     const hotLimit = ctx.sensors?.cpuTemperature ?? ctx.sensors?.gpuTemperature ?? ctx.temp;
     if (finite(hotLimit) && hotLimit >= 85) {
       push({
-        id: 'thermal', category: 'thermal', severity: hotLimit >= 92 ? 'bad' : 'warn', title: text('insight.thermal.title', 'Temperatura elevada'),
-        summary: text('insight.thermal.summary', 'Calor constante reduz a vida útil e faz o processador baixar a frequência.'),
-        evidence: [text('insight.thermal.evidence.value', `Maior leitura: ${Math.round(hotLimit)} °C.`, { value: Math.round(hotLimit) }), text('insight.thermal.evidence.limit', 'Compare com o limite térmico informado pelo fabricante do componente.')],
+        id: 'thermal', category: 'thermal', severity: hotLimit >= 92 ? 'bad' : 'warn', title: t('insight.thermal.title'),
+        summary: t('insight.thermal.summary'),
+        evidence: [t('insight.thermal.evidence.value', { value: Math.round(hotLimit) }), t('insight.thermal.evidence.limit')],
         actions: [], confidence: 66
       });
     }
@@ -158,11 +150,11 @@
     if (throttled.length) {
       const [last] = throttled;
       push({
-        id: 'throttle', category: 'throttle', severity: 'warn', title: text('insight.throttle.title', 'O processador reduziu a velocidade por calor'),
-        summary: text('insight.throttle.summary', 'Houve momentos de carga alta com a frequência bem abaixo do máximo já observado e temperatura alta: indício de limitação térmica.'),
+        id: 'throttle', category: 'throttle', severity: 'warn', title: t('insight.throttle.title'),
+        summary: t('insight.throttle.summary'),
         evidence: [
-          text('insight.throttle.evidence.count', `${throttled.length} ocorrências nas últimas 24 h; a última durou ${last.minutes} min.`, { count: throttled.length, minutes: last.minutes }),
-          (last.peak ?? null) !== null ? text('insight.throttle.evidence.clock', `Menor frequência registrada: ${last.peak}% do máximo.`, { value: last.peak }) : text('insight.throttle.evidence.fallback', 'Frequência abaixo de 78% do máximo observado.')
+          tp('insight.throttle.evidence.count', throttled.length, { minutes: last.minutes }),
+          (last.peak ?? null) !== null ? t('insight.throttle.evidence.clock', { value: last.peak }) : t('insight.throttle.evidence.fallback')
         ],
         actions: [], confidence: 58
       });
@@ -172,9 +164,9 @@
       if (ledger.length) {
         const [top] = ledger;
         push({
-          id: 'culprit', category: 'culprit', severity: 'info', title: text('insight.culprit.title', `${top.name} costuma estar por trás das lentidões`, { name: top.name }),
-          summary: text('insight.culprit.summary', 'Este programa apareceu no topo do consumo em vários episódios de sobrecarga.'),
-          evidence: [text('insight.culprit.evidence', `${top.events} episódios, somando ${top.minutes} min de lentidão.`, { count: top.events, minutes: top.minutes })], actions: [{ type: 'task-manager', label: text('insight.action.processes', 'Ver processos') }],
+          id: 'culprit', category: 'culprit', severity: 'info', title: t('insight.culprit.title', { name: top.name }),
+          summary: t('insight.culprit.summary'),
+          evidence: [t('insight.culprit.evidence', { count: top.events, minutes: top.minutes })], actions: [{ type: 'task-manager', label: t('insight.action.processes') }],
           confidence: clamp(50 + top.events * 6, 50, 88)
         });
       }
@@ -182,47 +174,44 @@
       let peak = null;
       grid.grid.forEach((row, day) => row.forEach((v, hour) => { if (v !== null && v >= 55 && (!peak || v > peak.v)) peak = { v, day, hour }; }));
       if (peak && brain.learning(now).coverage >= 20) {
-        const weekday = ctx.locale ? new Date(2024, 0, 7 + peak.day).toLocaleDateString(ctx.locale, { weekday: 'long' }) : WEEKDAYS[peak.day];
+        const weekday = fmtDate(new Date(2024, 0, 7 + peak.day), { weekday: 'long' });
         const hour = String(peak.hour).padStart(2, '0');
         push({
-          id: 'habit', category: 'habit', severity: 'info', title: text('insight.habit.title', `Seu pico de uso costuma ser ${weekday}, às ${hour}h`, { weekday, hour }),
-          summary: text('insight.habit.summary', 'Aprendido pela sua rotina; vale evitar tarefas pesadas (atualizações, antivírus) nesse horário.'),
-          evidence: [text('insight.habit.evidence', `Média de ${Math.round(peak.v)}% de CPU nessa faixa.`, { value: Math.round(peak.v) })], actions: [], confidence: 60
+          id: 'habit', category: 'habit', severity: 'info', title: t('insight.habit.title', { weekday, hour }),
+          summary: t('insight.habit.summary'),
+          evidence: [t('insight.habit.evidence', { value: Math.round(peak.v) })], actions: [], confidence: 60
         });
       }
     }
     if (finite(s.uptimeSeconds) && s.uptimeSeconds > 14 * 86400) {
       const days = Math.floor(s.uptimeSeconds / 86400);
       push({
-        id: 'uptime', category: 'uptime', severity: 'info', title: text('insight.uptime.title', 'Faz muito tempo que o PC não reinicia'),
-        summary: text('insight.uptime.summary', 'Reiniciar limpa vazamentos de memória e aplica atualizações pendentes do Windows.'),
-        evidence: [text('insight.uptime.evidence', `Ligado há ${days} dias.`, { days })], actions: [], confidence: 62
+        id: 'uptime', category: 'uptime', severity: 'info', title: t('insight.uptime.title'),
+        summary: t('insight.uptime.summary'),
+        evidence: [t('insight.uptime.evidence', { days })], actions: [], confidence: 62
       });
     }
     const plan = ctx.power?.active?.name || '';
-    if (/econom|saver/i.test(plan) && (cpuAvg ?? s.cpuUsage) >= 55) {
+    // O nome do plano muda com o idioma do Windows; o GUID, não.
+    const economia = String(ctx.power?.active?.guid || '').toLowerCase() === 'a1841308-3541-4fab-bc81-f71556f20b4a' || /econom|saver/i.test(plan);
+    if (economia && (cpuAvg ?? s.cpuUsage) >= 55) {
       const average = Math.round(cpuAvg ?? s.cpuUsage);
       push({
-        id: 'power-saver', category: 'power', severity: 'info', title: text('insight.power.title', 'O plano de energia limita o desempenho'),
-        summary: text('insight.power.summary', `O plano ativo (${plan}) reduz a frequência do processador para poupar energia.`, { plan }),
-        evidence: [text('insight.power.evidence', `Uso médio recente de CPU: ${average}%.`, { value: average })], actions: [{ type: 'goto-optimize', label: text('insight.action.powerPlan', 'Trocar plano') }], confidence: 64
+        id: 'power-saver', category: 'power', severity: 'info', title: t('insight.power.title'),
+        summary: t('insight.power.summary', { plan }),
+        evidence: [t('insight.power.evidence', { value: average })], actions: [{ type: 'goto-optimize', label: t('insight.action.powerPlan') }], confidence: 64
       });
     }
     // Sessões de observação: o mesmo gargalo em várias sessões vira uma observação própria.
     const recent = (ctx.sessions || []).slice(0, 4);
-    const SESSION_TEXT = {
-      'gpu-limited': ['insight.session.gpu.title', 'A placa de vídeo costuma ser o limite', 'insight.session.gpu.summary', 'Nas sessões recentes a GPU ficou no limite enquanto a CPU tinha folga: diminuir a qualidade gráfica ou a resolução tende a ajudar mais do que mexer no processador.'],
-      'cpu-thread-limited': ['insight.session.cpu.title', 'Um núcleo do processador costuma ser o limite', 'insight.session.cpu.summary', 'Um único núcleo chegou ao máximo com a GPU sem estar no limite: o programa não está aproveitando todos os núcleos ou depende de uma thread principal.'],
-      'memory-pressure': ['insight.session.memory.title', 'A memória costuma chegar ao limite nas sessões', 'insight.session.memory.summary', 'Ficar perto de 100% de RAM obriga o Windows a usar o disco como apoio e causa travadas.'],
-      thermal: ['insight.session.thermal.title', 'O calor costuma limitar o desempenho nas sessões', 'insight.session.thermal.summary', 'Temperaturas altas ou queda de clock por calor apareceram em mais de uma sessão.']
-    };
-    for (const [findingId, [titleKey, titleFallback, summaryKey, summaryFallback]] of Object.entries(SESSION_TEXT)) {
+    const SESSION_TEXT = { 'gpu-limited': 'gpu', 'cpu-thread-limited': 'cpu', 'memory-pressure': 'memory', thermal: 'thermal' };
+    for (const [findingId, chave] of Object.entries(SESSION_TEXT)) {
       const hits = recent.filter((session) => (session.findings || []).includes(findingId));
       if (hits.length >= 2) {
-        push({ id: `session-${findingId}`, category: 'session', severity: 'info', title: text(titleKey, titleFallback), summary: text(summaryKey, summaryFallback),
+        push({ id: `session-${findingId}`, category: 'session', severity: 'info', title: t(`insight.session.${chave}.title`), summary: t(`insight.session.${chave}.summary`),
           evidence: [
-            text('insight.session.evidence.count', `${hits.length} das últimas ${recent.length} sessões apontaram isso.`, { count: hits.length, total: recent.length }),
-            text('insight.session.evidence.limit', 'Sessões medem sistema, não frames: sem FPS, não dá para afirmar queda de quadros.')
+            t('insight.session.evidence.count', { count: hits.length, total: recent.length }),
+            t('insight.session.evidence.limit')
           ], actions: [], confidence: clamp(48 + hits.length * 9, 48, 80) });
       }
     }
@@ -230,11 +219,11 @@
     const regime = brain?.sismografo?.().regimes.find((r) => r.metric === 'temp' && r.dir === 'sobe' && now - r.at <= 7 * DAY);
     if (regime) {
       const q = brain.sismografo().temp;
-      push({ id: 'regime-temp', category: 'thermal', severity: 'warn', title: text('insight.regime.title', 'O processador passou a esquentar mais com carga'),
-        summary: text('insight.regime.summary', `A média das horas com carga mudou de patamar: de ${comma(regime.antes)} °C para ${comma(regime.depois)} °C. Não foi um pico solto: o aumento se manteve hora após hora. Poeira, ventoinha mais lenta ou pasta térmica envelhecendo costumam fazer isso.`, { antes: comma(regime.antes), depois: comma(regime.depois) }),
+      push({ id: 'regime-temp', category: 'thermal', severity: 'warn', title: t('insight.regime.title'),
+        summary: t('insight.regime.summary', { antes: comma(regime.antes), depois: comma(regime.depois) }),
         evidence: [
-          text('insight.regime.evidence.when', `Mudança notada em ${new Date(regime.at).toLocaleDateString(ctx.locale || 'pt-BR')}.`, { date: new Date(regime.at).toLocaleDateString(ctx.locale || 'pt-BR') }),
-          ...(q && q.p99 !== null ? [text('insight.regime.evidence.quantis', `Com carga: metade do tempo até ${comma(q.p50)} °C; 99% do tempo até ${comma(q.p99)} °C.`, { p50: comma(q.p50), p99: comma(q.p99) })] : [])
+          t('insight.regime.evidence.when', { date: fmtDate(regime.at, { dateStyle: 'short' }) }),
+          ...(q && q.p99 !== null ? [t('insight.regime.evidence.quantis', { p50: comma(q.p50), p99: comma(q.p99) })] : [])
         ], actions: [], confidence: 70, surprise: 3 });
     }
     // Surpresa bayesiana: o quanto o dia de hoje foge do costume deste PC (Gamma-Poisson sobre episódios por dia).
@@ -251,5 +240,5 @@
     const priorityOf = (item) => item.confidence + (boost[item.category] || 0) + (finite(item.surprise) ? clamp(item.surprise, 0, 4) * 4 - 4 : 0);
     return out.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || priorityOf(b) - priorityOf(a));
   }
-  Object.assign(parte, { WEEKDAYS, buildInsights, confidenceWith, forecastDisk, healthScore });
+  Object.assign(parte, { buildInsights, confidenceWith, forecastDisk, healthScore });
 });

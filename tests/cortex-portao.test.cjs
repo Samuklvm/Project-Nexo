@@ -18,7 +18,7 @@ test('portão: jogo aberto segura até o crítico; olhando o Cortex mostra tudo'
   assert.equal(P.decide({ ...pedido, tipo: 'critico' }, { jogo: true }, T).mostrar, false, 'nem o crítico fura um jogo aberto');
   const d = P.decide(pedido, { jogo: true }, T);
   assert.equal(d.guardar, true);
-  assert.match(d.motivo, /jogo aberto/);
+  assert.match(d.motivo, /^jogo$/);
   for (const tipo of Object.keys(P.VALOR)) assert.equal(P.decide({ id: tipo, tipo, desde: T }, { olhando: true }, T).mostrar, true, tipo);
 });
 
@@ -26,14 +26,14 @@ test('portão: acabou um jogo e pode começar outro, a pergunta espera 3 minutos
   const fim = T - MIN;
   const d = P.decide(pedido, { jogoFim: fim }, T);
   assert.equal(d.mostrar, false);
-  assert.match(d.motivo, /acabou de sair de um jogo/);
+  assert.match(d.motivo, /^saiu-do-jogo$/);
   // Começou outro jogo logo depois: continua esperando.
   assert.equal(P.decide(pedido, { jogo: true, jogoFim: fim }, T).mostrar, false);
   // Passados os 3 minutos sem outro jogo, com o PC parado: é uma boa hora.
   const depois = fim + P.POS_JOGO_MS + MIN;
   const ok = P.decide(pedido, { jogoFim: fim, ociosoSeg: 90 }, depois);
   assert.equal(ok.mostrar, true);
-  assert.match(ok.motivo, /boa hora/);
+  assert.equal(ok.motivo, 'pausa');
   // O crítico vence o "acabou de sair" (custo 4 < valor 10).
   assert.equal(P.decide({ ...pedido, tipo: 'critico' }, { jogoFim: fim }, T).mostrar, true);
 });
@@ -55,7 +55,7 @@ test('Sem interrupções: nada fala sozinho, nem o crítico; tudo fica guardado'
     for (const tipo of Object.keys(P.VALOR)) {
       const d = P.decide({ id: tipo, tipo, desde: T - 86400000 }, ctx, T);
       assert.deepEqual([d.mostrar, d.guardar], [false, true], `${tipo} ${JSON.stringify(ctx)}`);
-      assert.match(d.motivo, /sem interrupções/);
+      assert.match(d.motivo, /^sem-interrupcoes$/);
     }
   }
 });

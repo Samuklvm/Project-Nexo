@@ -3,10 +3,11 @@
  * resposta vai para o provedor de IA que a pessoa conectou, então nada de caminho, comando, nome de usuário nem lista
  * inteira. Nenhuma muda o PC. canal(nome, ...args) chama o mesmo tratador da tela.
  *
- * Fala: o cartão mostra o resumo (tr, no idioma da pessoa); a IA recebe os dados.
+ * Fala: o cartão mostra o resumo (no idioma da pessoa); a IA recebe os dados.
  */
 'use strict';
 
+const { t, tp } = require('../../src/i18n.js');
 const DriverRules = require('../../src/drivers.js');
 
 const MAX_ITENS = 12;
@@ -15,9 +16,9 @@ const texto = (v, n = 100) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').tr
 const gb = (v) => (Number.isFinite(v) ? Math.round(v / 1073741824) : null);
 const data = (v) => (Number.isFinite(v) ? new Date(v).toISOString().slice(0, 16) : null);
 
-function createLeituras({ canal, tr = (_k, _v, texto0) => texto0 }) {
-  const li = (n) => tr('system.ia.leitura.itens', { n }, `Leitura feita: ${n} itens.`);
-  const pronto = () => tr('system.ia.leitura.pronta', null, 'Leitura feita.');
+function createLeituras({ canal }) {
+  const li = (n) => tp('system.ia.leitura.itens', n);
+  const pronto = () => t('system.ia.leitura.pronta');
   const ler = (name, description, run) => ({ name, classe: 'leitura', description, params: { properties: {} }, run });
   /** Uma lista de um canal: quantos itens há e os primeiros, só com os campos escolhidos. */
   const listar = (name, description, nome, args, campos, pegar = (r) => r) => ler(name, description, async () => {

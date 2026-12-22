@@ -8,6 +8,7 @@
 const Experiment = require('../../experiment.js');
 const Lab = require('../../lab.js');
 const Evidence = require('../evidencia.cjs');
+const { t: txt } = require('../../i18n.js');
 const {
   BENCH_ROUNDS, HOLD_MAX_MS, HOLD_MS, HOT_C, LAB_PASSING_GUARDS, MIN, NO_BACKGROUND_REF, POINT_MAX_AGE,
   REF_MAX_AGE, RISKS, RUN_SCOPED, finite, labOutcome, noCost
@@ -33,18 +34,18 @@ function instalarMedicao(cerebro) {
    * conta como teste concluído (e a referência só espera, sem marcar o dia como falho).
    */
   async function guardMeasure() {
-    if (onBattery()) throw noCost('na bateria o Cortex não mede: espero o PC voltar para a tomada', 'bateria');
+    if (onBattery()) throw noCost(txt('cortex.ciclo.bateriaCortexNaoMedeEspero'), 'bateria');
     if (typeof deps.sample !== 'function') return;
     const s = await Promise.resolve().then(deps.sample).catch(() => null);
-    if (s && s.onBattery) throw noCost('na bateria o Cortex não mede: espero o PC voltar para a tomada', 'bateria');
-    if (s && finite(s.tempC) && s.tempC >= HOT_C) throw noCost(`o processador está a ${Math.round(s.tempC)} °C; espero esfriar para medir (limite ${HOT_C} °C)`, 'quente');
+    if (s && s.onBattery) throw noCost(txt('cortex.ciclo.bateriaCortexNaoMedeEspero'), 'bateria');
+    if (s && finite(s.tempC) && s.tempC >= HOT_C) throw noCost(txt('cortex.ciclo.processadorEstaCEsperoEsfriar', { tempC: Math.round(s.tempC), HOTC: HOT_C }), 'quente');
   }
 
   /** Rodadas do teste; null se cortadas (a pessoa voltou, o lab/benchmark/análise dela começou, ficou ocupado ou foi para a bateria). */
   async function rounds(mode) {
     const quiet = typeof deps.quiet === 'function' ? deps.quiet : async () => ({ ok: true });
     const calm = await quiet();
-    if (calm && calm.ok === false) throw noCost(calm.motivo === 'disco' ? 'o disco estava ocupado (atualização, antivírus ou outro programa); a medição fica para depois' : 'outro programa estava usando o processador; a medição fica para depois', 'ocupado');
+    if (calm && calm.ok === false) throw noCost(calm.motivo === 'disco' ? txt('cortex.ciclo.discoEstavaOcupadoAtualizacaoAntivirus') : txt('cortex.ciclo.outroProgramaEstavaUsandoProcessador'), 'ocupado');
     const out = [];
     const cut = async () => cerebro.active.interrupted || !deep() || onBattery() || !!(await busy());
     for (let i = 0; i < BENCH_ROUNDS; i++) {
@@ -66,20 +67,20 @@ function instalarMedicao(cerebro) {
   async function measure(target) {
     const mode = String(target).replace(/^bench:/, '');
     if (!Lab.BENCHES.includes(mode)) throw noCost(`teste desconhecido: ${mode}`);
-    if (!benchesHere.includes(mode)) throw noCost(`o teste "${mode}" não existe neste sistema`);
+    if (!benchesHere.includes(mode)) throw noCost(txt('cortex.ciclo.testeNaoExisteNesteSistema', { mode }));
     await guardMeasure();
     const ref = readRef(mode);
     const raw = await rounds(mode);
     if (!raw) return { observed: 'interrompido' };
     const values = raw.filter(finite);
-    if (values.length < Evidence.MIN_ROUNDS) return { observed: 'interrompido', motivo: 'medida-instavel', reason: 'algumas rodadas do teste não deram número; meço de novo depois' };
+    if (values.length < Evidence.MIN_ROUNDS) return { observed: 'interrompido', motivo: 'medida-instavel', reason: txt('cortex.ciclo.algumasRodadasTesteNaoDeram') };
     if (!freshRef(ref, mode)) {
-      if (!writeRef(mode, values)) throw new Error(`a referência de ${mode} não pôde ser guardada`); // senão mediria de novo para sempre
-      return { observed: 'interrompido', motivo: 'sem-referencia', reason: 'guardei esta medida como referência; meço de novo para comparar' };
+      if (!writeRef(mode, values)) throw new Error(txt('cortex.ciclo.referenciaNaoPodeSerGuardada', { mode })); // senão mediria de novo para sempre
+      return { observed: 'interrompido', motivo: 'sem-referencia', reason: txt('cortex.ciclo.guardeiEstaMedidaComoReferencia') };
     }
     const r = Experiment.compare(ref.values, values);
     const observed = r.verdict === 'melhorou' ? 'sobe' : r.verdict === 'piorou' ? 'desce' : r.verdict === 'sem-diferenca' ? 'igual' : null;
-    if (!observed) return { observed: 'interrompido', motivo: 'medida-instavel', reason: 'a comparação com a referência não fechou; meço de novo depois' };
+    if (!observed) return { observed: 'interrompido', motivo: 'medida-instavel', reason: txt('cortex.ciclo.comparacaoReferenciaNaoFechouMeco') };
     const evidenceId = memory.record('trecho', { data: { bench: mode, referencia: ref.values, referenciaEm: ref.at, agora: values, verdict: r.verdict, deltaPct: r.deltaPct, noisePct: r.noisePct } });
     const weight = Evidence.ofBench(observed, r.deltaPct, r.noisePct);
     const out = { observed, weight, significant: Evidence.significantBench(observed, weight) };
@@ -163,7 +164,7 @@ function instalarMedicao(cerebro) {
       // Pessoa presente (o "Testar agora"): o registro de administrador pode pedir o UAC a ela.
       result = await labRun({ onlyKnobs: knobs, maxArms: knobs.length, combos, autonomy, allowRisk, presente: cerebro.forcing !== null,
         consent: { acknowledged: true, phrase: Lab.CONSENT_PHRASE }, requireRestorePoint: needsPoint,
-        restorePoint: point ? { ok: true, created: false, note: 'criado quando você autorizou o teste' } : null });
+        restorePoint: point ? { ok: true, created: false, note: txt('cortex.ciclo.criadoQuandoVoceAutorizouTeste') } : null });
     } catch (e) { if (e && typeof e === 'object') e.semCusto = true; throw e; } // o lab nem começou (ex.: já estava rodando)
     safe('lab-mapa', () => {
       for (const k of knobs) {
@@ -190,19 +191,19 @@ function instalarMedicao(cerebro) {
 
   async function intervene(action) {
     const c = config();
-    if (c.permission !== 'pedir' && c.permission !== 'sozinho') throw noCost('a permissão atual não deixa mexer em ajustes');
+    if (c.permission !== 'pedir' && c.permission !== 'sozinho') throw noCost(txt('cortex.ciclo.permissaoAtualNaoDeixaMexer'));
     const knob = String(action.target).replace(/^ajuste:/, '');
     const info = Lab.knob(knob);
-    if (!info) throw noCost(`ajuste fora do espaço do laboratório: ${knob}`);
-    if (!knobsHere.includes(knob)) throw noCost(`o ajuste "${info.label || knob}" não existe neste sistema`);
+    if (!info) throw noCost(txt('cortex.ciclo.ajusteForaEspacoLaboratorio', { knob }));
+    if (!knobsHere.includes(knob)) throw noCost(txt('cortex.ciclo.ajusteNaoExisteNesteSistema', { label: info.label || knob }));
     const allowRisk = c.maxRisk; // baixo, ou alto com o modo extremo ligado
-    if (RISKS.indexOf(info.risk) > RISKS.indexOf(allowRisk)) throw noCost('ajuste acima do risco liberado (o modo extremo está desligado)');
-    if (onBattery()) throw noCost('na bateria o Cortex não mexe em ajustes', 'bateria');
+    if (RISKS.indexOf(info.risk) > RISKS.indexOf(allowRisk)) throw noCost(txt('cortex.ciclo.ajusteAcimaRiscoLiberadoModo'));
+    if (onBattery()) throw noCost(txt('cortex.ciclo.bateriaCortexNaoMexeAjustes'), 'bateria');
     // Acima do risco baixo: só com o ponto de restauração criado quando a pessoa autorizou (ela estava presente; o
     // Cortex nunca abre o UAC com o PC desacompanhado). No risco baixo, nenhum ponto é criado.
     const needsPoint = info.risk !== 'baixo';
     const point = needsPoint ? readPoint() : null;
-    if (needsPoint && !point) throw noCost('sem um ponto de restauração recente: ele é criado quando você autoriza o teste e vale por 24 h', 'ponto');
+    if (needsPoint && !point) throw noCost(txt('cortex.ciclo.semPontoRestauracaoRecenteEle'), 'ponto');
     const result = await labArm(knob, allowRisk, needsPoint, point);
     if (cerebro.active.interrupted) return { observed: 'interrompido' };
     try { return labOutcome(result, knob); } catch (e) {
@@ -226,12 +227,12 @@ function instalarMedicao(cerebro) {
     const symptom = info.symptom ?? a.symptom;
     if (a.type === 'lembrar') return remember(a.target, symptom, info.anomaly || anomalyOf(inv));
     if (a.type === 'esperar') return null;
-    if (a.type !== 'medir' && a.type !== 'intervir') throw new Error(`ação desconhecida: ${a.type}`);
-    if (a.type === 'intervir' && config().permission === 'observar') throw new Error('só observar: o Cortex não mexe em ajustes');
+    if (a.type !== 'medir' && a.type !== 'intervir') throw new Error(txt('cortex.ciclo.acaoDesconhecida', { type: a.type }));
+    if (a.type === 'intervir' && config().permission === 'observar') throw new Error(txt('cortex.ciclo.soObservarCortexNaoMexe2'));
     // Teste pesado só no profundo (Review Focus 4), menos o "Testar agora" da pessoa naquela investigação.
     if (!deep() && !(cerebro.forcing != null && cerebro.forcing === inv)) return { observed: 'interrompido' };
-    if (await heavyHeld()) return { observed: 'interrompido', motivo: 'ocupado', reason: 'o Windows ainda está terminando uma manutenção' };
-    if (cerebro.active) throw new Error('já há um teste do Cortex rodando');
+    if (await heavyHeld()) return { observed: 'interrompido', motivo: 'ocupado', reason: txt('cortex.ciclo.windowsAindaEstaTerminandoManutencao') };
+    if (cerebro.active) throw new Error(txt('cortex.ciclo.jaHaTesteCortexRodando'));
     cerebro.active = { type: a.type, alvo: a.target, inv, risk: a.type === 'intervir' ? (Lab.knob(String(a.target).replace(/^ajuste:/, '')) || {}).risk || a.risk : null, interrupted: false };
     cerebro.testRan = true;
     try {

@@ -32,7 +32,7 @@ module.exports = function instalar(ctx) {
 
   /** options.origem 'cortex': a verificação que o Cortex fez sozinho (o relatório diz isso na tela). */
   async function run(options = {}) {
-    if (ctx.current) throw new Error(t('cortex.da.passo.analiseProfundaJaEstaRodando'));
+    if (ctx.current) throw Object.assign(new Error(t('cortex.da.passo.analiseProfundaJaEstaRodando')), { motivo: 'ocupado' });
     const origem = options && options.origem === 'cortex' ? 'cortex' : 'pessoa';
     const state = { id: `${now().toString(36)}`, status: 'running', startedAt: now(), stageIndex: 0, nodes: Object.fromEntries(Deep.NODES.map((item) => [item.id, 'pending'])), action: t('cortex.da.passo.comecando'), facts: [], extended: null, observed: null, cancel: false, announced: new Set(), selfPids: new Set(), verdicts: {} };
     state.aborted = new Promise((resolve) => { state.onAbort = () => resolve(null); });

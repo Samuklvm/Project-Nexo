@@ -2,6 +2,8 @@
  * Leituras do sistema: parte de electron/optimizer-system.cjs (dividido pela guarda de tamanho, 0.11.17).
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
+const { t } = require('../../src/i18n.js');
+
 module.exports = function instalar(ctx) {
   const {
     Actions, GAME_SKIP, STARTUP_SCRIPT, asList, clean, deepLast, env, fs, gameStateScript, library, nicScript,
@@ -131,8 +133,8 @@ module.exports = function instalar(ctx) {
   }
 
   function interpretRestore(raw, declined) {
-    if (declined) return { ok: false, created: false, note: 'sem a permissão do Windows' };
-    if (!raw || typeof raw !== 'object') return { ok: false, created: false, note: 'o Windows não respondeu' };
+    if (declined) return { ok: false, created: false, note: t('system.otimizador.semPermissaoWindows') };
+    if (!raw || typeof raw !== 'object') return { ok: false, created: false, note: t('system.otimizador.windowsNaoRespondeu') };
     return { ok: raw.ok === true, created: raw.created === true, note: clean(raw.note, 160) };
   }
   Object.assign(ctx, {

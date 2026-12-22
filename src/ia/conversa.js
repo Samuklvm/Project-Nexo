@@ -23,9 +23,9 @@
   const comum = {};
   partes.forEach((instalar) => instalar(comum)); // mensagens, pacote
   const {
-    IDENTITY, LIMITS, SUGESTOES, buildMessages, cleanAcoes, cleanHistory, modelName, packText, placesIn, toHtml,
+    IDENTITY, LIMITS, buildMessages, cleanAcoes, cleanHistory, modelName, packText, placesIn, sugestoes, toHtml,
     toMarkdown
   } = comum;
 
-  return { LIMITS, IDENTITY, SUGESTOES, packText, cleanAcoes, cleanHistory, buildMessages, modelName, toHtml, placesIn, toMarkdown };
+  return { LIMITS, IDENTITY, sugestoes, packText, cleanAcoes, cleanHistory, buildMessages, modelName, toHtml, placesIn, toMarkdown };
 }));

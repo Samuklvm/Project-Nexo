@@ -6,9 +6,9 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['drivers/versoes-e-sites'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
+  const { t, tp, fmtDate } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const { Vendors } = ctx;
-  const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-  const monthText = (iso) => { const m = /^(\d{4})-(\d{2})/.exec(String(iso || '')); return m ? `${MONTHS[Number(m[2]) - 1]}/${m[1]}` : null; };
+  const monthText = (iso) => { const m = /^(\d{4})-(\d{2})/.exec(String(iso || '')); return m ? fmtDate(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1), { month: 'short', year: 'numeric', timeZone: 'UTC' }) : null; };
   /** Compara versões com pontos ("566.14" < "621.14", "14.44.35211" > "14.38"). */
   function compare(a, b) {
     const pa = String(a || '').split(/[.-]/).map((part) => Number.parseInt(part, 10) || 0);
@@ -85,15 +85,15 @@
 
   /* ---------------- Grupos ---------------- */
   const GROUPS = [
-    { id: 'video', title: 'Vídeo', icon: 'i-gpu', hint: 'O driver que mais mexe no FPS: cada versão traz ajustes para os jogos novos.' },
-    { id: 'rede', title: 'Rede', icon: 'i-net', hint: 'Cabo e Wi-Fi. Driver velho aqui vira queda de conexão e ping oscilando.' },
-    { id: 'audio', title: 'Áudio', icon: 'i-sound', hint: 'Driver de áudio antigo às vezes causa estalos e atraso no som.' },
-    { id: 'placa', title: 'Placa-mãe e chipset', icon: 'i-board', hint: 'Como o processador conversa com o resto da placa, e a energia de cada parte.' },
-    { id: 'disco', title: 'Armazenamento', icon: 'i-disk', hint: 'Os controladores dos SSDs e HDs.' },
-    { id: 'bluetooth', title: 'Bluetooth', icon: 'i-bt', hint: 'Driver novo costuma melhorar o alcance e cortar menos o som dos fones.' },
-    { id: 'semdriver', title: 'Sem driver ou com erro', icon: 'i-alert', hint: 'Dispositivos que o Windows não conseguiu ligar direito.' },
-    { id: 'jogos', title: 'O que os jogos usam', icon: 'i-game', hint: 'Componentes da Microsoft e dos fabricantes que os jogos pedem para abrir.' },
-    { id: 'outros', title: 'Todos os outros dispositivos', icon: 'i-driver', hint: 'Mouse, teclado, controles, câmeras, USB, impressoras e o resto: cada um com o driver de quem fez.' }
+    { id: 'video', get title() { return t('system.drivers.video'); }, icon: 'i-gpu', get hint() { return t('system.drivers.driverMaisMexeFpsCada'); } },
+    { id: 'rede', get title() { return t('system.drivers.rede'); }, icon: 'i-net', get hint() { return t('system.drivers.caboWiFiDriverVelho'); } },
+    { id: 'audio', get title() { return t('system.drivers.audio'); }, icon: 'i-sound', get hint() { return t('system.drivers.driverAudioAntigoVezesCausa'); } },
+    { id: 'placa', get title() { return t('system.drivers.placaMaeChipset'); }, icon: 'i-board', get hint() { return t('system.drivers.comoProcessadorConversaRestoPlaca'); } },
+    { id: 'disco', get title() { return t('system.drivers.armazenamento'); }, icon: 'i-disk', get hint() { return t('system.drivers.controladoresSsdsHds'); } },
+    { id: 'bluetooth', title: 'Bluetooth', icon: 'i-bt', get hint() { return t('system.drivers.driverNovoCostumaMelhorarAlcance'); } },
+    { id: 'semdriver', get title() { return t('system.drivers.semDriverOuErro'); }, icon: 'i-alert', get hint() { return t('system.drivers.dispositivosWindowsNaoConseguiuLigar'); } },
+    { id: 'jogos', get title() { return t('system.drivers.jogosUsam'); }, icon: 'i-game', get hint() { return t('system.drivers.componentesMicrosoftFabricantesJogosPedem'); } },
+    { id: 'outros', get title() { return t('system.drivers.todosOutrosDispositivos'); }, icon: 'i-driver', get hint() { return t('system.drivers.mouseTecladoControlesCamerasUsb'); } }
   ];
   const VIRTUAL_GPU = /basic display|basic render|remote|virtual|parsec|spacedesk|idd|meta virtual|citrix|vmware|hyper-v|duet|displaylink/i;
   const VIRTUAL_NET = /wan miniport|hyper-v|virtual|vpn|tap-|\btap\b|wintun|wireguard|bluetooth device|loopback|kernel debug|teredo|isatap|6to4|npcap|virtualbox|vmware|zerotier|tailscale|hamachi|radmin|openvpn|fortinet|anyconnect|wi-fi direct|microsoft/i;
@@ -115,7 +115,7 @@
       if (hit) return { maker: hit[1], brand: BRAND_OF[hit[1]] || null, url: hit[2], model: clean(board.model) || clean(board.product) || null, kind: board.mobile ? 'notebook' : 'computador' };
     }
     const hit = find(board.maker) || find(system);
-    return hit ? { maker: hit[1], brand: BRAND_OF[hit[1]] || null, url: hit[2], model: clean(board.product) || clean(board.model) || null, kind: 'placa-mãe' } : null;
+    return hit ? { maker: hit[1], brand: BRAND_OF[hit[1]] || null, url: hit[2], model: clean(board.product) || clean(board.model) || null, kind: t('system.drivers.placaMae') } : null;
   }
   /** Quem fez o driver (o provedor do pacote): a chave do ícone oficial e o site do fabricante. */
   const vendorOf = (item) => (Vendors && item ? Vendors.vendorOf(item) : null);
@@ -138,57 +138,57 @@
       const maker = chipMaker(item);
       const mobile = runtimes?.board?.mobile === true;
       const integrated = /uhd|iris|hd graphics|radeon\(tm\) graphics|radeon graphics|vega \d+ graphics|arc graphics|\d{3}m graphics/i.test(item.name);
-      const purpose = integrated && real.length > 1 ? 'O vídeo integrado do processador: usado na tela ligada na placa-mãe e, em notebook, quando a placa dedicada descansa.' : 'Desenha os jogos e a tela.';
+      const purpose = integrated && real.length > 1 ? t('system.drivers.videoIntegradoProcessadorUsadoTela') : t('system.drivers.desenhaJogosTela');
       const base = { id: `video-${item.name}`, icon: 'i-gpu', name: item.name, maker, purpose, installed: installedOf(item), source: item };
       if (maker === 'NVIDIA') {
         const line = nvidiaLine(item.name);
         base.installed = { ...base.installed, version: nvidiaVersion(item.version) || item.version };
         const top = latest?.nvidia?.[line];
-        if (line === 'ended') { out.push(card({ ...base, state: 'ended', note: 'A NVIDIA encerrou as atualizações desta geração de placa. O driver que você tem é o último.', action: { label: 'Site da NVIDIA', url: PAGES.nvidia } })); continue; }
-        if (line === 'pro') { out.push(card({ ...base, state: 'check', note: 'Placa profissional: o driver é da linha RTX Enterprise, no site da NVIDIA.', action: { label: 'Site da NVIDIA', url: PAGES.nvidia } })); continue; }
+        if (line === 'ended') { out.push(card({ ...base, state: 'ended', note: t('system.drivers.nvidiaEncerrouAtualizacoesDestaGeracao'), action: { label: t('system.drivers.siteNvidia'), url: PAGES.nvidia } })); continue; }
+        if (line === 'pro') { out.push(card({ ...base, state: 'check', note: t('system.drivers.placaProfissionalDriverLinhaRtx'), action: { label: t('system.drivers.siteNvidia'), url: PAGES.nvidia } })); continue; }
         if (top) {
           const newer = base.installed.version && compare(top.version, base.installed.version) > 0;
           out.push(card({
             ...base, latest: { version: top.version, date: top.date, month: monthText(top.date), name: top.name }, state: newer ? 'update' : 'ok',
-            note: newer ? `${top.name} de ${monthText(top.date) || 'agora'}${top.size ? `, ${top.size}` : ''}.` : null,
+            note: newer ? [top.name, monthText(top.date), top.size].filter(Boolean).join(' · ') : null,
             // Notebook: o pacote é outro (mesmo número de versão), então abre a busca oficial em vez do pacote de desktop.
-            action: { label: newer ? 'Baixar no site da NVIDIA' : 'Site da NVIDIA', url: !mobile && top.details ? top.details : PAGES.nvidia }
+            action: { label: newer ? t('system.drivers.baixarSiteNvidia') : t('system.drivers.siteNvidia'), url: !mobile && top.details ? top.details : PAGES.nvidia }
           }));
           continue;
         }
-        out.push(card({ ...base, ...noLatest(), action: { label: 'Site da NVIDIA', url: PAGES.nvidia } }));
+        out.push(card({ ...base, ...noLatest(), action: { label: t('system.drivers.siteNvidia'), url: PAGES.nvidia } }));
       } else if (maker === 'AMD') {
         if (runtimes?.amd) base.installed = { ...base.installed, version: `Adrenalin ${runtimes.amd}` };
         const age = noLatest();
-        out.push(card({ ...base, ...age, action: { label: 'Site da AMD', url: PAGES.amd }, note: age.note || 'A AMD não publica a versão mais nova para o Nexo conferir. O botão usa o instalador oficial da AMD, que detecta a placa e instala o driver mais novo.' }));
+        out.push(card({ ...base, ...age, action: { label: t('system.drivers.siteAmd'), url: PAGES.amd }, note: age.note || t('system.drivers.amdNaoPublicaVersaoMais') }));
       } else if (maker === 'Intel') {
         // Vídeo integrado de notebook: muitas vezes só o driver do fabricante do notebook funciona bem.
         const age = noLatest();
-        out.push(card({ ...base, ...age, action: mobile && support ? { label: `Suporte ${support.maker}`, url: support.url } : { label: 'Assistente da Intel', url: PAGES.intel }, note: age.note || (mobile ? 'Em notebook, prefira o driver de vídeo do site do fabricante do notebook.' : 'O assistente oficial da Intel detecta a versão certa.') }));
+        out.push(card({ ...base, ...age, action: mobile && support ? { label: t('system.drivers.suporte', { maker: support.maker }), url: support.url } : { label: t('system.drivers.assistenteIntel'), url: PAGES.intel }, note: age.note || (mobile ? t('system.drivers.notebookPrefiraDriverVideoSite') : t('system.drivers.assistenteOficialIntelDetectaVersao')) }));
       } else {
-        out.push(card({ ...base, ...noLatest(), action: support ? { label: `Suporte ${support.maker}`, url: support.url } : null }));
+        out.push(card({ ...base, ...noLatest(), action: support ? { label: t('system.drivers.suporte', { maker: support.maker }), url: support.url } : null }));
       }
     }
     // "Adaptador de Vídeo Básico": a peça está sem driver. O código dela ainda diz de quem é (1002 AMD, 10DE NVIDIA,
     // 8086 Intel): vira cartão desse fabricante, mesmo com outro vídeo funcionando (ex.: Intel integrado + Radeon sem driver).
     const MAKER_OF = { '1002': 'AMD', '10DE': 'NVIDIA', '8086': 'Intel' };
-    const SITE = { AMD: { label: 'Site da AMD', url: PAGES.amd }, NVIDIA: { label: 'Site da NVIDIA', url: PAGES.nvidia }, Intel: { label: 'Site da Intel', url: PAGES.intel } };
+    const SITE = { AMD: { label: t('system.drivers.siteAmd'), url: PAGES.amd }, NVIDIA: { label: t('system.drivers.siteNvidia'), url: PAGES.nvidia }, Intel: { label: t('system.drivers.siteIntel'), url: PAGES.intel } };
     const have = new Set(out.map((c) => c.maker).filter(Boolean));
     const basics = [...new Set(gpus.map((g) => MAKER_OF[String(g.ids || '').slice(0, 4).toUpperCase()] || null))];
     for (const maker of basics) {
       if (maker ? have.has(maker) : real.length) continue;
       have.add(maker);
-      out.push(card({ id: maker ? `video-basico-${maker.toLowerCase()}` : 'video-basico', icon: 'i-gpu', name: maker ? `Vídeo ${maker} sem driver` : 'Vídeo sem driver', maker, purpose: 'O Windows está usando o "Adaptador de Vídeo Básico": sem aceleração, jogo não roda direito.', state: 'missing', action: SITE[maker] || { label: 'Procurar o driver', url: PAGES.intel } }));
+      out.push(card({ id: maker ? `video-basico-${maker.toLowerCase()}` : 'video-basico', icon: 'i-gpu', name: maker ? t('system.drivers.videoSemDriver', { maker }) : t('system.drivers.videoSemDriver2'), maker, purpose: t('system.drivers.windowsEstaUsandoAdaptadorVideo'), state: 'missing', action: SITE[maker] || { label: t('system.drivers.procurarDriver'), url: PAGES.intel } }));
     }
     return out;
   }
 
   function vendorAction(maker, support, prefer = 'support') {
-    if (prefer === 'vendor' && maker === 'Intel') return { label: 'Assistente da Intel', url: PAGES.intel };
-    if (support) return { label: `Suporte ${support.maker}`, url: support.url };
-    if (maker === 'Intel') return { label: 'Assistente da Intel', url: PAGES.intel };
-    if (maker === 'AMD') return { label: 'Site da AMD', url: PAGES.amd };
-    if (maker === 'Realtek') return { label: 'Site da Realtek', url: PAGES.realtek };
+    if (prefer === 'vendor' && maker === 'Intel') return { label: t('system.drivers.assistenteIntel'), url: PAGES.intel };
+    if (support) return { label: t('system.drivers.suporte', { maker: support.maker }), url: support.url };
+    if (maker === 'Intel') return { label: t('system.drivers.assistenteIntel'), url: PAGES.intel };
+    if (maker === 'AMD') return { label: t('system.drivers.siteAmd'), url: PAGES.amd };
+    if (maker === 'Realtek') return { label: t('system.drivers.siteRealtek'), url: PAGES.realtek };
     return null;
   }
 
@@ -197,17 +197,17 @@
       const maker = chipMaker(item);
       const wifi = isWifi(item.name);
       const generic = /^microsoft/i.test(item.provider || '') && maker;
-      const base = { id: `rede-${item.name}`, icon: wifi ? 'i-wifi' : 'i-lan', source: item, name: item.name, maker, purpose: wifi ? 'Conexão sem fio (Wi-Fi).' : 'Conexão por cabo.', installed: installedOf(item) };
+      const base = { id: `rede-${item.name}`, icon: wifi ? 'i-wifi' : 'i-lan', source: item, name: item.name, maker, purpose: wifi ? t('system.drivers.conexaoSemFioWiFi') : t('system.drivers.conexaoCabo'), installed: installedOf(item) };
       // Intel publica os drivers de Wi-Fi/Bluetooth/LAN genéricos (servem em qualquer PC); os outros, o fabricante do PC.
       const action = vendorAction(maker, support, maker === 'Intel' ? 'vendor' : 'support');
-      if (generic) return card({ ...base, state: 'generic', note: 'O Windows instalou um driver básico. O do fabricante costuma corrigir quedas e oscilação de ping.', action });
+      if (generic) return card({ ...base, state: 'generic', note: t('system.drivers.windowsInstalouDriverBasicoFabricante'), action });
       return card({ ...base, ...noLatest(), action });
     });
   }
   function audioCards(devices, now, support) {
     return devices.filter((item) => item.cls === 'MEDIA' && !VIRTUAL_AUDIO.test(item.name) && /realtek|conexant|cirrus|idt|via|creative|sound blaster|high definition audio|áudio|audio|smart sound|sonido/i.test(item.name)).slice(0, 4).map((item) => {
       const maker = chipMaker(item);
-      return card({ id: `audio-${item.name}`, icon: 'i-sound', source: item, name: item.name, maker, purpose: 'Som das caixas, fones e microfone.', installed: installedOf(item), ...noLatest(), action: vendorAction(maker, support) });
+      return card({ id: `audio-${item.name}`, icon: 'i-sound', source: item, name: item.name, maker, purpose: t('system.drivers.somCaixasFonesMicrofone'), installed: installedOf(item), ...noLatest(), action: vendorAction(maker, support) });
     });
   }
   function boardCards(devices, now, support) {
@@ -215,28 +215,28 @@
     if (!parts.length) return [];
     const maker = chipMaker(parts[0]);
     const newest = [...parts].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
-    const action = maker === 'AMD' && support?.kind !== 'notebook' ? { label: 'Chipset no site da AMD', url: PAGES.amd } : vendorAction(maker, support);
-    return [card({ id: 'placa-chipset', icon: 'i-board', source: newest, name: `Chipset ${maker || ''}`.trim(), maker, purpose: `${parts.length} ${parts.length === 1 ? 'componente' : 'componentes'} da placa (gerenciamento de energia, barramentos e sensores).`, installed: installedOf(newest), ...noLatest(), action, extra: parts.slice(0, 6).map((item) => item.name) })];
+    const action = maker === 'AMD' && support?.kind !== 'notebook' ? { label: t('system.drivers.chipsetSiteAmd'), url: PAGES.amd } : vendorAction(maker, support);
+    return [card({ id: 'placa-chipset', icon: 'i-board', source: newest, name: `Chipset ${maker || ''}`.trim(), maker, purpose: tp('system.drivers.componentesPlacaGerenciamentoEnergiaBarramentos', parts.length), installed: installedOf(newest), ...noLatest(), action, extra: parts.slice(0, 6).map((item) => item.name) })];
   }
   function diskCards(devices, now, support) {
     const list = devices.filter((item) => item.cls === 'SCSIADAPTER' || item.cls === 'HDC');
     const vendor = list.filter((item) => !/^microsoft/i.test(item.provider || '') && !/microsoft|storage spaces|virtual|iscsi/i.test(item.name));
-    const out = vendor.slice(0, 3).map((item) => card({ id: `disco-${item.name}`, icon: 'i-disk', source: item, name: item.name, maker: chipMaker(item), purpose: /rst|vmd|raid|optane/i.test(item.name) ? 'Controla os discos pelo Intel RST/VMD ou RAID: sem ele o Windows nem vê o SSD.' : 'Controla os SSDs e HDs.', installed: installedOf(item), ...noLatest(), action: vendorAction(chipMaker(item), support) }));
-    if (!out.length && list.length) out.push(card({ id: 'disco-windows', icon: 'i-disk', maker: 'Microsoft', name: 'Controladores de disco do Windows', purpose: 'Os SSDs NVMe e SATA usam o driver da Microsoft, que é o recomendado para a maioria deles.', installed: installedOf(list[0]), state: 'ok' }));
+    const out = vendor.slice(0, 3).map((item) => card({ id: `disco-${item.name}`, icon: 'i-disk', source: item, name: item.name, maker: chipMaker(item), purpose: /rst|vmd|raid|optane/i.test(item.name) ? t('system.drivers.controlaDiscosPeloIntelRst') : t('system.drivers.controlaSsdsHds'), installed: installedOf(item), ...noLatest(), action: vendorAction(chipMaker(item), support) }));
+    if (!out.length && list.length) out.push(card({ id: 'disco-windows', icon: 'i-disk', maker: 'Microsoft', name: t('system.drivers.controladoresDiscoWindows'), purpose: t('system.drivers.ssdsNvmeSataUsamDriver'), installed: installedOf(list[0]), state: 'ok' }));
     return out;
   }
   function bluetoothCards(devices, now, support) {
     return devices.filter((item) => item.cls === 'BLUETOOTH' && !/enumerator|le generic|rfcomm|device \(|microsoft|avrcp|hands-free|a2dp/i.test(item.name) && /intel|realtek|qualcomm|mediatek|broadcom|bluetooth|wireless/i.test(item.name)).slice(0, 2).map((item) => {
       const maker = chipMaker(item);
-      return card({ id: `bt-${item.name}`, icon: 'i-bt', source: item, name: item.name, maker, purpose: 'Controles, fones e mouses sem fio.', installed: installedOf(item), ...noLatest(), action: vendorAction(maker, support, maker === 'Intel' ? 'vendor' : 'support') });
+      return card({ id: `bt-${item.name}`, icon: 'i-bt', source: item, name: item.name, maker, purpose: t('system.drivers.controlesFonesMousesSemFio'), installed: installedOf(item), ...noLatest(), action: vendorAction(maker, support, maker === 'Intel' ? 'vendor' : 'support') });
     });
   }
-  const PNP_CODES = { 1: 'configuração errada', 3: 'driver corrompido', 10: 'não consegue iniciar', 12: 'sem recursos livres', 14: 'precisa reiniciar', 18: 'precisa reinstalar', 19: 'registro com problema', 21: 'sendo removido', 22: 'desativado', 24: 'não encontrado', 28: 'sem driver', 31: 'driver não carrega', 37: 'driver falhou', 39: 'driver corrompido ou ausente', 43: 'o dispositivo informou um problema', 45: 'desconectado', 52: 'driver sem assinatura válida' };
+  const PNP_CODES = { get 1() { return t('system.drivers.configuracaoErrada'); }, get 3() { return t('system.drivers.driverCorrompido'); }, get 10() { return t('system.drivers.naoConsegueIniciar'); }, get 12() { return t('system.drivers.semRecursosLivres'); }, get 14() { return t('system.drivers.precisaReiniciar'); }, get 18() { return t('system.drivers.precisaReinstalar'); }, get 19() { return t('system.drivers.registroProblema'); }, get 21() { return t('system.drivers.sendoRemovido'); }, get 22() { return t('system.drivers.desativado'); }, get 24() { return t('system.drivers.naoEncontrado'); }, get 28() { return t('system.drivers.semDriver2'); }, get 31() { return t('system.drivers.driverNaoCarrega'); }, get 37() { return t('system.drivers.driverFalhou'); }, get 39() { return t('system.drivers.driverCorrompidoOuAusente'); }, get 43() { return t('system.drivers.dispositivoInformouProblema'); }, 45: 'desconectado', get 52() { return t('system.drivers.driverSemAssinaturaValida'); } };
   function missingCards(runtimes, support) {
     return (runtimes?.missing || []).filter((item) => item.code !== 45 && item.code !== 22).slice(0, 8).map((item) => {
       const maker = chipMaker(item);
       const none = item.code === 28;
-      return card({ id: `pnp-${item.name}-${item.ids || ''}`, icon: 'i-alert', source: { ids: item.ids, name: item.name }, name: item.name, maker, purpose: none ? 'O Windows não achou driver para este dispositivo.' : `O dispositivo está com erro: ${PNP_CODES[item.code] || `código ${item.code}`}.`, state: none ? 'missing' : 'problem', note: item.ids ? `Código do hardware: ${item.ids.replace(':', ' ')}` : null, action: vendorAction(maker, support) || (support ? { label: `Suporte ${support.maker}`, url: support.url } : null) });
+      return card({ id: `pnp-${item.name}-${item.ids || ''}`, icon: 'i-alert', source: { ids: item.ids, name: item.name }, name: item.name, maker, purpose: none ? t('system.drivers.windowsNaoAchouDriverEste') : t('system.drivers.dispositivoEstaErro', { erro: PNP_CODES[item.code] || t('system.drivers.codigo', { code: item.code }) }), state: none ? 'missing' : 'problem', note: item.ids ? t('system.drivers.codigoHardware', { codigo: item.ids.replace(':', ' ') }) : null, action: vendorAction(maker, support) || (support ? { label: t('system.drivers.suporte', { maker: support.maker }), url: support.url } : null) });
     });
   }
   Object.assign(ctx, {

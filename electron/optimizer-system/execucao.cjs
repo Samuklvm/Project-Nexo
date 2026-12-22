@@ -3,6 +3,7 @@
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
 const { deRegistros } = require('../snapshots/registro.cjs');
+const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(ctx) {
   const {
@@ -34,7 +35,7 @@ module.exports = function instalar(ctx) {
           const tweakValues = revert ? item.before : item.values;
           const tweakId = revert ? item.target.id : item.id;
           const current = scanNow?.items?.find((entry) => entry.id === tweakId);
-          if (!revert && !current?.available) throw new Error('não existe neste PC');
+          if (!revert && !current?.available) throw new Error(t('system.otimizador.naoExisteNestePc'));
           record.target = { id: tweakId };
           record.before = revert ? item.after : current.values;
           record.after = tweakValues;
@@ -47,8 +48,8 @@ module.exports = function instalar(ctx) {
           let before = item.before;
           if (!revert) {
             const found = startupNow.find((entry) => entry.source === target.source && entry.name === target.name);
-            if (!found) throw new Error('não está mais no início');
-            if (!found.enabled) throw new Error('já estava desligado');
+            if (!found) throw new Error(t('system.otimizador.naoEstaMaisInicio'));
+            if (!found.enabled) throw new Error(t('system.otimizador.jaEstavaDesligado'));
             before = target.source === 'packaged' ? found.state : found.approved;
           }
           const value = revert ? item.before : target.source === 'packaged' ? 1 : Actions.disabledBytes(now());
@@ -90,7 +91,7 @@ module.exports = function instalar(ctx) {
           if (!revert) {
             const nic = nicsNow.find((entry) => entry.guid.toLowerCase() === String(target.guid).toLowerCase());
             const prop = nic?.props.find((entry) => entry.keyword === target.keyword);
-            if (!prop) throw new Error('a placa não oferece essa opção');
+            if (!prop) throw new Error(t('system.otimizador.placaNaoOfereceEssaOpcao'));
             before = prop.value;
           }
           const value = revert ? item.before : tweak?.target;
@@ -108,21 +109,21 @@ module.exports = function instalar(ctx) {
         }
         if (item.kind === 'power-plan') {
           const guid = String(revert ? item.before : item.guid || '').toLowerCase();
-          if (!/^[0-9a-f-]{36}$/.test(guid)) throw new Error('plano inválido');
+          if (!/^[0-9a-f-]{36}$/.test(guid)) throw new Error(t('system.otimizador.planoInvalido'));
           const plans = await powerPlans();
-          if (!plans.some((plan) => plan.guid === guid)) throw new Error('esse plano não existe neste PC');
+          if (!plans.some((plan) => plan.guid === guid)) throw new Error(t('system.otimizador.essePlanoNaoExisteNeste'));
           Object.assign(record, { target: {}, before: revert ? item.after : power?.active || null, after: guid });
           direct.push({ record, change: { kind: 'power-plan', guid } });
           continue;
         }
         if (item.kind === 'power-mode') {
           const guid = String(revert ? item.before : item.guid || '').toLowerCase();
-          if (!Actions.POWER_MODES[guid]) throw new Error('modo de energia inválido');
+          if (!Actions.POWER_MODES[guid]) throw new Error(t('system.otimizador.modoEnergiaInvalido'));
           Object.assign(record, { target: {}, before: revert ? item.after : power?.overlayAc || null, after: guid });
           direct.push({ record, change: { kind: 'power-mode', guid } });
           continue;
         }
-        throw new Error('tipo de ajuste desconhecido');
+        throw new Error(t('system.otimizador.tipoAjusteDesconhecido'));
       } catch (error) { fail({ ...item, id }, error.message || error); }
     }
 
@@ -148,11 +149,11 @@ module.exports = function instalar(ctx) {
         } else if (change.kind === 'power-mode') {
           outcome = await run('powercfg', ['/overlaysetactive', change.guid]);
           const after = await readPower();
-          if (after?.overlayAc !== change.guid) outcome = { code: 1, stderr: 'o Windows não aceitou trocar o modo por aqui; troque em Configurações > Sistema > Energia' };
+          if (after?.overlayAc !== change.guid) outcome = { code: 1, stderr: t('system.otimizador.windowsNaoAceitouTrocarModo') };
         }
       } catch (error) { outcome = { code: 1, stderr: error.message }; }
       const ok = outcome.code === 0;
-      records.push({ ...record, ok, error: ok ? null : clean(outcome.stderr || 'o Windows recusou', 160) });
+      records.push({ ...record, ok, error: ok ? null : clean(outcome.stderr || t('system.otimizador.windowsRecusou'), 160) });
     }
     let deferred = [];
     if (scanList.length) {
@@ -161,7 +162,7 @@ module.exports = function instalar(ctx) {
         const failed = new Set(outcome.failed || []);
         deferred = outcome.deferred || [];
         const deferredIds = new Set(deferred.map((change) => change.id));
-        for (const { record } of scanList) if (!deferredIds.has(record.target.id)) records.push({ ...record, ok: !failed.has(record.target.id), error: failed.has(record.target.id) ? 'o Windows recusou' : null });
+        for (const { record } of scanList) if (!deferredIds.has(record.target.id)) records.push({ ...record, ok: !failed.has(record.target.id), error: failed.has(record.target.id) ? t('system.otimizador.windowsRecusou') : null });
       } catch (error) {
         for (const { record } of scanList) records.push({ ...record, ok: false, error: clean(error.message, 160) });
         deferred = [];
@@ -173,7 +174,7 @@ module.exports = function instalar(ctx) {
     let declined = false;
     if (elevated.length || deferred.length || restorePoint) {
       let answer = null;
-      try { answer = await elevate('optimizer-batch', { restorePoint, description: 'Nexo - antes de otimizar', changes: elevated.map((entry) => entry.change), registry: deferred }); }
+      try { answer = await elevate('optimizer-batch', { restorePoint, description: t('system.otimizador.nexoAntesOtimizar'), changes: elevated.map((entry) => entry.change), registry: deferred }); }
       catch (error) { answer = { result: { ok: false, note: error.message, failed: [], done: [] } }; }
       declined = Boolean(answer?.declined);
       const result = answer?.result || null;
@@ -182,13 +183,13 @@ module.exports = function instalar(ctx) {
       restore = restorePoint ? interpretRestore(result?.restore, declined && !result?.restore) : null;
       for (const { record, change } of elevated) {
         const ok = Boolean(result?.ok) && done.has(change.id) && !failed.has(change.id);
-        records.push({ ...record, ok, error: ok ? null : declined ? 'sem a permissão do Windows' : 'o Windows recusou' });
+        records.push({ ...record, ok, error: ok ? null : declined ? t('system.otimizador.semPermissaoWindows') : t('system.otimizador.windowsRecusou') });
       }
       for (const change of deferred) {
         const entry = scanList.find((item) => item.record.target.id === change.id);
         if (!entry) continue;
         const ok = Boolean(result?.ok) && !failed.has(change.id);
-        records.push({ ...entry.record, ok, error: ok ? null : declined ? 'sem a permissão do Windows' : 'o Windows recusou' });
+        records.push({ ...entry.record, ok, error: ok ? null : declined ? t('system.otimizador.semPermissaoWindows') : t('system.otimizador.windowsRecusou') });
       }
       // Ajuste misto (HKCU + HKLM) que ficou pela metade porque a permissão foi recusada: a parte HKCU volta.
       const half = deferred.filter((change) => !(Boolean(result?.ok) && !failed.has(change.id)));

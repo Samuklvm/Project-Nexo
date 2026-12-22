@@ -23,7 +23,7 @@
     ALL, BENCHES, BENCH_LABEL, CONSENT_PHRASE, DEFAULT_LIMITS, GOALS, GROUPS, GuardError, KNOB, LINUX_SPACE,
     RISK_RANK, SPACE, armKey, assertRunnable, benchesOf, blockBootstrap, bootstrapBlock, chooseCandidates, combine,
     comboKey, evaluateGuards, finite, judge, run, spaceStats, supportedValues, tpeScores, updateEvidence,
-    validateStep, valueLabel
+    validateStep, valueLabel, verdictText
   } = ctx;
   /* eslint-enable no-await-in-loop */
 
@@ -68,5 +68,5 @@
     return added;
   }
   const spaceFor = (platform, { deep = false } = {}) => (platform === 'linux' ? LINUX_SPACE : deep ? [...SPACE, ...DEEP] : SPACE);
-  return { SPACE, LINUX_SPACE, GROUPS, GOALS, spaceFor, registerKnobs, deepKnobs: () => [...DEEP], BENCHES, BENCH_LABEL, DEFAULT_LIMITS, CONSENT_PHRASE, GuardError, validateStep, chooseCandidates, tpeScores, blockBootstrap, bootstrapBlock, supportedValues, spaceStats, updateEvidence, evaluateGuards, assertRunnable, judge, combine, run, armKey, comboKey, valueLabel, benchesOf, sanitizeMemory, knob: (id) => KNOB.get(id) || null };
+  return { SPACE, LINUX_SPACE, GROUPS, GOALS, spaceFor, registerKnobs, deepKnobs: () => [...DEEP], BENCHES, BENCH_LABEL, DEFAULT_LIMITS, CONSENT_PHRASE, GuardError, validateStep, chooseCandidates, tpeScores, blockBootstrap, bootstrapBlock, supportedValues, spaceStats, updateEvidence, evaluateGuards, assertRunnable, judge, combine, run, armKey, comboKey, valueLabel, verdictText, benchesOf, sanitizeMemory, knob: (id) => KNOB.get(id) || null };
 });

@@ -15,6 +15,7 @@ const { createMemory } = require('../../src/cortex/memory.cjs');
 const { createRhythm } = require('../../src/cortex/rhythm.js');
 const { rotulo } = require('../../src/cortex/rotulos.cjs');
 const Session = require('../../src/session.js');
+const Textos = require('../../src/i18n.js');
 const { createIsGame } = require('../cortex-host.cjs');
 const { criarPonte } = require('./ponte.cjs');
 
@@ -44,6 +45,7 @@ function criarLado({ enviar, now = Date.now, criarMemoria = createMemory, criarC
     if (!novo || typeof novo !== 'object') return;
     ambiente = novo;
     ambienteEm = now();
+    if (Textos.supported(novo.idioma) && novo.idioma !== Textos.locale) Textos.setLanguage(novo.idioma); // os textos deste processo saem no idioma da tela
     if (Array.isArray(novo.biblioteca)) biblioteca = new Map([...novo.biblioteca].reverse()); // nome repetido: vale o primeiro, como no matchName
     for (const nome of Array.isArray(novo.vistos) ? novo.vistos : []) isGame.learn(nome);
   }

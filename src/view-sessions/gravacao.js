@@ -187,7 +187,7 @@
     const gameChip = r.game ? chip(`Jogo: ${r.game.name}`, 'risk-baixo') : '';
     const background = bg.length ? `<h4>${t('cortex.sess.quemPesouSegundoPlano')}</h4><ul>${bg.map(lineItem).join('')}</ul>` : '';
     const overhead = r.overhead ? `<h4>${t('cortex.sess.custoNexo')}</h4><p>${t('cortex.sess.cpuPicoMb', { v: t('cortex.sess.media'), cpuAvg: dec(r.overhead.cpuAvg), cpuMax: dec(r.overhead.cpuMax), memMB: dec(r.overhead.memMB, 0), note: escapeHtml(r.overhead.note) })}</p>` : '';
-    return `<div class="chips-row">${durationChip}${chip(NexoProfiles.get(record.profile).nome)}${gameChip}${chip(m.hasFps ? t('cortex.sess.fpsMedido') : t('cortex.sess.semFps'))}${chip(m.hasGpuSensor ? t('cortex.sess.sensorGpu') : t('cortex.sess.semSensorGpu'))}</div>
+    return `<div class="chips-row">${durationChip}${chip(NexoProfiles.nome(record.profile))}${gameChip}${chip(m.hasFps ? t('cortex.sess.fpsMedido') : t('cortex.sess.semFps'))}${chip(m.hasGpuSensor ? t('cortex.sess.sensorGpu') : t('cortex.sess.semSensorGpu'))}</div>
       <p class="verdict">${escapeHtml(r.conclusion)}</p>
       <div class="findings">${(r.findings || []).map(findingHtml).join('')}</div>
       <h4>${t('cortex.sess.linhaTempo')}</h4>${record.timeline?.length ? '<div class="chart-body rep-chart"><canvas id="rep-chart" role="img" aria-label="Uso de CPU, vídeo e memória ao longo da sessão"></canvas></div>' : `<p class="muted">${t('cortex.sess.linhaTempoDetalhadaDesta')}</p>`}
@@ -217,7 +217,7 @@
     const fpsText = Number.isFinite(item.fpsAvg) ? ` · ${t('cortex.sess.fpsMedios', { fpsAvg: dec(item.fpsAvg, 0) })}` : '';
     const findings = (item.findings || []).map((finding) => chip(finding.title, finding.severity === 'bad' ? 'risk-alto' : 'risk-moderado')).join('');
     const title = item.name || item.game || (Number.isFinite(item.startedAt) ? t('cortex.sess.sessao4', { startedAt: when(item.startedAt) }) : t('cortex.sess.sessao2'));
-    const meta = [Number.isFinite(item.startedAt) ? when(item.startedAt) : null, Number.isFinite(item.durationS) ? clock(item.durationS) : null, item.profile ? NexoProfiles.get(item.profile).nome : null].filter(Boolean).map((parte) => escapeHtml(parte)).join(' · ');
+    const meta = [Number.isFinite(item.startedAt) ? when(item.startedAt) : null, Number.isFinite(item.durationS) ? clock(item.durationS) : null, item.profile ? NexoProfiles.nome(item.profile) : null].filter(Boolean).map((parte) => escapeHtml(parte)).join(' · ');
     // A conclusão só entra quando diz algo que os achados ainda não dizem.
     const repeated = (item.findings || []).some((finding) => String(item.conclusion || '').includes(finding.title));
     return `<article class="sess-card" data-id="${escapeHtml(item.id)}"><div class="sess-main"><strong>${escapeHtml(title)}</strong>

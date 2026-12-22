@@ -17,6 +17,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NexoLembrancas = factory();
 })(typeof self !== 'undefined' ? self : this, () => {
+  const { t: txt, tp: txp } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const HORA = 3600000;
   const LIMIAR = 150; // Generative Agents: refletir quando a importância somada dos eventos novos passa de 150
   const DECAIMENTO = 0.995; // por hora
@@ -123,19 +124,19 @@
     }
     for (const [s, ids] of Object.entries(porSintoma).sort((a, b) => b[1].length - a[1].length)) {
       if (ids.length < 3) break;
-      out.push({ texto: `"${limpa(s, 80)}" voltou ${ids.length} vezes desde a última vez que pensei nisso: é um padrão deste PC, não um acaso.`, importancia: 6, refs: ids.slice(-8) });
+      out.push({ texto: txp('cortex.reflexao.voltou', ids.length, { sintoma: limpa(s, 80) }), importancia: 6, refs: ids.slice(-8) });
       if (out.length >= 2) break;
     }
     const testadas = lista.filter((r) => r.kind === 'conclusao' && r.data.verdict && (r.data.verdict.status === 'apoiada' || (Array.isArray(r.data.verdict.refuted) && r.data.verdict.refuted.length)));
     if (testadas.length) {
       const a = testadas.filter((r) => r.data.verdict.status === 'apoiada').length;
       const b = testadas.reduce((n, r) => n + (Array.isArray(r.data.verdict.refuted) ? r.data.verdict.refuted.length : 0), 0);
-      out.push({ texto: `Desde a última reflexão, os testes ${a ? `confirmaram ${a} ${a === 1 ? 'causa' : 'causas'}` : ''}${a && b ? ' e ' : ''}${b ? `derrubaram ${b} ${b === 1 ? 'suspeita' : 'suspeitas'}` : ''}. Falo com mais certeza só do que foi testado.`, importancia: 7, refs: testadas.map((r) => r.id).slice(-8) });
+      out.push({ texto: [a ? txp('cortex.reflexao.confirmaram', a) : '', b ? txp('cortex.reflexao.derrubaram', b) : '', txt('cortex.reflexao.soTestado')].filter(Boolean).join(' '), importancia: 7, refs: testadas.map((r) => r.id).slice(-8) });
     }
     return out.slice(0, 3);
   }
 
-  const SISTEMA = 'Você é o Cortex, a parte do Nexo Device Care que cuida deste PC. Agora o PC está parado e você está pensando sozinho, sem ninguém perguntando. Responda só em português do Brasil, curto, sem inventar dado que não está nas lembranças, e diga "suspeita" quando algo não foi testado.';
+  const SISTEMA = 'Você é o Cortex, a parte do Nexo Device Care que cuida deste PC. Agora o PC está parado e você está pensando sozinho, sem ninguém perguntando. Responda curto, sem inventar dado que não está nas lembranças, e diga "suspeita" quando algo não foi testado.';
 
   /** As mensagens para a IA refletir sobre as lembranças (o "o que eu aprendi com isso?"). */
   function pedidoReflexao(lembrancas, { pacote = '' } = {}) {
@@ -145,27 +146,28 @@
       { role: 'user', content: `O que eu sei deste PC agora:\n${limpa(pacote, 3000)}\n\nLembranças recentes:\n${linhas.join('\n')}\n\nQuais são as até 3 conclusões de alto nível que dá para tirar dessas lembranças? Uma por linha, começando com "- ", cada uma com no máximo 200 caracteres, citando os números das lembranças entre parênteses no fim (ex.: "(3, 7)").` }
     ];
   }
+  const FONTES = /[(（]([\d,，、\s]+)[)）]\s*[.。]?$/; // "(3, 7)" no fim; em chinês e japonês a pontuação é outra
   /** -> [{ texto, refs: [índices 1..n das lembranças] }] (no máximo 3). */
   function lerReflexao(texto, lembrancas = []) {
     const n = Array.isArray(lembrancas) ? Math.min(30, lembrancas.length) : 0;
     const base = Array.isArray(lembrancas) ? lembrancas.slice(-30) : [];
     return String(texto || '').split('\n').map((l) => l.trim()).filter((l) => /^[-*•]\s+/.test(l)).slice(0, 3).map((l) => {
       const corpo = l.replace(/^[-*•]\s+/, '');
-      const m = /\(([\d,\s]+)\)\s*\.?$/.exec(corpo);
-      const refs = m ? m[1].split(',').map((x) => Number(x.trim())).filter((x) => Number.isInteger(x) && x >= 1 && x <= n).map((x) => base[x - 1] && base[x - 1].id).filter(Boolean) : [];
-      return { texto: limpa(corpo.replace(/\(([\d,\s]+)\)\s*\.?$/, '').replace(/\*\*/g, ''), 240), refs };
+      const m = FONTES.exec(corpo);
+      const refs = m ? m[1].split(/[,，、]/).map((x) => Number(x.trim())).filter((x) => Number.isInteger(x) && x >= 1 && x <= n).map((x) => base[x - 1] && base[x - 1].id).filter(Boolean) : [];
+      return { texto: limpa(corpo.replace(FONTES, '').replace(/\*\*/g, ''), 240), refs };
     }).filter((r) => r.texto.length >= 12);
   }
 
   /** A pergunta que a pessoa provavelmente fará agora, pelo que está aberto (investigação, aviso, proposta). */
   function perguntaProvavel(ctx = {}) {
     const inv = (Array.isArray(ctx.investigacoes) ? ctx.investigacoes : []).find((i) => i && i.status !== 'concluida');
-    if (inv && inv.sintoma) return `O que você já descobriu sobre "${limpa(inv.sintoma, 80)}"?`;
+    if (inv && inv.sintoma) return txt('cortex.pergunta.voceJaDescobriuSobre', { sintoma: limpa(inv.sintoma, 80) });
     const aviso = ctx.imunidade && Array.isArray(ctx.imunidade.avisos) && ctx.imunidade.avisos[0];
-    if (aviso) return `Devo me preocupar com isto: ${limpa(aviso, 160)}`;
+    if (aviso) return txt('cortex.pergunta.devoMePreocuparIsto', { aviso: limpa(aviso, 160) });
     const prop = (Array.isArray(ctx.propostas) ? ctx.propostas : []).find((p) => p && p.status === 'testada');
-    if (prop) return `Vale aplicar "${limpa(prop.title, 80)}"?`;
-    return 'Como está o meu PC hoje?';
+    if (prop) return txt('cortex.pergunta.valeAplicar', { title: limpa(prop.title, 80) });
+    return txt('cortex.pergunta.comoEstaMeuPcHoje');
   }
   function pedidoPreparada(pergunta, pacote = '') {
     return [
@@ -180,13 +182,13 @@
    * -> { pode, motivo }
    */
   function repousoPode(e = {}) {
-    if (!e.iaConectada) return { pode: false, motivo: 'sem IA conectada' };
-    if (!finite(e.idleSec) || e.idleSec < OCIOSO_S) return { pode: false, motivo: 'a pessoa está usando o PC' };
-    if (e.jogo) return { pode: false, motivo: 'jogo aberto' };
-    if (e.bateria) return { pode: false, motivo: 'na bateria' };
-    if (e.testando) return { pode: false, motivo: 'o Cortex está testando' };
-    if (finite(e.feitosHoje) && e.feitosHoje >= MAX_POR_DIA) return { pode: false, motivo: 'cota do dia' };
-    if (finite(e.ultimoEm) && finite(e.agora) && e.agora - e.ultimoEm < INTERVALO) return { pode: false, motivo: 'pensou há pouco' };
+    if (!e.iaConectada) return { pode: false, motivo: 'sem-ia' };
+    if (!finite(e.idleSec) || e.idleSec < OCIOSO_S) return { pode: false, motivo: 'em-uso' };
+    if (e.jogo) return { pode: false, motivo: 'jogo' };
+    if (e.bateria) return { pode: false, motivo: 'bateria' };
+    if (e.testando) return { pode: false, motivo: 'testando' };
+    if (finite(e.feitosHoje) && e.feitosHoje >= MAX_POR_DIA) return { pode: false, motivo: 'cota' };
+    if (finite(e.ultimoEm) && finite(e.agora) && e.agora - e.ultimoEm < INTERVALO) return { pode: false, motivo: 'intervalo' };
     return { pode: true, motivo: null };
   }
 

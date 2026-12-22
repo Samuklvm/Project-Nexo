@@ -11,41 +11,42 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NexoRebootTest = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
+  const { t } = typeof module === 'object' && module.exports ? require('./i18n.js') : self.NexoI18n;
   const finite = (value) => typeof value === 'number' && Number.isFinite(value);
   const VERSION = 1;
 
   /** Ordens de boots. ABBA anula a deriva linear (o PC esquentando, atualizações chegando) com só 2 trocas. */
   const PROTOCOLS = {
-    rapido: { label: 'Rápido (3 reinícios: A, B, A)', order: ['A', 'B', 'A'] },
-    completo: { label: 'Completo (4 reinícios: A, B, B, A)', order: ['A', 'B', 'B', 'A'] },
-    longo: { label: 'Longo (8 reinícios: A, B, B, A, A, B, B, A)', order: ['A', 'B', 'B', 'A', 'A', 'B', 'B', 'A'] }
+    rapido: { get label() { return t('lab.reinicio.rapido3ReiniciosB'); }, order: ['A', 'B', 'A'] },
+    completo: { get label() { return t('lab.reinicio.completo4ReiniciosBB'); }, order: ['A', 'B', 'B', 'A'] },
+    longo: { get label() { return t('lab.reinicio.longo8ReiniciosBB'); }, order: ['A', 'B', 'B', 'A', 'A', 'B', 'B', 'A'] }
   };
 
   /** Métricas de cada boot. better: up = maior é melhor. min = menor efeito (em %) que vale relatar. */
   const METRICS = [
-    { id: 'desktop', label: 'Da entrada no Windows até a área de trabalho pronta', unit: 's', better: 'down', min: 5, group: 'boot' },
-    { id: 'boot', label: 'Do boot até a entrada no Windows', unit: 's', better: 'down', min: 5, group: 'boot', note: 'inclui o tempo de digitar a senha; só conta se os boots forem parecidos' },
-    { id: 'idleCpu', label: 'Processador parado (uso médio em repouso)', unit: '%', better: 'down', min: 15, group: 'repouso' },
-    { id: 'memUsed', label: 'Memória em uso depois do boot', unit: 'GB', better: 'down', min: 3, group: 'repouso' },
-    { id: 'processes', label: 'Processos rodando depois do boot', unit: '', better: 'down', min: 3, group: 'repouso' },
-    { id: 'services', label: 'Serviços rodando depois do boot', unit: '', better: 'down', min: 3, group: 'repouso' },
-    { id: 'single', label: 'Processador: um núcleo', unit: 'pts', better: 'up', min: 3, group: 'desempenho' },
-    { id: 'multi', label: 'Processador: todos os núcleos', unit: 'pts', better: 'up', min: 3, group: 'desempenho' },
-    { id: 'burst', label: 'Rajadas curtas (resposta)', unit: 'pts', better: 'up', min: 3, group: 'desempenho' },
-    { id: 'latency', label: 'Latência para acordar um núcleo', unit: 'pts', better: 'up', min: 3, group: 'desempenho' },
-    { id: 'frames', label: 'Ritmo de quadros (simulação de jogo)', unit: 'pts', better: 'up', min: 3, group: 'desempenho' },
-    { id: 'timer', label: 'Precisão do timer', unit: 'pts', better: 'up', min: 3, group: 'desempenho' },
-    { id: 'memory', label: 'Memória (acesso aleatório)', unit: 'pts', better: 'up', min: 3, group: 'desempenho' },
-    { id: 'disk', label: 'Disco (gravações curtas)', unit: 'pts', better: 'up', min: 5, group: 'desempenho' }
+    { id: 'desktop', get label() { return t('lab.reinicio.entradaWindowsAteAreaTrabalho'); }, unit: 's', better: 'down', min: 5, group: 'boot' },
+    { id: 'boot', get label() { return t('lab.reinicio.bootAteEntradaWindows'); }, unit: 's', better: 'down', min: 5, group: 'boot', get note() { return t('lab.reinicio.incluiTempoDigitarSenhaSo'); } },
+    { id: 'idleCpu', get label() { return t('lab.reinicio.processadorParadoUsoMedioRepouso'); }, unit: '%', better: 'down', min: 15, group: 'repouso' },
+    { id: 'memUsed', get label() { return t('lab.reinicio.memoriaUsoDepoisBoot'); }, unit: 'GB', better: 'down', min: 3, group: 'repouso' },
+    { id: 'processes', get label() { return t('lab.reinicio.processosRodandoDepoisBoot'); }, unit: '', better: 'down', min: 3, group: 'repouso' },
+    { id: 'services', get label() { return t('lab.reinicio.servicosRodandoDepoisBoot'); }, unit: '', better: 'down', min: 3, group: 'repouso' },
+    { id: 'single', get label() { return t('lab.reinicio.processadorNucleo'); }, unit: 'pts', better: 'up', min: 3, group: 'desempenho' },
+    { id: 'multi', get label() { return t('lab.reinicio.processadorTodosNucleos'); }, unit: 'pts', better: 'up', min: 3, group: 'desempenho' },
+    { id: 'burst', get label() { return t('lab.reinicio.rajadasCurtasResposta'); }, unit: 'pts', better: 'up', min: 3, group: 'desempenho' },
+    { id: 'latency', get label() { return t('lab.reinicio.latenciaAcordarNucleo'); }, unit: 'pts', better: 'up', min: 3, group: 'desempenho' },
+    { id: 'frames', get label() { return t('lab.reinicio.ritmoQuadrosSimulacaoJogo'); }, unit: 'pts', better: 'up', min: 3, group: 'desempenho' },
+    { id: 'timer', get label() { return t('lab.reinicio.precisaoTimer'); }, unit: 'pts', better: 'up', min: 3, group: 'desempenho' },
+    { id: 'memory', get label() { return t('lab.reinicio.memoriaAcessoAleatorio'); }, unit: 'pts', better: 'up', min: 3, group: 'desempenho' },
+    { id: 'disk', get label() { return t('lab.reinicio.discoGravacoesCurtas'); }, unit: 'pts', better: 'up', min: 5, group: 'desempenho' }
   ];
   const METRIC = new Map(METRICS.map((metric) => [metric.id, metric]));
   const BENCHES = METRICS.filter((metric) => metric.group === 'desempenho').map((metric) => metric.id);
 
   /** Peso de cada métrica por objetivo. "boot" (com a senha no meio) nunca pesa: só informa. */
   const GOALS = {
-    jogos: { label: 'Jogos', weights: { frames: 3, latency: 2, single: 2, timer: 1, burst: 1, multi: 1, memory: 1, disk: 0.5, desktop: 1, idleCpu: 1, memUsed: 1, processes: 0.5, services: 0.5 } },
-    inicializacao: { label: 'Ligar mais rápido e leve', weights: { desktop: 3, processes: 2, services: 2, memUsed: 2, idleCpu: 2, disk: 1, burst: 0.5, single: 0.5, multi: 0.5, latency: 0.5, frames: 0.5, timer: 0.5, memory: 0.5 } },
-    geral: { label: 'Uso geral', weights: { desktop: 1, idleCpu: 1, memUsed: 1, processes: 1, services: 1, single: 1, multi: 1, burst: 1, latency: 1, frames: 1, timer: 1, memory: 1, disk: 1 } }
+    jogos: { get label() { return t('lab.reinicio.jogos'); }, weights: { frames: 3, latency: 2, single: 2, timer: 1, burst: 1, multi: 1, memory: 1, disk: 0.5, desktop: 1, idleCpu: 1, memUsed: 1, processes: 0.5, services: 0.5 } },
+    inicializacao: { get label() { return t('lab.reinicio.ligarMaisRapidoLeve'); }, weights: { desktop: 3, processes: 2, services: 2, memUsed: 2, idleCpu: 2, disk: 1, burst: 0.5, single: 0.5, multi: 0.5, latency: 0.5, frames: 0.5, timer: 0.5, memory: 0.5 } },
+    geral: { get label() { return t('lab.reinicio.usoGeral'); }, weights: { desktop: 1, idleCpu: 1, memUsed: 1, processes: 1, services: 1, single: 1, multi: 1, burst: 1, latency: 1, frames: 1, timer: 1, memory: 1, disk: 1 } }
   };
 
   const LIMITS = {
@@ -84,9 +85,9 @@
   /** Cria o plano. changes: [{ id, label, before: [...], after: [...], beforeLabel, afterLabel, reboot, admin }]. */
   function createPlan({ changes, protocol = 'completo', goal = 'jogos', auto = false, now = Date.now(), id = null }) {
     const list = (Array.isArray(changes) ? changes : []).filter(validChange).slice(0, LIMITS.maxChanges);
-    if (!list.length) throw new Error('Escolha pelo menos um ajuste diferente do valor atual.');
-    if (!PROTOCOLS[protocol]) throw new Error('Ordem de reinícios desconhecida.');
-    if (!GOALS[goal]) throw new Error('Objetivo desconhecido.');
+    if (!list.length) throw new Error(t('lab.reinicio.escolhaPeloMenosAjusteDiferente'));
+    if (!PROTOCOLS[protocol]) throw new Error(t('lab.reinicio.ordemReiniciosDesconhecida'));
+    if (!GOALS[goal]) throw new Error(t('lab.reinicio.objetivoDesconhecido'));
     return {
       version: VERSION, id: id || `rt-${now}`, createdAt: now, updatedAt: now,
       status: 'running', phase: 'await-reboot', armedAt: now, protocol, order: [...PROTOCOLS[protocol].order], goal, auto: Boolean(auto),
@@ -114,7 +115,7 @@
    */
   function nextAction(state, { bootAt, now = Date.now() } = {}) {
     if (!state || state.status !== 'running') return { type: 'idle' };
-    if (now - (state.updatedAt || state.createdAt) > LIMITS.staleAfterMs) return { type: 'abandon', reason: 'O teste ficou parado por mais de duas semanas.' };
+    if (now - (state.updatedAt || state.createdAt) > LIMITS.staleAfterMs) return { type: 'abandon', reason: t('lab.reinicio.testeFicouParadoMaisDuas') };
     if (state.step >= state.order.length) return { type: 'finish' };
     const need = configAt(state, state.step);
     if (state.applied !== need) return { type: 'switch', config: need };
@@ -160,10 +161,10 @@
   function judgeMetric(metric, boots) {
     const a = boots.filter((boot) => boot.config === 'A').map((boot) => boot.metrics[metric.id]).filter(finite);
     const b = boots.filter((boot) => boot.config === 'B').map((boot) => boot.metrics[metric.id]).filter(finite);
-    if (!a.length || !b.length || a.length + b.length < 3) return { id: metric.id, verdict: 'inconclusivo', gainPct: null, noisePct: null, a, b, reason: 'faltam boots com essa medida' };
+    if (!a.length || !b.length || a.length + b.length < 3) return { id: metric.id, verdict: 'inconclusivo', gainPct: null, noisePct: null, a, b, reason: t('lab.reinicio.faltamBootsEssaMedida') };
     const mA = median(a);
     const mB = median(b);
-    if (!mA) return { id: metric.id, verdict: 'inconclusivo', gainPct: null, noisePct: null, a, b, reason: 'medida zerada' };
+    if (!mA) return { id: metric.id, verdict: 'inconclusivo', gainPct: null, noisePct: null, a, b, reason: t('lab.reinicio.medidaZerada') };
     const dir = metric.better === 'up' ? 1 : -1;
     const gainPct = dir * ((mB - mA) / Math.abs(mA)) * 100;
     // Ruído: a diferença entre boots IGUAIS (A com A, B com B) e, dentro de cada boot, entre as rodadas.
@@ -212,11 +213,11 @@
   }
 
   const OVERALL_TEXT = {
-    ganho: 'Os ajustes deixaram o PC mais rápido nos dois lados do teste, acima da diferença entre boots iguais.',
-    perda: 'Com os ajustes o PC ficou mais lento. O melhor é voltar ao que estava.',
-    misto: 'Melhorou em uma coisa e piorou em outra. Veja a tabela e decida o que pesa mais para você.',
-    empate: 'Não mudou nada que dê para medir. Os ajustes podem ficar ou sair; o Nexo recomenda voltar ao original.',
-    inconclusivo: 'A diferença ficou dentro da variação normal entre um boot e outro. Rode a ordem longa para ter certeza.'
+    get ganho() { return t('lab.reinicio.ajustesDeixaramPcMaisRapido'); },
+    get perda() { return t('lab.reinicio.ajustesPcFicouMaisLento'); },
+    get misto() { return t('lab.reinicio.melhorouCoisaPiorouOutraVeja'); },
+    get empate() { return t('lab.reinicio.naoMudouNadaMedirAjustes'); },
+    get inconclusivo() { return t('lab.reinicio.diferencaFicouDentroVariacaoNormal'); }
   };
 
   /** Valida o estado lido do disco (arquivo pode estar corrompido ou ser de outra versão). */

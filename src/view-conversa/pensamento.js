@@ -160,7 +160,7 @@
     const depois = onde && log.querySelector('.cv-think.is-live .cv-think-body, .cv-live .cv-think-body');
     if (depois) depois.scrollTop = onde.fim ? depois.scrollHeight : onde.top;
     ideas.hidden = !empty;
-    ideas.innerHTML = C.SUGESTOES.map((q) => `<button type="button" class="btn sm cv-idea" data-cv-idea="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join('');
+    ideas.innerHTML = C.sugestoes().map((q) => `<button type="button" class="btn sm cv-idea" data-cv-idea="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join('');
     $('cv-title').removeAttribute('data-i18n'); // daqui em diante o título é o da conversa aberta
     $('cv-title').textContent = ctx.data.conv?.id ? ctx.data.conv.titulo : t('cortex.conversa.ui.nova');
     // O botão de enviar vira "parar" enquanto o Cortex pensa (como no chat do Claude).

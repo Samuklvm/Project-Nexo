@@ -270,7 +270,7 @@ test('m-4: PC ocupado entre as travas e o começo, ou análise da pessoa já rod
   await goDeep(race); await race.cortex.tick();
   assert.equal(race.env.deepRuns, 0);
   assert.equal(race.memory.getMeta('cortex.analise.dia'), null);
-  const clash = setup({ deepRun: async () => { throw new Error('A análise profunda já está rodando.'); } });
+  const clash = setup({ deepRun: async () => { throw Object.assign(new Error('A análise profunda já está rodando.'), { motivo: 'ocupado' }); } });
   await goDeep(clash); await clash.cortex.tick();
   assert.equal(clash.env.deepRuns, 1);
   assert.notEqual(clash.memory.getMeta('cortex.analise.dia'), '2026-11-24', 'o dia não fica marcado');

@@ -14,6 +14,7 @@ const nodeNet = require('net');
 const NetDoctor = require('../net-doctor.cjs');
 const Externos = require('../external-whitelist.cjs');
 const { daRede } = require('../snapshots/registro.cjs');
+const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
   const {
@@ -26,7 +27,7 @@ module.exports = function instalar(nx) {
   });
   let netBusy = false;
   registerIpcHandler('net:diagnose', async () => {
-    if (netBusy) throw new Error('O diagnóstico de rede já está rodando.');
+    if (netBusy) throw new Error(t('system.rede.diagnosticoRedeJaEstaRodando'));
     netBusy = true;
     try {
       const measured = await netDoctor.measure();
@@ -48,9 +49,9 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
 'ok'`;
   registerIpcHandler('net:fix', async (_event, request) => {
     const id = String(request?.id || '');
-    if (labState.running) throw new Error('O laboratório está medindo agora; espere ele terminar.');
+    if (labState.running) throw new Error(t('system.rede.laboratorioEstaMedindoAgoraEspere'));
     const windowsOnly = ['dns-publico', 'dns-voltar', 'preferir-ipv4', 'ipv4-voltar', 'desligar-proxy', 'proxy-voltar', 'desligar-autodetect', 'autodetect-voltar', 'abrir-proxy', 'reparo-profundo'];
-    if (process.platform !== 'win32' && windowsOnly.includes(id)) throw new Error('Esta correção é só para Windows.');
+    if (process.platform !== 'win32' && windowsOnly.includes(id)) throw new Error(t('system.rede.estaCorrecaoSoWindows'));
     const declined = (answer) => (answer.declined ? { declined: true } : null);
     if (process.platform === 'win32') await nx.copias.guardar({ origem: 'rede', valores: daRede(id) });
     if (id === 'limpar-dns') {
@@ -61,20 +62,20 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
         return declined(answer) || { ok: Boolean(answer.result?.ok), note: answer.result?.note || '' };
       }
       const flushed = await runCode('resolvectl', ['flush-caches'], 20000);
-      return { ok: flushed.code === 0, note: flushed.code === 0 ? '' : 'Este Linux não tem um cache de DNS do sistema para limpar (ou ele pede senha).' };
+      return { ok: flushed.code === 0, note: flushed.code === 0 ? '' : t('system.rede.esteLinuxNaoTemCache') };
     }
     if (id === 'abrir-proxy') { await nx.abrirExterno('ms-settings:network-proxy', Externos.REGRAS.configuracoes); return { ok: true }; }
     if (id === 'dns-publico') {
       const provider = NetDoctor.PUBLIC[request?.provider] ? request.provider : 'cloudflare';
       const info = await netDoctor.systemInfo();
       const ifIndex = Number(info.ifIndex);
-      if (!ifIndex) throw new Error('Não achei a placa de rede que leva à internet.');
+      if (!ifIndex) throw new Error(t('system.rede.naoAcheiPlacaRedeLeva'));
       const before = { ifIndex, adapter: info.adapter?.name || null, dhcp: !(info.staticV4 || []).length && !(info.staticV6 || []).length, servers: [...(info.staticV4 || []), ...(info.staticV6 || [])].slice(0, 6) };
       const servers = [...NetDoctor.PUBLIC[provider].v4, ...NetDoctor.PUBLIC[provider].v6];
       await nx.copias.guardar({ origem: 'rede', outros: [{ tipo: 'dns', alvo: { ifIndex, adapter: before.adapter }, antes: { dhcp: before.dhcp, servers: before.servers } }] });
       const answer = await elevate('net-dns', { ifIndex, servers });
       if (answer.declined) return { declined: true };
-      if (!answer.result?.ok) throw new Error(answer.result?.note || 'O Windows não aceitou trocar o DNS.');
+      if (!answer.result?.ok) throw new Error(answer.result?.note || t('system.rede.windowsNaoAceitouTrocarDns'));
       return { ok: true, before, after: { provider, label: NetDoctor.PUBLIC[provider].label, servers } };
     }
     if (id === 'dns-voltar') {
@@ -83,7 +84,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
       const servers = Array.isArray(before.servers) ? before.servers.map(String).filter((ip) => nodeNet.isIP(ip)).slice(0, 6) : [];
       const answer = await elevate('net-dns', before.dhcp || !servers.length ? { ifIndex, reset: true } : { ifIndex, servers });
       if (answer.declined) return { declined: true };
-      if (!answer.result?.ok) throw new Error(answer.result?.note || 'O Windows não aceitou voltar o DNS.');
+      if (!answer.result?.ok) throw new Error(answer.result?.note || t('system.rede.windowsNaoAceitouVoltarDns'));
       return { ok: true };
     }
     if (id === 'preferir-ipv4' || id === 'ipv4-voltar') {
@@ -92,19 +93,19 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
       const value = id === 'preferir-ipv4' ? ((current || 0) | 0x20) : (request?.before?.value === null || request?.before?.value === undefined ? null : Number(request.before.value));
       const answer = await elevate('net-ipv6', { value });
       if (answer.declined) return { declined: true };
-      if (!answer.result?.ok) throw new Error(answer.result?.note || 'O Windows não aceitou a mudança.');
+      if (!answer.result?.ok) throw new Error(answer.result?.note || t('system.rede.windowsNaoAceitouMudanca'));
       return { ok: true, restart: true, before: { value: current }, after: { value } };
     }
     if (id === 'desligar-proxy' || id === 'proxy-voltar') {
       const on = id === 'proxy-voltar';
       const result = await runPowerShellCode(`Set-ItemProperty -LiteralPath '${INTERNET_SETTINGS}' -Name ProxyEnable -Value ${on ? 1 : 0} -ErrorAction Stop; 'ok'`, 15000);
-      if (!/ok/.test(result.stdout)) throw new Error('O Windows não aceitou a mudança do proxy.');
+      if (!/ok/.test(result.stdout)) throw new Error(t('system.rede.windowsNaoAceitouMudancaProxy'));
       return { ok: true, before: { proxyEnable: on ? 0 : 1 }, after: { proxyEnable: on ? 1 : 0 } };
     }
     if (id === 'desligar-autodetect' || id === 'autodetect-voltar') {
       const on = id === 'autodetect-voltar';
       const result = await runPowerShellCode(autoDetectScript(on), 15000);
-      if (!/ok/.test(result.stdout)) throw new Error('O Windows não aceitou a mudança da detecção de proxy.');
+      if (!/ok/.test(result.stdout)) throw new Error(t('system.rede.windowsNaoAceitouMudancaDeteccao'));
       return { ok: true, before: { autoDetect: !on }, after: { autoDetect: on } };
     }
     if (id === 'reparo-profundo') {
@@ -112,14 +113,14 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
       if (answer.declined) return { declined: true };
       return { ok: Boolean(answer.result?.ok), restart: true, note: answer.result?.note || '' };
     }
-    throw new Error('Correção desconhecida.');
+    throw new Error(t('system.rede.correcaoDesconhecida'));
   });
   // ---- Raio-X do PC (registro e sistema) ----
   const systemScan = createSystemScan({ runPowerShell: runPowerShellCode, run: runCode, elevate: (task, args) => elevate(task, args), copiar: nx.copias.guardar });
   registerIpcHandler('scan:run', async () => systemScan.scan());
   registerIpcHandler('scan:apply', async (_event, changes) => {
-    if (labState.running) throw new Error('O laboratório está medindo agora; espere ele terminar.');
-    if (await rebootTest.active()) throw new Error('Há um teste com reinício em andamento; termine ou cancele ele antes de mudar outros ajustes.');
+    if (labState.running) throw new Error(t('system.rede.laboratorioEstaMedindoAgoraEspere'));
+    if (await rebootTest.active()) throw new Error(t('system.rede.haTesteReinicioAndamentoTermine'));
     const clean = (Array.isArray(changes) ? changes : []).slice(0, 160).map((change) => ({
       id: String(change?.id || '').slice(0, 48),
       values: Array.isArray(change?.values) ? change.values.slice(0, 8).map((value) => (value === null || typeof value === 'number' || typeof value === 'string' ? value : undefined)) : [],
@@ -139,7 +140,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
   registerIpcHandler('reboot:status', async () => rebootTest.status());
   registerIpcHandler('reboot:start', async (_event, options) => {
     await nx.yieldCortex();
-    if (labState.running) throw new Error('O laboratório está medindo agora; espere ele terminar.');
+    if (labState.running) throw new Error(t('system.rede.laboratorioEstaMedindoAgoraEspere'));
     const changes = (Array.isArray(options?.changes) ? options.changes : []).slice(0, 160).map((change) => ({
       id: String(change?.id || '').slice(0, 48), label: String(change?.label || '').slice(0, 120), beforeLabel: String(change?.beforeLabel || '').slice(0, 80), afterLabel: String(change?.afterLabel || '').slice(0, 80),
       before: Array.isArray(change?.before) ? change.before.slice(0, 8).map(cleanRebootValue) : [], after: Array.isArray(change?.after) ? change.after.slice(0, 8).map(cleanRebootValue) : [],
