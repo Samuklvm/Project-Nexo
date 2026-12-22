@@ -35,6 +35,8 @@ const ACOES = {
   },
   'forge.manage': { pedidos: ['forja_pedidos', 'le'] },
   'memory.query': {
+    mapa: ['memoria_mapa', 'le pessoal fora'], trecho: ['memoria_trecho', 'le pessoal fora'], procurar: ['memoria_procurar', 'le pessoal fora'],
+    registros: ['memoria_registros', 'le pessoal fora'], conta: ['memoria_conta', 'le'], exame: ['memoria_exame', 'le pessoal'],
     travadas: ['memoria_travadas', 'le'], erros: ['memoria_erros', 'le fora'], copias: ['memoria_copias', 'le'], laboratorio: ['memoria_laboratorio', 'le']
   },
   'ui.inspect_state': { agora: ['nexo_agora', 'le'] },

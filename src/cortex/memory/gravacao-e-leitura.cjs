@@ -258,6 +258,10 @@ module.exports = function instalar(ctx) {
   function countEvents(kind) {
     return leitura(() => Number(ctx.db.prepare('SELECT COUNT(*) AS n FROM eventos WHERE kind=?').get(String(kind)).n) || 0, 0);
   }
+  /** Um evento ou um registro pelo id (os ponteiros do manifesto, 0.11.19), ou null. */
+  const pegar = (tabela, id) => leitura(() => ctx.db.prepare(`SELECT * FROM ${tabela} WHERE id=?`).get(Number(id)) || null, null);
+  function evento(id) { const r = pegar('eventos', id); return r ? { id: r.id, at: r.at, kind: r.kind, data: parse(r.data) } : null; }
+  function registro(id) { const r = pegar('registros', id); return r ? rowOf(r) : null; }
   /** O evento mais recente de um tipo com data.<campo> = valor (texto ou número), ou null. */
   function findEvent(kind, field, value) {
     if (!/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(String(field))) throw new Error(`campo inválido: ${field}`);
@@ -277,7 +281,7 @@ module.exports = function instalar(ctx) {
     });
   }
   Object.assign(ctx, {
-    addEvent, addMachine, addMinute, batch, buscar, camera, countEvents, events, findEvent, flush, horaBoa,
-    inserirMinuto, latest, leitura, list, minuteBuckets, minutes, record, saude, seguro, sql, transacao
+    addEvent, addMachine, addMinute, batch, buscar, camera, countEvents, evento, events, findEvent, flush, horaBoa,
+    inserirMinuto, latest, leitura, list, minuteBuckets, minutes, record, registro, saude, seguro, sql, transacao
   });
 };

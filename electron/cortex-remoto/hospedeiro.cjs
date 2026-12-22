@@ -21,10 +21,10 @@ const AMBIENTE_MS = 2000;
 /** Os métodos do createCortex que o app usa (tests/cortex-remoto.test.cjs confere com o Cortex de verdade). */
 const METODOS = Object.freeze([
   'adotarMetodo', 'ajustarMetodos', 'answerTool', 'approve', 'armExtremo', 'cancelActive', 'checkRhythm', 'convites',
-  'coordenador', 'coordenar', 'deny', 'discoveries', 'encerrarParadas', 'gameSessionsSince', 'get', 'guardarVetores', 'healthView',
+  'consultar', 'coordenador', 'coordenar', 'deny', 'discoveries', 'encerrarParadas', 'gameSessionsSince', 'get', 'guardarVetores', 'healthView',
   'importLegacy', 'incidentes', 'jornal', 'jornalLido', 'labForRun', 'labMemory', 'labRemember', 'labRestart', 'lembrar', 'list', 'metodos',
   'migrateLab', 'migrateSessions', 'observeDeep', 'observeEvent', 'observeHealth', 'observeIncidente', 'observeMinute',
-  'observeOptimization', 'observePlan', 'observeQuick', 'observeSession', 'proposals', 'repouso', 'responderColateral',
+  'observeOptimization', 'observePlan', 'observeQuick', 'observeSession', 'observeWhea', 'proposals', 'repouso', 'responderColateral',
   'responderConvite', 'sentir', 'sessionGet', 'sessionsPage', 'setSettings', 'sintesePronta', 'stats', 'testNow', 'testarMetodo', 'tick',
   'tom', 'toolAsk', 'vetoresPendentes', 'views'
 ]);

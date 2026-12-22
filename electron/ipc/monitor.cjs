@@ -40,7 +40,9 @@ module.exports = function instalar(nx) {
   async function guardarIncidente(inc) {
     if (!inc) return null;
     const d = (() => { try { return nx.imunidade.peek?.() || null; } catch { return null; } })();
-    const out = await nx.cortex.observeIncidente(inc, { driverMudouEm: d?.driverMudouEm ?? null, aberturasDesde: d?.aberturasDesde ?? null });
+    // A placa logo depois da travada (nvidia-smi, só em jogo: fora dele ela pode estar dormindo).
+    const placa = inc.jogo ? await nx.lerNvidia().then(([p]) => (p ? { ...p, at: Date.now() } : null)).catch(() => null) : null;
+    const out = await nx.cortex.observeIncidente(inc, { driverMudouEm: d?.driverMudouEm ?? null, aberturasDesde: d?.aberturasDesde ?? null, placa });
     if (out) {
       void pgStreamer.gravar(path.join(app.getPath('userData'), 'caixa-preta', 'anel.bin'), anelCaixaPreta.exportar())
         .then((r) => { if (!r.ok && !r.cancelada) crumb('caixa-preta', 'anel-disco', r.erro); });

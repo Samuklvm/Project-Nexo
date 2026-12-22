@@ -57,7 +57,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `runtime/` | Motor RAGE: barramento, flags, utilityProcess, pool de workers, gravação em pedaços, métricas do próprio app |
 | `workers/` | Entradas dos workers e do utilityProcess (medições do laboratório, testes de disco e memória) |
 | `ia/`, `ia-tools/` | Provedores, roteador com troca automática, chaves, teto de gasto das chaves pagas (`teto-gasto.cjs`: pré-voo com +30%, reserva, aviso em 80%, bloqueio em 100%); ferramentas que a IA pode chamar, com esquema e permissão |
-| `mcp/` | O barramento MCP interno por onde a Conversa pede ações: 12 meta-ferramentas pelo SDK oficial, em memória (`app-registry.cjs`), as ações de cada uma (`acoes.cjs`), as leituras feitas pelos canais da tela (`leituras.cjs`), a classe de todo canal (`catalogo-canais.cjs`) e a política por conversa (`policy-engine.cjs`) |
+| `mcp/` | O barramento MCP interno por onde a Conversa pede ações: 12 meta-ferramentas pelo SDK oficial, em memória (`app-registry.cjs`), as ações de cada uma (`acoes.cjs`), as leituras feitas pelos canais da tela (`leituras.cjs`), a memória inteira do Cortex (`leituras-memoria.cjs`), a classe de todo canal (`catalogo-canais.cjs`) e a política por conversa (`policy-engine.cjs`) |
 | `cortex-remoto/` | O Cortex no utilityProcess: a ponte de mensagens, o lado de lá e o hospedeiro que o abre e o traz de volta |
 | `sync/` | Sync 2.0: cifra ponta a ponta, CRDT com relógio híbrido, delta, fila offline, transportes |
 | `telemetria/` | O envio único ao servidor: a fila `telemetry_outbox` (`outbox.cjs`), quem manda e espera o jogo sair (`ingest-client.cjs`), a contagem de uso (`contagem.cjs`), as medidas do dia em t-digest (`medidas.cjs`, `tdigest.cjs`), o corte do resumo (`caber.cjs`) e o escritor de CBOR |
@@ -85,6 +85,13 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - A memória é lida de dois jeitos (`memory/vetores.cjs`): por palavra (FTS5) e, com o modelo baixado nos Ajustes, por sentido. Cada texto vira 256 números de 1 byte, o vizinho mais próximo é exato e as duas listas se juntam por posição (RRF, k = 60). Quem calcula é `electron/ia/embeddings.cjs` numa thread própria (`ipc/embeddings.cjs` liga ao app), com o PC na tomada e sem jogo. A tabela `busca_vetor` se refaz dos registros.
 - O Jornal do Guardião (`jornal.cjs` e `ciclos/jornal.cjs`) nota quando a pessoa volta depois de 4 horas ou mais e escolhe até quatro pontos do que a memória ganhou nesse tempo, mais o próximo passo. São fatos já gravados: nenhuma IA é chamada. Ele espera no Início e na Conversa, sem notificação.
 - `electron/ia/orcamento-fundo.cjs` diz quanto: metade de cada limite grátis é sempre da pessoa, e o resto é espalhado até a cota renovar, em rodízio entre os modelos.
+
+**Como a IA consulta anos de memória.** `src/cortex/rlm/` não despeja a memória na conversa: entrega um índice e abre o pedaço pedido.
+
+- `manifesto.cjs`: o índice, com até 10 mil caracteres. Cada linha tem um ponteiro (`e:812`, `r:93`, `m:2026-12-20`) que abre o original inteiro.
+- `rlm-repl.cjs`: os comandos de leitura, com contrato. Nada que a IA escreve roda como código. O `sub_llm_map` recusa texto com menos de 4 KB, lê até 4 blocos e não abre outro dentro dele.
+- `forense.cjs` e `macros.cjs`: a linha do tempo de uma travada com a idade de cada leitura, e os três exames prontos.
+- `investigador.cjs`: até 5 chamadas de IA por investigação. Quem usa: `ciclos/forense.cjs` (sozinho, uma por janela de 4 h com travada) e a Conversa, pela `memory.query`.
 
 **Quando uma IA trava ou cai no meio.** `electron/ia/midstream-resume.cjs` tem o vigia, o portão e a emenda:
 

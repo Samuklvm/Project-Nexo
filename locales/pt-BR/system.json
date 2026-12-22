@@ -34,6 +34,7 @@
   "system.ia.teto.bloqueado": "O teto de {teto} deste mês não cobre mais uma resposta paga. O Nexo segue com as IAs grátis.",
   "system.ia.teto.dia": "O limite de tokens de hoje das chaves pagas acabou. O Nexo segue com as IAs grátis até amanhã.",
   "system.ia.leitura.pronta": "Leitura feita.",
+  "system.ia.leitura.semMemoria": "Não achei isso na memória.",
   "system.ia.politica.contaminada": "Esperando você confirmar: esta conversa leu texto de fora do Nexo, e eu não mudo o PC sem o seu sim depois disso.",
   "system.ia.politica.triade": "Confira antes de confirmar: esta conversa leu texto de fora do Nexo e dados seus. Só confirme se foi você quem pediu isso.",
   "system.ia.politica.saida": "Confira o endereço antes de confirmar: esta conversa leu dados seus.",

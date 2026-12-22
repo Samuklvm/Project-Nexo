@@ -25,7 +25,7 @@ const JOGO_A_CADA = 2; // a consulta do primeiro plano pode custar um PowerShell
 const LEITURA_VALE = 5 * MIN; // carga da bateria e temperatura vêm com o minuto
 const URGENTE_VALE = 6 * 60 * MIN; // o jogo que acabou ou a surpresa de ontem não são mais urgentes
 const SEM_ASSUNTO = 10 * MIN;
-const MOTIVO = Object.freeze({ 'pos-jogo': 'jogo', surpresa: 'surpresa', reflexao: 'reflexao', contexto: 'contexto', sintese: 'sintese', hipotese: 'hipotese', investigacao: 'investigar', preparar: 'preparar', curiosidade: 'curiosidade' });
+const MOTIVO = Object.freeze({ 'pos-jogo': 'jogo', surpresa: 'surpresa', forense: 'travada', reflexao: 'reflexao', contexto: 'contexto', sintese: 'sintese', hipotese: 'hipotese', investigacao: 'investigar', preparar: 'preparar', curiosidade: 'curiosidade' });
 
 function instalarPensamento(cerebro) {
   const { asGame, deps, emit, gameInForeground, iaReady, list, log, map, memory, mente, now, onBattery, proposals, rotulo, safe, today } = cerebro;
@@ -104,6 +104,7 @@ function instalarPensamento(cerebro) {
     return [
       ...(jogo ? [doJogo(jogo)] : []),
       ...(s ? [daSurpresa(s)] : []),
+      ...safe('forense', cerebro.perguntasForenses, []),
       ...(d.devida && d.rows.length ? [{ chave: 'reflexao', tipo: 'reflexao', marca: String(d.rows.at(-1).id), recentes: d.rows.slice(-30) }] : []),
       ...safe('contexto', cerebro.perguntasDeContexto, []),
       ...safe('sintese', cerebro.perguntasDeSintese, []),
@@ -135,8 +136,9 @@ function instalarPensamento(cerebro) {
     if (c.tipo === 'hipotese') return cerebro.guardarHipoteses(c, resposta, mensagens);
     let achado;
     if (c.tipo === 'preparar') achado = { texto: Lembrancas.lerPreparada(resposta) };
+    else if (c.tipo === 'forense') achado = resposta; // o investigador já conferiu os números com tudo o que leu
     else achado = Agenda.lerAchado(resposta, mensagens);
-    if (achado.motivo === 'numero') mente.contar({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.cortou', cortes: [String(resposta).slice(0, 200)] });
+    if (achado.motivo === 'numero') mente.contar({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.cortou', cortes: [String(achado.recusada || resposta).slice(0, 200)] });
     if (!achado.texto) return 0;
     const data = { tipo: c.tipo === 'preparar' ? 'preparada' : 'achado', pergunta: c.pergunta, texto: achado.texto, importancia: 5, ...(c.tipo === 'preparar' ? {} : { chave: c.chave }) };
     return memory.record('lembranca', { data }) > 0 ? 1 : 0;
@@ -180,9 +182,11 @@ function instalarPensamento(cerebro) {
       const conta = { feitos: st.feitos + 1, urgentes, ultimoEm: now() };
       if (!gravar({ ...conta, agenda: st.agenda })) { log('pensamento', 'a conta do pensamento não gravou', 'aviso'); return; }
       const pacote = typeof deps.pacote === 'function' ? String(await Promise.resolve().then(deps.pacote).catch(() => '') || '') : '';
-      const mensagens = mensagensDe(c, pacote);
       vigia = vigiar();
-      const resposta = await deps.pensar(mensagens, { motivo: MOTIVO[c.tipo] });
+      const motivo = MOTIVO[c.tipo];
+      const mensagens = c.tipo === 'forense' ? [] : mensagensDe(c, pacote);
+      const resposta = c.tipo === 'forense' ? await cerebro.investigarTravada(c, { motivo, cortado: () => Boolean(vigia.motivo) }) : await deps.pensar(mensagens, { motivo });
+      if (resposta?.chamadas > 1) conta.feitos += resposta.chamadas - 1; // cada passo gasta cota igual
       gravar({ ...conta, agenda: Agenda.anotar(st.agenda, c, now()) });
       if (!guardar(c, resposta, mensagens)) cerebro.sentir('ocioso');
       emit({ repouso: true });

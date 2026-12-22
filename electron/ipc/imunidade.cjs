@@ -22,7 +22,8 @@ module.exports = function instalar(nx) {
   const imunidade = createImunidade({
     platform: IS_LINUX ? 'linux' : process.platform, userData: app.getPath('userData'),
     gameSessionsSince: async (t) => (await nx.cortex.gameSessionsSince?.(t)) ?? null, gameRunning: () => cortexGameInForeground(),
-    leituras: nx.leituras
+    leituras: nx.leituras,
+    aoLer: (d) => { if (d.eventos?.whea?.length) nx.cortex.observeWhea(d.eventos.whea); } // 0.11.19: o Cortex lembra dos avisos depois que o Windows os apaga
   });
   registerIpcHandler('imunidade:scan', async (_event, options) => imunidade.scan({ force: options?.force === true }));
   registerIpcHandler('imunidade:adiar', async (_event, horas) => imunidade.adiar(Number(horas) || 2));

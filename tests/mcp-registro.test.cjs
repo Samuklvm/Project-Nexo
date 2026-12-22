@@ -11,6 +11,7 @@ const { CANAIS, META, visiveis } = require('../electron/mcp/catalogo-canais.cjs'
 const { ACOES, POR_FERRAMENTA, anotar } = require('../electron/mcp/acoes.cjs');
 const { INVALIDO, createBarramento, createDescobrir } = require('../electron/mcp/app-registry.cjs');
 const { createLeituras } = require('../electron/mcp/leituras.cjs');
+const { createLeiturasDaMemoria } = require('../electron/mcp/leituras-memoria.cjs');
 const { createExecutor } = require('../electron/ia-tools/executor.cjs');
 const { askWithTools } = require('../electron/ia-tools/loop.cjs');
 const { createAppTools } = require('../electron/ia-tools/app-control.cjs');
@@ -21,7 +22,7 @@ const Schema = require('../electron/ia-tools/schema.cjs');
 const raiz = path.join(__dirname, '..');
 
 /** O barramento inteiro, com um PC de mentira. */
-function montar({ permissao = 'sozinho', canais = {}, sdk } = {}) {
+function montar({ permissao = 'sozinho', canais = {}, sdk, consultar = async () => ({}) } = {}) {
   const feitos = [];
   const pc = createPcTools({
     platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, openExternal: async (u) => { feitos.push(`site ${u}`); },
@@ -30,7 +31,7 @@ function montar({ permissao = 'sozinho', canais = {}, sdk } = {}) {
   });
   const leituras = createLeituras({ canal: async (nome, ...args) => { if (!canais[nome]) throw new Error(`sem ${nome}`); return canais[nome](...args); } });
   const descobrir = createDescobrir({ porNome: (n) => executor.ferramenta(n) });
-  const executor = createExecutor({ tools: [...createAppTools({}), ...pc, ...createDeteccaoTools({}), ...leituras, descobrir].map(anotar), permission: () => permissao });
+  const executor = createExecutor({ tools: [...createAppTools({}), ...pc, ...createDeteccaoTools({}), ...leituras, ...createLeiturasDaMemoria({ consultar }), descobrir].map(anotar), permission: () => permissao });
   const bus = createBarramento({ executor, ...(sdk ? { sdk } : {}) });
   return { bus, executor, feitos };
 }
@@ -43,6 +44,18 @@ test('catálogo: todo canal da tela está classificado (canal novo sem classe re
   assert.deepEqual([...usados].filter((c) => !CANAIS.has(c)), [], 'canais sem classe');
   assert.deepEqual([...CANAIS.keys()].filter((c) => !usados.has(c)), [], 'canais que não existem mais');
   assert.equal(Object.values(META).flatMap((m) => Object.values(m.canais)).join(' ').split(' ').filter(Boolean).length, CANAIS.size, 'canal repetido');
+});
+
+test('a memória inteira passa pela memory.query: a resposta longa chega à IA e o erro volta explicado', async () => {
+  const pedidos = [];
+  const consultar = async (comando, args) => { pedidos.push([comando, args]); return args.em === 'e:9' ? { erro: 'Não achei e:9.' } : { linhas: ['x'.repeat(3000), 'fim da linha'] }; };
+  const { bus } = montar({ consultar });
+  const acoes = await bus.handle([pede('memory.query', { fazer: 'trecho', em: 'e:812', antes: 10 }), pede('memory.query', { fazer: 'trecho', em: 'e:9' }), pede('memory.query', { fazer: 'conta', campo: 'senha' })]);
+  assert.deepEqual(pedidos, [['slice_timeline', { em: 'e:812', antes: 10 }], ['slice_timeline', { em: 'e:9' }]]);
+  assert.deepEqual(acoes.map((a) => a.estado), ['feito', 'falhou', 'falhou']);
+  const texto = bus.resultsText(acoes);
+  assert.match(texto, /fim da linha/);
+  assert.match(texto, /Não achei e:9/);
 });
 
 test('as 12 meta-ferramentas saem pelo SDK oficial, com anotações, e toda ação aponta para uma ferramenta de verdade', async () => {

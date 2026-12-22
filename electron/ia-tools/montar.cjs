@@ -18,6 +18,7 @@ const { createExecutor } = require('./executor.cjs');
 const { anotar } = require('../mcp/acoes.cjs');
 const { createBarramento, createDescobrir } = require('../mcp/app-registry.cjs');
 const { createLeituras } = require('../mcp/leituras.cjs');
+const { createLeiturasDaMemoria } = require('../mcp/leituras-memoria.cjs');
 const Externos = require('../external-whitelist.cjs');
 
 const FOLDERS = { downloads: 'downloads', documentos: 'documents', 'area-de-trabalho': 'desktop', imagens: 'pictures', musicas: 'music', videos: 'videos' };
@@ -94,10 +95,11 @@ function createNexoExecutor(nx, { app, shell, aoAgir }) {
   };
   const log = (etapa, message) => { try { nx.errorLog.record({ source: 'principal', level: 'aviso', message: `Ferramenta: ${String(message).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } };
   const leituras = createLeituras({ canal: (...args) => nx.chamarCanal(...args) });
+  const daMemoria = createLeiturasDaMemoria({ consultar: (comando, args) => nx.cortex.consultar(comando, args) });
   const deteccao = createDeteccaoTools({ detector: { contexto: (o) => nx.detector.contexto(o), vanguard: () => nx.detector.vanguard() } });
   const descobrir = createDescobrir({ porNome: (nome) => executor.ferramenta(nome) });
   const executor = createExecutor({
-    tools: [...appTools, ...pcTools, ...deteccao, ...leituras, descobrir].map(anotar), guard, permission: () => nx.cortex.settings()?.permission || 'observar',
+    tools: [...appTools, ...pcTools, ...deteccao, ...leituras, ...daMemoria, descobrir].map(anotar), guard, permission: () => nx.cortex.settings()?.permission || 'observar',
     log
   });
   // A Conversa fala com o barramento MCP interno: 12 meta-ferramentas, política por conversa (0.11.18, fatia 18.5c).

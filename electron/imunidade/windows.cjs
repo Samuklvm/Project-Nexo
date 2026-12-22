@@ -61,7 +61,7 @@ function hashLite(s) {
 /* ======================================================================================================
  * Coletor
  * ==================================================================================================== */
-function createImunidade({ platform = process.platform, userData, spawnFn, readDir = fs.promises.readdir, readFile = fs.promises.readFile, stat = fs.promises.stat, unlink = fs.promises.unlink, env = process.env, home = os.homedir(), now = Date.now, gameSessionsSince = () => null, gameRunning = () => false, run, leituras = null } = {}) {
+function createImunidade({ platform = process.platform, userData, spawnFn, readDir = fs.promises.readdir, readFile = fs.promises.readFile, stat = fs.promises.stat, unlink = fs.promises.unlink, env = process.env, home = os.homedir(), now = Date.now, gameSessionsSince = () => null, gameRunning = () => false, run, leituras = null, aoLer = () => {} } = {}) {
   const statePath = userData ? path.join(userData, 'imunidade.json') : null;
   let state = { nvme: {}, driver: null, pausa: null };
   try { if (statePath) state = { ...state, ...JSON.parse(fs.readFileSync(statePath, 'utf8')) }; } catch { /* primeira vez */ }
@@ -218,6 +218,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
         last = platform === 'win32' ? await windows() : platform === 'linux' ? await linux() : { platform, nvme: [], dumps: [], eventos: {}, drivers: {}, shaders: [] };
         last.at = now();
         lastAt = now();
+        try { aoLer(last); } catch { /* quem escuta não derruba a leitura */ }
         return last;
       } finally { running = null; }
     })();
