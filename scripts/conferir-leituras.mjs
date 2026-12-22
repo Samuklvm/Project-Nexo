@@ -1,18 +1,18 @@
 /*
  * Confere o Nexo montado por dentro da tela: as leituras do PC chegaram e as telas abrem sem erro.
  * A segunda 0.11.17 abria a janela, mas sem nenhuma leitura; olhar só a janela não pega isso.
- * Uso: abrir o Nexo com --remote-debugging-port=9333 e rodar `node scripts/conferir-leituras.mjs 9333`.
+ * Uso: abrir o Nexo com --remote-debugging-port=9333 e rodar `node scripts/conferir-leituras.mjs`.
  * Precisa do Node 22 ou mais novo (WebSocket nativo).
  */
-const porta = Number(process.argv[2]) || 9333;
+const NEXO = '127.0.0.1:9333';
 const espera = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 const fim = Date.now() + 90_000;
 
 async function pagina() {
   while (Date.now() < fim) {
-    const lista = await fetch(`http://127.0.0.1:${porta}/json`).then((r) => r.json()).catch(() => []);
-    const alvo = lista.find((p) => p.type === 'page' && p.url.includes('index.html'));
-    if (alvo) return alvo.webSocketDebuggerUrl;
+    const lista = await fetch(`http://${NEXO}/json`).then((r) => r.json()).catch(() => []);
+    const alvo = lista.find((p) => p.type === 'page' && p.url.includes('index.html') && /^[0-9A-F]{8,64}$/i.test(p.id));
+    if (alvo) return `ws://${NEXO}/devtools/page/${alvo.id}`;
     await espera(1000);
   }
   throw new Error('A tela do Nexo não apareceu em 90 s.');

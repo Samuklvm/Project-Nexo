@@ -89,7 +89,7 @@ jobs:
           }
           Start-Sleep -Seconds 15
           # Janela sem leitura já aconteceu (0.11.17): pergunta à própria tela.
-          node scripts/conferir-leituras.mjs 9333
+          node scripts/conferir-leituras.mjs
           $leu = $LASTEXITCODE -eq 0
           Get-Process -Name 'Nexo Device Care' -ErrorAction SilentlyContinue | Format-Table Id, MainWindowTitle, WorkingSet64
           Get-ChildItem (Join-Path $env:APPDATA 'nexo-device-care\logs') -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 60 }
