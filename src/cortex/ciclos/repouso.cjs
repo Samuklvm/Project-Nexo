@@ -5,6 +5,7 @@
  */
 'use strict';
 
+const Arvore = require('../arvore.cjs');
 const Lembrancas = require('../lembrancas.js');
 const Voz = require('../voz.js');
 const { DAY } = require('./comum.cjs');
@@ -18,7 +19,7 @@ function instalarRepouso(cerebro) {
 
   const rotulo = (key) => { try { return typeof deps.rotulo === 'function' ? String(deps.rotulo(key) || key) : String(key); } catch (_) { return String(key); } };
   const LEMBRAVEIS = ['conclusao', 'retificacao', 'replay', 'reflexao', 'colateral', 'lembranca', 'descoberta', 'pensamento'];
-  const REFLETE = ['conclusao', 'replay', 'retificacao', 'colateral', 'descoberta', 'pensamento'];
+  const REFLETE = ['conclusao', 'replay', 'retificacao', 'colateral', 'descoberta', 'pensamento', 'lembranca'];
   /** A conclusão não tem texto próprio: usa o motivo dela ou o último pensamento da investigação. */
   function comTexto(r) {
     if (!r || r.kind !== 'conclusao') return r;
@@ -68,12 +69,12 @@ function instalarRepouso(cerebro) {
   const REFLEXAO_KEY = 'cortex.reflexao.em';
   function desdeReflexao() {
     const desde = Number(memory.getMeta(REFLEXAO_KEY)) || 0;
-    const rows = REFLETE.flatMap((kind) => memory.list(kind, { since: desde + 1, limit: 200 })).sort((a, b) => a.id - b.id).map(comTexto);
+    const rows = REFLETE.flatMap((kind) => memory.list(kind, { since: desde + 1, limit: 200 })).filter((r) => r.kind !== 'lembranca' || r.data?.tipo === 'achado').sort((a, b) => a.id - b.id).map(comTexto);
     return { desde, rows, ...Lembrancas.reflexaoDevida(rows, desde) };
   }
-  function guardarReflexoes(lista, via) {
+  function guardarReflexoes(lista, via, fontes) {
     let n = 0;
-    for (const r of lista) if (memory.record('reflexao', { data: { texto: r.texto, refs: Array.isArray(r.refs) ? r.refs.slice(0, 12) : [], via, importancia: r.importancia || 6 } }) > 0) n += 1;
+    for (const r of lista) if (memory.record('reflexao', { data: { ...Arvore.comFontes(r, fontes), via } }) > 0) n += 1;
     if (!memory.setMeta(REFLEXAO_KEY, String(now()))) log('reflexao', 'a marca da reflexão não gravou');
     if (n) sentir('refletiu');
     return n;
@@ -85,13 +86,13 @@ function instalarRepouso(cerebro) {
     if (!d.devida) { devidaDesde = null; return 0; }
     if (devidaDesde == null) devidaDesde = now();
     if (iaReady() && now() - devidaDesde < DAY) return 0;
-    const n = guardarReflexoes(Lembrancas.refletirLocal(d.rows), 'local');
+    const n = guardarReflexoes(Lembrancas.refletirLocal(d.rows), 'local', d.rows);
     if (n) emit({ repouso: true });
     return n;
   }
 
   /** O que o Cortex pensou sozinho (para a Conversa): reflexões, respostas preparadas e achados dos últimos 3 dias. */
-  const GUARDOU = ['preparada', 'achado'];
+  const GUARDOU = ['preparada', 'achado', 'hipotese'];
   function repouso() {
     const conta = () => ({ ...cerebro.pensamentoHoje(), ativo: iaReady() && typeof deps.pensar === 'function' });
     return safe('repouso', () => {
