@@ -2,11 +2,12 @@
  * Cortex · o cientista noturno (v0.11.19, fatia 19.1): uma vez por noite, com o PC parado e na tomada, ele relê os
  * últimos 14 dias em vez do último minuto. Puro: recebe os minutos e os eventos e devolve o que mudou e o que se repete.
  *
- *  - podeTrabalhar(estado): a hora certa. Quem desliga o PC à noite não fica sem: passadas 36 h da última vez, vale
+ *  - impedimento(estado): a hora certa. Quem desliga o PC à noite não fica sem: passadas 36 h da última vez, vale
  *    qualquer hora em que ele esteja parado.
  *  - oQueMudou(minutos, agora): os últimos 7 dias ao lado dos 7 anteriores. Cada dia vira UM número (a mediana), porque
  *    minutos vizinhos dizem quase a mesma coisa e contá-los um a um daria certeza falsa. Só conta como mudança o que
- *    passa do efeito mínimo E do teste de permutação exato (p ≤ 1%, já descontado que são cinco medidas por noite).
+ *    passa do efeito mínimo E do teste de permutação exato (p ≤ 1% por medida). Simulado num PC
+ *    em que nada muda e os dias variam muito: menos de um alarme falso por mês, e o achado só vira lembrança, nunca ação.
  *  - oQueRepete(eventos, agora): a mesma lentidão em três dias diferentes ou mais.
  */
 'use strict';

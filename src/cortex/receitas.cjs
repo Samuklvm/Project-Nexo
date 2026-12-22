@@ -13,7 +13,7 @@
 
 const Lab = require('../lab.js');
 
-const PARES_MIN = 5; // o mesmo confirmPairs do laboratório
+const PARES_MIN = 5; // o laboratório confirma com 6; uma comparação perdida no ruído ainda serve
 const finito = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /** 'minstate=100' -> { id, valor }, só se for um ajuste e um valor que o laboratório conhece. */
