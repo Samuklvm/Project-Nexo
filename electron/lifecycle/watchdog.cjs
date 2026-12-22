@@ -108,7 +108,7 @@ function createWatchdog({
     if (pesado < 2 || !podeReiniciar()) return alarme;
     pesado = 0;
     registrar({ source: 'processo', level: 'aviso', message: 'O processo auxiliar do Nexo passou do limite de memória e foi reiniciado', context: { mb: Math.round(mb), vigia: 'memoria-alta' } });
-    utility.reiniciar();
+    utility?.reiniciar();
     return alarme;
   }
 

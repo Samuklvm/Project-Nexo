@@ -72,7 +72,7 @@
     max: (list) => (list.length ? Math.max(...list) : null),
     min: (list) => (list.length ? Math.min(...list) : null),
     sum: (list) => list.reduce((a, v) => a + v, 0),
-    sd(list) { if (list.length < 2) { return null; } const m = H.avg(list); return Math.sqrt(H.avg(list.map((v) => (v - m) ** 2))); },
+    sd(list) { if (list.length < 2) { return null; } const m = H.sum(list) / list.length; return Math.sqrt(H.sum(list.map((v) => (v - m) ** 2)) / list.length); },
     pct(list, p) { if (!list.length) { return null; } const s = [...list].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1))]; },
     slope(points) { // regressão simples: [[x, y]] → inclinação por unidade de x
       if (points.length < 3) return null;
