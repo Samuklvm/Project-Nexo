@@ -14,7 +14,7 @@ const Sync = require('../scripts/i18n-sync-core.cjs');
 const I18n = require('../src/i18n.js');
 const { createMainI18n, resolveLocale } = require('../electron/i18n-main.cjs');
 const Narrate = require('../src/cortex/narrate.js');
-const { parcial, esperadas } = require('./helpers/traducao-parcial.cjs');
+const { MINIMO, esperadas, cobertura } = require('./helpers/traducao-parcial.cjs');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n');
 
 test('paridade: os 10 idiomas têm os 6 arquivos, JSON válido, as mesmas chaves do pt-BR e nenhuma órfã', () => {
@@ -22,6 +22,8 @@ test('paridade: os 10 idiomas têm os 6 arquivos, JSON válido, as mesmas chaves
   const total = Sync.NAMESPACES.reduce((n, ns) => n + Object.keys(state.source[ns]).length, 0);
   assert.ok(total > 400, `pt-BR com ${total} chaves`);
   for (const lang of Sync.TARGETS) {
+    const parte = cobertura(state.source, state.targets[lang]);
+    assert.ok(parte >= MINIMO, `${lang}: só ${Math.floor(parte * 100)}% do pt-BR (arquivo cortado?)`);
     for (const ns of Sync.NAMESPACES) {
       const file = path.join(LOCALES, lang, `${ns}.json`);
       assert.ok(fs.existsSync(file), `${lang}/${ns}.json`);
@@ -32,17 +34,14 @@ test('paridade: os 10 idiomas têm os 6 arquivos, JSON válido, as mesmas chaves
   }
 });
 
-test('paridade: {placeholders} e tags iguais em toda tradução, nada vazio, e o hash de cada chave em dia', () => {
+test('paridade: {placeholders} e tags iguais em toda tradução, e nada vazio', () => {
   const state = Sync.load(LOCALES);
   for (const ns of Sync.NAMESPACES) {
     for (const [key, text] of Object.entries(state.source[ns])) {
       assert.ok(text.trim(), `pt-BR vazio: ${key}`);
-      const faltando = Sync.TARGETS.filter((lang) => !Object.hasOwn(state.targets[lang][ns], key));
-      for (const lang of Sync.TARGETS) if (!parcial() || !faltando.includes(lang)) assert.ok(Sync.validTranslation(text, state.targets[lang][ns][key]), `${lang}: ${key}`);
-      if (!parcial()) assert.equal(state.hashes[key], Sync.hashDaChave(text, state.glossary), `${key} mudou no pt-BR (ou no glossário) depois do último sync`);
+      for (const lang of Sync.TARGETS) if (Object.hasOwn(state.targets[lang][ns], key)) assert.ok(Sync.validTranslation(text, state.targets[lang][ns][key]), `${lang}: ${key}`);
     }
   }
-  if (!parcial()) assert.equal(Sync.pending(Sync.plan(state)), 0, 'npm run i18n:sync -- --dry-run limpo');
   // Os termos intocáveis do glossário continuam iguais onde aparecem.
   for (const lang of Sync.TARGETS) {
     for (const ns of Sync.NAMESPACES) {

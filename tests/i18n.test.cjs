@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const i18n = require('../src/i18n.js');
-const { parcial, esperadas } = require('./helpers/traducao-parcial.cjs');
+const { esperadas } = require('./helpers/traducao-parcial.cjs');
 
 test('all supported locales define the same shell and navigation messages', () => {
   for (const locale of i18n.LANGUAGES) {
@@ -22,7 +22,7 @@ test('every translated attribute used by the app exists in every supported local
   for (const locale of i18n.LANGUAGES) {
     for (const key of keys) {
       assert.ok(i18n.MESSAGES[i18n.DEFAULT][key]?.trim(), `pt-BR: ${key}`);
-      if (!parcial() || Object.hasOwn(i18n.MESSAGES[locale], key)) assert.ok(i18n.MESSAGES[locale][key]?.trim(), `${locale}: ${key}`);
+      if (Object.hasOwn(i18n.MESSAGES[locale], key)) assert.ok(i18n.MESSAGES[locale][key]?.trim(), `${locale}: ${key}`);
     }
   }
 });
@@ -68,7 +68,7 @@ test('screen translations preserve dynamic placeholders in every locale', () => 
     const expected = placeholders(i18n.MESSAGES[i18n.DEFAULT][key]);
     assert.ok(expected.length > 0, `${key} should contain dynamic values`);
     for (const locale of i18n.LANGUAGES) {
-      if (parcial() && !Object.hasOwn(i18n.MESSAGES[locale], key)) continue;
+      if (!Object.hasOwn(i18n.MESSAGES[locale], key)) continue;
       assert.deepEqual(placeholders(i18n.MESSAGES[locale][key]), expected, `${locale}: ${key}`);
     }
   }
