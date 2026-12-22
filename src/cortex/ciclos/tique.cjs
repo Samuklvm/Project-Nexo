@@ -181,7 +181,7 @@ function instalarTique(cerebro) {
   }
 
   async function tick() {
-    if (cerebro.ticking) return;
+    if (cerebro.ticking || cerebro.pausa.on) return; // pausado: a memória segue anotando, mas nada é pensado nem testado
     cerebro.ticking = true;
     try {
       if (await busy()) return;

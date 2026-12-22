@@ -71,6 +71,7 @@ function criarLado({ enviar, now = Date.now, criarMemoria = createMemory, criarC
       health: { platform: plataforma, ...Object.fromEntries(saude.map((nome) => [nome, (...args) => ponte.pedir(`saude.${nome}`, args)])) },
       compositor: require('../forge/test-composer.cjs').createTestComposer({ pensar: (mensagens) => ponte.pedir('dep.pensarCodigo', [mensagens]) }),
       emit: (canal, dados) => { ponte.avisar('emitir', [canal, dados]); espelhar(); },
+      viver: (evento) => { ponte.avisar('viver', [evento]); },
       log: (entrada) => { ponte.avisar('registrar', [entrada]); }
     };
     for (const nome of PEDIDOS) if (tem.includes(nome)) deps[nome] = pedir(nome);

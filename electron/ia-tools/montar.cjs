@@ -56,7 +56,7 @@ async function topProcesses(nx) {
   }));
 }
 
-function createNexoExecutor(nx, { app, shell }) {
+function createNexoExecutor(nx, { app, shell, aoAgir }) {
   const call = (fn) => (...args) => fn(...args);
   const appTools = createAppTools({
     cortex: {
@@ -102,7 +102,7 @@ function createNexoExecutor(nx, { app, shell }) {
     log
   });
   // A Conversa fala com o barramento MCP interno: 12 meta-ferramentas, política por conversa (0.11.18, fatia 18.5c).
-  return createBarramento({ executor, log, versao: app.getVersion?.() || '0' });
+  return createBarramento({ executor, log, aoAgir, versao: app.getVersion?.() || '0' });
 }
 
 module.exports = { FOLDERS, createNexoExecutor, runFile };

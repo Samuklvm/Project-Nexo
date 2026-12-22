@@ -1,7 +1,7 @@
 /*
  * O Cortex visto do processo principal quando ele mora no processo auxiliar (v0.11.18, itens 1 e 17).
  *
- * criarHospedeiro({ host, config, deps, saude, ambiente, aoEmitir, aoRegistrar, aoDesistir }) →
+ * criarHospedeiro({ host, config, deps, saude, ambiente, aoEmitir, aoViver, aoRegistrar, aoDesistir }) →
  *   abrir()   sobe o Cortex lá → { cortex, memoria } | null (flag desligada ou o processo não subiu: abra aqui mesmo)
  *   fechar()  fecha a memória e o processo; resolve quando ele saiu (ou em 2,5 s)
  *
@@ -31,7 +31,7 @@ const METODOS = Object.freeze([
 const SO_AVISA = /^(observe\w+|sentir|labRemember)$/;
 const FORA = Object.freeze({ ativo: false, settings: { ativo: false, permission: 'observar' }, rhythm: { state: 'leve', reason: 'Cortex abrindo', at: null, testando: null } });
 
-function criarHospedeiro({ host, config, deps, saude = {}, ambiente, aoEmitir = () => {}, aoRegistrar = () => {}, aoDesistir = () => {}, tempo = { setInterval, clearInterval, setTimeout, clearTimeout } }) {
+function criarHospedeiro({ host, config, deps, saude = {}, ambiente, aoEmitir = () => {}, aoViver = () => {}, aoRegistrar = () => {}, aoDesistir = () => {}, tempo = { setInterval, clearInterval, setTimeout, clearTimeout } }) {
   let espelho = FORA;
   let relogio = null;
   let encerrado = false;
@@ -45,6 +45,7 @@ function criarHospedeiro({ host, config, deps, saude = {}, ambiente, aoEmitir = 
   async function atender(nome, args) {
     if (nome === 'espelho') { espelho = args[0] || FORA; return undefined; }
     if (nome === 'emitir') return aoEmitir(...args);
+    if (nome === 'viver') { aoViver(...args); return undefined; }
     if (nome === 'registrar') return aoRegistrar(...args);
     const [grupo, metodo] = [nome.slice(0, nome.indexOf('.')), nome.slice(nome.indexOf('.') + 1)];
     const lista = grupo === 'dep' ? deps : grupo === 'saude' ? saude : null;

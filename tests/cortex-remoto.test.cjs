@@ -42,14 +42,14 @@ function processo(vivos) {
 function montar({ ligada = true, deps = {} } = {}) {
   const dir = tmp();
   const vivos = [];
-  const visto = { registros: [], emitidos: [], desistiu: 0, labCancel: 0 };
+  const visto = { registros: [], emitidos: [], vividos: [], desistiu: 0, labCancel: 0 };
   const flag = { on: ligada };
   const host = createUtilityHost({ fork: () => processo(vivos), entrada: 'x', ligado: () => flag.on, agendar: (fn, ms) => setTimeout(fn, Math.min(ms, 20)) });
   const hospedeiro = criarHospedeiro({
     host, config: { dir, plataforma: 'win32', versao: '9.9.9' },
     deps: { busy: async () => false, gameInForeground: async () => false, snapshot: async () => null, labCancel: () => { visto.labCancel += 1; }, ...deps },
     ambiente: (completo) => ({ ociosoSeg: 0, bateria: false, ia: false, janela: true, imunidade: null, ...(completo ? { biblioteca: [['meujogo', 'game']], vistos: [] } : {}) }),
-    aoEmitir: (canal, dados) => visto.emitidos.push([canal, dados]), aoRegistrar: (r) => visto.registros.push(r), aoDesistir: () => { visto.desistiu += 1; }
+    aoEmitir: (canal, dados) => visto.emitidos.push([canal, dados]), aoViver: (e) => visto.vividos.push(e), aoRegistrar: (r) => visto.registros.push(r), aoDesistir: () => { visto.desistiu += 1; }
   });
   return { dir, vivos, visto, flag, host, hospedeiro };
 }
@@ -91,6 +91,8 @@ test('o Cortex abre lá, responde, grava na memória, e fechar solta o banco com
   assert.equal(r.ok, true);
   assert.equal(cortex.settings().permission, 'pedir', 'o espelho chega antes da resposta');
   assert.ok(t.visto.emitidos.some(([canal, d]) => canal === 'cortex:update' && d.settings));
+  await cortex.setSettings({ pausa: true });
+  assert.equal(t.visto.vividos.at(-1).codigo, 'pausou', 'a Caixa de Vidro também recebe de lá');
   await cortex.observeEvent({ kind: 'driver', at: Date.now(), data: { id: 'x' } });
   assert.ok(Array.isArray(await cortex.list({ limit: 5 })));
   const copia = path.join(tmp(), 'copia.db');

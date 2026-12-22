@@ -116,7 +116,7 @@ function instalarRepouso(cerebro) {
       const d = desdeReflexao();
       if (d.devida && d.rows.length) {
         const recentes = d.rows.slice(-30);
-        const texto = await deps.pensar(Lembrancas.pedidoReflexao(recentes, { pacote })).catch((e) => { log('repouso', e, 'aviso'); return ''; });
+        const texto = await deps.pensar(Lembrancas.pedidoReflexao(recentes, { pacote }), { motivo: 'reflexao' }).catch((e) => { log('repouso', e, 'aviso'); return ''; });
         const daIa = Lembrancas.lerReflexao(texto, recentes);
         pensou += guardarReflexoes(daIa.length ? daIa : Lembrancas.refletirLocal(recentes), daIa.length ? 'ia' : 'local');
       }
@@ -124,7 +124,7 @@ function instalarRepouso(cerebro) {
         investigacoes: list({ limit: 10 }).map((i) => ({ sintoma: rotulo(i.symptom), status: i.status })),
         propostas: proposals().items
       });
-      const resposta = Lembrancas.lerPreparada(await deps.pensar(Lembrancas.pedidoPreparada(pergunta, pacote)).catch((e) => { log('repouso', e, 'aviso'); return ''; }));
+      const resposta = Lembrancas.lerPreparada(await deps.pensar(Lembrancas.pedidoPreparada(pergunta, pacote), { motivo: 'preparar' }).catch((e) => { log('repouso', e, 'aviso'); return ''; }));
       if (resposta && memory.record('lembranca', { data: { tipo: 'preparada', pergunta, texto: resposta, importancia: 5 } }) > 0) pensou += 1;
       if (!pensou) sentir('ocioso');
       emit({ repouso: true });

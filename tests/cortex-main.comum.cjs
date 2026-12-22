@@ -29,7 +29,7 @@ function labResult(verdict = 'melhorou', status = 'completed') {
   return { status, reason: status === 'aborted' ? 'O processador chegou a 90 °C.' : null, arms: status === 'completed' ? [arm] : [], combos: [], combination: null, adopted: null };
 }
 
-function setup({ dir = tmp(), clock = { t: T0 }, memory, labReturn, platform = 'win32', restorePoint, isGame, iaConnected } = {}) {
+function setup({ dir = tmp(), clock = { t: T0 }, memory, labReturn, platform = 'win32', restorePoint, isGame, iaConnected, viver } = {}) {
   const opened = memory || createMemory({ dir, now: () => clock.t });
   const env = { idle: 0, game: false, battery: false, busy: false, bench: [], lab: [], cancels: 0, logs: [], emits: [], gameCalls: 0, onBench: null, score: () => 100,
     tempC: 50, points: 0, point: { ok: true, created: true, note: 'criado' } };
@@ -38,6 +38,7 @@ function setup({ dir = tmp(), clock = { t: T0 }, memory, labReturn, platform = '
     platform,
     isGame,
     iaConnected,
+    viver,
     sample: async () => ({ tempC: env.tempC, onBattery: env.battery, cpuLoad: 5 }),
     restorePoint: restorePoint || (async () => { env.points += 1; return env.point; }),
     rhythm: createRhythm(),

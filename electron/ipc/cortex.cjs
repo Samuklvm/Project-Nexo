@@ -212,7 +212,11 @@ module.exports = function instalar(nx) {
   const comIdioma = (messages) => (Array.isArray(messages) ? messages.map((m, i) => (i === 0 && m?.role === 'system' && nx.i18nMain ? { ...m, content: `${m.content}\nIdioma da interface: ${nx.i18nMain.name}. Escreva nesse idioma.` } : m)) : messages);
   const registrarMemoria = (etapa, msg, level = 'aviso') => { try { errorLog.record({ source: 'principal', level, message: `Memória: ${String(msg).slice(0, 300)}`, context: { etapa, vigia: 'memoria' } }); } catch { /* registro indisponível */ } };
   // Configuração mudou: além da tela, os modos vão pelo barramento até o state.db (voltam depois de reiniciar).
-  const emitir = (channel, payload) => { sendToWindow(channel, payload); if (payload?.settings) nx.publicarModos(payload.settings); };
+  const emitir = (channel, payload) => {
+    sendToWindow(channel, payload);
+    if (payload?.settings) nx.publicarModos(payload.settings);
+    if (payload?.rhythm) nx.menteViva[payload.rhythm === 'profundo' ? 'saiu' : 'voltou'](); // PC parado = a pessoa saiu
+  };
   /** IA na nuvem conectada: o modo recomendado do Cortex vira "Testar sozinho" (a escolha da pessoa continua valendo). */
   const iaConectada = () => { try { return nx.ia.connectedNow(); } catch { return false; } };
   // A carga da placa de vídeo da verificação é desenhada na janela (oculta na bandeja também serve): sem ela, não roda.
@@ -220,7 +224,7 @@ module.exports = function instalar(nx) {
   const naBateria = () => Boolean(powerMonitor?.isOnBatteryPower?.());
   // 0.11.18 (item 70): o driver de vídeo trocado há pouco vira pista do motor (o mesmo peek da Caixa-Preta).
   const espiarImunidade = () => { try { return nx.imunidade?.peek?.() || null; } catch { return null; } };
-  const pensar = (extra) => async (messages) => (await nx.ia.ask(comIdioma(messages), { freeOnly: true, ...extra })).text;
+  const pensar = (extra) => async (messages, { trace = null } = {}) => (await nx.menteViva.raciocinar(trace, (vivo) => nx.ia.ask(comIdioma(messages), { freeOnly: true, ...extra, ...vivo }))).text;
   /** O que o Cortex pede ao app e espera a resposta: vale igual com ele aqui ou no processo auxiliar. */
   const pedidos = {
     labRun: cortexLabRun, labCancel: () => { if (cortexLab.signal) cortexLab.signal.cancelled = true; },
@@ -253,7 +257,7 @@ module.exports = function instalar(nx) {
       // Saúde: otimizar unidade e SFC como habilidades (sozinho só com elevação silenciosa; senão, um cartão).
       health: cortexHealth,
       compositor: require('../forge/test-composer.cjs').createTestComposer({ pensar: pensarCodigo }),
-      emit: emitir, log: (entry) => errorLog.record(entry)
+      emit: emitir, viver: nx.menteViva.ver, log: (entry) => errorLog.record(entry)
     });
     return () => nx.cortex.start({ snapshot: getSystemSnapshot, version: app.getVersion() });
   }
@@ -280,7 +284,7 @@ module.exports = function instalar(nx) {
     nx.cortexRemoto = criarHospedeiro({
       host: nx.utility, ambiente, saude, deps: { ...pedidos, pensarCodigo, snapshot: getSystemSnapshot },
       config: { dir: path.join(app.getPath('userData'), 'cortex'), plataforma: platform, versao: app.getVersion() },
-      aoEmitir: emitir, aoRegistrar: (entry) => errorLog.record(entry),
+      aoEmitir: emitir, aoViver: nx.menteViva.ver, aoRegistrar: (entry) => errorLog.record(entry),
       aoDesistir: () => { nx.cortexRemoto = null; ligarCortex(abrirAqui()).catch((error) => registrarMemoria('reabrir', error?.message || error, 'erro')); }
     });
     const la = await nx.cortexRemoto.abrir();

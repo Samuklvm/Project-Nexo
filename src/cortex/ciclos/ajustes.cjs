@@ -62,7 +62,19 @@ function instalarAjustes(cerebro) {
   function settings() {
     const c = config();
     return { permission: c.permission, maxRisk: c.maxRisk, chosen: c.chosen, recommended: c.recommended, emUso: c.emUso, extremo: { ...c.extremo, ...(c.extremoAuto ? { auto: true } : {}) }, ...(iaReady() ? { semFrase: true } : {}),
-      semInterrupcoes: { on: cerebro.quiet.on, desde: cerebro.quiet.desde, ultimo: cerebro.quiet.ultimo ? { ...cerebro.quiet.ultimo } : null } };
+      semInterrupcoes: { on: cerebro.quiet.on, desde: cerebro.quiet.desde, ultimo: cerebro.quiet.ultimo ? { ...cerebro.quiet.ultimo } : null }, ...(cerebro.pausa.on ? { pausa: { ...cerebro.pausa } } : {}) };
+  }
+
+  /** "Pausar 24/7": corta o teste em andamento (volta ao original) e não começa mais nada até a pessoa soltar. */
+  function setPausa(on) {
+    if (cerebro.pausa.on === on) return { ok: true, settings: settings() };
+    const next = { on, desde: on ? now() : null };
+    if (!memory.setMeta('cortex.pausa', JSON.stringify(next))) return { ok: false, reason: 'Não consegui gravar a escolha agora.', settings: settings() };
+    cerebro.pausa = next;
+    if (on) safe('cancelar', interruptActive, null);
+    cerebro.mente.contar({ estado: 'VIGILANCIA_LOCAL', codigo: on ? 'pausou' : 'voltou' });
+    emit({ settings: settings() });
+    return { ok: true, settings: settings() };
   }
 
   /*
@@ -77,6 +89,7 @@ function instalarAjustes(cerebro) {
       const p = patch && typeof patch === 'object' ? patch : {};
       // Só a chave Sem interrupções: não mexe na permissão (nem marca a permissão como escolhida).
       const keys = Object.keys(p).filter((k) => p[k] !== undefined && p[k] !== null && p[k] !== '');
+      if (typeof p.pausa === 'boolean') { const q = setPausa(p.pausa); if (!q.ok || keys.length === 1) return q; }
       if (typeof p.semInterrupcoes === 'boolean' && keys.length === 1) return setQuiet(p.semInterrupcoes);
       if (typeof p.semInterrupcoes === 'boolean') { const q = setQuiet(p.semInterrupcoes); if (!q.ok) return q; }
       const cur = config();
