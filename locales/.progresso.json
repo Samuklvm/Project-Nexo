@@ -19,8 +19,7 @@
     "cortex.conversa.grupo.semana": "e05d6cb5df68c224",
     "cortex.conversa.inv.detalhes": "1af216ffe5827179",
     "cortex.conversa.ui.humor": "f56d6848c4a02d2f",
-    "cortex.conversa.ui.packBtn": "455bdb5e09461996",
-    "cortex.da.passo.conferindoAlgoErrouDuranteTestes": "49be46409679953e"
+    "cortex.conversa.ui.packBtn": "455bdb5e09461996"
   },
   "fr": {
     "cortex.conversa.estado.pronto": "039eb59231cce07c",
@@ -31,8 +30,7 @@
     "cortex.conversa.grupo.semana": "e05d6cb5df68c224",
     "cortex.conversa.inv.detalhes": "1af216ffe5827179",
     "cortex.conversa.ui.humor": "f56d6848c4a02d2f",
-    "cortex.conversa.ui.packBtn": "455bdb5e09461996",
-    "cortex.da.passo.conferindoAlgoErrouDuranteTestes": "49be46409679953e"
+    "cortex.conversa.ui.packBtn": "455bdb5e09461996"
   },
   "de": {
     "cortex.conversa.estado.pronto": "039eb59231cce07c",
@@ -43,22 +41,6 @@
     "cortex.conversa.grupo.semana": "e05d6cb5df68c224",
     "cortex.conversa.inv.detalhes": "1af216ffe5827179",
     "cortex.conversa.ui.humor": "f56d6848c4a02d2f",
-    "cortex.conversa.ui.packBtn": "455bdb5e09461996",
-    "cortex.da.passo.conferindoAlgoErrouDuranteTestes": "49be46409679953e"
-  },
-  "it": {
-    "cortex.da.passo.conferindoAlgoErrouDuranteTestes": "49be46409679953e"
-  },
-  "ja": {
-    "cortex.da.passo.conferindoAlgoErrouDuranteTestes": "49be46409679953e"
-  },
-  "ko": {
-    "cortex.da.passo.conferindoAlgoErrouDuranteTestes": "49be46409679953e"
-  },
-  "zh-CN": {
-    "cortex.da.passo.conferindoAlgoErrouDuranteTestes": "49be46409679953e"
-  },
-  "ru": {
-    "cortex.da.passo.conferindoAlgoErrouDuranteTestes": "49be46409679953e"
+    "cortex.conversa.ui.packBtn": "455bdb5e09461996"
   }
 }

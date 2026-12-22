@@ -2597,6 +2597,7 @@
   "cortex.da.passo.preparandoTesteCarga": "preparing stress test…",
   "cortex.da.passo.mhzTodosNucleos": ", {allCoreMHz} MHz on all cores",
   "cortex.da.passo.sobCargaC2": "under load: {cpuPeak} °C{clockText}",
+  "cortex.da.passo.conferindoAlgoErrouDuranteTestes": "checking if something went wrong during the tests…",
   "cortex.da.passo.relacionandoPistasTodasEtapas": "linking {total} clues from all steps…",
   "cortex.da.passo.erroRegistradoDuranteTestes": "error recorded during tests",
   "cortex.da.passo.nenhumErroHardwareDuranteTestes": "no hardware errors during tests",
