@@ -24,8 +24,9 @@ internal sealed class Servico(Verbos verbos, ILogger<Servico> log) : BackgroundS
         using ECDsa identidade = Instalacao.Identidade();
         while (!parar.IsCancellationRequested)
         {
-            try { await UmCliente(aplicativo, identidade, parar); }
+            try { await UmPipe(aplicativo, identidade, parar); }
             catch (OperationCanceledException) when (parar.IsCancellationRequested) { return; }
+            catch (IOException) { /* o cliente conectou e saiu na mesma hora: refaz o pipe já */ }
             catch (Exception erro)
             {
                 // Inclui "outro programa já tomou o nome do pipe": tenta de novo, sem dividir o nome com ele.
@@ -39,18 +40,31 @@ internal sealed class Servico(Verbos verbos, ILogger<Servico> log) : BackgroundS
     internal static string Sddl(IEnumerable<string> logons) =>
         "D:P(D;;GA;;;NU)(A;;GA;;;SY)(A;;GRGW;;;BA)" + string.Concat(logons.Select(sid => $"(A;;GRGW;;;{sid})")) + "S:(ML;;NW;;;ME)";
 
-    private async Task UmCliente(string aplicativo, ECDsa identidade, CancellationToken parar)
+    /// <summary>
+    /// O mesmo pipe atende um cliente depois do outro. Se ele fechasse a cada conversa, o nome sumiria por um instante:
+    /// um pedido do Nexo se perderia ali, e outro programa poderia tomar o nome.
+    /// </summary>
+    private async Task UmPipe(string aplicativo, ECDsa identidade, CancellationToken parar)
     {
         IReadOnlyList<string> logons = Nativo.LogonsAtivos();
         await using var pipe = new NamedPipeServerStream(PipeDirection.InOut, true, false, Nativo.CriarPipe(Pipe, Sddl(logons)));
-        if (!await Esperar(pipe, logons, parar)) return; // alguém entrou ou saiu do Windows: refaz a lista de quem abre
+        // Alguém entrou ou saiu do Windows: volta para refazer a lista de quem abre.
+        while (Nativo.LogonsAtivos().SequenceEqual(logons) && await Esperar(pipe, logons, parar))
+        {
+            await Atender(pipe, aplicativo, identidade, parar);
+            pipe.Disconnect();
+        }
+    }
+
+    private async Task Atender(NamedPipeServerStream pipe, string aplicativo, ECDsa identidade, CancellationToken parar)
+    {
         DateTime conectouEm = DateTime.UtcNow;
         using var prazo = CancellationTokenSource.CreateLinkedTokenSource(parar);
         prazo.CancelAfter(PrazoDaConversa);
         try { await Conversar(pipe, aplicativo, identidade, conectouEm, prazo); }
         catch (OperationCanceledException) when (!parar.IsCancellationRequested) { log.LogWarning("cliente calado: conexão fechada"); }
         catch (IOException) { /* o app fechou a conexão: fim normal */ }
-        catch (Exception erro) { log.LogWarning("cliente recusado: {Erro}", erro.Message); }
+        catch (Exception erro) when (erro is not OperationCanceledException) { log.LogWarning("cliente recusado: {Erro}", erro.Message); }
     }
 
     private static async Task<bool> Esperar(NamedPipeServerStream pipe, IReadOnlyList<string> logons, CancellationToken parar)

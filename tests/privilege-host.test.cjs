@@ -56,6 +56,16 @@ test('cliente: resposta alterada no caminho é recusada', async (t) => {
   await assert.rejects(broker.pedir('net-flush'), (erro) => /alterada/.test(erro.message) && erro.enviado === true);
 });
 
+test('cliente: o pipe some por um instante e o pedido espera ele voltar', async (t) => {
+  const chaves = await servicoFalso({ caminho: caminhoNovo(), atender: () => ({ verbs: ['status'] }) });
+  t.after(chaves.fechar);
+  let ausencias = 0;
+  const caminho = caminhoNovo();
+  const broker = createBroker({ platform: 'win32', pipe: caminho, run: chaves.run, net: { connect: () => { ausencias += 1; return net.connect(ausencias < 3 ? caminho : chaves.caminho); } } });
+  assert.equal((await broker.status()).ligado, true);
+  assert.equal(ausencias, 3);
+});
+
 test('cliente: sem serviço instalado ou fora do Windows, status diz que não está ligado', async () => {
   assert.equal(lerPublica('nada'), null);
   const sem = createBroker({ net, platform: 'win32', run: async () => ({ code: 1, stdout: '' }) });
