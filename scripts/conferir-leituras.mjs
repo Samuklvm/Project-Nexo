@@ -25,7 +25,8 @@ const pedidos = new Map();
 const erros = [];
 ws.onmessage = ({ data }) => {
   const m = JSON.parse(data);
-  if (m.id) { pedidos.get(m.id)?.(m); pedidos.delete(m.id); }
+  const responde = pedidos.get(m.id);
+  if (typeof responde === 'function') { pedidos.delete(m.id); responde(m); }
   if (m.method === 'Runtime.exceptionThrown') erros.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
 };
 const cdp = (method, params = {}) => new Promise((ok) => { id += 1; pedidos.set(id, ok); ws.send(JSON.stringify({ id, method, params })); });
