@@ -1,24 +1,21 @@
-/* Mapa do sistema: cada componente é um planeta. Mais carga = maior e mais rápido; calor = avermelhado. */
+/* Mapa do sistema: cada componente é um planeta. Mais carga = maior e mais rápido; calor = avermelhado.
+   O mapa mostra só o nome: o número de cada componente aparece uma vez, na lista ao lado (src/view-home.js). */
 (function () {
   const canvas = document.getElementById('orbit-canvas');
-  const legend = document.getElementById('orbit-legend');
   if (!canvas) return;
   const context = canvas.getContext('2d');
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const t = (key) => globalThis.NexoI18n?.t(key) || key;
 
+  // A chave é a mesma do botão da lista (data-metric), que abre o histórico do componente.
   const PLANETS = [
-    { key: 'cpu', nameKey: 'home.cpu', noteKey: 'home.currentLoad', orbit: 0.3, speed: 0.9, color: 'cpu' },
-    { key: 'mem', nameKey: 'home.memory', noteKey: 'home.inUse', orbit: 0.46, speed: 0.7, color: 'mem' },
-    { key: 'disk', nameKey: 'home.storage', noteKey: 'home.occupied', orbit: 0.62, speed: 0.12, color: 'disk', slow: true },
-    { key: 'gpu', nameKey: 'home.video', noteKey: 'home.gpuUsage', orbit: 0.78, speed: 0.55, color: 'gpu' },
-    { key: 'temp', nameKey: 'home.temperature', noteKey: 'home.highestSensor', orbit: 0.94, speed: 0.4, color: 'acpi', hot: true }
+    { key: 'cpu', nameKey: 'home.cpu', orbit: 0.3, speed: 0.9, color: 'cpu' },
+    { key: 'memory', nameKey: 'home.memory', orbit: 0.46, speed: 0.7, color: 'mem' },
+    { key: 'disk', nameKey: 'home.storage', orbit: 0.62, speed: 0.12, color: 'disk', slow: true },
+    { key: 'gpu', nameKey: 'home.video', orbit: 0.78, speed: 0.55, color: 'gpu' },
+    { key: 'temperature', nameKey: 'home.temperature', orbit: 0.94, speed: 0.4, color: 'temp', hot: true }
   ].map((planet, index) => ({ ...planet, angle: (index / 5) * Math.PI * 2 + 0.6, value: null, shown: 0, trail: [] }));
-
-  function renderLegend() {
-    if (legend) legend.innerHTML = PLANETS.map((planet) => `<li data-key="${planet.key}"><i data-css="color:var(--c-${planet.color === 'acpi' ? 'acpi' : planet.color === 'mem' ? 'mem' : planet.color})"></i><span>${t(planet.nameKey)} · ${t(planet.noteKey)}</span><b>${planet.label || '--'}</b></li>`).join('');
-  }
-  renderLegend();
+  let chosen = 'cpu'; // o componente aberto no histórico ganha a órbita acesa
 
   let width = 0;
   let height = 0;
@@ -46,20 +43,10 @@
     const sample = Nexo.store.live().slice(-1)[0] || {};
     const hot = Nexo.store.hottest(sample);
     const values = {
-      cpu: snapshot.cpuUsage, mem: snapshot.memoryPercent, disk: snapshot.primaryDrive?.usedPercent,
-      gpu: Number.isFinite(sample.gpu) ? sample.gpu : null, temp: Number.isFinite(hot) ? clamp(((hot - 30) / 70) * 100, 0, 100) : null
+      cpu: snapshot.cpuUsage, memory: snapshot.memoryPercent, disk: snapshot.primaryDrive?.usedPercent,
+      gpu: sample.gpu, temperature: Number.isFinite(hot) ? clamp(((hot - 30) / 70) * 100, 0, 100) : null
     };
-    const labels = {
-      cpu: `${Math.round(snapshot.cpuUsage)}%`, mem: `${Math.round(snapshot.memoryPercent)}%`,
-      disk: Number.isFinite(values.disk) ? `${Math.round(values.disk)}%` : '--', gpu: values.gpu === null ? t('home.noCompatibleSensor') : `${Math.round(values.gpu)}%`,
-      temp: Number.isFinite(hot) ? `${Math.round(hot)} °C` : t('home.noCompatibleSensor')
-    };
-    for (const planet of PLANETS) {
-      planet.value = values[planet.key];
-      planet.label = labels[planet.key];
-      const row = legend?.querySelector(`[data-key="${planet.key}"] b`);
-      if (row) row.textContent = labels[planet.key];
-    }
+    for (const planet of PLANETS) planet.value = Number.isFinite(values[planet.key]) ? values[planet.key] : null;
   }
 
   /* Cor de destaque lida uma vez por mudança de tom ou de cor (ler o estilo a cada quadro forçava recálculo). */
@@ -77,26 +64,32 @@
     const palette = Nexo.charts.palette();
     const cx = width / 2;
     const cy = height / 2;
-    const rx = width / 2 - 34;
+    const rx = width / 2 - (width > 420 ? 84 : 34); // sobra lugar para o nome do planeta de fora
     const ry = height / 2 - 18;
     // Canvas ainda sem tamanho (tela escondida ou recém-trocada): o raio sairia negativo e o canvas lança erro.
     if (rx < 24 || ry < 24) return false;
     const tone = accent();
 
     context.lineWidth = 1;
-    context.strokeStyle = 'rgba(150, 175, 255, 0.22)';
     context.setLineDash([3, 7]);
-    for (const planet of PLANETS) { context.beginPath(); context.ellipse(cx, cy, rx * planet.orbit, ry * planet.orbit, 0, 0, Math.PI * 2); context.stroke(); }
+    for (const planet of PLANETS) {
+      const lit = planet.key === chosen;
+      context.strokeStyle = lit ? (palette[planet.color] || tone) : 'rgba(150, 175, 255, 0.22)';
+      context.globalAlpha = lit ? 0.6 : 1;
+      context.beginPath(); context.ellipse(cx, cy, rx * planet.orbit, ry * planet.orbit, 0, 0, Math.PI * 2); context.stroke();
+    }
+    context.globalAlpha = 1;
     context.setLineDash([]);
 
     const placed = PLANETS.map((planet) => {
       const load = Number.isFinite(planet.value) ? planet.value : 0;
-      planet.shown += (load - planet.shown) * 0.08;
+      planet.shown = delta ? planet.shown + (load - planet.shown) * 0.08 : load; // parado (modo leve), já nasce no tamanho certo
       const speed = planet.slow ? planet.speed : planet.speed * (0.3 + (planet.shown / 100) * 1.5);
       planet.angle += speed * (delta / 1000);
       const x = cx + Math.cos(planet.angle) * rx * planet.orbit;
       const y = cy + Math.sin(planet.angle) * ry * planet.orbit;
       const depth = 0.8 + 0.3 * ((Math.sin(planet.angle) + 1) / 2);
+      planet.at = [x, y];
       planet.trail.push([x, y]);
       if (planet.trail.length > 26) planet.trail.shift();
       return { planet, x, y, depth, front: Math.sin(planet.angle) >= 0 };
@@ -106,7 +99,7 @@
     const paint = ({ planet, x, y, depth, front }) => {
       const dim = planet.value === null ? 0.35 : 1;
       const base = palette[planet.color] || '#5ad7ff';
-      const heat = planet.hot ? planet.shown / 100 : clamp((planet.shown - 80) / 20, 0, 1) * 0.8;
+      const heat = planet.hot ? clamp((planet.shown - 55) / 45, 0, 1) : clamp((planet.shown - 80) / 20, 0, 1) * 0.8;
       const color = blend(base, '#e08683', heat);
       const radius = (7.5 + (planet.shown / 100) * 11) * depth;
       context.save();
@@ -116,21 +109,18 @@
         context.lineWidth = Math.max(1, radius * 0.5 * (i / planet.trail.length));
         context.lineCap = 'round'; context.beginPath(); context.moveTo(planet.trail[i - 1][0], planet.trail[i - 1][1]); context.lineTo(planet.trail[i][0], planet.trail[i][1]); context.stroke();
       }
-      context.globalAlpha = dim * (front ? 1 : 0.65);
       context.globalAlpha = dim * (front ? 1 : 0.7);
       const body = context.createRadialGradient(x - radius * 0.35, y - radius * 0.35, radius * 0.1, x, y, radius);
       body.addColorStop(0, '#e4eaff'); body.addColorStop(0.35, color); body.addColorStop(1, color);
       context.fillStyle = body; context.beginPath(); context.arc(x, y, radius, 0, Math.PI * 2); context.fill();
-      if (front && planet.label) {
-        context.globalAlpha = dim * 0.95; context.font = '550 12px "Plex Nexo", system-ui, sans-serif'; context.fillStyle = '#e4eaff'; context.textBaseline = 'middle';
-        context.shadowColor = 'rgba(4,7,22,0.9)'; context.shadowBlur = 6;
-        // O nome fica do lado de fora do planeta, mas nunca passa da borda do mapa.
-        const text = `${t(planet.nameKey)} ${planet.label}`;
-        const size = context.measureText(text).width;
-        const outside = x + radius + 8;
-        const left = outside + size <= width - 6 ? outside : Math.max(6, x - radius - 8 - size);
-        context.fillText(text, left, clamp(y - radius - 2, 10, height - 10));
-      }
+      context.globalAlpha = dim * (front || planet.key === chosen ? 0.95 : 0.6);
+      context.font = '550 13px "Plex Nexo", system-ui, sans-serif'; context.fillStyle = '#e4eaff'; context.textBaseline = 'middle';
+      context.shadowColor = 'rgba(4,7,22,0.9)'; context.shadowBlur = 6;
+      // O nome fica do lado de fora da órbita (longe da estrela), mas nunca passa da borda do mapa.
+      const text = t(planet.nameKey);
+      const size = context.measureText(text)?.width || 0;
+      const outside = x < cx ? x - radius - 9 - size : x + radius + 9;
+      context.fillText(text, clamp(outside, 6, Math.max(6, width - 6 - size)), clamp(y - radius - 2, 10, height - 10));
       context.restore();
     };
 
@@ -144,8 +134,7 @@
 
   let running = false;
   // Janela sem foco (outro app na frente, um jogo no outro monitor) também para o mapa: antes ele seguia girando.
-  const box = canvas.closest?.('details'); // o mapa mora numa seção recolhida: fechado, não desenha nada
-  const visible = () => Nexo.state.view === 'home' && !document.hidden && !Nexo.isIdle?.() && (!box || box.open);
+  const visible = () => Nexo.state.view === 'home' && !document.hidden && !Nexo.isIdle?.();
   const quiet = () => Nexo.effectsLite || matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* Anda no relógio único (fx.js), no mesmo quadro do céu: 30 por segundo no máximo. O anel da nota gira junto. */
   function frame(now, elapsed) {
@@ -162,10 +151,25 @@
 
   Nexo.on('snapshot', () => { readValues(); if (!running && visible()) start(); });
   Nexo.on('view', (view) => { if (view === 'home') start(); });
-  box?.addEventListener('toggle', () => { if (box.open) { readValues(); start(); } });
+  Nexo.on('metric', (key) => { chosen = key; if (visible()) start(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
   Nexo.on('idle', (idle) => { if (!idle) start(); });
   Nexo.on('effects', () => { if (Nexo.state.view === 'home') start(); });
-  document.addEventListener('nexo:language-changed', renderLegend);
+  document.addEventListener('nexo:language-changed', () => { if (visible()) start(); });
+
+  /** O planeta debaixo do ponteiro (com folga: ele se mexe). */
+  function planetAt(event) {
+    const area = canvas.getBoundingClientRect();
+    const near = PLANETS.filter((planet) => planet.at)
+      .map((planet) => ({ planet, distance: Math.hypot(planet.at[0] - (event.clientX - area.left), planet.at[1] - (event.clientY - area.top)) }))
+      .reduce((best, item) => (!best || item.distance < best.distance ? item : best), null);
+    return near && near.distance <= 26 ? near.planet : null;
+  }
+  // O atalho do mouse; pelo teclado, a lista ao lado faz o mesmo.
+  canvas.addEventListener('pointermove', (event) => { canvas.style.cursor = planetAt(event) ? 'pointer' : ''; });
+  canvas.addEventListener('click', (event) => {
+    const planet = planetAt(event);
+    if (planet) document.querySelector(`.metric[data-metric="${planet.key}"]`)?.click();
+  });
   addEventListener('resize', () => { if (visible()) start(); });
 })();

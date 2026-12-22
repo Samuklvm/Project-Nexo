@@ -118,17 +118,25 @@
           </div>
         </div>
 
-        <section class="sheet trend" aria-labelledby="trend-t">
-          <div class="live" aria-label="Medições ao vivo" data-i18n-aria-label="home.live">
-            <button class="metric" type="button" data-metric="cpu" aria-controls="trend-cpu" aria-pressed="true"><span class="metric-label" data-i18n="home.cpu">Processador</span><strong id="cpu-usage-value">--%</strong><small id="cpu-usage-state" data-i18n="home.waiting">Aguardando leitura</small><span class="aria-skip" aria-hidden="true"><canvas class="spark" data-spark="cpu"></canvas></span></button>
-            <button class="metric" type="button" data-metric="memory" aria-controls="trend-memory" aria-pressed="false"><span class="metric-label" data-i18n="home.memory">Memória</span><strong id="memory-usage-value">--%</strong><small id="memory-usage-state" data-i18n="home.waiting">Aguardando leitura</small><span class="aria-skip" aria-hidden="true"><canvas class="spark" data-spark="memory"></canvas></span></button>
-            <button class="metric" type="button" data-metric="disk" aria-controls="trend-disk" aria-pressed="false"><span class="metric-label" data-i18n="home.storage">Armazenamento</span><strong id="disk-usage-value">--%</strong><small id="disk-usage-state" data-i18n="home.waiting">Aguardando leitura</small><span class="aria-skip" aria-hidden="true"><canvas class="spark" data-spark="disk"></canvas></span></button>
-            <button class="metric" type="button" data-metric="gpu" aria-controls="trend-gpu" aria-pressed="false"><span class="metric-label" data-i18n="home.gpu">Placa de vídeo</span><strong id="gpu-usage-value">--</strong><small id="gpu-usage-state" data-i18n="home.sensorMissing">Sensor não detectado</small><span class="aria-skip" aria-hidden="true"><canvas class="spark" data-spark="gpu"></canvas></span></button>
-            <button class="metric" type="button" data-metric="temperature" aria-controls="trend-temperature" aria-pressed="false"><span class="metric-label" data-i18n="home.temperature">Temperatura</span><strong id="system-temperature-value">--</strong><small id="system-temperature-state" data-i18n="home.noCompatibleSensor">Sem sensor compatível</small><span class="aria-skip" aria-hidden="true"><canvas class="spark" data-spark="temp"></canvas></span></button>
-            <div class="metric"><span class="metric-label" data-i18n="home.uptime">Ligado há</span><strong id="uptime-value">--</strong><small id="uptime-detail" data-i18n="home.startup">Desde a última inicialização</small></div>
+        <section class="sheet orbit" aria-labelledby="orbit-t">
+          <div class="orbit-copy">
+            <h2 id="orbit-t" data-i18n="home.map">Mapa do sistema</h2>
+            <p data-i18n="home.mapDescription">Cada planeta é um componente: com mais carga, ele cresce e acelera. Toque num deles para ver o histórico.</p>
+            <div class="live" role="group" aria-label="Medições ao vivo" data-i18n-aria-label="home.live">
+              <button class="metric" type="button" data-metric="cpu" aria-controls="trend-cpu" aria-pressed="true"><i class="metric-planet" data-css="color:var(--c-cpu)" aria-hidden="true"></i><span class="metric-label" data-i18n="home.cpu">Processador</span><strong id="cpu-usage-value">--%</strong><small id="cpu-usage-state" data-i18n="home.waiting">Aguardando leitura</small></button>
+              <button class="metric" type="button" data-metric="memory" aria-controls="trend-memory" aria-pressed="false"><i class="metric-planet" data-css="color:var(--c-mem)" aria-hidden="true"></i><span class="metric-label" data-i18n="home.memory">Memória</span><strong id="memory-usage-value">--%</strong><small id="memory-usage-state" data-i18n="home.waiting">Aguardando leitura</small></button>
+              <button class="metric" type="button" data-metric="disk" aria-controls="trend-disk" aria-pressed="false"><i class="metric-planet" data-css="color:var(--c-disk)" aria-hidden="true"></i><span class="metric-label" data-i18n="home.storage">Armazenamento</span><strong id="disk-usage-value">--%</strong><small id="disk-usage-state" data-i18n="home.waiting">Aguardando leitura</small></button>
+              <button class="metric" type="button" data-metric="gpu" aria-controls="trend-gpu" aria-pressed="false"><i class="metric-planet" data-css="color:var(--c-gpu)" aria-hidden="true"></i><span class="metric-label" data-i18n="home.gpu">Placa de vídeo</span><strong id="gpu-usage-value">--</strong><small id="gpu-usage-state" data-i18n="home.sensorMissing">Sensor não detectado</small></button>
+              <button class="metric" type="button" data-metric="temperature" aria-controls="trend-temperature" aria-pressed="false"><i class="metric-planet" data-css="color:var(--c-temp)" aria-hidden="true"></i><span class="metric-label" data-i18n="home.temperature">Temperatura</span><strong id="system-temperature-value">--</strong><small id="system-temperature-state" data-i18n="home.noCompatibleSensor">Sem sensor compatível</small></button>
+              <div class="metric"><svg class="metric-planet" aria-hidden="true"><use href="#i-star"/></svg><span class="metric-label" data-i18n="home.uptime">Ligado há</span><strong id="uptime-value">--</strong><small id="uptime-detail" data-i18n="home.startup">Desde a última inicialização</small></div>
+            </div>
           </div>
+          <div class="orbit-sky aria-skip" aria-hidden="true"><canvas id="orbit-canvas"></canvas></div>
+        </section>
+
+        <section class="sheet trend" aria-labelledby="trend-t">
           <div class="trend-head">
-            <div><h2 id="trend-t" data-i18n="home.performance">Desempenho ao longo do tempo</h2><p data-i18n="home.trendNote">Toque numa medição para ver o histórico dela. A faixa avermelhada marca onde começa a pesar.</p></div>
+            <div><h2 id="trend-t" data-i18n="home.performance">Desempenho ao longo do tempo</h2><p data-i18n="home.trendNote">A faixa avermelhada marca onde começa a pesar.</p></div>
             <div class="segmented" role="group" aria-label="Período do histórico" data-i18n-aria-label="home.historyPeriod">
               <button type="button" data-history-range="5m" aria-pressed="true" data-i18n="home.range5m">5 min</button>
               <button type="button" data-history-range="30m" aria-pressed="false" data-i18n="home.range30m">30 min</button>
@@ -137,27 +145,16 @@
             </div>
           </div>
           <div class="chart-grid">
-            <article class="chart" id="trend-cpu"><header><h3 data-i18n="home.cpu">Processador</h3><strong id="chart-cpu-value">--%</strong></header><div class="chart-body" role="img" aria-label="Histórico de uso do processador" data-i18n-aria-label="home.chartCpu"><canvas id="chart-cpu"></canvas></div><footer><span id="chart-cpu-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
-            <article class="chart" id="trend-memory" hidden><header><h3 data-i18n="home.memory">Memória</h3><strong id="chart-memory-value">--%</strong></header><div class="chart-body" role="img" aria-label="Histórico de uso da memória" data-i18n-aria-label="home.chartMemory"><canvas id="chart-memory"></canvas></div><footer><span id="chart-memory-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
-            <article class="chart" id="trend-temperature" hidden><header><h3 data-i18n="home.temperature">Temperatura</h3><strong id="chart-temperature-value">--</strong></header><div class="chart-legend"><span><i data-css="background:var(--c-cpu)"></i><span data-i18n="home.cpu">Processador</span></span><span><i data-css="background:var(--c-gpu)"></i><span data-i18n="home.video">Vídeo</span></span><span><i data-css="background:var(--c-acpi)"></i><span data-i18n="home.acpi">Zona ACPI</span></span></div><div class="chart-body" role="img" aria-label="Histórico de temperaturas" data-i18n-aria-label="home.chartTemperature"><canvas id="chart-temperature"></canvas></div><footer><span id="chart-temperature-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
-            <article class="chart" id="trend-gpu" hidden><header><h3 data-i18n="home.video">Vídeo</h3><strong id="chart-gpu-value">--</strong></header><div class="chart-body" role="img" aria-label="Histórico de uso da placa de vídeo" data-i18n-aria-label="home.chartGpu"><canvas id="chart-gpu"></canvas></div><footer><span id="chart-gpu-summary" data-i18n="home.sensorUnavailable">Sensor indisponível</span><span data-history-window>5 min</span></footer></article>
-            <article class="chart" id="trend-disk" hidden><header><h3 id="chart-disk-name" data-i18n="home.disk">Disco</h3><strong id="chart-disk-value">--%</strong></header><div class="chart-body" role="img" aria-label="Histórico de ocupação do disco" data-i18n-aria-label="home.chartDisk"><canvas id="chart-disk"></canvas></div><footer><span id="chart-disk-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
+            <article class="chart" id="trend-cpu"><header><h3 data-i18n="home.cpu">Processador</h3></header><div class="chart-body" role="img" aria-label="Histórico de uso do processador" data-i18n-aria-label="home.chartCpu"><canvas id="chart-cpu"></canvas></div><footer><span id="chart-cpu-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
+            <article class="chart" id="trend-memory" hidden><header><h3 data-i18n="home.memory">Memória</h3></header><div class="chart-body" role="img" aria-label="Histórico de uso da memória" data-i18n-aria-label="home.chartMemory"><canvas id="chart-memory"></canvas></div><footer><span id="chart-memory-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
+            <article class="chart" id="trend-temperature" hidden><header><h3 data-i18n="home.temperature">Temperatura</h3></header><div class="chart-legend"><span><i data-css="background:var(--c-cpu)"></i><span data-i18n="home.cpu">Processador</span></span><span><i data-css="background:var(--c-gpu)"></i><span data-i18n="home.video">Vídeo</span></span><span><i data-css="background:var(--c-acpi)"></i><span data-i18n="home.acpi">Zona ACPI</span></span></div><div class="chart-body" role="img" aria-label="Histórico de temperaturas" data-i18n-aria-label="home.chartTemperature"><canvas id="chart-temperature"></canvas></div><footer><span id="chart-temperature-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
+            <article class="chart" id="trend-gpu" hidden><header><h3 data-i18n="home.video">Vídeo</h3></header><div class="chart-body" role="img" aria-label="Histórico de uso da placa de vídeo" data-i18n-aria-label="home.chartGpu"><canvas id="chart-gpu"></canvas></div><footer><span id="chart-gpu-summary" data-i18n="home.sensorUnavailable">Sensor indisponível</span><span data-history-window>5 min</span></footer></article>
+            <article class="chart" id="trend-disk" hidden><header><h3 id="chart-disk-name" data-i18n="home.disk">Disco</h3></header><div class="chart-body" role="img" aria-label="Histórico de ocupação do disco" data-i18n-aria-label="home.chartDisk"><canvas id="chart-disk"></canvas></div><footer><span id="chart-disk-summary" data-i18n="home.waitingSamples">Aguardando amostras</span><span data-history-window>5 min</span></footer></article>
           </div>
         </section>
 
         <div class="section-head"><div><h2 data-i18n="home.noticed">O que o Nexo notou</h2><p data-i18n="home.insightsNote">Observações baseadas na sua rotina, com a evidência de cada uma.</p></div><button class="link" type="button" data-goto="analysis" data-i18n="home.fullAnalysis">Ver análise completa</button></div>
         <div class="sheet" id="home-insights" aria-live="polite"></div>
-
-        <details class="orbit-more" id="orbit-more">
-          <summary data-i18n="home.map">Mapa do sistema</summary>
-          <div class="sheet orbit">
-          <div class="orbit-copy">
-            <p data-i18n="home.mapDescription">Cada planeta é um componente do seu PC. Quanto mais carga, maior ele fica e mais rápido gira. Planetas que esquentam ficam avermelhados.</p>
-            <ul class="orbit-legend" id="orbit-legend"></ul>
-          </div>
-          <div class="aria-skip" role="img" aria-label="Mapa em órbitas do uso de cada componente"><canvas id="orbit-canvas"></canvas></div>
-          </div>
-        </details>
       </section>
 
       <!-- CORTEX (o cérebro do Nexo: memória eterna e investigações) -->
@@ -403,12 +400,13 @@
           <div class="cv-start"><div class="cv-off" id="cv-off" hidden></div><div class="cv-onboarding" id="cv-onboarding" hidden></div></div>
           <div class="cv-app" id="cv-room">
             <aside class="cv-side" aria-label="Conversas com o Cortex" data-i18n-aria-label="cortex.conversa.ui.lista">
-              <button class="btn sm" type="button" data-cv="nova"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-i18n="cortex.conversa.ui.nova">Nova conversa</span></button>
-              <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><span class="sr-only" data-i18n="cortex.conversa.ui.procurarRotulo">Procurar conversas</span><input id="cv-search" type="search" placeholder="Procurar" data-i18n-placeholder="cortex.conversa.ui.procurar" autocomplete="off" /></label>
+              <button class="cv-side-btn" type="button" data-cv="nova"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-i18n="cortex.conversa.ui.nova">Nova conversa</span></button>
+              <label class="cv-side-search"><svg aria-hidden="true"><use href="#i-search"/></svg><span class="sr-only" data-i18n="cortex.conversa.ui.procurarRotulo">Procurar conversas</span><input id="cv-search" type="search" placeholder="Procurar" data-i18n-placeholder="cortex.conversa.ui.procurar" autocomplete="off" /></label>
+              <p class="cv-side-head" data-i18n="cortex.conversa.lista.titulo">Conversas</p>
               <ol class="cv-side-list" id="cv-list"></ol>
             </aside>
             <section class="cv-main" aria-label="Conversa aberta" data-i18n-aria-label="cortex.conversa.ui.aberta">
-              <header class="cv-top" id="cv-top"><h3 id="cv-title"></h3><span class="cv-mood" id="cv-mood" hidden></span><span class="cv-chip" id="cv-chip"><i aria-hidden="true"></i><span id="cv-chip-text"></span></span><button class="cv-icon" id="cv-export" type="button" data-cv="exportar" aria-label="Exportar a conversa em Markdown" data-i18n-aria-label="cortex.conversa.ui.exportarRotulo" title="Exportar em Markdown" data-i18n-title="cortex.conversa.ui.exportar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></header>
+              <header class="cv-top" id="cv-top"><div class="cv-crumb"><span>Cortex</span><i aria-hidden="true">/</i><h3 id="cv-title" data-i18n="cortex.conversa.ui.nova">Nova conversa</h3></div><button class="cv-icon" id="cv-export" type="button" data-cv="exportar" aria-label="Exportar a conversa em Markdown" data-i18n-aria-label="cortex.conversa.ui.exportarRotulo" title="Exportar em Markdown" data-i18n-title="cortex.conversa.ui.exportar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="cv-mood" id="cv-mood" hidden></span><span class="cv-chip" id="cv-chip"><i aria-hidden="true"></i><span id="cv-chip-text"></span></span></header>
               <div class="cv-scroll" id="cv-scroll"><ol class="cv-log" id="cv-log" aria-live="polite" aria-label="Conversa com o Cortex" data-i18n-aria-label="cortex.conversa.ui.falas"></ol></div>
               <button class="cv-end" id="cv-end" type="button" data-cv="fim" aria-label="Ir para o fim da conversa" data-i18n-aria-label="cortex.conversa.ui.fimRotulo" title="Ir para o fim" data-i18n-title="cortex.conversa.ui.fim" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
               <div class="cv-dock" id="cv-dock">
@@ -420,13 +418,14 @@
                 <form class="cv-form" id="cv-form">
                   <label class="sr-only" for="cv-input" data-i18n="cortex.conversa.ui.perguntaRotulo">Pergunta para o Cortex</label>
                   <textarea id="cv-input" rows="1" maxlength="2000"></textarea>
-                  <div class="cv-bar">
-                    <button class="btn sm ghost" id="cv-pack-btn" type="button" data-cv="pack" aria-expanded="false" aria-controls="cv-pack"><svg aria-hidden="true"><use href="#i-eye"/></svg><span data-i18n="cortex.conversa.ui.packBtn">O que vai junto</span></button>
-                    <div class="cv-bar-end"><label class="sr-only" for="cv-pick" data-i18n="cortex.conversa.ui.quemRotulo">Quem responde nesta conversa</label><select class="cv-pick" id="cv-pick" title="Quem responde nesta conversa: automático (a fila de sempre) ou um provedor conectado" data-i18n-title="cortex.conversa.ui.quem" hidden></select><span class="cv-model" id="cv-model"></span><span class="cv-tier" id="cv-tier"></span><button class="cv-send" id="cv-send" type="submit" aria-label="Perguntar" data-i18n-aria-label="cortex.conversa.perguntar"></button></div>
-                  </div>
+                  <button class="cv-send" id="cv-send" type="submit" aria-label="Perguntar" data-i18n-aria-label="cortex.conversa.perguntar"></button>
                 </form>
+                <div class="cv-bar">
+                  <div class="cv-bar-side"><button class="cv-icon" id="cv-pack-btn" type="button" data-cv="pack" aria-label="O que vai junto com a pergunta" data-i18n-aria-label="cortex.conversa.ui.pack" title="O que vai junto com a pergunta" data-i18n-title="cortex.conversa.ui.pack" aria-expanded="false" aria-controls="cv-pack"><svg aria-hidden="true"><use href="#i-eye"/></svg></button></div>
+                  <p class="cv-disclaimer" data-i18n="cortex.conversa.ui.aviso">O Cortex é uma IA e pode errar. Confira o que for importante.</p>
+                  <div class="cv-bar-side end"><label class="sr-only" for="cv-pick" data-i18n="cortex.conversa.ui.quemRotulo">Quem responde nesta conversa</label><select class="cv-pick" id="cv-pick" title="Quem responde nesta conversa: automático (a fila de sempre) ou um provedor conectado" data-i18n-title="cortex.conversa.ui.quem" hidden></select><span class="cv-tier" id="cv-tier"></span></div>
+                </div>
                 <div class="cv-ideas" id="cv-ideas" aria-label="Sugestões de pergunta" data-i18n-aria-label="cortex.conversa.ui.sugestoes"></div>
-                <p class="cv-disclaimer" data-i18n="cortex.conversa.ui.aviso">O Cortex é uma IA e pode errar. Confira o que for importante.</p>
               </div>
             </section>
           </div>

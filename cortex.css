@@ -6,7 +6,7 @@
    raiz. Nada de animação de CSS em laço: o que se mexe anda no relógio único (Nexo.clock), só com a página aberta. */
 
 [data-view-panel="cortex"] { position: relative; isolation: isolate; max-width: 1480px; color: var(--ink);
-  --seda: oklch(0.606 0.19 21); --shade: linear-gradient(90deg, transparent, color-mix(in oklch, var(--bg) 74%, transparent) 14px 50%, transparent 82%); --needle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l5 11-5 11-5-11z' fill='%23000'/%3E%3C/svg%3E"); }
+  --seda: oklch(0.606 0.19 21); --gold-old: oklch(0.735 0.102 82); --shade: linear-gradient(90deg, transparent, color-mix(in oklch, var(--bg) 74%, transparent) 14px 50%, transparent 82%); --needle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l5 11-5 11-5-11z' fill='%23000'/%3E%3C/svg%3E"); }
 [data-view-panel="cortex"][data-part="conversa"] { --seda: oklch(0.8 0.115 215); }
 [data-view-panel="cortex"] ::selection { background: var(--accent-soft); color: var(--ink); }
 
@@ -153,6 +153,25 @@ body[data-view="cortex"] .titlebar { position: relative; z-index: 2; }
 [data-view-panel="cortex"] .cx-note { margin-top: 10px; color: var(--warn); font-size: var(--fs-sm); }
 [data-view-panel="cortex"] .cx-foot { max-width: 90ch; margin-top: 36px; color: var(--ink-3); font-size: var(--fs-sm); }
 [data-view-panel="cortex"][data-part="conversa"] .cx-foot { display: none; }
+
+/* ---------- A Conversa guarda o Cortex de antes: letreiro lavrado, abas largas e o pedido no centro ----------
+   Só o tamanho mudou: o letreiro ocupava a janela inteira e agora é uma faixa. */
+[data-view-panel="cortex"][data-part="conversa"] .cx-hall { grid-template-columns: auto minmax(0, 1fr); gap: 4px 28px; padding: 12px 18px 12px 22px; border: 1px solid oklch(from var(--gold-old) l c h / 0.3); background: radial-gradient(40% 160% at 14% 0%, oklch(0.498 0.181 23 / 0.2), transparent 70%), linear-gradient(180deg, oklch(0.185 0.017 295 / 0.9), oklch(0.145 0.01 297 / 0.94)); box-shadow: inset 0 0 0 4px oklch(0.145 0.01 297 / 0.9), inset 0 0 0 5px oklch(from var(--gold-old) l c h / 0.16), 0 18px 40px oklch(0.1 0.01 297 / 0.45); }
+[data-view-panel="cortex"][data-part="conversa"] .cx-hall h2 { padding-left: 0.12em; font-size: var(--fs-3xl); font-weight: 800; letter-spacing: 0.12em; line-height: 1.1; text-transform: uppercase; background-image: linear-gradient(100deg, oklch(0.664 0.03 81), oklch(0.919 0.019 91) 30%, oklch(0.986 0.014 85) 45%, oklch(0.878 0.094 89) 50%, oklch(0.986 0.014 85) 55%, oklch(0.919 0.019 91) 70%, oklch(0.664 0.03 81)); filter: drop-shadow(0 4px 0 oklch(0.1 0.01 297 / 0.5)); }
+[data-view-panel="cortex"][data-part="conversa"] .cx-seal { padding: 7px 13px; border: 1px solid oklch(from var(--gold-old) l c h / 0.42); background: oklch(0.155 0.013 297 / 0.84); color: var(--accent); font-family: var(--display); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.2em; line-height: 1; text-transform: uppercase; }
+[data-view-panel="cortex"][data-part="conversa"] .cx-seal.on { border-color: oklch(0.73 0.12 159 / 0.55); color: oklch(0.825 0.097 157); }
+[data-view-panel="cortex"][data-part="conversa"] .cx-seal.on::before { box-shadow: 0 0 10px oklch(0.73 0.12 159 / 0.85); }
+[data-view-panel="cortex"][data-part="conversa"] .cx-spool, [data-view-panel="cortex"][data-part="conversa"] .cx-spool svg { width: 30px; height: 30px; }
+[data-view-panel="cortex"][data-part="conversa"] .cx-spool svg { color: var(--gold-old); }
+[data-view-panel="cortex"][data-part="conversa"] .cx-parts { justify-content: center; margin-top: 14px; border-bottom-color: oklch(from var(--gold-old) l c h / 0.36); }
+[data-view-panel="cortex"][data-part="conversa"] .cx-part-tab { gap: 10px; padding: 0 20px; color: var(--ink-2); font-size: var(--fs-xs); letter-spacing: 0.2em; text-transform: uppercase; }
+[data-view-panel="cortex"][data-part="conversa"] .cx-part-tab em { padding: 0; border: 0; color: var(--risk); font-family: var(--font); font-style: italic; font-weight: 400; letter-spacing: 0.02em; text-transform: none; }
+[data-view-panel="cortex"][data-part="conversa"] .cx-part-tab[aria-selected="true"] { border-radius: 0; border-color: oklch(from var(--gold-old) l c h / 0.46); background: linear-gradient(180deg, oklch(0.275 0.024 299 / 0.94), oklch(0.17 0.014 297 / 0.96)); }
+[data-view-panel="cortex"][data-part="conversa"] .cx-part-tab[aria-selected="true"] svg { color: var(--seda); }
+@media (max-width: 1400px) { [data-view-panel="cortex"][data-part="conversa"] .cx-part-tab { padding: 0 13px; letter-spacing: 0.12em; } }
+[data-view-panel="cortex"][data-part="conversa"] .cx-ask-tool { border-radius: 0; border-color: oklch(from var(--seda) l c h / 0.7); background: linear-gradient(90deg, oklch(0.498 0.181 23 / 0.24), transparent, oklch(0.498 0.181 23 / 0.24)), oklch(0.165 0.014 297 / 0.9); }
+[data-view-panel="cortex"][data-part="conversa"] .cx-ask-tool strong { color: var(--seda); font-family: var(--display); font-size: var(--fs-xs); letter-spacing: 0.24em; text-transform: uppercase; }
+[data-view-panel="cortex"][data-part="conversa"] .cx-ask-tool .btn { min-height: 36px; padding: 0 20px; font-size: var(--fs-xs); letter-spacing: 0.16em; text-transform: uppercase; }
 [data-view-panel="cortex"] .cx-chip { display: inline-flex; align-items: center; min-height: 20px; padding: 0 7px; border: 1px solid var(--hair-hi); border-radius: var(--r-xs); color: var(--ink-2); font-size: var(--fs-xs); font-weight: 500; line-height: 1.4; white-space: nowrap; }
 [data-view-panel="cortex"] .cx-chip[data-s="aguardando"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
 [data-view-panel="cortex"] .cx-chip[data-s="apoiada"] { border-color: oklch(0.79 0.117 160 / 0.5); color: var(--good); }

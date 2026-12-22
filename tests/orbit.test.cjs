@@ -14,8 +14,14 @@ const root = path.join(__dirname, '..');
 function loadOrbit({ width, height, lite = true }) {
   const listeners = {};
   const calls = [];
+  const arcs = [];
+  const texts = [];
+  const clicked = [];
+  const onCanvas = {};
   const strict = (name) => (...args) => {
     calls.push(name);
+    if (name === 'fillText') texts.push({ text: args[0], x: args[1], y: args[2] });
+    if (name === 'arc') arcs.push(args);
     if (name === 'ellipse' && (args[2] < 0 || args[3] < 0)) throw new Error(`IndexSizeError: The major-axis radius provided (${args[2]}) is negative.`);
     if (name === 'arc' && args[2] < 0) throw new Error(`IndexSizeError: The radius provided (${args[2]}) is negative.`);
     if (name === 'createRadialGradient' && (args[2] < 0 || args[5] < 0)) throw new Error('IndexSizeError: negative radius');
@@ -23,8 +29,7 @@ function loadOrbit({ width, height, lite = true }) {
     return undefined;
   };
   const context2d = new Proxy({}, { get: (target, key) => (key in target ? target[key] : strict(String(key))), set: (target, key, value) => { target[key] = value; return true; } });
-  const canvas = { width: 0, height: 0, getContext: () => context2d, getBoundingClientRect: () => ({ width, height }) };
-  const element = { innerHTML: '', querySelector: () => null, style: {} };
+  const canvas = { width: 0, height: 0, style: {}, getContext: () => context2d, getBoundingClientRect: () => ({ width, height, left: 0, top: 0 }), addEventListener: (name, fn) => { onCanvas[name] = fn; } };
   const context = {
     console, Math, Number, String, Object, Array, Set, Map, Promise, Error,
     devicePixelRatio: 1,
@@ -35,8 +40,8 @@ function loadOrbit({ width, height, lite = true }) {
     addEventListener: () => {},
     document: {
       hidden: false, body: {},
-      getElementById: (id) => (id === 'orbit-canvas' ? canvas : id === 'orbit-legend' ? element : null),
-      querySelector: () => null,
+      getElementById: (id) => (id === 'orbit-canvas' ? canvas : null),
+      querySelector: (selector) => (selector.startsWith('.metric') ? { click: () => clicked.push(selector) } : null),
       addEventListener: () => {}
     },
     Nexo: {
@@ -52,7 +57,7 @@ function loadOrbit({ width, height, lite = true }) {
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(root, 'src', 'orbit.js'), 'utf8'), context);
   const emit = (name, value) => (listeners[name] || []).forEach((fn) => fn(value));
-  return { emit, calls };
+  return { emit, calls, texts, arcs, clicked, onCanvas };
 }
 
 test('mapa do sistema: canvas ainda sem tamanho não desenha raio negativo', () => {
@@ -71,4 +76,24 @@ test('mapa do sistema: com tamanho de verdade, desenha as cinco órbitas', () =>
   const { emit, calls } = loadOrbit({ width: 480, height: 300 });
   emit('view', 'home');
   assert.equal(calls.filter((name) => name === 'ellipse').length, 5);
+});
+
+test('mapa do sistema: mostra só os nomes (o número fica na lista) e tocar num planeta abre o histórico dele', () => {
+  const { emit, texts, arcs, clicked, onCanvas } = loadOrbit({ width: 640, height: 400 });
+  emit('view', 'home');
+  assert.deepEqual(texts.map((item) => item.text).sort((a, b) => a.localeCompare(b)), ['home.cpu', 'home.memory', 'home.storage', 'home.temperature', 'home.video']);
+  assert.ok(texts.every((item) => !/\d/.test(item.text)), 'nenhuma leitura repetida no mapa');
+  onCanvas.click({ clientX: 320, clientY: 200 });
+  assert.equal(clicked.length, 0, 'a estrela do meio não é um planeta');
+  for (const [x, y] of arcs) onCanvas.click({ clientX: x, clientY: y });
+  assert.equal(new Set(clicked).size, 5);
+});
+
+test('Início: cada componente tem uma leitura só na tela', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const home = html.slice(html.indexOf('data-view-panel="home"'), html.indexOf('data-view-panel="cortex"'));
+  const metrics = [...home.matchAll(/data-metric="(\w+)"/g)].map((match) => match[1]);
+  assert.deepEqual(metrics, ['cpu', 'memory', 'disk', 'gpu', 'temperature']);
+  for (const metric of metrics) assert.ok(home.includes(`id="trend-${metric}"`), `falta o histórico de ${metric}`);
+  assert.doesNotMatch(home, /orbit-legend|id="chart-\w+-value"/, 'número repetido no Início');
 });

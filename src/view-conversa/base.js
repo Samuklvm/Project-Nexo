@@ -125,7 +125,7 @@
     if (m.parada) note = `<p class="cv-cut">${t('cortex.conversa.fala.parada')}</p>`;
     else if (m.incompleta) note = `<p class="cv-cut">${t('cortex.conversa.fala.incompleta')} ${prevUser < 0 ? '' : `<button class="cv-link" type="button" data-cv-retry="${prevUser}">${t('cortex.conversa.fala.gerar')}</button>`}</p>`;
     else if (m.resumed) note = `<p class="cv-cut cv-cut-soft" title="${t('cortex.conversa.fala.continuadaDica')}">${m.resumed > 1 ? t('cortex.conversa.fala.continuadas', { n: m.resumed }) : t('cortex.conversa.fala.continuada')}</p>`;
-    return `<li class="cv-msg cv-cortex">${SIGIL}${thinkBlock(`m${m.at || i}`, m.pensamento, m.pensouMs || 0)}<div class="cv-text">${toHtml(m.text)}</div>${note}${ctx.acoesHtml ? ctx.acoesHtml(m, i) : ''}${go}
+    return `<li class="cv-msg cv-cortex">${thinkBlock(`m${m.at || i}`, m.pensamento, m.pensouMs || 0)}<div class="cv-text">${toHtml(m.text)}</div>${note}${ctx.acoesHtml ? ctx.acoesHtml(m, i) : ''}${go}
       <div class="cv-tools">${tool(`data-cv-copy="${i}"`, I.copy, t('copy.button'))}${tool(`data-cv-rate="${i}" data-voto="bom"`, I.up, t('cortex.conversa.fala.boa'), m.voto === 'bom')}${tool(`data-cv-rate="${i}" data-voto="ruim"`, I.down, t('cortex.conversa.fala.ruim'), m.voto === 'ruim')}${prevUser < 0 ? '' : tool(`data-cv-retry="${prevUser}"`, I.again, t('cortex.conversa.fala.gerar'))}<small>${escapeHtml(meta)}</small></div></li>`;
   }
   function greet(h = new Date().getHours()) {

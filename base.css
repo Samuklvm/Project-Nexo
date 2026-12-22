@@ -36,7 +36,7 @@
   /* Estados e séries dos gráficos. */
   --good: oklch(0.874 0.136 167); --warn: oklch(0.856 0.126 76); --bad: oklch(0.741 0.163 9);
   --risk: oklch(0.693 0.185 17); --risk-soft: oklch(0.693 0.185 17 / 0.18); --tape-a: var(--gold); --tape-b: var(--s1);
-  --c-cpu: oklch(0.825 0.123 223); --c-mem: oklch(0.73 0.15 290); --c-disk: oklch(0.834 0.125 67); --c-gpu: oklch(0.874 0.136 167); --c-acpi: var(--c-disk);
+  --c-cpu: oklch(0.825 0.123 223); --c-mem: oklch(0.73 0.15 290); --c-disk: oklch(0.834 0.125 67); --c-gpu: oklch(0.874 0.136 167); --c-acpi: var(--c-disk); --c-temp: oklch(0.885 0.13 96);
 
   /* Camadas: conteúdo 1, barra 20, barra de título 40, janela 60, aviso 80. */
   --z-content: 1; --z-rail: 20; --z-title: 40; --z-modal: 60; --z-toast: 80;

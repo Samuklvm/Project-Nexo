@@ -9,13 +9,14 @@
   } = ctx;
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   /* ---------- Fase 3: pensamento em repouso, humor e convites ---------- */
+  const MOOD_ICON = { animado: '✦', curioso: '◇', tranquilo: '○', gentil: '◌', alerta: '△', preocupado: '◬', sério: '□', humilde: '▽' };
   function renderMood() {
     const el = $('cv-mood');
     if (!el) return;
     const h = ctx.mind?.humor;
     el.hidden = !h || !h.humor;
     if (el.hidden) return;
-    el.textContent = t('cortex.conversa.ui.humor', { humor: h.humor });
+    el.textContent = `${MOOD_ICON[h.humor] || '○'} ${h.humor}`;
     el.title = t('cortex.conversa.ui.humorDica');
   }
   function renderInvites() {
@@ -35,16 +36,15 @@
       host.innerHTML = `<div class="cv-inv"><div><strong>${t('cortex.conversa.inv.duvida')}</strong><p>${escapeHtml(x.texto)}</p></div><div class="cv-inv-acts"><button type="button" class="btn sm primary" data-cv-col="${escapeHtml(x.knob)}" data-resp="tudo-bem">${t('cortex.conversa.inv.tudoBem')}</button><button type="button" class="btn sm" data-cv-col="${escapeHtml(x.knob)}" data-resp="importa">${t('cortex.conversa.inv.importa')}</button>${more}</div></div>`;
       return;
     }
-    // O essencial fica à vista (por que, o que muda e quanto dura); o resto abre em Detalhes.
     const row = (key, value) => `<dt>${t(`cortex.conversa.inv.${key}`)}</dt><dd>${escapeHtml(value)}</dd>`;
     const act = (esc, tone) => `<button type="button" class="btn sm ${tone}" data-cv-inv="${Number(x.inv)}" data-esc="${esc}">${t(`cortex.conversa.inv.${esc}`)}</button>`;
-    host.innerHTML = `<div class="cv-inv"><div><strong>${t('cortex.conversa.inv.posso')}</strong><p>${escapeHtml(x.objetivo)} ${escapeHtml(x.alteracoes)}</p></div>
-      <div class="cv-inv-acts">${act('agora', 'primary')}${act('depois', '')}${act('nao', 'ghost')}</div>
-      <details><summary>${t('cortex.conversa.inv.detalhes', { tempo: escapeHtml(x.duracao) })}${more}</summary><dl>${row('alvo', x.alvo)}${row('volta', x.volta)}</dl></details></div>`;
+    host.innerHTML = `<div class="cv-inv"><strong>${t('cortex.conversa.inv.posso')}</strong>
+      <dl>${row('objetivo', x.objetivo)}${row('alvo', x.alvo)}${row('duracao', x.duracao)}${row('muda', x.alteracoes)}${row('volta', x.volta)}</dl>
+      <div class="cv-inv-acts">${act('agora', 'primary')}${act('depois', '')}${act('nao', '')}${more}</div></div>`;
   }
   ctx.mindAt = 0;
 
-  const welcome = () => `<li class="cv-msg cv-cortex cv-hello">${SIGIL}<div><h3>${t('cortex.conversa.ola', { saudacao: greet() })}</h3><p>${t('cortex.conversa.olaTexto')}</p></div></li>`;
+  const welcome = () => `<li class="cv-hello">${SIGIL}<h3>${t('cortex.conversa.ola', { saudacao: greet() })}</h3><p>${t('cortex.conversa.olaTexto')}</p></li>`;
 
   /* ---------- A barra das conversas ---------- */
   function daysAgo(at) {
@@ -59,14 +59,6 @@
     if (days < 7) return t('cortex.conversa.quando.dias', { n: days });
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
   }
-  /** Em que pedaço da lista a conversa cai: fixadas, hoje, ontem, últimos 7 dias ou mais antigas. */
-  function groupOf(c) {
-    if (c.fixada) return t('cortex.conversa.grupo.fixadas');
-    const days = c.at ? daysAgo(c.at) : 0;
-    if (days <= 0) return t('cortex.conversa.grupo.hoje');
-    if (days === 1) return t('cortex.conversa.grupo.ontem');
-    return days < 7 ? t('cortex.conversa.grupo.semana') : t('cortex.conversa.grupo.antigas');
-  }
   function mindHtml() {
     const itens = Array.isArray(ctx.mind?.itens) ? ctx.mind.itens.slice(0, 4) : [];
     if (!itens.length) return '';
@@ -79,19 +71,12 @@
     const q = search.value.trim().toLowerCase();
     const items = ctx.data.convs.filter((c) => !q || c.titulo.toLowerCase().includes(q));
     if (!items.length) { list.innerHTML = `<li class="cv-side-empty">${q ? t('cortex.conversa.lista.nada') : t('cortex.conversa.lista.vazia')}</li>`; return; }
-    let group = '';
-    const item = (c) => {
+    list.innerHTML = items.map((c) => {
       const on = c.id === ctx.data.conv?.id;
       const armed = ctx.armedDelete && ctx.armedDelete.id === c.id && ctx.armedDelete.until > Date.now();
       if (ctx.editing === c.id) return `<li class="cv-side-item is-on"><input class="cv-rename" data-cv-rename="${escapeHtml(c.id)}" value="${escapeHtml(c.titulo)}" maxlength="80" aria-label="${t('cortex.conversa.lista.novoNome')}" /></li>`;
       return `<li class="cv-side-item${on ? ' is-on' : ''}${ctx.data.busy === c.id ? ' is-busy' : ''}${c.fixada ? ' is-pinned' : ''}"><button class="cv-side-open" type="button" data-cv-open="${escapeHtml(c.id)}"${on ? ' aria-current="true"' : ''}><span>${c.fixada ? `<i class="cv-pin-mark" title="${t('cortex.conversa.lista.fixada')}">${I.pin}</i>` : ''}${escapeHtml(c.titulo)}</span><small>${escapeHtml(when(c.at))}</small></button>
         <span class="cv-side-acts">${tool(`data-cv-pin="${escapeHtml(c.id)}"`, I.pin, c.fixada ? t('cortex.conversa.lista.desafixar') : t('cortex.conversa.lista.fixar'), Boolean(c.fixada))}${tool(`data-cv-edit="${escapeHtml(c.id)}"`, I.pen, t('cortex.conversa.lista.renomear'))}${tool(`data-cv-del="${escapeHtml(c.id)}"`, I.trash, armed ? t('cortex.conversa.lista.apagarSim') : t('cortex.conversa.lista.apagar'), armed)}</span></li>`;
-    };
-    list.innerHTML = items.map((c) => {
-      const name = groupOf(c);
-      const head = name === group ? '' : `<li class="cv-side-group">${escapeHtml(name)}</li>`;
-      group = name;
-      return head + item(c);
     }).join('');
     const field = list.querySelector('.cv-rename');
     if (field) { field.focus(); field.select(); }
@@ -104,11 +89,11 @@
   /** A resposta sendo escrita: o raciocínio já recolhido, o texto até agora com um cursor no fim e, se o modelo trocou no meio, o aviso. */
   function liveRow() {
     const swap = ctx.step?.step === 'retomando' ? `<p class="cv-cut cv-shimmer">${escapeHtml(stepText(ctx.step))}</p>` : '';
-    return `<li class="cv-msg cv-cortex cv-live" aria-live="off">${SIGIL}${thinkBlock('live', ctx.thought, (ctx.thinkEnd || Date.now()) - ctx.thinkAt)}<div class="cv-text">${toHtml(ctx.live)}</div>${swap}</li>`;
+    return `<li class="cv-msg cv-cortex cv-live" aria-live="off">${thinkBlock('live', ctx.thought, (ctx.thinkEnd || Date.now()) - ctx.thinkAt)}<div class="cv-text">${toHtml(ctx.live)}</div>${swap}</li>`;
   }
   /** Ainda raciocinando, sem texto: "Pensando… N s" (o tempo conta) com o raciocínio que já chegou, recolhido. */
   function thinkingRow() {
-    return `<li class="cv-msg cv-cortex cv-thinking-live" aria-live="off">${SIGIL}${thinkBlock('live', ctx.thought, Date.now() - ctx.thinkAt, true)}</li>`;
+    return `<li class="cv-msg cv-cortex cv-thinking-live" aria-live="off">${thinkBlock('live', ctx.thought, Date.now() - ctx.thinkAt, true)}</li>`;
   }
   function tickThink() {
     const clock = log.querySelector('.cv-think.is-live .cv-think-time');
@@ -141,9 +126,9 @@
   }
   const TIERS = { local: () => t('cortex.conversa.tier.local'), pago: () => t('cortex.conversa.tier.pago') };
   const tierText = (via) => (TIERS[via] ? TIERS[via]() : t('cortex.conversa.tier.gratis'));
-  /** O que ele está fazendo; o modelo fica só na caixa, para o nome não aparecer duas vezes. */
-  function stateText() {
-    if (!ctx.busy) return t('cortex.conversa.estado.pronto');
+  /** Quem responde ou o que ele está fazendo agora. O nome do modelo aparece só aqui, no topo. */
+  function stateText(name) {
+    if (!ctx.busy) return name;
     return ctx.live ? t('cortex.conversa.estado.escrevendo') : t('cortex.conversa.estado.pensando');
   }
   function render({ scroll = false } = {}) {
@@ -176,6 +161,7 @@
     if (depois) depois.scrollTop = onde.fim ? depois.scrollHeight : onde.top;
     ideas.hidden = !empty;
     ideas.innerHTML = C.SUGESTOES.map((q) => `<button type="button" class="btn sm cv-idea" data-cv-idea="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join('');
+    $('cv-title').removeAttribute('data-i18n'); // daqui em diante o título é o da conversa aberta
     $('cv-title').textContent = ctx.data.conv?.id ? ctx.data.conv.titulo : t('cortex.conversa.ui.nova');
     // O botão de enviar vira "parar" enquanto o Cortex pensa (como no chat do Claude).
     send.innerHTML = ctx.busy ? I.stop : I.enter;
@@ -192,9 +178,8 @@
     const lastReply = [...all].reverse().find((m) => m.role === 'assistant');
     const model = lastReply?.model || ctx.iaState?.recommended?.id;
     const name = model ? C.modelName(model) : 'Cortex';
-    $('cv-model').textContent = name;
     $('cv-tier').textContent = tierText(lastReply?.via);
-    $('cv-chip-text').textContent = stateText();
+    $('cv-chip-text').textContent = stateText(name);
     $('cv-chip').classList.toggle('is-busy', ctx.busy);
     renderList();
     if (scroll) requestAnimationFrame(empty ? () => { scroller.scrollTop = 0; } : scrollToEnd); // conversa vazia começa pela saudação

@@ -124,36 +124,36 @@ body[data-fundo="flores"] .sky-art { background-image: url("./assets/wallpaper.w
 .factors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 28px; margin: 22px 0 22px; max-width: 640px; }
 .factors li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding-bottom: 9px; border-bottom: 1px solid var(--hair); cursor: default; }
 .factors strong { font-weight: 600; font-size: var(--fs-md); }
-.factors em { font-style: normal; font-size: var(--fs-xs); color: var(--mist); grid-column: 1 / -1; }
 .factors .tag { font-size: var(--fs-xs); font-weight: 600; color: var(--good); }
 .factors li[data-status="warn"] .tag { color: var(--warn); }
 .factors li[data-status="bad"] .tag { color: var(--bad); }
 .hero-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
-.live { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-.metric { position: relative; padding: 12px 14px 10px; min-width: 0; border: 1px solid transparent; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; text-align: left; transition: background-color 0.13s, border-color 0.13s; }
+/* Constelação: o mapa e a lista são a mesma leitura. O número de cada componente aparece só na lista. */
+.orbit { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.7fr); gap: 8px 28px; align-items: center; margin-top: 28px; padding: 20px 20px 16px; }
+.orbit-copy > :is(h2, p) { margin-inline: 12px; }
+.orbit h2, .trend-head h2 { font-family: var(--font); font-size: var(--fs-lg); font-weight: 600; }
+.orbit-copy > p, .trend-head p { color: var(--ink-2); font-size: var(--fs-sm); }
+.orbit-copy > p { margin-top: 2px; max-width: 46ch; }
+.orbit canvas { width: 100%; height: 430px; display: block; }
+.live { display: grid; gap: 2px; margin-top: 12px; }
+.metric { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; width: 100%; padding: 7px 12px; border: 1px solid transparent; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; text-align: left; transition: background-color 0.13s, border-color 0.13s; }
 button.metric { cursor: pointer; }
 button.metric:hover { background: var(--fill); }
 .metric[aria-pressed="true"] { border-color: var(--hair-hi); background: var(--fill-hi); }
-.metric[aria-pressed="true"] .metric-label { color: var(--ink); }
-.trend { margin-top: 28px; padding: 12px; }
-.trend-head { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin: 20px 10px 0; }
-.trend-head h2 { font-family: var(--font); font-size: var(--fs-lg); font-weight: 600; }
-.trend-head p { color: var(--ink-2); font-size: var(--fs-sm); }
-.orbit-more { margin-top: 28px; }
-.orbit-more > summary { width: fit-content; padding: 6px 4px; color: var(--ink-2); font-weight: 550; cursor: pointer; }
-.orbit-more > summary:hover { color: var(--ink); }
-.metric-label { display: block; color: var(--mist); font-size: var(--fs-sm); }
-.metric strong { display: block; font-size: var(--fs-2xl); font-weight: 300; letter-spacing: -0.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.metric small { display: block; color: var(--mist); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.spark { display: block; width: 100%; height: 26px; margin-top: 8px; }
+.metric-planet { grid-row: 1 / 3; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+svg.metric-planet { border-radius: 0; background: none; color: var(--accent); }
+.metric-label { font-size: var(--fs-md); }
+.metric strong { grid-column: 3; grid-row: 1 / 3; font-size: var(--fs-xl); font-weight: 400; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.metric small { grid-column: 2; color: var(--ink-2); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .metric.is-elevated strong { color: var(--warn); }
+.trend { margin-top: 16px; padding: 12px; }
+.trend-head { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin: 8px 10px 0; }
 
 .chart-grid { display: grid; }
 .chart { padding: 14px 10px 8px; margin: 0; }
 .chart header { display: flex; align-items: baseline; justify-content: space-between; }
 .chart h3 { font-size: var(--fs-md); font-weight: 600; color: var(--mist); }
-.chart header strong { font-size: var(--fs-xl); font-weight: 300; font-variant-numeric: tabular-nums; }
 .chart-body { position: relative; height: 220px; margin: 6px 0 4px; }
 .chart-body canvas { width: 100%; height: 100%; display: block; }
 .chart footer { display: flex; justify-content: space-between; gap: 10px; color: var(--mist); font-size: var(--fs-xs); }
@@ -354,8 +354,6 @@ button.metric:hover { background: var(--fill); }
 #palette-list li small { color: var(--mist); }
 
 @media (max-width: 1280px) {
-  .live { grid-template-columns: repeat(3, 1fr); }
-  .metric:nth-child(4)::before { display: none; }
   .hero { grid-template-columns: 230px 1fr; gap: 28px; }
   .health { width: 230px; height: 230px; }
   .health-readout strong { font-size: var(--fs-3xl); }
@@ -390,17 +388,6 @@ button.metric:hover { background: var(--fill); }
 .insight[data-severity="warn"] .sev { color: var(--warn); }
 .insight[data-severity="bad"] .sev { color: var(--bad); }
 .insight p, .insight ul { margin-left: 44px; }
-
-/* Mapa do sistema */
-.orbit { display: grid; grid-template-columns: minmax(230px, 0.78fr) minmax(0, 1.8fr); gap: 10px; align-items: center; padding: 22px 26px; margin-top: 16px; overflow: hidden; }
-.orbit h3 { font-size: var(--fs-lg); font-weight: 600; }
-.orbit-copy p { color: var(--mist); font-size: var(--fs-sm); margin-top: 4px; max-width: 34ch; }
-.orbit-legend { display: grid; gap: 11px; margin-top: 18px; }
-.orbit-legend li { display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: center; font-size: var(--fs-sm); }
-.orbit-legend i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: none; }
-.orbit-legend span { color: var(--mist); }
-.orbit-legend b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.orbit canvas { width: 100%; height: 330px; display: block; }
 
 /* Estados de carregamento e vazios */
 .skeleton { display: block; height: 14px; width: 62%; margin: 10px 0; border-radius: var(--r-sm); background: linear-gradient(90deg, oklch(from var(--line) l c h / 0.095), oklch(from var(--line) l c h / 0.297), oklch(from var(--line) l c h / 0.095)); background-size: 220% 100%; animation: shimmer 1.5s linear infinite; }

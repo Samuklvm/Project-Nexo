@@ -28,7 +28,7 @@ body {
   --pick: linear-gradient(100deg, oklch(from var(--accent-2) l c h / 0.5), oklch(from var(--accent) l c h / 0.32));
   --accent-hi: color-mix(in oklch, var(--accent) 82%, white); --accent-soft: oklch(from var(--accent) l c h / 0.17); --accent-line: oklch(from var(--accent) l c h / 0.42);
 }
-/* Cortex: tinta quase preta, osso no texto, ouro nas linhas e seda vermelha na ação. A Conversa fica na noite do papel de parede. */
+/* Cortex: tinta quase preta, osso no texto, ouro nas linhas e seda vermelha na ação. O chat tem paleta própria (cortex-organismo.css). */
 body[data-rail-theme="cortex"], body[data-rail-theme="risco"] { --ink: oklch(0.925 0.028 87); --ink-2: oklch(0.79 0.027 82); --ink-3: oklch(0.7 0.03 82); --ink-on: oklch(0.17 0.02 40);
   --bg: oklch(0.145 0.012 297); --s1: oklch(0.175 0.017 297); --s2: oklch(0.205 0.021 297); --s3: oklch(0.235 0.024 297); --s4: oklch(0.265 0.027 297); --panel: oklch(0.18 0.018 297 / 0.9); --panel-hi: oklch(0.23 0.024 300 / 0.94); --well: oklch(0.13 0.01 297 / 0.6);
   --line: oklch(0.735 0.102 82); --hair: oklch(0.735 0.102 82 / 0.2); --hair-hi: oklch(0.735 0.102 82 / 0.42); --fill: oklch(0.735 0.102 82 / 0.09); --fill-hi: oklch(0.735 0.102 82 / 0.17);
@@ -150,8 +150,8 @@ body.lite .rail-dot { box-shadow: 0 0 0 2px var(--s1); }
 /* ---------- Números de telemetria ---------- */
 .metric strong, .health-readout strong { text-shadow: 0 0 22px oklch(from var(--accent) l c h / 0.28); }
 body.lite :is(.metric strong, .health-readout strong) { text-shadow: none; }
-.metric strong, .chart header strong, .live-grid strong, .sensor-current-value, .rec-clock, .feat-value, .self-meter dd, .orbit-legend b, .process-metric { font-variant-numeric: tabular-nums; }
-.sensor-current-value, .rec-clock, .self-meter dd, .orbit-legend b { font-family: var(--mono); }
+.metric strong, .live-grid strong, .sensor-current-value, .rec-clock, .feat-value, .self-meter dd, .process-metric { font-variant-numeric: tabular-nums; }
+.sensor-current-value, .rec-clock, .self-meter dd { font-family: var(--mono); }
 
 /* ---------- Rolagem ---------- */
 .stage { scrollbar-width: thin; scrollbar-color: oklch(from var(--line) l c h / 0.297) transparent; }

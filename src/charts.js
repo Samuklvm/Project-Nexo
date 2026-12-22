@@ -1,4 +1,4 @@
-/* Gráficos em canvas: curvas suaves, preenchimento em degradê, dica ao passar o mouse e sparklines. */
+/* Gráficos em canvas: curvas suaves, preenchimento em degradê e dica ao passar o mouse. */
 (function () {
   const css = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
   /* Os tokens estão em oklch e o canvas soma transparência no fim do hex: converte uma vez por cor, com um pixel. */
@@ -13,7 +13,7 @@
     }
     return hexCache.get(color);
   }
-  const palette = () => ({ cpu: hex(css('--c-cpu', '#5ad7ff')), mem: hex(css('--c-mem', '#a792ff')), disk: hex(css('--c-disk', '#ffb86b')), gpu: hex(css('--c-gpu', '#6ef2c2')), acpi: hex(css('--c-acpi', '#ffb86b')) });
+  const palette = () => ({ cpu: hex(css('--c-cpu', '#5ad7ff')), mem: hex(css('--c-mem', '#a792ff')), disk: hex(css('--c-disk', '#ffb86b')), gpu: hex(css('--c-gpu', '#6ef2c2')), acpi: hex(css('--c-acpi', '#ffb86b')), temp: hex(css('--c-temp', '#ffd76b')) });
 
   /** Ajusta o canvas à densidade da tela e devolve o contexto 2D com as medidas em pixels CSS. */
   function prepare(canvas) {
@@ -211,22 +211,5 @@
     });
   }
 
-  /** Desenha uma minilinha (sparkline) com os valores dados. */
-  function spark(canvas, values, color) {
-    const { context, width, height } = prepare(canvas);
-    const valid = values.filter(Number.isFinite);
-    if (valid.length < 2) return;
-    const low = Math.min(...valid);
-    const high = Math.max(...valid);
-    const span = Math.max(8, high - low);
-    const pts = values.map((value, index) => (Number.isFinite(value) ? { x: (index / (values.length - 1)) * (width - 6) + 3, y: height - 3 - ((value - low) / span) * (height - 8) } : null)).filter(Boolean);
-    const gradient = context.createLinearGradient(0, 0, 0, height);
-    gradient.addColorStop(0, `${color}40`); gradient.addColorStop(1, `${color}00`);
-    context.beginPath(); trace(context, pts); context.lineTo(pts[pts.length - 1].x, height); context.lineTo(pts[0].x, height); context.closePath();
-    context.fillStyle = gradient; context.fill();
-    context.strokeStyle = color; context.lineWidth = 1.5; context.lineJoin = 'round';
-    context.beginPath(); trace(context, pts); context.stroke();
-  }
-
-  Nexo.charts = { render, spark, palette, line, hex };
+  Nexo.charts = { render, palette, line, hex };
 })();

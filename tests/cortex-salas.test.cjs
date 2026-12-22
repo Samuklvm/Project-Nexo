@@ -146,7 +146,8 @@ test('caminhos antigos: todo go(), data-goto, goto do Atlas e da análise profun
 
 test('tema da página: as salas do Cortex usam tinta e ouro, e a Conversa fica na noite do papel de parede', () => {
   const Rail = require('../src/rail-theme.js');
-  for (const sala of [undefined, 'conversa']) assert.equal(Rail.themeFor('cortex', sala), 'padrao');
+  assert.equal(Rail.themeFor('cortex', undefined), 'padrao');
+  assert.equal(Rail.themeFor('cortex', 'conversa'), 'cortex');
   for (const sala of ['investigacoes', 'analise', 'sessoes', 'saude']) assert.equal(Rail.themeFor('cortex', sala), 'cortex');
   assert.equal(Rail.themeFor('cortex', 'laboratorio'), 'risco');
   assert.equal(Rail.themeFor('home', 'laboratorio'), 'padrao', 'a sala só vale dentro do Cortex');
