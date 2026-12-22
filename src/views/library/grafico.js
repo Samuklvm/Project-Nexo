@@ -2,7 +2,7 @@
 (function () {
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const dec = (value) => (Number.isFinite(value) ? Math.round(value).toString() : '--');
-  const when = (at) => new Date(at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+  const { when } = window.NexoLibraryText;
 
   function fpsChart(sessions) {
     const points = sessions.filter((session) => session.report?.fps).slice(0, 12).reverse();
@@ -15,7 +15,7 @@
       const low = (fps.p1LowFps / max) * 100;
       return `<g><rect x="${index * width + width * 0.18}" y="${100 - avg}" width="${width * 0.64}" height="${avg}" rx="1.2" class="fps-bar"/><rect x="${index * width + width * 0.18}" y="${100 - low}" width="${width * 0.64}" height="0.9" class="fps-low"/><title>${t('library.fpsMedios1Baixo', { startedAt: when(session.startedAt), avgFps: dec(fps.avgFps), p1LowFps: dec(fps.p1LowFps) })}</title></g>`;
     }).join('');
-    return `<svg class="fps-chart" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="FPS médio e 1% baixo por sessão">${bars}</svg><div class="fps-legend"><span><i class="fps-bar"></i>${t('library.fpsMedio')}</span><span><i class="fps-low"></i>1% baixo</span><span>${plural('library.nSessoes', points.length)}</span></div>`;
+    return `<svg class="fps-chart" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${t('library.graficoFps')}">${bars}</svg><div class="fps-legend"><span><i class="fps-bar"></i>${t('library.fpsMedio')}</span><span><i class="fps-low"></i>${t('library.umPorCentoBaixo')}</span><span>${plural('library.nSessoes', points.length)}</span></div>`;
   }
 
   window.NexoFpsChart = fpsChart;

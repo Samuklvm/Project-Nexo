@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const i18n = require('../src/i18n.js');
 
 test('all supported locales define the same shell and navigation messages', () => {
@@ -67,4 +68,24 @@ test('screen translations preserve dynamic placeholders in every locale', () => 
       assert.deepEqual(placeholders(i18n.MESSAGES[locale][key]), expected, `${locale}: ${key}`);
     }
   }
+});
+
+test('Jogos: loja, origem da capa, horas e porcentagem saem da tradução, e nome que o Nexo não conhece passa direto', () => {
+  const window = { NexoI18n: i18n };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'library', 'textos.js'), 'utf8'), { window });
+  const { storeName, coverName, hours, percent } = window.NexoLibraryText;
+  assert.equal(storeName({ source: 'manual', sourceLabel: 'x' }), i18n.t('library.lojaManual'));
+  assert.equal(storeName({ source: 'steam', sourceLabel: 'Steam' }), 'Steam');
+  assert.equal(coverName({}), i18n.t('library.capaGerada'));
+  assert.equal(coverName({ coverSource: 'outra' }), 'outra');
+  // Cada origem de capa que o processo principal escreve tem tradução.
+  const electron = ['games.cjs', 'covers.cjs'].map((file) => fs.readFileSync(path.join(__dirname, '..', 'electron', file), 'utf8')).join('\n');
+  const origens = new Set([...electron.matchAll(/'((?:capa|arte) oficial[^']*|sua imagem)'/g)].map((match) => match[1]));
+  assert.ok(origens.size >= 7);
+  const textos = fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'library', 'textos.js'), 'utf8');
+  for (const origem of origens) assert.ok(textos.includes(`'${origem}': 'library.`), `sem tradução: ${origem}`);
+  assert.equal(hours(null), null);
+  assert.equal(hours(45), i18n.t('library.minutos', { n: 45 }));
+  assert.equal(hours(90), i18n.t('library.horas', { n: i18n.fmtNumber(1.5) }));
+  assert.equal(percent(4.2), i18n.fmtNumber(0.042, { style: 'percent', maximumFractionDigits: 1 }));
 });
