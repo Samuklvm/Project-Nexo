@@ -34,7 +34,7 @@ const lista = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
 /** Texto que veio de fora (nome de programa, título): uma linha, curto e sem marca de Markdown. */
 const limpo = (v, n = 80) => (typeof v === 'string' ? v.replace(/[\s*`|[\]<>]+/g, ' ').trim().slice(0, n) : '');
 const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const semPonto = (s) => s.replace(/[.。]+$/, '');
+const semPonto = (s) => { let n = s.length; while (n > 0 && '.。'.includes(s[n - 1])) n -= 1; return s.slice(0, n); };
 const dia = (at) => fmtDate(at, { day: '2-digit', month: '2-digit' });
 const pct = (v) => fmtPercent(v / 100);
 const grau = (v) => fmtNumber(v, { maximumFractionDigits: 1 });
