@@ -82,7 +82,7 @@ Nexo works the same way locally, with the sources Linux provides: `/proc` (CPU, 
 - **FPS:** while the session records, Nexo reads the CSV log that **MangoHud** writes into a Nexo folder (`mangohud` in the app data) when the game is launched with the launch option shown in Sessions. The logs stay in that folder until you erase the data.
 - **Library:** Steam (native, Flatpak or Snap; the same local files as on Windows) and the Heroic Games Launcher (`installed.json` and `library.json` for Epic and GOG).
 - **Lab:** only switches the power-profiles-daemon profile; reads the kernel error count through `journalctl` (without storing the text).
-- **Permissions:** nothing runs as root. TRIM (`fstrim`) and removing the `.deb` package ask for your password through pkexec.
+- **Permissions:** the app never runs as root. The `.deb` package installs a helper (`nexo-helper`) that runs as root only while it serves a request, only accepts requests from the installed Nexo and only runs TRIM on the SSD. Whoever administers the PC and is sitting at it does not have to type the password for TRIM (polkit rule `50-nexo-care.rules`); every other case, the AppImage and removing the package ask for the password through pkexec.
 - **Start with the system:** creates `~/.config/autostart/nexo-device-care.desktop`; uninstalling through the app deletes that file, the data, the caches and the AppImage (or removes the `.deb` package).
 - **Discord:** talks through Discord's local socket in `$XDG_RUNTIME_DIR` (native, Flatpak or Snap).
 

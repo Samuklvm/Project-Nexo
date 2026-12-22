@@ -1,0 +1,9 @@
+// Nexo Device Care: quem administra este PC e está sentado nele roda o TRIM do SSD sem digitar a senha.
+// Para voltar a pedir a senha, crie /etc/polkit-1/rules.d/40-nexo.rules com a sua própria regra para esta ação.
+polkit.addRule(function (action, subject) {
+    if (action.id === "com.samuklvm.nexo.trim" && subject.local && subject.active &&
+        (subject.isInGroup("sudo") || subject.isInGroup("wheel"))) {
+        return polkit.Result.YES;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

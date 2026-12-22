@@ -18,8 +18,8 @@ function instalarSaude(cerebro) {
 
   const health = deps.health && typeof deps.health === 'object' ? deps.health : null;
   const healthPlatform = health && typeof health.platform === 'string' ? health.platform : platform;
-  /** Muda com o app aberto: a pessoa dá ou tira a permissão do "Testar sozinho". */
-  const canSilent = async () => (await Promise.resolve().then(() => health.canElevateSilently && health.canElevateSilently()).catch(() => false)) === true;
+  /** Muda com o app aberto: a pessoa dá ou tira a permissão do "Testar sozinho". Com `skill`, só aquele trabalho. */
+  const canSilent = async (skill = null) => (await Promise.resolve().then(() => health.canElevateSilently && health.canElevateSilently(skill)).catch(() => false)) === true;
   let windowsLastCache = null;
   async function windowsLast() {
     if (windowsLastCache && now() - windowsLastCache.at < DAY) return windowsLastCache.value;
@@ -102,7 +102,7 @@ function instalarSaude(cerebro) {
     const jobs = (await healthJobs()).filter((j) => j.due && memory.getMeta(`cortex.saude.dia.${j.skill}`) !== day);
     const job = jobs[0];
     if (!job) return;
-    const silent = await canSilent();
+    const silent = await canSilent(job.skill);
     const action = healthAction(job, !silent);
     if (!silent) { // pede elevação e o app não consegue elevar em silêncio: nunca sozinho, vira um cartão
       if (toolState(action) === null) askTool(action, HEALTH_TEXT[job.skill](job.target, true));
@@ -147,7 +147,7 @@ function instalarSaude(cerebro) {
       const items = healthHistory().slice(0, 8).map((e) => ({ id: e.id, at: e.at, ...e.data }));
       const jobs = health ? await healthJobs() : [];
       const c = config();
-      return { items, next: jobs.map((j) => ({ skill: j.skill, target: j.target, at: j.at, due: j.due, why: j.why })), permission: c.permission, needsAdmin: health ? !(await canSilent()) : null, ativo: Boolean(health) };
+      return { items, next: jobs.map((j) => ({ skill: j.skill, target: j.target, at: j.at, due: j.due, why: j.why })), permission: c.permission, needsAdmin: health ? !(await canSilent('otimizar-unidade')) : null, ativo: Boolean(health) };
     } catch (e) { log('saude', e); return { items: [], next: [], permission: config().permission, needsAdmin: null, ativo: false }; }
   }
   Object.assign(cerebro, { canSilent, health, healthInstrument, healthView, observeHealth, recordHealth });
