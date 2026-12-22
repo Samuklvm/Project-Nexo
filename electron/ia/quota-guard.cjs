@@ -46,7 +46,7 @@ function duracaoMs(valor, now) {
   }
   let total = 0;
   let achou = false;
-  for (const m of v.matchAll(/(\d+(?:\.\d+)?)(ms|h|m|s)/g)) {
+  for (const m of v.matchAll(/(\d{1,15}(?:\.\d{1,20})?)(ms|h|m|s)/g)) {
     achou = true;
     total += Number(m[1]) * UNIDADE[m[2]];
   }

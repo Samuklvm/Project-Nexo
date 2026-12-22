@@ -58,7 +58,7 @@ function createDriverDownloads({ request, fs, path, crypto, dir, runPowerShell, 
 
   return {
     start, cancel, install, cleanup, external, setCancel, progress, arrived, failed,
-    list: () => [...items.values()].map(snapshot),
+    list: () => [...items.values()].map((item) => snapshot(item)),
     fileOf: (id) => { const item = items.get(id); return item && item.file ? item.file : null; }
   };
 }

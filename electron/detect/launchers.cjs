@@ -24,7 +24,12 @@ const CAMINHO_UNIDADE = /^[A-Za-z]:[\\/][^\0-\x1f"*?<>|]{1,240}$/;
 const CODIGO = /^[a-z][a-z0-9_]{1,23}$/;
 
 const slugDe = (value) => String(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
-const paraWindows = (value) => String(value).replace(/\//g, '\\').replace(/\\+$/, '');
+function paraWindows(value) {
+  const caminho = String(value).replace(/\//g, '\\');
+  let fim = caminho.length;
+  while (fim > 0 && caminho[fim - 1] === '\\') fim -= 1;
+  return caminho.slice(0, fim);
+}
 const ultimoTrecho = (value) => paraWindows(value).split('\\').filter(Boolean).pop() || '';
 
 /** Lê o `product_install_full_path` de um product_settings.yaml (aspas opcionais). Sem ele, null. */
