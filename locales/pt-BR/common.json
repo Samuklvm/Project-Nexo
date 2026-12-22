@@ -2646,7 +2646,7 @@
   "novidades.v0-11-18.teto-de-verdade.texto": "Cada pergunta com chave paga é conferida antes de sair. Se não couber no teto, o Nexo segue nas IAs grátis.",
   "novidades.v0-11-18.ia-pc-sozinha.titulo": "IA do seu PC sem configurar",
   "novidades.v0-11-18.ia-pc-sozinha.texto": "Se você já roda Ollama, LM Studio ou llama.cpp, o Nexo encontra e usa quando as outras não respondem.",
-  "novidades.v0-11-18.mais-no-seu-idioma.titulo": "Quase tudo no seu idioma",
+  "novidades.v0-11-18.mais-no-seu-idioma.titulo": "Mais do Nexo no seu idioma",
   "novidades.v0-11-18.mais-no-seu-idioma.texto": "Raio-X, análise, otimizador, Laboratório, Cortex, drivers, avisos e erros seguem o idioma escolhido, com troca na hora.",
   "novidades.v0-11-18.modo-leve.titulo": "Modo Leve mais leve",
   "novidades.v0-11-18.modo-leve.texto": "Com o Início parado, o uso caiu de 56% para 5% de um núcleo, medido num ambiente sem placa de vídeo.",
