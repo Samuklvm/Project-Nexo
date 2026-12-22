@@ -11,6 +11,8 @@
  * sozinha, uma vez, e se falhar de novo fica para a próxima rodada (o teste de paridade avisa).
  * Os planos grátis limitam pedidos por minuto: há uma pausa entre pedidos (I18N_PAUSE_MS, padrão 7 s), o 429/503 espera
  * o tempo que a API pede e tenta de novo, e a cota do dia esgotada encerra a rodada guardando o que já foi traduzido.
+ * Até I18N_PARALELO pedidos (padrão 3) andam ao mesmo tempo: a pausa vale para todos juntos, então o limite por minuto
+ * é o mesmo; o que se ganha é não ficar parado esperando cada resposta.
  * I18N_MAX_MIN limita os minutos da rodada: no fim do prazo ela também guarda o que fez (o robô grava antes do corte do CI).
  */
 import { createRequire } from 'node:module';
@@ -23,11 +25,15 @@ const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'local
 const BATCH = 60;
 const PAUSA_MS = Number(process.env.I18N_PAUSE_MS) || 7000;
 const PRAZO = Number(process.env.I18N_MAX_MIN) > 0 ? Date.now() + Number(process.env.I18N_MAX_MIN) * 60000 : Infinity;
+const PARALELO = Math.max(1, Math.trunc(Number(process.env.I18N_PARALELO)) || 3);
 const TENTATIVAS = 4;
+const VOLTAS = 3; // quantas vezes um modelo sobrecarregado volta para o fim da fila
 const dormir = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 /** A cota do dia acabou, o modelo listado não atende esta chave ou está sobrecarregado: segue no próximo da fila. */
-class CotaEsgotada extends Error {}
+class CotaEsgotada extends Error {
+  constructor(message, passageiro = false) { super(message); this.passageiro = passageiro; }
+}
 
 /** Ordem dos modelos Gemini: os "lite" (cota diária maior) primeiro, os estáveis antes de preview e "latest". */
 /** Versões mais novas antes (a lista pode trazer modelos antigos que já não atendem chaves novas). */
@@ -60,7 +66,13 @@ async function listarModelos() {
 
 const nomeDe = (provider) => `${provider.env.replace('_API_KEY', '').toLowerCase()} (${provider.model})`;
 
-let ultimoPedido = 0;
+let proximaVez = 0;
+/** Fila única dos pedidos: cada um reserva a sua vez, com a pausa entre eles, mesmo com vários andando juntos. */
+async function esperarVez() {
+  const vez = Math.max(Date.now(), proximaVez);
+  proximaVez = vez + PAUSA_MS;
+  if (vez > Date.now()) await dormir(vez - Date.now());
+}
 
 /** Quanto esperar depois de um 429/503: o retryDelay que a API manda, senão 15 s, 30 s, 60 s. */
 function espera(texto, tentativa) {
@@ -70,9 +82,7 @@ function espera(texto, tentativa) {
 
 async function ask(provider, messages) {
   for (let tentativa = 0; ; tentativa += 1) {
-    const falta = ultimoPedido + PAUSA_MS - Date.now();
-    if (falta > 0) await dormir(falta);
-    ultimoPedido = Date.now();
+    await esperarVez();
     const res = await fetch(`${provider.api}/chat/completions`, {
       method: 'POST', headers: { ...provider.headers, 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: provider.model, messages, temperature: 0.2, response_format: { type: 'json_object' } })
@@ -82,7 +92,7 @@ async function ask(provider, messages) {
     if (res.status === 429 && /PerDay|per day|daily/i.test(texto)) throw new CotaEsgotada(`${nomeDe(provider)}: a cota grátis do dia acabou.`);
     if (res.status === 404) throw new CotaEsgotada(`${nomeDe(provider)}: o modelo não está disponível para esta chave.`);
     // Sobrecarga (503) que não passa numa segunda tentativa: troca de modelo em vez de insistir no mesmo.
-    if (res.status === 503 && tentativa >= 1) throw new CotaEsgotada(`${nomeDe(provider)}: o modelo está sobrecarregado agora.`);
+    if (res.status === 503 && tentativa >= 1) throw new CotaEsgotada(`${nomeDe(provider)}: o modelo está sobrecarregado agora.`, true);
     if ((res.status === 429 || res.status === 503) && tentativa + 1 < TENTATIVAS) {
       const ms = espera(texto, tentativa);
       console.warn(`${provider.env}: ${res.status}, nova tentativa em ${Math.round(ms / 1000)} s.`);
@@ -100,6 +110,64 @@ const pedir = (provider, messages) => ask(provider, messages).catch((e) => {
   return null;
 });
 
+/** Os modelos da rodada: quando um esgota, todos os pedidos seguintes vão para o próximo da fila. */
+function criarFonte(fila) {
+  let atual = fila.shift();
+  const voltas = new Map();
+  return {
+    get atual() { return atual; },
+    /** Troca o modelo que falhou. -> false se não sobrou nenhum. */
+    trocar(usado, erro) {
+      if (usado !== atual) return true; // outro pedido já trocou
+      const ja = voltas.get(usado) || 0;
+      if (erro.passageiro && ja < VOLTAS) { voltas.set(usado, ja + 1); fila.push(usado); }
+      if (!fila.length) return false;
+      atual = fila.shift();
+      console.warn(`${erro.message} Seguindo por ${nomeDe(atual)}.`);
+      return true;
+    }
+  };
+}
+
+/** Um lote: o pedido e, para a chave que não passou na conferência, mais uma tentativa só dela. */
+async function traduzirLote(provider, lang, items, glossary) {
+  const resposta = await pedir(provider, core.prompt(lang, items, glossary));
+  if (resposta === null) return { ok: {}, falhas: items.length }; // o lote inteiro fica para a próxima rodada
+  const { ok, falhas } = core.accept(items, resposta);
+  let perdidas = 0;
+  for (const key of falhas) {
+    const one = items.filter((it) => it.key === key);
+    const again = core.accept(one, (await pedir(provider, core.prompt(lang, one, glossary))) || '');
+    Object.assign(ok, again.ok);
+    if (again.falhas.length) { perdidas += 1; console.warn(`${lang}: ${key} não passou na conferência; fica para a próxima.`); }
+  }
+  return { ok, falhas: perdidas };
+}
+
+/** Traduz os lotes de um idioma, PARALELO por vez. -> { translated, falhas, parou } */
+async function traduzirIdioma(fonte, lang, traduzir, glossary) {
+  const lotes = [];
+  for (let i = 0; i < traduzir.length; i += BATCH) lotes.push(traduzir.slice(i, i + BATCH));
+  const saida = { translated: {}, falhas: 0, parou: '' };
+  const trabalhar = async () => {
+    while (lotes.length && !saida.parou) {
+      if (Date.now() > PRAZO) { saida.parou = 'o prazo desta rodada acabou.'; return; } // grava o que já veio e encerra
+      const items = lotes.shift();
+      const provider = fonte.atual;
+      try {
+        const lote = await traduzirLote(provider, lang, items, glossary);
+        Object.assign(saida.translated, lote.ok);
+        saida.falhas += lote.falhas;
+      } catch (e) {
+        if (!(e instanceof CotaEsgotada) || !fonte.trocar(provider, e)) { saida.parou = e.message; return; }
+        lotes.unshift(items); // o mesmo lote vai para o próximo modelo
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: PARALELO }, trabalhar));
+  return saida;
+}
+
 async function main() {
   const dry = process.argv.includes('--dry-run');
   const state = core.load(DIR);
@@ -110,35 +178,17 @@ async function main() {
   if (!core.pending(plan)) { console.log('i18n: nada a fazer, os 10 idiomas estão em dia.'); return; }
   if (dry) { console.log('i18n: --dry-run, nada gravado.'); process.exitCode = 0; return; }
   const fila = await listarModelos();
-  let provider = fila.shift();
-  if (!provider) { console.error('i18n: defina GEMINI_API_KEY, GROQ_API_KEY ou OPENROUTER_API_KEY (grátis) para traduzir.'); process.exitCode = 1; return; }
-  console.log(`i18n: traduzindo por ${nomeDe(provider)}${fila.length ? `; reserva: ${fila.map((x) => x.model).join(', ')}` : ''}.`);
+  const reserva = fila.slice(1).map((x) => x.model).join(', ');
+  const fonte = criarFonte(fila);
+  if (!fonte.atual) { console.error('i18n: defina GEMINI_API_KEY, GROQ_API_KEY ou OPENROUTER_API_KEY (grátis) para traduzir.'); process.exitCode = 1; return; }
+  console.log(`i18n: traduzindo por ${nomeDe(fonte.atual)}${reserva ? `; reserva: ${reserva}` : ''}.`);
   let falhas = 0;
   let parou = '';
   for (const [lang, p] of Object.entries(plan)) {
-    const translated = {};
-    for (let i = 0; i < p.traduzir.length && !parou; i += BATCH) {
-      if (Date.now() > PRAZO) { parou = 'o prazo desta rodada acabou.'; continue; } // grava o que já veio e encerra
-      const items = p.traduzir.slice(i, i + BATCH);
-      try {
-        const resposta = await pedir(provider, core.prompt(lang, items, state.glossary));
-        if (resposta === null) { falhas += items.length; continue; } // o lote inteiro fica para a próxima rodada
-        const first = core.accept(items, resposta);
-        Object.assign(translated, first.ok);
-        for (const key of first.falhas) { // nova tentativa só na chave que não passou na conferência
-          const one = items.filter((it) => it.key === key);
-          const again = core.accept(one, (await pedir(provider, core.prompt(lang, one, state.glossary))) || '');
-          Object.assign(translated, again.ok);
-          if (again.falhas.length) { falhas += 1; console.warn(`${lang}: ${key} não passou na conferência; fica para a próxima.`); }
-        }
-      } catch (e) {
-        if (!(e instanceof CotaEsgotada) || !fila.length) { parou = e.message; continue; } // grava o que já veio e encerra
-        provider = fila.shift(); // a cota do dia deste modelo acabou: o mesmo lote vai para o próximo
-        console.warn(`${e.message} Seguindo por ${nomeDe(provider)}.`);
-        i -= BATCH;
-      }
-    }
-    core.writeLang(DIR, state, lang, translated);
+    const rodada = parou ? { translated: {}, falhas: 0, parou } : await traduzirIdioma(fonte, lang, p.traduzir, state.glossary);
+    falhas += rodada.falhas;
+    parou = rodada.parou;
+    core.writeLang(DIR, state, lang, rodada.translated);
   }
   const hashes = core.writeHashes(DIR, state);
   const resto = core.pending(core.plan(core.load(DIR)));
