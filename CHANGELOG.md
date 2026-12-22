@@ -6,6 +6,37 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## Português
 
+### 0.11.18: o Nexo de cara nova e o Cortex à vista (oitava parte)
+- Aviso: oitava parte da atualização grande do Cortex, lançada em partes menores.
+- Aviso: a tradução sai incompleta nesta versão; o que falta aparece em inglês ou português, e o app avisa quem usa um idioma incompleto (porcentagem em Ajustes, Geral). O resto chega nas próximas atualizações.
+- Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e o que fazer continuam nas notas e no README.
+- Aviso: cada atualização do app passa a mostrar uma janela de permissão do Windows, depois do clique em instalar.
+- Novo: interface reorganizada com o estilo de sempre (um botão principal por bloco, menu com nomes, Início com uma leitura por componente, Ajustes em seis abas com busca, Cortex com abas no topo) e janela de Novidades repaginada.
+- Novo: Biome Flowers, o fundo padrão animado em WebGL, com resolução que se adapta ao PC; o vídeo de 16,6 MB saiu do instalador.
+- Novo: Caixa de Vidro do Cortex — "Mente ao vivo" em 8 estados, últimas 24 horas só na memória, pausar, "Questionar no Chat" e "Enquanto você estava fora".
+- Novo: serviço de ajustes `NexoBroker` (.NET 10) com lista fechada de ações; a tela abre sem administrador, "Otimizar este PC" quase sem UAC e "Testar sozinho" com uma permissão só. Sem o serviço, o Nexo abre como antes. No Linux (.deb), `nexo-helper` com polkit para o TRIM.
+- Novo: cópia de segurança antes de cada mudança no Windows (pasta `copias`, restaurável sem o app) e memória do Cortex que se recupera sozinha, com cópias conferidas.
+- Novo: guia "Qual IA usar: grátis ou chave própria?", teto das chaves pagas conferido antes de cada pergunta, limite de tokens por dia, estimativa do mês e aviso de mudança de preço; Gemini 3.8 Flash como padrão das chaves do Google; IA local encontrada sozinha (Ollama, LM Studio, llama.cpp).
+- Novo: botão "Apoie o criador" (Patreon) na barra do topo.
+- Melhoria: Raio-X, análise profunda, otimizador, Laboratório, Cortex, drivers, sessões, Diário, Novidades, avisos e erros nos arquivos de idioma, com números, datas e plurais de cada língua.
+- Melhoria: a Conversa lê mais partes do app por MCP em memória, corrige o próprio pedido uma vez e pede confirmação para mudar algo depois de ler texto de fora.
+- Melhoria: jogo percebido por evento de janela, medição por PDH num processo só, anel de sensores em memória compartilhada e temperatura da placa-mãe sem PowerShell.
+- Melhoria: histórico longo resumido por hora (3 anos de ~530 ms para ~12 ms), busca CJK na memória e SQLite afinado; Diário v2 com o valor anterior byte a byte.
+- Melhoria: escudo de energia (o PC não dorme no meio de uma tarefa pedida), recuperação da tela e do processo auxiliar, Modo Leve de 56% para 5% de um núcleo (medido sem placa de vídeo).
+- Melhoria: cofre do sistema assíncrono, filtro único de dados pessoais, links externos com lista fechada, chaves locais para desligar recursos e listas públicas pela CDN.
+- Melhoria: fila de envio para erros e telemetria, nunca com um jogo na frente; com a telemetria ligada, resumo do dia das medidas do PC.
+- Melhoria: base para o Cortex rodar em processo separado (`app.utilityWorker`, desligada por padrão) e motor de teste A/B sequencial (ainda sem efeito para quem usa).
+- Melhoria: tela Hardware do Linux com kernel, sessão gráfica, driver de vídeo e perfil de energia.
+- Correção: Conversa — comando de ferramenta cru no chat, abrir/focar/volume que não recebiam o nome do app no Windows, apps da Microsoft Store e rolagem do raciocínio ao vivo.
+- Correção: janela de Novidades que sumia; palpites da IA com texto técnico na linha do tempo; frase de confirmação que só valia em português.
+- Correção: IA — respostas cortadas fora do teto, duas perguntas na mesma folga, limite de gasto do OpenRouter lido como chave recusada e pausa de um dia por excesso de perguntas num minuto.
+- Correção: tela em branco depois de um erro; recusar o UAC no meio do otimizador escondia o que deu certo; "Atualizar tudo" dos drivers contava errado os que esperam reinício.
+- Correção: REG_QWORD na cópia de segurança; remover os sensores apagava outras configurações; plano de economia, histórico e "última limpeza" em Windows de outros idiomas; pastas com aspas curvas no nome.
+- Correção: página do fim do login não aceita código vindo no endereço; pedaço de e-mail no registro de erros; uso de processador do próprio Nexo.
+- Correção: Linux — clock do processador ausente em várias telas e scripts do Windows dentro do pacote.
+- Bastidores: envio único `/v1/ingest` no servidor, publicação do servidor corrigida, testes longos e visuais, fluxo "Montar um instalador de teste" e `plist` atualizado (falha alta só na ferramenta de montagem).
+- Testes: suíte completa — 1.748 aprovados, zero falhas (3 só rodam no Windows).
+
 ### 0.11.17: o Cortex que põe a mão na massa, 10 idiomas e Sync 2.0 (sétima parte)
 - Aviso: sétima parte da atualização grande do Cortex, lançada em partes menores.
 - Aviso: esta versão ainda não tem assinatura digital; a assinatura chega numa atualização futura. O aviso e o que fazer continuam nas notas e no README. Nova política em `.github/CODE_SIGNING.md`, e cada release traz o `SHA256SUMS.txt`.
@@ -310,6 +341,37 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 ---
 
 ## English
+
+### 0.11.18: a fresh Nexo and a Cortex you can watch (eighth part)
+- Notice: eighth part of the big Cortex update, released in smaller pieces.
+- Notice: the translation is incomplete in this version; what is missing shows in English or Portuguese, and the app tells anyone using an incomplete language (percentage in Settings, General). The rest arrives in the next updates.
+- Notice: this version is not digitally signed yet; the signature arrives in a future update. The notice and what to do remain in the notes and the README.
+- Notice: each app update now shows one Windows permission prompt after you click install.
+- New: reorganized interface in the same style (one main button per block, side menu with names, Home with one reading per component, Settings in six tabs with search, Cortex with tabs at the top) and a redesigned What's new window.
+- New: Biome Flowers, the animated WebGL default background, with a resolution that adapts to the PC; the 16.6 MB video left the installer.
+- New: Cortex Glass Box — "Live Mind" in 8 states, last 24 hours kept only in memory, pause, "Ask in Chat" and "While you were away".
+- New: `NexoBroker` system service (.NET 10) with a closed list of actions; the screen opens without administrator, "Optimize this PC" with almost no UAC and "Test alone" with a single permission. Without the service, Nexo opens as before. On Linux (.deb), `nexo-helper` with polkit for TRIM.
+- New: backup before every Windows change (`copias` folder, restorable without the app) and self-healing Cortex memory with verified backups.
+- New: "Which AI to use: free or your own key?" guide, paid key cap checked before each question, daily token limit, monthly estimate and price change notice; Gemini 3.8 Flash as the default for Google keys; local AI found automatically (Ollama, LM Studio, llama.cpp).
+- New: "Support the creator" button (Patreon) in the top bar.
+- Improvement: X-ray, deep analysis, optimizer, Lab, Cortex, drivers, sessions, Change log, What's new, notices and errors moved to the language files, with each language's numbers, dates and plurals.
+- Improvement: Conversation reads more of the app through in-memory MCP, corrects its own request once and asks for confirmation to change anything after reading outside text.
+- Improvement: games noticed by window event, PDH measuring in a single process, shared-memory sensor ring and motherboard temperature without PowerShell.
+- Improvement: long history summarized by hour (3 years from ~530 ms to ~12 ms), CJK search in memory and tuned SQLite; Change log v2 with the previous value byte for byte.
+- Improvement: power shield (the PC does not sleep in the middle of a requested task), screen and helper process recovery, Light mode from 56% to 5% of one core (measured without a graphics card).
+- Improvement: asynchronous system vault, a single personal data filter, external links on a closed list, local switches to turn features off and public lists through the CDN.
+- Improvement: send queue for errors and telemetry, never with a game in front; with telemetry on, a daily summary of the PC's measurements.
+- Improvement: groundwork for Cortex in a separate process (`app.utilityWorker`, off by default) and a sequential A/B test engine (no effect for users yet).
+- Improvement: Linux Hardware screen with kernel, graphics session, video driver and power profile.
+- Fix: Conversation — raw tool commands in the chat, open/focus/volume not receiving the app name on Windows, Microsoft Store apps and scrolling the live reasoning.
+- Fix: What's new window that vanished; technical text in the AI's timeline guesses; confirmation phrase that only worked in Portuguese.
+- Fix: AI — cut-off answers left out of the cap, two questions sharing the same headroom, OpenRouter's spending limit read as a rejected key and a day-long pause after too many questions in a minute.
+- Fix: blank screen after an error; declining UAC midway through the optimizer hid what had worked; "Update all" miscounted drivers waiting for a restart.
+- Fix: REG_QWORD in the backup; removing the sensors deleted other settings; power saver plan, history and "last cleanup" on Windows in other languages; folders with curly quotes in the name.
+- Fix: the end-of-login page does not accept code from the address; a piece of an email in the error log; Nexo's own processor use.
+- Fix: Linux — processor clock missing from several screens and Windows scripts inside the package.
+- Behind the scenes: single `/v1/ingest` upload on the server, server publishing fixed, long and visual tests, a "build a test installer" workflow and updated `plist` (high severity, build tool only).
+- Tests: full suite — 1,748 passed, zero failures (3 only run on Windows).
 
 ### 0.11.17: hands-on Cortex, 10 languages and Sync 2.0 (seventh part)
 - Notice: seventh part of the big Cortex update, released in smaller pieces.

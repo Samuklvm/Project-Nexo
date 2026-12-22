@@ -13,6 +13,36 @@
 (function (root) {
   const antigas = ['0.11.4-a-0.11.11', '0.8.0-a-0.11.3'].flatMap((nome) => (root.NexoPartes || {})[`novidades/${nome}`] || []);
   const NOTAS = [
+    ['0.11.18', '2026-12-22', '🌸', [
+      ['📣', 'oitava-parte', 'new', [
+        ['🧩', 'mais-parte-cortex'], ['🌐', 'traducao-incompleta']
+      ]],
+      ['🌌', 'cara-nova', 'new', [
+        ['🧭', 'mais-arrumado'], ['🌸', 'biome-flowers'], ['🪐', 'inicio-sem-repeticao'],
+        ['🧡', 'apoie-criador']
+      ]],
+      ['🔮', 'mente-cortex', 'new', [
+        ['👁️', 'mente-vivo'], ['⏸️', 'pausar-questionar'], ['🌙', 'enquanto-fora'],
+        ['🔭', 'conversa-enxerga-mais']
+      ]],
+      ['🛡️', 'menos-permissao', 'new', [
+        ['🔓', 'abre-sem-administrador'], ['🧪', 'testar-sozinho-uma-vez'], ['📥', 'atualizar-pede-permissao']
+      ]],
+      ['💾', 'pc-protegido', 'new', [
+        ['🗂️', 'copia-antes-mudar'], ['🧠', 'memoria-se-cura'], ['🔋', 'pc-nao-dorme']
+      ]],
+      ['☁️', 'ia-mais-clara', 'new', [
+        ['⚖️', 'gratis-ou-chave'], ['💳', 'teto-de-verdade'], ['💻', 'ia-pc-sozinha']
+      ]],
+      ['⚡', 'melhorias', 'up', [
+        ['🗺️', 'mais-no-seu-idioma'], ['🍃', 'modo-leve'], ['🎮', 'jogo-na-hora'],
+        ['📈', 'graficos-instantaneos'], ['🔏', 'privacidade-filtro'], ['🐧', 'linux-mais-completo']
+      ]],
+      ['🛠️', 'correcoes', 'fix', [
+        ['💬', 'conversa-sem-comando-cru'], ['🎁', 'novidades-nao-some'], ['🔎', 'palpites-em-frases'],
+        ['✍️', 'frase-confirmacao'], ['🪟', 'tela-volta-sozinha'], ['🌡️', 'remover-sensores']
+      ]]
+    ]],
     ['0.11.17', '2026-12-16', '🦾', [
       ['📣', 'setima-parte', 'new', [
         ['🧩', 'mais-parte-cortex']
