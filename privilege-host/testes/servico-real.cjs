@@ -28,7 +28,7 @@ async function conferirOtimizador() {
   // Uma placa que não existe, com a ficha no Registro igual à de uma de verdade: a rede do teste não cai.
   const PLACA = 'SYSTEM\\CurrentControlSet\\Control\\Class\\{4D36E972-E325-11CE-BFC1-08002BE10318}\\9999';
   const guid = '{0ABCDEF0-1111-2222-3333-444455556666}';
-  const reg = (acao, chave, ...resto) => execFileSync('reg', [acao, chave, ...resto, '/f', '/reg:64'], { stdio: 'pipe' });
+  const reg = (acao, chave, ...resto) => execFileSync(REG, [acao, chave, ...resto, '/f', '/reg:64'], { stdio: 'pipe' });
   const paginacao = () => execFileSync(POWERSHELL, ['-NoProfile', '-Command', '(Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile']).toString().trim() === 'True';
   const inicio = (value) => ({ id: 'c1', kind: 'startup', source: 'machine-run', name: 'Teste do Nexo', value, revert: value === null });
   const jogo = (value) => ({ id: 'c2', kind: 'priority', exe: 'jogo-de-teste.exe', value, revert: value === null });
@@ -47,7 +47,7 @@ async function conferirOtimizador() {
     const volta = await aplicar(inicio(null), jogo(null), pagina(antes));
     assert.deepEqual([volta.done, volta.failed], [['c1', 'c2', 'c3'], []]);
     assert.equal(ler(APROVADOS, 'Teste do Nexo'), null);
-    assert.throws(() => execFileSync('reg', ['query', `HKLM\\${JOGO}`, '/reg:64'], { stdio: 'pipe' }), 'a chave vazia do jogo não fica para trás');
+    assert.throws(() => execFileSync(REG, ['query', `HKLM\\${JOGO}`, '/reg:64'], { stdio: 'pipe' }), 'a chave vazia do jogo não fica para trás');
     assert.equal(paginacao(), antes);
   } finally { reg('delete', `HKLM\\${PLACA}`); }
 }
