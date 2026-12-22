@@ -10,7 +10,9 @@
 'use strict';
 
 const Agenda = require('../agenda.cjs');
+const Arvore = require('../arvore.cjs');
 const Lembrancas = require('../lembrancas.js');
+const Mind = require('../mind.js');
 const Ritmo = require('../pensamento24h.cjs');
 const { curiosidades, linhaDaSessao, linhasDaSurpresa } = require('../curiosidades.cjs');
 const { t: txt } = require('../../i18n.js');
@@ -22,7 +24,7 @@ const JOGO_A_CADA = 2; // a consulta do primeiro plano pode custar um PowerShell
 const LEITURA_VALE = 5 * MIN; // carga da bateria e temperatura vêm com o minuto
 const URGENTE_VALE = 6 * 60 * MIN; // o jogo que acabou ou a surpresa de ontem não são mais urgentes
 const SEM_ASSUNTO = 10 * MIN;
-const MOTIVO = Object.freeze({ 'pos-jogo': 'jogo', surpresa: 'surpresa', reflexao: 'reflexao', investigacao: 'investigar', preparar: 'preparar', curiosidade: 'curiosidade' });
+const MOTIVO = Object.freeze({ 'pos-jogo': 'jogo', surpresa: 'surpresa', reflexao: 'reflexao', sintese: 'sintese', hipotese: 'hipotese', investigacao: 'investigar', preparar: 'preparar', curiosidade: 'curiosidade' });
 
 function instalarPensamento(cerebro) {
   const { asGame, deps, emit, gameInForeground, iaReady, list, log, map, memory, mente, now, onBattery, proposals, rotulo, safe, today } = cerebro;
@@ -90,7 +92,7 @@ function instalarPensamento(cerebro) {
       minutos: memory.minutes({ from: now() - 14 * DAY, limit: 14 * 1440 }),
       sessoes: memory.events({ kind: 'sessao', from: now() - 60 * DAY, limit: 60, order: 'desc' }).reverse(),
       conclusoes: memory.list('conclusao', { limit: 60 }).map((c) => ({ sintoma: sintomaDe.get(c.inv) || '', derrubadas: (c.data?.verdict?.refuted || []).map((k) => rotulo(k)) })).filter((c) => c.sintoma),
-      relacoes: map.edges().filter((e) => e.lag !== undefined && map.state(e.id) !== 'refutada').map((e) => ({ de: rotulo(e.from), para: rotulo(e.to), r: e.weight, atraso: e.lag }))
+      relacoes: map.edges().filter((e) => e.origem === 'correlacao' && map.state(e.id) !== 'derrubada').map((e) => ({ de: rotulo(e.from), para: rotulo(e.to), r: e.weight, atraso: e.lag }))
     }).map((c) => ({ chave: `curiosidade:${c.id}`, tipo: 'curiosidade', marca: Agenda.marca(c.marca), pergunta: txt(`cortex.curiosidade.${c.id}`), dados: c.dados }));
   }
   function candidatas(st) {
@@ -102,6 +104,8 @@ function instalarPensamento(cerebro) {
       ...(jogo ? [doJogo(jogo)] : []),
       ...(s ? [daSurpresa(s)] : []),
       ...(d.devida && d.rows.length ? [{ chave: 'reflexao', tipo: 'reflexao', marca: String(d.rows.at(-1).id), recentes: d.rows.slice(-30) }] : []),
+      ...safe('sintese', cerebro.perguntasDeSintese, []),
+      ...safe('hipotese', cerebro.perguntasDeHipotese, []),
       ...dasInvestigacoes(),
       { chave: 'preparar', tipo: 'preparar', marca: `${pergunta}:${Math.floor(now() / (4 * 60 * MIN))}`, pergunta },
       ...safe('curiosidades', dasCuriosidades, [])
@@ -112,6 +116,8 @@ function instalarPensamento(cerebro) {
 
   function mensagensDe(c, pacote) {
     if (c.tipo === 'reflexao') return Lembrancas.pedidoReflexao(c.recentes, { pacote });
+    if (c.tipo === 'sintese') return Arvore.pedidoSintese(c.galho);
+    if (c.tipo === 'hipotese') return Mind.pedidoHipoteses(c.caso, { pacote });
     if (c.tipo === 'preparar') return Lembrancas.pedidoPreparada(c.pergunta, pacote);
     return Agenda.pedidoAchado(c.pergunta, c.dados, { pacote });
   }
@@ -119,8 +125,10 @@ function instalarPensamento(cerebro) {
   function guardar(c, resposta, mensagens) {
     if (c.tipo === 'reflexao') {
       const daIa = Lembrancas.lerReflexao(resposta, c.recentes);
-      return cerebro.guardarReflexoes(daIa.length ? daIa : Lembrancas.refletirLocal(c.recentes), daIa.length ? 'ia' : 'local');
+      return cerebro.guardarReflexoes(daIa.length ? daIa : Lembrancas.refletirLocal(c.recentes), daIa.length ? 'ia' : 'local', c.recentes);
     }
+    if (c.tipo === 'sintese') return cerebro.guardarSintese(c, resposta);
+    if (c.tipo === 'hipotese') return cerebro.guardarHipoteses(c, resposta, mensagens);
     let achado;
     if (c.tipo === 'preparar') achado = { texto: Lembrancas.lerPreparada(resposta) };
     else achado = Agenda.lerAchado(resposta, mensagens);

@@ -1,7 +1,6 @@
 'use strict';
 // O comum de cortex-engine.test.cjs e das partes cortex-engine-N.test.cjs: preparação, dublês e ajudantes.
 const E = require('../src/cortex/engine.js');
-const M = require('../src/cortex/mind.js');
 const R = require('../src/cortex/relations.js');
 const { memoryStore, T0 } = require('./fixtures/pcs-simulados/index.cjs');
 
@@ -70,4 +69,4 @@ async function reference() {
   return { calls: act.calls, verdict: kinds(store, 'conclusao', inv)[0].data.verdict };
 }
 
-module.exports = { E, M, R, memoryStore, T0, edge, heatMap, anomaly, deep, heatAct, untilDone, kinds, flaky, reference };
+module.exports = { E, R, memoryStore, T0, edge, heatMap, anomaly, deep, heatAct, untilDone, kinds, flaky, reference };

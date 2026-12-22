@@ -18,6 +18,8 @@ const TIPOS = Object.freeze({
   'pos-jogo': { peso: 100, descanso: 0, urgente: true },
   surpresa: { peso: 95, descanso: 30 * MIN, urgente: true },
   reflexao: { peso: 80, descanso: HORA },
+  sintese: { peso: 70, descanso: 6 * HORA },
+  hipotese: { peso: 65, descanso: 6 * HORA },
   investigacao: { peso: 60, descanso: 3 * HORA },
   preparar: { peso: 50, descanso: 4 * HORA },
   curiosidade: { peso: 30, descanso: 4 * HORA }

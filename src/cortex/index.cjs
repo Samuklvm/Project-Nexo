@@ -26,6 +26,7 @@ const { instalarSessoes } = require('./ciclos/sessoes.cjs');
 const { instalarTique } = require('./ciclos/tique.cjs');
 const { instalarRepouso } = require('./ciclos/repouso.cjs');
 const { instalarPensamento } = require('./ciclos/pensamento.cjs');
+const { instalarSintese } = require('./ciclos/sintese.cjs');
 const { instalarReplay } = require('./ciclos/replay.cjs');
 const { instalarAjustes } = require('./ciclos/ajustes.cjs');
 const { instalarCoordenador } = require('./ciclos/coordenador-ia.cjs');
@@ -276,6 +277,7 @@ function createCortex(origem = {}) {
   instalarSessoes(cerebro);
   instalarTique(cerebro);
   instalarRepouso(cerebro);
+  instalarSintese(cerebro);
   instalarPensamento(cerebro);
   instalarReplay(cerebro);
   instalarAjustes(cerebro);

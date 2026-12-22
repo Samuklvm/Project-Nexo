@@ -3,13 +3,7 @@
 // depois de o app fechar, lendo apenas os registros.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { E, M, R, memoryStore, T0, edge, heatMap, anomaly, deep, heatAct, untilDone, kinds } = require('./cortex-engine.comum.cjs');
-
-test('mind v0: interface existe e está vazia', async () => {
-  assert.equal(M.available(), false);
-  assert.deepEqual(await M.proposeHypotheses({}), []);
-  assert.equal(await M.narrate({ type: 'notei', signal: 'cpu' }), null);
-});
+const { E, R, memoryStore, T0, edge, heatMap, anomaly, deep, heatAct, untilDone, kinds } = require('./cortex-engine.comum.cjs');
 
 test('abre, dá passos até concluir apoiada e grava cada etapa', async () => {
   const store = memoryStore();

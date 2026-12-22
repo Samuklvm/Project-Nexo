@@ -232,5 +232,19 @@
     return out.sort((x, y) => y.weight - x.weight || x.id.localeCompare(y.id));
   }
 
-  return { SIGNALS, STATES, seedEdges, createMap, mineCorrelations };
+  /** O quanto os minutos medidos mostram `to` mexendo junto com `from` ou até 5 min depois. null: não dá para medir os dois. */
+  function correlacaoEntre(minutes, from, to, minN = 240) {
+    const [A, B] = [from, to].map((id) => COLUMNS.find((c) => c.signal === id));
+    const rows = (Array.isArray(minutes) ? minutes : []).filter((m) => m && typeof m === 'object');
+    if (!A || !B || rows.length < minN) return null;
+    const [a, b] = [A, B].map((c) => differences(byMinute(rows, (m) => (finite(m[c.col]) ? (c.invert ? 1 - m[c.col] : m[c.col]) : NaN))));
+    let best = null;
+    for (let lag = 0; lag <= 5; lag++) {
+      const { r, n } = pearson(a, b, lag);
+      if (n >= minN && (!best || r > best.r)) best = { r, n, lag };
+    }
+    return best;
+  }
+
+  return { SIGNALS, STATES, correlacaoEntre, createMap, makeEdge, mineCorrelations, seedEdges };
 });
