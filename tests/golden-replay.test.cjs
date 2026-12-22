@@ -72,18 +72,20 @@ test('sem cota: o caso fica de fora, três falhas seguidas encerram o braço, e 
   assert.deepEqual(Golden.resumir(feitos).bracos[0], { braco: 'simples', casos: 0, acerto: null, inventou: 0, chamadas: 0, falhas: 3 });
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-golden-'));
-  const arquivo = path.join(dir, 'r.json');
+  const arquivo = path.join(dir, 'golden-alto.json');
   const { log } = console;
   console.log = () => {};
   try {
-    await Golden.main(['--simular', '--casos', '4', '--saida', arquivo], {});
+    await Golden.main(['--simular', '--casos', '4', '--guardar'], {}, dir);
     const antes = JSON.parse(fs.readFileSync(arquivo, 'utf8')).resultados;
     assert.equal(antes.length, 12);
-    await Golden.main(['--simular', '--casos', '6', '--saida', arquivo], {});
+    await Golden.main(['--simular', '--casos', '6', '--guardar'], {}, dir);
     const depois = JSON.parse(fs.readFileSync(arquivo, 'utf8')).resultados;
     assert.deepEqual(depois.slice(0, 12), antes, 'o que já foi respondido não gasta cota de novo');
     assert.equal(depois.length, 18);
-    await assert.rejects(Golden.main(['--simular', '--nivel', 'medio', '--saida', arquivo], {}), /outras opções/);
+    fs.writeFileSync(arquivo, JSON.stringify({ nivel: 'alto', simulado: false, resultados: [] }));
+    await assert.rejects(Golden.main(['--simular', '--guardar'], {}, dir), /corrida de verdade/, 'simulação não se mistura com medição');
+    assert.throws(() => Golden.lerOpcoes(['--nivel', '../../x']), /medio, alto ou maximo/);
   } finally { console.log = log; fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
