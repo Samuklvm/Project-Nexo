@@ -71,6 +71,17 @@ test('tons de página: no Cortex e nos Ajustes a tinta passa de 4,5:1, e o botã
   assert.ok(contrast(token('--accent', tom('risco')), token('--s2', tom('cortex'))) >= 4.5, 'destaque do Laboratório');
 });
 
+test('barra lateral: transparente na noite, escurece papel de parede claro e não mexe no Cortex nem nos Ajustes', () => {
+  const css = read('theme.css');
+  const alfas = [...(/--rail-bg: linear-gradient\(([^;]+)\); --rail-vidro/.exec(css)?.[1] ?? '').matchAll(/\/ ([\d.]+)\)/g)].map((m) => Number(m[1]));
+  assert.equal(alfas.length, 2);
+  assert.ok(alfas.every((a) => a <= 0.6), `o cenário aparece atrás da barra: ${alfas}`);
+  const claro = css.split('\n').find((linha) => linha.startsWith(':root[style*="--wallpaper-image"]') && linha.includes('--rail-vidro'));
+  assert.ok(claro, 'com imagem da pessoa, a barra escurece o fundo');
+  assert.ok(Number(/brightness\(([\d.]+)\)/.exec(claro)?.[1]) <= 0.5);
+  for (const nome of ['cortex', 'risco', 'santuario']) assert.ok(claro.includes(`[data-rail-theme="${nome}"]`), `${nome} fica como está`);
+});
+
 test('escada de superfícies: cada degrau sobe 0,03 de luz, sem preto nem branco puros', () => {
   const steps = ['--bg', '--s1', '--s2', '--s3', '--s4'].map((name) => token(name).l);
   for (let i = 1; i < steps.length; i += 1) assert.ok(Math.abs(steps[i] - steps[i - 1] - 0.03) < 0.001, steps.join(', '));
