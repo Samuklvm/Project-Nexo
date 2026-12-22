@@ -10,20 +10,9 @@ const I18n = require('../src/i18n.js');
 const Scan = require('../electron/system-scan.cjs');
 const DeepLab = require('../electron/deep-lab.cjs');
 const Reinicio = require('../src/cortex/reinicio.cjs');
+const { comIdiomaFalso } = require('./idioma-falso.cjs');
 const PT = require('../locales/pt-BR/system.json');
 const ler = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-
-/** Um idioma de mentira: cada texto vira "‹chave›", para ver de onde cada frase saiu sem depender da tradução. */
-function comIdiomaFalso(fn) {
-  const tabela = I18n.MESSAGES.en;
-  const antes = { ...tabela };
-  for (const chave of Object.keys(PT)) tabela[chave] = `‹${chave}›`;
-  I18n.setLanguage('en');
-  try { return fn(); } finally {
-    I18n.setLanguage('pt-BR');
-    for (const chave of Object.keys(PT)) { if (chave in antes) tabela[chave] = antes[chave]; else delete tabela[chave]; }
-  }
-}
 
 test('todo ajuste, opção e recusa tem texto em locales/pt-BR, e nenhuma chave do Raio-X sobra', () => {
   const usadas = new Set();

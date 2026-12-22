@@ -140,20 +140,8 @@ function textoRisco(nivel) {
  * Tabela de textos montada na abertura (listas de etapas, nomes de estado): refeita sozinha quando o idioma muda, para
  * quem guardou a tabela nunca mostrar o idioma antigo.
  */
-function porIdioma(montar) {
-  let idioma = null;
-  let tabela = null;
-  const atual = () => {
-    const agora = window.NexoI18n?.locale ?? '';
-    if (!tabela || agora !== idioma) { tabela = montar(); idioma = agora; }
-    return tabela;
-  };
-  return new Proxy({}, {
-    get: (_, chave) => atual()[chave],
-    has: (_, chave) => chave in atual(),
-    ownKeys: () => Object.keys(atual()),
-    getOwnPropertyDescriptor: (_, chave) => (chave in atual() ? { configurable: true, enumerable: true, value: atual()[chave] } : undefined)
-  });
+function porIdioma(montar, molde) {
+  return window.NexoI18n.porIdioma(montar, molde);
 }
 
 function setAppStatus(message) { setText('app-status-label', message); }

@@ -11,6 +11,7 @@ const { nvidiaSmi } = require('../system-path.cjs');
 const NexoSessionRules = require('../../src/session.js');
 const DeepScan = require('../deep-scan.cjs');
 const { createDeepAnalysis, createLinuxSystemReader } = require('../deep-run.cjs');
+const { t } = require('../../src/i18n.js');
 const NetDoctor = require('../net-doctor.cjs');
 
 module.exports = function instalar(nx) {
@@ -69,14 +70,14 @@ module.exports = function instalar(nx) {
     const Deep = require('../../src/deep-analysis.js');
     const gateway = await findGateway().catch(() => null);
     const say = (text) => { try { onProgress?.({ text }); } catch { /* tela fechada */ } };
-    const series = async (host, port, count, gapMs, label) => {
+    const series = async (host, port, count, gapMs, contar) => {
       const values = [];
       let lost = 0;
       for (let i = 0; i < count && !signal?.aborted; i += 1) {
         // eslint-disable-next-line no-await-in-loop -- um pacote de cada vez (em paralelo mediria a fila)
         const us = await connectTime(host, port);
         if (Number.isFinite(us)) values.push(us / 1000); else lost += 1;
-        if (label && i % 10 === 0) say(`medindo a rede: ${i} de ${count} pacotes até ${label}…`);
+        if (contar && i % 10 === 0) say(t('cortex.da.passo.medindoRedePacotes', { feitos: i, total: count }));
         // eslint-disable-next-line no-await-in-loop -- pausa entre as tentativas, como num jogo (cancelar acorda na hora)
         await new Promise((resolve) => {
           const timer = setTimeout(done, gapMs);
@@ -95,12 +96,12 @@ module.exports = function instalar(nx) {
       return null;
     })();
     const [local, remote] = await Promise.all([
-      gateway ? series(gateway.host, gateway.port, 90, 350, null) : null,
+      gateway ? series(gateway.host, gateway.port, 90, 350, false) : null,
       // Sem resposta nenhuma da internet: vira "100% perdido" (o diagnóstico abaixo confirma se é bloqueio ou queda).
-      internetHost ? series(internetHost[0], internetHost[1], 90, 350, 'a internet') : Deep.summarizePings([], 6)
+      internetHost ? series(internetHost[0], internetHost[1], 90, 350, true) : Deep.summarizePings([], 6)
     ]);
     if (signal?.aborted) return null;
-    say('conferindo DNS, proxy e a abertura de um site…');
+    say(t('cortex.da.passo.conferindoDns'));
     let doctor = null;
     try { doctor = NetDoctor.analyze(await nx.netDoctor.measure()); } catch { doctor = null; }
     return { gateway: local, internet: remote, doctor: doctor ? { checks: doctor.checks, fixes: doctor.fixes } : null };
@@ -145,9 +146,9 @@ module.exports = function instalar(nx) {
   });
   registerIpcHandler('analysis:deep-run', async () => {
     await nx.yieldCortex();
-    if (labState.running) throw new Error('O laboratório está medindo agora; espere ele terminar.');
-    if (nx.activeBench) throw new Error('Há um teste de desempenho em andamento; espere ele terminar.');
-    if (await nx.rebootTest.active()) throw new Error('Há um teste com reinício em andamento; termine ou cancele ele antes (as medidas se misturariam).');
+    if (labState.running) throw new Error(t('cortex.da.passo.labMedindo'));
+    if (nx.activeBench) throw new Error(t('cortex.da.passo.desempenhoAndamento'));
+    if (await nx.rebootTest.active()) throw new Error(t('cortex.da.passo.reinicioAndamento'));
     const result = await deepAnalysis.run();
     crumb('analise', result?.cancelled ? 'profunda-cancelada' : 'profunda', result?.findings ? String(result.findings.length) : '');
     nx.cortex.observeDeep(result, 'pessoa'); // os achados entram na memória do Cortex (só ids e gravidade)

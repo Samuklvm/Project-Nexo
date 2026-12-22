@@ -2,6 +2,8 @@
  * Estado, progresso e coleta: parte de electron/deep-run.cjs (dividido pela guarda de tamanho, 0.11.17).
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
+const { t, fmtNumber } = require('../../src/i18n.js');
+
 module.exports = function instalar(ctx) {
   const { Deep, GPU_STRESS_MS, Hardware, LOAD_MULTI_MS, LOAD_SINGLE_MS, Scan, deps, wait } = ctx;
   const {
@@ -70,16 +72,16 @@ module.exports = function instalar(ctx) {
   function liveObservation(state, ticks, procs, services, probePid, cores) {
     const summary = Deep.summarizeObservation({ ticks, procs, services, probePid, selfPids: state.selfPids, match, classify, cores, memoryTotalBytes: memoryTotal() });
     state.liveSummary = summary;
-    for (const game of summary.games) if (!state.announced.has(`g:${game.label}`)) { state.announced.add(`g:${game.label}`); fact(state, null, `${game.label} aberto: é o jogo, fica fora da lista de culpados`, 'info'); }
+    for (const game of summary.games) if (!state.announced.has(`g:${game.label}`)) { state.announced.add(`g:${game.label}`); fact(state, null, t('cortex.da.passo.abertoJogoFicaForaLista', { label: game.label }), 'info'); }
     for (const program of summary.background.filter((item) => item.impact === 'alto' || item.impact === 'medio')) {
       if (state.announced.has(`b:${program.label}`)) continue;
       state.announced.add(`b:${program.label}`);
-      const what = program.cpuAvg >= 1 ? `${String(program.cpuAvg).replace('.', ',')}% do processador` : program.ioAvg >= 1048576 ? `${Math.round(program.ioAvg / 1048576)} MB/s de disco` : `${String(program.gpuAvg).replace('.', ',')}% da placa de vídeo`;
+      const what = program.cpuAvg >= 1 ? t('cortex.da.passo.processador', { pct: fmtNumber(program.cpuAvg) }) : program.ioAvg >= 1048576 ? t('cortex.da.passo.mbSDisco', { ioAvg: Math.round(program.ioAvg / 1048576) }) : t('cortex.da.passo.placaVideo', { pct: fmtNumber(program.gpuAvg) });
       const who = program.kind === 'desconhecido' ? program.label : `${program.label} (${program.name})`;
       fact(state, null, `${who}: ${what}`, 'warn');
     }
     const done = state.observed?.done || 0;
-    setAction(state, `observando o que roda por trás: leitura ${done} de ${state.observed?.of || 30}`);
+    setAction(state, t('cortex.da.passo.observandoRodaTrasLeitura', { done, of: state.observed?.of || 30 }));
   }
 
   /** Observação do que roda por trás: no Windows, o PowerShell residente; no Linux, /proc a cada 3 s. */
@@ -206,17 +208,17 @@ module.exports = function instalar(ctx) {
           await readSensors('multi');
           const cpu = Deep.summarizeLoad({ sensors: sensorReads.slice(-1) }).temps;
           const left = Math.max(0, Math.round((LOAD_MULTI_MS - (now() - phases.multi.start)) / 1000));
-          setAction(state, `todos os núcleos no máximo${Number.isFinite(cpu?.cpuPeak) ? ` · ${Math.round(cpu.cpuPeak)} °C` : ''} · faltam ${left} s`);
+          setAction(state, t('cortex.da.passo.todosNucleosMaximoFaltamS', { cpuPeak: Number.isFinite(cpu?.cpuPeak) ? ` · ${Math.round(cpu.cpuPeak)} °C` : '', left }));
         }
       })();
-      setAction(state, `todos os núcleos no máximo por ${Math.round(LOAD_MULTI_MS / 1000)} segundos…`);
+      setAction(state, t('cortex.da.passo.todosNucleosMaximoSegundos', { seconds: Math.round(LOAD_MULTI_MS / 1000) }));
       const multiResult = await until(state, quiet(multi));
       await until(state, multiSensors);
       phases.multi.end = now();
       benchOut.multi = multiResult?.mopsPerSec ?? null;
       benchOut.threads = multiResult?.threads ?? null;
       if (cancelled(state)) return null;
-      setAction(state, 'um núcleo só, para ver o turbo…');
+      setAction(state, t('cortex.da.passo.nucleoSoVerTurbo'));
       phases.single = { start: now() };
       const single = bench('single', LOAD_SINGLE_MS);
       await sleep(2500);
@@ -258,7 +260,7 @@ module.exports = function instalar(ctx) {
       if (Number.isFinite(sample.temp) || Number.isFinite(sample.clock)) samples.push(sample);
       const parts = [Number.isFinite(sample.temp) ? `${Math.round(sample.temp)} °C` : null, Number.isFinite(sample.clock) ? `${sample.clock} MHz` : null, Number.isFinite(sample.power) ? `${Math.round(sample.power)} W` : null].filter(Boolean);
       const left = Math.max(0, Math.round((GPU_STRESS_MS - (now() - started)) / 1000));
-      setAction(state, `placa de vídeo trabalhando${parts.length ? ` · ${parts.join(' · ')}` : ''} · faltam ${left} s`);
+      setAction(state, t('cortex.da.passo.placaVideoTrabalhandoFaltamS', { parts: parts.length ? ` · ${parts.join(' · ')}` : '', left }));
       await until(state, sleep(3000));
     }
     try { gpuWake(0); } catch { /* já parou */ }

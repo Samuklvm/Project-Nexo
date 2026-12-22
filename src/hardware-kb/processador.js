@@ -6,6 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['hardware-kb/processador'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
+  const { t } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const DAY = 24 * 3600 * 1000;
   const finite = (value) => typeof value === 'number' && Number.isFinite(value);
   const str = (value, max = 120) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -95,7 +96,7 @@
       const lga1356 = /^[24]4/.test(m[1]) && v <= 2;
       const socket = lga1356 ? 'LGA1356' : gen?.[1];
       const channels = lga1356 ? 3 : 4;
-      if (gen) return { ...base, model: `E5-${m[1]}${m[2] ? ' v' + m[2] : ''}`, generationLabel: `E5 v${v}`, architecture: gen[0], socket, memoryTypes: gen[2], memoryChannels: channels, pcie: 3, year: gen[3], known: true, xeonE5: true, notes: [`memória em ${channels} canais: use um pente em cada canal`] };
+      if (gen) return { ...base, model: `E5-${m[1]}${m[2] ? ' v' + m[2] : ''}`, generationLabel: `E5 v${v}`, architecture: gen[0], socket, memoryTypes: gen[2], memoryChannels: channels, pcie: 3, year: gen[3], known: true, xeonE5: true, notes: [t('cortex.hw.cpu.memoriaCanaisUsePenteCada', { channels })] };
     }
     m = name.match(/\bE3-(\d{4})[A-Z]?\s*(?:v(\d))?/i);
     if (m) {
@@ -157,7 +158,7 @@
       if (celeron && n >= 1100) return desk('Clarkdale', 'LGA1156', ['DDR3'], 2010);
       return { ...base, model };
     }
-    const lowPower = (architecture, year, memoryTypes) => make(architecture, { segment: letter === 'J' ? 'minipc' : 'laptop', year, memoryTypes, notes: ['processador de baixo consumo soldado na placa'] });
+    const lowPower = (architecture, year, memoryTypes) => make(architecture, { segment: letter === 'J' ? 'minipc' : 'laptop', year, memoryTypes, notes: [t('cortex.hw.cpu.processadorBaixoConsumoSoldadoPlaca')] });
     if (letter === 'J' || letter === 'N') {
       const JASPER = [4500, 4505, 5095, 5100, 5105, 6000, 6005];
       const GEMINI = [4000, 4005, 4020, 4025, 4100, 4105, 4120, 4125, 5000, 5005, 5030, 5040];
@@ -198,12 +199,12 @@
       const desktop = /^(K|KF|F|T|)$/.test(suffix) && series === 2;
       const lunar = suffix === 'V';
       Object.assign(out, {
-        family: `Core Ultra ${m[1]}`, model: `${m[2]}${m[3]}${suffix}`, generation: null, generationLabel: `Core Ultra série ${series}`,
+        family: `Core Ultra ${m[1]}`, model: `${m[2]}${m[3]}${suffix}`, generation: null, generationLabel: t('cortex.hw.cpu.coreUltraSerie', { series }),
         architecture: ({ 1: 'Meteor Lake', 2: lunar ? 'Lunar Lake' : 'Arrow Lake', 3: 'Panther Lake' })[series] || null, segment: desktop ? 'desktop' : 'laptop',
         socket: desktop ? 'LGA1851' : null, memoryTypes: ['DDR5'], pcie: desktop ? 5 : 4, hybrid: true, unlocked: /K/.test(suffix) || suffix === 'HX',
         igpu: !suffix.includes('F'), year: ({ 1: 2023, 2: 2024, 3: 2026 })[series] || null, known: series <= 3
       });
-      if (lunar) out.notes = ['memória dentro do próprio processador (não dá para trocar nem aumentar)'];
+      if (lunar) out.notes = [t('cortex.hw.cpu.memoriaDentroProprioProcessadorNao')];
       return out;
     }
     m = name.match(/\bCore\s+([357])\s+(\d)(\d{2})([A-Z]{0,2})\b/i);
@@ -212,20 +213,20 @@
       // Sem sufixo ou com F (Core 5 120F): desktop LGA1700 só com núcleos P; U/H: notebook híbrido.
       const desktop = suffix === '' || suffix === 'F';
       const hybrid = finite(cores) && finite(threads) ? threads !== cores * 2 : !desktop;
-      Object.assign(out, { family: `Core ${m[1]}`, model: `${m[2]}${m[3]}${suffix}`, generationLabel: `Core série ${m[2]}`, architecture: 'Raptor Lake', segment: desktop ? 'desktop' : 'laptop', socket: desktop ? 'LGA1700' : null, memoryTypes: ['DDR4', 'DDR5'], pcie: desktop ? 5 : 4, hybrid, igpu: suffix !== 'F', year: m[2] === '1' ? 2024 : 2025, known: true });
+      Object.assign(out, { family: `Core ${m[1]}`, model: `${m[2]}${m[3]}${suffix}`, generationLabel: t('cortex.hw.cpu.coreSerie', { valorM: m[2] }), architecture: 'Raptor Lake', segment: desktop ? 'desktop' : 'laptop', socket: desktop ? 'LGA1700' : null, memoryTypes: ['DDR4', 'DDR5'], pcie: desktop ? 5 : 4, hybrid, igpu: suffix !== 'F', year: m[2] === '1' ? 2024 : 2025, known: true });
       return out;
     }
     m = name.match(/\b(?:Core\s+i3-)?N(\d{2,3})\b/);
     if (m && /\bN\d{2,3}\b/.test(name) && !/Celeron\s+N\d{4}|Pentium.*N\d{4}|Atom/i.test(name)) {
-      Object.assign(out, { family: /i3/i.test(name) ? 'Core i3' : null, model: `N${m[1]}`, generationLabel: 'série N', architecture: 'Alder Lake-N', segment: 'laptop', memoryTypes: ['DDR4', 'DDR5', 'LPDDR5'], pcie: 3, hybrid: false, efficiencyOnly: true, igpu: true, year: 2023, known: true,
-        notes: ['só núcleos de eficiência', 'memória em canal único por projeto do processador'] });
+      Object.assign(out, { family: /i3/i.test(name) ? 'Core i3' : null, model: `N${m[1]}`, generationLabel: t('cortex.hw.cpu.serie'), architecture: 'Alder Lake-N', segment: 'laptop', memoryTypes: ['DDR4', 'DDR5', 'LPDDR5'], pcie: 3, hybrid: false, efficiencyOnly: true, igpu: true, year: 2023, known: true,
+        notes: [t('cortex.hw.cpu.soNucleosEficiencia'), t('cortex.hw.cpu.memoriaCanalUnicoProjetoProcessador')] });
       return out;
     }
     m = name.match(/\bi([3579])-(\d{3,5})([A-Z]{0,2}\d?)\b/i);
     const hedt = m ? intelHedt(`${m[2]}${m[3].toUpperCase()}`) : null;
     if (m && hedt) {
-      Object.assign(out, { family: `Core i${m[1]}`, model: `${m[2]}${m[3].toUpperCase()}`, generationLabel: 'série X (plataforma entusiasta)', architecture: hedt.arch, segment: 'desktop', hedt: true, socket: hedt.socket,
-        memoryTypes: hedt.ddr, memoryChannels: hedt.channels, pcie: 3, hybrid: false, unlocked: true, igpu: false, year: hedt.year, known: true, notes: hedt.channels === 4 ? ['memória em 4 canais: use um pente em cada canal (4 ou 8 pentes)'] : [] });
+      Object.assign(out, { family: `Core i${m[1]}`, model: `${m[2]}${m[3].toUpperCase()}`, generationLabel: t('cortex.hw.cpu.seriePlataformaEntusiasta'), architecture: hedt.arch, segment: 'desktop', hedt: true, socket: hedt.socket,
+        memoryTypes: hedt.ddr, memoryChannels: hedt.channels, pcie: 3, hybrid: false, unlocked: true, igpu: false, year: hedt.year, known: true, notes: hedt.channels === 4 ? [t('cortex.hw.cpu.memoria4CanaisUsePente')] : [] });
       return out;
     }
     if (m) {
@@ -242,7 +243,7 @@
       // Topologia real vence a regra do nome: P com HT + E sem HT dá threads ≠ 2 × núcleos.
       if (info?.hybrid && finite(cores) && finite(threads) && cores > 0) hybrid = threads !== cores * 2 && threads > cores ? true : threads === cores * 2 ? false : hybrid;
       Object.assign(out, {
-        family: `Core i${m[1]}`, model: `${digits}${suffix}`, generation, generationLabel: `${generation}ª geração`, architecture,
+        family: `Core i${m[1]}`, model: `${digits}${suffix}`, generation, generationLabel: t('cortex.hw.cpu.geracao', { generation }), architecture,
         segment: mobile ? 'laptop' : 'desktop', socket: mobile ? null : info?.socket || null, memoryTypes: info?.ddr || null,
         pcie: info ? (mobile && info.mobilePcie ? info.mobilePcie : info.pcie) : null, hybrid, unlocked: flags.unlocked,
         igpu: flags.igpu, year: info?.year || null, known: Boolean(info)
@@ -257,7 +258,7 @@
     if (m) {
       const generation = Number(m[2]);
       const info = INTEL_GENS[generation];
-      return Object.assign(out, { family: m[1] ? `Core m${m[1]}` : 'Core M', model: `${m[2]}${m[3].toUpperCase()}`, generation, generationLabel: `${generation}ª geração`, architecture: info ? info.mobileArch || info.arch : null, segment: 'laptop', igpu: true, year: info?.year || null, known: Boolean(info), notes: ['processador de baixíssimo consumo (sem ventoinha em muitos modelos)'] });
+      return Object.assign(out, { family: m[1] ? `Core m${m[1]}` : 'Core M', model: `${m[2]}${m[3].toUpperCase()}`, generation, generationLabel: t('cortex.hw.cpu.geracao', { generation }), architecture: info ? info.mobileArch || info.arch : null, segment: 'laptop', igpu: true, year: info?.year || null, known: Boolean(info), notes: [t('cortex.hw.cpu.processadorBaixissimoConsumoSemVentoinha')] });
     }
     m = name.match(/Atom.*?\b(x[357]-)?([CZEND]\d{3,4})[A-Z]?\b/i);
     if (/Atom/i.test(name)) {
@@ -269,11 +270,11 @@
       else if (m && /^[ND]2[6-8]\d{2}$/i.test(m[2])) { architecture = 'Cedarview'; year = 2011; }
       else if (m && /^[ND][45]\d{2}$/i.test(m[2])) { architecture = 'Pineview'; year = 2010; }
       else if (m && /^N2\d{2}$/i.test(m[2])) { architecture = 'Diamondville'; year = 2008; }
-      return Object.assign(out, { family: 'Atom', model, architecture, segment: 'entrada', igpu: true, memoryTypes: year && year <= 2011 ? ['DDR2', 'DDR3'] : null, year, known: Boolean(architecture), notes: year && year <= 2011 ? ['processador de netbook, muito limitado para os programas de hoje'] : [] });
+      return Object.assign(out, { family: 'Atom', model, architecture, segment: 'entrada', igpu: true, memoryTypes: year && year <= 2011 ? ['DDR2', 'DDR3'] : null, year, known: Boolean(architecture), notes: year && year <= 2011 ? [t('cortex.hw.cpu.processadorNetbookMuitoLimitadoProgramas')] : [] });
     }
     if (/Core.?2/i.test(name)) {
       const kind = (name.match(/Core.?2\s*(Quad|Duo|Extreme|Solo)/i) || [])[1];
-      Object.assign(out, { family: kind ? `Core 2 ${kind[0].toUpperCase()}${kind.slice(1).toLowerCase()}` : 'Core 2', model: (name.match(/\b([QEXTPLSU]X?\d{4})\b/) || [])[1] || null, generationLabel: 'anterior à 1ª geração', year: 2006, memoryTypes: ['DDR2', 'DDR3'], known: true });
+      Object.assign(out, { family: kind ? `Core 2 ${kind[0].toUpperCase()}${kind.slice(1).toLowerCase()}` : 'Core 2', model: (name.match(/\b([QEXTPLSU]X?\d{4})\b/) || [])[1] || null, generationLabel: t('cortex.hw.cpu.anterior1Geracao'), year: 2006, memoryTypes: ['DDR2', 'DDR3'], known: true });
     }
     return out;
   }

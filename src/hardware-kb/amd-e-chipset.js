@@ -6,6 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['hardware-kb/amd-e-chipset'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
+  const { t, porIdioma } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const { AMD_MOBILE, AMD_YEAR, AMD_ZEN, CEZANNE_PLAIN, DUAL_CCD_X3D, cleanName, decodeIntel, finite, str } = ctx;
   /** Ryzen de desktop são destravados; os X3D até o Zen 4 não (os 9000X3D sim); de notebook, só os HX. */
   function unlockedOf(mobile, x3d, zen, suffix) {
@@ -55,7 +56,7 @@
     let m = name.match(/Ryzen\s+AI\s+(?:(Max\+?)\s+(?:PRO\s+)?|([579])\s+(?:PRO\s+)?(HX\s+)?)(\d{3})/i);
     if (m) return { vendor: 'AMD', family: m[1] ? `Ryzen AI ${m[1].replace(/max/i, 'Max')}` : `Ryzen AI ${m[2]}`, model: `${m[3] ? 'HX ' : ''}${m[4]}`, generationLabel: 'Ryzen AI 300', architecture: 'Zen 5', zen: 'zen5', segment: 'laptop', igpu: true, hybrid: false, year: 2024, known: true, memoryTypes: ['DDR5', 'LPDDR5X'], pcie: 4 };
     m = name.match(/Ryzen\s+Z(\d)\s*(Extreme|Go)?/i);
-    if (m) return { vendor: 'AMD', family: `Ryzen Z${m[1]}`, model: m[2] || null, generationLabel: 'portátil de jogos', architecture: m[1] === '1' ? 'Zen 4' : null, segment: 'handheld', igpu: true, hybrid: false, known: m[1] === '1', year: m[1] === '1' ? 2023 : 2025 };
+    if (m) return { vendor: 'AMD', family: `Ryzen Z${m[1]}`, model: m[2] || null, generationLabel: t('cortex.hw.placa.portatilJogos'), architecture: m[1] === '1' ? 'Zen 4' : null, segment: 'handheld', igpu: true, hybrid: false, known: m[1] === '1', year: m[1] === '1' ? 2023 : 2025 };
     m = name.match(/Threadripper\s+(?:PRO\s+)?(\d{4})(WX|X)?/i);
     if (m) {
       const zen = { 1: 'zen', 2: 'zen+', 3: 'zen2', 5: 'zen3', 7: 'zen4', 9: 'zen5' }[m[1][0]] || null;
@@ -65,13 +66,13 @@
     if (m) return decodeRyzen(m[1], m[2], m[3]);
     if (/\bFX\b|FX-\d{4}/i.test(name)) return { vendor: 'AMD', family: 'FX', model: (name.match(/FX-?(\d{4})/i) || [])[1] || null, architecture: 'Bulldozer / Piledriver', socket: 'AM3+', memoryTypes: ['DDR3'], pcie: 2, segment: 'desktop', igpu: false, year: 2012, known: true };
     m = name.match(/Custom APU\s+(0405|0932)/i);
-    if (m) return { vendor: 'AMD', family: 'Custom APU', model: m[1], generationLabel: m[1] === '0932' ? 'Steam Deck OLED' : 'Steam Deck', architecture: 'Zen 2', zen: 'zen2', segment: 'handheld', igpu: true, hybrid: false, memoryTypes: ['LPDDR5'], year: m[1] === '0932' ? 2023 : 2022, known: true, notes: ['memória soldada na placa'] };
+    if (m) return { vendor: 'AMD', family: 'Custom APU', model: m[1], generationLabel: m[1] === '0932' ? 'Steam Deck OLED' : 'Steam Deck', architecture: 'Zen 2', zen: 'zen2', segment: 'handheld', igpu: true, hybrid: false, memoryTypes: ['LPDDR5'], year: m[1] === '0932' ? 2023 : 2022, known: true, notes: [t('cortex.hw.placa.memoriaSoldadaPlaca')] };
     m = name.match(/Athlon\s+(?:(Silver|Gold|PRO)\s+)?(\d{3,4})(GE|G|U|C|E)?\b/i);
     if (m) {
       const n = Number(m[2]);
       const suffix = (m[3] || '').toUpperCase();
       const model = `${m[1] ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() + ' ' : ''}${m[2]}${suffix}`;
-      if (/^G/.test(suffix)) return { vendor: 'AMD', family: 'Athlon', model, generationLabel: 'Athlon com vídeo Vega', architecture: n >= 3000 ? 'Zen+' : 'Zen', zen: n >= 3000 ? 'zen+' : 'zen', segment: 'desktop', socket: 'AM4', memoryTypes: ['DDR4'], pcie: 3, igpu: true, hybrid: false, year: n >= 3000 ? 2019 : 2018, known: true };
+      if (/^G/.test(suffix)) return { vendor: 'AMD', family: 'Athlon', model, generationLabel: t('cortex.hw.placa.athlonVideoVega'), architecture: n >= 3000 ? 'Zen+' : 'Zen', zen: n >= 3000 ? 'zen+' : 'zen', segment: 'desktop', socket: 'AM4', memoryTypes: ['DDR4'], pcie: 3, igpu: true, hybrid: false, year: n >= 3000 ? 2019 : 2018, known: true };
       // Sem sufixo e sem linha (Silver/Gold) são os antigos: 5150/5350 (AM1, 2014), 7750/7850 (K10, AM2+).
       const modern = /^[UC]/.test(suffix) || /silver|gold/i.test(m[1] || '');
       if (!modern && n >= 5000 && n < 5400) return { vendor: 'AMD', family: 'Athlon', model, architecture: 'Jaguar (Kabini)', segment: 'desktop', socket: 'AM1', memoryTypes: ['DDR3'], igpu: true, hybrid: false, year: 2014, known: true };
@@ -91,7 +92,7 @@
       let segment = 'entrada';
       if (desktop) segment = 'desktop';
       else if (mobileSuffix) segment = 'laptop';
-      return { vendor: 'AMD', family: `A${m[1]}`, model: `${m[2]}${m[3]}${suffix}`, generationLabel: 'APU série A', architecture: gen ? gen[0] : null, segment, socket: desktop && gen ? gen[1] : null, memoryTypes: gen ? gen[2] : null, igpu: true, hybrid: false, year: gen ? gen[3] : null, known: Boolean(gen) };
+      return { vendor: 'AMD', family: `A${m[1]}`, model: `${m[2]}${m[3]}${suffix}`, generationLabel: t('cortex.hw.placa.apuSerie'), architecture: gen ? gen[0] : null, segment, socket: desktop && gen ? gen[1] : null, memoryTypes: gen ? gen[2] : null, igpu: true, hybrid: false, year: gen ? gen[3] : null, known: Boolean(gen) };
     }
     m = name.match(/(Phenom|Athlon)\(?(?:tm)?\)?\s+II\s+(X\d\s+\d{3,4}T?)/i);
     if (m) return { vendor: 'AMD', family: `${m[1][0].toUpperCase()}${m[1].slice(1).toLowerCase()} II`, model: m[2], architecture: 'K10', segment: 'desktop', socket: 'AM3', memoryTypes: ['DDR2', 'DDR3'], igpu: false, year: 2009, known: true };
@@ -145,59 +146,60 @@
    * Placa-mãe (chipset)
    * ==================================================================================================== */
   const C = (id, vendor, socket, ddr, pcie, cpuOc, memOc, cpus, note = null) => ({ id, vendor, socket, ddr, pcie, cpuOc, memOc, cpus, note });
-  const CHIPSETS = [
+  const canais = (ddr, total) => t('cortex.hw.placa.ddrCanais', { ddr, total });
+  const CHIPSETS = porIdioma(() => [
     // AMD AM4
-    C('A320', 'AMD', 'AM4', 'DDR4', 'PCIe 3.0', false, 'limitado', 'Ryzen 1000 a 3000 (alguns 5000 com BIOS nova)', 'placa de entrada: processadores de 8 núcleos ou mais podem perder clock em carga longa'),
-    C('B350', 'AMD', 'AM4', 'DDR4', 'PCIe 3.0', true, true, 'Ryzen 1000 a 5000 (5000 com BIOS nova)'),
-    C('X370', 'AMD', 'AM4', 'DDR4', 'PCIe 3.0', true, true, 'Ryzen 1000 a 5000 (5000 com BIOS nova)'),
-    C('B450', 'AMD', 'AM4', 'DDR4', 'PCIe 3.0', true, true, 'Ryzen 1000 a 5000 (5000 com BIOS nova)'),
-    C('X470', 'AMD', 'AM4', 'DDR4', 'PCIe 3.0', true, true, 'Ryzen 1000 a 5000 (5000 com BIOS nova)'),
-    C('A520', 'AMD', 'AM4', 'DDR4', 'PCIe 3.0', false, true, 'Ryzen 3000 e 5000', 'sem overclock do processador; a memória aceita XMP/DOCP'),
-    C('B550', 'AMD', 'AM4', 'DDR4', 'PCIe 4.0 no slot da placa de vídeo e no primeiro M.2; 3.0 nos demais', true, true, 'Ryzen 3000 (sem G), 4000G e 5000', 'com Ryzen 5000G/5500/5700 ou 4000G o slot da placa de vídeo cai para PCIe 3.0 (limite do processador)'),
-    C('X570', 'AMD', 'AM4', 'DDR4', 'PCIe 4.0 em tudo', true, true, 'Ryzen 2000 a 5000'),
+    C('A320', 'AMD', 'AM4', 'DDR4', 'PCIe 3.0', false, 'limitado', t('cortex.hw.placa.ryzen10003000Alguns5000'), t('cortex.hw.placa.placaEntradaProcessadores8Nucleos')),
+    C('B350', 'AMD', 'AM4', 'DDR4', 'PCIe 3.0', true, true, t('cortex.hw.placa.ryzen100050005000Bios')),
+    C('X370', 'AMD', 'AM4', 'DDR4', 'PCIe 3.0', true, true, t('cortex.hw.placa.ryzen100050005000Bios')),
+    C('B450', 'AMD', 'AM4', 'DDR4', 'PCIe 3.0', true, true, t('cortex.hw.placa.ryzen100050005000Bios')),
+    C('X470', 'AMD', 'AM4', 'DDR4', 'PCIe 3.0', true, true, t('cortex.hw.placa.ryzen100050005000Bios')),
+    C('A520', 'AMD', 'AM4', 'DDR4', 'PCIe 3.0', false, true, t('cortex.hw.placa.ryzen30005000'), t('cortex.hw.placa.semOverclockProcessadorMemoriaAceita')),
+    C('B550', 'AMD', 'AM4', 'DDR4', t('cortex.hw.placa.pcie40SlotPlaca'), true, true, t('cortex.hw.placa.ryzen3000SemG4000g'), t('cortex.hw.placa.ryzen5000g55005700Ou')),
+    C('X570', 'AMD', 'AM4', 'DDR4', t('cortex.hw.placa.pcie40Tudo'), true, true, t('cortex.hw.placa.ryzen20005000')),
     // AMD AM5
-    C('A620', 'AMD', 'AM5', 'DDR5', 'PCIe 4.0', false, true, 'Ryzen 7000, 8000G e 9000', 'sem overclock do processador; processadores de 105 W ou mais podem ser limitados pela placa'),
-    C('B650', 'AMD', 'AM5', 'DDR5', 'PCIe 4.0 na placa de vídeo, 5.0 em pelo menos um M.2', true, true, 'Ryzen 7000, 8000G e 9000'),
-    C('B650E', 'AMD', 'AM5', 'DDR5', 'PCIe 5.0 na placa de vídeo e no M.2', true, true, 'Ryzen 7000, 8000G e 9000'),
-    C('X670', 'AMD', 'AM5', 'DDR5', 'PCIe 5.0 no M.2', true, true, 'Ryzen 7000, 8000G e 9000'),
-    C('X670E', 'AMD', 'AM5', 'DDR5', 'PCIe 5.0 na placa de vídeo e no M.2', true, true, 'Ryzen 7000, 8000G e 9000'),
-    C('B840', 'AMD', 'AM5', 'DDR5', null, false, true, 'Ryzen 7000, 8000G e 9000', 'chipset de entrada da série 800'),
-    C('B850', 'AMD', 'AM5', 'DDR5', 'PCIe 5.0 no M.2', true, true, 'Ryzen 7000, 8000G e 9000'),
-    C('X870', 'AMD', 'AM5', 'DDR5', 'PCIe 5.0 na placa de vídeo e no M.2', true, true, 'Ryzen 7000, 8000G e 9000'),
-    C('X870E', 'AMD', 'AM5', 'DDR5', 'PCIe 5.0 na placa de vídeo e no M.2', true, true, 'Ryzen 7000, 8000G e 9000'),
+    C('A620', 'AMD', 'AM5', 'DDR5', 'PCIe 4.0', false, true, t('cortex.hw.placa.ryzen70008000g9000'), t('cortex.hw.placa.semOverclockProcessadorProcessadores105')),
+    C('B650', 'AMD', 'AM5', 'DDR5', t('cortex.hw.placa.pcie40PlacaVideo'), true, true, t('cortex.hw.placa.ryzen70008000g9000')),
+    C('B650E', 'AMD', 'AM5', 'DDR5', t('cortex.hw.placa.pcie50PlacaVideo'), true, true, t('cortex.hw.placa.ryzen70008000g9000')),
+    C('X670', 'AMD', 'AM5', 'DDR5', t('cortex.hw.placa.pcie50M2'), true, true, t('cortex.hw.placa.ryzen70008000g9000')),
+    C('X670E', 'AMD', 'AM5', 'DDR5', t('cortex.hw.placa.pcie50PlacaVideo'), true, true, t('cortex.hw.placa.ryzen70008000g9000')),
+    C('B840', 'AMD', 'AM5', 'DDR5', null, false, true, t('cortex.hw.placa.ryzen70008000g9000'), t('cortex.hw.placa.chipsetEntradaSerie800')),
+    C('B850', 'AMD', 'AM5', 'DDR5', t('cortex.hw.placa.pcie50M2'), true, true, t('cortex.hw.placa.ryzen70008000g9000')),
+    C('X870', 'AMD', 'AM5', 'DDR5', t('cortex.hw.placa.pcie50PlacaVideo'), true, true, t('cortex.hw.placa.ryzen70008000g9000')),
+    C('X870E', 'AMD', 'AM5', 'DDR5', t('cortex.hw.placa.pcie50PlacaVideo'), true, true, t('cortex.hw.placa.ryzen70008000g9000')),
     // AMD HEDT e antigos
-    C('X399', 'AMD', 'TR4', 'DDR4 (4 canais)', 'PCIe 3.0', true, true, 'Threadripper 1000 e 2000'),
-    C('TRX40', 'AMD', 'sTRX4', 'DDR4 (4 canais)', 'PCIe 4.0', true, true, 'Threadripper 3000'),
-    C('TRX50', 'AMD', 'sTR5', 'DDR5 (4 canais)', 'PCIe 5.0', true, true, 'Threadripper 7000 e 9000'),
-    C('WRX80', 'AMD', 'sWRX8', 'DDR4 (8 canais)', 'PCIe 4.0', true, true, 'Threadripper PRO 3000WX e 5000WX'),
-    C('WRX90', 'AMD', 'sTR5', 'DDR5 (8 canais)', 'PCIe 5.0', true, true, 'Threadripper PRO 7000WX e 9000WX'),
-    C('990FX', 'AMD', 'AM3+', 'DDR3', 'PCIe 2.0', true, true, 'FX e Phenom II'),
-    C('970', 'AMD', 'AM3+', 'DDR3', 'PCIe 2.0', true, true, 'FX e Phenom II'),
-    C('990X', 'AMD', 'AM3+', 'DDR3', 'PCIe 2.0', true, true, 'FX e Phenom II'),
-    C('760G', 'AMD', 'AM3+', 'DDR3', 'PCIe 2.0', false, true, 'FX, Phenom II e Athlon II', 'placa de entrada: FX de 8 núcleos podem esquentar os reguladores e perder clock'),
-    C('880G', 'AMD', 'AM3+', 'DDR3', 'PCIe 2.0', true, true, 'FX, Phenom II e Athlon II'),
+    C('X399', 'AMD', 'TR4', canais('DDR4', 4), 'PCIe 3.0', true, true, t('cortex.hw.placa.threadripper10002000')),
+    C('TRX40', 'AMD', 'sTRX4', canais('DDR4', 4), 'PCIe 4.0', true, true, 'Threadripper 3000'),
+    C('TRX50', 'AMD', 'sTR5', canais('DDR5', 4), 'PCIe 5.0', true, true, t('cortex.hw.placa.threadripper70009000')),
+    C('WRX80', 'AMD', 'sWRX8', canais('DDR4', 8), 'PCIe 4.0', true, true, t('cortex.hw.placa.threadripperPro3000wx5000wx')),
+    C('WRX90', 'AMD', 'sTR5', canais('DDR5', 8), 'PCIe 5.0', true, true, t('cortex.hw.placa.threadripperPro7000wx9000wx')),
+    C('990FX', 'AMD', 'AM3+', 'DDR3', 'PCIe 2.0', true, true, t('cortex.hw.placa.fxPhenomIi')),
+    C('970', 'AMD', 'AM3+', 'DDR3', 'PCIe 2.0', true, true, t('cortex.hw.placa.fxPhenomIi')),
+    C('990X', 'AMD', 'AM3+', 'DDR3', 'PCIe 2.0', true, true, t('cortex.hw.placa.fxPhenomIi')),
+    C('760G', 'AMD', 'AM3+', 'DDR3', 'PCIe 2.0', false, true, t('cortex.hw.placa.fxPhenomIiAthlonIi'), t('cortex.hw.placa.placaEntradaFx8Nucleos')),
+    C('880G', 'AMD', 'AM3+', 'DDR3', 'PCIe 2.0', true, true, t('cortex.hw.placa.fxPhenomIiAthlonIi')),
     // Intel
-    ...['H61', 'B65', 'H67', 'P67', 'Z68', 'Q67'].map((id) => C(id, 'Intel', 'LGA1155', 'DDR3', 'PCIe 2.0', id === 'P67' || id === 'Z68', id === 'P67' || id === 'Z68', '2ª e 3ª geração')),
-    ...['B75', 'H77', 'Z75', 'Z77', 'Q77'].map((id) => C(id, 'Intel', 'LGA1155', 'DDR3', 'PCIe 3.0 com 3ª geração', id.startsWith('Z'), id.startsWith('Z'), '2ª e 3ª geração')),
-    ...['H81', 'B85', 'H87', 'Z87', 'Q87'].map((id) => C(id, 'Intel', 'LGA1150', 'DDR3', 'PCIe 3.0', id === 'Z87', id === 'Z87', '4ª geração')),
-    ...['H97', 'Z97'].map((id) => C(id, 'Intel', 'LGA1150', 'DDR3', 'PCIe 3.0', id === 'Z97', id === 'Z97', '4ª e 5ª geração')),
-    C('X79', 'Intel', 'LGA2011', 'DDR3 (4 canais)', 'PCIe 3.0', true, true, 'Core i7 série X (Sandy/Ivy Bridge-E) e Xeon E5 v1/v2'),
-    C('X99', 'Intel', 'LGA2011-3', 'DDR4 (4 canais)', 'PCIe 3.0', true, true, 'Core i7 série X (Haswell/Broadwell-E) e Xeon E5 v3/v4'),
-    C('X299', 'Intel', 'LGA2066', 'DDR4 (4 canais)', 'PCIe 3.0', true, true, 'Core série X (Skylake-X em diante)'),
-    ...['H110', 'B150', 'H170', 'Z170', 'Q170', 'B250', 'H270', 'Z270', 'Q270'].map((id) => C(id, 'Intel', 'LGA1151', 'DDR4', 'PCIe 3.0', id.startsWith('Z'), id.startsWith('Z'), '6ª e 7ª geração',
-      id.startsWith('Z') ? null : 'a memória fica presa na velocidade oficial do processador (2133 ou 2400); XMP acima disso não pega')),
-    ...['H310', 'B360', 'B365', 'H370', 'Q370', 'Z370', 'Z390'].map((id) => C(id, 'Intel', 'LGA1151 v2', 'DDR4', 'PCIe 3.0', id.startsWith('Z'), id.startsWith('Z'), '8ª e 9ª geração',
-      id.startsWith('Z') ? (id === 'Z370' ? '9ª geração só com BIOS nova' : null) : 'a memória fica presa na velocidade oficial do processador (até 2666); XMP acima disso não pega')),
-    ...['H410', 'B460', 'H470', 'Q470', 'Z490'].map((id) => C(id, 'Intel', 'LGA1200', 'DDR4', id === 'Z490' ? 'PCIe 3.0 (4.0 com 11ª geração)' : 'PCIe 3.0', id === 'Z490', id === 'Z490', id === 'Z490' || id === 'H470' ? '10ª e 11ª geração' : '10ª geração',
-      id === 'Z490' ? null : 'a memória fica presa na velocidade oficial do processador (2666 no i3/i5, 2933 no i7/i9)')),
-    ...['H510', 'B560', 'H570', 'Q570', 'Z590'].map((id) => C(id, 'Intel', 'LGA1200', 'DDR4', id === 'H510' ? 'PCIe 3.0' : 'PCIe 4.0 no slot da placa de vídeo com 11ª geração', id === 'Z590', id !== 'H510', '10ª e 11ª geração',
-      id === 'H510' ? 'a memória fica presa na velocidade oficial do processador' : null)),
-    ...['H610', 'B660', 'H670', 'Q670', 'Z690'].map((id) => C(id, 'Intel', 'LGA1700', 'DDR4 ou DDR5 (depende da placa)', 'PCIe 4.0/5.0 (depende da placa)', id === 'Z690', id !== 'H610' && id !== 'Q670', '12ª a 14ª geração (13ª e 14ª com BIOS nova)',
-      id === 'H610' ? 'a memória fica presa na velocidade oficial do processador' : null)),
-    ...['B760', 'H770', 'Z790'].map((id) => C(id, 'Intel', 'LGA1700', 'DDR4 ou DDR5 (depende da placa)', 'PCIe 4.0/5.0 (depende da placa)', id === 'Z790', true, '12ª a 14ª geração')),
-    ...['H810', 'B860', 'Z890'].map((id) => C(id, 'Intel', 'LGA1851', 'DDR5', 'PCIe 5.0', id === 'Z890', id !== 'H810', 'Core Ultra série 2 (desktop)'))
-  ];
-  const CHIPSET_BY_ID = new Map(CHIPSETS.map((chipset) => [chipset.id, chipset]));
+    ...['H61', 'B65', 'H67', 'P67', 'Z68', 'Q67'].map((id) => C(id, 'Intel', 'LGA1155', 'DDR3', 'PCIe 2.0', id === 'P67' || id === 'Z68', id === 'P67' || id === 'Z68', t('cortex.hw.placa.23Geracao'))),
+    ...['B75', 'H77', 'Z75', 'Z77', 'Q77'].map((id) => C(id, 'Intel', 'LGA1155', 'DDR3', t('cortex.hw.placa.pcie303Geracao'), id.startsWith('Z'), id.startsWith('Z'), t('cortex.hw.placa.23Geracao'))),
+    ...['H81', 'B85', 'H87', 'Z87', 'Q87'].map((id) => C(id, 'Intel', 'LGA1150', 'DDR3', 'PCIe 3.0', id === 'Z87', id === 'Z87', t('cortex.hw.placa.4Geracao'))),
+    ...['H97', 'Z97'].map((id) => C(id, 'Intel', 'LGA1150', 'DDR3', 'PCIe 3.0', id === 'Z97', id === 'Z97', t('cortex.hw.placa.45Geracao'))),
+    C('X79', 'Intel', 'LGA2011', canais('DDR3', 4), 'PCIe 3.0', true, true, t('cortex.hw.placa.coreI7SerieSandyIvy')),
+    C('X99', 'Intel', 'LGA2011-3', canais('DDR4', 4), 'PCIe 3.0', true, true, t('cortex.hw.placa.coreI7SerieHaswellBroadwell')),
+    C('X299', 'Intel', 'LGA2066', canais('DDR4', 4), 'PCIe 3.0', true, true, t('cortex.hw.placa.coreSerieSkylakeDiante')),
+    ...['H110', 'B150', 'H170', 'Z170', 'Q170', 'B250', 'H270', 'Z270', 'Q270'].map((id) => C(id, 'Intel', 'LGA1151', 'DDR4', 'PCIe 3.0', id.startsWith('Z'), id.startsWith('Z'), t('cortex.hw.placa.67Geracao'),
+      id.startsWith('Z') ? null : t('cortex.hw.placa.memoriaFicaPresaVelocidadeOficial'))),
+    ...['H310', 'B360', 'B365', 'H370', 'Q370', 'Z370', 'Z390'].map((id) => C(id, 'Intel', 'LGA1151 v2', 'DDR4', 'PCIe 3.0', id.startsWith('Z'), id.startsWith('Z'), t('cortex.hw.placa.89Geracao'),
+      id.startsWith('Z') ? (id === 'Z370' ? t('cortex.hw.placa.9GeracaoSoBiosNova') : null) : t('cortex.hw.placa.memoriaFicaPresaVelocidadeOficial2'))),
+    ...['H410', 'B460', 'H470', 'Q470', 'Z490'].map((id) => C(id, 'Intel', 'LGA1200', 'DDR4', id === 'Z490' ? t('cortex.hw.placa.pcie3040') : 'PCIe 3.0', id === 'Z490', id === 'Z490', id === 'Z490' || id === 'H470' ? t('cortex.hw.placa.1011Geracao') : t('cortex.hw.placa.10Geracao'),
+      id === 'Z490' ? null : t('cortex.hw.placa.memoriaFicaPresaVelocidadeOficial3'))),
+    ...['H510', 'B560', 'H570', 'Q570', 'Z590'].map((id) => C(id, 'Intel', 'LGA1200', 'DDR4', id === 'H510' ? 'PCIe 3.0' : t('cortex.hw.placa.pcie40SlotPlaca2'), id === 'Z590', id !== 'H510', t('cortex.hw.placa.1011Geracao'),
+      id === 'H510' ? t('cortex.hw.placa.memoriaFicaPresaVelocidadeOficial4') : null)),
+    ...['H610', 'B660', 'H670', 'Q670', 'Z690'].map((id) => C(id, 'Intel', 'LGA1700', t('cortex.hw.placa.ddr4OuDdr5DependePlaca'), t('cortex.hw.placa.pcie4050'), id === 'Z690', id !== 'H610' && id !== 'Q670', t('cortex.hw.placa.1214Geracao1314'),
+      id === 'H610' ? t('cortex.hw.placa.memoriaFicaPresaVelocidadeOficial4') : null)),
+    ...['B760', 'H770', 'Z790'].map((id) => C(id, 'Intel', 'LGA1700', t('cortex.hw.placa.ddr4OuDdr5DependePlaca'), t('cortex.hw.placa.pcie4050'), id === 'Z790', true, t('cortex.hw.placa.1214Geracao'))),
+    ...['H810', 'B860', 'Z890'].map((id) => C(id, 'Intel', 'LGA1851', 'DDR5', 'PCIe 5.0', id === 'Z890', id !== 'H810', t('cortex.hw.placa.coreUltraSerie2Desktop')))
+  ], []);
+  const chipsetById = (id) => CHIPSETS.find((chipset) => chipset.id === id);
   // Ordem: o mais específico primeiro (X670E antes de X670, B650E antes de B650).
   const CHIPSET_TOKEN = /(?:^|[^A-Z0-9])(TRX40|TRX50|WRX80|WRX90|X399|990FX|[ABHQXZ]\d{3}E?|[HBZQPX]\d{2})(?=[^0-9]|$)/gi;
 
@@ -209,11 +211,11 @@
     const raw = str(product, 80).toUpperCase();
     if (!raw) return null;
     const alias = CHIPSET_ALIASES.find(([pattern]) => pattern.test(raw));
-    if (alias && (!cpu?.vendor || cpu.vendor === 'AMD')) return { ...CHIPSET_BY_ID.get(alias[1]), matched: alias[1] };
+    if (alias && (!cpu?.vendor || cpu.vendor === 'AMD')) return { ...chipsetById(alias[1]), matched: alias[1] };
     const text = raw.replace(/^(?:P\d{1,2}|IPM|IPX|IP|I)(?=[HBZQXP]\d{2})/, '').replace(/(^|[^A-Z0-9])A(?=(B350|X370|B450|X470)(?!\d))/, '$1');
     for (const match of text.matchAll(CHIPSET_TOKEN)) {
       const id = match[1];
-      const chipset = CHIPSET_BY_ID.get(id) || CHIPSET_BY_ID.get(id.replace(/E$/, ''));
+      const chipset = chipsetById(id) || chipsetById(id.replace(/E$/, ''));
       if (!chipset) continue;
       // Proteção: um "B460" com processador AMD não é chipset (nome de produto coincidente).
       if (cpu?.vendor && chipset.vendor !== cpu.vendor) continue;

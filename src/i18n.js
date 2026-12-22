@@ -31,6 +31,7 @@
   // Na prévia do navegador, os arquivos ficam ao lado de src/ (a página pode estar em outra pasta, como dev/).
   const BASE = (() => { try { return new URL('../locales/', document.currentScript.src).href; } catch { return 'locales/'; } })();
   let locale = DEFAULT;
+  let versao = 0; // sobe a cada troca concluída: quem guarda texto montado sabe que envelheceu
   let doc = null;
   let pending = null;
   let stale = null; // a tabela que veio da cópia local e ainda precisa da versão do disco
@@ -118,13 +119,29 @@
   /** Plural de verdade: chave_one, chave_few, chave_other… (russo tem 3 formas; CJK, uma). */
   function tp(key, count, vars, fallback) {
     let rule = 'other';
-    try { rule = new Intl.PluralRules(locale).select(Number(count)); } catch { /* sem Intl: other */ }
+    // Em português se diz "0 erros" e "1,5 dias"; a regra do Intl daria o singular para os dois.
+    try { rule = locale === 'pt-BR' ? (Number(count) === 1 ? 'one' : 'other') : new Intl.PluralRules(locale).select(Number(count)); } catch { /* sem Intl: other */ }
     const all = { count, ...(vars || {}) };
     for (const k of [Number(count) === 0 ? `${key}_zero` : null, `${key}_${rule}`, `${key}_other`, key]) {
       if (k && lookup(k) != null) return t(k, all);
     }
     return fill(fallback === undefined ? key : fallback, all);
   }
+  /** Tabela de textos refeita sozinha quando o idioma muda. `molde`: [] quando é uma lista (Array.isArray continua certo). */
+  function porIdioma(montar, molde = {}) {
+    let [feita, tabela] = [-1, null];
+    const atual = () => { if (feita !== versao) { tabela = montar(); feita = versao; } return tabela; };
+    return new Proxy(molde, {
+      get: (_, chave) => atual()[chave],
+      has: (_, chave) => chave in atual(),
+      ownKeys: () => Reflect.ownKeys(atual()),
+      getOwnPropertyDescriptor: (alvo, chave) => {
+        const dono = Object.getOwnPropertyDescriptor(atual(), chave);
+        return dono && { ...dono, configurable: Object.getOwnPropertyDescriptor(alvo, chave)?.configurable ?? true };
+      }
+    });
+  }
+  const fmtList = (items, type = 'conjunction') => new Intl.ListFormat(locale, { type }).format(items.map(String));
   const fmtNumber = (n, opts) => new Intl.NumberFormat(locale, opts).format(n);
   const fmtPercent = (n, digits = 0) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: digits }).format(n);
   const fmtDate = (ts, opts = { dateStyle: 'short', timeStyle: 'short' }) => new Intl.DateTimeFormat(locale, opts).format(new Date(ts));
@@ -160,6 +177,7 @@
   /** Troca já carregada: o ponteiro muda de uma vez, a página inteira é refeita e as telas abertas ouvem o evento. */
   function commit(code, choice) {
     locale = code;
+    versao += 1;
     const s = store();
     if (s) {
       s.setItem(KEY, choice || code);
@@ -223,7 +241,7 @@
 
   return {
     LANGUAGES, NAMES, NAMESPACES, DEFAULT, FALLBACK, AUTO, MESSAGES, supported, resolve, merge, t, tp, apply, applyDom: apply,
-    setLanguage, setLocale, loadLocale, init, fmtNumber, fmtPercent, fmtDate, fmtRelative,
+    setLanguage, setLocale, loadLocale, init, porIdioma, fmtList, fmtNumber, fmtPercent, fmtDate, fmtRelative,
     get locale() { return locale; }, get localeName() { return NAMES[locale]; }
   };
 });
