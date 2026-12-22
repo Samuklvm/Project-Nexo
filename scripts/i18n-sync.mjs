@@ -41,10 +41,12 @@ class CotaEsgotada extends Error {
 const peso = (id) => (/lite/i.test(id) ? 0 : 2) + (/preview|latest/i.test(id) ? 1 : 0);
 const versao = (id) => Number((/(\d+(?:\.\d+)?)/.exec(id) || [])[1] || 0);
 const geminis = (ids) => ids.filter((id) => /flash/i.test(id) && !/image|tts|audio|live|thinking|exp/i.test(id)).sort((a, b) => peso(a) - peso(b) || versao(b) - versao(a));
+/** Reserva final: os Gemma têm cota grátis própria na mesma chave. Os maiores primeiro. */
+const gemmas = (ids) => ids.filter((id) => /^gemma-\d.*-it$/i.test(id)).sort((a, b) => versao(b) - versao(a) || Number(/(\d+)b/i.exec(b)?.[1] || 0) - Number(/(\d+)b/i.exec(a)?.[1] || 0));
 
 // Cada provedor dá uma lista de modelos: se a cota grátis do dia de um acaba, a rodada segue no próximo.
 const PROVIDERS = [
-  { env: 'GEMINI_API_KEY', api: 'https://generativelanguage.googleapis.com/v1beta/openai', pick: (ids) => geminis(ids).slice(0, 6) },
+  { env: 'GEMINI_API_KEY', api: 'https://generativelanguage.googleapis.com/v1beta/openai', pick: (ids) => [...geminis(ids).slice(0, 12), ...gemmas(ids).slice(0, 2)] },
   { env: 'GROQ_API_KEY', api: 'https://api.groq.com/openai/v1', pick: (ids) => ids.filter((id) => /llama-3\.3-70b|gpt-oss-120b|qwen/i.test(id)).slice(0, 3) },
   { env: 'OPENROUTER_API_KEY', api: 'https://openrouter.ai/api/v1', pick: (ids) => ids.filter((id) => id.endsWith(':free') && /llama|gemma|qwen|mistral|deepseek/i.test(id)).slice(0, 3) }
 ];
@@ -81,12 +83,18 @@ function espera(texto, tentativa) {
   return pedido ? Math.ceil(Number(pedido[1]) * 1000) + 1000 : 15000 * 2 ** tentativa;
 }
 
+/** O corpo do pedido. Os Gemma não aceitam papel de sistema nem JSON obrigatório: a ordem vai junto do texto. */
+function corpo(model, messages) {
+  if (!/^gemma/i.test(model)) return { model, messages, temperature: 0.2, response_format: { type: 'json_object' } };
+  return { model, messages: [{ role: 'user', content: messages.map((m) => m.content).join('\n\n') }], temperature: 0.2 };
+}
+
 /** Um pedido só. Sem resposta a tempo (rede ou modelo que segura o pedido) volta como 503: o lote troca de modelo. */
 async function chamar(provider, messages) {
   try {
     const res = await fetch(`${provider.api}/chat/completions`, {
       method: 'POST', headers: { ...provider.headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: provider.model, messages, temperature: 0.2, response_format: { type: 'json_object' } }),
+      body: JSON.stringify(corpo(provider.model, messages)),
       signal: AbortSignal.timeout(RESPOSTA_MS)
     });
     return { ok: res.ok, status: res.status, texto: await res.text() };

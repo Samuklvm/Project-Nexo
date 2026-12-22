@@ -5,6 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { path, C, createConversa, I18n, NOW, read, CTX, memFs } = require('./ia-conversa.comum.cjs');
+const { esperadas } = require('./helpers/traducao-parcial.cjs');
 
 test('pacote: o que o Cortex sabe, com "provado" só no que um teste provou; nunca o nome do PC', () => {
   const p = C.packText(CTX);
@@ -82,10 +83,9 @@ test('nome do modelo para gente', () => {
 
 test('idiomas disponíveis traduzem os controles localizados e mantêm fallback', () => {
   assert.deepEqual(I18n.LANGUAGES, ['en', 'pt-BR', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh-CN', 'ru']);
-  const keys = Object.keys(I18n.MESSAGES[I18n.DEFAULT]);
   for (const locale of I18n.LANGUAGES) {
     assert.ok(I18n.MESSAGES[locale], locale);
-    for (const key of keys) assert.equal(typeof I18n.MESSAGES[locale][key], 'string', `${locale}: ${key}`);
+    for (const key of esperadas(I18n.MESSAGES[I18n.DEFAULT], I18n.MESSAGES[locale])) assert.equal(typeof I18n.MESSAGES[locale][key], 'string', `${locale}: ${key}`);
   }
   I18n.setLanguage('ja');
   assert.equal(I18n.t('nav.settings'), '設定');

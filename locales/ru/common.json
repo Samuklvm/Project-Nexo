@@ -670,5 +670,18 @@
   "library.graficoFps": "Средний FPS и 1% low по сессиям",
   "common.risco.baixo": "низкий риск",
   "common.risco.moderado": "умеренный риск",
-  "common.risco.alto": "высокий риск"
+  "common.risco.alto": "высокий риск",
+  "common.atividade.soNestaSessao": "Активность зарегистрирована только в этой сессии.",
+  "common.atividade.diarioNaoSalvo": "Не удалось сохранить журнал изменений на этом компьютере.",
+  "common.atividade.vezes_one": "{count} раз",
+  "common.atividade.vezes_other": "{count} раз",
+  "home.factorDiskForecast_one": "Заполнится примерно через {count} день при текущем темпе",
+  "home.factorDiskForecast_other": "Заполнится примерно через {count} дн. при текущем темпе",
+  "home.factorThrottle_one": "{count} троттлинг из-за перегрева за последние 24 ч",
+  "home.factorThrottle_other": "{count} троттлинга из-за перегрева за последние 24 ч",
+  "home.factorSlow_one": "{count} сбой CPU или памяти за последние 24 ч",
+  "home.factorSlow_other": "{count} сбоя CPU или памяти за последние 24 ч",
+  "home.factorUptime_one": "{count} день без перезагрузки",
+  "home.factorUptime_other": "{count} дней без перезагрузки",
+  "home.factorUptimeTitle": "Время работы"
 }

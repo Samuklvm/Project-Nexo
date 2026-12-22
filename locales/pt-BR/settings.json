@@ -5,6 +5,7 @@
   "settings.language": "Idioma da interface",
   "settings.languageHelp": "Escolha o idioma usado na interface do aplicativo.",
   "settings.languageAuto": "Automático (idioma do sistema)",
+  "settings.languagePartial": "Este idioma ainda não está completo: {percent} já foi traduzido. As partes que faltam aparecem em inglês ou português e chegam nas próximas atualizações.",
   "settings.reset": "Restaurar o padrão",
   "settings.sync2.loading": "Carregando…",
   "settings.sync2.unavailable": "O Sync 2.0 não abriu agora: {message}",
