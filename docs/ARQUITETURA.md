@@ -49,7 +49,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 |---|---|
 | `db/` | Afinação única do SQLite, esquema canônico e o guardião (cópia, conferência, recuperação) |
 | `lifecycle/` | Decisões do escudo de energia (`power-shield.cjs`) e do vigia (`watchdog.cjs`); retratos de queda nativa, que nunca saem do PC |
-| `broker/` | O cliente do serviço `privilege-host/`: a conversa assinada pelo pipe, a tradução das tarefas do `elevate` em verbos e a volta ao UAC quando o serviço não pode atender |
+| `broker/` | O cliente do serviço `privilege-host/`: a conversa assinada pelo pipe, a tradução das tarefas do `elevate` em verbos, o lote do otimizador dividido entre eles e a volta ao UAC quando o serviço não pode atender |
 | `snapshots/` | Camada A das cópias de segurança: um `.reg` só com os valores que vão mudar, o plano de energia e um LEIA-ME, em até 400 ms e sem administrador. A camada B é o ponto de restauração do Windows, em `elevate/` |
 | `runtime/` | Motor RAGE: barramento, flags, utilityProcess, pool de workers, gravação em pedaços, métricas do próprio app |
 | `workers/` | Entradas dos workers e do utilityProcess (medições do laboratório, testes de disco e memória) |

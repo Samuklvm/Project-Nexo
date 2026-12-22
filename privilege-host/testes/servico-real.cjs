@@ -19,6 +19,38 @@ const semUac = async (task) => { throw new Error(`${task} caiu no UAC`); };
 const elevar = comBroker({ broker, elevate: semUac, registrar: console.log });
 const ler = (key, name) => { try { return execFileSync('reg', ['query', `HKLM\\${key}`, '/v', name, '/reg:64'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return null; } };
 
+/** O "Otimizar este PC" pelo serviço: cada tipo de passo grava, volta ao que era e falha sozinho. */
+async function conferirOtimizador() {
+  const aplicar = async (...changes) => { const r = await elevar('optimizer-batch', { restorePoint: false, changes, registry: [] }); console.log('otimizador:', JSON.stringify(r)); assert.equal(r.via, 'servico'); return r.result; };
+  const APROVADOS = 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run';
+  const JOGO = 'SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\jogo-de-teste.exe';
+  // Uma placa que não existe, com a ficha no Registro igual à de uma de verdade: a rede do teste não cai.
+  const PLACA = 'SYSTEM\\CurrentControlSet\\Control\\Class\\{4D36E972-E325-11CE-BFC1-08002BE10318}\\9999';
+  const guid = '{0ABCDEF0-1111-2222-3333-444455556666}';
+  const reg = (acao, chave, ...resto) => execFileSync('reg', [acao, chave, ...resto, '/f', '/reg:64'], { stdio: 'pipe' });
+  const paginacao = () => execFileSync(POWERSHELL, ['-NoProfile', '-Command', '(Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile']).toString().trim() === 'True';
+  const inicio = (value) => ({ id: 'c1', kind: 'startup', source: 'machine-run', name: 'Teste do Nexo', value, revert: value === null });
+  const jogo = (value) => ({ id: 'c2', kind: 'priority', exe: 'jogo-de-teste.exe', value, revert: value === null });
+  const pagina = (auto) => ({ id: 'c3', kind: 'pagefile', auto, revert: true });
+  const placa = (keyword, value, id = 'c4') => ({ id, kind: 'nic', guid, keyword, value, revert: true });
+  reg('add', `HKLM\\${PLACA}`, '/v', 'NetCfgInstanceId', '/t', 'REG_SZ', '/d', guid);
+  reg('add', `HKLM\\${PLACA}\\Ndi\\Params\\*EEE\\Enum`, '/v', '0', '/t', 'REG_SZ', '/d', 'Disabled');
+  const antes = paginacao();
+  try {
+    const ida = await aplicar(inicio('030000000000000000000000'), jogo(3), pagina(!antes), placa('*EEE', '0'), placa('*EEE', '7', 'c5'), placa('GigaLite', '0', 'c6'));
+    assert.deepEqual([ida.done, ida.failed], [['c1', 'c2', 'c3', 'c4'], ['c5', 'c6']], 'valor e opção que a placa não oferece são recusados');
+    assert.match(ler(APROVADOS, 'Teste do Nexo'), /REG_BINARY\s+030000000000000000000000/);
+    assert.match(ler(`${JOGO}\\PerfOptions`, 'CpuPriorityClass'), /0x3/);
+    assert.match(ler(PLACA, '*EEE'), /REG_SZ\s+0/);
+    assert.equal(paginacao(), !antes);
+    const volta = await aplicar(inicio(null), jogo(null), pagina(antes));
+    assert.deepEqual([volta.done, volta.failed], [['c1', 'c2', 'c3'], []]);
+    assert.equal(ler(APROVADOS, 'Teste do Nexo'), null);
+    assert.throws(() => execFileSync('reg', ['query', `HKLM\\${JOGO}`, '/reg:64'], { stdio: 'pipe' }), 'a chave vazia do jogo não fica para trás');
+    assert.equal(paginacao(), antes);
+  } finally { reg('delete', `HKLM\\${PLACA}`); }
+}
+
 const MODOS = {
   async aceito() {
     const status = await broker.status();
@@ -39,6 +71,7 @@ const MODOS = {
     console.log('ponto de restauração:', (await elevar('restore-point', { description: 'Nexo - teste' })).result);
     await assert.rejects(broker.pedir('registry-set', { changes: [{ id: 'x', values: [{ key: 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run', name: 'x', value: 'calc' }] }] }), /fora do catálogo/);
     await assert.rejects(broker.pedir('cmd', { file: 'calc' }), /desconhecido/);
+    await conferirOtimizador();
     // Leituras de administrador: saúde dos discos, BitLocker e telas azuis.
     const leituras = createLeituras({ broker });
     const saude = await leituras.saude();
