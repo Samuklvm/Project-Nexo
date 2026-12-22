@@ -23,7 +23,7 @@ function createLeituras({ canal, tr = (_k, _v, texto0) => texto0 }) {
   const listar = (name, description, nome, args, campos, pegar = (r) => r) => ler(name, description, async () => {
     const itens = pegar(await canal(nome, ...args));
     const total = Array.isArray(itens) ? itens.length : 0;
-    return { ok: true, resumo: li(total), dados: { total, itens: lista(itens).map(campos) } };
+    return { ok: true, resumo: li(total), dados: { total, itens: lista(itens).map((item) => campos(item)) } };
   });
 
   return [
