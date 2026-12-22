@@ -1,14 +1,14 @@
 /*
- * Flags do app no próprio PC (v0.11.18, item 28): kill switches booleanos. O padrão de cada chave muda, nesta ordem, por
- * `flags.json`, por "flags" no `nexo-settings.json` e por `--nexo-flag=chave` / `--nexo-flag=chave=0` na linha de comando
+ * Flags do app no próprio PC (v0.11.18, item 28): kill switches booleanos. O padrão de cada chave muda, nesta ordem, pelas
+ * regras do painel (remotas, flags-remotas.cjs), por `flags.json`, por "flags" no `nexo-settings.json` e por `--nexo-flag=chave` / `--nexo-flag=chave=0` na linha de comando
  * (a linha de comando vence sempre).
  *
- * É a mesma forma das flags remotas do servidor (/v1/flags, 0.11.17): quando o app passar a buscá-las, elas entram por
- * aplicar(). Chave desconhecida é ignorada; valor que não é booleano também. Quem usa a flag lê valor() na hora, então
- * mudar uma chave com o app aberto (aplicar) vale na mesma hora.
+ * O que a pessoa escolheu neste PC vence sempre o que vem de fora: remotas() só mexe nas chaves que ela não definiu, e
+ * uma regra que some do painel devolve a chave ao padrão. Chave desconhecida é ignorada; valor que não é booleano também. Quem usa a flag lê valor() na hora, então
+ * mudar uma chave com o app aberto (aplicar, remotas) vale na mesma hora.
  *
  *   createFlagsLocais({ arquivo, ajustes, argv, padroes, lerArquivo, aoMudar })
- *     → { valor(chave), todas(), aplicar(obj) }
+ *     → { valor(chave), todas(), aplicar(obj), remotas(obj) }
  */
 'use strict';
 
@@ -41,21 +41,37 @@ function limpar(obj, padroes = PADROES) {
 function createFlagsLocais({ arquivo = null, ajustes = null, argv = [], padroes = PADROES, lerArquivo = (f) => fs.readFileSync(f, 'utf8'), aoMudar = () => {} } = {}) {
   const valores = { ...padroes };
   const fixas = new Set(); // vieram da linha de comando: nada muda até o app fechar
+  const pessoais = new Set(); // a pessoa definiu neste PC: as regras de fora não mexem
   const conhecida = (chave) => Object.hasOwn(padroes, chave);
 
-  function aplicar(obj) {
+  function mudar(novos) {
     const mudou = [];
-    for (const [chave, v] of Object.entries(limpar(obj, padroes))) {
+    for (const [chave, v] of Object.entries(novos)) {
       if (fixas.has(chave) || valores[chave] === v) continue;
       valores[chave] = v;
       mudou.push(chave);
     }
     if (mudou.length) aoMudar(mudou);
   }
+  function aplicar(obj) {
+    const novos = limpar(obj, padroes);
+    for (const chave of Object.keys(novos)) pessoais.add(chave);
+    mudar(novos);
+  }
+  /** As regras do painel já decididas para este PC. */
+  function remotas(obj) {
+    const novos = { ...padroes, ...limpar(obj, padroes) };
+    for (const chave of pessoais) delete novos[chave];
+    mudar(novos);
+  }
   function ler(origem, pegar) {
     const caminho = typeof origem === 'function' ? origem() : origem;
     if (!caminho) return;
-    try { Object.assign(valores, limpar(pegar(JSON.parse(lerArquivo(caminho))), padroes)); } catch { /* sem arquivo = padrões */ }
+    try {
+      const lidos = limpar(pegar(JSON.parse(lerArquivo(caminho))), padroes);
+      for (const chave of Object.keys(lidos)) pessoais.add(chave);
+      Object.assign(valores, lidos);
+    } catch { /* sem arquivo = padrões */ }
   }
   ler(arquivo, (obj) => obj);
   ler(ajustes, (obj) => obj?.flags);
@@ -69,7 +85,7 @@ function createFlagsLocais({ arquivo = null, ajustes = null, argv = [], padroes 
     if (conhecida(chave) && v !== null) { valores[chave] = v; fixas.add(chave); }
   }
 
-  return { valor: (chave) => valores[chave] === true, todas: () => ({ ...valores }), aplicar };
+  return { valor: (chave) => valores[chave] === true, todas: () => ({ ...valores }), aplicar, remotas };
 }
 
 module.exports = { PADROES, createFlagsLocais, limpar };

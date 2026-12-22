@@ -5,7 +5,9 @@
  *    nada da internet roda direto: o que entra é dado declarativo que passou pelas regras deste app;
  *  - só com a telemetria ligada (escolha da pessoa), publica os métodos da IA que decidiram um caso e vota no que viu
  *    (execuções e quantas decidiram). Nada da pessoa vai junto: nem conta, nem nome do PC, nem o código cru dele.
- * deps: { cloud: { testLibrary(method, route, body), testLibraryVoter() }, cortex: { metodos, adotarMetodo,
+ * A lista vem da CDN (0.11.18, item 57), igual para todo mundo, e o placar para a classe deste PC é calculado aqui; sem a
+ * CDN, o servidor manda a lista pronta.
+ * deps: { lista() → biblioteca.json ou null, cloud: { testLibrary(method, route, body), testLibraryVoter() }, cortex: { metodos, adotarMetodo,
  * ajustarMetodos }, composer (electron/forge/test-composer.cjs), hw() → 'win32|amd|c16', telemetria() → boolean }
  */
 'use strict';
@@ -24,13 +26,27 @@ function hwClass({ platform = process.platform, cpuModel = '', cores = 0 } = {})
   return `${String(platform).replace(/[^a-z0-9]/g, '').slice(0, 10) || 'outro'}|${vendor}|${faixa}`;
 }
 
-function createTestLibraryClient({ cloud, cortex, composer, hw, telemetria = () => false }) {
+const PESO_GLOBAL = 5; // PRIOR_K de server/src/routes/test-library.js
+
+/** Os métodos da CDN em ordem para uma classe de hardware: o mesmo placar bayesiano do servidor. */
+function ordenar(itens, classe) {
+  return itens.filter((item) => item?.hw && typeof item.hw === 'object').map((item) => {
+    let [runs, decisive, pcs] = [0, 0, 0];
+    for (const [r, d, p] of Object.values(item.hw)) { runs += r; decisive += d; pcs += p; }
+    const [aqui, decidiu] = item.hw[classe] || [0, 0];
+    const media = (decisive + 1) / (runs + 2);
+    return { hash: item.hash, protocolo: item.protocolo, pcs, score: Math.round(((decidiu + PESO_GLOBAL * media) / (aqui + PESO_GLOBAL)) * 1000) / 1000 };
+  }).sort((a, b) => b.score - a.score || b.pcs - a.pcs || (a.hash < b.hash ? -1 : 1));
+}
+
+function createTestLibraryClient({ lista = async () => null, cloud, cortex, composer, hw, telemetria = () => false }) {
   const metodos = async () => (await cortex.metodos()) || { catalogo: [], itens: [] }; // o Cortex pode morar noutro processo
 
   /** Baixa e adota (validando aqui) os melhores para este hardware; remove os revogados. */
   async function sincronizar() {
     const classe = hw();
-    const data = await cloud.testLibrary('GET', `/v1/test-library?hw=${encodeURIComponent(classe)}`);
+    const daCdn = await lista().catch(() => null);
+    const data = daCdn ? { itens: ordenar(daCdn.itens, classe), revogados: daCdn.revogados } : await cloud.testLibrary('GET', `/v1/test-library?hw=${encodeURIComponent(classe)}`);
     const revogados = Array.isArray(data?.revogados) ? data.revogados.filter((h) => typeof h === 'string') : [];
     const { itens, catalogo } = await metodos();
     const locais = new Set(itens.map((m) => m.hash));
@@ -87,4 +103,4 @@ function createTestLibraryClient({ cloud, cortex, composer, hw, telemetria = () 
   return { publicar, rodar, sincronizar };
 }
 
-module.exports = { createTestLibraryClient, hwClass };
+module.exports = { createTestLibraryClient, hwClass, ordenar };
