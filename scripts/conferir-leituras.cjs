@@ -40,13 +40,28 @@ async function conferir() {
   }, null, { timeout: Math.max(1, fim - Date.now()), polling: 1000 }).catch(() => { throw new Error('O Nexo abriu, mas nenhuma leitura chegou à tela.'); });
   console.log('Leituras:', await leituras.jsonValue());
 
-  const telas = await tela.evaluate(() => [...new Set([...document.querySelectorAll('[data-view]')].map((e) => e.dataset.view))]);
-  if (!telas.length) throw new Error('Nenhuma tela no menu.');
-  for (const nome of telas) {
+  const { menu, paineis } = await tela.evaluate(() => ({
+    menu: [...document.querySelectorAll('.rail-item[data-view]')].map((e) => e.dataset.view),
+    paineis: [...document.querySelectorAll('[data-view-panel]')].map((e) => e.dataset.viewPanel)
+  }));
+  if (!paineis.length) throw new Error('Nenhuma tela no Nexo.');
+  const foraDoMenu = paineis.filter((nome) => !menu.includes(nome));
+  if (foraDoMenu.length) throw new Error(`Telas que sumiram do menu: ${foraDoMenu.join(', ')}`);
+  for (const nome of menu) {
     await tela.evaluate((v) => { window.Nexo.go(v); }, nome);
     await tela.waitForTimeout(1200);
+    // Tela desconhecida cai no Início sem erro nenhum: confere qual ficou aberta.
+    const aberta = await tela.evaluate(() => document.querySelector('.view.active')?.dataset.viewPanel);
+    if (aberta !== nome) erros.push(`A tela "${nome}" não abriu (ficou em "${aberta}").`);
   }
-  console.log('Telas abertas:', telas.join(', '));
+  console.log('Telas abertas:', menu.join(', '));
+
+  // Os erros de antes de o Playwright entrar (a abertura do app) só estão no registro do próprio Nexo.
+  const registrados = await tela.evaluate(async () => {
+    const { groups } = await window.nexoDesktop.listErrors({ limit: 200 });
+    return groups.filter((g) => g.source === 'interface' && g.level === 'erro' && g.lastAt >= performance.timeOrigin).map((g) => g.stack || g.message);
+  });
+  erros.push(...registrados);
   await navegador.close();
   if (erros.length) throw new Error(`Erros na tela:\n${erros.join('\n')}`);
 }
