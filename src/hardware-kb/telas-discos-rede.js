@@ -58,7 +58,7 @@
       gigabitCapable: !wifi && !/Fast Ethernet|\bFE\b/i.test(description) && /gigabit|\bGbE\b|2\.5G|2500|5G\b|10G|1000|Ethernet Controller \(3\)|\bI2[0-9]{2}-?(V|LM|AT|IT)\b|E3100|AQC|AQtion|Killer|NetXtreme|AR81[3-7]1\b|AX88179/i.test(description),
       wifi: wifi && raw.wifi && typeof raw.wifi === 'object' ? {
         signal: finite(raw.wifi.signal) && raw.wifi.signal >= 0 && raw.wifi.signal <= 100 ? raw.wifi.signal : null,
-        band: raw.wifi.band === 2.4 || raw.wifi.band === 5 || raw.wifi.band === 6 ? raw.wifi.band : null,
+        band: Math.round(raw.wifi.band * 10) === 24 || raw.wifi.band === 5 || raw.wifi.band === 6 ? raw.wifi.band : null,
         standard: /^802\.11[a-z]{1,2}$/i.test(String(raw.wifi.standard || '')) ? String(raw.wifi.standard).toLowerCase() : null
       } : null
     };
