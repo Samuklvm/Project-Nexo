@@ -33,7 +33,7 @@ test('portão: acabou um jogo e pode começar outro, a pergunta espera 3 minutos
   const depois = fim + P.POS_JOGO_MS + MIN;
   const ok = P.decide(pedido, { jogoFim: fim, ociosoSeg: 90 }, depois);
   assert.equal(ok.mostrar, true);
-  assert.match(ok.motivo, /./);
+  assert.equal(ok.motivo, 'pausa');
   // O crítico vence o "acabou de sair" (custo 4 < valor 10).
   assert.equal(P.decide({ ...pedido, tipo: 'critico' }, { jogoFim: fim }, T).mostrar, true);
 });

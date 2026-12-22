@@ -13,6 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { afinar, checkpoint } = require('../../electron/db/sqlite-tuning.cjs');
 const Healer = require('./memory-healer.cjs');
+const { t } = require('../i18n.js');
 
 const MIN = 60000;
 const FUTURO_MAX = 5 * MIN; // minuto mais de 5 min à frente do relógio é relógio errado: não entra
@@ -113,7 +114,7 @@ const PARTES = [require('./memory/gravacao-e-leitura.cjs'), require('./memory/ro
 
 function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CAMERA_MAX_BYTES, cameraMaxAgeMs = CAMERA_MAX_AGE_MS, busyMs = 5000, log = () => {} } = {}) {
   const ctx = {}; // as partes (src/cortex/memory/) leem e escrevem aqui
-  if (!dir) return { ok: false, error: 'sem pasta' };
+  if (!dir) return { ok: false, motivo: 'semPasta', error: 'sem pasta' };
   const file = path.join(dir, 'memoria.db');
   const pastaBackup = path.join(dir, 'backups');
   ctx.db = undefined;
@@ -123,10 +124,10 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
       // só corrupção de verdade vai para a cura; trava/disco cheio/permissão devolvem erro e deixam o arquivo quieto
       ctx.cura = Healer.abrirCurando({ file, pastaBackup, abrir: (f) => abrir(f, busyMs), ehCorrupcao, schema: SCHEMA, now, log });
       ctx.db = ctx.cura.db;
-    } catch (e) { return { ok: false, error: ehCorrupcao(e) ? `memória ilegível: ${e.message}` : `memória não abriu: ${e.message}` }; }
+    } catch (e) { return { ok: false, motivo: ehCorrupcao(e) ? 'ilegivel' : 'naoAbriu', detalhe: e.message, error: ehCorrupcao(e) ? `memória ilegível: ${e.message}` : `memória não abriu: ${e.message}` }; }
     // antes de as partes migrarem o esquema (user_version 1 → 2), uma cópia conferida do jeito que estava
     if (ctx.db.prepare('PRAGMA user_version').get().user_version < 2) Healer.copiaPreMigracao(ctx.db, pastaBackup, 2, now);
-  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  } catch (e) { return { ok: false, motivo: 'naoAbriu', detalhe: String((e && e.message) || e), error: String((e && e.message) || e) }; }
 
   Object.assign(ctx, {
     DESDE, FUTURO_MAX, KINDS, MIN, TEXTO_DE, cameraMaxAgeMs, cameraMaxBytes, canonico, consultaFts, flushMs, now,
@@ -159,7 +160,7 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
    */
   async function backup(destino) {
     const alvo = path.resolve(String(destino || ''));
-    if (!destino || path.resolve(file) === alvo || path.resolve(pastaBackup) === path.dirname(alvo) && /^memoria-.*\.db$/.test(path.basename(alvo))) throw new Error('esse é o arquivo da memória viva; escolha outro lugar');
+    if (!destino || path.resolve(file) === alvo || path.resolve(pastaBackup) === path.dirname(alvo) && /^memoria-.*\.db$/.test(path.basename(alvo))) throw new Error(t('cortex.memoria.arquivoVivo'));
     flush();
     const tmp = `${alvo}.parcial`;
     try {

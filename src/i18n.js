@@ -146,9 +146,18 @@
   const fmtNumber = (n, opts) => new Intl.NumberFormat(locale, opts).format(n);
   const fmtPercent = (n, digits = 0) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: digits }).format(n);
   const fmtDate = (ts, opts = { dateStyle: 'short', timeStyle: 'short' }) => new Intl.DateTimeFormat(locale, opts).format(new Date(ts));
-  function fmtRelative(ms) {
+  /** Tamanho em bytes no formato do idioma ("1,5 GB", "1.5 GB"). */
+  function fmtBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes < 0) return '--';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let [value, unit] = [bytes, 0];
+    while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
+    const digits = unit === 0 ? 0 : 1;
+    return `${fmtNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${units[unit]}`;
+  }
+  function fmtRelative(ms, style = 'long') {
     const steps = [['second', 1000, 60], ['minute', 60000, 60], ['hour', 3600000, 24], ['day', 86400000, 30], ['month', 2592000000, 12], ['year', 31536000000, Infinity]];
-    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style });
     for (const [unit, size, limit] of steps) {
       const v = Math.round(ms / size);
       if (Math.abs(v) < limit) return rtf.format(v, unit);
@@ -242,7 +251,7 @@
 
   return {
     LANGUAGES, NAMES, NAMESPACES, DEFAULT, FALLBACK, AUTO, MESSAGES, supported, resolve, merge, t, tp, apply, applyDom: apply,
-    setLanguage, setLocale, loadLocale, init, porIdioma, lowerFirst, fmtList, fmtNumber, fmtPercent, fmtDate, fmtRelative,
+    setLanguage, setLocale, loadLocale, init, porIdioma, lowerFirst, fmtList, fmtNumber, fmtPercent, fmtBytes, fmtDate, fmtRelative,
     get locale() { return locale; }, get localeName() { return NAMES[locale]; }
   };
 });

@@ -54,7 +54,7 @@ function createCortex(origem = {}) {
   const memory = aberta && mente.espiar(aberta);
   if (!memory) {
     log('abrir', (opened && opened.error) || 'memória ausente');
-    return disabled((opened && opened.error) || 'memória ausente');
+    return disabled(opened);
   }
 
   const rhythm = deps.rhythm || Rhythm.createRhythm();

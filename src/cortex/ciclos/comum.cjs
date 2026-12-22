@@ -144,7 +144,13 @@ const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const valueOf = (row, col) => (finite(row[col]) ? (col === 'clockRatio' ? 1 - row[col] : row[col]) : null);
 
 /** Cortex desligado (a memória não abriu): tudo responde, nada acontece. */
-function disabled(reason) {
+const MEMORIA_FECHADA = new Set(['abrindo', 'semPasta', 'ilegivel', 'naoAbriu']);
+/** Por que a memória não está aberta, no idioma de agora (o erro técnico vai para o registro). */
+function porqueDaMemoria(opened) {
+  const { motivo, detalhe } = opened || {};
+  return MEMORIA_FECHADA.has(motivo) ? txt(`cortex.memoria.${motivo}`, { detalhe }) : txt('cortex.ciclo.memoriaIndisponivel');
+}
+function disabled(opened) {
   const nothing = () => undefined;
   return {
     ativo: false,
@@ -161,7 +167,7 @@ function disabled(reason) {
     labMemory: () => ({ ok: false, migrated: false, evidence: {}, tabu: [], runs: [], totalRuns: 0 }), labRemember: () => false,
     labForRun: (local) => { const l = local && typeof local === 'object' ? local : {}; const c = Lab.sanitizeMemory(l.evidence, l.tabu); return { evidence: c.evidence, tabu: c.tabu, eternal: false }; }, labRestart: () => false, migrateLab: () => ({ ok: false, migrated: 0 }),
     observeHealth: () => false, healthView: async () => ({ items: [], next: [], permission: 'observar', needsAdmin: null, ativo: false }),
-    stats: () => ({ ativo: false, motivo: String(reason || txt('cortex.ciclo.memoriaIndisponivel')) }),
+    stats: () => ({ ativo: false, motivo: porqueDaMemoria(opened) }),
     lembrar: () => [], sentir: () => null, tom: () => null, repouso: () => ({ itens: [], humor: null, hoje: 0, max: 0, ativo: false }),
     observeIncidente: () => null, incidentes: () => [],
     convites: () => ({ itens: [], testando: null }), responderConvite: async () => ({ ok: false, reason: txt('cortex.ciclo.cortexEstaDesligadoMemoriaDele') }), responderColateral: () => ({ ok: false }),

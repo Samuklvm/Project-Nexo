@@ -19,16 +19,14 @@
   /** Clock em MHz que faz sentido (leitura absurda de sensor não vira régua). */
   const plausibleClock = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 300 && value <= 7000;
   const CLOCK_WINDOW = 240;
-  const pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const comma = (value, digits = 1) => value.toFixed(digits).replace('.', ',');
   const finite = (value) => typeof value === 'number' && Number.isFinite(value);
   const bucketOf = (t) => { const d = new Date(t); return d.getDay() * 24 + d.getHours(); };
 
   const EPISODE_RULES = {
-    cpu: { open: 3, close: 2, label: 'CPU alta' },
-    memory: { open: 3, close: 2, label: 'Memória no limite' },
-    thermal: { open: 2, close: 2, label: 'Temperatura alta' },
-    throttle: { open: 2, close: 2, label: 'Queda de clock' }
+    cpu: { open: 3, close: 2 },
+    memory: { open: 3, close: 2 },
+    thermal: { open: 2, close: 2 },
+    throttle: { open: 2, close: 2 }
   };
 
   function emptyState() {
@@ -275,5 +273,5 @@
       }
     };
   }
-  Object.assign(parte, { DAY, METRICS, MIN, clamp, comma, create, finite, pl });
+  Object.assign(parte, { DAY, METRICS, MIN, clamp, create, finite });
 });

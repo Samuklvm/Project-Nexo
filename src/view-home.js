@@ -10,39 +10,6 @@
     (message, [name, value]) => message.replaceAll(`{${name}}`, value),
     t(key, fallback)
   );
-  const localizedBytes = (bytes) => {
-    const formatted = formatBytes(bytes);
-    const match = formatted.match(/^([\d.,]+)(.*)$/);
-    if (!match) return formatted;
-    const value = Number(match[1].replace(',', '.'));
-    return `${new Intl.NumberFormat(window.NexoI18n?.locale || 'pt-BR', { maximumFractionDigits: 1 }).format(value)}${match[2]}`;
-  };
-
-  function localizedFactorDetail(factor) {
-    const value = factor.detail.match(/\d+(?:\.\d+)?/)?.[0];
-    if (factor.id === 'cpu' && value) return formatMessage('home.factorCpu', { value }, factor.detail);
-    if (factor.id === 'memory' && value) return formatMessage('home.factorMemory', { value }, factor.detail);
-    if (factor.id === 'disk' && value) {
-      const days = factor.detail.match(/cheio em cerca de (\d+) dias?/)?.[1];
-      return days ? formatMessage('home.factorDiskForecast', { days }, factor.detail) : formatMessage('home.factorDisk', { value }, factor.detail);
-    }
-    if (factor.id === 'thermal' && value) return formatMessage('home.factorTemp', { value }, factor.detail);
-    if (factor.id === 'throttle') {
-      const count = factor.detail.match(/^(\d+) quedas? de clock/)?.[1];
-      return count ? formatMessage('home.factorThrottle', { count }, factor.detail) : t('home.factorThrottleNone', factor.detail);
-    }
-    if (factor.id === 'slowdowns') {
-      const count = factor.detail.match(/^(\d+) episódios?/)?.[1];
-      return count ? formatMessage('home.factorSlow', { count }, factor.detail) : t('home.factorSlowNone', factor.detail);
-    }
-    if (factor.id === 'uptime') {
-      if (factor.detail.startsWith('menos de')) return t('home.factorUptimeLess', factor.detail);
-      const days = factor.detail.match(/^(\d+)/)?.[1];
-      if (days) return formatMessage('home.factorUptime', { days }, factor.detail);
-    }
-    return factor.detail;
-  }
-
   const colors = () => Nexo.charts.palette();
   const pct = (value) => (Number.isFinite(value) ? `${Math.round(value)}%` : '--');
   const deg = (value) => (Number.isFinite(value) ? `${Math.round(value)} °C` : '--');
@@ -80,26 +47,14 @@
     document.getElementById('ring-head').style.transform = `rotate(${(health.score * 3.6).toFixed(1)}deg)`;
     document.getElementById('ring-arc').setAttribute('stroke-dasharray', `${health.score} 100`);
     animateScore(health.score);
-    const verdicts = {
-      'Tudo certo': 'home.verdictExcellent',
-      'Bom, com pontos de atenção': 'home.verdictGood',
-      'Merece atenção': 'home.verdictAttention',
-      'Precisa de cuidado': 'home.verdictCare'
-    };
-    setText('health-verdict', t(verdicts[health.verdict], health.verdict));
+    setText('health-verdict', health.verdict);
     const worst = health.factors.find((factor) => factor.points > 0);
-    const labelKeys = {
-      cpu: 'home.cpu', memory: 'home.memory', disk: 'home.storage', thermal: 'home.temperature',
-      throttle: 'home.factorThrottleTitle', slowdowns: 'home.factorSlowTitle', uptime: 'home.uptime'
-    };
-    const label = worst ? t(labelKeys[worst.id], worst.label).toLocaleLowerCase(window.NexoI18n?.locale || 'pt-BR') : '';
-    const detail = worst ? localizedFactorDetail(worst) : '';
+    const label = worst ? window.NexoI18n.lowerFirst(worst.label) : '';
     // O número de cada componente mora só no mapa: a frase explica com a média ou a previsão, sem repetir a leitura de agora.
-    const repeated = worst && (worst.id === 'thermal' || (worst.id === 'disk' && !/cheio em cerca de/.test(worst.detail)));
-    const lead = () => (repeated ? formatMessage('home.heaviestShort', { label }) : formatMessage('home.heaviest', { label, detail }));
+    const lead = () => (worst.soLeitura ? formatMessage('home.heaviestShort', { label }) : formatMessage('home.heaviest', { label, detail: worst.detail }));
     setText('health-sub', worst ? lead() : t('home.noAttention'));
     document.getElementById('health-factors').innerHTML = health.factors.slice(0, 4).map((factor) =>
-      `<li data-status="${factor.status}" title="${escapeHtml(localizedFactorDetail(factor))}"><strong>${escapeHtml(t(labelKeys[factor.id], factor.label))}</strong><span class="tag">${escapeHtml(t(`home.factor${factor.status[0].toUpperCase()}${factor.status.slice(1)}`))}</span></li>`).join('');
+      `<li data-status="${factor.status}" title="${escapeHtml(factor.detail)}"><strong>${escapeHtml(factor.label)}</strong><span class="tag">${escapeHtml(t(`home.factor${factor.status[0].toUpperCase()}${factor.status.slice(1)}`))}</span></li>`).join('');
   }
 
   /** Atualiza os números ao vivo do Início (processador, memória, disco, temperaturas) a partir da última leitura. */
@@ -111,10 +66,10 @@
     const cpuLoadKey = snapshot.cpuUsage >= 85 ? 'home.cpuHigh' : snapshot.cpuUsage >= 60 ? 'home.cpuModerate' : 'home.cpuIdle';
     setText('cpu-usage-state', `${snapshot.logicalCpuCount || '--'} ${t('home.threads', 'threads')} · ${t(cpuLoadKey)}`);
     Nexo.num('memory-usage-value', snapshot.memoryPercent, (v) => `${Math.round(v)}%`);
-    setText('memory-usage-state', `${localizedBytes(snapshot.memoryUsedBytes)} ${t('home.of', 'de')} ${localizedBytes(snapshot.memoryTotalBytes)}`);
+    setText('memory-usage-state', `${formatBytes(snapshot.memoryUsedBytes)} ${t('home.of', 'de')} ${formatBytes(snapshot.memoryTotalBytes)}`);
     const drive = snapshot.primaryDrive;
     Nexo.num('disk-usage-value', drive?.usedPercent, (v) => `${Math.round(v)}%`);
-    setText('disk-usage-state', drive ? `${drive.driveLetter}: · ${localizedBytes(drive.freeBytes)} ${t('home.free', 'livres')}` : t('home.noDrive'));
+    setText('disk-usage-state', drive ? `${drive.driveLetter}: · ${formatBytes(drive.freeBytes)} ${t('home.free', 'livres')}` : t('home.noDrive'));
     Nexo.num('gpu-usage-value', sample.gpu, (v) => `${Math.round(v)}%`);
     setText('gpu-usage-state', Number.isFinite(sample.gpu) ? t('home.inUse') : t('home.sensorMissing'));
     const hot = Nexo.store.hottest(sample);
@@ -122,7 +77,7 @@
     setText('system-temperature-state', Number.isFinite(hot) ? (hot >= 85 ? t('home.aboveIdeal') : t('home.withinExpected')) : t('home.noCompatibleSensor'));
     setText('uptime-value', formatUptime(snapshot.uptimeSeconds));
     const sinceDate = new Date(Date.now() - snapshot.uptimeSeconds * 1000).toLocaleDateString(window.NexoI18n?.locale || 'pt-BR', { day: '2-digit', month: '2-digit' });
-    setText('uptime-detail', formatMessage('home.since', { date: sinceDate }, `Desde ${sinceDate}`));
+    setText('uptime-detail', formatMessage('home.since', { date: sinceDate }));
     setText('rail-host', snapshot.hostname || 'Device Care');
     $$('.metric').forEach((metric, index) => metric.classList.toggle('is-elevated', (index === 0 && snapshot.cpuUsage >= 85) || (index === 1 && snapshot.memoryPercent >= 85) || (index === 2 && drive?.usedPercent >= 90)));
   }
@@ -197,8 +152,7 @@
       brain: Nexo.store.brain, snapshot: Nexo.state.snapshot, processes: Nexo.state.processes, cleanup: Nexo.state.cleanupTotals,
       power: Nexo.state.power, history: Nexo.store.brainHistory(), feedback: Nexo.store.feedback(),
       boost: NexoProfiles.boost(Nexo.profile?.id), sessions: Nexo.sessions?.recent() || [],
-      sensors: Nexo.store.deepMetrics(), temp: Nexo.state.snapshot ? Nexo.store.hottest(Nexo.store.fresh(Nexo.store.live().slice(-1)[0]) || {}) : null,
-      t, locale: window.NexoI18n?.locale || 'pt-BR'
+      sensors: Nexo.store.deepMetrics(), temp: Nexo.state.snapshot ? Nexo.store.hottest(Nexo.store.fresh(Nexo.store.live().slice(-1)[0]) || {}) : null
     });
   };
 

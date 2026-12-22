@@ -15,6 +15,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NexoCoordenador = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
+  const { t: txt } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const HOUR = 3600 * 1000;
   const DAY = 24 * HOUR;
   const MAX_POR_DIA = 4;
@@ -111,13 +112,12 @@
     ];
   }
 
-  // As palavras internas das previsões, quando a IA as cita entre aspas ("bench:memory 'desce'").
-  const VOCAB = { sobe: 'sobe', desce: 'cai', igual: 'fica igual', presente: 'aparece', ausente: 'não aparece' };
+  // As palavras internas das previsões (cortex.previsao.*), quando a IA as cita entre aspas ("bench:memory 'desce'").
   const CODIGO = /\b(?:(?:medir|lembrar|esperar|ajuste):)?(bench:[a-z_]+|(?<=:)[a-z_]+)/g;
   const TECNICO = /\b[a-z]+_[a-z_]+\b|\b[a-z]+:[a-z_]+\b|[{}[\]=<>]/;
   /**
    * A hipótese da IA vai para a linha do tempo da pessoa (0.11.18): tira probabilidade ("(p=0.23)"), troca códigos
-   * conhecidos pelo nome amigável e palavras internas entre aspas pelo português. O que ainda tiver cara de código
+   * conhecidos pelo nome amigável e palavras internas entre aspas pelas do idioma. O que ainda tiver cara de código
    * (nome_de_variável, chave:valor) é descartado: melhor uma hipótese a menos que texto técnico cru na tela.
    */
   function humaniza(texto, rotulo) {
@@ -129,7 +129,7 @@
       if (!n) return m;
       return at > 0 && !/[.!?]\s*$/.test(all.slice(0, at)) ? n.charAt(0).toLowerCase() + n.slice(1) : n; // no meio da frase, minúscula
     });
-    t = t.replace(/['"‘“]\s*(sobe|desce|igual|presente|ausente)\s*['"’”]/gi, (_m, w) => VOCAB[w.toLowerCase()]);
+    t = t.replace(/['"‘“]\s*(sobe|desce|igual|presente|ausente)\s*['"’”]/gi, (_m, w) => txt(`cortex.previsao.${w.toLowerCase()}`));
     t = t.replace(/\s+([,.;:])/g, '$1').replace(/\s{2,}/g, ' ').trim();
     return TECNICO.test(t) ? '' : t;
   }

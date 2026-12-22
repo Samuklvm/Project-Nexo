@@ -132,7 +132,7 @@
     return confirm || !(c.extremo && c.extremo.on && c.extremo.modo === 'sozinho');
   }
 
-  /** -> { action, needsApproval } | { need: { between, reason } } | { stop: 'ritmo'|'espera'|'bateria' } */
+  /** -> { action, needsApproval } | { need: { between } } | { stop: 'ritmo'|'espera'|'bateria' } */
   function choose(hyps, beliefs, ctx) {
     const c = ctx || {};
     const bel = beliefs || {};

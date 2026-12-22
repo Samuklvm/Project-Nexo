@@ -21,11 +21,12 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NexoImunidade = factory();
 }(typeof self !== 'undefined' ? self : this, () => {
+  const { t, tp, fmtNumber, fmtDate, fmtList } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const DIA = 86400000;
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
   const r1 = (v) => (finite(v) ? Math.round(v * 10) / 10 : null);
-  const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-  const virgula = (v, d = 1) => (finite(v) ? v.toFixed(d).replace('.', ',') : '--');
+  const O = 'imunidade.orgao';
+  const decimal = (v) => (finite(v) ? fmtNumber(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '--');
   const NIVEL = { ok: 0, info: 1, atencao: 2, critico: 3 };
   const pior = (itens) => itens.reduce((a, i) => (NIVEL[i.nivel] > NIVEL[a] ? i.nivel : a), 'ok');
 
@@ -52,12 +53,12 @@
     };
   }
   const CRIT_BITS = [
-    [0x01, 'critico', 'A reserva de blocos do SSD caiu abaixo do mínimo do fabricante.'],
-    [0x02, 'atencao', 'O SSD passou do limite de temperatura.'],
-    [0x04, 'critico', 'O próprio SSD diz que a confiabilidade caiu (erros internos de mídia).'],
-    [0x08, 'critico', 'O SSD entrou em modo só de leitura para proteger os dados.'],
-    [0x10, 'critico', 'A memória de reserva contra queda de energia do SSD falhou.'],
-    [0x20, 'atencao', 'A área persistente do SSD ficou só de leitura.']
+    [0x01, 'critico', 'reservaBaixa'],
+    [0x02, 'atencao', 'quente'],
+    [0x04, 'critico', 'confiabilidade'],
+    [0x08, 'critico', 'soLeitura'],
+    [0x10, 'critico', 'backupDeEnergia'],
+    [0x20, 'atencao', 'areaPersistente']
   ];
   /** 1 unidade de dados NVMe = 1000 setores de 512 bytes. */
   const tbDe = (unidades) => (finite(unidades) ? (unidades * 512000) / 1e12 : null);
@@ -68,23 +69,23 @@
   function nvme(log, historico = [], agora = Date.now()) {
     if (!log) return null;
     const itens = [];
-    for (const [bit, nivel, texto] of CRIT_BITS) if (finite(log.critical) && log.critical & bit) itens.push({ nivel, texto });
+    for (const [bit, nivel, id] of CRIT_BITS) if (finite(log.critical) && log.critical & bit) itens.push({ nivel, texto: t(`${O}.ssd.${id}`) });
     if (finite(log.spare) && finite(log.spareThreshold) && log.spareThreshold > 0 && log.spare <= log.spareThreshold + 10 && !(log.critical & 1)) {
-      itens.push({ nivel: 'atencao', texto: `A reserva de blocos está em ${log.spare}%, perto do mínimo de ${log.spareThreshold}%.` });
+      itens.push({ nivel: 'atencao', texto: t(`${O}.ssd.reservaPerto`, { reserva: log.spare, minimo: log.spareThreshold }) });
     }
     if (finite(log.used)) {
-      if (log.used >= 100) itens.push({ nivel: 'critico', texto: `O SSD já passou da vida útil que o fabricante garante (${log.used}% usado). Faça cópia do que importa.` });
-      else if (log.used >= 80) itens.push({ nivel: 'atencao', texto: `O SSD gastou ${log.used}% da vida útil garantida.` });
+      if (log.used >= 100) itens.push({ nivel: 'critico', texto: t(`${O}.ssd.vidaAcabou`, { usado: log.used }) });
+      else if (log.used >= 80) itens.push({ nivel: 'atencao', texto: t(`${O}.ssd.vidaGasta`, { usado: log.used }) });
     }
-    if (finite(log.mediaErrors) && log.mediaErrors > 0) itens.push({ nivel: log.mediaErrors >= 10 ? 'critico' : 'atencao', texto: `${pl(log.mediaErrors, 'erro de mídia', 'erros de mídia')} sem correção registrados pelo SSD.` });
-    if (finite(log.tempC) && log.tempC >= 70) itens.push({ nivel: 'atencao', texto: `O SSD está a ${log.tempC} °C: acima de ~70 °C ele reduz a velocidade para se proteger.` });
-    if (finite(log.critTempMin) && log.critTempMin > 0) itens.push({ nivel: 'atencao', texto: `Ficou ${pl(log.critTempMin, 'minuto', 'minutos')} acima da temperatura crítica ao longo da vida.` });
+    if (finite(log.mediaErrors) && log.mediaErrors > 0) itens.push({ nivel: log.mediaErrors >= 10 ? 'critico' : 'atencao', texto: tp(`${O}.ssd.errosDeMidia`, log.mediaErrors) });
+    if (finite(log.tempC) && log.tempC >= 70) itens.push({ nivel: 'atencao', texto: t(`${O}.ssd.temperatura`, { temp: log.tempC }) });
+    if (finite(log.critTempMin) && log.critTempMin > 0) itens.push({ nivel: 'atencao', texto: tp(`${O}.ssd.minutosCriticos`, log.critTempMin) });
     if (finite(log.unsafeShutdowns) && finite(log.powerCycles) && log.powerCycles >= 20 && log.unsafeShutdowns / log.powerCycles > 0.2) {
-      itens.push({ nivel: 'info', texto: `${pl(log.unsafeShutdowns, 'desligamento', 'desligamentos')} sem aviso (${Math.round((log.unsafeShutdowns / log.powerCycles) * 100)}% das vezes): falta de energia ou travamento forçam o SSD a se recuperar.` });
+      itens.push({ nivel: 'info', texto: tp(`${O}.ssd.desligamentos`, log.unsafeShutdowns, { porcento: Math.round((log.unsafeShutdowns / log.powerCycles) * 100) }) });
     }
     const tb = tbDe(log.unitsWritten);
     const prev = previsaoDesgaste(historico, log.used, agora);
-    if (prev && prev.dias !== null && prev.dias < 365) itens.push({ nivel: prev.dias < 120 ? 'atencao' : 'info', texto: `No ritmo dos últimos ${prev.janelaDias} dias, o desgaste chega a 100% em ~${prev.dias} dias.` });
+    if (prev && prev.dias !== null && prev.dias < 365) itens.push({ nivel: prev.dias < 120 ? 'atencao' : 'info', texto: tp(`${O}.ssd.ritmo`, prev.dias, { janela: prev.janelaDias }) });
     return {
       fonte: log.fonte || 'controlador', estado: pior(itens), itens,
       vida: finite(log.used) ? Math.max(0, 100 - log.used) : null, used: finite(log.used) ? log.used : null,
@@ -123,18 +124,18 @@
   };
   /** O driver em palavras de gente (o nome do arquivo continua aparecendo). */
   const DONOS = [
-    [/^nvlddmkm|^nvhda/i, 'driver de vídeo da NVIDIA', 'video'], [/^amdkmdag|^atikmdag|^atikmpag|^amdkmpfd/i, 'driver de vídeo da AMD', 'video'],
-    [/^igdkmd|^igfx/i, 'driver de vídeo da Intel', 'video'], [/^dxgkrnl|^dxgmms/i, 'núcleo gráfico do Windows (DirectX)', 'video'],
-    [/^usbxhci|^usbhub|^ucx01000|^usbport/i, 'controlador USB', 'usb'], [/^stornvme|^storport|^iastor|^storahci|^disk\.sys|^classpnp/i, 'controlador de disco', 'disco'],
-    [/^ntfs|^fltmgr|^wof/i, 'sistema de arquivos', 'disco'], [/^rt[0-9a-z]*\.sys|^e1[dr]|^netwtw|^netwbw|^athw|^rtwlan|^ndis|^tcpip|^netio/i, 'rede (cabo ou Wi-Fi)', 'rede'],
-    [/^hal\.dll/i, 'camada de hardware do Windows', 'hardware'], [/^wdf01000|^wdfilter|^mpfilter/i, 'framework de drivers / antivírus do Windows', 'driver'],
-    [/^winring0|^rtcore64|^gdrv|^asrdrv|^asio|^dbutil/i, 'driver de acesso direto ao hardware (ferramenta de monitoramento/overclock)', 'driver'],
-    [/^ks\.sys|^portcls|^hdaudbus|^rtkvhd|^nvvad|^nahimic/i, 'áudio', 'audio']
+    [/^nvlddmkm|^nvhda/i, 'videoNvidia', 'video'], [/^amdkmdag|^atikmdag|^atikmpag|^amdkmpfd/i, 'videoAmd', 'video'],
+    [/^igdkmd|^igfx/i, 'videoIntel', 'video'], [/^dxgkrnl|^dxgmms/i, 'directx', 'video'],
+    [/^usbxhci|^usbhub|^ucx01000|^usbport/i, 'usb', 'usb'], [/^stornvme|^storport|^iastor|^storahci|^disk\.sys|^classpnp/i, 'disco', 'disco'],
+    [/^ntfs|^fltmgr|^wof/i, 'arquivos', 'disco'], [/^rt[0-9a-z]*\.sys|^e1[dr]|^netwtw|^netwbw|^athw|^rtwlan|^ndis|^tcpip|^netio/i, 'rede', 'rede'],
+    [/^hal\.dll/i, 'hal', 'hardware'], [/^wdf01000|^wdfilter|^mpfilter/i, 'framework', 'driver'],
+    [/^winring0|^rtcore64|^gdrv|^asrdrv|^asio|^dbutil/i, 'acessoDireto', 'driver'],
+    [/^ks\.sys|^portcls|^hdaudbus|^rtkvhd|^nvvad|^nahimic/i, 'audio', 'audio']
   ];
   function donoDe(nome) {
     const n = String(nome || '').toLowerCase();
     const hit = DONOS.find(([re]) => re.test(n));
-    return hit ? { texto: hit[1], area: hit[2] } : null;
+    return hit ? { texto: t(`${O}.dono.${hit[1]}`), area: hit[2] } : null;
   }
   const IGNORAR_PILHA = /^(ntoskrnl\.exe|ntkrnlmp\.exe|ntkrnlpa\.exe|ntkrpamp\.exe|hal\.dll|ci\.dll|clipsp\.sys|pshed\.dll|kdcom\.dll|cng\.sys|ksecdd\.sys|werkernel\.sys)$/i;
   /**
@@ -146,7 +147,7 @@
     const tdr = (eventos.tdr || []).filter((e) => e && finite(e.at));
     const casos = (Array.isArray(dumps) ? dumps : []).filter((d) => d && finite(d.at)).sort((a, b) => b.at - a.at).slice(0, 20).map((d) => {
       const code = finite(d.bugcheck) ? d.bugcheck : null;
-      const [nome, area] = code !== null && PARADAS[code] ? PARADAS[code] : [code !== null ? `0x${code.toString(16).toUpperCase()}` : 'desconhecido', 'desconhecido'];
+      const [nome, area] = code !== null && PARADAS[code] ? PARADAS[code] : [code !== null ? `0x${code.toString(16).toUpperCase()}` : null, 'desconhecido'];
       const perto = (lista, antes, depois) => lista.filter((e) => e.at >= d.at - antes && e.at <= d.at + depois);
       const wheaPerto = perto(whea, 10 * 60000, 60000);
       const tdrPerto = perto(tdr, 10 * 60000, 60000);
@@ -156,42 +157,41 @@
       const dono = suspeito ? donoDe(suspeito) : null;
       const hardware = wheaPerto.length > 0 || area === 'hardware';
       let leitura;
-      if (hardware) leitura = `Erro de hardware (WHEA) registrado ${wheaPerto.length ? 'minutos antes' : 'pela própria parada'}: o problema tende a ser peça (processador, memória, placa-mãe ou fonte), não driver.`;
-      else if (dono) leitura = `A pilha da parada passa por ${suspeito} (${dono.texto}).`;
-      else if (suspeito) leitura = `A pilha da parada passa por ${suspeito}.`;
-      else leitura = area === 'memoria' ? 'Parada típica de memória: vale testar a RAM (e o XMP/EXPO, se ligado).' : area === 'video' ? 'A placa de vídeo parou de responder e o Windows não conseguiu recuperar.' : 'O arquivo não aponta um driver com segurança.';
-      return { arquivo: d.arquivo || null, at: d.at, codigo: code, nome, area: hardware ? 'hardware' : dono ? dono.area : area, suspeito, dono: dono ? dono.texto : null, outros: suspeitos.slice(1).map((m) => m.nome), whea: wheaPerto.length, tdr: tdrPerto.length, leitura };
+      if (hardware) leitura = t(wheaPerto.length ? `${O}.parada.hardwareAntes` : `${O}.parada.hardware`);
+      else if (dono) leitura = t(`${O}.parada.pilhaComDono`, { arquivo: suspeito, dono: dono.texto });
+      else if (suspeito) leitura = t(`${O}.parada.pilha`, { arquivo: suspeito });
+      else leitura = t(area === 'memoria' ? `${O}.parada.memoria` : area === 'video' ? `${O}.parada.video` : `${O}.parada.semPista`);
+      return { arquivo: d.arquivo || null, at: d.at, codigo: code, nome: nome || t(`${O}.parada.semCodigo`), area: hardware ? 'hardware' : dono ? dono.area : area, suspeito, dono: dono ? dono.texto : null, outros: suspeitos.slice(1).map((m) => m.nome), whea: wheaPerto.length, tdr: tdrPerto.length, leitura };
     });
     const contagem = {};
     for (const c of casos) { const k = c.suspeito || c.nome; contagem[k] = (contagem[k] || 0) + 1; }
     const [padrao, vezes] = Object.entries(contagem).sort((a, b) => b[1] - a[1])[0] || [null, 0];
     const itens = [];
-    if (vezes >= 2) itens.push({ nivel: 'atencao', texto: `${vezes} das ${casos.length} telas azuis apontam o mesmo lugar: ${padrao}${donoDe(padrao) ? ` (${donoDe(padrao).texto})` : ''}.` });
-    if (casos.some((c) => c.area === 'hardware')) itens.push({ nivel: 'critico', texto: 'Há tela azul com erro de hardware junto: antes de trocar driver, confira temperatura, XMP/EXPO e undervolt/overclock.' });
+    if (vezes >= 2) {
+      const dono = donoDe(padrao);
+      itens.push({ nivel: 'atencao', texto: dono ? t(`${O}.parada.padraoComDono`, { vezes, total: casos.length, lugar: padrao, dono: dono.texto }) : t(`${O}.parada.padrao`, { vezes, total: casos.length, lugar: padrao }) });
+    }
+    if (casos.some((c) => c.area === 'hardware')) itens.push({ nivel: 'critico', texto: t(`${O}.parada.comHardware`) });
     const wheaSoltos = whea.length;
-    if (wheaSoltos >= 3 && !casos.length) itens.push({ nivel: 'atencao', texto: `${wheaSoltos} erros de hardware (WHEA) nos últimos 30 dias, sem tela azul ainda.` });
+    if (wheaSoltos >= 3 && !casos.length) itens.push({ nivel: 'atencao', texto: t(`${O}.parada.wheaSoltos`, { total: wheaSoltos }) });
     return { casos, padrao: vezes >= 2 ? padrao : null, estado: casos.length ? (pior(itens) === 'ok' ? 'atencao' : pior(itens)) : pior(itens), itens };
   }
 
   /* ---------------- 3. Auditoria de drivers ---------------- */
   /** Drivers com falha pública de acesso direto ao Ring 0 (bloqueados pela lista da Microsoft em versões vulneráveis). */
   const VULNERAVEIS = [
-    [/^winring0(x64)?\.sys$/i, 'WinRing0 (usado por ferramentas antigas de sensores e ventoinhas)'], [/^rtcore(32|64)\.sys$/i, 'RTCore64 (MSI Afterburner antigo)'],
-    [/^gdrv\.sys$/i, 'GDRV (ferramentas antigas da Gigabyte)'], [/^dbutil_2_3\.sys$/i, 'DBUtil 2.3 (Dell)'], [/^asrdrv10[0-9]?\.sys$/i, 'AsrDrv (ASRock)'],
-    [/^atillk64\.sys$/i, 'ATILLK64 (ferramentas antigas da AMD/ATI)'], [/^cpuz1[0-3][0-9]_x64\.sys$/i, 'CPU-Z antigo'], [/^speedfan\.sys$/i, 'SpeedFan']
+    [/^winring0(x64)?\.sys$/i, 'winring0'], [/^rtcore(32|64)\.sys$/i, 'rtcore'],
+    [/^gdrv\.sys$/i, 'gdrv'], [/^dbutil_2_3\.sys$/i, 'dbutil'], [/^asrdrv10[0-9]?\.sys$/i, 'asrdrv'],
+    [/^atillk64\.sys$/i, 'atillk'], [/^cpuz1[0-3][0-9]_x64\.sys$/i, 'cpuz'], [/^speedfan\.sys$/i, 'speedfan']
   ];
   const TAINT = [
-    ['P', 'módulo proprietário (driver fechado, ex.: NVIDIA)', 'info'], ['F', 'módulo carregado à força', 'atencao'], ['S', 'kernel fora da especificação do processador', 'atencao'],
-    ['R', 'módulo removido à força', 'atencao'], ['M', 'o processador relatou erro de máquina (MCE)', 'critico'], ['B', 'página de memória ruim', 'critico'],
-    ['U', 'marcado pelo usuário', 'info'], ['D', 'o kernel já deu "oops" (erro grave) nesta sessão', 'atencao'], ['A', 'tabela ACPI trocada', 'info'],
-    ['W', 'o kernel registrou aviso', 'info'], ['C', 'driver de teste (staging)', 'info'], ['I', 'contorno de bug do firmware', 'info'],
-    ['O', 'módulo de fora da árvore do kernel', 'info'], ['E', 'módulo sem assinatura', 'atencao'], ['L', 'travada curta de processador (soft lockup)', 'atencao'],
-    ['K', 'kernel com patch ao vivo', 'info'], ['X', 'marca auxiliar da distribuição', 'info'], ['T', 'compilado com estrutura aleatória', 'info'], ['N', 'teste interno do kernel', 'info']
+    ['P', 'info'], ['F', 'atencao'], ['S', 'atencao'], ['R', 'atencao'], ['M', 'critico'], ['B', 'critico'], ['U', 'info'], ['D', 'atencao'], ['A', 'info'], ['W', 'info'],
+    ['C', 'info'], ['I', 'info'], ['O', 'info'], ['E', 'atencao'], ['L', 'atencao'], ['K', 'info'], ['X', 'info'], ['T', 'info'], ['N', 'info']
   ];
   function taintLetras(valor) {
     const v = Number(valor);
     if (!Number.isInteger(v) || v < 0) return [];
-    return TAINT.filter((_, bit) => v & (2 ** bit)).map(([letra, texto, nivel]) => ({ letra, texto, nivel }));
+    return TAINT.filter((_, bit) => v & (2 ** bit)).map(([letra, nivel]) => ({ letra, texto: t(`${O}.kernel.${letra}`), nivel }));
   }
   /**
    * a: { platform, hvci: { running, configured, emulado? }, blocklist: true|false|null, certPadding: true|false|null,
@@ -204,25 +204,25 @@
       const letras = taintLetras(a.tainted && a.tainted.valor);
       for (const l of letras) {
         const quem = (a.tainted.modulos || []).filter((m) => String(m.letras || '').includes(l.letra)).map((m) => m.nome).slice(0, 4);
-        itens.push({ nivel: l.nivel, texto: `Kernel marcado "${l.letra}": ${l.texto}${quem.length ? ` (${quem.join(', ')})` : ''}.` });
+        itens.push({ nivel: l.nivel, texto: quem.length ? t(`${O}.kernel.marcaComModulos`, { letra: l.letra, texto: l.texto, modulos: fmtList(quem) }) : t(`${O}.kernel.marca`, { letra: l.letra, texto: l.texto }) });
       }
-      if (!letras.length && a.tainted && a.tainted.valor === 0) itens.push({ nivel: 'ok', texto: 'O kernel está limpo (nenhuma marca "tainted").' });
+      if (!letras.length && a.tainted && a.tainted.valor === 0) itens.push({ nivel: 'ok', texto: t(`${O}.kernel.limpo`) });
       return { estado: pior(itens), itens, vulneraveis: [], semAssinatura: [] };
     }
     const lista = Array.isArray(a.drivers) ? a.drivers : [];
-    const vulneraveis = lista.map((d) => { const hit = VULNERAVEIS.find(([re]) => re.test(String(d.nome || '').split(/[\\/]/).pop())); return hit ? { ...d, oque: hit[1] } : null; }).filter(Boolean);
-    for (const v of vulneraveis) itens.push({ nivel: 'critico', texto: `${v.nome} está carregado: ${v.oque}. Ele dá acesso direto à memória do sistema e já foi usado para ataques. Atualize ou desinstale o programa que o instalou (o Nexo usa o PawnIO assinado no lugar).` });
+    const vulneraveis = lista.map((d) => { const hit = VULNERAVEIS.find(([re]) => re.test(String(d.nome || '').split(/[\\/]/).pop())); return hit ? { ...d, oque: t(`${O}.vulneravel.${hit[1]}`) } : null; }).filter(Boolean);
+    for (const v of vulneraveis) itens.push({ nivel: 'critico', texto: t(`${O}.driver.vulneravel`, { arquivo: v.nome, oque: v.oque }) });
     const semAssinatura = lista.filter((d) => d.status && !/^valid$/i.test(d.status) && !/notfound/i.test(d.status));
-    for (const d of semAssinatura.slice(0, 6)) itens.push({ nivel: /hashmismatch|nottrusted/i.test(d.status) ? 'critico' : 'atencao', texto: `${d.nome}: assinatura ${d.status === 'NotSigned' ? 'ausente' : `inválida (${d.status})`}.` });
+    for (const d of semAssinatura.slice(0, 6)) itens.push({ nivel: /hashmismatch|nottrusted/i.test(d.status) ? 'critico' : 'atencao', texto: d.status === 'NotSigned' ? t(`${O}.driver.semAssinatura`, { arquivo: d.nome }) : t(`${O}.driver.assinaturaInvalida`, { arquivo: d.nome, status: d.status }) });
     if (a.hvci) {
-      if (a.hvci.configured && !a.hvci.running) itens.push({ nivel: 'atencao', texto: 'A Integridade de Memória (HVCI) está ligada na política, mas não está rodando: algum driver incompatível impediu.' });
-      else if (a.hvci.running) itens.push({ nivel: 'ok', texto: `A Integridade de Memória (HVCI) está rodando de verdade${a.hvci.emulado ? ' (neste processador ela é emulada e custa um pouco de desempenho; o Nexo não mexe nisso)' : ''}.` });
+      if (a.hvci.configured && !a.hvci.running) itens.push({ nivel: 'atencao', texto: t(`${O}.driver.hvciParado`) });
+      else if (a.hvci.running) itens.push({ nivel: 'ok', texto: t(a.hvci.emulado ? `${O}.driver.hvciEmulado` : `${O}.driver.hvciRodando`) });
     }
-    if (a.blocklist === false) itens.push({ nivel: 'atencao', texto: 'A lista de bloqueio de drivers vulneráveis da Microsoft está desligada.' });
-    else if (a.blocklist === true) itens.push({ nivel: 'ok', texto: 'A lista de bloqueio de drivers vulneráveis da Microsoft está ligada.' });
-    if (a.certPadding === true) itens.push({ nivel: 'ok', texto: 'A conferência estrita de assinatura (EnableCertPaddingCheck) está ligada.' });
-    if (a.pawnio && a.pawnio.presente) itens.push({ nivel: a.pawnio.assinado === false ? 'critico' : 'ok', texto: a.pawnio.assinado === false ? 'O driver PawnIO não tem a assinatura esperada.' : 'O PawnIO (o driver que o Nexo usa para sensores) está assinado.' });
-    if (lista.length && !vulneraveis.length && !semAssinatura.length) itens.push({ nivel: 'ok', texto: `${pl(lista.length, 'driver carregado conferido', 'drivers carregados conferidos')}: todos assinados, nenhum da lista de vulneráveis.` });
+    if (a.blocklist === false) itens.push({ nivel: 'atencao', texto: t(`${O}.driver.bloqueioDesligado`) });
+    else if (a.blocklist === true) itens.push({ nivel: 'ok', texto: t(`${O}.driver.bloqueioLigado`) });
+    if (a.certPadding === true) itens.push({ nivel: 'ok', texto: t(`${O}.driver.conferenciaEstrita`) });
+    if (a.pawnio && a.pawnio.presente) itens.push({ nivel: a.pawnio.assinado === false ? 'critico' : 'ok', texto: t(a.pawnio.assinado === false ? `${O}.driver.pawnioSemAssinatura` : `${O}.driver.pawnioAssinado`) });
+    if (lista.length && !vulneraveis.length && !semAssinatura.length) itens.push({ nivel: 'ok', texto: tp(`${O}.driver.todosAssinados`, lista.length) });
     return { estado: pior(itens), itens, vulneraveis: vulneraveis.map((v) => v.nome), semAssinatura: semAssinatura.map((d) => d.nome), conferidos: lista.length };
   }
 
@@ -238,9 +238,9 @@
     const carencia = finite(ctx.driverMudouEm) && (aberturas === null || aberturas < CARENCIA);
     const podeLimpar = !carencia && !ctx.jogoAberto && aberturas !== null;
     const itens = [];
-    if (carencia) itens.push({ nivel: 'info', texto: `Driver de vídeo novo: os caches ficam protegidos até ${pl(CARENCIA, 'abertura', 'aberturas')} de jogo (${aberturas ?? 0} até agora). Apagar agora faria os jogos recompilarem tudo e travarem mais.` });
-    else itens.push({ nivel: 'ok', texto: 'Caches de shader protegidos: o Nexo nunca os inclui na limpeza. Cache saudável deixa o jogo mais liso.' });
-    if (finite(ctx.discoLivreGB) && ctx.discoLivreGB < 10) itens.push({ nivel: 'atencao', texto: `Só ${virgula(ctx.discoLivreGB)} GB livres no disco do sistema: o cache de shader pode não ter espaço para crescer.` });
+    if (carencia) itens.push({ nivel: 'info', texto: t(`${O}.shader.carencia`, { total: CARENCIA, feitas: aberturas ?? 0 }) });
+    else itens.push({ nivel: 'ok', texto: t(`${O}.shader.protegidos`) });
+    if (finite(ctx.discoLivreGB) && ctx.discoLivreGB < 10) itens.push({ nivel: 'atencao', texto: t(`${O}.shader.poucoEspaco`, { gb: decimal(ctx.discoLivreGB) }) });
     const total = lista.reduce((s, c) => s + (finite(c.bytes) ? c.bytes : 0), 0);
     return {
       estado: pior(itens), itens, carencia, aberturas, faltam: carencia ? Math.max(0, CARENCIA - (aberturas || 0)) : 0, podeLimpar, totalBytes: total,
@@ -265,12 +265,7 @@
       const [causa, n] = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
       if (n >= 2) {
         out.gpu = { causa, minutos: gpuFreada.length };
-        const texto = {
-          calor: 'A placa de vídeo reduziu o clock por CALOR (o próprio driver diz): limpeza, fluxo de ar ou curva da ventoinha resolvem; pasta térmica só se nada disso der.',
-          energia: 'A placa de vídeo reduziu o clock por LIMITE DE ENERGIA, não por calor: é o teto de potência da placa (ou o cabo/fonte). Trocar pasta térmica não muda isso.',
-          hardware: 'A placa de vídeo recebeu um FREIO DE HARDWARE (sinal externo: fonte, cabo de energia ou proteção da placa). Vale conferir os cabos PCIe e a fonte.'
-        }[causa];
-        out.itens.push({ nivel: causa === 'hardware' ? 'atencao' : 'info', peca: 'gpu', texto });
+        out.itens.push({ nivel: causa === 'hardware' ? 'atencao' : 'info', peca: 'gpu', texto: t(`${O}.freio.gpu.${causa}`) });
       }
     }
     // Processador: clock caiu com carga; a temperatura separa calor de energia/firmware.
@@ -286,11 +281,9 @@
       else causa = null;
       if (causa) {
         out.cpu = { causa, minutos: cpuFreada.length, tempMediana: mediana, firmware37: fw };
-        const texto = {
-          calor: `O processador reduziu o clock por CALOR (${Math.round(mediana)} °C na mediana dos minutos freados): febre no silício. Poeira, cooler, pasta térmica nessa ordem.`,
-          firmware: `O processador reduziu o clock a ${Math.round(mediana ?? 0)} °C, sem calor: o firmware avisou limite (${pl(fw, 'evento', 'eventos')} 37 do Kernel-Processor-Power). É a rédea do firmware/BIOS (limites de potência ou PROCHOT), não a pasta térmica.`,
-          energia: `O processador reduziu o clock a só ${Math.round(mediana)} °C: não é calor. Fome de energia: limite de potência (PPT/PL1), de corrente (TDC/EDC) ou VRM da placa-mãe esquentando. Trocar pasta térmica não resolve.`
-        }[causa];
+        const temp = mediana === null ? null : Math.round(mediana);
+        const texto = causa !== 'firmware' ? t(`${O}.freio.cpu.${causa}`, { temp })
+          : temp === null ? tp(`${O}.freio.cpu.firmwareSemTemp`, fw) : tp(`${O}.freio.cpu.firmware`, fw, { temp });
         out.itens.push({ nivel: 'info', peca: 'cpu', texto });
       }
     }
@@ -338,8 +331,8 @@
     };
     const cpu = tendencia('cpu80'); const gpu = tendencia('gpu80');
     const itens = [];
-    if (cpu && cpu.total >= 4) itens.push({ nivel: 'atencao', peca: 'cpu', texto: `Para a mesma carga, o processador está ${virgula(cpu.total)} °C mais quente do que ${cpu.dias} dias atrás (~${virgula(cpu.porSemana)} °C por semana). Pasta térmica secando ou poeira acumulando costumam fazer isso.` });
-    if (gpu && gpu.total >= 4) itens.push({ nivel: 'atencao', peca: 'gpu', texto: `Para a mesma energia, a placa de vídeo está ${virgula(gpu.total)} °C mais quente do que ${gpu.dias} dias atrás. Poeira no dissipador ou ventoinha cansada são os suspeitos de sempre.` });
+    if (cpu && cpu.total >= 4) itens.push({ nivel: 'atencao', peca: 'cpu', texto: t(`${O}.deriva.cpu`, { total: decimal(cpu.total), dias: cpu.dias, semana: decimal(cpu.porSemana) }) });
+    if (gpu && gpu.total >= 4) itens.push({ nivel: 'atencao', peca: 'gpu', texto: t(`${O}.deriva.gpu`, { total: decimal(gpu.total), dias: gpu.dias }) });
     return { cpu, gpu, itens, estado: pior(itens), dias: lista.length };
   }
 
@@ -364,16 +357,16 @@
     let aviso = null;
     const sv = info.servicing || {};
     if (sv.trabalhando || sv.instalando) {
-      aviso = { tipo: 'agora', texto: 'O Windows está instalando atualizações agora (o "Windows Modules Installer" trabalhando): pode pesar no disco e no processador se você abrir um jogo.' };
+      aviso = { tipo: 'agora', texto: t(`${O}.emboscada.agora`) };
     } else if (proximas.length && !pausado) {
-      const t = proximas[0];
-      const min = Math.max(1, Math.round((t.proxima - agora) / 60000));
-      const joga = costumaJogar(t.proxima);
-      if (joga !== false) aviso = { tipo: 'em-breve', minutos: min, tarefa: t.nome, texto: `Há uma tarefa de atualização do Windows marcada para daqui a ${pl(min, 'minuto', 'minutos')}${joga ? ', num horário em que você costuma jogar' : ''}. Quer concluir antes de jogar ou adiar por 2 horas?` };
+      const proxima = proximas[0];
+      const min = Math.max(1, Math.round((proxima.proxima - agora) / 60000));
+      const joga = costumaJogar(proxima.proxima);
+      if (joga !== false) aviso = { tipo: 'em-breve', minutos: min, tarefa: proxima.nome, texto: tp(joga ? `${O}.emboscada.emBreveNoSeuHorario` : `${O}.emboscada.emBreve`, min) };
     }
-    if (sv.reinicioPendente) itens.push({ nivel: 'info', texto: 'O Windows espera um reinício para terminar uma atualização: reiniciar antes de jogar evita que ele trabalhe no meio da partida.' });
-    if (finite(info.waketimers) && info.waketimers > 0) itens.push({ nivel: 'info', texto: `${pl(info.waketimers, 'despertador', 'despertadores')} do Windows pode${info.waketimers === 1 ? '' : 'm'} ligar ou acordar o PC sozinho.` });
-    if (pausado) itens.push({ nivel: 'ok', texto: `Atualizações adiadas pelo Nexo até ${new Date(info.pausadoAte).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Elas voltam sozinhas.` });
+    if (sv.reinicioPendente) itens.push({ nivel: 'info', texto: t(`${O}.emboscada.reinicio`) });
+    if (finite(info.waketimers) && info.waketimers > 0) itens.push({ nivel: 'info', texto: tp(`${O}.emboscada.despertadores`, info.waketimers) });
+    if (pausado) itens.push({ nivel: 'ok', texto: t(`${O}.emboscada.adiadas`, { hora: fmtDate(info.pausadoAte, { hour: '2-digit', minute: '2-digit' }) }) });
     if (aviso) itens.unshift({ nivel: jogoAberto ? 'atencao' : 'info', texto: aviso.texto });
     return { estado: pior(itens), itens, aviso, pausado, proximas: proximas.map((t) => ({ nome: t.nome, proxima: t.proxima })) };
   }

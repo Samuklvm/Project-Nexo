@@ -161,33 +161,22 @@ function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 }
 
-function formatBytes(bytes) {
-  if (!Number.isFinite(bytes) || bytes < 0) return '--';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
-  return `${value.toFixed(unit === 0 ? 0 : 1).replace('.', ',')} ${units[unit]}`;
-}
+function formatBytes(bytes) { return window.NexoI18n.fmtBytes(bytes); }
 
 function formatUptime(seconds) {
   const totalMinutes = Math.max(0, Math.floor((Number(seconds) || 0) / 60));
   const days = Math.floor(totalMinutes / 1440);
   const hours = Math.floor((totalMinutes % 1440) / 60);
   const minutes = totalMinutes % 60;
-  if (days) return `${days} d ${hours} h`;
-  if (hours) return `${hours} h ${minutes} min`;
-  return `${minutes} min`;
+  const parte = (n, unit) => window.NexoI18n.fmtNumber(n, { style: 'unit', unit, unitDisplay: 'short' });
+  if (days) return `${parte(days, 'day')} ${parte(hours, 'hour')}`;
+  if (hours) return `${parte(hours, 'hour')} ${parte(minutes, 'minute')}`;
+  return parte(minutes, 'minute');
 }
 
 function formatRelative(timestamp, now = Date.now()) {
-  const minutes = Math.round((now - timestamp) / 60000);
-  if (minutes < 1) return 'agora';
-  if (minutes < 60) return `há ${minutes} min`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `há ${hours} h`;
-  const days = Math.round(hours / 24);
-  return `há ${days} dia${days > 1 ? 's' : ''}`;
+  const minutes = Math.max(0, Math.round((now - timestamp) / 60000));
+  return window.NexoI18n.fmtRelative(-minutes * 60000, 'short');
 }
 
 let toastTimer;
@@ -223,7 +212,7 @@ function recordActivity(title, detail) {
   // Repetições seguidas (ex.: "Análise inteligente · nada preocupante") viram uma linha só, com contador.
   if (last && last.title === String(title) && last.detail === String(detail) && Date.now() - last.timestamp < 12 * 3600e3) { last.timestamp = Date.now(); last.count = (Number(last.count) || 1) + 1; }
   else list.unshift({ title: String(title), detail: String(detail), timestamp: Date.now() });
-  if (!writeJSON(Nexo.keys.activity, list.slice(0, 20))) showToast('Atividade registrada apenas nesta sessão.');
+  if (!writeJSON(Nexo.keys.activity, list.slice(0, 20))) showToast(window.NexoI18n.t('common.atividade.soNestaSessao'));
   renderActivity(list.slice(0, 20));
 }
 
@@ -240,8 +229,8 @@ function renderActivity(entries = readJSON(Nexo.keys.activity, [])) {
     const label = document.createElement('strong');
     const meta = document.createElement('span');
     label.textContent = entry.title;
-    const when = new Date(entry.timestamp).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    const repeated = entry.count > 1 ? ` · ${entry.count} vezes` : '';
+    const when = window.NexoI18n.fmtDate(entry.timestamp, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const repeated = entry.count > 1 ? ` · ${plural('common.atividade.vezes', entry.count)}` : '';
     meta.textContent = `${when} · ${entry.detail || ''}${repeated}`;
     item.append(label, meta);
     return item;
@@ -251,7 +240,7 @@ function renderActivity(entries = readJSON(Nexo.keys.activity, [])) {
 /* ---------- Diário de alterações (módulo puro em src/journal.js) ---------- */
 Nexo.journal = NexoJournal.create({
   get: () => readJSON(Nexo.keys.journal, []),
-  set: (entries) => { if (!writeJSON(Nexo.keys.journal, entries)) showToast('Não foi possível salvar o diário de alterações neste computador.'); }
+  set: (entries) => { if (!writeJSON(Nexo.keys.journal, entries)) showToast(window.NexoI18n.t('common.atividade.diarioNaoSalvo')); }
 });
 /* O Cortex pesa os ajustes que o Diário mostra mexidos: cada registro (e cada reversão) vai também para a memória dele.
    Mandou e esqueceu: sem ponte, ou com erro nela, o Diário continua igual. */

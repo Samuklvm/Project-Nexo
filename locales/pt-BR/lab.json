@@ -13,7 +13,6 @@
   "insight.disk.title.low": "Pouco espaço livre no disco",
   "insight.disk.summary": "Discos muito cheios perdem desempenho e deixam de receber atualizações e arquivos temporários.",
   "insight.disk.evidence.usage": "Unidade {drive}: com {value}% ocupado e {free} livres.",
-  "insight.disk.evidence.forecast": "No ritmo dos últimos {span} dias (+{slope} ponto por dia), o disco enche em cerca de {days} dias.",
   "insight.disk.evidence.cleanup": "{value} podem ser liberados com a limpeza segura.",
   "insight.thermal.title": "Temperatura elevada",
   "insight.thermal.summary": "Calor constante reduz a vida útil e faz o processador baixar a frequência.",
@@ -21,7 +20,6 @@
   "insight.thermal.evidence.limit": "Compare com o limite térmico informado pelo fabricante do componente.",
   "insight.throttle.title": "O processador reduziu a velocidade por calor",
   "insight.throttle.summary": "Houve momentos de carga alta com a frequência bem abaixo do máximo já observado e temperatura alta: indício de limitação térmica.",
-  "insight.throttle.evidence.count": "{count} ocorrências nas últimas 24 h; a última durou {minutes} min.",
   "insight.throttle.evidence.clock": "Menor frequência registrada: {value}% do máximo.",
   "insight.throttle.evidence.fallback": "Frequência abaixo de 78% do máximo observado.",
   "insight.culprit.title": "{name} costuma estar por trás das lentidões",
@@ -440,5 +438,13 @@
   "lab.sessao.comPares": "{pairs} pares",
   "lab.sessao.resultadoAjuste": "{label} → {value}: {result}.",
   "lab.sessao.confirmandoCombinacao": "Confirmando a combinação ({count} ajustes) com {pairs} repetições",
-  "lab.sessao.confirmandoMelhorAjuste": "Confirmando o melhor ajuste com {pairs} repetições"
+  "lab.sessao.confirmandoMelhorAjuste": "Confirmando o melhor ajuste com {pairs} repetições",
+  "insight.disk.evidence.forecast_one": "No ritmo dos últimos {span} dias (+{slope} ponto por dia), o disco enche em cerca de {count} dia.",
+  "insight.disk.evidence.forecast_other": "No ritmo dos últimos {span} dias (+{slope} ponto por dia), o disco enche em cerca de {count} dias.",
+  "insight.throttle.evidence.count_one": "{count} ocorrência nas últimas 24 h; durou {minutes} min.",
+  "insight.throttle.evidence.count_other": "{count} ocorrências nas últimas 24 h; a última durou {minutes} min.",
+  "insight.regime.title": "O processador passou a esquentar mais com carga",
+  "insight.regime.summary": "A média das horas com carga mudou de patamar: de {antes} °C para {depois} °C. Não foi um pico solto: o aumento se manteve hora após hora. Poeira, ventoinha mais lenta ou pasta térmica envelhecendo costumam fazer isso.",
+  "insight.regime.evidence.when": "Mudança notada em {date}.",
+  "insight.regime.evidence.quantis": "Com carga: metade do tempo até {p50} °C; 99% do tempo até {p99} °C."
 }
