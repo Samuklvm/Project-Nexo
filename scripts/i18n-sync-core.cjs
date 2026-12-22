@@ -118,7 +118,8 @@ function writeLang(dir, state, lang, translated) {
     const next = {};
     for (const key of Object.keys(src)) {
       const v = Object.hasOwn(translated, key) ? translated[key] : dst[key];
-      if (typeof v === 'string') next[key] = v;
+      // Tradução velha que perdeu um {placeholder} novo não vale: sem ela, a tela usa o inglês ou o português certo.
+      if (validTranslation(src[key], v)) next[key] = v;
     }
     writeJson(path.join(dir, lang, `${ns}.json`), next);
   }

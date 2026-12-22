@@ -4,11 +4,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const i18n = require('../src/i18n.js');
+const { parcial, esperadas } = require('./helpers/traducao-parcial.cjs');
 
 test('all supported locales define the same shell and navigation messages', () => {
-  const expectedKeys = Object.keys(i18n.MESSAGES[i18n.DEFAULT]).sort();
   for (const locale of i18n.LANGUAGES) {
-    assert.deepEqual(Object.keys(i18n.MESSAGES[locale]).sort(), expectedKeys, locale);
+    assert.deepEqual(Object.keys(i18n.MESSAGES[locale]).sort(), esperadas(i18n.MESSAGES[i18n.DEFAULT], i18n.MESSAGES[locale]).sort(), locale);
     for (const key of ['app.nav', 'app.search', 'app.searchCommands', 'app.installUpdate', 'window.controls', 'window.minimize', 'window.maximize', 'window.close']) {
       assert.ok(i18n.MESSAGES[locale][key].trim(), `${locale}: ${key} is empty`);
     }
@@ -20,7 +20,10 @@ test('every translated attribute used by the app exists in every supported local
   const keys = [...html.matchAll(/\bdata-i18n(?:-(?:placeholder|aria-label|title))?="([^"]+)"/g)].map((match) => match[1]);
   assert.ok(keys.length > 0);
   for (const locale of i18n.LANGUAGES) {
-    for (const key of keys) assert.ok(i18n.MESSAGES[locale][key]?.trim(), `${locale}: ${key}`);
+    for (const key of keys) {
+      assert.ok(i18n.MESSAGES[i18n.DEFAULT][key]?.trim(), `pt-BR: ${key}`);
+      if (!parcial() || Object.hasOwn(i18n.MESSAGES[locale], key)) assert.ok(i18n.MESSAGES[locale][key]?.trim(), `${locale}: ${key}`);
+    }
   }
 });
 
@@ -48,13 +51,13 @@ test('language changes update translated title attributes', () => {
 
 test('screen translations preserve dynamic placeholders in every locale', () => {
   const keys = [
-    'home.factorCpu', 'home.factorMemory', 'home.factorDisk', 'home.factorDiskForecast',
-    'home.factorTemp', 'home.factorThrottle', 'home.factorSlow', 'home.factorUptime',
+    'home.factorCpu', 'home.factorMemory', 'home.factorDisk', 'home.factorDiskForecast_other',
+    'home.factorTemp', 'home.factorThrottle_other', 'home.factorSlow_other', 'home.factorUptime_other',
     'home.heaviest', 'home.averagePeak', 'home.since', 'home.insightConfidence', 'home.insightVotes',
     'features.more', 'features.pinAria', 'features.unpinAria',
     'insight.cpu.summary.lead', 'insight.cpu.evidence.now', 'insight.cpu.evidence.expected', 'insight.cpu.evidence.lead',
-    'insight.memory.evidence.usage', 'insight.memory.evidence.lead', 'insight.disk.evidence.usage', 'insight.disk.evidence.forecast', 'insight.disk.evidence.cleanup',
-    'insight.throttle.evidence.count', 'insight.throttle.evidence.clock', 'insight.culprit.title', 'insight.culprit.evidence',
+    'insight.memory.evidence.usage', 'insight.memory.evidence.lead', 'insight.disk.evidence.usage', 'insight.disk.evidence.forecast_other', 'insight.disk.evidence.cleanup',
+    'insight.throttle.evidence.count_other', 'insight.throttle.evidence.clock', 'insight.culprit.title', 'insight.culprit.evidence',
     'insight.habit.title', 'insight.habit.evidence', 'insight.uptime.evidence', 'insight.power.summary', 'insight.power.evidence',
     'insight.session.evidence.count',
     'analysis.learningStatus', 'analysis.memoryDays', 'analysis.memoryDaysPlural', 'analysis.coverageHigh'
@@ -65,6 +68,7 @@ test('screen translations preserve dynamic placeholders in every locale', () => 
     const expected = placeholders(i18n.MESSAGES[i18n.DEFAULT][key]);
     assert.ok(expected.length > 0, `${key} should contain dynamic values`);
     for (const locale of i18n.LANGUAGES) {
+      if (parcial() && !Object.hasOwn(i18n.MESSAGES[locale], key)) continue;
       assert.deepEqual(placeholders(i18n.MESSAGES[locale][key]), expected, `${locale}: ${key}`);
     }
   }
