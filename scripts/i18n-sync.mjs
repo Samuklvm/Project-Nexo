@@ -27,7 +27,8 @@ const PAUSA_MS = Number(process.env.I18N_PAUSE_MS) || 7000;
 const PRAZO = Number(process.env.I18N_MAX_MIN) > 0 ? Date.now() + Number(process.env.I18N_MAX_MIN) * 60000 : Infinity;
 const PARALELO = Math.max(1, Math.trunc(Number(process.env.I18N_PARALELO)) || 3);
 const TENTATIVAS = 4;
-const VOLTAS = 3; // quantas vezes um modelo sobrecarregado volta para o fim da fila
+const RESPOSTA_MS = 150000; // um modelo sobrecarregado às vezes segura o pedido por minutos: depois disso, desiste dele
+const VOLTAS = 6; // quantas vezes um modelo sobrecarregado volta para o fim da fila
 const dormir = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 /** A cota do dia acabou, o modelo listado não atende esta chave ou está sobrecarregado: segue no próximo da fila. */
@@ -80,26 +81,36 @@ function espera(texto, tentativa) {
   return pedido ? Math.ceil(Number(pedido[1]) * 1000) + 1000 : 15000 * 2 ** tentativa;
 }
 
+/** Um pedido só. Sem resposta a tempo (rede ou modelo que segura o pedido) volta como 503: o lote troca de modelo. */
+async function chamar(provider, messages) {
+  try {
+    const res = await fetch(`${provider.api}/chat/completions`, {
+      method: 'POST', headers: { ...provider.headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: provider.model, messages, temperature: 0.2, response_format: { type: 'json_object' } }),
+      signal: AbortSignal.timeout(RESPOSTA_MS)
+    });
+    return { ok: res.ok, status: res.status, texto: await res.text() };
+  } catch (e) {
+    return { ok: false, status: 503, texto: `sem resposta: ${e.message}` };
+  }
+}
+
 async function ask(provider, messages) {
   for (let tentativa = 0; ; tentativa += 1) {
     await esperarVez();
-    const res = await fetch(`${provider.api}/chat/completions`, {
-      method: 'POST', headers: { ...provider.headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: provider.model, messages, temperature: 0.2, response_format: { type: 'json_object' } })
-    });
-    if (res.ok) return (await res.json()).choices?.[0]?.message?.content || '';
-    const texto = await res.text();
-    if (res.status === 429 && /PerDay|per day|daily/i.test(texto)) throw new CotaEsgotada(`${nomeDe(provider)}: a cota grátis do dia acabou.`);
-    if (res.status === 404) throw new CotaEsgotada(`${nomeDe(provider)}: o modelo não está disponível para esta chave.`);
+    const { ok, status, texto } = await chamar(provider, messages);
+    if (ok) return JSON.parse(texto).choices?.[0]?.message?.content || '';
+    if (status === 429 && /PerDay|per day|daily/i.test(texto)) throw new CotaEsgotada(`${nomeDe(provider)}: a cota grátis do dia acabou.`);
+    if (status === 404) throw new CotaEsgotada(`${nomeDe(provider)}: o modelo não está disponível para esta chave.`);
     // Sobrecarga (503) que não passa numa segunda tentativa: troca de modelo em vez de insistir no mesmo.
-    if (res.status === 503 && tentativa >= 1) throw new CotaEsgotada(`${nomeDe(provider)}: o modelo está sobrecarregado agora.`, true);
-    if ((res.status === 429 || res.status === 503) && tentativa + 1 < TENTATIVAS) {
+    if (status === 503 && tentativa >= 1) throw new CotaEsgotada(`${nomeDe(provider)}: o modelo está sobrecarregado agora.`, true);
+    if ((status === 429 || status === 503) && tentativa + 1 < TENTATIVAS) {
       const ms = espera(texto, tentativa);
-      console.warn(`${provider.env}: ${res.status}, nova tentativa em ${Math.round(ms / 1000)} s.`);
+      console.warn(`${provider.env}: ${status}, nova tentativa em ${Math.round(ms / 1000)} s.`);
       await dormir(ms);
       continue;
     }
-    throw new Error(`${provider.env}: ${res.status} ${texto.slice(0, 300)}`);
+    throw new Error(`${provider.env}: ${status} ${texto.slice(0, 300)}`);
   }
 }
 
