@@ -126,7 +126,7 @@ function createDriverBackups({ fs, path, root, elevate, openPath = async () => '
       if (!Number.isFinite(at)) { try { at = (await fs.stat(path.join(base(), name))).mtimeMs; } catch { at = 0; } }
       out.push({ name, at, count: Number.isInteger(meta?.count) ? meta.count : null });
     }
-    return out.sort((a, b) => b.at - a.at).slice(0, 20);
+    return out.toSorted((a, b) => b.at - a.at).slice(0, 20);
   }
   async function existing(name) {
     if (!validName(name)) throw new Error('Esse backup não existe.');

@@ -112,7 +112,8 @@ function createIngestClient({ outbox, pedir, contexto, emJogo = async () => fals
   async function rodada() {
     if ((await Promise.resolve().then(emJogo).catch(() => false)) === true) { congelado = true; acordar(EM_JOGO_MS); return; }
     if (congelado) { congelado = false; acordar(5000 + Math.round(sorteio() * 40000)); return; }
-    for (let lote = outbox.lote(now()); lote && !parado; lote = outbox.lote(now())) {
+    const proximoLote = () => (parado ? null : outbox.lote(now()));
+    for (let lote = proximoLote(); lote; lote = proximoLote()) {
       try {
         // eslint-disable-next-line no-await-in-loop -- um envelope por vez, na ordem da fila
         await mandarLote(lote);

@@ -39,10 +39,12 @@ function createCopias({ fs, path, dir, run, textos = () => '', registrar = () =>
     const lidas = new Map();
     let acabou = false;
     const trabalhar = async () => {
-      for (let chave = fila.pop(); chave && !acabou; chave = fila.pop()) {
+      let chave = fila.pop();
+      while (chave) {
         const r = await run('reg', ['query', chave]); // eslint-disable-line no-await-in-loop -- fila com poucos trabalhadores
         // código 1 = a chave não existe; "não rodou" ou "passou do tempo" não provam nada
         if (r.rodou !== false && (r.code === 0 || r.code === 1)) lidas.set(chave, r.code === 0 ? r.stdout : '');
+        chave = acabou ? null : fila.pop(); // o prazo passou: ninguém pega mais nada
       }
     };
     await ateOPrazo(Promise.all(Array.from({ length: Math.min(PARALELAS, fila.length) }, trabalhar)), ateMs);

@@ -55,7 +55,7 @@
     showToast(warn, has('recoverLab') ? { label: t('cortex.inv.recuperarAgora'), run: recoverNow } : null);
     if (Nexo.state.view === 'cortex') renderBanner();
   }
-  $id('cx-banner').addEventListener('click', (event) => { if (event.target.closest('[data-cx-recover]')) recoverNow(); });
+  $id('cx-banner').addEventListener('click', (event) => { if (event.target.closest('[data-cx-recover]')) void recoverNow(); });
   // O lab recuperou sozinho ao abrir: o aviso sai. Ao abrir o app, aviso velho sem nada pendente também sai.
   if (has('onLabRecovered')) bridge.onLabRecovered(() => clearRestoreWarn());
   if (readRestoreWarn() && has('getLabStatus')) Promise.resolve(bridge.getLabStatus()).then((status) => { if (status && !status.pending) clearRestoreWarn(); }).catch(() => {});
@@ -127,17 +127,17 @@
     cx.pendingRisk = null; cx.pactNote = '';
     if (id === 'pedir') {
       if (s.permission === 'pedir') return;
-      choose({ permission: 'pedir', maxRisk: 'baixo' }, pactDone().pedir);
+      void choose({ permission: 'pedir', maxRisk: 'baixo' }, pactDone().pedir);
       return;
     }
-    choose({ permission: id }, pactDone()[id]);
+    void choose({ permission: id }, pactDone()[id]);
   }
   function pickRisk(risk) {
     const s = cx.settings || {};
     cx.pactNote = '';
     if (!s.semFrase && Page.needsPhrase(s, { permission: 'pedir', maxRisk: risk })) { cx.pendingRisk = risk; renderPacts(); return; }
     cx.pendingRisk = null;
-    choose({ permission: 'pedir', maxRisk: risk }, t('cortex.inv.teto', { nivel: lower(RISK_LABEL[risk]) }));
+    void choose({ permission: 'pedir', maxRisk: risk }, t('cortex.inv.teto', { nivel: lower(RISK_LABEL[risk]) }));
   }
 
   /* ---------- Diário de investigações ---------- */

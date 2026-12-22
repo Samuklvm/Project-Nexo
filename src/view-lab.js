@@ -49,7 +49,7 @@
   // A otimização do PC roda o laboratório também: lê e guarda a mesma memória (o que já foi testado neste PC). O
   // processo principal já gravou na memória do Cortex; aqui só o espelho local é atualizado.
   Nexo.labMemory = () => memory();
-  Nexo.labSaveMemory = (value) => { if (labView?.ok && migrated()) { refreshMirror().then(() => { renderKnobs(); renderHistory(); }); } else saveMemory(value); };
+  Nexo.labSaveMemory = (value) => { if (labView?.ok && migrated()) { void refreshMirror().then(() => { renderKnobs(); renderHistory(); }); } else saveMemory(value); };
   const temp = (value) => (Number.isFinite(value) ? `${value > 0 ? '+' : ''}${value.toFixed(1).replace('.', ',')} °C` : '—');
   const signed = (value) => (Number.isFinite(value) ? `${value > 0 ? '+' : ''}${value.toFixed(1).replace('.', ',')}%` : '—');
   const when = (at) => new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -254,7 +254,7 @@
   function finishRun(result, mem) {
     live = null;
     result.combos = Array.isArray(result.combos) ? result.combos : [];
-    if (labView?.ok && migrated()) refreshMirror().then(() => { renderKnobs(); renderHistory(); });
+    if (labView?.ok && migrated()) void refreshMirror().then(() => { renderKnobs(); renderHistory(); });
     else {
       const runs = [{ at: result.startedAt || Date.now(), headline: headlineOf(result), verdict: result.combination?.verdict || (result.status === 'completed' ? 'sem-diferenca' : 'inconclusivo'), arms: result.arms.length, combos: result.combos.length, autonomy: result.autonomy, adopted: Boolean(result.adopted) }, ...mem.runs];
       saveMemory({ evidence: result.evidence || mem.evidence, tabu: result.tabu || mem.tabu, runs });
@@ -352,7 +352,7 @@
       const result = await bridge.recoverLab();
       showToast(result.recovered ? t('cortex.lab.prontoPlanoOriginalAtivo') : t('cortex.lab.naoHaviaTestePendente'));
       Nexo.loadPower?.();
-      refreshStatus();
+      void refreshStatus();
     } catch (error) { showToast(error.message || t('cortex.lab.naoFoiPossivelRecuperar')); }
   }
 
@@ -401,10 +401,10 @@
     Nexo.emit('journal');
     showToast(t('cortex.lab.nexoEncontrouTesteInterrompido'));
   });
-  Nexo.on('sala', (part) => { if (part === 'laboratorio') { refreshStatus(); refreshMirror().then(() => { renderKnobs(); renderHistory(); }); } });
+  Nexo.on('sala', (part) => { if (part === 'laboratorio') { void refreshStatus(); void refreshMirror().then(() => { renderKnobs(); renderHistory(); }); } });
   Nexo.commands.push({ label: t('cortex.lab.abrirLaboratorioOtimizacaoExtrema'), hint: 'Cortex', run: () => Nexo.go('lab') });
   renderKnobs();
   renderHistory();
   updateForm();
-  migrateOnce().then(refreshMirror).then(() => { renderKnobs(); renderHistory(); });
+  void migrateOnce().then(refreshMirror).then(() => { renderKnobs(); renderHistory(); });
 })();

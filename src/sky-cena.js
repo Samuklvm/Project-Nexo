@@ -172,5 +172,5 @@
   // O céu da Análise liga e desliga o próprio vídeo: acompanha pelo atributo dele.
   const page = document.getElementById('space-page');
   if (page && typeof MutationObserver === 'function') new MutationObserver(update).observe(page, { attributes: true, attributeFilter: ['data-play'] });
-  update();
+  void update();
 })();

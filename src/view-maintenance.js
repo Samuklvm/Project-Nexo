@@ -85,7 +85,7 @@
       showToast(t('cortex.saude.otimizou', { letra: drive.driveLetter }));
       recordActivity(t('cortex.saude.regOtimizacao'), `${drive.driveLetter}:`);
       Nexo.journal.record({ actionId: 'drive-optimize', title: t('cortex.saude.otimizarUnidade3', { driveLetter: drive.driveLetter }), risk: 'baixo', reversible: false, detail: t('cortex.saude.concluidaPeloWindows') });
-      renderHealth();
+      void renderHealth();
       Nexo.emit('journal');
     } catch (error) {
       showToast(error.message || t('cortex.saude.naoFoiPossivelOtimizar'));
@@ -116,7 +116,7 @@
       showToast(clean ? t('cortex.saude.windowsConcluiuVerificacaoSfc') : t('cortex.saude.sfcAchou', { arquivo: 'C:\\Windows\\Logs\\CBS\\CBS.log' }));
       recordActivity(t('cortex.saude.regSfc'), clean ? t('cortex.saude.regConcluida') : t('cortex.saude.regAvisos', { codigo: result.code }));
       Nexo.journal.record({ actionId: 'sfc-scan', title: t('cortex.saude.verificarArquivosSistemaSfc'), risk: 'baixo', reversible: false, detail: clean ? t('cortex.saude.concluidaPeloWindows') : t('cortex.saude.regAvisos', { codigo: result.code }) });
-      renderHealth();
+      void renderHealth();
       Nexo.emit('journal');
     } catch (error) {
       setText('repair-status', t('cortex.saude.naoConcluida'));
@@ -159,8 +159,8 @@
   optimizeButton.disabled = true;
   // O cartão do Cortex (manutenção que pede administrador) roda pelos mesmos caminhos dos botões.
   Nexo.health = { runSfc: (opts) => runRepair(opts), optimizeDrive: (letter, opts) => optimizeDrive(letter, opts) };
-  Nexo.on('sala', (part) => { if (part === 'saude') renderHealth(); });
-  Nexo.on('cortex-saude', () => { if (Nexo.inSala?.('saude')) renderHealth(); });
+  Nexo.on('sala', (part) => { if (part === 'saude') void renderHealth(); });
+  Nexo.on('cortex-saude', () => { if (Nexo.inSala?.('saude')) void renderHealth(); });
   Nexo.on('snapshot', syncOptions);
   // A temperatura do disco chega pelos sensores (a cada poucos segundos): atualiza só esse campo.
   Nexo.on?.('sensors', () => { if (Nexo.inSala?.('saude')) hydrate(); });

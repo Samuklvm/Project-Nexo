@@ -40,7 +40,7 @@ function conversaMessages(data) {
       out.push({ conv: conv.id.slice(0, 80), titulo: String(conv.titulo || '').slice(0, 120), role: msg.role, text: msg.text.slice(0, 20000), at: msg.at });
     }
   }
-  return out.sort((a, b) => a.at - b.at).slice(-MAX_MESSAGES);
+  return out.toSorted((a, b) => a.at - b.at).slice(-MAX_MESSAGES);
 }
 
 /** Lê as seções locais. `readConversa` devolve o JSON da Conversa (ou null). */

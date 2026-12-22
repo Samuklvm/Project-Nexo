@@ -144,7 +144,7 @@ function writeHashes(dir, state) {
   const resto = {};
   for (const [lang, chaves] of Object.entries(fresh.progresso || {})) {
     const ficam = Object.entries(chaves).filter(([key, h]) => out[key] !== h);
-    if (ficam.length) resto[lang] = Object.fromEntries(ficam.sort(([a], [b]) => byCodePoint(a, b)));
+    if (ficam.length) resto[lang] = Object.fromEntries(ficam.toSorted(([a], [b]) => byCodePoint(a, b)));
   }
   const arquivo = path.join(dir, '.progresso.json');
   if (Object.keys(resto).length) writeJson(arquivo, resto);

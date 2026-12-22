@@ -156,7 +156,7 @@
     const devices = (snapshot?.devices || []).filter((device) => device.type === 'Cpu');
     const sensors = devices.flatMap((device) => device.sensors || []);
     const temps = sensors.filter((sensor) => sensor.type === 'Temperature' && !isLimitSensor(sensor.name) && finite(sensor.value) && sensor.value > 5 && sensor.value < 125);
-    const pkg = temps.find((sensor) => /package|tctl|tdie|core max|cpu$/i.test(sensor.name)) || null;
+    const pkg = temps.find((sensor) => /package|tctl|tdie|core max|(?:cpu$)/i.test(sensor.name)) || null;
     const power = sensors.find((sensor) => sensor.type === 'Power' && /package/i.test(sensor.name) && finite(sensor.value));
     const clocks = sensors.filter((sensor) => sensor.type === 'Clock' && /core #?\d+|p-core|e-core/i.test(sensor.name) && finite(sensor.value) && sensor.value > 100);
     return { temp: pkg ? pkg.value : max(temps.map((sensor) => sensor.value)), powerW: power ? power.value : null, clockAvg: avg(clocks.map((sensor) => sensor.value)), clockMax: max(clocks.map((sensor) => sensor.value)) };
@@ -164,7 +164,7 @@
   function gpuSensors(snapshot) {
     const devices = (snapshot?.devices || []).filter((device) => /^Gpu/.test(device.type));
     const sensors = devices.flatMap((device) => device.sensors || []);
-    const temp = sensors.find((sensor) => sensor.type === 'Temperature' && /core|gpu$/i.test(sensor.name) && !isLimitSensor(sensor.name) && finite(sensor.value));
+    const temp = sensors.find((sensor) => sensor.type === 'Temperature' && /core|(?:gpu$)/i.test(sensor.name) && !isLimitSensor(sensor.name) && finite(sensor.value));
     return { temp: temp ? temp.value : null };
   }
 

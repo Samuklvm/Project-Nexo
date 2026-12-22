@@ -112,7 +112,7 @@
       box?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
       return;
     }
-    if (target.dataset.deepAgain) start();
+    if (target.dataset.deepAgain) void start();
     else if (target.dataset.deepOptimize) Nexo.openOptimizer?.();
     else if (target.dataset.deepSettings) bridge?.openWindowsSettings?.(target.dataset.deepSettings).catch((error) => showToast(error.message));
     else if (target.dataset.deepGoto) Nexo.go(target.dataset.deepGoto);
@@ -121,15 +121,15 @@
   bridge?.onAnalysisProgress?.((progress) => {
     if (ctx.running || progress?.status === 'running') { renderProgress(progress); return; }
     // A verificação que o Cortex começou sozinho terminou ou foi cortada: sai da tela de progresso.
-    if (panel.dataset.mode === 'run' && ['done', 'cancelled', 'error'].includes(progress?.status)) { ctx.loadedLast = false; loadLast(); }
+    if (panel.dataset.mode === 'run' && ['done', 'cancelled', 'error'].includes(progress?.status)) { ctx.loadedLast = false; void loadLast(); }
   });
   bridge?.onGpuWake?.((payload) => { try { gpuWake(payload?.ms); } catch { /* sem WebGL: o link fica o do repouso */ } });
-  Nexo.on('view', (view) => { if (view === pageView) loadLast(); spaceMotion(); });
+  Nexo.on('view', (view) => { if (view === pageView) void loadLast(); spaceMotion(); });
   // O Cortex rodou a verificação completa sozinho (ritmo profundo): o relatório novo aparece aqui.
-  Nexo.on('cortex-analise', (info) => { if (info?.origem !== 'cortex' || ctx.running) return; ctx.loadedLast = false; if (Nexo.state.view === pageView) loadLast(); });
+  Nexo.on('cortex-analise', (info) => { if (info?.origem !== 'cortex' || ctx.running) return; ctx.loadedLast = false; if (Nexo.state.view === pageView) void loadLast(); });
   document.addEventListener('visibilitychange', spaceMotion);
   window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => { if (document.getElementById('space-page')?.querySelector('canvas')) pageSpace(); });
   // Modo Leve ligado ou desligado: o fundo troca (com ou sem a textura da nebulosa).
   Nexo.on('effects', () => { if (document.getElementById('space-page')?.dataset.lite) pageSpace(); for (const [id, kind] of [['deep-intro-sky', 'mini'], ['deep-sky', 'sky'], ['deep-report-sky', 'chart']]) { const target = document.getElementById(id); if (target?.dataset.ready || id === 'deep-report-sky') space(target, kind); } });
-  if (Nexo.state.view === pageView) loadLast();
+  if (Nexo.state.view === pageView) void loadLast();
 })();

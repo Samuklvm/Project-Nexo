@@ -69,7 +69,8 @@ function createWorkerPool({ arquivo, tamanho = tamanhoPool(nucleosDaMaquina()), 
   }
 
   function despachar() {
-    while (!fechado && fila.length) {
+    if (fechado) return;
+    while (fila.length) {
       let w = livres.pop();
       if (!w) {
         if (todos.size >= teto) return;

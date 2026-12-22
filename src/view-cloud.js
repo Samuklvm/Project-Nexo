@@ -251,9 +251,9 @@
   body()?.addEventListener('click', async (event) => {
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.dataset.cloud) act(button.dataset.cloud);
+    if (button.dataset.cloud) void act(button.dataset.cloud);
     const device = (view.devices?.devices || []).find((item) => item.deviceId === (button.dataset.pull || button.dataset.forget));
-    if (button.dataset.pull && device) choosePull(device);
+    if (button.dataset.pull && device) void choosePull(device);
     if (button.dataset.forget && device) {
       if (!await Nexo.confirm({ title: t('settings.cloud.forgetTitle', { name: device.name }), body: t('settings.cloud.soCopiaServidorSome'), confirmLabel: t('settings.data.eraseDo') })) return;
       try { await bridge.cloudForget(device.deviceId); view.devices = await bridge.cloudDevices(); render(); } catch (error) { showToast(error.message || t('settings.cloud.naoConseguiApagar')); }
@@ -277,9 +277,9 @@
     if (telemetry) sendTelemetry();
   };
 
-  Nexo.on('view', (name) => { if (name === 'settings') refresh(); });
+  Nexo.on('view', (name) => { if (name === 'settings') void refresh(); });
   // O papel no painel do criador mudou no servidor (entrou ou saiu da equipe): redesenha com o botão certo.
-  bridge?.onCloudChanged?.(() => { if (Nexo.state.view === 'settings') refresh(); });
+  bridge?.onCloudChanged?.(() => { if (Nexo.state.view === 'settings') void refresh(); });
   Nexo.on('account', (account) => {
     view.account = account;
     bridge.cloudStatus().catch(() => view.status).then((status) => {

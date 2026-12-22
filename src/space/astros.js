@@ -139,9 +139,9 @@
   /** Acompanha o tamanho da caixa (janela redimensionada, painel que aparece) e redesenha quando muda. */
   function watch(canvas, kind, options) {
     let timer = null;
-    const redo = () => { clearTimeout(timer); timer = setTimeout(() => { paint(canvas, kind, canvas.settings || options); }, 140); };
+    const redo = () => { clearTimeout(timer); timer = setTimeout(() => { void paint(canvas, kind, canvas.settings || options); }, 140); };
     if (typeof ResizeObserver === 'function') new ResizeObserver(redo).observe(canvas);
-    paint(canvas, kind, options);
+    void paint(canvas, kind, options);
     return redo;
   }
 
@@ -170,7 +170,7 @@
     art.dataset.lite = String(lite);
     art.dataset.key = '';
     const settings = { prefix: options.prefix || target.id || 'space', lite };
-    if (art.redo) { art.settings = settings; paint(art, kind, settings); return; }
+    if (art.redo) { art.settings = settings; void paint(art, kind, settings); return; }
     art.settings = settings;
     art.redo = watch(art, kind, settings);
   }
@@ -241,20 +241,20 @@
     video.addEventListener('playing', () => { holder.dataset.video = 'on'; });
     // Sem o 4K (arquivo ou decodificador): volta para o Full HD. Sem o Full HD: fica a imagem parada nesta sessão.
     video.addEventListener('error', () => {
-      if (video.dataset.src === VIDEO.src4k) { holder.dataset.video4k = 'off'; video.dataset.src = ''; chooseSource(video, holder); return; }
+      if (video.dataset.src === VIDEO.src4k) { holder.dataset.video4k = 'off'; video.dataset.src = ''; void chooseSource(video, holder); return; }
       holder.dataset.video = 'off';
       video.remove();
     });
     holder.appendChild(video);
     fitVideo(video, holder);
-    chooseSource(video, holder);
+    void chooseSource(video, holder);
     let timer = 0;
     if (typeof ResizeObserver === 'function') {
       new ResizeObserver(() => {
         fitVideo(video, holder);
         // Janela cresceu (maximizou numa tela grande): troca para o 4K quando valer, sem voltar ao Full HD depois.
         clearTimeout(timer);
-        timer = setTimeout(() => { if (video.dataset.src !== VIDEO.src4k) chooseSource(video, holder); }, 600);
+        timer = setTimeout(() => { if (video.dataset.src !== VIDEO.src4k) void chooseSource(video, holder); }, 600);
       }).observe(holder);
     }
     return video;
@@ -279,7 +279,7 @@
     art.dataset.key = '';
     const settings = { prefix: 'page', lite };
     art.settings = settings;
-    if (art.redo) { paint(art, 'page', settings); return; }
+    if (art.redo) { void paint(art, 'page', settings); return; }
     art.redo = watch(art, 'page', settings);
   }
   Object.assign(ctx, { VIDEO, mount, mountPage, playPage, svg });

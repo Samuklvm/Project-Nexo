@@ -278,7 +278,7 @@ function createLinuxProbe({ linux, emit = () => {}, match = () => null, interval
     }
     previous = snapshot; previousAt = at;
     const memory = process.memoryUsage().rss / 1048576;
-    const sample = normalizeProbe({ t: at, fg, cpu: cpu.sort((a, b) => b.cpu - a.cpu).slice(0, 5), gpu: [], self: { cpu: 0, memMB: Math.round(memory) } }, match);
+    const sample = normalizeProbe({ t: at, fg, cpu: cpu.toSorted((a, b) => b.cpu - a.cpu).slice(0, 5), gpu: [], self: { cpu: 0, memMB: Math.round(memory) } }, match);
     if (!sample) return;
     emit(sample);
     for (const waiter of [...waiters]) waiter(sample);

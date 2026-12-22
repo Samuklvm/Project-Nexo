@@ -72,9 +72,9 @@
     if (result?.ok === false) showToast(t('settings.errors.clearFail', { codes: (result.failed || []).map((item) => item.code).join(', ') }));
     else showToast(t('settings.errors.cleared'));
     state.open.clear();
-    refresh();
+    void refresh();
   });
-  Nexo.on?.('view', (view) => { if (view === 'settings') refresh(); });
-  Nexo.commands?.push({ get label() { return t('settings.errors.command'); }, get hint() { return t('page.settings'); }, run: () => { Nexo.go('settings', { anchor: 'errors-sheet' }); refresh(); } });
+  Nexo.on?.('view', (view) => { if (view === 'settings') void refresh(); });
+  Nexo.commands?.push({ get label() { return t('settings.errors.command'); }, get hint() { return t('page.settings'); }, run: () => { Nexo.go('settings', { anchor: 'errors-sheet' }); void refresh(); } });
   document.addEventListener('nexo:language-changed', () => { if (state.data) render(); });
 })();

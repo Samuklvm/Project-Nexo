@@ -114,7 +114,7 @@
         scene.layers.push({ el, depth: layer.depth, group: 'investigacoes' });
       }
       scene.on = true;
-      if (cx.part !== 'investigacoes') setSceneRoom(cx.part);
+      if (cx.part !== 'investigacoes') void setSceneRoom(cx.part);
       sceneHost.classList.add('on');
       panel.classList.add('cx-scene-on');
     });

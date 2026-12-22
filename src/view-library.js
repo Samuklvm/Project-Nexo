@@ -338,7 +338,7 @@
     page.hidden = false;
     document.getElementById('lib-home').hidden = true;
   }
-  function openGame(id) { state.open = id; state.tab = 'geral'; renderGame(id); document.getElementById('stage').scrollTo({ top: 0, behavior: 'smooth' }); const game = byId(id); if (game) loadDetails(game); }
+  function openGame(id) { state.open = id; state.tab = 'geral'; renderGame(id); document.getElementById('stage').scrollTo({ top: 0, behavior: 'smooth' }); const game = byId(id); if (game) void loadDetails(game); }
   function closeGame() { state.open = null; document.getElementById('game-page').hidden = true; document.getElementById('lib-home').hidden = false; }
   function showShot(index) {
     const shots = details.get(state.open)?.data?.store?.screenshots || [];
@@ -398,11 +398,11 @@
     if (target.dataset.tab) { state.tab = target.dataset.tab; renderGame(state.open); return; }
     if (target.dataset.shot) { showShot(Number(target.dataset.shot)); return; }
     if (target.dataset.storeUrl) { bridge.openStoreUrl(target.dataset.storeUrl).catch((error) => showToast(error.message)); return; }
-    if (target.dataset.allowOnline) { await bridge.setSettings({ onlineCovers: true }); const game = byId(target.dataset.allowOnline); if (game) { loadDetails(game, true); } return; }
-    if (target.dataset.refreshDetails) { const game = byId(target.dataset.refreshDetails); if (game) { loadDetails(game, true); } return; }
+    if (target.dataset.allowOnline) { await bridge.setSettings({ onlineCovers: true }); const game = byId(target.dataset.allowOnline); if (game) { void loadDetails(game, true); } return; }
+    if (target.dataset.refreshDetails) { const game = byId(target.dataset.refreshDetails); if (game) { void loadDetails(game, true); } return; }
     if ('openConnections' in target.dataset) { Nexo.openConnections?.(); return; }
-    if (target.dataset.play) play(target.dataset.play, false);
-    else if (target.dataset.playRec) play(target.dataset.playRec, true);
+    if (target.dataset.play) void play(target.dataset.play, false);
+    else if (target.dataset.playRec) void play(target.dataset.playRec, true);
     else if (target.dataset.game && !target.closest('#game-page')) openGame(target.dataset.game);
     else if ('closeGame' in target.dataset) closeGame();
     else if (target.dataset.reveal) bridge.revealGame(target.dataset.reveal).catch((error) => showToast(error.message));
@@ -413,9 +413,9 @@
       try { const result = await bridge.removeManualGame(target.dataset.remove); state.games = result.games; closeGame(); render(); } catch (error) { showToast(error.message || t('library.naoFoiPossivelTirar')); }
     }
     else if (target.dataset.session) { Nexo.go('sessions'); Nexo.sessions.open(target.dataset.session); }
-    else if (target.dataset.connectSteam) { try { state.connections = await bridge.connectSteam(target.dataset.connectSteam); showToast(t('library.steamConectadaAtualizandoBiblioteca')); scan(); } catch (error) { showToast(error.message); } }
+    else if (target.dataset.connectSteam) { try { state.connections = await bridge.connectSteam(target.dataset.connectSteam); showToast(t('library.steamConectadaAtualizandoBiblioteca')); void scan(); } catch (error) { showToast(error.message); } }
     else if (target.id === 'lib-connect') Nexo.openConnections?.();
-    else if (target.id === 'art-fetch') fetchArt();
+    else if (target.id === 'art-fetch') void fetchArt();
   });
   document.getElementById('lib-sources').addEventListener('click', (event) => { const chip = event.target.closest('[data-lib-source]'); if (!chip) { return; } state.filter = chip.dataset.libSource; renderFilters(); renderGrid(); });
   document.querySelectorAll('[data-lib-sort]').forEach((button) => button.addEventListener('click', () => { state.sort = button.dataset.libSort; document.querySelectorAll('[data-lib-sort]').forEach((other) => other.setAttribute('aria-pressed', String(other === button))); renderGrid(); }));
@@ -430,9 +430,9 @@
   bridge?.onArtProgress?.((progress) => { state.art = progress; renderArtBanner(); });
   bridge?.onSettingsChanged?.((settings) => { document.getElementById('lib-auto').checked = settings.autoSession; });
   // Conta nova (ex.: "Entrar com a Steam"): a Biblioteca relê na hora se estiver aberta, ou na próxima vez que abrir.
-  Nexo.on('connections', (connections) => { state.connections = connections; details.clear(); if (Nexo.state.view === 'library') scan(); else state.stale = true; });
+  Nexo.on('connections', (connections) => { state.connections = connections; details.clear(); if (Nexo.state.view === 'library') void scan(); else state.stale = true; });
   Nexo.on('learned', () => { if (Nexo.state.view === 'library') render(); });
-  Nexo.on('view', (name) => { if (name === 'library') { syncAuto(); if (!state.loaded || state.stale) { state.stale = false; scan(); } else render(); } });
-  Nexo.commands.push({ label: t('library.abrirBibliotecaJogos'), hint: t('nav.games'), run: () => Nexo.go('library') }, { label: t('library.procurarJogosInstaladosNovo'), hint: t('nav.games'), run: () => { Nexo.go('library'); scan(); } });
+  Nexo.on('view', (name) => { if (name === 'library') { void syncAuto(); if (!state.loaded || state.stale) { state.stale = false; void scan(); } else render(); } });
+  Nexo.commands.push({ label: t('library.abrirBibliotecaJogos'), hint: t('nav.games'), run: () => Nexo.go('library') }, { label: t('library.procurarJogosInstaladosNovo'), hint: t('nav.games'), run: () => { Nexo.go('library'); void scan(); } });
   render();
 })();

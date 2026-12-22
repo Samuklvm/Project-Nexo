@@ -215,7 +215,7 @@
     const c = cpu || {};
     if (c.vendor !== 'AMD') return 100;
     // FX, Phenom II, Athlon antigos e APU série A medem bem mais baixo (limite de ~61–74 °C na especificação).
-    if (!c.zen && /^(FX|Phenom|Athlon II|A\d{1,2}$)|Kabini|K10|Kaveri|Bristol|Trinity|Richland|Llano/i.test(`${c.family || ''} ${c.architecture || ''}`)) return 70;
+    if (!c.zen && /(?:^(FX|Phenom|Athlon II|A\d{1,2}$))|Kabini|K10|Kaveri|Bristol|Trinity|Richland|Llano/i.test(`${c.family || ''} ${c.architecture || ''}`)) return 70;
     return c.segment === 'desktop' && ['zen2', 'zen3'].includes(c.zen) && !c.apuPcie3 && (c.cores || 0) >= 8 ? 90 : 95;
   }
 

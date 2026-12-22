@@ -118,7 +118,7 @@ test('a sonda mede DPC, interrupções, a memória da placa e o DWM, e a fiaçã
   assert.match(Probe.PROBE_SCRIPT, /GPUAdapterMemory/);
   const main = require('./helpers/fontes.cjs').joined('main.cjs');
   assert.match(main, /globalShortcut\.register\(TRAVOU_ATALHO/);
-  assert.match(main, /if \(channel === 'fps:update'\) \{ try \{ guardarIncidente\(caixaPreta\.fps\(payload\)\)/);
+  assert.match(main, /if \(channel === 'fps:update'\) \{ try \{ void guardarIncidente\(caixaPreta\.fps\(payload\)\)/);
   assert.match(main, /'session:probe-stop', async \(\) => \{ caixaPreta\.pausar\(\)/);
   assert.match(main, /globalShortcut\.unregisterAll\(\)/);
   assert.match(read('index.html'), /id="live-froze"/);

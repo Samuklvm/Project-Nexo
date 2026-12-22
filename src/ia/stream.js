@@ -46,10 +46,10 @@
         if (done) return;
         buf += String(text || '');
         let i = buf.indexOf('\n');
-        while (i >= 0 && !done) {
+        while (i >= 0) {
           line(buf.slice(0, i));
           buf = buf.slice(i + 1);
-          i = buf.indexOf('\n');
+          i = done ? -1 : buf.indexOf('\n'); // o [DONE] fecha: o resto do pedaço não conta
         }
       },
       /** Fim do fluxo: um último evento sem a linha em branco ainda conta. */

@@ -197,7 +197,7 @@
   serviceButton?.addEventListener('click', async () => {
     setButtonBusy(serviceButton, true, t('hardware.aguardandoWindows'));
     try { await desktopBridge.installSensorService(); } catch (error) { showToast(error.message || t('hardware.naoFoiPossivelAtivar')); }
-    finally { setButtonBusy(serviceButton, false); renderSensorService(); refreshHardwareSensors?.(); }
+    finally { setButtonBusy(serviceButton, false); void renderSensorService(); void refreshHardwareSensors?.(); }
   });
   desktopBridge?.onSensorSetup?.((event) => {
     if (event.phase === 'start') showToast(t('hardware.ativandoLeituraTemperaturaWindows'));
@@ -211,7 +211,7 @@
     }
     else if (event.declined) showToast(t('hardware.tudoBemLeituraCompleta'));
     else showToast(event.note ? `Não foi possível ativar a leitura completa: ${event.note}` : t('hardware.naoFoiPossivelAtivar2'));
-    renderSensorService();
+    void renderSensorService();
   });
   /* ---------- Linux: o que a página Drivers mostraria (kernel, sessão gráfica, energia) ---------- */
   async function renderFacts() {
@@ -222,7 +222,7 @@
     box.hidden = !rows.length;
     box.innerHTML = rows.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('');
   }
-  Nexo.on?.('view', (view) => { if (view === 'hardware') { renderSensorService(); renderFacts(); } });
+  Nexo.on?.('view', (view) => { if (view === 'hardware') { void renderSensorService(); void renderFacts(); } });
 
   sensorCategoryFilters?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-sensor-category]');

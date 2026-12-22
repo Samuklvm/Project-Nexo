@@ -27,7 +27,7 @@
     const n = String(name || '');
     if (!/nvidia|geforce|quadro|rtx|gtx|titan|tesla/i.test(n)) return null;
     if (/quadro|tesla|\bRTX\s?A\d{3,4}\b|\bRTX\s?\d{4}\s?Ada\b|\bRTX PRO\b|NVIDIA T\d{3,4}\b|NVIDIA A\d{2,3}\b/i.test(n)) return 'pro';
-    if (/\bGT\s?6\d\d\b|\bGT\s?7[1-4]0\b|\bGTX\s?(6\d\d|7[6-9]0)\b|GTX TITAN( Black| Z)?$/i.test(n)) return 'ended';
+    if (/\bGT\s?6\d\d\b|\bGT\s?7[1-4]0\b|\bGTX\s?(6\d\d|7[6-9]0)\b|(?:GTX TITAN( Black| Z)?$)/i.test(n)) return 'ended';
     if (/\bGTX\s?(9\d\d|10[5-8]0)\b|\bGTX\s?(745|750)\b|TITAN Xp?\b|\bGT\s?1030\b|\bMX\s?[1-3]\d0\b/i.test(n)) return 'legacy';
     return 'modern';
   };
@@ -63,7 +63,7 @@
     [/samsung/i, 'Samsung', 'https://www.samsung.com/br/support/'],
     [/positivo/i, 'Positivo', 'https://www.positivotecnologia.com.br/'],
     [/avell/i, 'Avell', 'https://avell.com.br/'],
-    [/^lg\b|lg electronics/i, 'LG', 'https://www.lg.com/br/suporte/'],
+    [/(?:^lg\b)|lg electronics/i, 'LG', 'https://www.lg.com/br/suporte/'],
     [/microsoft/i, 'Microsoft', 'https://support.microsoft.com/surface']
   ];
   const GENERIC_MAKER = /^(system manufacturer|to be filled by o\.?e\.?m\.?|default string|o\.?e\.?m\.?|not applicable|none|\s*)$/i;

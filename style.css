@@ -809,7 +809,6 @@ p, .muted { text-wrap: pretty; }
 
 /* Leveza: janela sem foco ou escondida = nada de animação decorativa gastando GPU */
 body.idle *, body.idle *::before, body.idle *::after { animation-play-state: paused !important; }
-body.lite .acc-chip, body.lite .gp-stats div, body.lite .src-badge, body.lite .fps-badge, body.lite .atlas-card, body.lite .atlas-stat, body.lite .hazard, body.lite .gp-back { }
 body.lite .game-card { animation: none; }
 body.lite .lib-hero-art .hero-bg, body.lite .gp-backdrop img.blur, body.lite .tile-art img.blur { filter: brightness(0.5); }
 
@@ -1795,7 +1794,6 @@ body.lite .driver.celebrate::before, body.lite .driver.celebrate::after { displa
   .driver { grid-template-columns: 42px minmax(0, 1fr); }
   .driver-side { grid-column: 2; grid-row: auto; justify-items: start; grid-auto-flow: column; align-items: center; margin-top: 6px; }
 }
-body.lite .drivers-group { }
 @media (prefers-reduced-motion: reduce) { .drivers-group.flash { animation: none; } }
 /* Ícone oficial do fabricante (vem do site dele): quadro claro para logotipos escuros e o ícone da categoria no canto. */
 .driver-ico, .ds-logo { position: relative; }

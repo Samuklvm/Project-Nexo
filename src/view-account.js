@@ -62,7 +62,7 @@
   }
 
   document.getElementById('account-actions').addEventListener('click', async (event) => {
-    if (event.target.closest('#account-in')) signIn();
+    if (event.target.closest('#account-in')) void signIn();
     if (event.target.closest('#account-out')) {
       if (!await Nexo.confirm({ title: t('settings.account.leaveTitle'), body: t('settings.account.leaveBody'), confirmLabel: t('settings.account.leaveDo') })) return;
       account = await bridge.signOut(); render(); Nexo.emit('account', account); showToast(t('settings.account.left'));
@@ -88,7 +88,7 @@
     });
   }
   bridge?.onSettingsChanged?.((settings) => applySettings({ ...settings, packaged }));
-  Nexo.on('view', (view) => { if (view === 'settings') { refresh(); bridge?.getSettings?.().then(applySettings).catch(() => {}); } });
+  Nexo.on('view', (view) => { if (view === 'settings') { void refresh(); bridge?.getSettings?.().then(applySettings).catch(() => {}); } });
 
   /* ---------- Contas e conexões (Steam deste PC, Xbox, Discord) ---------- */
   let connections = null;
@@ -187,11 +187,11 @@
     const key = event.target.dataset.discord;
     if (!key) return;
     try { changed(await bridge.setDiscord({ [key]: event.target.checked })); }
-    catch (error) { event.target.checked = !event.target.checked; showToast(error.message || t('settings.conn.discordFail')); refreshConnections(); }
+    catch (error) { event.target.checked = !event.target.checked; showToast(error.message || t('settings.conn.discordFail')); void refreshConnections(); }
   });
   document.getElementById('integrations-import').addEventListener('click', async () => { try { changed(await bridge.importIntegrations()); } catch (error) { showToast(error.message); } });
   Nexo.openConnections = () => Nexo.go('settings', { anchor: 'connections-sheet' });
   document.addEventListener('nexo:language-changed', () => { render(); if (connections) renderConnections(); });
-  Nexo.on('view', (view) => { if (view === 'settings') refreshConnections(); });
-  refresh();
+  Nexo.on('view', (view) => { if (view === 'settings') void refreshConnections(); });
+  void refresh();
 })();

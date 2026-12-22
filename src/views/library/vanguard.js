@@ -58,7 +58,7 @@
       else estado = { ...estado, recusado: Boolean(r?.recusado), falhou: !r?.recusado };
       desenhar();
     });
-    window.Nexo?.on?.('view', (view) => { if (view === 'library') checar(); });
+    window.Nexo?.on?.('view', (view) => { if (view === 'library') void checar(); });
     desenhar();
   }
 
