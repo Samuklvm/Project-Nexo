@@ -7,6 +7,7 @@
 
 const Experiment = require('../../experiment.js');
 const Lab = require('../../lab.js');
+const Receitas = require('../receitas.cjs');
 const Evidence = require('../evidencia.cjs');
 const { t: txt } = require('../../i18n.js');
 const {
@@ -175,6 +176,8 @@ function instalarMedicao(cerebro) {
         memory.addEvent({ kind: 'lab', at: now(), data: slim });
         emit({ lab: slim }); // a tela (em qualquer página) registra no Diário de alterações e avisa se a volta falhou
       }
+      const combinacao = Receitas.daRodada(result);
+      if (combinacao) memory.addEvent({ kind: 'lab', at: now(), data: { origem: 'cortex', status: 'completed', combinacao } });
       // O modo extremo manteve a combinação confirmada: a tela põe no Diário de alterações, com volta em um clique.
       if (result && result.adopted) {
         // Ajustes do registro mantidos (laboratório profundo): cada um com o valor de antes, para o Diário reverter.

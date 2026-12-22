@@ -25,7 +25,7 @@ const METODOS = Object.freeze([
   'importLegacy', 'incidentes', 'labForRun', 'labMemory', 'labRemember', 'labRestart', 'lembrar', 'list', 'metodos',
   'migrateLab', 'migrateSessions', 'observeDeep', 'observeEvent', 'observeHealth', 'observeIncidente', 'observeMinute',
   'observeOptimization', 'observePlan', 'observeQuick', 'observeSession', 'proposals', 'repouso', 'responderColateral',
-  'responderConvite', 'sentir', 'sessionGet', 'sessionsPage', 'setSettings', 'stats', 'testNow', 'testarMetodo', 'tick',
+  'responderConvite', 'sentir', 'sessionGet', 'sessionsPage', 'setSettings', 'sintesePronta', 'stats', 'testNow', 'testarMetodo', 'tick',
   'tom', 'toolAsk', 'views'
 ]);
 /** Quem chama estes não espera resposta: a falha vira registro, nunca uma rejeição solta. */

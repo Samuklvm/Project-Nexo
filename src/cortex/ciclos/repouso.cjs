@@ -18,8 +18,11 @@ function instalarRepouso(cerebro) {
   // ---------- Cortex 2.0 (fase 3, 0.11.16): lembranças, reflexões, repouso, voz, replay, retificação, colateral ----------
 
   const rotulo = (key) => { try { return typeof deps.rotulo === 'function' ? String(deps.rotulo(key) || key) : String(key); } catch (_) { return String(key); } };
-  const LEMBRAVEIS = ['conclusao', 'retificacao', 'replay', 'reflexao', 'colateral', 'lembranca', 'descoberta', 'pensamento'];
-  const REFLETE = ['conclusao', 'replay', 'retificacao', 'colateral', 'descoberta', 'pensamento', 'lembranca'];
+  const LEMBRAVEIS = ['conclusao', 'retificacao', 'replay', 'reflexao', 'colateral', 'receita', 'lembranca', 'descoberta', 'pensamento'];
+  const REFLETE = ['conclusao', 'replay', 'retificacao', 'colateral', 'receita', 'descoberta', 'pensamento', 'lembranca'];
+  const APRENDIDO = ['achado', 'consolidado']; // das lembranças, só as que dizem algo novo contam para refletir
+  /** O que a busca não deve trazer: a receita que já caiu e a síntese da noite (ela vai inteira, por sintesePronta). */
+  const passou = (r) => (r.kind === 'receita' && !cerebro.receitaVale(r)) || (r.kind === 'lembranca' && r.data?.tipo === 'contexto');
   /** A conclusão não tem texto próprio: usa o motivo dela ou o último pensamento da investigação. */
   function comTexto(r) {
     if (!r || r.kind !== 'conclusao') return r;
@@ -36,10 +39,10 @@ function instalarRepouso(cerebro) {
       const cands = new Map();
       const q = typeof pergunta === 'string' ? pergunta.slice(0, 400) : '';
       if (q && typeof memory.buscar === 'function') for (const r of memory.buscar(q, { limit: 30, kinds: LEMBRAVEIS })) cands.set(r.id, r);
-      for (const kind of ['conclusao', 'retificacao', 'replay', 'reflexao', 'colateral', 'lembranca']) {
+      for (const kind of ['conclusao', 'retificacao', 'replay', 'reflexao', 'colateral', 'receita', 'lembranca']) {
         for (const r of memory.list(kind, { since: now() - 60 * DAY, limit: 15 })) if (!cands.has(r.id)) cands.set(r.id, { ...r, rank: 0 });
       }
-      return Lembrancas.escolher([...cands.values()].map(comTexto), { agora: now(), k: Math.max(1, Math.min(12, Number(k) || 6)) })
+      return Lembrancas.escolher([...cands.values()].filter((r) => !passou(r)).map(comTexto), { agora: now(), k: Math.max(1, Math.min(12, Number(k) || 6)) })
         .map((l) => ({ at: l.at, kind: l.kind, texto: l.texto, importancia: l.importancia }));
     }, []);
   }
@@ -69,7 +72,7 @@ function instalarRepouso(cerebro) {
   const REFLEXAO_KEY = 'cortex.reflexao.em';
   function desdeReflexao() {
     const desde = Number(memory.getMeta(REFLEXAO_KEY)) || 0;
-    const rows = REFLETE.flatMap((kind) => memory.list(kind, { since: desde + 1, limit: 200 })).filter((r) => r.kind !== 'lembranca' || r.data?.tipo === 'achado').sort((a, b) => a.id - b.id).map(comTexto);
+    const rows = REFLETE.flatMap((kind) => memory.list(kind, { since: desde + 1, limit: 200 })).filter((r) => r.kind !== 'lembranca' || APRENDIDO.includes(r.data?.tipo)).sort((a, b) => a.id - b.id).map(comTexto);
     return { desde, rows, ...Lembrancas.reflexaoDevida(rows, desde) };
   }
   function guardarReflexoes(lista, via, fontes) {
@@ -92,12 +95,13 @@ function instalarRepouso(cerebro) {
   }
 
   /** O que o Cortex pensou sozinho (para a Conversa): reflexões, respostas preparadas e achados dos últimos 3 dias. */
-  const GUARDOU = ['preparada', 'achado', 'hipotese'];
+  const GUARDOU = ['preparada', 'achado', 'hipotese', 'consolidado'];
   function repouso() {
     const conta = () => ({ ...cerebro.pensamentoHoje(), ativo: iaReady() && typeof deps.pensar === 'function' });
     return safe('repouso', () => {
       const since = now() - 3 * DAY;
       const itens = [...memory.list('reflexao', { since, limit: 12 }).map((r) => ({ at: r.at, tipo: 'reflexao', texto: r.data.texto, via: r.data.via || null })),
+        ...memory.list('receita', { since, limit: 6 }).map((r) => ({ at: r.at, tipo: 'receita', texto: r.data.texto })),
         ...memory.list('lembranca', { since, limit: 24 }).filter((r) => r.data && GUARDOU.includes(r.data.tipo)).map((r) => ({ at: r.at, tipo: r.data.tipo, pergunta: r.data.pergunta || null, texto: r.data.texto }))]
         .filter((x) => typeof x.texto === 'string' && x.texto).sort((a, b) => b.at - a.at).slice(0, 6);
       return { itens, humor: tom(), ...conta() };

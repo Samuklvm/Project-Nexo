@@ -55,8 +55,12 @@
       if (str(q.raciocinio, 2048)) out.push(`Raciocínio completo: "${str(q.raciocinio, 2048)}"`);
     }
 
+    // 0.11.19: a síntese que o cientista noturno deixou pronta. Ela é de ontem: medição e teste de agora valem mais.
+    const sintese = c.sintese && finite(c.sintese.at) ? arr(c.sintese.linhas, 8).map((l) => str(l, 300)).filter(Boolean) : [];
+    if (sintese.length) out.push(`Síntese que você preparou em ${day(c.sintese.at)}, com o PC parado (se algo aqui discordar dela, vale o que está aqui):`, ...sintese.map((l) => `- ${l}`));
+
     // Fase 3 (0.11.16): as lembranças que mais pesam para esta pergunta (recência × importância × relevância).
-    const LEMBRA = { conclusao: 'conclusão', retificacao: 'retificação', replay: 'aprendi com um erro', reflexao: 'reflexão', colateral: 'efeito colateral', lembranca: 'preparei', descoberta: 'descoberta', pensamento: 'pensamento' };
+    const LEMBRA = { conclusao: 'conclusão', retificacao: 'retificação', replay: 'aprendi com um erro', reflexao: 'reflexão', colateral: 'efeito colateral', receita: 'provado neste PC', lembranca: 'preparei', descoberta: 'descoberta', pensamento: 'pensamento' };
     const lembr = arr(c.lembrancas, 8).filter((l) => l && str(l.texto, 300));
     if (lembr.length) {
       out.push('Lembranças do Cortex que mais pesam para esta pergunta:');

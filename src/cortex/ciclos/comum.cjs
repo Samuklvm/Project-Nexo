@@ -168,8 +168,10 @@ function disabled(opened) {
     labForRun: (local) => { const l = local && typeof local === 'object' ? local : {}; const c = Lab.sanitizeMemory(l.evidence, l.tabu); return { evidence: c.evidence, tabu: c.tabu, eternal: false }; }, labRestart: () => false, migrateLab: () => ({ ok: false, migrated: 0 }),
     observeHealth: () => false, healthView: async () => ({ items: [], next: [], permission: 'observar', needsAdmin: null, ativo: false }),
     stats: () => ({ ativo: false, motivo: porqueDaMemoria(opened) }),
-    lembrar: () => [], sentir: () => null, tom: () => null, repouso: () => ({ itens: [], humor: null, hoje: 0, max: 0, ativo: false }),
+    lembrar: () => [], sintesePronta: () => null, sentir: () => null, tom: () => null, repouso: () => ({ itens: [], humor: null, hoje: 0, max: 0, ativo: false }),
     observeIncidente: () => null, incidentes: () => [],
+    coordenador: () => ({ hoje: 0, max: 0, foco: null, ativo: false }), coordenar: async () => null, encerrarParadas: () => 0,
+    metodos: () => ({ itens: [], max: 0, catalogo: [] }), adotarMetodo: () => false, ajustarMetodos: () => false, testarMetodo: async () => null,
     convites: () => ({ itens: [], testando: null }), responderConvite: async () => ({ ok: false, reason: txt('cortex.ciclo.cortexEstaDesligadoMemoriaDele') }), responderColateral: () => ({ ok: false }),
     rhythm: () => ({ state: 'leve', reason: txt('cortex.ciclo.cortexDesligado'), at: null, testando: null }),
     _act: async () => null

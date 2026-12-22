@@ -242,7 +242,7 @@ module.exports = function instalar(nx) {
     // agenda o que o Laboratório já sabe testar. Nada da internet roda direto (src/cortex/descoberta.js).
     discover: (options) => cortexDescoberta().run(options),
     // Fase 3 (0.11.16): o pacote do que o Cortex sabe e o pensamento em repouso só com IA grátis.
-    pacote: async () => require('../../src/ia/conversa.js').packText(await nx.conversaContext()),
+    pacote: async () => require('../../src/ia/conversa.js').packText(await nx.conversaContext({ semSintese: true })), // ele não relê a própria síntese
     pensar: pensar({ maxTokens: 500, origem: 'cortex' }),
     cancelarPensar: () => { nx.menteViva.cancelar(); }
   };

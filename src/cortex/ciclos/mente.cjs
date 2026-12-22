@@ -35,7 +35,7 @@ const TRABALHOS = Object.freeze({
   medir: 'TESTANDO_HIPOTESE', intervir: 'TESTANDO_HIPOTESE', referencia: 'TESTANDO_HIPOTESE', metodo: 'TESTANDO_HIPOTESE',
   proposta: 'TESTANDO_HIPOTESE', analise: 'EXECUTANDO_FERRAMENTA', saude: 'EXECUTANDO_FERRAMENTA'
 });
-const GUARDADOS = Object.freeze({ reflexao: 'reflexao', lembranca: 'lembranca', retificacao: 'retificacao', replay: 'replay' });
+const GUARDADOS = Object.freeze({ reflexao: 'reflexao', lembranca: 'lembranca', retificacao: 'retificacao', replay: 'replay', receita: 'receita' });
 
 /** (O passo vai junto só para o processo principal recontar a frase no idioma da tela: a linha do tempo não o guarda.)
  * O evento que um registro da memória vira, ou null quando ele não conta nada de novo (números, crenças, provas). */
