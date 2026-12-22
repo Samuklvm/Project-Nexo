@@ -17,6 +17,7 @@ const { createRouter, scrubDuplo, anelDe, tokensPara } = require('./router.cjs')
 const { classificar } = require('./intent-classifier.cjs');
 const { refinar } = require('./failover.cjs');
 const { createDiscovery } = require('./discovery-api.cjs');
+const { criarOrcamentoFundo, diaDe } = require('./orcamento-fundo.cjs');
 
 const OPENROUTER = Object.freeze({ id: 'openrouter', name: 'OpenRouter', trains: false });
 
@@ -27,6 +28,7 @@ module.exports = function instalar(ctx) {
   const disjuntor = createCircuitBreaker({ now });
   let profiler = null;
   let router = null;
+  let orcamento = null; // quanto das IAs grátis o trabalho de fundo pode usar (0.11.19)
   const scrub2 = scrubDuplo(redact, user);
 
   /** Uma pergunta curta a um modelo grátis exato (micro-benchmark do perfilador). Nunca chave paga. -> texto */
@@ -39,6 +41,7 @@ module.exports = function instalar(ctx) {
       onContent: (t) => { texto += think.feed(t); }, onHidden: () => {}, to
     });
     texto += think.flush();
+    contar(to || OPENROUTER, modelo, r, { entrada: messages.reduce((n, m) => n + String(m.content).length, 0) / 4, tokens: texto.length / 4 }, null);
     return r && r.ok ? texto.trim() : '';
   }
 
@@ -48,12 +51,13 @@ module.exports = function instalar(ctx) {
     const g = ctx.pub.roteamento || {};
     health.carregar(g.saude);
     quota.carregar(g.quarentena);
+    orcamento = criarOrcamentoFundo({ now, estado: g.orcamento });
     profiler = createProfiler({ health, now, estado: g.perfis, perguntarModelo });
     router = createRouter({ profiler, health, quota, now, estado: g.bandit });
   }
   function guardar() {
     if (!router) return;
-    ctx.pub.roteamento = { saude: health.snapshot(), perfis: profiler.snapshot(), bandit: router.snapshot(), quarentena: quota.snapshot() };
+    ctx.pub.roteamento = { saude: health.snapshot(), perfis: profiler.snapshot(), bandit: router.snapshot(), quarentena: quota.snapshot(), orcamento: orcamento.snapshot() };
   }
 
   /** A intenção do pedido: a última mensagem da pessoa (ou a dada pela etapa). */
@@ -67,8 +71,17 @@ module.exports = function instalar(ctx) {
   /** Sem evidência (nenhuma medida e intenção vaga), a ordem do catálogo fica como está. */
   const temEvidencia = (provedor, modelos, rota) => rota.explicita || rota.confianca >= 0.5 || modelos.some((m) => health.ler(provedor.id, m.id));
 
-  /** Os modelos do provedor na ordem do roteador (fundo: respeita os 15% de folga da cota). */
-  function ordenar(provedor, modelos, rota, { fundo = false, privado = false } = {}) {
+  /**
+   * Os modelos do provedor na ordem do roteador. fundo: só os que ainda têm folga (15% da cota e a metade da pessoa) para
+   * um pedido de `tokens`, começando pelo menos usado hoje.
+   */
+  function ordenar(provedor, modelos, rota, opcoes = {}) {
+    if (!opcoes.fundo) return naOrdem(provedor, modelos, rota, opcoes);
+    pronto();
+    const cabem = (Array.isArray(modelos) ? modelos : []).filter((m) => orcamento.pode(provedor.id, m.id, opcoes.tokens));
+    return orcamento.rodizio(naOrdem(provedor, cabem, rota, opcoes), (m) => ({ provedor: provedor.id, modelo: m.id }));
+  }
+  function naOrdem(provedor, modelos, rota, { fundo = false, privado = false } = {}) {
     pronto();
     const lista = Array.isArray(modelos) ? modelos : [];
     if (!lista.length) return lista;
@@ -102,12 +115,51 @@ module.exports = function instalar(ctx) {
     });
   }
 
+  /** Só pedido grátis que chegou ao provedor conta no orçamento; os cabeçalhos dele corrigem os limites que a gente supõe. */
+  function contar(p, modelo, r, t, cota) {
+    if (t.pago || !(r && (r.ok || r.status > 0 || r.midStream))) return;
+    orcamento.registrar(p.id, modelo, (t.entrada || 0) + (t.tokens || 0));
+    if (p.id !== 'groq' || !cota) return; // no Groq, "requests" é o limite do dia e "tokens" o do minuto; nos outros varia
+    const de = (nome) => cota.pares.find((x) => x.nome === nome)?.limite;
+    orcamento.informar(p.id, modelo, { rpd: de('requests'), tpm: de('tokens') });
+  }
+  /** O OpenRouter conta as perguntas grátis do dia na própria chave: vale mais que a conta daqui. */
+  function lerChave() {
+    const { daily, at } = ctx.keyInfo || {};
+    if (daily?.limit > 0) orcamento.informar('openrouter', '', { rpd: daily.limit, usados: diaDe('openrouter', at) === diaDe('openrouter', now()) ? daily.used : 0 });
+  }
+  /** Os modelos que o trabalho de fundo pode usar agora: sem a IA local achada sozinha e sem conta em quarentena. */
+  const doFundo = () => catalogo().filter((c) => ctx.serve(c.provedor, true) || c.provedor === OPENROUTER)
+    .filter((c) => !quota.emQuarentena(c.provedor.id, c.modelo.id) && !(c.provedor === OPENROUTER && ctx.pub.exhaustedUntil > now()));
+  /** Um provedor conectado ainda não disse que modelos tem: não dá para contar o que sobra. */
+  const faltaLista = () => (Boolean(ctx.secret) && !ctx.pub.models) || QUEUE.some((p) => ctx.serve(p, true) && !ctx.provPub(p.id).models);
+  /** Quantos pensamentos de fundo ainda cabem hoje nas IAs grátis conectadas, e quando a cota renova. null: não sei. */
+  function folga() {
+    if (!ctx.loaded || faltaLista()) return null;
+    pronto();
+    lerChave();
+    return orcamento.folga(doFundo().map((c) => ({ provedor: c.provedor.id, modelo: c.modelo.id })));
+  }
+  /**
+   * O rodízio entre provedores no trabalho de fundo: quem vai antes desta vez, ou null para seguir a fila de sempre (o
+   * OpenRouter na frente). Só disputa provedor da nuvem que não treina com as perguntas; os outros seguem no fim da fila.
+   */
+  function vezDoFundo(tokens) {
+    pronto();
+    lerChave();
+    const cands = doFundo().filter((c) => !c.provedor.local && anelDe(c.provedor) !== 'com-treino').map((c) => ({ provedor: c.provedor.id, modelo: c.modelo.id }))
+      .filter((c) => orcamento.pode(c.provedor, c.modelo, tokens) && quota.pode(c.provedor, c.modelo, { fundo: true }) && disjuntor.pode(c.provedor));
+    const [vez] = orcamento.rodizio(cands);
+    return vez && vez.provedor !== 'openrouter' ? vez.provedor : null;
+  }
+
   /** Depois de cada tentativa. r: o resultado do streamChat; t: { t0, ttft, tokens }. -> a falha refinada (ou null). */
   function medir(provedor, modelo, rota, r, t, falha = null) {
     pronto();
     const p = provedor || OPENROUTER;
     const c = quota.observar(p.id, modelo, r && r.headers);
     disjuntor.registrar(p.id, r);
+    contar(p, modelo, r, t, c);
     const ok = Boolean(r && r.ok);
     const ttft = t.ttft ? t.ttft - t.t0 : null;
     health.registrar(p.id, modelo, { ok, ttftMs: ttft, tokens: t.tokens, duracaoMs: now() - t.t0, status: r ? r.status : 0, finish: r && r.finish, cota: c ? c.frac : undefined });
@@ -171,5 +223,5 @@ module.exports = function instalar(ctx) {
   function liberar(id) { pronto(); quota.liberar(id); disjuntor.normalizar(id); guardar(); }
   const quarentenaDa = (id) => { pronto(); return quota.quarentenaDa(id); };
   function profilerDe() { pronto(); return profiler; }
-  Object.assign(ctx, { disjuntor, liberar, quarentenaDa, rotear, ordenarRota: ordenar, ordenarFila, medir, paraAnel, explicitos, raioXRota: raioX, raioXAgora, perfilar, tokensPara, discovery, OPENROUTER, perguntarModelo, profilerDe });
+  Object.assign(ctx, { disjuntor, liberar, quarentenaDa, rotear, ordenarRota: ordenar, ordenarFila, medir, paraAnel, explicitos, folga, vezDoFundo, raioXRota: raioX, raioXAgora, perfilar, tokensPara, discovery, OPENROUTER, perguntarModelo, profilerDe });
 };

@@ -56,7 +56,11 @@ module.exports = function instalar(ctx) {
     const clean = (Array.isArray(messages) ? messages : []).slice(-30).map((m) => ({ role: ['system', 'user', 'assistant'].includes(m && m.role) ? m.role : 'user', ...limpar(m) }));
     if (!clean.length) throw falha('perguntaVazia');
     const rota = rotear(clean, { intencao, origem, imagem });
-    const rOpts = { fundo, privado };
+    // O fundo (0.11.19) só usa a parte dele da cota e reveza entre os provedores: orcamento-fundo.cjs.
+    const entrada = Math.ceil(clean.reduce((n, m) => n + m.content.length, 0) / 4);
+    const rOpts = { fundo, privado, tokens: entrada + maxTokens };
+    if (fundo && ctx.secret) await refreshKeyInfo(false).catch(() => null);
+    const escolhido = prefer || (fundo ? ctx.vezDoFundo(rOpts.tokens) : null);
     let ranked = [];
     if (ctx.secret) { await refreshModels(false).catch((e) => log('ia', e)); ranked = ordenarRota(OPENROUTER, explicitos(recommend()), rota, rOpts); }
     const tried = [];
@@ -94,7 +98,7 @@ module.exports = function instalar(ctx) {
       let wrote = false;
       let thinkingSaid = false;
       let recebido = ''; // tudo o que chegou, visível ou não: é o que a chave paga cobra
-      const t = { t0: now(), ttft: 0, tokens: 0 }; // telemetria viva (health-meter)
+      const t = { t0: now(), ttft: 0, tokens: 0, entrada, pago: via === 'pago' }; // telemetria viva (health-meter)
       const push = (visible, final = false) => {
         let add = visible;
         if (pending !== null) {
@@ -237,7 +241,7 @@ module.exports = function instalar(ctx) {
 
     // 0) O provedor escolhido para esta conversa (0.11.16) vai primeiro; se ele não der conta, segue a fila de sempre.
     // freeOnly (0.11.16): o pensamento em repouso do Cortex nunca gasta chave paga (pula o preferido pago e os passos 3 e 4).
-    const preferred = prefer ? QUEUE.find((p) => p.id === prefer) || (freeOnly ? null : PAID.find((p) => p.id === prefer)) : null;
+    const preferred = escolhido ? QUEUE.find((p) => p.id === escolhido) || (freeOnly ? null : PAID.find((p) => p.id === escolhido)) : null;
     if (preferred && keys[preferred.id] && !(privado && preferred.trains)) {
       const out = QUEUE.includes(preferred) ? await tryQueue(preferred) : await tryPaid(preferred);
       if (out) return finish(out);

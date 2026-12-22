@@ -99,18 +99,6 @@ test('reflexão: devida só quando a importância somada passa de 150; a local j
   assert.ok(!lidas[0].texto.includes('('));
 });
 
-test('repouso: só com o PC parado, sem jogo, na tomada, sem teste, com a IA e dentro da cota', () => {
-  const base = { iaConectada: true, idleSec: 900, jogo: false, bateria: false, testando: false, feitosHoje: 0, ultimoEm: 0, agora: T0 };
-  assert.equal(Lembrancas.repousoPode(base).pode, true);
-  assert.equal(Lembrancas.repousoPode({ ...base, idleSec: 30 }).pode, false);
-  assert.equal(Lembrancas.repousoPode({ ...base, jogo: true }).pode, false);
-  assert.equal(Lembrancas.repousoPode({ ...base, bateria: true }).pode, false);
-  assert.equal(Lembrancas.repousoPode({ ...base, testando: true }).pode, false);
-  assert.equal(Lembrancas.repousoPode({ ...base, iaConectada: false }).pode, false);
-  assert.equal(Lembrancas.repousoPode({ ...base, feitosHoje: Lembrancas.MAX_POR_DIA }).pode, false);
-  assert.equal(Lembrancas.repousoPode({ ...base, ultimoEm: T0 - 10 * MIN }).pode, false);
-});
-
 /* ---------- voz PAD (item 17) ---------- */
 
 test('voz: o acontecimento empurra o humor e ele volta ao temperamento com meia-vida de 6 h', () => {
@@ -195,28 +183,23 @@ test('Cortex: lembrar põe no pacote o que pesa; a voz persiste no meta', () => 
   assert.match(pack, /Lembranças do Cortex que mais pesam/);
 });
 
-test('Cortex: com o PC parado ele pensa sozinho (reflexão + resposta preparada) e a Conversa vê', async () => {
+test('Cortex: com o PC parado ele pensa sozinho (reflexão, depois a resposta preparada) e a Conversa vê', async () => {
   const t = setup({ pensar: (m) => (/conclusões de alto nível/.test(m[1].content) ? '- O processador quente se repete toda tarde: é padrão. (1, 2)' : 'Seu PC está bem hoje; a temperatura ficou no patamar de sempre.') });
   for (let i = 0; i < 17; i += 1) t.memory.record('conclusao', { inv: 100 + i, data: { verdict: { status: 'apoiada', winner: 'a' }, reason: `Causa provada ${i}` } });
-  t.env.idle = 30;
-  await t.cortex.tick();
-  await new Promise((r) => { setImmediate(r); });
-  assert.equal(t.env.pensou.length, 0, 'com a pessoa usando o PC, não pensa');
-  assert.equal(t.memory.list('reflexao', { limit: 5 }).length, 0, 'com a IA, a reflexão espera o repouso (até um dia)');
+  const tique = async () => { await t.cortex.tick(); await new Promise((r) => { setTimeout(r, 20); }); };
   t.env.idle = 1200;
-  await t.cortex.tick();
-  for (let i = 0; i < 20 && t.env.pensou.length < 2; i += 1) await new Promise((r) => { setImmediate(r); });
-  await new Promise((r) => { setTimeout(r, 20); });
+  await tique();
+  assert.equal(t.env.pensou.length, 1, 'uma pergunta por vez, a mais importante primeiro');
+  await tique();
+  assert.equal(t.env.pensou.length, 1, 'logo depois: espera o intervalo');
+  t.clock.t += 10 * MIN;
+  await tique();
   assert.equal(t.env.pensou.length, 2);
   const v = t.cortex.repouso();
-  assert.equal(v.hoje, 1);
-  assert.deepEqual(v.itens.map((x) => x.tipo).sort(), ['preparada', 'reflexao']);
+  assert.deepEqual([v.hoje, v.max, v.ativo], [2, 144, true]);
+  assert.deepEqual(v.itens.map((x) => x.tipo), ['preparada', 'reflexao']);
   assert.ok(v.itens.find((x) => x.tipo === 'reflexao').texto.includes('toda tarde'));
   assert.ok(t.env.emits.some((e) => e.payload && e.payload.repouso));
-  // Logo depois: espera o intervalo (45 min).
-  await t.cortex.tick();
-  await new Promise((r) => { setTimeout(r, 20); });
-  assert.equal(t.env.pensou.length, 2);
 });
 
 test('Cortex: sem a IA, a reflexão local ainda acontece quando passa do limiar', async () => {

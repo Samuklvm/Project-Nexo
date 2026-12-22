@@ -89,6 +89,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     raioX: async () => { await ctx.load(); return ctx.raioXAgora(); },
     perfilar: async () => { await ctx.load(); const r = await ctx.perfilar(); await ctx.savePublic(); return r; },
     descobrir: () => ctx.discovery.varrer(),
+    folga: () => ctx.folga(), // 0.11.19: quantos pensamentos do Cortex ainda cabem hoje na cota grátis
     importKey: (id, value) => (id === 'openrouter' ? setKey(value) : setProviderKey(id, value))
   };
 }
