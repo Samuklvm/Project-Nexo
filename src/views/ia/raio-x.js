@@ -91,7 +91,7 @@
       } catch { /* o botão volta; a tela continua com o que tinha */ } finally { busy(false); }
       await carregar();
     });
-    window.Nexo?.on?.('view', (view) => { if (view === 'settings') carregar(); });
+    window.Nexo?.on?.('view', (view) => { if (view === 'settings') void carregar(); });
     window.Nexo?.on?.('ia', () => carregar());
     desenhar();
   }

@@ -212,7 +212,7 @@
   el()?.addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.dataset.rt) { act(button.dataset.rt); return; }
+    if (button.dataset.rt) { void act(button.dataset.rt); return; }
     for (const name of ['protocol', 'goal']) {
       const value = button.dataset[`rt${name[0].toUpperCase()}${name.slice(1)}`];
       if (value) { view.options[name] = value; render(); }
@@ -224,10 +224,10 @@
     const working = ['medindo', 'trocando', 'trabalhando'].includes(progress.stage);
     if (view.status) view.status = { ...view.status, busy: working };
     render();
-    if (!working) refresh();
+    if (!working) void refresh();
   });
-  bridge.onRebootStatus?.((status) => { view.status = status; render(); journalIfNeeded(); });
+  bridge.onRebootStatus?.((status) => { view.status = status; render(); void journalIfNeeded(); });
   bridge.onRebootShow?.(() => { Nexo.go('lab'); view.hidden = false; refresh().then(() => { el()?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return true; }).catch((error) => console.error('[teste com reinício] não abriu', error)); });
-  Nexo.on?.('view', (name) => { if (name === 'lab') refresh(); });
-  if (Nexo.platform !== 'linux') refresh();
+  Nexo.on?.('view', (name) => { if (name === 'lab') void refresh(); });
+  if (Nexo.platform !== 'linux') void refresh();
 })();

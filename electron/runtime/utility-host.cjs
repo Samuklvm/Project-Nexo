@@ -66,7 +66,7 @@ function createUtilityHost({
     for (const [id, p] of pendentes) {
       clearTimeout(p.timer);
       pendentes.delete(id);
-      local(p.tarefa, p.dados).then(p.resolve, p.reject);
+      void local(p.tarefa, p.dados).then(p.resolve, p.reject);
     }
     if (!morto) return;
     if (parando) { evento('saiu'); return; }

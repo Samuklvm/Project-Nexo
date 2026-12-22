@@ -155,7 +155,7 @@
     updateCount();
   });
   body()?.addEventListener('click', (event) => {
-    if (event.target.id === 'scan-apply') applyPicked();
+    if (event.target.id === 'scan-apply') void applyPicked();
     if (event.target.id === 'scan-reboot-test') { const list = picked(); if (list.length) Nexo.composeRebootTest?.(list); }
     if (event.target.id === 'scan-recommended') {
       for (const item of state.scan.items) {
@@ -167,6 +167,6 @@
       render();
     }
   });
-  Nexo.on('scan-changed', () => { if (state.scan) scanNow(); });
-  Nexo.commands.push({ label: t('cortex.scan.raioXPcRegistro'), hint: t('cortex.scan.otimizacaoExtrema'), run: () => { Nexo.go('lab', { anchor: 'scan-sheet' }); scanNow(); } });
+  Nexo.on('scan-changed', () => { if (state.scan) void scanNow(); });
+  Nexo.commands.push({ label: t('cortex.scan.raioXPcRegistro'), hint: t('cortex.scan.otimizacaoExtrema'), run: () => { Nexo.go('lab', { anchor: 'scan-sheet' }); void scanNow(); } });
 })();

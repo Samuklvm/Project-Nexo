@@ -286,7 +286,8 @@
       const send = (item) => { const out = { ...item }; if (item.phase === 'queued') out.position = queue.indexOf(item.id) + 1; listeners.forEach((cb) => cb(out)); };
       const SIZES = { 'video-': 1.04e9, 'vc-': 25e6, directx9: 3e5, 'dotnet-': 58e6 };
       const sizeOf = (id) => Object.entries(SIZES).find(([k]) => id.startsWith(k))?.[1] || 5e7;
-      const pump = () => { while (active < 4 && queue.length) { const item = items.get(queue.shift()); run(item); } queue.forEach((id) => send(items.get(id))); };
+      const cabe = () => active < 4 && queue.length > 0;
+      const pump = () => { while (cabe()) { const item = items.get(queue.shift()); run(item); } queue.forEach((id) => send(items.get(id))); };
       const run = (item) => {
         active += 1;
         const started = Date.now();

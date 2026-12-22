@@ -68,7 +68,7 @@
     const total = factors.reduce((sum, f) => sum + f.points, 0);
     const score = Math.round(clamp(100 - total, 5, 100));
     const verdict = score >= 90 ? 'Tudo certo' : score >= 75 ? 'Bom, com pontos de atenção' : score >= 55 ? 'Merece atenção' : 'Precisa de cuidado';
-    return { score, verdict, factors: factors.sort((a, b) => b.points - a.points) };
+    return { score, verdict, factors: factors.toSorted((a, b) => b.points - a.points) };
   }
 
   const SEVERITY_RANK = { bad: 0, warn: 1, info: 2 };

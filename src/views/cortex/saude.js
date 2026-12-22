@@ -36,7 +36,7 @@
     if (!mark && !items.length) return;
     for (const h of items) noteCortexHealth({ ...h, permission: h.permission || view?.permission });
   }
-  catchUpHealthJournal();
+  void catchUpHealthJournal();
   if (has('onCortexUpdate')) bridge.onCortexUpdate((payload) => {
     if (payload?.settings) { cx.settings = payload.settings; renderDot(); }
     if (payload?.lab) noteCortexLab(payload.lab);

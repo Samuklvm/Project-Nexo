@@ -62,7 +62,9 @@ test('I4: primeiro plano "não sei" (null) não deixa copiar com a pessoa por pe
   await wait(80);
   assert.equal(copies, 0, 'copiou com o primeiro plano desconhecido e a pessoa por perto');
   s.idle = 600;
-  for (const end = performance.now() + 2000; copies === 0 && performance.now() < end;) await wait(10);
+  const end = performance.now() + 2000;
+  const esperando = () => copies === 0 && performance.now() < end;
+  while (esperando()) await wait(10);
   c.stop();
   assert.equal(copies, 1);
 });

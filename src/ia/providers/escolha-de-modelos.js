@@ -106,7 +106,7 @@
   /** Os modelos ":cloud" do Ollama rodam nos servidores dele, não neste PC: ficam de fora. */
   function rankLocal(models) {
     return (Array.isArray(models) ? models : [])
-      .filter((m) => m && typeof m.id === 'string' && m.id && !/embed|rerank|[:-]cloud$/i.test(m.id))
+      .filter((m) => m && typeof m.id === 'string' && m.id && !/embed|rerank|(?:[:-]cloud$)/i.test(m.id))
       .map((m) => ({ id: m.id, name: m.id.split(/[\\/]/).pop(), reasons: ['roda no seu PC: nada sai dele', 'sem cota'] }));
   }
 

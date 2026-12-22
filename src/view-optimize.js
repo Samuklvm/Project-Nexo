@@ -219,6 +219,6 @@
   runButton().addEventListener('click', runCleanup);
   document.getElementById('open-startup-settings').addEventListener('click', () => desktopBridge?.openWindowsSettings?.('startup'));
   Nexo.on('snapshot', maybeAutoClean);
-  Nexo.on('sala', (part) => { if (part === 'saude') { scan(); Nexo.loadPower(); loadStartup(); } });
+  Nexo.on('sala', (part) => { if (part === 'saude') { void scan(); Nexo.loadPower(); void loadStartup(); } });
   Nexo.scanCleanup = scan;
 })();

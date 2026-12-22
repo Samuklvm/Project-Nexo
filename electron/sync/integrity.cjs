@@ -23,7 +23,7 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 function merkle(leaves) {
   const groups = Object.fromEntries(BUCKETS.map((b) => [b, []]));
   for (const leaf of leaves) if (leaf && groups[String(leaf.tag)[0]]) groups[String(leaf.tag)[0]].push(`${leaf.tag}:${leaf.hlc}`);
-  const buckets = Object.fromEntries(BUCKETS.map((b) => [b, sha(groups[b].sort(byCodeUnit).join('\n'))]));
+  const buckets = Object.fromEntries(BUCKETS.map((b) => [b, sha(groups[b].toSorted(byCodeUnit).join('\n'))]));
   return { root: sha(BUCKETS.map((b) => buckets[b]).join('')), buckets };
 }
 

@@ -68,7 +68,7 @@ function createWindow() {
   win.setMenuBarVisibility(false);
   win.on('close', e => { if (installing) e.preventDefault(); });   // não fecha no meio da instalação
   win.once('ready-to-show', () => win.show());
-  win.loadFile('index.html');
+  void win.loadFile('index.html');
 }
 app.whenReady().then(createWindow).catch(() => app.quit()); // sem janela não há instalação: fecha em vez de ficar aberto à toa
 app.on('window-all-closed', () => app.quit());

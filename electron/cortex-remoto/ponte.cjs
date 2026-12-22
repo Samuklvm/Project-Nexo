@@ -58,7 +58,7 @@ function criarPonte({ enviar, atender }) {
       if (!p) return true;
       esperando.delete(msg.id);
       if (msg.ok) p.resolve(msg.valor); else p.reject(abrirErro(msg.erro));
-    } else if (msg.op === 'pedido') responder(msg);
+    } else if (msg.op === 'pedido') void responder(msg);
     else if (msg.op === 'aviso') Promise.resolve().then(() => atender(msg.nome, msg.args || [])).catch(() => { /* aviso não tem quem ouça o erro */ });
     return true;
   }

@@ -95,7 +95,7 @@
   run.addEventListener('click', diagnose);
   box.addEventListener('click', (event) => {
     const button = event.target.closest('[data-net-fix]');
-    if (button) applyFix(button.dataset.netFix, button);
+    if (button) void applyFix(button.dataset.netFix, button);
   });
   Nexo.diagnoseNetwork = () => { Nexo.go('maintenance', { anchor: 'net-doctor' }); setTimeout(diagnose, 250); };
   Nexo.netLast = () => last;

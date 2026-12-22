@@ -138,7 +138,7 @@
     el.dataset.wired = '1';
     el.addEventListener('click', (event) => {
       const button = event.target.closest('[data-s2]');
-      if (button && el.contains(button)) act(button.dataset.s2, button);
+      if (button && el.contains(button)) void act(button.dataset.s2, button);
     });
     el.addEventListener('change', async (event) => {
       const input = event.target;
