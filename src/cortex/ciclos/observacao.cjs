@@ -7,6 +7,7 @@
 
 const CaixaPreta = require('../caixapreta.js');
 const Engine = require('../engine.js');
+const Forense = require('../rlm/forense.cjs');
 const Skills = require('../skills.cjs');
 const { t: txt, tp: txp } = require('../../i18n.js');
 const { createSinais } = require('../engine/sinais.cjs');
@@ -238,7 +239,7 @@ function instalarObservacao(cerebro) {
   /*
    * Caixa-preta (fase 4, itens 22 a 28): o incidente (os últimos 2 minutos do anel) vira um evento 'incidente' com o
    * que ele mostra, e as amostras vão para a câmera (podada com o tempo; o evento fica). ctx: { driverMudouEm,
-   * aberturasDesde } da Imunidade, para cruzar com o cache de shader.
+   * aberturasDesde } da Imunidade, para cruzar com o cache de shader, e { placa }, a leitura do nvidia-smi.
    */
   function observeIncidente(inc, ctx = {}) {
     return safe('incidente', () => {
@@ -247,7 +248,8 @@ function instalarObservacao(cerebro) {
       const sinais = CaixaPreta.analisar(amostras, inc, ctx || {}).map((x) => ({ id: x.id, nivel: x.nivel, texto: x.texto, valor: finite(x.valor) ? x.valor : null }));
       const extra = {};
       for (const k of ['de', 'para', 'quadroMs', 'silencioMs']) if (finite(inc[k])) extra[k] = Math.round(inc[k]);
-      const data = { motivo: inc.motivo, jogo: inc.jogo === true, sinais, n: amostras.length, ...extra };
+      const placa = Forense.placaNaHora(ctx?.placa, inc.at);
+      const data = { motivo: inc.motivo, jogo: inc.jogo === true, sinais, n: amostras.length, ...extra, ...(placa ? { placa } : {}) };
       const id = memory.addEvent({ kind: 'incidente', at: inc.at, data });
       if (!(id > 0)) { log('incidente', 'o incidente da caixa-preta não gravou'); return null; }
       if (amostras.length) memory.camera.put(`incidente:${id}`, amostras);

@@ -22,6 +22,39 @@ module.exports = function instalar(nx) {
   const NVIDIA_FULL_QUERY = 'temperature.gpu,utilization.gpu,memory.used,memory.total,clocks.gr,clocks.max.gr,power.draw,power.limit,clocks_throttle_reasons.active,utilization.memory';
   let nvidiaQueryMode = null;
   nx.nvidiaSmiFile = undefined; // undefined = ainda não procurado; null = este PC não tem o nvidia-smi
+  /** As placas NVIDIA agora, pelo nvidia-smi. Sem PowerShell: também serve logo depois de uma travada (0.11.19). */
+  async function lerNvidia() {
+    // Consulta completa (clock, energia e o MOTIVO do clock baixo: limite de energia, calor…); driver antigo que não
+    // conhece algum campo cai para a consulta básica, e o modo que funcionou fica guardado.
+    if (nx.nvidiaSmiFile === undefined) nx.nvidiaSmiFile = nvidiaSmi();
+    if (!nx.nvidiaSmiFile) return [];
+    const run = (fields) => execFileAsync(nx.nvidiaSmiFile, [`--query-gpu=${fields}`, '--format=csv,noheader,nounits'], { windowsHide: true, timeout: 3000, maxBuffer: 64 * 1024 });
+    const num = (value) => { const n = Number(String(value ?? '').trim()); return Number.isFinite(n) ? n : null; };
+    try {
+      let stdout = '';
+      if (nvidiaQueryMode !== 'basic') {
+        try { ({ stdout } = await run(NVIDIA_FULL_QUERY)); nvidiaQueryMode = 'full'; } catch (error) { if (error?.code === 'ENOENT') { throw error; } nvidiaQueryMode = 'basic'; }
+      }
+      if (nvidiaQueryMode === 'basic') ({ stdout } = await run('temperature.gpu,utilization.gpu,memory.used,memory.total'));
+      return stdout.trim().split(/\r?\n/).filter(Boolean).map((line, index) => {
+        const [temperature, usage, memoryUsed, memoryTotal, clock, clockMax, powerDraw, powerLimit, reasons, memUtil] = line.split(',');
+        const reasonBits = /^0x[0-9a-f]+$/i.test(String(reasons || '').trim()) ? Number.parseInt(String(reasons).trim(), 16) : null;
+        return {
+          name: `GPU ${index + 1}`,
+          temperatureCelsius: num(temperature),
+          usagePercent: num(usage) === null ? null : Math.max(0, Math.min(100, num(usage))),
+          memoryUsedMb: num(memoryUsed),
+          memoryTotalMb: num(memoryTotal),
+          clockMhz: num(clock), clockMaxMhz: num(clockMax), powerW: num(powerDraw), powerLimitW: num(powerLimit), memoryBusyPercent: num(memUtil),
+          // Bits do nvidia-smi: 0x4 limite de energia (software), 0x8 desaceleração de hardware, 0x20/0x40 calor, 0x80 freio de energia.
+          limits: reasonBits === null ? null : { power: Boolean(reasonBits & 0x4 || reasonBits & 0x80), thermal: Boolean(reasonBits & 0x20 || reasonBits & 0x40), hardware: Boolean(reasonBits & 0x8), idle: Boolean(reasonBits & 0x1) }
+        };
+      });
+    } catch {
+      return [];
+    }
+  }
+
   async function getTemperatureReadings() {
     if (process.platform !== 'win32' && !IS_LINUX) return { acpiSensors: [], gpuSensors: [] };
 
@@ -52,37 +85,7 @@ $sensors | ConvertTo-Json -Compress
           return [];
         }
       })(),
-      (async () => {
-        // Consulta completa (clock, energia e o MOTIVO do clock baixo: limite de energia, calor…); driver antigo que não
-        // conhece algum campo cai para a consulta básica, e o modo que funcionou fica guardado.
-        if (nx.nvidiaSmiFile === undefined) nx.nvidiaSmiFile = nvidiaSmi();
-        if (!nx.nvidiaSmiFile) return [];
-        const run = (fields) => execFileAsync(nx.nvidiaSmiFile, [`--query-gpu=${fields}`, '--format=csv,noheader,nounits'], { windowsHide: true, timeout: 3000, maxBuffer: 64 * 1024 });
-        const num = (value) => { const n = Number(String(value ?? '').trim()); return Number.isFinite(n) ? n : null; };
-        try {
-          let stdout = '';
-          if (nvidiaQueryMode !== 'basic') {
-            try { ({ stdout } = await run(NVIDIA_FULL_QUERY)); nvidiaQueryMode = 'full'; } catch (error) { if (error?.code === 'ENOENT') { throw error; } nvidiaQueryMode = 'basic'; }
-          }
-          if (nvidiaQueryMode === 'basic') ({ stdout } = await run('temperature.gpu,utilization.gpu,memory.used,memory.total'));
-          return stdout.trim().split(/\r?\n/).filter(Boolean).map((line, index) => {
-            const [temperature, usage, memoryUsed, memoryTotal, clock, clockMax, powerDraw, powerLimit, reasons, memUtil] = line.split(',');
-            const reasonBits = /^0x[0-9a-f]+$/i.test(String(reasons || '').trim()) ? Number.parseInt(String(reasons).trim(), 16) : null;
-            return {
-              name: `GPU ${index + 1}`,
-              temperatureCelsius: num(temperature),
-              usagePercent: num(usage) === null ? null : Math.max(0, Math.min(100, num(usage))),
-              memoryUsedMb: num(memoryUsed),
-              memoryTotalMb: num(memoryTotal),
-              clockMhz: num(clock), clockMaxMhz: num(clockMax), powerW: num(powerDraw), powerLimitW: num(powerLimit), memoryBusyPercent: num(memUtil),
-              // Bits do nvidia-smi: 0x4 limite de energia (software), 0x8 desaceleração de hardware, 0x20/0x40 calor, 0x80 freio de energia.
-              limits: reasonBits === null ? null : { power: Boolean(reasonBits & 0x4 || reasonBits & 0x80), thermal: Boolean(reasonBits & 0x20 || reasonBits & 0x40), hardware: Boolean(reasonBits & 0x8), idle: Boolean(reasonBits & 0x1) }
-            };
-          });
-        } catch {
-          return [];
-        }
-      })()
+      lerNvidia()
     ]);
 
     return { acpiSensors, gpuSensors };
@@ -256,5 +259,5 @@ $sensors | ConvertTo-Json -Compress
     if (process.platform !== 'win32') return { byCpu: [], byMemory: [] };
     return winTopProcesses();
   }
-  Object.assign(nx, { getHardwareSensors, getSystemSnapshot, getTemperatureReadings, getTopProcesses });
+  Object.assign(nx, { getHardwareSensors, getSystemSnapshot, getTemperatureReadings, getTopProcesses, lerNvidia });
 };

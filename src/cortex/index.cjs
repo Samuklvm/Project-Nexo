@@ -25,6 +25,7 @@ const { instalarSaude } = require('./ciclos/saude.cjs');
 const { instalarSessoes } = require('./ciclos/sessoes.cjs');
 const { instalarTique } = require('./ciclos/tique.cjs');
 const { instalarRepouso } = require('./ciclos/repouso.cjs');
+const { instalarForense } = require('./ciclos/forense.cjs');
 const { instalarPensamento } = require('./ciclos/pensamento.cjs');
 const { instalarSintese } = require('./ciclos/sintese.cjs');
 const { instalarCientista } = require('./ciclos/cientista.cjs');
@@ -282,6 +283,7 @@ function createCortex(origem = {}) {
   instalarSintese(cerebro);
   instalarCientista(cerebro);
   instalarJornal(cerebro);
+  instalarForense(cerebro);
   instalarPensamento(cerebro);
   instalarReplay(cerebro);
   instalarAjustes(cerebro);
@@ -389,7 +391,7 @@ function createCortex(origem = {}) {
     // Fase 3 (0.11.16): memória ponderada, voz, repouso, convites e efeitos colaterais.
     lembrar: cerebro.lembrar, vetoresPendentes: cerebro.vetoresPendentes, guardarVetores: cerebro.guardarVetores, sintesePronta: cerebro.sintesePronta, jornal: cerebro.jornal, jornalLido: cerebro.jornalLido, sentir: cerebro.sentir, tom: cerebro.tom, repouso: cerebro.repouso, convites: cerebro.convites, responderConvite: cerebro.responderConvite, responderColateral: cerebro.responderColateral,
     // Fase 4 (0.11.16): a caixa-preta.
-    observeIncidente: cerebro.observeIncidente, incidentes: cerebro.incidentes,
+    observeIncidente: cerebro.observeIncidente, incidentes: cerebro.incidentes, observeWhea: cerebro.observeWhea, consultar: cerebro.consultar,
     // 0.11.17 (item 28): o coordenador científico da IA.
     coordenador: cerebro.coordenador, coordenar: cerebro.coordenadorInstrument, encerrarParadas: cerebro.encerrarParadas,
     // 0.11.17 (item 29): métodos novos de teste projetados pela IA e a biblioteca local deles.

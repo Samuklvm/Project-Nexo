@@ -143,7 +143,7 @@ function createExecutor({ tools = [], permission = async () => 'observar', guard
 
   /** O resultado das ações, para a IA concluir a resposta (nunca leva chave nem caminho do PC). */
   function resultsText(acoes) {
-    return (acoes || []).map((a) => `- ${a.tool} → ${a.estado}: ${a.resumo}${a.medido ? ` (medido: ${a.medido.valor} ${a.medido.unidade})` : ''}${a.dica ? `\n  como corrigir: ${a.dica}` : ''}${a.dados ? `\n  dados: ${JSON.stringify(a.dados).slice(0, a.tool === 'nexo_descobrir' ? DATA_CHARS : RESULT_CHARS)}` : ''}`).join('\n');
+    return (acoes || []).map((a) => `- ${a.tool} → ${a.estado}: ${a.resumo}${a.medido ? ` (medido: ${a.medido.valor} ${a.medido.unidade})` : ''}${a.dica ? `\n  como corrigir: ${a.dica}` : ''}${a.dados ? `\n  dados: ${JSON.stringify(a.dados).slice(0, a.tool === 'nexo_descobrir' || byName.get(a.tool)?.longa ? DATA_CHARS : RESULT_CHARS)}` : ''}`).join('\n');
   }
 
   return {

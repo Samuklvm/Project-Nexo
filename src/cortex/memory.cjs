@@ -135,7 +135,7 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
   });
   PARTES.forEach((instalar) => instalar(ctx)); // gravacao-e-leitura, rollup (resumo por hora), canonico (9 tabelas), vetores (busca por sentido)
   const {
-    addEvent, addMachine, addMinute, batch, buscar, camera, countEvents, events, findEvent, flush, guardarVetores, horaBoa,
+    addEvent, addMachine, addMinute, batch, buscar, camera, countEvents, evento, registro, events, findEvent, flush, guardarVetores, horaBoa,
     inserirMinuto, latest, leitura, list, minuteBuckets, minutes, record, saude, seguro, sql, transacao, vetoresPendentes
   } = ctx;
 
@@ -215,7 +215,7 @@ function createMemory({ dir, now = Date.now, flushMs = 4000, cameraMaxBytes = CA
   return {
     ok: true,
     memory: {
-      addMinute, addEvent, addMachine, record, latest, list, buscar, guardarVetores, vetoresPendentes, temBusca: () => Boolean(ctx.fts), minutes, minuteBuckets, events, countEvents, findEvent, batch, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush, manutencao, canonico: ctx.canonico,
+      addMinute, addEvent, addMachine, record, latest, list, buscar, guardarVetores, vetoresPendentes, temBusca: () => Boolean(ctx.fts), minutes, minuteBuckets, events, countEvents, evento, registro, findEvent, batch, camera, backupDaily, lastBackupAt, backup, file, importLegacy, sizeBytes, diskBytes, flush, manutencao, canonico: ctx.canonico,
       /** Como a memória abriu: { estagio: 0 (direto) | 1 | 2 | 3, ... } (auto-cura, 0.11.18). */
       cura: () => ({ estagio: ctx.cura.estagio, guardado: ctx.cura.guardado || null, copia: ctx.cura.copia ? path.basename(ctx.cura.copia) : null }),
       /** Re-pull E2EE depois de uma cura: os registros do sync posteriores à cópia voltam com o mesmo id. */
