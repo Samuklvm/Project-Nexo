@@ -95,6 +95,17 @@ jobs:
           if (-not $janela) { throw 'O Nexo não abriu nenhuma janela em 90 s.' }
           if (-not $vivo) { throw 'O Nexo abriu e fechou sozinho.' }
 
+      # A segunda 0.11.17 abria a janela sem nenhuma leitura.
+      - name: As leituras aparecem e as telas abrem sem erro
+        shell: pwsh
+        run: |
+          Start-Process -FilePath 'release\win-unpacked\Nexo Device Care.exe' -ArgumentList '--remote-debugging-port=9555'
+          node scripts/conferir-leituras.cjs 9555
+          $codigo = $LASTEXITCODE
+          Get-Process -Name 'Nexo Device Care' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Get-ChildItem (Join-Path $env:APPDATA 'nexo-device-care\logs') -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 60 }
+          exit $codigo
+
       - name: Guardar o instalador
         uses: actions/upload-artifact@v7
         with:
