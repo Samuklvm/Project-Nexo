@@ -158,8 +158,8 @@ function pedidoDesempate(opcoes, mensagens) {
 }
 /** -> o índice escolhido, -1 (nenhuma serve) ou null (não respondeu) */
 function lerDesempate(texto, n) {
-  const m = [...String(texto || '').matchAll(/>>>\s*\**\s*(\d{1,2})/g)].at(-1);
-  const v = m ? Number(m[1]) : NaN;
+  const m = [...String(texto || '').matchAll(/>>>[\s*]*(\d{1,2})/g)].at(-1);
+  const v = m ? Number(m[1]) : Number.NaN;
   return v >= 0 && v <= n ? v - 1 : null;
 }
 
