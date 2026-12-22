@@ -1217,7 +1217,7 @@
   "cortex.sess.quadrosLimitadosPelaGpu": "GPU 제한 프레임",
   "cortex.sess.quadrosLimitadosPelaCpu": "CPU 제한 프레임",
   "cortex.sess.fpsTempoQuadro": "FPS 및 프레임 시간",
-  "cortex.sess.1BaixoFpsCorrespondente": "“1% 하위”는 프레임 시간의 99번째 백분위수에 해당하는 FPS입니다. “느린 프레임”은 중앙값의 두 배 이상이며 30ms를 초과하는 프레임입니다.",
+  "cortex.sess.1BaixoFpsCorrespondente": "\"1% low\"는 프레임 타임의 99 퍼센타일에 해당하는 FPS입니다. \"느린 프레임\"은 중앙값의 두 배 이상이면서 30ms 초과 소요된 프레임입니다.",
   "cortex.sess.sessaoExportadaArquivoLocal": "세션이 로컬 파일로 내보내졌습니다.",
   "cortex.sess.destaSessaoSoResumo": "이 세션의 짧은 요약만 Cortex 메모리에 남아 있습니다(전체 세션 메모리 이전 데이터임).",
   "cortex.sess.aguardandoPermissaoWindows": "Windows 권한 대기 중",

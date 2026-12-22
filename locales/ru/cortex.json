@@ -1217,7 +1217,7 @@
   "cortex.sess.quadrosLimitadosPelaGpu": "Кадры, ограниченные GPU",
   "cortex.sess.quadrosLimitadosPelaCpu": "Кадры, ограниченные CPU",
   "cortex.sess.fpsTempoQuadro": "FPS и время кадра",
-  "cortex.sess.1BaixoFpsCorrespondente": "«1% редких» — это FPS, соответствующий 99-му перцентилю времени кадра. «Медленный кадр» — это кадр, рендеринг которого занял более чем вдвое больше медианы и превысил 30 мс.",
+  "cortex.sess.1BaixoFpsCorrespondente": "«1% low» — это FPS, соответствующий 99-му перцентилю времени кадра. «Медленный кадр» — это кадр, время отрисовки которого превышает медианное более чем в два раза и составляет более 30 мс.",
   "cortex.sess.sessaoExportadaArquivoLocal": "Сеанс экспортирован в локальный файл.",
   "cortex.sess.destaSessaoSoResumo": "От этого сеанса в памяти Cortex осталась только краткая сводка (он был записан до появления полной истории сеансов).",
   "cortex.sess.aguardandoPermissaoWindows": "Ожидание разрешения Windows",

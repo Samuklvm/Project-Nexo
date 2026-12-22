@@ -1217,7 +1217,7 @@
   "cortex.sess.quadrosLimitadosPelaGpu": "GPU 受限帧",
   "cortex.sess.quadrosLimitadosPelaCpu": "CPU 受限帧",
   "cortex.sess.fpsTempoQuadro": "FPS 和帧时间",
-  "cortex.sess.1BaixoFpsCorrespondente": "“1% Low”是对应帧时间第 99 百分位的 FPS。“慢帧”是指耗时超过中位数两倍且超过 30 毫秒的帧。",
+  "cortex.sess.1BaixoFpsCorrespondente": "“1% low”是指对应帧时间第 99 百分位数的 FPS。“卡顿帧”是指耗时超过中位数两倍且大于 30 毫秒的帧。",
   "cortex.sess.sessaoExportadaArquivoLocal": "会话已导出到本地文件。",
   "cortex.sess.destaSessaoSoResumo": "对于此会话，只有简短摘要保存在 Cortex 内存中（这是在完整会话内存功能之前的版本）。",
   "cortex.sess.aguardandoPermissaoWindows": "正在等待 Windows 许可",

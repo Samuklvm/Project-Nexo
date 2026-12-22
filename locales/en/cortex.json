@@ -1217,7 +1217,7 @@
   "cortex.sess.quadrosLimitadosPelaGpu": "GPU-bound frames",
   "cortex.sess.quadrosLimitadosPelaCpu": "CPU-bound frames",
   "cortex.sess.fpsTempoQuadro": "FPS and frame time",
-  "cortex.sess.1BaixoFpsCorrespondente": "“1% low” is the FPS corresponding to the 99th percentile of frame time. “Slow frame” is one that took more than double the median and over 30 ms.",
+  "cortex.sess.1BaixoFpsCorrespondente": "“1% low” is the FPS corresponding to the 99th percentile of frame time. “Stutter” is any frame that took more than double the median and over 30 ms.",
   "cortex.sess.sessaoExportadaArquivoLocal": "Session exported to a local file.",
   "cortex.sess.destaSessaoSoResumo": "For this session, only the short summary remained in Cortex memory (it is from before full session memory).",
   "cortex.sess.aguardandoPermissaoWindows": "Waiting for Windows permission",
