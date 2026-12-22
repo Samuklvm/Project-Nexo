@@ -150,11 +150,12 @@ module.exports = function instalar(ctx) {
     ctx.pub.count = ctx.pub.count && ctx.pub.count.day === day ? { day, n: ctx.pub.count.n + 1 } : { day, n: 1 };
   }
 
-  async function paidAllowed() {
+  /** pior: o pior caso do pedido em US$; ele precisa caber no que sobra do teto e do limite da chave. */
+  async function paidAllowed(pior = 0) {
     if (!ctx.pub.paid.on || !(ctx.pub.paid.capUsd > 0)) return false;
     const info = await refreshKeyInfo(true);
     if (!info || info.invalid || info.usageMonthly === null) return false;
-    return info.usageMonthly < ctx.pub.paid.capUsd && (info.limitRemaining === null || info.limitRemaining > 0);
+    return info.usageMonthly + pior < ctx.pub.paid.capUsd && (info.limitRemaining === null || info.limitRemaining > pior);
   }
   /** Os modelos pagos do catálogo que o provedor realmente lista no /models (item 68); sem lista, o catálogo todo. */
   const pagosValidos = (p) => validarIds(p.models || [], ((provPub(p.id).models || {}).list || []).map((m) => m.id));

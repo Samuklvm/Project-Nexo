@@ -54,7 +54,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `snapshots/` | Camada A das cópias de segurança: um `.reg` só com os valores que vão mudar, o plano de energia e um LEIA-ME, em até 400 ms e sem administrador. A camada B é o ponto de restauração do Windows, em `elevate/` |
 | `runtime/` | Motor RAGE: barramento, flags, utilityProcess, pool de workers, gravação em pedaços, métricas do próprio app |
 | `workers/` | Entradas dos workers e do utilityProcess (medições do laboratório, testes de disco e memória) |
-| `ia/`, `ia-tools/` | Provedores, roteador com troca automática, chaves; ferramentas que a IA pode chamar, com esquema e permissão |
+| `ia/`, `ia-tools/` | Provedores, roteador com troca automática, chaves, teto de gasto das chaves pagas (`teto-gasto.cjs`: pré-voo com +30%, reserva, aviso em 80%, bloqueio em 100%); ferramentas que a IA pode chamar, com esquema e permissão |
 | `mcp/` | O barramento MCP interno por onde a Conversa pede ações: 12 meta-ferramentas pelo SDK oficial, em memória (`app-registry.cjs`), as ações de cada uma (`acoes.cjs`), as leituras feitas pelos canais da tela (`leituras.cjs`), a classe de todo canal (`catalogo-canais.cjs`) e a política por conversa (`policy-engine.cjs`) |
 | `cortex-remoto/` | O Cortex no utilityProcess: a ponte de mensagens, o lado de lá e o hospedeiro que o abre e o traz de volta |
 | `sync/` | Sync 2.0: cifra ponta a ponta, CRDT com relógio híbrido, delta, fila offline, transportes |

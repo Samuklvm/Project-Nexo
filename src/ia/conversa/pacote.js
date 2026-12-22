@@ -168,8 +168,8 @@
       kept.unshift({ role: talk[i].role, content: talk[i].text });
     }
     while (kept.length && kept[0].role !== 'user') kept.shift(); // a conversa recomeça sempre numa fala da pessoa
-    const lang = /^[\p{L} ()]{2,30}$/u.test(String(localeName)) ? `\nIdioma da interface: ${localeName}. Responda nesse idioma; se a pessoa escrever em outra língua, responda na língua dela.` : ''; const system = `${identity}${lang}\n\nO que o Cortex sabe deste PC agora:\n${String(pack || '').slice(0, LIMITS.packChars + 80)}`;
-    return [{ role: 'system', content: system }, ...kept, { role: 'user', content: q }];
+    const lang = /^[\p{L} ()]{2,30}$/u.test(String(localeName)) ? `\nIdioma da interface: ${localeName}. Responda nesse idioma; se a pessoa escrever em outra língua, responda na língua dela.` : ''; const fixo = `${identity}${lang}`; const system = `${fixo}\n\nO que o Cortex sabe deste PC agora:\n${String(pack || '').slice(0, LIMITS.packChars + 80)}`;
+    return [{ role: 'system', content: system, fixo: fixo.length }, ...kept, { role: 'user', content: q }];
   }
 
   /** "vendor/nome-do-modelo:free" → nome de gente. */
