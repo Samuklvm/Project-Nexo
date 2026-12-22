@@ -204,7 +204,7 @@
         if (current === tweak.target) continue;
         if (tweak.from && !tweak.from.includes(current)) continue;
         if (Array.isArray(prop.valid) && prop.valid.length && !prop.valid.map(String).includes(tweak.target)) continue;
-        add({ id: `rede-${nic.guid.slice(1, 9)}-${tweak.keyword.replace(/\W/g, '').toLowerCase()}`, category: 'rede', kind: 'nic', method: 'aplicar', admin: true, risk: tweak.risk, evidence: tweak.evidence,
+        add({ id: `rede-${nic.guid.slice(1, 9)}-${tweak.keyword.replace(/\W/g, '').toLowerCase()}`, category: 'rede', kind: 'nic', placa: nic.name, method: 'aplicar', admin: true, risk: tweak.risk, evidence: tweak.evidence,
           title: `${nic.media === 'wifi' ? 'Wi-Fi' : t('cortex.plano.redeCabeada')}: ${tweak.label}`, why: `${tweak.why} ${t('cortex.plano.placa', { name: nic.name })}`, from: prop.display || current, to: tweak.target === '0' ? t('cortex.plano.desligado') : t('cortex.plano.ligado'),
           change: { kind: 'nic', guid: nic.guid, keyword: tweak.keyword } });
       }

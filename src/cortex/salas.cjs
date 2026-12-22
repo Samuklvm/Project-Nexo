@@ -32,6 +32,8 @@
  */
 'use strict';
 
+const { t, fmtList, fmtNumber } = require('../i18n.js');
+
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const text = (v, n = 120) => (typeof v === 'string' ? v.slice(0, n) : null);
 const num = (v) => (finite(v) ? Math.round(v * 100) / 100 : null);
@@ -172,16 +174,16 @@ function labFold(records) {
   }
   return { evidence, tabu };
 }
-const signedPct = (v) => (finite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(1).replace('.', ',')}%` : '—');
+const signedPct = (v) => (finite(v) ? `${fmtNumber(v, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero' })}%` : '—');
 /** A frase da rodada (a mesma do resultado na sala Laboratório). */
 function labHeadline(result) {
   const r = obj(result) || {};
-  if (r.restoreFailed) return 'Não consegui voltar ao plano original';
-  if (r.status === 'cancelled') return 'Cancelado por você; tudo voltou ao original';
-  if (r.status === 'aborted') return `Interrompido: ${text(r.reason, 160) || 'motivo desconhecido'}`;
-  if (obj(r.combination) && r.combination.verdict === 'melhorou') return `Ganho real confirmado: ${signedPct(r.combination.compositeDelta)}`;
-  if (list(r.arms, 64).some((arm) => obj(arm) && arm.verdict === 'melhorou')) return 'Houve sinal de ganho, mas a confirmação não sustentou';
-  return 'Nada mudou acima do ruído neste PC';
+  if (r.restoreFailed) return t('cortex.salas.naoConseguiVoltarPlanoOriginal');
+  if (r.status === 'cancelled') return t('cortex.salas.canceladoVoceTudoVoltouOriginal');
+  if (r.status === 'aborted') return t('cortex.salas.interrompido', { motivo: text(r.reason, 160) || t('cortex.ciclo.motivoDesconhecido') });
+  if (obj(r.combination) && r.combination.verdict === 'melhorou') return t('cortex.salas.ganhoRealConfirmado', { compositeDelta: signedPct(r.combination.compositeDelta) });
+  if (list(r.arms, 64).some((arm) => obj(arm) && arm.verdict === 'melhorou')) return t('cortex.salas.houveSinalGanhoMasConfirmacao');
+  return t('cortex.salas.nadaMudouAcimaRuidoNeste');
 }
 /** A linha do histórico de uma rodada (sem o registro completo, sem caminhos). */
 function labRun(result, origem) {
@@ -198,8 +200,11 @@ const CUT_WAIT_MS = 3 * DAY_MS;
 const HEALTH_SKILLS = ['otimizar-unidade', 'sfc'];
 // Achados da verificação completa que pedem o SFC antes do mês (os mesmos que o plano liga a "Reparar o Windows").
 // 'crashes' são programas que fecharam sozinhos (não travamentos do sistema); 'tela-azul' é o travamento do sistema.
-const SFC_SIGNALS = { crashes: 'programas que fecharam sozinhos', 'tela-azul': 'telas azuis', 'disco-ntfs': 'erros no sistema de arquivos', 'disco-erros': 'erros de disco', 'update-falhou': 'atualizações do Windows falhando' };
-const HEALTH_LABEL = { 'otimizar-unidade': 'Otimizar a unidade', sfc: 'Verificar os arquivos do sistema (SFC)' };
+const SFC_SIGNALS = {
+  get crashes() { return t('cortex.saude.sinal.crashes'); }, get 'tela-azul'() { return t('cortex.saude.sinal.telaAzul'); }, get 'disco-ntfs'() { return t('cortex.saude.sinal.ntfs'); },
+  get 'disco-erros'() { return t('cortex.saude.sinal.disco'); }, get 'update-falhou'() { return t('cortex.saude.sinal.update'); }
+};
+const HEALTH_LABEL = { get 'otimizar-unidade'() { return t('cortex.saude.nome.unidade'); }, get sfc() { return t('cortex.saude.nome.sfc'); } };
 function healthDue({ skill, target = null, now, history = [], windowsLast = {}, deep = null } = {}) {
   if (!HEALTH_SKILLS.includes(skill) || !finite(now)) return { due: false, at: null, why: '' };
   const all = (Array.isArray(history) ? history : []).filter((e) => e && obj(e.data) && e.data.skill === skill && (skill !== 'otimizar-unidade' || e.data.target === target) && finite(e.at));
@@ -208,21 +213,21 @@ function healthDue({ skill, target = null, now, history = [], windowsLast = {}, 
   const last = mine.reduce((m, e) => Math.max(m, e.at), -Infinity);
   // Cortada (ou cancelamento pedido): não conta como feita, mas espera CUT_WAIT antes de tentar de novo (m-5).
   const lastCut = all.filter(isCut).reduce((m, e) => Math.max(m, e.at), -Infinity);
-  if (lastCut > -Infinity && lastCut + CUT_WAIT_MS > now && lastCut >= last) return { due: false, at: lastCut + CUT_WAIT_MS, why: 'foi cortada há pouco; espero uns dias antes de tentar de novo' };
+  if (lastCut > -Infinity && lastCut + CUT_WAIT_MS > now && lastCut >= last) return { due: false, at: lastCut + CUT_WAIT_MS, why: t('cortex.saude.motivo.cortadaHaPouco') };
   if (skill === 'otimizar-unidade') {
     const win = obj(windowsLast) && finite(windowsLast[target]) ? windowsLast[target] : -Infinity;
     const at = Math.max(last, win) + 7 * DAY_MS;
-    const why = win > last && win > -Infinity ? 'o Windows otimizou esta unidade há pouco' : '';
-    return { due: at <= now, at: Number.isFinite(at) ? at : now, why: at <= now ? 'faz mais de uma semana que esta unidade não é otimizada' : why };
+    const why = win > last && win > -Infinity ? t('cortex.saude.motivo.windowsOtimizou') : '';
+    return { due: at <= now, at: Number.isFinite(at) ? at : now, why: at <= now ? t('cortex.saude.motivo.maisDeUmaSemana') : why };
   }
   const monthly = last + 30 * DAY_MS;
   const d = obj(deep) && finite(deep.at) && deep.at > last ? deep : null;
   const signals = d ? list(d.data && d.data.findings, 200).filter((f) => obj(f) && SFC_SIGNALS[f.id] && f.severity !== 'ok' && f.severity !== 'info').map((f) => SFC_SIGNALS[f.id]) : [];
   if (signals.length) {
     const at = last + 7 * DAY_MS;
-    return { due: at <= now, at: Number.isFinite(at) ? at : now, why: `a verificação completa viu ${[...new Set(signals)].join(' e ')}` };
+    return { due: at <= now, at: Number.isFinite(at) ? at : now, why: t('cortex.saude.motivo.verificacaoViu', { achados: fmtList([...new Set(signals)]) }) };
   }
-  return { due: monthly <= now, at: Number.isFinite(monthly) ? monthly : now, why: monthly <= now ? (last > -Infinity ? 'faz mais de um mês desde a última verificação' : 'os arquivos do sistema ainda não foram conferidos') : '' };
+  return { due: monthly <= now, at: Number.isFinite(monthly) ? monthly : now, why: monthly <= now ? (last > -Infinity ? t('cortex.saude.motivo.maisDeUmMes') : t('cortex.saude.motivo.nuncaConferidos')) : '' };
 }
 function defragLast(events) {
   const out = {};

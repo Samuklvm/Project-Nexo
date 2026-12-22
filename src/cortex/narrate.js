@@ -31,17 +31,17 @@
  * Um id de sinal que o mapa não conhece aparece como está, sem quebrar.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./relations.js'));
-  else root.NexoNarrate = factory(root.NexoRelations);
-})(typeof self !== 'undefined' ? self : this, function (Relations) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./relations.js'), require('../i18n.js'));
+  else root.NexoNarrate = factory(root.NexoRelations, root.NexoI18n);
+})(typeof self !== 'undefined' ? self : this, function (Relations, I18n) {
   const SIGNALS = (Relations && Relations.SIGNALS) || {};
 
-  // Idioma (17.2): cada frase tem chave em locales/pt-BR/cortex.json (cortex.narrate.*); o texto em português daqui é
-  // a reserva e é o que a memória guarda. say(passo, { t, locale }) narra no idioma da tela, a partir do passo neutro.
-  let T = (key, vars, pt) => fill(pt, vars);
+  // Idioma (17.2): cada frase tem chave em locales/pt-BR/cortex.json (cortex.narrate.*). A memória guarda o português
+  // (say sem opções); say(passo, { t, locale }) narra no idioma da tela, a partir do passo neutro.
+  let T = (key, vars, reserva) => fill((I18n.MESSAGES['pt-BR'] || {})[key] ?? reserva ?? key, vars);
   let LOCALE = 'pt-BR';
   function fill(text, vars) { return vars ? String(text).replace(/\{(\w+)\}/g, (all, k) => (Object.hasOwn(vars, k) ? String(vars[k]) : all)) : text; }
-  const K = (key, vars, pt) => T(`cortex.narrate.${key}`, vars, pt);
+  const K = (key, vars) => T(`cortex.narrate.${key}`, vars);
 
   const comma = (value, digits = 1) => value.toFixed(digits).replace('.', ',');
   /** Número com vírgula decimal (no português); inteiros ficam sem casas. */
@@ -74,125 +74,121 @@
     return a.join(', ').replace(/, ([^,]*)$/, ' e $1');
   };
 
-  const EXPECT = {
-    sobe: '{t} sobe', desce: '{t} cai', igual: '{t} fica como está', presente: '{t} aparece', ausente: '{t} não aparece',
-    antes: '{t} começou a subir antes do sintoma', depois: '{t} só subiu depois do sintoma, ou junto com ele'
-  };
   /** O que se espera de um alvo, dito com naturalidade. */
   function expectation(action, target, expect) {
     const t = name(target);
-    if (expect === 'sobe' && action === 'intervir') return K('expect.sobeIntervir', { t }, '{t} aumenta');
-    if (Object.hasOwn(EXPECT, expect)) return K(`expect.${expect}`, { t }, EXPECT[expect]);
-    return K('expect.outro', { t }, '{t} muda de um jeito que eu consigo comparar');
+    if (expect === 'sobe' && action === 'intervir') return K('expect.sobeIntervir', { t });
+    if (VOCAB.includes(expect)) return K(`expect.${expect}`, { t });
+    return K('expect.outro', { t });
   }
 
   const SAY = {
     notei(s) {
       const id = str(s.signal);
-      if (!id) return K('notei.vazio', null, 'Notei algo diferente, mas ainda não sei dizer o quê.');
+      if (!id) return K('notei.vazio');
       const v = { signal: name(id), value: finite(s.value) ? withUnit(id, s.value) : '', symptom: s.symptom ? name(s.symptom) : '' };
-      if (v.value && v.symptom) return K('notei.valorSintoma', v, 'Notei {signal} em {value}, junto com {symptom}.');
-      if (v.value) return K('notei.valor', v, 'Notei {signal} em {value}.');
-      if (v.symptom) return K('notei.sintoma', v, 'Notei {signal}, junto com {symptom}.');
-      return K('notei.sinal', v, 'Notei {signal}.');
+      if (v.value && v.symptom) return K('notei.valorSintoma', v);
+      if (v.value) return K('notei.valor', v);
+      if (v.symptom) return K('notei.sintoma', v);
+      return K('notei.sinal', v);
     },
 
     suspeito(s) {
       const h = s.hypothesis;
-      if (!h) return K('suspeito.vazio', null, 'Tenho uma suspeita, mas ainda não consigo explicar qual.');
-      const sure = percent(s.belief) ? K('suspeito.confianca', { pct: percent(s.belief) }, ' (confiança de {pct} por enquanto)') : '';
-      if (h.source === 'desconhecida' || h.cause === 'desconhecida') return K('suspeito.desconhecida', { sure }, 'Também suspeito de algo que eu ainda não consigo medir{sure}.');
-      if (h.source === 'rotina' || h.cause === 'rotina') return K('suspeito.rotina', { sure }, 'Suspeito que seja só a variação normal deste computador neste horário{sure}.');
-      if (h.symptom) return K('suspeito.causaSintoma', { cause: name(h.cause), symptom: name(h.symptom), sure }, 'Suspeito de {cause} como causa de {symptom}{sure}.');
-      return K('suspeito.causa', { cause: name(h.cause), sure }, 'Suspeito de {cause} como causa{sure}.');
+      if (!h) return K('suspeito.vazio');
+      const sure = percent(s.belief) ? K('suspeito.confianca', { pct: percent(s.belief) }) : '';
+      if (h.source === 'desconhecida' || h.cause === 'desconhecida') return K('suspeito.desconhecida', { sure });
+      if (h.source === 'rotina' || h.cause === 'rotina') return K('suspeito.rotina', { sure });
+      if (h.symptom) return K('suspeito.causaSintoma', { cause: name(h.cause), symptom: name(h.symptom), sure });
+      return K('suspeito.causa', { cause: name(h.cause), sure });
     },
 
     plano(s) {
       const p = s.prediction;
-      if (!p) return K('plano.vazio', null, 'Vou montar um jeito de testar isso.');
+      if (!p) return K('plano.vazio');
       const v = { t: name(p.target), expect: expectation(p.action, p.target, p.expect) };
       switch (p.action) {
-        case 'lembrar': return K('plano.lembrar', v, 'Vou conferir no meu histórico se {expect}.');
-        case 'esperar': return K('plano.esperar', v, 'Vou ficar de olho: se a suspeita estiver certa, {expect}.');
-        case 'medir': return K('plano.medir', v, 'Vou medir {t}: se a suspeita estiver certa, {expect}.');
-        case 'intervir': return K('plano.intervir', v, 'Vou mexer em {t} e ver o que acontece: se a suspeita estiver certa, {expect}.');
-        default: return K('plano.outro', v, 'Vou verificar {t}.');
+        case 'lembrar': return K('plano.lembrar', v);
+        case 'esperar': return K('plano.esperar', v);
+        case 'medir': return K('plano.medir', v);
+        case 'intervir': return K('plano.intervir', v);
+        default: return K('plano.outro', v);
       }
     },
 
     resultado(s) {
       const o = s.outcome;
-      if (!o) return K('resultado.vazio', null, 'Terminei um passo, mas não consegui registrar o que vi.');
+      if (!o) return K('resultado.vazio');
       const t = name(o.target);
-      if (o.observed === 'interrompido') return K('resultado.interrompido', { t }, 'Parei o teste de {t} porque você voltou; esse teste não conta como evidência e eu refaço depois.');
-      if (o.observed === 'sem-referencia') return K('resultado.semReferencia', { t }, 'Ainda não tinha a medida de referência de {t}: esta medição virou a referência, e eu meço de novo depois para comparar.');
+      if (o.observed === 'interrompido') return K('resultado.interrompido', { t });
+      if (o.observed === 'sem-referencia') return K('resultado.semReferencia', { t });
       const p = s.prediction;
-      const weak = o.significant === false ? K('resultado.fraco', null, ' A diferença foi pequena, então pesa pouco.') : '';
-      if (!VOCAB.includes(o.observed)) return K('resultado.semClasse', { t }, 'Fiz o passo em {t}, mas não consegui classificar o que vi, então não tiro conclusão disso.');
+      const weak = o.significant === false ? K('resultado.fraco') : '';
+      if (!VOCAB.includes(o.observed)) return K('resultado.semClasse', { t });
       const v = { seen: expectation(o.action, o.target, o.observed), weak };
-      if (!p) return K('resultado.visto', v, 'Resultado: {seen}.{weak}');
-      return p.expect === o.observed ? K('resultado.bateu', v, 'Bateu com o que eu esperava: {seen}.{weak}') : K('resultado.naoBateu', v, 'Não bateu com o que eu esperava: {seen}.{weak}');
+      if (!p) return K('resultado.visto', v);
+      return p.expect === o.observed ? K('resultado.bateu', v) : K('resultado.naoBateu', v);
     },
 
     conclusao(s) {
       const v = s.verdict || {};
       const refuted = (v.refuted || []).map((k) => name(causeOf(k)));
-      const dropped = refuted.length ? K('conclusao.descartei', { list: list(refuted) }, ' Descartei {list}.') : '';
+      const dropped = refuted.length ? K('conclusao.descartei', { list: list(refuted) }) : '';
       switch (v.status) {
         case 'apoiada':
-          return K('conclusao.apoiada', { winner: v.winner ? name(causeOf(v.winner)) : K('conclusao.causaSuspeita', null, 'a causa que eu suspeitava'), dropped }, 'Testei e confirmei: {winner} explica o que aconteceu.{dropped}');
+          return K('conclusao.apoiada', { winner: v.winner ? name(causeOf(v.winner)) : K('conclusao.causaSuspeita'), dropped });
         case 'correlacionada':
-          return K('conclusao.correlacionada', { winner: v.winner ? name(causeOf(v.winner)) : K('conclusao.umaCausa', null, 'Uma causa'), dropped }, '{winner} aparece junto com o problema, mas só observei: ainda não fiz um teste que prove.{dropped}');
+          return K('conclusao.correlacionada', { winner: v.winner ? name(causeOf(v.winner)) : K('conclusao.umaCausa'), dropped });
         case 'nao-resolvido': {
           const missing = (s.missing || []).map(name);
-          const gap = missing.length ? K('conclusao.faltou', { list: list(missing) }, ' Faltou medir {list}.') : K('conclusao.faltouFora', null, ' Faltou medir o que está fora do meu alcance hoje.');
-          const drop = refuted.length ? K('conclusao.descarteiInicio', { list: list(refuted) }, 'Descartei {list}.') : K('conclusao.nenhumaDescartada', null, 'Não consegui descartar nenhuma causa.');
-          return K('conclusao.naoResolvido', { drop, gap }, 'Não consegui resolver este caso. {drop}{gap}');
+          const gap = missing.length ? K('conclusao.faltou', { list: list(missing) }) : K('conclusao.faltouFora');
+          const drop = refuted.length ? K('conclusao.descarteiInicio', { list: list(refuted) }) : K('conclusao.nenhumaDescartada');
+          return K('conclusao.naoResolvido', { drop, gap });
         }
         default:
-          return K('conclusao.aberta', { dropped }, 'Ainda não tenho uma resposta: continuo investigando.{dropped}');
+          return K('conclusao.aberta', { dropped });
       }
     },
 
     necessidade(s) {
       const why = s.reason ? `: ${str(s.reason)}` : '';
-      if (s.signal) return ending(K('necessidade.sinal', { signal: name(s.signal), why }, 'Preciso de medir {signal}{why}'));
-      return ending(K('necessidade.info', { why }, 'Preciso de mais informação{why}'));
+      if (s.signal) return ending(K('necessidade.sinal', { signal: name(s.signal), why }));
+      return ending(K('necessidade.info', { why }));
     },
 
     pedido(s) {
-      const v = { text: semPontoFinal((str(s.text) || K('pedido.padrao', null, 'me ajude com um teste')).trim()), sig: s.signal ? K('pedido.olhar', { signal: name(s.signal) }, ' para olhar {signal}') : '', mins: finite(s.minutes) ? K('pedido.minutos', { n: num(s.minutes) }, ' (uns {n} min)') : '' };
-      return K('pedido.frase', v, 'Um pedido: {text}{sig}{mins}. Só assim consigo continuar.');
+      const v = { text: semPontoFinal((str(s.text) || K('pedido.padrao')).trim()), sig: s.signal ? K('pedido.olhar', { signal: name(s.signal) }) : '', mins: finite(s.minutes) ? K('pedido.minutos', { n: num(s.minutes) }) : '' };
+      return K('pedido.frase', v);
     },
 
     ritmo(s) {
       const why = s.reason ? `: ${str(s.reason)}` : '';
-      if (s.state === 'profundo') return ending(K('ritmo.profundo', { why }, 'Passei ao ritmo profundo{why}'));
-      return ending(K('ritmo.leve', { why }, 'Voltei ao ritmo leve{why}'));
+      if (s.state === 'profundo') return ending(K('ritmo.profundo', { why }));
+      return ending(K('ritmo.leve', { why }));
     },
 
     // Pausa que não é de ritmo (bateria ou espera de segurança): a investigação espera, o ritmo não mudou.
     pausa(s) {
-      return ending(K('pausa', { why: s.reason ? `: ${str(s.reason)}` : '' }, 'Pausei{why}'));
+      return ending(K('pausa', { why: s.reason ? `: ${str(s.reason)}` : '' }));
     },
 
     interrompido(s) {
-      const t = s.target ? K('interrompido.de', { t: name(s.target) }, ' de {t}') : '';
-      if (s.reason) return K('interrompido.adiado', { t, reason: semPontoFinal(str(s.reason)) }, 'Adiei o teste{t}: {reason}. Ele não conta como evidência e eu tento de novo depois.');
-      return K('interrompido.voltou', { t }, 'Cortei o teste{t} porque você voltou. Ele não conta como evidência e eu refaço quando o computador estiver livre.');
+      const t = s.target ? K('interrompido.de', { t: name(s.target) }) : '';
+      if (s.reason) return K('interrompido.adiado', { t, reason: semPontoFinal(str(s.reason)) });
+      return K('interrompido.voltou', { t });
     }
   };
 
   /** Uma frase para o passo (em português, ou no idioma de opts.t/opts.locale); nunca lança. */
   function say(step, opts) {
     const prevT = T; const prevL = LOCALE;
-    if (opts && typeof opts.t === 'function') { const tf = opts.t; T = (key, vars, pt) => tf(key, vars || {}, pt); LOCALE = opts.locale || 'pt-BR'; }
+    if (opts && typeof opts.t === 'function') { const tf = opts.t; T = (key, vars, reserva) => tf(key, vars || {}, reserva); LOCALE = opts.locale || 'pt-BR'; }
     try {
       const fn = step && SAY[step.type];
-      if (!fn) return K('desconhecido', null, 'Fiz um passo de raciocínio que ainda não sei contar direito.');
+      if (!fn) return K('desconhecido');
       return fn(step);
     } catch (_) {
-      return K('desconhecido', null, 'Fiz um passo de raciocínio que ainda não sei contar direito.');
+      return K('desconhecido');
     } finally { T = prevT; LOCALE = prevL; }
   }
 

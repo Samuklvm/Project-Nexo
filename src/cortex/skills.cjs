@@ -16,6 +16,8 @@
  */
 'use strict';
 
+const { t } = require('../i18n.js');
+
 const MIN = 60000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
@@ -277,11 +279,11 @@ function heatCut(h) {
 }
 /** A frase da parada por calor: honesta, sem soar como defeito (a verificação volta amanhã). */
 function heatText(cut) {
-  const why = cut.kind === 'gpu' ? `a placa de vídeo ficou em ${cut.tempC} °C por mais de 15 s (o limite que eu uso para o núcleo dela é ${cut.limit} °C)`
-    : cut.kind === 'gpuHot' ? `o ponto mais quente da placa de vídeo ficou em ${cut.tempC} °C por mais de 15 s (o limite que eu uso é ${cut.limit} °C)`
-      : cut.kind === 'cpu-clock' ? `o processador ficou no limite de temperatura dele (${cut.limit} °C) e baixou o clock para ${cut.clockMHz} MHz por mais de 15 s`
-        : `o processador ficou em ${cut.tempC} °C por mais de 15 s, acima do limite de trabalho dele (${cut.limit} °C)`;
-  return `Parei a verificação completa por precaução: ${why}. Nada foi guardado dela; tento de novo amanhã.`;
+  const { tempC, limit, clockMHz } = cut;
+  if (cut.kind === 'gpu') return t('cortex.calor.gpu', { tempC, limit });
+  if (cut.kind === 'gpuHot') return t('cortex.calor.gpuHot', { tempC, limit });
+  if (cut.kind === 'cpu-clock') return t('cortex.calor.cpuClock', { limit, clockMHz });
+  return t('cortex.calor.cpu', { tempC, limit });
 }
 
 /* ---------- Análise rápida ---------- */
@@ -299,22 +301,25 @@ function quickEvent(input) {
 
 /**
  * O texto do plano sem nome de jogo, de executável nem de placa de rede (o plano fica para sempre na memória): o jogo
- * vira "o seu jogo", o executável "executável do jogo" e o " Placa: <nome>." do fim das dicas de rede sai.
+ * vira "o seu jogo", o executável "executável do jogo" e a placa de rede (step.placa) sai das dicas de rede.
  */
 // Nomes de jogo que também são palavras comuns no texto do plano: só saem do começo do título ("Nome: …").
 const COMMON = new Set(['rede', 'jogo', 'jogos', 'game', 'control', 'windows', 'sistema', 'disco', 'memória', 'memoria', 'energia', 'início', 'inicio', 'placa', 'vídeo', 'video', 'plano', 'prioridade', 'processador']);
 const escapeRe = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Troca o nome só como palavra inteira (letra ou número dos dois lados não conta). */
 const swapToken = (text, name, by) => text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(name)}(?![\\p{L}\\p{N}])`, 'gu'), by);
-function scrub(value, game, { title = false } = {}) {
+function scrub(value, game, { title = false, placa = '' } = {}) {
   if (typeof value !== 'string') return value;
   let out = value;
   const exe = game && typeof game.exeName === 'string' ? game.exeName.trim() : '';
   const name = game && typeof game.name === 'string' ? game.name.trim() : '';
-  if (exe.length >= 4) out = swapToken(out, exe, 'executável do jogo');
-  if (name && title && out.startsWith(`${name}: `)) out = `o seu jogo: ${out.slice(name.length + 2)}`; // o título do otimizador
-  if (name.length >= 4 && !COMMON.has(name.toLowerCase())) out = swapToken(out, name, 'o seu jogo');
-  { // tira o " Placa: …" da última linha (com os espaços antes) sem regex com retrocesso
+  if (exe.length >= 4) out = swapToken(out, exe, t('cortex.plano.executavelDoJogo'));
+  // o título do otimizador ("Nome: …"; em chinês e japonês os dois-pontos são outros)
+  const depois = name && title && out.startsWith(name) ? /^\s?[:：]\s?/.exec(out.slice(name.length)) : null;
+  if (depois) out = t('cortex.plano.tituloDoJogo', { resto: out.slice(name.length + depois[0].length) });
+  if (name.length >= 4 && !COMMON.has(name.toLowerCase())) out = swapToken(out, name, t('cortex.plano.oSeuJogo'));
+  if (placa) out = out.replaceAll(t('cortex.plano.placa', { name: placa }), '').replaceAll(placa, '').trimEnd();
+  { // plano de versão antiga: tira o " Placa: …" da última linha (com os espaços antes) sem regex com retrocesso
     const at = out.indexOf('Placa: ', out.lastIndexOf('\n') + 1);
     if (at >= 0) out = out.slice(0, at).trimEnd();
   }
@@ -324,7 +329,7 @@ function scrub(value, game, { title = false } = {}) {
 function planEvent(plan) {
   const game = plan && plan.game && typeof plan.game === 'object' ? plan.game : null;
   const steps = (plan && Array.isArray(plan.steps) ? plan.steps : []).slice(0, 120).filter((s) => s && typeof s.id === 'string').map((s) => ({
-    id: s.id.slice(0, 80), title: text(scrub(s.title, game, { title: true }), 140), why: text(scrub(s.why, game), 300), category: text(s.category, 20), method: text(s.method, 12), risk: text(s.risk, 10) || 'baixo',
+    id: s.id.slice(0, 80), title: text(scrub(s.title, game, { title: true }), 140), why: text(scrub(s.why, game, { placa: typeof s.placa === 'string' ? s.placa.trim() : '' }), 300), category: text(s.category, 20), method: text(s.method, 12), risk: text(s.risk, 10) || 'baixo',
     evidence: text(s.evidence, 14), kind: text(s.kind, 20),
     knobs: s.change && Array.isArray(s.change.knobs) ? s.change.knobs.filter((k) => typeof k === 'string').slice(0, 40) : (Array.isArray(s.knobs) ? s.knobs.filter((k) => typeof k === 'string').slice(0, 40) : [])
   }));

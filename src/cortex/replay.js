@@ -29,9 +29,13 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NexoReplay = factory();
 })(typeof self !== 'undefined' ? self : this, () => {
+  const I18n = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
+  const { t: txt, tp: txp, fmtList, fmtNumber } = I18n;
   const CONFIANTE = 0.6;
   const EMPATE = 0.15; // diferença entre a líder e a segunda abaixo disso = a época era ambígua
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+  const ESPERA = ['sobe', 'desce', 'igual', 'presente', 'ausente', 'antes', 'depois'];
+  const sinal = (id) => `“${txt(`cortex.signal.${id}`, String(id))}”`;
   const pct = (p) => `${Math.round(p * 100)}%`;
 
   /* ---------------- Ideia 2 ---------------- */
@@ -81,13 +85,11 @@
     else if (sustentou) conclusao = 'conclusao-em-duvida';
     else conclusao = 'previsao-errada';
     const remedir = sustentou && !ambigua;
-    const alvo = caso.previsao.target ? String(caso.previsao.target) : 'o teste';
-    const partes = [`Eu dava ${pct(pAntes)} de chance de "${alvo}" dar ${caso.previsao.expect || 'o que eu esperava'}, e errei.`];
-    if (finite(pAgora) && Math.abs(pAgora - pAntes) >= 0.05) partes.push(`Com o placar de acerto de hoje eu diria ${pct(pAgora)}.`);
-    if (proxima) partes.push(`Com o que eu sabia na época, a pergunta que faltava era testar "${proxima.target}".`);
-    if (conclusao === 'inconclusiva') partes.push('Na época as explicações estavam quase empatadas: o caso é ambíguo, não dá para culpar uma só.');
-    else if (remedir) partes.push('A conclusão daquela investigação se apoiou nessa aposta: vou medir de novo antes de continuar confiando nela.');
-    else partes.push('A conclusão não dependia dessa aposta, então ela continua de pé.');
+    const { target, expect } = caso.previsao;
+    const partes = [target && ESPERA.includes(expect) ? txt('cortex.replay.errei', { pct: pct(pAntes), previsao: txt(`cortex.narrate.expect.${expect}`, { t: sinal(target) }) }) : txt('cortex.replay.erreiSemAlvo', { pct: pct(pAntes) })];
+    if (finite(pAgora) && Math.abs(pAgora - pAntes) >= 0.05) partes.push(txt('cortex.replay.placarDeHoje', { pct: pct(pAgora) }));
+    if (proxima) partes.push(txt('cortex.replay.perguntaQueFaltava', { alvo: sinal(proxima.target) }));
+    partes.push(txt(conclusao === 'inconclusiva' ? 'cortex.replay.ambigua' : remedir ? 'cortex.replay.vouRemedir' : 'cortex.replay.continuaDePe'));
     return { conclusao, remedir, proxima, pAntes, pAgora, lider: caso.previsao.lider || null, texto: partes.join(' ') };
   }
 
@@ -104,31 +106,34 @@
     if (a === b && original.verdict.status === nova.verdict.status) return null;
     const ligados = (Array.isArray(dependentes) ? dependentes : []).filter((d) => d && (d.inv === original.inv || (a && d.winner === a) || (a && d.knob && `ajuste:${d.knob}` === a)));
     const acoes = ligados.map((d) => ({ id: d.id, kind: d.kind, knob: d.knob || null, acao: d.kind === 'ajuste' || d.kind === 'proposta' || d.kind === 'laboratorio' ? 'retestar' : 'reavaliar' }));
-    const de = a ? nomeDe(a) : 'nenhuma causa';
-    const para = b ? nomeDe(b) : 'nenhuma causa confirmada';
-    const texto = `Retifiquei uma conclusão: eu tinha concluído "${de}", mas medindo de novo deu "${para}". A conclusão antiga continua guardada como era, com esta correção ao lado.${acoes.length ? ` ${acoes.length} ${acoes.length === 1 ? 'coisa dependia' : 'coisas dependiam'} dela e ${acoes.length === 1 ? 'vai ser retestada' : 'vão ser retestadas'}.` : ' Nada dependia dela.'}`;
+    const de = a ? nomeDe(a) : txt('cortex.replay.nenhumaCausa');
+    const para = b ? nomeDe(b) : txt('cortex.replay.nenhumaConfirmada');
+    const dependiam = acoes.length ? txp('cortex.replay.dependiam', acoes.length) : txt('cortex.replay.nadaDependia');
+    const texto = `${txt('cortex.replay.retifiquei', { de, para })} ${dependiam}`;
     return { de: original.id, para: nova.id, inv: original.inv, texto, acoes };
   }
 
   /* ---------------- Ideia 6 ---------------- */
 
-  // O que cada teste do laboratório representa no uso da pessoa.
+  // O que cada teste do laboratório representa no uso da pessoa (o nome de cada contexto: cortex.contexto.<id>).
   const CONTEXTO_DO_TESTE = {
-    frames: 'jogos', latency: 'jogos', timer: 'jogos e áudio', network: 'jogos online e chamadas',
-    single: 'navegador e programas do dia a dia', burst: 'navegador e programas do dia a dia', multi: 'edição de vídeo e compilação',
-    memory: 'edição de vídeo e compilação', disk: 'abrir programas e copiar arquivos'
+    frames: 'jogos', latency: 'jogos', timer: 'jogosEAudio', network: 'onlineEChamadas', single: 'diaADia', burst: 'diaADia',
+    multi: 'edicaoECompilacao', memory: 'edicaoECompilacao', disk: 'abrirECopiar'
   };
+  const nomeDoContexto = (id) => txt(`cortex.contexto.${id}`, id);
+  // Até a 0.11.17 a memória guardava o nome em português no lugar do id.
+  const mesmoContexto = (guardado, id) => guardado === id || guardado === (I18n.MESSAGES['pt-BR'] || {})[`cortex.contexto.${id}`];
   const USO = [
-    { re: /chrome|msedge|firefox|opera|brave|vivaldi/i, contexto: 'navegador e programas do dia a dia' },
-    { re: /capcut|premiere|resolve|vegas|afterfx|blender|obs64|obs32|handbrake|kdenlive|shotcut/i, contexto: 'edição de vídeo e compilação' },
-    { re: /discord|teams|zoom|skype/i, contexto: 'jogos online e chamadas' },
-    { re: /code|devenv|idea64|msbuild|cargo|node/i, contexto: 'edição de vídeo e compilação' },
-    { re: /explorer|winrar|7z/i, contexto: 'abrir programas e copiar arquivos' }
+    { re: /chrome|msedge|firefox|opera|brave|vivaldi/i, contexto: 'diaADia' },
+    { re: /capcut|premiere|resolve|vegas|afterfx|blender|obs64|obs32|handbrake|kdenlive|shotcut/i, contexto: 'edicaoECompilacao' },
+    { re: /discord|teams|zoom|skype/i, contexto: 'onlineEChamadas' },
+    { re: /code|devenv|idea64|msbuild|cargo|node/i, contexto: 'edicaoECompilacao' },
+    { re: /explorer|winrar|7z/i, contexto: 'abrirECopiar' }
   ];
   /** uso: { programas: [nome.exe…], jogos: número de sessões de jogo } -> Set de contextos que a pessoa usa. */
   function contextosDaPessoa(uso = {}) {
     const out = new Set();
-    if (finite(uso.jogos) && uso.jogos > 0) { out.add('jogos'); out.add('jogos e áudio'); }
+    if (finite(uso.jogos) && uso.jogos > 0) { out.add('jogos'); out.add('jogosEAudio'); }
     for (const p of Array.isArray(uso.programas) ? uso.programas : []) for (const u of USO) if (u.re.test(String(p))) out.add(u.contexto);
     return out;
   }
@@ -147,24 +152,25 @@
       const perda = finite(r.deltaPct) ? Math.abs(r.deltaPct) : 0;
       afetados.set(ctx, Math.max(afetados.get(ctx) || 0, perda));
     }
+    const dados = (ctx, perda) => ({ contexto: nomeDoContexto(ctx), perda: fmtNumber(perda, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
     const informar = []; const usar = []; const falta = [];
     let evitar = false;
     for (const [ctx, perda] of afetados) {
-      if (!contextos.has(ctx)) { informar.push({ contexto: ctx, perdaPct: perda, texto: `Piora um pouco em ${ctx} (${perda.toFixed(1).replace('.', ',')}%), que você quase não usa neste PC.` }); continue; }
-      const antes = (Array.isArray(respostas) ? respostas : []).filter((x) => x && x.knob === knob && x.contexto === ctx).pop();
+      if (!contextos.has(ctx)) { informar.push({ contexto: ctx, perdaPct: perda, texto: txt('cortex.colateral.quaseNaoUsa', dados(ctx, perda)) }); continue; }
+      const antes = (Array.isArray(respostas) ? respostas : []).filter((x) => x && x.knob === knob && mesmoContexto(x.contexto, ctx)).pop();
       // A resposta antiga vale enquanto a perda não passar do dobro da que a pessoa aceitou (algo relevante mudou).
       if (antes && (!finite(antes.perdaPct) || perda <= Math.max(1, antes.perdaPct * 2))) {
-        usar.push({ contexto: ctx, perdaPct: perda, resposta: antes.resposta, texto: antes.resposta === 'importa' ? `Você disse que ${ctx} importa: não recomendo manter este ajuste.` : `Você já disse que tudo bem perder um pouco em ${ctx} por este ajuste (perda medida: ${perda.toFixed(1).replace('.', ',')}%).` });
+        usar.push({ contexto: ctx, perdaPct: perda, resposta: antes.resposta, texto: txt(antes.resposta === 'importa' ? 'cortex.colateral.disseQueImporta' : 'cortex.colateral.disseTudoBem', dados(ctx, perda)) });
         if (antes.resposta === 'importa') evitar = true;
       } else falta.push({ contexto: ctx, perdaPct: perda });
     }
     const pergunta = falta.length ? {
       knob,
       contextos: falta,
-      texto: `“${label}” deixou o PC mais rápido no geral, mas piorou ${falta.map((f) => `${f.contexto} (${f.perdaPct.toFixed(1).replace('.', ',')}%)`).join(' e ')}, que você usa. Tudo bem manter assim?`
+      texto: txt('cortex.colateral.pergunta', { label, perdas: fmtList(falta.map((f) => txt('cortex.colateral.perda', dados(f.contexto, f.perdaPct)))) })
     } : null;
     return { informar, usar, pergunta, evitar };
   }
 
-  return { CONFIANTE, EMPATE, CONTEXTO_DO_TESTE, errosParaReplay, montarCaso, reavaliar, retificar, contextosDaPessoa, colateral };
+  return { CONFIANTE, EMPATE, CONTEXTO_DO_TESTE, errosParaReplay, montarCaso, reavaliar, retificar, contextosDaPessoa, nomeDoContexto, colateral };
 });

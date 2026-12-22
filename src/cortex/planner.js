@@ -177,7 +177,7 @@
     if (best) return { action: best.action, needsApproval: needsPerson(best.action, c) };
     // Há passo útil, só que não agora: espera, em vez de dar a investigação por não resolvida.
     if (blocked) return { stop: blocked.why };
-    return { need: { between: tied(hyps, bel), reason: 'Nenhum passo permitido separa estas explicações; falta um dado novo (ou liberar uma medição) para decidir entre elas.' } };
+    return { need: { between: tied(hyps, bel) } };
   }
 
   return { COST, MIN_GAIN, PREFER_BONUS, DOMAIN, actionsFor, expectedGain, choose, knobRisk };

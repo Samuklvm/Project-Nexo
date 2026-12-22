@@ -232,15 +232,6 @@
     if (!faixa || faixa.n < minN) return p;
     return clamp((faixa.n * faixa.observado + m * p) / (faixa.n + m), 0, 1);
   }
-  /** Palavra para uma probabilidade já calibrada (o tom da frase acompanha o quanto o Cortex acerta de verdade). */
-  function confiancaTexto(p) {
-    if (!finite(p)) return 'sem base para dizer';
-    if (p >= 0.9) return 'quase certo';
-    if (p >= 0.7) return 'bem provável';
-    if (p >= 0.5) return 'mais provável que não';
-    if (p >= 0.3) return 'possível';
-    return 'pouco provável';
-  }
 
   /* ---------------- previsão do Cortex antes de um teste ---------------- */
   const SAME = (p, s) => p.action === s.action && p.target === s.target;
@@ -269,5 +260,5 @@
     return { expect, p: total > 0 ? clamp(p / total, 0, 1) : null, lider: lead.key };
   }
 
-  return { createDigest, createCusum, lgamma, digamma, klGamma, surpresaContagem, surpresaMedia, brier, calibrar, confiancaTexto, previsao };
+  return { createDigest, createCusum, lgamma, digamma, klGamma, surpresaContagem, surpresaMedia, brier, calibrar, previsao };
 }));

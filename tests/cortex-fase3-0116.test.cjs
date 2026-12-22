@@ -167,7 +167,7 @@ test('colateral: só informa o que a pessoa não usa, reaproveita a resposta e p
   const c = Replay.colateral({ knob: 'k', label: 'Ajuste K', benches, contextos, respostas: [{ knob: 'k', contexto: 'navegador e programas do dia a dia', resposta: 'tudo-bem', perdaPct: 2 }] });
   assert.equal(c.informar.length, 1, 'jogos: a pessoa não joga aqui');
   assert.equal(c.usar.length, 1, 'navegador: já respondeu (3% ≤ 2 × 2%)');
-  assert.deepEqual(c.pergunta.contextos.map((x) => x.contexto), ['edição de vídeo e compilação']);
+  assert.deepEqual(c.pergunta.contextos.map((x) => x.contexto), ['edicaoECompilacao']);
   const dobrou = Replay.colateral({ knob: 'k', benches: { burst: { verdict: 'piorou', deltaPct: -9 } }, contextos, respostas: [{ knob: 'k', contexto: 'navegador e programas do dia a dia', resposta: 'tudo-bem', perdaPct: 2 }] });
   assert.ok(dobrou.pergunta, 'perda passou do dobro: pergunta de novo');
   const importa = Replay.colateral({ knob: 'k', benches: { burst: { verdict: 'piorou', deltaPct: -1 } }, contextos, respostas: [{ knob: 'k', contexto: 'navegador e programas do dia a dia', resposta: 'importa', perdaPct: 1 }] });

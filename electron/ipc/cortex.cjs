@@ -272,7 +272,7 @@ module.exports = function instalar(nx) {
     const mudou = completo || jogos !== jogosMandados;
     jogosMandados = jogos;
     return {
-      ociosoSeg: powerMonitor?.getSystemIdleTime?.() ?? 0, bateria: naBateria(), ia: iaConectada(), janela: janelaPronta(),
+      idioma: nx.i18nMain?.locale, ociosoSeg: powerMonitor?.getSystemIdleTime?.() ?? 0, bateria: naBateria(), ia: iaConectada(), janela: janelaPronta(),
       imunidade: im ? { driverMudouEm: im.driverMudouEm ?? null, aberturasDesde: im.aberturasDesde ?? null } : null,
       ...(mudou ? { biblioteca, vistos } : {})
     };

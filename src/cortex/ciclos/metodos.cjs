@@ -9,6 +9,7 @@
 'use strict';
 
 const { DAY, MIN } = require('./comum.cjs');
+const { t: txt, fmtNumber } = require('../../i18n.js');
 
 const META = 'cortex.metodos';
 const BIBLIOTECA = 'cortex.metodos.biblioteca';
@@ -16,7 +17,6 @@ const MAX_POR_DIA = 2;
 const INTERVALO = 6 * 60 * MIN;
 const JANELA = 14 * DAY; // só investigações encerradas nas últimas duas semanas
 const MAX_BIBLIOTECA = 30;
-const VIU = { sobe: 'subiu', desce: 'caiu', igual: 'ficou igual', interrompido: 'não deu para medir' };
 
 function instalarMetodos(cerebro) {
   const { asGame, benchesHere, busy, deep, deps, emit, gameInForeground, held, iaReady, log, memory, now, onBattery, recordTest, today } = cerebro;
@@ -47,9 +47,11 @@ function instalarMetodos(cerebro) {
 
   function narrar(v, resultado) {
     const c = resultado.comparacoes[0];
-    if (!resultado.ok || !c) return `Tentei um método novo ("${v.protocolo.nome}"), mas parei no meio: ${resultado.motivo || 'interrompido'}.`;
-    const delta = Number.isFinite(c.deltaPct) ? ` (${c.deltaPct > 0 ? '+' : ''}${c.deltaPct}%)` : '';
-    return `Testei um método novo ("${v.protocolo.nome}"): ${c.b} ${VIU[c.observed] || c.observed} em relação a ${c.a}${delta}, peso ${c.weight}. ${c.confirma ? 'Bateu com o esperado.' : 'Não bateu com o esperado.'}`;
+    if (!resultado.ok || !c) return txt('cortex.metodo.parei', { nome: v.protocolo.nome, motivo: resultado.motivo || txt('cortex.metodo.interrompido') });
+    const delta = Number.isFinite(c.deltaPct) ? ` (${fmtNumber(c.deltaPct, { signDisplay: 'exceptZero' })}%)` : '';
+    const vars = { nome: v.protocolo.nome, b: c.b, a: c.a, delta, peso: fmtNumber(c.weight) };
+    const viu = ['sobe', 'desce', 'igual'].includes(c.observed) ? c.observed : 'interrompido';
+    return `${txt(`cortex.metodo.viu.${viu}`, vars)} ${txt(c.confirma ? 'cortex.metodo.bateu' : 'cortex.metodo.naoBateu')}`;
   }
 
   /** O melhor método baixado (origem 'global') para o sintoma desta investigação que ainda vale nesta máquina. */
@@ -93,7 +95,7 @@ function instalarMetodos(cerebro) {
       if (!v || !v.ok) { log('metodos', `a IA não projetou um método válido: ${(v && v.erros || []).slice(0, 3).join('; ')}`, 'aviso'); return null; }
       if (cerebro.active || !deep() || await busy()) return null; // algo começou enquanto a IA pensava
       cerebro.active = { type: 'metodo', interrupted: false };
-      const guard = async () => (cerebro.active.interrupted || !deep() || onBattery() || await busy() ? { ok: false, reason: 'o PC voltou a ser usado' } : { ok: true });
+      const guard = async () => (cerebro.active.interrupted || !deep() || onBattery() || await busy() ? { ok: false, reason: txt('cortex.ciclo.pcVoltouSerUsado') } : { ok: true });
       const resultado = await comp.executar(v.protocolo, { bench: (id) => cerebro.bench(id), sample: deps.sample, guard });
       recordTest();
       guardar(v, a.inv, resultado);

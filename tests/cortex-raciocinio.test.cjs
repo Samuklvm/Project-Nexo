@@ -79,7 +79,6 @@ test('Brier: decomposição de Murphy fecha a conta e a calibração puxa para o
   assert.equal(R.brier([]).n, 0);
   const perfeito = R.brier([{ p: 1, y: 1 }, { p: 0, y: 0 }]);
   assert.equal(perfeito.brier, 0);
-  assert.equal(R.confiancaTexto(0.95), 'quase certo');
 });
 
 test('previsão antes do teste: a aposta na previsão da hipótese líder', () => {

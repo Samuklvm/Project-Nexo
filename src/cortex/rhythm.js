@@ -14,10 +14,11 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NexoRhythm = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
-  /** Texto de minutos, arredondando para baixo. */
-  function parado(idleSec) {
+  const { t: txt } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
+  /** "parado há N min" (arredondando para baixo), com o que mais aquela leitura disse: '' | 'SemJogo' | 'Pouco'. */
+  function parado(idleSec, mais = '') {
     const min = Math.floor(idleSec / 60);
-    return min < 1 ? 'parado há menos de 1 min' : `parado há ${min} min`;
+    return min < 1 ? txt(`cortex.ritmo.paradoMenosDeUm${mais}`) : txt(`cortex.ritmo.parado${mais}`, { min });
   }
 
   function createRhythm({ enterIdleSec = 600, confirmChecks = 2, exitIdleSec = 5 } = {}) {
@@ -34,29 +35,29 @@
       const valid = typeof idleSec === 'number' && Number.isFinite(idleSec) && idleSec >= 0;
       if (!valid) {
         streak = 0;
-        return go('leve', 'sem leitura de ociosidade, tratando como você presente');
+        return go('leve', txt('cortex.ritmo.semLeituraOciosidadeTratandoComo'));
       }
       if (gameInForeground === true) {
         streak = 0;
-        return go('leve', 'jogo em primeiro plano');
+        return go('leve', txt('cortex.ritmo.jogoPrimeiroPlano'));
       }
       if (gameInForeground !== false) {
         streak = 0;
-        return go('leve', 'não deu para ver se tem jogo aberto');
+        return go('leve', txt('cortex.ritmo.naoDeuVerTemJogo'));
       }
       if (current === 'profundo') {
         if (idleSec < exitIdleSec) {
           streak = 0;
-          return go('leve', 'você voltou');
+          return go('leve', txt('cortex.ritmo.voceVoltou'));
         }
-        return go('profundo', `${parado(idleSec)}, sem jogo aberto`);
+        return go('profundo', parado(idleSec, 'SemJogo'));
       }
       if (idleSec < enterIdleSec) {
         streak = 0;
-        return go('leve', idleSec < exitIdleSec ? 'você está usando o PC' : `${parado(idleSec)}, ainda pouco para o modo profundo`);
+        return go('leve', idleSec < exitIdleSec ? txt('cortex.ritmo.voceEstaUsandoPc') : parado(idleSec, 'Pouco'));
       }
       streak += 1;
-      if (streak >= confirmChecks) return go('profundo', `${parado(idleSec)}, sem jogo aberto`);
+      if (streak >= confirmChecks) return go('profundo', parado(idleSec, 'SemJogo'));
       return go('leve', parado(idleSec));
     }
 

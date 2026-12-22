@@ -5,7 +5,9 @@
  */
 'use strict';
 
+const { t: txt } = require('../../i18n.js');
 const Lab = require('../../lab.js');
+const Replay = require('../replay.js');
 const Skills = require('../skills.cjs');
 const Evidence = require('../evidencia.cjs');
 const Coordenador = require('../coordenador.js');
@@ -80,7 +82,7 @@ function instalarInvestigacao(cerebro) {
       const habit = Skills.routineFromHabit(symptom, cur.to, memory.minuteBuckets({ from: t - 28 * DAY, to: t }));
       if (habit) return habit;
     }
-    if (!cur || past.length < 2) throw new Error('pouco histórico de lentidões para dizer se é rotina');
+    if (!cur || past.length < 2) throw new Error(txt('cortex.ciclo.poucoHistoricoLentidoesDizerRotina'));
     const hour = (t) => new Date(t).getHours();
     const near = past.filter((e) => Math.min(Math.abs(hour(e.to) - hour(cur.to)), 24 - Math.abs(hour(e.to) - hour(cur.to))) <= 1).length;
     const frac = near / past.length;
@@ -93,11 +95,11 @@ function instalarInvestigacao(cerebro) {
     const eps = episodesFor(symptom, anomaly);
     if (target === 'rotina') return lookRoutine(eps, symptom);
     const fromDeep = Skills.DEEP_SIGNALS.has(target);
-    if (!COLUMN[target] && target !== 'programa_pesado' && !fromDeep) throw new Error(`não guardo "${target}" nos minutos`);
+    if (!COLUMN[target] && target !== 'programa_pesado' && !fromDeep) throw new Error(txt('cortex.ciclo.naoGuardoMinutos', { target }));
     const analyses = fromDeep ? memory.events({ kind: 'analise-profunda', from: now() - 60 * DAY, limit: 200, order: 'desc' }) : null;
-    if (fromDeep && !analyses.length) throw new Error('ainda não há análise profunda guardada para saber disso');
+    if (fromDeep && !analyses.length) throw new Error(txt('cortex.ciclo.aindaNaoHaAnaliseProfunda'));
     const looks = eps.map((ep) => (fromDeep ? Skills.lookDeep(target, ep, analyses) : lookEpisode(target, ep))).filter(Boolean);
-    if (!looks.length) throw new Error('sem minutos guardados em volta das lentidões para comparar');
+    if (!looks.length) throw new Error(txt('cortex.ciclo.semMinutosGuardadosVoltaLentidoes'));
     const seen = looks.filter((l) => l.present);
     const frac = seen.length / looks.length;
     if (frac >= 0.5) {
@@ -125,13 +127,13 @@ function instalarInvestigacao(cerebro) {
   async function testNow(inv) {
     const id = Number(inv);
     try {
-      if (statusOf(id).status !== 'aguardando') return { ok: false, reason: 'Esse pedido já não está mais aberto.' };
-      if (cerebro.active || cerebro.ticking) return { ok: false, reason: 'O Cortex já está no meio de um teste. Espere ele terminar.' };
-      if (await busy()) return { ok: false, reason: 'Tem outro teste ou programa pesado rodando agora. Tente de novo quando ele terminar.' };
-      if (onBattery()) return { ok: false, reason: 'Na bateria o Cortex não testa ajustes. Ligue na tomada e tente de novo.' };
+      if (statusOf(id).status !== 'aguardando') return { ok: false, reason: txt('cortex.ciclo.essePedidoJaNaoEsta') };
+      if (cerebro.active || cerebro.ticking) return { ok: false, reason: txt('cortex.ciclo.cortexJaEstaMeioTeste') };
+      if (await busy()) return { ok: false, reason: txt('cortex.ciclo.temOutroTesteOuPrograma') };
+      if (onBattery()) return { ok: false, reason: txt('cortex.ciclo.bateriaCortexNaoTestaAjustes') };
       let game = null;
       try { game = await gameInForeground(); } catch (_) { game = null; }
-      if (game === true) return { ok: false, reason: 'Tem um jogo aberto na frente. Feche o jogo e tente de novo: o teste mede o PC parado.' };
+      if (game === true) return { ok: false, reason: txt('cortex.ciclo.temJogoAbertoFrenteFeche') };
       const approved = await cerebro.approve(id);
       if (!approved.ok) return approved;
       cerebro.ticking = true;
@@ -142,7 +144,7 @@ function instalarInvestigacao(cerebro) {
       return { ok: true, status };
     } catch (e) {
       log('testar-agora', e);
-      return { ok: false, reason: 'Não consegui começar o teste agora.' };
+      return { ok: false, reason: txt('cortex.ciclo.naoConseguiComecarTesteAgora') };
     }
   }
 
@@ -197,21 +199,21 @@ function instalarInvestigacao(cerebro) {
         const knob = target.startsWith('ajuste:') ? target.slice(7) : null;
         const info = knob ? Lab.knob(knob) : null;
         const name = info ? info.label || knob : cerebro.rotulo(target.replace(/^[a-z]+:/, ''));
-        out.push({ id: `inv:${r.id}`, tipo: 'teste', inv: r.id, objetivo: `Descobrir a causa de “${cerebro.rotulo(r.data.symptom)}”.`, alvo: name,
-          duracao: info ? 'cerca de 10 minutos' : 'de 1 a 3 minutos',
-          alteracoes: info ? `Muda “${name}” só durante o teste.` : 'Não muda nada no PC: só mede.',
-          volta: info ? 'Volta ao original no fim, mesmo se der errado (fica no Diário de alterações).' : 'Nada para voltar.',
+        out.push({ id: `inv:${r.id}`, tipo: 'teste', inv: r.id, objetivo: txt('cortex.ciclo.descobrirCausa', { symptom: cerebro.rotulo(r.data.symptom) }), alvo: name,
+          duracao: info ? txt('cortex.ciclo.cerca10Minutos') : txt('cortex.ciclo.13Minutos'),
+          alteracoes: info ? txt('cortex.ciclo.mudaSoDuranteTeste', { name }) : txt('cortex.ciclo.naoMudaNadaPcSo'),
+          volta: info ? txt('cortex.ciclo.voltaOriginalFimMesmoDer') : txt('cortex.ciclo.nadaVoltar'),
           risco: info ? info.risk || 'baixo' : 'baixo' });
         if (out.length >= 5) break;
       }
-      for (const q of cerebro.colateralPerguntas()) out.push({ id: `colateral:${q.knob}`, tipo: 'colateral', knob: q.knob, texto: q.texto, contextos: q.contextos.map((c) => c.contexto) });
+      for (const q of cerebro.colateralPerguntas()) out.push({ id: `colateral:${q.knob}`, tipo: 'colateral', knob: q.knob, texto: q.texto, contextos: q.contextos.map((c) => Replay.nomeDoContexto(c.contexto)) });
       return { itens: out, testando: cerebro.active ? { tipo: cerebro.active.type, inv: cerebro.forcing } : null };
     }, { itens: [], testando: null });
   }
   /** -> { ok, reason? } escolha: 'agora' | 'depois' | 'nao' */
   async function responderConvite(inv, escolha) {
     const id = Number(inv);
-    if (!Number.isInteger(id) || id <= 0) return { ok: false, reason: 'Convite inválido.' };
+    if (!Number.isInteger(id) || id <= 0) return { ok: false, reason: txt('cortex.ciclo.conviteInvalido') };
     if (escolha === 'agora') return testNow(id);
     if (escolha === 'nao') return { ok: cerebro.answer(id, false) };
     if (escolha === 'depois') {
@@ -222,7 +224,7 @@ function instalarInvestigacao(cerebro) {
       emit({ convites: true });
       return { ok };
     }
-    return { ok: false, reason: 'Escolha inválida.' };
+    return { ok: false, reason: txt('cortex.ciclo.escolhaInvalida') };
   }
 
   // ---------- leitura para a tela ----------

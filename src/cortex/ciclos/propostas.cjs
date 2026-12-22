@@ -8,6 +8,7 @@
 const Lab = require('../../lab.js');
 const Replay = require('../replay.js');
 const Skills = require('../skills.cjs');
+const { t: txt, tp: txp, fmtNumber } = require('../../i18n.js');
 const { DAY, LAB_PASSING_GUARDS, RISKS, finite } = require('./comum.cjs');
 
 function instalarPropostas(cerebro) {
@@ -122,10 +123,10 @@ function instalarPropostas(cerebro) {
       const st = toolState(action);
       const name = (Lab.knob(next.knob) || {}).label || next.knob;
       const ask = next.deep
-        ? `Quero testar “${name}”, um ajuste do registro do Windows (Raio-X), com o PC parado: mede antes e depois e volta ao valor de antes no fim.`
+        ? txt('cortex.ciclo.queroTestarAjusteRegistroWindows', { name })
         : next.idea
-        ? `Achei na internet uma dica para este PC (“${next.idea.titulo}”) e o laboratório sabe provar: quero testar “${name}” com o PC parado, medindo antes e depois e voltando ao original no fim.`
-        : `Quero testar “${name}”, um item do seu plano de otimização, com o PC parado: mede antes e depois e volta ao original no fim. Assim eu só recomendo aplicar o que ganhar de verdade neste PC.`;
+        ? txt('cortex.ciclo.acheiInternetDicaEstePc', { titulo: next.idea.titulo, name })
+        : txt('cortex.ciclo.queroTestarItemSeuPlano', { name });
       if (st !== 'sim') { if (st === null) askTool({ ...action, step: next.step.id }, ask); return; }
     }
     if (onBattery()) { holdFor('bateria'); return; }
@@ -179,8 +180,8 @@ function instalarPropostas(cerebro) {
     } finally { cerebro.active = null; }
   }
 
-  const VERDICT_TEXT = { melhorou: 'melhorou', piorou: 'piorou', 'sem-diferenca': 'não mudou além do ruído', misto: 'deu resultado misto' };
-  const pct = (v) => `${v > 0 ? '+' : ''}${(Math.round(v * 10) / 10).toFixed(1).replace('.', ',')}%`;
+  const pct = (v) => `${fmtNumber(v, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero' })}%`;
+  const TESTADO = { melhorou: 'cortex.ciclo.testeMelhorou', piorou: 'cortex.ciclo.testePiorou', 'sem-diferenca': 'cortex.ciclo.testeIgual', misto: 'cortex.ciclo.testeMisto' };
   /** As propostas para a página: cada item do último plano com a evidência que o Cortex tem neste PC. */
   function proposals() {
     return safe('propostas', () => {
@@ -198,10 +199,10 @@ function instalarPropostas(cerebro) {
       const items = (plan.data.steps || []).filter((s) => s.method !== 'manual').slice(0, 40).map((step) => {
         const evidence = [];
         if (step.why) evidence.push(step.why);
-        if (step.category === 'inicio' && signals.has('inicio_pesado')) evidence.push('A verificação completa achou programas demais abrindo com o sistema.');
-        if (step.category === 'energia' && (signals.has('clock_queda') || signals.has('temp_cpu'))) evidence.push('A verificação completa viu o processador quente ou desacelerando.');
+        if (step.category === 'inicio' && signals.has('inicio_pesado')) evidence.push(txt('cortex.ciclo.verificacaoCompletaAchouProgramasDemais'));
+        if (step.category === 'energia' && (signals.has('clock_queda') || signals.has('temp_cpu'))) evidence.push(txt('cortex.ciclo.verificacaoCompletaViuProcessadorQuente'));
         const named = ledger.find((row) => step.title && step.title.toLowerCase().includes(row.name.toLowerCase().replace(/\.exe$/, '')));
-        if (named) evidence.push(`${named.name} esteve em ${named.events} ${named.events === 1 ? 'lentidão guardada' : 'lentidões guardadas'} nos últimos 30 dias.`);
+        if (named) evidence.push(txp('cortex.ciclo.esteveEmLentidoes', named.events, { nome: named.name }));
         const knobs = lowKnobs(step);
         const mine = tests.filter((r) => r.data && r.data.stepId === step.id);
         const knobName = (k) => (Lab.knob(k) || {}).label || k;
@@ -209,8 +210,8 @@ function instalarPropostas(cerebro) {
         for (const r of mine.slice(-6)) {
           const name = knobName(r.data.knob);
           const delta = finite(r.data.compositeDelta) && r.data.compositeDelta !== 0 ? ` (${pct(r.data.compositeDelta)})` : '';
-          if (r.data.restoreFailed) evidence.push(`Testei “${name}”, mas não consegui voltar ao original. O Nexo tenta de novo na próxima abertura; o aviso está no Diário de alterações.`);
-          else evidence.push(r.data.verdict ? `Testei “${name}” com o PC parado: ${VERDICT_TEXT[r.data.verdict] || r.data.verdict}${delta}. Voltou ao original no fim.` : `Testei “${name}”, mas a medição parou antes do fim.`);
+          if (r.data.restoreFailed) evidence.push(txt('cortex.ciclo.testeiMasNaoConseguiVoltar', { name }));
+          else evidence.push(TESTADO[r.data.verdict] ? txt(TESTADO[r.data.verdict], { name, delta }) : txt('cortex.ciclo.testeParou', { name }));
         }
         // O último teste de cada ajuste decide. Volta que falhou vence tudo; "provada" só sem nenhum ajuste testado piorando.
         const latest = new Map();
@@ -236,8 +237,8 @@ function instalarPropostas(cerebro) {
         const done = applied.flatMap((e) => (e.data && e.data.records) || []).filter((r) => r.stepId === step.id);
         if (done.length) {
           status = done.every((r) => r.undone) ? 'desfeita' : 'aplicada';
-          evidence.push(status === 'aplicada' ? 'Você aplicou pelo plano (fica no Diário de alterações, com volta).' : 'Foi aplicada e depois desfeita.');
-          if (step.method === 'reiniciar' && afterBoot && afterBoot.data) evidence.push(afterBoot.data.status === 'completed' ? 'Conferi depois do reinício contra a medição de antes.' : 'A conferência depois do reinício ainda não foi completa.');
+          evidence.push(status === 'aplicada' ? txt('cortex.ciclo.voceAplicouPeloPlanoFica') : txt('cortex.ciclo.foiAplicadaDepoisDesfeita'));
+          if (step.method === 'reiniciar' && afterBoot && afterBoot.data) evidence.push(afterBoot.data.status === 'completed' ? txt('cortex.ciclo.conferiDepoisReinicioContraMedicao') : txt('cortex.ciclo.conferenciaDepoisReinicioAindaNao'));
         }
         const testable = knobs.length > 0 && status !== 'aplicada' && status !== 'volta-falhou';
         const pendingKnobs = knobs.filter((k) => !mine.some((r) => r.data && r.data.knob === k && r.at >= t - PROPOSAL_AGAIN_MS));
@@ -281,10 +282,11 @@ function instalarPropostas(cerebro) {
     return safe('colateral', () => {
       if (typeof knob !== 'string' || !['tudo-bem', 'importa'].includes(resposta)) return { ok: false };
       const q = colateralPerguntas().find((p) => p.knob === knob);
-      if (!q) return { ok: false, reason: 'Essa pergunta já foi respondida.' };
+      if (!q) return { ok: false, reason: txt('cortex.ciclo.essaPerguntaJaFoiRespondida') };
       let ok = true;
       for (const c of q.contextos) {
-        const texto = resposta === 'importa' ? `A pessoa disse que ${c.contexto} importa mais que o ganho de “${(Lab.knob(knob) || {}).label || knob}”.` : `A pessoa aceitou perder ${c.perdaPct.toFixed(1).replace('.', ',')}% em ${c.contexto} pelo ganho de “${(Lab.knob(knob) || {}).label || knob}”.`;
+        const vars = { contexto: Replay.nomeDoContexto(c.contexto), ajuste: (Lab.knob(knob) || {}).label || knob, perda: fmtNumber(c.perdaPct, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) };
+        const texto = txt(resposta === 'importa' ? 'cortex.ciclo.disseQueImporta' : 'cortex.ciclo.aceitouPerder', vars);
         if (!(memory.record('colateral', { data: { knob, contexto: c.contexto, resposta, perdaPct: c.perdaPct, texto } }) > 0)) ok = false;
       }
       emit({ propostas: true, convites: true });

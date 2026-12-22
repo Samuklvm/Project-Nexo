@@ -6,6 +6,7 @@
 'use strict';
 
 const Skills = require('../skills.cjs');
+const { t: txt } = require('../../i18n.js');
 const { DAY, ENTER_IDLE_SEC, MIN, WATCH_MS, finite } = require('./comum.cjs');
 
 function instalarFerramentas(cerebro) {
@@ -82,20 +83,20 @@ function instalarFerramentas(cerebro) {
   function answerTool(id, yes) {
     return safe('pedido', () => {
       const ask = toolAsks().find((a) => a.id === Number(id));
-      if (!ask || !openAsk(ask)) return { ok: false, reason: 'Esse pedido já não está mais aberto.' };
+      if (!ask || !openAsk(ask)) return { ok: false, reason: txt('cortex.ciclo.essePedidoJaNaoEsta') };
       const done = memory.record('pedido', { ref: ask.id, data: { origem: 'instrumento', action: ask.action, status: yes ? 'aprovado' : 'negado' } });
-      if (!(done > 0)) return { ok: false, reason: 'Não consegui gravar a resposta agora.' };
+      if (!(done > 0)) return { ok: false, reason: txt('cortex.ciclo.naoConseguiGravarRespostaAgora') };
       emit({ instrumento: { id: ask.id, status: yes ? 'aprovado' : 'negado' } });
       // Manutenção que pede administrador: o Cortex nunca roda; a tela roda agora, com a pessoa na frente.
       // A aprovação é gasta na hora (I-4): o Cortex nunca vai usá-la, o resultado da pessoa entra pelo observeHealth, e se
       // o "Fazer agora" não chegar a rodar (a tela fechou), o cartão volta no próximo dia em que a tarefa estiver na hora.
       if (yes && ask.action && ask.action.type === 'manutencao' && ask.action.needsAdmin) { consumeTool(ask.action); return { ok: true, runNow: { skill: ask.action.skill, target: ask.action.drive || null } }; }
       return { ok: true };
-    }, { ok: false, reason: 'Não consegui responder ao pedido agora.' });
+    }, { ok: false, reason: txt('cortex.ciclo.naoConseguiResponderPedidoAgora') });
   }
 
   const DEEP_TOOL = { type: 'analise', target: 'analise-profunda' };
-  const DEEP_ASK = 'Quero fazer a verificação completa do PC (cerca de 10 minutos de testes pesados) na próxima vez que ele ficar parado e sem jogo. Ela só mede, não muda nada, e eu paro na hora se você voltar.';
+  const DEEP_ASK = txt('cortex.ciclo.queroFazerVerificacaoCompletaPc');
   /** Os achados da análise profunda (da pessoa ou do Cortex) entram na memória e no mapa deste PC. */
   function observeDeep(report, origem = 'pessoa') {
     return safe('analise', () => {
@@ -154,12 +155,10 @@ function instalarFerramentas(cerebro) {
     arm();
     return () => { stopped = true; if (timer) clearTimeout(timer); };
   }
-  const DEEP_PAUSE = { bateria: 'o PC foi para a bateria', ocupado: 'outro programa começou a usar o PC', voltou: 'você voltou ao PC' };
   /** A verificação foi cortada: pausa narrada (pensamento), registro e aviso para a tela. */
   function deepPaused(cut) {
     const motivo = (cut && cut.motivo) || 'voltou';
-    const text = motivo === 'quente' ? Skills.heatText(cut)
-      : `Pausei a verificação completa: ${DEEP_PAUSE[motivo] || DEEP_PAUSE.voltou}. Nada foi guardado dela; tento de novo amanhã.`;
+    const text = motivo === 'quente' ? Skills.heatText(cut) : txt(`cortex.verificacaoPausada.${['bateria', 'ocupado'].includes(motivo) ? motivo : 'voltou'}`);
     if (!(memory.record('pensamento', { data: { step: { type: 'pausa', instrumento: 'analise', motivo }, text } }) > 0)) log('analise', 'a pausa da verificação não gravou');
     log('analise', text, 'aviso');
     emit({ pausa: { instrumento: 'analise', motivo, text } });
