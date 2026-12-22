@@ -20,7 +20,7 @@
     if (b.nivel === 'bloqueado') return { texto: t(b.fracao >= 1 ? 'settings.ia.cap.over' : 'settings.ia.cap.held'), aviso: true };
     if (b.nivel === 'dia') return { texto: t('settings.ia.cap.day', { time: hora(viradaDoDia(agora)) }), aviso: true };
     if (b.nivel === 'alerta') return { texto: t('settings.ia.cap.near'), aviso: true };
-    return { texto: t('settings.ia.cap.ok'), aviso: false };
+    return { texto: t(b.desempate ? 'settings.ia.cap.okTie' : 'settings.ia.cap.ok'), aviso: false };
   }
   /** O limite de tokens volta na meia-noite do horário universal (o mesmo dia que o processo principal usa). */
   const viradaDoDia = (agora) => (Math.floor(agora / 86400000) + 1) * 86400000;

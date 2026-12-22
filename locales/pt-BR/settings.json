@@ -680,6 +680,7 @@
   "settings.ia.cap.none": "sem teto",
   "settings.ia.cap.off": "As chaves pagas estão desligadas. Para usá-las, defina um teto do mês maior que zero.",
   "settings.ia.cap.ok": "As chaves pagas só entram quando todos os grátis falham, e param no teto.",
+  "settings.ia.cap.okTie": "As chaves pagas só entram quando todos os grátis falham ou para desempatar, e param no teto.",
   "settings.ia.cap.over": "O teto deste mês foi atingido. As chaves pagas voltam no mês que vem, ou se você aumentar o teto.",
   "settings.ia.cap.save": "Salvar limites",
   "settings.ia.cap.spentOf": "{spent} de {cap}",
