@@ -1,18 +1,18 @@
 /*
- * Sonda de sessão: um único PowerShell residente que, a cada poucos segundos, informa
+ * Sonda de sessão: o coletor do Nexo (win-events-s1.cjs; sem ele, um único PowerShell residente) que, a cada poucos
+ * segundos, informa
  *  - o programa em primeiro plano (para detectar jogos),
  *  - os programas que mais usaram CPU,
  *  - o uso de GPU por programa (contador oficial do Windows, via CIM, independente de idioma): como o Gerenciador de
  *    Tarefas, soma os motores do MESMO tipo (3D, cópia, vídeo…) e fica com o tipo mais ocupado — antes somava todos
  *    os motores e cortava em 100% (três motores a 40% viravam "placa lotada"); a consulta de GPU roda a cada 8 s;
  *  - se a janela em primeiro plano está em tela cheia (jogo com o caminho protegido por anticheat);
- *  - o custo da própria sonda: o PowerShell E o serviço WMI (WmiPrvSE) que responde às consultas dela.
+ *  - o custo da própria sonda: o coletor, ou o PowerShell E o serviço WMI (WmiPrvSE) que responde às consultas dele.
  * O CAMINHO do executável é usado só aqui, para classificar o jogo, e NUNCA sai do processo principal.
  */
 const { spawn } = require('child_process');
-const readline = require('readline');
 const Session = require('../src/session.js');
-const { systemTool } = require('./system-path.cjs');
+const { abrirFonte } = require('./sonda-fonte.cjs');
 
 /** O detector do primeiro plano (janela ativa, processo dono e tela cheia): o mesmo na sonda e na consulta única. */
 const FG_TYPE = String.raw`Add-Type -TypeDefinition @'
@@ -206,35 +206,27 @@ function normalizeProbe(raw, match = () => null) {
   };
 }
 
-function createProbe({ spawnFn = spawn, emit = () => {}, platform = process.platform, match = () => null } = {}) {
+function createProbe({ spawnFn = spawn, eventos = null, emit = () => {}, platform = process.platform, match = () => null } = {}) {
   let child = null;
-  let reader = null;
   const waiters = new Set();
 
   function stop() {
-    if (child) { try { child.kill(); } catch { /* já encerrado */ } }
+    child?.fechar();
     child = null;
-    reader?.close();
-    reader = null;
     return { ok: true };
   }
 
   function start() {
     if (child) return { ok: true };
     if (platform !== 'win32') return { ok: false, reason: 'A sonda só existe no Windows.' };
-    const spawned = spawnFn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', PROBE_SCRIPT], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-    child = spawned;
-    reader = readline.createInterface({ input: spawned.stdout });
-    reader.on('line', (line) => {
-      let parsed;
-      try { parsed = JSON.parse(line); } catch { return; }
-      const sample = normalizeProbe(parsed, match);
+    const aoLer = (lida) => {
+      const sample = normalizeProbe(lida, match);
       if (!sample) return;
       emit(sample);
       for (const waiter of [...waiters]) waiter(sample);
-    });
-    spawned.on('exit', () => { if (child === spawned) { child = null; reader?.close(); reader = null; } });
-    spawned.on('error', () => { if (child === spawned) { child = null; reader?.close(); reader = null; } });
+    };
+    const spawned = abrirFonte({ eventos, spawnFn, script: PROBE_SCRIPT, sonda: true, aoLer, aoSair: () => { if (child === spawned) child = null; } });
+    child = spawned;
     return { ok: true };
   }
 
@@ -251,7 +243,7 @@ function createProbe({ spawnFn = spawn, emit = () => {}, platform = process.plat
     });
   }
 
-  return { start, stop, test, isRunning: () => child !== null, pid: () => child?.pid || null };
+  return { start, stop, test, isRunning: () => child !== null, pid: () => child?.pid() || null };
 }
 
 /** Sonda do Linux, toda em Node: primeiro plano (xprop), CPU por programa (/proc) e o custo do próprio Nexo. GPU por programa não tem fonte padrão no Linux. */

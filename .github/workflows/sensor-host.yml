@@ -1,0 +1,49 @@
+name: Conferir o coletor de sensores
+
+# O coletor (sensor-host/) no modo de sessão troca o PowerShell da sonda e do observador de jogos: aqui ele é compilado e
+# testado num Windows de verdade, com o cliente de verdade do app, antes de ir para uma release.
+
+on:
+  pull_request:
+    paths: ['sensor-host/**', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', '.github/workflows/sensor-host.yml']
+  push:
+    branches: [main]
+    paths: ['sensor-host/**', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', '.github/workflows/sensor-host.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Compilar
+        run: npm run build:sensors
+      - name: A conversa com o app
+        run: node --test tests/win-events.test.cjs
+      - name: Janelas, leitura completa e fim do processo
+        run: node sensor-host/testes/sessao-real.cjs
+      - name: Os modos de antes continuam
+        run: |
+          $versao = & sensor-host\publish\Nexo.SensorHost.exe --version
+          if ($versao -notmatch '^\d+\.\d+\.\d+$') { throw "Versão estranha: $versao" }
+          $leitura = 'ler' | & sensor-host\publish\Nexo.SensorHost.exe | Select-Object -First 1
+          if (-not ($leitura | ConvertFrom-Json).status) { throw "Leitura estranha: $leitura" }
+          "versão $versao; leitura de $($leitura.Length) caracteres"
