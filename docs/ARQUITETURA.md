@@ -41,6 +41,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |
 | `pulso` | A leitura de cada segundo (`nx.pulso`): os anéis em memória e a surpresa que vira assunto para o Cortex |
 | `ia`, `jarvis` | Conexões de IA e a Conversa, com as ferramentas que o Cortex pode usar |
+| `embeddings` | Busca por sentido: o modelo baixado, a thread dele e os vetores da memória |
 | `utility` | Liga o utilityProcess e as flags locais |
 | `sync`, `sync-v2` | Conta, nuvem e telemetria; Sync 2.0 |
 | `desinstalar` | Remove o Nexo e tudo o que ele criou |
