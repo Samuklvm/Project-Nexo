@@ -21,6 +21,7 @@ module.exports = function instalar(ctx) {
   };
   const topLine = (findings, areas) => findings.filter((item) => areas.includes(item.area) && (item.severity === 'alta' || item.severity === 'media')).slice(0, 2).map((item) => ({ text: item.title, level: 'warn' }));
   const okLine = (findings, areas) => findings.filter((item) => areas.includes(item.area) && item.severity === 'ok').slice(0, 1).map((item) => ({ text: item.title, level: 'ok' }));
+  const numero = (value) => (Number.isFinite(value) ? fmtNumber(value) : '—');
   const monthYear = (iso) => { const at = Date.parse(iso || ''); return Number.isFinite(at) ? fmtDate(at, { month: 'short', year: 'numeric' }).replace('.', '') : null; };
 
   function finishCancelled(state) {
@@ -183,10 +184,10 @@ module.exports = function instalar(ctx) {
       stageStart = stage(6, t('cortex.da.passo.medindoRedeRoteadorInternetDns')); node(state, 'network', 'active');
       for (const line of lines.filter((item) => item.node === 'network').slice(0, 2)) fact(state, 'network', line.text);
       const netAction = actionEvery(state);
-      const net = await until(state, quiet(netQuality({ signal, onProgress: (p) => netAction(p.text || 'medindo a rede…') })));
+      const net = await until(state, quiet(netQuality({ signal, onProgress: (p) => netAction(p.text || t('cortex.da.passo.medindoRede')) })));
       if (cancelled(state)) return finishCancelled(state);
       tests.network = net || null;
-      if (net?.internet) fact(state, 'network', `internet: ${String(net.internet.ms ?? '—').replace('.', ',')} ms · oscila ${String(net.internet.jitter ?? '—').replace('.', ',')} ms · perdeu ${String(net.internet.loss ?? 0).replace('.', ',')}%`);
+      if (net?.internet) fact(state, 'network', t('cortex.da.passo.internet', { ms: numero(net.internet.ms), jitter: numero(net.internet.jitter), loss: numero(net.internet.loss ?? 0) }));
       findings = provisional({ startup: startupValue });
       await pace(state, stageStart, Deep.STAGES[6].minMs, [
         ...[...topLine(findings, ['rede']), ...okLine(findings, ['rede'])].map((line) => ({ node: 'network', ...line })),
@@ -255,7 +256,7 @@ module.exports = function instalar(ctx) {
       // A constelação final mostra o veredito completo, inclusive o que só o teste de carga revelou.
       for (const item of finalFindings) if ((item.severity === 'alta' || item.severity === 'media') && AREA_NODE[item.area]) state.verdicts[AREA_NODE[item.area]] = 'warn';
       for (const id of Object.keys(state.nodes)) state.nodes[id] = state.verdicts[id] === 'warn' || state.nodes[id] === 'warn' ? 'warn' : 'done';
-      setAction(state, 'pronto');
+      setAction(state, t('cortex.da.passo.pronto'));
       return report;
     } catch (error) {
       state.status = 'error';

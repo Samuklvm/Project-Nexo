@@ -6,7 +6,8 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['deep-analysis/perfil-e-nota'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
-  const { t, tp } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
+  const I18n = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
+  const { t, tp, fmtList } = I18n;
   const {
     CAUSE_HOW, F, Hardware, SEVERITY_ORDER, SUSPECTS, backgroundFindings, bugcheckOf, comparisonFindings,
     diskFindings, diskTestFindings, driverFindings, duringFindings, finite, gpuStressFindings, loadFindings,
@@ -16,8 +17,9 @@
   /* ======================================================================================================
    * Retrato em palavras: quem é este PC, o que mais segura ele hoje e o que já está certo
    * ==================================================================================================== */
-  const lowerFirst = (value) => (value ? value.charAt(0).toLowerCase() + value.slice(1) : value);
-  const joinPt = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`);
+  // Siglas e nomes próprios ficam como estão; em alemão, substantivo é sempre com maiúscula.
+  const SEM_MINUSCULA = /^(?:.?\p{Lu}|Windows|Resizable|Ryzen|Intel|Wi-Fi)/u;
+  const lowerFirst = (value) => (value && !SEM_MINUSCULA.test(value) && I18n.locale !== 'de' ? value.charAt(0).toLowerCase() + value.slice(1) : value);
   function diagnose({ profile = {}, health = null, findings = [], memtest = null, stress = null, load = null, during = null, drivers = null, observation = null } = {}) {
     const has = (id) => findings.some((item) => item.id === id || item.id.startsWith(`${id}-`));
     const events = health?.events || {};
@@ -89,7 +91,7 @@
         const also = ranked.slice(1).filter(([, value]) => value >= Math.max(3, points * 0.6)).map(([key]) => SUSPECTS[key].what);
         const suspect = SUSPECTS[top];
         const how = top === 'memoria' && !over ? CAUSE_HOW.memoriaPadrao : CAUSE_HOW[top];
-        const finding = F(`causa-${top}`, suspect.area, 'alta', t('cortex.da.nota.causaProvavel', { what: suspect.what }), t('cortex.da.nota.sintomaJuntandoPistasTodasEtapas', { symptoms: joinPt(symptoms), what: suspect.what, also: also.length ? ` ${t('cortex.da.nota.tambemPodeSer', { also: joinPt(also) })}` : '' }), { evidence: why[top].slice(0, 5), confidence: points >= 8 ? 'alta' : points >= 5 ? 'media' : 'baixa', action: { how } });
+        const finding = F(`causa-${top}`, suspect.area, 'alta', t('cortex.da.nota.causaProvavel', { what: suspect.what }), t('cortex.da.nota.sintomaJuntandoPistasTodasEtapas', { symptoms: fmtList(symptoms), what: suspect.what, also: also.length ? ` ${t('cortex.da.nota.tambemPodeSer', { also: fmtList(also) })}` : '' }), { evidence: why[top].slice(0, 5), confidence: points >= 8 ? 'alta' : points >= 5 ? 'media' : 'baixa', action: { how } });
         finding.diagnosis = { suspect: top, points, symptoms, also: ranked.slice(1, 3).map(([key, value]) => ({ suspect: key, points: value })), fix: suspect.fix };
         out.push(finding);
       }
@@ -102,7 +104,7 @@
     if ((observation?.background || []).some((item) => item.impact === 'alto')) stutter.push(t('cortex.da.nota.programaPesandoTras'));
     if (has('cpu-freio-calor') || has('gpu-calor')) stutter.push(t('cortex.da.nota.freioCalor'));
     if (has('mem-canal-unico') || has('mem-mesmo-canal')) stutter.push(t('cortex.da.nota.memoriaCanalSo'));
-    if (stutter.length >= 2) out.push(F('causa-engasgos', 'fundo', 'media', t('cortex.da.nota.causaEngasgosNestePc'), t('cortex.da.nota.maisCoisaDisputaPcMesmo', { stutter: joinPt(stutter) }), { evidence: stutter, confidence: 'media' }));
+    if (stutter.length >= 2) out.push(F('causa-engasgos', 'fundo', 'media', t('cortex.da.nota.causaEngasgosNestePc'), t('cortex.da.nota.maisCoisaDisputaPcMesmo', { stutter: fmtList(stutter) }), { evidence: stutter, confidence: 'media' }));
     return out;
   }
 
@@ -150,19 +152,19 @@
     const mem = memory.totalBytes ? [Hardware.gbText(memory.totalBytes), t('cortex.da.nota.memoria'), memory.type, layout].filter(Boolean).join(' ') : null;
     const gpu = (profile.gpus || []).find((item) => item.discrete) || (profile.gpus || []).find((item) => item.integrated);
     const gpuName = gpu ? (gpu.integrated ? t('cortex.da.nota.videoIntegrado', { name: gpu.name }) : t('cortex.da.nota.uma', { name: gpu.name })) : null;
-    const kind = profile.kindLabel ? profile.kindLabel.charAt(0).toUpperCase() + profile.kindLabel.slice(1) : 'Um PC';
+    const kind = profile.kindLabel ? profile.kindLabel.charAt(0).toUpperCase() + profile.kindLabel.slice(1) : t('cortex.da.nota.umPc');
     const parts = [mem, gpuName].filter(Boolean);
-    const identity = t('cortex.da.nota.com', { kind, cpuName, arch: arch ? ' (' + arch + ')' : '', boardName: boardName ? ' ' + boardName : '', parts: parts.length ? ', ' + joinPt(parts) : '' });
+    const identity = t('cortex.da.nota.com', { kind, cpuName, arch: arch ? ' (' + arch + ')' : '', boardName: boardName ? ' ' + boardName : '', parts: parts.length ? ', ' + fmtList(parts) : '' });
     const cause = findings.find((item) => item.id.startsWith('causa-') && item.id !== 'causa-engasgos');
     // Com a causa provável na frente, os sintomas dela (telas azuis, travadas, o teste que errou) não se repetem no resumo.
     const SYMPTOMS = new Set(['tela-azul', 'desligou-sozinho', 'travou-botao', 'mem-teste-erros', 'teste-whea', 'teste-tdr', 'teste-disco', 'driver-video-travou', 'whea', 'whea-fatal', 'disco-erros']);
     const serious = findings.filter((item) => (item.severity === 'alta' || item.severity === 'media') && item !== cause && !item.id.startsWith('causa-') && !(cause && SYMPTOMS.has(item.id)));
-    const more = serious.length > 2 ? ` ${t('cortex.da.nota.mais')} ` + (serious.length - 2) + ')' : '';
+    const more = serious.length > 2 ? ` ${t('cortex.da.nota.eMais', { total: serious.length - 2 })}` : '';
     const confidenceText = { alta: t('cortex.da.nota.pistasFortes'), media: t('cortex.da.nota.pistasRazoaveis'), baixa: t('cortex.da.nota.poucasPistas') }[cause?.confidence] || '';
-    let verdict = serious.length ? t('cortex.da.nota.maisSeguraEleHoje', { serious: joinPt(serious.slice(0, 2).map((item) => lowerFirst(item.title))), more }) : t('cortex.da.nota.nadaImportanteSegurandoEleAgora');
-    if (cause) verdict = `Causa mais provável dos problemas: ${cause.title.replace(/^Causa provável: /, '')}${confidenceText ? ` (${confidenceText})` : ''}. ${serious.length ? t('cortex.da.nota.alemDisso', { serious: joinPt(serious.slice(0, 2).map((item) => lowerFirst(item.title))), more }) : ''}`.trim();
+    let verdict = serious.length ? t('cortex.da.nota.maisSeguraEleHoje', { serious: fmtList(serious.slice(0, 2).map((item) => lowerFirst(item.title))), more }) : t('cortex.da.nota.nadaImportanteSegurandoEleAgora');
+    if (cause) verdict = `${t('cortex.da.nota.causaMaisProvavel', { what: SUSPECTS[cause.diagnosis?.suspect]?.what || cause.title, confidence: confidenceText ? ` (${confidenceText})` : '' })} ${serious.length ? t('cortex.da.nota.alemDisso', { serious: fmtList(serious.slice(0, 2).map((item) => lowerFirst(item.title))), more }) : ''}`.trim();
     const ok = findings.filter((item) => item.severity === 'ok').slice(0, 3).map((item) => lowerFirst(item.title));
-    return { identity, verdict, good: ok.length ? t('cortex.da.nota.jaEstaCerto', { ok: joinPt(ok) }) : null };
+    return { identity, verdict, good: ok.length ? t('cortex.da.nota.jaEstaCerto', { ok: fmtList(ok) }) : null };
   }
 
   /* ======================================================================================================

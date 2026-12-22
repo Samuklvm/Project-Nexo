@@ -193,23 +193,23 @@
     const raw = gpu && typeof gpu === 'object' ? gpu : {};
     const name = cleanName(raw.name);
     const vendorId = str(raw.vendorId, 4).toUpperCase();
-    const vendor = vendorId === '10DE' || /NVIDIA|GeForce|Quadro/i.test(name) ? 'NVIDIA' : vendorId === '1002' || /AMD|Radeon/i.test(name) ? 'AMD' : vendorId === '8086' || /Intel/i.test(name) ? t('cortex.hw.mem.intel') : vendorId === '1414' || /Basic Display|Microsoft/i.test(name) ? t('cortex.hw.mem.microsoft') : vendorId === '5143' || vendorId === 'QCOM' || /Qualcomm|Adreno/i.test(name) ? t('cortex.hw.mem.qualcomm') : null;
+    const vendor = vendorId === '10DE' || /NVIDIA|GeForce|Quadro/i.test(name) ? 'NVIDIA' : vendorId === '1002' || /AMD|Radeon/i.test(name) ? 'AMD' : vendorId === '8086' || /Intel/i.test(name) ? 'Intel' : vendorId === '1414' || /Basic Display|Microsoft/i.test(name) ? 'Microsoft' : vendorId === '5143' || vendorId === 'QCOM' || /Qualcomm|Adreno/i.test(name) ? 'Qualcomm' : null;
     let info = null;
     if (vendor === 'NVIDIA') info = (NV_PRO.find(([pattern]) => pattern.test(name)) || NV_FAMILIES.find(([pattern]) => pattern.test(name)))?.[1] || null;
     if (vendor === 'AMD' && !INTEGRATED.test(name)) info = AMD_FAMILIES.find(([pattern]) => pattern.test(name))?.[1] || null;
     if (vendor === 'AMD' && INTEGRATED.test(name)) info = AMD_IGPU.find(([pattern]) => pattern.test(name))?.[1] || null;
     if (vendor === 'Intel' && /Arc(\(TM\))?\s*Pro\s+A\d{2}\b/i.test(name)) info = { family: t('cortex.hw.mem.arcProEstacaoTrabalho'), architecture: 'Alchemist', year: 2022, rebar: true, features: ['XeSS', 'AV1'], workstation: true };
     else if (vendor === 'Intel' && !/Arc.*\b[AB]\d{3}/i.test(name)) {
-      if (/\b1[234]0V\b/i.test(name)) info = { family: t('cortex.hw.mem.arcIntegradaXe2'), architecture: 'Xe2', year: 2024, features: ['XeSS', 'AV1'] };
-      else if (/Arc/i.test(name) || /^Intel(\(R\))?\s*Graphics$/i.test(name)) info = { family: t('cortex.hw.mem.arcIntegrada'), architecture: 'Xe-LPG', year: 2023, features: ['XeSS', 'AV1'] };
-      else if (/Iris.*Xe|UHD Graphics\s*7\d{2}/i.test(name)) info = { family: /Iris/i.test(name) ? 'Iris Xe' : 'UHD (Xe)', architecture: 'Xe-LP', year: 2020, features: [t('cortex.hw.mem.av1SoReproducao')] };
+      if (/\b1[234]0V\b/i.test(name)) info = { family: t('cortex.hw.mem.arcIntegradaXe2'), architecture: 'Xe2', year: 2024, features: ['XeSS', 'AV1'], onChip: true };
+      else if (/Arc/i.test(name) || /^Intel(\(R\))?\s*Graphics$/i.test(name)) info = { family: t('cortex.hw.mem.arcIntegrada'), architecture: 'Xe-LPG', year: 2023, features: ['XeSS', 'AV1'], onChip: true };
+      else if (/Iris.*Xe|UHD Graphics\s*7\d{2}/i.test(name)) info = { family: /Iris/i.test(name) ? 'Iris Xe' : 'UHD (Xe)', architecture: 'Xe-LP', year: 2020, features: [t('cortex.hw.mem.av1SoReproducao')], onChip: true };
     }
     if (vendor === 'Intel' && /Arc.*\bB\d{3}/i.test(name)) info = { family: t('cortex.hw.mem.arcSerieB'), architecture: 'Battlemage', year: 2024, rebar: true, needsRebar: true, features: ['XeSS', 'AV1'] };
     else if (vendor === 'Intel' && /Arc.*\bA\d{3}/i.test(name)) info = { family: t('cortex.hw.mem.arcSerie'), architecture: 'Alchemist', year: 2022, rebar: true, needsRebar: true, features: ['XeSS', 'AV1'] };
     // Adaptador de máquina virtual (Hyper-V, VMware, VirtualBox…) não é "sem driver": é o vídeo da VM.
     const virtual = /Hyper-V|VMware|VirtualBox|QXL|Virtio|Parallels|Red Hat|Citrix|Remote Display|Indirect Display|Virtual ?Display|Virtual ?Monitor|Virtual Adapter|Parsec|spacedesk|Mirage|Sunshine|Idd(Sample|Driver)|Oray|ToDesk|AnyDesk|TeamViewer|RustDesk|NoMachine|Duet Display|Splashtop|DisplayLink|usbmmidd|Amyuni|Mirror Driver/i.test(name);
     const basicDriver = !virtual && (/Basic Display|Básico|Basic Render/i.test(name) || (vendor === 'Microsoft' && !/Remote|Indirect/i.test(name)));
-    const integrated = !basicDriver && !virtual && vendor !== 'NVIDIA' && (INTEGRATED.test(name) || (vendor === 'Intel' && (!info || /integrada|Iris|UHD/.test(info.family))));
+    const integrated = !basicDriver && !virtual && vendor !== 'NVIDIA' && (INTEGRATED.test(name) || (vendor === 'Intel' && (!info || info.onChip)));
     const tier = name.match(/(?:RTX|GTX|RX)\s*\d{3,4}\s*(Ti\s*SUPER|Ti|SUPER|XTX|XT|GRE)?/i);
     const driverAge = ageDays(raw.driverDate, now);
     return {

@@ -10,7 +10,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory([require('./hardware-kb/processador.js'), require('./hardware-kb/amd-e-chipset.js'), require('./hardware-kb/memoria.js'), require('./hardware-kb/telas-discos-rede.js')]);
   else root.NexoHardware = factory(['processador', 'amd-e-chipset', 'memoria', 'telas-discos-rede'].map((nome) => root.NexoPartes[`hardware-kb/${nome}`]));
 })(typeof self !== 'undefined' ? self : this, function (partes) {
-  const { t, tp, fmtNumber } = typeof module === 'object' && module.exports ? require('./i18n.js') : self.NexoI18n;
+  const { t, tp, fmtNumber, fmtList } = typeof module === 'object' && module.exports ? require('./i18n.js') : self.NexoI18n;
   const ctx = {};
   partes.forEach((instalar) => instalar(ctx)); // processador, amd-e-chipset, memoria, telas-discos-rede
   const {
@@ -30,6 +30,7 @@
     get 'LGA1151 v2'() { return t('cortex.hw.nota.aceitaAte9GeracaoIntel'); }, get LGA1151() { return t('cortex.hw.nota.aceitaAte7GeracaoIntel'); }, get LGA1150() { return t('cortex.hw.nota.aceitaAte45Geracao'); },
     get LGA1851() { return t('cortex.hw.nota.coreUltraSerie2Desktop'); }
   };
+  const pcieLink = (link) => t('cortex.hw.nota.pcieAceita', { gen: link.gen || '?', width: link.width || '?', maxGen: link.maxGen, maxWidth: link.maxWidth || '?' });
   function traits(profile) {
     const p = profile || {};
     const out = { cpu: [], board: [], memory: [], gpu: [], disk: [], network: [], windows: [] };
@@ -43,12 +44,12 @@
     if (cpu.apuPcie3) out.cpu.push(t('cortex.hw.nota.pcie30SlotPlaca'));
     if (['zen4', 'zen5'].includes(cpu.zen) && cpu.segment === 'desktop') out.cpu.push(t('cortex.hw.nota.sobeAte95CSob'));
     if (cpu.raptorRisk) out.cpu.push(t('cortex.hw.nota.1314GeracaoAltoConsumo'));
-    if (cpu.memoryTypes?.length) out.cpu.push(t('cortex.hw.nota.memoriaSuportada', { memoryTypes: cpu.memoryTypes.join(' ou ') }));
+    if (cpu.memoryTypes?.length) out.cpu.push(t('cortex.hw.nota.memoriaSuportada', { memoryTypes: fmtList(cpu.memoryTypes, 'disjunction') }));
     const socket = cpu.socket || p.board?.chipset?.socket;
-    if (UPGRADE[socket] && p.kind !== 'laptop') out.cpu.push(`soquete ${socket}: ${UPGRADE[socket]}`);
+    if (UPGRADE[socket] && p.kind !== 'laptop') out.cpu.push(t('cortex.hw.nota.soquete', { socket, nota: UPGRADE[socket] }));
     const chip = p.board?.chipset;
     if (chip) {
-      out.board.push(`processadores: ${chip.cpus}`);
+      out.board.push(t('cortex.hw.nota.processadores', { cpus: chip.cpus }));
       out.board.push([chip.ddr, chip.pcie].filter(Boolean).join('; '));
       out.board.push(`${chip.cpuOc ? t('cortex.hw.nota.aceitaOverclockProcessador') : t('cortex.hw.nota.semOverclockProcessador')}; ${chip.memOc === false ? t('cortex.hw.nota.memoriaPresaVelocidadeOficial') : t('cortex.hw.nota.aceitaPerfilMemoriaXmpExpo')}`);
       // A nota da B550 (PCIe 3.0 com Ryzen derivado de APU) só importa quando o processador é um desses.
@@ -70,12 +71,12 @@
       if (gpu.link?.maxWidth) out.gpu.push(t('cortex.hw.nota.placaUsaAtePcie0', { maxGen: gpu.link.maxGen || '?', maxWidth: gpu.link.maxWidth }));
       if (gpu.driver?.date) out.gpu.push(versionLine('driver', gpu.driver.version, gpu.driver.date));
     }
-    for (const display of p.displays || []) if (display.output) out.gpu.push((display.onIntegrated ? t('cortex.hw.nota.ligadoVideoIntegrado', { name: display.name || t('cortex.da.achado.monitor'), output: display.output }) : t('cortex.hw.nota.ligado', { name: display.name || t('cortex.da.achado.monitor'), output: display.output })));
+    for (const display of p.displays || []) if (display.output) out.gpu.push((display.onIntegrated ? t('cortex.hw.nota.ligadoVideoIntegrado', { name: display.name || t('cortex.hw.resumo.monitor'), output: display.output }) : t('cortex.hw.nota.ligado', { name: display.name || t('cortex.hw.resumo.monitor'), output: display.output })));
     for (const disk of p.disks || []) {
-      const bits = [disk.link?.maxGen ? `PCIe ${disk.link.gen || '?'}.0 x${disk.link.width || '?'} (aceita ${disk.link.maxGen}.0 x${disk.link.maxWidth || '?'})` : null, disk.health && !/healthy/i.test(disk.health) ? `estado: ${disk.health}` : null, Number.isFinite(disk.wear) ? `desgaste ${disk.wear}%` : null, Number.isFinite(disk.powerOnHours) ? t('cortex.hw.nota.diasLigado', { powerOnHours: Math.round(disk.powerOnHours / 24) }) : null].filter(Boolean);
+      const bits = [disk.link?.maxGen ? pcieLink(disk.link) : null, disk.health && !/healthy/i.test(disk.health) ? t('cortex.hw.nota.estado', { health: disk.health }) : null, Number.isFinite(disk.wear) ? t('cortex.hw.nota.desgaste', { wear: disk.wear }) : null, Number.isFinite(disk.powerOnHours) ? t('cortex.hw.nota.diasLigado', { powerOnHours: Math.round(disk.powerOnHours / 24) }) : null].filter(Boolean);
       if (bits.length) out.disk.push(`${disk.model || disk.label}: ${bits.join(' · ')}`);
     }
-    for (const controller of p.nvmeControllers || []) if (controller.link?.maxGen) out.disk.push(`${controller.name}: PCIe ${controller.link.gen || '?'}.0 x${controller.link.width || '?'} (aceita ${controller.link.maxGen}.0 x${controller.link.maxWidth || '?'})`);
+    for (const controller of p.nvmeControllers || []) if (controller.link?.maxGen) out.disk.push(`${controller.name}: ${pcieLink(controller.link)}`);
     for (const adapter of (p.network || []).filter((item) => item.up && item.wifi)) out.network.push(t('cortex.hw.nota.wifiSinal', { standard: adapter.wifi.standard || '', band: Math.round(adapter.wifi.band * 10) === 24 ? fmtNumber(2.4) : adapter.wifi.band || '?', signal: adapter.wifi.signal ?? '?' }).replace('  ', ' '));
     if (p.battery?.designWh) out.windows.push(t('cortex.hw.nota.bateriaWhDesgaste', { fullWh: Math.round(p.battery.fullWh || 0), designWh: Math.round(p.battery.designWh), wear: p.battery.wear ?? '?' }));
     else if (Number.isFinite(p.battery?.wear)) out.windows.push(t('cortex.hw.nota.bateriaDesgaste', { wear: p.battery.wear }));

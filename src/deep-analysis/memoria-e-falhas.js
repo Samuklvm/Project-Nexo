@@ -6,7 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['deep-analysis/memoria-e-falhas'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
-  const { t, tp } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
+  const { t, tp, fmtList } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const {
     DAY, F, GPU_DRIVER_MODULES, Hardware, MB, OVERLAY_EFFICIENCY, POWER_SAVER, TDR_VENDOR, avg, comma, finite,
     linuxFindings, max, mbText, round, shortDate, fullDate
@@ -66,7 +66,7 @@
     const pcie = whea.filter((item) => item.id === 17).reduce((sum, item) => sum + item.count, 0);
     if (corrected > 0) {
       const raptor = profile.cpu?.raptorRisk;
-      add(F('whea', 'processador', 'alta', `${tp('cortex.da.falha.errosHardwareCorrigidos', corrected)} (WHEA)`, raptor ? t('cortex.da.falha.processadorOuMemoriaErraramHardware') : t('cortex.da.falha.processadorOuMemoriaErraramHardware2'), { evidence: whea.map((item) => `evento ${item.id}: ${item.count}×`), action: { how: raptor ? t('cortex.da.falha.atualizeBiosVersaoSetembro2024') : t('cortex.da.falha.usaXmpExpoOverclockOu') } }));
+      add(F('whea', 'processador', 'alta', tp('cortex.da.falha.errosHardwareCorrigidos', corrected), raptor ? t('cortex.da.falha.processadorOuMemoriaErraramHardware') : t('cortex.da.falha.processadorOuMemoriaErraramHardware2'), { evidence: whea.map((item) => t('cortex.da.falha.evento', { id: item.id, total: item.count })), action: { how: raptor ? t('cortex.da.falha.atualizeBiosVersaoSetembro2024') : t('cortex.da.falha.usaXmpExpoOverclockOu') } }));
     }
     if (pcie > 0) add(F('whea-pcie', 'video', 'media', t('cortex.da.falha.barramentoPcie', { pcie: tp('cortex.da.falha.errosCorrigidos', pcie) }), t('cortex.da.falha.comunicacaoPlacaVideoOuSsd'), { evidence: [t('cortex.da.falha.evento17', { pcie })], confidence: 'media', action: { how: t('cortex.da.falha.pcDesligadoTireEncaixeNovo') } }));
     if (events.firmwareLimit?.count) add(F('firmware-limite', 'processador', 'media', t('cortex.da.falha.firmwareLimitouProcessador', { total: tp('cortex.da.falha.vezes', events.firmwareLimit.count) }), t('cortex.da.falha.windowsRegistrouBiosReduziuVelocidade'), { evidence: [t('cortex.da.falha.evento37Processador', { total: events.firmwareLimit.count }), t('cortex.da.falha.ultimo', { last: shortDate(events.firmwareLimit.last) })], action: { how: profile.kind === 'laptop' ? t('cortex.da.falha.useTomadaCarregadorOriginalDeixe') : t('cortex.da.falha.limpePoeiraCoolerConfiraEle') } }));
@@ -75,7 +75,7 @@
       add(F('driver-video-travou', 'video', events.tdr.count >= 3 ? 'alta' : 'media', t('cortex.da.falha.driverVideoTravouVoltou', { total: tp('cortex.da.falha.vezes', events.tdr.count) }), t('cortex.da.falha.telaPiscouOuFicouPreta'), { evidence: [...drivers, t('cortex.da.falha.ultimo', { last: shortDate(events.tdr.last) })], action: { how: t('cortex.da.falha.atualizeOuReinstaleLimpoDriver') } }));
     }
     const gpuCrashes = (health.crashes || []).filter((crash) => crash.modules.some((module) => GPU_DRIVER_MODULES.test(module)));
-    if (gpuCrashes.length) add(F('crash-driver-video', 'video', 'media', t('cortex.da.falha.fechouSozinhoDriverVideo', { gpuCrashes: gpuCrashes.map((crash) => crash.app).slice(0, 2).join(' e ') }), t('cortex.da.falha.programaCaiuDentroDriverVideo'), { evidence: gpuCrashes.map((crash) => `${crash.app}: ${crash.count}× (${crash.modules.join(', ')})`) }));
+    if (gpuCrashes.length) add(F('crash-driver-video', 'video', 'media', t('cortex.da.falha.fechouSozinhoDriverVideo', { gpuCrashes: fmtList(gpuCrashes.map((crash) => crash.app).slice(0, 2)) }), t('cortex.da.falha.programaCaiuDentroDriverVideo'), { evidence: gpuCrashes.map((crash) => `${crash.app}: ${crash.count}× (${crash.modules.join(', ')})`) }));
     const otherCrashes = (health.crashes || []).filter((crash) => !gpuCrashes.includes(crash) && crash.count >= 3);
     if (otherCrashes.length) add(F('crashes', 'windows', 'baixa', t('cortex.da.falha.programasFecharamSozinhos', { otherCrashes: otherCrashes.slice(0, 3).map((crash) => crash.app).join(', ') }), t('cortex.da.falha.fechamentosRepetidosMesmoProgramaCostumam'), { evidence: otherCrashes.slice(0, 4).map((crash) => `${crash.app}: ${crash.count}× (${crash.modules.join(', ') || t('cortex.da.falha.moduloDesconhecido')})`), confidence: 'media' }));
     for (const device of (health.problemDevices || []).slice(0, 3)) add(F(`dispositivo-${device.name}`, 'windows', device.code === 28 ? 'media' : 'baixa', `${device.name}: ${device.code === 28 ? t('cortex.da.falha.semDriver') : t('cortex.da.falha.problema')}`, device.code === 28 ? t('cortex.da.falha.windowsEncontrouEstaPecaMas') : t('cortex.da.falha.gerenciadorDispositivosMarcaEstaPeca', { code: device.code }), { evidence: [t('cortex.da.falha.codigo2', { code: device.code })], action: { how: t('cortex.da.falha.instaleDriverFabricantePlacaMae'), settings: 'windowsupdate' } }));
@@ -179,7 +179,7 @@
     const lat = test.latency || {};
     const evidence = [t('cortex.da.falha.gravacaoContinuaMbSMb', { seqWriteMBs: Math.round(test.seqWriteMBs), sizeMB: test.sizeMB }), finite(lat.p50Ms) ? t('cortex.da.falha.gravacaoPequenaConfirmadaMsPior', { p50Ms: comma(lat.p50Ms, 1), maxMs: comma(lat.maxMs ?? lat.p99Ms, 0) }) : null];
     if (test.seqWriteMBs < floor && !profile.virtual) {
-      add(F('disco-lento', 'disco', kind === 'hdd' ? 'media' : 'alta', t('cortex.da.falha.gravandoSoMbS', { name, seqWriteMBs: Math.round(test.seqWriteMBs) }), t('cortex.da.falha.esperadoBemMaisAcimaMb', { valor: { nvme: t('cortex.da.falha.ssdNvme'), ssd: t('cortex.da.falha.ssdSata'), hdd: 'um HD', usb: t('cortex.da.falha.discoUsb') }[kind] || t('cortex.da.falha.esteTipoDisco'), floor }), { evidence, confidence: 'media', action: { how: t('cortex.da.falha.libereEspacoManutencaoLimpezaFeche'), goto: 'maintenance' } }));
+      add(F('disco-lento', 'disco', kind === 'hdd' ? 'media' : 'alta', t('cortex.da.falha.gravandoSoMbS', { name, seqWriteMBs: Math.round(test.seqWriteMBs) }), t('cortex.da.falha.esperadoBemMaisAcimaMb', { valor: { nvme: t('cortex.da.falha.ssdNvme'), ssd: t('cortex.da.falha.ssdSata'), hdd: t('cortex.da.falha.hd'), usb: t('cortex.da.falha.discoUsb') }[kind] || t('cortex.da.falha.esteTipoDisco'), floor }), { evidence, confidence: 'media', action: { how: t('cortex.da.falha.libereEspacoManutencaoLimpezaFeche'), goto: 'maintenance' } }));
     } else if (kind !== 'hdd' && finite(lat.maxMs) && lat.maxMs >= 400) {
       add(F('disco-engasgos', 'disco', 'baixa', t('cortex.da.falha.discoParouAteMsGravacoes', { maxMs: Math.round(lat.maxMs) }), t('cortex.da.falha.ssdSaudavelConfirmaGravacaoPequena'), { evidence, confidence: 'media', action: { how: t('cortex.da.falha.deixePeloMenos15Disco') } }));
     } else {

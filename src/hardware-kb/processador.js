@@ -72,8 +72,8 @@
   /** Core i7/i9 da plataforma entusiasta (X79, X99, X299): soquete grande e memória em 4 canais. */
   function intelHedt(model) {
     const list = [
-      [/^(3820|3930K|3960X|3970X)$/, t('cortex.hw.cpu.sandyBridge'), 'LGA2011', ['DDR3'], 2011],
-      [/^(4820K|4930K|4960X)$/, t('cortex.hw.cpu.ivyBridge'), 'LGA2011', ['DDR3'], 2013],
+      [/^(3820|3930K|3960X|3970X)$/, 'Sandy Bridge-E', 'LGA2011', ['DDR3'], 2011],
+      [/^(4820K|4930K|4960X)$/, 'Ivy Bridge-E', 'LGA2011', ['DDR3'], 2013],
       [/^(5820K|5930K|5960X)$/, 'Haswell-E', 'LGA2011-3', ['DDR4'], 2014],
       [/^(6800K|6850K|6900K|6950X)$/, 'Broadwell-E', 'LGA2011-3', ['DDR4'], 2016],
       [/^(7640X|7740X)$/, 'Kaby Lake-X', 'LGA2066', ['DDR4'], 2017, 2],
@@ -116,7 +116,7 @@
       let igpu = false;
       if (line.startsWith('E-2')) igpu = /G/i.test(m[5]);
       else if (line.startsWith('W-1')) igpu = null; // a maior parte da W-1200/1300 tem vídeo, mas nem toda
-      if (gen) return { ...base, model: `${m[1].toUpperCase()}-${m[2]}${m[3]}${m[4]}${m[5].toUpperCase()}`, generationLabel: line.startsWith('E') ? t('cortex.hw.cpu.xeon') : 'Xeon W', architecture: gen[0], socket: gen[1], memoryTypes: ['DDR4'], year: gen[2], known: true, igpu };
+      if (gen) return { ...base, model: `${m[1].toUpperCase()}-${m[2]}${m[3]}${m[4]}${m[5].toUpperCase()}`, generationLabel: line.startsWith('E') ? 'Xeon E' : 'Xeon W', architecture: gen[0], socket: gen[1], memoryTypes: ['DDR4'], year: gen[2], known: true, igpu };
     }
     m = name.match(/\b(Platinum|Gold|Silver|Bronze)\s+(\d)(\d)(\d{2})([A-Z]{0,2})\b/i);
     if (m) {

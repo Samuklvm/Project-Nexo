@@ -123,7 +123,7 @@
           add(F('gpu-pcie-baixo', 'video', 'media', t('cortex.da.achado.placaVideoPcie0Placa', { gen, maxGen }), t('cortex.da.achado.placaTrabalhandoLinkDeveriaSubir'), { evidence: [t('cortex.da.achado.medidoDuranteTesteVideoPcie', { gen })], confidence: 'media', action: { how: t('cortex.da.achado.biosProcureVelocidadeSlotPcie') } }));
         }
       }
-      if (gpu.driver?.ageDays !== null && gpu.driver?.ageDays > 270 && (gpu.vendor === 'NVIDIA' || gpu.vendor === 'AMD' || gpu.family?.startsWith('Arc'))) add(F(`gpu-driver-${gpu.vendor}`, 'video', 'baixa', t('cortex.da.achado.driverVideoMesesAtras', { ageDays: Math.round(gpu.driver.ageDays / 30) }), t('cortex.da.achado.driversNovosTrazemCorrecoesGanhos'), { evidence: [t('cortex.da.achado.driver', { name: gpu.name, version: gpu.driver.version ? gpu.driver.version + ' ' : '', date: gpu.driver.date })], action: { how: t('cortex.da.achado.atualizePeloAppFabricanteOu', { vendor: gpu.vendor === 'NVIDIA' ? 'NVIDIA App' : gpu.vendor === 'AMD' ? 'AMD Software' : 'Intel Graphics Software' }) } }));
+      if (gpu.driver?.ageDays !== null && gpu.driver?.ageDays > 270 && (gpu.vendor === 'NVIDIA' || gpu.vendor === 'AMD' || /\bArc\b/.test(gpu.family || ''))) add(F(`gpu-driver-${gpu.vendor}`, 'video', 'baixa', t('cortex.da.achado.driverVideoMesesAtras', { ageDays: Math.round(gpu.driver.ageDays / 30) }), t('cortex.da.achado.driversNovosTrazemCorrecoesGanhos'), { evidence: [t('cortex.da.achado.driver', { name: gpu.name, version: gpu.driver.version ? gpu.driver.version + ' ' : '', date: gpu.driver.date })], action: { how: t('cortex.da.achado.atualizePeloAppFabricanteOu', { vendor: gpu.vendor === 'NVIDIA' ? 'NVIDIA App' : gpu.vendor === 'AMD' ? 'AMD Software' : 'Intel Graphics Software' }) } }));
       if (gpu.legacyDriver && gpu.vendor === 'NVIDIA') add(F('gpu-legado', 'video', 'info', t('cortex.da.achado.fimAtualizacoesDriver', { family: gpu.family }), t('cortex.da.achado.nvidiaAnunciouSerie580Drivers'), { evidence: [gpu.name], confidence: 'media' }));
       if (gpu.needsRebar) {
         const bar = nv?.bar1MB ?? null;
@@ -233,7 +233,7 @@
     const drop = load.clock?.dropPct;
     if (finite(peak)) {
       if (peak >= tj - 3 && finite(drop) && drop >= 8) add(F('cpu-freio-calor', 'processador', 'alta', t('cortex.da.achado.processadorFreandoCalorC', { peak: Math.round(peak) }), t('cortex.da.achado.segundosCargaProcessadorChegouPerto', { multiSeconds: load.multiSeconds || 12, tj, drop: comma(drop, 0) }), { evidence: [t('cortex.da.achado.cPico', { peak: Math.round(peak) }), t('cortex.da.achado.clockMhz', { startMHz: load.clock.startMHz, endMHz: load.clock.endMHz })], action: { how: laptop ? t('cortex.da.achado.limpeSaidasArUseNotebook') : t('cortex.da.achado.confiraCoolerEstaBemPreso') } }));
-      else if (peak >= tj - 3 && !(['zen4', 'zen5'].includes(cpu.zen) && cpu.segment === 'desktop')) add(F('cpu-quente', 'processador', 'media', t('cortex.da.achado.processadorChegaCCarga', { peak: Math.round(peak) }), t('cortex.da.achado.estaPertoLimiteDeleC', { tj }), { evidence: [t('cortex.da.achado.cPico', { peak: Math.round(peak) }), finite(load.temps.cpuIdle) ? `${Math.round(load.temps.cpuIdle)} °C parado` : null], confidence: 'media' }));
+      else if (peak >= tj - 3 && !(['zen4', 'zen5'].includes(cpu.zen) && cpu.segment === 'desktop')) add(F('cpu-quente', 'processador', 'media', t('cortex.da.achado.processadorChegaCCarga', { peak: Math.round(peak) }), t('cortex.da.achado.estaPertoLimiteDeleC', { tj }), { evidence: [t('cortex.da.achado.cPico', { peak: Math.round(peak) }), finite(load.temps.cpuIdle) ? t('cortex.da.achado.grausParado', { temp: Math.round(load.temps.cpuIdle) }) : null], confidence: 'media' }));
       else if (['zen4', 'zen5'].includes(cpu.zen) && cpu.segment === 'desktop' && peak >= 85) add(F('cpu-zen4-95', 'processador', 'info', t('cortex.da.achado.cCargaNormalNesteRyzen', { peak: Math.round(peak) }), t('cortex.da.achado.ryzen70009000DesktopSobem'), { evidence: [t('cortex.da.achado.cPico', { peak: Math.round(peak) })] }));
       else if (peak < tj - 15) add(F('cpu-temp-ok', 'processador', 'ok', t('cortex.da.achado.temperaturaProcessadorSobCargaC', { peak: Math.round(peak) }), null));
     }
@@ -251,7 +251,8 @@
     const out = { at: previous.at, changes: [], resolved: [], appeared: [] };
     if (previous.fingerprint && current.fingerprint && previous.fingerprint !== current.fingerprint) {
       const diff = [];
-      for (const key of ['cpu', 'board', 'memory', 'gpu', 'disk']) if ((previous.parts?.[key] || '') !== (current.parts?.[key] || '')) diff.push({ key, before: previous.parts?.[key] || null, after: current.parts?.[key] || null });
+      const igual = (part) => String(part || '').replace(',', '.'); // "15,9 GB" e "15.9 GB" são a mesma peça em idiomas diferentes
+      for (const key of ['cpu', 'board', 'memory', 'gpu', 'disk']) if (igual(previous.parts?.[key]) !== igual(current.parts?.[key])) diff.push({ key, before: previous.parts?.[key] || null, after: current.parts?.[key] || null });
       out.hardware = diff;
     }
     // Na bateria um notebook rende menos de propósito: comparar desempenho só entre análises nas mesmas condições.

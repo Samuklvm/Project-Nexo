@@ -69,7 +69,7 @@
     const remote = net.internet;
     const via = wifi ? 'Wi-Fi' : 'cabo';
     const localFix = wifi ? t('cortex.da.driver.testePcMaisPertoRoteador') : t('cortex.da.driver.troqueCaboRedeOuPorta');
-    const ev = [local ? `roteador: ${comma(local.ms ?? 0, 0)} ms (oscila ${comma(local.jitter ?? 0, 0)} ms, perdeu ${comma(local.loss, 0)}%)` : null, remote ? t('cortex.da.driver.internetMs95AbaixoMs', { ms: comma(remote.ms ?? 0, 0), p95: comma(remote.p95 ?? 0, 0), loss: comma(remote.loss, 0) }) : null, t('cortex.da.driver.ligado', { via })];
+    const ev = [local ? t('cortex.da.driver.roteadorMs', { ms: comma(local.ms ?? 0, 0), jitter: comma(local.jitter ?? 0, 0), loss: comma(local.loss, 0) }) : null, remote ? t('cortex.da.driver.internetMs95AbaixoMs', { ms: comma(remote.ms ?? 0, 0), p95: comma(remote.p95 ?? 0, 0), loss: comma(remote.loss, 0) }) : null, t('cortex.da.driver.ligado', { via })];
     let problem = false;
     // 1.1.1.1 e 8.8.8.8 bloqueados (rede de empresa, firewall) mas um site de verdade abriu: não é "sem internet".
     const webOk = (net.doctor?.checks || []).some((check) => check.id === 'http' && check.level !== 'problema');
@@ -154,8 +154,8 @@
     const cpuName = Hardware.cpuTitle(cpu, { vendor: false }) || t('cortex.da.driver.esteProcessador');
     if (!profile.virtual) {
       if (has('mem-xmp')) {
-        const kit = memory.rated ? `${t('cortex.da.driver.pentesSao')} ` + memory.rated : t('cortex.da.driver.memoriaMaisRapidaEstaRodando');
-        P('bios-xmp', 'bios', (cpu.socket === 'AM5' ? t('cortex.da.driver.ligarPerfilExpoMemoria') : t('cortex.da.driver.ligarPerfilXmpMemoria')), t('cortex.da.driver.aceita', { kit, id: chip ? 'a ' + chip.id : 'a placa' }));
+        const kit = memory.rated ? t('cortex.da.driver.pentesSaoDe', { rated: memory.rated }) : t('cortex.da.driver.memoriaMaisRapidaEstaRodando');
+        P('bios-xmp', 'bios', (cpu.socket === 'AM5' ? t('cortex.da.driver.ligarPerfilExpoMemoria') : t('cortex.da.driver.ligarPerfilXmpMemoria')), (chip ? t('cortex.da.driver.aceitaChipset', { kit, id: chip.id }) : t('cortex.da.driver.aceita', { kit })));
       }
       const gpu = (profile.gpus || []).find((item) => item.discrete && item.rebarCapable);
       if (gpu && !laptop && (has('gpu-rebar') || has('gpu-rebar-arc') || !has('gpu-rebar-ok'))) P('bios-rebar', 'bios', t('cortex.da.driver.conferirResizableBar'), (cpu.apuPcie3 ? t('cortex.da.driver.aceitaBiosFicamAbove4g', { name: gpu.name }) : t('cortex.da.driver.aceitaPlataformaTambemBiosFicam', { name: gpu.name })), { done: has('gpu-rebar-ok') });

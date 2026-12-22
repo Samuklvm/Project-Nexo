@@ -41,7 +41,7 @@
     // Sem tipo informado (MediaType "Unspecified", comum em controladoras RAID/AHCI antigas): o modelo entrega.
     else if (SSD_MODEL.test(model)) kind = 'ssd';
     else if (HDD_MODEL.test(model)) kind = 'hdd';
-    const label = { nvme: 'SSD NVMe', ssd: 'SSD SATA', hdd: t('cortex.hw.resumo.hdDiscoMecanico'), usb: 'unidade USB', desconhecido: 'unidade' }[kind];
+    const label = { nvme: 'SSD NVMe', ssd: 'SSD SATA', hdd: t('cortex.hw.resumo.hdDiscoMecanico'), usb: t('cortex.hw.resumo.unidadeUsb'), desconhecido: t('cortex.hw.resumo.unidade') }[kind];
     const n = (value, max) => (finite(value) && value >= 0 && value <= max ? value : null);
     return {
       model: model || null, kind, label, bus: bus || null, sizeBytes: n(raw.size, 1e15), system: raw.system === true, health: str(raw.health, 20) || null,
@@ -66,7 +66,7 @@
   }
 
   const CHASSIS = { 3: 'desktop', 4: 'desktop', 5: 'desktop', 6: 'desktop', 7: 'desktop', 15: 'desktop', 16: 'desktop', 8: 'laptop', 9: 'laptop', 10: 'laptop', 14: 'laptop', 31: 'laptop', 32: 'laptop', 30: 'laptop', 11: 'handheld', 13: 'aio', 35: 'minipc', 36: 'minipc' };
-  const KIND_LABEL = { get desktop() { return t('cortex.hw.resumo.pcMesa'); }, laptop: 'notebook', get handheld() { return t('cortex.hw.resumo.portatilJogos'); }, aio: 'tudo-em-um', minipc: 'mini PC', get virtual() { return t('cortex.hw.resumo.maquinaVirtual'); } };
+  const KIND_LABEL = { get desktop() { return t('cortex.hw.resumo.pcMesa'); }, get laptop() { return t('cortex.hw.resumo.notebook'); }, get handheld() { return t('cortex.hw.resumo.portatilJogos'); }, get aio() { return t('cortex.hw.resumo.tudoEmUm'); }, minipc: 'mini PC', get virtual() { return t('cortex.hw.resumo.maquinaVirtual'); } };
   // Máquina virtual: as "peças" são virtuais (disco que parece mecânico, vídeo da VM); vários conselhos não valem.
   const VIRTUAL_SYSTEM = /Virtual Machine|VMware|VirtualBox|QEMU|KVM|Bochs|Parallels|Xen|HVM domU|Standard PC \(|Google Compute|Amazon EC2|BHYVE|Cloud Hypervisor|Firecracker/i;
   const HANDHELDS = /Steam Deck|Jupiter|Galileo|ROG Ally|RC71L|RC72LA|Legion Go|83E1|Claw|MSI Claw|ONEXPLAYER|AYANEO|GPD Win/i;
@@ -162,7 +162,7 @@
     if (memory.soldered) head = t('cortex.hw.resumo.soldadosPlaca', { totalBytes: gbText(memory.totalBytes) });
     else if (count === 1) head = t('cortex.hw.resumo.1Pente', { sizes: sizes[0] });
     else if (count && sizes.length === 1) head = t('cortex.hw.resumo.pentes', { total: count, sizes: sizes[0] });
-    else if (count) head = `${count} pentes (${memory.modules.map((module) => gbText(module.capacityBytes)).join(' + ')})`;
+    else if (count) head = t('cortex.hw.resumo.pentesDiferentes', { total: count, sizes: memory.modules.map((module) => gbText(module.capacityBytes)).join(' + ') });
     const speed = memory.configured ? (memory.type ? memory.type + '-' : '') + memory.configured : memory.type;
     const layoutText = memory.layout === 'dual' && memory.channels === 3 ? t('cortex.hw.resumo.tresCanais') : LAYOUT_TEXT[memory.layout];
     return [head, layoutText, speed].filter(Boolean).join(', ');
@@ -188,7 +188,7 @@
   function displayLine(display) {
     if (!display.width || !display.hz) return null;
     const max = display.maxHz && display.maxHz > display.hz ? ` ${t('cortex.hw.resumo.aceitaAteHz', { maxHz: display.maxHz })}` : '';
-    return `${display.name || t('cortex.hw.resumo.monitor')}: ${display.width}×${display.height} a ${display.hz} Hz${max}`;
+    return t('cortex.hw.resumo.telaHz', { name: display.name || t('cortex.hw.resumo.monitor'), size: `${display.width}×${display.height}`, hz: display.hz, max });
   }
 
   function diskLine(disk, system = t('cortex.hw.resumo.windows')) {
@@ -248,7 +248,7 @@
       let size = '';
       if (disk.sizeBytes >= 1e12) size = `${fmtNumber(disk.sizeBytes / 1e12, { maximumFractionDigits: 1 })} TB`;
       else if (disk.sizeBytes) size = `${Math.round(disk.sizeBytes / 1e9)} GB`;
-      const label = { nvme: 'SSD NVMe', ssd: 'SSD', hdd: 'HD', usb: 'USB', virtual: t('cortex.hw.resumo.discoVirtual') }[disk.kind] || 'disco';
+      const label = { nvme: 'SSD NVMe', ssd: 'SSD', hdd: 'HD', usb: 'USB', virtual: t('cortex.hw.resumo.discoVirtual') }[disk.kind] || t('cortex.hw.resumo.disco');
       const more = disks.length > 1 ? ` +${disks.length - 1}` : '';
       names.disk = cut(`${label} ${size}`.trim() + more);
     }
