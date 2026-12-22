@@ -197,7 +197,7 @@
     if (col && has('cortexColateral')) { bridge.cortexColateral(col.dataset.cvCol, col.dataset.resp).catch((e) => showToast?.(why(e))).finally(() => { void loadMind(); }); return; }
     const action = event.target.closest('[data-cv]')?.dataset.cv;
     if (action === 'parar-teste' && has('cortexCancelActive')) { bridge.cortexCancelActive().then(() => showToast?.(t('cortex.conversa.inv.parei'))).catch((e) => showToast?.(why(e))); return; }
-    if (action === 'conectar') Nexo.spotlight?.(document.getElementById('ia-sheet'));
+    if (action === 'conectar') Nexo.openIaGuide?.();
     if (action === 'pack') void togglePack();
     if (action === 'sem-assunto') { sobre(null); input.focus(); }
     if (action === 'nova' && !ctx.busy) { pack.hidden = true; ctx.redo = false; void act(bridge.conversaNew()).then(() => input.focus()); }

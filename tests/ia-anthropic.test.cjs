@@ -138,8 +138,8 @@ test('Anthropic na tela e no app: card das chaves pagas, link da chave, SDK nas 
   assert.ok(pkg.dependencies['@anthropic-ai/sdk'], 'o SDK vai no app (dependência, não de desenvolvimento)');
   const view = require('./helpers/fontes.cjs').comTextos('src/view-ia.js');
   assert.match(view, /anthropic: 'anthropickeys'/);
-  assert.match(view, /anthropic: 'sk-ant-…'/);
-  assert.match(view, /OpenAI, Google e Anthropic/);
+  assert.match(read('src/views/ia/pagas.js'), /anthropic: 'sk-ant-…'/);
+  assert.equal(JSON.parse(read('locales/pt-BR/settings.json'))['settings.ia.openaiGoogleAnthropic'], 'OpenAI, Google e Anthropic');
   assert.match(require('./helpers/fontes.cjs').joined('main.cjs'), /anthropickeys: 'https:\/\/platform\.claude\.com\//);
   assert.match(read('dev/mock-bridge.js'), /id: 'anthropic', name: 'Anthropic \(Claude\)'/);
   assert.match(read('PRIVACIDADE.md'), /api\.anthropic\.com/);
