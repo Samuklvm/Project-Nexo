@@ -5,10 +5,10 @@ name: Conferir o ajudante do Linux
 
 on:
   pull_request:
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'tests/ajudante-linux.test.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   push:
     branches: [main]
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'tests/ajudante-linux.test.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   workflow_dispatch:
 
 permissions:
@@ -53,8 +53,9 @@ jobs:
           systemctl is-active nexo-helper.socket
           systemd-analyze verify /usr/lib/systemd/system/nexo-helper.socket /usr/lib/systemd/system/nexo-helper@.service
           systemd-analyze security --no-pager nexo-helper@x.service | tail -1
-          sudo mkdir -p /opt/teste/electron
-          sudo cp -r installer /opt/teste/ && sudo cp -r electron/broker /opt/teste/electron/
+          sudo mkdir -p /opt/teste/electron /opt/teste/src
+          sudo cp -r installer locales /opt/teste/ && sudo cp -r electron/broker /opt/teste/electron/
+          sudo cp src/i18n.js /opt/teste/src/
           sudo useradd -m -G sudo dona
           sudo useradd -m visita
           truncate -s 300M "$RUNNER_TEMP/disco.img" && mkfs.ext4 -q "$RUNNER_TEMP/disco.img"
