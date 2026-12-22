@@ -8,9 +8,9 @@
  * velha ou revogada não entra. Chave que a pessoa já tem neste PC não é trocada. O login Google de cada PC não viaja:
  * é ele que dá acesso ao cofre.
  */
-const { t } = require('../../src/i18n.js');
-
 'use strict';
+
+const { t } = require('../../src/i18n.js');
 
 /**
  * Contas. ia: { exportKeys(), importKey(id, key) }. steam: { get() → { steamId, personaName, pass, apiKey }, set(value) }.

@@ -10,9 +10,9 @@
  *    NÃO pode gravar por cima depois disso (perderia o que está guardado); tenta de novo mais tarde.
  *  - envelope v2 (connections.bin e outros arquivos novos): JSON { v: 2, backend, keyEncrypted, data (base64) }.
  */
-const { t } = require('../src/i18n.js');
-
 'use strict';
+
+const { t } = require('../src/i18n.js');
 
 const TEMPORARIO = /temporar|locked|unavailable|not available|no such interface|timed? ?out/i;
 const cache = new WeakMap();

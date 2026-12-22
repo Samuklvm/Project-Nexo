@@ -7,9 +7,9 @@
  * conferir(valor, regra) -> endereço normalizado ou null
  * criarAbridor({ shell, log }) -> abrir(valor, regra) (lança LINK_RECUSADO quando não passa)
  */
-const { t } = require('../src/i18n.js');
-
 'use strict';
+
+const { t } = require('../src/i18n.js');
 
 const MAX = 2048;
 

@@ -11,9 +11,9 @@
  *                                                sleeper (encerrado depois, no finally) já tem tratamento e não vira
  *                                                erro solto no registro.
  */
-const { t } = require('../src/i18n.js');
-
 'use strict';
+
+const { t } = require('../src/i18n.js');
 
 function failed(message) { const e = new Error(message); e.benchFailed = true; return e; }
 

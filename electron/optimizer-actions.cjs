@@ -12,9 +12,9 @@
  *
  * Funções puras: o processo principal (electron/optimizer-system.cjs) lê o PC e executa; o elevate.cjs monta o lote.
  */
-const { t } = require('../src/i18n.js');
-
 'use strict';
+
+const { t } = require('../src/i18n.js');
 
 const psQuote = (value) => `'${String(value).replace(/['\u2018\u2019\u201A\u201B]/g, (q) => q + q)}'`;
 
