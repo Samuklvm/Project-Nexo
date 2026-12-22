@@ -3,6 +3,7 @@
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
 const { vaultDe, ehTemporario } = require('../vault-async.cjs');
+const Capacidades = require('../../src/ia/capacidades.js');
 
 module.exports = function instalar(ctx) {
   const {
@@ -39,14 +40,18 @@ module.exports = function instalar(ctx) {
   const serve = (p, fundo) => Boolean(keys[p.id]) && !(fundo && keys[p.id].auto);
   const anyProvider = (fundo = false) => QUEUE.some((p) => serve(p, fundo)) || (PAID.some((p) => keys[p.id]) && byok().capUsd > 0);
   const monthOf = (t) => new Date(t).toISOString().slice(0, 7);
-  /** O teto local das chaves pagas: { capUsd, month, spentUsd, model: { id -> modelo } } (o gasto zera a cada mês, UTC). */
+  /** O teto local das chaves pagas (o gasto e os avisos zeram a cada mês, UTC). A conta fica em teto-gasto.cjs. */
   const byok = () => {
     const b = ctx.pub.byok && typeof ctx.pub.byok === 'object' ? ctx.pub.byok : {};
     const month = monthOf(now());
+    const mesmo = b.month === month;
     ctx.pub.byok = {
       capUsd: Number.isFinite(Number(b.capUsd)) ? Math.max(0, Math.min(1000, Number(b.capUsd))) : 0,
       month,
-      spentUsd: b.month === month && Number.isFinite(Number(b.spentUsd)) ? Math.max(0, Number(b.spentUsd)) : 0,
+      spentUsd: mesmo && Number.isFinite(Number(b.spentUsd)) ? Math.max(0, Number(b.spentUsd)) : 0,
+      tokensDia: Math.max(0, Math.min(1e8, Math.round(Number(b.tokensDia)) || 0)), // 0 = sem teto por dia
+      dia: b.dia && typeof b.dia.em === 'string' && Number(b.dia.tokens) >= 0 ? { em: b.dia.em, tokens: Number(b.dia.tokens) } : null,
+      avisados: mesmo && Array.isArray(b.avisados) ? b.avisados : [],
       model: b.model && typeof b.model === 'object' ? b.model : {}
     };
     return ctx.pub.byok;
@@ -159,14 +164,21 @@ module.exports = function instalar(ctx) {
     const userCut = () => Boolean(signal && signal.aborted);
     let wrote = false;
     let finish = null;
-    const usage = { input: undefined, output: undefined };
+    // A Anthropic conta à parte o que leu e o que gravou no cache; aqui a entrada vira o total, como nos outros.
+    const usage = { input: undefined, output: undefined, lidos: 0, escritos: 0 };
+    const lerEntrada = (u) => {
+      if (!Number.isFinite(u.input_tokens)) return;
+      if (Number.isFinite(u.cache_read_input_tokens)) usage.lidos = u.cache_read_input_tokens;
+      if (Number.isFinite(u.cache_creation_input_tokens)) usage.escritos = u.cache_creation_input_tokens;
+      usage.input = u.input_tokens + usage.lidos + usage.escritos;
+    };
     try {
       arm(timeoutMs, 'sem-resposta');
       try {
         const stream = anthropicClient(cred).messages.stream(Providers.anthropicBody(body.model, body.messages, body.max_tokens), { signal: sig });
         for await (const ev of stream) {
           arm(idleMs, 'parado');
-          if (ev.type === 'message_start' && ev.message && ev.message.usage) usage.input = ev.message.usage.input_tokens;
+          if (ev.type === 'message_start' && ev.message && ev.message.usage) lerEntrada(ev.message.usage);
           else if (ev.type === 'content_block_delta' && ev.delta) {
             if (ev.delta.type === 'text_delta' && ev.delta.text) { wrote = true; onContent(ev.delta.text); }
             else if (ev.delta.type === 'thinking_delta' && ev.delta.thinking) onHidden('raciocinio', ev.delta.thinking);
@@ -174,7 +186,7 @@ module.exports = function instalar(ctx) {
             if (ev.delta && ev.delta.stop_reason) finish = Providers.anthropicFinish(ev.delta.stop_reason);
             if (ev.usage) {
               if (Number.isFinite(ev.usage.output_tokens)) usage.output = ev.usage.output_tokens;
-              if (Number.isFinite(ev.usage.input_tokens)) usage.input = ev.usage.input_tokens;
+              lerEntrada(ev.usage);
             }
           }
         }
@@ -187,13 +199,14 @@ module.exports = function instalar(ctx) {
       }
       if (userCut()) throw iaError('Cancelado.', 'cancelado');
       if (!finish) return { ok: false, status: 0, headers: null, json: null, timeout: true, cut: true, midStream: true };
-      return { ok: true, status: 200, headers: null, json: null, finish, usage: { prompt_tokens: usage.input, completion_tokens: usage.output } };
+      return { ok: true, status: 200, headers: null, json: null, finish, usage: { prompt_tokens: usage.input, completion_tokens: usage.output, prompt_tokens_details: { cached_tokens: usage.lidos, cache_write_tokens: usage.escritos } } };
     } finally {
       clearTimeout(timer);
       clearTimeout(total);
     }
   }
-  async function streamChat(body, { signal, onContent, onHidden, to = null }) {
+  async function streamChat(pedido, { signal, onContent, onHidden, to = null }) {
+    const body = Capacidades.sanear(pedido); // sem o que este modelo recusa com 400
     const cred = credOf(to);
     if (!cred) return { ok: false, status: 401, headers: null, json: null, timeout: false };
     if (to && to.sdk === 'anthropic') return streamAnthropic(body, { signal, onContent, onHidden, to, cred });

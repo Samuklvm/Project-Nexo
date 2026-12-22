@@ -285,7 +285,7 @@ test('Cortex desligado responde às peças novas sem fazer nada', async () => {
 test('fiação: IA grátis no repouso, a pergunta vai para a memória ponderada, 👍/👎 mexem na voz, convites na Conversa', () => {
   const ia = read('electron/ia.cjs');
   assert.match(ia, /freeOnly = false/);
-  assert.match(ia, /if \(!freeOnly && (?:ctx\.)?secret && await paidAllowed\(\)/);
+  assert.match(ia, /if \(!freeOnly && ctx\.secret && ctx\.pub\.paid\.on\)/);
   assert.match(ia, /for \(const p of freeOnly \? \[\] : PAID\)/);
   const main = require('./helpers/fontes.cjs').joined('main.cjs');
   assert.match(main, /const pensar = \(extra\) => async \(messages, [^)]*\) => \(await nx\.menteViva\.raciocinar\(trace, \(vivo\) => nx\.ia\.ask\(comIdioma\(messages\), \{ freeOnly: true, \.\.\.extra, \.\.\.vivo \}\)\)\)\.text/);

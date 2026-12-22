@@ -6,6 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['providers/catalogo'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
+  const { Precos } = ctx;
   const GROQ = Object.freeze({
     id: 'groq',
     name: 'Groq',
@@ -105,13 +106,11 @@
   /*
    * Chaves pagas de outros provedores (fase 2, item 5), com teto local: o Nexo soma o custo de cada resposta (pelos tokens
    * que o provedor devolve, ou uma estimativa por caracteres) e para de usar quando o gasto do mês chega no teto. Só
-   * entram depois de todos os grátis. Preços por 1 milhão de tokens (entrada/saída), conferidos em 09/12/2026 nas páginas
-   * de preço da OpenAI e do Google: servem para o teto, não são a fatura.
+   * entram depois de todos os grátis. Os preços ficam em src/ia/pricing-catalog.js.
    * A Anthropic (Claude) não fala o formato da OpenAI: vai pelo SDK oficial dela (@anthropic-ai/sdk, no electron/ia.cjs).
-   * Preços conferidos em 09/12/2026 no catálogo de modelos da Anthropic (o Haiku 5.5 custa isso com até 100 mil tokens
-   * de entrada, sempre o caso aqui: a conversa vai com no máximo 30 mensagens). A Anthropic não treina com o que vai
-   * pela API.
+   * Ela não treina com o que vai pela API.
    */
+  const pago = (id, mais = {}) => Object.freeze({ ...Precos.modelo(id), ...mais });
   const OPENAI = Object.freeze({
     id: 'openai',
     name: 'OpenAI',
@@ -123,11 +122,7 @@
     trains: false,
     limitScope: 'provedor',
     tries: 1,
-    models: Object.freeze([
-      { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', in: 2, out: 10 },
-      { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', in: 1, out: 5 },
-      { id: 'gpt-6-luna', label: 'GPT-6 Luna', in: 0.1, out: 0.5 }
-    ])
+    models: Object.freeze(['gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna'].map((id) => pago(id)))
   });
   const GOOGLE_PAID = Object.freeze({
     id: 'googlepago',
@@ -140,11 +135,7 @@
     trains: false, // no plano pago, o Google não usa o que é enviado para treinar
     limitScope: 'modelo',
     tries: 1,
-    models: Object.freeze([
-      { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash', in: 1.5, out: 9 },
-      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', in: 1.25, out: 10 },
-      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', in: 0.3, out: 2.5 }
-    ])
+    models: Object.freeze(['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash'].map((id) => pago(id, { pensa: true })))
   });
   const ANTHROPIC = Object.freeze({
     id: 'anthropic',
@@ -161,9 +152,9 @@
     // thinking: o que vai no pedido. O Haiku e o Sonnet respondem direto (sem pensar: a resposta da conversa é curta e o
     // pensamento contaria no teto); o Opus 5.5 sempre pensa, então pensa pouco (effort low) e ganha folga no limite.
     models: Object.freeze([
-      { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', in: 0.1, out: 0.5, thinking: { type: 'disabled' } },
-      { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', in: 2, out: 10, thinking: { type: 'between_tools' } },
-      { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', in: 4, out: 20, effort: 'low' }
+      pago('claude-haiku-5-5', { thinking: { type: 'disabled' }, gravaCache: true }),
+      pago('claude-sonnet-5-5', { thinking: { type: 'between_tools' }, gravaCache: true }),
+      pago('claude-opus-5-5', { effort: 'low', pensa: true, gravaCache: true })
     ])
   });
   const PAID = Object.freeze([OPENAI, GOOGLE_PAID, ANTHROPIC]);
@@ -171,13 +162,16 @@
 
   /** O modelo pago escolhido (ou o primeiro da lista). */
   const paidModel = (provider, id) => (provider.models || []).find((m) => m.id === id) || (provider.models || [])[0] || null;
-  /** Custo em US$ de uma resposta: pelos tokens do provedor; sem eles, ~4 caracteres por token. */
-  function costUsd(provider, modelId, { inTokens, outTokens, inChars = 0, outChars = 0 } = {}) {
+  /**
+   * Custo em US$ de uma resposta na hora t: pelos tokens do provedor (lidos e escritos são as partes do cache); sem eles,
+   * pelo texto (in/out) ou por ~4 letras por token.
+   */
+  function costUsd(provider, modelId, { inTokens, outTokens, lidos = 0, escritos = 0, inTexto = '', outTexto = '' } = {}, t = 0) {
     const m = paidModel(provider, modelId);
     if (!m) return 0;
-    const i = Number.isFinite(inTokens) ? inTokens : Math.ceil(inChars / 4);
-    const o = Number.isFinite(outTokens) ? outTokens : Math.ceil(outChars / 4);
-    return (i * m.in + o * m.out) / 1e6;
+    const i = Number.isFinite(inTokens) ? inTokens : Precos.estimarTokens(inTexto, m);
+    const o = Number.isFinite(outTokens) ? outTokens : Precos.estimarTokens(outTexto, m);
+    return Precos.custo(m, { inTokens: i, outTokens: o, lidos, escritos }, t);
   }
 
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);

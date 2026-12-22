@@ -35,10 +35,10 @@
  * cota de tokens por mês). Um 429 pausa o provedor.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./models.js'), [require('./providers/catalogo.js'), require('./providers/escolha-de-modelos.js')]);
-  else root.NexoIaProviders = factory(root.NexoIaModels, ['catalogo', 'escolha-de-modelos'].map((nome) => root.NexoPartes[`providers/${nome}`]));
-})(typeof self !== 'undefined' ? self : this, function (Models, partes) {
-  const ctx = { Models };
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./models.js'), require('./pricing-catalog.js'), [require('./providers/catalogo.js'), require('./providers/escolha-de-modelos.js')]);
+  else root.NexoIaProviders = factory(root.NexoIaModels, root.NexoIaPrecos, ['catalogo', 'escolha-de-modelos'].map((nome) => root.NexoPartes[`providers/${nome}`]));
+})(typeof self !== 'undefined' ? self : this, function (Models, Precos, partes) {
+  const ctx = { Models, Precos };
   partes.forEach((instalar) => instalar(ctx)); // catalogo, escolha-de-modelos
   const {
     ANTHROPIC, CLOUDFLARE, GEMINI, GOOGLE_PAID, GROQ, LOCAL, MISTRAL, NVIDIA, OPENAI, PAID, QUEUE, apiOf, byId,
@@ -49,15 +49,20 @@
   /*
    * Anthropic: a conversa no formato da API de Mensagens. As mensagens "system" viram o campo system; as outras se
    * alternam usuário/assistente (duas seguidas do mesmo lado viram uma) e começam pelo usuário.
+   * Cache (item 39): a mensagem de sistema que diz onde acaba a parte fixa (fixo, em letras) vira dois blocos: o fixo
+   * (identidade e ferramentas, igual em toda pergunta) com a marca de cache e, depois, o que muda (o que o Cortex sabe
+   * do PC). Repetir a parte fixa em até 5 minutos custa de 5% a 10% do preço.
    */
+  const CACHE_MIN = 2000; // letras: abaixo de ~512 tokens a Anthropic nem guarda
   function anthropicBody(model, messages, maxTokens) {
     const m = paidModel(ANTHROPIC, model);
     const system = [];
     const turns = [];
+    let fixo = 0;
     for (const msg of Array.isArray(messages) ? messages : []) {
       const content = String((msg && msg.content) || '');
       if (!content) continue;
-      if (msg.role === 'system') { system.push(content); continue; }
+      if (msg.role === 'system') { if (!system.length && msg.fixo >= CACHE_MIN) fixo = Math.min(msg.fixo, content.length); system.push(content); continue; }
       const role = msg.role === 'assistant' ? 'assistant' : 'user';
       const last = turns[turns.length - 1];
       if (last && last.role === role) last.content += `\n\n${content}`;
@@ -65,7 +70,9 @@
     }
     if (!turns.length || turns[0].role !== 'user') turns.unshift({ role: 'user', content: '(continue)' });
     const body = { model: m.id, max_tokens: m.effort ? maxTokens + 1536 : maxTokens, messages: turns };
-    if (system.length) body.system = system.join('\n\n');
+    const junto = system.join('\n\n');
+    if (fixo) body.system = [{ type: 'text', text: junto.slice(0, fixo), cache_control: { type: 'ephemeral' } }, ...(junto.slice(fixo).trim() ? [{ type: 'text', text: junto.slice(fixo) }] : [])];
+    else if (junto) body.system = junto;
     if (m.thinking) body.thinking = { ...m.thinking };
     if (m.effort) { body.output_config = { effort: m.effort }; body.thinking = { type: 'adaptive', display: 'summarized' }; }
     return body;

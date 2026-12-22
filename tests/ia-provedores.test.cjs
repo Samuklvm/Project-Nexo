@@ -271,7 +271,7 @@ test('chaves pagas: só depois de todos os grátis, com o teto local do mês; o 
   assert.ok(P.OPENAI.keyRe.test(OPENAI_KEY));
   assert.ok(!P.OPENAI.keyRe.test('sk-or-v1-0123456789abcdef0123456789abcdef'), 'a do OpenRouter não é da OpenAI');
   assert.equal(P.costUsd(P.OPENAI, 'gpt-6.2-sol', { inTokens: 1e6, outTokens: 1e5 }), 3);
-  assert.equal(P.costUsd(P.OPENAI, 'gpt-6.2-sol', { inChars: 4000, outChars: 400 }), (1000 * 2 + 100 * 10) / 1e6);
+  assert.equal(P.costUsd(P.OPENAI, 'gpt-6.2-sol', { inTexto: 'a'.repeat(4000), outTexto: 'b'.repeat(400) }), (1000 * 2 + 100 * 10) / 1e6);
   assert.deepEqual(P.extraBody(P.OPENAI, 'gpt-6.2-sol', 400), { stream_options: { include_usage: true } });
 
   const calls = [];
@@ -313,6 +313,6 @@ test('chaves pagas: só depois de todos os grátis, com o teto local do mês; o 
   // Trocar o modelo: só os da lista.
   s = await ia.setByok({ model: { openai: 'gpt-6-luna', googlepago: 'inventado' } });
   assert.equal(s.paidKeys.find((k) => k.id === 'openai').model, 'gpt-6-luna');
-  assert.equal(s.paidKeys.find((k) => k.id === 'googlepago').model, 'gemini-3.5-flash');
+  assert.equal(s.paidKeys.find((k) => k.id === 'googlepago').model, 'gemini-3.8-flash');
   assert.ok(!ia._redact(`chave ${OPENAI_KEY}`).includes('sk-proj'), 'a chave da OpenAI vazou no redator');
 });
