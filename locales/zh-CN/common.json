@@ -670,5 +670,18 @@
   "library.graficoFps": "每次会话的平均 FPS 和 1% low",
   "common.risco.baixo": "低风险",
   "common.risco.moderado": "中等风险",
-  "common.risco.alto": "高风险"
+  "common.risco.alto": "高风险",
+  "common.atividade.soNestaSessao": "仅在此会话中记录活动。",
+  "common.atividade.diarioNaoSalvo": "无法在此计算机上保存更改日志。",
+  "common.atividade.vezes_one": "{count} 次",
+  "common.atividade.vezes_other": "{count} 次",
+  "home.factorDiskForecast_one": "按当前速度，约 {count} 天后盘满",
+  "home.factorDiskForecast_other": "按当前速度，约 {count} 天后盘满",
+  "home.factorThrottle_one": "过去 24 小时内有 {count} 次因过热导致降频",
+  "home.factorThrottle_other": "过去 24 小时内有 {count} 次因过热导致降频",
+  "home.factorSlow_one": "过去 24 小时内有 {count} 次 CPU 或内存卡顿",
+  "home.factorSlow_other": "过去 24 小时内有 {count} 次 CPU 或内存卡顿",
+  "home.factorUptime_one": "已连续运行 {count} 天未重启",
+  "home.factorUptime_other": "已连续运行 {count} 天未重启",
+  "home.factorUptimeTitle": "开机时间"
 }
