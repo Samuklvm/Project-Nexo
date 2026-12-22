@@ -25,5 +25,8 @@
   "system.copies.reg": "antes.reg：双击打开并确认。仅还原 Nexo 更改的内容；之后请重启电脑。",
   "system.copies.pow": "plano.pow：完整的电源计划。在此文件夹内的命令提示符中输入：powercfg /import \"%CD%\\plano.pow\"",
   "system.copies.json": "copia.json：完整列表，包括无法放入 .reg 文件的内容（DNS、网卡、虚拟内存）。",
-  "system.copies.local": "此文件夹中的任何内容都不会离开您的电脑。Nexo 会保留最新的 {keep} 个备份。"
+  "system.copies.local": "此文件夹中的任何内容都不会离开您的电脑。Nexo 会保留最新的 {keep} 个备份。",
+  "system.fpsAccess.title": "解除 FPS 测量限制",
+  "system.fpsAccess.authorization": "Nexo 调整服务，经您授权安装",
+  "system.fpsAccess.detail": "已将用户添加到 Performance Log Users 组 (S-1-5-32-559)，以便 Nexo 在非管理员权限下测量 FPS。如果撤销此操作，Nexo 将恢复以管理员身份运行。"
 }

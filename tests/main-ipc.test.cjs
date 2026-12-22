@@ -230,7 +230,7 @@ test.after(() => {
 });
 
 test('0.5.0: canais novos de laboratório, biblioteca, conta, acesso ao FPS e preferências', async () => {
-  for (const channel of ['lab:status', 'lab:preflight', 'lab:run', 'lab:cancel', 'lab:recover', 'games:scan', 'games:list', 'games:launch', 'games:set-cover', 'games:add', 'account:get', 'account:sign-in', 'account:sign-out', 'account:import-config', 'fps:access', 'fps:grant', 'fps:revoke', 'settings:get', 'settings:set', 'system:facts', 'watch:current']) {
+  for (const channel of ['lab:status', 'lab:preflight', 'lab:run', 'lab:cancel', 'lab:recover', 'games:scan', 'games:list', 'games:launch', 'games:set-cover', 'games:add', 'account:get', 'account:sign-in', 'account:sign-out', 'account:import-config', 'fps:access', 'fps:service-grant', 'fps:grant', 'fps:revoke', 'settings:get', 'settings:set', 'system:facts', 'watch:current']) {
     assert.ok(handlers.has(channel), `faltou ${channel}`);
   }
   const status = await call('lab:status');

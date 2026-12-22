@@ -124,6 +124,7 @@ O que o Nexo **nunca** faz: mexer em `bcdedit` com BitLocker ou Secure Boot, gra
 | Canal IPC só responde ao documento do próprio app | `registerIpcHandler` |
 | Um único lugar pede administrador, com tarefas de nome fixo e corpo montado ali | `electron/elevate.cjs` |
 | O que o serviço de ajustes conhece vai para ele; o resto, ou sem o serviço, pede a permissão do Windows | `electron/broker/broker-client.cjs` |
+| Com o serviço de ajustes respondendo, a tela roda sem administrador; sem ele, volta ao modo elevado | `electron/broker/sem-admin.cjs`, `electron/admin-relaunch.cjs` |
 | Link externo só abre se bater com a regra de quem pediu | `electron/external-whitelist.cjs` |
 | Área de transferência só no processo principal, e só para escrever | canal `app:copy-text` |
 | Pasta pessoal, nome, e-mail, IP, MAC e chaves saem antes de ir para o registro, para um relatório ou para uma IA | `electron/scrubber.cjs` |

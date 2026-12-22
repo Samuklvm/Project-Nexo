@@ -25,5 +25,8 @@
   "system.copies.reg": "antes.reg: abra com dois cliques e confirme. Só volta o que o Nexo mudou; depois, reinicie o PC.",
   "system.copies.pow": "plano.pow: o plano de energia inteiro. No Prompt de Comando, dentro desta pasta: powercfg /import \"%CD%\\plano.pow\"",
   "system.copies.json": "copia.json: a lista completa, inclusive o que não cabe num arquivo .reg (DNS, placa de rede, memória virtual).",
-  "system.copies.local": "Nada desta pasta sai do seu PC. O Nexo guarda as {keep} cópias mais novas."
+  "system.copies.local": "Nada desta pasta sai do seu PC. O Nexo guarda as {keep} cópias mais novas.",
+  "system.fpsAccess.title": "Liberar a medição de FPS",
+  "system.fpsAccess.authorization": "serviço de ajustes do Nexo, instalado com a sua permissão",
+  "system.fpsAccess.detail": "Usuário adicionado ao grupo Performance Log Users (S-1-5-32-559), para o Nexo medir FPS sem ser administrador. Se você desfizer, o Nexo volta a abrir como administrador."
 }
