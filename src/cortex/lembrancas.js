@@ -39,6 +39,7 @@
     if (kind === 'replay') return 8;
     if (kind === 'reflexao') return 6;
     if (kind === 'colateral') return 6;
+    if (kind === 'receita') return 9; // confirmada no laboratório deste PC
     if (kind === 'descoberta') return 4;
     if (kind === 'pensamento') {
       const t = d.step && d.step.type;

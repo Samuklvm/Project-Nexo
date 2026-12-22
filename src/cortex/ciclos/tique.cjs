@@ -218,6 +218,7 @@ function instalarTique(cerebro) {
       // Fase 3 (0.11.16): aprender com o próprio erro e refletir são leituras da memória (baratos). O pensamento 24 horas
       // (0.11.19) usa a IA grátis por fora e decide sozinho quando.
       if (!worked && !cerebro.testRan) { safe('replay', cerebro.replayInstrument, null); safe('reflexao', cerebro.refletirLocal, 0); }
+      if (!worked && !cerebro.testRan && deep()) safe('cientista', cerebro.cientistaInstrument, null); // uma vez por noite, só leitura (0.11.19)
       if (!cerebro.testRan) cerebro.pensamentoInstrument().catch((e) => log('pensamento', e, 'aviso'));
       // 0.11.17 (item 28): o coordenador científico encerra casos parados e, com a IA e o PC parado, escolhe o próximo passo.
       if (!worked && !cerebro.testRan) { safe('coordenador', cerebro.encerrarParadas, 0); cerebro.coordenadorInstrument().catch((e) => log('coordenador', e, 'aviso')); }

@@ -28,14 +28,14 @@ const CAMERA_MAX_AGE_MS = 7 * 24 * 60 * MIN; // sessão inteira com mais de 7 di
 // própria previsão errada), 'retificacao' (o que dependia de uma conclusão errada) e 'colateral' (o que um ajuste
 // pode prejudicar, medido ou respondido pela pessoa).
 const KINDS = ['investigacao', 'hipotese', 'crenca', 'experimento', 'prova', 'conclusao', 'relacao', 'pensamento', 'necessidade', 'trecho', 'pedido', 'ajuste', 'proposta', 'laboratorio', 'rodada', 'descoberta', 'previsao',
-  'lembranca', 'reflexao', 'replay', 'retificacao', 'colateral'];
+  'lembranca', 'reflexao', 'replay', 'retificacao', 'colateral', 'receita'];
 /*
  * Memória v2: busca de texto completo (SQLite FTS5) sobre o que tem texto. O índice `busca` usa o id do registro como
  * rowid; ele não faz parte da memória eterna (pode ser refeito a qualquer hora a partir dos registros). Sem FTS5 no
  * SQLite, a busca cai para LIKE.
  */
 const TEXTO_DE = {
-  lembranca: (d) => d.texto, reflexao: (d) => d.texto, replay: (d) => d.texto, retificacao: (d) => d.texto, colateral: (d) => d.texto,
+  lembranca: (d) => d.texto, reflexao: (d) => d.texto, replay: (d) => d.texto, retificacao: (d) => d.texto, colateral: (d) => d.texto, receita: (d) => d.texto,
   pensamento: (d) => d.text,
   descoberta: (d) => (Array.isArray(d.ideias) ? d.ideias.map((i) => `${i.titulo || ''} ${i.ajuste || ''}`).join('. ') : '')
 };

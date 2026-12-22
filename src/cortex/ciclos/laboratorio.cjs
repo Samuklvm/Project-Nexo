@@ -6,6 +6,7 @@
 'use strict';
 
 const Lab = require('../../lab.js');
+const Receitas = require('../receitas.cjs');
 const Salas = require('../salas.cjs');
 const { finite } = require('./comum.cjs');
 
@@ -71,7 +72,8 @@ function instalarLaboratorio(cerebro) {
       if (result.status === 'completed') {
         const arms = (Array.isArray(result.arms) ? result.arms : []).slice(0, 64).map((arm) => ({ knob: arm && arm.knob, value: arm && arm.value, verdict: arm && arm.verdict, compositeDelta: arm && finite(arm.compositeDelta) ? arm.compositeDelta : null,
           results: Object.fromEntries(Object.entries((arm && arm.results) || {}).slice(0, 12).map(([b, r]) => [b, { verdict: r && r.verdict, confidence: r && r.confidence, deltaPct: r && finite(r.deltaPct) ? r.deltaPct : null }])) }));
-        const data = { origem, status: result.status, arms, verdict: run.verdict, goal: run.goal };
+        const combinacao = Receitas.daRodada(result); // o cientista noturno compila as receitas a partir daqui
+        const data = { origem, status: result.status, arms, verdict: run.verdict, goal: run.goal, ...(combinacao ? { combinacao } : {}) };
         if (!(memory.addEvent({ kind: 'lab', at: now(), data }) > 0)) log('laboratorio', 'o evento do laboratório não gravou');
         noteLab(data); // prova experimental: ajuste → teste, com o valor e o efeito medido
       }

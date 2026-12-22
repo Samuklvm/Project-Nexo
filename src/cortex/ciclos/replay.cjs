@@ -18,8 +18,9 @@ function instalarReplay(cerebro) {
    */
   const REPLAY_EVERY = 30 * MIN;
   let replayAt = -Infinity;
-  function replayInstrument() {
-    if (now() - replayAt < REPLAY_EVERY) return null;
+  /** jaAgora: o cientista noturno refaz alguns seguidos, sem o intervalo entre um e outro. */
+  function replayInstrument({ jaAgora = false } = {}) {
+    if (!jaAgora && now() - replayAt < REPLAY_EVERY) return null;
     replayAt = now();
     const feitos = new Set(memory.list('replay', { limit: 2000 }).map((r) => r.ref));
     const previsoes = memory.list('previsao', { limit: 5000 });

@@ -11,6 +11,7 @@
 
 const Agenda = require('../agenda.cjs');
 const Arvore = require('../arvore.cjs');
+const Cientista = require('../cientista.cjs');
 const Lembrancas = require('../lembrancas.js');
 const Mind = require('../mind.js');
 const Ritmo = require('../pensamento24h.cjs');
@@ -24,7 +25,7 @@ const JOGO_A_CADA = 2; // a consulta do primeiro plano pode custar um PowerShell
 const LEITURA_VALE = 5 * MIN; // carga da bateria e temperatura vêm com o minuto
 const URGENTE_VALE = 6 * 60 * MIN; // o jogo que acabou ou a surpresa de ontem não são mais urgentes
 const SEM_ASSUNTO = 10 * MIN;
-const MOTIVO = Object.freeze({ 'pos-jogo': 'jogo', surpresa: 'surpresa', reflexao: 'reflexao', sintese: 'sintese', hipotese: 'hipotese', investigacao: 'investigar', preparar: 'preparar', curiosidade: 'curiosidade' });
+const MOTIVO = Object.freeze({ 'pos-jogo': 'jogo', surpresa: 'surpresa', reflexao: 'reflexao', contexto: 'contexto', sintese: 'sintese', hipotese: 'hipotese', investigacao: 'investigar', preparar: 'preparar', curiosidade: 'curiosidade' });
 
 function instalarPensamento(cerebro) {
   const { asGame, deps, emit, gameInForeground, iaReady, list, log, map, memory, mente, now, onBattery, proposals, rotulo, safe, today } = cerebro;
@@ -104,6 +105,7 @@ function instalarPensamento(cerebro) {
       ...(jogo ? [doJogo(jogo)] : []),
       ...(s ? [daSurpresa(s)] : []),
       ...(d.devida && d.rows.length ? [{ chave: 'reflexao', tipo: 'reflexao', marca: String(d.rows.at(-1).id), recentes: d.rows.slice(-30) }] : []),
+      ...safe('contexto', cerebro.perguntasDeContexto, []),
       ...safe('sintese', cerebro.perguntasDeSintese, []),
       ...safe('hipotese', cerebro.perguntasDeHipotese, []),
       ...dasInvestigacoes(),
@@ -116,6 +118,7 @@ function instalarPensamento(cerebro) {
 
   function mensagensDe(c, pacote) {
     if (c.tipo === 'reflexao') return Lembrancas.pedidoReflexao(c.recentes, { pacote });
+    if (c.tipo === 'contexto') return Cientista.pedidoSintese(pacote, c.achados);
     if (c.tipo === 'sintese') return Arvore.pedidoSintese(c.galho);
     if (c.tipo === 'hipotese') return Mind.pedidoHipoteses(c.caso, { pacote });
     if (c.tipo === 'preparar') return Lembrancas.pedidoPreparada(c.pergunta, pacote);
@@ -127,6 +130,7 @@ function instalarPensamento(cerebro) {
       const daIa = Lembrancas.lerReflexao(resposta, c.recentes);
       return cerebro.guardarReflexoes(daIa.length ? daIa : Lembrancas.refletirLocal(c.recentes), daIa.length ? 'ia' : 'local', c.recentes);
     }
+    if (c.tipo === 'contexto') return cerebro.guardarContexto(c, resposta, mensagens);
     if (c.tipo === 'sintese') return cerebro.guardarSintese(c, resposta);
     if (c.tipo === 'hipotese') return cerebro.guardarHipoteses(c, resposta, mensagens);
     let achado;
