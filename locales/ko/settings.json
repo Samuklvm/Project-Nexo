@@ -262,6 +262,8 @@
   "settings.about.repo": "GitHub 프로젝트",
   "settings.about.issue": "문제 보고",
   "settings.about.creator": "제작자",
+  "settings.support.text": "Nexo는 무료이며 유료 기능이 없습니다. Nexo가 도움이 되었다면 프로젝트를 지원해 주세요.",
+  "settings.support.button": "Patreon에서 후원하기",
   "settings.uninstall.title": "완전 삭제",
   "settings.uninstall.win": "프로그램, 데이터, 바로가기, 레지스트리 항목을 제거하고 Windows가 Nexo에 대해 저장한 흔적을 정리합니다. 완료 후 삭제되지 않은 항목이 있다면 표시합니다.",
   "settings.uninstall.linux": "데이터 및 환경 설정(~/.config 및 ~/.cache)과 시작 항목을 삭제한 후 AppImage 또는 .deb 패키지를 제거합니다(시스템 비밀번호가 필요합니다).",

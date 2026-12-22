@@ -262,6 +262,8 @@
   "settings.about.repo": "Projet sur GitHub",
   "settings.about.issue": "Signaler un problème",
   "settings.about.creator": "Créateur",
+  "settings.support.text": "Nexo Device Care est gratuit et rien n'est payant. Si il vous aide, vous pouvez soutenir le projet.",
+  "settings.support.button": "Soutenir sur Patreon",
   "settings.uninstall.title": "Désinstallation complète",
   "settings.uninstall.win": "Supprime le programme, les données, les raccourcis et les entrées du Registre, et nettoie les traces que Windows garde sur Nexo. À la fin, affiche ce qui n'a pas pu être supprimé, le cas échéant.",
   "settings.uninstall.linux": "Efface les données et préférences (~/.config et ~/.cache de Nexo) ainsi que l'entrée de démarrage ; supprime ensuite l'AppImage ou le paquet .deb (le système demandera votre mot de passe).",
