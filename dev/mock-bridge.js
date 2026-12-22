@@ -29,8 +29,9 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
   localStorage.setItem('nexo-brain-v1', JSON.stringify(brainSeed.serialize()));
 
   const plans = [{ guid: 'a', name: 'Equilibrado', active: true }, { guid: 'b', name: 'Alto desempenho', active: false }, { guid: 'c', name: 'Economia de energia', active: false }];
+  // window.__leiturasParadas (scripts/visual-e2e.cjs): a foto não pode depender de quantas vezes a tela já perguntou.
   let tick = 0;
-  const wave = (base, amp, speed) => Math.max(1, Math.min(99, base + Math.sin(tick / speed) * amp + (Math.random() - 0.5) * 4));
+  const wave = (base, amp, speed) => (window.__leiturasParadas ? base : Math.max(1, Math.min(99, base + Math.sin(tick / speed) * amp + (Math.random() - 0.5) * 4)));
   const drives = [{ driveLetter: 'C', name: 'Windows (NVMe)', fileSystem: 'NTFS', sizeBytes: 953e9, usedBytes: 786e9, freeBytes: 167e9, usedPercent: 82 }, { driveLetter: 'D', name: 'Jogos', fileSystem: 'NTFS', sizeBytes: 1e12, usedBytes: 410e9, freeBytes: 590e9, usedPercent: 41 }];
   const sensors = { status: 'ready', collectedAt: Date.now(), sensorCount: 6, issues: [], devices: [
     { name: 'AMD Ryzen 7 5700X', type: 'Cpu', path: '/amdcpu/0', sensors: [

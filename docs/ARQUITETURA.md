@@ -155,4 +155,6 @@ As regras do painel chegam por `electron/runtime/cdn.cjs`, que baixa as listas p
 
 Um arquivo tem de 150 a 350 linhas, com teto de 450 (`scripts/check-size.cjs`, que roda antes dos testes). Passou disso, vira um arquivo que junta e uma pasta com as peças.
 
+Dois testes longos moram em `scripts/`: `soak.cjs` vive 48 h simuladas do Cortex e da IA e exige memória plana (24 h rodam no `npm test`), e `visual-e2e.cjs` fotografa todas as telas num Chromium sem janela, em português, alemão e russo, e reprova erro no console, texto cortado e foto que muda sozinha (`visual.yml` nos PRs; `--contra origin/main` mostra o que mudou).
+
 `npm test` roda no Linux, sem Windows de verdade: PowerShell, registro, `powercfg`, UAC e sensores são simulados. O que só um PC real mostra (NSIS, drivers, PresentMon, sensores, reinício) precisa ser conferido à mão, com matriz mínima de Windows 10 e 11, notebook na bateria e na tomada, processador Intel e AMD, placa NVIDIA, AMD e integrada, e SSD e HD.
