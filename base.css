@@ -1,0 +1,53 @@
+/* ===================== Base visual do Nexo ("noite estrelada") =====================
+   Fonte única de cor, letra, tamanho, raio e camada: a noite índigo, a lua no texto e o ciano da estrela no que importa.
+   Regra: nenhum outro CSS escreve tamanho de letra, raio ou família na mão (tests/design-tokens.test.cjs confere).
+     Destaque          a cor que a pessoa escolhe em Ajustes > Aparência (theme.css); de fábrica, o ciano da estrela
+     Ouro e seda       o tom do Cortex e dos Ajustes, que têm tinta própria (body[data-rail-theme], no theme.css)
+     Carmim            no resto do app, só perigo de verdade */
+@font-face { font-family: "Plex Nexo"; src: url("assets/fonts/IBMPlexSans-latin-Variable.woff2") format("woff2"); font-weight: 100 700; font-display: block; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Plex Nexo"; src: url("assets/fonts/IBMPlexSans-latin-ext-Variable.woff2") format("woff2"); font-weight: 100 700; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Plex Nexo"; src: url("assets/fonts/IBMPlexSans-cyrillic-Variable.woff2") format("woff2"); font-weight: 100 700; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Cinzel Nexo"; src: url("assets/fonts/Cinzel-Variable.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "JetBrains Mono Nexo"; src: url("assets/fonts/JetBrainsMono-latin-Variable.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+
+  /* Letra: Plex na interface, Cinzel só em título de página e de seção, JetBrains Mono só em número de telemetria e versão. */
+  --font: "Plex Nexo", "Segoe UI", "Cantarell", "Noto Sans", "Noto Sans CJK JP", system-ui, sans-serif;
+  --display: "Cinzel Nexo", "Trajan Pro", "Plex Nexo", serif;
+  --mono: "JetBrains Mono Nexo", "Cascadia Mono", "DejaVu Sans Mono", monospace;
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px; --fs-xl: 20px; --fs-2xl: 28px; --fs-3xl: 42px;
+
+  /* Raios e alturas de controle. */
+  --r-xs: 6px; --r-sm: 11px; --r-md: 18px; --r-cut: 10px; --r-pill: 999px; --r-full: 999px;
+  --h-sm: 32px; --h-md: 38px; --h-lg: 44px;
+
+  /* Escada da noite: o índigo de sempre. Cada degrau sobe 0,03 de luz. */
+  --bg: oklch(0.155 0.038 272); --s1: oklch(0.185 0.052 272); --s2: oklch(0.215 0.062 272); --s3: oklch(0.245 0.07 272); --s4: oklch(0.275 0.078 272);
+  --panel: oklch(0.2 0.058 272 / 0.84); --panel-hi: oklch(0.27 0.083 271 / 0.9); --well: oklch(0.15 0.044 272 / 0.62);
+  --line: oklch(0.8 0.1 270); --hair: oklch(0.8 0.1 270 / 0.16); --hair-hi: oklch(0.8 0.1 270 / 0.3); --spec: inset 0 1px 0 oklch(0.98 0.01 270 / 0.07);
+  --fill: oklch(0.8 0.1 270 / 0.09); --fill-hi: oklch(0.8 0.1 270 / 0.17);
+
+  /* Tinta: lua e névoa. */
+  --ink: oklch(0.945 0.024 273); --ink-2: oklch(0.785 0.062 271); --ink-3: oklch(0.71 0.066 271); --ink-on: oklch(0.17 0.045 268);
+  --gold: oklch(0.878 0.094 89);
+
+  /* Estados e séries dos gráficos. */
+  --good: oklch(0.874 0.136 167); --warn: oklch(0.856 0.126 76); --bad: oklch(0.741 0.163 9);
+  --risk: oklch(0.693 0.185 17); --risk-soft: oklch(0.693 0.185 17 / 0.18); --tape-a: var(--gold); --tape-b: var(--s1);
+  --c-cpu: oklch(0.825 0.123 223); --c-mem: oklch(0.73 0.15 290); --c-disk: oklch(0.834 0.125 67); --c-gpu: oklch(0.874 0.136 167); --c-acpi: var(--c-disk); --c-temp: oklch(0.885 0.13 96);
+
+  /* Camadas: conteúdo 1, barra 20, barra de título 40, janela 60, aviso 80. */
+  --z-content: 1; --z-rail: 20; --z-title: 40; --z-modal: 60; --z-toast: 80;
+  --shadow-pop: 0 1px 2px oklch(0.1 0.03 272 / 0.5), 0 4px 10px oklch(0.1 0.03 272 / 0.35), 0 14px 30px oklch(0.1 0.03 272 / 0.35), 0 34px 70px oklch(0.1 0.03 272 / 0.4);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --wallpaper-image: url('./assets/wallpaper.webp');
+  --rail-w: 72px;
+
+}
+/* Nomes antigos, ainda lidos por outras folhas e pelos gráficos. No body, para seguirem o tom da página. */
+body { --night: var(--bg); --dusk: var(--s2); --petal: var(--c-cpu); --star: var(--c-cpu); --moon: var(--ink); --mist: var(--ink-2); --glass: var(--panel); }
+.nowrap { flex: none; white-space: nowrap; }

@@ -86,5 +86,15 @@
   "analysis.episodesCount": "Episoden",
   "analysis.desktopOnly": "Die Prozessmessung ist in der Desktop-App verfügbar.",
   "analysis.measuring": "Wird gemessen…",
-  "analysis.measureFailed": "Prozesse konnten nicht gelesen werden."
+  "analysis.measureFailed": "Prozesse konnten nicht gelesen werden.",
+  "analysis.leituraProcessosDisponivelAplicativo": "Das Auslesen der Prozesse ist in der Desktop-App verfügbar.",
+  "analysis.medindo": "Wird gemessen…",
+  "analysis.naoFoiPossivelLer": "Prozesse konnten nicht gelesen werden.",
+  "analysis.cortexViuProblemaReal": "Cortex hat in den letzten Minuten ein echtes Problem erkannt und eine Untersuchung gestartet.",
+  "analysis.monitoramentoAtivo": "Überwachung aktiv",
+  "analysis.analiseConcluidaNadaPreocupante": "Analyse abgeschlossen: Nichts Besorgniserregendes.",
+  "insight.memory.summary_linux": "Bei wenig freiem RAM nutzt das System die Festplatte als Auslagerungsspeicher, was alles verlangsamt.",
+  "insight.uptime.summary_linux": "Ein Neustart bereinigt Speicherlecks und wendet ausstehende System-Updates an.",
+  "insight.session.memory.summary_linux": "Wenn der RAM fast zu 100% belegt ist, muss das System die Festplatte als Auslagerungsspeicher nutzen, was zu Rucklern führt.",
+  "analysis.analiseConcluida": "Analyse abgeschlossen: {count} {count2}."
 }

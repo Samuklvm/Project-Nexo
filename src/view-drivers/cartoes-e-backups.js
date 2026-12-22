@@ -3,6 +3,7 @@
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
 (window.NexoPartes = window.NexoPartes || {})['view-drivers/cartoes-e-backups'] = function instalar(ctx) {
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const {
     COMPONENTS, D, HISTORY_KEY, RESTORE_AT_KEY, bridge, celebrate, downloads, filter, group, groupsBox, heroBox,
     ico, logos, notes, pick, renderBar, renderSky, restoreLine, restoreSwitch, silentSwitch, sleep, store, tile,
@@ -16,21 +17,21 @@
   function renderHero() {
     const box = heroBox();
     if (!box) return;
-    if (Nexo.platform === 'linux') { box.innerHTML = '<h3 class="drivers-headline">No Linux, os drivers vêm do sistema</h3><p class="drivers-sub">Atualize pelo gerenciador de pacotes da sua distribuição. Para placas NVIDIA, use o driver oficial que a distribuição oferece.</p>'; return; }
-    if (ctx.loading && !ctx.model) { box.innerHTML = '<h3 class="drivers-headline">Lendo os drivers…</h3><p class="drivers-sub">O Nexo pergunta ao Windows o que está instalado em cada peça e consulta as versões mais recentes nos sites oficiais. Leva uns 15 segundos.</p>'; return; }
-    if (ctx.failed && !ctx.model) { box.innerHTML = '<h3 class="drivers-headline">Não consegui ler os drivers</h3><p class="drivers-sub">O Windows não respondeu a tempo. Tente de novo em alguns segundos.</p>'; return; }
+    if (Nexo.platform === 'linux') { box.innerHTML = '<h3 class="drivers-headline">' + t('drivers.linuxDriversVemSistema') + '</h3><p class="drivers-sub">' + t('drivers.atualizePeloGerenciadorPacotes') + '</p>'; return; }
+    if (ctx.loading && !ctx.model) { box.innerHTML = '<h3 class="drivers-headline">' + t('drivers.lendoDrivers') + '</h3><p class="drivers-sub">' + t('drivers.nexoPerguntaWindowsInstalado') + '</p>'; return; }
+    if (ctx.failed && !ctx.model) { box.innerHTML = '<h3 class="drivers-headline">' + t('drivers.naoConseguiLerDrivers') + '</h3><p class="drivers-sub">' + t('drivers.windowsNaoRespondeuTempo') + '</p>'; return; }
     if (!ctx.model) return;
     const s = ctx.model.summary;
     // Dourado quando há algo a fazer (os itens com erro já ficam marcados na lista); verde com tudo em dia.
     const tone = s.missing || s.update || s.old ? 'warn' : 'good';
     const support = ctx.model.support;
     const fromOem = ctx.model.oem && !ctx.model.oem.error && !ctx.model.oem.disabled && D.OEM_NAME[ctx.model.oem.oem] && ctx.model.oem.packages;
-    const online = ctx.model.online ? `As versões mais recentes da NVIDIA${fromOem ? `, do .NET e da lista oficial da ${D.OEM_NAME[ctx.model.oem.oem]}` : ' e do .NET'} vieram agora dos sites oficiais; nos outros fabricantes, o botão abre a página certa para conferir.` : 'Sem acesso aos sites oficiais agora: o estado vem da data de cada driver.';
+    const online = ctx.model.online ? t('drivers.versoesMaisRecentesNvidia', { oem: fromOem ? t('drivers.netListaOficial', { oem: D.OEM_NAME[ctx.model.oem.oem] }) : ' e do .NET' }) : t('drivers.semAcessoAosSites');
     const line = D.oemLine(ctx.model.oem, Date.now());
     const oemBox = line ? `<p class="drivers-oem" data-tone="${ctx.model.oem.error ? 'warn' : 'good'}">${tile(ctx.model.oem.oem, 'i-board', 'do-logo')}<span>${escapeHtml(line)}</span></p>` : '';
-    const bios = ctx.model.oem?.bios?.newer ? `<div class="drivers-bios"><span class="db-ico">${ico('i-alert')}</span><div><strong>BIOS ${escapeHtml(ctx.model.oem.bios.version)} disponível</strong><span>Você tem a ${escapeHtml(ctx.model.oem.bios.installed || 'anterior')}. A BIOS não entra no Baixar: atualize pela página de suporte${support?.kind === 'notebook' ? ', com o notebook na tomada' : ''}, sem desligar no meio.</span></div></div>` : '';
-    const supportBox = support ? `<div class="drivers-support">${support.brand ? tile(support.brand, 'i-board', 'ds-logo') : ''}<span class="ds-label">${support.kind === 'notebook' ? 'Seu notebook' : support.kind === 'computador' ? 'Seu computador' : 'Sua placa-mãe'}</span><strong>${escapeHtml(`${support.maker}${support.model ? ` ${support.model}` : ''}`)}</strong><span class="ds-hint">Chipset, áudio e rede feitos para ela estão na página de suporte.</span>${bios}<div class="ds-actions"><button class="btn sm" type="button" data-driver-url="${escapeHtml(support.url)}">Página de suporte da ${escapeHtml(support.maker)}</button>${support.model ? `<button class="btn sm ghost" type="button" data-driver-copy="${escapeHtml(support.model)}">Copiar o modelo</button>` : ''}</div></div>` : '';
-    box.innerHTML = `<div class="drivers-status"><h3 class="drivers-headline" data-tone="${tone}">${escapeHtml(D.headline(s))}</h3><p class="drivers-sub">${escapeHtml(`Conferido às ${timeText(ctx.model.at)}. ${online}`)}</p>${oemBox}${support ? '' : bios}<p class="drivers-rule">O Nexo baixa só do site oficial de cada fabricante, confere a assinatura de cada arquivo e nunca usa o Windows Update. O Catálogo da Microsoft só entra para peça sem driver e sem fabricante conhecido.</p>${restoreToggle()}${toolsRow()}</div>${supportBox}`;
+    const bios = ctx.model.oem?.bios?.newer ? `<div class="drivers-bios"><span class="db-ico">${ico('i-alert')}</span><div><strong>${t('drivers.biosDisponivel', { version: escapeHtml(ctx.model.oem.bios.version) })}</strong><span>${t('drivers.biosNaoEntraBaixar', { v: t('drivers.voceTem'), installed: escapeHtml(ctx.model.oem.bios.installed || 'anterior'), kind: support?.kind === 'notebook' ? t('drivers.notebookTomada') : '' })}</span></div></div>` : '';
+    const supportBox = support ? `<div class="drivers-support">${support.brand ? tile(support.brand, 'i-board', 'ds-logo') : ''}<span class="ds-label">${support.kind === 'notebook' ? t('drivers.notebook') : support.kind === 'computador' ? t('drivers.computador') : t('drivers.placaMae')}</span><strong>${escapeHtml(`${support.maker}${support.model ? ` ${support.model}` : ''}`)}</strong><span class="ds-hint">${t('drivers.chipsetAudioRedeFeitos')}</span>${bios}<div class="ds-actions"><button class="btn sm" type="button" data-driver-url="${escapeHtml(support.url)}">${t('drivers.paginaSuporte')} ${escapeHtml(support.maker)}</button>${support.model ? `<button class="btn sm ghost" type="button" data-driver-copy="${escapeHtml(support.model)}">Copiar o modelo</button>` : ''}</div></div>` : '';
+    box.innerHTML = `<div class="drivers-status"><h3 class="drivers-headline" data-tone="${tone}">${escapeHtml(D.headline(s))}</h3><p class="drivers-sub">${escapeHtml(t('drivers.conferido', { at: timeText(ctx.model.at), online }))}</p>${oemBox}${support ? '' : bios}<p class="drivers-rule">${t('drivers.nexoBaixaSoSite')}</p>${restoreToggle()}${toolsRow()}</div>${supportBox}`;
   }
   async function loadBackups() {
     try { ctx.backups = await bridge.driverBackups(); } catch { ctx.backups = []; }
@@ -48,14 +49,14 @@
     renderBar();
     renderSky();
     const view = D.filterModel(ctx.model, filter);
-    box.innerHTML = view.groups.length ? view.groups.map(group).join('') : `<section class="drivers-group drivers-empty"><strong>${filter.query ? 'Nada com esse nome' : 'Nada pedindo atenção'}</strong><span>${filter.query ? 'Tente outro nome de peça ou de fabricante.' : 'Tudo o que o Nexo consegue saber está em dia. Desligue o filtro para ver todos os drivers.'}</span></section>`;
+    box.innerHTML = view.groups.length ? view.groups.map(group).join('') : `<section class="drivers-group drivers-empty"><strong>${filter.query ? t('drivers.nadaEsseNome') : t('drivers.nadaPedindoAtencao')}</strong><span>${filter.query ? 'Tente outro nome de peça ou de fabricante.' : 'Tudo o que o Nexo consegue saber está em dia. Desligue o filtro para ver todos os drivers.'}</span></section>`;
     // Comemoração só com a página aberta (a leitura quieta do começo guarda para quando a pessoa abrir).
     const visible = box.closest('.view')?.classList.contains('active');
     if (celebrate.size && visible) setTimeout(() => { celebrate.clear(); box.querySelectorAll('.driver.celebrate').forEach((li) => li.classList.remove('celebrate')); }, 1700);
     if (ctx.focus) {
       const target = box.querySelector(`[data-group="${CSS.escape(ctx.focus)}"]`);
       ctx.focus = null;
-      if (target) { target.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); target.classList.add('flash'); setTimeout(() => target.classList.remove('flash'), 1800); }
+      if (target) { target.closest('details')?.setAttribute('open', ''); target.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); target.classList.add('flash'); setTimeout(() => target.classList.remove('flash'), 1800); }
     }
   }
 
@@ -143,7 +144,7 @@
   async function afterInstall(id, result) {
     if (result?.restore?.created && result.restore.at) { ctx.restoreAt = result.restore.at; store.set(RESTORE_AT_KEY, ctx.restoreAt); const line = document.getElementById('drivers-restore-line'); if (line) line.textContent = restoreLine(); }
     if (result?.ok) {
-      if (result.restart) notes.set(id, { tone: 'warn', text: 'Reinicie o PC para terminar a instalação.' });
+      if (result.restart) notes.set(id, { tone: 'warn', text: t('drivers.reiniciePcTerminarInstalacao') });
       else if (result.windowed && result.note) notes.set(id, { tone: 'info', text: result.note });
       const itemOf = () => ctx.model?.groups.flatMap((g) => g.items).find((x) => x.id === id);
       const before = versionAtRequest.has(id) ? versionAtRequest.get(id) : itemOf()?.installed?.version || null;
@@ -154,18 +155,18 @@
       const now = after?.installed?.version || null;
       if (D.installOutcome(after?.state) === 'updated' || (now && now !== before)) celebrate.add(id);
       else if (!result.restart) {
-        notes.set(id, { tone: 'warn', text: 'O instalador fechou, mas a versão continua a mesma. Se você cancelou, é só instalar de novo.' });
+        notes.set(id, { tone: 'warn', text: t('drivers.instaladorFechouMasVersao') });
         const dl = downloads.get(id);
         if (dl?.phase === 'installed') downloads.set(id, { ...dl, phase: 'ready' });
       }
       render();
     } else if (result?.restore && result.restore.ok === false) {
       versionAtRequest.delete(id);
-      notes.set(id, { tone: 'warn', text: result.note || 'O ponto de restauração não foi criado.', retry: true });
+      notes.set(id, { tone: 'warn', text: result.note || t('drivers.pontoRestauracaoNaoFoi'), retry: true });
       updateCard(id);
     } else {
       versionAtRequest.delete(id);
-      notes.set(id, { tone: result?.declined || result?.nothing ? 'warn' : 'bad', text: result?.note || 'O instalador fechou sem terminar.', window: result?.hung === true });
+      notes.set(id, { tone: result?.declined || result?.nothing ? 'warn' : 'bad', text: result?.note || t('drivers.instaladorFechouSemTerminar'), window: result?.hung === true });
       updateCard(id);
     }
   }
@@ -186,7 +187,7 @@
       install: async (id, options) => {
         const result = await bridge.installDriver(id, { ...options, window: !ctx.silentOn });
         if (result?.restore?.created && result.restore.at) { ctx.restoreAt = result.restore.at; store.set(RESTORE_AT_KEY, ctx.restoreAt); }
-        if (result?.ok && result.restart) notes.set(id, { tone: 'warn', text: 'Reinicie o PC para terminar a instalação.' });
+        if (result?.ok && result.restart) notes.set(id, { tone: 'warn', text: t('drivers.reiniciePcTerminarInstalacao') });
         else if (result?.ok && result.windowed && result.note) notes.set(id, { tone: 'info', text: result.note });
         else if (!result?.ok && result?.note) notes.set(id, { tone: 'warn', text: result.note, window: result.hung === true });
         if (result?.nothing) already.add(id);
@@ -202,13 +203,13 @@
     const items = new Map((ctx.model?.groups || []).flatMap((g) => g.items).map((i) => [i.id, i]));
     const changed = (id) => { const v = items.get(id)?.installed?.version || null; return Boolean(v) && v !== before.get(id); };
     const really = out.done.filter((id) => notes.get(id)?.text?.startsWith('Reinicie') || D.installOutcome(items.get(id)?.state) === 'updated' || changed(id));
-    for (const id of out.done.filter((x) => !really.includes(x))) notes.set(id, { tone: 'warn', text: 'O instalador fechou, mas a versão continua a mesma. Se você cancelou, é só instalar de novo.' });
+    for (const id of out.done.filter((x) => !really.includes(x))) notes.set(id, { tone: 'warn', text: t('drivers.instaladorFechouMasVersao') });
     render();
-    const why = out.declined ? ' Você recusou a permissão de administrador, então parei.' : out.stopped ? ' Parei antes do fim.' : '';
+    const why = out.declined ? t('drivers.voceRecusouPermissaoAdministrador') : out.stopped ? t('drivers.pareiAntesFim') : '';
     // "Já estava instalado" não é falha: conta à parte.
     const had = already.size ? ` ${already.size} já ${already.size === 1 ? 'estava em dia' : 'estavam em dia'}.` : '';
     const rest = ids.length - really.length - already.size;
-    showToast(rest === 0 ? `Pronto: ${really.length} ${really.length === 1 ? 'driver atualizado' : 'drivers atualizados'}.${had}` : `Atualizei ${really.length} de ${ids.length}.${had}${why} Os outros ficaram com o aviso no cartão.`);
+    showToast(rest === 0 ? `Pronto: ${really.length} ${really.length === 1 ? 'driver atualizado' : 'drivers atualizados'}.${had}` : t('drivers.atualizeiOutrosFicaramAviso', { really: really.length, ids: ids.length, had, why }));
   }
   Object.assign(ctx, { afterInstall, load, loadBackups, render, renderHero, runBulk });
 };

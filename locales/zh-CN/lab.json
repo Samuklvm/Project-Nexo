@@ -86,5 +86,15 @@
   "analysis.episodesCount": "次",
   "analysis.desktopOnly": "进程读取功能仅在桌面应用中可用。",
   "analysis.measuring": "正在测量…",
-  "analysis.measureFailed": "无法读取进程。"
+  "analysis.measureFailed": "无法读取进程。",
+  "analysis.leituraProcessosDisponivelAplicativo": "进程读取功能可在桌面应用中使用。",
+  "analysis.medindo": "正在检测…",
+  "analysis.naoFoiPossivelLer": "无法读取进程。",
+  "analysis.cortexViuProblemaReal": "Cortex 在最近几分钟内检测到一个实际问题并已开始调查。",
+  "analysis.monitoramentoAtivo": "正在活跃监控",
+  "analysis.analiseConcluidaNadaPreocupante": "分析完成：未发现异常。",
+  "insight.memory.summary_linux": "可用 RAM 不足时，系统会开始使用硬盘作为缓冲，从而导致整体变慢。",
+  "insight.uptime.summary_linux": "重新启动可清理内存泄漏并应用挂起的系统更新。",
+  "insight.session.memory.summary_linux": "RAM 占用接近 100% 会迫使系统使用硬盘作为缓冲并导致卡顿。",
+  "analysis.analiseConcluida": "分析完成：{count} {count2}。"
 }

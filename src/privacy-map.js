@@ -6,19 +6,21 @@
 (function () {
   const host = document.getElementById('privacy-map');
   if (!host) return;
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const state = { cloud: null, account: null, connections: null, ia: null };
   const checked = (id) => Boolean(document.getElementById(id)?.checked);
 
+  const errorsOn = () => (checked('cloud-error-email') ? t('settings.flow.errorsEmail') : t('settings.flow.errorsOn'));
   const FLOWS = [
-    { id: 'github', label: 'GitHub', on: () => true, fixed: true, what: () => 'Só a pergunta “tem versão nova?”. Sempre aberto.', target: () => document.querySelector('[data-link="repo"]')?.closest('.sheet') },
-    { id: 'contagem', label: 'Contagem de uso', on: () => checked('cloud-count'), what: (on) => (on ? '“Este PC abriu hoje”, uma vez por dia, sem saber de quem é.' : 'Fechado: este PC não é contado.'), target: () => document.querySelector('[data-flow="contagem"]') },
-    { id: 'erros', label: 'Relatórios de erro', on: () => checked('cloud-errors'), what: (on) => (!on ? 'Fechado: nenhum erro sai deste PC.' : checked('cloud-error-email') ? 'Erros do app, com o seu e-mail para o aviso da correção.' : 'Erros do app, sem nada pessoal.'), target: () => document.querySelector('[data-flow="erros"]') },
-    { id: 'telemetria', label: 'Telemetria', on: () => checked('cloud-telemetry'), what: (on) => (on ? 'Um resumo anônimo por dia.' : 'Fechado: nenhum resumo sai.'), target: () => document.querySelector('[data-flow="telemetria"]') },
-    { id: 'sync', label: 'Sincronização', on: () => Boolean(state.cloud?.connected), what: (on) => (on ? 'Uma cópia criptografada deste PC no servidor do Nexo.' : 'Fechado: nada é copiado.'), target: () => document.getElementById('cloud-sheet') },
-    { id: 'google', label: 'Google', on: () => Boolean(state.account?.profile), what: (on) => (on ? 'Só no login: o Google confirma quem é você.' : 'Fechado: sem conta Google no Nexo.'), target: () => document.getElementById('account-sheet') },
-    { id: 'steam', label: 'Steam', on: () => Boolean(state.connections?.steam?.signedIn || state.connections?.steam?.hasKey) || checked('set-covers'), what: (on) => (on ? 'Consultas de jogos, conquistas e capas oficiais.' : 'Fechado: só o que a Steam já guarda no PC.'), target: () => document.querySelector('.conn-card[data-brand="steam"]') },
-    { id: 'ia', label: 'OpenRouter (IA)', on: () => Boolean(state.ia?.connected), what: (on) => (on ? 'Só o que você pergunta (na Conversa, com um resumo do que o Cortex sabe), sem nome de usuário, e-mails, IPs nem chaves.' : 'Fechado: sem IA na nuvem.'), target: () => document.getElementById('ia-sheet') },
-    { id: 'discord', label: 'Discord', on: () => Boolean(state.connections?.discord?.enabled && state.connections?.discord?.configured), what: (on) => (on ? 'O jogo de agora, pelo Discord aberto no PC.' : 'Fechado: nada no seu perfil.'), target: () => document.querySelector('.conn-card[data-brand="discord"]') }
+    { id: 'github', label: () => 'GitHub', on: () => true, fixed: true, what: () => t('settings.flow.github'), target: () => document.getElementById('update-panel') },
+    { id: 'contagem', label: () => t('settings.flow.count'), on: () => checked('cloud-count'), what: (on) => (on ? t('settings.flow.countOn') : t('settings.flow.countOff')), target: () => document.querySelector('[data-flow="contagem"]') },
+    { id: 'erros', label: () => t('settings.flow.errors'), on: () => checked('cloud-errors'), what: (on) => (on ? errorsOn() : t('settings.flow.errorsOff')), target: () => document.querySelector('[data-flow="erros"]') },
+    { id: 'telemetria', label: () => t('settings.flow.telemetry'), on: () => checked('cloud-telemetry'), what: (on) => (on ? t('settings.flow.telemetryOn') : t('settings.flow.telemetryOff')), target: () => document.querySelector('[data-flow="telemetria"]') },
+    { id: 'sync', label: () => t('settings.flow.sync'), on: () => Boolean(state.cloud?.connected), what: (on) => (on ? t('settings.flow.syncOn') : t('settings.flow.syncOff')), target: () => document.getElementById('cloud-sheet') },
+    { id: 'google', label: () => 'Google', on: () => Boolean(state.account?.profile), what: (on) => (on ? t('settings.flow.googleOn') : t('settings.flow.googleOff')), target: () => document.getElementById('account-sheet') },
+    { id: 'steam', label: () => 'Steam', on: () => Boolean(state.connections?.steam?.signedIn || state.connections?.steam?.hasKey) || checked('set-covers'), what: (on) => (on ? t('settings.flow.steamOn') : t('settings.flow.steamOff')), target: () => document.querySelector('.conn-card[data-brand="steam"]') },
+    { id: 'ia', label: () => t('settings.flow.ai'), on: () => Boolean(state.ia?.connected), what: (on) => (on ? t('settings.flow.aiOn') : t('settings.flow.aiOff')), target: () => document.getElementById('ia-sheet') },
+    { id: 'discord', label: () => 'Discord', on: () => Boolean(state.connections?.discord?.enabled && state.connections?.discord?.configured), what: (on) => (on ? t('settings.flow.discordOn') : t('settings.flow.discordOff')), target: () => document.querySelector('.conn-card[data-brand="discord"]') }
   ];
 
   /* Desenho: a lanterna no meio, os destinos numa elipse e fios que caem um pouco, como seda pendurada. */
@@ -33,19 +35,17 @@
   };
   const LANTERN = '<g class="pm-lantern" transform="translate(354 96)"><path class="pm-iron" d="M26 0v8"/><circle class="pm-iron" cx="26" cy="11" r="3.4"/><path class="pm-iron-fill" d="M12 26 26 14l14 12z"/><path class="pm-iron-fill" d="M10 26h32v3.5H10z"/><path class="pm-glass" d="M14 29.5h24l-2 30H16z"/><path class="pm-iron" d="M21 30l-.8 29M31 30l.8 29M14.5 44h23"/><path class="pm-flame" d="M26 36c3.4 4.4 4.4 8 0 13.4-4.4-5.4-3.4-9 0-13.4z"/><path class="pm-iron-fill" d="M13 59.5h26l-4 5H17z"/><path class="pm-iron-fill" d="M22.5 64.5h7L26 72z"/></g>';
 
-  host.innerHTML = `<svg class="pm-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="Para onde os seus dados podem ir">
-    <defs><radialGradient id="pm-halo"><stop offset="0" stop-color="#ffcf7a" stop-opacity="0.55"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient></defs>
-    <circle cx="${CX}" cy="${CY - 6}" r="78" fill="url(#pm-halo)" class="pm-halo"/>
+  host.innerHTML = `<svg class="pm-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="${t('settings.privacy.map')}">
     ${FLOWS.map((flow, i) => `<path class="pm-thread" data-thread="${flow.id}" d="${threadPath(spots[i])}"/>`).join('')}
     ${FLOWS.map((flow) => `<circle class="pm-bead" data-bead="${flow.id}" r="3.2" cx="${CX}" cy="${CY}"/>`).join('')}
     ${LANTERN}
-    <text class="pm-center" x="${CX}" y="${CY + 50}" text-anchor="middle">Este PC</text>
+    <text class="pm-center" x="${CX}" y="${CY + 50}" text-anchor="middle">${t('settings.flow.thisPc')}</text>
     ${FLOWS.map((flow, i) => {
       const { x, y } = spots[i];
       const below = y >= CY;
       return `<g class="pm-node" data-node="${flow.id}" transform="translate(${x} ${y})" tabindex="0" role="button">
         <circle class="pm-seal" r="11"/><circle class="pm-core" r="4.5"/>
-        <text class="pm-label" y="${below ? 28 : -20}" text-anchor="middle">${escapeHtml(flow.label)}</text>
+        <text class="pm-label" y="${below ? 28 : -20}" text-anchor="middle">${escapeHtml(flow.label())}</text>
         <text class="pm-state" y="${below ? 42 : -34}" text-anchor="middle"></text>
       </g>`;
     }).join('')}
@@ -65,13 +65,16 @@
       svg.querySelector(`[data-bead="${flow.id}"]`).classList.toggle('on', on);
       const node = svg.querySelector(`[data-node="${flow.id}"]`);
       node.classList.toggle('on', on);
-      node.querySelector('.pm-state').textContent = flow.fixed ? 'sempre' : on ? 'aberto' : 'fechado';
-      node.setAttribute('aria-label', `${flow.label}: ${on ? 'aberto' : 'fechado'}. ${flow.what(on)}`);
+      const word = on ? t('settings.flow.open') : t('settings.flow.closed');
+      node.querySelector('.pm-label').textContent = flow.label();
+      node.querySelector('.pm-state').textContent = flow.fixed ? t('settings.flow.always') : word;
+      node.setAttribute('aria-label', `${flow.label()}: ${word}. ${flow.what(on)}`);
     }
     const focus = FLOWS.find((flow) => flow.id === focusFlow);
+    svg.querySelector('.pm-center').textContent = t('settings.flow.thisPc');
     caption.innerHTML = focus
-      ? `<b>${escapeHtml(focus.label)}</b> · ${escapeHtml(focus.what(focus.on()))}`
-      : `<b>${open} de ${FLOWS.length}</b> caminhos abertos agora. Tudo o que o Nexo aprende fica aqui, na lanterna.`;
+      ? `<b>${escapeHtml(focus.label())}</b>: ${escapeHtml(focus.what(focus.on()))}`
+      : escapeHtml(t('settings.flow.summary', { open, total: FLOWS.length }));
   }
 
   svg.addEventListener('pointerover', (event) => { const node = event.target.closest('[data-node]'); if (node && node.dataset.node !== focusFlow) { focusFlow = node.dataset.node; render(); } });
@@ -113,5 +116,6 @@
   Nexo.on('view', wake);
   Nexo.on('effects', wake);
   addEventListener('focus', wake);
+  document.addEventListener('nexo:language-changed', render);
   render();
 })();

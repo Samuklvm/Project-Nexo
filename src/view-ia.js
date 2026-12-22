@@ -7,24 +7,25 @@
  * não respondem, ou sozinho). 0.11.15: NVIDIA NIM, Google AI Studio e Mistral, na mesma fila, um cartão para cada.
  */
 (() => {
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const bridge = window.nexoDesktop;
   const host = document.getElementById('ia-card');
   if (!host) return;
   let state = null;
   let lastTest = null;
 
-  const time = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const time = (at) => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   // O Electron embrulha o erro do processo principal ("Error invoking remote method 'ia:x': Error: …"): mostra só a frase.
-  const why = (error) => String((error && error.message) || '').replace(/^Error invoking remote method '[^']*': (?:[A-Za-z]*Error: )?/, '') || 'Não foi possível concluir.';
+  const why = (error) => String((error && error.message) || '').replace(/^Error invoking remote method '[^']*': (?:[A-Za-z]*Error: )?/, '') || t('settings.ia.naoFoiPossivelConcluir');
   const status = (on, label) => `<span class="conn-status${on ? ' on' : ''}"><i></i>${escapeHtml(label)}</span>`;
 
   function quota(s) {
-    if (s.exhaustedUntil) return `<p class="notes-line warn">A cota grátis de hoje acabou. Ela volta às ${escapeHtml(time(s.exhaustedUntil))}.</p>`;
+    if (s.exhaustedUntil) return `<p class="notes-line warn">${t('settings.ia.cotaGratisHojeAcabou')} ${escapeHtml(time(s.exhaustedUntil))}.</p>`;
     const d = s.key && s.key.daily;
     if (d && Number.isFinite(d.limit) && Number.isFinite(d.used)) {
-      return `<p class="muted">Cota grátis de hoje: <b>${d.used} de ${d.limit}</b> perguntas usadas${d.limit <= 50 ? ' (com US$ 10 em créditos comprados uma vez, o OpenRouter libera 1000 por dia)' : ''}.</p>`;
+      return `<p class="muted">${t('settings.ia.cotaGratisHoje')} <b>${d.used} de ${d.limit}</b> perguntas usadas${d.limit <= 50 ? ' (com US$ 10 em créditos comprados uma vez, o OpenRouter libera 1000 por dia)' : ''}.</p>`;
     }
-    return s.usedToday ? `<p class="muted">Perguntas feitas hoje pelo Nexo: <b>${s.usedToday}</b>.</p>` : '';
+    return s.usedToday ? `<p class="muted">${t('settings.ia.perguntasFeitasHojePelo')} <b>${s.usedToday}</b>.</p>` : '';
   }
 
   /*
@@ -35,36 +36,36 @@
   const ICON_CHIP = '<rect x="6" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>';
   const ICON_SPARK = '<path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M12 3c.8 4.6 3.4 7.2 9 9-5.6 1.8-8.2 4.4-9 9-.8-4.6-3.4-7.2-9-9 5.6-1.8 8.2-4.4 9-9z"/>';
   const ICON_WIND = '<path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/>';
-  const PROV = {
+  const PROV = porIdioma(() => ({
     groq: {
-      icon: ICON_BOLT, brings: ['Grátis, sem cartão', 'Respostas muito rápidas'], placeholder: 'gsk_…', link: 'groqkeys',
+      icon: ICON_BOLT, brings: [t('settings.ia.gratisSemCartao'), t('settings.ia.respostasMuitoRapidas')], placeholder: 'gsk_…', link: 'groqkeys',
       intro: 'Um provedor <b>grátis</b> e opcional, sem cartão. Ele entra quando os modelos grátis do OpenRouter estão ocupados ou a cota do dia acabou (e funciona sozinho, se você não usar o OpenRouter). Cada modelo do Groq tem o próprio limite grátis por dia: quando um chega no limite, o Nexo passa para o próximo. Por padrão, o Groq não guarda o que você manda.'
     },
     nvidia: {
-      icon: ICON_CHIP, brings: ['Grátis, sem cartão', 'Modelos grandes abertos'], placeholder: 'nvapi-…', link: 'nvidiakeys',
+      icon: ICON_CHIP, brings: [t('settings.ia.gratisSemCartao'), t('settings.ia.modelosGrandesAbertos')], placeholder: 'nvapi-…', link: 'nvidiakeys',
       intro: 'Os modelos abertos que a NVIDIA hospeda (Nemotron, Llama, DeepSeek e outros), <b>grátis</b> para testar. Entra depois do Groq. O limite é da conta, cerca de 40 perguntas por minuto somando todos os modelos: quando chega nele, o Nexo pula a NVIDIA por um minuto. A NVIDIA não treina com o que você manda. Criar a chave pode pedir a confirmação de um número de telefone.'
     },
     gemini: {
-      icon: ICON_SPARK, brings: ['Grátis, sem cartão', 'Gemini e Gemma do Google'], placeholder: 'AIza…', link: 'geminikeys',
-      intro: 'Os modelos Gemini e Gemma pela chave grátis do Google AI Studio. Cada modelo tem o próprio limite grátis, e o do dia volta à meia-noite do horário do Pacífico (5 h em Brasília).',
-      trainsNote: 'No plano grátis, fora da União Europeia e do Reino Unido, o Google pode usar o que é enviado para melhorar os produtos dele. Por isso ele fica no fim da fila, e o Nexo tira o seu nome, pastas, e-mails, IPs e chaves antes de qualquer texto sair do PC.'
+      icon: ICON_SPARK, brings: [t('settings.ia.gratisSemCartao'), t('settings.ia.geminiGemmaGoogle')], placeholder: 'AIza…', link: 'geminikeys',
+      intro: t('settings.ia.modelosGeminiGemmaPela'),
+      trainsNote: t('settings.ia.planoGratisForaUniao')
     },
     cloudflare: {
       icon: '<path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M7 18h11a3.5 3.5 0 0 0 .4-7A6 6 0 0 0 7.1 9.6 4.2 4.2 0 0 0 7 18z"/>',
-      brings: ['Grátis, sem cartão', 'Cota diária da conta'], placeholder: 'token de API', link: 'cloudflarekeys', account: true,
-      intro: 'Os modelos abertos da Cloudflare Workers AI, com a cota grátis da sua conta (10 mil “neurons” por dia, que voltam às 21 h em Brasília). Entra depois da NVIDIA. Precisa do ID da conta (fica no painel da Cloudflare, na página inicial) e de um token de API com a permissão “Workers AI”. A Cloudflare não treina com o que você manda.'
+      brings: [t('settings.ia.gratisSemCartao'), t('settings.ia.cotaDiariaConta')], placeholder: t('settings.ia.tokenApi'), link: 'cloudflarekeys', account: true,
+      intro: t('settings.ia.modelosAbertosCloudflareWorkers')
     },
     mistral: {
-      icon: ICON_WIND, brings: ['Grátis (plano Experiment)', 'Modelos europeus'], placeholder: '32 letras e números', link: 'mistralkeys',
-      intro: 'Os modelos da Mistral pelo plano grátis Experiment (pede número de telefone, sem cartão). O limite é da conta (1 pergunta por segundo e uma cota de tokens por mês): quando chega nele, o Nexo pula a Mistral por um tempo.',
-      trainsNote: 'No plano Experiment, a Mistral pode usar o que é enviado para treinar os modelos dela. Por isso ela fica no fim da fila, e o Nexo tira o seu nome, pastas, e-mails, IPs e chaves antes de qualquer texto sair do PC.'
+      icon: ICON_WIND, brings: [t('settings.ia.gratisPlanoExperiment'), t('settings.ia.modelosEuropeus')], placeholder: t('settings.ia.32LetrasNumeros'), link: 'mistralkeys',
+      intro: t('settings.ia.modelosMistralPeloPlano'),
+      trainsNote: t('settings.ia.planoExperimentMistralPode')
     },
     llamacpp: {
       icon: '<rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M8 20h8M12 16v4"/>',
-      brings: ['Roda no seu PC', 'Nada sai do PC'], placeholder: 'http://127.0.0.1:8080', link: 'llamacpp', local: true,
-      intro: 'Opcional, para quem já roda um modelo no próprio PC com o llama-server do llama.cpp. O Nexo usa ele por último na fila (é o mais lento, mas não tem cota) e só aceita endereços deste PC: nada do que você manda sai daqui. Abrir o llama-server é com você; o Nexo não instala nem baixa modelos.'
+      brings: [t('settings.ia.rodaPc'), t('settings.ia.nadaSaiPc')], placeholder: 'http://127.0.0.1:8080', link: 'llamacpp', local: true,
+      intro: t('settings.ia.opcionalQuemJaRoda')
     }
-  };
+  }));
 
   /** O cartão de um provedor da fila (g: o resumo dele em state.providers). */
   function providerCard(s, g) {
@@ -77,22 +78,22 @@
     const at = list.findIndex((x) => x.id === id);
     const queue = [...(s.connected ? ['OpenRouter'] : []), ...list.slice(0, Math.max(0, at)).filter((x) => x.connected && !x.invalid).map((x) => x.name)];
     const model = g.model
-      ? `<div class="ia-model"><small>Modelo do ${name} escolhido pelo Nexo</small><b>${escapeHtml(g.model.name)}</b><ul class="conn-brings">${g.model.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>${g.alternatives.length ? `<small>Se ele chegar no limite: ${g.alternatives.map((m) => escapeHtml(m.name)).join(', ')}.</small>` : ''}</div>`
-      : g.limitedUntil ? `<p class="notes-line warn">Os modelos grátis do ${name} chegaram no limite. ${g.limitedUntil - Date.now() > 3 * 3600000 ? 'Voltam' : 'O primeiro volta'} às ${escapeHtml(time(g.limitedUntil))}.</p>`
-        : g.connected ? (g.modelCount === 0 && !g.invalid ? `<p class="muted">A lista de modelos do ${name} ainda não foi baixada.</p>` : '') : '';
+      ? `<div class="ia-model"><small>${t('settings.ia.modelo')} ${name} escolhido pelo Nexo</small><b>${escapeHtml(g.model.name)}</b><ul class="conn-brings">${g.model.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>${g.alternatives.length ? `<small>${t('settings.ia.eleChegarLimite', { join: g.alternatives.map((m) => escapeHtml(m.name)).join(', ') })}</small>` : ''}</div>`
+      : g.limitedUntil ? `<p class="notes-line warn">${t('settings.ia.chegaramLimite', { v: t('settings.ia.modelosGratis'), name, now: g.limitedUntil - Date.now() > 3 * 3600000 ? 'Voltam' : t('settings.ia.primeiroVolta'), limitedUntil: escapeHtml(time(g.limitedUntil)) })}</p>`
+        : g.connected ? (g.modelCount === 0 && !g.invalid ? `<p class="muted">${t('settings.ia.aindaNaoFoiBaixada', { v: t('settings.ia.listaModelos'), name })}</p>` : '') : '';
     const trains = c.trainsNote ? `<p class="notes-line">${escapeHtml(c.trainsNote)}</p>` : '';
-    const where = queue.length ? `O ${name} entra quando ${queue.join(', ')} não ${queue.length > 1 ? 'conseguem' : 'consegue'} responder, continuando da mesma frase se a resposta tiver caído no meio.` : `É o primeiro da fila agora: a Conversa começa pelo ${name}.`;
+    const where = queue.length ? t('settings.ia.entraQuandoNaoResponder', { name, join: queue.join(', '), queue: queue.length > 1 ? 'conseguem' : 'consegue' }) : t('settings.ia.primeiroFilaAgoraConversa', { name });
     const body = g.connected
-      ? `<p class="muted">Conectado com a sua chave. ${where}</p>
-        ${g.invalid ? `<p class="notes-line warn">O ${name} não aceitou mais a chave. Cole uma chave nova.</p>` : ''}
-        ${!g.persistent ? '<p class="notes-line warn">Este sistema não tem cofre de senhas disponível: a chave vale só até fechar o Nexo e não fica salva no disco.</p>' : ''}
-        ${trains}${model}${g.usedToday ? `<p class="muted">Respostas do ${name} hoje: <b>${g.usedToday}</b>.</p>` : ''}
+      ? `<p class="muted">${t('settings.ia.conectadoChave')} ${where}</p>
+        ${g.invalid ? `<p class="notes-line warn">${t('settings.ia.naoAceitouMaisChave', { name })}</p>` : ''}
+        ${!g.persistent ? '<p class="notes-line warn">' + t('settings.ia.sistemaNaoTemCofre') + '</p>' : ''}
+        ${trains}${model}${g.usedToday ? `<p class="muted">${t('settings.ia.respostasHoje', { name })} <b>${g.usedToday}</b>.</p>` : ''}
         ${!s.connected && lastTest && lastTest.via === id ? `<blockquote class="ia-test"><p>${escapeHtml(lastTest.text)}</p><small>${escapeHtml(lastTest.model)} · ${(lastTest.ms / 1000).toFixed(1)} s</small></blockquote>` : ''}
-        <div class="btn-row">${s.connected ? '' : '<button class="btn primary sm" type="button" data-ia="test">Testar a IA</button>'}<button class="btn sm ghost" type="button" data-ia="prov-off" data-prov="${id}">Desconectar o ${name}</button></div>`
+        <div class="btn-row">${s.connected ? '' : '<button class="btn primary sm" type="button" data-ia="test">' + t('settings.ia.testarIa') + '</button>'}<button class="btn sm ghost" type="button" data-ia="prov-off" data-prov="${id}">${t('settings.ia.desconectar')} ${name}</button></div>`
       : `<p class="muted">${c.intro}</p>${trains}
         ${c.account ? `<label class="field"><span>ID da conta da Cloudflare (32 letras e números)</span><input id="ia-${id}-account" type="text" autocomplete="off" spellcheck="false" placeholder="0123abcd…" /></label>` : ''}
-        <label class="field"><span>${c.local ? 'Endereço do llama-server neste PC.' : `Cole ${c.account ? 'o token de API' : 'a chave'} do ${name}${c.account ? '' : ` (${escapeHtml(g.keyHint)})`}. Ela fica cifrada neste PC e só é usada para falar com o ${name}.`}</span><div class="key-row"><input id="ia-${id}-key" type="${c.local ? 'text' : 'password'}" autocomplete="off" placeholder="${escapeHtml(c.placeholder)}" /><button class="btn sm" type="button" data-ia="prov-key" data-prov="${id}">${c.local ? 'Usar' : 'Usar chave'}</button></div></label>
-        <div class="btn-row"><button class="link" type="button" data-ia="prov-keys" data-prov="${id}">${c.local ? 'Como rodar o llama-server' : `Criar ${c.account ? 'um token' : 'uma chave'} grátis no ${name}`}</button></div>`;
+        <label class="field"><span>${c.local ? t('settings.ia.enderecoLlamaServerNeste') : t('settings.ia.coleElaFicaCifrada', { account: c.account ? t('settings.ia.tokenApi2') : t('settings.ia.chave'), name, account2: c.account ? '' : ` (${escapeHtml(g.keyHint)})`, name2: name })}</span><div class="key-row"><input id="ia-${id}-key" type="${c.local ? 'text' : 'password'}" autocomplete="off" placeholder="${escapeHtml(c.placeholder)}" /><button class="btn sm" type="button" data-ia="prov-key" data-prov="${id}">${c.local ? 'Usar' : t('settings.ia.usarChave')}</button></div></label>
+        <div class="btn-row"><button class="link" type="button" data-ia="prov-keys" data-prov="${id}">${c.local ? t('settings.ia.comoRodarLlamaServer') : t('settings.ia.criarGratis', { account: c.account ? t('settings.ia.token') : t('settings.ia.chave2'), name })}</button></div>`;
     return `<article class="conn-card" data-brand="ia" data-prov-card="${id}"><header><span class="conn-mark" data-mark="ia" aria-hidden="true"><svg viewBox="0 0 24 24">${c.icon}</svg></span><div><h4>${name}</h4><ul class="conn-brings">${c.brings.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul></div>${status(g.connected && !g.invalid, label)}</header>${body}</article>`;
   }
   /*
@@ -105,60 +106,64 @@
     const b = s.byok || { capUsd: 0, spentUsd: 0 };
     const money = (v) => `US$ ${Number(v || 0).toFixed(2)}`;
     const rows = list.map((k) => {
-      const opts = k.models.map((m) => `<option value="${escapeHtml(m.id)}"${m.id === k.model ? ' selected' : ''}>${escapeHtml(m.label)} (US$ ${m.in} / ${m.out} por milhão de tokens)</option>`).join('');
+      const opts = k.models.map((m) => `<option value="${escapeHtml(m.id)}"${m.id === k.model ? ' selected' : ''}>${t('settings.ia.usMilhaoTokens', { label: escapeHtml(m.label), in: m.in, out: m.out })}</option>`).join('');
       const name = escapeHtml(k.name);
       return k.connected
-        ? `<div class="ia-paid-key"><p class="muted"><b>${name}</b>: conectado.${k.invalid ? ' <span class="warn">A chave foi recusada; cole uma nova.</span>' : ''}${!k.persistent ? ' A chave vale só até fechar o Nexo (sem cofre de senhas).' : ''}</p>
+        ? `<div class="ia-paid-key"><p class="muted"><b>${name}</b>: conectado.${k.invalid ? ` <span class="warn">${t('settings.ia.chaveFoiRecusadaCole')}</span>` : ''}${!k.persistent ? ' A chave vale só até fechar o Nexo (sem cofre de senhas).' : ''}</p>
           <label class="field"><span>Modelo</span><select data-byok-model="${k.id}">${opts}</select></label>
           <div class="btn-row"><button class="btn sm ghost" type="button" data-ia="prov-off" data-prov="${k.id}">Desconectar ${name}</button></div></div>`
-        : `<div class="ia-paid-key"><label class="field"><span>Chave paga do ${name} (${escapeHtml(k.keyHint)}). Fica cifrada neste PC.</span><div class="key-row"><input id="ia-${k.id}-key" type="password" autocomplete="off" placeholder="${{ openai: 'sk-…', anthropic: 'sk-ant-…' }[k.id] || 'AIza…'}" /><button class="btn sm" type="button" data-ia="prov-key" data-prov="${k.id}">Usar chave</button></div></label>
-          <div class="btn-row"><button class="link" type="button" data-ia="prov-keys" data-prov="${k.id}">Onde pego a chave?</button></div></div>`;
+        : `<div class="ia-paid-key"><label class="field"><span>${t('settings.ia.chavePaga')} ${name} (${escapeHtml(k.keyHint)}). Fica cifrada neste PC.</span><div class="key-row"><input id="ia-${k.id}-key" type="password" autocomplete="off" placeholder="${{ openai: 'sk-…', anthropic: 'sk-ant-…' }[k.id] || 'AIza…'}" /><button class="btn sm" type="button" data-ia="prov-key" data-prov="${k.id}">${t('settings.ia.usarChave')}</button></div></label>
+          <div class="btn-row"><button class="link" type="button" data-ia="prov-keys" data-prov="${k.id}">${t('settings.ia.ondePegoChave')}</button></div></div>`;
     }).join('');
-    return `<article class="conn-card" data-brand="ia" data-prov-card="pagos"><header><span class="conn-mark" data-mark="ia" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M14.8 9.3c-.5-.9-1.6-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2s1.2 1.7 2.8 2.1 2.8.9 2.8 2.1-1.2 2-2.8 2c-1.3 0-2.4-.5-2.9-1.5M12 6.5v11"/></svg></span><div><h4>Chaves pagas</h4><ul class="conn-brings"><li>OpenAI, Google e Anthropic</li><li>Com teto do mês</li></ul></div>${status(list.some((k) => k.connected) && b.capUsd > 0, b.capUsd > 0 ? `${money(b.spentUsd)} de ${money(b.capUsd)}` : 'sem teto')}</header>
+    return `<article class="conn-card" data-brand="ia" data-prov-card="pagos"><header><span class="conn-mark" data-mark="ia" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M14.8 9.3c-.5-.9-1.6-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2s1.2 1.7 2.8 2.1 2.8.9 2.8 2.1-1.2 2-2.8 2c-1.3 0-2.4-.5-2.9-1.5M12 6.5v11"/></svg></span><div><h4>${t('settings.ia.chavesPagas')}</h4><ul class="conn-brings"><li>${t('settings.ia.openaiGoogleAnthropic')}</li><li>${t('settings.ia.tetoMes')}</li></ul></div>${status(list.some((k) => k.connected) && b.capUsd > 0, b.capUsd > 0 ? `${money(b.spentUsd)} de ${money(b.capUsd)}` : 'sem teto')}</header>
       <p class="notes-line">${escapeHtml(s.paidNotice || '')}</p>
-      <p class="muted">Use as suas chaves pagas só quando todos os grátis falharem. O Nexo soma o custo de cada resposta (pelos tokens que o provedor informa) e para quando o gasto do mês chega no teto. Sem teto, elas nunca são usadas. Os preços são os da página de cada provedor em dezembro de 2026; a fatura de verdade é a do provedor.</p>
-      <label class="field"><span>Teto do mês para as chaves pagas (US$). Gasto neste mês: ${money(b.spentUsd)}.</span><div class="key-row"><input id="ia-byok-cap" type="number" min="0" max="1000" step="0.5" value="${Number(b.capUsd) || 0}" /><button class="btn sm" type="button" data-ia="byok-cap">Salvar teto</button></div></label>
+      <p class="muted">${t('settings.ia.useSuasChavesPagas')}</p>
+      <label class="field"><span>${t('settings.ia.tetoMesChavesPagas', { spentUsd: money(b.spentUsd) })}</span><div class="key-row"><input id="ia-byok-cap" type="number" min="0" max="1000" step="0.5" value="${Number(b.capUsd) || 0}" /><button class="btn sm" type="button" data-ia="byok-cap">${t('settings.ia.salvarTeto')}</button></div></label>
       ${rows}</article>`;
   }
 
   /** O cartão do Groq: grátis, opcional, o primeiro da fila depois do OpenRouter. */
-  const groqCard = (s) => providerCard(s, s.groq || { id: 'groq', name: 'Groq', keyHint: 'começa com “gsk_”', connected: false });
+  const groqCard = (s) => providerCard(s, s.groq || { id: 'groq', name: 'Groq', keyHint: t('settings.ia.comecaGsk'), connected: false });
   /** Todos os provedores da fila (estado antigo, sem providers: só o Groq). */
   const providerCards = (s) => (Array.isArray(s.providers) && s.providers.length ? s.providers.map((g) => providerCard(s, g)).join('') : groqCard(s));
 
   function render() {
     const s = state;
-    if (!bridge?.iaGet) { host.innerHTML = '<p class="muted">Disponível no aplicativo desktop.</p>'; return; }
-    if (!s) { host.innerHTML = '<p class="muted">Carregando…</p>'; return; }
+    if (!bridge?.iaGet) { host.innerHTML = '<p class="muted">' + t('settings.ia.disponivelAplicativoDesktop') + '</p>'; return; }
+    if (!s) { host.innerHTML = '<p class="muted">' + t('settings.ia.carregando') + '</p>'; return; }
     const motivos = s.recommended ? `<ul class="conn-brings">${s.recommended.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>` : '';
     const model = s.recommended
-      ? `<div class="ia-model"><small>Modelo grátis escolhido pelo Nexo</small><b>${escapeHtml(s.recommended.name)}</b>${motivos}${s.alternatives.length ? `<small>Se ele estiver ocupado: ${s.alternatives.map((m) => escapeHtml(m.name)).join(', ')}.</small>` : ''}</div>`
-      : `<p class="muted">${s.modelsAt ? 'Não achei nenhum modelo grátis na lista do OpenRouter agora.' : 'A lista de modelos ainda não foi baixada.'}</p>`;
-    const changed = s.changed ? `<p class="notes-line">O modelo “${escapeHtml(s.changed.from)}” deixou de ser grátis; o Nexo passou a usar “${escapeHtml(s.changed.to)}”. <button class="link" type="button" data-ia="dismiss">Entendi</button></p>` : '';
-    const vault = s.connected && !s.persistent ? '<p class="notes-line warn">Este sistema não tem cofre de senhas disponível: a chave vale só até fechar o Nexo e não fica salva no disco.</p>' : '';
-    const invalid = s.invalid ? '<p class="notes-line warn">O OpenRouter não aceitou mais a chave. Conecte de novo.</p>' : '';
+      ? `<div class="ia-model"><small>${t('settings.ia.modeloGratisEscolhidoPelo')}</small><b>${escapeHtml(s.recommended.name)}</b>${motivos}${s.alternatives.length ? `<small>Se ele estiver ocupado: ${s.alternatives.map((m) => escapeHtml(m.name)).join(', ')}.</small>` : ''}</div>`
+      : `<p class="muted">${s.modelsAt ? t('settings.ia.naoAcheiNenhumModelo') : t('settings.ia.listaModelosAindaNao')}</p>`;
+    const changed = s.changed ? `<p class="notes-line">${t('settings.ia.deixouSerGratisNexo', { v: t('settings.ia.modelo2'), from: escapeHtml(s.changed.from), to: escapeHtml(s.changed.to) })} <button class="link" type="button" data-ia="dismiss">Entendi</button></p>` : '';
+    const vault = s.connected && !s.persistent ? '<p class="notes-line warn">' + t('settings.ia.sistemaNaoTemCofre') + '</p>' : '';
+    const invalid = s.invalid ? '<p class="notes-line warn">' + t('settings.ia.openrouterNaoAceitouMais') + '</p>' : '';
     const tested = lastTest ? `<blockquote class="ia-test"><p>${escapeHtml(lastTest.text)}</p><small>${escapeHtml(lastTest.model)} · ${(lastTest.ms / 1000).toFixed(1)} s${lastTest.via === 'pago' ? ' · modelo pago' : ''}</small></blockquote>` : '';
-    const paid = `<details class="ia-paid"${s.paid.on ? ' open' : ''}><summary>Modelos pagos (usa os seus créditos do OpenRouter)</summary>
+    const paid = `<details class="ia-paid"${s.paid.on ? ' open' : ''}><summary>${t('settings.ia.modelosPagosUsaSeus')}</summary>
         <p class="notes-line">${escapeHtml(s.paidNotice)}</p>
-        <label class="switch compact"><input type="checkbox" data-ia-paid="on" ${s.paid.on ? 'checked' : ''}/><i></i><span>Usar um modelo pago quando os grátis não responderem</span></label>
-        <label class="field"><span>Teto de gasto por mês (US$). Passou dele, o Nexo volta só para os grátis.</span><div class="key-row"><input id="ia-cap" type="number" min="0" max="1000" step="0.5" value="${Number(s.paid.capUsd) || 0}" /><button class="btn sm" type="button" data-ia="cap">Salvar teto</button></div></label>
-        ${s.key && Number.isFinite(s.key.usageMonthly) ? `<small class="muted">Gasto da conta neste mês: US$ ${s.key.usageMonthly.toFixed(2)}.</small>` : ''}
+        <label class="switch compact"><input type="checkbox" data-ia-paid="on" ${s.paid.on ? 'checked' : ''}/><i></i><span>${t('settings.ia.usarModeloPagoQuando')}</span></label>
+        <label class="field"><span>Teto de gasto por mês (US$). Passou dele, o Nexo volta só para os grátis.</span><div class="key-row"><input id="ia-cap" type="number" min="0" max="1000" step="0.5" value="${Number(s.paid.capUsd) || 0}" /><button class="btn sm" type="button" data-ia="cap">${t('settings.ia.salvarTeto')}</button></div></label>
+        ${s.key && Number.isFinite(s.key.usageMonthly) ? `<small class="muted">${t('settings.ia.gastoContaNesteMes', { usageMonthly: s.key.usageMonthly.toFixed(2) })}</small>` : ''}
       </details>`;
-    const keyBlock = `<details class="steam-key"><summary>Já tenho uma chave do OpenRouter (grátis ou paga)</summary>
-        <label class="field"><span>Cole a chave (começa com “sk-or-”). Ela fica cifrada neste PC e só é usada para falar com o OpenRouter.</span><div class="key-row"><input id="ia-key" type="password" autocomplete="off" placeholder="sk-or-…" /><button class="btn sm" type="button" data-ia="key">Usar chave</button></div></label>
-        <div class="btn-row"><button class="link" type="button" data-ia="keys">Onde pego a minha chave?</button></div></details>`;
+    const keyBlock = `<details class="steam-key"><summary>${t('settings.ia.jaTenhoChaveOpenrouter')}</summary>
+        <label class="field"><span>${t('settings.ia.coleChaveComecaSk')}</span><div class="key-row"><input id="ia-key" type="password" autocomplete="off" placeholder="sk-or-…" /><button class="btn sm" type="button" data-ia="key">${t('settings.ia.usarChave')}</button></div></label>
+        <div class="btn-row"><button class="link" type="button" data-ia="keys">${t('settings.ia.ondePegoMinhaChave')}</button></div></details>`;
 
     const body = s.connected
-      ? `<p class="muted">Conectado ${s.source === 'oauth' ? 'pelo navegador (uma chave criada só para o Nexo)' : 'com a sua chave'}. Converse com ela no Cortex, na sala <button class="link" type="button" data-ia="conversa">Conversa</button>.</p>
+      ? `<p class="muted">${t('settings.ia.conectadoConverseElaCortex', { source: s.source === 'oauth' ? t('settings.ia.peloNavegadorChaveCriada') : t('settings.ia.chave3') })} <button class="link" type="button" data-ia="conversa">Conversa</button>.</p>
         ${invalid}${vault}${changed}${model}${quota(s)}${tested}
-        <div class="btn-row"><button class="btn primary sm" type="button" data-ia="test">Testar a IA</button><button class="btn sm ghost" type="button" data-ia="models">Atualizar modelos</button><button class="btn sm ghost" type="button" data-ia="off">Desconectar</button></div>
+        <div class="btn-row"><button class="btn primary sm" type="button" data-ia="test">${t('settings.ia.testarIa')}</button><button class="btn sm ghost" type="button" data-ia="models">${t('settings.ia.atualizarModelos')}</button><button class="btn sm ghost" type="button" data-ia="off">Desconectar</button></div>
         ${paid}`
-      : `<p class="muted">A IA do Nexo usa modelos <b>grátis</b> na nuvem, com a sua própria conta do OpenRouter: o Nexo escolhe sempre o melhor modelo grátis e confere se ele continua grátis. Antes de qualquer texto sair do PC, o Nexo tira o seu nome de usuário, pastas pessoais, e-mails, IPs e chaves.</p>
-        <p class="muted">Conectar abre o site do OpenRouter no navegador; lá você entra (ou cria uma conta grátis) e autoriza o Nexo. O Nexo nunca vê a sua senha.</p>
-        <div class="btn-row"><button class="btn primary sm" type="button" data-ia="connect">Conectar com o OpenRouter</button></div>
+      : `<p class="muted">${t('settings.ia.iaNexoUsaModelos')} <b>grátis</b> ${t('settings.ia.nuvemPropriaContaOpenrouter')}</p>
+        <p class="muted">${t('settings.ia.conectarAbreSiteOpenrouter')}</p>
+        <div class="btn-row"><button class="btn primary sm" type="button" data-ia="connect">${t('settings.ia.conectarOpenrouter')}</button></div>
         ${keyBlock}`;
-    host.innerHTML = `<article class="conn-card" data-brand="ia"><header><span class="conn-mark" data-mark="ia" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><div><h4>OpenRouter</h4><ul class="conn-brings"><li>Modelos grátis</li><li>Sua própria conta</li></ul></div>${status(s.connected && !s.invalid, s.connected ? (s.invalid ? 'chave recusada' : 'conectado') : 'desconectado')}</header>${body}</article>${providerCards(s)}${byokCard(s)}`;
+    host.innerHTML = `<article class="conn-card" data-brand="ia"><header><span class="conn-mark" data-mark="ia" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><div><h4>OpenRouter</h4><ul class="conn-brings"><li>${t('settings.ia.modelosGratis2')}</li><li>${t('settings.ia.propriaConta')}</li></ul></div>${status(s.connected && !s.invalid, s.connected ? (s.invalid ? 'chave recusada' : 'conectado') : 'desconectado')}</header>${body}</article>
+      ${group('outros', NexoI18n.t('settings.ai.others'), providerCards(s))}${group('pagas', NexoI18n.t('settings.ai.paid'), byokCard(s))}`;
   }
+
+  /** Provedores extras ficam recolhidos: quem só quer a IA grátis vê um botão, não oito formulários. */
+  const group = (id, title, html) => (html ? `<details class="aj-more" data-ia-group="${id}"${host.querySelector(`[data-ia-group="${id}"]`)?.open ? ' open' : ''}><summary>${escapeHtml(title)}</summary>${html}</details>` : '');
 
   async function refresh() {
     if (!bridge?.iaGet) { render(); return; }
@@ -169,7 +174,7 @@
   host.addEventListener('change', async (event) => {
     const sel = event.target.closest('[data-byok-model]');
     if (!sel || !bridge?.iaSetByok) return;
-    try { state = await bridge.iaSetByok({ model: { [sel.dataset.byokModel]: sel.value } }); showToast('Modelo pago salvo.'); } catch (error) { showToast(why(error)); }
+    try { state = await bridge.iaSetByok({ model: { [sel.dataset.byokModel]: sel.value } }); showToast(t('settings.ia.modeloPagoSalvo')); } catch (error) { showToast(why(error)); }
     render();
   });
 
@@ -180,13 +185,13 @@
     if (action === 'conversa') { Nexo.go('cortex'); Nexo.showCortexPart?.('conversa', { scroll: true }); return; }
     try {
       if (action === 'connect') {
-        setButtonBusy(button, true, 'Esperando o OpenRouter…');
-        showToast('Continue no navegador, na página do OpenRouter. O Nexo espera até 5 minutos.');
-        try { state = await bridge.iaConnect(); lastTest = null; showToast('OpenRouter conectado.'); } finally { setButtonBusy(button, false); }
+        setButtonBusy(button, true, t('settings.ia.esperandoOpenrouter'));
+        showToast(t('settings.ia.continueNavegadorPaginaOpenrouter'));
+        try { state = await bridge.iaConnect(); lastTest = null; showToast(t('settings.ia.openrouterConectado')); } finally { setButtonBusy(button, false); }
       }
       if (action === 'key') {
-        setButtonBusy(button, true, 'Conferindo…');
-        try { state = await bridge.iaSetKey(document.getElementById('ia-key').value); lastTest = null; showToast('Chave aceita pelo OpenRouter.'); } finally { setButtonBusy(button, false); }
+        setButtonBusy(button, true, t('settings.ia.conferindo'));
+        try { state = await bridge.iaSetKey(document.getElementById('ia-key').value); lastTest = null; showToast(t('settings.ia.chaveAceitaPeloOpenrouter')); } finally { setButtonBusy(button, false); }
       }
       if (action === 'keys') bridge.openLink('openrouterkeys');
       const prov = button.dataset.prov;
@@ -194,25 +199,25 @@
       const provLink = { openai: 'openaikeys', anthropic: 'anthropickeys', googlepago: 'geminikeys', groq: 'groqkeys', nvidia: 'nvidiakeys', cloudflare: 'cloudflarekeys', gemini: 'geminikeys', mistral: 'mistralkeys', llamacpp: 'llamacpp' }[prov];
       if (action === 'prov-keys' && provLink) bridge.openLink(provLink);
       if (action === 'prov-key') {
-        setButtonBusy(button, true, 'Conferindo…');
+        setButtonBusy(button, true, t('settings.ia.conferindo'));
         const account = document.getElementById(`ia-${prov}-account`);
         const value = document.getElementById(`ia-${prov}-key`).value.trim();
         try { state = await bridge.iaSetProviderKey(prov, account ? `${account.value.trim().toLowerCase()}:${value}` : value); showToast(prov === 'llamacpp' ? 'llama-server encontrado.' : `Chave aceita pelo ${provName}.`); } finally { setButtonBusy(button, false); }
       }
       if (action === 'prov-off') {
         state = await bridge.iaDisconnectProvider(prov);
-        showToast(`${provName} desconectado. A chave continua na sua conta; dá para apagá-la na página de chaves do site.`, provLink ? { label: 'Abrir', run: () => bridge.openLink(provLink) } : undefined);
+        showToast(t('settings.ia.desconectadoChaveContinuaConta2', { provName }), provLink ? { label: 'Abrir', run: () => bridge.openLink(provLink) } : undefined);
       }
       if (action === 'off') {
         state = await bridge.iaDisconnect(); lastTest = null;
-        showToast('Desconectado. A chave continua na sua conta do OpenRouter; dá para apagá-la em “Chaves” no site.', { label: 'Abrir', run: () => bridge.openLink('openrouterkeys') });
+        showToast(t('settings.ia.desconectadoChaveContinuaConta'), { label: 'Abrir', run: () => bridge.openLink('openrouterkeys') });
       }
-      if (action === 'models') { setButtonBusy(button, true, 'Atualizando…'); try { state = await bridge.iaRefreshModels(); } finally { setButtonBusy(button, false); } }
+      if (action === 'models') { setButtonBusy(button, true, t('settings.ia.atualizando')); try { state = await bridge.iaRefreshModels(); } finally { setButtonBusy(button, false); } }
       if (action === 'dismiss') state = await bridge.iaDismissChange();
-      if (action === 'byok-cap') { state = await bridge.iaSetByok({ capUsd: Number(document.getElementById('ia-byok-cap').value) }); showToast('Teto das chaves pagas salvo.'); }
-      if (action === 'cap') { state = await bridge.iaSetPaid({ capUsd: Number(document.getElementById('ia-cap').value) }); showToast('Teto salvo.'); }
+      if (action === 'byok-cap') { state = await bridge.iaSetByok({ capUsd: Number(document.getElementById('ia-byok-cap').value) }); showToast(t('settings.ia.tetoChavesPagasSalvo')); }
+      if (action === 'cap') { state = await bridge.iaSetPaid({ capUsd: Number(document.getElementById('ia-cap').value) }); showToast(t('settings.ia.tetoSalvo')); }
       if (action === 'test') {
-        setButtonBusy(button, true, 'Perguntando…');
+        setButtonBusy(button, true, t('settings.ia.perguntando'));
         try { const out = await bridge.iaTest(); lastTest = out; state = out.state || state; } finally { setButtonBusy(button, false); }
       }
     } catch (error) { showToast(why(error)); await refresh(); return; }

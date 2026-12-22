@@ -162,8 +162,8 @@ test('pacote mais rico: a Imunidade e o sismógrafo vão junto; a calibração (
 });
 
 test('a tela: pensamento recolhido, Esc para, ↑ edita, links com confirmação e o sismógrafo vai junto', () => {
-  const view = require('./helpers/fontes.cjs').joined('src/view-conversa.js');
-  assert.match(view, /Pensou por \$\{whole\(ms\)\}/);
+  const view = require('./helpers/fontes.cjs').comTextos('src/view-conversa.js');
+  assert.match(view, /Pensou por \{tempo\}', \{ tempo: whole\(ms\) \}/);
   assert.match(view, /Pensando… <span class="cv-think-time">/);
   assert.match(view, /event\.key === 'ArrowUp' && !input\.value/);
   assert.match(view, /event\.key !== 'Escape' \|\| !(?:ctx\.)?busy/);

@@ -86,9 +86,13 @@
     return tables[code];
   }
 
+  // No Linux, um texto que cita coisa do Windows pode ter a versão própria em "chave_linux" (mesmo arquivo de idioma).
+  const onLinux = () => !inNode && Boolean(doc && doc.body && doc.body.dataset && doc.body.dataset.platform === 'linux');
   const lookup = (key) => {
+    const linux = onLinux();
     for (const code of [locale, FALLBACK, DEFAULT]) {
-      const value = tables[code] && tables[code][key];
+      const table = tables[code];
+      const value = table && ((linux && table[`${key}_linux`]) || table[key]);
       if (value) return value;
     }
     return null;
@@ -125,10 +129,20 @@
     return rtf.format(Math.round(ms / 31536000000), 'year');
   }
 
+  // O último texto que este arquivo escreveu em cada elemento: se mudou, a tela assumiu o texto e a troca não passa por cima.
+  const written = new WeakMap();
+  function applyText(element) {
+    const key = element.dataset.i18n;
+    const last = written.get(element);
+    if (last && last.key === key && element.textContent !== last.text) return;
+    element.textContent = t(key, element.textContent);
+    written.set(element, { key, text: element.textContent });
+  }
+
   /** Atualiza os atributos traduzidos (textContent: nunca HTML) e o lang da página. */
   function apply(target = doc) {
     if (!target) return;
-    for (const element of target.querySelectorAll('[data-i18n]')) element.textContent = t(element.dataset.i18n, element.textContent);
+    for (const element of target.querySelectorAll('[data-i18n]')) applyText(element);
     for (const element of target.querySelectorAll('[data-i18n-placeholder]')) element.setAttribute('placeholder', t(element.dataset.i18nPlaceholder, element.getAttribute('placeholder') || ''));
     for (const element of target.querySelectorAll('[data-i18n-aria-label]')) element.setAttribute('aria-label', t(element.dataset.i18nAriaLabel, element.getAttribute('aria-label') || ''));
     for (const element of target.querySelectorAll('[data-i18n-title]')) element.setAttribute('title', t(element.dataset.i18nTitle, element.getAttribute('title') || ''));

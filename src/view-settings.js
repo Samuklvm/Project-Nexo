@@ -1,5 +1,6 @@
 /* Ajustes: papel de parede, efeitos, privacidade, dados locais e desinstalação completa. */
 (function () {
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const root = document.documentElement;
   const fileInput = document.getElementById('wallpaper-file');
   const resetButton = document.getElementById('reset-wallpaper');
@@ -23,7 +24,7 @@
     return blob ? blob.arrayBuffer() : file.arrayBuffer();
   }
 
-  /* Papel de parede pronto "Santuário" (arte própria do Nexo, no clima de fantasia sombria). Só vale sem imagem sua. */
+  /* Papel de parede pronto "Ruínas" (arte própria do Nexo, no clima de fantasia sombria). Só vale sem imagem sua. */
   const PRESET_KEY = 'nexo-wallpaper-preset';
   // Endereço completo: dentro de uma variável de CSS, um caminho relativo seria lido a partir do style.css.
   const presetUrl = () => new URL(`${window.__assetBase || ''}assets/wallpaper-santuario.webp`, location.href).href;
@@ -33,8 +34,8 @@
     try { await desktopBridge?.resetWallpaper?.(); } catch { /* sem imagem própria guardada */ }
     setPreset('santuario');
     applyWallpaper(presetUrl());
-    showToast('Papel de parede: Santuário.');
-    recordActivity('Papel de parede', 'Santuário');
+    showToast(t('settings.wallpaper.ruinsOn'));
+    recordActivity('Papel de parede', t('settings.data.ruinas'));
   });
 
   document.getElementById('choose-wallpaper').addEventListener('click', () => fileInput.click());
@@ -42,21 +43,21 @@
     const file = fileInput.files?.[0];
     fileInput.value = '';
     if (!file) return;
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { showToast('Use uma imagem PNG, JPEG ou WebP.'); return; }
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { showToast(t('settings.data.useImagemPngJpeg')); return; }
     try {
       const bytes = await shrinkImage(file);
       setPreset(null);
       if (desktopBridge?.setWallpaper) applyWallpaper((await desktopBridge.setWallpaper(bytes)).url);
       else applyWallpaper(URL.createObjectURL(new Blob([bytes])));
-      showToast('Papel de parede atualizado.');
+      showToast(t('settings.data.papelParedeAtualizado'));
       recordActivity('Papel de parede', 'imagem personalizada');
-    } catch (error) { showToast(error.message || 'Não foi possível usar esta imagem.'); }
+    } catch (error) { showToast(error.message || t('settings.data.naoFoiPossivelUsar')); }
   });
   resetButton.addEventListener('click', async () => {
     try { await desktopBridge?.resetWallpaper?.(); } catch { /* o padrão volta de qualquer forma */ }
     setPreset(null);
     applyWallpaper(null);
-    showToast('Papel de parede padrão restaurado.');
+    showToast(t('settings.data.papelParedePadraoRestaurado'));
   });
 
   $$('[data-effects]').forEach((button) => button.addEventListener('click', () => Nexo.setEffects(button.dataset.effects)));
@@ -71,7 +72,7 @@
     link.download = `nexo-meus-dados-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     URL.revokeObjectURL(url);
-    showToast('Arquivo salvo localmente.');
+    showToast(t('settings.data.arquivoSalvoLocalmente'));
   });
 
   // A memória eterna do Cortex não tem botão de apagar: só dá para exportar uma cópia (o arquivo vai para onde a pessoa escolher).
@@ -82,22 +83,22 @@
       exportCortex.disabled = true;
       try {
         const result = await desktopBridge.cortexExport();
-        if (result?.ok) showToast('Cópia da memória do Cortex salva.');
-        else if (!result?.cancelled) showToast(result?.reason || 'Não consegui exportar a memória agora.');
-      } catch (error) { showToast(error.message || 'Não consegui exportar a memória agora.'); }
+        if (result?.ok) showToast(t('settings.data.copiaMemoriaCortexSalva'));
+        else if (!result?.cancelled) showToast(result?.reason || t('settings.data.naoConseguiExportarMemoria'));
+      } catch (error) { showToast(error.message || t('settings.data.naoConseguiExportarMemoria')); }
       exportCortex.disabled = false;
     });
   }
 
   document.getElementById('erase-learning').addEventListener('click', async () => {
     const confirmed = await Nexo.confirm({
-      title: 'Apagar o aprendizado e o histórico?',
-      body: 'O Nexo esquece a sua rotina, as lentidões registradas, os programas identificados, o histórico de 7 dias, as cópias locais das sessões de observação e do laboratório e as suas avaliações. Ele volta a aprender do zero. O Diário de alterações é mantido, porque é o que permite reverter. A memória do Cortex também fica, com o resumo das sessões, o que o laboratório aprendeu e as manutenções: ela é eterna, só vive neste PC e não tem botão de apagar (dá para exportar uma cópia). Por isso o laboratório continua sabendo o que aprendeu, e a sala dele volta a mostrar isso quando é aberta.',
-      confirmLabel: 'Apagar', tone: 'danger'
+      title: t('settings.data.apagarAprendizadoHistorico'),
+      body: t('settings.data.nexoEsqueceRotinaLentidoes'),
+      confirmLabel: t('settings.data.eraseDo'), tone: 'danger'
     });
     if (!confirmed) return;
     Nexo.store.eraseLearning();
-    showToast('Aprendizado e histórico apagados.');
+    showToast(t('settings.data.aprendizadoHistoricoApagados'));
     recordActivity('Dados locais', 'aprendizado apagado');
     refreshInfo();
   });
@@ -105,24 +106,25 @@
   document.getElementById('open-privacy').addEventListener('click', () => desktopBridge?.openLink?.('privacy'));
   $$('[data-link]').forEach((button) => button.addEventListener('click', () => desktopBridge?.openLink?.(button.dataset.link)));
 
+  const commonItems = () => [t('settings.uninstall.i1'), t('settings.uninstall.i2'), t('settings.uninstall.i7'), t('settings.uninstall.i8')];
   document.getElementById('uninstall-app').addEventListener('click', async () => {
     const confirmed = await Nexo.confirm({
-      title: 'Desinstalar o Nexo completamente?',
-      body: 'O Nexo vai fechar e abrir o desinstalador do Windows. Siga as etapas na janela que aparecer; se cancelar, o programa continuará instalado.',
-      items: ['O programa e todos os arquivos da instalação.', 'Seus dados e preferências: histórico, aprendizado, sessões, capas de jogos, conta, papel de parede.', 'Atalhos, entradas do Registro (inclusive iniciar com o Windows) e o cache de atualizações.', 'Planos de energia criados pelo laboratório (o Windows volta ao Equilibrado se um deles estiver ativo).', 'O serviço de sensores e o driver PawnIO, se foi o Nexo que instalou (o Windows pede permissão para remover).', 'Rastros que o Windows guarda sobre o Nexo (MuiCache, UserAssist e Recentes).', 'Nada além disso: outros programas, arquivos pessoais e pontos de restauração do Windows não são tocados.', 'Se você usa a sincronização, as cópias no servidor do Nexo ficam lá: para apagar, use antes “Apagar meus dados do servidor”, na seção Conta, no topo dos Ajustes.'],
-      confirmLabel: 'Desinstalar', tone: 'danger'
+      title: t('settings.uninstall.askTitle'),
+      body: Nexo.platform === 'linux' ? t('settings.uninstall.linux') : t('settings.uninstall.askWin'),
+      items: Nexo.platform === 'linux' ? commonItems() : [...commonItems(), t('settings.uninstall.i3'), t('settings.uninstall.i4'), t('settings.uninstall.i5'), t('settings.uninstall.i6')],
+      confirmLabel: t('settings.uninstall.do'), tone: 'danger'
     });
     if (!confirmed) return;
     // O grupo "Performance Log Users" é uma permissão do Windows; tirar exige UAC, então perguntamos antes.
     const granted = Nexo.journal.list().some((entry) => entry.actionId === 'perf-log-users' && entry.status === 'applied');
-    if (granted && await Nexo.confirm({ title: 'Tirar também a liberação do FPS?', body: 'O Nexo colocou o seu usuário no grupo “Performance Log Users”. Para não deixar rastro, dá para tirar agora (o Windows pede permissão).', confirmLabel: 'Tirar do grupo', cancelLabel: 'Manter' })) await Nexo.revokeFpsAccess?.();
+    if (granted && await Nexo.confirm({ title: t('settings.data.tirarTambemLiberacaoFps'), body: t('settings.data.nexoColocouUsuarioGrupo'), confirmLabel: t('settings.data.tirarGrupo'), cancelLabel: t('settings.data.keep') })) await Nexo.revokeFpsAccess?.();
     try { await desktopBridge.uninstallApp(); }
-    catch (error) { showToast(error.message || 'Não foi possível iniciar a desinstalação.'); }
+    catch (error) { showToast(error.message || t('settings.data.naoFoiPossivelIniciar')); }
   });
 
   /** Mostra a versão, o tamanho dos dados e a pasta do app em Ajustes. */
   async function refreshInfo() {
-    if (!desktopBridge?.getAppInfo) { setText('about-version', 'desenvolvimento'); return; }
+    if (!desktopBridge?.getAppInfo) { setText('about-version', t('settings.about.dev')); return; }
     try {
       const info = await desktopBridge.getAppInfo();
       setText('about-version', info.version);
@@ -130,7 +132,7 @@
       setText('data-size', formatBytes(info.userDataBytes));
       setText('data-path', info.userDataPath);
       document.getElementById('uninstall-app').disabled = !info.packaged;
-      document.getElementById('uninstall-app').title = info.packaged ? '' : 'Disponível na versão instalada';
+      document.getElementById('uninstall-app').title = info.packaged ? '' : t('settings.data.disponivelVersaoInstalada');
     } catch { /* informações opcionais */ }
   }
 

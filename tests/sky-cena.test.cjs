@@ -8,18 +8,20 @@ const vm = require('node:vm');
 const ler = (arquivo) => fs.readFileSync(path.join(__dirname, '..', arquivo), 'utf8').replace(/\r\n/g, '\n');
 
 /** Um app de mentira, só com o que src/sky-cena.js usa. */
-function montar({ leve = false, reduzir = false, papel = '', placa = true, foco = true } = {}) {
+function montar({ leve = false, reduzir = false, papel = '', placa = true, foco = true, sala = '' } = {}) {
   const quadros = [];
-  const estado = { foco, papel, leve, criadas: 0, soltas: 0, job: null };
+  const estado = { foco, papel, leve, sala, pensando: false, criadas: 0, soltas: 0, job: null };
   const ouvintes = {};
   const canvas = () => ({ width: 0, height: 0, setAttribute() {}, addEventListener() {}, remove() { estado.naTela = false; } });
   const Nexo = {
     get effectsLite() { return estado.leve; },
     on: (nome, fn) => { (ouvintes[nome] ||= []).push(fn); },
+    inSala: (id) => estado.sala === id,
     clock: { add: (job) => { estado.job = job; } },
     sky: { prefs: () => ({ twinkle: false, fireflies: true, cursor: true }) }
   };
-  const window = { NexoFloresCamadas: { ceu: 'data:,' } };
+  const window = { NexoFloresCamadas: { ceu: 'data:,' }, NexoConversaView: { status: () => ({ busy: estado.pensando }) } };
+  const body = { dataset: {} };
   const contexto = {
     window, Nexo, console: { warn() {} }, innerWidth: 1600, innerHeight: 900, devicePixelRatio: 1,
     Image: class { decode() { return Promise.resolve(); } },
@@ -27,7 +29,7 @@ function montar({ leve = false, reduzir = false, papel = '', placa = true, foco 
     addEventListener() {},
     NexoFloresDesenho: { PLANOS: ['ceu'], criar: () => { if (!placa) return null; estado.criadas += 1; return { quadro: (q) => quadros.push({ ...q }), solta: () => { estado.soltas += 1; } }; } },
     document: {
-      hidden: false, hasFocus: () => estado.foco, addEventListener() {}, getElementById: () => null,
+      body, hidden: false, hasFocus: () => estado.foco, addEventListener() {}, getElementById: () => null,
       createElement: canvas,
       documentElement: { addEventListener() {}, style: { getPropertyValue: () => estado.papel } },
       querySelector: () => ({ appendChild: () => { estado.naTela = true; } })
@@ -35,7 +37,7 @@ function montar({ leve = false, reduzir = false, papel = '', placa = true, foco 
   };
   vm.runInNewContext(ler('src/sky-cena.js'), contexto);
   const assenta = () => new Promise((resolve) => { setTimeout(resolve, 5); });
-  return { estado, quadros, Nexo, assenta, avisa: (nome) => ouvintes[nome].forEach((fn) => fn()) };
+  return { estado, quadros, body, Nexo, assenta, avisa: (nome) => ouvintes[nome].forEach((fn) => fn()) };
 }
 
 test('fundo padrão: as cinco camadas vêm embutidas, em webp, e o vídeo antigo saiu', () => {
@@ -102,4 +104,29 @@ test('fundo padrão: placa lenta desce a resolução e, se nem assim, fica a ima
   assert.ok(larguras.size >= 3, `resoluções: ${[...larguras]}`);
   assert.equal(app.Nexo.skyCena.stats().desistiu, true);
   assert.equal(app.estado.soltas, 1);
+});
+
+test('atrás da Conversa o fundo é sempre o padrão, mesmo com outro papel de parede no resto do app', async () => {
+  const app = montar({ papel: 'url("x")', sala: 'conversa' });
+  await app.assenta();
+  assert.equal(app.estado.naTela, true);
+  assert.equal(app.body.dataset.fundo, 'flores');
+  app.estado.sala = 'saude';
+  app.avisa('cortex-part');
+  await app.assenta();
+  assert.equal(app.estado.naTela, false, 'fora da Conversa volta a imagem da pessoa');
+  assert.equal(app.body.dataset.fundo, undefined);
+});
+
+test('o campo venta mais enquanto a IA pensa, e só na Conversa', async () => {
+  const anda = async (sala, pensando) => {
+    const app = montar({ sala });
+    await app.assenta();
+    app.estado.pensando = pensando;
+    for (let i = 0; i < 90; i += 1) app.estado.job(0, 33);
+    return app.quadros.at(-1).t;
+  };
+  const calmo = await anda('conversa', false);
+  assert.ok(await anda('conversa', true) > calmo * 1.15);
+  assert.equal(await anda('', true), calmo);
 });

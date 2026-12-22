@@ -1,0 +1,46 @@
+{
+  "en": {
+    "cortex.conversa.estado.pronto": "039eb59231cce07c",
+    "cortex.conversa.grupo.antigas": "11648586c2a55554",
+    "cortex.conversa.grupo.fixadas": "725102329e8e6190",
+    "cortex.conversa.grupo.hoje": "a46d7cd01bd9005a",
+    "cortex.conversa.grupo.ontem": "358ce4a9932842f9",
+    "cortex.conversa.grupo.semana": "e05d6cb5df68c224",
+    "cortex.conversa.inv.detalhes": "1af216ffe5827179",
+    "cortex.conversa.ui.humor": "f56d6848c4a02d2f",
+    "cortex.conversa.ui.packBtn": "455bdb5e09461996"
+  },
+  "es": {
+    "cortex.conversa.estado.pronto": "039eb59231cce07c",
+    "cortex.conversa.grupo.antigas": "11648586c2a55554",
+    "cortex.conversa.grupo.fixadas": "725102329e8e6190",
+    "cortex.conversa.grupo.hoje": "a46d7cd01bd9005a",
+    "cortex.conversa.grupo.ontem": "358ce4a9932842f9",
+    "cortex.conversa.grupo.semana": "e05d6cb5df68c224",
+    "cortex.conversa.inv.detalhes": "1af216ffe5827179",
+    "cortex.conversa.ui.humor": "f56d6848c4a02d2f",
+    "cortex.conversa.ui.packBtn": "455bdb5e09461996"
+  },
+  "fr": {
+    "cortex.conversa.estado.pronto": "039eb59231cce07c",
+    "cortex.conversa.grupo.antigas": "11648586c2a55554",
+    "cortex.conversa.grupo.fixadas": "725102329e8e6190",
+    "cortex.conversa.grupo.hoje": "a46d7cd01bd9005a",
+    "cortex.conversa.grupo.ontem": "358ce4a9932842f9",
+    "cortex.conversa.grupo.semana": "e05d6cb5df68c224",
+    "cortex.conversa.inv.detalhes": "1af216ffe5827179",
+    "cortex.conversa.ui.humor": "f56d6848c4a02d2f",
+    "cortex.conversa.ui.packBtn": "455bdb5e09461996"
+  },
+  "de": {
+    "cortex.conversa.estado.pronto": "039eb59231cce07c",
+    "cortex.conversa.grupo.antigas": "11648586c2a55554",
+    "cortex.conversa.grupo.fixadas": "725102329e8e6190",
+    "cortex.conversa.grupo.hoje": "a46d7cd01bd9005a",
+    "cortex.conversa.grupo.ontem": "358ce4a9932842f9",
+    "cortex.conversa.grupo.semana": "e05d6cb5df68c224",
+    "cortex.conversa.inv.detalhes": "1af216ffe5827179",
+    "cortex.conversa.ui.humor": "f56d6848c4a02d2f",
+    "cortex.conversa.ui.packBtn": "455bdb5e09461996"
+  }
+}

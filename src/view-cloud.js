@@ -6,11 +6,11 @@
  */
 (function () {
   const bridge = desktopBridge;
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   if (!bridge?.cloudStatus) return;
   const body = () => document.getElementById('cloud-sync-body');
-  const POLICY = 'O Nexo tem um servidor que serve para a sincronização de contas, a coleta de erros e a telemetria, que é opcional e vem desativada por padrão. Para que o app possa melhorar cada vez mais, eu peço que você deixe a opção ligada. Ela gera um resumo por dia, então é inofensiva, e não puxa nada pessoal: só o que ajuda a entender como o app se comporta em outras máquinas, para podermos melhorar o Nexo. Os relatórios de erro vêm ligados, também sem nada pessoal, para os problemas serem corrigidos, e dá para desligar em Ajustes.';
   const view = { status: null, account: null, devices: null, busy: false };
-  const when = (at) => (at ? new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '--');
+  const when = (at) => (at ? new Date(at).toLocaleString(window.NexoI18n?.locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '--');
   const size = (bytes) => (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
   /* ---------- O que viaja entre PCs ---------- */
@@ -18,7 +18,7 @@
   const SECTIONS = {
     preferencias: {
       // A limpeza automática não viaja: ela apaga arquivos, então cada PC confirma a sua.
-      label: 'Preferências', hint: 'efeitos visuais, modo leve automático, cor de destaque, céu vivo, velocidade das leituras, bandeja, sessões automáticas e capas online',
+      get label() { return t('settings.cloud.preferencias'); }, get hint() { return t('settings.cloud.efeitosVisuaisModoLeve'); },
       collect: () => ({ effects: lsGet(Nexo.keys.effects), liveRate: lsGet('nexo-live-rate'), accent: lsGet('nexo-accent'), skyHour: lsGet('nexo-sky-hour'), sky: Nexo.sky?.prefs?.() || null, autoLite: Nexo.autoLite?.get?.() || null }),
       apply: (data) => {
         if (['lite', 'full'].includes(data?.effects)) Nexo.setEffects?.(data.effects);
@@ -35,12 +35,12 @@
       }
     },
     perfil: {
-      label: 'Perfil de uso', hint: 'Jogos, Trabalho ou Geral',
+      get label() { return t('settings.cloud.perfilUso'); }, get hint() { return t('settings.cloud.jogosTrabalhoOuGeral'); },
       collect: () => readJSON(Nexo.keys.profile, null),
       apply: (data) => { if (typeof data === 'string' && window.NexoProfiles?.isValid?.(data)) Nexo.setProfile?.(data); }
     },
     sessoes: {
-      label: 'Sessões de jogo gravadas', hint: 'relatórios de FPS e gargalos (juntam com as deste PC)',
+      get label() { return t('settings.cloud.sessoesJogoGravadas'); }, get hint() { return t('settings.cloud.relatoriosFpsGargalosJuntam'); },
       collect: () => readJSON(Nexo.keys.sessions, []),
       apply: (data) => {
         if (!Array.isArray(data)) return;
@@ -52,7 +52,7 @@
       }
     },
     atividade: {
-      label: 'Histórico de atividades', hint: 'o que o Nexo fez (juntam com as deste PC)',
+      get label() { return t('settings.cloud.historicoAtividades'); }, get hint() { return t('settings.cloud.nexoFezJuntamDeste'); },
       collect: () => readJSON(Nexo.keys.activity, []),
       apply: (data) => {
         if (!Array.isArray(data)) return;
@@ -90,26 +90,26 @@
   function sendTelemetry() {
     if (sending) return sending;
     sending = (async () => {
-      const t = Nexo.telemetry;
-      if (!t) return;
+      const daily = Nexo.telemetry;
+      if (!daily) return;
       if (!view.status) { try { view.status = await bridge.cloudStatus(); } catch { return; } }
       if (!view.status?.configured) return;
-      for (const day of t.pending()) {
+      for (const day of daily.pending()) {
         // Desligada: o dia fica de fora de vez (o que foi juntado sem a sua permissão nunca sai depois).
         // Mais de 6 dias: o servidor já não aceita.
-        if (!view.status?.telemetry || day < t.dayOf(Date.now() - 6 * 86400000)) { t.markSent(day); continue; }
-        const data = t.summary(day);
-        if (!data) { t.markSent(day); continue; }
+        if (!view.status?.telemetry || day < daily.dayOf(Date.now() - 6 * 86400000)) { daily.markSent(day); continue; }
+        const data = daily.summary(day);
+        if (!data) { daily.markSent(day); continue; }
         let result;
         // Um dia por vez, do mais antigo ao mais novo: se um envio falha, os dias seguintes esperam a próxima tentativa.
         // eslint-disable-next-line no-await-in-loop -- sequencial de propósito (ordem e parada no primeiro erro)
         try { result = await bridge.cloudTelemetry({ day, data }); } catch { return; } // registrado no processo principal
-        if (result?.sent || result?.already || result?.old || result?.invalid) t.markSent(day);
+        if (result?.sent || result?.already || result?.old || result?.invalid) daily.markSent(day);
         else break;
       }
       if (view.status?.telemetry) {
-        const data = t.today?.();
-        if (data) await bridge.cloudTelemetry({ day: t.dayOf(), data, partial: true }).catch(() => {});
+        const data = daily.today?.();
+        if (data) await bridge.cloudTelemetry({ day: daily.dayOf(), data, partial: true }).catch(() => {});
       }
     })().finally(async () => {
       sending = null;
@@ -128,12 +128,12 @@
     if (!line) { line = document.createElement('p'); line.id = 'cloud-share-status'; line.className = 'muted small cloud-share-status'; line.setAttribute('aria-live', 'polite'); anchor.after(line); }
     if (!s?.configured || (!s.telemetry && !s.errors && !s.count)) { line.textContent = ''; return; }
     const parts = [];
-    if (s.count) parts.push(s.lastPulseDay ? (s.lastPulseDay === new Date().toISOString().slice(0, 10) ? 'Contado pela última vez hoje.' : `Contado pela última vez em ${s.lastPulseDay.split('-').reverse().slice(0, 2).join('/')}.`) : 'Contagem ligada: este PC entra na conta em alguns minutos.');
-    if (s.telemetry) parts.push(s.lastTelemetryAt ? `Telemetria enviada pela última vez em ${when(s.lastTelemetryAt)}.` : 'Telemetria ligada: o primeiro resumo sai em alguns minutos.');
-    if (s.telemetryProblem) parts.push(`Último problema da telemetria: ${s.telemetryProblem.message}`);
-    if (s.errors && s.errorsProblem) parts.push(`Último problema ao mandar erros: ${s.errorsProblem.message}`);
-    if (s.forgetEmailPending) parts.push('O seu e-mail ainda vai sair dos relatórios já enviados: o Nexo tenta de novo quando houver conexão.');
-    if (s.saveProblem) parts.push(`Não consegui gravar as escolhas no disco (${s.saveProblem.code}).`);
+    if (s.count) parts.push(s.lastPulseDay ? (s.lastPulseDay === new Date().toISOString().slice(0, 10) ? t('settings.cloud.contadoPelaUltimaVez') : t('settings.cloud.countedAt', { day: s.lastPulseDay.split('-').reverse().slice(0, 2).join('/') })) : t('settings.cloud.contagemLigadaPcEntra'));
+    if (s.telemetry) parts.push(s.lastTelemetryAt ? t('settings.cloud.telemetryAt', { when: when(s.lastTelemetryAt) }) : t('settings.cloud.telemetriaLigadaPrimeiroResumo'));
+    if (s.telemetryProblem) parts.push(t('settings.cloud.telemetryProblem', { message: s.telemetryProblem.message }));
+    if (s.errors && s.errorsProblem) parts.push(t('settings.cloud.errorsProblem', { message: s.errorsProblem.message }));
+    if (s.forgetEmailPending) parts.push(t('settings.cloud.mailAindaVaiSair'));
+    if (s.saveProblem) parts.push(t('settings.cloud.saveProblem', { code: s.saveProblem.code }));
     line.textContent = parts.join(' ');
   }
   async function pushNow({ quiet = true } = {}) {
@@ -141,9 +141,9 @@
     try {
       await bridge.cloudPush(collectAll());
       view.status = await bridge.cloudStatus();
-      if (!quiet) showToast('Cópia deste PC enviada.');
+      if (!quiet) showToast(t('settings.cloud.copiaDestePcEnviada'));
       render();
-    } catch (error) { if (!quiet) showToast(error.message || 'Não consegui enviar a cópia.'); }
+    } catch (error) { if (!quiet) showToast(error.message || t('settings.cloud.naoConseguiEnviarCopia')); }
   }
 
   /* ---------- Tela ---------- */
@@ -152,25 +152,25 @@
     if (!box) return;
     const s = view.status;
     syncToggles();
-    if (!s) { box.innerHTML = '<p class="muted">Carregando…</p>'; return; }
-    if (!s.configured) { box.innerHTML = '<p class="muted">O servidor do Nexo ainda não está ligado nesta versão. Quando estiver, a sincronização aparece aqui.</p>'; return; }
-    if (!view.account?.profile) { box.innerHTML = '<p class="muted">Entre com a sua conta Google (no topo desta página) para sincronizar entre PCs.</p>'; return; }
+    if (!s) { box.innerHTML = '<p class="muted">' + t('settings.sync2.loading') + '</p>'; return; }
+    if (!s.configured) { box.innerHTML = '<p class="muted">' + t('settings.cloud.servidorNexoAindaNao') + '</p>'; return; }
+    if (!view.account?.profile) { box.innerHTML = '<p class="muted">' + t('settings.cloud.entreContaGoogleLogo') + '</p>'; return; }
     if (!s.connected) {
-      box.innerHTML = `<p>Conta: <strong>${escapeHtml(view.account.profile.email)}</strong></p>
-        <p class="muted">Ao ligar, o Nexo confirma o seu login com o Google e passa a guardar uma cópia criptografada deste PC: ${escapeHtml(Object.values(SECTIONS).map((section) => section.label.toLowerCase()).join(', '))}. Nada de outro PC entra aqui sem você escolher.</p>
-        <div class="btn-row"><button class="btn primary" type="button" data-cloud="connect">Ligar a sincronização</button></div>`;
+      box.innerHTML = `<p>${escapeHtml(t('settings.cloud.account', { email: view.account.profile.email }))}</p>
+        <p class="muted">${escapeHtml(t('settings.cloud.connectBody', { parts: Object.values(SECTIONS).map((section) => section.label.toLowerCase()).join(', ') }))}</p>
+        <div class="btn-row"><button class="btn primary" type="button" data-cloud="connect">${t('settings.cloud.ligarSincronizacao2')}</button></div>`;
       return;
     }
     const devices = view.devices?.devices || null;
     const others = devices ? devices.filter((device) => !device.current) : [];
-    const lastCopy = s.lastSyncAt ? ` · cópia deste PC enviada em ${when(s.lastSyncAt)}` : ' · ainda sem cópia deste PC';
-    const deviceItem = (device) => `<li><div><strong>${escapeHtml(device.name)}</strong><span class="muted">cópia de ${when(device.updatedAt)} · ${size(device.size)} · Nexo ${escapeHtml(device.appVersion || '?')}</span></div><div class="btn-row"><button class="btn sm primary" type="button" data-pull="${escapeHtml(device.deviceId)}">Trazer dados</button><button class="btn sm ghost" type="button" data-forget="${escapeHtml(device.deviceId)}">Apagar a cópia</button></div></li>`;
+    const lastCopy = s.lastSyncAt ? t('settings.cloud.lastCopy', { when: when(s.lastSyncAt) }) : t('settings.cloud.noCopy');
+    const deviceItem = (device) => `<li><div><strong>${escapeHtml(device.name)}</strong><span class="muted">${escapeHtml(t('settings.cloud.deviceMeta', { when: when(device.updatedAt), size: size(device.size), v: device.appVersion || '?' }))}</span></div><div class="btn-row"><button class="btn sm primary" type="button" data-pull="${escapeHtml(device.deviceId)}">${t('settings.cloud.trazerDados')}</button><button class="btn sm ghost" type="button" data-forget="${escapeHtml(device.deviceId)}">${t('settings.cloud.apagarCopia')}</button></div></li>`;
     let deviceList = '';
     if (devices) deviceList = others.length ? `<ul class="cloud-devices">${others.map(deviceItem).join('')}</ul>` : '<p class="muted">Nenhum outro PC com cópia nesta conta. Ligue a sincronização no outro PC e ele aparece aqui.</p>';
-    box.innerHTML = `<p>Sincronizando como <strong>${escapeHtml(s.email)}</strong>${lastCopy}.</p>
-      <div class="btn-row"><button class="btn sm" type="button" data-cloud="push">Enviar a cópia agora</button><button class="btn sm" type="button" data-cloud="devices">Trazer dados de outro PC</button>${s.admin ? '<button class="btn sm primary" type="button" data-cloud="admin">Abrir o painel do criador</button>' : ''}</div>
+    box.innerHTML = `<p>${escapeHtml(t('settings.cloud.as', { email: s.email }))} ${escapeHtml(lastCopy)}</p>
+      <div class="btn-row"><button class="btn sm" type="button" data-cloud="push">${t('settings.cloud.enviarCopiaAgora')}</button><button class="btn sm" type="button" data-cloud="devices">${t('settings.cloud.trazerDadosOutroPc')}</button>${s.admin ? `<button class="btn sm primary" type="button" data-cloud="admin">${t('settings.cloud.abrirPainelCriador')}</button>` : ''}</div>
       ${deviceList}
-      <div class="btn-row cloud-danger"><button class="btn sm ghost" type="button" data-cloud="disconnect">Desligar a sincronização</button><button class="btn sm ghost danger-text" type="button" data-cloud="delete">Apagar meus dados do servidor</button></div>`;
+      <div class="btn-row cloud-danger"><button class="btn sm ghost" type="button" data-cloud="disconnect">${t('settings.cloud.desligarSincronizacao2')}</button><button class="btn sm ghost danger-text" type="button" data-cloud="delete">${t('settings.cloud.apagarMeusDadosServidor')}</button></div>`;
   }
 
   function syncToggles() {
@@ -199,22 +199,22 @@
   /** Pergunta o que trazer de outro PC e aplica só as partes marcadas. */
   async function choosePull(device) {
     const names = device.sections.filter((name) => SECTIONS[name]);
-    if (!names.length) { showToast('Essa cópia não tem nada que este Nexo saiba trazer. Atualize o Nexo nos dois PCs.'); return; }
+    if (!names.length) { showToast(t('settings.cloud.essaCopiaNaoTem')); return; }
     let picked = [];
     const choice = (name) => `<label class="switch"><input type="checkbox" data-section="${name}" checked /><i></i><span><strong>${escapeHtml(SECTIONS[name].label)}</strong><small>${escapeHtml(SECTIONS[name].hint)}</small></span></label>`;
     const dialog = Nexo.dialog({
-      title: `Trazer dados de ${device.name}?`,
-      html: `<p class="muted">Escolha o que trazer. Preferências e perfil substituem os deste PC; sessões e atividades se juntam às daqui. Nada mais muda.</p><div class="cloud-pick">${names.map(choice).join('')}</div>`,
-      actions: [{ id: 'cancel', label: 'Cancelar' }, { id: 'ok', label: 'Trazer o que marquei', tone: 'primary', onClick: () => { picked = [...document.querySelectorAll('.cloud-pick [data-section]')].filter((input) => input.checked).map((input) => input.dataset.section); } }]
+      title: t('settings.cloud.pullTitle', { name: device.name }),
+      html: `<p class="muted">${t('settings.cloud.escolhaTrazerPreferenciasPerfil')}</p><div class="cloud-pick">${names.map(choice).join('')}</div>`,
+      actions: [{ id: 'cancel', label: t('app.cancel') }, { id: 'ok', label: t('settings.cloud.trazerMarquei'), tone: 'primary', onClick: () => { picked = [...document.querySelectorAll('.cloud-pick [data-section]')].filter((input) => input.checked).map((input) => input.dataset.section); } }]
     });
     if (await dialog.done !== 'ok' || !picked.length) return;
     try {
       const only = picked.includes('preferencias') ? [...picked, 'preferenciasapp'] : picked;
       const data = await bridge.cloudPull(device.deviceId, only);
       for (const name of picked) { try { SECTIONS[name].apply(data?.sections?.[name]); } catch { /* uma parte ruim não impede as outras */ } }
-      recordActivity('Sincronização', `${picked.length} parte(s) trazida(s) de ${device.name}`);
-      showToast(`Pronto: ${picked.map((name) => SECTIONS[name].label.toLowerCase()).join(', ')} de ${device.name}.`);
-    } catch (error) { showToast(error.message || 'Não consegui trazer os dados.'); }
+      recordActivity('Sincronização', t('settings.cloud.pulledLog', { name: device.name, n: picked.length }));
+      showToast(t('settings.cloud.pulled', { parts: picked.map((name) => SECTIONS[name].label.toLowerCase()).join(', '), name: device.name }));
+    } catch (error) { showToast(error.message || t('settings.cloud.naoConseguiTrazerDados')); }
   }
 
   /** Ações da sincronização (ligar, enviar, listar PCs, desligar, apagar os dados do servidor, painel), uma por vez. */
@@ -223,28 +223,28 @@
     view.busy = true;
     try {
       if (name === 'connect') {
-        const ok = await Nexo.confirm({ title: 'Ligar a sincronização?', body: 'O navegador abre para confirmar o seu login do Google. Depois, o Nexo guarda no servidor uma cópia criptografada deste PC (preferências, perfil, sessões de jogo e atividades). Você pode desligar e apagar tudo quando quiser.', confirmLabel: 'Ligar' });
+        const ok = await Nexo.confirm({ title: t('settings.cloud.ligarSincronizacao'), body: t('settings.cloud.navegadorAbreConfirmarLogin'), confirmLabel: t('settings.cloud.on') });
         if (!ok) return;
-        showToast('Confirme o login no navegador…');
+        showToast(t('settings.cloud.confirmeLoginNavegador'));
         view.status = await bridge.cloudConnect();
         await pushNow({ quiet: true });
-        showToast('Sincronização ligada.');
+        showToast(t('settings.cloud.sincronizacaoLigada'));
       }
       if (name === 'push') await pushNow({ quiet: false });
       if (name === 'devices') view.devices = await bridge.cloudDevices();
       if (name === 'admin') await bridge.cloudAdmin();
       if (name === 'disconnect') {
-        if (!await Nexo.confirm({ title: 'Desligar a sincronização?', body: 'Este PC para de mandar cópias. As cópias que já estão no servidor continuam lá até você apagar.', confirmLabel: 'Desligar' })) return;
+        if (!await Nexo.confirm({ title: t('settings.cloud.desligarSincronizacao'), body: t('settings.cloud.pcMandarCopiasCopias'), confirmLabel: t('settings.cloud.off') })) return;
         view.status = await bridge.cloudDisconnect();
         view.devices = null;
       }
       if (name === 'delete') {
-        if (!await Nexo.confirm({ title: 'Apagar os seus dados do servidor?', body: 'Apaga as cópias de TODOS os seus PCs e a sua conta no servidor do Nexo. Os relatórios de erro que você mandou ficam, mas sem o seu e-mail. Os dados deste PC não mudam.', confirmLabel: 'Apagar tudo', tone: 'danger' })) return;
+        if (!await Nexo.confirm({ title: t('settings.cloud.apagarSeusDadosServidor'), body: t('settings.cloud.apagaCopiasTodosSeus'), confirmLabel: t('settings.cloud.apagarTudo'), tone: 'danger' })) return;
         view.status = await bridge.cloudDeleteRemote();
         view.devices = null;
-        showToast('Seus dados foram apagados do servidor.');
+        showToast(t('settings.cloud.seusDadosForamApagados'));
       }
-    } catch (error) { showToast(error.message || 'Não deu certo.'); }
+    } catch (error) { showToast(error.message || t('settings.cloud.naoDeuCerto')); }
     finally { view.busy = false; await refresh(); }
   }
 
@@ -255,33 +255,27 @@
     const device = (view.devices?.devices || []).find((item) => item.deviceId === (button.dataset.pull || button.dataset.forget));
     if (button.dataset.pull && device) choosePull(device);
     if (button.dataset.forget && device) {
-      if (!await Nexo.confirm({ title: `Apagar a cópia de ${device.name}?`, body: 'Só a cópia no servidor some. O outro PC volta a mandar uma nova se a sincronização dele estiver ligada.', confirmLabel: 'Apagar' })) return;
-      try { await bridge.cloudForget(device.deviceId); view.devices = await bridge.cloudDevices(); render(); } catch (error) { showToast(error.message || 'Não consegui apagar.'); }
+      if (!await Nexo.confirm({ title: t('settings.cloud.forgetTitle', { name: device.name }), body: t('settings.cloud.soCopiaServidorSome'), confirmLabel: t('settings.data.eraseDo') })) return;
+      try { await bridge.cloudForget(device.deviceId); view.devices = await bridge.cloudDevices(); render(); } catch (error) { showToast(error.message || t('settings.cloud.naoConseguiApagar')); }
     }
   });
 
   async function setOption(patch, message) {
-    try { view.status = await bridge.cloudSet({ ...patch, asked: true }); showToast(message); } catch (error) { showToast(error.message || 'Não consegui salvar.'); }
+    try { view.status = await bridge.cloudSet({ ...patch, asked: true }); showToast(message); } catch (error) { showToast(error.message || t('settings.cloud.naoConseguiSalvar')); }
     render();
     if (patch.telemetry) sendTelemetry();
   }
-  document.getElementById('cloud-count')?.addEventListener('change', (event) => setOption({ count: event.target.checked }, event.target.checked ? 'Obrigado! Este PC volta a entrar na contagem de uso.' : 'Contagem desligada: este PC não é mais contado.'));
-  document.getElementById('cloud-telemetry')?.addEventListener('change', (event) => setOption({ telemetry: event.target.checked }, event.target.checked ? 'Obrigado! A telemetria manda um resumo por dia, sem nada pessoal.' : 'Telemetria desligada.'));
-  document.getElementById('cloud-errors')?.addEventListener('change', (event) => setOption({ errors: event.target.checked }, event.target.checked ? 'Obrigado! Os erros e os avisos do app vão para o criador corrigir.' : 'Relatórios de erro desligados. Nada sai até você ligar de novo.'));
-  document.getElementById('cloud-error-email')?.addEventListener('change', (event) => setOption({ errorEmail: event.target.checked }, event.target.checked ? 'O seu e-mail vai junto com os erros.' : 'Os erros vão sem o seu e-mail, e ele sai dos relatórios que já foram.'));
+  document.getElementById('cloud-count')?.addEventListener('change', (event) => setOption({ count: event.target.checked }, event.target.checked ? t('settings.cloud.obrigadoPcVoltaEntrar') : t('settings.cloud.contagemDesligadaPcNao')));
+  document.getElementById('cloud-telemetry')?.addEventListener('change', (event) => setOption({ telemetry: event.target.checked }, event.target.checked ? t('settings.cloud.obrigadoTelemetriaMandaResumo') : t('settings.cloud.telemetriaDesligada')));
+  document.getElementById('cloud-errors')?.addEventListener('change', (event) => setOption({ errors: event.target.checked }, event.target.checked ? t('settings.cloud.obrigadoErrosAvisosApp') : t('settings.cloud.relatoriosErroDesligadosNada')));
+  document.getElementById('cloud-error-email')?.addEventListener('change', (event) => setOption({ errorEmail: event.target.checked }, event.target.checked ? t('settings.cloud.mailVaiJuntoErros') : t('settings.cloud.errosVaoSemMail')));
 
-  /** Primeira vez: pergunta uma vez só, com tudo desligado como resposta padrão. */
-  async function askOnce(tries = 0) {
-    if (!view.status?.configured || view.status.asked) return;
-    // Não passa por cima de outra janela (escolha do perfil, tour, confirmações): espera ela fechar.
-    if (document.getElementById('modal-root')?.childElementCount || document.hidden) { setTimeout(() => askOnce(tries + 1), tries < 40 ? 15000 : 60000); return; } // nunca desiste: depois de 40 tentativas, espera mais entre elas
-    const dialog = Nexo.dialog({ title: 'Ajudar a melhorar o Nexo?', html: `<p>${escapeHtml(POLICY)}</p><p class="muted">Ligar aqui liga a telemetria (um resumo anônimo por dia). Os relatórios de erro já vêm ligados, sem o seu nome de usuário nem as suas pastas; se você estiver com a conta Google entrada no Nexo, o e-mail dela vai junto para o criador avisar quando o erro for corrigido. Dá para mudar a telemetria, desligar os relatórios e tirar o e-mail quando quiser em Ajustes &gt; Privacidade e dados.</p>`,
-      actions: [{ id: 'no', label: 'Agora não' }, { id: 'yes', label: 'Ligar a telemetria', tone: 'primary' }] });
-    const choice = (await dialog.done) === 'yes';
-    view.status = await bridge.cloudSet({ asked: true, telemetry: choice }).catch(() => view.status);
+  /** Resposta da janela de boas-vindas (src/boas-vindas.js): grava e, se ligou, manda o primeiro resumo. */
+  Nexo.setCloudChoice = async ({ telemetry }) => {
+    view.status = await bridge.cloudSet({ asked: true, telemetry: telemetry === true });
     render();
-    if (choice) sendTelemetry();
-  }
+    if (telemetry) sendTelemetry();
+  };
 
   Nexo.on('view', (name) => { if (name === 'settings') refresh(); });
   // O papel no painel do criador mudou no servidor (entrou ou saiu da equipe): redesenha com o botão certo.
@@ -295,10 +289,8 @@
       return status;
     }).catch((error) => console.error('[privacidade] estado da conta', error));
   });
-  Nexo.cloudPolicy = POLICY;
   // Os envios agendados começam mesmo se a primeira leitura falhar (cada um trata o próprio erro).
   const startSchedules = () => {
-    setTimeout(askOnce, 20000);
     setTimeout(() => { sendTelemetry(); }, 60000);
     setTimeout(() => pushNow(), 90000);
   };

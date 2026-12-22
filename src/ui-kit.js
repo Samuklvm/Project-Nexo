@@ -1,6 +1,7 @@
 /* Interface: navegação, confirmação, paleta de comandos, efeitos e céu animado. */
 (function () {
-  const TITLES = { home: 'Início', cortex: 'Cortex', library: 'Biblioteca de jogos', drivers: 'Drivers', atlas: 'Atlas de opções', hardware: 'Hardware', activity: 'Atividade', updates: 'Atualizações', settings: 'Ajustes' };
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
+  const TITLES = { home: 'Início', cortex: 'Cortex', library: 'Biblioteca de jogos', drivers: 'Drivers', atlas: 'Atlas de opções', hardware: 'Hardware', activity: 'Atividade', settings: 'Ajustes' };
   const localizedTitle = (view) => {
     const page = Object.hasOwn(TITLES, view) ? view : 'home';
     return window.NexoI18n?.t(`page.${page}`, TITLES[page]) || TITLES[page];
@@ -15,7 +16,8 @@
    */
   const ALIASES = {
     analysis: { view: 'cortex', part: 'analise' }, sessions: { view: 'cortex', part: 'sessoes' }, lab: { view: 'cortex', part: 'laboratorio' },
-    maintenance: { view: 'cortex', part: 'saude' }, optimize: { view: 'cortex', part: 'saude' }
+    maintenance: { view: 'cortex', part: 'saude' }, optimize: { view: 'cortex', part: 'saude' },
+    updates: { view: 'settings', tab: 'sobre' }
   };
 
   /**
@@ -40,6 +42,8 @@
     // Parte da página pedida pelo atalho (o Cortex mostra a aba e rola até ela); antes do 'view', para quem desenha já achar a parte aberta.
     if (alias?.part) Nexo.showCortexPart?.(alias.part, opts && typeof opts.anchor === 'string' ? { scroll: true, anchor: opts.anchor } : { scroll: true });
     Nexo.emit('view', view);
+    if (alias?.tab) Nexo.openSettingsTab?.(alias.tab);
+    if (!alias?.part && typeof opts?.anchor === 'string') Nexo.reveal?.(document.getElementById(opts.anchor));
   };
 
   $$('.rail-item').forEach((button) => button.addEventListener('click', () => Nexo.go(button.dataset.view)));
@@ -51,8 +55,14 @@
   const takeOver = (close) => { const previous = closeActive; closeActive = close; previous?.(); };
   const release = (close) => { if (closeActive === close) closeActive = null; };
 
+  /* Com uma janela aberta, o resto do app fica de fora: nem clique, nem Tab, nem Ctrl+K passam por baixo dela. */
+  const modalRoot = document.getElementById('modal-root');
+  const modalOpen = () => Boolean(modalRoot?.firstElementChild);
+  const behind = () => [document.querySelector('.rail'), document.getElementById('stage'), document.getElementById('open-palette')].filter(Boolean);
+  if (modalRoot) new MutationObserver(() => { const open = modalOpen(); behind().forEach((element) => { element.inert = open; }); if (open) closePalette(); }).observe(modalRoot, { childList: true });
+
   /* ---------- Confirmação (substitui o window.confirm do sistema) ---------- */
-  Nexo.confirm = function confirmDialog({ title, body = '', items = [], confirmLabel = 'Continuar', cancelLabel = 'Cancelar', tone = 'primary' }) {
+  Nexo.confirm = function confirmDialog({ title, body = '', items = [], confirmLabel = t('app.continue'), cancelLabel = t('app.cancel'), tone = 'primary' }) {
     return new Promise((resolve) => {
       const root = document.getElementById('modal-root');
       let settled = false;
@@ -70,7 +80,7 @@
         settled = true;
         release(cancel);
         document.removeEventListener('keydown', onKey, true);
-        if (!replaced) { root.innerHTML = ''; previousFocus?.focus?.(); }
+        if (!replaced) { root.innerHTML = ''; behind().forEach((element) => { element.inert = false; }); previousFocus?.focus?.(); }
         resolve(answer);
       }
       const buttons = $$('button', root);
@@ -127,7 +137,7 @@
         closed = true;
         release(cancel);
         document.removeEventListener('keydown', onKey, true);
-        if (!replaced) { root.innerHTML = ''; previousFocus?.focus?.(); }
+        if (!replaced) { root.innerHTML = ''; behind().forEach((element) => { element.inert = false; }); previousFocus?.focus?.(); }
         finish(result);
       }
     };
@@ -152,9 +162,9 @@
     selected = Math.min(selected, Math.max(0, shown.length - 1));
     list.innerHTML = shown.length
       ? shown.map((command, index) => `<li role="option" data-index="${index}" aria-selected="${index === selected}"><span>${escapeHtml(command.label)}</span><small>${escapeHtml(command.hint || '')}</small></li>`).join('')
-      : '<li class="empty">Nada encontrado.</li>';
+      : `<li class="empty">${t('app.nothingFound')}</li>`;
   }
-  function openPalette() { palette.hidden = false; input.value = ''; selected = 0; renderPalette(); input.focus(); Nexo.emit('telemetry-ui', 'paleta'); }
+  function openPalette() { if (modalOpen()) return; palette.hidden = false; input.value = ''; selected = 0; renderPalette(); input.focus(); Nexo.emit('telemetry-ui', 'paleta'); }
   function closePalette() { palette.hidden = true; }
   function runCommand(command) { closePalette(); command?.run(); }
 
@@ -203,8 +213,9 @@
     const maximize = $('#window-maximize');
     if (!maximize) return;
     maximize.querySelector('use').setAttribute('href', state.maximized ? '#i-restore' : '#i-max');
-    maximize.setAttribute('aria-label', state.maximized ? 'Restaurar' : 'Maximizar');
-    maximize.title = state.maximized ? 'Restaurar' : 'Maximizar';
+    const label = state.maximized ? t('window.restore') : t('window.maximize');
+    maximize.setAttribute('aria-label', label);
+    maximize.title = label;
   };
   desktopBridge?.getWindowState?.().then(renderWindowState);
   desktopBridge?.onWindowState?.(renderWindowState);

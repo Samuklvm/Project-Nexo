@@ -1,6 +1,7 @@
 /* Início: índice Nexo, medições ao vivo, gráficos e observações. */
 (function () {
   let range = '5m';
+  let metric = 'cpu'; // a medição aberta no gráfico grande
   let countedScore = 0;
   let countTimer = 0;
   let lastHealth = null;
@@ -23,7 +24,7 @@
     if (factor.id === 'memory' && value) return formatMessage('home.factorMemory', { value }, factor.detail);
     if (factor.id === 'disk' && value) {
       const days = factor.detail.match(/cheio em cerca de (\d+) dias?/)?.[1];
-      return days ? formatMessage('home.factorDiskForecast', { value, days }, factor.detail) : formatMessage('home.factorDisk', { value }, factor.detail);
+      return days ? formatMessage('home.factorDiskForecast', { days }, factor.detail) : formatMessage('home.factorDisk', { value }, factor.detail);
     }
     if (factor.id === 'thermal' && value) return formatMessage('home.factorTemp', { value }, factor.detail);
     if (factor.id === 'throttle') {
@@ -93,9 +94,12 @@
     };
     const label = worst ? t(labelKeys[worst.id], worst.label).toLocaleLowerCase(window.NexoI18n?.locale || 'pt-BR') : '';
     const detail = worst ? localizedFactorDetail(worst) : '';
-    setText('health-sub', worst ? formatMessage('home.heaviest', { label, detail }, `O que mais pesa agora: ${label}. ${detail}.`) : t('home.noAttention'));
+    // O número de cada componente mora só no mapa: a frase explica com a média ou a previsão, sem repetir a leitura de agora.
+    const repeated = worst && (worst.id === 'thermal' || (worst.id === 'disk' && !/cheio em cerca de/.test(worst.detail)));
+    const lead = () => (repeated ? formatMessage('home.heaviestShort', { label }) : formatMessage('home.heaviest', { label, detail }));
+    setText('health-sub', worst ? lead() : t('home.noAttention'));
     document.getElementById('health-factors').innerHTML = health.factors.slice(0, 4).map((factor) =>
-      `<li data-status="${factor.status}" title="${escapeHtml(localizedFactorDetail(factor))}"><strong>${escapeHtml(t(labelKeys[factor.id], factor.label))}</strong><span class="tag">${escapeHtml(t(`home.factor${factor.status[0].toUpperCase()}${factor.status.slice(1)}`))}</span><em>${escapeHtml(localizedFactorDetail(factor))}</em></li>`).join('');
+      `<li data-status="${factor.status}" title="${escapeHtml(localizedFactorDetail(factor))}"><strong>${escapeHtml(t(labelKeys[factor.id], factor.label))}</strong><span class="tag">${escapeHtml(t(`home.factor${factor.status[0].toUpperCase()}${factor.status.slice(1)}`))}</span></li>`).join('');
   }
 
   /** Atualiza os números ao vivo do Início (processador, memória, disco, temperaturas) a partir da última leitura. */
@@ -112,7 +116,7 @@
     Nexo.num('disk-usage-value', drive?.usedPercent, (v) => `${Math.round(v)}%`);
     setText('disk-usage-state', drive ? `${drive.driveLetter}: · ${localizedBytes(drive.freeBytes)} ${t('home.free', 'livres')}` : t('home.noDrive'));
     Nexo.num('gpu-usage-value', sample.gpu, (v) => `${Math.round(v)}%`);
-    setText('gpu-usage-state', Number.isFinite(sample.gpu) ? (Number.isFinite(sample.gpuTemperature) ? `${deg(sample.gpuTemperature)} · ${t('home.inUse')}` : t('home.inUse')) : t('home.sensorMissing'));
+    setText('gpu-usage-state', Number.isFinite(sample.gpu) ? t('home.inUse') : t('home.sensorMissing'));
     const hot = Nexo.store.hottest(sample);
     Nexo.num('system-temperature-value', hot, (v) => `${Math.round(v)} °C`);
     setText('system-temperature-state', Number.isFinite(hot) ? (hot >= 85 ? t('home.aboveIdeal') : t('home.withinExpected')) : t('home.noCompatibleSensor'));
@@ -121,12 +125,6 @@
     setText('uptime-detail', formatMessage('home.since', { date: sinceDate }, `Desde ${sinceDate}`));
     setText('rail-host', snapshot.hostname || 'Device Care');
     $$('.metric').forEach((metric, index) => metric.classList.toggle('is-elevated', (index === 0 && snapshot.cpuUsage >= 85) || (index === 1 && snapshot.memoryPercent >= 85) || (index === 2 && drive?.usedPercent >= 90)));
-    const live = Nexo.store.recent();
-    const sparkMap = { cpu: ['cpu', colors().cpu], memory: ['memory', colors().mem], disk: ['disk', colors().disk], gpu: ['gpu', colors().gpu], temp: [null, colors().acpi] };
-    $$('.spark').forEach((canvas) => {
-      const [key, color] = sparkMap[canvas.dataset.spark] || [];
-      Nexo.charts.spark(canvas, live.map((sample) => (key ? sample[key] : Nexo.store.hottest(sample))), color);
-    });
   }
 
   /** Desenha os gráficos dos últimos minutos do Início com o histórico em memória. */
@@ -140,13 +138,13 @@
       const box = document.createElement('div'); box.className = 'chart-tip'; box.hidden = true;
       document.getElementById(id).parentElement.append(box); return box;
     })();
-    const alert = (low) => [{ from: low, to: 100, color: 'rgba(255, 122, 149, 0.07)', line: 'rgba(255, 122, 149, 0.4)' }];
-    const draw = (id, options) => { const canvas = document.getElementById(id); if (canvas) Nexo.charts.render(canvas, { from, to, key: `${id}:${range}`, ...options }, tip(id)); };
+    const alert = (low) => [{ from: low, to: 100, color: 'rgba(224, 134, 131, 0.07)', line: 'rgba(224, 134, 131, 0.4)' }];
+    const draw = (id, options) => { const canvas = document.getElementById(id); if (canvas && id === `chart-${metric}`) Nexo.charts.render(canvas, { from, to, key: `${id}:${range}`, ...options }, tip(id)); };
     draw('chart-cpu', { series: [{ label: t('home.cpu'), color: c.cpu, data: series('cpu') }], yMin: 0, yMax: 100, unit: '%', bands: alert(85) });
     draw('chart-memory', { series: [{ label: t('home.memory'), color: c.mem, data: series('memory') }], yMin: 0, yMax: 100, unit: '%', bands: alert(85) });
     draw('chart-gpu', { series: [{ label: t('home.video'), color: c.gpu, data: series('gpu') }], yMin: 0, yMax: 100, unit: '%' });
     draw('chart-disk', { series: [{ label: t('home.disk'), color: c.disk, data: series('disk') }], yMin: 0, yMax: 100, unit: '%', bands: alert(90) });
-    draw('chart-temperature', { unit: '°C', bands: [{ from: 85, to: 120, color: 'rgba(255, 122, 149, 0.07)', line: 'rgba(255, 122, 149, 0.4)' }], series: [
+    draw('chart-temperature', { unit: '°C', bands: [{ from: 85, to: 120, color: 'rgba(224, 134, 131, 0.07)', line: 'rgba(224, 134, 131, 0.4)' }], series: [
       { label: t('home.cpu'), color: c.cpu, data: tempSeries('cpuSensorTemperature') },
       { label: t('home.video'), color: c.gpu, data: tempSeries('gpuTemperature') },
       { label: 'ACPI', color: c.acpi, data: tempSeries('acpiTemperature') }
@@ -154,19 +152,17 @@
 
     const stats = (key) => {
       const values = samples.map((sample) => sample[key]).filter(Number.isFinite);
-      return values.length ? { last: values[values.length - 1], avg: values.reduce((a, v) => a + v, 0) / values.length, max: Math.max(...values) } : null;
+      return values.length ? { avg: values.reduce((a, v) => a + v, 0) / values.length, max: Math.max(...values) } : null;
     };
-    const summary = (id, valueId, key, formatter, emptyText) => {
+    const summary = (id, key, formatter, emptyText) => {
       const s = stats(key);
-      setText(valueId, s ? formatter(s.last) : '--');
       setText(id, s ? formatMessage('home.averagePeak', { average: formatter(s.avg), peak: formatter(s.max) }) : emptyText);
     };
-    summary('chart-cpu-summary', 'chart-cpu-value', 'cpu', pct, t('home.waitingSamples'));
-    summary('chart-memory-summary', 'chart-memory-value', 'memory', pct, t('home.waitingSamples'));
-    summary('chart-gpu-summary', 'chart-gpu-value', 'gpu', pct, t('home.sensorUnavailable'));
-    summary('chart-disk-summary', 'chart-disk-value', 'disk', pct, t('home.waitingSamples'));
+    summary('chart-cpu-summary', 'cpu', pct, t('home.waitingSamples'));
+    summary('chart-memory-summary', 'memory', pct, t('home.waitingSamples'));
+    summary('chart-gpu-summary', 'gpu', pct, t('home.sensorUnavailable'));
+    summary('chart-disk-summary', 'disk', pct, t('home.waitingSamples'));
     const temps = samples.map((sample) => Nexo.store.hottest(sample)).filter(Number.isFinite);
-    setText('chart-temperature-value', temps.length ? deg(temps[temps.length - 1]) : '--');
     setText('chart-temperature-summary', temps.length ? formatMessage('home.averagePeak', { average: deg(temps.reduce((a, v) => a + v, 0) / temps.length), peak: deg(Math.max(...temps)) }) : t('home.sensorUnavailable'));
     const drive = Nexo.state.snapshot?.primaryDrive;
     setText('chart-disk-name', drive ? `${t('home.disk')} ${drive.driveLetter}:` : t('home.disk'));
@@ -221,6 +217,15 @@
     if (feedback) Nexo.store.addFeedback(feedback.dataset.feedback, feedback.dataset.helpful === '1');
   });
 
+  $$('.metric[data-metric]').forEach((button) => button.addEventListener('click', () => {
+    metric = button.dataset.metric;
+    Nexo.emit('metric', metric); // o mapa destaca o planeta escolhido
+    $$('.metric[data-metric]').forEach((option) => {
+      option.setAttribute('aria-pressed', String(option === button));
+      document.getElementById(option.getAttribute('aria-controls')).hidden = option !== button;
+    });
+    drawCharts();
+  }));
   $$('[data-history-range]').forEach((button) => button.addEventListener('click', () => {
     range = button.dataset.historyRange;
     $$('[data-history-range]').forEach((option) => option.setAttribute('aria-pressed', String(option === button)));

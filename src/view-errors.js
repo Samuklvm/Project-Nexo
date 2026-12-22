@@ -3,47 +3,48 @@
   const bridge = desktopBridge;
   const body = () => document.getElementById('errors-body');
   if (!body()) return;
-  const SOURCE = { principal: 'processo principal', interface: 'interface', ipc: 'ação do app', servico: 'serviço', processo: 'processo do app' };
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
+  const SOURCE = { principal: () => t('settings.errors.src.main'), interface: () => t('settings.errors.src.ui'), ipc: () => t('settings.errors.src.ipc'), servico: () => t('settings.errors.src.service'), processo: () => t('settings.errors.src.process') };
   const state = { data: null, warnings: false, open: new Set() };
-  const LABEL = { tela: 'tela', acao: 'ação', codigo: 'código', nome: 'nome' };
+  const LABEL = { tela: () => t('settings.errors.ctx.view'), acao: () => t('settings.errors.ctx.action'), codigo: () => t('settings.errors.ctx.code'), nome: () => t('settings.errors.ctx.name') };
   /** Contexto guardado como JSON vira "tela: hardware · ação: scan:apply". */
   const pretty = (context) => {
     try {
       const value = JSON.parse(context);
       if (!value || typeof value !== 'object') return String(context);
-      return Object.entries(value).filter(([, item]) => item !== null && item !== undefined && item !== '').map(([key, item]) => `${LABEL[key] || key}: ${typeof item === 'object' ? JSON.stringify(item) : item}`).join(' · ');
+      return Object.entries(value).filter(([, item]) => item !== null && item !== undefined && item !== '').map(([key, item]) => `${LABEL[key]?.() || key}: ${typeof item === 'object' ? JSON.stringify(item) : item}`).join(' · ');
     } catch { return String(context); }
   };
-  const when = (at) => new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const when = (at) => new Date(at).toLocaleString(NexoI18n.locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
   /** Desenha o registro de erros agrupado (e os avisos, se a pessoa pedir). */
   function render() {
     const box = body();
-    if (!bridge?.listErrors) { box.innerHTML = '<p class="muted">Abra o Nexo para computador para ver o registro.</p>'; return; }
+    if (!bridge?.listErrors) { box.innerHTML = '<p class="muted">' + escapeHtml(t('settings.errors.desktopOnly')) + '</p>'; return; }
     const groups = (state.data?.groups || []).filter((group) => state.warnings || group.level !== 'aviso');
     const hiddenWarnings = (state.data?.groups || []).filter((group) => group.level === 'aviso').length;
     if (!groups.length) {
-      const hidden = !state.warnings && hiddenWarnings ? ` (${hiddenWarnings} aviso(s) escondido(s))` : '';
-      box.innerHTML = `<p class="muted">Nenhum erro registrado${hidden}. Tudo certo por aqui.</p>`;
+      const hidden = !state.warnings && hiddenWarnings ? ` ${t('settings.errors.hidden', { n: hiddenWarnings })}` : '';
+      box.innerHTML = `<p class="muted">${escapeHtml(t('settings.errors.none') + hidden)}</p>`;
       return;
     }
     const item = (group) => {
       const context = group.context ? ` · ${escapeHtml(pretty(group.context).slice(0, 160))}` : '';
-      const stack = group.stack ? `<details data-signature="${escapeHtml(group.signature)}"${state.open.has(group.signature) ? ' open' : ''}><summary>Detalhes técnicos</summary><pre>${escapeHtml(group.stack.split('\n').slice(0, 12).join('\n'))}</pre></details>` : '';
+      const stack = group.stack ? `<details data-signature="${escapeHtml(group.signature)}"${state.open.has(group.signature) ? ' open' : ''}><summary>${t('settings.errors.details')}</summary><pre>${escapeHtml(group.stack.split('\n').slice(0, 12).join('\n'))}</pre></details>` : '';
       return `
       <li class="${group.level === 'aviso' ? 'is-warning' : ''}">
         <div class="errors-main"><strong>${escapeHtml(group.message)}</strong>
-          <span class="muted">${escapeHtml(SOURCE[group.source] || group.source)}${context}</span>
-          <div class="chips-row"><span class="chip ${group.level === 'aviso' ? 'risk-moderado' : 'risk-alto'}">${group.level === 'aviso' ? 'aviso' : 'erro'}</span><span class="chip">${group.count}×</span><span class="chip">última vez ${when(group.lastAt)}</span><span class="chip">versão ${escapeHtml(group.versions.join(', '))}</span></div>
+          <span class="muted">${escapeHtml(SOURCE[group.source]?.() || group.source)}${context}</span>
+          <div class="chips-row"><span class="chip ${group.level === 'aviso' ? 'risk-moderado' : 'risk-alto'}">${group.level === 'aviso' ? t('settings.errors.warning') : t('settings.errors.error')}</span><span class="chip">${group.count}×</span><span class="chip">${t('settings.errors.last', { when: when(group.lastAt) })}</span><span class="chip">${escapeHtml(t('settings.errors.version', { v: group.versions.join(', ') }))}</span></div>
           ${stack}
         </div></li>`;
     };
     box.innerHTML = `<ul class="errors-list">${groups.slice(0, 60).map(item).join('')}</ul>
-      <p class="muted">${state.data.total} ocorrência(s) no total. O registro fica em ${escapeHtml(state.data.dir || 'logs')}.</p>`;
+      <p class="muted">${escapeHtml(t('settings.errors.total', { n: state.data.total, dir: state.data.dir || 'logs' }))}</p>`;
   }
 
   async function refresh() {
-    try { state.data = await bridge.listErrors({ limit: 200 }); } catch (error) { state.data = null; body().innerHTML = `<p class="notes-line">Não consegui ler o registro: ${escapeHtml(error.message || 'erro')}</p>`; return; }
+    try { state.data = await bridge.listErrors({ limit: 200 }); } catch (error) { state.data = null; body().innerHTML = `<p class="notes-line">${escapeHtml(t('settings.errors.readFail', { message: error.message || '' }))}</p>`; return; }
     render();
   }
 
@@ -62,17 +63,18 @@
       showToast(trCopy('copy.errorsReport', 'Relatório copiado. Dá para colar num e-mail ou em "Relatar um problema".'));
     } catch { showToast(trCopy('copy.errorsFailed', 'Não consegui copiar o relatório.')); }
   });
-  document.getElementById('errors-folder')?.addEventListener('click', () => { bridge.openErrorFolder?.().catch(() => showToast('Não consegui abrir a pasta.')); });
+  document.getElementById('errors-folder')?.addEventListener('click', () => { bridge.openErrorFolder?.().catch(() => showToast(t('settings.errors.folderFail'))); });
   document.getElementById('errors-clear')?.addEventListener('click', async () => {
-    if (!await Nexo.confirm({ title: 'Limpar o registro de erros?', body: 'Apaga tudo o que foi anotado neste computador. Erros novos voltam a ser registrados.', confirmLabel: 'Limpar' })) return;
+    if (!await Nexo.confirm({ title: t('settings.errors.clearTitle'), body: t('settings.errors.clearBody'), confirmLabel: t('settings.errors.clearDo') })) return;
     // Só diz que limpou se limpou mesmo (arquivo travado ou sem permissão volta como falha).
     let result = null;
     try { result = await bridge.clearErrors(); } catch (error) { result = { ok: false, failed: [{ code: error?.message || 'erro' }] }; }
-    if (result?.ok === false) showToast(`Não consegui apagar ${result.failed?.length > 1 ? 'os arquivos' : 'o arquivo'} do registro (${(result.failed || []).map((item) => item.code).join(', ')}). Feche outros programas que possam estar com ele aberto e tente de novo.`);
-    else showToast('Registro de erros limpo.');
+    if (result?.ok === false) showToast(t('settings.errors.clearFail', { codes: (result.failed || []).map((item) => item.code).join(', ') }));
+    else showToast(t('settings.errors.cleared'));
     state.open.clear();
     refresh();
   });
   Nexo.on?.('view', (view) => { if (view === 'settings') refresh(); });
-  Nexo.commands?.push({ label: 'Registro de erros', hint: 'Ajustes', run: () => { Nexo.go('settings'); document.getElementById('errors-sheet')?.scrollIntoView({ behavior: 'smooth' }); refresh(); } });
+  Nexo.commands?.push({ get label() { return t('settings.errors.command'); }, get hint() { return t('page.settings'); }, run: () => { Nexo.go('settings', { anchor: 'errors-sheet' }); refresh(); } });
+  document.addEventListener('nexo:language-changed', () => { if (state.data) render(); });
 })();

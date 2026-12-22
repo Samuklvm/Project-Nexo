@@ -4,6 +4,9 @@
  * Rajadas de vento deitando o campo, folhas de capim que dobram uma a uma, pétalas voando, flores que acendem perto do mouse, estrelas cintilando e profundidade
  * quando o mouse anda. O desenho em si está em src/sky-cena/desenho.js.
  *
+ * Atrás da Conversa com a IA este fundo é fixo: aparece mesmo que a pessoa use outra imagem no resto do app
+ * (body[data-fundo="flores"], que o style.css também usa). Enquanto a IA pensa, o campo venta um pouco mais.
+ *
  * Anda no relógio único (Nexo.clock, no máximo 30 quadros por segundo). Fica só a imagem parada no modo Leve, com
  * "reduzir movimento" do sistema, com papel de parede escolhido pela pessoa, sem WebGL na placa de vídeo ou se a placa
  * não der conta nem na menor resolução. Pausa com a janela escondida, fora de foco, com o app ocioso e enquanto o céu
@@ -28,9 +31,12 @@
   let andando = false;
   let degrau = 0;
   let lentos = 0;
+  let ritmo = 1; // a pressa do vento
 
   const outroFundo = () => Boolean(document.documentElement.style.getPropertyValue('--wallpaper-image'));
-  const pode = () => !desistiu && !Nexo.effectsLite && !reduce.matches && !outroFundo();
+  /** Na Conversa o fundo é sempre este. */
+  const fixo = () => Boolean(Nexo.inSala?.('conversa'));
+  const pode = () => !desistiu && !Nexo.effectsLite && !reduce.matches && (fixo() || !outroFundo());
   const coberto = () => document.getElementById('space-page')?.dataset.play === '1';
   const deveAndar = () => Boolean(cena) && pode() && !document.hidden && document.hasFocus() && !Nexo.isIdle?.() && !coberto();
 
@@ -117,7 +123,8 @@
     const s = Math.min(passou, 100) / 1000;
     const ceu = Nexo.sky?.prefs?.();
     const segue = 1 - Math.exp(-s * 4);
-    q.t += s;
+    ritmo += ((fixo() && window.NexoConversaView?.status?.().busy ? 1.45 : 1) - ritmo) * (1 - Math.exp(-s * 1.2));
+    q.t += s * ritmo;
     q.forca = Math.min(1, q.forca + s / 2.5);
     q.estrelas = ceu?.twinkle === false ? 0 : 1;
     q.moscas = ceu?.fireflies === false ? 0 : 1;
@@ -130,7 +137,16 @@
     return true;
   }
 
+  /** Diz ao resto da tela (véu do style.css e estrelas de sky.js) que o fundo desta sala é o padrão, custe o que custar. */
+  function marcar() {
+    const corpo = document.body;
+    if (!corpo || (corpo.dataset.fundo === 'flores') === fixo()) return;
+    if (fixo()) corpo.dataset.fundo = 'flores'; else delete corpo.dataset.fundo;
+    Nexo.emit?.('fundo', fixo());
+  }
+
   async function update() {
+    marcar();
     if (!pode()) { desmontar(); return; }
     if (!cena) await preparar();
     if (deveAndar() && !andando) { andando = true; lentos = 0; Nexo.clock.add(quadro); }
@@ -147,7 +163,7 @@
   document.documentElement.addEventListener('pointerleave', () => { alvo.dentro = 0; });
 
   Nexo.skyCena = { refresh: update, playing: () => andando, stats: () => ({ largura: canvas?.width || 0, degrau, desistiu }) };
-  for (const event of ['effects', 'view', 'wallpaper', 'idle']) Nexo.on?.(event, () => update());
+  for (const event of ['effects', 'view', 'cortex-part', 'wallpaper', 'idle']) Nexo.on?.(event, () => update());
   Nexo.on?.('rage', medir);
   addEventListener('resize', medir);
   document.addEventListener('visibilitychange', update);

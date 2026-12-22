@@ -214,3 +214,11 @@ test('blindagem: .claudeignore esconde os 9 idiomas, CLAUDE.md tem a regra, o in
   assert.match(read('index.html'), /<option value="auto" data-i18n="settings\.languageAuto">/);
   assert.ok(read('src/i18n.js').split('\n').length < 250, 'o motor ficou pequeno');
 });
+
+test('robô de tradução: a rodada para antes do corte do job, para uma remessa grande gravar em partes', () => {
+  const flow = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'i18n-sync.yml'), 'utf8');
+  const prazo = Number(/I18N_MAX_MIN: (\d+)/.exec(flow)?.[1]);
+  const corte = Number(/timeout-minutes: (\d+)/.exec(flow)?.[1]);
+  assert.ok(prazo > 0 && prazo + 5 <= corte, `prazo ${prazo} min, corte ${corte} min`);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'scripts', 'i18n-sync.mjs'), 'utf8'), /Date\.now\(\) > PRAZO/);
+});

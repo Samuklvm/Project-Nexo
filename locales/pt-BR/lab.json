@@ -86,5 +86,15 @@
   "analysis.episodesCount": "episódios",
   "analysis.desktopOnly": "A leitura de processos está disponível no aplicativo desktop.",
   "analysis.measuring": "Medindo…",
-  "analysis.measureFailed": "Não foi possível ler os processos."
+  "analysis.measureFailed": "Não foi possível ler os processos.",
+  "analysis.leituraProcessosDisponivelAplicativo": "A leitura de processos está disponível no aplicativo desktop.",
+  "analysis.medindo": "Medindo…",
+  "analysis.naoFoiPossivelLer": "Não foi possível ler os processos.",
+  "analysis.cortexViuProblemaReal": "O Cortex viu um problema real nos últimos minutos e abriu uma investigação.",
+  "analysis.monitoramentoAtivo": "Monitoramento ativo",
+  "analysis.analiseConcluidaNadaPreocupante": "Análise concluída: nada preocupante.",
+  "insight.memory.summary_linux": "Com pouca RAM livre o sistema passa a usar o disco como apoio, e tudo fica mais lento.",
+  "insight.uptime.summary_linux": "Reiniciar limpa vazamentos de memória e aplica atualizações pendentes do sistema.",
+  "insight.session.memory.summary_linux": "Ficar perto de 100% de RAM obriga o sistema a usar o disco como apoio e causa travadas.",
+  "analysis.analiseConcluida": "Análise concluída: {count} {count2}."
 }

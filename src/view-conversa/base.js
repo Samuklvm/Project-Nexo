@@ -5,6 +5,7 @@
 (window.NexoPartes = window.NexoPartes || {})['view-conversa/base'] = function instalar(ctx) {
   const { C, bridge } = ctx;
   const $ = (id) => document.getElementById(id);
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const log = $('cv-log');
   const scroller = $('cv-scroll');
   const input = $('cv-input');
@@ -20,7 +21,7 @@
   const has = (name) => typeof bridge?.[name] === 'function';
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
-  ctx.data = { atual: null, convs: [], conv: { id: null, titulo: 'Nova conversa', msgs: [] }, busy: null };
+  ctx.data = { atual: null, convs: [], conv: { id: null, titulo: '', msgs: [] }, busy: null };
   ctx.loaded = false;
   ctx.connected = null; // null = ainda não sei
   ctx.busy = false;
@@ -43,7 +44,7 @@
   ctx.armedDelete = null; // { id, until }
   const msgs = () => ctx.data.conv?.msgs || [];
 
-  const why = (error) => String((error && error.message) || '').replace(/^Error invoking remote method '[^']*': (?:[A-Za-z]*Error: )?/, '') || 'Não foi possível concluir.';
+  const why = (error) => String((error && error.message) || '').replace(/^Error invoking remote method '[^']*': (?:[A-Za-z]*Error: )?/, '') || t('cortex.conversa.falha');
   const secs = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
   const whole = (ms) => `${Math.max(1, Math.round(ms / 1000))} s`;
   const usd = (v) => `US$ ${v < 0.01 ? v.toFixed(4) : v.toFixed(2)}`.replace('.', ',');
@@ -79,11 +80,11 @@
     if (s.step === 'ferramentas') return tr('passo.ferramentas', null, 'Rodando o que você pediu no Nexo…');
     if (s.step === 'concluindo') return tr('passo.concluindo', null, 'Conferindo o resultado medido…');
     const prov = PROV_NAMES[s.via];
-    if (prov && (s.step === 'trocando' || s.step === 'perguntando')) return s.step === 'trocando' ? tr('passo.trocandoProv', { name, prov }, `Os modelos grátis estavam ocupados. Tentando o ${name} pelo ${prov}…`) : tr('passo.perguntandoProv', { name, prov }, `Perguntando ao ${name} pelo ${prov}…`);
-    if (s.step === 'trocando') return tr('passo.trocando', { name }, `O modelo anterior estava ocupado. Tentando o ${name}…`);
-    if (s.step === 'pensando') return tr('passo.pensando', { name }, `O ${name} está raciocinando antes de responder…`);
-    if (s.step === 'retomando') return tr('passo.retomando', { name }, `O modelo anterior caiu no meio da resposta. O ${name} continua de onde parou…`);
-    if (s.step === 'pago') return tr('passo.pago', { name }, `Os modelos grátis não deram conta. Usando o modelo pago ${name}, dentro do seu teto…`);
+    if (prov && (s.step === 'trocando' || s.step === 'perguntando')) return s.step === 'trocando' ? tr('passo.trocandoProv', { name, prov }, t('cortex.conversa.modelosGratisEstavamOcupados', { name, prov })) : tr('passo.perguntandoProv', { name, prov }, `Perguntando ao ${name} pelo ${prov}…`);
+    if (s.step === 'trocando') return tr('passo.trocando', { name }, t('cortex.conversa.modeloAnteriorEstavaOcupado', { name }));
+    if (s.step === 'pensando') return tr('passo.pensando', { name }, t('cortex.conversa.raciocinandoAntesResponder', { name }));
+    if (s.step === 'retomando') return tr('passo.retomando', { name }, t('cortex.conversa.modeloAnteriorCaiuMeio', { name }));
+    if (s.step === 'pago') return tr('passo.pago', { name }, t('cortex.conversa.modelosGratisNaoDeram', { name }));
     return tr('passo.perguntando', { name }, `Perguntando ao ${name}…`);
   }
   const tool = (attrs, icon, label, on = false) => `<button class="cv-tool${on ? ' is-on' : ''}" type="button" ${attrs} aria-label="${label}" title="${label}"${on ? ' aria-pressed="true"' : ''}>${icon}</button>`;
@@ -92,39 +93,45 @@
   function thinkBlock(key, text, ms, liveNow = false) {
     if (!text) return '';
     const open = openThinks.has(key) ? ' open' : '';
-    const label = liveNow ? `Pensando… <span class="cv-think-time">${whole(ms)}</span>` : `Pensou por ${whole(ms)}`;
+    const label = liveNow ? `${t('cortex.conversa.estado.pensando')} <span class="cv-think-time">${whole(ms)}</span>` : t('cortex.conversa.pensouPor', { tempo: whole(ms) });
     return `<details class="cv-think${liveNow ? ' is-live' : ''}" data-cv-think="${key}"${open}><summary>${label}</summary><div class="cv-think-body">${toHtml(text)}</div></details>`;
   }
   const lastUserIndex = (all) => all.map((m) => m.role).lastIndexOf('user');
 
+  /** Por onde a resposta veio: ação local, modelo pago ou um provedor da fila. */
+  function viaText(via) {
+    if (via === 'local') return t('cortex.conversa.fala.local');
+    if (via === 'pago') return t('cortex.conversa.fala.pago');
+    return PROV_NAMES[via] ? t('cortex.conversa.fala.pelo', { nome: PROV_NAMES[via] }) : '';
+  }
   function row(m, i, all) {
     if (m.role === 'user') {
-      const edit = !ctx.busy && i >= 0 && i === lastUserIndex(all) ? `<div class="cv-you-tools">${tool(`data-cv-edit-last="${i}"`, I.pen, 'Editar a pergunta (↑)')}</div>` : '';
+      const edit = !ctx.busy && i >= 0 && i === lastUserIndex(all) ? `<div class="cv-you-tools">${tool(`data-cv-edit-last="${i}"`, I.pen, t('cortex.conversa.fala.editar'))}</div>` : '';
       return `<li class="cv-msg cv-you"><div class="cv-bubble">${escapeHtml(m.text)}</div>${edit}</li>`;
     }
     if (m.role === 'erro') {
-      const retry = m.kind !== 'desconectado' && all[i - 1]?.role === 'user' ? `<button class="cv-link" type="button" data-cv-retry="${i - 1}">Perguntar de novo</button>` : '';
+      const retry = m.kind !== 'desconectado' && all[i - 1]?.role === 'user' ? `<button class="cv-link" type="button" data-cv-retry="${i - 1}">${t('cortex.conversa.fala.denovo')}</button>` : '';
       return `<li class="cv-msg cv-erro">${I.alert}<p>${escapeHtml(m.text)}</p>${retry}</li>`;
     }
     const who = Array.isArray(m.writers) && m.writers.length > 1 ? m.writers.map((w) => C.modelName(w)).join(' + ') : m.model ? C.modelName(m.model) : '';
     const cost = m.custoUsd > 0 ? usd(m.custoUsd) : '';
     const size = m.tokens ? `${nf(m.tokens.in + m.tokens.out)} tokens` : '';
-    const meta = [who, m.via === 'local' ? 'ação local' : m.via === 'pago' ? 'modelo pago' : PROV_NAMES[m.via] ? `pelo ${PROV_NAMES[m.via]}` : '', cost, size, Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(' · ');
+    const meta = [who, viaText(m.via), cost, size, Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(', ');
     const places = C.placesIn ? C.placesIn(m.text) : [];
-    const go = places.length ? `<div class="cv-places">${places.map((p) => `<button class="cv-place" type="button" data-cv-place="${p.kind}:${p.id}">Abrir ${escapeHtml(p.label)}</button>`).join('')}</div>` : '';
+    const go = places.length ? `<div class="cv-places">${places.map((p) => `<button class="btn sm" type="button" data-cv-place="${p.kind}:${p.id}">${t('cortex.conversa.fala.abrir', { lugar: escapeHtml(p.label) })}</button>`).join('')}</div>` : '';
     let prevUser = -1;
     for (let k = i - 1; k >= 0; k -= 1) if (all[k].role === 'user') { prevUser = k; break; }
     let note = '';
-    if (m.parada) note = '<p class="cv-cut">Você parou a resposta aqui.</p>';
-    else if (m.incompleta) note = `<p class="cv-cut">A resposta parou no meio: os modelos grátis caíram. ${prevUser < 0 ? '' : `<button class="cv-link" type="button" data-cv-retry="${prevUser}">Gerar de novo</button>`}</p>`;
-    else if (m.resumed) note = `<p class="cv-cut cv-cut-soft" title="Um modelo caiu no meio da resposta e outro continuou da mesma frase.">${m.resumed > 1 ? `Continuada ${m.resumed} vezes` : 'Continuada'} por outro modelo, sem perder o começo.</p>`;
+    if (m.parada) note = `<p class="cv-cut">${t('cortex.conversa.fala.parada')}</p>`;
+    else if (m.incompleta) note = `<p class="cv-cut">${t('cortex.conversa.fala.incompleta')} ${prevUser < 0 ? '' : `<button class="cv-link" type="button" data-cv-retry="${prevUser}">${t('cortex.conversa.fala.gerar')}</button>`}</p>`;
+    else if (m.resumed) note = `<p class="cv-cut cv-cut-soft" title="${t('cortex.conversa.fala.continuadaDica')}">${m.resumed > 1 ? t('cortex.conversa.fala.continuadas', { n: m.resumed }) : t('cortex.conversa.fala.continuada')}</p>`;
     return `<li class="cv-msg cv-cortex">${thinkBlock(`m${m.at || i}`, m.pensamento, m.pensouMs || 0)}<div class="cv-text">${toHtml(m.text)}</div>${note}${ctx.acoesHtml ? ctx.acoesHtml(m, i) : ''}${go}
-      <div class="cv-tools">${tool(`data-cv-copy="${i}"`, I.copy, 'Copiar')}${tool(`data-cv-rate="${i}" data-voto="bom"`, I.up, 'Boa resposta', m.voto === 'bom')}${tool(`data-cv-rate="${i}" data-voto="ruim"`, I.down, 'Resposta ruim', m.voto === 'ruim')}${prevUser < 0 ? '' : tool(`data-cv-retry="${prevUser}"`, I.again, 'Gerar de novo')}<small>${escapeHtml(meta)}</small></div></li>`;
+      <div class="cv-tools">${tool(`data-cv-copy="${i}"`, I.copy, t('copy.button'))}${tool(`data-cv-rate="${i}" data-voto="bom"`, I.up, t('cortex.conversa.fala.boa'), m.voto === 'bom')}${tool(`data-cv-rate="${i}" data-voto="ruim"`, I.down, t('cortex.conversa.fala.ruim'), m.voto === 'ruim')}${prevUser < 0 ? '' : tool(`data-cv-retry="${prevUser}"`, I.again, t('cortex.conversa.fala.gerar'))}<small>${escapeHtml(meta)}</small></div></li>`;
   }
   function greet(h = new Date().getHours()) {
-    if (h < 5) return 'Boa madrugada';
-    if (h < 12) return 'Bom dia';
-    return h < 18 ? 'Boa tarde' : 'Boa noite';
+    if (h < 5) return t('cortex.conversa.saudacao.madrugada');
+    if (h < 12) return t('cortex.conversa.saudacao.manha');
+    return h < 18 ? t('cortex.conversa.saudacao.tarde') : t('cortex.conversa.saudacao.noite');
   }
   Object.assign(ctx, {
     $, I, SIGIL, form, greet, has, hm, ideas, input, lastUserIndex, list,

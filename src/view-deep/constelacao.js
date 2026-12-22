@@ -3,6 +3,7 @@
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
 (window.NexoPartes = window.NexoPartes || {})['view-deep/constelacao'] = function instalar(ctx) {
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const { panel } = ctx;
   const intro = document.getElementById('deep-intro');
   const runBox = document.getElementById('deep-run');
@@ -22,9 +23,9 @@
   /** No Linux a estrela do sistema se chama "Sistema", não "Windows". */
   const labelOf = (item, platform = Nexo.platform) => (item.id === 'windows' && platform === 'linux' ? 'Sistema' : item.label);
   const EDGES = [['cpu', 'memory'], ['cpu', 'board'], ['memory', 'board'], ['board', 'gpu'], ['board', 'disk'], ['board', 'windows'], ['board', 'network'], ['windows', 'network'], ['gpu', 'network'], ['disk', 'windows'], ['memory', 'gpu']];
-  const SEVERITY = { alta: 'Resolver', media: 'Vale ajustar', baixa: 'Sugestão', info: 'Para saber', ok: 'Certo' };
-  const CONFIDENCE = { alta: 'confiança alta', media: 'confiança média', baixa: 'confiança baixa' };
-  const AREA = { memoria: 'Memória', video: 'Vídeo e tela', disco: 'Disco', windows: 'Windows', processador: 'Processador', rede: 'Rede', energia: 'Energia', fundo: 'Por trás' };
+  const SEVERITY = { alta: 'Resolver', get media() { return t('cortex.deep.valeAjustar'); }, get baixa() { return t('cortex.deep.sugestao'); }, get info() { return t('cortex.deep.saber'); }, ok: 'Certo' };
+  const CONFIDENCE = { get alta() { return t('cortex.deep.confiancaAlta'); }, get media() { return t('cortex.deep.confiancaMedia'); }, get baixa() { return t('cortex.deep.confiancaBaixa'); } };
+  const AREA = { get memoria() { return t('cortex.deep.memoria'); }, get video() { return t('cortex.deep.videoTela'); }, disco: 'Disco', windows: 'Windows', processador: 'Processador', rede: 'Rede', energia: 'Energia', get fundo() { return t('cortex.deep.tras'); } };
   ctx.running = false;
   ctx.startedAt = 0;
   ctx.clock = null;
@@ -143,15 +144,15 @@
     motion = (now) => {
       if (!ctx.running || runBox.hidden) { motion = null; if (dot) { dot.style.opacity = ''; } panel.querySelector('.deep-stages li[data-state="active"]')?.style.removeProperty('--pulse'); return false; }
       if (calm() || document.hidden || sky.dataset.stage === 'load') return true;
-      const t = now / 1000;
+      const s = now / 1000;
       for (const star of sky.querySelectorAll('.deep-star[data-state="active"]')) {
-        star.querySelector('.deep-glow')?.setAttribute('transform', `scale(${(1 + 0.12 * Math.sin(t * 3.2)).toFixed(3)})`);
-        star.querySelector('.deep-ring')?.setAttribute('transform', `rotate(${Math.round((t * 60) % 360)})`);
+        star.querySelector('.deep-glow')?.setAttribute('transform', `scale(${(1 + 0.12 * Math.sin(s * 3.2)).toFixed(3)})`);
+        star.querySelector('.deep-ring')?.setAttribute('transform', `rotate(${Math.round((s * 60) % 360)})`);
       }
-      if (sky.dataset.stage === 'behind') orbit()?.setAttribute('transform', `rotate(${Math.round((t * 40) % 360)} 310 148)`);
-      if (dot) dot.style.opacity = (0.65 + 0.35 * Math.cos(t * 5.2)).toFixed(2);
+      if (sky.dataset.stage === 'behind') orbit()?.setAttribute('transform', `rotate(${Math.round((s * 40) % 360)} 310 148)`);
+      if (dot) dot.style.opacity = (0.65 + 0.35 * Math.cos(s * 5.2)).toFixed(2);
       const step = panel.querySelector('.deep-stages li[data-state="active"]');
-      if (step) step.style.setProperty('--pulse', (0.5 + 0.5 * Math.sin(t * 3.4)).toFixed(2));
+      if (step) step.style.setProperty('--pulse', (0.5 + 0.5 * Math.sin(s * 3.4)).toFixed(2));
       return true;
     };
     Nexo.clock.add(motion);

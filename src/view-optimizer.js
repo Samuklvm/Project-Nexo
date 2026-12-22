@@ -5,6 +5,7 @@
  * (src/optimizer.js + electron/optimizer-system.cjs); aqui só desenha e repassa o que a pessoa marcou.
  */
 (function () {
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const bridge = desktopBridge;
   const box = document.getElementById('deep-opt');
   if (!box || !window.NexoOptimizer) return;
@@ -25,21 +26,21 @@
     const head = (title, text) => `<div class="ab-head"><span class="ab-ico">${ico('i-refresh')}</span><div><h3>${esc(title)}</h3><p class="muted">${esc(text)}</p></div></div>`;
     if (afterBoot.running) {
       const m = afterBoot.live?.measure;
-      sheet.innerHTML = head('Conferindo os ajustes depois do reinício', `${afterBoot.live?.detail || 'Começando'}${m ? ` (rodada ${m.round} de ${m.rounds})` : ''}. O processador trabalha por cerca de um minuto.`);
+      sheet.innerHTML = head(t('cortex.otim.conferindoAjustesDepoisReinicio'), t('cortex.otim.processadorTrabalhaCercaMinuto', { detail: afterBoot.live?.detail || t('cortex.otim.comecando'), m: m ? ` ${t('cortex.otim.rodada', { m: m.round, rounds: m.rounds })}` : '' }));
       return;
     }
     if (result) {
       if (result.status !== 'completed') {
-        sheet.innerHTML = `${head('A conferência não terminou', result.reason || 'Tente de novo em alguns minutos.')}<div class="ab-actions"><button class="btn sm" type="button" data-afterboot-run>Tentar de novo</button></div>`;
+        sheet.innerHTML = `${head(t('cortex.otim.conferenciaNaoTerminou'), result.reason || t('cortex.otim.tenteNovoAlgunsMinutos'))}<div class="ab-actions"><button class="btn sm" type="button" data-afterboot-run>${t('cortex.otim.tentarNovo')}</button></div>`;
         return;
       }
       const undone = result.undone?.length || 0;
-      const text = undone ? `${undone} ${undone === 1 ? 'ajuste piorou e foi desfeito' : 'ajustes pioraram e foram desfeitos'}; o desfazer vale no próximo reinício.` : 'Medido do mesmo jeito que antes da otimização: os ajustes que valiam depois do reinício não pioraram nada.';
-      sheet.innerHTML = `${head(undone ? 'Conferido: desfiz o que piorou' : 'Conferido depois do reinício', text)}${metricRows(result)}<div class="ab-actions">${result.rebootAgain ? '<button class="btn sm primary" type="button" data-afterboot-restart>Reiniciar agora</button>' : ''}<button class="btn sm ghost" type="button" data-afterboot-close>Fechar</button></div>`;
+      const text = undone ? t('cortex.otim.desfazerValeProximoReinicio', { undone, undone2: undone === 1 ? 'ajuste piorou e foi desfeito' : 'ajustes pioraram e foram desfeitos' }) : t('cortex.otim.medidoMesmoJeitoAntes');
+      sheet.innerHTML = `${head(undone ? t('cortex.otim.conferidoDesfizPiorou') : t('cortex.otim.conferidoDepoisReinicio'), text)}${metricRows(result)}<div class="ab-actions">${result.rebootAgain ? '<button class="btn sm primary" type="button" data-afterboot-restart>' + t('cortex.otim.reiniciarAgora') + '</button>' : ''}<button class="btn sm ghost" type="button" data-afterboot-close>Fechar</button></div>`;
       return;
     }
     const when = new Date(info.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-    sheet.innerHTML = `${head(`Falta conferir ${info.count} ${info.count === 1 ? 'ajuste' : 'ajustes'} da otimização de ${when}`, `${info.count === 1 ? 'Ele só valia' : 'Eles só valiam'} depois de reiniciar. O Nexo mede do mesmo jeito que antes da otimização (cerca de um minuto, com o processador trabalhando) e desfaz o que tiver piorado.`)}<div class="ab-actions"><button class="btn sm primary" type="button" data-afterboot-run>Conferir agora</button><button class="btn sm ghost" type="button" data-afterboot-close>Depois</button></div>`;
+    sheet.innerHTML = `${head(t('cortex.otim.faltaConferirOtimizacao', { count: info.count, count2: info.count === 1 ? 'ajuste' : 'ajustes', when }), t('cortex.otim.depoisReiniciarNexoMede', { count: info.count === 1 ? t('cortex.otim.eleSoValia') : t('cortex.otim.elesSoValiam') }))}<div class="ab-actions"><button class="btn sm primary" type="button" data-afterboot-run>${t('cortex.otim.conferirAgora')}</button><button class="btn sm ghost" type="button" data-afterboot-close>Depois</button></div>`;
   }
   function onAfterBootEvent(event) {
     if (!afterBoot.running) return;
@@ -59,9 +60,9 @@
     else if (event.type === 'measure') live.measure = event;
     else if (event.type === 'lab') {
       const lab = event.event || {};
-      if (lab.type === 'stage') live.detail = `Laboratório: ${lab.detail || lab.stage}`;
+      if (lab.type === 'stage') live.detail = t('cortex.otim.laboratorio2', { stage: lab.detail || lab.stage });
       if (lab.type === 'trial') { live.lab = lab; pulse('cpu'); }
-      if (lab.type === 'arm' && lab.arm) live.log.unshift(`Laboratório: ${lab.arm.label} → ${lab.arm.valueLabel}: ${lab.arm.verdict}${Number.isFinite(lab.arm.compositeDelta) ? ' (' + pct(lab.arm.compositeDelta) + ')' : ''}`);
+      if (lab.type === 'arm' && lab.arm) live.log.unshift(t('cortex.otim.laboratorio3', { label: lab.arm.label, valueLabel: lab.arm.valueLabel, verdict: lab.arm.verdict, compositeDelta: Number.isFinite(lab.arm.compositeDelta) ? ' (' + pct(lab.arm.compositeDelta) + ')' : '' }));
     }
     paintRun();
   }
@@ -76,14 +77,14 @@
     if (!target || !target.closest('#opt-afterboot')) return;
     if (target.hasAttribute('data-afterboot-close')) { afterBoot.info = null; afterBoot.result = null; paintAfterBoot(); return; }
     if (target.hasAttribute('data-afterboot-restart')) {
-      const ok = await Nexo.confirm({ title: 'Reiniciar agora?', body: 'Salve o que estiver aberto. O Windows reinicia em 15 segundos e o desfazer passa a valer.', confirmLabel: 'Reiniciar' });
-      if (ok) { try { await bridge.restartComputer({}); } catch (error) { showToast(error?.message || 'Não consegui reiniciar.'); } }
+      const ok = await Nexo.confirm({ title: t('cortex.otim.reiniciarAgora2'), body: t('cortex.otim.salveEstiverAbertoWindows'), confirmLabel: 'Reiniciar' });
+      if (ok) { try { await bridge.restartComputer({}); } catch (error) { showToast(error?.message || t('cortex.otim.naoConseguiReiniciar')); } }
       return;
     }
     afterBoot.running = true;
-    afterBoot.live = { detail: 'Conferindo se dá para medir direito' };
+    afterBoot.live = { detail: t('cortex.otim.conferindoMedirDireito') };
     paintAfterBoot();
-    try { afterBoot.result = await bridge.runAfterBoot(); } catch (error) { afterBoot.result = { status: 'aborted', reason: error?.message || 'Não consegui conferir agora.' }; }
+    try { afterBoot.result = await bridge.runAfterBoot(); } catch (error) { afterBoot.result = { status: 'aborted', reason: error?.message || t('cortex.otim.naoConseguiConferirAgora') }; }
     afterBoot.running = false;
     if (afterBoot.result?.status === 'completed') afterBoot.info = null;
     paintAfterBoot();
@@ -94,5 +95,5 @@
   bridge?.onOptimizerEvent?.(onEvent);
   Nexo.openOptimizer = open;
   // Reaberto com a otimização rodando (outra tela, janela recarregada): mostra o progresso.
-  bridge?.getOptimizationStatus?.().then((status) => { if (status?.running) showToast('Uma otimização está rodando; abra o Cortex (Análise e otimização) para acompanhar.'); return status; }).catch(() => null);
+  bridge?.getOptimizationStatus?.().then((status) => { if (status?.running) showToast(t('cortex.otim.otimizacaoRodandoAbraCortex')); return status; }).catch(() => null);
 })();

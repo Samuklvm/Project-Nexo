@@ -24,11 +24,11 @@
 
   function card(a, i) {
     const busy = busyCards.has(a.id);
-    const btn = (op, label, extra = '') => `<button class="cv-acao-btn${extra}" type="button" data-cv-acao="${i}:${escapeHtml(a.id)}:${op}"${busy ? ' disabled' : ''}>${label}</button>`;
+    const btn = (op, label, extra = '') => `<button class="btn sm${extra}" type="button" data-cv-acao="${i}:${escapeHtml(a.id)}:${op}"${busy ? ' disabled' : ''}>${label}</button>`;
     const buttons = [
-      a.estado === 'pendente' ? btn('confirmar', tr('btn.confirmar', null, 'Confirmar'), ' is-main') + btn('recusar', tr('btn.recusar', null, 'Recusar')) : '',
+      a.estado === 'pendente' ? btn('confirmar', tr('btn.confirmar', null, 'Confirmar'), ' primary') + btn('recusar', tr('btn.recusar', null, 'Recusar')) : '',
       a.estado === 'feito' && a.desfazer ? btn('desfazer', tr('btn.desfazer', null, 'Desfazer')) : '',
-      a.navegar ? `<button class="cv-acao-btn" type="button" data-cv-navegar="${i}:${escapeHtml(a.id)}">${tr('btn.abrir', null, 'Abrir')}</button>` : ''
+      a.navegar ? `<button class="btn sm" type="button" data-cv-navegar="${i}:${escapeHtml(a.id)}">${tr('btn.abrir', null, 'Abrir')}</button>` : ''
     ].join('');
     const medido = a.medido ? `<p class="cv-acao-medido"><b>${escapeHtml(String(a.medido.valor).replace('.', ','))}</b> ${escapeHtml(a.medido.unidade)}</p>` : '';
     return `<article class="cv-acao is-${a.estado}" data-classe="${a.classe}">

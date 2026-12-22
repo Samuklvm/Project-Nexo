@@ -128,13 +128,41 @@ function setText(id, value) {
   if (element) element.textContent = value;
 }
 
+/** Texto no plural certo do idioma: as chaves terminam em _one, _other (e _few, _many no russo). */
+function plural(key, count, vars) {
+  return window.NexoI18n?.tp(key, count, vars) ?? key;
+}
+/**
+ * Tabela de textos montada na abertura (listas de etapas, nomes de estado): refeita sozinha quando o idioma muda, para
+ * quem guardou a tabela nunca mostrar o idioma antigo.
+ */
+function porIdioma(montar) {
+  let idioma = null;
+  let tabela = null;
+  const atual = () => {
+    const agora = window.NexoI18n?.locale ?? '';
+    if (!tabela || agora !== idioma) { tabela = montar(); idioma = agora; }
+    return tabela;
+  };
+  return new Proxy({}, {
+    get: (_, chave) => atual()[chave],
+    has: (_, chave) => chave in atual(),
+    ownKeys: () => Object.keys(atual()),
+    getOwnPropertyDescriptor: (_, chave) => (chave in atual() ? { configurable: true, enumerable: true, value: atual()[chave] } : undefined)
+  });
+}
+
 function setAppStatus(message) { setText('app-status-label', message); }
 
 function setButtonBusy(button, busy, label) {
   if (!button) return;
   if (!button.dataset.idleText) button.dataset.idleText = button.textContent;
   button.disabled = busy;
-  button.textContent = busy ? label : button.dataset.idleText;
+  const key = button.dataset.i18n;
+  // Botão com ícone: só o rótulo muda (trocar o texto do botão inteiro apagava o ícone para sempre).
+  const target = button.querySelector?.(':scope > svg') && button.querySelector(':scope > span');
+  if (target) { target.textContent = busy ? label : (target.dataset.i18n && window.NexoI18n?.t(target.dataset.i18n)) || button.dataset.idleText.trim(); return; }
+  button.textContent = busy ? label : (key && window.NexoI18n?.t(key)) || button.dataset.idleText;
 }
 
 function escapeHtml(value) {
@@ -213,6 +241,8 @@ function renderActivity(entries = readJSON(Nexo.keys.activity, [])) {
   if (!list) return;
   const valid = (Array.isArray(entries) ? entries : []).filter((entry) => entry && typeof entry.title === 'string' && Number.isFinite(entry.timestamp))
     .reduce((acc, entry) => { const prev = acc[acc.length - 1]; if (prev && prev.title === entry.title && prev.detail === entry.detail) { prev.count = (prev.count || 1) + (Number(entry.count) || 1); } else { acc.push({ ...entry }); } return acc; }, []).slice(0, 20);
+  const others = document.getElementById('activity-others');
+  if (others) others.hidden = !valid.length; // sem nada para listar, um painel vazio a menos na tela
   list.replaceChildren(...valid.map((entry) => {
     const item = document.createElement('li');
     const label = document.createElement('strong');

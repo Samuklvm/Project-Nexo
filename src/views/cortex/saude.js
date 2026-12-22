@@ -3,11 +3,12 @@
  * Parte de src/views/cortex/.
  */
 (function () {
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const cx = window.__nexoCortexView;
   if (!cx) return;
   const { bridge, has, noteCortexLab, renderDot, soon } = cx;
-  const HEALTH_TITLE = { 'otimizar-unidade': 'Otimizar a unidade', sfc: 'Verificar arquivos do sistema (SFC)' };
-  const MODE_NAME = { pedir: 'Pedir antes de testar', sozinho: 'Testar sozinho com o PC parado' };
+  const HEALTH_TITLE = { get 'otimizar-unidade'() { return t('cortex.saude.otimizarUnidade'); }, get sfc() { return t('cortex.saude.verificarArquivosSistemaSfc'); } };
+  const MODE_NAME = { get pedir() { return t('cortex.saude.pedirAntesTestar'); }, get sozinho() { return t('cortex.saude.testarSozinhoPcParado'); } };
   /*
    * O Cortex fez uma manutenção sozinho: Diário de alterações (sem volta: é a ferramenta do sistema) e Atividade, com o
    * modo real. Também a cortada no meio (a unidade pode ter mudado em parte). O id da última posta no Diário fica no
@@ -17,11 +18,11 @@
   const journaledUpTo = () => { try { return Number(localStorage.getItem(HEALTH_JOURNAL_KEY)) || 0; } catch { return 0; } };
   function noteCortexHealth(h) {
     if (Number(h.id) > 0 && Number(h.id) <= journaledUpTo()) return; // já está no Diário
-    const title = `${HEALTH_TITLE[h.skill] || 'Manutenção'}${h.skill === 'otimizar-unidade' && h.target ? ` ${String(h.target)}${/^[A-Z]$/.test(String(h.target)) ? ':' : ''}` : ''}`;
-    const detail = h.status === 'cancelamento-pedido' ? 'cortada no meio pelo Cortex (você voltou, bateria ou PC ocupado); o Windows pode ter levado alguns minutos para encerrar'
-      : h.cortada ? 'cortada no meio pelo Cortex (você voltou, bateria ou PC ocupado)' : `${h.ok ? 'concluída' : 'não concluída'} pelo Cortex com o PC parado${h.resumo ? ` · ${String(h.resumo).slice(0, 160)}` : ''}`;
+    const title = `${HEALTH_TITLE[h.skill] || t('cortex.saude.manutencao')}${h.skill === 'otimizar-unidade' && h.target ? ` ${String(h.target)}${/^[A-Z]$/.test(String(h.target)) ? ':' : ''}` : ''}`;
+    const detail = h.status === 'cancelamento-pedido' ? t('cortex.saude.cortadaMeioPeloCortex')
+      : h.cortada ? t('cortex.saude.cortadaMeioPeloCortex2') : t('cortex.saude.peloCortexPcParado', { ok: h.ok ? 'concluída' : t('cortex.saude.naoConcluida2'), resumo: h.resumo ? ` · ${String(h.resumo).slice(0, 160)}` : '' });
     recordActivity(title, detail);
-    Nexo.journal?.record?.({ actionId: h.skill === 'sfc' ? 'sfc-scan' : 'drive-optimize', title, risk: 'baixo', reversible: false, authorization: `o Cortex, no modo "${MODE_NAME[h.permission || h.modo] || 'Testar sozinho com o PC parado'}"`, detail });
+    Nexo.journal?.record?.({ actionId: h.skill === 'sfc' ? 'sfc-scan' : 'drive-optimize', title, risk: 'baixo', reversible: false, authorization: t('cortex.saude.cortexModo', { modo: MODE_NAME[h.permission || h.modo] || 'Testar sozinho com o PC parado' }), detail });
     Nexo.emit?.('journal');
     if (Number(h.id) > 0) { try { localStorage.setItem(HEALTH_JOURNAL_KEY, String(Math.max(journaledUpTo(), Number(h.id)))); } catch { /* só nesta sessão */ } }
   }
@@ -47,7 +48,7 @@
     // A análise profunda (do Cortex ou da pessoa) entrou na memória: a parte de análise relê o relatório.
     if (payload?.analise) {
       Nexo.emit?.('cortex-analise', payload.analise);
-      if (payload.analise.origem === 'cortex') recordActivity('Verificação completa', `feita pelo Cortex com o PC parado · ${Number(payload.analise.achados) || 0} achados guardados na memória`);
+      if (payload.analise.origem === 'cortex') recordActivity('Verificação completa', t('cortex.saude.feitaPeloCortexPc', { achados: Number(payload.analise.achados) || 0 }));
     }
     if (Nexo.state.view === 'cortex' || payload?.inv || payload?.instrumento || payload?.propostas || payload?.descobertas) soon();
   });

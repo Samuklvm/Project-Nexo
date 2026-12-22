@@ -124,7 +124,7 @@
     requestAnimationFrame(Nexo.placePill);
     const panel = document.querySelector(`[data-view-panel="${view}"]`);
     if (!panel || still()) return;
-    const parts = $$(':scope > .hero, :scope > .live, :scope > .orbit, :scope > .sheet, :scope > .learn, :scope > .page-head, :scope > .section-head, :scope > .chart-grid > *, :scope > .split > *, :scope > .split > .stack > *', panel);
+    const parts = $$(':scope > .hero, :scope > .orbit, :scope > .sheet, :scope > .learn, :scope > .page-head, :scope > .section-head, :scope > .chart-grid > *, :scope > .split > *, :scope > .split > .stack > *', panel);
     parts.forEach((element, index) => { element.style.setProperty('--i', String(Math.min(index, 10))); element.classList.remove('rise'); });
     void panel.offsetWidth;
     // Cada bloco perde a classe quando a SUA animação termina (antes um temporizador cortava os últimos no meio).
