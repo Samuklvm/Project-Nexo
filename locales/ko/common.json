@@ -670,5 +670,18 @@
   "library.graficoFps": "세션별 평균 FPS 및 1% low",
   "common.risco.baixo": "낮은 위험",
   "common.risco.moderado": "중간 위험",
-  "common.risco.alto": "높은 위험"
+  "common.risco.alto": "높은 위험",
+  "common.atividade.soNestaSessao": "이 세션에서만 기록된 활동입니다.",
+  "common.atividade.diarioNaoSalvo": "이 컴퓨터에 변경 로그를 저장할 수 없습니다.",
+  "common.atividade.vezes_one": "{count}회",
+  "common.atividade.vezes_other": "{count}회",
+  "home.factorDiskForecast_one": "현재 속도로 약 {count}일 후 디스크가 가득 찹니다",
+  "home.factorDiskForecast_other": "현재 속도로 약 {count}일 후 디스크가 가득 찹니다",
+  "home.factorThrottle_one": "지난 24시간 동안 발열로 인한 클럭 저하 {count}회",
+  "home.factorThrottle_other": "지난 24시간 동안 발열로 인한 클럭 저하 {count}회",
+  "home.factorSlow_one": "지난 24시간 동안 CPU 또는 메모리 병목 {count}회",
+  "home.factorSlow_other": "지난 24시간 동안 CPU 또는 메모리 병목 {count}회",
+  "home.factorUptime_one": "재시작 없이 {count}일",
+  "home.factorUptime_other": "재시작 없이 {count}일",
+  "home.factorUptimeTitle": "켜져 있던 시간"
 }

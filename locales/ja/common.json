@@ -670,5 +670,18 @@
   "library.graficoFps": "セッション別の平均FPSと1% low",
   "common.risco.baixo": "低リスク",
   "common.risco.moderado": "中リスク",
-  "common.risco.alto": "高リスク"
+  "common.risco.alto": "高リスク",
+  "common.atividade.soNestaSessao": "このセッションのみ記録されたアクティビティです。",
+  "common.atividade.diarioNaoSalvo": "このPCに変更履歴を保存できませんでした。",
+  "common.atividade.vezes_one": "{count}回",
+  "common.atividade.vezes_other": "{count}回",
+  "home.factorDiskForecast_one": "現在のペースで約{count}日でいっぱいになります",
+  "home.factorDiskForecast_other": "現在のペースで約{count}日でいっぱいになります",
+  "home.factorThrottle_one": "過去24時間で{count}回の熱によるクロック低下が発生しました",
+  "home.factorThrottle_other": "過去24時間で{count}回の熱によるクロック低下が発生しました",
+  "home.factorSlow_one": "過去24時間で{count}回のCPUまたはメモリの遅延が発生しました",
+  "home.factorSlow_other": "過去24時間で{count}回のCPUまたはメモリの遅延が発生しました",
+  "home.factorUptime_one": "再起動なしで{count}日経過",
+  "home.factorUptime_other": "再起動なしで{count}日経過",
+  "home.factorUptimeTitle": "稼働時間"
 }
