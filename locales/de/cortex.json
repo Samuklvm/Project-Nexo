@@ -236,5 +236,19 @@
   "cortex.onboarding.agoraNao": "Jetzt nicht",
   "cortex.timeline.title": "Zeitleiste",
   "cortex.timeline.palpite": "KI-Tipp",
-  "cortex.tools.disabled": "PC-Änderungen über den Chat sind auf diesem Computer deaktiviert."
+  "cortex.tools.disabled": "PC-Änderungen über den Chat sind auf diesem Computer deaktiviert.",
+  "cortex.pact.observar.title": "Nur beobachten",
+  "cortex.pact.observar.text": "Beobachtet, merkt sich Details und untersucht, ohne etwas am PC zu ändern. Bei inaktivem PC und ohne laufendes Spiel werden kurze Messungen zum Vergleich durchgeführt – ganz ohne tägliches Limit.",
+  "cortex.pact.observar.done": "Cortex beobachtet nur: Nichts wird am PC geändert.",
+  "cortex.pact.pedir.title": "Vor dem Testen fragen",
+  "cortex.pact.pedir.text": "Wenn ein Test die Ursache belegen kann, fragt Cortex hier nach und wartet auf deine Antwort – vor der vollständigen Überprüfung, dem Testen eines Elements aus deinem Plan oder einer Wartung (Laufwerk optimieren, Systemdateien prüfen).",
+  "cortex.pact.pedir.done": "Cortex fragt hier nach, bevor Anpassungen getestet werden.",
+  "cortex.pact.sozinho.title": "Eigenständig bei inaktivem PC testen",
+  "cortex.pact.sozinho.text": "Nur Anpassungen mit geringem Risiko, nur bei inaktivem PC und ohne laufendes Spiel; jede Anpassung wird am Ende wieder auf den Ursprung zurückgesetzt. Kein tägliches Testlimit. Überprüfungen und Wartungen folgen ihren eigenen Intervallen. Aktionen, die Administratorrechte erfordern, laufen nur dann ohne dich, wenn diese Berechtigung bereits erteilt wurde.",
+  "cortex.pact.sozinho.done": "Cortex darf Anpassungen mit geringem Risiko bei inaktivem PC testen.",
+  "cortex.solo.missing": "Administratorberechtigung fehlt: Ohne sie wartet alles, was das System verändert, auf dich. Windows fragt nur einmal und die Berechtigung gilt, solange dieser Modus aktiv ist.",
+  "cortex.solo.allow": "Berechtigung jetzt erteilen",
+  "cortex.solo.granted": "Fertig: Cortex testet eigenständig, ohne erneut nachzufragen.",
+  "cortex.solo.refused": "Ohne die Berechtigung fragt Cortex nach, während du anwesend bist.",
+  "cortex.solo.active": "Administratorberechtigung erteilt. Sie endet, wenn du diesen Modus verlässt."
 }

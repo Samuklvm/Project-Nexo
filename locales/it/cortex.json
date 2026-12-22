@@ -236,5 +236,19 @@
   "cortex.onboarding.agoraNao": "Ora no",
   "cortex.timeline.title": "Cronologia",
   "cortex.timeline.palpite": "suggerimento dell'IA",
-  "cortex.tools.disabled": "Le modifiche al PC tramite chat sono disattivate su questo computer."
+  "cortex.tools.disabled": "Le modifiche al PC tramite chat sono disattivate su questo computer.",
+  "cortex.pact.observar.title": "Solo osservazione",
+  "cortex.pact.observar.text": "Osserva, ricorda e indaga, senza modificare nulla sul PC; a PC inattivo e senza giochi, esegue brevi misurazioni per confrontarle, senza limiti giornalieri.",
+  "cortex.pact.observar.done": "Cortex si limita a osservare: nulla viene modificato sul PC.",
+  "cortex.pact.pedir.title": "Chiedi prima di testare",
+  "cortex.pact.pedir.text": "Quando un test può dimostrare la causa, prima della verifica completa, di testare un elemento del tuo piano o di una manutenzione (ottimizzazione unità, controllo file di sistema), Cortex chiederà qui e attenderà la tua risposta.",
+  "cortex.pact.pedir.done": "Cortex chiederà qui prima di testare qualsiasi modifica.",
+  "cortex.pact.sozinho.title": "Testa da solo a PC inattivo",
+  "cortex.pact.sozinho.text": "Solo modifiche a basso rischio, solo a PC inattivo e senza giochi; ogni modifica torna all'originale alla fine. Nessun limite giornaliero di test. Verifiche e manutenzioni seguono i loro intervalli. Ciò che richiede l'amministratore viene eseguito senza di te solo se questa autorizzazione è già stata concessa.",
+  "cortex.pact.sozinho.done": "Cortex può testare modifiche a basso rischio a PC inattivo.",
+  "cortex.solo.missing": "Manca l'autorizzazione di amministratore: senza di essa, ciò che modifica il sistema attende te. Windows lo chiede una sola volta e rimane valida finché questa modalità è attiva.",
+  "cortex.solo.allow": "Concedi l'autorizzazione ora",
+  "cortex.solo.granted": "Fatto: Cortex testa da solo senza chiedere di nuovo l'autorizzazione.",
+  "cortex.solo.refused": "Senza l'autorizzazione, Cortex chiederà quando ci sei tu.",
+  "cortex.solo.active": "Autorizzazione di amministratore concessa. Scade quando esci da questa modalità."
 }

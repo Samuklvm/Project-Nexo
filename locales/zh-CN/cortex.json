@@ -236,5 +236,19 @@
   "cortex.onboarding.agoraNao": "暂不",
   "cortex.timeline.title": "时间线",
   "cortex.timeline.palpite": "AI 猜测",
-  "cortex.tools.disabled": "此计算机上的聊天电脑更改功能已关闭。"
+  "cortex.tools.disabled": "此计算机上的聊天电脑更改功能已关闭。",
+  "cortex.pact.observar.title": "仅观察",
+  "cortex.pact.observar.text": "查看、记忆并排查，不对电脑做任何改动；在电脑空闲且未运行游戏时进行简短测量以供对比，无每日次数限制。",
+  "cortex.pact.observar.done": "Cortex 仅处于观察状态：电脑未作任何改动。",
+  "cortex.pact.pedir.title": "测试前征求同意",
+  "cortex.pact.pedir.text": "当某个测试可能证明问题原因时，在进行完整检查、测试计划中的项目或维护（优化驱动器、检查系统文件）之前，Cortex 会在这里询问并等待您的回复。",
+  "cortex.pact.pedir.done": "Cortex 在测试任何调整前会先在这里询问。",
+  "cortex.pact.sozinho.title": "在电脑空闲时自行测试",
+  "cortex.pact.sozinho.text": "仅限低风险调整，且仅在电脑空闲且未运行游戏时进行；每次调整在结束后都会恢复原状。无每日测试次数限制。检查和维护保持其原有的时间间隔。需要管理员权限的操作，只有在您已授予该权限的情况下才能在您不在时运行。",
+  "cortex.pact.sozinho.done": "Cortex 可以在电脑空闲时自行测试低风险调整。",
+  "cortex.solo.missing": "缺少管理员权限：没有它，修改系统的操作将等待您确认。Windows 仅会询问一次，且该权限在此模式开启期间一直有效。",
+  "cortex.solo.allow": "立即授予权限",
+  "cortex.solo.granted": "完成：Cortex 将自行测试，无需再次请求权限。",
+  "cortex.solo.refused": "没有权限时，Cortex 会在您在线时进行询问。",
+  "cortex.solo.active": "已授予管理员权限。当您退出此模式时权限即会失效。"
 }
