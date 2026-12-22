@@ -1,1 +1,6 @@
-{}
+{
+  "imunidade.update.nothingToUndo": "Nexo の延期を元に戻せません。",
+  "imunidade.update.pauseRefused": "Windows が延期を許可しませんでした (Nexo を管理者として実行する必要があります)。",
+  "imunidade.update.serviceSilent": "Nexo 調整サービスが応答しませんでした。しばらくしてからもう一度お試しください。",
+  "imunidade.update.undoRefused": "Windows が今回は変更を元に戻すことを許可しませんでした。"
+}

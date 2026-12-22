@@ -146,7 +146,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
       reboot: ['nao', 'sessao', 'reiniciar'].includes(change?.reboot) ? change.reboot : 'reiniciar', admin: change?.admin === true
     }));
     // Guarda pré-voo (0.11.15): BitLocker e Secure Boot lidos; nenhum ajuste do teste pode tocar no boot (BCD).
-    const guard = await BootGuard.check({ runPowerShell: runPowerShellCode, changes, tweaks: SCAN_TWEAKS });
+    const guard = await BootGuard.check({ runPowerShell: runPowerShellCode, changes, tweaks: SCAN_TWEAKS, bitlocker: nx.leituras.bitlocker });
     if (!guard.ok) throw new Error(guard.motivo);
     nx.pontoDeRetomada('reiniciar');
     return rebootTest.start({ changes, protocol: String(options?.protocol || 'completo'), goal: String(options?.goal || 'jogos'), auto: options?.auto === true });
@@ -166,7 +166,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
     const last = lastChange ? Reinicio.ORDER.find((group) => Reinicio.GROUPS[group].match({ id: lastChange.id, group: SCAN_TWEAKS.find((t) => t.id === lastChange.id)?.group })) || null : null;
     const scanned = await systemScan.scan().catch(() => null);
     const plan = Reinicio.pick(scanned?.items || [], { tested: Reinicio.testedIds(history, status?.state), maxRisk: prefs.maxRisk === 'alto' ? 'alto' : 'moderado', last });
-    const guard = plan ? await BootGuard.check({ runPowerShell: runPowerShellCode, changes: plan.changes, tweaks: SCAN_TWEAKS }) : null;
+    const guard = plan ? await BootGuard.check({ runPowerShell: runPowerShellCode, changes: plan.changes, tweaks: SCAN_TWEAKS, bitlocker: nx.leituras.bitlocker }) : null;
     return { plan, guard, ativo: true };
   });
   registerIpcHandler('reboot:continue', async () => rebootTest.tick({}));

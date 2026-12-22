@@ -7,6 +7,7 @@ module.exports = function instalar(ctx) {
   const {
     platform = process.platform, now = Date.now, sleep = wait,
     runPowerShellCode, spawnFn, linuxCollector = null, linuxProcesses = null, linuxSystem = null,
+    saudeDosDiscos = async () => null,
     sensors = async () => null, nvidia = async () => [], bench = async () => null, cancelBench = () => {}, facts = async () => null,
     startup = async () => null, drives = async () => [], screenDisplays = () => [], selfPids = () => new Set(),
     match = null, classify = null, onBattery = () => false, gpuWake = () => {}, emit = () => {}, store = null, memoryTotal = () => null,
@@ -54,8 +55,8 @@ module.exports = function instalar(ctx) {
   async function collectInventory() {
     if (platform === 'linux' && linuxCollector) return linuxCollector.inventory();
     if (platform !== 'win32') return null;
-    const result = await runPowerShellCode(Scan.INVENTORY_SCRIPT, 60000);
-    return Scan.parseInventory(result.stdout);
+    const [result, saude] = await Promise.all([runPowerShellCode(Scan.INVENTORY_SCRIPT, 60000), saudeDosDiscos()]);
+    return Scan.parseInventory(result.stdout, saude);
   }
   async function collectHealth() {
     if (platform === 'linux' && linuxCollector) return linuxCollector.health();

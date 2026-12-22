@@ -9,7 +9,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Protocolo.cs;../Catalogo.cs" />
+    <Compile Include="../Protocolo.cs;../Catalogo.cs;../Despejo.cs" />
     <EmbeddedResource Include="../catalogo.json" LogicalName="catalogo.json" />
   </ItemGroup>
 </Project>

@@ -8,7 +8,11 @@
 const SCRIPT = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
 $o = @{}
-try { $o.secureBoot = [bool](Confirm-SecureBootUEFI -ErrorAction Stop) } catch { $o.secureBoot = $null }
+try { $o.secureBoot = [bool](Confirm-SecureBootUEFI -ErrorAction Stop) } catch {
+  # Sem administrador, o Windows só mostra o estado do Secure Boot pelo registro.
+  $sb = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\State' -Name UEFISecureBootEnabled).UEFISecureBootEnabled
+  $o.secureBoot = if ($null -eq $sb) { $null } else { [bool]$sb }
+}
 try { $v = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop; $o.protection = [string]$v.ProtectionStatus; $o.volume = [string]$v.VolumeStatus } catch { $o.protection = $null }
 [Console]::Out.Write(($o | ConvertTo-Json -Compress))`;
 const BOOT_KEY = /\\BCD|BootStatusPolicy|bcdedit|BCD00000000/i;
@@ -32,10 +36,12 @@ function interpret(raw) {
 }
 
 /** -> { ok, secureBoot, bitlocker, bcd, motivo } */
-async function check({ runPowerShell, changes = [], tweaks = [], platform = process.platform }) {
+async function check({ runPowerShell, changes = [], tweaks = [], platform = process.platform, bitlocker = async () => null }) {
   if (platform !== 'win32') return { ok: false, secureBoot: 'desconhecido', bitlocker: 'desconhecido', bcd: 'nunca-gravado', motivo: 'O teste com reinício existe só no Windows.' };
   let raw = null;
   try { raw = JSON.parse(String((await runPowerShell(SCRIPT, 20000)).stdout || '{}').trim() || '{}'); } catch { raw = null; }
+  // O BitLocker só aparece para administradores: sem isso, quem lê é o serviço de ajustes.
+  if (raw && !raw.protection) Object.assign(raw, (await bitlocker()) || {});
   const state = interpret(raw);
   if (touchesBoot(changes, tweaks)) return { ok: false, ...state, bcd: 'nunca-gravado', motivo: 'Um ajuste deste teste mexeria no boot do Windows. O Nexo nunca grava no BCD; o teste foi bloqueado.' };
   const protegido = state.bitlocker === 'ativo' || state.secureBoot === 'ativo';

@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 const { streamScript } = require('../deep-scan.cjs');
+const { comSaude } = require('../broker/leituras.cjs');
 const {
   DAY, MAX_DUMPS, MAX_DUMP_BYTES, PAUSE_SCRIPT, UNPAUSE_SCRIPT, WINDOWS_SCRIPT, parseKernelDump
 } = require('./despejo.cjs');
@@ -59,7 +60,7 @@ function hashLite(s) {
 /* ======================================================================================================
  * Coletor
  * ==================================================================================================== */
-function createImunidade({ platform = process.platform, userData, spawnFn, readDir = fs.promises.readdir, readFile = fs.promises.readFile, stat = fs.promises.stat, unlink = fs.promises.unlink, env = process.env, home = os.homedir(), now = Date.now, gameSessionsSince = () => null, gameRunning = () => false, run } = {}) {
+function createImunidade({ platform = process.platform, userData, spawnFn, readDir = fs.promises.readdir, readFile = fs.promises.readFile, stat = fs.promises.stat, unlink = fs.promises.unlink, env = process.env, home = os.homedir(), now = Date.now, gameSessionsSince = () => null, gameRunning = () => false, run, leituras = null, tr = (_chave, _vars, texto) => texto } = {}) {
   const statePath = userData ? path.join(userData, 'imunidade.json') : null;
   let state = { nvme: {}, driver: null, pausa: null };
   try { if (statePath) state = { ...state, ...JSON.parse(fs.readFileSync(statePath, 'utf8')) }; } catch { /* primeira vez */ }
@@ -119,7 +120,10 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
   async function minidumps() {
     const dir = path.join(env.SystemRoot || env.windir || 'C:\\Windows', 'Minidump');
     let names;
-    try { names = (await readDir(dir)).filter((n) => /\.dmp$/i.test(String(n))); } catch { return []; }
+    try { names = (await readDir(dir)).filter((n) => /\.dmp$/i.test(String(n))); } catch (error) {
+      // A pasta é só de administradores: sem isso, quem lê é o serviço de ajustes (o conteúdo do despejo não sai dele).
+      return ['EPERM', 'EACCES'].includes(error?.code) ? (await leituras?.telasAzuis()) || [] : [];
+    }
     const withTime = [];
     for (const n of names) { try { const s = await stat(path.join(dir, n)); if (s.size <= MAX_DUMP_BYTES && now() - s.mtimeMs <= 180 * DAY) withTime.push({ n, at: s.mtimeMs }); } catch { /* sem acesso */ } }
     const out = [];
@@ -149,7 +153,11 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
   }
 
   async function windows() {
-    const raw = parseWindows(await runScript(WINDOWS_SCRIPT));
+    const lido = await runScript(WINDOWS_SCRIPT);
+    if (lido && lido.admin !== true && leituras) {
+      lido.nvme = comSaude(lido.nvme, await leituras.saude(), (d, disco) => ({ hex: disco.hex || d.hex, err: d.hex ? null : d.err ?? disco.err, wmi: disco.wmi || d.contadores }));
+    }
+    const raw = parseWindows(lido);
     const nvme = raw.nvme.map((d) => {
       const log = d.hex ? { ...hexLog(d.hex) } : d.wmi ? { fonte: 'wmi', used: d.wmi.wear, tempC: d.wmi.temp, powerOnHours: d.wmi.poh, mediaErrors: d.wmi.readErr } : null;
       const hist = log ? noteWear(d.serial, log.used, log.unitsWritten ? (log.unitsWritten * 512000) / 1e12 : null) : [];
@@ -217,8 +225,17 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
   async function adiar(horas = 2) {
     if (platform !== 'win32') return { ok: false, reason: 'Só no Windows.' };
     const h = Math.max(1, Math.min(8, Math.round(Number(horas) || 2)));
+    // Um adiamento do script (com o "antes" guardado aqui) termina pelo mesmo caminho em que começou.
+    const peloServico = state.pausa && state.pausa.ate > now() && !state.pausa.servico ? null : await leituras?.adiarUpdate(h);
+    if (peloServico) {
+      state.pausa = { servico: true, ate: peloServico.ate };
+      save();
+      last = null;
+      return { ok: true, ate: state.pausa.ate };
+    }
+    if (state.pausa?.servico && state.pausa.ate > now()) return { ok: false, reason: tr('imunidade.update.serviceSilent', null, 'O serviço de ajustes do Nexo não respondeu agora. Tente de novo em instantes.') };
     const r = await runScript(PAUSE_SCRIPT, { NEXO_HOURS: String(h) }, 30000);
-    if (!r || r.ok !== true) return { ok: false, reason: 'O Windows não deixou adiar (o Nexo precisa estar como administrador).' };
+    if (!r || r.ok !== true) return { ok: false, reason: tr('imunidade.update.pauseRefused', null, 'O Windows não deixou adiar (o Nexo precisa estar como administrador).') };
     const before = {};
     for (const [k, v] of Object.entries(r.before || {})) if (/^Pause\w+Time$/.test(k) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(v)) before[k] = v;
     // Adiar de novo por cima de um adiamento do Nexo: o "antes" continua sendo o de antes do primeiro.
@@ -229,9 +246,9 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     return { ok: true, ate: state.pausa.ate };
   }
   async function desfazer() {
-    if (platform !== 'win32' || !state.pausa) return { ok: false, reason: 'Não há adiamento do Nexo para desfazer.' };
-    const r = await runScript(UNPAUSE_SCRIPT, { NEXO_BEFORE: JSON.stringify(state.pausa.antes || {}) }, 30000);
-    if (!r || r.ok !== true) return { ok: false, reason: 'O Windows não deixou desfazer agora.' };
+    if (platform !== 'win32' || !state.pausa) return { ok: false, reason: tr('imunidade.update.nothingToUndo', null, 'Não há adiamento do Nexo para desfazer.') };
+    const r = state.pausa.servico ? { ok: await leituras?.desfazerUpdate() } : await runScript(UNPAUSE_SCRIPT, { NEXO_BEFORE: JSON.stringify(state.pausa.antes || {}) }, 30000);
+    if (!r || r.ok !== true) return { ok: false, reason: tr('imunidade.update.undoRefused', null, 'O Windows não deixou desfazer agora.') };
     state.pausa = null;
     save();
     last = null;

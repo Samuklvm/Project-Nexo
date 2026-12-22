@@ -113,7 +113,7 @@ try {
 $sysNum = $null
 try { $sysNum = [string](Get-Partition -DriveLetter ([string]$env:SystemDrive).Substring(0, 1) -ErrorAction Stop).DiskNumber } catch {}
 $disks = @(Get-PhysicalDisk | ForEach-Object {
-  $h = @{ model = [string]$_.FriendlyName; media = [string]$_.MediaType; bus = [string]$_.BusType; size = [double]$_.Size; health = [string]$_.HealthStatus; rpm = [double]$_.SpindleSpeed; system = ([string]$_.DeviceId -eq $sysNum) }
+  $h = @{ n = [string]$_.DeviceId; model = [string]$_.FriendlyName; media = [string]$_.MediaType; bus = [string]$_.BusType; size = [double]$_.Size; health = [string]$_.HealthStatus; rpm = [double]$_.SpindleSpeed; system = ([string]$_.DeviceId -eq $sysNum) }
   try { $r = Get-StorageReliabilityCounter -PhysicalDisk $_ -ErrorAction Stop; $h.wear = $r.Wear; $h.tempC = $r.Temperature; $h.powerOnHours = $r.PowerOnHours; $h.readErrors = $r.ReadErrorsUncorrected } catch {}
   $h
 })

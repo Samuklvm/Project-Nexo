@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const I = require('../src/cortex/imunidade.js');
+const { despejoFalso } = require('./helpers/despejo-falso.cjs');
 const { parseKernelDump, parseWindows, createImunidade, PAUSE_SCRIPT, UNPAUSE_SCRIPT, WINDOWS_SCRIPT } = require('../electron/imunidade.cjs');
 const { joined } = require('./helpers/fontes.cjs');
 
@@ -48,21 +49,7 @@ test('NVMe: previsão de desgaste pela tendência (WMI também serve)', () => {
 });
 
 test('tela azul: lê o cabeçalho e acha o driver na pilha do despejo pequeno', () => {
-  const buf = Buffer.alloc(0x4000);
-  buf.write('PAGEDU64', 0, 'latin1');
-  buf.writeUInt32LE(0x116, 0x38);
-  buf.writeBigUInt64LE(0xffffa001n, 0x40);
-  buf.writeUInt32LE(4, 0xf98);
-  const T = 0x2000;
-  buf.writeUInt32LE(0x3000, T + 0x28); buf.writeUInt32LE(0x40, T + 0x2c);
-  buf.writeUInt32LE(0x2100, T + 0x30); buf.writeUInt32LE(2, T + 0x34);
-  buf.writeUInt32LE(0x2800, T + 0x38); buf.writeUInt32LE(0x200, T + 0x3c);
-  const name = (o, s) => { buf.writeUInt32LE(s.length, o); buf.write(s, o + 4, 'utf16le'); };
-  name(0x2800, 'nvlddmkm.sys'); name(0x2840, 'ntoskrnl.exe');
-  const entry = (i, nameOff, base, size) => { const e = 0x2100 + i * 0xa0; buf.writeUInt32LE(nameOff, e); buf.writeBigUInt64LE(base, e + 0x38); buf.writeUInt32LE(size, e + 0x48); };
-  entry(0, 0x2800, 0xfffff80012340000n, 0x100000);
-  entry(1, 0x2840, 0xfffff80000000000n, 0x1000000);
-  [0xfffff80012340100n, 0x1234n, 0xfffff80012350000n, 0xfffff80000001000n, 0xfffff80012341000n, 0xfffff80000002000n, 0n, 7n].forEach((v, i) => buf.writeBigUInt64LE(v, 0x3000 + i * 8));
+  const { buf, T } = despejoFalso();
   const d = parseKernelDump(buf);
   assert.equal(d.bits, 64);
   assert.equal(d.bugcheck, 0x116);

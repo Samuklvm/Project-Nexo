@@ -3,6 +3,7 @@
  * O arquivo principal junta as partes.
  */
 const { PS_HEAD } = require('./scripts-windows.cjs');
+const { comSaude } = require('../broker/leituras.cjs');
 
 /*
  * Drivers das peças que importam (vídeo, rede, áudio, chipset, armazenamento, Bluetooth): nome, quem fez o driver,
@@ -79,9 +80,11 @@ function outputOf(value) {
 const link = (value) => (value && typeof value === 'object' ? { curSpeed: num(value.curSpeed, 1, 6), maxSpeed: num(value.maxSpeed, 1, 6), curWidth: num(value.curWidth, 1, 32), maxWidth: num(value.maxWidth, 1, 32) } : null);
 
 /** Inventário bruto (Windows) → o formato que NexoHardware.identify entende. Tudo conferido e cortado. */
-function parseInventory(stdout) {
+function parseInventory(stdout, saude = null) {
   const raw = parseJson(stdout);
   if (!raw || typeof raw !== 'object') return null;
+  // Sem administrador o Windows esconde os contadores de cada disco: o que faltar vem do serviço de ajustes.
+  const discos = comSaude(raw.disks, saude, ({ contadores: c }, disco) => (c ? { wear: disco.wear ?? c.wear, tempC: disco.tempC ?? c.temp, powerOnHours: disco.powerOnHours ?? c.poh, readErrors: disco.readErrors ?? c.readErr } : {}));
   const cpu = raw.cpu || {};
   const wlan = parseWlan(raw.wlan);
   return {
@@ -100,7 +103,7 @@ function parseInventory(stdout) {
     gpus: asList(raw.gpus).slice(0, 6).map((gpu) => ({ name: text(gpu.name, 80), vendorId: /^[0-9A-F]{4}$/i.test(String(gpu.vendorId || '')) ? String(gpu.vendorId).toUpperCase() : null, deviceId: /^[0-9A-F]{4}$/i.test(String(gpu.deviceId || '')) ? String(gpu.deviceId).toUpperCase() : null, driverVersion: text(gpu.driverVersion, 40), driverDate: isoDate(gpu.driverDate), vramBytes: num(gpu.vramBytes, 1, 2 ** 40), link: link(gpu.link), problem: num(gpu.problem, 0, 64) })).filter((gpu) => gpu.name),
     nvme: asList(raw.nvme).slice(0, 6).map((item) => ({ name: text(item.name, 60), link: link(item.link) })),
     displays: asList(raw.displays).slice(0, 8).map((display) => ({ adapter: text(display.adapter, 80), name: text(display.name, 60), ...outputOf(display.output), width: num(display.width, 1, 16000), height: num(display.height, 1, 16000), hz: num(display.hz, 1, 1000), maxHz: num(display.maxHz, 1, 1000), maxWidth: num(display.maxWidth, 1, 16000), maxHeight: num(display.maxHeight, 1, 16000), primary: display.primary === true })),
-    disks: asList(raw.disks).slice(0, 12).map((disk) => ({ model: text(disk.model, 80), media: text(disk.media, 20), bus: text(disk.bus, 20), size: num(disk.size, 1, 1e15), health: text(disk.health, 20), rpm: num(disk.rpm, 1, 20000), system: disk.system === true, wear: num(disk.wear, 0, 100), tempC: num(disk.tempC, 1, 120), powerOnHours: num(disk.powerOnHours, 0, 1e6), readErrors: num(disk.readErrors, 0, 1e9) })),
+    disks: discos.slice(0, 12).map((disk) => ({ model: text(disk.model, 80), media: text(disk.media, 20), bus: text(disk.bus, 20), size: num(disk.size, 1, 1e15), health: text(disk.health, 20), rpm: num(disk.rpm, 1, 20000), system: disk.system === true, wear: num(disk.wear, 0, 100), tempC: num(disk.tempC, 1, 120), powerOnHours: num(disk.powerOnHours, 0, 1e6), readErrors: num(disk.readErrors, 0, 1e9) })),
     network: asList(raw.network).slice(0, 8).map((adapter) => {
       const wifi = Number(adapter.ndis) === 9 || /Wi-?Fi|Wireless|802\.11|WLAN/i.test(String(adapter.description || ''));
       return { name: text(adapter.name, 40), description: text(adapter.description, 90), up: adapter.up === true, linkMbps: num(adapter.linkMbps, 1, 400000), kind: wifi ? 'wifi' : 'ethernet', wifi: wifi && adapter.up === true ? wlan : null };

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Management;
+using System.Security.Principal;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
@@ -13,22 +14,28 @@ namespace Nexo.PrivilegeHost;
 internal sealed class Verbos(ILogger<Verbos> log)
 {
     private const string FrequenciaChave = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore", FrequenciaNome = "SystemRestorePointCreationFrequency";
+    private static readonly string[] Todos = ["status", "registry-set", "net-dns", "net-flush", "restore-point", "health", "crash-dumps", "update-pause", "update-resume", "fps-access"];
     private const int CopiasGuardadas = 10;
     private static readonly TimeSpan PrazoDasCopias = TimeSpan.FromMilliseconds(400);
     private readonly Catalogo _catalogo = Catalogo.Embutido();
     private readonly bool _backup = Nativo.LigarBackup();
 
-    public JsonObject Executar(JsonObject pedido)
+    public JsonObject Executar(JsonObject pedido, SecurityIdentifier pessoa)
     {
         string verbo = (string?)pedido["verb"] ?? "";
         JsonObject args = pedido["args"] as JsonObject ?? [];
         JsonObject resultado = verbo switch
         {
-            "status" => new JsonObject { ["ok"] = true, ["verbs"] = new JsonArray("status", "registry-set", "net-dns", "net-flush", "restore-point"), ["catalog"] = _catalogo.Total },
+            "status" => new JsonObject { ["ok"] = true, ["verbs"] = new JsonArray([.. Todos.Select(nome => (JsonNode)nome)]), ["catalog"] = _catalogo.Total },
             "registry-set" => Gravar(_catalogo.Ler(args)),
             "net-dns" => Dns(args),
             "net-flush" => new JsonObject { ["ok"] = Nativo.LimparDns() },
             "restore-point" => PontoDeRestauracao(Catalogo.LerDescricao(args)),
+            "health" => Leituras.Saude(),
+            "crash-dumps" => Leituras.TelasAzuis(),
+            "update-pause" => AdiarUpdate.Adiar(args),
+            "update-resume" => AdiarUpdate.Desfazer(),
+            "fps-access" => AcessoAoFps(args, pessoa),
             _ => throw new ArgumentException("verbo desconhecido")
         };
         if (verbo != "status") log.LogInformation("{Verbo}: ok={Ok}", verbo, (bool?)resultado["ok"]);
@@ -93,6 +100,12 @@ internal sealed class Verbos(ILogger<Verbos> log)
         }
         catch (Exception erro) { log.LogWarning("cópia das chaves: {Erro}", erro.Message); }
         return copiadas;
+    }
+
+    private static JsonObject AcessoAoFps(JsonObject args, SecurityIdentifier pessoa)
+    {
+        bool entrar = (string?)args["action"] switch { "add" => true, "remove" => false, _ => throw new ArgumentException("ação inválida") };
+        return new JsonObject { ["ok"] = true, ["changed"] = Nativo.AcessoAoFps(pessoa, entrar) };
     }
 
     private static JsonObject Dns(JsonObject args)

@@ -35,6 +35,11 @@ const VERBOS = {
     ler: (r) => ({ ok: r.ok === true, note: '' })
   },
   'net-flush': { montar: () => ({ verb: 'net-flush', args: {} }), ler: (r) => ({ ok: r.ok === true, note: '' }) },
+  // O serviço põe no grupo a conta de quem pediu; o SID que a tela mandou não é usado.
+  'perf-log-users': {
+    montar: (args) => ({ verb: 'fps-access', args: { action: args?.action === 'remove' ? 'remove' : 'add' } }),
+    ler: (r) => ({ ok: r.ok === true, changed: r.changed === true, note: r.changed === true ? '' : 'já estava assim' })
+  },
   'restore-point': {
     montar: (args) => ({ verb: 'restore-point', args: { description: String(args?.description || 'Nexo').slice(0, 64) } }),
     ler: (r) => ({ ok: r.ok === true, created: r.created === true, note: String(r.note || '').slice(0, 200) })

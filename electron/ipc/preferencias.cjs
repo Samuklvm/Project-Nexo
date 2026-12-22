@@ -9,6 +9,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { createElevator, PAWNIO } = require('../elevate.cjs');
 const { comBroker, createBroker, podeUsar } = require('../broker/broker-client.cjs');
+const { createLeituras } = require('../broker/leituras.cjs');
 const { systemTool } = require('../system-path.cjs');
 const { createSensorService } = require('../sensor-service.cjs');
 const nodeNet = require('net');
@@ -197,6 +198,7 @@ module.exports = function instalar(nx) {
   const pedirUac = createElevator({ runPowerShell: runPowerShellCode, fs, path, dir: path.join(app.getPath('userData'), 'elevate') });
   const broker = podeUsar({ app }) ? createBroker({ net: nodeNet, run: (file, args) => runCode(file, args, 5000) }) : null;
   const elevate = broker ? comBroker({ broker, elevate: pedirUac, registrar: (nota) => crumb('servico', nota) }) : pedirUac;
+  const leituras = createLeituras({ broker });
 
   // ---- Serviço de sensores (temperatura do processador com o driver PawnIO) ----
   const sensorService = process.platform === 'win32' ? createSensorService({
@@ -277,7 +279,7 @@ if ($dg) { $vbs = [int]$dg.VirtualizationBasedSecurityStatus; $hvci = [bool](@($
   registerIpcHandler('system:facts', readSystemFacts);
   Object.assign(nx, {
     AUTOSTART_FILE, TRAVOU_ATALHO, applySettings, applyTray, autoSensorSetup, broker, detectImageExtension, elevate,
-    loadSettings, machineId, notifyOnce, notifyTravou, readCountPreference, readSharePreference, readSystemFacts,
+    leituras, loadSettings, machineId, notifyOnce, notifyTravou, readCountPreference, readSharePreference, readSystemFacts,
     sensorService, showWindow, startHidden, writeCountPreference, writeSharePreference
   });
 };

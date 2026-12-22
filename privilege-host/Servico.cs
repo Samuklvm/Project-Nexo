@@ -95,15 +95,15 @@ internal sealed class Servico(Verbos verbos, ILogger<Servico> log) : BackgroundS
             string corpo = conversa.Abrir(linha);
             if (!cliente.Vivo) throw new UnauthorizedAccessException("o processo do cliente já saiu");
             prazo.CancelAfter(Timeout.InfiniteTimeSpan); // o verbo leva o tempo que precisar; o relógio volta para a próxima linha
-            JsonObject saida = await Task.Run(() => Executar(corpo), CancellationToken.None);
+            JsonObject saida = await Task.Run(() => Executar(corpo, cliente), CancellationToken.None);
             prazo.CancelAfter(PrazoDaConversa);
             await linhas.Escrever(conversa.Fechar(saida.ToJsonString()), prazo.Token);
         }
     }
 
-    private JsonObject Executar(string corpo)
+    private JsonObject Executar(string corpo, Cliente cliente)
     {
-        try { return new JsonObject { ["ok"] = true, ["result"] = verbos.Executar(JsonNode.Parse(corpo)!.AsObject()) }; }
+        try { return new JsonObject { ["ok"] = true, ["result"] = verbos.Executar(JsonNode.Parse(corpo)!.AsObject(), cliente.Pessoa) }; }
         catch (Exception erro)
         {
             log.LogWarning("pedido recusado: {Erro}", erro.Message);

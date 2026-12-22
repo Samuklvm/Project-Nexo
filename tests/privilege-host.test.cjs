@@ -10,6 +10,8 @@ const { createBroker, comBroker, lerPublica } = require('../electron/broker/brok
 const Conversa = require('../electron/broker/conversa.cjs');
 const { doRaioX } = require('../electron/broker/verbos.cjs');
 const { TWEAKS } = require('../electron/system-scan.cjs');
+const { parseKernelDump } = require('../electron/imunidade.cjs');
+const { despejoFalso } = require('./helpers/despejo-falso.cjs');
 const { servicoFalso } = require('./helpers/servico-falso.cjs');
 
 const RAIZ = path.join(__dirname, '..');
@@ -136,6 +138,17 @@ test('serviço em C#: aperto de mão, catálogo, contador e HMAC', { skip: proce
   assert.equal((await s.pedir('net-dns', { ifIndex: 7, servers: ['1.1.1.1', '2606:4700:4700::1111', '1.0.0.1'] })).result.feito, '(7, 1.1.1.1,1.0.0.1, 2606:4700:4700::1111)');
   for (const ruim of [{ ifIndex: 0, reset: true }, { ifIndex: 7, servers: [] }, { ifIndex: 7, servers: ['1.1.1.1; calc'] }]) assert.equal((await s.pedir('net-dns', ruim)).ok, false);
   assert.equal((await s.pedir('restore-point', { description: "Nexo' & calc\n - antes" })).result.feito, 'Nexo    calc  - antes');
+  // O despejo de tela azul lido em C# dá o mesmo que a leitura em JavaScript, inteiro, cortado ou com a lista quebrada.
+  const { buf, T } = despejoFalso();
+  const quebrado = Buffer.from(buf);
+  quebrado.writeUInt32LE(5000, T + 0x34);
+  const longe = Buffer.from(buf);
+  longe.writeUInt32LE(0xfffffff0, T + 0x30);
+  for (const dmp of [buf, quebrado, longe, buf.subarray(0, 0x2100), buf.subarray(0, 0x3010), Buffer.alloc(0x2000)]) {
+    const js = parseKernelDump(dmp);
+    const { feito } = (await s.pedir('crash-dumps', { dmp: dmp.toString('base64') })).result;
+    assert.deepEqual(feito, js ? { bugcheck: js.bugcheck, params: js.params, modulos: js.modulos } : 'nada');
+  }
   s.fim();
   // Uma linha repetida (replay) e uma alterada fecham a conversa.
   const r = await abrir();

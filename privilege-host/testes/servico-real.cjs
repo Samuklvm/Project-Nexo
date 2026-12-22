@@ -8,7 +8,9 @@ const assert = require('node:assert/strict');
 const net = require('node:net');
 const { execFile, execFileSync } = require('node:child_process');
 const { CHAVE, createBroker, comBroker } = require('../../electron/broker/broker-client.cjs');
+const { createLeituras } = require('../../electron/broker/leituras.cjs');
 const { TWEAKS } = require('../../electron/system-scan.cjs');
+const POWERSHELL = `${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
 
 const run = (file, args) => new Promise((resolve) => { execFile(file, args, (error, stdout) => resolve({ code: error ? 1 : 0, stdout: String(stdout || '') })); });
 const broker = createBroker({ net, run });
@@ -36,6 +38,33 @@ const MODOS = {
     console.log('ponto de restauração:', (await elevar('restore-point', { description: 'Nexo - teste' })).result);
     await assert.rejects(broker.pedir('registry-set', { changes: [{ id: 'x', values: [{ key: 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run', name: 'x', value: 'calc' }] }] }), /fora do catálogo/);
     await assert.rejects(broker.pedir('cmd', { file: 'calc' }), /desconhecido/);
+    // Leituras de administrador: saúde dos discos, BitLocker e telas azuis.
+    const leituras = createLeituras({ broker });
+    const saude = await leituras.saude();
+    console.log('saúde:', JSON.stringify(saude, (k, v) => (k === 'hex' ? `${v.length} letras` : v)));
+    assert.ok(saude?.discos.length >= 1 && saude.discos.every((d) => Number.isInteger(d.n)));
+    const despejos = await leituras.telasAzuis();
+    console.log('telas azuis:', despejos);
+    assert.ok(Array.isArray(despejos));
+    // Adiar o Windows Update e devolver: adiar duas vezes ainda volta ao que era antes da primeira.
+    const UPDATE = ['SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings', 'PauseUpdatesExpiryTime'];
+    const pausa = ler(...UPDATE);
+    for (const horas of [1, 2]) {
+      const { ate } = await leituras.adiarUpdate(horas);
+      assert.ok(Math.abs(ate - Date.now() - horas * 3600e3) < 60e3, String(ate));
+      assert.ok(ler(...UPDATE).includes(new Date(ate).toISOString().slice(0, 19)));
+    }
+    assert.equal(await leituras.desfazerUpdate(), true);
+    assert.equal(ler(...UPDATE), pausa);
+    assert.equal(await leituras.desfazerUpdate(), false, 'não há o que desfazer');
+    await assert.rejects(broker.pedir('update-pause', { hours: 9 }), /inválida/);
+    // O grupo de medição de FPS recebe só a conta de quem pediu.
+    const noGrupo = () => execFileSync(POWERSHELL, ['-NoProfile', '-Command', "@(Get-LocalGroupMember -SID 'S-1-5-32-559' | Where-Object { $_.SID.Value -eq [Security.Principal.WindowsIdentity]::GetCurrent().User.Value }).Count"]).toString().trim();
+    const estava = noGrupo();
+    assert.equal((await elevar('perf-log-users', { action: 'add', sid: 'S-1-5-18' })).result.ok, true);
+    assert.equal(noGrupo(), '1');
+    assert.equal((await elevar('perf-log-users', { action: 'add' })).result.changed, false);
+    if (estava === '0') { await elevar('perf-log-users', { action: 'remove' }); assert.equal(noGrupo(), '0'); }
     // Vários pedidos ao mesmo tempo: o serviço atende um por vez, e nenhum pode se perder.
     const juntos = await Promise.all(Array.from({ length: 8 }, () => broker.status()));
     assert.deepEqual(juntos.map((s) => s.ligado), Array(8).fill(true), JSON.stringify(juntos));
@@ -49,7 +78,7 @@ const MODOS = {
   },
   async dns() {
     const ifIndex = Number(process.argv[3]);
-    const servidores = () => execFileSync('powershell', ['-NoProfile', '-Command', `(Get-DnsClientServerAddress -InterfaceIndex ${ifIndex} -AddressFamily IPv4).ServerAddresses -join ','`]).toString().trim();
+    const servidores = () => execFileSync(POWERSHELL, ['-NoProfile', '-Command', `(Get-DnsClientServerAddress -InterfaceIndex ${ifIndex} -AddressFamily IPv4).ServerAddresses -join ','`]).toString().trim();
     const antes = servidores();
     const troca = await elevar('net-dns', { ifIndex, servers: ['1.1.1.1', '1.0.0.1'] });
     assert.equal(troca.result.ok, true, troca.result.note);

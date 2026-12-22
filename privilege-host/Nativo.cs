@@ -138,4 +138,31 @@ internal static partial class Nativo
         }
         finally { Marshal.FreeHGlobal(memoria); }
     }
+
+    // ---- Saúde de um NVMe (só leitura) ----
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeviceIoControl(SafeFileHandle device, uint code, byte[] input, int inputLength, byte[] output, int outputLength, out int returned, IntPtr overlapped);
+
+    /// <summary>Os 512 bytes do registro SMART/Health (log 02h), ou o código do erro. O Windows não tem comando que grave por este caminho.</summary>
+    internal static (byte[]? Registro, int Erro) SaudeNvme(int disco)
+    {
+        const uint GENERIC_READ_WRITE = 0xC0000000, SHARE_READ_WRITE = 3, OPEN_EXISTING = 3, IOCTL_STORAGE_QUERY_PROPERTY = 0x2D1400;
+        const int Cabecalho = 8, Protocolo = 40, Registro = 512, DeviceProtocolSpecific = 50, AdapterProtocolSpecific = 49, ProtocolTypeNvme = 3, LogPage = 2, SmartHealth = 2;
+        using SafeFileHandle aberto = CreateFileW($@"\\.\PhysicalDrive{disco}", GENERIC_READ_WRITE, SHARE_READ_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+        if (aberto.IsInvalid) return (null, Marshal.GetLastWin32Error());
+        int erro = 0;
+        foreach (int propriedade in new[] { DeviceProtocolSpecific, AdapterProtocolSpecific })
+        {
+            byte[] b = new byte[Cabecalho + Protocolo + Registro];
+            foreach ((int onde, int valor) in new[] { (0, propriedade), (8, ProtocolTypeNvme), (12, LogPage), (16, SmartHealth), (24, Protocolo), (28, Registro) }) BitConverter.TryWriteBytes(b.AsSpan(onde), valor);
+            if (!DeviceIoControl(aberto, IOCTL_STORAGE_QUERY_PROPERTY, b, b.Length, b, b.Length, out _, IntPtr.Zero)) { erro = Marshal.GetLastWin32Error(); continue; }
+            int inicio = BitConverter.ToInt32(b, Cabecalho + 16), tamanho = BitConverter.ToInt32(b, Cabecalho + 20);
+            if (inicio > 0 && tamanho >= Registro && Cabecalho + inicio + Registro <= b.Length) return (b.AsSpan(Cabecalho + inicio, Registro).ToArray(), 0);
+        }
+        return (null, erro);
+    }
 }
