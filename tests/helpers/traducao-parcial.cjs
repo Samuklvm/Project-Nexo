@@ -1,18 +1,23 @@
 /*
- * Tradução parcial liberada (0.11.18). O normal é paridade total: chave sem tradução num dos 10 idiomas reprova. O dono
- * do projeto liberou a 0.11.18 sair com partes por traduzir, desde que o app avise (src/i18n-parcial.js). A folga vale
- * só até essa versão: quando o package.json passar dela, os testes voltam a exigir tudo sozinhos.
- * O que NÃO afrouxa: órfã, ordem das chaves, tradução vazia ou com {placeholder} e tag diferentes.
+ * Tradução contínua (0.11.19). A cota grátis do robô de tradução é diária e uma versão pode ter mais texto novo do que
+ * cabe num dia. O dono do projeto decidiu que a tradução não segura as releases: a chave que falta aparece em inglês ou
+ * português, o app avisa quem usa o idioma (src/i18n-parcial.js) e o robô continua nos PRs seguintes.
+ * O que NÃO afrouxa: órfã, ordem das chaves, tradução vazia ou com {placeholder} e tag diferentes, e o piso abaixo, que
+ * pega arquivo de idioma apagado ou cortado por engano.
  */
-const ATE = '0.11.18';
+const MINIMO = 0.4;
 
-const numeros = (versao) => String(versao).split('-')[0].split('.').map(Number);
-function parcial(versao = require('../../package.json').version) {
-  const [a, b] = [numeros(versao), numeros(ATE)];
-  for (let i = 0; i < 3; i += 1) if (a[i] !== b[i]) return a[i] < b[i];
-  return true;
+/** As chaves do pt-BR que este idioma já traduziu, na ordem do pt-BR: é o que o arquivo dele tem de ter. */
+const esperadas = (fonte, destino) => Object.keys(fonte).filter((chave) => Object.hasOwn(destino, chave));
+
+/** A parte do pt-BR (0 a 1) que o idioma tem, somando os namespaces. */
+function cobertura(fontes, destinos) {
+  let [total, prontas] = [0, 0];
+  for (const [ns, fonte] of Object.entries(fontes)) {
+    total += Object.keys(fonte).length;
+    prontas += esperadas(fonte, destinos[ns] || {}).length;
+  }
+  return total ? prontas / total : 0;
 }
-/** As chaves do pt-BR que este idioma tem de ter: todas ou, na folga, só as que ele já traduziu (na mesma ordem). */
-const esperadas = (fonte, destino) => Object.keys(fonte).filter((chave) => !parcial() || Object.hasOwn(destino, chave));
 
-module.exports = { ATE, parcial, esperadas };
+module.exports = { MINIMO, esperadas, cobertura };

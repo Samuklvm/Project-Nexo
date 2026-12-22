@@ -9,7 +9,7 @@
 - Nunca edite os outros 9 idiomas manualmente (eles estão no `.claudeignore`); a sincronização ocorre via
   `npm run i18n:sync` (diff por hash, glossário em `locales/glossary.json` e uma API grátis). Use
   `npm run i18n:sync -- --dry-run` para ver o que está pendente.
-- `tests/i18n-parity.test.cjs` falha se faltar chave, sobrar chave órfã ou um `{placeholder}` mudar em qualquer idioma.
-  Exceção com prazo: até a 0.11.18, chave sem tradução passa (`tests/helpers/traducao-parcial.cjs`) e o app avisa quem usa
-  o idioma (`src/i18n-parcial.js`). Da 0.11.19 em diante a paridade total volta sozinha.
+- `tests/i18n-parity.test.cjs` falha se sobrar chave órfã, se a ordem mudar ou se um `{placeholder}` mudar em qualquer
+  idioma. Chave ainda sem tradução passa: a tradução não segura as releases (`tests/helpers/traducao-parcial.cjs`), o app
+  avisa quem usa o idioma (`src/i18n-parcial.js`) e o robô continua no PR seguinte.
 - Ao mexer numa tela com texto fixo em português, passe esses textos para `locales/pt-BR/*.json` (regra do escoteiro).

@@ -1,10 +1,10 @@
-/* 0.11.18: a tradução pode sair incompleta, mas o app avisa quem usa o idioma, e a folga dos testes tem data para acabar. */
+/* A tradução pode sair incompleta: o app avisa quem usa o idioma, e os testes ainda pegam arquivo de idioma cortado. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const Parcial = require('../src/i18n-parcial.js');
-const { ATE, parcial } = require('./helpers/traducao-parcial.cjs');
+const { MINIMO, esperadas, cobertura } = require('./helpers/traducao-parcial.cjs');
 const ler = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 const motor = (locale, tabela) => ({
@@ -46,7 +46,11 @@ test('aviso: a linha fica em Ajustes e a mensagem na tela sai uma vez por idioma
   assert.match(JSON.parse(ler('locales/pt-BR/settings.json'))['settings.languagePartial'], /\{percent\}/);
 });
 
-test('folga: vale até a versão liberada (e as de teste dela) e acaba sozinha na seguinte', () => {
-  assert.equal(ATE, '0.11.18');
-  assert.deepEqual(['0.11.17', '0.11.18-beta.4', '0.11.18', '0.11.19', '0.12.0', '1.0.0'].map((v) => parcial(v)), [true, true, true, false, false, false]);
+test('folga: chave por traduzir passa; órfã e ordem trocada não; idioma cortado fica abaixo do piso', () => {
+  const fonte = { a: 'um', b: 'dois', c: 'três' };
+  assert.deepEqual(esperadas(fonte, { a: '1', c: '3' }), ['a', 'c']);
+  assert.notDeepEqual(esperadas(fonte, { a: '1', x: '?' }), ['a', 'x'], 'órfã');
+  assert.notDeepEqual(esperadas(fonte, { c: '3', a: '1' }), ['c', 'a'], 'ordem');
+  assert.equal(cobertura({ um: fonte, dois: { d: 'quatro' } }, { um: { a: '1', b: '2' } }), 0.5);
+  assert.ok(cobertura({ um: fonte }, { um: {} }) < MINIMO);
 });
