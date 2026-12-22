@@ -263,6 +263,8 @@
   "settings.about.repo": "Projeto no GitHub",
   "settings.about.issue": "Relatar um problema",
   "settings.about.creator": "Criador",
+  "settings.support.text": "O Nexo é grátis e nada nele depende de pagamento. Se ele te ajuda, você pode apoiar o projeto.",
+  "settings.support.button": "Apoiar no Patreon",
   "settings.uninstall.title": "Desinstalar completamente",
   "settings.uninstall.win": "Remove o programa, os dados, os atalhos e as entradas do Registro, e limpa os rastros que o próprio Windows guarda sobre o Nexo. No fim, mostra o que não conseguiu apagar, se houver.",
   "settings.uninstall.linux": "Apaga os dados e preferências (~/.config e ~/.cache do Nexo) e a entrada de inicialização; depois remove a AppImage ou o pacote .deb (o sistema pede a sua senha).",

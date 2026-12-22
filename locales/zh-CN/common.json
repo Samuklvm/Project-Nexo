@@ -2,6 +2,8 @@
   "app.nav": "主导航",
   "app.search": "搜索",
   "app.searchCommands": "搜索命令 (Ctrl+K)",
+  "app.support": "支持创作者",
+  "app.supportHint": "在 Patreon 上支持创作者（在浏览器中打开）",
   "app.installUpdate": "安装更新",
   "window.controls": "窗口控件",
   "window.minimize": "最小化",

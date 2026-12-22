@@ -44,9 +44,9 @@ Todas sob a SIL Open Font License 1.1, como distribuídas pelo projeto Fontsourc
 - **JetBrains Mono** (<https://github.com/JetBrains/JetBrainsMono>), da JetBrains s.r.o.: leituras, versões de driver e identificadores (`JetBrainsMono-latin-Variable.woff2`; licença em `assets/fonts/JetBrainsMono-LICENSE.txt`).
 - **Cinzel** (<https://github.com/NDISCOVER/Cinzel>): só os títulos das telas (`Cinzel-Variable.woff2`; licença em `assets/fonts/Cinzel-LICENSE.txt`).
 
-## Logos do Google, da Steam e do Discord
+## Logos do Google, da Steam, do Discord e do Patreon
 
-O "G" do Google, a logo da Steam e a logo do Discord aparecem só nos botões e cartões de entrar ou conectar a essas contas, como as próprias marcas orientam. São marcas registradas da Google LLC, da Valve Corporation e da Discord Inc., respectivamente; o Nexo não é afiliado a nenhuma delas. Os desenhos das logos da Steam e do Discord vêm do projeto Simple Icons (<https://simpleicons.org>, CC0 1.0).
+O "G" do Google, a logo da Steam e a logo do Discord aparecem só nos botões e cartões de entrar ou conectar a essas contas, como as próprias marcas orientam. São marcas registradas da Google LLC, da Valve Corporation e da Discord Inc., respectivamente; o Nexo não é afiliado a nenhuma delas. A logo do Patreon aparece só nos botões de apoio ao projeto, que abrem a página do criador, e é marca registrada da Patreon, Inc., com quem o Nexo também não é afiliado. Os desenhos das logos da Steam, do Discord e do Patreon vêm do projeto Simple Icons (<https://simpleicons.org>, CC0 1.0).
 
 ## Artes de terceiros (`assets/arte/`)
 

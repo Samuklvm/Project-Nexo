@@ -262,6 +262,8 @@
   "settings.about.repo": "Project on GitHub",
   "settings.about.issue": "Report an issue",
   "settings.about.creator": "Creator",
+  "settings.support.text": "Nexo is free and nothing in it depends on payment. If it helps you, you can support the project.",
+  "settings.support.button": "Support on Patreon",
   "settings.uninstall.title": "Uninstall completely",
   "settings.uninstall.win": "Removes the program, data, shortcuts, and Registry entries, and cleans up traces Windows keeps about Nexo. At the end, it shows what it couldn't delete, if anything.",
   "settings.uninstall.linux": "Deletes data and preferences (~/.config and ~/.cache for Nexo) and the startup entry; then removes the AppImage or .deb package (the system will ask for your password).",
