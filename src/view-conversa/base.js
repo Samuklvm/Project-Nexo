@@ -79,6 +79,7 @@
     if (!s || s.step === 'juntando') return tr('passo.juntando', null, 'Juntando o que eu sei deste PC…');
     if (s.step === 'ferramentas') return tr('passo.ferramentas', null, 'Rodando o que você pediu no Nexo…');
     if (s.step === 'concluindo') return tr('passo.concluindo', null, 'Conferindo o resultado medido…');
+    if (s.step === 'olhando') return t('cortex.conversa.imagem.olhando', { name });
     const prov = PROV_NAMES[s.via];
     if (prov && (s.step === 'trocando' || s.step === 'perguntando')) return s.step === 'trocando' ? tr('passo.trocandoProv', { name, prov }, t('cortex.conversa.modelosGratisEstavamOcupados', { name, prov })) : tr('passo.perguntandoProv', { name, prov }, `Perguntando ao ${name} pelo ${prov}…`);
     if (s.step === 'trocando') return tr('passo.trocando', { name }, t('cortex.conversa.modeloAnteriorEstavaOcupado', { name }));
@@ -107,7 +108,7 @@
   function row(m, i, all) {
     if (m.role === 'user') {
       const edit = !ctx.busy && i >= 0 && i === lastUserIndex(all) ? `<div class="cv-you-tools">${tool(`data-cv-edit-last="${i}"`, I.pen, t('cortex.conversa.fala.editar'))}</div>` : '';
-      return `<li class="cv-msg cv-you"><div class="cv-bubble">${escapeHtml(m.text)}</div>${edit}</li>`;
+      return `<li class="cv-msg cv-you"><div class="cv-bubble">${escapeHtml(m.text)}</div>${ctx.imagemHtml(m)}${edit}</li>`;
     }
     if (m.role === 'erro') {
       const retry = m.kind !== 'desconectado' && all[i - 1]?.role === 'user' ? `<button class="cv-link" type="button" data-cv-retry="${i - 1}">${t('cortex.conversa.fala.denovo')}</button>` : '';

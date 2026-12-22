@@ -423,13 +423,14 @@
                   <div class="cv-pack-body" id="cv-pack-body"></div>
                 </section>
                 <div class="cv-sobre" id="cv-sobre" hidden><span id="cv-sobre-t"></span><button class="cv-icon" type="button" data-cv="sem-assunto" aria-label="Tirar o assunto da pergunta" data-i18n-aria-label="cortex.conversa.semAssunto"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+                <div class="cv-img" id="cv-img" hidden><img id="cv-img-foto" alt=""><p id="cv-img-aviso"></p><button class="cv-icon" type="button" data-cv-img="tirar" aria-label="Tirar a imagem" data-i18n-aria-label="cortex.conversa.imagem.tirar"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
                 <form class="cv-form" id="cv-form">
                   <label class="sr-only" for="cv-input" data-i18n="cortex.conversa.ui.perguntaRotulo">Pergunta para o Cortex</label>
                   <textarea id="cv-input" rows="1" maxlength="2000"></textarea>
                   <button class="cv-send" id="cv-send" type="submit" aria-label="Perguntar" data-i18n-aria-label="cortex.conversa.perguntar"></button>
                 </form>
                 <div class="cv-bar">
-                  <div class="cv-bar-side"><button class="cv-icon" id="cv-pack-btn" type="button" data-cv="pack" aria-label="O que vai junto com a pergunta" data-i18n-aria-label="cortex.conversa.ui.pack" title="O que vai junto com a pergunta" data-i18n-title="cortex.conversa.ui.pack" aria-expanded="false" aria-controls="cv-pack"><svg aria-hidden="true"><use href="#i-eye"/></svg></button></div>
+                  <div class="cv-bar-side"><button class="cv-icon" id="cv-pack-btn" type="button" data-cv="pack" aria-label="O que vai junto com a pergunta" data-i18n-aria-label="cortex.conversa.ui.pack" title="O que vai junto com a pergunta" data-i18n-title="cortex.conversa.ui.pack" aria-expanded="false" aria-controls="cv-pack"><svg aria-hidden="true"><use href="#i-eye"/></svg></button><button class="cv-icon" type="button" data-cv-img="escolher" aria-label="Mandar uma imagem" data-i18n-aria-label="cortex.conversa.imagem.mandar" title="Mandar uma imagem" data-i18n-title="cortex.conversa.imagem.mandar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14v13H5zM5 15.5l4-4 3.5 3.5 2.5-2.5 4 4M15.2 9.2h.01" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><input id="cv-img-file" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
                   <p class="cv-disclaimer" data-i18n="cortex.conversa.ui.aviso">O Cortex é uma IA e pode errar. Confira o que for importante.</p>
                   <div class="cv-bar-side end"><label class="sr-only" for="cv-pick" data-i18n="cortex.conversa.ui.quemRotulo">Quem responde nesta conversa</label><select class="cv-pick" id="cv-pick" title="Quem responde nesta conversa: automático (a fila de sempre) ou um provedor conectado" data-i18n-title="cortex.conversa.ui.quem" hidden></select><span class="cv-tier" id="cv-tier"></span></div>
                 </div>
@@ -855,6 +856,7 @@
   <script src="src/view-ia.js"></script>
   <script src="src/views/ia/raio-x.js"></script>
   <script src="src/views/ia/busca-sentido.js"></script>
+  <script src="src/ia/conversa/imagem.js"></script>
   <script src="src/ia/conversa/mensagens.js"></script>
   <script src="src/ia/conversa/pacote.js"></script>
   <script src="src/ia/conversa.js"></script>
@@ -863,6 +865,7 @@
   <script src="src/view-conversa/pensamento.js"></script>
   <script src="src/view-conversa/acoes.js"></script>
   <script src="src/view-conversa/cartoes.js"></script>
+  <script src="src/view-conversa/imagem.js"></script>
   <script src="src/view-conversa.js"></script>
   <script src="src/cortex/glassbox.js"></script>
   <script src="src/view-cortex-glassbox.js"></script>

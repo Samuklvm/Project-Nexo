@@ -97,6 +97,7 @@
   const provOff = (id) => { const pk = iaState.paidKeys.find((k) => k.id === id); if (pk) { pk.connected = false; return JSON.parse(JSON.stringify(iaState)); } return provOffQueue(id); };
   const provOffQueue = (id) => { Object.assign(iaState.providers.find((p) => p.id === id), { connected: false, model: null, alternatives: [], modelCount: 0 }); iaReady(); return JSON.parse(JSON.stringify(iaState)); };
   const iaOn = () => Object.assign(iaState, { connected: true, source: 'oauth', key: { freeTier: true, daily: { used: 3, limit: 50, remaining: 47 }, usageMonthly: 0, limitRemaining: null },
+    visao: { id: 'nvidia/nemotron-3.5-super-vl:free', name: 'NVIDIA: Nemotron 3.5 Super VL (free)' },
     recommended: { id: 'nvidia/nemotron-3-super-120b-a12b:free', name: 'NVIDIA: Nemotron 3 Super (free)', reasons: [{ c: 'tools' }, { c: 'json' }, { c: 'contextK', n: 262 }, { c: 'params', n: 120 }] },
     alternatives: [{ id: 'google/gemma-4-31b-it:free', name: 'Google: Gemma 4 31B (free)' }, { id: 'qwen/qwen3-coder:free', name: 'Qwen3 Coder (free)' }], freeCount: 23, modelsAt: Date.now() });
   const sentido = { id: 'bekko-v1-a8m-256', nome: 'bekko-embedding-v1-a8m', bytes: 164400000, instalado: false, baixando: false, pct: 0, erro: null };
@@ -143,7 +144,11 @@
       let c = conv.convs.find((x) => x.id === id);
       if (!c) { conv.seq += 1; c = { id: `cnovo${conv.seq}`, titulo: text.slice(0, 80), at: Date.now(), msgs: [] }; conv.convs.unshift(c); }
       else if (options?.refazer) { const last = c.msgs.map((m) => m.role).lastIndexOf('user'); if (last >= 0) c.msgs = c.msgs.slice(0, last); }
-      conv.atual = c.id; conv.busy = c.id; const at = Date.now(); c.msgs.push({ role: 'user', text, at }); c.at = at;
+      conv.atual = c.id; conv.busy = c.id; const at = Date.now(); const fala = { role: 'user', text, at }; c.msgs.push(fala); c.at = at;
+      if (options?.imagem) {
+        stepTo({ step: 'olhando', model: iaState.visao.id, via: 'gratis' }); await wait(900);
+        fala.imagem = { modelo: iaState.visao.id, tipo: 'erro', programa: 'Hollow Knight', resumo: 'Uma janela de erro por cima do jogo, com um código.', textos: ['The application was unable to start correctly (0xc000007b)'], medidas: [{ nome: 'FPS', valor: '58' }] };
+      }
       stepTo({ step: 'juntando' }); await wait(500);
       stepTo({ step: 'perguntando', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis' }); await wait(700);
       stepTo({ step: 'pensando', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis' });

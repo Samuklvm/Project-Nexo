@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function instalar(comum) {
   'use strict';
   const { t: txt, fmtDate } = typeof module === 'object' && module.exports ? require('../../i18n.js') : self.NexoI18n;
-  const { IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, VERDICT, arr, cleanAcoes, comma, day, finite, str } = comum;
+  const { IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, VERDICT, arr, cleanAcoes, comma, day, finite, limparImagem, str, textoDaImagem } = comum;
   /**
    * O pacote do que o Cortex sabe, em texto. ctx (tudo opcional):
    *  pc { os, cpu, threads, ramGb, cpuUse, memUse, tempMax }
@@ -133,6 +133,8 @@
   function cleanHistory(list, { erros = true } = {}) {
     return arr(list, 10000).filter((m) => m && ROLES.has(m.role) && (erros || m.role !== 'erro') && typeof m.text === 'string' && m.text.trim()).slice(-LIMITS.stored).map((m) => {
       const out = { role: m.role, text: m.text.slice(0, m.role === 'user' ? LIMITS.question : LIMITS.answer), at: finite(m.at) ? m.at : 0 };
+      const imagem = m.role === 'user' ? limparImagem(m.imagem) : null; // 0.11.19: o que foi lido na imagem (ela não é guardada)
+      if (imagem) out.imagem = imagem;
       if (m.role === 'assistant') {
         if (str(m.model, 120)) out.model = str(m.model, 120);
         if (['pago', 'gratis', 'local', 'groq', 'nvidia', 'cloudflare', 'gemini', 'mistral', 'llamacpp'].includes(m.via)) out.via = m.via;
@@ -162,15 +164,17 @@
    * As mensagens para o modelo: [sistema (identidade + idioma da interface + pacote), ...últimas falas, pergunta]. As linhas de erro do Nexo
    * não vão; a fala mais antiga sai primeiro quando passa do teto (em mensagens ou em letras).
    */
-  function buildMessages({ pack, history, question, identity = IDENTITY, localeName = '' } = {}) {
-    const q = String(question || '').trim().slice(0, LIMITS.question);
+  const comImagem = (texto, imagem) => (imagem ? `${texto}\n\n${textoDaImagem(imagem)}` : texto);
+  function buildMessages({ pack, history, question, imagem = null, identity = IDENTITY, localeName = '' } = {}) {
+    const q = comImagem(String(question || '').trim().slice(0, LIMITS.question), limparImagem(imagem));
     const talk = cleanHistory(history, { erros: false }).slice(-LIMITS.historyMsgs);
     let total = 0;
     const kept = [];
     for (let i = talk.length - 1; i >= 0; i -= 1) {
-      total += talk[i].text.length;
+      const content = comImagem(talk[i].text, talk[i].imagem);
+      total += content.length;
       if (total > LIMITS.historyChars) break;
-      kept.unshift({ role: talk[i].role, content: talk[i].text });
+      kept.unshift({ role: talk[i].role, content });
     }
     while (kept.length && kept[0].role !== 'user') kept.shift(); // a conversa recomeça sempre numa fala da pessoa
     const lang = /^[\p{L} ()]{2,30}$/u.test(String(localeName)) ? `\nIdioma da interface: ${localeName}. Responda nesse idioma; se a pessoa escrever em outra língua, responda na língua dela.` : ''; const fixo = `${identity}${lang}`; const system = `${fixo}\n\nO que o Cortex sabe deste PC agora:\n${String(pack || '').slice(0, LIMITS.packChars + 80)}`;
@@ -184,7 +188,7 @@
     const NOISE = new Set(['it', 'instruct', 'chat', 'preview', 'latest']); // sufixos técnicos, sem sentido para gente
     const words = raw.split(/[-_]/).filter((w) => w && !NOISE.has(w.toLowerCase()));
     if (!words.length) return txt('cortex.conversa.fala.oModelo');
-    return words.map((w) => (/^\d+(\.\d+)?[bmk]$/i.test(w) || /^a\d+b$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+    return words.map((w) => (/^\d+(\.\d+)?[bmk]$/i.test(w) || /^(?:a\d+b|vl)$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
   }
 
   /**
@@ -306,7 +310,7 @@
     const out = [`# ${title}`, '', `_${txt('system.ia.conversa.exportada', { quando: day(at) })}_`, ''];
     // As linhas de erro ("A IA não respondeu agora") são internas: não vão para o arquivo exportado.
     for (const m of cleanHistory(conv && conv.msgs, { erros: false })) {
-      if (m.role === 'user') out.push(`**${txt('system.ia.conversa.voce')}**${m.at ? ` · ${day(m.at)}` : ''}`, '', m.text, '');
+      if (m.role === 'user') out.push(`**${txt('system.ia.conversa.voce')}**${m.at ? ` · ${day(m.at)}` : ''}`, '', m.text, '', ...(m.imagem ? [`_${txt('system.ia.conversa.comImagem', { resumo: m.imagem.resumo || m.imagem.textos[0] || '' })}_`, ''] : []));
       else {
         const who = m.via === 'local' ? txt('system.ia.conversa.nexoLocal') : `Cortex${m.model ? ` (${modelName(m.model)})` : ''}`;
         out.push(`**${who}**${m.at ? ` · ${day(m.at)}` : ''}`, '', m.text, '');

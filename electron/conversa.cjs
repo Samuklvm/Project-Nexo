@@ -28,6 +28,9 @@
  *    resposta guarda as ações (acoes: os cartões) e acao(id, i, actionId, op) confirma, recusa ou desfaz uma delas.
  *    O antigo atalho local (commandOf + local()) saiu: nenhuma regex de frase decide ação.
  *
+ *  - 0.11.19: send(..., { imagem }) leva uma imagem que a pessoa anexou à ponte visual (electron/ia/vision-bridge.cjs) antes
+ *    de perguntar. Na fala fica o texto lido (imagem: { resumo, textos… }), nunca a imagem.
+ *
  * Quase toda chamada devolve a mesma visão: { atual, convs: [{ id, titulo, at, n, fixada }], conv: { id, titulo, msgs, modelo }, busy }.
  * context(): o que o Cortex sabe agora, no formato do packText (main.cjs junta). Leitura que falha manda o que deu.
  */
@@ -123,12 +126,13 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
   async function nova() { await load(); atual = null; preferNova = null; await save(); return view(); }
 
   /** Uma pergunta na conversa id (sem id ou id desconhecido: começa uma nova). -> { ...view, reply } */
-  async function send(id, text, { onStep = null, onDelta = null, onThought = null, refazer = false, extra = null } = {}) {
+  async function send(id, text, { onStep = null, onDelta = null, onThought = null, refazer = false, extra = null, imagem = null } = {}) {
     await load();
     const question = String(text || '').trim().slice(0, Conversa.LIMITS.question);
     if (!question) throw new Error(txt('system.ia.conversa.escreva'));
     if (busy) throw new Error(txt('system.ia.conversa.respondendo'));
     const started = now();
+    let vista = null; // o que foi lido na imagem (0.11.19): só o texto é guardado, a imagem não
     let c = typeof id === 'string' ? find(id) : null;
     if (!c) {
       c = { id: newId(), titulo: titleFrom(question), criada: started, at: started, msgs: [] };
@@ -138,23 +142,25 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     } else if (refazer) {
       // Editar a última pergunta: ela e o que veio depois (a resposta ou o erro) saem; a nova entra no lugar.
       const last = c.msgs.map((m) => m.role).lastIndexOf('user');
-      if (last >= 0) c.msgs = c.msgs.slice(0, last);
+      if (last >= 0) { vista = c.msgs[last].imagem || null; c.msgs = c.msgs.slice(0, last); }
     }
     atual = c.id;
     const controller = new AbortController();
     busy = { controller, id: c.id };
     const history = c.msgs.slice();
-    c.msgs.push({ role: 'user', text: question, at: started });
+    const fala = { role: 'user', text: question, at: started, ...(vista ? { imagem: vista } : {}) };
+    c.msgs.push(fala);
     c.at = started;
     c.msgs = c.msgs.slice(-Conversa.LIMITS.stored);
     sortConvs();
     void save();
     let reply;
     try {
+      if (imagem) { vista = await ia.verImagem(imagem, question, { signal: controller.signal, onStep }); fala.imagem = vista; }
       if (typeof onStep === 'function') try { onStep({ step: 'juntando' }); } catch { /* a tela é opcional */ }
-      const messages = Conversa.buildMessages({ pack: await pack({ ...(extra || {}), pergunta: question }), history, question, localeName: localeName() });
+      const messages = Conversa.buildMessages({ pack: await pack({ ...(extra || {}), pergunta: question }), history, question, imagem: vista, localeName: localeName() });
       const perm = executor ? await Promise.resolve().then(permission).catch(() => 'observar') : 'observar';
-      const { out, acoes } = await askWithTools({ ask: ia.ask, messages, executor, permission: perm, sessao: executor?.sessaoDe ? executor.sessaoDe(history) : undefined, signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
+      const { out, acoes } = await askWithTools({ ask: ia.ask, messages, executor, permission: perm, sessao: executor?.sessaoDe ? executor.sessaoDe([...history, fala]) : undefined, signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
       const full = String(out.text).trim();
       reply = { role: 'assistant', text: full.slice(0, Conversa.LIMITS.answer), at: now(), model: out.model, via: out.via, ms: now() - started };
       // O raciocínio fica guardado só para a pessoa abrir ("Pensou por N s"); o buildMessages nunca o manda de volta.

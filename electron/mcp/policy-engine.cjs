@@ -1,7 +1,7 @@
 /*
  * Motor de política das ações da IA (0.11.18, fatia 18.5c). Junta as anotações do MCP com a matriz de confirmação e
  * guarda, por conversa, duas marcas:
- *   contaminada  a conversa leu conteúdo que veio de fora do Nexo (nome de programa aberto, ideia tirada da internet…).
+ *   contaminada  a conversa leu conteúdo que veio de fora do Nexo (nome de programa aberto, ideia tirada da internet, uma imagem…).
  *                Quem escreveu esse texto pode ter posto uma ordem nele.
  *   pessoal      a conversa leu dado da pessoa (sessões, programas que abrem com o PC…).
  *
@@ -53,6 +53,7 @@ function marcar(sessao, tool) {
 function sessaoDe(msgs, porNome) {
   const sessao = novaSessao();
   for (const m of Array.isArray(msgs) ? msgs : []) {
+    if (m?.imagem) sessao.contaminada = true; // o texto dentro de uma imagem é de quem fez a imagem
     for (const acao of Array.isArray(m?.acoes) ? m.acoes : []) {
       if (acao.estado !== 'feito' && acao.estado !== 'desfeito') continue;
       const tool = porNome(acao.tool);

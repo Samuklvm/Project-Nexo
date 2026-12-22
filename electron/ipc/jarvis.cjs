@@ -87,6 +87,7 @@ module.exports = function instalar(nx) {
     vivo = vivo || minha;
     return conversa.send(typeof id === 'string' ? id.slice(0, 40) : null, String(text || '').slice(0, 4000), {
       refazer: options?.refazer === true, // 0.11.16: editar a última pergunta
+      imagem: typeof options?.imagem === 'string' && options.imagem ? options.imagem : null, // 0.11.19: conferida em vision-bridge.cjs
       extra: { ...(options?.sismografo && typeof options.sismografo === 'object' ? { sismografo: options.sismografo } : {}), ...(typeof options?.trace === 'string' ? { trace: options.trace.slice(0, 40) } : {}) },
       onStep: (step) => { try { if (!event.sender.isDestroyed()) event.sender.send('conversa:step', { step: String(step?.step || ''), model: step?.model ? String(step.model).slice(0, 120) : null, via: step?.via || null }); } catch { /* janela fechou */ } },
       // Fatia 3: a resposta chegando ao vivo (só o que entra a mais; a tela junta).

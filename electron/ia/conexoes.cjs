@@ -48,6 +48,7 @@ module.exports = function instalar(ctx) {
       invalid: Boolean(ctx.keyInfo && ctx.keyInfo.invalid),
       key: ctx.keyInfo && !ctx.keyInfo.invalid ? { freeTier: ctx.keyInfo.freeTier, daily: ctx.keyInfo.daily, usageMonthly: ctx.keyInfo.usageMonthly, limitRemaining: ctx.keyInfo.limitRemaining } : null,
       recommended: ctx.pub.recommended,
+      visao: ctx.quemVe(), // a IA grátis que olharia uma imagem agora, ou null
       alternatives: ranked.slice(1, 4).map((m) => ({ id: m.id, name: m.name })),
       freeCount: ranked.length,
       modelsAt: ctx.pub.models ? ctx.pub.models.at : null,

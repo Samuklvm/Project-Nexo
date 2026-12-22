@@ -30,7 +30,8 @@
   }
 
   async function ask(text, { again = false } = {}) {
-    const q = String(text || '').trim();
+    const imagem = again ? null : ctx.imagem;
+    const q = String(text || '').trim() || (imagem ? t('cortex.conversa.imagem.pergunta') : '');
     if (!q || ctx.busy || !has('conversaSend')) return;
     if (again) ctx.redo = false; // "Gerar de novo" não troca a pergunta antiga
     const replace = ctx.redo && Boolean(ctx.data.conv?.id);
@@ -44,9 +45,10 @@
       let sismografo = null;
       try { const s = Nexo.store?.brain?.sismografo?.(); if (s?.temp) sismografo = { temp: s.temp, regimes: (s.regimes || []).slice(0, 1) }; } catch { sismografo = null; }
       const trace = ctx.sobre?.trace || null; // "Questionar no Chat": o assunto da Caixa de Vidro vai junto
-      take(await bridge.conversaSend(id, q, { ...(replace ? { refazer: true } : {}), ...(sismografo ? { sismografo } : {}), ...(trace ? { trace } : {}) }));
+      take(await bridge.conversaSend(id, q, { ...(replace ? { refazer: true } : {}), ...(sismografo ? { sismografo } : {}), ...(trace ? { trace } : {}), ...(imagem ? { imagem: imagem.dados } : {}) }));
       sobre(null);
       const reply = msgs()[msgs().length - 1];
+      if (imagem && reply?.kind !== 'imagem') ctx.tirarImagem(); // se ninguém conseguiu olhar, ela continua anexada
       if (reply?.role === 'erro' && reply.kind === 'desconectado') ctx.connected = false;
       if (reply?.role === 'assistant') ctx.afterReply?.(reply); // 0.11.17: as ações (Diário e navegação)
     } catch (error) {
@@ -93,7 +95,7 @@
 
   input.addEventListener('input', () => {
     grow();
-    if (!ctx.busy) send.disabled = !input.value.trim();
+    if (!ctx.busy) send.disabled = !input.value.trim() && !ctx.imagem;
     if (input.value.length === 1 && has('iaSentidoAquecer')) bridge.iaSentidoAquecer().catch(() => {}); // a busca por sentido já vai acordando
   });
   /** Editar a última pergunta: o texto volta para a caixa e o envio troca a pergunta e a resposta dela. */
