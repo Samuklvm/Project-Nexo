@@ -322,7 +322,7 @@ module.exports = function instalar(nx) {
         const cloud = typeof nx.withCloud === 'function' ? await nx.withCloud() : null;
         if (!cloud?.configured || typeof cloud.testLibrary !== 'function' || nx.cortex?.ativo === false || typeof nx.cortex?.metodos !== 'function') return;
         const telemetria = Boolean((await cloud.status())?.telemetry);
-        await createTestLibraryClient({ cloud, cortex: nx.cortex, composer, hw, telemetria: () => telemetria }).rodar();
+        await createTestLibraryClient({ lista: async () => nx.cdn?.ler('biblioteca.json'), cloud, cortex: nx.cortex, composer, hw, telemetria: () => telemetria }).rodar();
       } catch (e) { errorLog.record({ source: 'principal', level: 'aviso', message: 'A biblioteca de métodos de teste falhou', context: { erro: String(e?.message || e).slice(0, 200) } }); }
     };
     const first = setTimeout(run, 5 * 60 * 1000);

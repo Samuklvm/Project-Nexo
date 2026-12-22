@@ -133,9 +133,11 @@ O que o Nexo **nunca** faz: mexer em `bcdedit` com BitLocker ou Secure Boot, gra
 
 `tests/security-static.test.cjs` lê o código e falha quando uma dessas regras é quebrada em qualquer arquivo.
 
-## Flags locais
+## Flags
 
-Recursos que podem ser desligados sem versão nova (`electron/runtime/flags-locais.cjs`): `app.utilityWorker`, `ia.ferramentas`, `sync.automatico` e `sync.lan`. O valor sai, do mais fraco para o mais forte, de: padrão, `flags.json`, `"flags"` em `nexo-settings.json` e `--nexo-flag=chave` (ou `--nexo-flag=chave=0`) na linha de comando. Mudar nos ajustes vale na hora.
+Recursos que podem ser desligados sem versão nova (`electron/runtime/flags-locais.cjs`): `app.utilityWorker`, `ia.ferramentas`, `sync.automatico` e `sync.lan`. O valor sai, do mais fraco para o mais forte, de: padrão, regras do painel, `flags.json`, `"flags"` em `nexo-settings.json` e `--nexo-flag=chave` (ou `--nexo-flag=chave=0`) na linha de comando. Mudar nos ajustes vale na hora.
+
+As regras do painel chegam por `electron/runtime/cdn.cjs`, que baixa as listas públicas da CDN com ETag (`docs/SERVIDOR.md`, "Listas na CDN"). `electron/runtime/flags-remotas.cjs` decide no próprio PC o que cada regra significa para ele. A cópia guardada vale já na abertura e sem internet.
 
 ## Peças fora do Electron
 
