@@ -24,6 +24,7 @@ const cache = path.join(sandbox, 'cache'); const data = path.join(sandbox, 'data
 process.env.XDG_CACHE_HOME = cache; process.env.XDG_DATA_HOME = data; process.env.XDG_CONFIG_HOME = config; process.env.HOME = sandbox;
 Object.defineProperty(process, 'platform', { value: 'linux' });
 
+const abertos = [];
 const handlers = new Map();
 const appEvents = {};
 let loadedUrl = null;
@@ -34,7 +35,7 @@ const electronStub = {
   },
   BrowserWindow: class { constructor() { this.webContents = { on() {}, setWindowOpenHandler() {}, send() {} }; } once() {} on() {} isDestroyed() { return false; } isVisible() { return true; } loadURL(url) { loadedUrl = url; } static getAllWindows() { return []; } },
   ipcMain: { handle: (channel, fn) => handlers.set(channel, fn), on() {} },
-  shell: { openExternal: async () => {} }, Menu: { setApplicationMenu() {} }, powerMonitor: { isOnBatteryPower: () => false }, dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showSaveDialog: async () => ({ canceled: true }) },
+  shell: { openExternal: async (url) => { abertos.push(url); } }, Menu: { setApplicationMenu() {} }, powerMonitor: { isOnBatteryPower: () => false }, dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showSaveDialog: async () => ({ canceled: true }) },
   Tray: class { setToolTip() {} on() {} setContextMenu() {} destroy() {} }, Notification: class { static isSupported() { return false; } show() {} },
   nativeImage: { createFromPath: () => ({ resize: () => ({}) }) }, net: { fetch: async (url) => { netCalls.push(String(url)); return { ok: false, status: 503, json: async () => ({}) }; } }, safeStorage: cofreFalso({ disponivel: () => false })
 };
@@ -156,6 +157,8 @@ test('links e páginas do Windows só aceitam o que está na lista', async () =>
   await assert.rejects(() => call('app:open-link', 'https://malicioso.exemplo'), /não permitido/);
   await assert.rejects(() => call('system:open-settings', 'startup'), /Windows/);
   assert.deepEqual(await call('app:open-link', 'repo'), { ok: true });
+  assert.deepEqual(await call('app:openSupportLink', 'https://malicioso.exemplo'), { ok: true }); // o endereço é fixo
+  assert.equal(abertos.at(-1), 'https://www.patreon.com/c/samuklvm/membership');
 });
 
 test('documentação: só abre páginas oficiais da Microsoft', async () => {

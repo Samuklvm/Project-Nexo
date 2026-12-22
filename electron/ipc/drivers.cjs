@@ -313,6 +313,12 @@ module.exports = function instalar(nx) {
     return { ok: true };
   });
 
+  // Apoio ao projeto: um endereço só, com regra própria. O canal não recebe nada da tela.
+  registerIpcHandler('app:openSupportLink', async () => {
+    await abrirExterno('https://www.patreon.com/c/samuklvm/membership', Externos.REGRAS.apoio);
+    return { ok: true };
+  });
+
   async function directorySize(directory) {
     let total = 0;
     let entries = [];

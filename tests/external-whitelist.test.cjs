@@ -49,6 +49,11 @@ test('logins: os provedores fixos e o servidor do Nexo entram por comHosts', () 
   assert.equal(hostDe('não é url'), null);
 });
 
+test('apoio ao projeto: só o Patreon, pelo endereço exato', () => {
+  assert.ok(conferir('https://www.patreon.com/c/samuklvm/membership', REGRAS.apoio));
+  for (const ruim of ['http://www.patreon.com/c/samuklvm', 'https://patreon.com.mal.example/', 'https://github.com/Samuklvm']) assert.equal(conferir(ruim, REGRAS.apoio), null, ruim);
+});
+
 test('criarAbridor: entrega ao sistema só o endereço conferido e registra a recusa sem o endereço inteiro', async () => {
   const abertos = []; const avisos = [];
   const abrir = criarAbridor({ shell: { openExternal: async (url) => { abertos.push(url); } }, log: (motivo, host) => avisos.push([motivo, host]) });
