@@ -23,7 +23,7 @@ const REGRAS = Object.freeze({
     hosts: ['github.com', 'steamcommunity.com', 'openrouter.ai', 'console.groq.com', 'build.nvidia.com', 'aistudio.google.com',
       'console.mistral.ai', 'dash.cloudflare.com', 'platform.openai.com', 'platform.claude.com']
   },
-  // Página de apoio ao projeto (rodapé de Conexões).
+  // Página de apoio ao projeto (barra do topo e rodapé de Conexões).
   apoio: { hosts: ['www.patreon.com'] },
   // Fonte de uma descoberta do Cortex: só perguntas do Super User.
   superuser: { hosts: ['superuser.com'] },
