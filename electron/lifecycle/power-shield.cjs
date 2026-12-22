@@ -31,7 +31,7 @@ function createPowerShield({ blocker = null, registrar = () => {}, now = Date.no
   function acertar() {
     try {
       if (donos.size && bloqueio === null && blocker) bloqueio = blocker.start('prevent-app-suspension');
-      else if (!donos.size && bloqueio !== null) { const id = bloqueio; bloqueio = null; blocker.stop(id); }
+      else if (!donos.size && bloqueio !== null) { const id = bloqueio; bloqueio = null; blocker?.stop(id); }
     } catch (erro) { registrar(`o sistema recusou o pedido para não dormir: ${erro?.message || erro}`); }
   }
 

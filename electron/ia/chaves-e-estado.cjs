@@ -7,7 +7,7 @@ const Capacidades = require('../../src/ia/capacidades.js');
 
 module.exports = function instalar(ctx) {
   const {
-    ALL, API, HEADERS, KEY_RE, PAID, Providers, QUEUE, Stream, anthropic, attemptMs, dir, fetch, fs, home, iaError,
+    ALL, API, HEADERS, KEY_RE, PAID, Providers, QUEUE, Stream, anthropic, attemptMs, dir, fetch, fs, home, falha,
     idleMs, log, makeRedactor, now, path, safeStorage, timeoutMs, user
   } = ctx;
   const SECRET = () => path.join(dir, 'ia.bin');
@@ -120,7 +120,7 @@ module.exports = function instalar(ctx) {
     try {
       response = await fetch(url || `${to ? Providers.apiOf(to, key) : API}${pathname}`, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: sig });
     } catch (e) {
-      if (signal && signal.aborted) throw iaError('Cancelado.', 'cancelado');
+      if (signal && signal.aborted) throw falha('cancelado', null, 'cancelado');
       return { ok: false, status: 0, headers: null, json: null, timeout: true, error: e };
     }
     let json = null;
@@ -191,13 +191,13 @@ module.exports = function instalar(ctx) {
           }
         }
       } catch (e) {
-        if (userCut()) throw iaError('Cancelado.', 'cancelado');
+        if (userCut()) throw falha('cancelado', null, 'cancelado');
         if (Number(e && e.status)) return { ...sdkFailure(e), finish: 'error', midStream: wrote };
         // Sem status: a conexão caiu, passou do tempo ou veio um erro no meio do fluxo (sobrecarga): outro modelo tenta.
         log('ia', `${body.model}: fluxo cortado (${why || (e && e.message) || 'rede'})`, 'aviso');
         return { ok: false, status: 0, headers: null, json: null, timeout: true, cut: wrote, midStream: wrote };
       }
-      if (userCut()) throw iaError('Cancelado.', 'cancelado');
+      if (userCut()) throw falha('cancelado', null, 'cancelado');
       if (!finish) return { ok: false, status: 0, headers: null, json: null, timeout: true, cut: true, midStream: true };
       return { ok: true, status: 200, headers: null, json: null, finish, usage: { prompt_tokens: usage.input, completion_tokens: usage.output, prompt_tokens_details: { cached_tokens: usage.lidos, cache_write_tokens: usage.escritos } } };
     } finally {
@@ -225,14 +225,14 @@ module.exports = function instalar(ctx) {
       try {
         response = await fetch(`${to ? Providers.apiOf(to, cred) : API}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal: sig });
       } catch (e) {
-        if (userCut()) throw iaError('Cancelado.', 'cancelado');
+        if (userCut()) throw falha('cancelado', null, 'cancelado');
         return { ok: false, status: 0, headers: null, json: null, timeout: true, error: e };
       }
       const type = String((response.headers && typeof response.headers.get === 'function' && response.headers.get('content-type')) || '');
       if (!response.ok || !/event-stream/i.test(type) || !response.body) {
         let json = null;
         try { json = await response.json(); } catch { json = null; }
-        if (userCut()) throw iaError('Cancelado.', 'cancelado');
+        if (userCut()) throw falha('cancelado', null, 'cancelado');
         // Falha dentro de um HTTP 200 (A3-p2): { error } no corpo, ou a escolha com finish_reason "error" e um pedaço do
         // texto. O pedaço não aparece: o próximo modelo responde do começo.
         const escolha = (json && Array.isArray(json.choices) && json.choices[0]) || {};
@@ -277,11 +277,11 @@ module.exports = function instalar(ctx) {
         parser.feed(decoder.decode());
         parser.end();
       } catch (e) {
-        if (userCut()) throw iaError('Cancelado.', 'cancelado');
+        if (userCut()) throw falha('cancelado', null, 'cancelado');
         cut = true;
         log('ia', `${body.model}: fluxo cortado (${why || (e && e.message) || 'rede'})`, 'aviso');
       }
-      if (userCut()) throw iaError('Cancelado.', 'cancelado');
+      if (userCut()) throw falha('cancelado', null, 'cancelado');
       if (error) {
         return { ok: false, status: Number(error.code) || 502, headers: response.headers, json: { error }, finish: 'error', midStream: true };
       }

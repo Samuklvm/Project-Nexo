@@ -89,12 +89,16 @@
   const stateLabel = (on, invalid) => t(on ? (invalid ? 'settings.ia.state.refused' : 'settings.ia.state.on') : 'settings.ia.state.off');
   const testBox = (paid) => `<blockquote class="ia-test"><p>${escapeHtml(lastTest.text)}</p><small>${escapeHtml(lastTest.model)} · ${seconds(lastTest.ms)}${paid ? ` · ${escapeHtml(t('settings.ia.paidModel'))}` : ''}</small></blockquote>`;
 
+  /** Por que este modelo: o motor manda { c: código, n: número }; uma lista salva por uma versão antiga já é texto. */
+  const reason = (r) => (typeof r === 'string' ? r : t(`settings.ia.why.${r.c}`, { n: I18n.fmtNumber(r.n || 0) }));
+  const reasons = (m) => m.reasons.map((r) => `<li>${escapeHtml(reason(r))}</li>`).join('');
+
   /** O modelo que o Nexo escolheu, ou por que não há um agora (limite, lista ainda não baixada). */
   function providerModel(g) {
     const vars = { name: g.name };
     if (g.model) {
       const others = g.alternatives.length ? `<small>${escapeHtml(t('settings.ia.eleChegarLimite', { join: g.alternatives.map((m) => m.name).join(', ') }))}</small>` : '';
-      return `<div class="ia-model"><small>${escapeHtml(t('settings.ia.modelOf', vars))}</small><b>${escapeHtml(g.model.name)}</b><ul class="conn-brings">${g.model.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>${others}</div>`;
+      return `<div class="ia-model"><small>${escapeHtml(t('settings.ia.modelOf', vars))}</small><b>${escapeHtml(g.model.name)}</b><ul class="conn-brings">${reasons(g.model)}</ul>${others}</div>`;
     }
     if (g.limitedUntil) {
       const all = g.limitedUntil - Date.now() > 3 * 3600000;
@@ -141,9 +145,8 @@
     const s = state;
     if (!bridge?.iaGet) { host.innerHTML = '<p class="muted">' + t('settings.ia.disponivelAplicativoDesktop') + '</p>'; return; }
     if (!s) { host.innerHTML = '<p class="muted">' + t('settings.ia.carregando') + '</p>'; return; }
-    const motivos = s.recommended ? `<ul class="conn-brings">${s.recommended.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>` : '';
     const model = s.recommended
-      ? `<div class="ia-model"><small>${escapeHtml(t('settings.ia.modeloGratisEscolhidoPelo'))}</small><b>${escapeHtml(s.recommended.name)}</b>${motivos}${s.alternatives.length ? `<small>${escapeHtml(t('settings.ia.ifBusy', { join: s.alternatives.map((m) => m.name).join(', ') }))}</small>` : ''}</div>`
+      ? `<div class="ia-model"><small>${escapeHtml(t('settings.ia.modeloGratisEscolhidoPelo'))}</small><b>${escapeHtml(s.recommended.name)}</b><ul class="conn-brings">${reasons(s.recommended)}</ul>${s.alternatives.length ? `<small>${escapeHtml(t('settings.ia.ifBusy', { join: s.alternatives.map((m) => m.name).join(', ') }))}</small>` : ''}</div>`
       : `<p class="muted">${escapeHtml(t(s.modelsAt ? 'settings.ia.naoAcheiNenhumModelo' : 'settings.ia.listaModelosAindaNao'))}</p>`;
     const changed = s.changed ? `<p class="notes-line">${escapeHtml(t('settings.ia.modelChanged', { from: s.changed.from, to: s.changed.to }))} <button class="link" type="button" data-ia="dismiss">${escapeHtml(t('settings.ia.gotIt'))}</button></p>` : '';
     const vault = s.connected && !s.persistent ? `<p class="notes-line warn">${escapeHtml(t('settings.ia.sistemaNaoTemCofre'))}</p>` : '';

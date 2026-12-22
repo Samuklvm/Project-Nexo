@@ -57,23 +57,26 @@
     return best;
   }
 
-  /** -> { score, reasons[] } */
+  /** O tamanho do contexto como motivo: em milhares ou em milhões de tokens. */
+  const contexto = (n) => (n >= 1000000 ? { c: 'contextM', n: Math.round(n / 100000) / 10 } : { c: 'contextK', n: Math.round(n / 1000) });
+
+  /** -> { score, reasons } — reasons: [{ c: código, n?: número }]; a frase é da tela (settings.ia.why.<código>). */
   function score(model, now = Date.now()) {
     const c = capabilities(model);
     const reasons = [];
     let s = 0;
-    if (c.tools) { s += 3; reasons.push('usa ferramentas'); }
-    if (c.json) { s += 1.5; reasons.push('responde em JSON estrito'); }
+    if (c.tools) { s += 3; reasons.push({ c: 'tools' }); }
+    if (c.json) { s += 1.5; reasons.push({ c: 'json' }); }
     if (c.context >= 8000) {
       s += Math.min(3, Math.log2(c.context / 8000) * 0.6);
-      reasons.push(c.context >= 1000000 ? `contexto de ${String(Math.round(c.context / 100000) / 10).replace('.', ',')} milhão de tokens` : `contexto de ${Math.round(c.context / 1000)} mil tokens`);
+      reasons.push(contexto(c.context));
     }
     const b = sizeB(model);
-    if (b >= 8) { s += Math.min(4, b / 30); reasons.push(`${String(b).replace('.', ',')} bilhões de parâmetros`); }
-    else if (b > 0) { s -= 3; reasons.push(`modelo pequeno (${String(b).replace('.', ',')} bilhões de parâmetros)`); } // rápido, mas raciocina pouco
+    if (b >= 8) { s += Math.min(4, b / 30); reasons.push({ c: 'params', n: b }); }
+    else if (b > 0) { s -= 3; reasons.push({ c: 'small', n: b }); } // rápido, mas raciocina pouco
     const created = Number(model && model.created) * 1000;
-    if (Number.isFinite(created) && created > 0 && now - created < 180 * DAY) { s += 1; reasons.push('lançado há pouco'); }
-    if (c.reasoning) { s += 0.5; reasons.push('raciocina antes de responder'); }
+    if (Number.isFinite(created) && created > 0 && now - created < 180 * DAY) { s += 1; reasons.push({ c: 'recent' }); }
+    if (c.reasoning) { s += 0.5; reasons.push({ c: 'thinks' }); }
     return { score: Math.round(s * 100) / 100, reasons };
   }
 
@@ -138,5 +141,5 @@
     return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
   }
 
-  return { isFree, capabilities, sizeB, score, rankFree, paidTwin, classifyFailure, nextUtcMidnight };
+  return { isFree, capabilities, contexto, sizeB, score, rankFree, paidTwin, classifyFailure, nextUtcMidnight };
 });
