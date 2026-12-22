@@ -60,6 +60,12 @@ O papel de parede "Santuário" (`assets/wallpaper-santuario.webp`), que pode ser
 
 Para ler a temperatura do processador e da placa-mãe no Windows, o Nexo instala o **PawnIO** 2.2.0 (<https://pawnio.eu>, código-fonte em <https://github.com/namazso/PawnIO> e <https://github.com/namazso/PawnIO.Setup>), driver assinado usado também pelo LibreHardwareMonitor. O Nexo não inclui nem modifica o PawnIO: o instalador oficial é baixado da página de releases do projeto no GitHub, conferido pelo SHA-256 `1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032` e executado com a permissão da pessoa (UAC). O PawnIO segue sob as licenças do próprio projeto.
 
+## Busca por sentido
+
+- **ONNX Runtime Web** 1.31.1 (<https://github.com/microsoft/onnxruntime>), Copyright (c) Microsoft Corporation, licença MIT: roda o modelo em WebAssembly.
+- **@huggingface/tokenizers** 0.3.0 (<https://github.com/huggingface/tokenizers.js>), da Hugging Face, Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>): separa o texto em pedaços.
+- **bekko-embedding-v1-a8m** (<https://huggingface.co/hotchpotch/bekko-embedding-v1-a8m>), de hotchpotch, licença MIT. O modelo não vem no Nexo: ele é baixado da página do autor quando a pessoa pede, e conferido por SHA-256.
+
 ## Microsoft.Extensions.Hosting.WindowsServices
 
 O serviço de sensores usa o pacote **Microsoft.Extensions.Hosting.WindowsServices** 10.0.14 (<https://github.com/dotnet/runtime>), da .NET Foundation, distribuído sob a licença MIT.

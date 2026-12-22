@@ -91,7 +91,11 @@
     } catch (error) { body.innerHTML = `<p class="cv-note">${escapeHtml(why(error))}</p>`; }
   }
 
-  input.addEventListener('input', () => { grow(); if (!ctx.busy) send.disabled = !input.value.trim(); });
+  input.addEventListener('input', () => {
+    grow();
+    if (!ctx.busy) send.disabled = !input.value.trim();
+    if (input.value.length === 1 && has('iaSentidoAquecer')) bridge.iaSentidoAquecer().catch(() => {}); // a busca por sentido já vai acordando
+  });
   /** Editar a última pergunta: o texto volta para a caixa e o envio troca a pergunta e a resposta dela. */
   function editLast() {
     const all = msgs();

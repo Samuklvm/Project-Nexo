@@ -20,10 +20,10 @@ const META = {
     muda: 'window:close window:minimize window:toggle-maximize'
   } },
   'app.settings': { titulo: 'ajustes, permissão e modos do Cortex, Sync e conexões', area: 'ajustes', canais: {
-    le: 'settings:get privacy:get i18n:load wallpaper:get cloud:status cortex:settings cortex:solo-state utility:status ia:get ia:raio-x presence:update',
+    le: 'settings:get privacy:get i18n:load wallpaper:get cloud:status cortex:settings cortex:solo-state utility:status ia:get ia:raio-x ia:sentido ia:sentido-aquecer presence:update',
     pessoal: 'cloud:devices connections:get',
-    muda: 'settings:set privacy:set i18n:set-locale wallpaper:set wallpaper:reset cortex:set-settings cortex:solo-allow cortex:arm-extremo discord:set cloud:set cloud:telemetry ia:dismiss-change ia:set-byok ia:set-paid',
-    mundo: 'updates:check updates:download ia:descobrir ia:perfilar ia:refresh-models ia:test integrations:import',
+    muda: 'settings:set privacy:set i18n:set-locale wallpaper:set wallpaper:reset cortex:set-settings cortex:solo-allow cortex:arm-extremo discord:set cloud:set cloud:telemetry ia:dismiss-change ia:sentido-cancelar ia:sentido-remover ia:set-byok ia:set-paid',
+    mundo: 'updates:check updates:download ia:descobrir ia:perfilar ia:sentido-baixar ia:refresh-models ia:test integrations:import',
     apaga: 'updates:install app:uninstall cloud:pull cloud:push cloud:send-errors',
     segredo: 'account:get account:import-config account:sign-in account:sign-out cloud:admin cloud:connect cloud:delete-remote cloud:disconnect cloud:forget ia:connect ia:disconnect ia:disconnect-groq ia:disconnect-provider ia:set-groq-key ia:set-key ia:set-provider-key steam:connect steam:disconnect steam:set-key steam:sign-in xbox:sign-in xbox:sign-out'
   } },
