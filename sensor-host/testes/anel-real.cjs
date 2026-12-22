@@ -1,6 +1,6 @@
 /*
  * O anel de sensores num Windows de verdade, dentro do Electron (é ele que tem a V8 Memory Cage), com o cliente do app:
- *   ELECTRON_RUN_AS_NODE=1 electron sensor-host/testes/anel-real.cjs <Nexo.SensorHost.exe>
+ *   ELECTRON_RUN_AS_NODE=1 electron sensor-host/testes/anel-real.cjs
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -14,7 +14,7 @@ const VOLTAS = 300000;
 async function principal() {
   assert.ok(process.versions.electron, 'tem que rodar no Electron');
   const nativo = require(path.join(__dirname, '..', '..', 'native', 'shm', 'dist', 'nexo_shm.node'));
-  const eventos = createWinEvents({ exe: process.argv[2] });
+  const eventos = createWinEvents({ exe: path.join(__dirname, '..', 'publish', 'Nexo.SensorHost.exe') });
   let alca = null;
   const espiao = { ...nativo, abrir: (nome) => { alca = nativo.abrir(nome); return alca; } };
   const anel = createShmReader({ eventos, carregar: () => espiao });

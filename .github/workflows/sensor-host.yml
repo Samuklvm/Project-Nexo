@@ -44,13 +44,13 @@ jobs:
       - name: A conversa com o app
         run: node --test tests/win-events.test.cjs tests/shm-reader.test.cjs
       - name: Janelas, leitura completa e fim do processo
-        run: node sensor-host/testes/sessao-real.cjs sensor-host\publish\Nexo.SensorHost.exe
+        run: node sensor-host/testes/sessao-real.cjs
       - name: O anel de sensores, dentro do Electron
         env:
           ELECTRON_RUN_AS_NODE: '1'
         run: |
           # O Start-Process espera o fim: no PowerShell, um programa de janela não segura o passo sozinho.
-          $p = Start-Process node_modules\electron\dist\electron.exe -ArgumentList 'sensor-host/testes/anel-real.cjs', 'sensor-host\publish\Nexo.SensorHost.exe' -NoNewWindow -PassThru -Wait -RedirectStandardOutput anel.txt -RedirectStandardError anel-erro.txt
+          $p = Start-Process node_modules\electron\dist\electron.exe -ArgumentList 'sensor-host/testes/anel-real.cjs' -NoNewWindow -PassThru -Wait -RedirectStandardOutput anel.txt -RedirectStandardError anel-erro.txt
           Get-Content anel.txt, anel-erro.txt
           if ($p.ExitCode -ne 0) { throw "saiu com $($p.ExitCode)" }
       - name: Os modos de antes continuam
