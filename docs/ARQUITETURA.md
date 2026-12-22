@@ -141,6 +141,7 @@ Recursos que podem ser desligados sem versão nova (`electron/runtime/flags-loca
 - `sensor-host/`: leitor de sensores em .NET 10 com LibreHardwareMonitor. Só lê e responde em JSON.
 - `privilege-host/`: serviço de ajustes em .NET 10 (`NexoBroker`), que roda como SYSTEM e só cumpre verbos de uma lista fechada (`catalogo.json`, gerado por `scripts/privilege-catalog.cjs`). Nenhum verbo abre programa. O lado do app fica em `electron/broker/`. O instalador o põe em `Arquivos de Programas\Nexo Device Care\Broker` (`installer/servico.ps1`), fora da pasta do app, para não travar a atualização.
 - `installer/` e `installer-launcher/`: instalador NSIS e o instalador visual que o executa.
+- `installer/linux/`: o que só o pacote `.deb` leva: o ajudante `nexo-helper.py` (root, aberto pelo systemd a cada pedido, só faz o TRIM), a regra do polkit e os scripts de instalação. O lado do app é `electron/broker/ajudante-linux.cjs`; o CI instala e testa tudo em `linux-helper.yml`.
 - `server/`: servidor em Cloudflare Worker com D1. As rotas ficam em `server/src/routes/`, o painel em `server/src/panel/` e o conector MCP em `server/src/mcp.js`.
 - `third-party/`: PresentMon, com versão e SHA-256 fixados. Sem hash fixado, nada é embutido.
 

@@ -1,0 +1,6 @@
+[Nexo Device Care: TRIM do SSD sem senha para quem administra este PC e está sentado nele]
+Identity=unix-group:sudo;unix-group:wheel
+Action=com.samuklvm.nexo.trim
+ResultAny=auth_admin
+ResultInactive=auth_admin
+ResultActive=yes

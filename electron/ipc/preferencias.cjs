@@ -10,6 +10,7 @@ const { pathToFileURL } = require('url');
 const { createElevator, PAWNIO } = require('../elevate.cjs');
 const { comBroker, createBroker, podeUsar } = require('../broker/broker-client.cjs');
 const { createLeituras } = require('../broker/leituras.cjs');
+const { createAjudante } = require('../broker/ajudante-linux.cjs');
 const { createManutencao } = require('../broker/manutencao.cjs');
 const { createModoSozinho } = require('../broker/modo-sozinho.cjs');
 const { createSemAdmin, criarAviso, marcaEmArquivo } = require('../broker/sem-admin.cjs');
@@ -202,7 +203,7 @@ module.exports = function instalar(nx) {
   const broker = podeUsar({ app }) ? createBroker({ net: nodeNet, run: (file, args) => runCode(file, args, 5000) }) : null;
   const elevate = broker ? comBroker({ broker, elevate: pedirUac, registrar: (nota) => crumb('servico', nota) }) : pedirUac;
   const leituras = createLeituras({ broker });
-  const manutencao = createManutencao({ broker });
+  const manutencao = process.platform === 'linux' ? createAjudante() : createManutencao({ broker });
   const modoSozinho = createModoSozinho({ broker, elevate: pedirUac });
   const marca = marcaEmArquivo({ fs, file: path.join(app.getPath('userData'), 'medir-fps-liberado') });
   const servicoBasta = createSemAdmin({ broker, marca, registrar: (nota) => crumb('admin', nota) });

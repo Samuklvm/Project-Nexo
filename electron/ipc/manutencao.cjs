@@ -116,10 +116,15 @@ module.exports = function instalar(nx) {
     if (IS_LINUX) {
       const drive = (await linux.drives()).find((item) => item.driveLetter === driveLetter);
       if (!drive) throw new Error('Unidade inválida.');
+      const SEM_TRIM = 'O sistema não aceitou o TRIM nesta unidade (HD comum ou sistema de arquivos sem suporte).';
+      // O ajudante do pacote .deb faz sem senha para quem administra o PC; sem ele (AppImage), o pkexec pede.
+      const feito = await nx.manutencao.trim(drive.driveLetter);
+      if (feito.ok) return { ok: true, driveLetter: drive.driveLetter, detail: feito.resumo };
+      if (!feito.usarSenha) throw new Error(SEM_TRIM);
       const [file, args] = linuxPrivileged('fstrim', drive.driveLetter);
       const result = await runCode(file, args, 60 * 60 * 1000);
       if (result.code === 126 || result.code === 127) throw new Error('A senha de administrador foi recusada (ou o pkexec não está instalado).');
-      if (result.code !== 0) throw new Error('O sistema não aceitou o TRIM nesta unidade (HD comum ou sistema de arquivos sem suporte).');
+      if (result.code !== 0) throw new Error(SEM_TRIM);
       return { ok: true, driveLetter: drive.driveLetter, detail: result.stdout.trim().slice(0, 200) };
     }
     if (process.platform !== 'win32') {

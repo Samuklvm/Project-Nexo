@@ -74,7 +74,7 @@ FPS comes from **PresentMon** (Intel, MIT license), run as a separate program on
 | Power | Windows power plans (`powercfg`) | power-profiles-daemon profiles |
 | Lab (beta) | 71 hidden power settings (processor, core parking, idle states, hybrid cores, SATA/NVMe, PCIe, Wi-Fi), 9 tests, novel combinations, restore point; PC X-ray of 109 settings (registry, services, active plan); reboot test (ABBA) | power profiles, no root |
 | Cleanup | temp files, crash reports, WER, Recycle Bin | `/tmp`, thumbnails, apport reports, freedesktop Trash |
-| Optimize drive | `defrag` (UAC) | `fstrim` (pkexec) |
+| Optimize drive | `defrag` (UAC) | the `.deb` helper `nexo-helper` (polkit); on the AppImage, `fstrim` (pkexec) |
 | SFC, Performance Log Users, Xbox app games | yes | not available on Linux |
 
 ## Complete uninstall (Windows)
