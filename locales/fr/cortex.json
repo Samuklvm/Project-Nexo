@@ -236,5 +236,19 @@
   "cortex.onboarding.agoraNao": "Pas maintenant",
   "cortex.timeline.title": "Chronologie",
   "cortex.timeline.palpite": "suggestion IA",
-  "cortex.tools.disabled": "Les modifications du PC via le chat sont désactivées sur cet ordinateur."
+  "cortex.tools.disabled": "Les modifications du PC via le chat sont désactivées sur cet ordinateur.",
+  "cortex.pact.observar.title": "Observer seulement",
+  "cortex.pact.observar.text": "Regarde, mémorise et enquête, sans rien changer sur le PC ; lorsque le PC est inactif et sans jeu, effectue de brèves mesures pour comparer, sans limite quotidienne.",
+  "cortex.pact.observar.done": "Cortex observe seulement : rien ne change sur le PC.",
+  "cortex.pact.pedir.title": "Demander avant de tester",
+  "cortex.pact.pedir.text": "Lorsqu'un test peut prouver la cause, avant la vérification complète, le test d'un élément de votre plan ou une maintenance (optimiser le lecteur, vérifier les fichiers système), Cortex demande ici et attend votre réponse.",
+  "cortex.pact.pedir.done": "Cortex demandera ici avant de tester le moindre ajustement.",
+  "cortex.pact.sozinho.title": "Tester seul avec le PC inactif",
+  "cortex.pact.sozinho.text": "Uniquement des ajustements à faible risque, uniquement lorsque le PC est inactif et sans jeu ; chaque ajustement revient à l'original à la fin. Pas de limite quotidienne de tests. Les vérifications et maintenances suivent leurs propres intervalles. Ce qui nécessite un administrateur ne s'exécute sans vous que si cette permission a déjà été accordée.",
+  "cortex.pact.sozinho.done": "Cortex peut tester des ajustements à faible risque avec le PC inactif.",
+  "cortex.solo.missing": "Permission d'administrateur manquante : sans elle, ce qui touche au système vous attend. Windows ne demande qu'une seule fois, et elle reste valable tant que ce mode est activé.",
+  "cortex.solo.allow": "Donner la permission maintenant",
+  "cortex.solo.granted": "C'est fait : Cortex teste seul sans redemander la permission.",
+  "cortex.solo.refused": "Sans la permission, Cortex demande quand vous êtes là.",
+  "cortex.solo.active": "Permission d'administrateur accordée. Elle expire lorsque vous quittez ce mode."
 }

@@ -101,16 +101,50 @@ test('comBroker: recusado ou ausente cai no UAC; sem resposta não repete', asyn
   assert.equal(r.result.ok, false);
 });
 
-test('serviço: nenhum verbo abre programa, e o pipe tem as travas do roteiro', () => {
+test('serviço: só a manutenção abre programa, e o pipe tem as travas do roteiro', () => {
   const pasta = path.join(RAIZ, 'privilege-host');
-  const fontes = fs.readdirSync(pasta).filter((nome) => nome.endsWith('.cs')).map((nome) => fs.readFileSync(path.join(pasta, nome), 'utf8')).join('\n');
+  const ABRE = 'Manutencao.cs'; // o único arquivo que abre programa: três, de System32, com argumentos fixos
+  const ler = (nome) => fs.readFileSync(path.join(pasta, nome), 'utf8');
+  const nomes = fs.readdirSync(pasta).filter((nome) => nome.endsWith('.cs'));
+  const fontes = nomes.filter((nome) => nome !== ABRE).map(ler).join('\n');
   assert.doesNotMatch(fontes, /Process\.Start|ProcessStartInfo|CreateProcess|ShellExecute|powershell|cmd\.exe/i);
+  const manutencao = ler(ABRE);
+  assert.equal(manutencao.match(/Process\.Start\(/g).length, 1);
+  assert.match(manutencao, /Process\.Start\(new ProcessStartInfo\(Path\.Combine\(Environment\.SystemDirectory, programa\), argumentos\)/);
+  assert.match(manutencao, /UseShellExecute = false/);
+  assert.deepEqual([...manutencao.matchAll(/ Abrir\(([^,]+),/g)].map((m) => m[1]), ['$"{ferramenta}.exe"', '"powercfg.exe"', 'string programa']);
+  assert.match(manutencao, /switch \{ "sfc" => "sfc", "defrag" => "defrag", _ => throw/);
+  assert.match(fontes, /"job-start" => Permissao\.Vale\(pessoa\) \? Manutencao\.Comecar\(args\) : throw/);
+  assert.doesNotMatch(ler('Permissao.cs'), /CreateSubKey|SetValue/, 'o serviço nunca dá a permissão, só confere e tira');
   assert.match(fontes, /FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_REJECT_REMOTE_CLIENTS, 1,/);
   assert.match(fontes, /D:P\(D;;GA;;;NU\)/);
   assert.match(fontes, /S:\(ML;;NW;;;ME\)/);
   assert.match(fontes, /if \(!ContaAdministradora\(dono\)\) throw/, 'conta comum continua precisando da senha de um administrador');
   assert.doesNotMatch(fontes, /;;;(?:WD|AU|IU|BU)\)/, 'o pipe não abre para grupos amplos');
 });
+
+/** Os passos do otimizador: o serviço aceita o que o app valida e recusa o resto. */
+async function conferirOtimizador(s) {
+  const guid = '{0ABCDEF0-1111-2222-3333-444455556666}';
+  const feito = async (...changes) => (await s.pedir('optimizer-set', { changes: changes.map((c, i) => ({ id: `c${i}`, ...c })) })).result?.feito;
+  const item = { kind: 'startup', source: 'machine-run', name: 'Meu App (1)', value: '0300000000AA' };
+  const jogo = { kind: 'priority', exe: 'jogo.exe', value: 3 };
+  const placa = { kind: 'nic', guid, keyword: '*EEE', value: '0' };
+  const APROVADOS = 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved';
+  assert.deepEqual(await feito(item, { ...item, value: null }, jogo, { ...jogo, value: null }, placa, { kind: 'pagefile', auto: true }), [
+    `c0 ${APROVADOS}\\Run|Meu App (1)|0300000000AA`, `ItemDoInicio { Id = c1, Chave = ${APROVADOS}\\Run, Nome = Meu App (1), Dado =  }`,
+    'Prioridade { Id = c2, Exe = jogo.exe, Classe = 3 }', 'Prioridade { Id = c3, Exe = jogo.exe, Classe =  }',
+    `OpcaoDaPlaca { Id = c4, Placa = ${guid.toLowerCase()}, Palavra = *EEE, Valor = 0 }`, 'Paginacao { Id = c5, Automatica = True }'
+  ]);
+  const ruins = [
+    { ...item, source: 'user-run' }, { ...item, source: 'packaged' }, { ...item, name: 'a\\b' }, { ...item, name: 'a\n' }, { ...item, value: '030' }, { ...item, value: 3 },
+    { ...jogo, exe: 'Explorer.EXE' }, { ...jogo, exe: 'nexo device care.exe' }, { ...jogo, exe: '..\\jogo.exe' }, { ...jogo, exe: 'jogo.exe\n' }, { ...jogo, exe: 'lsa\u212ass.exe' }, { ...jogo, value: 0 }, { ...jogo, value: 7 }, { ...jogo, value: '3' },
+    { ...placa, guid: "x' OR 1=1" }, { ...placa, keyword: 'NetworkAddress' }, { ...placa, value: '12345' }, { ...placa, value: 0 }, { kind: 'pagefile' }, { kind: 'pagefile', auto: 'true' }, { kind: 'qos', exe: 'jogo.exe', on: true }, { ...jogo, id: 'x' }
+  ];
+  for (const ruim of ruins) assert.equal(await feito(jogo, ruim), undefined, JSON.stringify(ruim));
+  assert.equal(await feito(jogo, { ...jogo, id: 'c0' }), undefined, 'identificador repetido');
+  assert.equal(await feito(), undefined, 'pedido vazio');
+}
 
 /* O C# de verdade contra o cliente de verdade. Precisa do .NET 10 (NEXO_DOTNET=1): roda no CI do serviço. */
 test('serviço em C#: aperto de mão, catálogo, contador e HMAC', { skip: process.env.NEXO_DOTNET ? false : 'sem NEXO_DOTNET=1' }, async () => {
@@ -149,6 +183,7 @@ test('serviço em C#: aperto de mão, catálogo, contador e HMAC', { skip: proce
     const { feito } = (await s.pedir('crash-dumps', { dmp: dmp.toString('base64') })).result;
     assert.deepEqual(feito, js ? { bugcheck: js.bugcheck, params: js.params, modulos: js.modulos } : 'nada');
   }
+  await conferirOtimizador(s);
   s.fim();
   // Uma linha repetida (replay) e uma alterada fecham a conversa.
   const r = await abrir();

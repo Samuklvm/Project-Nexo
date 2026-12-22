@@ -35,7 +35,10 @@ test('24 palavras: ida e volta em português e inglês, com os erros explicados'
   assert.throws(() => E2EE.keyFromPhrase([...words.slice(0, 23), 'zzzzzz'].join(' ')), { code: 'palavra' });
   const swapped = [...words];
   [swapped[0], swapped[1]] = [swapped[1], swapped[0]];
-  if (swapped[0] !== swapped[1]) assert.throws(() => E2EE.keyFromPhrase(swapped.join(' ')), (error) => ['conferencia'].includes(error.code) || !E2EE.keyFromPhrase(swapped.join(' ')).equals(key));
+  // A conferência tem 8 bits: 1 em 256 trocas passa por ela. Mesmo assim, a frase trocada nunca abre a chave de verdade.
+  let lida = null;
+  try { lida = E2EE.keyFromPhrase(swapped.join(' ')); } catch (error) { assert.equal(error.code, 'conferencia'); }
+  if (swapped[0] !== swapped[1]) assert.ok(!lida?.equals(key));
 });
 
 test('AES-256-GCM: abre com a chave certa e recusa chave errada, AAD trocado ou um bit mudado', () => {

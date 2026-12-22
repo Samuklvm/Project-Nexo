@@ -2,7 +2,8 @@
  * O que só o serviço de ajustes consegue ler com a tela do Nexo sem administrador (v0.11.18, item 59): a saúde dos
  * discos, o BitLocker e as telas azuis. E o adiamento do Windows Update, que grava em HKLM.
  *
- * createLeituras({ broker }) → { saude, bitlocker, telasAzuis, adiarUpdate, desfazerUpdate }: cada uma devolve null
+ * createLeituras({ broker }) → { saude, bitlocker, telasAzuis, temporizadores, adiarUpdate,
+ * desfazerUpdate }: cada uma devolve null
  * quando o serviço não existe ou não respondeu, e quem chama segue pelo caminho antigo.
  * comSaude(discos, saude, { wmi }) → a lista de discos completada pelo número de cada um; o que já foi lido fica.
  */
@@ -44,6 +45,7 @@ function createLeituras({ broker }) {
     bitlocker: async () => (await saude())?.bitlocker || null,
     telasAzuis: async () => { const r = await pedir('crash-dumps'); return r && lista(r.despejos).map(limparTelaAzul).filter(Boolean).slice(0, 12); },
     adiarUpdate: async (hours) => { const r = await pedir('update-pause', { hours }); return r && Number.isFinite(Date.parse(r.until)) ? { ate: Date.parse(r.until) } : null; },
+    temporizadores: async () => inteiro((await pedir('wake-timers'))?.count, 100),
     desfazerUpdate: async () => Boolean(await pedir('update-resume'))
   };
 }

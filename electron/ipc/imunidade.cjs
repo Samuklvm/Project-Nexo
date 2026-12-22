@@ -39,12 +39,15 @@ module.exports = function instalar(nx) {
   registerIpcHandler('cortex:get', async (_event, inv) => nx.narrarDetalhe(await nx.cortex.get(cortexInv(inv))));
   registerIpcHandler('cortex:stats', async () => nx.cortex.stats());
   registerIpcHandler('cortex:settings', async () => nx.cortex.settings());
-  registerIpcHandler('cortex:set-settings', async (_event, patch) => nx.cortex.setSettings({
+  // A permissão única do "Testar sozinho": pedida ao ligar o modo, com a pessoa ali, ou pelo botão da tela.
+  registerIpcHandler('cortex:solo-state', async () => nx.modoSozinho.estado());
+  registerIpcHandler('cortex:solo-allow', async () => nx.modoSozinho.liberar());
+  registerIpcHandler('cortex:set-settings', async (_event, patch) => nx.modoSozinho.mudar({
     permission: String(patch?.permission || '').slice(0, 20), maxRisk: String(patch?.maxRisk || '').slice(0, 20), consent: String(patch?.consent || '').slice(0, 40),
     ...(typeof patch?.emUso === 'boolean' ? { emUso: patch.emUso } : {}),
     ...(typeof patch?.semInterrupcoes === 'boolean' ? { semInterrupcoes: patch.semInterrupcoes } : {}),
     ...(patch?.extremo && typeof patch.extremo === 'object' ? { extremo: { ...(typeof patch.extremo.on === 'boolean' ? { on: patch.extremo.on } : {}), modo: String(patch.extremo.modo || '').slice(0, 10) } } : {})
-  }));
+  }, (novo) => nx.cortex.setSettings(novo)));
   // Modo extremo: o ponto de restauração que deixa o Cortex testar o arriscado sozinho por 24 h (criado com a pessoa ali)
   // e o "Testar agora" do Laboratório (um pedido aberto roda já, com as travas de sempre).
   registerIpcHandler('cortex:arm-extremo', async () => nx.cortex.armExtremo());

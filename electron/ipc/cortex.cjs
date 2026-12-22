@@ -38,8 +38,10 @@ module.exports = function instalar(nx) {
     nx.nexoAdminCache = code === 0 && /true/i.test(stdout);
     return nx.nexoAdminCache;
   }
-  /** O laboratório com os braços do registro (Windows): HKLM só com o Nexo como administrador ou com a pessoa presente. */
-  const deepLabSystem = (present = false) => (process.platform === 'win32' ? DeepLab.createDeepLabSystem({ base: labSystem, scan: systemScan, canElevateSilently: nexoIsAdmin, present, fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : labSystem);
+  /** Dá para mexer sem janela de permissão: o app já é administrador, ou a pessoa liberou o "Testar sozinho". */
+  const semPerguntar = async () => (await nexoIsAdmin()) || nx.modoSozinho.liberado();
+  /** O laboratório com os braços do registro (Windows): HKLM só quando dá sem perguntar, ou com a pessoa presente. */
+  const deepLabSystem = (present = false) => (process.platform === 'win32' ? DeepLab.createDeepLabSystem({ base: labSystem, scan: systemScan, canElevateSilently: semPerguntar, present, fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : labSystem);
   /** Recuperação do laboratório na abertura: o registro do laboratório profundo e o plano de energia. */
   const labRecover = () => deepLabSystem().recover();
   /** O lab como braço do Cortex: mesma trava do laboratório da pessoa (a saída do app espera a restauração). */
@@ -97,6 +99,11 @@ module.exports = function instalar(nx) {
       throw new Error('não consegui ler o trabalho do Windows');
     }
     if (process.platform !== 'win32') return false;
+    if (!(await nexoIsAdmin())) { // sem administrador, o Windows não mostra a CPU desses processos: quem lê é o serviço
+      const usada = await nx.manutencao.cpuUsada(skill);
+      if (usada === null) throw new Error('não consegui ler o trabalho do Windows');
+      return usada > 0.5;
+    }
     const names = skill === 'sfc' ? "'sfc','TiWorker','TrustedInstaller'" : "'defrag'";
     const service = skill === 'sfc' ? '' : "$id = (Get-CimInstance Win32_Service -Filter \"Name='defragsvc'\" -ErrorAction SilentlyContinue).ProcessId; if ($id) { $n = @(Get-CimInstance Win32_Service -Filter \"ProcessId=$id\" -ErrorAction SilentlyContinue).Count; $p = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($p) { $r += [pscustomobject]@{ id = [int]$p.Id; name = [string]$p.ProcessName; cpu = [double]$p.CPU; shared = ($n -gt 1) } } };";
     const script = `function NexoAmostra { $r = @(); foreach ($p in @(Get-Process -Name ${names} -ErrorAction SilentlyContinue)) { $r += [pscustomobject]@{ id = [int]$p.Id; name = [string]$p.ProcessName; cpu = [double]$p.CPU; shared = $false } }; ${service} ,$r }; $a = NexoAmostra; Start-Sleep -Seconds 5; $b = NexoAmostra; [pscustomobject]@{ a = @($a); b = @($b) } | ConvertTo-Json -Compress -Depth 4`;
@@ -116,6 +123,29 @@ module.exports = function instalar(nx) {
     },
     stop: () => runCode('sc.exe', ['stop', 'defragsvc'], 15000)
   });
+  /** Com o app como administrador (ou no Linux): a ferramenta do sistema abre daqui mesmo. */
+  const healthRunHere = (skill, target) => new Promise((resolve) => {
+    let file; let args;
+    if (skill === 'sfc' && process.platform === 'win32') { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'sfc.exe'); args = ['/scannow']; }
+    else if (skill === 'otimizar-unidade' && process.platform === 'win32' && /^[A-Z]$/i.test(String(target || ''))) { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'defrag.exe'); args = [`${String(target).toUpperCase()}:`, '/O', '/U', '/V']; }
+    else if (skill === 'otimizar-unidade' && IS_LINUX && fstrimPath() && /^\/[\w\-./ @+]*$/.test(String(target || '')) && !String(target).includes('..')) { file = fstrimPath(); args = ['-v', String(target)]; }
+    else { resolve({ ok: false, resumo: 'habilidade indisponível neste sistema' }); return; }
+    cortexHealthRun.cancelled = false;
+    const chunks = [];
+    let child;
+    try { child = spawn(file, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (error) { resolve({ ok: false, resumo: String(error?.message || error).slice(0, 300) }); return; }
+    cortexHealthRun.child = child;
+    // O que o Cortex começou (pid e hora): o "parar" do serviço só mira este defrag (n2-2).
+    cortexHealthRun.own = Number.isInteger(child.pid) ? { pid: child.pid, startedAt: Date.now() } : null;
+    child.stdout.on('data', (b) => { if (chunks.length < 400) chunks.push(b); });
+    child.stderr.on('data', (b) => { if (chunks.length < 400) chunks.push(b); });
+    child.once('error', (error) => { cortexHealthRun.child = null; resolve({ ok: false, resumo: String(error?.message || error).slice(0, 300) }); });
+    child.once('close', (code) => {
+      cortexHealthRun.child = null;
+      if (cortexHealthRun.cancelled) { resolve({ ok: false, cortada: true }); return; }
+      resolve({ ok: code === 0, code: typeof code === 'number' ? code : null, resumo: SalasRules.toolText(Buffer.concat(chunks)) });
+    });
+  });
   const cortexHealth = {
     platform: process.platform,
     // HD fica de fora no Linux (o fstrim só serve para SSD); USB nunca.
@@ -134,29 +164,8 @@ module.exports = function instalar(nx) {
       if (code !== 0 || !stdout.trim()) return {};
       try { const parsed = JSON.parse(stdout); return SalasRules.defragLast(Array.isArray(parsed) ? parsed : [parsed]); } catch { return {}; }
     },
-    canElevateSilently: () => nexoIsAdmin(),
-    run: (skill, target) => new Promise((resolve) => {
-      let file; let args;
-      if (skill === 'sfc' && process.platform === 'win32') { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'sfc.exe'); args = ['/scannow']; }
-      else if (skill === 'otimizar-unidade' && process.platform === 'win32' && /^[A-Z]$/i.test(String(target || ''))) { file = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'defrag.exe'); args = [`${String(target).toUpperCase()}:`, '/O', '/U', '/V']; }
-      else if (skill === 'otimizar-unidade' && IS_LINUX && fstrimPath() && /^\/[\w\-./ @+]*$/.test(String(target || '')) && !String(target).includes('..')) { file = fstrimPath(); args = ['-v', String(target)]; }
-      else { resolve({ ok: false, resumo: 'habilidade indisponível neste sistema' }); return; }
-      cortexHealthRun.cancelled = false;
-      const chunks = [];
-      let child;
-      try { child = spawn(file, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (error) { resolve({ ok: false, resumo: String(error?.message || error).slice(0, 300) }); return; }
-      cortexHealthRun.child = child;
-      // O que o Cortex começou (pid e hora): o "parar" do serviço só mira este defrag (n2-2).
-      cortexHealthRun.own = Number.isInteger(child.pid) ? { pid: child.pid, startedAt: Date.now() } : null;
-      child.stdout.on('data', (b) => { if (chunks.length < 400) chunks.push(b); });
-      child.stderr.on('data', (b) => { if (chunks.length < 400) chunks.push(b); });
-      child.once('error', (error) => { cortexHealthRun.child = null; resolve({ ok: false, resumo: String(error?.message || error).slice(0, 300) }); });
-      child.once('close', (code) => {
-        cortexHealthRun.child = null;
-        if (cortexHealthRun.cancelled) { resolve({ ok: false, cortada: true }); return; }
-        resolve({ ok: code === 0, code: typeof code === 'number' ? code : null, resumo: SalasRules.toolText(Buffer.concat(chunks)) });
-      });
-    }),
+    canElevateSilently: semPerguntar,
+    run: async (skill, target) => (process.platform === 'win32' && !(await nexoIsAdmin()) ? nx.manutencao.rodar(skill, target) : healthRunHere(skill, target)),
     // Matar o cliente não cancela o serviço: no defrag, pede ao defragsvc para parar (o Nexo está elevado neste caminho);
     // no SFC, nunca mata o TrustedInstaller no meio de um reparo.
     // O "parar" só mira o que o próprio Cortex começou (n-2), conferido logo antes de disparar (n2-2): sem um processo
@@ -165,6 +174,7 @@ module.exports = function instalar(nx) {
       const started = cortexHealthRun.child;
       const own = cortexHealthRun.own;
       cortexHealthRun.cancelled = true;
+      if (await nx.manutencao.parar()) return; // o serviço para o que ele mesmo abriu
       try { started?.kill(); } catch { /* já saiu */ }
       if (skill !== 'sfc' && process.platform === 'win32' && started) await stopDefrag(own).catch(() => {});
     },

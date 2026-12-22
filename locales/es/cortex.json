@@ -236,5 +236,19 @@
   "cortex.onboarding.agoraNao": "Ahora no",
   "cortex.timeline.title": "Línea de tiempo",
   "cortex.timeline.palpite": "sugerencia de la IA",
-  "cortex.tools.disabled": "Los cambios en el PC mediante el chat están desactivados en este equipo."
+  "cortex.tools.disabled": "Los cambios en el PC mediante el chat están desactivados en este equipo.",
+  "cortex.pact.observar.title": "Solo observar",
+  "cortex.pact.observar.text": "Observa, recuerda e investiga, y no cambia nada en el PC; con el PC inactivo y sin juego, hace mediciones cortas para comparar, sin límite diario.",
+  "cortex.pact.observar.done": "Cortex solo observa: nada cambia en el PC.",
+  "cortex.pact.pedir.title": "Preguntar antes de probar",
+  "cortex.pact.pedir.text": "Cuando una prueba pueda demostrar la causa, antes de la verificación completa, de probar un elemento de tu plan o de un mantenimiento (optimizar unidad, comprobar archivos del sistema), Cortex pregunta aquí y espera tu respuesta.",
+  "cortex.pact.pedir.done": "Cortex preguntará aquí antes de probar cualquier ajuste.",
+  "cortex.pact.sozinho.title": "Probar solo con el PC inactivo",
+  "cortex.pact.sozinho.text": "Solo ajustes de bajo riesgo, solo con el PC inactivo y sin juego; cada ajuste vuelve al original al final. Sin límite diario de pruebas. Las verificaciones y mantenimientos siguen sus propios intervalos. Lo que pide administrador solo se ejecuta sin ti aquí si este permiso ya fue concedido.",
+  "cortex.pact.sozinho.done": "Cortex puede probar ajustes de bajo riesgo con el PC inactivo.",
+  "cortex.solo.missing": "Falta el permiso de administrador: sin él, lo que modifica el sistema espera por ti. Windows pregunta una sola vez y es válido mientras este modo esté activado.",
+  "cortex.solo.allow": "Conceder permiso ahora",
+  "cortex.solo.granted": "Listo: Cortex prueba solo sin pedir permiso de nuevo.",
+  "cortex.solo.refused": "Sin el permiso, Cortex pregunta cuando estés aquí.",
+  "cortex.solo.active": "Permiso de administrador concedido. Termina cuando salgas de este modo."
 }

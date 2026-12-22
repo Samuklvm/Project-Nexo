@@ -61,10 +61,11 @@
   if (readRestoreWarn() && has('getLabStatus')) Promise.resolve(bridge.getLabStatus()).then((status) => { if (status && !status.pending) clearRestoreWarn(); }).catch(() => {});
 
   /* ---------- Permissão ---------- */
-  const PACTS = [
-    { id: 'observar', icon: 'i-eye', get title() { return t('cortex.inv.soObservar'); }, get text() { return t('cortex.inv.olhaLembraInvestigaNao'); } },
-    { id: 'pedir', icon: 'i-shield', get title() { return t('cortex.inv.pedirAntesTestar'); }, get text() { return t('cortex.inv.quandoTestePuderProvar'); } },
-    { id: 'sozinho', icon: 'i-flask', get title() { return t('cortex.inv.testarSozinhoPcParado'); }, get text() { return t('cortex.inv.soAjustesRiscoBaixo'); } }
+  // Função: o texto acompanha a troca de idioma com o app aberto.
+  const pacts = () => [
+    { id: 'observar', icon: 'i-eye', title: t('cortex.pact.observar.title'), text: t('cortex.pact.observar.text') },
+    { id: 'pedir', icon: 'i-shield', title: t('cortex.pact.pedir.title'), text: t('cortex.pact.pedir.text') },
+    { id: 'sozinho', icon: 'i-flask', title: t('cortex.pact.sozinho.title'), text: t('cortex.pact.sozinho.text') }
   ];
   const RISK_LABEL = { get baixo() { return t('cortex.inv.soBaixo'); }, get moderado() { return t('cortex.inv.ateModerado'); }, get alto() { return t('cortex.inv.ateAlto'); } };
   /** Roving tabindex de um grupo de escolha: só a opção marcada (ou a primeira) entra na ordem do Tab. */
@@ -77,7 +78,7 @@
     const host = $id('cx-pacts');
     const s = cx.settings || { permission: 'observar', maxRisk: 'baixo', recommended: 'observar' };
     const off = !cx.settings || cx.stats?.ativo === false;
-    host.innerHTML = PACTS.map((pact) => {
+    host.innerHTML = pacts().map((pact) => {
       const on = s.permission === pact.id;
       const tag = on && s.chosen ? t('cortex.pact.yours') : pact.id !== s.recommended ? '' : s.recommended === 'sozinho' ? t('cortex.pact.recommended') : t('cortex.pact.default');
       return `<button type="button" class="cx-pact" role="radio" data-pact="${pact.id}" aria-checked="${on}"${off ? ' disabled' : ''}>
@@ -90,33 +91,46 @@
     if (!extra) { extra = document.createElement('div'); extra.className = 'cx-pact-extra'; host.after(extra); }
     const ext = s.extremo || { on: false };
     const inUse = s.emUso ? '<p class="cx-note">' + t('cortex.inv.testandoMesmoVoceUsando') + '</p><button type="button" class="btn sm" data-emuso-off>' + t('cortex.inv.voltarEsperarPcParado') + '</button>' : '';
-    extra.innerHTML = `${inUse}<p>${ext.on ? t('cortex.inv.extremoLigado', { como: ext.modo === 'sozinho' ? t('cortex.inv.testaArriscadoSozinhoPc') : t('cortex.inv.arriscadoEsperaTestarAgora') }) : t('cortex.inv.ajustesRiscoModeradoAlto')}</p><button type="button" class="btn sm" data-goto-sala="laboratorio">${ext.on ? t('cortex.inv.verExtremo') : t('cortex.inv.ligarLab')}</button>${cx.pactNote ? `<p class="cx-note">${escapeHtml(cx.pactNote)}</p>` : ''}`;
+    // A pessoa recusou a janela do Windows, ou o modo já vinha ligado (IA conectada): o convite fica aqui até ela liberar.
+    const solo = s.permission === 'sozinho' && cx.solo?.servico && !cx.solo.liberado
+      ? `<p class="cx-note">${escapeHtml(t('cortex.solo.missing'))}</p><button type="button" class="btn sm primary" data-solo-allow>${escapeHtml(t('cortex.solo.allow'))}</button>`
+      : s.permission === 'sozinho' && cx.solo?.liberado ? `<p>${escapeHtml(t('cortex.solo.active'))}</p>` : '';
+    extra.innerHTML = `${inUse}${solo}<p>${ext.on ? t('cortex.inv.extremoLigado', { como: ext.modo === 'sozinho' ? t('cortex.inv.testaArriscadoSozinhoPc') : t('cortex.inv.arriscadoEsperaTestarAgora') }) : t('cortex.inv.ajustesRiscoModeradoAlto')}</p><button type="button" class="btn sm" data-goto-sala="laboratorio">${ext.on ? t('cortex.inv.verExtremo') : t('cortex.inv.ligarLab')}</button>${cx.pactNote ? `<p class="cx-note">${escapeHtml(cx.pactNote)}</p>` : ''}`;
   }
 
   $id('cx-pacts')?.parentElement?.addEventListener('click', (event) => {
     if (event.target.closest('[data-emuso-off]')) void choose({ emUso: false }, t('cortex.inv.cortexVoltaTestarSo'));
+    const allow = event.target.closest('[data-solo-allow]');
+    if (allow) { allow.disabled = true; void allowSolo(); }
   });
+  async function allowSolo() {
+    try {
+      cx.solo = await bridge.cortexSoloAllow();
+      showToast(cx.solo.liberado ? t('cortex.solo.granted') : t('cortex.solo.refused'));
+    } catch (error) { showToast(error.message || t('cortex.solo.refused')); }
+    renderPacts();
+  }
   async function choose(patch, success) {
     if (!has('cortexSetSettings')) return;
     try {
       const result = await bridge.cortexSetSettings(patch);
-      if (result?.ok) { cx.settings = result.settings || cx.settings; cx.pendingRisk = null; cx.pactNote = ''; if (success) showToast(success); }
+      if (result?.ok) { cx.settings = result.settings || cx.settings; cx.pendingRisk = null; cx.pactNote = ''; if (success) showToast(success); if (has('cortexSoloState')) cx.solo = await bridge.cortexSoloState(); }
       else { cx.pactNote = result?.reason || t('cortex.inv.naoConseguiGuardarEscolha'); if (result?.settings) cx.settings = result.settings; }
     } catch (error) { cx.pactNote = error.message || t('cortex.inv.naoConseguiGuardarEscolha'); }
     renderPacts();
     renderStats();
   }
-  const PACT_DONE = { get observar() { return t('cortex.inv.cortexSoObservaNada'); }, get pedir() { return t('cortex.inv.cortexVaiPedirAqui'); }, get sozinho() { return t('cortex.inv.cortexPodeTestarAjustes'); } };
+  const pactDone = () => ({ observar: t('cortex.pact.observar.done'), pedir: t('cortex.pact.pedir.done'), sozinho: t('cortex.pact.sozinho.done') });
   function pickPact(id) {
     const s = cx.settings || {};
     if (id === s.permission && id !== 'pedir') return;
     cx.pendingRisk = null; cx.pactNote = '';
     if (id === 'pedir') {
       if (s.permission === 'pedir') return;
-      choose({ permission: 'pedir', maxRisk: 'baixo' }, PACT_DONE.pedir);
+      choose({ permission: 'pedir', maxRisk: 'baixo' }, pactDone().pedir);
       return;
     }
-    choose({ permission: id }, PACT_DONE[id]);
+    choose({ permission: id }, pactDone()[id]);
   }
   function pickRisk(risk) {
     const s = cx.settings || {};

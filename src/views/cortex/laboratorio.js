@@ -28,7 +28,7 @@
       ${blocked ? '<p class="cx-ext-blocked">' + t('cortex.lab.soObservarCortexNao') + '<button type="button" class="btn sm" data-goto-sala="investigacoes">' + t('cortex.lab.escolher') + '</button></p>' : ''}
       <ul class="cx-ext-rules"><li>${t('cortex.lab.soPcParadoSem')}</li><li>${t('cortex.lab.sozinhoTestaVariosAjustes')}</li><li>${t('cortex.lab.ajustePedeReinicioSo')}</li><li>${t('cortex.lab.semLimiteDiarioMexer')}</li></ul>
       ${(e.on || extPending) && !blocked ? `<div class="cx-ext-modos" role="radiogroup" aria-label="${t('cortex.lab.comoTesta')}">
-        <button type="button" role="radio" data-ext-modo="sozinho" aria-checked="${modo === 'sozinho'}"><strong>${t('cortex.inv.testarSozinhoPcParado')}</strong><span>${t('cortex.lab.sozinhoTexto')}</span></button>
+        <button type="button" role="radio" data-ext-modo="sozinho" aria-checked="${modo === 'sozinho'}"><strong>${t('cortex.pact.sozinho.title')}</strong><span>${t('cortex.lab.sozinhoTexto')}</span></button>
         <button type="button" role="radio" data-ext-modo="botao" aria-checked="${modo === 'botao'}"><strong>${t('cortex.lab.botao')}</strong><span>${t('cortex.lab.botaoTexto')}</span></button></div>` : ''}
       ${extPending ? `<div class="cx-consent"><label>${t('cortex.lab.digite')} <strong>ENTENDO O RISCO</strong><input id="cx-ext-consent" type="text" maxlength="30" autocomplete="off" spellcheck="false" /></label><button type="button" class="btn sm primary" data-ext="go">${t('cortex.lab.ligar')}</button><button type="button" class="btn sm" data-ext="cancel">${t('cortex.lab.cancelar')}</button></div>` : ''}
       ${extNote ? `<p class="cx-note">${escapeHtml(extNote)}</p>` : ''}

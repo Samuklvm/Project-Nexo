@@ -156,6 +156,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     const lido = await runScript(WINDOWS_SCRIPT);
     if (lido && lido.admin !== true && leituras) {
       lido.nvme = comSaude(lido.nvme, await leituras.saude(), (d, disco) => ({ hex: disco.hex || d.hex, err: d.hex ? null : d.err ?? disco.err, wmi: disco.wmi || d.contadores }));
+      lido.waketimers = (await leituras.temporizadores()) ?? lido.waketimers;
     }
     const raw = parseWindows(lido);
     const nvme = raw.nvme.map((d) => {

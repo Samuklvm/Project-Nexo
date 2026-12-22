@@ -236,5 +236,19 @@
   "cortex.onboarding.agoraNao": "今はしない",
   "cortex.timeline.title": "タイムライン",
   "cortex.timeline.palpite": "AIの予測",
-  "cortex.tools.disabled": "このコンピューターでは、チャットによるPCの変更が無効になっています。"
+  "cortex.tools.disabled": "このコンピューターでは、チャットによるPCの変更が無効になっています。",
+  "cortex.pact.observar.title": "見守るのみ",
+  "cortex.pact.observar.text": "PCの状況を記録・調査し、PCの設定は一切変更しません。PCがアイドル状態でゲーム起動中でもない時に短い計測を行い、日時の制限なしで比較します。",
+  "cortex.pact.observar.done": "Cortexは観察のみを行います。PCの設定は変更されません。",
+  "cortex.pact.pedir.title": "テスト前に確認する",
+  "cortex.pact.pedir.text": "テストによって原因を特定できる場合や、プラン内の項目のテスト、メンテナンス（ドライブの最適化、システムファイルの確認など）を実行する前に、Cortexはここで確認を求め、あなたの返答を待ちます。",
+  "cortex.pact.pedir.done": "Cortexは設定をテストする前に、ここで確認を行います。",
+  "cortex.pact.sozinho.title": "PCがアイドル時に自動テスト",
+  "cortex.pact.sozinho.text": "低リスクの設定変更のみ、PCがアイドル状態かつゲーム非起動時のみ実行されます。各変更は終了時に元に戻ります。1日あたりのテスト制限はありません。スキャンやメンテナンスはそれぞれのスケジュールに従います。管理者権限が必要な処理は、事前に許可されている場合にのみ自動実行されます。",
+  "cortex.pact.sozinho.done": "CortexはPCがアイドル時に低リスクの設定テストを自動で行えます。",
+  "cortex.solo.missing": "管理者権限が必要です。権限がない場合、システムを変更する操作はあなたのアクション待ちになります。Windowsからの確認は一度だけで、このモードが有効な間は維持されます。",
+  "cortex.solo.allow": "今すぐ権限を付与",
+  "cortex.solo.granted": "完了：Cortexは確認なしで自動テストを行います。",
+  "cortex.solo.refused": "権限がないため、Cortexはあなたが操作している時に確認を行います。",
+  "cortex.solo.active": "管理者権限が与えられています。このモードを終了すると解除されます。"
 }

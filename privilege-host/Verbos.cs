@@ -14,7 +14,8 @@ namespace Nexo.PrivilegeHost;
 internal sealed class Verbos(ILogger<Verbos> log)
 {
     private const string FrequenciaChave = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore", FrequenciaNome = "SystemRestorePointCreationFrequency";
-    private static readonly string[] Todos = ["status", "registry-set", "net-dns", "net-flush", "restore-point", "health", "crash-dumps", "update-pause", "update-resume", "fps-access"];
+    private static readonly string[] Todos = ["status", "registry-set", "net-dns", "net-flush", "restore-point", "health", "crash-dumps", "update-pause", "update-resume", "fps-access",
+        "solo-off", "job-start", "job-status", "job-stop", "work-cpu", "wake-timers", "optimizer-set"];
     private const int CopiasGuardadas = 10;
     private static readonly TimeSpan PrazoDasCopias = TimeSpan.FromMilliseconds(400);
     private readonly Catalogo _catalogo = Catalogo.Embutido();
@@ -26,8 +27,9 @@ internal sealed class Verbos(ILogger<Verbos> log)
         JsonObject args = pedido["args"] as JsonObject ?? [];
         JsonObject resultado = verbo switch
         {
-            "status" => new JsonObject { ["ok"] = true, ["verbs"] = new JsonArray([.. Todos.Select(nome => (JsonNode)nome)]), ["catalog"] = _catalogo.Total },
+            "status" => new JsonObject { ["ok"] = true, ["verbs"] = new JsonArray([.. Todos.Select(nome => (JsonNode)nome)]), ["catalog"] = _catalogo.Total, ["account"] = pessoa.Value, ["solo"] = Permissao.Vale(pessoa) },
             "registry-set" => Gravar(_catalogo.Ler(args)),
+            "optimizer-set" => Otimizador.Aplicar(_catalogo.Passos.Ler(args), log),
             "net-dns" => Dns(args),
             "net-flush" => new JsonObject { ["ok"] = Nativo.LimparDns() },
             "restore-point" => PontoDeRestauracao(Catalogo.LerDescricao(args)),
@@ -36,9 +38,15 @@ internal sealed class Verbos(ILogger<Verbos> log)
             "update-pause" => AdiarUpdate.Adiar(args),
             "update-resume" => AdiarUpdate.Desfazer(),
             "fps-access" => AcessoAoFps(args, pessoa),
+            "solo-off" => SemTestarSozinho(pessoa),
+            "job-start" => Permissao.Vale(pessoa) ? Manutencao.Comecar(args) : throw new UnauthorizedAccessException("falta a permissão do modo Testar sozinho"),
+            "job-status" => Manutencao.Andamento(args),
+            "job-stop" => Manutencao.Parar(args),
+            "work-cpu" => Manutencao.Cpu(args),
+            "wake-timers" => Manutencao.Temporizadores(),
             _ => throw new ArgumentException("verbo desconhecido")
         };
-        if (verbo != "status") log.LogInformation("{Verbo}: ok={Ok}", verbo, (bool?)resultado["ok"]);
+        if (verbo is not ("status" or "job-status" or "work-cpu")) log.LogInformation("{Verbo}: ok={Ok}", verbo, (bool?)resultado["ok"]);
         return resultado;
     }
 
@@ -100,6 +108,14 @@ internal sealed class Verbos(ILogger<Verbos> log)
         }
         catch (Exception erro) { log.LogWarning("cópia das chaves: {Erro}", erro.Message); }
         return copiadas;
+    }
+
+    /// <summary>A pessoa desligou o modo: a permissão acaba, e uma manutenção em andamento também.</summary>
+    private static JsonObject SemTestarSozinho(SecurityIdentifier pessoa)
+    {
+        Permissao.Tirar(pessoa);
+        Manutencao.Encerrar();
+        return new JsonObject { ["ok"] = true };
     }
 
     private static JsonObject AcessoAoFps(JsonObject args, SecurityIdentifier pessoa)

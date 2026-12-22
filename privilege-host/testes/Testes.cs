@@ -23,6 +23,7 @@ try
             JsonNode feito = (string?)pedido["verb"] switch
             {
                 "registry-set" => new JsonArray([.. catalogo.Ler(dados).SelectMany(a => a.Valores).Select(v => (JsonNode)$"{v.Chave}|{v.Nome}|{v.Dado ?? "apagar"}")]),
+                "optimizer-set" => new JsonArray([.. catalogo.Passos.Ler(dados).Select(passo => (JsonNode)(passo is ItemDoInicio { Dado: { } dado } item ? $"{item.Id} {item.Chave}|{item.Nome}|{Convert.ToHexString(dado)}" : passo.ToString()))]),
                 "net-dns" => Catalogo.LerDns(dados).ToString(),
                 "restore-point" => Catalogo.LerDescricao(dados),
                 "crash-dumps" => (JsonNode?)Despejo.Ler(Convert.FromBase64String((string)dados["dmp"]!)) ?? "nada",

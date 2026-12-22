@@ -4,7 +4,7 @@
  *
  * createBroker({ net, run }) →
  *   pedir(verb, args, { timeout })  → o resultado do verbo; lança com `enviado` dizendo se o pedido chegou a sair
- *   status()                        → { ligado, versao, verbos } (nunca lança)
+ *   status()                        → { ligado, versao, verbos, sozinho, conta } (nunca lança)
  * podeUsar({ app, platform })     → este Nexo pode falar com o serviço?
  * comBroker({ broker, elevate, registrar }) → a mesma assinatura do elevate: tenta o serviço e, se ele não puder
  *   atender, pede a permissão do Windows como sempre. Um pedido que ficou sem resposta nunca é repetido pelo outro caminho.
@@ -12,12 +12,13 @@
 'use strict';
 
 const Conversa = require('./conversa.cjs');
+const { createLote } = require('./otimizador.cjs');
 const { VERBOS } = require('./verbos.cjs');
 
 const PIPE = '\\\\.\\pipe\\NexoBroker';
 const CHAVE = 'HKLM\\SOFTWARE\\NexoDeviceCare\\Broker';
 const PRAZO_MS = 30000;
-const PRAZOS = { 'restore-point': 180000 };
+const PRAZOS = { 'restore-point': 180000, 'optimizer-set': 120000 }; // a placa de rede pode demorar a voltar
 const MAX_RESPOSTA = 1024 * 1024;
 // O serviço refaz o pipe quando alguém entra ou sai do Windows; nesse instante o nome some.
 const PIPE_VOLTANDO = new Set(['ENOENT', 'EBUSY']);
@@ -96,7 +97,7 @@ function createBroker({ net, run, platform = process.platform, pipe = PIPE }) {
   async function status() {
     try {
       const r = await pedir('status', {}, { timeout: 5000 });
-      return { ligado: true, versao: r.host, verbos: Array.isArray(r.verbs) ? r.verbs.map(String) : [] };
+      return { ligado: true, versao: r.host, verbos: Array.isArray(r.verbs) ? r.verbs.map(String) : [], sozinho: r.solo === true, conta: String(r.account || '') };
     } catch (erro) { return { ligado: false, versao: null, verbos: [], motivo: erro.message }; }
   }
 
@@ -111,7 +112,9 @@ const DEPURACAO = ['remote-debugging-port', 'remote-debugging-pipe'];
 const podeUsar = ({ app, platform = process.platform }) => platform === 'win32' && app.isPackaged === true && !DEPURACAO.some((chave) => app.commandLine.hasSwitch(chave));
 
 function comBroker({ broker, elevate, registrar = () => {} }) {
+  const lote = createLote({ broker, elevate, registrar });
   return async function elevar(task, args = {}, options = {}) {
+    if (task === 'optimizer-batch') return lote(args, options);
     const verbo = VERBOS[task];
     if (!verbo) return elevate(task, args, options);
     const pedido = verbo.montar(args); // argumento inválido lança aqui, antes de qualquer pedido

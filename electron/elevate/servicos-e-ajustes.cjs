@@ -5,7 +5,7 @@
 /* ---------- Rede (diagnóstico de rede: só o que o diagnóstico sugeriu, com dados validados aqui) ---------- */
 const { isIP } = require('node:net');
 const {
-  WRITE_RESULT, driverInstallBody, perfLogUsersBody, psQuote, restorePointBody, restorePointCore
+  WRITE_RESULT, driverInstallBody, perfLogUsersBody, psQuote, restorePointBody, restorePointCore, soloModeBody
 } = require('./drivers-e-restauracao.cjs');
 
 /* ---------- Serviço de sensores (temperatura do processador) ---------- */
@@ -209,6 +209,7 @@ const TASKS = {
   'net-flush': () => netFlushBody(),
   'restore-point': (args) => restorePointBody(String(args?.description || 'Nexo').slice(0, 64)),
   'perf-log-users': (args) => perfLogUsersBody(args?.action, args?.sid),
+  'solo-mode': (args) => soloModeBody(args?.sid),
   'sensor-service': (args) => sensorServiceBody(args),
   'registry-tweaks': (args) => registryTweaksBody(args),
   'optimizer-batch': (args) => optimizerBatchBody(args),
