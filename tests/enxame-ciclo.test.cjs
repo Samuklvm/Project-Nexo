@@ -15,6 +15,8 @@ const Cortex = require('../src/cortex/cortex.cjs');
 const { createMemory } = require('../src/cortex/memory.cjs');
 const { createRhythm } = require('../src/cortex/rhythm.js');
 
+const daOpenAI = (url) => new URL(url).hostname === 'api.openai.com';
+
 const MIN = 60000;
 const HORA = 60 * MIN;
 const T0 = Date.UTC(2026, 11, 23, 15);
@@ -43,7 +45,7 @@ function app({ chat = () => ({ status: 200, texto: 'ok' }) } = {}) {
     if (url.startsWith('http://127.0.0.1')) throw new Error('ECONNREFUSED');
     if (url.endsWith('/key')) return resp({ json: { data: { is_free_tier: true, free_model_daily_requests: null } } });
     if (url.includes('groq')) return resp({ json: { data: [{ id: 'openai/gpt-oss-120b', context_window: 131072 }, { id: 'qwen/qwen3-32b', context_window: 131072 }] } });
-    if (url.includes('openai.com')) return resp({ json: { data: [] } });
+    if (daOpenAI(url)) return resp({ json: { data: [] } });
     return resp({ json: { data: [gratis('big/nemotron-120b-a12b:free'), gratis('mid/llama-70b:free'), gratis('mis/mistral-24b:free')], links: { next: null } } });
   };
   const disco = { readFile: async (p) => { if (!files.has(p)) throw new Error('ENOENT'); return files.get(p); }, writeFile: async (p, v) => { files.set(p, v); }, rm: async (p) => { files.delete(p); } };
@@ -72,7 +74,7 @@ test('enxame: a chave paga nunca entra, e cancelar corta todas', async () => {
   await env.ia.setByok({ capUsd: 5 });
   env.chamadas.length = 0;
   await env.ia.enxame(user, { n: 5 });
-  assert.ok(env.chamadas.length && env.chamadas.every((c) => !c.url.includes('openai.com')));
+  assert.ok(env.chamadas.length && env.chamadas.every((c) => !daOpenAI(c.url)));
   const controle = new AbortController();
   const p = env.ia.enxame(user, { n: 3, signal: controle.signal });
   controle.abort();
@@ -90,7 +92,7 @@ test('desempate: desligado nem pergunta; ligado usa só a paga, e sem teto não 
   assert.equal(env.chamadas.length, 0);
   assert.equal((await env.ia.setByok({ desempate: true })).byok.desempate, true);
   assert.equal((await env.ia.desempatar(user)).texto, '>>> 2');
-  assert.ok(env.chamadas.length === 1 && env.chamadas[0].url.includes('openai.com'));
+  assert.ok(env.chamadas.length === 1 && daOpenAI(env.chamadas[0].url));
   await env.ia.setByok({ capUsd: 0 });
   assert.equal(await env.ia.desempatar(user), null, 'sem teto a chave paga está desligada');
   assert.equal(env.chamadas.length, 1);
