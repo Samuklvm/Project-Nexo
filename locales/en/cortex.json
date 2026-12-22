@@ -236,5 +236,19 @@
   "cortex.onboarding.agoraNao": "Not now",
   "cortex.timeline.title": "Timeline",
   "cortex.timeline.palpite": "AI guess",
-  "cortex.tools.disabled": "PC changes via chat are turned off on this computer."
+  "cortex.tools.disabled": "PC changes via chat are turned off on this computer.",
+  "cortex.pact.observar.title": "Observe only",
+  "cortex.pact.observar.text": "Looks, remembers, and investigates without changing anything on your PC; performs short measurements with the PC idle and no game running to compare, with no daily limit.",
+  "cortex.pact.observar.done": "Cortex is observing only: nothing changes on your PC.",
+  "cortex.pact.pedir.title": "Ask before testing",
+  "cortex.pact.pedir.text": "When a test can prove the cause, before a full scan, testing an item from your plan, or performing maintenance (optimize drive, check system files), Cortex will ask here and wait for your reply.",
+  "cortex.pact.pedir.done": "Cortex will ask here before testing any tweak.",
+  "cortex.pact.sozinho.title": "Test alone with the PC idle",
+  "cortex.pact.sozinho.text": "Low-risk tweaks only, only when the PC is idle and no game is running; every tweak reverts to original at the end. No daily test limit. Scans and maintenance follow their own schedules. Anything requiring administrator rights only runs without you here if that permission has already been granted.",
+  "cortex.pact.sozinho.done": "Cortex can test low-risk tweaks with the PC idle.",
+  "cortex.solo.missing": "Administrator permission missing: without it, system changes will wait for you. Windows asks only once, and it remains valid while this mode is on.",
+  "cortex.solo.allow": "Grant permission now",
+  "cortex.solo.granted": "Done: Cortex tests alone without asking for permission again.",
+  "cortex.solo.refused": "Without permission, Cortex will ask when you are here.",
+  "cortex.solo.active": "Administrator permission granted. It ends when you leave this mode."
 }
