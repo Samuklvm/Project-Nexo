@@ -55,7 +55,7 @@ test('provedores: a fila na ordem do plano, os que treinam por último, e cada c
 test('modelos da NVIDIA: só conversa (sem embeddings, rerank, visão, guarda e código), do maior para o menor', () => {
   const ids = P.rankNvidia(NV_MODELS).map((m) => m.id);
   assert.deepEqual(ids, ['nvidia/llama-3.1-nemotron-ultra-253b-v1', 'meta/llama-3.3-70b-instruct', 'deepseek-ai/deepseek-v3.1', 'meta/llama-3.1-8b-instruct']);
-  assert.ok(P.rankNvidia(NV_MODELS)[0].reasons.some((r) => /não treina/.test(r)));
+  assert.ok(P.rankNvidia(NV_MODELS)[0].reasons.some((r) => r.c === 'nvidiaNoTrain'));
 });
 
 test('modelos do Gemini: sem o "models/", sem embeddings, imagem e voz; Flash novo primeiro, Gemma por último', () => {
@@ -66,7 +66,7 @@ test('modelos do Gemini: sem o "models/", sem embeddings, imagem e voz; Flash no
 test('modelos da Mistral: um por família (o "-latest"), sem embed, código e aposentados; Medium antes do Small', () => {
   const ids = P.rankMistral(MI_MODELS).map((m) => m.id);
   assert.deepEqual(ids, ['mistral-medium-latest', 'mistral-small-latest', 'ministral-8b-latest']);
-  assert.ok(P.rankMistral(MI_MODELS)[0].reasons.includes('usa ferramentas'));
+  assert.ok(P.rankMistral(MI_MODELS)[0].reasons.some((r) => r.c === 'tools'));
   assert.equal(P.rank('mistral', MI_MODELS).length, 3);
   assert.deepEqual(P.rank('nada', MI_MODELS), []);
 });
