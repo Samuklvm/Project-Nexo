@@ -92,6 +92,7 @@
 .ajustes .conn-card::before { display: none; }
 .ajustes .conn-card:first-child { border-top: 0; padding-top: 4px; }
 .ajustes .conn-card:last-child { padding-bottom: 0; }
+.ajustes #ia-sentido .conn-card { border-top: 1px solid var(--hair); padding-top: 16px; }
 .ajustes .conn-card > :not(header) { margin-left: 52px; }
 .ajustes .conn-card header { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
 .conn-mark { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--hair); border-radius: var(--r-sm); background: var(--s3); color: var(--ink); }

@@ -14,6 +14,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ERROS = new Set(['hash', 'espaco', 'rede']);
   const RONDA_MS = 1000;
+  const MARCA = '<span class="conn-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20 20M10.5 7.5v6M7.5 10.5h6"/></svg></span>';
 
   function render(estado, t, tamanho) {
     const e = estado || {};
@@ -29,7 +30,7 @@
       const erro = ERROS.has(e.erro) ? `<p class="notes-line warn">${esc(t(`settings.sentido.erro.${e.erro}`))}</p>` : '';
       corpo = `${erro}<div class="btn-row">${botao('baixar', t(e.pct > 0 ? 'settings.sentido.continuar' : 'settings.sentido.baixar', { tamanho: tamanho(e.bytes) }), 'primary')}</div>`;
     }
-    return `<article class="conn-card"><header><div><h4>${esc(t('settings.sentido.titulo'))}</h4><p class="muted">${esc(t('settings.sentido.texto'))}</p></div></header>${corpo}</article>`;
+    return `<article class="conn-card" data-brand="ia"><header>${MARCA}<div><h4>${esc(t('settings.sentido.titulo'))}</h4><p class="muted">${esc(t('settings.sentido.texto'))}</p></div></header>${corpo}</article>`;
   }
 
   function mount() {
