@@ -6,14 +6,14 @@
   --nv-void: var(--bg); --nv-panel: var(--s1); --nv-elevated: var(--s2); --nv-hover: var(--s3);
   --nv-hair: var(--hair); --nv-hair-strong: var(--hair-hi);
   --nv-ink-1: var(--ink); --nv-ink-2: var(--ink-2); --nv-ink-3: var(--ink-3);
-  --nv-accent: var(--gold); --nv-up: var(--c-cpu); --nv-fix: var(--good);
+  --nv-accent: var(--accent); --nv-up: var(--c-cpu); --nv-fix: var(--good);
   --nv-snap: linear(0, 0.1416, 0.386, 0.6108, 0.7826, 0.8925, 0.9535, 0.9853, 1.0001, 1.005, 1.0055, 1.0044, 1.003, 1.0018, 1);
   --nv-mono: var(--mono);
   --nv-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' %3E%3Cpath d='M12 1l2.6 8.4L23 12l-8.4 2.6L12 23l-2.6-8.4L1 12l8.4-2.6z'/%3E%3C/svg%3E");
   --nv-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20V5M5 12l7-7 7 7'/%3E%3C/svg%3E");
   --nv-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5.5 5.5L20 6.5'/%3E%3C/svg%3E");
   position: fixed; inset: 0; z-index: 60; display: grid; place-items: safe center; padding: clamp(8px, 2.5vh, 28px);
-  overflow-y: auto; overscroll-behavior: contain; background: oklch(0.12 0.005 75 / 0.78);
+  overflow-y: auto; overscroll-behavior: contain; background: oklch(from var(--bg) 0.14 0.024 h / 0.78);
   animation: nvFade 180ms ease-out;
 }
 .nv-backdrop.out { animation: nvFadeOut 180ms ease-out forwards; }

@@ -62,8 +62,8 @@
     c.fillRect(0, 0, size, size);
     return off;
   }
-  const FLY_SPRITES = [sprite('rgba(226,214,150,A)'), sprite('rgba(255,226,130,A)'), sprite('rgba(170,206,214,A)')];
-  const STAR_SPRITE = sprite('rgba(238,230,214,A)', 24);
+  const FLY_SPRITES = [sprite('rgba(220,255,140,A)'), sprite('rgba(255,226,130,A)'), sprite('rgba(150,240,255,A)')];
+  const STAR_SPRITE = sprite('rgba(200,225,255,A)', 24);
 
   function resize() {
     // Reduzido pelo governador de quadros (0.11.18): densidade 1,0 até a folga voltar.

@@ -1,5 +1,5 @@
 /*
- * Barra lateral: um visual só no app inteiro (src/rail-theme.js), com o carmim do risco apenas no Laboratório do Cortex,
+ * Barra lateral: a noite do app nas páginas (src/rail-theme.js), a tinta com ouro no Cortex, o carmim do risco no Laboratório e a luz de vela nos Ajustes,
  * e a barra expandida por cima do conteúdo.
  */
 const test = require('node:test');
@@ -15,16 +15,16 @@ const titles = () => {
   return [...m[1].matchAll(/(\w+):\s*'/g)].map((x) => x[1]);
 };
 
-test('tom da barra: o app inteiro usa o padrão; só o Laboratório do Cortex vira o carmim do risco', () => {
+test('tom da barra: as páginas usam o padrão; os Ajustes têm luz de vela e o Laboratório do Cortex, o carmim do risco', () => {
   const views = titles();
   assert.equal(views.length, 8, `páginas: ${views.length}`); // salas do Cortex e abas dos Ajustes não são páginas
-  for (const view of [...views, 'pagina-que-nao-existe', undefined, 'constructor']) assert.equal(Rail.themeFor(view), 'padrao', String(view));
+  for (const view of [...views, 'pagina-que-nao-existe', undefined, 'constructor']) assert.equal(Rail.themeFor(view), view === 'settings' ? 'santuario' : 'padrao', String(view));
   assert.equal(Rail.themeFor('cortex', 'laboratorio'), 'risco');
   assert.equal(Rail.themeFor('cortex', 'constructor'), 'padrao', 'só chaves próprias');
   assert.equal(Rail.themeFor('home', 'laboratorio'), 'padrao', 'a sala só vale dentro do Cortex');
 });
 
-test('CSS do tom: só o risco tem regra própria, e o mapa carrega antes do ui-kit', () => {
+test('CSS do tom: cada sala tem regra própria, e o mapa carrega antes do ui-kit', () => {
   const css = read('theme.css');
   for (const theme of Rail.THEMES) assert.equal(css.includes(`body[data-rail-theme="${theme}"]`), theme !== 'padrao', theme);
   assert.match(read('src/ui-kit.js'), /document\.body\.dataset\.railTheme = /);

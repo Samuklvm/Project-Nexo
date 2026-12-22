@@ -100,7 +100,7 @@
     const useMemory = fromMemory && fromMemory.coverage >= Nexo.store.brain.learning().coverage;
     const { grid, max } = useMemory ? fromMemory : fromBrain;
     const weekdays = dayShort();
-    const rgb = habitMetric === 'cpu' ? '125, 191, 211' : '178, 160, 208';
+    const rgb = habitMetric === 'cpu' ? '90, 215, 255' : '167, 146, 255';
     const now = new Date();
     const hourLabel = (_, hour) => `<span class="h-hour">${hour % 3 === 0 ? hour : ''}</span>`;
     let html = `<span></span>${Array.from({ length: 24 }, hourLabel).join('')}`;

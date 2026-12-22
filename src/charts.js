@@ -13,7 +13,7 @@
     }
     return hexCache.get(color);
   }
-  const palette = () => ({ cpu: hex(css('--c-cpu', '#7dbfd3')), mem: hex(css('--c-mem', '#b6a3cf')), disk: hex(css('--c-disk', '#e0b183')), gpu: hex(css('--c-gpu', '#86cba5')), acpi: hex(css('--c-acpi', '#e0b183')) });
+  const palette = () => ({ cpu: hex(css('--c-cpu', '#5ad7ff')), mem: hex(css('--c-mem', '#a792ff')), disk: hex(css('--c-disk', '#ffb86b')), gpu: hex(css('--c-gpu', '#6ef2c2')), acpi: hex(css('--c-acpi', '#ffb86b')) });
 
   /** Ajusta o canvas à densidade da tela e devolve o contexto 2D com as medidas em pixels CSS. */
   function prepare(canvas) {
@@ -92,8 +92,8 @@
 
     context.font = '12px "Plex Nexo", system-ui, sans-serif';
     context.textBaseline = 'middle';
-    context.fillStyle = '#a39c90';
-    context.strokeStyle = 'rgba(232, 225, 212, 0.1)';
+    context.fillStyle = '#9aa8d6';
+    context.strokeStyle = 'rgba(150, 175, 255, 0.16)';
     context.lineWidth = 1;
     for (let step = 0; step <= 2; step += 1) {
       const value = yMin + ((yMax - yMin) * step) / 2;
@@ -144,7 +144,7 @@
       const last = [...points].reverse().find((point) => Number.isFinite(point[1]));
       if (last) {
         const x = xOf(last[0]); const y = yOf(Math.min(yMax, Math.max(yMin, last[1])));
-        context.fillStyle = '#efe9dd'; context.beginPath(); context.arc(x, y, 3, 0, 7); context.fill();
+        context.fillStyle = '#e4eaff'; context.beginPath(); context.arc(x, y, 3, 0, 7); context.fill();
         context.strokeStyle = serie.color; context.lineWidth = 2; context.beginPath(); context.arc(x, y, 5.5, 0, 7); context.stroke();
       }
       drawn.push({ serie, points });
@@ -154,7 +154,7 @@
     if (hover !== null) {
       const t = from + ((hover - pad.left) / plotW) * (to - from);
       const x = Math.min(width - pad.right, Math.max(pad.left, hover));
-      context.strokeStyle = 'rgba(232, 225, 212, 0.35)'; context.lineWidth = 1;
+      context.strokeStyle = 'rgba(150, 175, 255, 0.45)'; context.lineWidth = 1;
       context.beginPath(); context.moveTo(x + 0.5, pad.top); context.lineTo(x + 0.5, pad.top + plotH); context.stroke();
       const readings = drawn.map(({ serie, points }) => {
         let best = null;

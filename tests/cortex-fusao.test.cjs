@@ -36,7 +36,7 @@ test('Nexo.go: "analysis" abre o Cortex já na parte de análise; "cortex" não 
   Nexo.go('analysis');
   assert.equal(Nexo.state.view, 'cortex');
   assert.equal(body.dataset.view, 'cortex');
-  assert.equal(body.dataset.railTheme, 'padrao', 'o app inteiro tem um visual só; só o Laboratório muda a barra');
+  assert.equal(body.dataset.railTheme, 'padrao', 'o salas.js põe o tom da sala quando ela abre');
   assert.deepEqual(parts.at(-1)[0], 'analise');
   assert.equal(parts.at(-1)[1].scroll, true, 'rola até a parte de análise');
   assert.deepEqual(emitted.at(-1), ['view', 'cortex']);
@@ -94,7 +94,7 @@ test('a página do Cortex não trata os botões das salas como dela (data-risk d
 
 test('telemetria, tema da barra e recursos aceitam o alias', () => {
   const Rail = require('../src/rail-theme.js');
-  assert.equal(Rail.themeFor('cortex', 'analise'), 'padrao');
+  assert.equal(Rail.themeFor('cortex', 'analise'), 'cortex');
   assert.match(read('src/telemetry.js'), /'analysis'/, 'dias antigos com "analysis" continuam válidos');
   const features = read('src/features.js');
   assert.match(features, /const HOSTED = \{ analise: 'analysis'/);

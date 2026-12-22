@@ -7,13 +7,13 @@
   const HOUR_KEY = 'nexo-sky-hour';
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const ACCENTS = [
-    { id: 'estrela', get label() { return t('settings.accent.estrela'); }, a: '#7dbfd3', b: '#77a8c7' },
-    { id: 'nebulosa', get label() { return t('settings.accent.nebulosa'); }, a: '#bba4dc', b: '#d299bd' },
-    { id: 'meteoro', get label() { return t('settings.accent.meteoro'); }, a: '#e299b4', b: '#e2b186' },
-    { id: 'aurora', get label() { return t('settings.accent.aurora'); }, a: '#86cfa8', b: '#7dbfd3' },
-    { id: 'vagalume', get label() { return t('settings.accent.vagalume'); }, a: '#d0d884', b: '#dac27e' },
-    { id: 'brasa', get label() { return t('settings.accent.brasa'); }, a: '#e5a27d', b: '#da837a' },
-    { id: 'lua', get label() { return t('settings.accent.lua'); }, a: '#ddd6ca', b: '#b7b1a5' }
+    { id: 'estrela', get label() { return t('settings.accent.estrela'); }, a: '#5ad7ff', b: '#7f9bff' },
+    { id: 'nebulosa', get label() { return t('settings.accent.nebulosa'); }, a: '#be98ff', b: '#ff94e8' },
+    { id: 'meteoro', get label() { return t('settings.accent.meteoro'); }, a: '#ff84ba', b: '#ffb36b' },
+    { id: 'aurora', get label() { return t('settings.accent.aurora'); }, a: '#5cf2b5', b: '#5ad7ff' },
+    { id: 'vagalume', get label() { return t('settings.accent.vagalume'); }, a: '#e3ff7a', b: '#ffd36b' },
+    { id: 'brasa', get label() { return t('settings.accent.brasa'); }, a: '#ff9164', b: '#ff6e91' },
+    { id: 'lua', get label() { return t('settings.accent.lua'); }, a: '#dfe7ff', b: '#9fb4ff' }
   ];
   const read = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
   const write = (key, value) => { try { localStorage.setItem(key, value); } catch { /* só nesta sessão */ } };

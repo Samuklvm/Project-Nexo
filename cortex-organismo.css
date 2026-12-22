@@ -1,5 +1,5 @@
 /* ===================== Cortex: a Conversa =====================
-   O chat que deu a cara do app inteiro: painel de carvão translúcido, com o papel de parede padrão, vivo (src/sky-cena.js),
+   O chat que deu a cara do app inteiro: painel de noite translúcida, com o papel de parede padrão, vivo (src/sky-cena.js),
    aparecendo por trás e por baixo. A conversa ocupa a altura da janela; só a lista de mensagens rola.
    Os cartões das ações da IA e o começo sem IA ligada ficam em conversa-acoes.css. */
 
@@ -9,7 +9,7 @@
 body[data-view="cortex"] .stage:has(> [data-view-panel="cortex"][data-part="conversa"].active) { padding-bottom: 18px; }
 [data-view-panel="cortex"] .cx-conversa:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 [data-view-panel="cortex"] .cv-app[hidden], [data-view-panel="cortex"] .cv-off[hidden], [data-view-panel="cortex"] .cv-onboarding[hidden] { display: none; }
-[data-view-panel="cortex"] .cv-app { position: relative; flex: 1 1 0; display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 420px; border: 1px solid var(--hair-hi); border-radius: var(--r-md); background: var(--panel); box-shadow: var(--spec); overflow: hidden; contain: layout paint; }
+[data-view-panel="cortex"] .cv-app { position: relative; flex: 1 1 0; display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 420px; border: 1px solid var(--panel-line-hi); border-radius: var(--r-md); background: var(--panel-bg); box-shadow: var(--panel-shadow); overflow: hidden; contain: layout paint; }
 body.lite [data-view-panel="cortex"] .cv-app { background: var(--s1); }
 [data-view-panel="cortex"] :is(.cv-scroll, .cv-side-list, .cv-pack-body, .cv-think-body) { scrollbar-width: thin; scrollbar-color: var(--hair-hi) transparent; }
 
@@ -36,10 +36,10 @@ body.lite [data-view-panel="cortex"] .cv-app { background: var(--s1); }
 [data-view-panel="cortex"] .cv-side-acts .cv-tool { width: 28px; height: 28px; }
 [data-view-panel="cortex"] .cv-side-acts .cv-tool svg { width: 15px; height: 15px; }
 [data-view-panel="cortex"] .cv-side-acts .cv-tool.is-on[data-cv-del] { background: var(--risk-soft); color: var(--bad); }
-[data-view-panel="cortex"] .cv-side-acts .cv-tool.is-on[data-cv-pin] { color: var(--gold); }
+[data-view-panel="cortex"] .cv-side-acts .cv-tool.is-on[data-cv-pin] { color: var(--accent); }
 [data-view-panel="cortex"] .cv-rename, [data-view-panel="cortex"] .cv-rename:focus { width: 100%; height: 30px; margin: 2px; padding: 0 8px; border: 1px solid var(--accent); border-radius: var(--r-sm); outline: 0; background: var(--well); color: var(--ink); font-size: var(--fs-sm); }
 [data-view-panel="cortex"] .cv-side-empty { padding: 8px 10px; color: var(--ink-3); font-size: var(--fs-sm); line-height: 1.45; }
-[data-view-panel="cortex"] .cv-pin-mark { display: inline-flex; margin-right: 6px; vertical-align: -2px; color: var(--gold); }
+[data-view-panel="cortex"] .cv-pin-mark { display: inline-flex; margin-right: 6px; vertical-align: -2px; color: var(--accent); }
 [data-view-panel="cortex"] .cv-pin-mark svg { width: 13px; height: 13px; }
 
 /* ---------- Topo da conversa aberta ---------- */
@@ -65,7 +65,7 @@ body.lite [data-view-panel="cortex"] .cv-app { background: var(--s1); }
 [data-view-panel="cortex"] .cv-cortex { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 14px; }
 [data-view-panel="cortex"] .cv-cortex > * { grid-column: 2; min-width: 0; }
 [data-view-panel="cortex"] .cv-cortex > .cv-sigil { grid-column: 1; grid-row: 1; }
-[data-view-panel="cortex"] .cv-sigil { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--hair-hi); border-radius: var(--r-sm); background: var(--well); color: var(--gold); }
+[data-view-panel="cortex"] .cv-sigil { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--hair-hi); border-radius: var(--r-sm); background: var(--well); color: var(--accent); }
 [data-view-panel="cortex"] .cv-sigil svg { width: 17px; height: 17px; }
 [data-view-panel="cortex"] .cv-text { font-size: var(--fs-lg); line-height: 1.65; overflow-wrap: anywhere; }
 [data-view-panel="cortex"] .cv-text p { margin: 0 0 12px; }
@@ -99,13 +99,13 @@ body.lite [data-view-panel="cortex"] .cv-app { background: var(--s1); }
 [data-view-panel="cortex"] :is(.cv-tool, .cv-icon) { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); transition: background-color 0.13s, color 0.13s; }
 [data-view-panel="cortex"] :is(.cv-tool, .cv-icon) svg { width: 17px; height: 17px; }
 [data-view-panel="cortex"] :is(.cv-tool, .cv-icon):hover { background: var(--fill-hi); color: var(--ink); }
-[data-view-panel="cortex"] :is(.cv-tool, .cv-icon).is-on { color: var(--gold); }
+[data-view-panel="cortex"] :is(.cv-tool, .cv-icon).is-on { color: var(--accent); }
 [data-view-panel="cortex"] .cv-tool.is-done { color: var(--good); }
 [data-view-panel="cortex"] .cv-places { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 [data-view-panel="cortex"] .cv-link { padding: 4px 0; border: 0; background: none; color: var(--accent); font-weight: 550; }
 [data-view-panel="cortex"] .cv-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 [data-view-panel="cortex"] .cv-cut { margin-top: 8px; color: var(--ink-3); font-size: var(--fs-sm); }
-[data-view-panel="cortex"] .cv-erro { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 14px; border: 1px solid oklch(0.82 0.095 78 / 0.4); border-radius: var(--r-md); background: var(--s2); color: var(--ink-2); }
+[data-view-panel="cortex"] .cv-erro { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 14px; border: 1px solid oklch(0.82 0.124 78 / 0.4); border-radius: var(--r-md); background: var(--s2); color: var(--ink-2); }
 [data-view-panel="cortex"] .cv-erro svg { flex: none; width: 16px; height: 16px; color: var(--warn); }
 [data-view-panel="cortex"] .cv-erro p { flex: 1 1 260px; }
 
@@ -121,15 +121,15 @@ body.lite [data-view-panel="cortex"] .cv-app { background: var(--s1); }
 [data-view-panel="cortex"] .cv-think-body p { margin: 0 0 8px; }
 
 /* Ao vivo: o cursor é uma brasa no fim do texto; pensando, o carretel respira. Quadros contados, nunca contínuo. */
-[data-view-panel="cortex"] .cv-live .cv-text > :last-child:not(ul, ol)::after, [data-view-panel="cortex"] .cv-live .cv-text > :is(ul, ol):last-child > li:last-child::after { content: ""; display: inline-block; width: 0.5em; height: 0.5em; margin-left: 6px; border-radius: 50%; background: var(--gold); animation: cv-ember 1.2s steps(6) infinite; }
-[data-view-panel="cortex"] :is(.cv-thinking, .cv-live, .cv-thinking-live) > .cv-sigil { border-color: var(--gold); animation: cv-pulse 1.6s steps(6) infinite; }
+[data-view-panel="cortex"] .cv-live .cv-text > :last-child:not(ul, ol)::after, [data-view-panel="cortex"] .cv-live .cv-text > :is(ul, ol):last-child > li:last-child::after { content: ""; display: inline-block; width: 0.5em; height: 0.5em; margin-left: 6px; border-radius: 50%; background: var(--accent); animation: cv-ember 1.2s steps(6) infinite; }
+[data-view-panel="cortex"] :is(.cv-thinking, .cv-live, .cv-thinking-live) > .cv-sigil { border-color: var(--accent); animation: cv-pulse 1.6s steps(6) infinite; }
 [data-view-panel="cortex"] .cv-thinking { align-items: center; }
 [data-view-panel="cortex"] .cv-shimmer { color: var(--ink-2); }
 @keyframes cv-ember { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 @keyframes cv-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 
 /* ---------- Conversa vazia: a pergunta e as sugestões perto da caixa ---------- */
-[data-view-panel="cortex"] .cv-app.is-empty .cv-scroll { flex: 0 1 auto; min-height: 96px; margin-top: auto; -webkit-mask-image: linear-gradient(180deg, oklch(0.13 0.004 75) calc(100% - 28px), transparent); mask-image: linear-gradient(180deg, oklch(0.13 0.004 75) calc(100% - 28px), transparent); }
+[data-view-panel="cortex"] .cv-app.is-empty .cv-scroll { flex: 0 1 auto; min-height: 96px; margin-top: auto; -webkit-mask-image: linear-gradient(180deg, oklch(from var(--bg) 0.15 0.026 h) calc(100% - 28px), transparent); mask-image: linear-gradient(180deg, oklch(from var(--bg) 0.15 0.026 h) calc(100% - 28px), transparent); }
 [data-view-panel="cortex"] .cv-app.is-empty .cv-dock { margin-bottom: auto; }
 [data-view-panel="cortex"] .cv-app.is-empty .cv-log { padding-bottom: 30px; }
 [data-view-panel="cortex"] .cv-hello h3 { font-family: var(--display); font-size: var(--fs-2xl); font-weight: 500; line-height: 1.25; text-wrap: balance; }
@@ -147,8 +147,8 @@ body.lite [data-view-panel="cortex"] .cv-app { background: var(--s1); }
 /* ---------- A caixa: a pergunta em cima, o que vai junto e quem responde embaixo ---------- */
 [data-view-panel="cortex"] .cv-dock { flex: none; width: min(100% - 48px, 780px); margin: 0 auto; padding: 6px 0 12px; }
 [data-view-panel="cortex"] .cv-form { border: 1px solid var(--hair-hi); border-radius: var(--r-md); background: var(--s3); box-shadow: var(--spec); transition: border-color 0.13s; }
-[data-view-panel="cortex"] .cv-form:focus-within { border-color: oklch(0.9 0.014 85 / 0.38); }
-[data-view-panel="cortex"] .cv-form.is-editing { border-color: var(--gold); }
+[data-view-panel="cortex"] .cv-form:focus-within { border-color: oklch(from var(--line) l c h / 0.513); }
+[data-view-panel="cortex"] .cv-form.is-editing { border-color: var(--accent); }
 [data-view-panel="cortex"] .cv-form textarea, [data-view-panel="cortex"] .cv-form textarea:focus { display: block; width: 100%; min-height: 48px; max-height: 220px; padding: 13px 16px 6px; border: 0; outline: 0; box-shadow: none; resize: none; background: transparent; color: var(--ink); font-size: var(--fs-lg); line-height: 1.55; scrollbar-width: thin; }
 [data-view-panel="cortex"] .cv-bar { display: flex; align-items: center; gap: 8px; padding: 4px 8px 8px; }
 [data-view-panel="cortex"] .cv-bar .btn { min-width: 0; }
@@ -158,10 +158,10 @@ body.lite [data-view-panel="cortex"] .cv-app { background: var(--s1); }
 [data-view-panel="cortex"] .cv-tier { flex: none; }
 [data-view-panel="cortex"] .cv-pick { max-width: 180px; height: 28px; padding: 0 8px; border: 1px solid var(--hair); border-radius: var(--r-xs); background: var(--s2); color: var(--ink-2); font-size: var(--fs-sm); }
 [data-view-panel="cortex"] .cv-pick[hidden] { display: none; }
-[data-view-panel="cortex"] .cv-send { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--r-sm); background: var(--bone-btn); color: var(--ink-on); transition: background-color 0.13s; }
+[data-view-panel="cortex"] .cv-send { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--r-sm); background: var(--cta); color: var(--cta-ink); box-shadow: 0 0 18px oklch(from var(--accent) l c h / 0.3); transition: filter 0.13s; }
 [data-view-panel="cortex"] .cv-send svg { width: 17px; height: 17px; }
-[data-view-panel="cortex"] .cv-send:hover:not(:disabled) { background: var(--bone-btn-hi); }
-[data-view-panel="cortex"] .cv-send:disabled { background: var(--fill-hi); color: var(--ink-3); cursor: default; }
+[data-view-panel="cortex"] .cv-send:hover:not(:disabled) { filter: brightness(1.1); }
+[data-view-panel="cortex"] .cv-send:disabled { box-shadow: none; background: var(--fill-hi); color: var(--ink-3); cursor: default; }
 [data-view-panel="cortex"] .cv-disclaimer { margin-top: 8px; color: var(--ink-3); font-size: var(--fs-xs); text-align: center; }
 [data-view-panel="cortex"] .cv-end { position: absolute; left: 50%; bottom: 152px; z-index: 2; display: grid; place-items: center; width: 34px; height: 34px; margin-left: -17px; padding: 0; border: 1px solid var(--hair-hi); border-radius: 50%; background: var(--s4); color: var(--ink); }
 [data-view-panel="cortex"] .cv-end[hidden] { display: none; }
@@ -186,7 +186,7 @@ body.lite [data-view-panel="cortex"] .cv-app { background: var(--s1); }
 [data-view-panel="cortex"] .cv-inv dt { color: var(--ink-3); }
 [data-view-panel="cortex"] .cv-inv-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; max-width: 280px; }
 [data-view-panel="cortex"] .cv-inv-more { margin-left: auto; color: var(--ink-3); font-size: var(--fs-xs); }
-[data-view-panel="cortex"] .cv-inv.is-running { border-color: oklch(0.82 0.095 78 / 0.45); }
+[data-view-panel="cortex"] .cv-inv.is-running { border-color: oklch(0.82 0.124 78 / 0.45); }
 
 @media (max-width: 960px) {
   [data-view-panel="cortex"] .cv-app { grid-template-columns: minmax(0, 1fr); }
@@ -197,3 +197,5 @@ body.lite [data-view-panel="cortex"] .cv-app { background: var(--s1); }
 @media (prefers-reduced-motion: reduce) {
   [data-view-panel="cortex"] .cv-chip.is-busy i, [data-view-panel="cortex"] .cv-sigil, [data-view-panel="cortex"] .cv-live .cv-text ::after { animation: none; }
 }
+/* A letra de inscrição fica nos títulos; dentro do chat, botão e sugestão usam a letra do texto. */
+[data-view-panel="cortex"] :is(.cv-app, .cv-start) { --act: var(--font); }

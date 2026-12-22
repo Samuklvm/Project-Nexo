@@ -144,9 +144,10 @@ test('caminhos antigos: todo go(), data-goto, goto do Atlas e da análise profun
   for (const view of ['sessions', 'lab', 'maintenance', 'optimize', 'analysis']) assert.ok(found.has(view), `atalho antigo "${view}" conferido`);
 });
 
-test('tema da barra: só o Laboratório do Cortex muda o tom (carmim do risco)', () => {
+test('tema da página: as salas do Cortex usam tinta e ouro, e a Conversa fica na noite do papel de parede', () => {
   const Rail = require('../src/rail-theme.js');
-  for (const sala of [undefined, 'conversa', 'sessoes', 'saude']) assert.equal(Rail.themeFor('cortex', sala), 'padrao');
+  for (const sala of [undefined, 'conversa']) assert.equal(Rail.themeFor('cortex', sala), 'padrao');
+  for (const sala of ['investigacoes', 'analise', 'sessoes', 'saude']) assert.equal(Rail.themeFor('cortex', sala), 'cortex');
   assert.equal(Rail.themeFor('cortex', 'laboratorio'), 'risco');
   assert.equal(Rail.themeFor('home', 'laboratorio'), 'padrao', 'a sala só vale dentro do Cortex');
   const src = joined('src/view-cortex.js');

@@ -8,7 +8,7 @@ body.rage-reduzido .modal,
 body.rage-reduzido .palette-box {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  background: oklch(0.18 0.008 75 / 0.9);
+  background: oklch(from var(--bg) 0.2 0.036 h / 0.9);
 }
 
 /* Parado (minimizado, escondido ou com jogo na frente): nenhuma animação de CSS roda. */

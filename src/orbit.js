@@ -65,7 +65,7 @@
   /* Cor de destaque lida uma vez por mudança de tom ou de cor (ler o estilo a cada quadro forçava recálculo). */
   let toneCache = null;
   const accent = () => {
-    toneCache ||= Nexo.charts.hex(getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#7dbfd3');
+    toneCache ||= Nexo.charts.hex(getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#5ad7ff');
     return toneCache;
   };
   new MutationObserver(() => { toneCache = null; }).observe(document.body, { attributes: true, attributeFilter: ['data-tone', 'style', 'class'] });
@@ -84,7 +84,7 @@
     const tone = accent();
 
     context.lineWidth = 1;
-    context.strokeStyle = 'rgba(232, 225, 212, 0.2)';
+    context.strokeStyle = 'rgba(150, 175, 255, 0.22)';
     context.setLineDash([3, 7]);
     for (const planet of PLANETS) { context.beginPath(); context.ellipse(cx, cy, rx * planet.orbit, ry * planet.orbit, 0, 0, Math.PI * 2); context.stroke(); }
     context.setLineDash([]);
@@ -105,7 +105,7 @@
     /** Pinta um planeta na posição calculada, mais apagado quando está atrás da órbita. */
     const paint = ({ planet, x, y, depth, front }) => {
       const dim = planet.value === null ? 0.35 : 1;
-      const base = palette[planet.color] || '#7dbfd3';
+      const base = palette[planet.color] || '#5ad7ff';
       const heat = planet.hot ? planet.shown / 100 : clamp((planet.shown - 80) / 20, 0, 1) * 0.8;
       const color = blend(base, '#e08683', heat);
       const radius = (7.5 + (planet.shown / 100) * 11) * depth;
@@ -119,11 +119,11 @@
       context.globalAlpha = dim * (front ? 1 : 0.65);
       context.globalAlpha = dim * (front ? 1 : 0.7);
       const body = context.createRadialGradient(x - radius * 0.35, y - radius * 0.35, radius * 0.1, x, y, radius);
-      body.addColorStop(0, '#efe9dd'); body.addColorStop(0.35, color); body.addColorStop(1, color);
+      body.addColorStop(0, '#e4eaff'); body.addColorStop(0.35, color); body.addColorStop(1, color);
       context.fillStyle = body; context.beginPath(); context.arc(x, y, radius, 0, Math.PI * 2); context.fill();
       if (front && planet.label) {
-        context.globalAlpha = dim * 0.95; context.font = '550 12px "Plex Nexo", system-ui, sans-serif'; context.fillStyle = '#efe9dd'; context.textBaseline = 'middle';
-        context.shadowColor = 'rgba(12,11,9,0.9)'; context.shadowBlur = 6;
+        context.globalAlpha = dim * 0.95; context.font = '550 12px "Plex Nexo", system-ui, sans-serif'; context.fillStyle = '#e4eaff'; context.textBaseline = 'middle';
+        context.shadowColor = 'rgba(4,7,22,0.9)'; context.shadowBlur = 6;
         // O nome fica do lado de fora do planeta, mas nunca passa da borda do mapa.
         const text = `${t(planet.nameKey)} ${planet.label}`;
         const size = context.measureText(text).width;

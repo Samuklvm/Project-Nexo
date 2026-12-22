@@ -7,8 +7,8 @@
 .ia-raiox tr:last-child td { border-bottom: 0; }
 .ia-raiox td small { display: block; color: var(--mist); font-size: var(--fs-xs); margin-top: 2px; }
 .ia-raiox td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ia-raiox tr[data-anel="com-treino"] td:first-child b::after { content: " •"; color: var(--warn, oklch(0.767 0.095 77)); }
-.ia-raiox .warn { color: var(--warn, oklch(0.767 0.095 77)); }
+.ia-raiox tr[data-anel="com-treino"] td:first-child b::after { content: " •"; color: var(--warn, oklch(0.767 0.124 77)); }
+.ia-raiox .warn { color: var(--warn, oklch(0.767 0.124 77)); }
 .ia-raiox-plat ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--fs-sm); }
 .ia-raiox-plat li[data-estado="indisponivel"] { color: var(--mist); }
 @media (max-width: 720px) { .ia-raiox th:nth-child(3), .ia-raiox td:nth-child(3) { display: none; } }

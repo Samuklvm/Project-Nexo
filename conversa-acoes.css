@@ -9,7 +9,7 @@
 [data-view-panel="cortex"] .cv-acao header em { margin-left: auto; color: var(--ink-2); font-size: var(--fs-sm); font-style: normal; }
 [data-view-panel="cortex"] .cv-acao-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
 [data-view-panel="cortex"] .cv-acao.is-feito .cv-acao-dot { background: var(--good); }
-[data-view-panel="cortex"] .cv-acao.is-pendente .cv-acao-dot { background: var(--gold); }
+[data-view-panel="cortex"] .cv-acao.is-pendente .cv-acao-dot { background: var(--accent); }
 [data-view-panel="cortex"] .cv-acao.is-falhou .cv-acao-dot, [data-view-panel="cortex"] .cv-acao.is-bloqueado .cv-acao-dot { background: var(--warn); }
 [data-view-panel="cortex"] .cv-acao p { margin-top: 4px; color: var(--ink-2); font-size: var(--fs-md); line-height: 1.5; }
 [data-view-panel="cortex"] .cv-acao .cv-acao-medido { color: var(--ink); }
@@ -17,7 +17,7 @@
 [data-view-panel="cortex"] .cv-acao-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
 /* Sem IA ligada: um painel só, com o que a Conversa faz e os dois passos para começar. */
-[data-view-panel="cortex"] .cv-start:has(> .cv-off:not([hidden])) { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px 40px; width: min(100%, 980px); margin: auto; padding: 28px 32px; border: 1px solid var(--hair-hi); border-radius: var(--r-md); background: var(--panel); box-shadow: var(--spec); }
+[data-view-panel="cortex"] .cv-start:has(> .cv-off:not([hidden])) { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px 40px; width: min(100%, 980px); margin: auto; padding: 28px 32px; border: 1px solid var(--hair-hi); border-radius: var(--r-md); background: var(--panel-bg); box-shadow: var(--spec); }
 body.lite [data-view-panel="cortex"] .cv-start:has(> .cv-off:not([hidden])) { background: var(--s1); }
 [data-view-panel="cortex"] .cv-silence h3 { margin-top: 12px; font-family: var(--display); font-size: var(--fs-2xl); font-weight: 500; line-height: 1.25; text-wrap: balance; }
 [data-view-panel="cortex"] .cv-silence p { max-width: 66ch; margin-top: 8px; color: var(--ink-2); }
