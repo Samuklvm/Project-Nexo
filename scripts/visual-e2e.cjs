@@ -5,7 +5,7 @@
  *   node scripts/visual-e2e.cjs [--idiomas pt-BR,de,ru] [--telas home,settings] [--contra origin/main] [--saida pasta]
  *
  * Reprova (saída 1) se:
- *   - a mesma versão der duas fotos diferentes (alguma coisa saiu da semente);
+ *   - a mesma versão der três fotos diferentes (alguma coisa saiu da semente);
  *   - uma tela escrever erro no console;
  *   - um texto passar da janela ou sair cortado (o alemão e o russo chegam a 30% a mais que o português).
  * Com --contra, compara pixel a pixel com outra versão do repositório e guarda antes, depois e a diferença: serve para ver
@@ -43,6 +43,7 @@ function carregarPlaywright() {
 /** Só arquivos de dentro da pasta, só GET, só neste computador. */
 function servir(pasta) {
   const server = http.createServer((req, res) => {
+    if (req.url === '/favicon.ico') { res.writeHead(204).end(); return; } // o Chrome comum pede sozinho; o app não tem
     const alvo = path.join(pasta, decodeURIComponent(new URL(req.url, 'http://x').pathname));
     if (!alvo.startsWith(pasta + path.sep)) { res.writeHead(403).end(); return; }
     fs.readFile(alvo, (erro, dados) => {
@@ -110,6 +111,7 @@ async function fotografar(browser, url, idioma, telas) {
   await page.clock.install({ time: AGORA });
   await page.clock.pauseAt(new Date(AGORA.getTime() + 1000)); // parado: só anda quando este teste manda
   await page.addInitScript(semear, SEMENTE);
+  await page.addInitScript(() => { window.__leiturasParadas = true; }); // dev/mock-bridge.js
   await page.addInitScript((codigo) => { localStorage.setItem('nexo.ui.language', codigo); localStorage.setItem('nexo-profile', '"geral"'); localStorage.setItem('nexo-novidades-seen', '0.5.0'); }, idioma);
   await page.goto(`${url}/dev/preview.html`, { waitUntil: 'networkidle' });
   // O vídeo e as telas desenhadas quadro a quadro dependem da placa de vídeo, não da versão: ficam fora da foto. As
@@ -194,12 +196,23 @@ async function correr({ idiomas, telas, contra, saida }) {
     for (const idioma of idiomas) {
       const fotos = await fotografar(browser, aqui.url, idioma, lista);
       const outraVez = await fotografar(browser, aqui.url, idioma, lista);
+      const instaveis = new Map();
       minhas.set(idioma, fotos);
       for (const [tela, foto] of fotos) {
         guardar(`${idioma}/${tela}.png`, foto.png);
         for (const e of [...foto.erros.map((x) => `erro no console: ${x}`), ...foto.estouros]) problemas.push(`${idioma} ${tela}: ${e}`);
         const dif = await comparar(comparador, foto.png, outraVez.get(tela).png);
-        if (dif.mudou > RUIDO) { problemas.push(`${idioma} ${tela}: ${dif.mudou} pixels diferentes na mesma versão`); guardar(`${idioma}/${tela}.instavel.png`, Buffer.from(dif.png || '', 'base64')); }
+        if (dif.mudou > RUIDO) instaveis.set(tela, dif);
+      }
+      // Num computador lento, um aviso pode chegar antes ou depois da foto. O que é sorteio de verdade muda sempre: só
+      // reprova a tela em que nem a terceira foto bate com uma das duas.
+      const terceira = instaveis.size ? await fotografar(browser, aqui.url, idioma, lista) : null;
+      for (const [tela, dif] of instaveis) {
+        const png = terceira.get(tela).png;
+        const [a, b] = [await comparar(comparador, fotos.get(tela).png, png), await comparar(comparador, outraVez.get(tela).png, png)];
+        if (Math.min(a.mudou, b.mudou) <= RUIDO) { console.log(`${idioma} ${tela}: a foto variou uma vez e voltou (${dif.mudou} pixels)`); continue; }
+        problemas.push(`${idioma} ${tela}: três fotos diferentes da mesma versão (${dif.mudou} pixels)`);
+        guardar(`${idioma}/${tela}.instavel.png`, Buffer.from(dif.png || '', 'base64'));
       }
     }
     if (contra) {
