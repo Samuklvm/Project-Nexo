@@ -1,8 +1,6 @@
 {
-  "update": {
-    "nothingToUndo": "Não há adiamento do Nexo para desfazer.",
-    "pauseRefused": "O Windows não deixou adiar (o Nexo precisa estar como administrador).",
-    "serviceSilent": "O serviço de ajustes do Nexo não respondeu agora. Tente de novo em instantes.",
-    "undoRefused": "O Windows não deixou desfazer agora."
-  }
+  "imunidade.update.nothingToUndo": "Não há adiamento do Nexo para desfazer.",
+  "imunidade.update.pauseRefused": "O Windows não deixou adiar (o Nexo precisa estar como administrador).",
+  "imunidade.update.serviceSilent": "O serviço de ajustes do Nexo não respondeu agora. Tente de novo em instantes.",
+  "imunidade.update.undoRefused": "O Windows não deixou desfazer agora."
 }
