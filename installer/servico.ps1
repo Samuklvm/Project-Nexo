@@ -47,12 +47,27 @@ function Stop-Broker {
   }
 }
 
+# A chave privada só o SYSTEM lê, e o Windows não apaga uma chave que quem pede não pode abrir: antes, libera.
+function Unlock-Secret {
+  try {
+    $rights = [Security.AccessControl.RegistryRights]'ReadPermissions, ChangePermissions'
+    $secret = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\NexoDeviceCare\Broker\Segredo', [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, $rights)
+    if (-not $secret) { return }
+    $rules = $secret.GetAccessControl([Security.AccessControl.AccessControlSections]::Access)
+    $admins = New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544'
+    $rules.SetAccessRule((New-Object Security.AccessControl.RegistryAccessRule $admins, 'FullControl', 'Allow'))
+    $secret.SetAccessControl($rules)
+    $secret.Close()
+  } catch { [Console]::Error.WriteLine("servico: $($_.Exception.Message)") }
+}
+
 try {
   if ($Action -eq 'remove') {
     Stop-Broker
     if (Get-Service -Name $name -ErrorAction SilentlyContinue) { & "$env:SystemRoot\System32\sc.exe" delete $name | Out-Null }
     foreach ($dir in @($dest, (Join-Path $base 'Copias'))) { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
     if ((Test-Path -LiteralPath $base) -and -not (Get-ChildItem -LiteralPath $base -Force)) { Remove-Item -LiteralPath $base -Force -ErrorAction SilentlyContinue }
+    Unlock-Secret
     # Só a parte do serviço: a chave ao lado é do serviço de sensores.
     Remove-Item -LiteralPath $key -Recurse -Force -ErrorAction SilentlyContinue
     if ((Test-Path -LiteralPath $root) -and -not (Get-ChildItem -LiteralPath $root)) { Remove-Item -LiteralPath $root -Force -ErrorAction SilentlyContinue }

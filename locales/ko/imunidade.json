@@ -1,1 +1,6 @@
-{}
+{
+  "imunidade.update.nothingToUndo": "되돌릴 Nexo 연기가 없습니다.",
+  "imunidade.update.pauseRefused": "Windows에서 연기를 거부했습니다 (Nexo를 관리자 권한으로 실행해야 합니다).",
+  "imunidade.update.serviceSilent": "Nexo 조정 서비스가 응답하지 않습니다. 잠시 후 다시 시도해 주세요.",
+  "imunidade.update.undoRefused": "Windows에서 지금 되돌리기 작업을 거부했습니다."
+}

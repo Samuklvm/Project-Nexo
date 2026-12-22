@@ -1,1 +1,6 @@
-{}
+{
+  "imunidade.update.nothingToUndo": "没有可撤销的 Nexo 延迟。",
+  "imunidade.update.pauseRefused": "Windows 不允许延迟（Nexo 需要以管理员身份运行）。",
+  "imunidade.update.serviceSilent": "Nexo 优化服务当前无响应。请稍后重试。",
+  "imunidade.update.undoRefused": "Windows 当前不允许撤销。"
+}

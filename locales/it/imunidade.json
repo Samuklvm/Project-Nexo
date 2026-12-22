@@ -1,1 +1,6 @@
-{}
+{
+  "imunidade.update.nothingToUndo": "Nessun rinvio di Nexo da annullare.",
+  "imunidade.update.pauseRefused": "Windows non ha permesso il rinvio (Nexo deve essere eseguito come amministratore).",
+  "imunidade.update.serviceSilent": "Il servizio di ottimizzazione di Nexo non ha risposto. Riprova tra poco.",
+  "imunidade.update.undoRefused": "Windows non ha permesso di annullare l'azione in questo momento."
+}

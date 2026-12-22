@@ -1,1 +1,6 @@
-{}
+{
+  "imunidade.update.nothingToUndo": "Нет отложенных обновлений Nexo для отмены.",
+  "imunidade.update.pauseRefused": "Windows запретила отложить (Nexo должен работать от имени администратора).",
+  "imunidade.update.serviceSilent": "Служба настройки Nexo не отвечает. Попробуйте снова через несколько минут.",
+  "imunidade.update.undoRefused": "Windows не позволила отменить действие прямо сейчас."
+}

@@ -1,1 +1,6 @@
-{}
+{
+  "imunidade.update.nothingToUndo": "Es gibt keine Aufschiebung von Nexo zum Rückgängigmachen.",
+  "imunidade.update.pauseRefused": "Windows hat das Aufschieben verhindert (Nexo muss als Administrator ausgeführt werden).",
+  "imunidade.update.serviceSilent": "Der Anpassungsdienst von Nexo hat jetzt nicht geantwortet. Versuche es gleich noch einmal.",
+  "imunidade.update.undoRefused": "Windows hat das Rückgängigmachen jetzt nicht zugelassen."
+}
