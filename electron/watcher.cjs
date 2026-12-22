@@ -1,13 +1,12 @@
 /*
- * Observador de jogos (opcional, desligado por padrão). Um PowerShell leve que, a cada 3 s, informa só o programa em
- * primeiro plano. Quando um jogo da biblioteca (ou de uma pasta de biblioteca conhecida) fica em primeiro plano por
+ * Observador de jogos (opcional, desligado por padrão). O coletor do Nexo avisa quando o programa em primeiro plano muda
+ * (win-events-s1.cjs); sem ele, um PowerShell leve confere a cada 3 s. Quando um jogo da biblioteca (ou de uma pasta de biblioteca conhecida) fica em primeiro plano por
  * alguns segundos, avisa "jogo começou"; quando o processo do jogo termina, avisa "jogo terminou".
  * O caminho do executável NUNCA sai do processo principal.
  */
 const { spawn } = require('child_process');
-const readline = require('readline');
 const Session = require('../src/session.js');
-const { systemTool } = require('./system-path.cjs');
+const { abrirFonte } = require('./sonda-fonte.cjs');
 
 const WATCH_SCRIPT = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
@@ -89,11 +88,11 @@ function createWatchLogic({ match = () => null, alive = defaultAlive, onStart = 
 }
 
 /**
- * Ciclo de vida com IDENTIDADE do processo (A21): `error` (ex.: não conseguiu criar o PowerShell) e `exit` passam pelo
+ * Ciclo de vida com IDENTIDADE do processo (A21): `error` (ex.: não conseguiu criar o processo) e `exit` passam pelo
  * mesmo encerramento, uma vez só por processo; a referência nunca fica presa e a volta automática é limitada.
  * Linha que chega de um processo que já não é o atual é ignorada.
  */
-function createWatcher({ spawnFn = spawn, platform = process.platform, match, alive, onStart, onEnd, onProblem = () => {}, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+function createWatcher({ spawnFn = spawn, eventos = null, platform = process.platform, match, alive, onStart, onEnd, onProblem = () => {}, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   let child = null;
   let timer = null;
   let wanted = false;
@@ -106,9 +105,8 @@ function createWatcher({ spawnFn = spawn, platform = process.platform, match, al
     wanted = false;
     clearTimer(restartTimer); restartTimer = null;
     clearTimer(healthyTimer); healthyTimer = null;
-    const old = child;
+    child?.fechar();
     child = null;
-    if (old) { try { old.kill(); } catch { /* já saiu */ } }
     clearInterval(timer);
     timer = null;
     logic.reset();
@@ -132,15 +130,12 @@ function createWatcher({ spawnFn = spawn, platform = process.platform, match, al
     wanted = true;
     if (child || restartTimer) return { ok: true };
     let spawned;
-    try { spawned = spawnFn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', WATCH_SCRIPT], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); }
+    try { spawned = abrirFonte({ eventos, spawnFn, script: WATCH_SCRIPT, aoLer: (lida) => { if (child === spawned) logic.feed(lida); }, aoSair: (motivo) => finalize(spawned, motivo) }); }
     catch (error) { child = null; state = 'falhou'; try { onProblem('nao-iniciou', error?.message || String(error)); } catch { /* registro indisponível */ } return { ok: false, reason: 'não consegui iniciar o observador' }; }
     child = spawned;
     state = 'ativo';
-    readline.createInterface({ input: spawned.stdout }).on('line', (line) => { if (child !== spawned) { return; } try { logic.feed(JSON.parse(line)); } catch { /* linha inválida */ } });
-    // Se o PowerShell do observador cair (antivírus, falta de memória…) ou nem abrir, volta sozinho com espera
+    // Se o processo do observador cair (antivírus, falta de memória…) ou nem abrir, volta sozinho com espera
     // crescente, no máximo 5 vezes seguidas; o contador zera depois de 60 s funcionando.
-    spawned.on('exit', (code) => finalize(spawned, `saiu (código ${code})`));
-    spawned.on('error', (error) => finalize(spawned, error?.code || error?.message || 'erro'));
     if (!timer) timer = setInterval(() => logic.tick(), 3000);
     healthyTimer = setTimer(() => { if (child === spawned) restarts = 0; }, 60000);
     return { ok: true };

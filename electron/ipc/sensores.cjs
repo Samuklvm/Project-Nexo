@@ -4,6 +4,7 @@
  */
 const { app } = require('electron');
 const { spawn } = require('child_process');
+const { createWinEvents } = require('../win-events-s1.cjs');
 const os = require('os');
 const path = require('path');
 const readline = require('readline');
@@ -96,6 +97,12 @@ $sensors | ConvertTo-Json -Compress
     return temperatureCache.pending;
   }
 
+  const helperPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'sensor-host', 'Nexo.SensorHost.exe')
+    : path.join(APP_DIR, 'sensor-host', 'publish', 'Nexo.SensorHost.exe');
+  /** O mesmo coletor também avisa a troca de janela e faz a sonda de sessão (0.11.18, item 51). */
+  nx.winEvents = process.platform === 'win32' ? createWinEvents({ exe: helperPath }) : null;
+
   function startSensorHost() {
     if (nx.sensorHost) return nx.sensorHost;
     if (process.platform !== 'win32') {
@@ -103,9 +110,6 @@ $sensors | ConvertTo-Json -Compress
       return null;
     }
 
-    const helperPath = app.isPackaged
-      ? path.join(process.resourcesPath, 'sensor-host', 'Nexo.SensorHost.exe')
-      : path.join(APP_DIR, 'sensor-host', 'publish', 'Nexo.SensorHost.exe');
     const spawnedHost = spawn(helperPath, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
     nx.sensorHost = spawnedHost;
     nx.sensorHostStatus = 'starting';

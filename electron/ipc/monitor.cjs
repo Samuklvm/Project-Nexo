@@ -58,7 +58,7 @@ module.exports = function instalar(nx) {
     try { guardarIncidente(caixaPreta.sonda(sample, { ocioso: powerMonitor?.getSystemIdleTime?.() })); } catch { /* a caixa-preta nunca derruba a sonda */ }
     sendToWindow('session:probe', sample);
   };
-  const probe = IS_LINUX ? createLinuxProbe({ linux, emit: onProbeSample, match: probeMatch }) : createProbe({ emit: onProbeSample, match: probeMatch });
+  const probe = IS_LINUX ? createLinuxProbe({ linux, emit: onProbeSample, match: probeMatch }) : createProbe({ eventos: nx.winEvents, emit: onProbeSample, match: probeMatch });
   const MANGO_DIR = () => path.join(app.getPath('userData'), 'mangohud');
   const fpsEmit = (channel, payload) => {
     if (channel === 'fps:update') { try { guardarIncidente(caixaPreta.fps(payload)); } catch { /* a caixa-preta nunca derruba o FPS */ } }

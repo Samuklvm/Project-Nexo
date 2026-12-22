@@ -17,6 +17,7 @@ namespace Nexo.SensorHost;
  *    Roda com permissão de sistema, usa o driver PawnIO e responde SOMENTE leituras pelo pipe local
  *    \\.\pipe\NexoSensors: qualquer linha recebida = "me mande uma leitura". Não aceita nenhum outro comando,
  *    não lê arquivos e não executa nada. O pipe recusa conexões pela rede.
+ *  - "--session" e "--foreground": a sonda de sessão, também com as permissões do usuário (SessaoAoVivo.cs).
  *  - "--version": imprime a versão (o app reinstala o serviço quando ela muda).
  */
 internal static class Program
@@ -33,6 +34,11 @@ internal static class Program
             return 0;
         }
         if (args.Contains("--remove-service")) return ServiceRemoval.Run();
+        if (args.Contains("--session") || args.Contains("--foreground"))
+        {
+            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" });
+            return args.Contains("--session") ? SessaoAoVivo.Run() : SessaoAoVivo.RunOnce();
+        }
         if (args.Contains("--service"))
         {
             HostApplicationBuilder builder = Host.CreateApplicationBuilder();
