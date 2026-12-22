@@ -1,17 +1,18 @@
 /*
  * O coletor de verdade num Windows de verdade, com o cliente de verdade do app (.github/workflows/sensor-host.yml):
- *   node sensor-host/testes/sessao-real.cjs <Nexo.SensorHost.exe>
+ *   npm run build:sensors && node sensor-host/testes/sessao-real.cjs
  * Confere a troca de janela (e o tempo do aviso), a leitura completa contra um programa que ocupa um núcleo, o custo do
  * coletor, a consulta avulsa e o fim do processo quando o app some.
  */
 const assert = require('node:assert/strict');
 const os = require('node:os');
+const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { createWinEvents } = require('../../electron/win-events-s1.cjs');
 const { createProbe } = require('../../electron/probe.cjs');
 const { systemTool } = require('../../electron/system-path.cjs');
 
-const exe = process.argv[2];
+const exe = path.join(__dirname, '..', 'publish', 'Nexo.SensorHost.exe');
 const espera = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 async function ate(condicao, ms, oQue) {
   const limite = Date.now() + ms;

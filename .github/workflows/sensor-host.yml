@@ -39,7 +39,7 @@ jobs:
       - name: A conversa com o app
         run: node --test tests/win-events.test.cjs
       - name: Janelas, leitura completa e fim do processo
-        run: node sensor-host/testes/sessao-real.cjs sensor-host\publish\Nexo.SensorHost.exe
+        run: node sensor-host/testes/sessao-real.cjs
       - name: Os modos de antes continuam
         run: |
           $versao = & sensor-host\publish\Nexo.SensorHost.exe --version
