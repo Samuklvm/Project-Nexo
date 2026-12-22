@@ -49,7 +49,7 @@ module.exports = function instalar(nx) {
     ligado: cortexLigado,
     naBateria: () => Boolean(powerMonitor?.isOnBatteryPower?.()),
     ocioso: () => powerMonitor?.getSystemIdleTime?.(),
-    jogo,
+    jogo: async (janela) => { const sim = await jogo(janela); nx.focoDeJogo?.(sim); return sim; },
     anel: async () => nx.anel.ler(),
     lerTemp: IS_LINUX ? async () => Math.max(...(await linux.temperatures()).map((z) => z.celsius)) : null,
     lerApp: (o) => (o === 'nexo' ? appMetrics.amostra() : medidas()),

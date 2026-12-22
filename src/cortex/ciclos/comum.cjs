@@ -169,7 +169,7 @@ function disabled(opened) {
     observeHealth: () => false, healthView: async () => ({ items: [], next: [], permission: 'observar', needsAdmin: null, ativo: false }),
     stats: () => ({ ativo: false, motivo: porqueDaMemoria(opened) }),
     lembrar: () => [], vetoresPendentes: () => [], guardarVetores: () => 0, sintesePronta: () => null, jornal: () => null, jornalLido: () => false, sentir: () => null, tom: () => null, repouso: () => ({ itens: [], humor: null, proximo: null, hoje: 0, max: 0, ativo: false }),
-    observeIncidente: () => null, incidentes: () => [], observeWhea: () => 0, consultar: async () => ({ erro: porqueDaMemoria(opened) }),
+    observeIncidente: () => null, incidentes: () => [], observeWhea: () => 0, consultar: async () => ({ erro: porqueDaMemoria(opened) }), paginaDaMemoria: () => ({ erro: porqueDaMemoria(opened) }),
     coordenador: () => ({ hoje: 0, max: 0, foco: null, ativo: false }), coordenar: async () => null, encerrarParadas: () => 0,
     metodos: () => ({ itens: [], max: 0, catalogo: [] }), adotarMetodo: () => false, ajustarMetodos: () => false, testarMetodo: async () => null,
     convites: () => ({ itens: [], testando: null }), responderConvite: async () => ({ ok: false, reason: txt('cortex.ciclo.cortexEstaDesligadoMemoriaDele') }), responderColateral: () => ({ ok: false }),

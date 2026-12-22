@@ -10,6 +10,7 @@
  * - Mudança (reversivel/destrutiva) não roda com o Cortex no meio de um teste: a saúde do PC vem primeiro (guard).
  * - Desfazer (item 26): só ação feita que guardou a volta (desfazer); a volta passa pelo schema de novo (undoParams,
  *   quando a volta aceita mais que a ida, como o plano de energia antigo por GUID).
+ * - As regras fixas do app (hooks.cjs) valem antes de rodar e no que volta para a IA (0.11.19).
  * Nada aqui lê disco; a Conversa grava.
  */
 'use strict';
@@ -31,7 +32,7 @@ function clampData(dados) {
   } catch { return undefined; }
 }
 
-function createExecutor({ tools = [], permission = async () => 'observar', guard = async () => null, now = Date.now, log = () => {} } = {}) {
+function createExecutor({ tools = [], permission = async () => 'observar', guard = async () => null, hooks = null, now = Date.now, log = () => {} } = {}) {
   const byName = new Map(tools.filter(Schema.checkTool).map((t) => [t.name, t]));
   let seq = 0;
   const newId = () => { seq += 1; return `a${now().toString(36)}${seq.toString(36)}`; };
@@ -49,7 +50,7 @@ function createExecutor({ tools = [], permission = async () => 'observar', guard
       acao.estado = r.ok === false ? 'falhou' : 'feito';
       acao.resumo = String(r.resumo || t(r.ok === false ? 'system.ia.acao.falhou' : 'system.ia.acao.feita')).slice(0, 300);
       if (r.medido && Number.isFinite(r.medido.valor)) acao.medido = { valor: r.medido.valor, unidade: String(r.medido.unidade || '').slice(0, 30) };
-      if (r.dados && typeof r.dados === 'object') acao.dados = clampData(r.dados);
+      if (r.dados && typeof r.dados === 'object') acao.dados = clampData(hooks ? await hooks.depois({ ferramenta: acao.tool, args: acao.args, dados: r.dados }) : r.dados);
       if (r.navegar && typeof r.navegar === 'object') acao.navegar = r.navegar;
       if (acao.estado === 'feito' && r.undo && typeof tool.undo === 'function' && Schema.validate(tool.undoParams || tool.params, r.undo).ok) acao.desfazer = r.undo;
     } catch (e) {
@@ -82,6 +83,8 @@ function createExecutor({ tools = [], permission = async () => 'observar', guard
     const acao = nova(nome, tool);
     acao.args = args;
     const d = Politica.avaliar(tool, perm, sessao);
+    const barrado = hooks && await hooks.antes({ ferramenta: nome, args, classe: d.classe });
+    if (barrado) return Object.assign(acao, { estado: 'bloqueado', resumo: barrado });
     if (d.classe !== 'leitura') {
       const motivo = await Promise.resolve().then(guard).catch(() => null);
       if (motivo) return Object.assign(acao, { estado: 'bloqueado', resumo: String(motivo).slice(0, 200) });
@@ -121,7 +124,7 @@ function createExecutor({ tools = [], permission = async () => 'observar', guard
       if (acao.estado !== 'pendente') throw new Error(t('system.ia.acao.resolvida'));
       const v = Schema.validate(tool.params, acao.args);
       if (!v.ok) throw new Error(t('system.ia.acao.argumentosVelhos'));
-      const motivo = await Promise.resolve().then(guard).catch(() => null);
+      const motivo = (hooks && await hooks.antes({ ferramenta: acao.tool, args: v.value, classe: acao.classe })) || await Promise.resolve().then(guard).catch(() => null);
       if (motivo) return { ...acao, estado: 'bloqueado', resumo: String(motivo).slice(0, 200) };
       return perform({ ...acao, args: v.value }, tool);
     }

@@ -1,6 +1,6 @@
 /*
  * Monta as ferramentas da IA com as peças de verdade do processo principal (0.11.17, itens 22 a 25): o Cortex, as
- * medições, a Imunidade, o doutor da rede, a Biblioteca, o Sync 2.0, as conexões de IA e o PC. Tudo é lido de nx na
+ * medições, a Imunidade, o doutor da rede, a Biblioteca, o Sync 2.0, as conexões de IA, os servidores internos (nx.mcp) e o PC. Tudo é lido de nx na
  * hora da chamada (as peças nascem em ordens diferentes no main.cjs).
  *
  * A trava de saúde (guard): nenhuma mudança roda com o Cortex testando, uma medição ou o laboratório no ar.
@@ -20,6 +20,7 @@ const { createBarramento, createDescobrir } = require('../mcp/app-registry.cjs')
 const { createLeituras } = require('../mcp/leituras.cjs');
 const { createLeiturasDaMemoria } = require('../mcp/leituras-memoria.cjs');
 const Externos = require('../external-whitelist.cjs');
+const { createFerramentasDoHost } = require('./do-host.cjs');
 
 const FOLDERS = { downloads: 'downloads', documentos: 'documents', 'area-de-trabalho': 'desktop', imagens: 'pictures', musicas: 'music', videos: 'videos' };
 
@@ -99,11 +100,11 @@ function createNexoExecutor(nx, { app, shell, aoAgir }) {
   const deteccao = createDeteccaoTools({ detector: { contexto: (o) => nx.detector.contexto(o), vanguard: () => nx.detector.vanguard() } });
   const descobrir = createDescobrir({ porNome: (nome) => executor.ferramenta(nome) });
   const executor = createExecutor({
-    tools: [...appTools, ...pcTools, ...deteccao, ...leituras, ...daMemoria, descobrir].map(anotar), guard, permission: () => nx.cortex.settings()?.permission || 'observar',
+    tools: [...appTools, ...pcTools, ...deteccao, ...leituras, ...daMemoria, ...createFerramentasDoHost(nx.mcp), descobrir].map(anotar), guard, hooks: nx.mcp.hooks, permission: () => nx.cortex.settings()?.permission || 'observar',
     log
   });
   // A Conversa fala com o barramento MCP interno: 12 meta-ferramentas, política por conversa (0.11.18, fatia 18.5c).
-  return createBarramento({ executor, log, aoAgir, versao: app.getVersion?.() || '0' });
+  return createBarramento({ executor, log, aoAgir, habilidades: () => nx.mcp.skills.resumo(), versao: app.getVersion?.() || '0' });
 }
 
 module.exports = { FOLDERS, createNexoExecutor, runFile };

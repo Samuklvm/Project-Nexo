@@ -1,7 +1,7 @@
 /*
  * Ferramentas da IA (0.11.17, itens 22 e 25): o contrato formal entre a Conversa e o Nexo.
  *
- * Cada ferramenta declara um JSON Schema (subconjunto: object com properties de string/number/integer/boolean/enum,
+ * Cada ferramenta declara um JSON Schema (subconjunto: object com properties de string/number/integer/boolean/object/enum,
  * required, minimum/maximum, maxLength, additionalProperties false). A IA recebe o catálogo no pedido de sistema e pede
  * uma ação escrevendo, numa linha só:
  *
@@ -32,15 +32,18 @@ function decide(classe, permission) {
   return 'confirmar';
 }
 
+const OBJETO_MAX = 2000; // os argumentos de uma ferramenta de um servidor interno: quem confere o miolo é ele
 const typeOk = (type, v) => (type === 'string' ? typeof v === 'string'
   : type === 'boolean' ? typeof v === 'boolean'
     : type === 'integer' ? Number.isInteger(v)
-      : type === 'number' ? typeof v === 'number' && Number.isFinite(v) : false);
+      : type === 'number' ? typeof v === 'number' && Number.isFinite(v)
+        : type === 'object' ? Boolean(v) && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= OBJETO_MAX : false);
 
 /** Valor que chegou como texto (o <parameter> do XML) no tipo do schema: "true" vira true, "12" vira 12. */
 function coerce(type, v) {
   if (typeof v !== 'string') return type === 'string' && typeof v === 'number' && Number.isFinite(v) ? String(v) : v;
   const t = v.trim();
+  if (type === 'object' && t.startsWith('{')) { try { return JSON.parse(t); } catch { return v; } }
   if (type === 'boolean' && (t === 'true' || t === 'false')) return t === 'true';
   if ((type === 'integer' || type === 'number') && /^-?\d{1,15}(\.\d{1,15})?$/.test(t)) return Number(t);
   return v;

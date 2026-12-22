@@ -17,6 +17,7 @@ const { askWithTools } = require('../electron/ia-tools/loop.cjs');
 const { createAppTools } = require('../electron/ia-tools/app-control.cjs');
 const { createPcTools } = require('../electron/ia-tools/pc-actions.cjs');
 const { createDeteccaoTools } = require('../electron/ia-tools/deteccao.cjs');
+const { createFerramentasDoHost } = require('../electron/ia-tools/do-host.cjs');
 const Schema = require('../electron/ia-tools/schema.cjs');
 
 const raiz = path.join(__dirname, '..');
@@ -31,7 +32,7 @@ function montar({ permissao = 'sozinho', canais = {}, sdk, consultar = async () 
   });
   const leituras = createLeituras({ canal: async (nome, ...args) => { if (!canais[nome]) throw new Error(`sem ${nome}`); return canais[nome](...args); } });
   const descobrir = createDescobrir({ porNome: (n) => executor.ferramenta(n) });
-  const executor = createExecutor({ tools: [...createAppTools({}), ...pc, ...createDeteccaoTools({}), ...leituras, ...createLeiturasDaMemoria({ consultar }), descobrir].map(anotar), permission: () => permissao });
+  const executor = createExecutor({ tools: [...createAppTools({}), ...pc, ...createDeteccaoTools({}), ...leituras, ...createLeiturasDaMemoria({ consultar }), ...createFerramentasDoHost({ host: {}, skills: {}, subagente: {} }), descobrir].map(anotar), permission: () => permissao });
   const bus = createBarramento({ executor, ...(sdk ? { sdk } : {}) });
   return { bus, executor, feitos };
 }

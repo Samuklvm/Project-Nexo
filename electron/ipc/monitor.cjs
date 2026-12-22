@@ -60,6 +60,7 @@ module.exports = function instalar(nx) {
   }
   const onProbeSample = (sample) => {
     nx.lastProbeSample = { at: Date.now(), sample };
+    nx.focoDeJogo?.(sample?.fg?.isGame);
     if (sample?.fg?.isGame === true && sample.fg.name) cortexIsGame.learn(sample.fg.name);
     try { void guardarIncidente(caixaPreta.sonda(sample, { ocioso: powerMonitor?.getSystemIdleTime?.() })); } catch { /* a caixa-preta nunca derruba a sonda */ }
     sendToWindow('session:probe', sample);

@@ -52,11 +52,12 @@ const step = (onStep, value) => { if (typeof onStep === 'function') try { onStep
 
 const CONCLUA = 'Conclua a resposta à pessoa em poucas frases, com os números medidos. Não peça outra ferramenta nem invente resultado.';
 const CORRIGIR = 'Se ainda falta fazer o que a pessoa pediu, escreva agora o pedido certo (é a última chance nesta resposta). Se não falta, conclua em poucas frases, com os números medidos, sem inventar resultado.';
-const DESCOBRIR = 'nexo_descobrir';
+// Olhar o catálogo, procurar uma ferramenta e abrir uma habilidade só preparam o pedido de verdade.
+const PREPARA = new Set(['nexo_descobrir', 'mcp_discover', 'mcp_inspect_schema', 'nexo_habilidade']);
 /** Uma ação que só preparou a próxima: olhou os detalhes de uma ferramenta ou foi recusada com a correção ao lado. */
-const incompleta = (a) => a.tool === DESCOBRIR || Boolean(a.dica);
+const incompleta = (a) => PREPARA.has(a.tool) || Boolean(a.dica);
 /** Os cartões que a pessoa vê: olhar o catálogo é assunto interno. */
-const mostrar = (acoes) => acoes.filter((a) => a.tool !== DESCOBRIR);
+const mostrar = (acoes) => acoes.filter((a) => !PREPARA.has(a.tool));
 const textoPendente = (acoes) => t(acoes.length === 1 ? 'system.ia.acao.preparei' : 'system.ia.acao.prepareiVarias');
 
 async function askWithTools({ ask, messages, executor = null, permission = 'observar', sessao = undefined, signal, onDelta = null, onStep = null, onThought = null, prefer = null, maxTokens = 800 }) {
