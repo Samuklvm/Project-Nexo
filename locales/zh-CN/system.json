@@ -28,5 +28,6 @@
   "system.copies.local": "此文件夹中的任何内容都不会离开您的电脑。Nexo 会保留最新的 {keep} 个备份。",
   "system.fpsAccess.title": "解除 FPS 测量限制",
   "system.fpsAccess.authorization": "Nexo 调整服务，经您授权安装",
-  "system.fpsAccess.detail": "已将用户添加到 Performance Log Users 组 (S-1-5-32-559)，以便 Nexo 在非管理员权限下测量 FPS。如果撤销此操作，Nexo 将恢复以管理员身份运行。"
+  "system.fpsAccess.detail": "已将用户添加到 Performance Log Users 组 (S-1-5-32-559)，以便 Nexo 在非管理员权限下测量 FPS。如果撤销此操作，Nexo 将恢复以管理员身份运行。",
+  "system.ia.limiteDaChave": "您的 OpenRouter 密钥已达到您或您的团队设置的消费限额。请在 OpenRouter 网站上提高限额或等待其恢复。{outros}"
 }

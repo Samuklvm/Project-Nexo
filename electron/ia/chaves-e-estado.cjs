@@ -35,7 +35,9 @@ module.exports = function instalar(ctx) {
     normalized.add(ctx.pub[id]);
     return ctx.pub[id];
   };
-  const anyProvider = () => QUEUE.some((p) => keys[p.id]) || (PAID.some((p) => keys[p.id]) && byok().capUsd > 0);
+  /** fundo: o trabalho de fundo não conta com a IA local achada sozinha (local-discovery.cjs). */
+  const serve = (p, fundo) => Boolean(keys[p.id]) && !(fundo && keys[p.id].auto);
+  const anyProvider = (fundo = false) => QUEUE.some((p) => serve(p, fundo)) || (PAID.some((p) => keys[p.id]) && byok().capUsd > 0);
   const monthOf = (t) => new Date(t).toISOString().slice(0, 7);
   /** O teto local das chaves pagas: { capUsd, month, spentUsd, model: { id -> modelo } } (o gasto zera a cada mês, UTC). */
   const byok = () => {
@@ -218,9 +220,13 @@ module.exports = function instalar(ctx) {
         let json = null;
         try { json = await response.json(); } catch { json = null; }
         if (userCut()) throw iaError('Cancelado.', 'cancelado');
+        // Falha dentro de um HTTP 200 (A3-p2): { error } no corpo, ou a escolha com finish_reason "error" e um pedaço do
+        // texto. O pedaço não aparece: o próximo modelo responde do começo.
+        const escolha = (json && Array.isArray(json.choices) && json.choices[0]) || {};
+        if (response.ok && json && !json.error && (escolha.error || escolha.finish_reason === 'error')) json = { error: escolha.error || {} };
         const ok = response.ok && !(json && json.error);
         if (ok) {
-          const msg = json && json.choices && json.choices[0] && json.choices[0].message ? json.choices[0].message : {};
+          const msg = escolha.message || {};
           const why = msg.reasoning || msg.reasoning_content;
           if (why) onHidden('raciocinio', String(why));
           if (Array.isArray(msg.tool_calls) && msg.tool_calls.length) onHidden('ferramenta', JSON.stringify(msg.tool_calls).slice(0, 4000));
@@ -238,6 +244,7 @@ module.exports = function instalar(ctx) {
         if (j.usage && typeof j.usage === 'object') usage = j.usage; // o último pedaço (com include_usage) traz os tokens
         const ch = Array.isArray(j.choices) && j.choices[0] ? j.choices[0] : null;
         if (!ch) return;
+        if (ch.error) { error = ch.error; return; }
         const d = ch.delta || ch.message || {};
         const why = d.reasoning || d.reasoning_content; // OpenRouter manda reasoning; Groq/DeepSeek, reasoning_content
         if (why) onHidden('raciocinio', String(why));
@@ -283,7 +290,7 @@ module.exports = function instalar(ctx) {
     return out;
   }
   Object.assign(ctx, {
-    anthropicClient, anyProvider, byok, exportKeys, invalidOf, keys, load, persistentOf, provPub, redact, request,
+    anthropicClient, anyProvider, byok, exportKeys, invalidOf, keys, load, persistentOf, provPub, redact, request, serve,
     saveProvider, savePublic, saveSecret, sdkFailure, streamChat, vault
   });
 };

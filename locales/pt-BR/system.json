@@ -29,6 +29,7 @@
   "system.fpsAccess.title": "Liberar a medição de FPS",
   "system.fpsAccess.authorization": "serviço de ajustes do Nexo, instalado com a sua permissão",
   "system.fpsAccess.detail": "Usuário adicionado ao grupo Performance Log Users (S-1-5-32-559), para o Nexo medir FPS sem ser administrador. Se você desfizer, o Nexo volta a abrir como administrador.",
+  "system.ia.limiteDaChave": "A sua chave do OpenRouter chegou no limite de gasto que você ou a sua equipe definiu. Aumente o limite no site do OpenRouter ou espere ele voltar.{outros}",
   "system.ia.leitura.pronta": "Leitura feita.",
   "system.ia.leitura.itens": "Leitura feita: {n} itens.",
   "system.ia.politica.contaminada": "Esperando você confirmar: esta conversa leu texto de fora do Nexo, e eu não mudo o PC sem o seu sim depois disso.",

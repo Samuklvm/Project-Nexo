@@ -28,5 +28,6 @@
   "system.copies.local": "Nichts aus diesem Ordner verlässt deinen PC. Nexo speichert die {keep} neuesten Kopien.",
   "system.fpsAccess.title": "FPS-Messung freigeben",
   "system.fpsAccess.authorization": "Nexo-Tuning-Dienst, installiert mit Ihrer Erlaubnis",
-  "system.fpsAccess.detail": "Benutzer wurde zur Gruppe der Leistungsprotokoll-Benutzer (S-1-5-32-559) hinzugefügt, damit Nexo FPS ohne Administratorrechte messen kann. Wenn Sie dies rückgängig machen, öffnet sich Nexo wieder als Administrator."
+  "system.fpsAccess.detail": "Benutzer wurde zur Gruppe der Leistungsprotokoll-Benutzer (S-1-5-32-559) hinzugefügt, damit Nexo FPS ohne Administratorrechte messen kann. Wenn Sie dies rückgängig machen, öffnet sich Nexo wieder als Administrator.",
+  "system.ia.limiteDaChave": "Dein OpenRouter-Schlüssel hat das von dir oder deinem Team festgelegte Ausgabenlimit erreicht. Erhöhe das Limit auf der OpenRouter-Website oder warte, bis es zurückgesetzt wird.{outros}"
 }

@@ -64,7 +64,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 
 ## Cortex
 
-A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema.
+A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema. `src/cortex/sequential-ab.js` é a conta do teste A/B sequencial (CUPED + mSPRT): pode ser lida a cada amostra sem passar de 5% de falso positivo.
 
 - `index.cjs` cria o Cortex e instala os ciclos de `ciclos/` (observar, investigar, laboratório, propor, sonhar, saúde…).
 - `engine.js` e `engine/` decidem o próximo passo de cada investigação. São puros: sem disco, rede ou relógio próprio.
