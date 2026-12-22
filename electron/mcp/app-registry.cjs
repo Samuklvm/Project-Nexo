@@ -50,7 +50,7 @@ function createDescobrir({ porNome }) {
   };
 }
 
-function createBarramento({ executor, sdk = () => ({ ...require('@modelcontextprotocol/client'), ...require('@modelcontextprotocol/server') }), versao = '0', log = () => {}, aoAgir = () => {} }) {
+function createBarramento({ executor, sdk = () => ({ ...require('@modelcontextprotocol/client'), ...require('@modelcontextprotocol/server') }), versao = '0', log = () => {}, aoAgir = () => {}, habilidades = () => '' }) {
   const porNome = (nome) => executor.ferramenta(nome);
   const sessoes = new Map(); // pedido em andamento -> as marcas da conversa (contaminada, pessoal)
   let ligacao = null;
@@ -67,6 +67,12 @@ function createBarramento({ executor, sdk = () => ({ ...require('@modelcontextpr
         annotations: { readOnlyHint: notas.every((n) => n.readOnlyHint), destructiveHint: notas.some((n) => n.destructiveHint), openWorldHint: notas.some((n) => n.openWorldHint) }
       };
     });
+  }
+
+  /** Nível 1 das habilidades (skills-loader.cjs): só nome e quando usar. */
+  function receitas() {
+    const linhas = habilidades();
+    return linhas ? `\nHABILIDADES (receitas de investigação; antes de seguir uma, abra com tools.discover, fazer: habilidade):\n${linhas}` : '';
   }
 
   function catalogo() {
@@ -87,7 +93,7 @@ function createBarramento({ executor, sdk = () => ({ ...require('@modelcontextpr
     let acao = args.fazer;
     delete args.fazer;
     if (acao === undefined && nomes.includes(args.acao)) { acao = args.acao; delete args.acao; }
-    if (acao === undefined && nomes.length === 1) [acao] = nomes;
+    if (acao === undefined && (nomes.length === 1 || call.name === 'tools.discover')) [acao] = nomes;
     if (!nomes.includes(acao)) return { erro: `Falta dizer o que fazer. ${call.name} aceita fazer: ${nomes.join(', ')}.` };
     return { meta: call.name, acao, nome: acoes[acao][0], args };
   }
@@ -148,7 +154,7 @@ function createBarramento({ executor, sdk = () => ({ ...require('@modelcontextpr
   return {
     answer: executor.answer, handle, list: executor.list, metas, resultsText: executor.resultsText, sessaoDe: executor.sessaoDe,
     nomes: () => [...Object.keys(ACOES), ...POR_FERRAMENTA.keys()],
-    prompt: (opcoes) => Schema.toolPrompt([], { ...opcoes, catalogo: catalogo(), exemplo: `${Schema.OPEN} name="jarvis.pc">{"fazer": "abrir_app", "app": "Spotify"}${Schema.CLOSE}` }),
+    prompt: (opcoes) => `${Schema.toolPrompt([], { ...opcoes, catalogo: catalogo(), exemplo: `${Schema.OPEN} name="jarvis.pc">{"fazer": "abrir_app", "app": "Spotify"}${Schema.CLOSE}` })}${receitas()}`,
     fechar: async () => { const c = ligacao; ligacao = null; if (c) await (await c).close(); }
   };
 }

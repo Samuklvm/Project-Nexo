@@ -24,7 +24,7 @@ const METODOS = Object.freeze([
   'consultar', 'coordenador', 'coordenar', 'deny', 'discoveries', 'encerrarParadas', 'gameSessionsSince', 'get', 'guardarVetores', 'healthView',
   'importLegacy', 'incidentes', 'jornal', 'jornalLido', 'labForRun', 'labMemory', 'labRemember', 'labRestart', 'lembrar', 'list', 'metodos',
   'migrateLab', 'migrateSessions', 'observeDeep', 'observeEvent', 'observeHealth', 'observeIncidente', 'observeMinute',
-  'observeOptimization', 'observePlan', 'observeQuick', 'observeSession', 'observeWhea', 'proposals', 'repouso', 'responderColateral',
+  'observeOptimization', 'observePlan', 'observeQuick', 'observeSession', 'observeWhea', 'paginaDaMemoria', 'proposals', 'repouso', 'responderColateral',
   'responderConvite', 'sentir', 'sessionGet', 'sessionsPage', 'setSettings', 'sintesePronta', 'stats', 'testNow', 'testarMetodo', 'tick',
   'tom', 'toolAsk', 'vetoresPendentes', 'views'
 ]);

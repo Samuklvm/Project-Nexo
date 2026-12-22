@@ -40,7 +40,11 @@ const ACOES = {
     travadas: ['memoria_travadas', 'le'], erros: ['memoria_erros', 'le fora'], copias: ['memoria_copias', 'le'], laboratorio: ['memoria_laboratorio', 'le']
   },
   'ui.inspect_state': { agora: ['nexo_agora', 'le'] },
-  'tools.discover': { detalhar: ['nexo_descobrir', 'le'] }
+  // Fatia 19.3: detalhar olha as ações acima; as outras abrem os servidores internos (mcp-host.cjs) e as habilidades.
+  'tools.discover': {
+    detalhar: ['nexo_descobrir', 'le'], procurar: ['mcp_discover', 'le'], schema: ['mcp_inspect_schema', 'le'], chamar: ['mcp_invoke', 'le pessoal fora'],
+    ler: ['mcp_read_resource', 'le pessoal fora'], digerir: ['mcp_digerir', 'le pessoal fora'], habilidade: ['nexo_habilidade', 'le']
+  }
 };
 
 /** ferramenta -> { meta, acao, marcas } */
@@ -60,7 +64,7 @@ function anotar(tool) {
   };
 }
 
-const intervalo = (r) => (r.minimum !== undefined && r.maximum !== undefined ? `${r.minimum} a ${r.maximum}` : { string: 'texto', boolean: 'true|false', integer: 'número', number: 'número' }[r.type] || r.type);
+const intervalo = (r) => (r.minimum !== undefined && r.maximum !== undefined ? `${r.minimum} a ${r.maximum}` : { string: 'texto', boolean: 'true|false', integer: 'número', number: 'número', object: '{…}' }[r.type] || r.type);
 /** A assinatura curta de uma ação: volume(acao: subir|descer|mudo, passos?: 1 a 25). */
 function assinatura(acao, params) {
   const pedidos = new Set(params?.required || []);

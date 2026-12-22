@@ -40,6 +40,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `mente` | A Caixa de Vidro: a linha do tempo ao vivo do Cortex (`nx.menteViva`) e a porta que a tela abre |
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |
 | `pulso` | A leitura de cada segundo (`nx.pulso`): os anéis em memória e a surpresa que vira assunto para o Cortex |
+| `mcp` | Monta os servidores MCP internos, as pastas liberadas, os hooks e as habilidades (`nx.mcp`), antes de a Conversa nascer |
 | `ia`, `jarvis` | Conexões de IA e a Conversa, com as ferramentas que o Cortex pode usar |
 | `embeddings` | Busca por sentido: o modelo baixado, a thread dele e os vetores da memória |
 | `utility` | Liga o utilityProcess e as flags locais |
@@ -57,7 +58,8 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `runtime/` | Motor RAGE: barramento, flags, utilityProcess, pool de workers, gravação em pedaços, métricas do próprio app |
 | `workers/` | Entradas dos workers e do utilityProcess (medições do laboratório, testes de disco e memória) |
 | `ia/`, `ia-tools/` | Provedores, roteador com troca automática, chaves, teto de gasto das chaves pagas (`teto-gasto.cjs`: pré-voo com +30%, reserva, aviso em 80%, bloqueio em 100%); ferramentas que a IA pode chamar, com esquema e permissão |
-| `mcp/` | O barramento MCP interno por onde a Conversa pede ações: 12 meta-ferramentas pelo SDK oficial, em memória (`app-registry.cjs`), as ações de cada uma (`acoes.cjs`), as leituras feitas pelos canais da tela (`leituras.cjs`), a memória inteira do Cortex (`leituras-memoria.cjs`), a classe de todo canal (`catalogo-canais.cjs`) e a política por conversa (`policy-engine.cjs`) |
+| `mcp/` | O barramento MCP interno por onde a Conversa pede ações: 12 meta-ferramentas pelo SDK oficial, em memória (`app-registry.cjs`), as ações de cada uma (`acoes.cjs`), as leituras feitas pelos canais da tela (`leituras.cjs`), a memória inteira do Cortex (`leituras-memoria.cjs`), a classe de todo canal (`catalogo-canais.cjs`) e a política por conversa (`policy-engine.cjs`). O resto do PC fica atrás do anfitrião (`mcp-host.cjs`), que fala com os servidores de `servidores/` |
+| `skills/` | As habilidades da Conversa: uma pasta por receita de investigação, com um `SKILL.md` |
 | `cortex-remoto/` | O Cortex no utilityProcess: a ponte de mensagens, o lado de lá e o hospedeiro que o abre e o traz de volta |
 | `sync/` | Sync 2.0: cifra ponta a ponta, CRDT com relógio híbrido, delta, fila offline, transportes |
 | `telemetria/` | O envio único ao servidor: a fila `telemetry_outbox` (`outbox.cjs`), quem manda e espera o jogo sair (`ingest-client.cjs`), a contagem de uso (`contagem.cjs`), as medidas do dia em t-digest (`medidas.cjs`, `tdigest.cjs`), o corte do resumo (`caber.cjs`) e o escritor de CBOR |
@@ -94,6 +96,15 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - `investigador.cjs`: de 4 a 8 chamadas de IA por investigação, conforme o esforço (abaixo). Quem usa: `ciclos/forense.cjs` (sozinho, uma por janela de 4 h com travada) e a Conversa, pela `memory.query`.
 - `quadro.cjs`: o que a investigação já olhou fica gravado fora do modelo. Cada passo pode cair em outra IA, e a pessoa pode voltar ao PC no meio: a próxima lê o quadro e segue dali. O palpite de uma IA vai separado dos dados e nunca serve de fonte. Vale 24 horas.
 - Na Conversa, `src/ia/conversa/quadro.js` faz o mesmo com as ações: o Nexo escreve o que já foi feito, desfeito e medido, e isso entra no pedido da próxima resposta.
+
+**O que a Conversa alcança além da lista curta.** O pedido leva 12 ferramentas; o resto aparece quando a IA procura.
+
+- `electron/mcp/servidores/`: quatro servidores MCP em memória. `telemetria.cjs` (leituras cruas em páginas de até 5 MiB, com cursor), `documentos.cjs` (memória, Diário, erros, telas azuis e cache de shader), `arquivos.cjs` (registros do sistema) e `automacao.cjs` (janelas de outros programas: por enquanto só o contrato, sem nenhum caminho ligado). Pelo anfitrião só roda ferramenta de leitura, e um servidor que peça para usar a IA é recusado sem o consentimento da pessoa.
+- `electron/mcp/raizes.cjs`: as pastas que o servidor de arquivos abre, fixadas na abertura e congeladas. Atalho para fora, disco inteiro e pasta pessoal são recusados.
+- `electron/mcp/busca-de-ferramentas.cjs`: a procura (BM25) devolve de nenhuma a seis ferramentas, conforme o quanto cada uma combina.
+- `electron/ia-tools/hooks.cjs` e `hooks-nativos.cjs`: o que o Nexo confere antes e depois de cada ferramenta e quando um jogo vai para a frente. Só função do próprio app entra, e a lista fecha na abertura. Hook que falha fecha a porta.
+- `electron/ia-tools/skills-loader.cjs`: as habilidades em três níveis (nome e quando usar; a receita; os anexos). Cabeçalho com qualquer coisa além de nome e descrição é recusado.
+- `electron/ia-tools/subagente.cjs`: uma IA grátis à parte lê um registro comprido e devolve só os trechos que existem mesmo nele. Um por vez; para quando um jogo abre.
 
 **Quando uma pergunta vale mais que uma IA.** Só o pensamento de fundo faz isso; a Conversa segue com uma resposta só.
 

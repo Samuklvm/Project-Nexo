@@ -39,6 +39,7 @@ require('./electron/ipc/pulso.cjs')(nx);
 require('./electron/ipc/imunidade.cjs')(nx);
 require('./electron/ipc/otimizador.cjs')(nx);
 require('./electron/ipc/ia.cjs')(nx);
+require('./electron/ipc/mcp.cjs')(nx); // antes da Conversa, que usa os servidores internos
 require('./electron/ipc/jarvis.cjs')(nx);
 require('./electron/ipc/embeddings.cjs')(nx); // depois do Cortex
 require('./electron/ipc/lojas.cjs')(nx);

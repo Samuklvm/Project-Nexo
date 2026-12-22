@@ -2,6 +2,7 @@
  * Cortex · ciclo forense (v0.11.19, fatia 19.2): liga a memória inteira a quem pergunta.
  *
  *  - consultar(comando, argumentos): os comandos de leitura de src/cortex/rlm/rlm-repl.cjs para a Conversa.
+ *  - paginaDaMemoria(pedido): minutos e eventos crus, em páginas (src/cortex/rlm/paginas.cjs), para o servidor de telemetria.
  *  - perguntasForenses / investigarTravada: a última travada guardada vira uma investigação em passos no pensamento 24
  *    horas. A IA parte do exame pronto (macros.cjs) e olha o resto da memória se precisar.
  *  - observeWhea(avisos): os erros de hardware que a Imunidade leu do Windows entram na memória, uma vez cada um.
@@ -15,6 +16,7 @@ const Manifesto = require('../rlm/manifesto.cjs');
 const { abrirQuadro } = require('../rlm/quadro.cjs');
 const { criarRepl } = require('../rlm/rlm-repl.cjs');
 const { MACROS } = require('../rlm/macros.cjs');
+const { pagina } = require('../rlm/paginas.cjs');
 const { fmtDate, t: txt } = require('../../i18n.js');
 const { DAY, MIN, finite } = require('./comum.cjs');
 
@@ -29,6 +31,7 @@ function instalarForense(cerebro) {
   const indice = (maxChars) => Manifesto.montar({ memory, agora: now(), investigacoes: safe('manifesto', investigacoes, []), maxChars });
   const daConversa = criarRepl({ memory, agora: now, indice });
   const consultar = (nome, args) => daConversa.executar(nome, args);
+  const paginaDaMemoria = (pedido) => { try { return pagina({ memory, agora: now() }, pedido); } catch (e) { return { erro: String(e?.message || e).slice(0, 200) }; } };
 
   function perguntasForenses() {
     const e = memory.events({ kind: 'incidente', from: now() - DAY, limit: 5, order: 'desc' }).find((x) => x.data?.n >= AMOSTRAS_MIN);
@@ -65,7 +68,7 @@ function instalarForense(cerebro) {
       return novos;
     }, 0);
   }
-  Object.assign(cerebro, { consultar, investigarTravada, observeWhea, perguntasForenses });
+  Object.assign(cerebro, { consultar, investigarTravada, observeWhea, paginaDaMemoria, perguntasForenses });
 }
 
 module.exports = { instalarForense };
