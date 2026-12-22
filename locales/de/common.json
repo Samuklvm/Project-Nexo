@@ -671,5 +671,8 @@
   "library.anterior": "← Zurück",
   "library.ver": "Ansehen",
   "library.abrindo": "{name} wird geöffnet…",
-  "library.graficoFps": "Durchschnittliche FPS und 1% low pro Sitzung"
+  "library.graficoFps": "Durchschnittliche FPS und 1% low pro Sitzung",
+  "common.risco.baixo": "geringes Risiko",
+  "common.risco.moderado": "mäßiges Risiko",
+  "common.risco.alto": "hohes Risiko"
 }

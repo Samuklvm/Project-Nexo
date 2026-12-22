@@ -671,5 +671,8 @@
   "library.anterior": "← 이전",
   "library.ver": "보기",
   "library.abrindo": "{name} 여는 중…",
-  "library.graficoFps": "세션별 평균 FPS 및 1% low"
+  "library.graficoFps": "세션별 평균 FPS 및 1% low",
+  "common.risco.baixo": "낮은 위험",
+  "common.risco.moderado": "중간 위험",
+  "common.risco.alto": "높은 위험"
 }
