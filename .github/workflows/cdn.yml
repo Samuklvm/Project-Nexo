@@ -1,0 +1,71 @@
+# Plano 2 (CDN estático, 0.11.18): copia as listas públicas do servidor (flags e Biblioteca de Métodos) para dois lugares
+# grátis que respondem com ETag: um Worker só de arquivos na Cloudflare (nexo-cdn, pedidos a arquivo não contam na cota)
+# e a branch "cdn" deste repositório, que o jsDelivr serve como reserva. Só publica quando algo mudou.
+# Usa os mesmos segredos de server.yml: CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID.
+name: Publicar listas na CDN
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cdn
+  cancel-in-progress: false
+jobs:
+  publicar:
+    if: github.repository == 'Samuklvm/Project-Nexo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # só para a branch "cdn"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Montar as listas
+        run: node scripts/cdn-build.mjs --saida "$RUNNER_TEMP/cdn"
+      - name: Ver se mudou
+        id: mudou
+        run: |
+          set -euo pipefail
+          # "pai" é o commit que está na branch cdn agora (vazio na primeira vez).
+          PAI="$(git ls-remote origin refs/heads/cdn | cut -f 1)"
+          echo "pai=$PAI" >> "$GITHUB_OUTPUT"
+          SIM=true
+          if [ -n "$PAI" ]; then
+            git fetch --quiet --depth 1 origin "$PAI"
+            git worktree add --quiet --detach "$RUNNER_TEMP/antes" "$PAI"
+            if diff -rq --exclude=.git "$RUNNER_TEMP/antes" "$RUNNER_TEMP/cdn"; then SIM=false; fi
+          fi
+          echo "sim=$SIM" >> "$GITHUB_OUTPUT"
+      - name: Cloudflare (Worker só de arquivos)
+        if: steps.mudou.outputs.sim == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          RAW_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RAW_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          # A mesma limpeza de server.yml: colar o segredo às vezes traz espaço ou texto junto.
+          TOKEN="$(printf '%s\n' "$RAW_TOKEN" | tr -d '\r' | grep -Eo 'cfut_[A-Za-z0-9_-]+' | head -n 1 || true)"
+          if [ -z "$TOKEN" ]; then TOKEN="$(printf '%s\n' "$RAW_TOKEN" | tr -d '\r' | grep -Eo '[A-Za-z0-9_-]{30,}' | head -n 1 || true)"; fi
+          ACCOUNT="$(printf '%s\n' "$RAW_ACCOUNT" | grep -Eo '[0-9a-f]{32}' | head -n 1 || true)"
+          if [ -z "$TOKEN" ] || [ -z "$ACCOUNT" ]; then echo "::error::Sem os segredos da Cloudflare: a CDN não foi publicada."; exit 1; fi
+          echo "::add-mask::$TOKEN"
+          cd "$RUNNER_TEMP"
+          CLOUDFLARE_API_TOKEN="$TOKEN" CLOUDFLARE_ACCOUNT_ID="$ACCOUNT" npx --yes wrangler@4 deploy --name nexo-cdn --assets cdn --compatibility-date 2025-09-01
+      - name: Branch "cdn" (jsDelivr)
+        if: steps.mudou.outputs.sim == 'true'
+        env:
+          PAI: ${{ steps.mudou.outputs.pai }}
+        run: |
+          set -euo pipefail
+          # Uma árvore só com as listas, sem os arquivos do projeto: cada publicação é um commit em cima do anterior.
+          export GIT_INDEX_FILE="$RUNNER_TEMP/indice"
+          git --work-tree="$RUNNER_TEMP/cdn" add --all --force .
+          TREE="$(git write-tree)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          COMMIT="$(git commit-tree "$TREE" ${PAI:+-p "$PAI"} -m "Listas da CDN")"
+          git push --quiet origin "$COMMIT:refs/heads/cdn"
