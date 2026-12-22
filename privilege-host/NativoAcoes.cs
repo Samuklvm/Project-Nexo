@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
@@ -76,5 +77,29 @@ internal static partial class Nativo
     {
         const uint REG_LATEST_FORMAT = 2;
         return RegSaveKeyExW(chave.Handle, arquivo, IntPtr.Zero, REG_LATEST_FORMAT) == 0;
+    }
+
+    // ---- Grupo "Performance Log Users" (medir FPS) ----
+    [DllImport("netapi32.dll", CharSet = CharSet.Unicode)] private static extern uint NetLocalGroupAddMembers(string? server, string group, uint level, in IntPtr sid, uint total);
+    [DllImport("netapi32.dll", CharSet = CharSet.Unicode)] private static extern uint NetLocalGroupDelMembers(string? server, string group, uint level, in IntPtr sid, uint total);
+
+    /// <summary>Põe ou tira uma pessoa do grupo que lê os eventos de desempenho. -> mudou alguma coisa.</summary>
+    internal static bool AcessoAoFps(SecurityIdentifier pessoa, bool entrar)
+    {
+        const uint JA_ESTA = 1378, NAO_ESTA = 1377; // ERROR_MEMBER_IN_ALIAS e ERROR_MEMBER_NOT_IN_ALIAS
+        // O nome do grupo muda com o idioma do Windows; o SID, não.
+        string grupo = ((NTAccount)new SecurityIdentifier("S-1-5-32-559").Translate(typeof(NTAccount))).Value.Split('\\')[^1];
+        byte[] sid = new byte[pessoa.BinaryLength];
+        pessoa.GetBinaryForm(sid, 0);
+        IntPtr memoria = Marshal.AllocHGlobal(sid.Length);
+        try
+        {
+            Marshal.Copy(sid, 0, memoria, sid.Length);
+            uint codigo = entrar ? NetLocalGroupAddMembers(null, grupo, 0, in memoria, 1) : NetLocalGroupDelMembers(null, grupo, 0, in memoria, 1);
+            if (codigo == (entrar ? JA_ESTA : NAO_ESTA)) return false;
+            Conferir(codigo);
+            return true;
+        }
+        finally { Marshal.FreeHGlobal(memoria); }
     }
 }

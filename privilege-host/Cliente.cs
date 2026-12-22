@@ -25,6 +25,9 @@ internal sealed class Cliente : IDisposable
 
     public uint Pid { get; }
 
+    /// <summary>Quem está usando o Nexo, lido do processo: um verbo sobre "a pessoa" nunca aceita outra no pedido.</summary>
+    public SecurityIdentifier Pessoa { get; private set; } = null!;
+
     private Cliente(uint pid, SafeProcessHandle processo) { Pid = pid; _processo = processo; }
 
     public bool Vivo => Nativo.WaitForSingleObject(_processo, 0) == WAIT_TIMEOUT;
@@ -59,6 +62,7 @@ internal sealed class Cliente : IDisposable
         {
             if (pessoa is null || pessoa != dono.User?.Value || logon != Nativo.LogonDe(dono)) throw new UnauthorizedAccessException("quem conectou não é o dono do processo");
             if (!ContaAdministradora(dono)) throw new UnauthorizedAccessException("a conta não é de administrador deste PC");
+            Pessoa = dono.User!;
         }
         if (!Vivo) throw new UnauthorizedAccessException("o processo do cliente já saiu");
     }

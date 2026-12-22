@@ -25,6 +25,7 @@ try
                 "registry-set" => new JsonArray([.. catalogo.Ler(dados).SelectMany(a => a.Valores).Select(v => (JsonNode)$"{v.Chave}|{v.Nome}|{v.Dado ?? "apagar"}")]),
                 "net-dns" => Catalogo.LerDns(dados).ToString(),
                 "restore-point" => Catalogo.LerDescricao(dados),
+                "crash-dumps" => (JsonNode?)Despejo.Ler(Convert.FromBase64String((string)dados["dmp"]!)) ?? "nada",
                 _ => throw new ArgumentException("verbo desconhecido")
             };
             saida = new JsonObject { ["ok"] = true, ["result"] = new JsonObject { ["feito"] = feito } };

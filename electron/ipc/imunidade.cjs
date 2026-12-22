@@ -21,7 +21,8 @@ module.exports = function instalar(nx) {
    */
   const imunidade = createImunidade({
     platform: IS_LINUX ? 'linux' : process.platform, userData: app.getPath('userData'),
-    gameSessionsSince: async (t) => (await nx.cortex.gameSessionsSince?.(t)) ?? null, gameRunning: () => cortexGameInForeground()
+    gameSessionsSince: async (t) => (await nx.cortex.gameSessionsSince?.(t)) ?? null, gameRunning: () => cortexGameInForeground(),
+    leituras: nx.leituras, tr: (chave, vars, texto) => nx.tr(chave, vars, texto)
   });
   registerIpcHandler('imunidade:scan', async (_event, options) => imunidade.scan({ force: options?.force === true }));
   registerIpcHandler('imunidade:adiar', async (_event, horas) => imunidade.adiar(Number(horas) || 2));

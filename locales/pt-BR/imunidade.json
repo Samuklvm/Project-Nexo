@@ -1,1 +1,8 @@
-{}
+{
+  "update": {
+    "nothingToUndo": "Não há adiamento do Nexo para desfazer.",
+    "pauseRefused": "O Windows não deixou adiar (o Nexo precisa estar como administrador).",
+    "serviceSilent": "O serviço de ajustes do Nexo não respondeu agora. Tente de novo em instantes.",
+    "undoRefused": "O Windows não deixou desfazer agora."
+  }
+}
