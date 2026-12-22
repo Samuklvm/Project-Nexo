@@ -5,6 +5,7 @@
 const { app } = require('electron');
 const { spawn } = require('child_process');
 const { createWinEvents } = require('../win-events-s1.cjs');
+const { createShmReader } = require('../shm-reader.cjs');
 const os = require('os');
 const path = require('path');
 const readline = require('readline');
@@ -26,6 +27,9 @@ module.exports = function instalar(nx) {
     const [acpiSensors, gpuSensors] = await Promise.all([
       (async () => {
         if (IS_LINUX) return linux.temperatures();
+        // O anel do coletor (sem PowerShell e sem administrador); o WMI só entra se ele não funciona neste PC.
+        const anel = await nx.anel.ler();
+        if (anel) return (anel.zonas || []).map((celsius, index) => ({ name: `Zona ACPI ${index + 1}`, celsius }));
         const script = String.raw`
 $sensors = @(Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | ForEach-Object {
   $celsius = [Math]::Round(([double]$_.CurrentTemperature / 10) - 273.15, 1)
@@ -102,6 +106,8 @@ $sensors | ConvertTo-Json -Compress
     : path.join(APP_DIR, 'sensor-host', 'publish', 'Nexo.SensorHost.exe');
   /** O mesmo coletor também avisa a troca de janela e faz a sonda de sessão (0.11.18, item 51). */
   nx.winEvents = process.platform === 'win32' ? createWinEvents({ exe: helperPath }) : null;
+  const pecaDoAnel = app.isPackaged ? path.join(process.resourcesPath, 'shm', 'nexo_shm.node') : path.join(APP_DIR, 'native', 'shm', 'dist', 'nexo_shm.node');
+  nx.anel = createShmReader({ eventos: nx.winEvents, carregar: () => require(pecaDoAnel) });
 
   function startSensorHost() {
     if (nx.sensorHost) return nx.sensorHost;

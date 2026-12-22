@@ -8,20 +8,24 @@ namespace Nexo.SensorHost;
  *  - O Windows avisa quando a janela da frente muda (SetWinEventHook, fora do contexto: nada é injetado em outro
  *    programa). Cada troca sai na hora e de novo 3 s depois (a confirmação); parado, uma linha a cada 30 s.
  *  - "sonda 1" no stdin liga a leitura completa (programas, placa de vídeo, interrupções) a cada 4 s; "sonda 0" desliga.
+ *  - "anel <nome>" escreve o resumo (processador, placa, temperaturas) a cada 1 s na memória compartilhada com esse nome
+ *    (ShmRing.cs); "anel 0" para. A resposta é {"k":"anel","nome":"…","ok":true}.
  *  - "fg" repete a janela da frente (e a confirmação) para quem começou a ouvir agora.
  *  - Fechar o stdin encerra o processo: se o app cair, nada fica para trás.
- * Cada linha do stdout é um JSON: {"k":"fg",...} ou {"k":"sonda",...}.
+ * Cada linha do stdout é um JSON: {"k":"fg",...}, {"k":"sonda",...} ou {"k":"anel",...}.
  */
 internal sealed class SessaoAoVivo : IDisposable
 {
     private const uint EventForeground = 0x0003, EventMinimizeEnd = 0x0017;
     private const uint OutOfContext = 0x0000, SkipOwnProcess = 0x0002;
     private const uint QuitMessage = 0x0012;
-    private static readonly TimeSpan Ronda = TimeSpan.FromSeconds(3), Sonda = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan Ronda = TimeSpan.FromSeconds(3), Sonda = TimeSpan.FromSeconds(4), PassoDoAnel = TimeSpan.FromSeconds(1);
     private const int RondasAteRepetir = 10;
 
     private readonly object _gate = new();
-    private readonly Timer _ronda, _sonda;
+    private readonly Timer _ronda, _sonda, _passo;
+    private ShmRing? _anel;
+    private GpuPdhProbe? _contadores;
     private Amostrador? _amostrador;
     private int _ultimo = -1, _rondas;
     private bool _confirmar;
@@ -31,6 +35,7 @@ internal sealed class SessaoAoVivo : IDisposable
         lock (_gate) // a primeira ronda pode disparar antes de _ronda receber o valor: ela espera aqui
         {
             _sonda = new Timer(_ => Amostrar());
+            _passo = new Timer(_ => Girar());
             _ronda = new Timer(_ => Verificar(ronda: true), null, TimeSpan.Zero, Ronda);
         }
     }
@@ -72,6 +77,8 @@ internal sealed class SessaoAoVivo : IDisposable
                 _sonda.Change(TimeSpan.FromSeconds(1), Sonda); // a primeira leitura já tem 1 s de diferença para medir
             }
             else if (line == "sonda 0") Desligar();
+            else if (line == "anel 0") FecharAnel();
+            else if (line.StartsWith("anel ", StringComparison.Ordinal)) Escrever(new { K = "anel", Nome = line[5..], Ok = AbrirAnel(line[5..]) });
             else if (line == "fg") { _ultimo = -1; Verificar(ronda: false); }
         }
     }
@@ -81,6 +88,37 @@ internal sealed class SessaoAoVivo : IDisposable
         _sonda.Change(Timeout.Infinite, Timeout.Infinite);
         _amostrador?.Dispose();
         _amostrador = null;
+    }
+
+    private bool AbrirAnel(string name)
+    {
+        FecharAnel();
+        if (!ShmRing.ValidName(name)) return false;
+        try
+        {
+            _anel = new ShmRing(name);
+            _contadores = new GpuPdhProbe();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+        _passo.Change(PassoDoAnel, PassoDoAnel);
+        return true;
+    }
+
+    private void FecharAnel()
+    {
+        _passo.Change(Timeout.Infinite, Timeout.Infinite);
+        _anel?.Dispose();
+        _contadores?.Dispose();
+        _anel = null;
+        _contadores = null;
+    }
+
+    private void Girar()
+    {
+        lock (_gate)
+        {
+            if (_anel is not null && _contadores is not null) _anel.Write(_contadores, PrimeiroPlano.Ler());
+        }
     }
 
     /// <summary>Troca de programa sai na hora; a confirmação e a repetição só saem na ronda (nunca antes de 3 s).</summary>
@@ -121,7 +159,7 @@ internal sealed class SessaoAoVivo : IDisposable
 
     public void Dispose()
     {
-        lock (_gate) { Desligar(); _ronda.Dispose(); _sonda.Dispose(); }
+        lock (_gate) { Desligar(); FecharAnel(); _ronda.Dispose(); _sonda.Dispose(); _passo.Dispose(); }
     }
 
     private delegate void WinEventProc(nint hook, uint type, nint window, int objectId, int childId, uint thread, uint time);

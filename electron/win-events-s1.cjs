@@ -5,8 +5,9 @@
  *
  * createWinEvents({ exe, exists, spawnFn }) →
  *   .disponivel()                 → o coletor está instalado e abre neste PC (senão, sonda-fonte.cjs usa o PowerShell)
- *   .abrir({ sonda, aoLer, aoSair }) → { fechar(), pid() }: aoLer recebe cada linha do tipo pedido (sonda: a leitura
- *                                   completa; senão, a janela da frente); aoSair(motivo) se o processo cair
+ *   .abrir({ sonda, anel, aoLer, aoSair }) → { fechar(), pid() }: aoLer recebe cada linha do tipo pedido (sonda: a
+ *                                   leitura completa; anel: a resposta ao pedido da memória com esse nome, para
+ *                                   shm-reader.cjs; senão, a janela da frente); aoSair(motivo) se o processo cair
  *   .primeiroPlano()              → { fg } de agora, numa chamada avulsa
  */
 const { spawn } = require('node:child_process');
@@ -25,7 +26,7 @@ function createWinEvents({ exe, exists = fs.existsSync, spawnFn = spawn, setTime
   const ouvintes = new Set();
 
   const disponivel = () => Boolean(exe) && quedas < MAX_QUEDAS && exists(exe);
-  const temSonda = () => [...ouvintes].some((ouvinte) => ouvinte.sonda);
+  const temSonda = () => [...ouvintes].some((ouvinte) => ouvinte.tipo === 'sonda');
   // O stdin pode fechar antes do aviso de saída: quem trata a queda é o encerrar().
   const mandar = (linha) => { try { processo?.stdin?.write(`${linha}\n`); } catch { /* o processo já saiu */ } };
 
@@ -50,15 +51,16 @@ function createWinEvents({ exe, exists = fs.existsSync, spawnFn = spawn, setTime
       const lida = processo === filho ? lerJson(linha) : null;
       if (!lida) return;
       quedas = 0;
-      for (const ouvinte of [...ouvintes]) if (ouvinte.sonda === (lida.k === 'sonda')) ouvinte.aoLer(lida);
+      for (const ouvinte of [...ouvintes]) if (ouvinte.tipo === lida.k) ouvinte.aoLer(lida);
     });
   }
 
-  function abrir({ sonda = false, aoLer, aoSair = () => {} }) {
-    const ouvinte = { sonda, aoLer, aoSair };
+  function abrir({ sonda = false, anel = '', aoLer, aoSair = () => {} }) {
+    const ouvinte = { tipo: (anel && 'anel') || (sonda && 'sonda') || 'fg', aoLer, aoSair };
     if (!processo) ligar();
-    else if (!sonda) mandar('fg'); // já aberto por outro: a janela da frente de agora, sem esperar ela mudar
+    else if (ouvinte.tipo === 'fg') mandar('fg'); // já aberto por outro: a janela da frente de agora, sem esperar ela mudar
     if (sonda && !temSonda()) mandar('sonda 1');
+    if (anel) mandar(`anel ${anel}`);
     ouvintes.add(ouvinte);
     return {
       pid: () => processo?.pid || null,
@@ -68,7 +70,8 @@ function createWinEvents({ exe, exists = fs.existsSync, spawnFn = spawn, setTime
           const filho = processo;
           processo = null;
           try { filho.kill(); } catch { /* já saiu */ }
-        } else if (sonda && !temSonda()) mandar('sonda 0');
+        } else if (anel) mandar('anel 0');
+        else if (sonda && !temSonda()) mandar('sonda 0');
       }
     };
   }

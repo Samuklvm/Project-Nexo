@@ -212,7 +212,7 @@ test('instalador: o serviço vai junto, fica fora da pasta do app e sai na desin
   const pkg = JSON.parse(ler('package.json'));
   assert.ok(pkg.build.extraResources.some((item) => item.from === 'installer/servico.ps1' && item.to === 'servico.ps1'));
   assert.ok(pkg.build.win.extraResources.some((item) => item.from === 'privilege-host/publish' && item.to === 'privilege-host'));
-  for (const script of ['dist', 'release']) assert.match(pkg.scripts[script], /build:broker && electron-builder/);
+  for (const script of ['dist', 'release']) assert.match(pkg.scripts[script], /build:broker && npm run build:shm && electron-builder/);
   const nsh = ler('installer', 'installer.nsh');
   const macro = (nome) => nsh.slice(nsh.indexOf(`!macro ${nome}\n`), nsh.indexOf('!macroend', nsh.indexOf(`!macro ${nome}\n`)));
   assert.match(macro('customInstall'), /servico\.ps1" -Action install -Source "\$INSTDIR\\resources\\privilege-host" -App "\$INSTDIR\\\$\{APP_EXECUTABLE_FILENAME\}"/);

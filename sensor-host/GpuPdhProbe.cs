@@ -13,7 +13,7 @@ internal sealed partial class GpuPdhProbe : IDisposable
     private const uint MoreData = 0x800007D2;
 
     private readonly nint _query;
-    private readonly nint _gpuEngine, _gpuDedicated, _gpuShared, _dpc, _interrupt, _interruptsPerSec;
+    private readonly nint _gpuEngine, _gpuDedicated, _gpuShared, _cpu, _dpc, _interrupt, _interruptsPerSec, _zones, _zonesCoarse;
 
     public GpuPdhProbe()
     {
@@ -21,9 +21,12 @@ internal sealed partial class GpuPdhProbe : IDisposable
         _gpuEngine = Add(@"\GPU Engine(*)\Utilization Percentage");
         _gpuDedicated = Add(@"\GPU Adapter Memory(*)\Dedicated Usage");
         _gpuShared = Add(@"\GPU Adapter Memory(*)\Shared Usage");
+        _cpu = Add(@"\Processor(_Total)\% Processor Time");
         _dpc = Add(@"\Processor(_Total)\% DPC Time");
         _interrupt = Add(@"\Processor(_Total)\% Interrupt Time");
         _interruptsPerSec = Add(@"\Processor(_Total)\Interrupts/sec");
+        _zones = Add(@"\Thermal Zone Information(*)\High Precision Temperature");
+        _zonesCoarse = Add(@"\Thermal Zone Information(*)\Temperature");
         Collect(); // os percentuais são a diferença entre duas coletas: esta é a primeira
     }
 
@@ -33,6 +36,7 @@ internal sealed partial class GpuPdhProbe : IDisposable
         if (_query != 0) _ = PdhCollectQueryData(_query);
     }
 
+    public double CpuTime => Sum(_cpu);
     public double DpcTime => Sum(_dpc);
     public double InterruptTime => Sum(_interrupt);
     public double InterruptsPerSec => Sum(_interruptsPerSec);
@@ -62,6 +66,38 @@ internal sealed partial class GpuPdhProbe : IDisposable
             KeyValuePair<string, double> busiest = entry.Value.MaxBy(type => type.Value);
             return new GpuUse(entry.Key, Math.Min(100, busiest.Value), busiest.Key, Math.Min(100, entry.Value.GetValueOrDefault("3D")));
         }).ToList();
+    }
+
+    /// <summary>
+    /// A placa inteira, como a aba Desempenho do Gerenciador de Tarefas: soma os programas em cada motor e devolve o motor
+    /// mais ocupado (e o 3D mais ocupado). NaN quando o contador falhou.
+    /// </summary>
+    public (double Busiest, double D3) GpuTotal()
+    {
+        List<(string Name, double Value)>? engines = ReadAll(_gpuEngine);
+        if (engines is null) return (double.NaN, double.NaN);
+        var totals = new Dictionary<string, double>();
+        foreach ((string name, double value) in engines)
+        {
+            int engine = name.IndexOf("_luid_", StringComparison.Ordinal); // "pid_1234_luid_…_eng_0_engtype_3D"
+            string key = engine < 0 ? name : name[engine..];
+            totals[key] = totals.GetValueOrDefault(key) + value;
+        }
+        double Max(string suffix) => Math.Min(100, totals.Where(entry => entry.Key.EndsWith(suffix, StringComparison.Ordinal)).Select(entry => entry.Value).DefaultIfEmpty(0).Max());
+        return (Max(""), Max("engtype_3D"));
+    }
+
+    /// <summary>
+    /// Zonas de temperatura da placa-mãe em °C, sem administrador (o WMI de antes, MSAcpi_ThermalZoneTemperature, só
+    /// responde com ele). Zona sem sensor de verdade marca 0 °C ou menos e sai da lista; null se não há contador.
+    /// </summary>
+    public List<double>? ThermalZones()
+    {
+        double divide = 10;
+        List<(string Name, double Value)>? zones = ReadAll(_zones);
+        if (zones is not { Count: > 0 }) (zones, divide) = (ReadAll(_zonesCoarse), 1); // Windows sem o contador de precisão
+        return zones?.OrderBy(zone => zone.Name, StringComparer.Ordinal).Select(zone => Math.Round((zone.Value / divide) - 273.15, 1))
+            .Where(celsius => celsius is > 5 and <= 125).ToList();
     }
 
     private nint Add(string path) => _query != 0 && PdhAddEnglishCounterW(_query, path, 0, out nint counter) == 0 ? counter : 0;

@@ -72,6 +72,7 @@ jobs:
         run: |
           npm run build:sensors
           npm run build:broker
+          npm run build:shm
           npx electron-builder --win nsis --publish never
 
       - name: Instalar em silêncio, conferir e desinstalar
@@ -86,6 +87,7 @@ jobs:
           # Por máquina: Arquivos de Programas\Nexo Device Care\App (a pasta de cima é do serviço de sensores).
           $dir = Join-Path $env:ProgramFiles 'Nexo Device Care\App'
           if (-not (Test-Path (Join-Path $dir 'resources\count.ps1'))) { throw 'O count.ps1 não foi instalado em resources.' }
+          if (-not (Test-Path (Join-Path $dir 'resources\shm\nexo_shm.node'))) { throw 'O leitor do anel de sensores não foi instalado em resources.' }
           if (-not (Test-Path (Join-Path $dir 'resources\admin-task.ps1'))) { throw 'O admin-task.ps1 não foi instalado em resources.' }
           # Tarefas de admin sem UAC desta conta: as duas, com privilégio máximo, sem prazo e apontando para o Nexo instalado.
           $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value

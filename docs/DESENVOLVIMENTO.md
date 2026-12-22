@@ -9,6 +9,7 @@ Português · [English](DEVELOPMENT.md)
 ```powershell
 npm install
 npm run build:sensors
+npm run build:shm      # opcional: leitura rápida dos sensores (precisa do Visual Studio com C++)
 npm start
 ```
 
