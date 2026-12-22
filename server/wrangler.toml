@@ -11,9 +11,10 @@ database_name = "nexo"
 database_id = "COLOCADO_PELO_DEPLOY"
 migrations_dir = "migrations"
 
+# De 2 em 2 minutos: grava a fila do /v1/ingest (o texto é o mesmo de FILA_CRON em src/routes/ingest.js).
 # Limpeza diária: relatórios e telemetria antigos, sessões vencidas e links do painel usados.
 [triggers]
-crons = ["17 6 * * *"]
+crons = ["*/2 * * * *", "17 6 * * *"]
 
 [observability]
 enabled = true

@@ -56,6 +56,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `ia/`, `ia-tools/` | Provedores, roteador com troca automática, chaves; ferramentas que a IA pode chamar, com esquema e permissão |
 | `cortex-remoto/` | O Cortex no utilityProcess: a ponte de mensagens, o lado de lá e o hospedeiro que o abre e o traz de volta |
 | `sync/` | Sync 2.0: cifra ponta a ponta, CRDT com relógio híbrido, delta, fila offline, transportes |
+| `telemetria/` | O envio único ao servidor: a fila `telemetry_outbox` (`outbox.cjs`), quem manda e espera o jogo sair (`ingest-client.cjs`), a contagem de uso (`contagem.cjs`), as medidas do dia em t-digest (`medidas.cjs`, `tdigest.cjs`), o corte do resumo (`caber.cjs`) e o escritor de CBOR |
 | `detect/` | Jogos, launchers, anti-cheat, GPU híbrida, telas |
 | `elevate/`, `system-scan/`, `optimizer-system/` | Corpo das tarefas com administrador, catálogo do Raio-X, leitura e aplicação do otimizador |
 | `deep-scan/`, `deep-run/`, `driver-download/`, `imunidade/`, `forge/` | Etapas de cada recurso, separadas do arquivo que as junta |

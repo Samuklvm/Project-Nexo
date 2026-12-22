@@ -74,6 +74,7 @@ export function createConta(deps) {
       env.DB.prepare('DELETE FROM snapshots WHERE uid = ?').bind(who.uid),
       env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(who.uid),
       env.DB.prepare('UPDATE error_reports SET email = NULL WHERE email = ?').bind(who.email),
+      env.DB.prepare('UPDATE ingest_raw SET email = NULL WHERE email = ?').bind(who.email),
       env.DB.prepare('DELETE FROM users WHERE uid = ?').bind(who.uid),
       ...extraWipe(env, who.uid) // Sync 2.0 (src/routes/sync-v2.js)
     ]);

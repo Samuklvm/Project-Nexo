@@ -37,6 +37,34 @@ export async function readJson(request) {
   try { return JSON.parse(raw); } catch { throw new HttpError(400, 'JSON inválido.'); }
 }
 
+/** Bytes do corpo, puro ou Gzip (Content-Encoding), com teto depois de descomprimir (contra bomba de zip). */
+export async function readBytes(request, { max, tooBig = 'Pedido grande demais.' }) {
+  if (Number(request.headers.get('content-length') || 0) > max) throw new HttpError(413, tooBig);
+  let stream = request.body;
+  if (!stream) return new Uint8Array(0);
+  if (/gzip/i.test(request.headers.get('content-encoding') || '')) stream = stream.pipeThrough(new DecompressionStream('gzip'));
+  const reader = stream.getReader();
+  const parts = [];
+  let total = 0;
+  try {
+    for (;;) {
+      // eslint-disable-next-line no-await-in-loop -- leitura em pedaços, com teto
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.length;
+      if (total > max) throw new HttpError(413, tooBig);
+      parts.push(value);
+    }
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(400, 'Corpo estragado (Gzip não confere).');
+  }
+  const bytes = new Uint8Array(total);
+  let at = 0;
+  for (const part of parts) { bytes.set(part, at); at += part.length; }
+  return bytes;
+}
+
 export const adminEmails = (env) => String(env.ADMIN_EMAILS || '').toLowerCase().split(',').map((item) => item.trim()).filter(Boolean);
 // Partes sem ponto separadas por ponto: sem sobreposição entre os trechos, a checagem é linear (sem retrocesso).
 export const EMAIL = /^[^\s@]{1,64}@[^\s@.]{1,63}(?:\.[^\s@.]{1,63}){1,8}$/;

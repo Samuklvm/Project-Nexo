@@ -3,29 +3,31 @@
  *  - sincronização: precisa do login Google; cada PC manda a SUA cópia; trazer dados de outro PC é escolha da pessoa;
  *  - relatórios de erro: SEMPRE ligados (desde a 0.11.1), os do registro local, agrupados, sem nome de usuário nem
  *    pastas; o e-mail da conta Google vai junto só com "incluir meu e-mail" marcado (dá para desmarcar);
- *  - telemetria: um resumo por dia (o de hoje, parcial, no máximo a cada 3 h), anônima (código aleatório deste PC,
+ *  - telemetria: um resumo por dia (o de hoje, parcial, no máximo a cada 2 h), anônima (código aleatório deste PC,
  *    sem e-mail e sem conta);
  *  - contagem de uso (ligada por padrão, desligável): uma vez por dia, "este PC abriu hoje", com o código do PC
  *    embaralhado (SHA-256 do identificador do sistema com o prefixo do Nexo), a versão e o sistema. Desligar manda um
  *    único "+1 desligou", sem código nenhum.
  * O token de sessão do servidor fica cifrado com o cofre do sistema (safeStorage). Sem cofre (Linux sem chaveiro), o
  * token NÃO vai para o disco: vale só enquanto o app estiver aberto (antes era gravado em Base64, que não protege nada).
+ * Com a fila (`outbox`, 0.11.18), erros e telemetria são guardados nela e quem manda é electron/telemetria/ingest-client.cjs;
+ * sem ela (SQLite não abriu), cada um vai direto pela rota antiga.
  * Toda gravação de cloud.json é conferida: se falhar, a tela fica sabendo e uma escolha que liga algo é desfeita.
  * Pedidos ao servidor têm prazo (20 s) e o envio do mesmo dia nunca roda duas vezes ao mesmo tempo.
  */
 const crypto = require('crypto');
 const { vaultDe } = require('./vault-async.cjs');
+const { createIngestClient, fatiar } = require('./telemetria/ingest-client.cjs');
+const { createContagem, pcCodeFrom } = require('./telemetria/contagem.cjs');
+const { fitTelemetry, TELEMETRY_BUDGET } = require('./telemetria/caber.cjs');
 
 const DAY = 24 * 3600 * 1000;
 const ROLE_CHECK_MS = 10 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 20000;
-const PARTIAL_EVERY_MS = 3 * 3600 * 1000;
+const PARTIAL_EVERY_MS = 2 * 3600 * 1000;
 const ERROR_BATCHES = 5;
 /* Relatórios de erro: ligados por padrão e opcionais (a pessoa desliga em Ajustes). Entre a 0.11.1 e a 0.11.2 eram obrigatórios. */
 const DEFAULTS = { sync: false, telemetry: false, errors: true, errorEmail: true, asked: false, count: true };
-
-/** Código do PC: SHA-256("nexo-pc-v1|" + id do sistema), 64 hex. O instalador (installer/count.ps1) faz a mesma conta. */
-const pcCodeFrom = (id) => crypto.createHash('sha256').update(`nexo-pc-v1|${String(id).trim().toLowerCase()}`, 'utf8').digest('hex');
 
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 /** Endereço do servidor: https, só host (e porta), sem caminho, usuário ou senha — conferido pela API de URL. */
@@ -38,7 +40,7 @@ function serverBase(value) {
 }
 const randomId = (bytes = 18) => crypto.randomBytes(bytes).toString('base64url');
 
-function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version, platform = process.platform, errorLog, accountEmail = async () => null, now = Date.now, timeoutMs = REQUEST_TIMEOUT_MS, machineId = async () => null, readCountPreference = async () => null }) {
+function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version, platform = process.platform, errorLog, accountEmail = async () => null, now = Date.now, timeoutMs = REQUEST_TIMEOUT_MS, machineId = async () => null, readCountPreference = async () => null, outbox = null, emJogo = async () => false }) {
   const file = path.join(dir, 'cloud.json');
   const base = serverBase(serverUrl);
   let state = null;
@@ -105,19 +107,20 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
     return stored.memory || stored.enc === true ? memoryToken : null;
   }
 
-  async function request(method, route, { body, auth = true, optionalAuth = false } = {}) {
+  async function request(method, route, { body, raw = null, auth = true, optionalAuth = false } = {}) {
     if (!base) throw new Error('O servidor do Nexo não está configurado nesta versão.');
     const headers = { accept: 'application/json', 'user-agent': `NexoDeviceCare/${version}` };
     const bearer = auth || optionalAuth ? token() : null;
     if (auth && !bearer) throw Object.assign(new Error('Ative a sincronização para usar a sua conta no servidor.'), { status: 401 });
     if (bearer) headers.authorization = `Bearer ${bearer}`;
-    if (body !== undefined) headers['content-type'] = 'application/json';
+    if (raw) Object.assign(headers, raw.headers);
+    else if (body !== undefined) headers['content-type'] = 'application/json';
     let response;
     let data = {};
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null; // sempre limpo no finally
     try {
-      try { response = await fetchImpl(`${base}${route}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller?.signal }); }
+      try { response = await fetchImpl(`${base}${route}`, { method, headers, body: raw ? raw.body : body === undefined ? undefined : JSON.stringify(body), signal: controller?.signal }); }
       catch (error) { throw Object.assign(new Error(controller?.signal.aborted ? `O servidor do Nexo não respondeu em ${Math.round(timeoutMs / 1000)} s.` : 'Sem conexão com o servidor do Nexo agora.'), { offline: true, timeout: Boolean(controller?.signal.aborted), cause: error }); }
       try { data = await response.json(); } catch { data = {}; }
     } finally { if (timer) clearTimeout(timer); }
@@ -125,6 +128,29 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
     if (!response.ok) throw Object.assign(new Error(data.error || `O servidor respondeu ${response.status}.`), { status: response.status, code: data.code || null });
     return data;
   }
+
+  /** De quem é o relatório: a sessão do servidor (e-mail verificado lá) ou, sem ela, o e-mail da conta entrada no app. */
+  async function errorSender() {
+    const wantsEmail = state.errorEmail === true;
+    const sessao = wantsEmail && Boolean(token());
+    const contact = wantsEmail && !sessao ? await Promise.resolve(accountEmail()).catch(() => null) : null;
+    const contactEmail = typeof contact === 'string' && /^[^\s@]{1,64}@[^\s@]{1,190}$/.test(contact) ? contact.slice(0, 254) : undefined;
+    return { sessao, includeEmail: sessao || Boolean(contactEmail), contactEmail };
+  }
+  /** Como foi um envio da fila: aparece em Privacidade; o que o servidor recusou de vez também vai para o registro. */
+  function delivered({ tipo, error = null, recusados = [], deVez = false }) {
+    const refused = recusados.length ? `O servidor recusou ${recusados.length} item(ns): ${recusados.map((item) => item.code).join(', ')}` : null;
+    const message = error ? String(error.message || error).slice(0, 160) : refused;
+    const problem = message ? { at: now(), status: error?.status || null, message } : null;
+    if (tipo === 'errors') { state.errorsProblem = problem; if (!error) state.lastErrorsSentAt = now(); }
+    else { state.telemetryProblem = problem; if (!problem) state.lastTelemetryAt = now(); }
+    if (deVez || refused) errorLog?.record?.({ source: 'servico', level: 'aviso', message: `O servidor recusou um envio (${tipo}): ${message}`, context: { etapa: 'envio', status: error?.status || null, vigia: 'envio-recusado' } });
+    save().catch(() => {});
+  }
+  const ingest = base && outbox?.ok ? createIngestClient({
+    outbox, pedir: request, emJogo, now, aoResultado: delivered,
+    contexto: async () => { await load(); return { installId: state.installId, version, platform, ligado: (tipo) => state[tipo] === true, email: errorSender }; }
+  }) : null;
 
   async function status() {
     await load();
@@ -146,6 +172,8 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
     await load();
     const before = { ...state };
     for (const key of ['telemetry', 'errors', 'errorEmail', 'asked', 'count']) if (typeof options[key] === 'boolean') state[key] = options[key];
+    // Desligou um envio: o que esperava na fila não sai mais.
+    for (const key of ['telemetry', 'errors']) if (before[key] && !state[key]) ingest?.limpar(key);
     // Desligou a contagem: um único "+1 desligou" por dia (sem rede, fica pendente até dar).
     if (before.count && !state.count && state.lastOptoutDay !== dayOf(now())) state.optoutPending = true;
     // Religou antes do "+1" pendente sair: a pessoa mudou de ideia, não há o que avisar.
@@ -260,17 +288,16 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
       for (let batch = 0; batch < ERROR_BATCHES; batch += 1) {
         const { groups, cursor, more } = await errorLog.groupsSince({ afterSeq: Number.isFinite(state.errorsCursor) ? state.errorsCursor : 0, notBefore: state.errorsWindowAt, legacyAfter: legacy, levels: ['erro', 'aviso'], since: { aviso: state.avisosWindowAt }, tagged: ['aviso'], limit: 50 });
         if (!groups.length) { if (Number.isFinite(cursor) && cursor > (state.errorsCursor || 0)) { state.errorsCursor = cursor; await save().catch(() => {}); } break; }
-        const wantsEmail = state.errorEmail === true;
-        const session = wantsEmail && Boolean(token());
-        const contact = wantsEmail && !session ? await Promise.resolve(accountEmail()).catch(() => null) : null;
-        const contactEmail = typeof contact === 'string' && /^[^\s@]{1,64}@[^\s@]{1,190}$/.test(contact) ? contact.slice(0, 254) : undefined;
-        try {
-          await request('POST', '/v1/errors', { auth: false, optionalAuth: session, body: { installId: state.installId, version, platform, includeEmail: session || Boolean(contactEmail), contactEmail, reports: groups } });
-        } catch (error) { state.errorsProblem = { at: now(), message: String(error?.message || error).slice(0, 160) }; await save().catch(() => {}); throw error; }
+        if (ingest) fatiar(groups).forEach((reports, i) => ingest.guardar('errors', `erros:${cursor}:${i}`, { reports }));
+        else {
+          const { sessao, ...email } = await errorSender();
+          try { await request('POST', '/v1/errors', { auth: false, optionalAuth: sessao, body: { installId: state.installId, version, platform, ...email, reports: groups } }); }
+          catch (error) { state.errorsProblem = { at: now(), message: String(error?.message || error).slice(0, 160) }; await save().catch(() => {}); throw error; }
+          state.lastErrorsSentAt = now();
+          state.errorsProblem = null;
+        }
         sent += groups.length;
         state.errorsCursor = cursor;
-        state.lastErrorsSentAt = now();
-        state.errorsProblem = null;
         await save();
         if (!more) break;
       }
@@ -282,7 +309,7 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
 
   /**
    * Um resumo por dia. O dia completo sai depois que acaba (assim chegam as contagens do dia inteiro) e não vai de
-   * novo; dias com mais de 6 dias ficam de fora. `partial`: o resumo de HOJE, ainda aberto (no máximo a cada 3 h),
+   * novo; dias com mais de 6 dias ficam de fora. `partial`: o resumo de HOJE, ainda aberto (no máximo a cada 2 h),
    * para quem usa o app só um dia também aparecer; o completo, quando o dia acabar, substitui o parcial no servidor
    * (mesma chave instalação+dia). Dia no futuro (relógio do PC adiantado) não vira "hoje": espera o dia chegar.
    */
@@ -302,10 +329,10 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
         if (day !== today) return { skipped: true, invalid: true };
         if (Number.isFinite(state.lastPartialAt) && now() - state.lastPartialAt < PARTIAL_EVERY_MS && state.lastPartialDay === day) return { skipped: true, throttled: true };
       }
-      try { await request('POST', '/v1/telemetry', { auth: false, body: { installId: state.installId, version, platform, day, partial: partial || undefined, data } }); }
+      if (ingest) ingest.guardar('telemetry', `dia:${day}`, { day, partial: partial || undefined, data });
+      else try { await request('POST', '/v1/telemetry', { auth: false, body: { installId: state.installId, version, platform, day, partial: partial || undefined, data } }); }
       catch (error) { state.telemetryProblem = { at: now(), day, status: error.status || null, message: String(error?.message || error).slice(0, 160) }; await save().catch(() => {}); throw error; }
-      state.telemetryProblem = null;
-      state.lastTelemetryAt = now();
+      if (!ingest) { state.telemetryProblem = null; state.lastTelemetryAt = now(); }
       if (partial) { state.lastPartialAt = now(); state.lastPartialDay = day; }
       else {
         sent[day] = now();
@@ -319,62 +346,7 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
     return run;
   }
 
-  /** O "+1 desligou" pendente (sem código nenhum). */
-  async function sendOptout() {
-    if (!state.optoutPending || !base) return { skipped: true };
-    await request('POST', '/v1/optout', { auth: false, body: { origem: 'app' } });
-    state.optoutPending = false;
-    state.lastOptoutDay = dayOf(now());
-    await save().catch(() => {});
-    return { sent: true };
-  }
-
-  /**
-   * Código do PC: do identificador do sistema. Sem ele, só no Linux (sem machine-id) usa um código reserva aleatório
-   * guardado nos dados do app; no Windows o MachineGuid sempre existe, então uma falha de leitura (reg.exe lento na
-   * hora do login) devolve null e o dia é tentado de novo depois, sem inventar um segundo PC.
-   */
-  let pcCache = null;
-  async function pcCode() {
-    if (pcCache) return pcCache;
-    await load();
-    const id = await Promise.resolve(machineId()).catch(() => null);
-    if (typeof id === 'string' && id.trim()) pcCache = pcCodeFrom(id);
-    else if (platform === 'win32') return null;
-    else {
-      if (!/^[0-9a-f]{64}$/.test(String(state.pcFallback || ''))) { state.pcFallback = crypto.randomBytes(32).toString('hex'); await save().catch(() => {}); }
-      pcCache = state.pcFallback;
-    }
-    return pcCache;
-  }
-
-  /**
-   * Sinal de vida do dia: no máximo um por dia (UTC), só com a contagem ligada. Também manda o "+1 desligou" que ficou
-   * pendente. Falha de rede não vira erro no registro: tenta de novo na próxima vez.
-   */
-  function sendPulse() {
-    if (inflight.has('pulse')) return inflight.get('pulse');
-    const run = (async () => {
-      await load();
-      if (state.optoutPending) await sendOptout().catch(() => {});
-      if (!state.count) return { skipped: true, off: true };
-      if (!base) return { skipped: true };
-      const day = dayOf(now());
-      if (state.lastPulseDay === day) return { skipped: true, already: true };
-      const pc = await pcCode();
-      if (!pc) return { skipped: true, failed: true };
-      // A pessoa pode ter desligado a contagem enquanto o código do PC era lido: confere de novo antes de mandar.
-      if (!state.count) return { skipped: true, off: true };
-      try { await request('POST', '/v1/pulse', { auth: false, body: { pc, version, platform } }); }
-      catch (error) { state.countProblem = { at: now(), message: String(error?.message || error).slice(0, 160) }; await save().catch(() => {}); return { skipped: true, failed: true, ...(error?.status ? { status: error.status } : {}) }; }
-      state.lastPulseDay = day;
-      state.countProblem = null;
-      await save().catch(() => {});
-      return { sent: true };
-    })().finally(() => inflight.delete('pulse'));
-    inflight.set('pulse', run);
-    return run;
-  }
+  const { sendOptout, sendPulse, pcCode } = createContagem({ load, save, request, ingest, base, inflight, version, platform, now, machineId, state: () => state });
 
   async function adminLink() { await load(); return request('POST', '/v1/admin/link'); }
 
@@ -409,36 +381,7 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
   }
   async function testLibraryVoter() { await load(); return crypto.createHash('sha256').update(`biblioteca|${state.installId}`).digest('base64url').slice(0, 32); }
 
-  return { status, setOptions, connect, disconnect, deleteRemote, push, devices, pull, forget, sendErrors, sendTelemetry, sendPulse, pcCode, adminLink, refreshRole, credentials, testLibrary, testLibraryVoter, get configured() { return Boolean(base); } };
-}
-
-/**
- * Faz o resumo do dia caber no limite do servidor (TELEMETRY_BUDGET bytes). Corta do menos para o mais importante:
- * listas longas primeiro, depois partes inteiras de diagnóstico. Devolve o que cortou (vai para o registro se falhar).
- */
-const TELEMETRY_BUDGET = 30000;
-function fitTelemetry(input, budget = TELEMETRY_BUDGET) {
-  const data = JSON.parse(JSON.stringify(input || {}));
-  const bytes = () => Buffer.byteLength(JSON.stringify(data), 'utf8');
-  const trimmed = [];
-  const topN = (map, n) => (map && typeof map === 'object' ? Object.fromEntries(Object.entries(map).sort((a, b) => (Number(b[1]?.n ?? b[1]) || 0) - (Number(a[1]?.n ?? a[1]) || 0)).slice(0, n)) : map);
-  const steps = [
-    ['diag.ipc', () => { if (data.diag?.ipc) data.diag.ipc = topN(data.diag.ipc, 20); }],
-    ['feats.listas', () => { if (data.feats) { data.feats.empty = (data.feats.empty || []).slice(0, 15); data.feats.crashed = (data.feats.crashed || []).slice(0, 15); } }],
-    ['usage.actions', () => { if (data.usage?.actions) data.usage.actions = topN(data.usage.actions, 15); }],
-    ['feats.sources', () => { if (data.feats?.sources) data.feats.sources = topN(data.feats.sources, 15); }],
-    ['features', () => { if (data.features) data.features = topN(data.features, 15); }],
-    ['diag', () => { delete data.diag; }],
-    ['feats', () => { delete data.feats; }],
-    ['library', () => { delete data.library; }],
-    ['usage', () => { if (data.usage) data.usage = { views: data.usage.views }; }]
-  ];
-  for (const [name, step] of steps) {
-    if (bytes() <= budget) break;
-    step();
-    trimmed.push(name);
-  }
-  return { data, bytes: bytes(), trimmed };
+  return { status, setOptions, connect, disconnect, deleteRemote, push, devices, pull, forget, sendErrors, sendTelemetry, sendPulse, pcCode, adminLink, refreshRole, credentials, testLibrary, testLibraryVoter, ingest, get configured() { return Boolean(base); } };
 }
 
 module.exports = { createCloud, fitTelemetry, pcCodeFrom, DEFAULTS, TELEMETRY_BUDGET };

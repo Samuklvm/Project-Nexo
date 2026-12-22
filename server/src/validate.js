@@ -12,7 +12,7 @@ export const PLATFORMS = new Set(['win32', 'linux', 'darwin']);
 export const SOURCES = new Set(['principal', 'interface', 'ipc', 'servico', 'processo']);
 export const LEVELS = new Set(['erro', 'aviso']);
 export const STATUSES = new Set(['aberto', 'corrigido', 'ignorado', 'reaberto']);
-export const TELEMETRY_KEYS = new Set(['hw', 'usage', 'features', 'lab', 'perf', 'settings', 'app', 'health', 'library', 'sensors', 'system', 'diag', 'feats', 'bottleneck']);
+export const TELEMETRY_KEYS = new Set(['hw', 'usage', 'features', 'lab', 'perf', 'settings', 'app', 'health', 'library', 'sensors', 'system', 'diag', 'feats', 'bottleneck', 'sketches']);
 
 export const LIMITS = {
   body: 1_600_000,       // corpo de qualquer pedido
@@ -126,7 +126,9 @@ const SCHEMA = {
   bottleneck: { minutes: NUM, limiter: MAP_NUM, sessions: NUM, sessionLimiter: MAP_NUM,
     gpu: { busyP50: NUM, busyP90: NUM, clockRatioP50: NUM, powerPctP50: NUM, hotShare: NUM, vramPctMax: NUM, engine3dP50: NUM, frameBoundShare: NUM, saturatedShare: NUM },
     cpu: { maxCoreP90: NUM, totalP50: NUM, clockRatioP50: NUM, hotShare: NUM },
-    fps: { avg: NUM, p1Low: NUM, refreshHz: NUM, cappedShare: NUM } }
+    fps: { avg: NUM, p1Low: NUM, refreshHz: NUM, cappedShare: NUM } },
+  // Distribuição das medidas do dia (t-digest: até 40 pontos [média, peso]); some com as de outros PCs em src/sketch.js.
+  sketches: { $map: { min: NUM, max: NUM, c: [[NUM]] } }
 };
 /** Chave de mapa: nome fixo do app (tela, recurso, canal, loja). Nada que pareça dado pessoal. */
 const MAP_KEY = /^[A-Za-z][A-Za-z0-9_.-]{0,39}$/;

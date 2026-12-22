@@ -339,7 +339,7 @@ module.exports = function instalar(nx) {
     for (let i = 0; i < 120 && (nx.cortex.rhythm().testando || cortexLab.signal); i += 1) await new Promise((resolve) => { setTimeout(resolve, 500); });
   }
   const cortexInv = (inv) => { const n = Number(inv); if (!Number.isInteger(n) || n <= 0) throw new Error('Investigação inválida.'); return n; };
-  registerIpcHandler('cortex:minute', async (_event, minute) => { nx.cortex.observeMinute(minute); return { ok: true }; });
+  registerIpcHandler('cortex:minute', async (_event, minute) => { nx.cortex.observeMinute(minute); try { nx.medidas?.observar(minute); } catch { /* envio.db ocupado: a próxima gravação leva */ } return { ok: true }; });
   registerIpcHandler('cortex:event', async (_event, event) => { nx.cortex.observeEvent(event); return { ok: true }; });
   registerIpcHandler('cortex:session', async (_event, session) => { nx.cortex.observeSession(session); return { ok: true }; });
   // Sala Sessões: a lista vem da memória eterna em páginas; o relatório junta o resumo eterno e a câmera; a migração é única.
