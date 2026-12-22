@@ -1,5 +1,7 @@
 {
   "en": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467",
     "cortex.analiseSessao.1BaixoFicouBemAbaixo": "d8c44fbf3d1996fe",
     "cortex.analiseSessao.abaixo30QuadrosSegundoMovimento": "37832bd8daaa330e",
     "cortex.analiseSessao.ativeMedirFpsPresentmonProxima": "52f9d35d92199f19",
@@ -1476,6 +1478,8 @@
     "system.reinicio.windowsRecusou": "53f0d05dbc812813"
   },
   "es": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467",
     "cortex.analiseSessao.1BaixoFicouBemAbaixo": "d8c44fbf3d1996fe",
     "cortex.analiseSessao.abaixo30QuadrosSegundoMovimento": "37832bd8daaa330e",
     "cortex.analiseSessao.ativeMedirFpsPresentmonProxima": "52f9d35d92199f19",
@@ -2952,6 +2956,8 @@
     "system.reinicio.windowsRecusou": "53f0d05dbc812813"
   },
   "fr": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467",
     "cortex.analiseSessao.1BaixoFicouBemAbaixo": "d8c44fbf3d1996fe",
     "cortex.analiseSessao.abaixo30QuadrosSegundoMovimento": "37832bd8daaa330e",
     "cortex.analiseSessao.ativeMedirFpsPresentmonProxima": "52f9d35d92199f19",
@@ -4428,6 +4434,8 @@
     "system.reinicio.windowsRecusou": "53f0d05dbc812813"
   },
   "de": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467",
     "cortex.analiseSessao.1BaixoFicouBemAbaixo": "d8c44fbf3d1996fe",
     "cortex.analiseSessao.abaixo30QuadrosSegundoMovimento": "37832bd8daaa330e",
     "cortex.analiseSessao.ativeMedirFpsPresentmonProxima": "52f9d35d92199f19",
@@ -5904,6 +5912,8 @@
     "system.reinicio.windowsRecusou": "53f0d05dbc812813"
   },
   "it": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467",
     "cortex.analiseSessao.1BaixoFicouBemAbaixo": "d8c44fbf3d1996fe",
     "cortex.analiseSessao.abaixo30QuadrosSegundoMovimento": "37832bd8daaa330e",
     "cortex.analiseSessao.ativeMedirFpsPresentmonProxima": "52f9d35d92199f19",
@@ -7371,6 +7381,8 @@
     "system.reinicio.windowsRecusou": "53f0d05dbc812813"
   },
   "ja": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467",
     "cortex.analiseSessao.1BaixoFicouBemAbaixo": "d8c44fbf3d1996fe",
     "cortex.analiseSessao.abaixo30QuadrosSegundoMovimento": "37832bd8daaa330e",
     "cortex.analiseSessao.ativeMedirFpsPresentmonProxima": "52f9d35d92199f19",
@@ -8838,6 +8850,8 @@
     "system.reinicio.windowsRecusou": "53f0d05dbc812813"
   },
   "ko": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467",
     "cortex.analiseSessao.1BaixoFicouBemAbaixo": "d8c44fbf3d1996fe",
     "cortex.analiseSessao.abaixo30QuadrosSegundoMovimento": "37832bd8daaa330e",
     "cortex.analiseSessao.ativeMedirFpsPresentmonProxima": "52f9d35d92199f19",
@@ -10305,6 +10319,8 @@
     "system.reinicio.windowsRecusou": "53f0d05dbc812813"
   },
   "zh-CN": {
+    "app.support": "1b67231ff873b1eb",
+    "app.supportHint": "495218c0d4482467",
     "cortex.analiseSessao.1BaixoFicouBemAbaixo": "d8c44fbf3d1996fe",
     "cortex.analiseSessao.abaixo30QuadrosSegundoMovimento": "37832bd8daaa330e",
     "cortex.analiseSessao.ativeMedirFpsPresentmonProxima": "52f9d35d92199f19",

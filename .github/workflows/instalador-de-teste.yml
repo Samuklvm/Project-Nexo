@@ -67,7 +67,9 @@ jobs:
           GOOGLE_OAUTH_JSON: ${{ secrets.GOOGLE_OAUTH_JSON }}
 
       # O canal fica "latest": sem isso, o "-beta" da versão mudaria o arquivo que a atualização automática procura.
+      # Em bash: o PowerShell parte "-c.detectUpdateChannel" no ponto e o electron-builder procura um arquivo que não existe.
       - name: Montar o instalador (sem publicar)
+        shell: bash
         run: |
           npm run build:sensors
           npm run build:broker

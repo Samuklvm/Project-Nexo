@@ -261,6 +261,8 @@
   "settings.about.repo": "GitHubプロジェクト",
   "settings.about.issue": "問題を報告",
   "settings.about.creator": "作成者",
+  "settings.support.text": "Nexo Device Careは無料で、有料機能はありません。お役に立てましたら、プロジェクトのサポートをお願いします。",
+  "settings.support.button": "Patreonでサポート",
   "settings.uninstall.title": "完全アンインストール",
   "settings.uninstall.win": "プログラム、データ、ショートカット、レジストリ項目を削除し、Windowsが保持するNexoの痕跡を消去します。最後に削除できなかった項目があれば表示します。",
   "settings.uninstall.linux": "データと設定（~/.configおよび~/.cacheのNexo）と起動エントリを削除し、AppImageまたは.debパッケージをアンインストールします（パスワードが必要です）。",
