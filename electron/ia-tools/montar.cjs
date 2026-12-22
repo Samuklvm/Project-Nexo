@@ -57,7 +57,7 @@ function createNexoExecutor(nx, { app, shell }) {
   const call = (fn) => (...args) => fn(...args);
   const appTools = createAppTools({
     cortex: {
-      settings: call(() => nx.cortex.settings()), setSettings: call((patch) => nx.cortex.setSettings(patch)), testNow: call((inv) => nx.cortex.testNow(inv)),
+      settings: call(() => nx.cortex.settings()), setSettings: call(async (patch) => nx.modoSozinho.acompanhar(patch, await nx.cortex.setSettings(patch))), testNow: call((inv) => nx.cortex.testNow(inv)),
       cancelActive: call(() => nx.cortex.cancelActive()), list: call((o) => nx.cortex.list(o)), stats: call(() => nx.cortex.stats()), proposals: call(() => nx.cortex.proposals())
     },
     bench: {

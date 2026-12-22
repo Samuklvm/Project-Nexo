@@ -176,9 +176,9 @@
   async function load({ withDetails = true } = {}) {
     if (!has('cortexList')) { bridgeError = 'Esta versão do app ainda não tem o Cortex.'; return; }
     const safe = (p, fallback) => p.catch(() => fallback);
-    [cx.stats, cx.settings, cx.rhythm, cx.items, cx.toolAsk] = await Promise.all([
+    [cx.stats, cx.settings, cx.rhythm, cx.items, cx.toolAsk, cx.solo] = await Promise.all([
       safe(bridge.cortexStats(), null), safe(bridge.cortexSettings(), null), has('cortexRhythm') ? safe(bridge.cortexRhythm(), null) : null, safe(bridge.cortexList({ limit: 200 }), []),
-      has('cortexToolAsk') ? safe(bridge.cortexToolAsk(), null) : null
+      has('cortexToolAsk') ? safe(bridge.cortexToolAsk(), null) : null, has('cortexSoloState') ? safe(bridge.cortexSoloState(), null) : null
     ]);
     cx.proposals = withDetails && has('cortexProposals') ? await safe(bridge.cortexProposals(), null) : cx.proposals;
     cx.discoveries = withDetails && has('cortexDiscoveries') ? await safe(bridge.cortexDiscoveries(), null) : cx.discoveries;

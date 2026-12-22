@@ -236,5 +236,19 @@
   "cortex.onboarding.agoraNao": "Agora não",
   "cortex.timeline.title": "Linha do tempo",
   "cortex.timeline.palpite": "palpite da IA",
-  "cortex.tools.disabled": "As mudanças no PC pela conversa estão desligadas neste computador."
+  "cortex.tools.disabled": "As mudanças no PC pela conversa estão desligadas neste computador.",
+  "cortex.pact.observar.title": "Só observar",
+  "cortex.pact.observar.text": "Olha, lembra e investiga, e não muda nada no PC; com o PC parado e sem jogo, faz medições curtas para comparar, sem limite diário.",
+  "cortex.pact.observar.done": "O Cortex só observa: nada muda no PC.",
+  "cortex.pact.pedir.title": "Pedir antes de testar",
+  "cortex.pact.pedir.text": "Quando um teste puder provar a causa, antes da verificação completa, de testar um item do seu plano ou de uma manutenção (otimizar unidade, conferir os arquivos do sistema), o Cortex pede aqui e espera a sua resposta.",
+  "cortex.pact.pedir.done": "O Cortex vai pedir aqui antes de testar qualquer ajuste.",
+  "cortex.pact.sozinho.title": "Testar sozinho com o PC parado",
+  "cortex.pact.sozinho.text": "Só ajustes de risco baixo, só com o PC parado e sem jogo; cada ajuste volta ao original no fim. Sem limite diário de testes. Verificações e manutenções seguem os intervalos próprios. O que pede administrador só roda sem você aqui se essa permissão já foi dada.",
+  "cortex.pact.sozinho.done": "O Cortex pode testar ajustes de risco baixo com o PC parado.",
+  "cortex.solo.missing": "Falta a permissão de administrador: sem ela, o que mexe no sistema espera você. O Windows pergunta uma vez só, e ela vale enquanto este modo estiver ligado.",
+  "cortex.solo.allow": "Dar a permissão agora",
+  "cortex.solo.granted": "Pronto: o Cortex testa sozinho sem pedir permissão de novo.",
+  "cortex.solo.refused": "Sem a permissão, o Cortex pede quando você estiver aqui.",
+  "cortex.solo.active": "Permissão de administrador dada. Ela acaba quando você sair deste modo."
 }

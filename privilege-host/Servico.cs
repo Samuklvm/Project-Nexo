@@ -20,6 +20,7 @@ internal sealed class Servico(Verbos verbos, ILogger<Servico> log) : BackgroundS
     protected override async Task ExecuteAsync(CancellationToken parar)
     {
         await Task.Yield();
+        using CancellationTokenRegistration saida = parar.Register(Manutencao.Encerrar);
         string aplicativo = Instalacao.Aplicativo();
         using ECDsa identidade = Instalacao.Identidade();
         while (!parar.IsCancellationRequested)

@@ -18,13 +18,8 @@ function instalarSaude(cerebro) {
 
   const health = deps.health && typeof deps.health === 'object' ? deps.health : null;
   const healthPlatform = health && typeof health.platform === 'string' ? health.platform : platform;
-  let silentCache = null;
-  async function canSilent() {
-    if (silentCache !== null) return silentCache;
-    const v = await Promise.resolve().then(() => health.canElevateSilently && health.canElevateSilently()).catch(() => false);
-    silentCache = v === true;
-    return silentCache;
-  }
+  /** Muda com o app aberto: a pessoa dá ou tira a permissão do "Testar sozinho". */
+  const canSilent = async () => (await Promise.resolve().then(() => health.canElevateSilently && health.canElevateSilently()).catch(() => false)) === true;
   let windowsLastCache = null;
   async function windowsLast() {
     if (windowsLastCache && now() - windowsLastCache.at < DAY) return windowsLastCache.value;

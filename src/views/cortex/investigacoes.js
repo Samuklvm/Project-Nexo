@@ -60,10 +60,11 @@
   if (readRestoreWarn() && has('getLabStatus')) Promise.resolve(bridge.getLabStatus()).then((status) => { if (status && !status.pending) clearRestoreWarn(); }).catch(() => {});
 
   /* ---------- Permissão ---------- */
-  const PACTS = [
-    { id: 'observar', icon: 'i-eye', title: 'Só observar', text: 'Olha, lembra e investiga, e não muda nada no PC; com o PC parado e sem jogo, faz medições curtas para comparar, sem limite diário.' },
-    { id: 'pedir', icon: 'i-shield', title: 'Pedir antes de testar', text: 'Quando um teste puder provar a causa, antes da verificação completa, de testar um item do seu plano ou de uma manutenção (otimizar unidade, conferir os arquivos do sistema), o Cortex pede aqui e espera a sua resposta.' },
-    { id: 'sozinho', icon: 'i-flask', title: 'Testar sozinho com o PC parado', text: 'Só ajustes de risco baixo, só com o PC parado e sem jogo; cada ajuste volta ao original no fim. Sem limite diário de testes. Verificações e manutenções seguem os intervalos próprios. O que pede permissão de administrador ele só pede, nunca com você longe.' }
+  // Função: o texto acompanha a troca de idioma com o app aberto.
+  const pacts = () => [
+    { id: 'observar', icon: 'i-eye', title: tr('cortex.pact.observar.title', 'Só observar'), text: tr('cortex.pact.observar.text', 'Olha, lembra e investiga, e não muda nada no PC; com o PC parado e sem jogo, faz medições curtas para comparar, sem limite diário.') },
+    { id: 'pedir', icon: 'i-shield', title: tr('cortex.pact.pedir.title', 'Pedir antes de testar'), text: tr('cortex.pact.pedir.text', 'Quando um teste puder provar a causa, antes da verificação completa, de testar um item do seu plano ou de uma manutenção (otimizar unidade, conferir os arquivos do sistema), o Cortex pede aqui e espera a sua resposta.') },
+    { id: 'sozinho', icon: 'i-flask', title: tr('cortex.pact.sozinho.title', 'Testar sozinho com o PC parado'), text: tr('cortex.pact.sozinho.text', 'Só ajustes de risco baixo, só com o PC parado e sem jogo; cada ajuste volta ao original no fim. Sem limite diário de testes. Verificações e manutenções seguem os intervalos próprios. O que pede administrador só roda sem você aqui se essa permissão já foi dada.') }
   ];
   const RISK_LABEL = { baixo: 'Só baixo', moderado: 'Até moderado', alto: 'Até alto' };
   /** Roving tabindex de um grupo de escolha: só a opção marcada (ou a primeira) entra na ordem do Tab. */
@@ -76,7 +77,7 @@
     const host = $id('cx-pacts');
     const s = cx.settings || { permission: 'observar', maxRisk: 'baixo', recommended: 'observar' };
     const off = !cx.settings || cx.stats?.ativo === false;
-    host.innerHTML = PACTS.map((pact) => `<button type="button" class="cx-pact" role="radio" data-pact="${pact.id}" aria-checked="${s.permission === pact.id}"${off ? ' disabled' : ''}>
+    host.innerHTML = pacts().map((pact) => `<button type="button" class="cx-pact" role="radio" data-pact="${pact.id}" aria-checked="${s.permission === pact.id}"${off ? ' disabled' : ''}>
         ${corners()}<i class="cx-pick" aria-hidden="true"></i>${pact.id === s.recommended ? `<span class="cx-reco${s.recommended === 'sozinho' ? '' : ' padrao'}">${s.recommended === 'sozinho' ? 'Recomendado' : 'Padrão sem a IA'}</span>` : ''}${s.permission === pact.id && s.chosen ? '<span class="cx-chosen">Sua escolha</span>' : ''}
         <span class="cx-sigil"><svg aria-hidden="true"><use href="#${pact.icon}"/></svg></span>
         <strong>${pact.title}</strong><span class="cx-pact-text">${pact.text}</span></button>`).join('');
@@ -87,33 +88,46 @@
     if (!extra) { extra = document.createElement('div'); extra.className = 'cx-pact-extra'; host.after(extra); }
     const ext = s.extremo || { on: false };
     const inUse = s.emUso ? '<p class="cx-note">Testando mesmo com você usando o PC (você pediu na Conversa). Jogo, bateria, calor e programas pesados ainda fazem o Cortex parar.</p><button type="button" class="cx-btn ghost" data-emuso-off>Voltar a esperar o PC parado</button>' : '';
-    extra.innerHTML = `${inUse}<p>${ext.on ? `Modo extremo ligado (${ext.modo === 'sozinho' ? 'testa o arriscado sozinho, com o PC parado' : 'o arriscado espera o seu “Testar agora”'}).` : 'Ajustes de risco moderado e alto ficam no modo extremo.'}</p><button type="button" class="cx-btn ghost" data-goto-sala="laboratorio">${ext.on ? 'Ver o modo extremo' : 'Ligar no Laboratório'}</button>${cx.pactNote ? `<p class="cx-note">${escapeHtml(cx.pactNote)}</p>` : ''}`;
+    // A pessoa recusou a janela do Windows, ou o modo já vinha ligado (IA conectada): o convite fica aqui até ela liberar.
+    const solo = s.permission === 'sozinho' && cx.solo?.servico && !cx.solo.liberado
+      ? `<p class="cx-note">${escapeHtml(tr('cortex.solo.missing', 'Falta a permissão de administrador: sem ela, o que mexe no sistema espera você. O Windows pergunta uma vez só, e ela vale enquanto este modo estiver ligado.'))}</p><button type="button" class="cx-btn" data-solo-allow>${escapeHtml(tr('cortex.solo.allow', 'Dar a permissão agora'))}</button>`
+      : s.permission === 'sozinho' && cx.solo?.liberado ? `<p class="cx-note">${escapeHtml(tr('cortex.solo.active', 'Permissão de administrador dada. Ela acaba quando você sair deste modo.'))}</p>` : '';
+    extra.innerHTML = `${inUse}${solo}<p>${ext.on ? `Modo extremo ligado (${ext.modo === 'sozinho' ? 'testa o arriscado sozinho, com o PC parado' : 'o arriscado espera o seu “Testar agora”'}).` : 'Ajustes de risco moderado e alto ficam no modo extremo.'}</p><button type="button" class="cx-btn ghost" data-goto-sala="laboratorio">${ext.on ? 'Ver o modo extremo' : 'Ligar no Laboratório'}</button>${cx.pactNote ? `<p class="cx-note">${escapeHtml(cx.pactNote)}</p>` : ''}`;
   }
 
   $id('cx-pacts')?.parentElement?.addEventListener('click', (event) => {
     if (event.target.closest('[data-emuso-off]')) void choose({ emUso: false }, 'O Cortex volta a testar só com o PC parado.');
+    const allow = event.target.closest('[data-solo-allow]');
+    if (allow) { allow.disabled = true; void allowSolo(); }
   });
+  async function allowSolo() {
+    try {
+      cx.solo = await bridge.cortexSoloAllow();
+      showToast(cx.solo.liberado ? tr('cortex.solo.granted', 'Pronto: o Cortex testa sozinho sem pedir permissão de novo.') : tr('cortex.solo.refused', 'Sem a permissão, o Cortex pede quando você estiver aqui.'));
+    } catch (error) { showToast(error.message || tr('cortex.solo.refused', 'Sem a permissão, o Cortex pede quando você estiver aqui.')); }
+    renderPacts();
+  }
   async function choose(patch, success) {
     if (!has('cortexSetSettings')) return;
     try {
       const result = await bridge.cortexSetSettings(patch);
-      if (result?.ok) { cx.settings = result.settings || cx.settings; cx.pendingRisk = null; cx.pactNote = ''; if (success) showToast(success); }
+      if (result?.ok) { cx.settings = result.settings || cx.settings; cx.pendingRisk = null; cx.pactNote = ''; if (success) showToast(success); if (has('cortexSoloState')) cx.solo = await bridge.cortexSoloState(); }
       else { cx.pactNote = result?.reason || 'Não consegui guardar a escolha agora.'; if (result?.settings) cx.settings = result.settings; }
     } catch (error) { cx.pactNote = error.message || 'Não consegui guardar a escolha agora.'; }
     renderPacts();
     renderStats();
   }
-  const PACT_DONE = { observar: 'O Cortex só observa: nada muda no PC.', pedir: 'O Cortex vai pedir aqui antes de testar qualquer ajuste.', sozinho: 'O Cortex pode testar ajustes de risco baixo com o PC parado.' };
+  const pactDone = () => ({ observar: tr('cortex.pact.observar.done', 'O Cortex só observa: nada muda no PC.'), pedir: tr('cortex.pact.pedir.done', 'O Cortex vai pedir aqui antes de testar qualquer ajuste.'), sozinho: tr('cortex.pact.sozinho.done', 'O Cortex pode testar ajustes de risco baixo com o PC parado.') });
   function pickPact(id) {
     const s = cx.settings || {};
     if (id === s.permission && id !== 'pedir') return;
     cx.pendingRisk = null; cx.pactNote = '';
     if (id === 'pedir') {
       if (s.permission === 'pedir') return;
-      choose({ permission: 'pedir', maxRisk: 'baixo' }, PACT_DONE.pedir);
+      choose({ permission: 'pedir', maxRisk: 'baixo' }, pactDone().pedir);
       return;
     }
-    choose({ permission: id }, PACT_DONE[id]);
+    choose({ permission: id }, pactDone()[id]);
   }
   function pickRisk(risk) {
     const s = cx.settings || {};

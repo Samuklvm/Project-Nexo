@@ -215,7 +215,21 @@ try {
 ${WRITE_RESULT}`;
 }
 
+/** A permissão do "Testar sozinho" (electron/broker/modo-sozinho.cjs): só esta janela do Windows grava; o serviço confere. */
+function soloModeBody(sid) {
+  if (!USER_SID.test(String(sid))) throw new Error('Identificador do usuário inválido.');
+  return String.raw`
+$r = @{ ok = $false; note = '' }
+try {
+  $k = 'HKLM:\SOFTWARE\NexoDeviceCare\Broker\Sozinho'
+  if (-not (Test-Path -LiteralPath $k)) { New-Item -Path $k -Force -ErrorAction Stop | Out-Null }
+  New-ItemProperty -LiteralPath $k -Name ${psQuote(sid)} -Value 1 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+  $r.ok = $true
+} catch { $r.note = $_.Exception.Message }
+${WRITE_RESULT}`;
+}
+
 module.exports = {
   SID_PERF_LOG_USERS, USER_SID, WRITE_RESULT, driverInstallBody, perfLogUsersBody, psQuote, restorePointBody,
-  restorePointCore
+  restorePointCore, soloModeBody
 };
