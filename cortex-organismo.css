@@ -38,7 +38,7 @@ body[data-view="cortex"] .stage:has(> [data-view-panel="cortex"][data-part="conv
 [data-view-panel="cortex"] .cv-side-item.is-on { background: var(--fill-hi); }
 [data-view-panel="cortex"] .cv-side-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; border: 0; background: none; color: var(--ink-2); font-size: var(--fs-sm); text-align: left; }
 [data-view-panel="cortex"] .cv-side-item:hover .cv-side-open, [data-view-panel="cortex"] .cv-side-item.is-on .cv-side-open { color: var(--ink); }
-[data-view-panel="cortex"] .cv-side-open span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+[data-view-panel="cortex"] .cv-side-open span { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin: 6px 0; line-height: 1.3; overflow-wrap: anywhere; }
 [data-view-panel="cortex"] .cv-side-open small { flex: none; color: var(--ink-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 [data-view-panel="cortex"] .cv-side-item.is-busy .cv-side-open span { color: var(--accent); }
 [data-view-panel="cortex"] .cv-side-acts { display: none; padding-right: 3px; }
