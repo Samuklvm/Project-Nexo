@@ -5,6 +5,7 @@
   "settings.language": "Sprache der Oberfläche",
   "settings.languageHelp": "Wähle die Sprache der App-Oberfläche.",
   "settings.languageAuto": "Automatisch (Systemsprache)",
+  "settings.languagePartial": "Diese Sprache ist noch nicht vollständig: {percent} wurden bereits übersetzt. Fehlende Teile werden auf Englisch oder Portugiesisch angezeigt und kommen in den nächsten Updates.",
   "settings.reset": "Auf Standard zurücksetzen",
   "settings.sync2.loading": "Laden…",
   "settings.sync2.unavailable": "Sync 2.0 konnte jetzt nicht geöffnet werden: {message}",
