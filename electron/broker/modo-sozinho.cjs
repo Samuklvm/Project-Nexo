@@ -7,7 +7,7 @@
  *   estado()                 → { servico, liberado } (guardado por um minuto)
  *   liberado()               → a permissão está valendo agora?
  *   liberar()                → pede a permissão, se faltar → { servico, liberado, recusou }
- *   acompanhar(patch, saida) → depois de uma escolha da pessoa no Cortex: pede ao ligar o modo, tira ao desligar
+ *   mudar(patch, gravar)     → grava uma escolha da pessoa no Cortex; pede ao ligar o modo, tira ao desligar
  */
 'use strict';
 
@@ -43,15 +43,18 @@ function createModoSozinho({ broker, elevate, now = Date.now }) {
     lido = null;
   }
 
-  async function acompanhar(patch, saida) {
-    if (saida?.ok !== true || !patch?.permission) return saida;
+  async function acompanhar(permission) {
     try {
-      if (saida.settings?.permission === 'sozinho') await liberar(); else await tirar();
+      if (permission === 'sozinho') await liberar(); else await tirar();
     } catch { lido = null; /* sem a permissão, o Cortex pede num cartão, com a pessoa ali */ }
+  }
+  async function mudar(patch, gravar) {
+    const saida = await gravar(patch);
+    if (saida?.ok === true && patch?.permission) await acompanhar(saida.settings?.permission);
     return saida;
   }
 
-  return { acompanhar, estado: async () => publico(await atual()), liberado: async () => publico(await atual()).liberado, liberar };
+  return { estado: async () => publico(await atual()), liberado: async () => publico(await atual()).liberado, liberar, mudar };
 }
 
 module.exports = { createModoSozinho };

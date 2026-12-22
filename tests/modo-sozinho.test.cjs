@@ -23,13 +23,13 @@ function pc({ servico = true, aceita = true } = {}) {
 test('ligar o modo abre uma janela só, e a permissão vale até desligar', async () => {
   const { estado, modo } = pc();
   assert.equal(await modo.liberado(), false);
-  await modo.acompanhar({ permission: 'sozinho' }, LIGOU);
+  await modo.mudar({ permission: 'sozinho' }, async () => LIGOU);
   assert.deepEqual(estado.janelas, [['solo-mode', { sid: SID }]]);
   assert.equal(await modo.liberado(), true);
-  await modo.acompanhar({ permission: 'sozinho' }, LIGOU);
+  await modo.mudar({ permission: 'sozinho' }, async () => LIGOU);
   await modo.liberar();
   assert.equal(estado.janelas.length, 1, 'já liberado não pergunta de novo');
-  await modo.acompanhar({ permission: 'pedir' }, DESLIGOU);
+  await modo.mudar({ permission: 'pedir' }, async () => DESLIGOU);
   assert.equal(estado.valendo, false);
   assert.equal(await modo.liberado(), false);
 });
@@ -42,22 +42,22 @@ test('dois cliques juntos abrem uma janela só', async () => {
 
 test('recusar a janela não desfaz a escolha, e dá para tentar de novo', async () => {
   const { estado, modo } = pc({ aceita: false });
-  assert.equal(await modo.acompanhar({ permission: 'sozinho' }, LIGOU), LIGOU);
+  assert.equal(await modo.mudar({ permission: 'sozinho' }, async () => LIGOU), LIGOU);
   assert.deepEqual(await modo.liberar(), { servico: true, liberado: false, recusou: true });
   assert.equal(estado.janelas.length, 2);
 });
 
 test('nunca abre janela: sem o serviço, com a escolha recusada, ou mexendo em outra coisa', async () => {
   const semServico = pc({ servico: false });
-  await semServico.modo.acompanhar({ permission: 'sozinho' }, LIGOU);
+  await semServico.modo.mudar({ permission: 'sozinho' }, async () => LIGOU);
   assert.deepEqual(await semServico.modo.liberar(), { servico: false, liberado: false, recusou: false });
   const { estado, modo } = pc();
-  await modo.acompanhar({ permission: 'sozinho' }, { ok: false });
-  await modo.acompanhar({ emUso: true }, LIGOU);
+  await modo.mudar({ permission: 'sozinho' }, async () => ({ ok: false }));
+  await modo.mudar({ emUso: true }, async () => LIGOU);
   assert.equal(estado.janelas.length + semServico.estado.janelas.length, 0);
   const semBroker = createModoSozinho({ broker: null, elevate: async () => { throw new Error('não devia'); } });
   assert.deepEqual(await semBroker.estado(), { servico: false, liberado: false });
-  await semBroker.acompanhar({ permission: 'pedir' }, DESLIGOU);
+  await semBroker.mudar({ permission: 'pedir' }, async () => DESLIGOU);
 });
 
 test('a janela do Windows grava só a conta de quem pediu', () => {

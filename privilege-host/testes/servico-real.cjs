@@ -11,13 +11,14 @@ const { CHAVE, createBroker, comBroker } = require('../../electron/broker/broker
 const { createManutencao } = require('../../electron/broker/manutencao.cjs');
 const { createLeituras } = require('../../electron/broker/leituras.cjs');
 const { TWEAKS } = require('../../electron/system-scan.cjs');
+const REG = `${process.env.SystemRoot}\\System32\\reg.exe`;
 const POWERSHELL = `${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
 
 const run = (file, args) => new Promise((resolve) => { execFile(file, args, (error, stdout) => resolve({ code: error ? 1 : 0, stdout: String(stdout || '') })); });
 const broker = createBroker({ net, run });
 const semUac = async (task) => { throw new Error(`${task} caiu no UAC`); };
 const elevar = comBroker({ broker, elevate: semUac, registrar: console.log });
-const ler = (key, name) => { try { return execFileSync('reg', ['query', `HKLM\\${key}`, '/v', name, '/reg:64'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return null; } };
+const ler = (key, name) => { try { return execFileSync(REG, ['query', `HKLM\\${key}`, '/v', name, '/reg:64'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return null; } };
 
 const MODOS = {
   async aceito() {
@@ -72,7 +73,7 @@ const MODOS = {
     assert.match((await manutencao.rodar('sfc')).resumo, /permissão/);
     assert.ok(await leituras.temporizadores() >= 0);
     const SOZINHO = `HKLM\\SOFTWARE\\NexoDeviceCare\\Broker\\Sozinho`;
-    execFileSync('reg', ['add', SOZINHO, '/v', status.conta, '/t', 'REG_DWORD', '/d', '1', '/f', '/reg:64']);
+    execFileSync(REG, ['add', SOZINHO, '/v', status.conta, '/t', 'REG_DWORD', '/d', '1', '/f', '/reg:64']);
     assert.equal((await broker.status()).sozinho, true);
     const unidade = process.env.SystemDrive[0];
     const otimizada = await manutencao.rodar('otimizar-unidade', unidade);
