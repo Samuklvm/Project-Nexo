@@ -87,7 +87,7 @@
   ]);
 
   const notes = () => window.NexoNovidades?.versions || [];
-  add('updates', [
+  add('settings', [
     { id: 'versao-anterior', icon: 'history', title: 'Versão anterior', compute: () => { const v = versionsSeen(); return v.length >= 2 ? { value: v[v.length - 2].version, text: true, detail: `usada até ${H.when(v[v.length - 1].at)}` } : null; }, empty: 'Primeira versão' },
     { id: 'novidades-total', icon: 'spark', title: 'Novidades acumuladas', compute: () => { const n = notes(); return n.length ? { value: H.nf(H.sum(n.map((v) => H.sum(v.sections.map((s) => s.items.length))))), detail: `itens nas notas de ${H.plural(n.length, 'versão', 'versões')}` } : null; } },
     { id: 'sistemas', icon: 'screen', title: 'Sistemas suportados', compute: () => ({ value: 'Windows e Linux', text: true, detail: 'Windows 10 e 11 de 64 bits · Linux x64 (AppImage e .deb)' }) }

@@ -100,7 +100,7 @@
     const useMemory = fromMemory && fromMemory.coverage >= Nexo.store.brain.learning().coverage;
     const { grid, max } = useMemory ? fromMemory : fromBrain;
     const weekdays = dayShort();
-    const rgb = habitMetric === 'cpu' ? '90, 215, 255' : '160, 140, 255';
+    const rgb = habitMetric === 'cpu' ? '125, 191, 211' : '178, 160, 208';
     const now = new Date();
     const hourLabel = (_, hour) => `<span class="h-hour">${hour % 3 === 0 ? hour : ''}</span>`;
     let html = `<span></span>${Array.from({ length: 24 }, hourLabel).join('')}`;
@@ -142,15 +142,15 @@
 
   /** Mede os programas que mais pesam, a pedido (botão "Medir agora"). */
   async function measureProcesses(button) {
-    if (!desktopBridge?.getTopProcesses) { showToast(t('analysis.desktopOnly', 'A leitura de processos está disponível no aplicativo desktop.')); return null; }
-    setButtonBusy(button, true, t('analysis.measuring', 'Medindo…'));
+    if (!desktopBridge?.getTopProcesses) { showToast(t('analysis.desktopOnly', t('analysis.leituraProcessosDisponivelAplicativo'))); return null; }
+    setButtonBusy(button, true, t('analysis.measuring', t('analysis.medindo')));
     try {
       const result = await desktopBridge.getTopProcesses();
       Nexo.state.processes = result;
       renderProcesses(result);
       return result;
     } catch (error) {
-      showToast(error.message || t('analysis.measureFailed', 'Não foi possível ler os processos.'));
+      showToast(error.message || t('analysis.measureFailed', t('analysis.naoFoiPossivelLer')));
       return null;
     } finally { setButtonBusy(button, false); }
   }
@@ -175,12 +175,12 @@
     setAppStatus('Analisando');
     const result = await measureProcesses(button);
     const saved = await sendQuick(result, Nexo.currentInsights());
-    if (saved?.curiosidades?.length) showToast('O Cortex viu um problema real nos últimos minutos e abriu uma investigação.');
+    if (saved?.curiosidades?.length) showToast(t('analysis.cortexViuProblemaReal'));
     await renderAll();
     const count = Nexo.currentInsights().length;
-    setAppStatus('Monitoramento ativo');
+    setAppStatus(t('analysis.monitoramentoAtivo'));
     recordActivity('Análise inteligente', count ? `${count} ${count > 1 ? 'observações' : 'observação'}` : 'nada preocupante');
-    showToast(count ? `Análise concluída: ${count} ${count > 1 ? 'observações' : 'observação'}.` : 'Análise concluída: nada preocupante.');
+    showToast(count ? t('analysis.analiseConcluida', { count, count2: count > 1 ? 'observações' : 'observação' }) : t('analysis.analiseConcluidaNadaPreocupante'));
   };
 
   document.getElementById('run-diagnosis')?.addEventListener('click', () => Nexo.runAnalysis());

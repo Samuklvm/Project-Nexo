@@ -14,6 +14,7 @@
   else { root.NexoIaOnboarding = api; api.mount(); }
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+  const t = (key, vars) => (typeof window !== 'undefined' ? window : globalThis).NexoI18n?.t(key, vars) ?? key;
 
   const MIN_FREE = 2;
   const SNOOZE_MS = 7 * 86400000;
@@ -52,20 +53,27 @@
     const snoozed = () => { try { return Date.now() - Number(localStorage.getItem(SNOOZE_KEY) || 0) < SNOOZE_MS; } catch { return false; } };
     function render() {
       const p = plan(state);
-      box.hidden = !state || p.pronto || snoozed();
+      const alone = p.ligadas === 0; // sem nenhuma IA, estes passos são a própria tela da Conversa: nada de esconder
+      box.hidden = !state || p.pronto || (!alone && snoozed());
       if (box.hidden) { box.innerHTML = ''; return; }
+      // Sem IA, os passos são a tela inteira; com uma ligada, viram uma linha no pé da lista de conversas.
+      const home = document.querySelector(alone ? '.cv-start' : '.cv-side');
+      if (home && box.parentElement !== home) home.append(box);
       const step = (n, done, title, body) => `<li class="cv-ob-step${done ? ' is-done' : ''}"><span class="cv-ob-n" aria-hidden="true">${done ? '✓' : n}</span><div><b>${title}</b>${done ? '' : body}</div></li>`;
       const orDone = !p.falta.includes('openrouter');
       const backupDone = !p.falta.includes('reserva');
       const backupBody = opened
-        ? `<form class="cv-ob-paste" data-ob-form><input type="password" autocomplete="off" spellcheck="false" placeholder="${te('colar', { hint: opened.hint }, `Cole aqui a chave (começa com ${opened.hint})`)}" aria-label="${te('colarRotulo', null, 'Chave da IA reserva')}" /><button class="btn primary" type="submit"${busy ? ' disabled' : ''}>${te('ligar', null, 'Ligar')}</button></form>`
-        : `<p>${te('reservaPorque', null, 'Outra empresa, outra fila: quando o OpenRouter lota, a reserva responde.')}</p><div class="cv-ob-btns">${BACKUPS.map((b, i) => `<button class="btn${i ? '' : ' primary'}" type="button" data-ob-backup="${b.id}">${te('pegarChave', { name: b.name }, `Pegar a chave grátis do ${b.name}`)}</button>`).join('')}</div>`;
-      box.innerHTML = `<section class="cv-ob" aria-label="${te('titulo', null, 'Conecte 2 IAs grátis')}">
-        <header><h3>${te('titulo', null, 'Conecte 2 IAs grátis')}</h3><p>${te('porque', { n: p.ligadas }, 'Com duas, o Cortex continua pensando quando uma lota. Grátis, sem cartão. Ligadas agora: {n}.')}</p></header>
-        <ol>${step(1, orDone, tr('passo1', null, 'OpenRouter: dezenas de modelos grátis'), `<p>${te('passo1Como', null, 'Entra pelo navegador; nenhuma chave para copiar.')}</p><div class="cv-ob-btns"><button class="btn primary" type="button" data-ob="openrouter"${busy ? ' disabled' : ''}>${te('conectarOr', null, 'Conectar o OpenRouter')}</button></div>`)}
-        ${step(2, backupDone, tr('passo2', null, 'Uma reserva rápida: Groq ou NVIDIA NIM'), backupBody)}</ol>
-        <button class="cv-link" type="button" data-ob="adiar">${te('agoraNao', null, 'Agora não')}</button>
-      </section>`;
+        ? `<form class="cv-ob-paste" data-ob-form><input type="password" autocomplete="off" spellcheck="false" placeholder="${te('colar', { hint: opened.hint }, t('cortex.onb.coleAquiChaveComeca', { hint: opened.hint }))}" aria-label="${te('colarRotulo', null, 'Chave da IA reserva')}" /><button class="btn sm primary" type="submit"${busy ? ' disabled' : ''}>${te('ligar', null, 'Ligar')}</button></form>`
+        : `<p>${te('reservaPorque', null, t('cortex.onb.outraEmpresaOutraFila'))}</p><div class="cv-ob-btns">${BACKUPS.map((b, i) => `<button class="btn sm" type="button" data-ob-backup="${b.id}">${te('pegarChave', { name: b.name }, t('cortex.onb.pegarChaveGratis', { name: b.name }))}</button>`).join('')}</div>`;
+      const title = te('titulo', null, t('cortex.onb.conecte2IasGratis'));
+      const why = te('porque', { n: p.ligadas }, 'Com duas, o Cortex continua pensando quando uma lota. Grátis, sem cartão. Ligadas agora: {n}.');
+      const [open, close] = alone
+        ? [`<section class="cv-ob" aria-label="${title}"><header><h3>${title}</h3><p>${why}</p></header>`, `<p class="cv-ob-foot"><button class="cv-link" type="button" data-cv="conectar">${te('outras', null, 'Usar outra IA ou uma chave minha')}</button></p></section>`]
+        : [`<details class="cv-ob"${opened ? ' open' : ''}><summary>${te('curto', null, t('cortex.onb.ligarIaReserva'))}</summary><p>${why}</p>`, `<p class="cv-ob-foot"><button class="cv-link" type="button" data-ob="adiar">${te('agoraNao', null, t('cortex.onb.agoraNao'))}</button></p></details>`];
+      box.innerHTML = `${open}
+        <ol>${step(1, orDone, tr('passo1', null, t('cortex.onb.openrouterDezenasModelosGratis')), `<p>${te('passo1Como', null, t('cortex.onb.entraPeloNavegadorNenhuma'))}</p><div class="cv-ob-btns"><button class="btn sm primary" type="button" data-ob="openrouter"${busy ? ' disabled' : ''}>${te('conectarOr', null, 'Conectar o OpenRouter')}</button></div>`)}
+        ${step(2, backupDone, tr('passo2', null, t('cortex.onb.reservaRapidaGroqOu')), backupBody)}</ol>
+        ${close}`;
     }
     async function refresh() { try { state = await bridge.iaGet(); } catch { state = null; } render(); }
     async function run(fn) {
@@ -88,7 +96,7 @@
       event.preventDefault();
       const key = event.target.querySelector('input')?.value.trim() || '';
       const target = backupFor(key);
-      if (!target) { window.showToast?.(tr('chaveErrada', null, 'Essa chave não parece do Groq (gsk_) nem da NVIDIA (nvapi-).')); return; }
+      if (!target) { window.showToast?.(tr('chaveErrada', null, t('cortex.onb.essaChaveNaoParece'))); return; }
       void run(() => bridge.iaSetProviderKey(target.id, key)).then(() => { opened = null; render(); });
     });
     window.Nexo?.on?.('ia', (s) => { state = s; render(); });

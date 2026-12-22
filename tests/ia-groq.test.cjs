@@ -188,6 +188,6 @@ test('costura: IPC, preload, link da chave, cartão nos Ajustes e o "pelo Groq" 
   assert.match(view, /function providerCard/);
   assert.match(view, /data-ia="prov-key" data-prov="\$\{id\}"/);
   const conv = read('src/view-conversa.js');
-  assert.match(conv, /pelo \$\{PROV_NAMES\[m\.via\]\}/);
+  assert.match(conv, /PROV_NAMES\[via\] \? t\('[\w.]+', \{ nome: PROV_NAMES\[via\] \}\)/);
   assert.match(conv, /ready \?\? /);
 });

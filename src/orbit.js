@@ -65,7 +65,7 @@
   /* Cor de destaque lida uma vez por mudança de tom ou de cor (ler o estilo a cada quadro forçava recálculo). */
   let toneCache = null;
   const accent = () => {
-    toneCache ||= getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#5ad7ff';
+    toneCache ||= Nexo.charts.hex(getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#7dbfd3');
     return toneCache;
   };
   new MutationObserver(() => { toneCache = null; }).observe(document.body, { attributes: true, attributeFilter: ['data-tone', 'style', 'class'] });
@@ -84,7 +84,7 @@
     const tone = accent();
 
     context.lineWidth = 1;
-    context.strokeStyle = 'rgba(150, 190, 255, 0.24)';
+    context.strokeStyle = 'rgba(232, 225, 212, 0.2)';
     context.setLineDash([3, 7]);
     for (const planet of PLANETS) { context.beginPath(); context.ellipse(cx, cy, rx * planet.orbit, ry * planet.orbit, 0, 0, Math.PI * 2); context.stroke(); }
     context.setLineDash([]);
@@ -105,9 +105,9 @@
     /** Pinta um planeta na posição calculada, mais apagado quando está atrás da órbita. */
     const paint = ({ planet, x, y, depth, front }) => {
       const dim = planet.value === null ? 0.35 : 1;
-      const base = palette[planet.color] || '#5ad7ff';
+      const base = palette[planet.color] || '#7dbfd3';
       const heat = planet.hot ? planet.shown / 100 : clamp((planet.shown - 80) / 20, 0, 1) * 0.8;
-      const color = blend(base.length === 7 ? base : '#5ad7ff', '#ff7a95', heat);
+      const color = blend(base, '#e08683', heat);
       const radius = (7.5 + (planet.shown / 100) * 11) * depth;
       context.save();
       context.globalAlpha = dim * (front ? 1 : 0.65);
@@ -117,27 +117,26 @@
         context.lineCap = 'round'; context.beginPath(); context.moveTo(planet.trail[i - 1][0], planet.trail[i - 1][1]); context.lineTo(planet.trail[i][0], planet.trail[i][1]); context.stroke();
       }
       context.globalAlpha = dim * (front ? 1 : 0.65);
-      const glow = context.createRadialGradient(x, y, 0, x, y, radius * 3.4);
-      glow.addColorStop(0, color); glow.addColorStop(0.25, color); glow.addColorStop(1, 'rgba(0,0,0,0)');
-      context.globalAlpha = dim * 0.28; context.fillStyle = glow; context.beginPath(); context.arc(x, y, radius * 3.4, 0, Math.PI * 2); context.fill();
       context.globalAlpha = dim * (front ? 1 : 0.7);
       const body = context.createRadialGradient(x - radius * 0.35, y - radius * 0.35, radius * 0.1, x, y, radius);
-      body.addColorStop(0, '#ffffff'); body.addColorStop(0.35, color); body.addColorStop(1, color);
+      body.addColorStop(0, '#efe9dd'); body.addColorStop(0.35, color); body.addColorStop(1, color);
       context.fillStyle = body; context.beginPath(); context.arc(x, y, radius, 0, Math.PI * 2); context.fill();
       if (front && planet.label) {
-        context.globalAlpha = dim * 0.95; context.font = '600 11.5px "Segoe UI", system-ui, sans-serif'; context.fillStyle = '#e4eaff'; context.textBaseline = 'middle';
-        context.shadowColor = 'rgba(2,4,16,0.9)'; context.shadowBlur = 6;
-        context.fillText(`${t(planet.nameKey)} ${planet.label}`, x + radius + 8, y - radius - 2);
+        context.globalAlpha = dim * 0.95; context.font = '550 12px "Plex Nexo", system-ui, sans-serif'; context.fillStyle = '#efe9dd'; context.textBaseline = 'middle';
+        context.shadowColor = 'rgba(12,11,9,0.9)'; context.shadowBlur = 6;
+        // O nome fica do lado de fora do planeta, mas nunca passa da borda do mapa.
+        const text = `${t(planet.nameKey)} ${planet.label}`;
+        const size = context.measureText(text).width;
+        const outside = x + radius + 8;
+        const left = outside + size <= width - 6 ? outside : Math.max(6, x - radius - 8 - size);
+        context.fillText(text, left, clamp(y - radius - 2, 10, height - 10));
       }
       context.restore();
     };
 
     placed.filter((item) => !item.front).forEach(paint);
     const pulse = 1 + Math.sin(time / 900) * 0.06;
-    const halo = context.createRadialGradient(cx, cy, 0, cx, cy, 96 * pulse);
-    halo.addColorStop(0, tone); halo.addColorStop(0.22, `${tone.length === 7 ? tone : '#5ad7ff'}66`); halo.addColorStop(1, 'rgba(0,0,0,0)');
-    context.globalAlpha = 0.55; context.fillStyle = halo; context.beginPath(); context.arc(cx, cy, 96 * pulse, 0, Math.PI * 2); context.fill(); context.globalAlpha = 1;
-    context.save(); context.translate(cx, cy); context.rotate(time / 9000); context.fillStyle = '#ffffff'; context.shadowColor = tone; context.shadowBlur = 18;
+    context.save(); context.translate(cx, cy); context.rotate(time / 9000); context.fillStyle = tone;
     const spike = 21 * pulse;
     context.beginPath(); [[0, -spike], [spike * 0.2, -spike * 0.2], [spike, 0], [spike * 0.2, spike * 0.2], [0, spike], [-spike * 0.2, spike * 0.2], [-spike, 0], [-spike * 0.2, -spike * 0.2]].forEach(([x, y], i) => (i ? context.lineTo(x, y) : context.moveTo(x, y))); context.closePath(); context.fill(); context.restore();
     placed.filter((item) => item.front).forEach(paint);
@@ -145,7 +144,8 @@
 
   let running = false;
   // Janela sem foco (outro app na frente, um jogo no outro monitor) também para o mapa: antes ele seguia girando.
-  const visible = () => Nexo.state.view === 'home' && !document.hidden && !Nexo.isIdle?.();
+  const box = canvas.closest?.('details'); // o mapa mora numa seção recolhida: fechado, não desenha nada
+  const visible = () => Nexo.state.view === 'home' && !document.hidden && !Nexo.isIdle?.() && (!box || box.open);
   const quiet = () => Nexo.effectsLite || matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* Anda no relógio único (fx.js), no mesmo quadro do céu: 30 por segundo no máximo. O anel da nota gira junto. */
   function frame(now, elapsed) {
@@ -162,6 +162,7 @@
 
   Nexo.on('snapshot', () => { readValues(); if (!running && visible()) start(); });
   Nexo.on('view', (view) => { if (view === 'home') start(); });
+  box?.addEventListener('toggle', () => { if (box.open) { readValues(); start(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
   Nexo.on('idle', (idle) => { if (!idle) start(); });
   Nexo.on('effects', () => { if (Nexo.state.view === 'home') start(); });

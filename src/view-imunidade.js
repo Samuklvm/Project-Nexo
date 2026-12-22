@@ -6,14 +6,14 @@
  * quando o oráculo libera. Os avisos importantes vão para o portão do Cortex (NexoImunidadeView.avisos).
  */
 (function () {
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const host = () => document.getElementById('cx-imunidade');
   const I = window.NexoImunidade;
   const R = window.NexoRaciocinio;
   const bridge = typeof desktopBridge !== 'undefined' ? desktopBridge : window.nexoDesktop;
   let data = null; let analysis = null; let loading = false; let loadedAt = 0;
   const DAY = 86400000;
-  const ESTADO = { ok: 'Tudo certo', info: 'Para saber', atencao: 'Atenção', critico: 'Urgente' };
-  const corners = () => '<i class="cx-c tl" aria-hidden="true"></i><i class="cx-c tr" aria-hidden="true"></i><i class="cx-c bl" aria-hidden="true"></i><i class="cx-c br" aria-hidden="true"></i>';
+  const ESTADO = { get ok() { return t('imunidade.tela.tudoCerto'); }, get info() { return t('imunidade.tela.saber'); }, get atencao() { return t('imunidade.tela.atencao'); }, get critico() { return t('imunidade.tela.urgente'); } };
   const esc = (v) => (typeof escapeHtml === 'function' ? escapeHtml(v) : String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]));
   const gb = (bytes) => (Number.isFinite(bytes) ? `${(bytes / 1073741824).toFixed(bytes >= 10737418240 ? 0 : 1).replace('.', ',')} GB` : '--');
   const toast = (m) => (typeof showToast === 'function' ? showToast(m) : null);
@@ -35,7 +35,7 @@
     if (!I || !d) return null;
     const nvme = (d.nvme || []).map((disk) => {
       const r = disk.log ? I.nvme(disk.log, disk.historico || []) : null;
-      return r ? { ...r, id: disk.id, nome: disk.nome } : { id: disk.id, nome: disk.nome, estado: 'info', itens: [{ nivel: 'info', texto: disk.err === 'admin' ? 'Para ler a saúde direto do SSD, o Nexo precisa estar como administrador.' : 'O SSD não respondeu à leitura de saúde (nem pelo controlador, nem pelo Windows).' }] };
+      return r ? { ...r, id: disk.id, nome: disk.nome } : { id: disk.id, nome: disk.nome, estado: 'info', itens: [{ nivel: 'info', texto: disk.err === 'admin' ? t('imunidade.tela.lerSaudeDiretoSsd') : t('imunidade.tela.ssdNaoRespondeuLeitura') }] };
     });
     const autopsia = d.platform === 'win32' ? I.autopsia(d.dumps || [], d.eventos || {}) : null;
     const drivers = I.drivers(d.drivers || {});
@@ -55,12 +55,13 @@
     return out;
   }
 
-  const chip = (estado) => `<span class="cx-chip" data-s="${esc(estado === 'critico' ? 'aguardando' : estado === 'atencao' ? 'esperando' : estado === 'ok' ? 'apoiada' : 'aberta')}">${esc(ESTADO[estado] || 'Para saber')}</span>`;
+  const hora = (at) => new Date(at).toLocaleTimeString(window.NexoI18n?.locale || 'pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const chip = (estado) => `<span class="cx-chip" data-s="${esc(estado === 'critico' ? 'aguardando' : estado === 'atencao' ? 'esperando' : estado === 'ok' ? 'apoiada' : 'aberta')}">${esc(ESTADO[estado] || t('imunidade.tela.saber'))}</span>`;
   const lines = (itens) => (itens || []).filter((i) => i && i.texto).map((i) => `<li data-n="${esc(i.nivel)}">${esc(i.texto)}</li>`).join('');
   function card(id, titulo, sec, extra = '', actions = '') {
     if (!sec) return '';
-    return `<article class="cx-prop cx-imu" data-imu="${esc(id)}" data-s="${esc(sec.estado || 'ok')}">${corners()}<small>${chip(sec.estado || 'ok')}</small>
-      <strong>${esc(titulo)}</strong>${extra}<ul class="cx-imu-list">${lines(sec.itens) || '<li data-n="ok">Nada fora do normal.</li>'}</ul>${actions ? `<div class="cx-actions">${actions}</div>` : ''}</article>`;
+    return `<article class="cx-prop cx-imu" data-imu="${esc(id)}" data-s="${esc(sec.estado || 'ok')}"><header><strong>${esc(titulo)}</strong><small>${chip(sec.estado || 'ok')}</small></header>
+      <div class="cx-imu-body">${extra}<ul class="cx-imu-list">${lines(sec.itens) || `<li data-n="ok">${t('imunidade.tela.nadaForaNormal')}</li>`}</ul>${actions ? `<div class="cx-actions">${actions}</div>` : ''}</div></article>`;
   }
 
   function render() {
@@ -69,44 +70,43 @@
     if (!I || !bridge?.imunidadeScan) { el.hidden = true; return; }
     el.hidden = false;
     const a = analysis;
-    const head = `<header class="cx-head"><h3 id="cx-imunidade-t">Imunidade</h3></header>
-      <p class="cx-flavor">O que costuma quebrar sem avisar: o SSD por dentro, as telas azuis, os drivers carregados, o cache de shader, o freio do processador e da placa de vídeo, e o Windows Update que acorda no meio da partida. Tudo só de leitura: o Nexo nunca desliga proteção do Windows nem apaga cache sozinho.${data?.at ? ` Lido às ${esc(new Date(data.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))}.` : ''}</p>`;
+    const head = `<header class="section-head"><div><h2 id="cx-imunidade-t">${t('imunidade.tela.titulo')}</h2><p>${t('imunidade.tela.costumaQuebrarSemAvisar')}${data?.at ? ` ${t('imunidade.tela.lidoAs', { hora: hora(data.at) })}` : ''}</p></div></header>`;
     if (!a) {
-      el.innerHTML = `${head}<p class="cx-empty">${loading ? 'Lendo o SSD, as telas azuis e os drivers… (pode levar até um minuto)' : 'Ainda não li.'}</p><div class="cx-actions"><button type="button" class="cx-btn ghost" data-imu-scan${loading ? ' disabled' : ''}>Ler agora</button></div>`;
+      el.innerHTML = `${head}<p class="cx-empty">${loading ? t('imunidade.tela.lendoSsdTelasAzuis') : t('imunidade.tela.aindaNaoLi')}</p><div class="cx-actions"><button type="button" class="btn sm" data-imu-scan${loading ? ' disabled' : ''}>${t('imunidade.tela.lerAgora')}</button></div>`;
       return;
     }
     const cards = [];
     for (const d of a.nvme) {
-      const extra = Number.isFinite(d.vida) ? `<p class="cx-imu-big"><b>${d.vida}%</b> de vida útil garantida${Number.isFinite(d.tbEscritos) ? ` · ${String(d.tbEscritos).replace('.', ',')} TB escritos` : ''}${Number.isFinite(d.tempC) ? ` · ${d.tempC} °C` : ''}${d.fonte === 'wmi' ? ' · lido pelo Windows (o controlador não deixou)' : ''}</p>` : '';
+      const extra = Number.isFinite(d.vida) ? `<p class="cx-imu-big"><b>${d.vida}%</b> ${t('imunidade.tela.vidaUtilGarantida')}${Number.isFinite(d.tbEscritos) ? `, ${t('imunidade.tela.tbEscritos', { n: d.tbEscritos.toLocaleString(window.NexoI18n?.locale || 'pt-BR') })}` : ''}${Number.isFinite(d.tempC) ? `, ${d.tempC} °C` : ''}${d.fonte === 'wmi' ? `, ${t('imunidade.tela.peloWindows')}` : ''}</p>` : '';
       cards.push(card(`nvme-${d.id}`, `SSD ${d.nome || ''}`.trim(), d, extra));
     }
     if (a.autopsia) {
       const casos = a.autopsia.casos.slice(0, 4).map((c) => `<li data-n="info"><b>${esc(new Date(c.at).toLocaleDateString('pt-BR'))} · ${esc(c.nome)}</b> ${esc(c.leitura)}</li>`).join('');
-      cards.push(card('autopsia', a.autopsia.casos.length ? `Telas azuis (${a.autopsia.casos.length})` : 'Telas azuis', { ...a.autopsia, itens: a.autopsia.itens.length || a.autopsia.casos.length ? a.autopsia.itens : [{ nivel: 'ok', texto: 'Nenhuma tela azul guardada nos últimos 6 meses.' }] },
+      cards.push(card('autopsia', a.autopsia.casos.length ? `${t('imunidade.tela.telasAzuis')} (${a.autopsia.casos.length})` : t('imunidade.tela.telasAzuis'), { ...a.autopsia, itens: a.autopsia.itens.length || a.autopsia.casos.length ? a.autopsia.itens : [{ nivel: 'ok', texto: t('imunidade.tela.nenhumaTelaAzulGuardada') }] },
         casos ? `<ul class="cx-imu-list cx-imu-cases">${casos}</ul>` : ''));
     }
-    cards.push(card('drivers', 'Drivers carregados', a.drivers));
-    const shaderActions = a.shader.podeLimpar ? a.shader.caches.filter((c) => c.arquivos > 0).slice(0, 4).map((c) => `<button type="button" class="cx-btn ghost" data-imu-shader="${esc(c.id)}" title="Apaga só os arquivos de dentro (a pasta fica). Os jogos recompilam na próxima abertura.">Limpar ${esc(c.nome)}</button>`).join('') : '';
+    cards.push(card('drivers', t('imunidade.tela.driversCarregados'), a.drivers));
+    const shaderActions = a.shader.podeLimpar ? a.shader.caches.filter((c) => c.arquivos > 0).slice(0, 4).map((c) => `<button type="button" class="btn sm" data-imu-shader="${esc(c.id)}" title="${esc(t('imunidade.tela.limparDica'))}">${t('imunidade.tela.limpar', { nome: esc(c.nome) })}</button>`).join('') : '';
     const shaderList = a.shader.caches.length ? `<p class="cx-imu-big">${a.shader.caches.map((c) => `${esc(c.nome)}: ${gb(c.bytes)}`).join(' · ')}</p>` : '';
-    cards.push(card('shader', 'Cache de shader', a.shader, shaderList, shaderActions));
-    if (a.freio.itens.length) cards.push(card('freio', 'Por que o clock caiu', { estado: 'info', itens: a.freio.itens }));
-    if (a.deriva && a.deriva.itens.length) cards.push(card('deriva', 'Calor ao longo das semanas', a.deriva));
+    cards.push(card('shader', t('imunidade.tela.cacheShader'), a.shader, shaderList, shaderActions));
+    if (a.freio.itens.length) cards.push(card('freio', t('imunidade.tela.clockCaiu'), { estado: 'info', itens: a.freio.itens }));
+    if (a.deriva && a.deriva.itens.length) cards.push(card('deriva', t('imunidade.tela.calorLongoSemanas'), a.deriva));
     if (a.emboscadas) {
       const e = a.emboscadas;
       const acts = [];
-      if (e.aviso) acts.push('<button type="button" class="cx-btn" data-imu-wu="concluir">Concluir antes de jogar</button>');
-      if (e.aviso && !e.pausado) acts.push('<button type="button" class="cx-btn ghost" data-imu-wu="adiar">Adiar 2 horas</button>');
-      if (data?.windowsUpdate?.nexoPausou) acts.push('<button type="button" class="cx-btn ghost" data-imu-wu="desfazer">Desfazer o adiamento</button>');
-      cards.push(card('emboscadas', 'Windows Update', e.itens.length ? e : { estado: 'ok', itens: [{ nivel: 'ok', texto: 'Nenhuma manutenção do Windows marcada para as próximas 2 horas.' }] }, '', acts.join('')));
+      if (e.aviso) acts.push('<button type="button" class="btn sm primary" data-imu-wu="concluir">' + t('imunidade.tela.concluirAntesJogar') + '</button>');
+      if (e.aviso && !e.pausado) acts.push('<button type="button" class="btn sm" data-imu-wu="adiar">' + t('imunidade.tela.adiar2Horas') + '</button>');
+      if (data?.windowsUpdate?.nexoPausou) acts.push('<button type="button" class="btn sm" data-imu-wu="desfazer">' + t('imunidade.tela.desfazerAdiamento') + '</button>');
+      cards.push(card('emboscadas', t('imunidade.tela.windowsUpdate'), e.itens.length ? e : { estado: 'ok', itens: [{ nivel: 'ok', texto: t('imunidade.tela.nenhumaManutencaoWindowsMarcada') }] }, '', acts.join('')));
     }
-    el.innerHTML = `${head}<div class="cx-props cx-imu-grid">${cards.join('')}</div><div class="cx-actions"><button type="button" class="cx-btn ghost" data-imu-scan${loading ? ' disabled' : ''}>${loading ? 'Lendo…' : 'Ler de novo'}</button></div>`;
+    el.innerHTML = `${head}<div class="cx-props cx-imu-grid">${cards.join('')}</div><div class="cx-actions"><button type="button" class="btn sm" data-imu-scan${loading ? ' disabled' : ''}>${loading ? t('imunidade.tela.lendo') : t('imunidade.tela.lerDeNovo')}</button></div>`;
   }
 
   async function load(force = false) {
     if (!bridge?.imunidadeScan || loading) return;
     if (!force && data && Date.now() - loadedAt < 10 * 60000) { analysis = analyze(data); render(); return; }
     loading = true; render();
-    try { data = await bridge.imunidadeScan({ force }); loadedAt = Date.now(); analysis = analyze(data); } catch (error) { toast(error?.message || 'Não consegui ler agora.'); }
+    try { data = await bridge.imunidadeScan({ force }); loadedAt = Date.now(); analysis = analyze(data); } catch (error) { toast(error?.message || t('imunidade.tela.naoConseguiLerAgora')); }
     loading = false; render();
     window.Nexo?.emit?.('imunidade');
   }
@@ -119,14 +119,14 @@
     if (b.dataset.imuWu === 'adiar' || b.dataset.imuWu === 'desfazer') {
       b.disabled = true;
       const r = b.dataset.imuWu === 'adiar' ? await bridge.imunidadeAdiar(2) : await bridge.imunidadeDesfazer();
-      toast(r?.ok ? (b.dataset.imuWu === 'adiar' ? `Atualizações adiadas até ${new Date(r.ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Elas voltam sozinhas.` : 'Pronto: o adiamento foi desfeito.') : (r?.reason || 'Não deu agora.'));
+      toast(r?.ok ? (b.dataset.imuWu === 'adiar' ? t('imunidade.tela.adiadas', { hora: hora(r.ate) }) : t('imunidade.tela.prontoAdiamentoFoiDesfeito')) : (r?.reason || t('imunidade.tela.naoDeuAgora')));
       load(true);
       return;
     }
     if (b.dataset.imuShader) {
       b.disabled = true;
       const r = await bridge.imunidadeLimparShader(b.dataset.imuShader);
-      toast(r?.ok ? `Pronto: ${r.apagados} arquivos apagados (${gb(r.bytes)})${r.presos ? `; ${r.presos} estavam em uso e ficaram` : ''}.` : (r?.reason || 'Não deu agora.'));
+      toast(r?.ok ? `${t('imunidade.tela.apagados', { n: r.apagados, tamanho: gb(r.bytes) })}${r.presos ? ` ${t('imunidade.tela.presos', { n: r.presos })}` : ''}` : (r?.reason || t('imunidade.tela.naoDeuAgora')));
       load(true);
     }
   });

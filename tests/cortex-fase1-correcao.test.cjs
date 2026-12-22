@@ -21,7 +21,7 @@ const Cortex = require('../src/cortex/cortex.cjs');
 const Salas = require('../src/cortex/salas.cjs');
 const Host = require('../electron/cortex-host.cjs');
 const Session = require('../src/session.js');
-const { joined } = require('./helpers/fontes.cjs');
+const { joined, comTextos } = require('./helpers/fontes.cjs');
 
 const MIN = 60000;
 const DAY = 1440 * MIN;
@@ -393,7 +393,7 @@ test('m-4/m-5/m-9: sinais do SFC com o nome certo; corte espera 3 dias; recusa e
   assert.match(read('PRIVACIDADE.md'), /programas que fecharam sozinhos/);
   assert.doesNotMatch(read('PRIVACIDADE.md'), /viu travamentos/);
   assert.match(read('PRIVACY.md'), /programs that closed on their own/);
-  assert.match(read('src/view-maintenance.js'), /7 dias na unidade e 30 dias no SFC/);
+  assert.match(comTextos('src/view-maintenance.js'), /7 dias na unidade e 30 dias nos arquivos/);
 });
 
 test('m-6/m-8: o aviso da manutenção leva o id e o modo; a tela põe no Diário pelo modo real, inclusive o que ficou com a janela fechada; "Só observar" fecha os cartões', async () => {
@@ -417,9 +417,9 @@ test('m-6/m-8: o aviso da manutenção leva o id e o modo; a tela põe no Diári
   assert.equal(emitted.permission, 'pedir');
   const items = (await s.cortex.healthView()).items;
   assert.ok(items[0].id > 0, 'a sala recebe o id (a tela põe no Diário o que ficou para trás)');
-  const page = joined('src/view-cortex.js');
+  const page = comTextos('src/view-cortex.js');
   assert.match(page, /HEALTH_JOURNAL_KEY = 'nexo-saude-diario-ate'/);
-  assert.match(page, /no modo "\$\{MODE_NAME\[h\.permission \|\| h\.modo\] \|\| 'Testar sozinho com o PC parado'\}"/);
+  assert.match(page, /o Cortex, no modo "\{modo\}"', \{ modo: MODE_NAME\[h\.permission \|\| h\.modo\] \|\| 'Testar sozinho com o PC parado' \}/);
   assert.match(page, /async function catchUpHealthJournal\(\)/);
 });
 
@@ -433,9 +433,9 @@ test('m-7: Linux: o fstrim.timer do sistema conta como otimização; HD fica de 
   assert.match(main, /IS_LINUX && d\.media === 'HDD'/);
 });
 
-test('m-10 e relatório no visual do Cortex: o apagar diz que o laboratório continua sabendo; o diálogo da sessão ganha o traço do Cortex', () => {
-  assert.match(read('src/view-settings.js'), /o laboratório continua sabendo o que aprendeu/);
+test('m-10 e relatório no visual do Cortex: o apagar diz que o laboratório continua sabendo; o diálogo da sessão é o do app', () => {
+  assert.match(comTextos('src/view-settings.js'), /o laboratório continua sabendo o que aprendeu/);
   assert.match(read('src/ui-kit.js'), /Nexo\.dialog = function dialog\(\{ title, html = '', actions = \[\], dismissible = true, wide = false, className = '' \}\)/);
-  assert.match(read('src/view-sessions.js'), /className: Nexo\.state\.view === 'cortex' \? 'cx-modal' : ''/);
-  assert.match(read('cortex.css'), /body\[data-view="cortex"\] \.modal\.cx-modal \{/);
+  // O app tem um desenho só de janela: a sala Sessões não veste mais a dela.
+  assert.doesNotMatch(read('src/view-sessions.js') + read('cortex.css'), /cx-modal/);
 });

@@ -54,7 +54,7 @@
     }
     panel.dataset.part = cx.part;
     railTone();
-    try { if (cx.scene.on) cx.setSceneRoom(cx.part); } catch { /* o cenário ainda não foi criado (abertura da página) */ }
+    try { if (cx.scene.on) cx.setSceneRoom(cx.part); else cx.ensureScene(); } catch { /* o cenário ainda não foi criado (abertura da página) */ }
     if (focus) $id(`cx-part-${cx.part}`)?.focus();
     if (focus || scroll) $id(`cx-part-${cx.part}`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); // aba fora da faixa (abas com rolagem)
     if (scroll) { scrollTarget = anchor || null; scrollToTarget(); cx.scrollAfterRender = true; }

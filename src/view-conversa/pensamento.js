@@ -7,16 +7,16 @@
     $, C, I, SIGIL, bridge, form, greet, has, hm, ideas, input, lastUserIndex, list, log, msgs, off, pad, reduce,
     room, row, scroller, search, send, stepText, thinkBlock, toHtml, tool, whole, why
   } = ctx;
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   /* ---------- Fase 3: pensamento em repouso, humor e convites ---------- */
-  const MOOD_ICON = { animado: '✦', curioso: '◇', tranquilo: '○', gentil: '◌', alerta: '△', preocupado: '◬', sério: '□', humilde: '▽' };
   function renderMood() {
     const el = $('cv-mood');
     if (!el) return;
     const h = ctx.mind?.humor;
     el.hidden = !h || !h.humor;
     if (el.hidden) return;
-    el.textContent = `${MOOD_ICON[h.humor] || '○'} ${h.humor}`;
-    el.title = `O humor do Cortex agora (muda o jeito de falar, nunca os fatos). Volta devagar ao temperamento calmo dele.`;
+    el.textContent = t('cortex.conversa.ui.humor', { humor: h.humor });
+    el.title = t('cortex.conversa.ui.humorDica');
   }
   function renderInvites() {
     const host = $('cv-invite');
@@ -26,51 +26,72 @@
     host.hidden = !itens.length && !testing;
     if (host.hidden) { host.innerHTML = ''; return; }
     if (testing) {
-      host.innerHTML = `<div class="cv-inv is-running"><strong>O Cortex está testando agora</strong><p>Se você precisar do PC, pare: o teste volta tudo ao original e não conta como resultado.</p><div class="cv-inv-acts"><button type="button" class="cv-inv-btn" data-cv="parar-teste">Parar o teste</button></div></div>`;
+      host.innerHTML = `<div class="cv-inv is-running"><div><strong>${t('cortex.conversa.inv.testando')}</strong><p>${t('cortex.conversa.inv.testandoTexto')}</p></div><div class="cv-inv-acts"><button type="button" class="btn sm" data-cv="parar-teste">${t('cortex.conversa.inv.parar')}</button></div></div>`;
       return;
     }
     const x = itens[0];
-    const more = itens.length > 1 ? `<small class="cv-inv-more">+${itens.length - 1} ${itens.length === 2 ? 'outro pedido' : 'outros pedidos'}</small>` : '';
+    const more = itens.length > 1 ? `<small class="cv-inv-more">${itens.length === 2 ? t('cortex.conversa.inv.maisUm') : t('cortex.conversa.inv.mais', { n: itens.length - 1 })}</small>` : '';
     if (x.tipo === 'colateral') {
-      host.innerHTML = `<div class="cv-inv"><strong>Uma dúvida antes de recomendar</strong><p>${escapeHtml(x.texto)}</p><div class="cv-inv-acts"><button type="button" class="cv-inv-btn" data-cv-col="${escapeHtml(x.knob)}" data-resp="tudo-bem">Tudo bem</button><button type="button" class="cv-inv-btn ghost" data-cv-col="${escapeHtml(x.knob)}" data-resp="importa">Isso importa para mim</button>${more}</div></div>`;
+      host.innerHTML = `<div class="cv-inv"><div><strong>${t('cortex.conversa.inv.duvida')}</strong><p>${escapeHtml(x.texto)}</p></div><div class="cv-inv-acts"><button type="button" class="btn sm primary" data-cv-col="${escapeHtml(x.knob)}" data-resp="tudo-bem">${t('cortex.conversa.inv.tudoBem')}</button><button type="button" class="btn sm" data-cv-col="${escapeHtml(x.knob)}" data-resp="importa">${t('cortex.conversa.inv.importa')}</button>${more}</div></div>`;
       return;
     }
-    host.innerHTML = `<div class="cv-inv"><strong>Posso rodar um teste?</strong>
-      <dl><dt>Objetivo</dt><dd>${escapeHtml(x.objetivo)}</dd><dt>O que testo</dt><dd>${escapeHtml(x.alvo)}</dd><dt>Duração</dt><dd>${escapeHtml(x.duracao)}</dd><dt>O que muda</dt><dd>${escapeHtml(x.alteracoes)}</dd><dt>Volta</dt><dd>${escapeHtml(x.volta)}</dd></dl>
-      <div class="cv-inv-acts"><button type="button" class="cv-inv-btn" data-cv-inv="${Number(x.inv)}" data-esc="agora">Testar agora</button><button type="button" class="cv-inv-btn ghost" data-cv-inv="${Number(x.inv)}" data-esc="depois">Depois</button><button type="button" class="cv-inv-btn ghost" data-cv-inv="${Number(x.inv)}" data-esc="nao">Não</button>${more}</div></div>`;
+    // O essencial fica à vista (por que, o que muda e quanto dura); o resto abre em Detalhes.
+    const row = (key, value) => `<dt>${t(`cortex.conversa.inv.${key}`)}</dt><dd>${escapeHtml(value)}</dd>`;
+    const act = (esc, tone) => `<button type="button" class="btn sm ${tone}" data-cv-inv="${Number(x.inv)}" data-esc="${esc}">${t(`cortex.conversa.inv.${esc}`)}</button>`;
+    host.innerHTML = `<div class="cv-inv"><div><strong>${t('cortex.conversa.inv.posso')}</strong><p>${escapeHtml(x.objetivo)} ${escapeHtml(x.alteracoes)}</p></div>
+      <div class="cv-inv-acts">${act('agora', 'primary')}${act('depois', '')}${act('nao', 'ghost')}</div>
+      <details><summary>${t('cortex.conversa.inv.detalhes', { tempo: escapeHtml(x.duracao) })}${more}</summary><dl>${row('alvo', x.alvo)}${row('volta', x.volta)}</dl></details></div>`;
   }
   ctx.mindAt = 0;
 
-  const welcome = () => `<li class="cv-hello">${SIGIL}<h3>${greet()}. O que você quer saber deste PC?</h3><p>Respondo com o que a minha memória guarda e digo quando algo ainda é só suspeita. Se você pedir claramente “teste agora”, o Nexo pode executar um único pedido já aguardando no Cortex, e você pode me pedir para continuar testando mesmo com você usando o PC; os demais ajustes continuam nos controles do app.</p></li>`;
+  const welcome = () => `<li class="cv-msg cv-cortex cv-hello">${SIGIL}<div><h3>${t('cortex.conversa.ola', { saudacao: greet() })}</h3><p>${t('cortex.conversa.olaTexto')}</p></div></li>`;
 
   /* ---------- A barra das conversas ---------- */
-  function when(t) {
-    if (!t) return '';
-    const d = new Date(t); const today = new Date();
-    const days = Math.floor((new Date(today.getFullYear(), today.getMonth(), today.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
-    if (days <= 0) return hm(t);
-    if (days === 1) return 'ontem';
-    if (days < 7) return `há ${days} dias`;
+  function daysAgo(at) {
+    const d = new Date(at); const today = new Date();
+    return Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+  }
+  function when(at) {
+    if (!at) return '';
+    const d = new Date(at); const days = daysAgo(at);
+    if (days <= 0) return hm(at);
+    if (days === 1) return t('cortex.conversa.quando.ontem');
+    if (days < 7) return t('cortex.conversa.quando.dias', { n: days });
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+  }
+  /** Em que pedaço da lista a conversa cai: fixadas, hoje, ontem, últimos 7 dias ou mais antigas. */
+  function groupOf(c) {
+    if (c.fixada) return t('cortex.conversa.grupo.fixadas');
+    const days = c.at ? daysAgo(c.at) : 0;
+    if (days <= 0) return t('cortex.conversa.grupo.hoje');
+    if (days === 1) return t('cortex.conversa.grupo.ontem');
+    return days < 7 ? t('cortex.conversa.grupo.semana') : t('cortex.conversa.grupo.antigas');
   }
   function mindHtml() {
     const itens = Array.isArray(ctx.mind?.itens) ? ctx.mind.itens.slice(0, 4) : [];
     if (!itens.length) return '';
     const item = (x) => x.tipo === 'preparada'
-      ? `<li><small>Resposta preparada · ${escapeHtml(when(x.at))}</small><p><b>${escapeHtml(x.pergunta || 'Pergunta provável')}</b> ${escapeHtml(x.texto)}</p>${x.pergunta ? `<button type="button" class="cv-mind-ask" data-cv-idea="${escapeHtml(x.pergunta)}">Perguntar isso</button>` : ''}</li>`
-      : `<li><small>Reflexão · ${escapeHtml(when(x.at))}</small><p>${escapeHtml(x.texto)}</p></li>`;
-    return `<li class="cv-mind"><h4>Enquanto o PC estava parado, pensei…</h4><ul>${itens.map(item).join('')}</ul></li>`;
+      ? `<li><small>${t('cortex.conversa.mente.preparada', { quando: escapeHtml(when(x.at)) })}</small><p><b>${escapeHtml(x.pergunta || t('cortex.conversa.mente.provavel'))}</b> ${escapeHtml(x.texto)}</p>${x.pergunta ? `<button type="button" class="btn sm" data-cv-idea="${escapeHtml(x.pergunta)}">${t('cortex.conversa.mente.perguntar')}</button>` : ''}</li>`
+      : `<li><small>${t('cortex.conversa.mente.reflexao', { quando: escapeHtml(when(x.at)) })}</small><p>${escapeHtml(x.texto)}</p></li>`;
+    return `<li class="cv-mind"><h4>${t('cortex.conversa.mente.titulo')}</h4><ul>${itens.map(item).join('')}</ul></li>`;
   }
   function renderList() {
     const q = search.value.trim().toLowerCase();
     const items = ctx.data.convs.filter((c) => !q || c.titulo.toLowerCase().includes(q));
-    if (!items.length) { list.innerHTML = `<li class="cv-side-empty">${q ? 'Nenhuma conversa com esse nome.' : 'As suas conversas aparecem aqui.'}</li>`; return; }
-    list.innerHTML = items.map((c) => {
+    if (!items.length) { list.innerHTML = `<li class="cv-side-empty">${q ? t('cortex.conversa.lista.nada') : t('cortex.conversa.lista.vazia')}</li>`; return; }
+    let group = '';
+    const item = (c) => {
       const on = c.id === ctx.data.conv?.id;
       const armed = ctx.armedDelete && ctx.armedDelete.id === c.id && ctx.armedDelete.until > Date.now();
-      if (ctx.editing === c.id) return `<li class="cv-side-item is-on"><input class="cv-rename" data-cv-rename="${escapeHtml(c.id)}" value="${escapeHtml(c.titulo)}" maxlength="80" aria-label="Novo nome da conversa" /></li>`;
-      return `<li class="cv-side-item${on ? ' is-on' : ''}${ctx.data.busy === c.id ? ' is-busy' : ''}${c.fixada ? ' is-pinned' : ''}"><button class="cv-side-open" type="button" data-cv-open="${escapeHtml(c.id)}"${on ? ' aria-current="true"' : ''}><span>${c.fixada ? `<i class="cv-pin-mark" title="Fixada">${I.pin}</i>` : ''}${escapeHtml(c.titulo)}</span><small>${escapeHtml(when(c.at))}</small></button>
-        <span class="cv-side-acts">${tool(`data-cv-pin="${escapeHtml(c.id)}"`, I.pin, c.fixada ? 'Desafixar' : 'Fixar no topo', Boolean(c.fixada))}${tool(`data-cv-edit="${escapeHtml(c.id)}"`, I.pen, 'Renomear')}${tool(`data-cv-del="${escapeHtml(c.id)}"`, I.trash, armed ? 'Clique de novo para apagar' : 'Apagar conversa', armed)}</span></li>`;
+      if (ctx.editing === c.id) return `<li class="cv-side-item is-on"><input class="cv-rename" data-cv-rename="${escapeHtml(c.id)}" value="${escapeHtml(c.titulo)}" maxlength="80" aria-label="${t('cortex.conversa.lista.novoNome')}" /></li>`;
+      return `<li class="cv-side-item${on ? ' is-on' : ''}${ctx.data.busy === c.id ? ' is-busy' : ''}${c.fixada ? ' is-pinned' : ''}"><button class="cv-side-open" type="button" data-cv-open="${escapeHtml(c.id)}"${on ? ' aria-current="true"' : ''}><span>${c.fixada ? `<i class="cv-pin-mark" title="${t('cortex.conversa.lista.fixada')}">${I.pin}</i>` : ''}${escapeHtml(c.titulo)}</span><small>${escapeHtml(when(c.at))}</small></button>
+        <span class="cv-side-acts">${tool(`data-cv-pin="${escapeHtml(c.id)}"`, I.pin, c.fixada ? t('cortex.conversa.lista.desafixar') : t('cortex.conversa.lista.fixar'), Boolean(c.fixada))}${tool(`data-cv-edit="${escapeHtml(c.id)}"`, I.pen, t('cortex.conversa.lista.renomear'))}${tool(`data-cv-del="${escapeHtml(c.id)}"`, I.trash, armed ? t('cortex.conversa.lista.apagarSim') : t('cortex.conversa.lista.apagar'), armed)}</span></li>`;
+    };
+    list.innerHTML = items.map((c) => {
+      const name = groupOf(c);
+      const head = name === group ? '' : `<li class="cv-side-group">${escapeHtml(name)}</li>`;
+      group = name;
+      return head + item(c);
     }).join('');
     const field = list.querySelector('.cv-rename');
     if (field) { field.focus(); field.select(); }
@@ -83,16 +104,15 @@
   /** A resposta sendo escrita: o raciocínio já recolhido, o texto até agora com um cursor no fim e, se o modelo trocou no meio, o aviso. */
   function liveRow() {
     const swap = ctx.step?.step === 'retomando' ? `<p class="cv-cut cv-shimmer">${escapeHtml(stepText(ctx.step))}</p>` : '';
-    return `<li class="cv-msg cv-cortex cv-live" aria-live="off">${thinkBlock('live', ctx.thought, (ctx.thinkEnd || Date.now()) - ctx.thinkAt)}<div class="cv-text">${toHtml(ctx.live)}</div>${swap}</li>`;
+    return `<li class="cv-msg cv-cortex cv-live" aria-live="off">${SIGIL}${thinkBlock('live', ctx.thought, (ctx.thinkEnd || Date.now()) - ctx.thinkAt)}<div class="cv-text">${toHtml(ctx.live)}</div>${swap}</li>`;
   }
   /** Ainda raciocinando, sem texto: "Pensando… N s" (o tempo conta) com o raciocínio que já chegou, recolhido. */
   function thinkingRow() {
-    return `<li class="cv-msg cv-cortex cv-thinking-live" aria-live="off">${thinkBlock('live', ctx.thought, Date.now() - ctx.thinkAt, true)}</li>`;
+    return `<li class="cv-msg cv-cortex cv-thinking-live" aria-live="off">${SIGIL}${thinkBlock('live', ctx.thought, Date.now() - ctx.thinkAt, true)}</li>`;
   }
   function tickThink() {
-    const t = log.querySelector('.cv-think.is-live .cv-think-time');
-    if (t) t.textContent = whole(Date.now() - ctx.thinkAt);
-    if (ctx.busy && ctx.thought && !ctx.live) $('cv-chip-text').textContent = `Pensando… ${whole(Date.now() - ctx.thinkAt)}`;
+    const clock = log.querySelector('.cv-think.is-live .cv-think-time');
+    if (clock) clock.textContent = whole(Date.now() - ctx.thinkAt);
   }
   function stopTick() { if (ctx.thinkTick) { clearInterval(ctx.thinkTick); ctx.thinkTick = 0; } }
 
@@ -100,7 +120,7 @@
   function pickOptions() {
     const out = [];
     for (const p of ctx.iaState?.providers || []) if (p.connected && !p.invalid) out.push({ id: p.id, label: p.name });
-    if (ctx.iaState?.byok?.capUsd > 0) for (const p of ctx.iaState?.paidKeys || []) if (p.connected && !p.invalid) out.push({ id: p.id, label: `${p.name} (pago)` });
+    if (ctx.iaState?.byok?.capUsd > 0) for (const p of ctx.iaState?.paidKeys || []) if (p.connected && !p.invalid) out.push({ id: p.id, label: t('cortex.conversa.quem.pago', { name: p.name }) });
     return out;
   }
   function renderPick() {
@@ -110,22 +130,32 @@
     const cur = ctx.data.conv?.modelo || 'auto';
     pick.hidden = !opts.length || !has('conversaModel');
     pick.disabled = ctx.busy;
-    const html = `<option value="auto">Automático</option>${opts.map((o) => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</option>`).join('')}${cur !== 'auto' && !opts.some((o) => o.id === cur) ? `<option value="${escapeHtml(cur)}">${escapeHtml(cur)} (desconectado)</option>` : ''}`;
+    const html = `<option value="auto">${t('cortex.conversa.quem.auto')}</option>${opts.map((o) => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</option>`).join('')}${cur !== 'auto' && !opts.some((o) => o.id === cur) ? `<option value="${escapeHtml(cur)}">${t('cortex.conversa.quem.fora', { name: escapeHtml(cur) })}</option>` : ''}`;
     if (pick.dataset.html !== html) { pick.innerHTML = html; pick.dataset.html = html; }
     pick.value = cur;
   }
 
+  function placeholder(count) {
+    if (ctx.redo) return t('cortex.conversa.caixa.editar');
+    return count ? t('cortex.conversa.caixa.responder') : t('cortex.conversa.caixa.perguntar');
+  }
+  const TIERS = { local: () => t('cortex.conversa.tier.local'), pago: () => t('cortex.conversa.tier.pago') };
+  const tierText = (via) => (TIERS[via] ? TIERS[via]() : t('cortex.conversa.tier.gratis'));
+  /** O que ele está fazendo; o modelo fica só na caixa, para o nome não aparecer duas vezes. */
+  function stateText() {
+    if (!ctx.busy) return t('cortex.conversa.estado.pronto');
+    return ctx.live ? t('cortex.conversa.estado.escrevendo') : t('cortex.conversa.estado.pensando');
+  }
   function render({ scroll = false } = {}) {
     const ready = has('conversaSend');
     off.hidden = ctx.connected !== false && ready;
     room.hidden = !off.hidden;
-    if (!ready) { off.innerHTML = '<div class="cv-silence"><p>A conversa com o Cortex está disponível no aplicativo desktop.</p></div>'; return; }
+    if (!ready) { off.innerHTML = `<div class="cv-silence"><p>${t('cortex.conversa.off.desktop')}</p></div>`; return; }
     if (ctx.connected === false) {
       off.innerHTML = `<div class="cv-silence">${SIGIL}
-        <h3>A câmara está em silêncio</h3>
-        <p>Para conversar com o Cortex, conecte a IA na nuvem (OpenRouter). Ela é opcional e tem modelos grátis. Sem ela, o Nexo continua completo.</p>
-        <p class="cv-note">A cada pergunta vai junto um resumo do que o Cortex sabe deste PC, sem o nome do PC, o seu usuário, IPs ou chaves. Dá para ver esse resumo antes.</p>
-        <button class="cv-go" type="button" data-cv="conectar">Conectar a IA na nuvem</button></div>`;
+        <h3>${t('cortex.conversa.off.titulo')}</h3>
+        <p>${t('cortex.conversa.off.texto')}</p>
+        <p>${t('cortex.conversa.off.privado')}</p></div>`;
       return;
     }
     const every = msgs();
@@ -145,8 +175,8 @@
     const depois = onde && log.querySelector('.cv-think.is-live .cv-think-body, .cv-live .cv-think-body');
     if (depois) depois.scrollTop = onde.fim ? depois.scrollHeight : onde.top;
     ideas.hidden = !empty;
-    ideas.innerHTML = C.SUGESTOES.map((q) => `<button type="button" class="cv-idea" data-cv-idea="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join('');
-    $('cv-title').textContent = ctx.data.conv?.id ? ctx.data.conv.titulo : 'Nova conversa';
+    ideas.innerHTML = C.SUGESTOES.map((q) => `<button type="button" class="btn sm cv-idea" data-cv-idea="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join('');
+    $('cv-title').textContent = ctx.data.conv?.id ? ctx.data.conv.titulo : t('cortex.conversa.ui.nova');
     // O botão de enviar vira "parar" enquanto o Cortex pensa (como no chat do Claude).
     send.innerHTML = ctx.busy ? I.stop : I.enter;
     send.classList.toggle('is-stop', ctx.busy);
@@ -155,7 +185,7 @@
     send.title = ctx.busy ? tr('parar', 'Parar') : tr('perguntarEnter', 'Perguntar (Enter)');
     send.disabled = !ctx.busy && !input.value.trim();
     input.disabled = ctx.busy;
-    input.placeholder = ctx.redo ? 'Edite a pergunta (Esc cancela)' : all.length ? 'Responder' : 'Pergunte ao Cortex sobre este PC';
+    input.placeholder = placeholder(all.length);
     form.classList.toggle('is-editing', ctx.redo && !ctx.busy);
     $('cv-export')?.toggleAttribute('hidden', !all.length || ctx.busy);
     renderPick();
@@ -163,11 +193,11 @@
     const model = lastReply?.model || ctx.iaState?.recommended?.id;
     const name = model ? C.modelName(model) : 'Cortex';
     $('cv-model').textContent = name;
-    $('cv-tier').textContent = lastReply?.via === 'local' ? 'Local' : lastReply?.via === 'pago' ? 'Pago' : 'Grátis';
-    $('cv-chip-text').textContent = ctx.busy ? (ctx.live ? 'Escrevendo…' : ctx.thought ? `Pensando… ${whole(Date.now() - ctx.thinkAt)}` : 'Pensando…') : name;
+    $('cv-tier').textContent = tierText(lastReply?.via);
+    $('cv-chip-text').textContent = stateText();
     $('cv-chip').classList.toggle('is-busy', ctx.busy);
     renderList();
-    if (scroll) requestAnimationFrame(scrollToEnd);
+    if (scroll) requestAnimationFrame(empty ? () => { scroller.scrollTop = 0; } : scrollToEnd); // conversa vazia começa pela saudação
   }
   async function loadMind() {
     ctx.mindAt = Date.now();
@@ -182,7 +212,7 @@
       ctx.testingInv = inv; renderInvites();
       try {
         const r = await bridge.cortexConvite(inv, 'agora');
-        showToast?.(r?.ok ? 'Teste concluído. O resultado está na investigação, em Investigações.' : `Não testei agora: ${r?.reason || 'as travas de segurança não deixaram.'}`);
+        showToast?.(r?.ok ? t('cortex.conversa.inv.pronto') : t('cortex.conversa.inv.naoTestei', { motivo: r?.reason || t('cortex.conversa.inv.travas') }));
       } catch (e) { showToast?.(why(e)); } finally { ctx.testingInv = null; void loadMind(); }
       return;
     }

@@ -270,7 +270,10 @@ if ($dg) { $vbs = [int]$dg.VirtualizationBasedSecurityStatus; $hvci = [bool](@($
   async function readSystemFacts() {
     if (IS_LINUX) {
       const [profiles, mangohud, gamemode, governor] = await Promise.all([linux.powerProfiles(), linux.which('mangohud'), linux.which('gamemoded'), fs.readFile('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor', 'utf8').then((text) => text.trim()).catch(() => null)]);
-      return { platform: 'linux', session: process.env.XDG_SESSION_TYPE || null, kernel: os.release(), powerProfile: profiles.find((profile) => profile.active)?.guid || null, ppd: profiles.length > 0, mangohud, gamemode, governor };
+      // Driver de vídeo em uso: a NVIDIA publica a versão; AMD e Intel vêm com o kernel (e o Mesa da distribuição).
+      const nvidia = await fs.readFile('/sys/module/nvidia/version', 'utf8').then((text) => text.trim().slice(0, 20)).catch(() => null);
+      const [modulo] = nvidia ? [] : (await Promise.all(['amdgpu', 'xe', 'i915', 'nouveau', 'radeon'].map((name) => fs.access(`/sys/module/${name}`).then(() => name).catch(() => null)))).filter(Boolean);
+      return { platform: 'linux', gpuDriver: nvidia ? `NVIDIA ${nvidia}` : modulo || null, session: process.env.XDG_SESSION_TYPE || null, kernel: os.release(), powerProfile: profiles.find((profile) => profile.active)?.guid || null, ppd: profiles.length > 0, mangohud, gamemode, governor };
     }
     if (process.platform !== 'win32') return { platform: process.platform };
     const result = await runPowerShellCode(FACTS_SCRIPT, 20000);

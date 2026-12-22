@@ -1,45 +1,41 @@
-/* 0.11.17: cartões das ações da IA na Conversa (src/view-conversa/cartoes.js). Mesma paleta da sala (--cv-*). */
-[data-view-panel="cortex"] .cv-acoes { display: grid; gap: 8px; margin: 14px 0 0; }
-[data-view-panel="cortex"] .cv-acao { padding: 11px 13px; border: 1px solid var(--cv-line); border-radius: 11px; background: rgba(235, 232, 225, 0.035); }
-[data-view-panel="cortex"] .cv-acao header { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font: 500 13.5px/1.3 var(--font); color: var(--cv-ink); }
-[data-view-panel="cortex"] .cv-acao header small { color: var(--cv-faint); font-size: 12px; }
-[data-view-panel="cortex"] .cv-acao header em { margin-left: auto; font: 500 12px/1.2 var(--font); font-style: normal; color: var(--cv-dim); }
-[data-view-panel="cortex"] .cv-acao-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cv-faint); align-self: center; flex: none; }
-[data-view-panel="cortex"] .cv-acao.is-feito .cv-acao-dot { background: #6fcf8f; }
-[data-view-panel="cortex"] .cv-acao.is-pendente .cv-acao-dot { background: var(--cv-accent-hi); }
-[data-view-panel="cortex"] .cv-acao.is-falhou .cv-acao-dot, [data-view-panel="cortex"] .cv-acao.is-bloqueado .cv-acao-dot { background: #e0a35a; }
-[data-view-panel="cortex"] .cv-acao.is-pendente { border-color: rgba(73, 180, 214, 0.35); }
-[data-view-panel="cortex"] .cv-acao[data-classe="destrutiva"].is-pendente { border-color: rgba(224, 163, 90, 0.45); }
-[data-view-panel="cortex"] .cv-acao p { margin: 6px 0 0; font: 400 13.5px/1.5 var(--font); color: var(--cv-dim); }
-[data-view-panel="cortex"] .cv-acao .cv-acao-medido { color: var(--cv-ink); }
-[data-view-panel="cortex"] .cv-acao-medido b { font: 600 17px/1.2 var(--font); font-variant-numeric: tabular-nums; }
-[data-view-panel="cortex"] .cv-acao-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-[data-view-panel="cortex"] .cv-acao-btn { padding: 5px 12px; border: 1px solid var(--cv-box-line); border-radius: 999px; background: transparent; color: var(--cv-ink); font: 500 12.5px/1.2 var(--font); cursor: pointer; transition: background 0.15s; }
-[data-view-panel="cortex"] .cv-acao-btn:hover, [data-view-panel="cortex"] .cv-acao-btn:focus-visible { background: var(--cv-hover); }
-[data-view-panel="cortex"] .cv-acao-btn.is-main { border-color: transparent; background: var(--cv-accent); color: #fff; }
-[data-view-panel="cortex"] .cv-acao-btn.is-main:hover, [data-view-panel="cortex"] .cv-acao-btn.is-main:focus-visible { background: var(--cv-accent-hi); }
-[data-view-panel="cortex"] .cv-acao-btn:disabled { opacity: 0.5; cursor: progress; }
-@media (prefers-reduced-motion: reduce) { [data-view-panel="cortex"] .cv-acao-btn { transition: none; } }
+/* Conversa do Cortex: os cartões das ações da IA (src/view-conversa/cartoes.js) e o começo, quando falta ligar uma IA
+   (src/views/cortex/ia-onboarding.js). */
+[data-view-panel="cortex"] .cv-acoes { display: grid; margin-top: 14px; border: 1px solid var(--hair); border-radius: var(--r-md); background: var(--well); }
+[data-view-panel="cortex"] .cv-acao { padding: 12px 14px; }
+[data-view-panel="cortex"] .cv-acao + .cv-acao { border-top: 1px solid var(--hair); }
+[data-view-panel="cortex"] .cv-acao header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+[data-view-panel="cortex"] .cv-acao header b { font-weight: 550; }
+[data-view-panel="cortex"] .cv-acao header small { color: var(--ink-3); font-size: var(--fs-xs); }
+[data-view-panel="cortex"] .cv-acao header em { margin-left: auto; color: var(--ink-2); font-size: var(--fs-sm); font-style: normal; }
+[data-view-panel="cortex"] .cv-acao-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+[data-view-panel="cortex"] .cv-acao.is-feito .cv-acao-dot { background: var(--good); }
+[data-view-panel="cortex"] .cv-acao.is-pendente .cv-acao-dot { background: var(--gold); }
+[data-view-panel="cortex"] .cv-acao.is-falhou .cv-acao-dot, [data-view-panel="cortex"] .cv-acao.is-bloqueado .cv-acao-dot { background: var(--warn); }
+[data-view-panel="cortex"] .cv-acao p { margin-top: 4px; color: var(--ink-2); font-size: var(--fs-md); line-height: 1.5; }
+[data-view-panel="cortex"] .cv-acao .cv-acao-medido { color: var(--ink); }
+[data-view-panel="cortex"] .cv-acao-medido b { font-size: var(--fs-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
+[data-view-panel="cortex"] .cv-acao-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
-/* 0.11.17 (item 20): a barra de estado em cima da Conversa, agora a tela principal do Cortex. */
-[data-view-panel="cortex"] .cv-status { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 7px 10px; border: 1px solid var(--cv-line); border-radius: 11px; background: var(--cv-side); font: 450 12.5px/1.2 var(--font); color: var(--cv-dim); }
-[data-view-panel="cortex"] .cv-st-live { display: inline-flex; align-items: center; gap: 7px; padding-right: 4px; color: var(--cv-ink); }
-[data-view-panel="cortex"] .cv-st-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--cv-faint); }
-[data-view-panel="cortex"] .cv-st-live.is-on i { background: var(--cv-accent-hi); box-shadow: 0 0 0 3px rgba(73, 180, 214, 0.2); }
-[data-view-panel="cortex"] .cv-st-sep { flex: 1 1 8px; }
-[data-view-panel="cortex"] :is(.cv-st-chip, .cv-st-sala) { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--cv-line); border-radius: 999px; background: transparent; color: var(--cv-dim); font: inherit; cursor: pointer; }
-[data-view-panel="cortex"] :is(.cv-st-chip, .cv-st-sala):hover, [data-view-panel="cortex"] :is(.cv-st-chip, .cv-st-sala):focus-visible { background: var(--cv-hover); color: var(--cv-ink); }
-[data-view-panel="cortex"] .cv-st-sala b { min-width: 16px; padding: 1px 5px; border-radius: 999px; background: rgba(235, 232, 225, 0.1); color: var(--cv-ink); font: 600 11px/1.3 var(--font); text-align: center; }
-[data-view-panel="cortex"] .cv-st-sala.is-wait b { background: var(--cv-accent); color: #fff; }
-
-/* 0.11.17 (item 21): o cartão "Conecte 2 IAs grátis". */
-[data-view-panel="cortex"] .cv-ob { margin: 0 0 10px; padding: 14px 16px; border: 1px solid rgba(73, 180, 214, 0.3); border-radius: 12px; background: var(--cv-main); color: var(--cv-ink); }
-[data-view-panel="cortex"] .cv-ob h3 { margin: 0; font: 600 15px/1.3 var(--font); }
-[data-view-panel="cortex"] .cv-ob header p, [data-view-panel="cortex"] .cv-ob li p { margin: 4px 0 0; font: 400 13px/1.5 var(--font); color: var(--cv-dim); }
-[data-view-panel="cortex"] .cv-ob ol { display: grid; gap: 10px; margin: 12px 0 8px; padding: 0; list-style: none; }
-[data-view-panel="cortex"] .cv-ob-step { display: grid; grid-template-columns: 24px 1fr; gap: 10px; }
-[data-view-panel="cortex"] .cv-ob-n { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(235, 232, 225, 0.08); font: 600 12px/1 var(--font); }
-[data-view-panel="cortex"] .cv-ob-step.is-done .cv-ob-n { background: #6fcf8f; color: #10130f; }
-[data-view-panel="cortex"] .cv-ob-step.is-done b { color: var(--cv-dim); }
-[data-view-panel="cortex"] .cv-ob-btns, [data-view-panel="cortex"] .cv-ob-paste { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-[data-view-panel="cortex"] .cv-ob-paste input { flex: 1 1 220px; min-width: 0; padding: 7px 10px; border: 1px solid var(--cv-box-line); border-radius: 8px; background: var(--cv-box); color: var(--cv-ink); font: 400 13px/1.3 var(--font); }
+/* Sem IA ligada: um painel só, com o que a Conversa faz e os dois passos para começar. */
+[data-view-panel="cortex"] .cv-start:has(> .cv-off:not([hidden])) { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px 40px; width: min(100%, 980px); margin: auto; padding: 28px 32px; border: 1px solid var(--hair-hi); border-radius: var(--r-md); background: var(--panel); box-shadow: var(--spec); }
+body.lite [data-view-panel="cortex"] .cv-start:has(> .cv-off:not([hidden])) { background: var(--s1); }
+[data-view-panel="cortex"] .cv-silence h3 { margin-top: 12px; font-family: var(--display); font-size: var(--fs-2xl); font-weight: 500; line-height: 1.25; text-wrap: balance; }
+[data-view-panel="cortex"] .cv-silence p { max-width: 66ch; margin-top: 8px; color: var(--ink-2); }
+[data-view-panel="cortex"] .cv-ob ol { margin-top: 14px; border-top: 1px solid var(--hair); }
+[data-view-panel="cortex"] .cv-ob h3 { font-size: var(--fs-md); font-weight: 600; }
+[data-view-panel="cortex"] .cv-ob header p, [data-view-panel="cortex"] .cv-ob li p { margin-top: 2px; color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.5; }
+[data-view-panel="cortex"] .cv-ob-step { display: grid; grid-template-columns: 24px 1fr; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--hair); }
+[data-view-panel="cortex"] .cv-ob-step b { font-weight: 550; }
+[data-view-panel="cortex"] .cv-ob-n { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--hair-hi); border-radius: var(--r-xs); color: var(--ink-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+[data-view-panel="cortex"] .cv-ob-step.is-done .cv-ob-n { border-color: transparent; background: var(--good); color: var(--ink-on); }
+[data-view-panel="cortex"] .cv-ob-step.is-done b { color: var(--ink-2); }
+[data-view-panel="cortex"] .cv-ob-btns, [data-view-panel="cortex"] .cv-ob-paste { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+[data-view-panel="cortex"] .cv-ob-paste input { flex: 1 1 220px; min-width: 0; height: var(--h-sm); padding: 0 12px; border: 1px solid var(--hair-hi); border-radius: var(--r-sm); background: var(--well); color: var(--ink); }
+[data-view-panel="cortex"] .cv-ob-foot { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 12px; }
+/* Já com uma IA, a reserva vira uma linha fechada no pé da lista de conversas. */
+[data-view-panel="cortex"] .cv-side > .cv-onboarding { border-top: 1px solid var(--hair); }
+[data-view-panel="cortex"] details.cv-ob { max-height: 46vh; padding: 0 6px; overflow-y: auto; }
+[data-view-panel="cortex"] details.cv-ob > summary { display: flex; align-items: center; min-height: 38px; color: var(--ink-2); font-size: var(--fs-sm); cursor: pointer; }
+[data-view-panel="cortex"] details.cv-ob > summary:hover { color: var(--ink); }
+[data-view-panel="cortex"] details.cv-ob ol { margin-top: 8px; }
+[data-view-panel="cortex"] details.cv-ob > p { color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.45; }

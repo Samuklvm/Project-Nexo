@@ -3,6 +3,7 @@
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
 (window.NexoPartes = window.NexoPartes || {})['view-optimizer/resultado'] = function instalar(ctx) {
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const {
     LAST_KEY, Opt, STATUS, box, bridge, calm, esc, ico, nodeOf, num, paintPlanSky, pct, planHtml, renderRun,
     startMotion, state, stepsWithPicks
@@ -12,9 +13,9 @@
     const rows = Opt.METRICS.filter((metric) => result.comparison?.[metric.id]).map((metric) => {
       const c = result.comparison[metric.id];
       const tone = c.verdict === 'melhorou' ? 'ok' : c.verdict === 'piorou' ? 'bad' : 'muted';
-      const word = c.verdict === 'melhorou' ? 'melhorou' : c.verdict === 'piorou' ? 'piorou' : c.verdict === 'inconclusivo' ? 'sem dados' : 'dentro do ruído';
+      const word = c.verdict === 'melhorou' ? 'melhorou' : c.verdict === 'piorou' ? 'piorou' : c.verdict === 'inconclusivo' ? t('cortex.otim.semDados') : t('cortex.otim.dentroRuido');
       const values = metric.unit === 'ms' ? `${num(c.before, 1)} ms <i aria-hidden="true">→</i> ${num(c.after, 1)} ms` : `${pct(c.deltaPct ?? 0)}`;
-      return `<li data-tone="${tone}"><span>${esc(metric.label)}</span><b>${values}</b><em>${esc(word)}${Number.isFinite(c.noisePct) && c.verdict !== 'inconclusivo' ? ` · ruído ±${num(c.noisePct, 1)}%` : ''}</em></li>`;
+      return `<li data-tone="${tone}"><span>${esc(metric.label)}</span><b>${values}</b><em>${esc(word)}${Number.isFinite(c.noisePct) && c.verdict !== 'inconclusivo' ? ` · ${t('cortex.otim.ruido', { noisePct: num(c.noisePct, 1) })}` : ''}</em></li>`;
     });
     return rows.length ? `<ul class="opt-metrics">${rows.join('')}</ul>` : '<p class="muted">Sem medição comparável (a otimização parou antes de medir de novo).</p>';
   }
@@ -35,17 +36,17 @@
     box.innerHTML = `<div class="opt-result">
         <div class="opt-hero result">
           <div class="opt-hero-text">
-            <span class="deep-kicker">${result.status === 'completed' ? 'Otimização concluída' : 'Otimização'}</span>
+            <span class="deep-kicker">${result.status === 'completed' ? t('cortex.otim.otimizacaoConcluida') : t('cortex.otim.otimizacao')}</span>
             <h3>${esc(summary.headline)}</h3>
             ${summary.lines.map((line) => `<p>${esc(line)}</p>`).join('')}
             ${result.status !== 'completed' && result.reason ? `<p class="opt-reason">${esc(result.reason)}</p>` : ''}
-            <div class="opt-go-row left">${canRevert ? '<button class="btn" type="button" data-opt-revert="1">Reverter tudo</button>' : ''}${reboot ? `<button class="btn" type="button" data-reboot-test="${esc(reboot.id)}">Medir os controversos com reinício</button>` : ''}<button class="btn primary" type="button" data-opt-back="1">Voltar ao relatório</button></div>
+            <div class="opt-go-row left">${canRevert ? '<button class="btn" type="button" data-opt-revert="1">' + t('cortex.otim.reverterTudo') + '</button>' : ''}${reboot ? `<button class="btn" type="button" data-reboot-test="${esc(reboot.id)}">Medir os controversos com reinício</button>` : ''}<button class="btn primary" type="button" data-opt-back="1">${t('cortex.otim.voltarRelatorio')}</button></div>
           </div>
           <div class="opt-hero-sky"><svg class="deep-sky deep-chart opt-sky finished" id="opt-run-sky" viewBox="0 0 1000 320" aria-hidden="true">${Nexo.deepView.chart(Nexo.deepView.report(), {}, {}, 'opt-done')}</svg></div>
         </div>
         <div class="deep-grid">
-          <section class="deep-card">${`<h4>${ico('i-spark')}Antes e depois</h4>`}<p class="muted">Mesmas medições, antes e depois. Só conta o que passou do ruído e apareceu na maioria das rodadas.</p>${metricRows(result)}</section>
-          <section class="deep-card">${`<h4>${ico('i-check')}O que foi feito</h4>`}${rows ? `<ul class="opt-done">${rows}</ul>` : '<p class="muted">Nada foi aplicado.</p>'}</section>
+          <section class="deep-card">${`<h4>${ico('i-spark')}Antes e depois</h4>`}<p class="muted">${t('cortex.otim.mesmasMedicoesAntesDepois')}</p>${metricRows(result)}</section>
+          <section class="deep-card">${`<h4>${ico('i-check')}O que foi feito</h4>`}${rows ? `<ul class="opt-done">${rows}</ul>` : '<p class="muted">' + t('cortex.otim.nadaFoiAplicado') + '</p>'}</section>
         </div>
       </div>`;
     const sky = document.getElementById('opt-run-sky');
@@ -68,22 +69,22 @@
     state.result = result;
     if (result.records?.length && result.id) {
       const done = result.records.filter((record) => !record.undone).length;
-      Nexo.journal.record({ actionId: 'opt-run', title: `Otimização do PC (${done} ${done === 1 ? 'ajuste' : 'ajustes'})`, risk: result.records.some((record) => record.risk === 'moderado') ? 'moderado' : 'baixo', reversible: done > 0, riskSession: true,
-        authorization: 'confirmação na interface, frase digitada quando havia risco moderado e permissão de administrador (UAC)', before: { runId: result.id }, after: { count: done, titles: result.records.filter((record) => !record.undone).map((record) => record.title).slice(0, 40) },
+      Nexo.journal.record({ actionId: 'opt-run', title: t('cortex.otim.otimizacaoPc', { done, done2: done === 1 ? 'ajuste' : 'ajustes' }), risk: result.records.some((record) => record.risk === 'moderado') ? 'moderado' : 'baixo', reversible: done > 0, riskSession: true,
+        authorization: t('cortex.otim.confirmacaoInterfaceFraseDigitada'), before: { runId: result.id }, after: { count: done, titles: result.records.filter((record) => !record.undone).map((record) => record.title).slice(0, 40) },
         detail: [result.summary?.headline, ...(result.summary?.lines || [])].filter(Boolean).join(' ') });
     }
     if (result.lab) {
       const memory = Nexo.labMemory?.() || { evidence: {}, tabu: [], runs: [] };
       Nexo.labSaveMemory?.({ evidence: result.lab.evidence || memory.evidence, tabu: result.lab.tabu || memory.tabu, runs: memory.runs });
       if (result.lab.adopted) {
-        Nexo.journal.record({ actionId: 'power-plan-switch', title: 'Plano ajustado pelo laboratório (Otimizar este PC)', risk: 'moderado', reversible: true, riskSession: true, authorization: 'modo autônomo da otimização, com consentimento reforçado', before: result.lab.adopted.before, after: { guid: result.lab.adopted.guid, name: result.lab.adopted.name } });
+        Nexo.journal.record({ actionId: 'power-plan-switch', title: t('cortex.otim.planoAjustadoPeloLaboratorio'), risk: 'moderado', reversible: true, riskSession: true, authorization: t('cortex.otim.modoAutonomoOtimizacaoConsentimento'), before: result.lab.adopted.before, after: { guid: result.lab.adopted.guid, name: result.lab.adopted.name } });
         Nexo.loadPower?.();
       }
     }
     Nexo.emit('journal');
     try { localStorage.setItem(LAST_KEY, JSON.stringify({ at: Date.now(), id: result.id || null, headline: result.summary?.headline || '', status: result.status })); } catch { /* só nesta sessão */ }
     recordActivity('Otimizar este PC', result.summary?.headline || result.status);
-    showToast(result.status === 'completed' ? `Otimização concluída: ${(result.summary?.headline || '').toLowerCase()}.` : result.reason || 'A otimização parou.');
+    showToast(result.status === 'completed' ? t('cortex.otim.otimizacaoConcluida2', { toLowerCase: (result.summary?.headline || '').toLowerCase() }) : result.reason || t('cortex.otim.otimizacaoParou'));
     renderResult();
     celebrate();
   }
@@ -95,19 +96,19 @@
     const phrase = document.getElementById('opt-phrase')?.value || '';
     try { Opt.assertConsent(steps, { acknowledged: ack, phrase }); } catch (error) { showToast(error.message); (document.getElementById(ack ? 'opt-phrase' : 'opt-ack'))?.focus(); return; }
     state.running = true;
-    state.live = { stage: 'preparar', detail: 'Conferindo se dá para medir direito', log: [], steps: {}, startedAt: Date.now(), measure: null, lab: null };
+    state.live = { stage: 'preparar', detail: t('cortex.otim.conferindoMedirDireito'), log: [], steps: {}, startedAt: Date.now(), measure: null, lab: null };
     renderRun();
-    setAppStatus('Otimizando o PC');
+    setAppStatus(t('cortex.otim.otimizandoPc'));
     startMotion();
     let result = null;
     try {
       const memory = Nexo.labMemory?.() || { evidence: {}, tabu: [], runs: [] };
       result = await bridge.runOptimization({ selected: steps.filter((step) => step.selected).map((step) => step.id), consent: { acknowledged: ack, phrase }, allowRisk: state.allowRisk, labMemory: { evidence: memory.evidence, tabu: memory.tabu, runs: memory.runs } });
     } catch (error) {
-      result = { status: 'aborted', reason: error.message || 'A otimização parou.', steps: {}, records: [], comparison: {}, summary: { headline: 'A otimização parou', lines: [error.message || ''] } };
+      result = { status: 'aborted', reason: error.message || t('cortex.otim.otimizacaoParou'), steps: {}, records: [], comparison: {}, summary: { headline: t('cortex.otim.otimizacaoParou2'), lines: [error.message || ''] } };
     } finally {
       state.running = false;
-      setAppStatus('Monitoramento ativo');
+      setAppStatus(t('cortex.otim.monitoramentoAtivo'));
     }
     finish(result);
   }
@@ -117,12 +118,12 @@
     if (state.running) { renderRun(); return; }
     if (state.result) { renderResult(); return; }
     if (state.loading) {
-      box.innerHTML = `<div class="opt-loading"><svg class="deep-sky deep-chart opt-sky" id="opt-plan-sky" viewBox="0 0 1000 320" aria-hidden="true">${Nexo.deepView.chart(Nexo.deepView.report(), {}, {}, 'opt-load')}</svg><p class="deep-now"><i class="deep-dot" aria-hidden="true"></i><strong>Lendo o PC: início com o Windows, placas de rede, energia e o Raio-X…</strong></p></div>`;
+      box.innerHTML = `<div class="opt-loading"><svg class="deep-sky deep-chart opt-sky" id="opt-plan-sky" viewBox="0 0 1000 320" aria-hidden="true">${Nexo.deepView.chart(Nexo.deepView.report(), {}, {}, 'opt-load')}</svg><p class="deep-now"><i class="deep-dot" aria-hidden="true"></i><strong>${t('cortex.otim.lendoPcInicioWindows')}</strong></p></div>`;
       Nexo.deepView.space(document.getElementById('opt-plan-sky'), 'chart');
       return;
     }
     if (state.error || !state.plan) {
-      box.innerHTML = `<div class="opt-empty"><h3>Não deu para montar o plano</h3><p>${esc(state.error || 'Tente de novo.')}</p><div class="opt-go-row left"><button class="btn" type="button" data-opt-back="1">Voltar ao relatório</button><button class="btn primary" type="button" data-opt-retry="1">Tentar de novo</button></div></div>`;
+      box.innerHTML = `<div class="opt-empty"><h3>${t('cortex.otim.naoDeuMontarPlano')}</h3><p>${esc(state.error || 'Tente de novo.')}</p><div class="opt-go-row left"><button class="btn" type="button" data-opt-back="1">${t('cortex.otim.voltarRelatorio')}</button><button class="btn primary" type="button" data-opt-retry="1">${t('cortex.otim.tentarNovo')}</button></div></div>`;
       return;
     }
     box.innerHTML = planHtml();
@@ -136,13 +137,13 @@
     render();
     try {
       const answer = await bridge.planOptimization({ game: state.game || null, allowRisk: state.allowRisk });
-      if (!answer?.supported) { state.error = 'A otimização automática funciona no Windows.'; state.plan = null; }
+      if (!answer?.supported) { state.error = t('cortex.otim.otimizacaoAutomaticaFuncionaWindows'); state.plan = null; }
       else {
         state.plan = answer;
         state.picked = new Set(answer.plan.steps.filter((step) => step.selected).map((step) => step.id));
       }
     } catch (error) {
-      state.error = error.message || 'Não consegui montar o plano.';
+      state.error = error.message || t('cortex.otim.naoConseguiMontarPlano');
       state.plan = null;
     } finally { state.loading = false; render(); }
   }
@@ -150,7 +151,7 @@
   /* ---------------- Plano ---------------- */
   /** Abre o plano. focus (vindo de uma proposta do Cortex): marca esse item (se dá para marcar) e rola até ele. */
   async function open(options = {}) {
-    if (!bridge?.planOptimization) { showToast('A otimização automática funciona no aplicativo para Windows.'); return; }
+    if (!bridge?.planOptimization) { showToast(t('cortex.otim.otimizacaoAutomaticaFuncionaAplicativo')); return; }
     if (Nexo.state.view !== 'cortex' || Nexo.cortexPart?.() !== 'analise') Nexo.go('analysis');
     if (state.running) { Nexo.deepView.show('opt'); return; }
     Nexo.deepView.show('opt');
@@ -168,17 +169,17 @@
   async function revertAll() {
     const result = state.result;
     if (!result?.id) return;
-    const ok = await Nexo.confirm({ title: 'Reverter a otimização?', body: 'Tudo o que esta otimização mudou volta ao que era (o Windows pede permissão uma vez, se houver ajustes de sistema). O plano de energia ajustado pelo laboratório se reverte pelo Diário.', confirmLabel: 'Reverter tudo', tone: 'danger' });
+    const ok = await Nexo.confirm({ title: t('cortex.otim.reverterOtimizacao'), body: t('cortex.otim.tudoOtimizacaoMudouVolta'), confirmLabel: t('cortex.otim.reverterTudo'), tone: 'danger' });
     if (!ok) return;
     try {
       const answer = await bridge.revertOptimization({ runId: result.id });
       for (const record of result.records || []) record.undone = true;
       const entry = Nexo.journal.list(100).find((item) => item.actionId === 'opt-run' && item.before?.runId === result.id && item.status === 'applied');
-      if (entry && !answer.remaining) Nexo.journal.markReverted(entry.id, 'tudo de volta');
+      if (entry && !answer.remaining) Nexo.journal.markReverted(entry.id, t('cortex.otim.tudoVolta'));
       Nexo.emit('journal');
-      showToast(answer.failed ? `${answer.reverted} revertido(s); ${answer.failed} não ${answer.declined ? '(sem a permissão do Windows)' : 'voltaram'}.` : `Pronto: ${answer.reverted} ${answer.reverted === 1 ? 'ajuste voltou' : 'ajustes voltaram'} ao que era.`);
+      showToast(answer.failed ? plural('cortex.otim.revertidosNao', answer.reverted, { failed: answer.failed, declined: answer.declined ? t('cortex.otim.semPermissaoWindows') : 'voltaram' }) : `Pronto: ${answer.reverted} ${answer.reverted === 1 ? 'ajuste voltou' : 'ajustes voltaram'} ao que era.`);
       renderResult();
-    } catch (error) { showToast(error.message || 'Não consegui reverter.'); }
+    } catch (error) { showToast(error.message || t('cortex.otim.naoConseguiReverter')); }
   }
 
   function rebootTest(id) {

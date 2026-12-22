@@ -294,9 +294,10 @@ test('fiação: IA grátis no repouso, a pergunta vai para a memória ponderada,
   assert.match(main, /(?:nx\.)?cortex\.sentir\(voto === 'bom' \? 'elogio' : 'critica'\)/);
   assert.match(main, /registerIpcHandler\('cortex:convite'/);
   assert.match(read('electron/conversa.cjs'), /pack\(\{ \.\.\.\(extra \|\| \{\}\), pergunta: question \}\)/);
-  const view = read('src/view-conversa.js');
+  const view = require('./helpers/fontes.cjs').comTextos('src/view-conversa.js');
   assert.match(view, /Enquanto o PC estava parado, pensei…/);
-  assert.match(view, /data-esc="agora">Testar agora/);
+  assert.match(view, /data-esc="\$\{esc\}">\$\{t\(`cortex\.conversa\.inv\.\$\{esc\}`\)\}/);
+  assert.equal(require('./helpers/fontes.cjs').texto('cortex.conversa.inv.agora'), 'Testar agora');
   assert.match(view, /data-cv="parar-teste"/);
   assert.match(read('index.html'), /id="cv-invite"/);
 });

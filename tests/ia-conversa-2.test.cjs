@@ -43,7 +43,7 @@ test('costura: aba, painel, scripts na ordem certa, canais no preload e no princ
   assert.match(html, /id="cx-part-conversa" data-cx-part="conversa" aria-controls="cx-conversa"/);
   assert.match(html, /id="cx-conversa" role="tabpanel" aria-labelledby="cx-part-conversa">/); // 0.11.17: a sala que abre primeiro
   assert.match(html, /<symbol id="i-chat"/);
-  const order = ['src/cortex/page.js', 'src/cortex/sonho.js', 'src/views/cortex/base.js', 'src/ia/conversa.js', 'src/view-conversa.js'].map((s) => html.indexOf(`<script src="${s}">`));
+  const order = ['src/cortex/page.js', 'src/views/cortex/base.js', 'src/ia/conversa.js', 'src/view-conversa.js'].map((s) => html.indexOf(`<script src="${s}">`));
   assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), 'scripts fora de ordem');
   assert.match(html, /a única exceção é a sala Conversa/i);
   assert.match(read('src/view-cortex.js'), /const PARTS = \['conversa', 'investigacoes',/);
@@ -65,34 +65,10 @@ test('costura: aba, painel, scripts na ordem certa, canais no preload e no princ
   assert.match(read('PRIVACY.md'), /\*\*Conversation\*\* room/);
 });
 
-test('O Campo do Sonho: sementes fixas, de trás para a frente, maiores perto; arte do Silksong na pasta da câmara', () => {
-  const S = require('../src/cortex/sonho.js');
-  const a = S.plan(); const b = S.plan();
-  assert.deepEqual(a.far.slice(0, 5), b.far.slice(0, 5), 'o campo muda a cada abertura');
-  for (const list of [a.far, a.near]) for (let i = 1; i < list.length; i += 1) assert.ok(list[i].y >= list[i - 1].y, 'fora da ordem de profundidade');
-  const avg = (l) => l.reduce((n, x) => n + x.k, 0) / l.length;
-  assert.ok(avg(a.near) > avg(a.far) * 2, 'perto não ficou maior que longe');
-  assert.ok(a.stars.every((s) => s.y <= 640), 'estrela no campo');
-  assert.ok(Math.abs(S.wind(1, 100)) <= 1.01);
-  // Brilho das flores acesas: algumas só, cada uma no seu momento, apagado metade do ciclo e sem pulo na volta.
-  const lit = [...a.far, ...a.near].filter((it) => it.lit !== undefined);
-  assert.ok(lit.length >= 10 && lit.length < (a.far.length + a.near.length) * 0.15, `flores acesas: ${lit.length}`);
-  assert.ok(new Set(lit.map((it) => it.lit.toFixed(2))).size > lit.length / 2, 'as flores acendem todas juntas');
-  assert.equal(S.swell(S.CICLO * 0.75, 0), 0);
-  assert.ok(Math.abs(S.swell(S.CICLO * 0.25, 0) - 1) < 1e-9);
-  assert.ok(Math.abs(S.swell(0, 0.3) - S.swell(S.CICLO, 0.3)) < 1e-9, 'o ciclo não emenda');
-  // Poeira em três profundidades: perto é maior e mais rápida que o meio, que é maior e mais rápido que longe.
-  const mean = (l, k) => l.reduce((n, x) => n + x[k], 0) / l.length;
-  assert.ok(mean(a.dust.perto, 'r') > mean(a.dust.meio, 'r') && mean(a.dust.meio, 'r') > mean(a.dust.longe, 'r'));
-  assert.ok(mean(a.dust.perto, 'vx') > mean(a.dust.meio, 'vx') && mean(a.dust.meio, 'vx') > mean(a.dust.longe, 'vx'));
-  assert.ok(Object.values(a.dust).flat().every((p) => p.vx > 0 && p.vy < 0), 'poeira fora do rumo (direita, subindo)');
-  const dir = path.join(ROOT, 'assets', 'arte', 'cortex', 'cenario', 'conversa');
-  const cena = JSON.parse(fs.readFileSync(path.join(dir, 'cena.json'), 'utf8'));
-  assert.deepEqual(cena.camadas.map((l) => l.id), ['ceu', 'fundo', 'meio', 'luzes', 'perto', 'frente']);
-  const need = [...Array.from({ length: 6 }, (_, i) => `flor-${i}`), ...Array.from({ length: 8 }, (_, i) => `capim-${i}`), 'rosa-a', 'rosa-b', 'rosa-c', 'rosa-d', 'luz'];
-  for (const id of need) assert.ok(fs.existsSync(path.join(dir, `sprite-${id}.webp`)), `falta o sprite ${id}`);
-  const recipe = JSON.parse(read('scripts/cenarios/conversa.json'));
-  assert.ok(recipe.camadas.filter((l) => l.chao).length >= 3, 'o campo precisa de chão');
+test('a Conversa não tem cena própria: atrás dela fica o fundo padrão do app (Biome Flowers)', () => {
+  assert.ok(!fs.existsSync(path.join(ROOT, 'src', 'cortex', 'sonho.js')));
+  assert.ok(!fs.existsSync(path.join(ROOT, 'assets', 'arte', 'cortex', 'cenario', 'conversa')));
+  assert.match(read('style.css'), /body\[data-fundo="flores"\] \.sky-art \{ background-image: url\("\.\/assets\/wallpaper\.webp"\)/);
 });
 
 test('conversa ao vivo (fatia 3): repassa os pedaços; parar no meio guarda o que chegou; troca de modelo fica registrada', async () => {

@@ -3,6 +3,7 @@
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
 (window.NexoPartes = window.NexoPartes || {})['view-sessions/gravacao'] = function instalar(ctx) {
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const {
     MAX_SECONDS, MIGRATED_KEY, PAGE, avg, bridge, clock, dec, drawLive, drawReportCharts, exportRecord, focusOf,
     fps, fpsHtml, load, onProbe, pct, persist, recordFromMemory, refreshAccess, refreshFps, renderRec,
@@ -23,29 +24,29 @@
 
   /** Pede ao Windows (UAC) para colocar o usuário no grupo Performance Log Users, que a medição de FPS exige. */
   Nexo.grantFpsAccess = async function grantFpsAccess() {
-    setAppStatus('Aguardando a permissão do Windows');
+    setAppStatus(t('cortex.sess.aguardandoPermissaoWindows'));
     try {
       const result = await bridge.grantFpsAccess();
-      if (result.declined) { showToast('Você recusou a permissão no Windows; nada mudou.'); return false; }
-      if (!result.ok) { showToast(`O Windows não aceitou: ${result.note || 'motivo desconhecido'}.`); return false; }
+      if (result.declined) { showToast(t('cortex.sess.voceRecusouPermissaoWindows')); return false; }
+      if (!result.ok) { showToast(t('cortex.sess.windowsNaoAceitou', { note: result.note || 'motivo desconhecido' })); return false; }
       if (result.changed) {
-        Nexo.journal.record({ actionId: 'perf-log-users', title: 'Liberar a medição de FPS', risk: 'baixo', reversible: true, before: { member: false }, after: { member: true }, authorization: 'permissão de administrador (UAC) do Windows', detail: 'Usuário adicionado ao grupo Performance Log Users (S-1-5-32-559).' });
+        Nexo.journal.record({ actionId: 'perf-log-users', title: t('cortex.sess.liberarMedicaoFps'), risk: 'baixo', reversible: true, before: { member: false }, after: { member: true }, authorization: t('cortex.sess.permissaoAdministradorUacWindows'), detail: t('cortex.sess.usuarioAdicionadoGrupoPerformance') });
         Nexo.emit('journal');
-        recordActivity('Acesso ao FPS liberado', 'Grupo Performance Log Users');
+        recordActivity('Acesso ao FPS liberado', t('cortex.sess.grupoPerformanceLogUsers'));
       }
-      if (result.access?.needsRelogin) await Nexo.confirm({ title: 'Falta só um passo', body: 'O Windows só aplica a mudança de grupo depois que você sai e entra de novo (ou reinicia o PC). Até lá, o FPS só funciona com o Nexo aberto como administrador.', confirmLabel: 'Entendi', cancelLabel: 'Fechar' });
-      else showToast('Medição de FPS liberada.');
+      if (result.access?.needsRelogin) await Nexo.confirm({ title: t('cortex.sess.faltaSoPasso'), body: t('cortex.sess.windowsSoAplicaMudanca'), confirmLabel: 'Entendi', cancelLabel: 'Fechar' });
+      else showToast(t('cortex.sess.medicaoFpsLiberada'));
       return true;
-    } catch (error) { showToast(error.message || 'Não foi possível liberar o acesso.'); return false; }
-    finally { setAppStatus('Monitoramento ativo'); refreshAccess(); }
+    } catch (error) { showToast(error.message || t('cortex.sess.naoFoiPossivelLiberar')); return false; }
+    finally { setAppStatus(t('cortex.sess.monitoramentoAtivo')); refreshAccess(); }
   };
   Nexo.revokeFpsAccess = async function revokeFpsAccess() {
     let result;
-    try { result = await bridge.revokeFpsAccess(); } catch (error) { showToast(error.message || 'Não foi possível tirar o acesso.'); return false; }
-    if (result.declined) { showToast('Você recusou a permissão no Windows; nada mudou.'); return false; }
-    if (!result.ok) { showToast(`O Windows não aceitou: ${result.note || 'motivo desconhecido'}.`); return false; }
+    try { result = await bridge.revokeFpsAccess(); } catch (error) { showToast(error.message || t('cortex.sess.naoFoiPossivelTirar')); return false; }
+    if (result.declined) { showToast(t('cortex.sess.voceRecusouPermissaoWindows')); return false; }
+    if (!result.ok) { showToast(t('cortex.sess.windowsNaoAceitou', { note: result.note || 'motivo desconhecido' })); return false; }
     refreshAccess();
-    showToast('O seu usuário saiu do grupo. Vale a partir da próxima entrada no Windows.');
+    showToast(t('cortex.sess.usuarioSaiuGrupoVale'));
     return true;
   };
 
@@ -70,10 +71,10 @@
       setText('live-cpu', pct(sample.cpu)); setText('live-core', pct(sample.maxCore)); setText('live-gpu', pct(sample.gpu)); setText('live-mem', pct(sample.mem));
       setText('live-temp', Number.isFinite(sample.temp) ? `${Math.round(sample.temp)} °C` : '--');
       setText('live-fps', Number.isFinite(ctx.rec.lastFps) ? dec(ctx.rec.lastFps, 0) : '--');
-      setText('live-overhead', `Custo do Nexo nesta sessão: ${dec(avg(ctx.rec.overheadCpu), 1)}% da CPU e ${dec(avg(ctx.rec.overheadMem), 0)} MB (inclui a sonda e o serviço WMI que ela consulta; não inclui o PresentMon).`);
+      setText('live-overhead', t('cortex.sess.custoNexoNestaSessao', { overheadCpu: dec(avg(ctx.rec.overheadCpu), 1), overheadMem: dec(avg(ctx.rec.overheadMem), 0) }));
       drawLive();
       if (ctx.rec.samples.length >= MAX_SECONDS) void stop();
-    } catch (error) { showLiveError(error.message || 'Falha ao ler o sistema.'); }
+    } catch (error) { showLiveError(error.message || t('cortex.sess.falhaLerSistema')); }
     finally { if (ctx.rec) ctx.rec.busy = false; }
   }
 
@@ -85,15 +86,15 @@
 
   /** Começa uma sessão de observação (manual ou automática), com a sonda e o FPS se pedidos. */
   async function beginRecording(options) {
-    if (!bridge?.sampleSession) { showToast('As sessões estão disponíveis no aplicativo desktop.'); return; }
-    if (Nexo.state.labRunning || Nexo.state.rebootMeasuring) { showToast('O Nexo está medindo o PC agora; a sessão fica para depois.'); return; }
+    if (!bridge?.sampleSession) { showToast(t('cortex.sess.sessoesEstaoDisponiveisAplicativo')); return; }
+    if (Nexo.state.labRunning || Nexo.state.rebootMeasuring) { showToast(t('cortex.sess.nexoMedindoPcAgora')); return; }
     const auto = options.auto === true;
     if (!fps.status) await refreshFps();
     let useFps = auto ? Boolean(fps.status?.available && fps.access?.ready) : document.getElementById('sess-fps').checked;
     if (!auto && useFps && fps.status?.available && fps.access && fps.access.platform === 'win32' && !fps.access.ready) {
       const choice = await new Promise((resolve) => {
-        const dialog = Nexo.dialog({ title: 'Liberar a medição de FPS?', html: `<p>O PresentMon só lê os quadros se o seu usuário estiver no grupo “Performance Log Users”. O Nexo pode fazer isso agora, sozinho: o Windows vai pedir a sua permissão (UAC). ${fps.access.needsRelogin ? 'Você já está no grupo, mas precisa sair e entrar de novo no Windows para valer.' : 'Depois é preciso sair e entrar de novo no Windows.'}</p>`,
-          actions: [{ id: 'nofps', label: 'Gravar sem FPS', onClick: () => resolve('nofps') }, ...(fps.access.needsRelogin ? [] : [{ id: 'grant', label: 'Liberar automaticamente', tone: 'primary', onClick: () => resolve('grant') }])] });
+        const dialog = Nexo.dialog({ title: t('cortex.sess.liberarMedicaoFps2'), html: `<p>${t('cortex.sess.presentmonSoLeQuadros')} ${fps.access.needsRelogin ? t('cortex.sess.voceJaGrupoMas') : t('cortex.sess.depoisPrecisoSairEntrar')}</p>`,
+          actions: [{ id: 'nofps', label: t('cortex.sess.gravarSemFps'), onClick: () => resolve('nofps') }, ...(fps.access.needsRelogin ? [] : [{ id: 'grant', label: t('cortex.sess.liberarAutomaticamente'), tone: 'primary', onClick: () => resolve('grant') }])] });
         dialog.done.then((answer) => { resolve(answer === 'dismiss' ? 'cancel' : answer); return answer; }).catch(() => resolve('cancel'));
       });
       if (choice === 'cancel') return;
@@ -101,7 +102,7 @@
       useFps = Boolean(fps.access?.ready);
     }
     if (!auto && useFps && !fps.status?.available) {
-      const proceed = await Nexo.confirm({ title: 'PresentMon não encontrado', body: 'Sem o componente, a sessão grava o sistema e os programas, mas não o FPS. Você pode escolher o arquivo em “Componentes”.', confirmLabel: 'Gravar sem FPS' });
+      const proceed = await Nexo.confirm({ title: t('cortex.sess.presentmonNaoEncontrado'), body: t('cortex.sess.semComponenteSessaoGrava'), confirmLabel: t('cortex.sess.gravarSemFps') });
       if (!proceed) return;
       useFps = false;
     }
@@ -110,16 +111,16 @@
       auto, gameId: options.gameId || null, watchPid: options.pid || null };
     showLiveError('');
     renderRec();
-    setText('live-fg', ctx.rec.useProbe ? 'Aguardando o primeiro plano…' : 'Observação detalhada desligada');
+    setText('live-fg', ctx.rec.useProbe ? t('cortex.sess.aguardandoPrimeiroPlano') : t('cortex.sess.observacaoDetalhadaDesligada'));
     await bridge.sampleSession().catch(() => null); // marca o ponto de partida do uso por núcleo
     if (ctx.rec.useProbe) {
       ctx.stopProbeListener = bridge.onProbe(onProbe);
       const result = await bridge.startProbe().catch((error) => ({ ok: false, reason: error.message }));
-      if (!result.ok) { ctx.rec.useProbe = false; showLiveError(result.reason || 'A sonda não pôde ser iniciada.'); }
+      if (!result.ok) { ctx.rec.useProbe = false; showLiveError(result.reason || t('cortex.sess.sondaNaoPodeSer')); }
     }
     ctx.timers = [setInterval(tick, 1000), setInterval(() => Nexo.refreshSensors?.(), 5000)];
     Nexo.refreshSensors?.();
-    setAppStatus(auto ? `Gravando ${ctx.rec.name || 'a sessão'} (automático)` : 'Gravando sessão');
+    setAppStatus(auto ? t('cortex.sess.gravandoAutomatico', { name: ctx.rec.name || t('cortex.sess.sessao') }) : t('cortex.sess.gravandoSessao2'));
     if (auto && ctx.rec.useFps && ctx.rec.watchPid) startFps(ctx.rec.watchPid);
     if (ctx.rec.gameId || auto) Promise.resolve(bridge.updatePresence?.({ kind: 'game', name: ctx.rec.name, startedAt: ctx.rec.startedAt })).catch(() => {});
     Nexo.emit('session-state');
@@ -134,17 +135,17 @@
     Promise.resolve(bridge.updatePresence?.(null)).catch(() => {});
     ctx.stopProbeListener?.(); ctx.stopProbeListener = null;
     renderRec();
-    setAppStatus('Analisando sessão');
+    setAppStatus(t('cortex.sess.analisandoSessao'));
     let { fpsResult } = finished;
     if (!fpsResult && (fps.active || finished.useFps)) { try { fpsResult = await bridge.stopFps(); } catch { fpsResult = null; } }
     fps.active = false;
     if (finished.useProbe) await bridge.stopProbe().catch(() => {});
     const endedAt = Date.now();
     const memory = finished.overheadMem.filter(Number.isFinite);
-    const overhead = { cpuAvg: avg(finished.overheadCpu), cpuMax: finished.overheadCpu.length ? Math.max(...finished.overheadCpu) : null, memMB: avg(memory), note: 'Inclui o Nexo, a sonda e o serviço WMI que responde a ela; não inclui o PresentMon.' };
+    const overhead = { cpuAvg: avg(finished.overheadCpu), cpuMax: finished.overheadCpu.length ? Math.max(...finished.overheadCpu) : null, memMB: avg(memory), note: t('cortex.sess.incluiNexoSondaServico') };
     const report = NexoSession.analyze({ name: finished.name, profile: finished.profile, startedAt: finished.startedAt, endedAt, samples: finished.samples, probes: finished.probes, fps: fpsResult?.summary || null,
       overhead, hasGpuSensor: finished.samples.some((sample) => Number.isFinite(sample.gpu)), forcedGame: finished.forcedGame, refreshHz: Nexo.refreshHz?.() ?? null });
-    const label = finished.name || (report.game ? `${report.game.name}` : `Sessão de ${when(finished.startedAt)}`);
+    const label = finished.name || (report.game ? `${report.game.name}` : t('cortex.sess.sessao4', { startedAt: when(finished.startedAt) }));
     const probeGame = (() => { const counts = new Map(); for (const probe of finished.probes) if (probe.fg?.gameId) { counts.set(probe.fg.gameId, (counts.get(probe.fg.gameId) || 0) + 1); } return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || null; })();
     const record = { id: finished.id, name: label, startedAt: finished.startedAt, endedAt, profile: finished.profile, report, auto: finished.auto, gameId: finished.gameId || probeGame, focus: focusOf(finished.probes),
       // Linha do tempo com no máximo ~600 pontos (sessão longa fica com pontos de 10 s, 20 s…), para caber no orçamento.
@@ -155,12 +156,12 @@
     const list = load(); list.unshift(record); persist(list);
     void renderList();
     recordActivity('Sessão de observação', `${label} · ${clock(report.meta.durationS)}`);
-    setAppStatus('Monitoramento ativo');
+    setAppStatus(t('cortex.sess.monitoramentoAtivo'));
     Nexo.emit('learned');
     Nexo.emit('session-state');
     // "Sem interrupções" (Cortex): o aviso pós-partida fica guardado para o resumo em vez de aparecer.
     // Sessão automática nunca abre o relatório sozinha: com o aviso guardado, nada aparece (antes caía no openReport).
-    if (finished.auto) { if (!Nexo.cortexKeep?.(`O relatório da sessão de ${label} ficou pronto (Cortex → Sessões).`)) showToast(`Relatório da sessão de ${label} pronto.`, { label: 'Ver', run: () => { Nexo.go('sessions'); void openReport(record.id); } }); } else void openReport(record.id);
+    if (finished.auto) { if (!Nexo.cortexKeep?.(t('cortex.sess.relatorioSessaoFicouPronto', { label }))) showToast(t('cortex.sess.relatorioSessaoPronto', { label }), { label: 'Ver', run: () => { Nexo.go('sessions'); void openReport(record.id); } }); } else void openReport(record.id);
   }
 
   /* ---------- Relatório ---------- */
@@ -169,7 +170,7 @@
 
   function findingHtml(finding) {
     const limits = finding.limits?.length ? `<ul class="limits">${finding.limits.map(lineItem).join('')}</ul>` : '';
-    return `<article class="insight" data-severity="${escapeHtml(finding.severity)}"><div class="insight-head"><span class="sev" aria-hidden="true"><svg><use href="#${finding.severity === 'info' ? 'i-spark' : 'i-alert'}"/></svg></span><strong>${escapeHtml(finding.title)}</strong><span>confiança ${Number(finding.confidence) || 0}%</span></div>
+    return `<article class="insight" data-severity="${escapeHtml(finding.severity)}"><div class="insight-head"><span class="sev" aria-hidden="true"><svg><use href="#${finding.severity === 'info' ? 'i-spark' : 'i-alert'}"/></svg></span><strong>${escapeHtml(finding.title)}</strong><span>${t('cortex.sess.confianca', { confidence: Number(finding.confidence) || 0 })}</span></div>
       <p>${escapeHtml(finding.detail)}</p><ul>${(finding.evidence || []).map(lineItem).join('')}</ul>
       ${limits}</article>`;
   }
@@ -181,17 +182,17 @@
     const fgItem = (item) => `<li><span>${escapeHtml(item.name)}</span><b>${clock(item.seconds)}</b>${item.isGame ? chip('jogo', 'risk-baixo') : ''}</li>`;
     const fg = r.foreground?.length ? `<ul class="fg-list">${r.foreground.map(fgItem).join('')}</ul>` : '<p class="muted">Sem dados de primeiro plano (observação detalhada desligada ou indisponível).</p>';
     r.background = r.background || {};
-    const bg = [r.background.cpu ? `CPU: ${r.background.cpu.name} (média ${dec(r.background.cpu.avg)}% em ${dec(r.background.cpu.presence * 100, 0)}% das leituras)` : null, r.background.gpu ? `GPU: ${r.background.gpu.name} (média ${dec(r.background.gpu.avg)}%)` : null].filter(Boolean);
-    const durationChip = chip(`${clock(m.durationS || 0)} de sessão`);
+    const bg = [r.background.cpu ? t('cortex.sess.cpuMediaLeituras', { name: r.background.cpu.name, avg: dec(r.background.cpu.avg), presence: dec(r.background.cpu.presence * 100, 0) }) : null, r.background.gpu ? t('cortex.sess.gpuMedia', { name: r.background.gpu.name, avg: dec(r.background.gpu.avg) }) : null].filter(Boolean);
+    const durationChip = chip(t('cortex.sess.sessao5', { durationS: clock(m.durationS || 0) }));
     const gameChip = r.game ? chip(`Jogo: ${r.game.name}`, 'risk-baixo') : '';
-    const background = bg.length ? `<h4>Quem pesou em segundo plano</h4><ul>${bg.map(lineItem).join('')}</ul>` : '';
-    const overhead = r.overhead ? `<h4>Custo do Nexo</h4><p>Média de ${dec(r.overhead.cpuAvg)}% da CPU (pico ${dec(r.overhead.cpuMax)}%) e ${dec(r.overhead.memMB, 0)} MB. ${escapeHtml(r.overhead.note)}</p>` : '';
-    return `<div class="chips-row">${durationChip}${chip(NexoProfiles.get(record.profile).nome)}${gameChip}${chip(m.hasFps ? 'FPS medido' : 'Sem FPS')}${chip(m.hasGpuSensor ? 'Sensor de GPU' : 'Sem sensor de GPU')}</div>
+    const background = bg.length ? `<h4>${t('cortex.sess.quemPesouSegundoPlano')}</h4><ul>${bg.map(lineItem).join('')}</ul>` : '';
+    const overhead = r.overhead ? `<h4>${t('cortex.sess.custoNexo')}</h4><p>${t('cortex.sess.cpuPicoMb', { v: t('cortex.sess.media'), cpuAvg: dec(r.overhead.cpuAvg), cpuMax: dec(r.overhead.cpuMax), memMB: dec(r.overhead.memMB, 0), note: escapeHtml(r.overhead.note) })}</p>` : '';
+    return `<div class="chips-row">${durationChip}${chip(NexoProfiles.get(record.profile).nome)}${gameChip}${chip(m.hasFps ? t('cortex.sess.fpsMedido') : t('cortex.sess.semFps'))}${chip(m.hasGpuSensor ? t('cortex.sess.sensorGpu') : t('cortex.sess.semSensorGpu'))}</div>
       <p class="verdict">${escapeHtml(r.conclusion)}</p>
       <div class="findings">${(r.findings || []).map(findingHtml).join('')}</div>
-      <h4>Linha do tempo</h4>${record.timeline?.length ? '<div class="chart-body rep-chart"><canvas id="rep-chart" role="img" aria-label="Uso de CPU, vídeo e memória ao longo da sessão"></canvas></div>' : '<p class="muted">A linha do tempo detalhada desta sessão já saiu da câmera do Cortex (ela guarda só os últimos 7 dias). O resumo acima fica para sempre.</p>'}
+      <h4>${t('cortex.sess.linhaTempo')}</h4>${record.timeline?.length ? '<div class="chart-body rep-chart"><canvas id="rep-chart" role="img" aria-label="Uso de CPU, vídeo e memória ao longo da sessão"></canvas></div>' : `<p class="muted">${t('cortex.sess.linhaTempoDetalhadaDesta')}</p>`}
       ${r.fps ? fpsHtml(r.fps, record.fpsSeries?.length > 1) : ''}
-      <h4>Programas em primeiro plano</h4>${fg}
+      <h4>${t('cortex.sess.programasPrimeiroPlano')}</h4>${fg}
       ${background}
       ${overhead}
       <p class="muted">${escapeHtml(r.limits)}</p>`;
@@ -201,10 +202,9 @@
   async function openReport(id) {
     let record = load().find((session) => session.id === id) || null;
     if (!record && bridge?.cortexSessionGet) { try { record = recordFromMemory(await bridge.cortexSessionGet(id)); } catch { record = null; } }
-    if (!record) { showToast('Não achei esta sessão.'); return; }
-    // Aberto no Cortex (a sala Sessões), o relatório ganha o traço dele (cortex.css: .cx-modal).
-    Nexo.dialog({ title: record.name, wide: true, className: Nexo.state.view === 'cortex' ? 'cx-modal' : '', html: reportHtml(record), actions: [
-      { id: 'export', label: 'Exportar JSON', keepOpen: true, onClick: () => exportRecord(record) }, { id: 'close', label: 'Fechar', tone: 'primary' }] });
+    if (!record) { showToast(t('cortex.sess.naoAcheiSessao')); return; }
+    Nexo.dialog({ title: record.name, wide: true, html: reportHtml(record), actions: [
+      { id: 'export', label: t('cortex.sess.exportarJson'), keepOpen: true, onClick: () => exportRecord(record) }, { id: 'close', label: t('window.close'), tone: 'primary' }] });
     requestAnimationFrame(() => drawReportCharts(record));
   }
 
@@ -214,25 +214,26 @@
   const cardOfLocal = (record) => ({ id: record.id, name: record.name, game: record.report.game?.name || null, startedAt: record.startedAt, durationS: record.report.meta.durationS, profile: record.profile, auto: record.auto,
     fpsAvg: record.report.fps ? record.report.fps.avgFps : null, conclusion: record.report.conclusion, findings: record.report.findings.filter((finding) => finding.severity !== 'info').slice(0, 3), hasResumo: true });
   function cardHtml(item) {
-    const fpsText = Number.isFinite(item.fpsAvg) ? ` · ${dec(item.fpsAvg, 0)} FPS médios` : '';
+    const fpsText = Number.isFinite(item.fpsAvg) ? ` · ${t('cortex.sess.fpsMedios', { fpsAvg: dec(item.fpsAvg, 0) })}` : '';
     const findings = (item.findings || []).map((finding) => chip(finding.title, finding.severity === 'bad' ? 'risk-alto' : 'risk-moderado')).join('');
-    const title = item.name || item.game || (Number.isFinite(item.startedAt) ? `Sessão de ${when(item.startedAt)}` : 'Sessão');
+    const title = item.name || item.game || (Number.isFinite(item.startedAt) ? t('cortex.sess.sessao4', { startedAt: when(item.startedAt) }) : t('cortex.sess.sessao2'));
     const meta = [Number.isFinite(item.startedAt) ? when(item.startedAt) : null, Number.isFinite(item.durationS) ? clock(item.durationS) : null, item.profile ? NexoProfiles.get(item.profile).nome : null].filter(Boolean).map((parte) => escapeHtml(parte)).join(' · ');
-    return `<article class="sheet sess-card" data-id="${escapeHtml(item.id)}"><header><strong>${escapeHtml(title)}</strong>${item.game ? chip('jogo', 'risk-baixo') : ''}${item.auto ? chip('automática') : ''}${item.hasResumo ? '' : chip('resumo curto')}</header>
-        <div class="j-meta">${meta}${fpsText}</div>
-        <p class="sess-concl">${escapeHtml(item.conclusion || '')}</p>
-        <div class="chips-row">${findings}</div>
-        <button class="btn sm" type="button" data-open="${escapeHtml(item.id)}">Ver relatório</button></article>`;
+    // A conclusão só entra quando diz algo que os achados ainda não dizem.
+    const repeated = (item.findings || []).some((finding) => String(item.conclusion || '').includes(finding.title));
+    return `<article class="sess-card" data-id="${escapeHtml(item.id)}"><div class="sess-main"><strong>${escapeHtml(title)}</strong>
+        <p class="j-meta">${meta}${fpsText}${item.auto ? ` · ${t('cortex.sess.automatica')}` : ''}${item.hasResumo ? '' : ` · ${t('cortex.sess.resumoCurto')}`}</p>
+        ${item.conclusion && !repeated ? `<p class="sess-concl">${escapeHtml(item.conclusion)}</p>` : ''}</div>${findings ? `<div class="chips-row">${findings}</div>` : `<span></span>`}
+        <button class="btn sm" type="button" data-open="${escapeHtml(item.id)}">${t('cortex.sess.verRelatorio')}</button></article>`;
   }
   function paintList() {
     const box = document.getElementById('sess-list');
     const more = document.getElementById('sess-more');
-    box.innerHTML = listState.items.length ? listState.items.map(cardHtml).join('') : `<div class="sheet empty-art">${Nexo.constellation()}<span>Nenhuma sessão gravada ainda. Inicie uma enquanto joga ou trabalha para ver onde está o limite do seu PC.</span></div>`;
+    box.innerHTML = listState.items.length ? listState.items.map(cardHtml).join('') : `<div class="empty-art">${Nexo.constellation()}<span>${t('cortex.sess.nenhumaSessaoGravadaAinda')}</span></div>`;
     more.hidden = !listState.next;
     more.disabled = listState.loading;
     const count = listState.source === 'memoria'
-      ? `${listState.total === 1 ? 'Uma sessão' : `${listState.total} sessões`} na memória do Cortex, das mais recentes para as mais antigas. O resumo de cada uma fica para sempre, só neste computador; a linha do tempo detalhada fica 7 dias.`
-      : 'As 10 mais recentes ficam neste computador.';
+      ? t('cortex.sess.memoriaCortexMaisRecentes', { total: listState.total === 1 ? t('cortex.sess.sessao3') : t('cortex.sess.sessoes', { total: listState.total }) })
+      : t('cortex.sess.10MaisRecentesFicam');
     setText('sess-count', count);
   }
   /** Desenha a lista: a primeira página da memória do Cortex (sem ela, o armazenamento local). */
@@ -258,7 +259,7 @@
         listState.items.push(...page.items.filter((item) => !seen.has(item.id)));
         listState.next = page.next;
       }
-    } catch (error) { showToast(error.message || 'Não consegui ler mais sessões agora.'); }
+    } catch (error) { showToast(error.message || t('cortex.sess.naoConseguiLerMais')); }
     listState.loading = false; paintList();
   }
   /** Migração única: as sessões do armazenamento local entram na memória do Cortex (o Cortex não duplica). */

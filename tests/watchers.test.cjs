@@ -193,7 +193,7 @@ test('textos públicos: os relatórios de erro agora levam os avisos dos vigias 
   assert.match(nsh, /the errors and warnings in the app log/);
   assert.match(read('installer-launcher/index.html'), /os erros, os avisos e os últimos passos do app/);
   assert.match(read('installer-launcher/renderer.js'), /the errors, warnings and the app's last steps/);
-  assert.match(read('src/view-cloud.js'), /Os erros e os avisos do app vão para o criador corrigir/);
+  assert.match(require('./helpers/fontes.cjs').comTextos('src/view-cloud.js'), /Os erros e os avisos do app vão para o criador corrigir/);
   assert.match(read('docs/SERVIDOR.md'), /nexo_vigias/);
 });
 
@@ -237,7 +237,7 @@ test('privacidade: arquivo que não carregou manda só o tipo e a extensão (sem
 test('paleta de comandos: "Abrir o Gerenciador de Tarefas" mostra o motivo se não der (sem erro solto)', () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8'), /run: \(\) => desktopBridge\?\.openTaskManager\?\.\(\)\?\.catch\(\(error\) => showToast\(error\.message\)\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8'), /\(\) => desktopBridge\?\.openTaskManager\?\.\(\)\?\.catch\(\(error\) => showToast\(error\.message\)\)/);
 });
 
 test('privacidade: a trilha vai junto de cada erro e de cada aviso (PT e EN)', () => {

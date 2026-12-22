@@ -42,7 +42,7 @@ function loadOrbit({ width, height, lite = true }) {
     Nexo: {
       state: { view: 'home', snapshot: { cpuUsage: 30, memoryPercent: 50, primaryDrive: { usedPercent: 40 } } },
       effectsLite: lite,
-      charts: { palette: () => ({}) },
+      charts: { palette: () => ({}), hex: (color) => color },
       clock: { add: () => {} },
       store: { live: () => [{ gpu: 20 }], hottest: () => 55 },
       isIdle: () => false,

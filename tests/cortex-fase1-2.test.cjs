@@ -174,5 +174,5 @@ test('privacidade (PT e EN): o que a memória passa a guardar das sessões, do l
     /Não roda nem pede manutenção/, /cada manutenção \(otimizar unidade, SFC\) esperam o seu OK/, /nunca abre a janela de permissão do Windows \(UAC\) com você longe/, /cópias locais das sessões/]) assert.match(pt, re);
   for (const re of [/\*\*Sessions:\*\* the summary of each recorded session/, /camera/, /\*\*Lab:\*\* the evidence of each tested setting/, /Start over/, /\*\*Health:\*\* each drive optimization and each system file check/,
     /neither runs nor asks for maintenance/, /each maintenance task \(drive optimization, SFC\) wait for your OK/, /never opens the Windows permission prompt \(UAC\) while you are away/, /local copies of the sessions/]) assert.match(en, re);
-  assert.match(read('src/view-settings.js'), /cópias locais das sessões de observação e do laboratório/);
+  assert.match(require('./helpers/fontes.cjs').comTextos('src/view-settings.js'), /cópias locais das sessões de observação e do laboratório/);
 });

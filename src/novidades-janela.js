@@ -26,8 +26,8 @@
 
   const texto = (valor, max = 400) => (typeof valor === 'string' || typeof valor === 'number' ? String(valor).trim().slice(0, max) : '');
   const escapar = (valor) => String(valor).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  /** Um emoji (ou símbolo curto) por vez: nada de HTML vindo das notas. */
-  const emoji = (valor, reserva) => escapar(texto(valor, 16) || reserva);
+  /** Ícone pelo tom, desenhado no CSS (novidades.css): os emojis das notas mudavam de cara em cada sistema. */
+  const icone = (tom) => `<span class="nv-ico" data-tone="${tom}" aria-hidden="true"></span>`;
 
   /** Tradutor com reserva em português (a janela abre mesmo se o i18n ainda não carregou). */
   function tradutor(i18n) {
@@ -53,12 +53,12 @@
       if (!parte || typeof parte !== 'object') return null;
       const items = (Array.isArray(parte.items) ? parte.items : [])
         .filter((it) => it && typeof it === 'object')
-        .map((it) => ({ emoji: texto(it.emoji, 16), title: texto(it.title, 160), text: texto(it.text, 600) }))
+        .map((it) => ({ title: texto(it.title, 160), text: texto(it.text, 600) }))
         .filter((it) => it.title || it.text);
-      return items.length ? { emoji: texto(parte.emoji, 16), title: texto(parte.title, 120), tone: TONS.includes(parte.tone) ? parte.tone : 'new', items } : null;
+      return items.length ? { title: texto(parte.title, 120), tone: TONS.includes(parte.tone) ? parte.tone : 'new', items } : null;
     }).filter(Boolean);
     const date = /^\d{4}-\d{2}-\d{2}$/.test(texto(entrada.date, 10)) ? texto(entrada.date, 10) : '';
-    return { version, date, emoji: texto(entrada.emoji, 16), title: texto(entrada.title, 160) || version, tagline: texto(entrada.tagline, 400), sections: secoes };
+    return { version, date, title: texto(entrada.title, 160) || version, tagline: texto(entrada.tagline, 400), sections: secoes };
   }
 
   /** Quantos itens de cada tom a versão tem (o resumo do topo). */
@@ -88,15 +88,15 @@
     const conta = resumo(nota);
     const quando = data(nota.date, locale);
     const chips = TONS.filter((tom) => conta[tom]).map((tom) => `<li data-tone="${tom}">${escapar(tp(`novidades.count.${tom}`, conta[tom]))}</li>`).join('');
-    const item = (it, i) => `<li data-css="--i:${Math.min(i, 12)}"><span class="nv-item-emoji" aria-hidden="true">${emoji(it.emoji, '•')}</span><div>${it.title ? `<strong>${escapar(it.title)}</strong>` : ''}${it.text ? `<p>${escapar(it.text)}</p>` : ''}</div></li>`;
+    const item = (it, i) => `<li data-css="--i:${Math.min(i, 12)}"><div>${it.title ? `<strong>${escapar(it.title)}</strong>` : ''}${it.text ? `<p>${escapar(it.text)}</p>` : ''}</div></li>`;
     const secao = (parte) => `<section class="nv-section" data-tone="${parte.tone}">
-          <h3><span aria-hidden="true">${emoji(parte.emoji, '')}</span><span class="nv-section-title">${escapar(parte.title)}</span><em>${escapar(t(`novidades.tone.${parte.tone}`))}</em></h3>
+          <h3>${icone(parte.tone)}<span class="nv-section-title">${escapar(parte.title)}</span><em>${escapar(t(`novidades.tone.${parte.tone}`))}</em></h3>
           <ul>${parte.items.map(item).join('')}</ul>
         </section>`;
     return `${lista.length > 1 ? trilho(lista, indice, t, locale) : ''}
       <div class="nv-main">
         <header class="nv-head">
-          <div class="nv-mark" aria-hidden="true">${emoji(nota.emoji, '✨')}</div>
+          <div class="nv-mark" aria-hidden="true"></div>
           <div class="nv-titles">
             <p class="nv-meta"><span class="nv-chip">${escapar(t('novidades.version', { version: nota.version }))}</span>${quando ? `<time datetime="${escapar(nota.date)}">${escapar(quando)}</time>` : ''}</p>
             <h2 id="nv-title">${escapar(nota.title)}</h2>
@@ -122,7 +122,7 @@
     const { t } = tradutor(i18n);
     return `<div class="nv-main nv-reserva">
         <header class="nv-head">
-          <div class="nv-mark" aria-hidden="true">✨</div>
+          <div class="nv-mark" aria-hidden="true"></div>
           <div class="nv-titles"><h2 id="nv-title">${escapar(t('novidades.fallbackTitle', { version: texto(version, 24) || '?' }))}</h2><p class="nv-tagline">${escapar(t('novidades.fallbackText'))}</p></div>
           <button class="nv-close" type="button" data-nv="close" aria-label="${escapar(t('novidades.close'))}">×</button>
         </header>

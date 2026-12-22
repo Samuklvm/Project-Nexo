@@ -203,7 +203,7 @@ test('interface do Raio-X lê o catálogo do mesmo jeito que o app (grupos e con
   assert.deepEqual(result.groups, Scan.GROUPS);
   assert.equal(result.stats.catalog.settings, Scan.TWEAKS.length);
   const view = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'view-scan.js'), 'utf8');
-  for (const group of Object.keys(Scan.GROUPS)) assert.match(view, new RegExp(`${group}: '`), group);
+  for (const group of Object.keys(Scan.GROUPS)) assert.match(view, new RegExp(`(?:get ${group}\\(\\) \\{ return|${group}:) (?:t\\()?'`), group);
 });
 
 test('leitura: o script inteiro cabe com folga na linha de comando do PowerShell', () => {

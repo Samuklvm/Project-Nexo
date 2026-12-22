@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { joined } = require('./helpers/fontes.cjs');
+const { joined, comTextos } = require('./helpers/fontes.cjs');
 
 const root = path.join(__dirname, '..');
 const read = (file) => require('./helpers/fontes.cjs').joined(file); // antigos monólitos: as partes juntas
@@ -62,7 +62,8 @@ test('barra e páginas: Sessões, Extremo e Manutenção saem da barra e não s�
     assert.doesNotMatch(html, new RegExp(`data-view-panel="${view}"`), `${view}: sem página própria`);
     assert.ok(!titles().includes(view), `${view} fora do TITLES`);
   }
-  assert.deepEqual(titles(), ['home', 'cortex', 'library', 'drivers', 'atlas', 'hardware', 'activity', 'updates', 'settings']);
+  assert.deepEqual(titles(), ['home', 'cortex', 'library', 'drivers', 'atlas', 'hardware', 'activity', 'settings']);
+  assert.doesNotMatch(html, /data-view-panel="updates"/, 'Atualizações é uma aba dos Ajustes');
 });
 
 test('salas do Cortex: seis abas com roving tabindex e aria, cada uma com o seu painel', () => {
@@ -143,12 +144,9 @@ test('caminhos antigos: todo go(), data-goto, goto do Atlas e da análise profun
   for (const view of ['sessions', 'lab', 'maintenance', 'optimize', 'analysis']) assert.ok(found.has(view), `atalho antigo "${view}" conferido`);
 });
 
-test('tema da barra: o Cortex fica no tom dele e o Laboratório leva a seda vermelha do risco', () => {
+test('tema da barra: só o Laboratório do Cortex muda o tom (carmim do risco)', () => {
   const Rail = require('../src/rail-theme.js');
-  for (const view of ['sessions', 'lab', 'maintenance']) assert.equal(Object.hasOwn(Rail.BY_VIEW, view), false, `${view} não é mais página`);
-  assert.equal(Rail.themeFor('cortex'), 'cortex');
-  assert.equal(Rail.themeFor('cortex', 'sessoes'), 'cortex');
-  assert.equal(Rail.themeFor('cortex', 'saude'), 'cortex');
+  for (const sala of [undefined, 'conversa', 'sessoes', 'saude']) assert.equal(Rail.themeFor('cortex', sala), 'padrao');
   assert.equal(Rail.themeFor('cortex', 'laboratorio'), 'risco');
   assert.equal(Rail.themeFor('home', 'laboratorio'), 'padrao', 'a sala só vale dentro do Cortex');
   const src = joined('src/view-cortex.js');
@@ -158,11 +156,11 @@ test('tema da barra: o Cortex fica no tom dele e o Laboratório leva a seda verm
 test('telemetria e busca: os nomes antigos seguem válidos; a busca acha o Cortex e as salas', () => {
   const tel = read('src/telemetry.js');
   for (const view of ['sessions', 'lab', 'maintenance', 'analysis']) assert.match(tel, new RegExp(`'${view}'`), `${view}: dias antigos seguem válidos`);
-  const app = read('app.js');
-  assert.match(app, /\['cortex', 'Cortex'\]/);
-  assert.match(app, /\['sessions', 'Sessões \(Cortex\)'\]/);
-  assert.match(app, /\['lab', 'Laboratório \(Otimização extrema, beta\)'\]/);
-  assert.match(app, /\['maintenance', 'Saúde \(Manutenção\)'\]/);
+  const app = comTextos('app.js');
+  assert.match(app, /\['cortex', PAGE\('page\.cortex'\)\]/);
+  assert.match(app, /\['sessions', \(\) => 'Sessões \(Cortex\)'\]/);
+  assert.match(app, /\['lab', \(\) => 'Laboratório \(otimização extrema, beta\)'\]/);
+  assert.match(app, /\['maintenance', \(\) => 'Saúde e manutenção \(Cortex\)'\]/);
 });
 
 test('recursos: as salas não têm grade; a vigília lê as leituras e a câmara oferece as ações como habilidades', () => {

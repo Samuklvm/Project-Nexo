@@ -5,6 +5,7 @@
  * Movimento reduzido do sistema ou modo Leve: a constelação fica parada (só as cores mudam).
  */
 (function () {
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const ctx = {}; // as partes (src/view-deep/) leem e escrevem aqui
   const bridge = desktopBridge;
   const panel = document.getElementById('deep-panel');
@@ -26,7 +27,7 @@
 
   async function start() {
     if (ctx.running) return;
-    if (!bridge?.runDeepAnalysis) { showToast('A verificação completa está disponível no aplicativo desktop.'); return; }
+    if (!bridge?.runDeepAnalysis) { showToast(t('cortex.deep.verificacaoCompletaDisponivelAplicativo')); return; }
     ctx.running = true;
     panel.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
     factsList.innerHTML = '';
@@ -34,27 +35,27 @@
     renderProgress({ status: 'running', stageIndex: 0, nodes: {}, facts: [], action: 'começando…', elapsedMs: 0 });
     clearInterval(ctx.clock);
     ctx.clock = setInterval(tickClock, 1000);
-    setAppStatus('Analisando a fundo');
+    setAppStatus(t('cortex.deep.analisandoFundo'));
     document.getElementById('run-diagnosis')?.setAttribute('disabled', '');
     try {
       const report = await bridge.runDeepAnalysis();
       if (report?.cancelled) {
-        showToast('Análise cancelada.');
+        showToast(t('cortex.deep.analiseCancelada'));
         backToRest();
         return;
       }
       renderReport(report);
       const bad = report.findings.filter((item) => item.severity === 'alta' || item.severity === 'media').length;
-      recordActivity('Verificação completa', bad ? `${bad} ${bad > 1 ? 'pontos' : 'ponto'} para ajustar · nota ${scoreOf(report)}` : `nada importante · nota ${scoreOf(report)}`);
-      showToast(bad ? `Verificação completa concluída: ${bad} ${bad > 1 ? 'pontos' : 'ponto'} para ajustar.` : 'Verificação completa concluída: nada importante para resolver.');
+      recordActivity('Verificação completa', bad ? t('cortex.deep.ajustarNota', { bad, bad2: bad > 1 ? 'pontos' : 'ponto', report: scoreOf(report) }) : `nada importante · nota ${scoreOf(report)}`);
+      showToast(bad ? t('cortex.deep.verificacaoCompletaConcluidaAjustar', { bad, bad2: bad > 1 ? 'pontos' : 'ponto' }) : t('cortex.deep.verificacaoCompletaConcluidaNada'));
       Nexo.emit?.('deep-analysis', report);
     } catch (error) {
-      showToast(error.message || 'Não consegui terminar a verificação completa.');
+      showToast(error.message || t('cortex.deep.naoConseguiTerminarVerificacao'));
       backToRest();
     } finally {
       ctx.running = false;
       clearInterval(ctx.clock);
-      setAppStatus('Monitoramento ativo');
+      setAppStatus(t('cortex.deep.monitoramentoAtivo'));
       document.getElementById('run-diagnosis')?.removeAttribute('disabled');
     }
   }

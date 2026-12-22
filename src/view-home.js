@@ -1,6 +1,7 @@
 /* Início: índice Nexo, medições ao vivo, gráficos e observações. */
 (function () {
   let range = '5m';
+  let metric = 'cpu'; // a medição aberta no gráfico grande
   let countedScore = 0;
   let countTimer = 0;
   let lastHealth = null;
@@ -140,13 +141,13 @@
       const box = document.createElement('div'); box.className = 'chart-tip'; box.hidden = true;
       document.getElementById(id).parentElement.append(box); return box;
     })();
-    const alert = (low) => [{ from: low, to: 100, color: 'rgba(255, 122, 149, 0.07)', line: 'rgba(255, 122, 149, 0.4)' }];
-    const draw = (id, options) => { const canvas = document.getElementById(id); if (canvas) Nexo.charts.render(canvas, { from, to, key: `${id}:${range}`, ...options }, tip(id)); };
+    const alert = (low) => [{ from: low, to: 100, color: 'rgba(224, 134, 131, 0.07)', line: 'rgba(224, 134, 131, 0.4)' }];
+    const draw = (id, options) => { const canvas = document.getElementById(id); if (canvas && id === `chart-${metric}`) Nexo.charts.render(canvas, { from, to, key: `${id}:${range}`, ...options }, tip(id)); };
     draw('chart-cpu', { series: [{ label: t('home.cpu'), color: c.cpu, data: series('cpu') }], yMin: 0, yMax: 100, unit: '%', bands: alert(85) });
     draw('chart-memory', { series: [{ label: t('home.memory'), color: c.mem, data: series('memory') }], yMin: 0, yMax: 100, unit: '%', bands: alert(85) });
     draw('chart-gpu', { series: [{ label: t('home.video'), color: c.gpu, data: series('gpu') }], yMin: 0, yMax: 100, unit: '%' });
     draw('chart-disk', { series: [{ label: t('home.disk'), color: c.disk, data: series('disk') }], yMin: 0, yMax: 100, unit: '%', bands: alert(90) });
-    draw('chart-temperature', { unit: '°C', bands: [{ from: 85, to: 120, color: 'rgba(255, 122, 149, 0.07)', line: 'rgba(255, 122, 149, 0.4)' }], series: [
+    draw('chart-temperature', { unit: '°C', bands: [{ from: 85, to: 120, color: 'rgba(224, 134, 131, 0.07)', line: 'rgba(224, 134, 131, 0.4)' }], series: [
       { label: t('home.cpu'), color: c.cpu, data: tempSeries('cpuSensorTemperature') },
       { label: t('home.video'), color: c.gpu, data: tempSeries('gpuTemperature') },
       { label: 'ACPI', color: c.acpi, data: tempSeries('acpiTemperature') }
@@ -221,6 +222,14 @@
     if (feedback) Nexo.store.addFeedback(feedback.dataset.feedback, feedback.dataset.helpful === '1');
   });
 
+  $$('.metric[data-metric]').forEach((button) => button.addEventListener('click', () => {
+    metric = button.dataset.metric;
+    $$('.metric[data-metric]').forEach((option) => {
+      option.setAttribute('aria-pressed', String(option === button));
+      document.getElementById(option.getAttribute('aria-controls')).hidden = option !== button;
+    });
+    drawCharts();
+  }));
   $$('[data-history-range]').forEach((button) => button.addEventListener('click', () => {
     range = button.dataset.historyRange;
     $$('[data-history-range]').forEach((option) => option.setAttribute('aria-pressed', String(option === button)));

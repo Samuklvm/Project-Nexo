@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { joined } = require('./helpers/fontes.cjs');
+const { joined, comTextos } = require('./helpers/fontes.cjs');
 
 const read = (file) => require('./helpers/fontes.cjs').joined(file); // antigos monólitos: as partes juntas
 
@@ -36,7 +36,7 @@ test('Nexo.go: "analysis" abre o Cortex já na parte de análise; "cortex" não 
   Nexo.go('analysis');
   assert.equal(Nexo.state.view, 'cortex');
   assert.equal(body.dataset.view, 'cortex');
-  assert.equal(body.dataset.railTheme, 'cortex', 'a barra no tom do Cortex');
+  assert.equal(body.dataset.railTheme, 'padrao', 'o app inteiro tem um visual só; só o Laboratório muda a barra');
   assert.deepEqual(parts.at(-1)[0], 'analise');
   assert.equal(parts.at(-1)[1].scroll, true, 'rola até a parte de análise');
   assert.deepEqual(emitted.at(-1), ['view', 'cortex']);
@@ -56,7 +56,7 @@ test('página única: a Análise sai da barra e vira a aba "Análise e otimizaç
   assert.doesNotMatch(html, /data-view-panel="analysis"/, 'sem página própria');
   assert.doesNotMatch(read('src/ui-kit.js').match(/const TITLES = \{[^}]+\}/)[0], /analysis/);
   const cortex = html.slice(html.indexOf('data-view-panel="cortex"'), html.indexOf('<!-- JOGOS -->'));
-  assert.match(cortex, /role="tablist"[^>]*aria-label="Salas do Cortex"|aria-label="Salas do Cortex"[^>]*role="tablist"/);
+  assert.match(cortex, /role="tablist"[^>]*aria-label="Áreas do Cortex"/);
   assert.match(cortex, /role="tab"[^>]*data-cx-part="investigacoes"[^>]*aria-controls="cx-investigacoes"/);
   assert.match(cortex, /role="tab"[^>]*data-cx-part="analise"[^>]*aria-controls="cx-analise"/);
   const ana = cortex.slice(cortex.indexOf('id="cx-analise"'), cortex.indexOf('id="cx-sessoes"'));
@@ -65,10 +65,6 @@ test('página única: a Análise sai da barra e vira a aba "Análise e otimizaç
   }
   // Fase 1.5: sem grade de cartões na sala; as leituras vão para a vigília e as ações viram habilidades da câmara.
   assert.doesNotMatch(ana, /data-feats-host=/, 'a sala não tem mais grade de recursos');
-  // Texto curto no topo: vigia, investiga, analisa e otimiza.
-  const top = cortex.slice(0, cortex.indexOf('cx-stats'));
-  assert.match(top, /class="cx-skills"/);
-  assert.match(top, /[Vv]igia[^<]*investiga[^<]*analisa[^<]*otimiza/);
   // O botão "Ver análise completa" do Início continua funcionando pelo alias.
   assert.match(html, /data-goto="analysis"/);
 });
@@ -98,8 +94,7 @@ test('a página do Cortex não trata os botões das salas como dela (data-risk d
 
 test('telemetria, tema da barra e recursos aceitam o alias', () => {
   const Rail = require('../src/rail-theme.js');
-  assert.equal(Rail.themeFor('cortex'), 'cortex');
-  assert.equal(Object.hasOwn(Rail.BY_VIEW, 'analysis'), false, 'não é mais página: o go resolve antes');
+  assert.equal(Rail.themeFor('cortex', 'analise'), 'padrao');
   assert.match(read('src/telemetry.js'), /'analysis'/, 'dias antigos com "analysis" continuam válidos');
   const features = read('src/features.js');
   assert.match(features, /const HOSTED = \{ analise: 'analysis'/);
@@ -181,11 +176,11 @@ test('m-8: vindo de um "Analisar", rola até as abas de novo depois que o topo d
 });
 
 test('I-3/m-2: o cartão da proposta avisa a volta que falhou, diz o resultado misto e quais ajustes ganharam (tudo escapado)', () => {
-  const src = joined('src/view-cortex.js');
-  assert.match(src, /'volta-falhou': 'A volta falhou'/);
+  const src = comTextos('src/view-cortex.js');
+  assert.match(src, /get 'volta-falhou'\(\) \{ return 'A volta falhou'; \}/);
   assert.match(src, /Não recomendo aplicar agora: um ajuste testado não voltou ao original/);
-  assert.match(src, /misto: 'Resultado misto'/);
-  assert.match(src, /escapeHtml\(`Recomendo aplicar: \$\{quoted\(proved\)\}/);
+  assert.match(src, /get misto\(\) \{ return 'Resultado misto'; \}/);
+  assert.match(src, /escapeHtml\(`\$\{proved\.length === 1 \? t\('Recomendo aplicar: \{ajustes\} ganhou de verdade no teste\.', \{ ajustes: quoted\(proved\) \}\)/);
   assert.match(src, /payload\?\.pausa\?\.instrumento === 'analise'/, 'a pausa da verificação vai para a Atividade');
 });
 

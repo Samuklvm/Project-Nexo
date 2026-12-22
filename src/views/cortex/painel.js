@@ -3,6 +3,7 @@
  * Parte de src/views/cortex/.
  */
 (function () {
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const cx = window.__nexoCortexView;
   if (!cx) return;
   const {
@@ -36,13 +37,20 @@
       if (page) {
         renderAll();
         if (cx.scrollAfterRender) { cx.scrollAfterRender = false; requestAnimationFrame(scrollToTarget); } // o topo cresceu: as abas (ou a seção pedida) descem
-        if (cx.scene.on) cx.placeGlobe();
         if (testing && testing !== lastTesting) cx.burst(panel.querySelector('.cx-spool'), [['spark', 'faisca']]);
       } else renderDot();
       lastTesting = testing;
     })().finally(() => { loading = null; if (again) { again = false; refresh(); } });
     return loading;
   }
+  // Com a página aberta e à vista, o estado do topo se atualiza sozinho (ritmo, teste em andamento, números).
+  setInterval(async () => {
+    if (Nexo.state?.view !== 'cortex' || document.visibilityState !== 'visible' || loading || !bridge?.cortexStats) return;
+    const [stats, rhythm] = await Promise.all([bridge.cortexStats().catch(() => null), bridge.cortexRhythm?.().catch(() => null)]);
+    if (stats) cx.stats = stats;
+    if (rhythm) cx.rhythm = rhythm;
+    renderState(); renderStats(); renderVigilia();
+  }, 15000);
   let soonTimer = 0;
   const soon = () => { clearTimeout(soonTimer); soonTimer = setTimeout(refresh, 350); };
 
@@ -51,10 +59,11 @@
     // As salas têm os próprios botões (análise, sessões, laboratório, saúde): data-risk lá é o risco do plano ou do lab.
     if (!target || target.disabled || target.closest('.cx-sala, #cx-parts')) return;
     if (target.dataset.gotoSala) { showPart(target.dataset.gotoSala, { scroll: true }); return; }
+    if (target.hasAttribute('data-perm')) { showPart('investigacoes', { scroll: true, anchor: 'cx-pact-t' }); return; }
     if (target.hasAttribute('data-quiet')) {
       const on = !quietOn();
       cx.keptOpen = false;
-      await choose({ semInterrupcoes: on }, on ? 'Sem interrupções: não chamo a sua atenção. O que eu achar fica guardado para um resumo.' : 'Pronto, voltei a avisar quando valer a pena. O resumo do que guardei está no topo.');
+      await choose({ semInterrupcoes: on }, on ? t('cortex.painel.semInterrupcoesNaoChamo') : t('cortex.painel.prontoVolteiAvisarQuando'));
       renderState(); renderVigilia(); renderToolAsk(); renderDot();
       return;
     }
@@ -73,18 +82,18 @@
     if (target.hasAttribute('data-consent-cancel')) { cx.pendingRisk = null; cx.pactNote = ''; renderPacts(); return; }
     if (target.hasAttribute('data-consent-go')) {
       const phrase = panel.querySelector('#cx-consent')?.value || '';
-      choose({ permission: 'pedir', maxRisk: cx.pendingRisk, consent: phrase }, `Teto de risco: ${lower(RISK_LABEL[cx.pendingRisk] || '')}.`);
+      choose({ permission: 'pedir', maxRisk: cx.pendingRisk, consent: phrase }, t('cortex.inv.teto', { nivel: lower(RISK_LABEL[cx.pendingRisk] || '') }));
       return;
     }
     if (target.dataset.tab) { cx.tab = target.dataset.tab; cx.selected = null; renderTabs(); renderList(); renderPage(); return; }
     if (target.dataset.answer) {
       const inv = Number(target.dataset.inv);
       const yes = target.dataset.answer === 'yes';
-      setButtonBusy(target, true, yes ? 'Combinado…' : 'Tudo bem…');
+      setButtonBusy(target, true, yes ? t('cortex.painel.combinado') : t('cortex.painel.tudoBem'));
       try {
         const result = await (yes ? bridge.cortexApprove(inv) : bridge.cortexDeny(inv));
-        showToast(result?.ok ? (yes ? 'Combinado: o Cortex testa quando o PC estiver parado e volta tudo ao original.' : 'Tudo bem: o Cortex não testa isso e segue com o que dá para ver sem mexer.') : result?.reason || 'Esse pedido já não está mais aberto.');
-      } catch (error) { showToast(error.message || 'Não consegui responder ao pedido agora.'); }
+        showToast(result?.ok ? (yes ? t('cortex.painel.combinadoCortexTestaQuando') : t('cortex.painel.tudoBemCortexNao')) : result?.reason || t('cortex.painel.essePedidoJaNao'));
+      } catch (error) { showToast(error.message || t('cortex.painel.naoConseguiResponderPedido')); }
       details.delete(inv);
       await refresh();
       return;

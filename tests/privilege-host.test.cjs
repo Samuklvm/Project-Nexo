@@ -175,7 +175,7 @@ test('só o Nexo instalado, no Windows e sem a porta de depuração, usa o servi
 test('instalador: o serviço vai junto, fica fora da pasta do app e sai na desinstalação', () => {
   const ler = (...partes) => fs.readFileSync(path.join(__dirname, '..', ...partes), 'utf8').replace(/\r\n/g, '\n');
   const pkg = JSON.parse(ler('package.json'));
-  assert.ok(pkg.build.extraResources.some((item) => item.from === 'installer/servico.ps1' && item.to === 'servico.ps1'));
+  assert.ok(pkg.build.win.extraResources.some((item) => item.from === 'installer/servico.ps1' && item.to === 'servico.ps1'));
   assert.ok(pkg.build.win.extraResources.some((item) => item.from === 'privilege-host/publish' && item.to === 'privilege-host'));
   for (const script of ['dist', 'release']) assert.match(pkg.scripts[script], /build:broker && electron-builder/);
   const nsh = ler('installer', 'installer.nsh');

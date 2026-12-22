@@ -1,15 +1,15 @@
 /*
- * Cortex · efeitos em canvas (poeira, névoa, vagalumes, carretel): andam no Nexo.clock só com a página aberta, a
+ * Cortex · efeitos em canvas (vagalumes, cinzas, plumas e o carretel do ritmo): andam no Nexo.clock só com a página aberta, a
  * janela visível e em foco; param no modo Leve e com "menos movimento".
  * Parte de src/views/cortex/.
  */
 (function () {
   const cx = window.__nexoCortexView;
   if (!cx) return;
-  const { $id, FRAMES, art, ensureScene, panel, placeGlobe, reduce, refresh, sceneSettle, sceneStep, still } = cx;
+  const { $id, FRAMES, art, ensureScene, panel, reduce, refresh, sceneSettle, sceneStep, still } = cx;
 
   /* ---------- Efeitos (relógio único) ---------- */
-  const fx = { on: false, t: 0, canvas: $id('cx-fx'), ctx: null, w: 0, h: 0, dpr: 1, parts: [], shots: [], nextSpark: 3 };
+  const fx = { on: false, t: 0, canvas: $id('cx-fx'), ctx: null, w: 0, h: 0, dpr: 1, parts: [], shots: [] };
   const canRun = () => Nexo.state.view === 'cortex' && !document.hidden && !Nexo.isIdle?.() && !still() && Boolean(Nexo.clock);
   const rnd = (a, b) => a + Math.random() * (b - a);
   function sizeCanvas() {
@@ -19,12 +19,12 @@
     fx.canvas.width = Math.round(box.width * fx.dpr); fx.canvas.height = Math.round(box.height * fx.dpr);
     fx.ctx = fx.canvas.getContext('2d');
   }
-  /** Vagalumes, cinzas e plumas: no máximo 29 partículas, só no salão do topo. */
+  /** Vagalumes, cinzas e plumas: no máximo 14 partículas, só na faixa do topo. */
   function seedParticles() {
     fx.parts = [];
-    for (let i = 0; i < 22; i += 1) fx.parts.push({ kind: 'fly', x: rnd(0, fx.w), y: rnd(0, fx.h), vx: rnd(-6, 6), vy: rnd(-12, -4), s: rnd(10, 22), ph: rnd(0, 6.3), sp: rnd(0.6, 1.6) });
-    for (let i = 0; i < 4; i += 1) fx.parts.push({ kind: 'ash', x: rnd(0, fx.w), y: rnd(-fx.h, fx.h), vx: rnd(-4, 4), vy: rnd(8, 16), s: rnd(8, 14), ph: rnd(0, 6.3), sp: rnd(0.4, 1) });
-    for (let i = 0; i < 3; i += 1) fx.parts.push({ kind: 'down', x: rnd(0, fx.w), y: rnd(-fx.h, fx.h), vx: rnd(-3, 3), vy: rnd(6, 11), s: rnd(14, 20), ph: rnd(0, 6.3), sp: rnd(0.3, 0.7), v: i % 3 });
+    for (let i = 0; i < 10; i += 1) fx.parts.push({ kind: 'fly', x: rnd(0, fx.w), y: rnd(0, fx.h), vx: rnd(-6, 6), vy: rnd(-12, -4), s: rnd(10, 22), ph: rnd(0, 6.3), sp: rnd(0.6, 1.6) });
+    for (let i = 0; i < 2; i += 1) fx.parts.push({ kind: 'ash', x: rnd(0, fx.w), y: rnd(-fx.h, fx.h), vx: rnd(-4, 4), vy: rnd(8, 16), s: rnd(8, 14), ph: rnd(0, 6.3), sp: rnd(0.4, 1) });
+    for (let i = 0; i < 2; i += 1) fx.parts.push({ kind: 'down', x: rnd(0, fx.w), y: rnd(-fx.h, fx.h), vx: rnd(-3, 3), vy: rnd(6, 11), s: rnd(14, 20), ph: rnd(0, 6.3), sp: rnd(0.3, 0.7), v: i % 3 });
   }
   let glow = null;
   function glowSprite() {
@@ -82,17 +82,6 @@
     }
     wake();
   }
-  function sparkle() {
-    const nums = [...panel.querySelectorAll('.cx-stat b')];
-    if (!nums.length || !art.has('brilho')) return;
-    const host = nums[Math.floor(Math.random() * nums.length)];
-    const el = document.createElement('i');
-    el.className = 'cx-spark';
-    el.style.left = `${rnd(0, Math.max(10, host.offsetWidth - 20)).toFixed(0)}px`;
-    el.style.top = `${rnd(-8, 12).toFixed(0)}px`;
-    host.append(el);
-    fx.shots.push({ el, role: 'brilho', t: 0, cls: 'spark-num' });
-  }
   function stepShots(dt) {
     fx.shots = fx.shots.filter((shot) => {
       shot.t += dt;
@@ -111,20 +100,10 @@
     const dt = Math.min(elapsed, 250) / 1000;
     fx.t += dt;
     const t = fx.t;
-    const [near, far] = panel.querySelectorAll('.cx-dust');
-    if (near) near.style.transform = `translate3d(${(-(t * 7) % 512).toFixed(1)}px, ${(-(t * 4) % 512).toFixed(1)}px, 0)`;
-    if (far) far.style.transform = `translate3d(${((t * 4) % 384).toFixed(1)}px, ${(-(t * 2) % 384).toFixed(1)}px, 0)`;
-    const mist = panel.querySelector('.cx-mist');
-    if (mist) mist.style.transform = `translate3d(${((t * 10) % 512).toFixed(1)}px, 0, 0)`;
     const rhythmEl = panel.querySelector('.cx-rhythm');
     const deep = rhythmEl?.classList.contains('deep');
-    const spool = panel.querySelector('.cx-spool > svg, .cx-spool > img');
+    const spool = panel.querySelector('.cx-spool > svg');
     if (spool) spool.style.transform = deep ? `rotate(${((t * 45) % 360).toFixed(1)}deg)` : `rotate(${(Math.sin(t * 0.8) * 4).toFixed(2)}deg)`;
-    const runner = panel.querySelector('.cx-runner');
-    if (runner && deep && art.has('ritmo-profundo')) runner.style.backgroundPositionX = `${((Math.floor(t * 12) % 8) / 7 * 100).toFixed(2)}%`;
-    const mandala = panel.querySelector('.cx-thought.thinking .cx-mandala');
-    if (mandala) mandala.style.transform = `rotate(${((t * 9) % 360).toFixed(1)}deg)`;
-    if (t > fx.nextSpark) { fx.nextSpark = t + rnd(2.5, 5); sparkle(); }
     sceneStep(t, dt);
     drawParticles(dt);
     stepShots(dt);
@@ -147,7 +126,7 @@
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (fx.on) { sizeCanvas(); seedParticles(); } }).observe($id('cx-hall'));
 
   Nexo.on('view', (view) => {
-    if (view === 'cortex') { ensureScene().then(placeGlobe); refresh().then(() => setTimeout(wake, 80)); }
+    if (view === 'cortex') { ensureScene(); refresh().then(() => setTimeout(wake, 80)); }
   });
   Nexo.on('idle', (idle) => { if (!idle) wake(); });
   Nexo.on('effects', () => { if (still()) settle(); wake(); });

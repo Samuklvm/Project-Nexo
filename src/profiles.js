@@ -40,11 +40,17 @@
   };
 
   const get = (id) => PROFILES[id] || PROFILES[DEFAULT];
+  /** Texto do perfil no idioma da pessoa; fora da tela (testes), o português de cima. */
+  const text = (id, field, fallback) => (typeof window !== 'undefined' && window.NexoI18n?.t(`home.profile.${get(id).id}.${field}`, fallback)) || fallback;
 
   return {
     DEFAULT,
     list: () => Object.values(PROFILES),
     get,
+    nome: (id) => text(id, 'name', get(id).nome),
+    resumo: (id) => text(id, 'short', get(id).resumo),
+    detalhe: (id) => text(id, 'long', get(id).detalhe),
+    dica: (id) => text(id, 'power', get(id).dicas.energia),
     isValid: (id) => Object.prototype.hasOwnProperty.call(PROFILES, id),
     weights: (id) => ({ ...get(id).pesos }),
     boost: (id) => ({ ...get(id).realce }),

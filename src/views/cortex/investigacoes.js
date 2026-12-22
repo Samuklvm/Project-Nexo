@@ -9,10 +9,11 @@
   if (!cx) return;
   const {
     $id, DETAIL_MAX, HSTATE, KNOBS, Page, Portao, RESUMO_VISTO, SEEN, VERB, askText, beastArt, bridge, cap,
-    chipKey, chipText, corners, detailOf, experimentResult, experimentRows, has, hypLabel, label, lower,
+    chipKey, chipText, detailOf, experimentResult, experimentRows, has, hypLabel, label, lower,
     medal, percent, question, readKept, renderBanner, renderStats, snippet, stamp, stepMark
   } = cx;
   const tr = (key, pt) => { try { const v = window.NexoI18n?.t?.(key, pt); return typeof v === 'string' && v && v !== key ? v : pt; } catch { return pt; } };
+  const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const RESTORE_KEY = 'nexo-cortex-volta-falhou';
   function readRestoreWarn() {
     try { const w = JSON.parse(localStorage.getItem(RESTORE_KEY) || 'null'); return w && typeof w.text === 'string' ? w : null; } catch { return null; }
@@ -23,26 +24,26 @@
       const result = await bridge.recoverLab();
       const status = has('getLabStatus') ? await bridge.getLabStatus().catch(() => null) : null;
       if (result?.recovered || (status && !status.pending)) { clearRestoreWarn(); showToast('Pronto: tudo voltou ao original.'); Nexo.loadPower?.(); }
-      else showToast('Ainda não consegui voltar ao original. O Nexo tenta de novo na próxima abertura.');
-    } catch (error) { showToast(error.message || 'Não consegui recuperar agora.'); }
+      else showToast(t('cortex.inv.aindaNaoConseguiVoltar'));
+    } catch (error) { showToast(error.message || t('cortex.inv.naoConseguiRecuperarAgora')); }
   }
   function noteCortexLab(lab) {
     // O modo extremo manteve a combinação confirmada: entra no Diário como troca de plano, com volta em um clique.
     if (lab?.adotado && Nexo.journal) {
       const names = (Array.isArray(lab.knobs) ? lab.knobs : []).map((key) => KNOBS.get(String(key).split('=')[0])?.label).filter(Boolean);
       const delta = Number.isFinite(lab.compositeDelta) ? ` (${lab.compositeDelta > 0 ? '+' : ''}${lab.compositeDelta.toFixed(1).replace('.', ',')}%)` : '';
-      if (lab.adotado.guid) Nexo.journal.record({ actionId: 'power-plan-switch', title: 'Plano ajustado pelo Cortex (modo extremo)', risk: 'moderado', reversible: true, riskSession: true,
-        authorization: 'modo extremo do Cortex, testando sozinho com o PC parado', before: lab.adotado.before, after: { guid: lab.adotado.guid, name: lab.adotado.name },
-        detail: `Ganhou na confirmação${delta}${names.length ? `: ${names.join(', ')}` : ''}. Para desfazer, use “Reverter”.` });
+      if (lab.adotado.guid) Nexo.journal.record({ actionId: 'power-plan-switch', title: t('cortex.inv.planoAjustadoPeloCortex'), risk: 'moderado', reversible: true, riskSession: true,
+        authorization: t('cortex.inv.modoExtremoCortexTestando'), before: lab.adotado.before, after: { guid: lab.adotado.guid, name: lab.adotado.name },
+        detail: t('cortex.inv.ganhouPlano', { delta, nomes: names.length ? `: ${names.join(', ')}` : '' }) });
       // Laboratório profundo: cada ajuste do registro mantido entra como no Raio-X, com o valor de antes para reverter.
       for (const kept of Array.isArray(lab.adotado.registry) ? lab.adotado.registry.slice(0, 16) : []) {
         if (!kept?.before?.id || !Array.isArray(kept.before.values) || !kept.after) continue;
         Nexo.journal.record({ actionId: 'registry-tweak', title: String(kept.label || kept.id), risk: kept.risk || 'baixo', reversible: true, riskSession: true,
-          authorization: 'modo extremo do Cortex (laboratório profundo), testado com o PC parado', before: kept.before, after: kept.after,
-          detail: `${kept.before.label || 'antes'} → ${kept.after.label || 'novo'}. Ganhou na confirmação${delta}. Vale na hora; dá para reverter.` });
+          authorization: t('cortex.inv.modoExtremoCortexLaboratorio'), before: kept.before, after: kept.after,
+          detail: t('cortex.inv.ganhouTroca', { antes: kept.before.label || '?', depois: kept.after.label || '?', delta }) });
       }
       Nexo.emit?.('journal');
-      showToast(`O Cortex manteve o que ganhou no teste${delta}. Dá para desfazer no Diário de alterações.`);
+      showToast(t('cortex.inv.manteve', { delta }));
       return;
     }
     // Ajuste do registro (laboratório profundo): o nome e o risco vêm no próprio evento, o catálogo da tela é o do plano.
@@ -51,7 +52,7 @@
     if (entry && Nexo.journal) { Nexo.journal.record(entry); Nexo.emit?.('journal'); }
     if (!warn) return;
     try { localStorage.setItem(RESTORE_KEY, JSON.stringify({ text: warn, at: Date.now() })); } catch { /* o aviso fica só nesta sessão */ }
-    showToast(warn, has('recoverLab') ? { label: 'Recuperar agora', run: recoverNow } : null);
+    showToast(warn, has('recoverLab') ? { label: t('cortex.inv.recuperarAgora'), run: recoverNow } : null);
     if (Nexo.state.view === 'cortex') renderBanner();
   }
   $id('cx-banner').addEventListener('click', (event) => { if (event.target.closest('[data-cx-recover]')) recoverNow(); });
@@ -61,11 +62,11 @@
 
   /* ---------- Permissão ---------- */
   const PACTS = [
-    { id: 'observar', icon: 'i-eye', title: 'Só observar', text: 'Olha, lembra e investiga, e não muda nada no PC; com o PC parado e sem jogo, faz medições curtas para comparar, sem limite diário.' },
-    { id: 'pedir', icon: 'i-shield', title: 'Pedir antes de testar', text: 'Quando um teste puder provar a causa, antes da verificação completa, de testar um item do seu plano ou de uma manutenção (otimizar unidade, conferir os arquivos do sistema), o Cortex pede aqui e espera a sua resposta.' },
-    { id: 'sozinho', icon: 'i-flask', title: 'Testar sozinho com o PC parado', text: 'Só ajustes de risco baixo, só com o PC parado e sem jogo; cada ajuste volta ao original no fim. Sem limite diário de testes. Verificações e manutenções seguem os intervalos próprios. O que pede permissão de administrador ele só pede, nunca com você longe.' }
+    { id: 'observar', icon: 'i-eye', get title() { return t('cortex.inv.soObservar'); }, get text() { return t('cortex.inv.olhaLembraInvestigaNao'); } },
+    { id: 'pedir', icon: 'i-shield', get title() { return t('cortex.inv.pedirAntesTestar'); }, get text() { return t('cortex.inv.quandoTestePuderProvar'); } },
+    { id: 'sozinho', icon: 'i-flask', get title() { return t('cortex.inv.testarSozinhoPcParado'); }, get text() { return t('cortex.inv.soAjustesRiscoBaixo'); } }
   ];
-  const RISK_LABEL = { baixo: 'Só baixo', moderado: 'Até moderado', alto: 'Até alto' };
+  const RISK_LABEL = { get baixo() { return t('cortex.inv.soBaixo'); }, get moderado() { return t('cortex.inv.ateModerado'); }, get alto() { return t('cortex.inv.ateAlto'); } };
   /** Roving tabindex de um grupo de escolha: só a opção marcada (ou a primeira) entra na ordem do Tab. */
   function roving(host, selector) {
     const all = host ? [...host.querySelectorAll(selector)] : [];
@@ -76,34 +77,36 @@
     const host = $id('cx-pacts');
     const s = cx.settings || { permission: 'observar', maxRisk: 'baixo', recommended: 'observar' };
     const off = !cx.settings || cx.stats?.ativo === false;
-    host.innerHTML = PACTS.map((pact) => `<button type="button" class="cx-pact" role="radio" data-pact="${pact.id}" aria-checked="${s.permission === pact.id}"${off ? ' disabled' : ''}>
-        ${corners()}<i class="cx-pick" aria-hidden="true"></i>${pact.id === s.recommended ? `<span class="cx-reco${s.recommended === 'sozinho' ? '' : ' padrao'}">${s.recommended === 'sozinho' ? 'Recomendado' : 'Padrão sem a IA'}</span>` : ''}${s.permission === pact.id && s.chosen ? '<span class="cx-chosen">Sua escolha</span>' : ''}
-        <span class="cx-sigil"><svg aria-hidden="true"><use href="#${pact.icon}"/></svg></span>
-        <strong>${pact.title}</strong><span class="cx-pact-text">${pact.text}</span></button>`).join('');
+    host.innerHTML = PACTS.map((pact) => {
+      const on = s.permission === pact.id;
+      const tag = on && s.chosen ? t('cortex.pact.yours') : pact.id !== s.recommended ? '' : s.recommended === 'sozinho' ? t('cortex.pact.recommended') : t('cortex.pact.default');
+      return `<button type="button" class="cx-pact" role="radio" data-pact="${pact.id}" aria-checked="${on}"${off ? ' disabled' : ''}>
+        <i aria-hidden="true"></i><span><strong>${escapeHtml(pact.title)}${tag ? ` <em class="pill">${tag}</em>` : ''}</strong><span class="cx-pact-text">${escapeHtml(pact.text)}</span></span></button>`;
+    }).join('');
     roving(host, '.cx-pact');
     let extra = host.parentElement.querySelector('.cx-pact-extra');
     if (s.permission === 'observar' || off) { extra?.remove(); return; }
     // O teto de risco agora é a chave do modo extremo, na câmara do Laboratório.
     if (!extra) { extra = document.createElement('div'); extra.className = 'cx-pact-extra'; host.after(extra); }
     const ext = s.extremo || { on: false };
-    const inUse = s.emUso ? '<p class="cx-note">Testando mesmo com você usando o PC (você pediu na Conversa). Jogo, bateria, calor e programas pesados ainda fazem o Cortex parar.</p><button type="button" class="cx-btn ghost" data-emuso-off>Voltar a esperar o PC parado</button>' : '';
-    extra.innerHTML = `${inUse}<p>${ext.on ? `Modo extremo ligado (${ext.modo === 'sozinho' ? 'testa o arriscado sozinho, com o PC parado' : 'o arriscado espera o seu “Testar agora”'}).` : 'Ajustes de risco moderado e alto ficam no modo extremo.'}</p><button type="button" class="cx-btn ghost" data-goto-sala="laboratorio">${ext.on ? 'Ver o modo extremo' : 'Ligar no Laboratório'}</button>${cx.pactNote ? `<p class="cx-note">${escapeHtml(cx.pactNote)}</p>` : ''}`;
+    const inUse = s.emUso ? '<p class="cx-note">' + t('cortex.inv.testandoMesmoVoceUsando') + '</p><button type="button" class="btn sm" data-emuso-off>' + t('cortex.inv.voltarEsperarPcParado') + '</button>' : '';
+    extra.innerHTML = `${inUse}<p>${ext.on ? t('cortex.inv.extremoLigado', { como: ext.modo === 'sozinho' ? t('cortex.inv.testaArriscadoSozinhoPc') : t('cortex.inv.arriscadoEsperaTestarAgora') }) : t('cortex.inv.ajustesRiscoModeradoAlto')}</p><button type="button" class="btn sm" data-goto-sala="laboratorio">${ext.on ? t('cortex.inv.verExtremo') : t('cortex.inv.ligarLab')}</button>${cx.pactNote ? `<p class="cx-note">${escapeHtml(cx.pactNote)}</p>` : ''}`;
   }
 
   $id('cx-pacts')?.parentElement?.addEventListener('click', (event) => {
-    if (event.target.closest('[data-emuso-off]')) void choose({ emUso: false }, 'O Cortex volta a testar só com o PC parado.');
+    if (event.target.closest('[data-emuso-off]')) void choose({ emUso: false }, t('cortex.inv.cortexVoltaTestarSo'));
   });
   async function choose(patch, success) {
     if (!has('cortexSetSettings')) return;
     try {
       const result = await bridge.cortexSetSettings(patch);
       if (result?.ok) { cx.settings = result.settings || cx.settings; cx.pendingRisk = null; cx.pactNote = ''; if (success) showToast(success); }
-      else { cx.pactNote = result?.reason || 'Não consegui guardar a escolha agora.'; if (result?.settings) cx.settings = result.settings; }
-    } catch (error) { cx.pactNote = error.message || 'Não consegui guardar a escolha agora.'; }
+      else { cx.pactNote = result?.reason || t('cortex.inv.naoConseguiGuardarEscolha'); if (result?.settings) cx.settings = result.settings; }
+    } catch (error) { cx.pactNote = error.message || t('cortex.inv.naoConseguiGuardarEscolha'); }
     renderPacts();
     renderStats();
   }
-  const PACT_DONE = { observar: 'O Cortex só observa: nada muda no PC.', pedir: 'O Cortex vai pedir aqui antes de testar qualquer ajuste.', sozinho: 'O Cortex pode testar ajustes de risco baixo com o PC parado.' };
+  const PACT_DONE = { get observar() { return t('cortex.inv.cortexSoObservaNada'); }, get pedir() { return t('cortex.inv.cortexVaiPedirAqui'); }, get sozinho() { return t('cortex.inv.cortexPodeTestarAjustes'); } };
   function pickPact(id) {
     const s = cx.settings || {};
     if (id === s.permission && id !== 'pedir') return;
@@ -120,16 +123,16 @@
     cx.pactNote = '';
     if (!s.semFrase && Page.needsPhrase(s, { permission: 'pedir', maxRisk: risk })) { cx.pendingRisk = risk; renderPacts(); return; }
     cx.pendingRisk = null;
-    choose({ permission: 'pedir', maxRisk: risk }, `Teto de risco: ${lower(RISK_LABEL[risk])}.`);
+    choose({ permission: 'pedir', maxRisk: risk }, t('cortex.inv.teto', { nivel: lower(RISK_LABEL[risk]) }));
   }
 
   /* ---------- Diário de investigações ---------- */
-  const TABS = [['abertas', 'Abertas'], ['aguardando', 'Aguardando você'], ['concluidas', 'Concluídas'], ['nao-resolvidas', 'Não resolvidas']];
+  const TABS = { abertas: () => t('cortex.inv.abertas'), aguardando: () => t('cortex.inv.aguardandoVoce'), concluidas: () => t('cortex.inv.concluidas'), 'nao-resolvidas': () => t('cortex.inv.naoResolvidas') };
   function renderTabs() {
-    const counts = Object.fromEntries(TABS.map(([id]) => [id, 0]));
+    const counts = Object.fromEntries(Object.keys(TABS).map((id) => [id, 0]));
     for (const item of cx.items) counts[Page.group(item)] += 1;
-    if (!cx.tab || (!counts[cx.tab] && cx.items.length)) cx.tab = counts.aguardando ? 'aguardando' : TABS.map(([id]) => id).find((id) => counts[id]) || 'abertas';
-    $id('cx-tabs').innerHTML = TABS.map(([id, text]) => `<button type="button" class="cx-tab" data-tab="${id}" aria-pressed="${cx.tab === id}"${id === 'aguardando' && counts[id] ? ' data-calls="true"' : ''}>${text}<em>${counts[id]}</em></button>`).join('');
+    if (!cx.tab || (!counts[cx.tab] && cx.items.length)) cx.tab = counts.aguardando ? 'aguardando' : Object.keys(TABS).find((id) => counts[id]) || 'abertas';
+    $id('cx-tabs').innerHTML = Object.entries(TABS).map(([id, text]) => `<button type="button" class="cx-tab" data-tab="${id}" aria-pressed="${cx.tab === id}"${id === 'aguardando' && counts[id] ? ' data-calls="true"' : ''}>${text()}<em>${counts[id]}</em></button>`).join('');
   }
 
   function renderList() {
@@ -138,15 +141,14 @@
     $id('cx-list').innerHTML = list.length ? list.map((item) => `<li><button type="button" class="cx-entry" data-inv="${Number(item.inv)}" aria-pressed="${item.inv === cx.selected}">
         ${medal(item)}<span><small>Nº ${Number(item.inv)} · ${escapeHtml(stamp(item.at))} · <span class="cx-chip" data-s="${escapeHtml(chipKey(item))}">${escapeHtml(chipText(item))}</span></small>
         <strong>${escapeHtml(question(item))}</strong>${item.pensamento ? `<em>${escapeHtml(item.pensamento)}</em>` : ''}</span></button></li>`).join('')
-      : `<li class="cx-empty">${cx.items.length ? 'Nada aqui por enquanto.' : 'Nenhuma investigação ainda.'}</li>`;
+      : `<li class="cx-empty">${cx.items.length ? t('cortex.inv.nadaAquiEnquanto') : t('cortex.inv.nenhumaInvestigacaoAinda')}</li>`;
   }
 
   function renderPage() {
     const host = $id('cx-page');
     const item = cx.items.find((entry) => entry.inv === cx.selected);
-    const orns = '<i class="cx-page-orn top" aria-hidden="true"></i><i class="cx-page-orn base" aria-hidden="true"></i>';
     if (!item) {
-      host.innerHTML = `${corners()}${orns}<div class="cx-empty">${cx.items.length ? 'Escolha uma investigação ao lado para abrir a página dela.' : 'O diário ainda está em branco. Quando algo pesar no PC, o Cortex abre um caso aqui: a pergunta, as suspeitas, os testes e o que cada um mostrou.'}</div>`;
+      host.innerHTML = `<div class="cx-empty">${cx.items.length ? t('cortex.inv.escolhaInvestigacaoLadoAbrir') : t('cortex.inv.diarioAindaBrancoQuando')}</div>`;
       return;
     }
     const d = detailOf(item.inv) || {};
@@ -163,21 +165,21 @@
         <span class="cx-thread" data-css="--b:${(b * 100).toFixed(1)}%"><i></i><b>${percent(b)}</b></span></li>`;
     };
     const tests = experimentRows(d.experimentos || []);
-    const testRow = (e) => `<li><span class="cx-step" aria-hidden="true">${stepMark(e.action?.type)}</span><div><strong>${escapeHtml(`${VERB[e.action?.type] || 'Passo'}: “${label(e.action?.target)}”`)}</strong><span>${escapeHtml(experimentResult(e))}</span></div><time>${escapeHtml(stamp(e.at))}</time></li>`;
+    const testRow = (e) => `<li><span class="cx-step" aria-hidden="true">${stepMark(e.action?.type)}</span><div><strong>${escapeHtml(`${VERB[e.action?.type] || t('cortex.inv.passo')}: “${label(e.action?.target)}”`)}</strong><span>${escapeHtml(experimentResult(e))}</span></div><time>${escapeHtml(stamp(e.at))}</time></li>`;
     const proofRow = (p) => {
-      const text = p.kind === 'repeticao' ? 'O sintoma aconteceu de novo.' : p.outcome ? `“${label(p.outcome.target)}” ${SEEN[p.outcome.observed] || 'mudou'}.` : 'Prova guardada.';
+      const text = p.kind === 'repeticao' ? t('cortex.inv.sintomaAconteceuNovo') : p.outcome ? `“${label(p.outcome.target)}” ${SEEN[p.outcome.observed] || 'mudou'}.` : t('cortex.inv.provaGuardada');
       return `<li><span class="cx-step" aria-hidden="true">✦</span><div><strong>${escapeHtml(text)}</strong>${snippet(p.anomaly)}</div><time>${escapeHtml(stamp(p.at))}</time></li>`;
     };
-    host.innerHTML = `${corners()}${orns}
-      <header class="cx-page-head">${medal(item)}<div><p class="cx-kicker">Investigação nº ${Number(item.inv)} <span class="cx-chip" data-s="${escapeHtml(chipKey(item))}">${escapeHtml(chipText(item))}</span></p><h3>${escapeHtml(question({ ...item, anomaly: d.anomaly }))}</h3></div></header>
+    host.innerHTML = `
+      <header class="cx-page-head">${medal(item)}<div><p class="cx-kicker">${t('cortex.inv.investigacaoN')} ${Number(item.inv)} <span class="cx-chip" data-s="${escapeHtml(chipKey(item))}">${escapeHtml(chipText(item))}</span></p><h3>${escapeHtml(question({ ...item, anomaly: d.anomaly }))}</h3></div></header>
       ${first ? `<p class="cx-story">${escapeHtml(first.text)}</p>` : ''}
-      ${asking ? `<div class="cx-ask"><strong>O Cortex pede</strong><p>${escapeHtml(askText(pending))}</p><div class="cx-actions"><button type="button" class="cx-btn" data-answer="yes" data-inv="${Number(item.inv)}">Pode testar</button><button type="button" class="cx-btn ghost" data-answer="no" data-inv="${Number(item.inv)}">Agora não</button></div></div>` : ''}
+      ${asking ? `<div class="cx-ask"><strong>${t('cortex.inv.cortexPede')}</strong><p>${escapeHtml(askText(pending))}</p><div class="cx-actions"><button type="button" class="btn sm primary" data-answer="yes" data-inv="${Number(item.inv)}">${t('cortex.inv.podeTestar')}</button><button type="button" class="btn sm" data-answer="no" data-inv="${Number(item.inv)}">${t('cortex.inv.agoraNao')}</button></div></div>` : ''}
       ${conclusion ? `<p class="cx-verdict">${escapeHtml(conclusion.text)}</p>` : ''}
-      ${hyps.length ? `<section class="cx-part"><h4>Hipóteses</h4><ul class="cx-hyps">${hyps.map(hypRow).join('')}</ul></section>` : ''}
-      ${tests.length ? `<section class="cx-part"><h4>Testes feitos</h4><ul class="cx-tests">${tests.map(testRow).join('')}</ul></section>` : ''}
-      ${(d.provas || []).length ? `<section class="cx-part"><h4>Provas</h4><ul class="cx-proofs">${d.provas.map(proofRow).join('')}</ul></section>` : ''}
-      ${thoughts.length ? `<section class="cx-part"><h4>${escapeHtml(tr('cortex.timeline.title', 'Linha do tempo'))}</h4><ol class="cx-timeline">${thoughts.map((t) => `<li data-t="${escapeHtml(t.type || '')}"><time>${escapeHtml(stamp(t.at))}${t.type === 'coordenador' ? ` · ${escapeHtml(tr('cortex.timeline.palpite', 'palpite da IA'))}` : ''}</time><p>${escapeHtml(t.text)}</p></li>`).join('')}</ol></section>` : ''}
-      ${!detailOf(item.inv) ? '<p class="cx-empty">Não consegui abrir os detalhes desta investigação agora.</p>' : ''}`;
+      ${hyps.length ? `<section class="cx-part"><h4>${t('cortex.inv.hipoteses')}</h4><ul class="cx-hyps">${hyps.map(hypRow).join('')}</ul></section>` : ''}
+      ${tests.length ? `<section class="cx-part"><h4>${t('cortex.inv.testes')}</h4><ul class="cx-tests">${tests.map(testRow).join('')}</ul></section>` : ''}
+      ${(d.provas || []).length ? `<section class="cx-part"><h4>${t('cortex.inv.provas')}</h4><ul class="cx-proofs">${d.provas.map(proofRow).join('')}</ul></section>` : ''}
+      ${thoughts.length ? `<details class="cx-part"><summary>${escapeHtml(t('cortex.inv.linhaTempoN', { n: thoughts.length }))}</summary><ol class="cx-timeline">${thoughts.map((t) => `<li data-t="${escapeHtml(t.type || '')}"><time>${escapeHtml(stamp(t.at))}${t.type === 'coordenador' ? ` · ${escapeHtml(tr('cortex.timeline.palpite', 'palpite da IA'))}` : ''}</time><p>${escapeHtml(t.text)}</p></li>`).join('')}</ol></details>` : ''}
+      ${!detailOf(item.inv) ? '<p class="cx-empty">' + t('cortex.inv.naoConseguiAbrirDetalhes') + '</p>' : ''}`;
   }
 
   /* ---------- Diário de causas e instrumentos ---------- */
@@ -187,11 +189,11 @@
     const host = $id('cx-bestiary');
     const all = cx.items.slice(0, DETAIL_MAX).map((item) => detailOf(item.inv));
     const list = Page.bestiary(all);
-    const STATE = { apoiada: 'Provada por teste', correlacionada: 'Aparece junto, sem prova', suspeita: 'Só suspeita', derrubada: 'Derrubada' };
+    const STATE = { apoiada: t('cortex.inv.provadaTeste'), correlacionada: t('cortex.inv.apareceJuntoSemProva'), suspeita: t('cortex.inv.soSuspeita'), derrubada: t('cortex.base.derrubada') };
     host.innerHTML = list.length ? list.map((entry) => `<article class="cx-beast" data-s="${entry.state}" data-cause="${escapeHtml(entry.cause)}">
         <div class="cx-beast-art" aria-hidden="true">${beastArt(entry.creature)}</div>
-        <strong>${escapeHtml(label(entry.cause))}</strong><span>${STATE[entry.state]} · em ${entry.count} ${entry.count === 1 ? 'investigação' : 'investigações'}</span></article>`).join('')
-      : '<p class="cx-empty">Nenhuma causa investigada ainda. A primeira suspeita aparece aqui, na sombra.</p>';
+        <strong>${escapeHtml(label(entry.cause))}</strong><span>${STATE[entry.state]} · ${entry.count === 1 ? t('cortex.inv.em1') : t('cortex.inv.emN', { n: entry.count })}</span></article>`).join('')
+      : '<p class="cx-empty">' + t('cortex.inv.nenhumaCausaInvestigadaAinda') + '</p>';
     // Causa que virou "apoiada" desde a última visita: clarão e anel (a criatura ganha cor).
     let seen = [];
     try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch { seen = []; }
@@ -221,19 +223,19 @@
     const host = $id('cx-needs');
     const list = Page.instruments(cx.items.slice(0, DETAIL_MAX).map((item) => detailOf(item.inv)));
     const names = (keys) => keys.map((key) => `“${label(String(key).split('>')[0])}”`);
-    const join = (a) => a.join(', ').replace(/, ([^,]*)$/, ' e $1');
+    const join = (a) => a.join(', ').replace(/, ([^,]*)$/, ` ${t('cortex.inv.e')} $1`);
     host.innerHTML = list.length ? list.map((need) => {
-      const title = need.goal === 'apoiada' ? `Para provar ${join(names(need.between))}` : `Para separar ${join(names(need.between)) || 'as explicações'}`;
-      return `<article class="cx-need"><small>Investigação nº ${Number(need.inv)}</small><strong>${escapeHtml(title)}</strong>
+      const title = need.goal === 'apoiada' ? `Para provar ${join(names(need.between))}` : `Para separar ${join(names(need.between)) || t('cortex.inv.explicacoes')}`;
+      return `<article class="cx-need"><small>${t('cortex.inv.investigacaoN')} ${Number(need.inv)}</small><strong>${escapeHtml(title)}</strong>
         ${need.reason ? `<p>${escapeHtml(cap(need.reason))}</p>` : ''}
         ${need.missing.length ? `<ul>${need.missing.map((id) => `<li>${escapeHtml(label(id))}</li>`).join('')}</ul>` : ''}
-        ${need.outside ? '<p class="cx-outside">Parte do que falta está fora do que o Nexo mede hoje.</p>' : ''}</article>`;
-    }).join('') : '<p class="cx-empty">Nada faltou até agora.</p>';
+        ${need.outside ? '<p class="cx-outside">' + t('cortex.inv.parteFaltaForaNexo') + '</p>' : ''}</article>`;
+    }).join('') : '<p class="cx-empty">' + t('cortex.inv.nadaFaltouAteAgora') + '</p>';
   }
 
   /* ---------- Portão de interrupção e "Sem interrupções" (fatia 4; src/cortex/portao.js) ---------- */
   const quietOn = () => cx.settings?.semInterrupcoes?.on === true;
-  const toolText = (ask) => ask.text || (ask.action?.type === 'analise' ? 'Quero fazer a verificação completa do PC com ele parado.' : `Quero testar “${label(ask.action?.target)}” com o PC parado e medir a diferença. No fim, ele volta ao original.`);
+  const toolText = (ask) => ask.text || (ask.action?.type === 'analise' ? t('cortex.inv.queroFazerVerificacaoCompleta') : t('cortex.inv.queroTestar', { ajuste: label(ask.action?.target) }));
   /** O que o Cortex quer dizer por conta própria agora: os pedidos das investigações e o pedido de instrumento. */
   function avisos() {
     const out = cx.items.filter((item) => item.status === 'aguardando').map((item) => ({ id: `inv:${item.inv}`, tipo: 'pedido', desde: Number(item.at) || Date.now(), texto: askText(item.pedido), inv: item.inv }));
@@ -267,12 +269,12 @@
   /* ---------- Pedido de instrumento (análise profunda ou teste de uma proposta, fora das investigações) ---------- */
   function toolButtons(ask) {
     // Manutenção que pede administrador: o "sim" roda agora, com você aqui (o Windows mostra o pedido de permissão).
-    const yesLabel = ask.action?.type === 'manutencao' && ask.action?.needsAdmin ? 'Fazer agora' : 'Pode fazer';
-    return `<div class="cx-actions"><button type="button" class="cx-btn" data-tool="yes" data-id="${Number(ask.id)}">${yesLabel}</button> <button type="button" class="cx-btn ghost" data-tool="no" data-id="${Number(ask.id)}">Agora não</button></div>`;
+    const yesLabel = ask.action?.type === 'manutencao' && ask.action?.needsAdmin ? t('cortex.inv.fazerAgora') : t('cortex.inv.podeFazer');
+    return `<div class="cx-actions"><button type="button" class="btn sm primary" data-tool="yes" data-id="${Number(ask.id)}">${yesLabel}</button> <button type="button" class="btn sm" data-tool="no" data-id="${Number(ask.id)}">${t('cortex.inv.agoraNao')}</button></div>`;
   }
   /** A lista do que ficou guardado: o pedido de instrumento com os botões; os das investigações levam até elas. */
   function keptList(list) {
-    return `<ol class="cx-kept">${(Portao ? Portao.resumo(list) : list).map((a) => `<li><p>${escapeHtml(a.texto)}</p>${a.tool && cx.toolAsk ? toolButtons(cx.toolAsk) : a.sala ? `<button type="button" class="cx-btn ghost" data-goto-sala="${escapeHtml(a.sala)}">Ver na sala Saúde</button>` : `<button type="button" class="cx-btn ghost" data-goto-sala="investigacoes">Ver a investigação nº ${Number(a.inv)}</button>`}</li>`).join('')}</ol>`;
+    return `<ol class="cx-kept">${(Portao ? Portao.resumo(list) : list).map((a) => `<li><p>${escapeHtml(a.texto)}</p>${a.tool && cx.toolAsk ? toolButtons(cx.toolAsk) : a.sala ? `<button type="button" class="btn sm" data-goto-sala="${escapeHtml(a.sala)}">${t('cortex.inv.verSalaSaude')}</button>` : `<button type="button" class="btn sm" data-goto-sala="investigacoes">${t('cortex.inv.verInvestigacaoN')} ${Number(a.inv)}</button>`}</li>`).join('')}</ol>`;
   }
   /** Voltou do "Sem interrupções": um resumo só, uma vez (em vez de uma fila de avisos acumulados). */
   function returnSummary() {
@@ -286,14 +288,14 @@
     const kept = avisos();
     const notes = readKept().filter((k) => k.at >= last.desde && k.at <= last.ate);
     const parts = [
-      done.length ? `${done.length === 1 ? 'concluí 1 investigação' : `concluí ${done.length} investigações`}` : '',
-      novas.length ? `${novas.length === 1 ? 'abri 1 investigação nova' : `abri ${novas.length} investigações novas`}` : '',
-      kept.length ? `${kept.length === 1 ? '1 pedido espera a sua resposta' : `${kept.length} pedidos esperam a sua resposta`}` : ''
+      done.length ? `${done.length === 1 ? t('cortex.inv.conclui1Investigacao') : t('cortex.inv.concluiN', { n: done.length })}` : '',
+      novas.length ? `${novas.length === 1 ? t('cortex.inv.abri1InvestigacaoNova') : t('cortex.inv.abriN', { n: novas.length })}` : '',
+      kept.length ? `${kept.length === 1 ? t('cortex.inv.1PedidoEsperaResposta') : t('cortex.inv.pedidosN', { n: kept.length })}` : ''
     ].filter(Boolean);
-    if (notes.length) parts.push(notes.length === 1 ? 'guardei 1 aviso' : `guardei ${notes.length} avisos`);
-    const said = parts.length ? `${cap(parts.join(', ').replace(/, ([^,]*)$/, ' e $1'))}.` : 'Nada novo: só continuei observando.';
+    if (notes.length) parts.push(notes.length === 1 ? t('cortex.inv.aviso1') : t('cortex.inv.avisoN', { n: notes.length }));
+    const said = parts.length ? `${cap(parts.join(', ').replace(/, ([^,]*)$/, ` ${t('cortex.inv.e')} $1`))}.` : t('cortex.inv.nadaNovoSoContinuei');
     const noteList = notes.length ? `<ul class="cx-kept-notes">${notes.map((k) => `<li>${escapeHtml(k.texto)}</li>`).join('')}</ul>` : '';
-    return `<div class="cx-resumo"><strong>Enquanto você estava sem interrupções (${hhmm(last.desde)} às ${hhmm(last.ate)})</strong><p>${escapeHtml(said)}</p>${noteList}${kept.length ? keptList(kept) : ''}<div class="cx-actions"><button type="button" class="cx-btn ghost" data-resumo-ok>Entendi</button></div></div>`;
+    return `<div class="cx-resumo"><strong>${t('cortex.inv.enquanto', { de: hhmm(last.desde), ate: hhmm(last.ate) })}</strong><p>${escapeHtml(said)}</p>${noteList}${kept.length ? keptList(kept) : ''}<div class="cx-actions"><button type="button" class="btn sm" data-resumo-ok>${t('cortex.inv.entendi')}</button></div></div>`;
   }
   function renderToolAsk() {
     const host = $id('cx-tool-ask');
@@ -303,14 +305,14 @@
       const kept = avisos();
       host.hidden = !kept.length;
       host.classList.add('is-quiet');
-      host.innerHTML = kept.length ? `<strong>Sem interrupções</strong><p>${kept.length === 1 ? 'Guardei 1 pedido' : `Guardei ${kept.length} pedidos`} para quando você quiser. Nada muda sem o seu “sim”.</p><div class="cx-actions"><button type="button" class="cx-btn ghost" data-kept aria-expanded="${cx.keptOpen}">${cx.keptOpen ? 'Esconder' : 'Ver o que guardei'}</button></div>${cx.keptOpen ? keptList(kept) : ''}` : '';
+      host.innerHTML = kept.length ? `<strong>${t('cortex.inv.semInterrupcoes')}</strong><p>${kept.length === 1 ? t('cortex.inv.guardei1') : t('cortex.inv.guardeiN', { n: kept.length })}</p><div class="cx-actions"><button type="button" class="btn sm" data-kept aria-expanded="${cx.keptOpen}">${cx.keptOpen ? t('cortex.inv.esconder') : t('cortex.inv.verGuardei')}</button></div>${cx.keptOpen ? keptList(kept) : ''}` : '';
       return;
     }
     host.classList.remove('is-quiet');
     if (summary) { host.hidden = false; host.innerHTML = summary; return; }
     host.hidden = !cx.toolAsk;
     if (!cx.toolAsk) { host.innerHTML = ''; return; }
-    host.innerHTML = `<strong>O Cortex pede</strong><p>${escapeHtml(toolText(cx.toolAsk))}</p>${toolButtons(cx.toolAsk)}`;
+    host.innerHTML = `<strong>${t('cortex.inv.cortexPede')}</strong><p>${escapeHtml(toolText(cx.toolAsk))}</p>${toolButtons(cx.toolAsk)}`;
   }
   Object.assign(cx, {
     RISK_LABEL, choose, hhmm, noteCortexLab, pickPact, pickRisk, quietOn, readRestoreWarn, renderBestiary,

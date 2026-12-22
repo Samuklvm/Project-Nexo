@@ -45,7 +45,7 @@
   const still = () => reduce.matches || Nexo.effectsLite || document.hidden || document.body.classList.contains('idle');
   const rand = (a, b) => a + Math.random() * (b - a);
   // No fundo padrão a serra começa perto de um terço da tela: estrela mais baixa que isso piscaria em cima do campo.
-  const ceuAte = () => (document.documentElement.style.getPropertyValue('--wallpaper-image') ? 0.8 : 0.26);
+  const ceuAte = () => (document.documentElement.style.getPropertyValue('--wallpaper-image') && document.body.dataset.fundo !== 'flores' ? 0.8 : 0.26);
 
   /* Brilhos pré-desenhados: desenhar um gradiente por partícula a cada quadro sairia caro. */
   function sprite(color, size = 48) {
@@ -62,8 +62,8 @@
     c.fillRect(0, 0, size, size);
     return off;
   }
-  const FLY_SPRITES = [sprite('rgba(220,255,140,A)'), sprite('rgba(255,226,130,A)'), sprite('rgba(150,240,255,A)')];
-  const STAR_SPRITE = sprite('rgba(200,225,255,A)', 24);
+  const FLY_SPRITES = [sprite('rgba(226,214,150,A)'), sprite('rgba(255,226,130,A)'), sprite('rgba(170,206,214,A)')];
+  const STAR_SPRITE = sprite('rgba(238,230,214,A)', 24);
 
   function resize() {
     // Reduzido pelo governador de quadros (0.11.18): densidade 1,0 até a folga voltar.
@@ -130,7 +130,7 @@
           context.drawImage(STAR_SPRITE, star.x - s / 2, star.y - s / 2, s, s);
         } else {
           context.globalAlpha = alpha;
-          context.fillStyle = '#dfe9ff';
+          context.fillStyle = '#eee8dc';
           context.fillRect(star.x, star.y, star.r, star.r);
         }
       }
@@ -174,8 +174,8 @@
         const tailX = headX + meteor.length * 0.55;
         const tailY = headY - meteor.length * 0.83;
         const gradient = context.createLinearGradient(headX, headY, tailX, tailY);
-        gradient.addColorStop(0, `rgba(225, 245, 255, ${alpha})`);
-        gradient.addColorStop(1, 'rgba(90, 150, 255, 0)');
+        gradient.addColorStop(0, `rgba(240, 233, 220, ${alpha})`);
+        gradient.addColorStop(1, 'rgba(200, 180, 140, 0)');
         context.globalAlpha = 1;
         context.strokeStyle = gradient;
         context.lineWidth = Math.max(1.2, width / 1300);
@@ -194,20 +194,11 @@
   }
 
   /*
-   * O que mais se mexe no app anda junto com o céu, no mesmo quadro: a aurora do fundo e o pontinho de
-   * "Monitoramento ativo". Antes eram animações de CSS na taxa do monitor (veja Nexo.clock em fx.js).
+   * O pontinho de "Monitoramento ativo" anda junto com o céu, no mesmo quadro. Antes era uma animação de CSS na taxa
+   * do monitor (veja Nexo.clock em fx.js).
    */
-  const auroraLayers = [...document.querySelectorAll('.aurora i')];
-  const AURORA = [{ period: 52000, to: [14, 9, 1.15] }, { period: 64000, to: [-12, 12, 0.9] }, { period: 70000, to: [10, -8, 1.2] }];
   const pulseDot = document.querySelector('.status-pill .pulse');
   function ambient(time) {
-    const vmax = Math.max(innerWidth, innerHeight) / 100;
-    auroraLayers.forEach((layer, i) => {
-      const a = AURORA[i];
-      if (!a) return;
-      const k = (1 - Math.cos((time / a.period) * Math.PI)) / 2; // vai e volta, devagar nas pontas
-      layer.style.transform = `translate3d(${(a.to[0] * vmax * k).toFixed(1)}px, ${(a.to[1] * vmax * k).toFixed(1)}px, 0) scale(${(1 + (a.to[2] - 1) * k).toFixed(4)})`;
-    });
     if (pulseDot) pulseDot.style.setProperty('--pulse', (((time % 2400) / 2400) ** 0.8).toFixed(3));
   }
 
@@ -231,7 +222,7 @@
   function drawStill() {
     context.clearRect(0, 0, width, height);
     if (Nexo.effectsLite || !prefs.twinkle) return;
-    for (const star of stars) { context.globalAlpha = star.base * 0.7; context.fillStyle = '#dfe9ff'; context.fillRect(star.x, star.y, star.r, star.r); }
+    for (const star of stars) { context.globalAlpha = star.base * 0.7; context.fillStyle = '#eee8dc'; context.fillRect(star.x, star.y, star.r, star.r); }
     context.globalAlpha = 1;
   }
   function wake() {
@@ -246,7 +237,7 @@
   addEventListener('pointermove', (event) => { pointer = { x: event.clientX * ratio, y: event.clientY * ratio }; }, { passive: true });
   document.addEventListener('pointerleave', () => { pointer = null; });
   document.addEventListener('visibilitychange', wake);
-  Nexo.on('wallpaper', () => { build(); wake(); });
+  for (const event of ['wallpaper', 'fundo']) Nexo.on(event, () => { build(); wake(); });
   Nexo.on('idle', wake);
   reduce.addEventListener?.('change', wake);
   // Modo Leve liga/desliga pela classe do body.

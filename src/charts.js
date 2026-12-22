@@ -1,7 +1,19 @@
 /* Gráficos em canvas: curvas suaves, preenchimento em degradê, dica ao passar o mouse e sparklines. */
 (function () {
   const css = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-  const palette = () => ({ cpu: css('--c-cpu', '#5ad7ff'), mem: css('--c-mem', '#a08cff'), disk: css('--c-disk', '#ffb86b'), gpu: css('--c-gpu', '#6ef2c2'), acpi: css('--c-acpi', '#ffb86b') });
+  /* Os tokens estão em oklch e o canvas soma transparência no fim do hex: converte uma vez por cor, com um pixel. */
+  const hexCache = new Map();
+  function hex(color) {
+    if (/^#[0-9a-f]{6}$/i.test(color)) return color;
+    if (!hexCache.has(color)) {
+      const pixel = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      pixel.fillStyle = color;
+      pixel.fillRect(0, 0, 1, 1);
+      hexCache.set(color, `#${[...pixel.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => n.toString(16).padStart(2, '0')).join('')}`);
+    }
+    return hexCache.get(color);
+  }
+  const palette = () => ({ cpu: hex(css('--c-cpu', '#7dbfd3')), mem: hex(css('--c-mem', '#b6a3cf')), disk: hex(css('--c-disk', '#e0b183')), gpu: hex(css('--c-gpu', '#86cba5')), acpi: hex(css('--c-acpi', '#e0b183')) });
 
   /** Ajusta o canvas à densidade da tela e devolve o contexto 2D com as medidas em pixels CSS. */
   function prepare(canvas) {
@@ -78,10 +90,10 @@
     const xOf = (t) => pad.left + ((t - from) / Math.max(1, to - from)) * plotW;
     const yOf = (v) => pad.top + (1 - (v - yMin) / Math.max(1e-6, yMax - yMin)) * plotH;
 
-    context.font = '11px "Segoe UI", system-ui, sans-serif';
+    context.font = '12px "Plex Nexo", system-ui, sans-serif';
     context.textBaseline = 'middle';
-    context.fillStyle = 'rgba(154, 168, 214, 0.85)';
-    context.strokeStyle = 'rgba(150, 175, 255, 0.1)';
+    context.fillStyle = '#a39c90';
+    context.strokeStyle = 'rgba(232, 225, 212, 0.1)';
     context.lineWidth = 1;
     for (let step = 0; step <= 2; step += 1) {
       const value = yMin + ((yMax - yMin) * step) / 2;
@@ -116,7 +128,7 @@
         if (pts.length < 2) { context.fillStyle = serie.color; context.beginPath(); context.arc(pts[0].x, pts[0].y, 2.5, 0, 7); context.fill(); continue; }
         if (options.fill !== false) {
           const gradient = context.createLinearGradient(0, pad.top, 0, pad.top + plotH);
-          gradient.addColorStop(0, `${serie.color}55`);
+          gradient.addColorStop(0, `${serie.color}33`);
           gradient.addColorStop(1, `${serie.color}00`);
           context.beginPath(); trace(context, pts);
           context.lineTo(pts[pts.length - 1].x, pad.top + plotH); context.lineTo(pts[0].x, pad.top + plotH); context.closePath();
@@ -126,14 +138,13 @@
         const fade = context.createLinearGradient(pad.left, 0, pad.left + plotW, 0);
         fade.addColorStop(0, `${serie.color}88`); fade.addColorStop(1, serie.color);
         context.strokeStyle = fade; context.lineWidth = 2; context.lineJoin = 'round'; context.lineCap = 'round';
-        context.shadowColor = serie.color; context.shadowBlur = 10;
         context.beginPath(); trace(context, pts); context.stroke();
         context.restore();
       }
       const last = [...points].reverse().find((point) => Number.isFinite(point[1]));
       if (last) {
         const x = xOf(last[0]); const y = yOf(Math.min(yMax, Math.max(yMin, last[1])));
-        context.fillStyle = '#fff'; context.beginPath(); context.arc(x, y, 3, 0, 7); context.fill();
+        context.fillStyle = '#efe9dd'; context.beginPath(); context.arc(x, y, 3, 0, 7); context.fill();
         context.strokeStyle = serie.color; context.lineWidth = 2; context.beginPath(); context.arc(x, y, 5.5, 0, 7); context.stroke();
       }
       drawn.push({ serie, points });
@@ -143,7 +154,7 @@
     if (hover !== null) {
       const t = from + ((hover - pad.left) / plotW) * (to - from);
       const x = Math.min(width - pad.right, Math.max(pad.left, hover));
-      context.strokeStyle = 'rgba(228, 234, 255, 0.35)'; context.lineWidth = 1;
+      context.strokeStyle = 'rgba(232, 225, 212, 0.35)'; context.lineWidth = 1;
       context.beginPath(); context.moveTo(x + 0.5, pad.top); context.lineTo(x + 0.5, pad.top + plotH); context.stroke();
       const readings = drawn.map(({ serie, points }) => {
         let best = null;
@@ -217,5 +228,5 @@
     context.beginPath(); trace(context, pts); context.stroke();
   }
 
-  Nexo.charts = { render, spark, palette, line };
+  Nexo.charts = { render, spark, palette, line, hex };
 })();

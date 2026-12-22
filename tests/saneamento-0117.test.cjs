@@ -44,7 +44,7 @@ test('item 57: falha no contador da GPU ou do CIM vira null com staleSince, não
   assert.deepEqual(stale, { dpc: null, intr: null, intrSeg: null, vramDedMB: 512, vramShrMB: null, staleSince: 1234 });
   assert.deepEqual(normalizeProbe({ ...base, gpu: [], sys: { dpc: null, staleSince: 99 } }).sys.staleSince, 99, 'tudo falhou: ainda diz desde quando');
   assert.equal(normalizeProbe({ ...base, gpu: [], sys: { dpc: 1.5 } }).sys.staleSince, undefined);
-  assert.match(read('src/view-sessions.js'), /sample\.gpu === null \? 'contador da GPU indisponível agora'/);
+  assert.match(require('./helpers/fontes.cjs').comTextos('src/view-sessions.js'), /sample\.gpu === null \? 'contador da GPU indisponível agora'/);
 });
 
 /* ---------- item 58: admin sem laço de UAC nem 16 s de espera, spawn com tratamento de erro ---------- */
