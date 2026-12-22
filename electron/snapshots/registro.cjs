@@ -8,7 +8,8 @@
  *  - deRegistros(registros)    os registros do otimizador (com o `before` de cada um) → { valores, energia, outros }
  *  - texto(valores)            um .reg que devolve exatamente esses valores: abre com dois cliques, sem o Nexo
  *
- * valor = { hive: 'HKCU' | 'HKLM', key, name, type: 'dword' | 'sz' | 'expand' | 'bin', value, visto }.
+ * valor = { hive: 'HKCU' | 'HKLM', key, name, type: 'dword' | 'qword' | 'sz' | 'expand' | 'bin', value, visto }.
+ *   qword vai como o texto que o Windows mostra ('0x1f'): 64 bits não cabem num número do JavaScript, nem no JSON.
  *   value null      = "não existia" (o .reg apaga);
  *   value undefined = "ainda não li": copias.cjs lê; se não der, usa `visto` (a última leitura que o Nexo tinha).
  * O que ninguém conseguiu ler nunca entra no .reg: escrever "não existia" sem ter certeza apagaria um ajuste bom.
@@ -20,7 +21,7 @@ const Actions = require('../optimizer-actions.cjs');
 const { TWEAKS } = require('../system-scan/ajustes.cjs');
 
 const HIVES = { HKCU: 'HKEY_CURRENT_USER', HKLM: 'HKEY_LOCAL_MACHINE' };
-const TIPOS = { REG_DWORD: 'dword', REG_SZ: 'sz', REG_EXPAND_SZ: 'expand', REG_BINARY: 'bin' };
+const TIPOS = { REG_DWORD: 'dword', REG_QWORD: 'qword', REG_SZ: 'sz', REG_EXPAND_SZ: 'expand', REG_BINARY: 'bin' };
 const TWEAK = new Map(TWEAKS.map((tweak) => [tweak.id, tweak]));
 
 function lerReg(saida, nome) {
@@ -87,6 +88,7 @@ const aspas = (t) => `"${String(t).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"
 function dado({ type, value }) {
   if (value === null) return '-';
   if (type === 'dword') return `dword:${(Number(value) >>> 0).toString(16).padStart(8, '0')}`;
+  if (type === 'qword') return `hex(b):${(BigInt(value).toString(16).padStart(16, '0').match(/../g) || []).reverse().join(',')}`;
   if (type === 'expand') return `hex(2):${[...Buffer.from(`${value}\0`, 'utf16le')].map((b) => b.toString(16).padStart(2, '0')).join(',')}`;
   if (type === 'bin') return `hex:${(String(value).match(/../g) || []).join(',').toLowerCase()}`;
   return aspas(value);
