@@ -16,6 +16,7 @@
   else root.NexoCoordenador = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   const { t: txt } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
+  const Esquema = typeof module === 'object' && module.exports ? require('../ia/esquema-json.cjs') : null;
   const HOUR = 3600 * 1000;
   const DAY = 24 * HOUR;
   const MAX_POR_DIA = 4;
@@ -32,6 +33,13 @@
   const MAX_HIPOTESES = 6;
   const TEXTO_MIN = 10;
   const TEXTO_MAX = 240;
+  // O formato da resposta. Os campos dos itens são opcionais de propósito: quem confere (e conta o que cortou) é o ler().
+  const CASO = { inv: { type: 'integer' }, porque: { type: 'string' } };
+  const RESPOSTA = { type: 'object', properties: {
+    hipoteses: { type: 'array', items: { type: 'object', properties: { inv: { type: 'integer' }, texto: { type: 'string' } } } },
+    medir: { type: 'object', properties: { ...CASO, acao: { type: 'string' } } },
+    encerrar: { type: 'array', items: { type: 'object', properties: CASO } }
+  } };
 
   const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   /** Texto de fora (da IA): uma linha, sem controle, cortado. */
@@ -134,21 +142,14 @@
     return TECNICO.test(t) ? '' : t;
   }
 
-  function primeiroJson(texto) {
-    if (typeof texto !== 'string') return null;
-    const ini = texto.indexOf('{');
-    const fim = texto.lastIndexOf('}');
-    if (ini < 0 || fim <= ini) return null;
-    try { const v = JSON.parse(texto.slice(ini, fim + 1)); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch (_) { return null; }
-  }
-
   /**
    * Lê e valida a resposta: tudo que não bate com os dados (investigação que não está aberta, medição fora das
    * candidatas, encerramento fora do permitido) cai fora e entra em `cortadas`. -> { hipoteses, medir, encerrar, cortadas: { total, textos } } | null
    */
   function ler(texto, { resumos = [], podeEncerrar = new Set(), rotulo = null } = {}) {
-    const v = primeiroJson(texto);
-    if (!v) return null;
+    const lido = Esquema.lerComEsquema(texto, RESPOSTA); // cortada no meio: as hipóteses inteiras ainda valem
+    if (!lido.ok) return null;
+    const v = lido.valor;
     const porInv = new Map(resumos.map((r) => [r.inv, r]));
     const hipoteses = [];
     const cortadas = { total: 0, textos: [] };

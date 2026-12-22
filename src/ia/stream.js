@@ -121,12 +121,25 @@
   }
 
   /** As mensagens do próximo modelo: a conversa, a resposta parcial (como fala do assistente) e o pedido de continuar. */
-  function resumeMessages(messages, partial) {
-    return [...(Array.isArray(messages) ? messages : []), { role: 'assistant', content: String(partial || '') }, { role: 'user', content: RESUME_HINT }];
+  function resumeMessages(messages, partial, aviso = '') {
+    return [...(Array.isArray(messages) ? messages : []), { role: 'assistant', content: String(partial || '') }, { role: 'user', content: RESUME_HINT + aviso }];
   }
 
   const isSpace = (c) => c === undefined || /\s/.test(c);
   const isGlue = (c) => /^[\s,.;:!?…)\]}»”%]/.test(c || ''); // começa colado na palavra anterior
+
+  const fatiador = typeof Intl === 'object' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+  /**
+   * O texto letra por letra, como a pessoa vê, pronto para comparar: { letra, ate }. "é" escrito com um ou com dois
+   * códigos é a mesma letra, o espaço que não quebra é um espaço, um emoji composto nunca é partido ao meio, e `ate` diz
+   * onde a letra acaba no texto de verdade (minúscula e maiúscula podem ter tamanhos diferentes).
+   */
+  function letras(texto) {
+    const partes = fatiador ? Array.from(fatiador.segment(texto), (g) => g.segment) : Array.from(texto);
+    let ate = 0;
+    return partes.map((g) => { ate += g.length; return { letra: /^\s+$/.test(g) ? ' ' : g.normalize('NFC').toLowerCase(), ate }; });
+  }
+  const mesmaFila = (a, ia, b, ib, n) => { for (let i = 0; i < n; i += 1) if (a[ia + i].letra !== b[ib + i].letra) return false; return true; };
 
   /**
    * Emenda a continuação na parte já escrita (que termina numa palavra inteira). Devolve só o que entra a mais.
@@ -136,23 +149,25 @@
    */
   function joinResume(partial, continuation) {
     const p = String(partial || '');
-    let c = String(continuation || '');
+    const c = String(continuation || '');
     if (!p) return c;
     const lead = /^[ \t]*/.exec(c)[0];
     let body = c.slice(lead.length);
-    const lp = p.toLowerCase();
-    const lb = body.toLowerCase();
+    const lp = letras(p);
+    const lb = letras(body.slice(0, p.length * 2 + MAX_OVERLAP));
+    const depois = (k) => body[k ? lb[k - 1].ate : 0]; // o que vem logo depois das k primeiras letras
+    const acaba = (k) => isSpace(depois(k)) || isGlue(depois(k));
     // Repetiu tudo desde o começo.
-    if (lb.startsWith(lp) && (isSpace(body[p.length]) || isGlue(body[p.length]))) body = body.slice(p.length);
+    if (lb.length >= lp.length && mesmaFila(lb, 0, lp, 0, lp.length) && acaba(lp.length)) body = body.slice(lb[lp.length - 1].ate);
     else {
-      const max = Math.min(MAX_OVERLAP, p.length, body.length);
+      const max = Math.min(MAX_OVERLAP, lp.length, lb.length);
       for (let k = max; k >= 3; k -= 1) {
-        if (!lp.endsWith(lb.slice(0, k))) continue;
-        const startsWord = isSpace(p[p.length - k - 1]) || /[^\p{L}\p{N}]/u.test(p[p.length - k - 1]);
-        const endsWord = k === body.length || isSpace(body[k]) || isGlue(body[k]);
-        const words = /\s/.test(body.slice(0, k).trim()); // duas palavras ou mais
+        if (!mesmaFila(lp, lp.length - k, lb, 0, k)) continue;
+        const antes = lp[lp.length - k - 1];
+        const startsWord = !antes || /[^\p{L}\p{N}]/u.test(antes.letra);
+        const words = /\s/.test(body.slice(0, lb[k - 1].ate).trim()); // duas palavras ou mais
         // Uma palavra curta sozinha ("e", "que") pode ser de verdade; a partir de 4 letras é repetição.
-        if (startsWord && endsWord && (words || k >= 4 || p.length === k)) { body = body.slice(k); break; }
+        if (startsWord && acaba(k) && (words || k >= 4 || lp.length === k)) { body = body.slice(lb[k - 1].ate); break; }
       }
     }
     if (!body) return '';

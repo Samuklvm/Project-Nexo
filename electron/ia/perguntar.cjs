@@ -5,13 +5,15 @@
 const { ehCredito } = require('./quota-guard.cjs');
 const { lerUso } = require('./teto-gasto.cjs');
 const Precos = require('../../src/ia/pricing-catalog.js');
+const Retomada = require('./midstream-resume.cjs');
+const { pensa } = require('./router.cjs');
 
 module.exports = function instalar(ctx) {
   const {
     Models, PAID, Providers, QUEUE, Stream, THOUGHT_MAX, TRY_MODELS, anyProvider, byok, countUse, falha, frase, freeOf,
     invalidOf, keys, load, log, now, paidAllowed, persistentOf, provPub, rankedOf, recommend, redact,
     refreshKeyInfo, refreshModels, refreshProviderModels, savePublic, serve, streamChat, utcDay,
-    OPENROUTER, disjuntor, explicitos, medir, ordenarFila, ordenarRota, paraAnel, rotear, teto, tokensPara
+    OPENROUTER, disjuntor, esperaDe, explicitos, medir, ordenarFila, ordenarRota, paraAnel, rotear, teto, tokensPara
   } = ctx;
   /*
    * Uma pergunta, ao vivo. -> { text, model, via, tried, writers, resumed, thought, incomplete? }
@@ -84,7 +86,8 @@ module.exports = function instalar(ctx) {
       const vao = to && to.sdk ? msgs : msgs.map(({ role, content }) => ({ role, content })); // "fixo" é só do Nexo
       return { model, messages: paraAnel(to, vao), max_tokens: max, stream: true, ...Providers.extraBody(to, model, max) };
     };
-    const attempt = async (model, via, to, reserva) => {
+    const lentos = []; // grátis que não deram sinal a tempo: o primeiro ganha outra chance, com calma, se ninguém responder
+    const attempt = async (model, via, to, reserva, comCalma) => {
       tried.push(model);
       const resuming = shown.length > 0;
       let kind = tried.length > 1 ? 'trocando' : 'perguntando';
@@ -92,8 +95,12 @@ module.exports = function instalar(ctx) {
       else if (via === 'pago') kind = 'pago';
       step({ step: kind, model, via, n: tried.length });
       const think = Stream.createThinkFilter();
-      const gate = Stream.createWordGate();
       const before = shown;
+      const ponto = resuming ? Retomada.pontoDeRetomada(before) : null; // parou dentro de um bloco de código?
+      const gate = Retomada.criarPortao({ codigo: Boolean(ponto), noComeco: !resuming });
+      // Prazo curto só com alguém lendo e outro grátis para tentar: o fundo não gasta cota trocando à toa.
+      const curto = !fundo && !comCalma && via !== 'pago' && !(to && (to.local || to.paid));
+      const espera = esperaDe(to, model, { curto, pensa: pensa(model) });
       let pending = resuming ? '' : null; // continuação guardada até dar para achar a repetição
       let wrote = false;
       let thinkingSaid = false;
@@ -104,7 +111,7 @@ module.exports = function instalar(ctx) {
         if (pending !== null) {
           pending += add;
           if (!final && pending.length < Stream.RESUME_HOLD) return;
-          add = Stream.joinResume(before, pending);
+          add = Retomada.emendar(before, pending);
           pending = null;
         }
         const out = final ? gate.feed(add) + gate.flush() : gate.feed(add);
@@ -127,7 +134,7 @@ module.exports = function instalar(ctx) {
         if (think.thinking && !thinkingSaid && !wrote) { thinkingSaid = true; step({ step: 'pensando', model, via, n: tried.length }); }
         if (visible) push(visible);
       };
-      const enviadas = resuming ? Stream.resumeMessages(clean, redact(before)) : clean;
+      const enviadas = resuming ? Stream.resumeMessages(clean, redact(before), Retomada.avisoDeCodigo(ponto)) : clean;
       /** Troca a reserva do teto pelo gasto de verdade (ou pela estimativa, se o provedor não informou). */
       const cobrar = (usage) => {
         if (!reserva) return;
@@ -141,7 +148,7 @@ module.exports = function instalar(ctx) {
         if (u.inTokens !== undefined || u.outTokens !== undefined) tokensUsed = { in: (tokensUsed ? tokensUsed.in : 0) + (u.inTokens || 0), out: (tokensUsed ? tokensUsed.out : 0) + (u.outTokens || 0) };
       };
       let r;
-      try { r = await streamChat(body(model, enviadas, to), { signal, onContent, onHidden, to }); } catch (e) {
+      try { r = await streamChat(body(model, enviadas, to), { signal, onContent, onHidden, to, espera }); } catch (e) {
         cobrar(null); // cancelada no meio: o provedor cobra o que já processou
         await savePublic();
         throw e;
@@ -160,7 +167,9 @@ module.exports = function instalar(ctx) {
         medir(to, model, rota, { ...r, ok: false }, t);
         return { failure: { kind: 'ocupado', retryOther: true, stop: false } }; // resposta vazia: outro modelo
       }
-      // Caiu: o pedaço que ainda estava segurado (meia palavra) fica de fora; o que a pessoa já viu continua.
+      // Caiu: o que ainda estava segurado (meia palavra, meio pedido de ferramenta) fica de fora; o que a pessoa já viu
+      // continua.
+      if (r.parado === 'sem-resposta' && curto) lentos.push({ model, via, to });
       const input = { status: r.status, headers: r.headers, body: r.json, timeout: r.timeout };
       const bruto = to ? Providers.classify(to, input, now()) : Models.classifyFailure(input);
       const f = medir(to, model, rota, r, t, bruto) || bruto; // failover.cjs: limit_source, 402/403, jitter, sem status
@@ -176,12 +185,12 @@ module.exports = function instalar(ctx) {
         ...(out.incomplete ? { incomplete: true } : {}), ...(out.finish === 'length' ? { truncated: true } : {}),
       };
     };
-    const run = async (model, via, to = null, reserva = null) => {
+    const run = async (model, via, to = null, reserva = null, comCalma = false) => {
       lastVia = via;
       const had = shown.length;
       const lastWriter = writers[writers.length - 1];
       let out;
-      try { out = await attempt(model, via, to, reserva); } catch (e) {
+      try { out = await attempt(model, via, to, reserva, comCalma); } catch (e) {
         if (e && e.kind === 'cancelado') { e.partial = shown.trim(); e.reasoning = reasoning.trim(); e.thinkMs = thinkAt ? (thinkEnd || now()) - thinkAt : 0; }
         throw e;
       }
@@ -286,6 +295,11 @@ module.exports = function instalar(ctx) {
     for (const tentar of adiados) {
       const out = await tentar(); // eslint-disable-line no-await-in-loop -- um provedor por vez
       if (out) return finish(out);
+    }
+    if (lentos.length) {
+      const [l] = lentos;
+      const out = await run(l.model, l.via, l.to, null, true);
+      if (out.done) return finish(out);
     }
     await savePublic();
     const asked = QUEUE.filter((p) => serve(p, fundo) || stops[p.id]); // com stops: a IA local que caiu agora já saiu das chaves

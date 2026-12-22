@@ -14,9 +14,13 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NexoDescoberta = factory();
 }(typeof self !== 'undefined' ? self : this, () => {
+  const Esquema = typeof module === 'object' && module.exports ? require('../ia/esquema-json.cjs') : null;
   const SOURCE = Object.freeze({ name: 'Super User', api: 'https://api.stackexchange.com/2.3/search/excerpts', site: 'superuser', link: (id) => `https://superuser.com/q/${id}` });
   const MAX_IDEAS = 60;
   const MAX_NEW = 6;
+  const RESPOSTA = { type: 'object', properties: { ideias: { type: 'array', maxItems: MAX_NEW * 2, items: { type: 'object', properties: {
+    titulo: { type: 'string' }, porque: { type: 'string' }, ajuste: { type: 'string' }, como: { type: 'string' }, fonte: { type: 'string' }
+  } } } } };
 
   const clean = (v, max = 300) => String(v == null ? '' : v)
     .replace(/<[^>]*>/g, ' ')
@@ -80,22 +84,6 @@ Escolha até ${MAX_NEW} ideias úteis dos resultados. Para cada uma: se ela corr
     ];
   }
 
-  /** O primeiro objeto JSON do texto (a IA às vezes embrulha em ``` ou fala antes). */
-  function firstJson(text) {
-    const s = String(text || '');
-    const start = s.indexOf('{');
-    if (start < 0) return null;
-    let depth = 0; let inStr = false; let esc = false;
-    for (let i = start; i < s.length; i += 1) {
-      const c = s[i];
-      if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
-      if (c === '"') inStr = true;
-      else if (c === '{') depth += 1;
-      else if (c === '}') { depth -= 1; if (depth === 0) { try { return JSON.parse(s.slice(start, i + 1)); } catch { return null; } } }
-    }
-    return null;
-  }
-
   // Texto que parece comando, caminho de registro ou script: não vira ideia (nada da internet roda direto).
   const LOOKS_LIKE_CODE = /\b(?:reg(?:\.exe)?\s+add|HKLM|HKEY_|HKCU|bcdedit|powercfg\s+-|Set-ItemProperty|New-ItemProperty|sudo\s|echo\s+\d+\s*>|sysctl\s+-w|rm\s+-rf|Invoke-|iex\b|cmd\s*\/c)/i;
   const keyOf = (idea) => (idea.ajuste ? `ajuste:${idea.ajuste}` : `ideia:${idea.titulo.toLowerCase().replace(/[^a-z0-9à-ú]+/gi, ' ').trim()}`);
@@ -105,8 +93,8 @@ Escolha até ${MAX_NEW} ideias úteis dos resultados. Para cada uma: se ela corr
    * catálogo deste sistema, texto sem cara de comando. -> [{ key, titulo, porque, ajuste, como, fonte, at }]
    */
   function parseIdeas(text, { results = [], knobs = [], now = Date.now() } = {}) {
-    const json = firstJson(text);
-    const list = json && Array.isArray(json.ideias) ? json.ideias : [];
+    const lido = Esquema.lerComEsquema(text, RESPOSTA);
+    const list = (lido.ok && lido.valor.ideias) || [];
     const links = new Set((Array.isArray(results) ? results : []).map((r) => r.link));
     const ids = new Set((Array.isArray(knobs) ? knobs : []).map((k) => k.id));
     const out = [];
@@ -138,5 +126,5 @@ Escolha até ${MAX_NEW} ideias úteis dos resultados. Para cada uma: se ela corr
     return [...map.values()].sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0)).slice(0, MAX_IDEAS);
   }
 
-  return { SOURCE, MAX_IDEAS, MAX_NEW, osShort, cpuShort, queries, parseResults, prompt, firstJson, parseIdeas, merge };
+  return { SOURCE, MAX_IDEAS, MAX_NEW, osShort, cpuShort, queries, parseResults, prompt, parseIdeas, merge };
 }));
