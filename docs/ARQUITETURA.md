@@ -63,7 +63,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 
 ## Cortex
 
-A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema.
+A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema. `src/cortex/sequential-ab.js` é a conta do teste A/B sequencial (CUPED + mSPRT): pode ser lida a cada amostra sem passar de 5% de falso positivo.
 
 - `index.cjs` cria o Cortex e instala os ciclos de `ciclos/` (observar, investigar, laboratório, propor, sonhar, saúde…).
 - `engine.js` e `engine/` decidem o próximo passo de cada investigação. São puros: sem disco, rede ou relógio próprio.
@@ -133,9 +133,11 @@ O que o Nexo **nunca** faz: mexer em `bcdedit` com BitLocker ou Secure Boot, gra
 
 `tests/security-static.test.cjs` lê o código e falha quando uma dessas regras é quebrada em qualquer arquivo.
 
-## Flags locais
+## Flags
 
-Recursos que podem ser desligados sem versão nova (`electron/runtime/flags-locais.cjs`): `app.utilityWorker`, `ia.ferramentas`, `sync.automatico` e `sync.lan`. O valor sai, do mais fraco para o mais forte, de: padrão, `flags.json`, `"flags"` em `nexo-settings.json` e `--nexo-flag=chave` (ou `--nexo-flag=chave=0`) na linha de comando. Mudar nos ajustes vale na hora.
+Recursos que podem ser desligados sem versão nova (`electron/runtime/flags-locais.cjs`): `app.utilityWorker`, `ia.ferramentas`, `sync.automatico` e `sync.lan`. O valor sai, do mais fraco para o mais forte, de: padrão, regras do painel, `flags.json`, `"flags"` em `nexo-settings.json` e `--nexo-flag=chave` (ou `--nexo-flag=chave=0`) na linha de comando. Mudar nos ajustes vale na hora.
+
+As regras do painel chegam por `electron/runtime/cdn.cjs`, que baixa as listas públicas da CDN com ETag (`docs/SERVIDOR.md`, "Listas na CDN"). `electron/runtime/flags-remotas.cjs` decide no próprio PC o que cada regra significa para ele. A cópia guardada vale já na abertura e sem internet.
 
 ## Peças fora do Electron
 
