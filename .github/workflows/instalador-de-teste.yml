@@ -81,19 +81,23 @@ jobs:
         shell: pwsh
         run: |
           Add-Content -Path "$env:SystemRoot\System32\drivers\etc\hosts" -Value "`n127.0.0.1 nexo-api.nexo-device-care.workers.dev"
-          Start-Process -FilePath 'release\win-unpacked\Nexo Device Care.exe'
+          Start-Process -FilePath 'release\win-unpacked\Nexo Device Care.exe' -ArgumentList '--remote-debugging-port=9333'
           $prazo = (Get-Date).AddSeconds(90); $janela = $null
           while (-not $janela -and (Get-Date) -lt $prazo) {
             Start-Sleep -Seconds 3
             $janela = Get-Process -Name 'Nexo Device Care' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
           }
           Start-Sleep -Seconds 15
+          # Janela sem leitura já aconteceu (0.11.17): pergunta à própria tela.
+          node scripts/conferir-leituras.mjs 9333
+          $leu = $LASTEXITCODE -eq 0
           Get-Process -Name 'Nexo Device Care' -ErrorAction SilentlyContinue | Format-Table Id, MainWindowTitle, WorkingSet64
           Get-ChildItem (Join-Path $env:APPDATA 'nexo-device-care\logs') -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 60 }
           $vivo = Get-Process -Name 'Nexo Device Care' -ErrorAction SilentlyContinue
           $vivo | Stop-Process -Force -ErrorAction SilentlyContinue
           if (-not $janela) { throw 'O Nexo não abriu nenhuma janela em 90 s.' }
           if (-not $vivo) { throw 'O Nexo abriu e fechou sozinho.' }
+          if (-not $leu) { throw 'As leituras ou as telas do Nexo falharam (detalhe acima).' }
 
       - name: Guardar o instalador
         uses: actions/upload-artifact@v7

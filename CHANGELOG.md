@@ -35,7 +35,7 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Correção: página do fim do login não aceita código vindo no endereço; pedaço de e-mail no registro de erros; uso de processador do próprio Nexo.
 - Correção: Linux — clock do processador ausente em várias telas e scripts do Windows dentro do pacote.
 - Bastidores: envio único `/v1/ingest` no servidor, publicação do servidor corrigida, testes longos e visuais, fluxo "Montar um instalador de teste" e `plist` atualizado (falha alta só na ferramenta de montagem).
-- Testes: suíte completa — 1.747 aprovados, zero falhas (3 só rodam no Windows).
+- Testes: suíte completa — 1.748 aprovados, zero falhas (3 só rodam no Windows).
 
 ### 0.11.17: o Cortex que põe a mão na massa, 10 idiomas e Sync 2.0 (sétima parte)
 - Aviso: sétima parte da atualização grande do Cortex, lançada em partes menores.
@@ -371,7 +371,7 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Fix: the end-of-login page does not accept code from the address; a piece of an email in the error log; Nexo's own processor use.
 - Fix: Linux — processor clock missing from several screens and Windows scripts inside the package.
 - Behind the scenes: single `/v1/ingest` upload on the server, server publishing fixed, long and visual tests, a "build a test installer" workflow and updated `plist` (high severity, build tool only).
-- Tests: full suite — 1,747 passed, zero failures (3 only run on Windows).
+- Tests: full suite — 1,748 passed, zero failures (3 only run on Windows).
 
 ### 0.11.17: hands-on Cortex, 10 languages and Sync 2.0 (seventh part)
 - Notice: seventh part of the big Cortex update, released in smaller pieces.
