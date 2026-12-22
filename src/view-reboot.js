@@ -70,7 +70,7 @@
         <p class="muted">${t('cortex.reboot.comoFunciona', { ordem: order.join(', ') })}</p></div></div>
       <ul class="rt-changes">${list.map(changeItem).join('')}</ul>
       <div class="rt-options">
-        <div class="lab-field"><span>${t('cortex.reboot.ordem')}</span>${segment('protocol', view.options.protocol, Object.entries(RT.PROTOCOLS).map(([id, item]) => [id, item.label.split(/\s*[(（]/)[0]]))}<small>${t('cortex.reboot.maisReiniciosSeparamMelhor', { label: escapeHtml(RT.PROTOCOLS[view.options.protocol].label) })}</small></div>
+        <div class="lab-field"><span>${t('cortex.reboot.ordem')}</span>${segment('protocol', view.options.protocol, Object.entries(RT.PROTOCOLS).map(([id, item]) => [id, item.label.split(/[(（]/)[0].trim()]))}<small>${t('cortex.reboot.maisReiniciosSeparamMelhor', { label: escapeHtml(RT.PROTOCOLS[view.options.protocol].label) })}</small></div>
         <div class="lab-field"><span>${t('cortex.reboot.objetivo')}</span>${segment('goal', view.options.goal, Object.entries(RT.GOALS).map(([id, item]) => [id, item.label]))}</div>
         <label class="toggle-line"><input type="checkbox" id="rt-auto" ${view.options.auto ? 'checked' : ''} /> ${t('cortex.reboot.reiniciarSozinhoEntreMedicoes')}</label>
       </div>
