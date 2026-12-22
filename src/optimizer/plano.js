@@ -138,7 +138,7 @@
     const systemDisk = (profile.disks || []).find((disk) => disk.system) || null;
     return {
       profile, findings, laptop, desktop: !laptop && !profile.virtual, ramGB,
-      ramText: finite(ramGB) ? `${Math.round(ramGB)} GB` : null,
+      ramText: ramGB === null ? null : `${Math.round(ramGB)} GB`, // ramGB já é um número de verdade ou nulo
       igpuOnly: !discrete.length && gpus.some((gpu) => gpu.integrated),
       hybridGpu: laptop && discrete.length > 0 && gpus.some((gpu) => gpu.integrated),
       gpuName: (discrete[0] || gpus[0])?.name || null,
