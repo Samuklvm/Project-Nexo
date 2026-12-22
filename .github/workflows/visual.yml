@@ -5,7 +5,7 @@ name: Conferir as telas
 
 on:
   pull_request:
-    paths: ['src/**', 'locales/**', 'assets/**', 'dev/**', 'index.html', 'app.js', '*.css', 'scripts/visual-e2e.cjs', '.github/workflows/visual.yml']
+    paths: ['src/**', 'locales/**', 'assets/**', 'dev/**', 'index.html', 'app.js', '*.css', 'scripts/visual-e2e.cjs', 'scripts/voice-lint*', '.github/workflows/visual.yml']
   workflow_dispatch:
 
 permissions:
@@ -24,6 +24,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
+      - name: A voz do Cortex nos 10 idiomas
+        run: node scripts/voice-lint.cjs
       - name: Playwright, fora da pasta do projeto
         run: npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund playwright-core@1.63.0
 

@@ -53,11 +53,10 @@
     const snoozed = () => { try { return Date.now() - Number(localStorage.getItem(SNOOZE_KEY) || 0) < SNOOZE_MS; } catch { return false; } };
     function render() {
       const p = plan(state);
-      const alone = p.ligadas === 0; // sem nenhuma IA, estes passos são a própria tela da Conversa: nada de esconder
-      box.hidden = !state || p.pronto || (!alone && snoozed());
+      box.hidden = !state || p.pronto || snoozed();
       if (box.hidden) { box.innerHTML = ''; return; }
-      // Sem IA, os passos são a tela inteira; com uma ligada, viram uma linha no pé da lista de conversas.
-      const home = document.querySelector(alone ? '.cv-start' : '.cv-side');
+      // Uma linha no pé da lista de conversas (0.11.19: sem IA a Conversa também abre, e o convite grande é o da saudação).
+      const home = document.querySelector('.cv-side');
       if (home && box.parentElement !== home) home.append(box);
       const step = (n, done, title, body) => `<li class="cv-ob-step${done ? ' is-done' : ''}"><span class="cv-ob-n" aria-hidden="true">${done ? '✓' : n}</span><div><b>${title}</b>${done ? '' : body}</div></li>`;
       const orDone = !p.falta.includes('openrouter');
@@ -67,13 +66,10 @@
         : `<p>${te('reservaPorque', null, t('cortex.onb.outraEmpresaOutraFila'))}</p><div class="cv-ob-btns">${BACKUPS.map((b, i) => `<button class="btn sm" type="button" data-ob-backup="${b.id}">${te('pegarChave', { name: b.name }, t('cortex.onb.pegarChaveGratis', { name: b.name }))}</button>`).join('')}</div>`;
       const title = te('titulo', null, t('cortex.onb.conecte2IasGratis'));
       const why = te('porque', { n: p.ligadas }, 'Com duas, o Cortex continua pensando quando uma lota. Grátis, sem cartão. Ligadas agora: {n}.');
-      const [open, close] = alone
-        ? [`<section class="cv-ob" aria-label="${title}"><header><h3>${title}</h3><p>${why}</p></header>`, `<p class="cv-ob-foot"><button class="cv-link" type="button" data-cv="conectar">${te('outras', null, 'Usar outra IA ou uma chave minha')}</button></p></section>`]
-        : [`<details class="cv-ob"${opened ? ' open' : ''}><summary>${te('curto', null, t('cortex.onb.ligarIaReserva'))}</summary><p>${why}</p>`, `<p class="cv-ob-foot"><button class="cv-link" type="button" data-ob="adiar">${te('agoraNao', null, t('cortex.onb.agoraNao'))}</button></p></details>`];
-      box.innerHTML = `${open}
+      box.innerHTML = `<details class="cv-ob"${opened ? ' open' : ''}><summary>${p.ligadas ? te('curto', null, t('cortex.onb.ligarIaReserva')) : title}</summary><p>${why}</p>
         <ol>${step(1, orDone, tr('passo1', null, t('cortex.onb.openrouterDezenasModelosGratis')), `<p>${te('passo1Como', null, t('cortex.onb.entraPeloNavegadorNenhuma'))}</p><div class="cv-ob-btns"><button class="btn sm primary" type="button" data-ob="openrouter"${busy ? ' disabled' : ''}>${te('conectarOr', null, 'Conectar o OpenRouter')}</button></div>`)}
         ${step(2, backupDone, tr('passo2', null, t('cortex.onb.reservaRapidaGroqOu')), backupBody)}</ol>
-        ${close}`;
+        <p class="cv-ob-foot"><button class="cv-link" type="button" data-cv="conectar">${te('outras', null, 'Usar outra IA ou uma chave minha')}</button><button class="cv-link" type="button" data-ob="adiar">${te('agoraNao', null, t('cortex.onb.agoraNao'))}</button></p></details>`;
     }
     async function refresh() { try { state = await bridge.iaGet(); } catch { state = null; } render(); }
     async function run(fn) {

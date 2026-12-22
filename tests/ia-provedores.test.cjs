@@ -262,7 +262,7 @@ test('costura: IPC, preload, links das chaves, cartões nos Ajustes, nomes na Co
   assert.match(view, /trainsNote/);
   const conv = read('src/view-conversa.js');
   assert.match(conv, /PROV_NAMES = \{ groq: 'Groq', nvidia: 'NVIDIA NIM', cloudflare: 'Cloudflare', gemini: 'Google AI Studio', mistral: 'Mistral', llamacpp: 'llama.cpp local' \}/);
-  assert.match(read('src/ia/conversa.js'), /'groq', 'nvidia', 'cloudflare', 'gemini', 'mistral', 'llamacpp'\]\.includes\(m\.via\)/);
+  assert.match(read('src/ia/conversa.js'), /'groq', 'nvidia', 'cloudflare', 'gemini', 'mistral', 'llamacpp', 'offline'\]\.includes\(m\.via\)/);
   assert.match(read('dev/mock-bridge.js'), /iaSetProviderKey: \(id, key\) => provOn\(id, key\)/);
 });
 

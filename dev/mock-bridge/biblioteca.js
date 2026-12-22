@@ -150,6 +150,10 @@
         fala.imagem = { modelo: iaState.visao.id, tipo: 'erro', programa: 'Hollow Knight', resumo: 'Uma janela de erro por cima do jogo, com um código.', textos: ['The application was unable to start correctly (0xc000007b)'], medidas: [{ nome: 'FPS', valor: '58' }] };
       }
       stepTo({ step: 'juntando' }); await wait(500);
+      if (!iaState.connected && !(iaState.providers || []).some((p) => p.connected)) { // 0.11.19: sem IA, responde com o que mediu
+        const semIa = { role: 'assistant', at: Date.now(), via: 'offline', ms: 520, motivo: 'desconectado', detalhe: 'Nenhuma IA conectada.', text: 'A memória está 91% ocupada agora. Quando ela enche, o sistema passa a usar o disco no lugar, e tudo fica mais lento.\n\n- A verificação completa de 13/12 notou: memória lenta e disco cheio.\n- O processador no limite: estou investigando desde 21/12.\n\nIsso é pista, não prova: só um teste confirma a causa.\n\nPara procurar a causa, rode a verificação completa em Análise e otimização.' };
+        c.msgs.push(semIa); conv.busy = null; return { ...cview(), reply: semIa };
+      }
       stepTo({ step: 'perguntando', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis' }); await wait(700);
       stepTo({ step: 'pensando', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis' });
       // 0.11.16: o raciocínio chega antes ("Pensando… N s") e fica recolhido em "Pensou por N s".

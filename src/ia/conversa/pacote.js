@@ -137,7 +137,8 @@
       if (imagem) out.imagem = imagem;
       if (m.role === 'assistant') {
         if (str(m.model, 120)) out.model = str(m.model, 120);
-        if (['pago', 'gratis', 'local', 'groq', 'nvidia', 'cloudflare', 'gemini', 'mistral', 'llamacpp'].includes(m.via)) out.via = m.via;
+        if (['pago', 'gratis', 'local', 'groq', 'nvidia', 'cloudflare', 'gemini', 'mistral', 'llamacpp', 'offline'].includes(m.via)) out.via = m.via;
+        if (m.via === 'offline') { if (str(m.motivo, 30)) out.motivo = str(m.motivo, 30); if (str(m.detalhe, 300)) out.detalhe = str(m.detalhe, 300); } // 0.11.19: por que nenhuma IA respondeu
         if (finite(m.ms)) out.ms = Math.round(m.ms);
         if (m.voto === 'bom' || m.voto === 'ruim') out.voto = m.voto;
         // Fatia 3: quem escreveu (troca de modelo no meio), resposta parada pela pessoa ou que ficou pela metade.
@@ -316,7 +317,8 @@
     for (const m of cleanHistory(conv && conv.msgs, { erros: false })) {
       if (m.role === 'user') out.push(`**${txt('system.ia.conversa.voce')}**${m.at ? ` · ${day(m.at)}` : ''}`, '', m.text, '', ...(m.imagem ? [`_${txt('system.ia.conversa.comImagem', { resumo: m.imagem.resumo || m.imagem.textos[0] || '' })}_`, ''] : []));
       else {
-        const who = m.via === 'local' ? txt('system.ia.conversa.nexoLocal') : `Cortex${m.model ? ` (${modelName(m.model)})` : ''}`;
+        const sem = m.via === 'offline' ? ` (${txt('cortex.offline.via')})` : '';
+        const who = m.via === 'local' ? txt('system.ia.conversa.nexoLocal') : `Cortex${sem}${m.model ? ` (${modelName(m.model)})` : ''}`;
         out.push(`**${who}**${m.at ? ` · ${day(m.at)}` : ''}`, '', m.text, '');
         if (m.parada) out.push(`_${txt('system.ia.conversa.parada')}_`, '');
         else if (m.incompleta) out.push(`_${txt('system.ia.conversa.incompleta')}_`, '');

@@ -34,7 +34,9 @@
   }
   ctx.mindAt = 0;
 
-  const welcome = () => `<li class="cv-hello">${SIGIL}<h3>${t('cortex.conversa.ola', { saudacao: greet() })}</h3><p>${t('cortex.conversa.olaTexto')}</p></li>`;
+  /** Sem IA ligada a Conversa abre do mesmo jeito (0.11.19): o Cortex responde com o que mediu e convida a ligar uma. */
+  const convite = () => `<li class="cv-hello">${SIGIL}<h3>${t('cortex.conversa.off.titulo')}</h3><p>${t('cortex.conversa.off.texto')} <button class="cv-link" type="button" data-cv="conectar" title="${t('cortex.conversa.off.privado')}">${t('cortex.offline.ligar')}</button></p></li>`;
+  const welcome = () => (ctx.connected === false ? convite() : `<li class="cv-hello">${SIGIL}<h3>${t('cortex.conversa.ola', { saudacao: greet() })}</h3><p>${t('cortex.conversa.olaTexto')}</p></li>`);
 
   /* ---------- A barra das conversas ---------- */
   function daysAgo(at) {
@@ -106,7 +108,7 @@
     if (ctx.redo) return t('cortex.conversa.caixa.editar');
     return count ? t('cortex.conversa.caixa.responder') : t('cortex.conversa.caixa.perguntar');
   }
-  const TIERS = { local: () => t('cortex.conversa.tier.local'), pago: () => t('cortex.conversa.tier.pago') };
+  const TIERS = { local: () => t('cortex.conversa.tier.local'), pago: () => t('cortex.conversa.tier.pago'), offline: () => t('cortex.offline.via') };
   const tierText = (via) => (TIERS[via] ? TIERS[via]() : t('cortex.conversa.tier.gratis'));
   /** Quem responde ou o que ele está fazendo agora. O nome do modelo aparece só aqui, no topo. */
   function stateText(name) {
@@ -115,16 +117,9 @@
   }
   function render({ scroll = false } = {}) {
     const ready = has('conversaSend');
-    off.hidden = ctx.connected !== false && ready;
-    room.hidden = !off.hidden;
+    off.hidden = ready;
+    room.hidden = !ready;
     if (!ready) { off.innerHTML = `<div class="cv-silence"><p>${t('cortex.conversa.off.desktop')}</p></div>`; return; }
-    if (ctx.connected === false) {
-      off.innerHTML = `<div class="cv-silence">${SIGIL}
-        <h3>${t('cortex.conversa.off.titulo')}</h3>
-        <p>${t('cortex.conversa.off.texto')}</p>
-        <p>${t('cortex.conversa.off.privado')}</p></div>`;
-      return;
-    }
     const every = msgs();
     // Editando a última pergunta: enquanto a nova vai, a antiga e a resposta dela saem da tela (como no Claude).
     const all = ctx.busy && ctx.redo && lastUserIndex(every) >= 0 ? every.slice(0, lastUserIndex(every)) : every;
@@ -160,7 +155,7 @@
     const lastReply = [...all].reverse().find((m) => m.role === 'assistant');
     const model = lastReply?.model || ctx.iaState?.recommended?.id;
     const name = model ? C.modelName(model) : 'Cortex';
-    $('cv-tier').textContent = tierText(lastReply?.via);
+    $('cv-tier').textContent = tierText(lastReply?.via || (ctx.connected === false ? 'offline' : ''));
     $('cv-chip-text').textContent = stateText(name);
     $('cv-chip').classList.toggle('is-busy', ctx.busy);
     renderList();

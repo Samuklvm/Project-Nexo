@@ -128,6 +128,12 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - Um pedido de ferramenta ou um JSON pela metade não entra na resposta: o próximo modelo escreve o pedido inteiro. Num bloco de código só saem linhas inteiras, e a emenda é por linha.
 - Todo JSON escrito por IA é lido por `src/ia/json-tolerante.js` e conferido pelo contrato em `src/ia/esquema-json.cjs` (Zod). Resposta cortada vale até o último valor inteiro; o que vai agir (método de teste, ferramenta) só aceita JSON inteiro.
 
+**Quando nenhuma IA responde.** A fila cai em três degraus: as IAs da nuvem, a IA local (Ollama, LM Studio, llama.cpp) e, por último, nenhuma IA.
+
+- `src/ia/offline-blackboard.js` recebe o mesmo contexto que iria para o modelo. Cada fonte (leitura de agora, sismógrafo, travadas, investigações, propostas, Imunidade…) pendura fatos num quadro, com peso tirado do próprio número; o controle escolhe pelo assunto da pergunta e a redação junta resposta, apoio e próximo passo.
+- As frases vêm de `cortex.offline.*`, inclusive as palavras que dizem o assunto, então vale nos 10 idiomas. Sem medição sobre o assunto, ele diz que não tem.
+- Ele só responde: pedido de ação continua dependendo de uma IA. A Conversa guarda `via: 'offline'` e o motivo da queda.
+
 **Em qual processo ele roda.** Por padrão, no principal. Com a flag `app.utilityWorker`, o Cortex e a memória vão para o utilityProcess, e a tela deixa de dividir o processo com o SQLite e com as contas das investigações:
 
 - Um processo só abre `memoria.db` por vez. O principal não abre o arquivo enquanto o outro o tem; se o utilityProcess desistir ou a flag for desligada, ele larga o banco antes de o principal abrir.

@@ -153,12 +153,12 @@ function criarFonte(fila) {
 async function traduzirLote(provider, lang, items, glossary) {
   const resposta = await pedir(provider, core.prompt(lang, items, glossary));
   if (resposta === null) return { ok: {}, falhas: items.length }; // o lote inteiro fica para a próxima rodada
-  const { ok, falhas } = core.accept(items, resposta);
+  const { ok, falhas } = core.accept(items, resposta, lang);
   let perdidas = 0;
   for (const key of falhas) {
     const one = items.filter((it) => it.key === key);
     const veio = (await pedir(provider, core.prompt(lang, one, glossary))) || '';
-    const again = core.accept(one, veio);
+    const again = core.accept(one, veio, lang);
     Object.assign(ok, again.ok);
     if (again.falhas.length) { perdidas += 1; console.warn(`${lang}: ${key} não passou na conferência; fica para a próxima. Veio: ${veio.slice(0, 200) || 'nada'}`); }
   }

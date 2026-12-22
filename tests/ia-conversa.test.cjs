@@ -144,12 +144,12 @@ test('conversa: grava, manda identidade + pacote de agora, título da 1ª pergun
 
   answer = () => { throw Object.assign(new Error('A cota grátis de hoje no OpenRouter acabou.'), { kind: 'cota-diaria' }); };
   const bad = await conv.send(id, 'E agora?');
-  assert.equal(bad.reply.role, 'erro'); assert.equal(bad.reply.kind, 'cota-diaria');
+  assert.equal(bad.reply.via, 'offline', '0.11.19: sem IA, o Cortex responde com o que mediu'); assert.equal(bad.reply.motivo, 'cota');
   answer = (messages) => ({ text: 'voltei', model: 'm', via: 'gratis', messages });
   await conv.send(id, 'Tenta de novo');
   const third = asked.at(-1).messages;
   assert.ok(!third.some((m) => /cota grátis/.test(m.content)), 'a linha de erro foi para o modelo');
-  assert.deepEqual(third.slice(1).map((m) => m.role), ['user', 'assistant', 'user', 'user']);
+  assert.deepEqual(third.slice(1).map((m) => m.role), ['user', 'assistant', 'user', 'assistant', 'user']);
 
   // Outra conversa: começa limpa (o histórico da primeira não vai junto) e fica no topo da lista.
   await conv.nova();

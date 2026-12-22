@@ -103,7 +103,16 @@
   function viaText(via) {
     if (via === 'local') return t('cortex.conversa.fala.local');
     if (via === 'pago') return t('cortex.conversa.fala.pago');
+    if (via === 'offline') return t('cortex.offline.via');
     return PROV_NAMES[via] ? t('cortex.conversa.fala.pelo', { nome: PROV_NAMES[via] }) : '';
+  }
+  /** Ninguém respondeu: a nota discreta com o motivo e a saída (tentar de novo ou ligar uma IA). O erro inteiro fica na dica. */
+  const MOTIVOS = new Set(['desconectado', 'cota', 'ocupado', 'chave', 'outro']);
+  function notaOffline(m, prevUser) {
+    const motivo = t(`cortex.offline.motivo.${MOTIVOS.has(m.motivo) ? m.motivo : 'outro'}`);
+    const ligar = ctx.connected === false || m.motivo === 'chave' ? `<button class="cv-link" type="button" data-cv="conectar">${t('cortex.offline.ligar')}</button>` : '';
+    const tentar = !ligar && prevUser >= 0 ? `<button class="cv-link" type="button" data-cv-retry="${prevUser}">${t('cortex.offline.tentar')}</button>` : '';
+    return `<p class="cv-cut" title="${escapeHtml(m.detalhe || '')}">${t('cortex.offline.nota')} ${motivo} ${ligar}${tentar}</p>`;
   }
   function row(m, i, all) {
     if (m.role === 'user') {
@@ -123,7 +132,8 @@
     let prevUser = -1;
     for (let k = i - 1; k >= 0; k -= 1) if (all[k].role === 'user') { prevUser = k; break; }
     let note = '';
-    if (m.parada) note = `<p class="cv-cut">${t('cortex.conversa.fala.parada')}</p>`;
+    if (m.via === 'offline') note = notaOffline(m, prevUser);
+    else if (m.parada) note = `<p class="cv-cut">${t('cortex.conversa.fala.parada')}</p>`;
     else if (m.incompleta) note = `<p class="cv-cut">${t('cortex.conversa.fala.incompleta')} ${prevUser < 0 ? '' : `<button class="cv-link" type="button" data-cv-retry="${prevUser}">${t('cortex.conversa.fala.gerar')}</button>`}</p>`;
     else if (m.resumed) note = `<p class="cv-cut cv-cut-soft" title="${t('cortex.conversa.fala.continuadaDica')}">${m.resumed > 1 ? t('cortex.conversa.fala.continuadas', { n: m.resumed }) : t('cortex.conversa.fala.continuada')}</p>`;
     return `<li class="cv-msg cv-cortex">${thinkBlock(`m${m.at || i}`, m.pensamento, m.pensouMs || 0)}<div class="cv-text">${toHtml(m.text)}</div>${note}${ctx.acoesHtml ? ctx.acoesHtml(m, i) : ''}${go}

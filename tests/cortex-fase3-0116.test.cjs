@@ -276,7 +276,7 @@ test('fiação: IA grátis no repouso, a pergunta vai para a memória ponderada,
   assert.match(main, /typeof extra\?\.pergunta === 'string'[^;]*;\s*return nx\.cortex\.lembrar\(pergunta, await nx\.embeddings\.daPergunta\(pergunta\)\)/);
   assert.match(main, /(?:nx\.)?cortex\.sentir\(voto === 'bom' \? 'elogio' : 'critica'\)/);
   assert.match(main, /registerIpcHandler\('cortex:convite'/);
-  assert.match(read('electron/conversa.cjs'), /pack\(\{ \.\.\.\(extra \|\| \{\}\), pergunta: question \}\)/);
+  assert.match(read('electron/conversa.cjs'), /sabido\(\{ \.\.\.\(extra \|\| \{\}\), pergunta: question \}\)/);
   const view = require('./helpers/fontes.cjs').comTextos('src/view-conversa.js');
   assert.match(view, /O que andei pensando/);
   assert.match(view, /data-esc="\$\{esc\}">\$\{t\(`cortex\.conversa\.inv\.\$\{esc\}`\)\}/);
