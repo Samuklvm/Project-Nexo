@@ -64,7 +64,12 @@ function createEmbeddings({ modelo, motor, cortex, podeTrabalhar, memoriaLivre =
     if (andando) return;
     andando = true;
     try {
-      while (relogio && (await rodada()) > 0) await new Promise((resolve) => { setTimeout(resolve, pausaMs); });
+      const lote = async () => (relogio ? rodada() : 0); // parou no meio: não pega outro lote
+      let gravou = await lote();
+      while (gravou > 0) {
+        await new Promise((resolve) => { setTimeout(resolve, pausaMs); });
+        gravou = await lote();
+      }
     } catch (e) { falhou('indice', e); } finally { andando = false; }
   }
 
