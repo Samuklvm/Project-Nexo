@@ -34,7 +34,6 @@
   "system.ia.teto.bloqueado": "本月的 {teto} 额度不足以支付付费回复。Nexo 将继续使用免费 AI。",
   "system.ia.teto.dia": "今日付费密钥的 Token 额度已用完。Nexo 将使用免费 AI，直到明天。",
   "system.ia.leitura.pronta": "读取完成。",
-  "system.ia.leitura.itens": "读取完成：{n} 个项目。",
   "system.ia.politica.contaminada": "等待您确认：此对话读取了来自 Nexo 外部的文本，在此之后，未经您的同意我不会对 PC 进行更改。",
   "system.ia.politica.triade": "确认前请检查：此对话读取了 Nexo 外部的文本以及您的数据。请仅在这是您的要求时才予确认。",
   "system.ia.politica.saida": "确认前请检查地址：此对话读取了您的数据。",

@@ -34,7 +34,6 @@
   "system.ia.teto.bloqueado": "今月の制限額（{teto}）では有料の応答をこれ以上カバーできません。Nexoは無料のAI続行します。",
   "system.ia.teto.dia": "有料キーの本日のトークン制限に達しました。Nexoは明日まで無料のAIを使用します。",
   "system.ia.leitura.pronta": "読み込み完了しました。",
-  "system.ia.leitura.itens": "読み込み完了: {n}件",
   "system.ia.politica.contaminada": "確認待ち: この会話はNexo外部のテキストを読み込みました。承認なしにPCを変更することはありません。",
   "system.ia.politica.triade": "確認してください: この会話はNexo外部のテキストとあなたのデータを読み込みました。自分で要求した場合のみ確認してください。",
   "system.ia.politica.saida": "確認する前にアドレスをご確認ください: この会話はあなたのデータを読み込みました。",
