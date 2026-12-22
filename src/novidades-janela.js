@@ -74,10 +74,10 @@
     return conta;
   }
 
-  function data(iso, locale, mes = 'long') {
-    if (!iso) return '';
-    try { return new Date(`${iso}T12:00:00`).toLocaleDateString(locale || 'pt-BR', { day: 'numeric', month: mes, year: 'numeric' }); } catch { return iso; }
+  function formatar(iso, locale, partes) {
+    try { return new Date(`${iso}T12:00:00`).toLocaleDateString(locale || 'pt-BR', partes); } catch { return iso; }
   }
+  const data = (iso, locale) => (iso ? formatar(iso, locale, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 
   /** "hoje", "ontem", "há 3 dias": só no primeiro mês; depois a data já basta. */
   function faz(iso, locale, agora) {
@@ -86,16 +86,23 @@
     if (dias < 0 || dias > 30) return '';
     try { return new Intl.RelativeTimeFormat(locale || 'pt-BR', { numeric: 'auto' }).format(-dias, 'day'); } catch { return ''; }
   }
-  /** Os emojis dos assuntos da versão, sem repetir: os adesivos do topo e a chuva da abertura. */
+  /** Os emojis dos assuntos da versão, sem repetir: a chuva da abertura. */
   function emojisDe(nota) {
     const dosItens = nota.sections.flatMap((parte) => parte.items.map((it) => it.emoji));
     return [...new Set(dosItens)].filter((e) => e !== nota.emoji && !Object.values(DO_TOM).includes(e));
   }
 
-  /** Trilho lateral com as versões (só aparece em janela larga; nas estreitas, as setas do rodapé). */
+  /** Trilho lateral com as versões, agrupadas por mês (só aparece em janela larga; nas estreitas, as setas do rodapé). */
   function trilho(lista, indice, t, locale) {
-    const botoes = lista.map((nota, i) => `<li><button type="button" data-nv-ir="${i}"${i === indice ? ' aria-current="true"' : ''}>${icone(nota.emoji, 'new')}<span class="nv-rail-ver">${escapar(nota.version)}</span><small>${escapar(data(nota.date, locale, 'short'))}</small></button></li>`).join('');
-    return `<nav class="nv-rail" aria-label="${escapar(t('novidades.versions'))}"><ol>${botoes}</ol></nav>`;
+    let mesAtual = '';
+    const linhas = lista.map((nota, i) => {
+      const mes = nota.date ? formatar(nota.date, locale, { month: 'long', year: 'numeric' }) : '';
+      const titulo = mes && mes !== mesAtual ? `<li class="nv-mes">${escapar(mes[0].toLocaleUpperCase(locale || 'pt-BR') + mes.slice(1))}</li>` : '';
+      mesAtual = mes || mesAtual;
+      const dia = nota.date ? `<time datetime="${nota.date}">${escapar(formatar(nota.date, locale, { day: 'numeric', month: 'short' }).replace(/\.$/, ''))}</time>` : '';
+      return `${titulo}<li><button type="button" data-nv-ir="${i}"${i === indice ? ' aria-current="true"' : ''}>${icone(nota.emoji, 'new')}<span class="nv-rail-ver">${escapar(nota.version)}</span>${dia}</button></li>`;
+    }).join('');
+    return `<nav class="nv-rail" aria-label="${escapar(t('novidades.versions'))}"><ol>${linhas}</ol></nav>`;
   }
 
   /** Monta a janela inteira de uma versão. `lista` já normalizada. Pode lançar erro: quem chama cai na reserva(). */
@@ -107,7 +114,6 @@
     const conta = resumo(nota);
     const quando = data(nota.date, locale);
     const ha = faz(nota.date, locale, agora);
-    const adesivos = emojisDe(nota).slice(0, 5).map((e) => `<span>${e}</span>`).join('');
     const chips = TONS.filter((tom) => conta[tom]).map((tom) => `<li data-tone="${tom}">${escapar(tp(`novidades.count.${tom}`, conta[tom]))}</li>`).join('');
     const item = (tom) => (it, i) => `<li data-css="--i:${Math.min(i, 12)}">${icone(it.emoji, tom)}<div>${it.title ? `<strong>${escapar(it.title)}</strong>` : ''}${it.text ? `<p>${escapar(it.text)}</p>` : ''}</div></li>`;
     const secao = (parte) => `<section class="nv-section" data-tone="${parte.tone}">
@@ -124,7 +130,6 @@
             ${nota.tagline ? `<p class="nv-tagline">${escapar(nota.tagline)}</p>` : ''}
             ${chips ? `<ul class="nv-sum">${chips}</ul>` : ''}
           </div>
-          ${adesivos ? `<div class="nv-stickers" aria-hidden="true">${adesivos}</div>` : ''}
           <button class="nv-close" type="button" data-nv="close" aria-label="${escapar(t('novidades.close'))}">×</button>
         </header>
         <div class="nv-body">${nota.sections.length ? `${nota.sections.map(secao).join('')}${indice ? '' : `<p class="nv-fim">${escapar(t('novidades.fim'))}</p>`}` : `<p class="nv-empty">${escapar(t('novidades.fallbackText'))}</p>`}</div>

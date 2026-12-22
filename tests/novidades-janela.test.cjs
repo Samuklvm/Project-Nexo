@@ -169,3 +169,13 @@ test('novidades: a chuva de emojis respeita modo leve e movimento reduzido, e ca
   assert.match(css, /body\.lite \.nv-backdrop \*/);
   assert.match(css, /\.nv-chuva \{[^}]*pointer-events: none/);
 });
+
+test('novidades: a barra de versões agrupa por mês e marca só a aberta', () => {
+  const nota = (version, date) => J.normalizar({ version, date, emoji: '🌸', sections: [] });
+  const html = J.montar([nota('1.0.3', '2026-12-22'), nota('1.0.2', '2026-12-16'), nota('1.0.1', '2026-11-25'), nota('1.0.0', 'sem data')], 1);
+  assert.deepEqual([...html.matchAll(/class="nv-mes">([^<]+)</g)].map((m) => m[1]), ['Dezembro de 2026', 'Novembro de 2026']);
+  assert.equal((html.match(/data-nv-ir=/g) || []).length, 4);
+  assert.match(html, /data-nv-ir="1" aria-current="true"/);
+  assert.equal((html.match(/aria-current/g) || []).length, 1);
+  assert.match(html, /<time datetime="2026-12-22">22 de dez<\/time>/);
+});
