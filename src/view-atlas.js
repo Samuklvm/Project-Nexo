@@ -72,7 +72,7 @@
     const go = event.target.closest('[data-goto-view]'); if (go) Nexo.go(go.dataset.gotoView);
     const page = event.target.closest('[data-settings]'); if (page) bridge?.openWindowsSettings?.(page.dataset.settings).catch((error) => showToast(error.message));
   });
-  Nexo.on('view', (view) => { if (view === 'atlas' && !state.checked) check(); });
+  Nexo.on('view', (view) => { if (view === 'atlas' && !state.checked) void check(); });
   Nexo.commands.push({ label: t('atlas.abrirAtlasOpcoes'), hint: 'Atlas', run: () => Nexo.go('atlas') });
   renderStats();
   renderGrid();

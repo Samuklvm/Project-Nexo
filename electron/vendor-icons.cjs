@@ -49,7 +49,7 @@ function iconLinks(html, base) {
     const score = (svg ? 400 : 0) + (/apple-touch-icon/i.test(rel) ? 180 : 0) + Math.min(px, 512) - (/\.ico(\?|$)/i.test(url.pathname) ? 50 : 0);
     out.push({ url: url.href, score });
   }
-  return out.sort((a, b) => b.score - a.score).map((item) => item.url);
+  return out.toSorted((a, b) => b.score - a.score).map((item) => item.url);
 }
 /** https, sem usuário/porta, e no domínio oficial (ou num subdomínio dele). */
 function allowed(href, domain) {

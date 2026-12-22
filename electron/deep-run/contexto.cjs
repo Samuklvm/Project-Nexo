@@ -158,7 +158,7 @@ module.exports = function instalar(ctx) {
         }
         previousCpu = cpuNow;
         previous = sample ? { map: sample, at } : previous;
-        ticks.push({ kind: 'tick', i, t: at, procs: rows.sort((a, b) => b.cpu - a.cpu).slice(0, 40), gpu: [], cpu: cpuTick, mem: { availMB: system?.availMB ?? null, hardFaults: system?.majorFaults ?? null }, disk: { busy: system?.diskBusy ?? null }, sys: {}, psi: system?.psi || null });
+        ticks.push({ kind: 'tick', i, t: at, procs: rows.toSorted((a, b) => b.cpu - a.cpu).slice(0, 40), gpu: [], cpu: cpuTick, mem: { availMB: system?.availMB ?? null, hardFaults: system?.majorFaults ?? null }, disk: { busy: system?.diskBusy ?? null }, sys: {}, psi: system?.psi || null });
         const done = ticks.filter((tick) => tick.i !== 0).length;
         state.observed = { done, of: limit, seconds: Math.round((now() - stageStart) / 1000) };
         liveObservation(state, ticks, procs, services, probePid, cores);

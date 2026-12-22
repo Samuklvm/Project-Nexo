@@ -188,7 +188,7 @@
     const answer = await desktopBridge.openCopiesFolder().catch(() => null);
     if (!answer?.ok) showToast(NexoI18n.t('activity.copiesFailed'));
   });
-  const render = () => { renderJournal(); renderCopies(); };
+  const render = () => { renderJournal(); void renderCopies(); };
   Nexo.on('journal', render);
   document.addEventListener('nexo:locale-changed', renderCopies);
   Nexo.on('view', (view) => { if (view === 'activity') render(); });

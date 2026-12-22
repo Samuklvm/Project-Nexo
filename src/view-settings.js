@@ -100,7 +100,7 @@
     Nexo.store.eraseLearning();
     showToast(t('settings.data.aprendizadoHistoricoApagados'));
     recordActivity('Dados locais', 'aprendizado apagado');
-    refreshInfo();
+    void refreshInfo();
   });
 
   document.getElementById('open-privacy').addEventListener('click', () => desktopBridge?.openLink?.('privacy'));
@@ -143,7 +143,7 @@
     try { custom = (await desktopBridge?.getWallpaper?.())?.url || null; } catch { custom = null; }
     applyWallpaper(custom || (preset() === 'santuario' ? presetUrl() : null));
 
-    refreshInfo();
+    void refreshInfo();
   };
-  Nexo.on('view', (view) => { if (view === 'settings') refreshInfo(); });
+  Nexo.on('view', (view) => { if (view === 'settings') void refreshInfo(); });
 })();

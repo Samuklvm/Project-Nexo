@@ -155,7 +155,7 @@
         state.ledger[episode.culprit] = entry;
         const names = Object.keys(state.ledger);
         if (names.length > MAX_LEDGER) {
-          names.sort((a, b) => state.ledger[a].minutes - state.ledger[b].minutes).slice(0, names.length - MAX_LEDGER).forEach((n) => delete state.ledger[n]);
+          names.toSorted((a, b) => state.ledger[a].minutes - state.ledger[b].minutes).slice(0, names.length - MAX_LEDGER).forEach((n) => delete state.ledger[n]);
         }
       }
       state.episodes = state.episodes.filter((e) => e.end >= endT - EPISODE_RETENTION).slice(-MAX_EPISODES);

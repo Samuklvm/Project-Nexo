@@ -77,7 +77,7 @@ function check(sizes, baseline) {
     else if (lines > WARN) warnings.push({ file, lines, limit: WARN, reason: 'acima-do-recomendado' });
   }
   for (const file of Object.keys(baseline)) if (!Object.hasOwn(sizes, file)) stale.push(file);
-  return { errors, warnings, stale: stale.sort(byCodePoint) };
+  return { errors, warnings, stale: stale.toSorted(byCodePoint) };
 }
 
 function measure(files = listCode()) {

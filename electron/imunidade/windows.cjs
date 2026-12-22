@@ -127,7 +127,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     const withTime = [];
     for (const n of names) { try { const s = await stat(path.join(dir, n)); if (s.size <= MAX_DUMP_BYTES && now() - s.mtimeMs <= 180 * DAY) withTime.push({ n, at: s.mtimeMs }); } catch { /* sem acesso */ } }
     const out = [];
-    for (const { n, at } of withTime.sort((a, b) => b.at - a.at).slice(0, MAX_DUMPS)) {
+    for (const { n, at } of withTime.toSorted((a, b) => b.at - a.at).slice(0, MAX_DUMPS)) {
       try {
         const d = parseKernelDump(await readFile(path.join(dir, n)));
         if (d) out.push({ arquivo: fileName(n), at, bugcheck: d.bugcheck, params: d.params, modulos: d.modulos });

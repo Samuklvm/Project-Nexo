@@ -60,7 +60,7 @@ function createWatchdog({
     while (t - quedas[0] > JANELA_QUEDAS_MS) quedas.shift();
     if (quedas.length >= MAX_QUEDAS) {
       registrar({ source: 'processo', level: 'erro', message: 'A tela do Nexo caiu várias vezes seguidas', context: { quedas: quedas.length, motivo: detalhes.reason } });
-      responder('caiu');
+      void responder('caiu');
       return 'desistiu';
     }
     crumb('vigia', 'tela', `recarregou (${detalhes.reason || '?'})`);
@@ -84,7 +84,7 @@ function createWatchdog({
     cancelar(relogio);
     relogio = agendar(() => {
       if (saindo()) return;
-      if (tela.naFrente()) { responder('travada'); return; }
+      if (tela.naFrente()) { void responder('travada'); return; }
       // escondida ou atrás de um jogo: nada de janela por cima; só recarrega se ninguém está vendo
       if (ms < TRAVADA_ESCONDIDA_MS) { vigiarTravada(TRAVADA_ESCONDIDA_MS); return; }
       if (tela.visivel()) vigiarTravada(); else recarregarTravada();
@@ -115,7 +115,7 @@ function createWatchdog({
   return {
     telaCaiu, processoCaiu, travou, voltou, conferirMemoria,
     dormiu: () => { if (relogio !== null) vigiarTravada(); },
-    mostrou: () => { if (pendente) responder(pendente); }
+    mostrou: () => { if (pendente) void responder(pendente); }
   };
 }
 

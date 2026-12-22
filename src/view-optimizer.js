@@ -89,7 +89,7 @@
     if (afterBoot.result?.status === 'completed') afterBoot.info = null;
     paintAfterBoot();
   });
-  Nexo.on('view', (view) => { if (view === 'cortex') checkAfterBoot(); });
+  Nexo.on('view', (view) => { if (view === 'cortex') void checkAfterBoot(); });
   Nexo.decorateFindings = decorateFindings;
 
   bridge?.onOptimizerEvent?.(onEvent);

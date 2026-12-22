@@ -114,24 +114,24 @@
   document.addEventListener('click', async (event) => {
     const b = event.target.closest('#cx-imunidade button');
     if (!b || b.disabled) return;
-    if (b.hasAttribute('data-imu-scan')) { load(true); return; }
+    if (b.hasAttribute('data-imu-scan')) { void load(true); return; }
     if (b.dataset.imuWu === 'concluir') { bridge.openWindowsSettings?.('windowsupdate'); return; }
     if (b.dataset.imuWu === 'adiar' || b.dataset.imuWu === 'desfazer') {
       b.disabled = true;
       const r = b.dataset.imuWu === 'adiar' ? await bridge.imunidadeAdiar(2) : await bridge.imunidadeDesfazer();
       toast(r?.ok ? (b.dataset.imuWu === 'adiar' ? t('imunidade.tela.adiadas', { hora: hora(r.ate) }) : t('imunidade.tela.prontoAdiamentoFoiDesfeito')) : (r?.reason || t('imunidade.tela.naoDeuAgora')));
-      load(true);
+      void load(true);
       return;
     }
     if (b.dataset.imuShader) {
       b.disabled = true;
       const r = await bridge.imunidadeLimparShader(b.dataset.imuShader);
       toast(r?.ok ? `${t('imunidade.tela.apagados', { n: r.apagados, tamanho: gb(r.bytes) })}${r.presos ? ` ${t('imunidade.tela.presos', { n: r.presos })}` : ''}` : (r?.reason || t('imunidade.tela.naoDeuAgora')));
-      load(true);
+      void load(true);
     }
   });
 
-  window.Nexo?.on?.('sala', (part) => { if (part === 'saude') load(false); });
+  window.Nexo?.on?.('sala', (part) => { if (part === 'saude') void load(false); });
   // Uma leitura em segundo plano 2 minutos depois de abrir (e a cada 6 h): o Cortex pode avisar sem a sala aberta.
   if (bridge?.imunidadeScan) { setTimeout(() => load(false), 120000); setInterval(() => load(false), 6 * 3600000); }
 

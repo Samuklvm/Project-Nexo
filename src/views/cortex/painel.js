@@ -22,7 +22,7 @@
     if (Nexo.state?.view === 'cortex') renderAll();
   });
   // Troca de idioma (17.2): os pensamentos voltam do principal recontados no idioma novo.
-  document.addEventListener('nexo:locale-changed', () => { details.clear(); if (Nexo.state?.view === 'cortex') refresh(); });
+  document.addEventListener('nexo:locale-changed', () => { details.clear(); if (Nexo.state?.view === 'cortex') void refresh(); });
 
   /* ---------- Atualização ---------- */
   let loading = null; let again = false; let lastTesting = null;
@@ -40,7 +40,7 @@
         if (testing && testing !== lastTesting) cx.burst(panel.querySelector('.cx-spool'), [['spark', 'faisca']]);
       } else renderDot();
       lastTesting = testing;
-    })().finally(() => { loading = null; if (again) { again = false; refresh(); } });
+    })().finally(() => { loading = null; if (again) { again = false; void refresh(); } });
     return loading;
   }
   // Com a página aberta e à vista, o estado do topo se atualiza sozinho (ritmo, teste em andamento, números).

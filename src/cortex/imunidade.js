@@ -112,7 +112,7 @@
   const PARADAS = {
     0x0a: ['IRQL_NOT_LESS_OR_EQUAL', 'driver'], 0x1a: ['MEMORY_MANAGEMENT', 'memoria'], 0x1e: ['KMODE_EXCEPTION_NOT_HANDLED', 'driver'],
     0x3b: ['SYSTEM_SERVICE_EXCEPTION', 'driver'], 0x50: ['PAGE_FAULT_IN_NONPAGED_AREA', 'memoria'], 0x7e: ['SYSTEM_THREAD_EXCEPTION_NOT_HANDLED', 'driver'],
-    0x7f: ['UNEXPECTED_KERNEL_MODE_TRAP', 'hardware'], 0x9f: ['DRIVER_POWER_STATE_FAILURE', 'driver'], 0xa: ['IRQL_NOT_LESS_OR_EQUAL', 'driver'],
+    0x7f: ['UNEXPECTED_KERNEL_MODE_TRAP', 'hardware'], 0x9f: ['DRIVER_POWER_STATE_FAILURE', 'driver'],
     0xc2: ['BAD_POOL_CALLER', 'driver'], 0xd1: ['DRIVER_IRQL_NOT_LESS_OR_EQUAL', 'driver'], 0xef: ['CRITICAL_PROCESS_DIED', 'sistema'],
     0xf4: ['CRITICAL_OBJECT_TERMINATION', 'disco'], 0x7a: ['KERNEL_DATA_INPAGE_ERROR', 'disco'], 0x77: ['KERNEL_STACK_INPAGE_ERROR', 'disco'],
     0x101: ['CLOCK_WATCHDOG_TIMEOUT', 'processador'], 0x109: ['CRITICAL_STRUCTURE_CORRUPTION', 'memoria'], 0x116: ['VIDEO_TDR_FAILURE', 'video'],

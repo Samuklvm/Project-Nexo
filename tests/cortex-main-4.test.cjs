@@ -195,7 +195,9 @@ test('E3: a cópia de ~2 min depois de abrir espera o PC livre: nada com a pesso
   await wait(60);
   assert.equal(copies, 0, 'consulta que falha conta como "pode ser jogo"');
   s.game = false;
-  for (const end = performance.now() + 2000; copies === 0 && performance.now() < end;) await wait(10);
+  const end = performance.now() + 2000;
+  const esperando = () => copies === 0 && performance.now() < end;
+  while (esperando()) await wait(10);
   c.stop();
   assert.equal(copies, 1);
   const calls = s.gameCalls;

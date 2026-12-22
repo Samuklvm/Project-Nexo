@@ -66,7 +66,7 @@ function criarHospedeiro({ host, config, deps, saude = {}, ambiente, aoEmitir = 
       return r;
     })();
     vez.catch(() => {});
-    if (volta) { vez.then(volta.resolve, volta.reject); volta = null; } else pronto = vez;
+    if (volta) { void vez.then(volta.resolve, volta.reject); volta = null; } else pronto = vez;
     if (iniciado) vez.then(() => ponte.pedir('comecar', [config.versao])).catch((erro) => registrar(`O Cortex não recomeçou no processo auxiliar: ${erro.message}`));
     return vez;
   }
@@ -95,7 +95,7 @@ function criarHospedeiro({ host, config, deps, saude = {}, ambiente, aoEmitir = 
   }
 
   function aoEvento(tipo) {
-    if (tipo === 'subiu') { if (!encerrado) abrirLa(); return; }
+    if (tipo === 'subiu') { if (!encerrado) void abrirLa(); return; }
     if (!['caiu', 'desligado', 'saiu', 'desistiu'].includes(tipo)) return;
     if (tipo !== 'desistiu') limpar();
     if (!iniciado) return; // caiu antes de abrir: abrir() resolve

@@ -41,7 +41,7 @@ module.exports = function instalar(nx) {
     const d = (() => { try { return nx.imunidade.peek?.() || null; } catch { return null; } })();
     const out = await nx.cortex.observeIncidente(inc, { driverMudouEm: d?.driverMudouEm ?? null, aberturasDesde: d?.aberturasDesde ?? null });
     if (out) {
-      pgStreamer.gravar(path.join(app.getPath('userData'), 'caixa-preta', 'anel.bin'), anelCaixaPreta.exportar())
+      void pgStreamer.gravar(path.join(app.getPath('userData'), 'caixa-preta', 'anel.bin'), anelCaixaPreta.exportar())
         .then((r) => { if (!r.ok && !r.cancelada) crumb('caixa-preta', 'anel-disco', r.erro); });
     }
     return out;
@@ -55,13 +55,13 @@ module.exports = function instalar(nx) {
   const onProbeSample = (sample) => {
     nx.lastProbeSample = { at: Date.now(), sample };
     if (sample?.fg?.isGame === true && sample.fg.name) cortexIsGame.learn(sample.fg.name);
-    try { guardarIncidente(caixaPreta.sonda(sample, { ocioso: powerMonitor?.getSystemIdleTime?.() })); } catch { /* a caixa-preta nunca derruba a sonda */ }
+    try { void guardarIncidente(caixaPreta.sonda(sample, { ocioso: powerMonitor?.getSystemIdleTime?.() })); } catch { /* a caixa-preta nunca derruba a sonda */ }
     sendToWindow('session:probe', sample);
   };
   const probe = IS_LINUX ? createLinuxProbe({ linux, emit: onProbeSample, match: probeMatch }) : createProbe({ eventos: nx.winEvents, emit: onProbeSample, match: probeMatch });
   const MANGO_DIR = () => path.join(app.getPath('userData'), 'mangohud');
   const fpsEmit = (channel, payload) => {
-    if (channel === 'fps:update') { try { guardarIncidente(caixaPreta.fps(payload)); } catch { /* a caixa-preta nunca derruba o FPS */ } }
+    if (channel === 'fps:update') { try { void guardarIncidente(caixaPreta.fps(payload)); } catch { /* a caixa-preta nunca derruba o FPS */ } }
     sendToWindow(channel, payload);
   };
   const fpsRunner = IS_LINUX ? createMangoRunner({ fs, path, dir: MANGO_DIR(), emit: fpsEmit }) : createFpsRunner({ emit: fpsEmit });

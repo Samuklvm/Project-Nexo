@@ -69,6 +69,6 @@
   Nexo.on('view', (view) => {
     clearInterval(meter);
     meter = null;
-    if (view === 'settings' && bridge?.getSelfMetrics) { sample(); meter = setInterval(() => { if (!Nexo.isIdle()) sample(); }, 2000); }
+    if (view === 'settings' && bridge?.getSelfMetrics) { void sample(); meter = setInterval(() => { if (!Nexo.isIdle()) void sample(); }, 2000); }
   });
 })();
