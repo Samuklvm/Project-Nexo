@@ -182,13 +182,14 @@ function instalarPensamento(cerebro) {
     if (now() < jogoAte || (now() < semAssuntoAte && !urgente) || !Ritmo.podePensar({ ...e, jogo: false }).pode) return;
     pensando = true;
     let vigia = null;
+    let conta = null;
     try {
       const jogo = asGame(await Promise.resolve().then(gameInForeground).catch(() => true));
       if (jogo !== false) { jogoAte = now() + (urgente ? Ritmo.URGENTE_MS : FG_LEVE_BACKOFF_MS); return; }
       const c = Agenda.escolher(candidatas(st), st.agenda, now());
       if (!c) { semAssuntoAte = now() + SEM_ASSUNTO; return; }
       const urgentes = Agenda.TIPOS[c.tipo].urgente ? { ...st.urgentes, [c.tipo]: (Number(st.urgentes[c.tipo]) || 0) + 1 } : st.urgentes;
-      const conta = { feitos: st.feitos + 1, urgentes, ultimoEm: now() };
+      conta = { feitos: st.feitos + 1, urgentes, ultimoEm: now() };
       if (!gravar({ ...conta, agenda: st.agenda })) { log('pensamento', 'a conta do pensamento não gravou', 'aviso'); return; }
       const pacote = typeof deps.pacote === 'function' ? String(await Promise.resolve().then(deps.pacote).catch(() => '') || '') : '';
       vigia = vigiar();
@@ -199,6 +200,7 @@ function instalarPensamento(cerebro) {
       if (!guardar(c, resposta, mensagens)) cerebro.sentir('ocioso');
       emit({ repouso: true });
     } catch (e2) {
+      if (conta && e2?.chamadas > 0) gravar({ ...conta, feitos: conta.feitos + e2.chamadas, agenda: st.agenda });
       if (!vigia?.motivo && !cerebro.pausa.on) log('pensamento', e2, 'aviso'); // cortada de propósito não é erro
     } finally { vigia?.parar(); pensando = false; }
   }

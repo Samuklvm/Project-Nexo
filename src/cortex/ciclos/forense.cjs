@@ -12,6 +12,7 @@
 
 const Investigador = require('../rlm/investigador.cjs');
 const Manifesto = require('../rlm/manifesto.cjs');
+const { abrirQuadro } = require('../rlm/quadro.cjs');
 const { criarRepl } = require('../rlm/rlm-repl.cjs');
 const { MACROS } = require('../rlm/macros.cjs');
 const { fmtDate, t: txt } = require('../../i18n.js');
@@ -35,12 +36,15 @@ function instalarForense(cerebro) {
     const quando = fmtDate(e.at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     return [{ chave: `forense:${Math.floor(e.at / UMA_A_CADA)}`, tipo: 'forense', marca: 'uma', pergunta: txt('cortex.curiosidade.travada', { quando }), evento: e }];
   }
-  /** cortado(): a pessoa voltou, abriu um jogo ou pausou. Entre uma chamada e outra não há o que cancelar, só não seguir. */
+  /**
+   * cortado(): a pessoa voltou, abriu um jogo ou pausou. Entre uma chamada e outra não há o que cancelar, só não seguir.
+   * O quadro guarda cada passo: cortada no meio, a próxima tentativa segue dali, mesmo com outra IA.
+   */
   function investigarTravada(c, { motivo, cortado = () => false, chamadas = Investigador.LIMITES.chamadas }) {
     const exame = MACROS.diagnose_stutter_chain({ memory, evento: c.evento });
     return Investigador.investigar({
       pergunta: c.pergunta, manifesto: indice(Manifesto.MAX_CHARS), pistas: [`diagnose_stutter_chain de e:${c.evento.id}: ${JSON.stringify(exame).slice(0, 2500)}`],
-      memory, agora: now, indice, limites: { ...Investigador.LIMITES, chamadas },
+      memory, agora: now, indice, limites: { ...Investigador.LIMITES, chamadas }, quadro: abrirQuadro({ memory, chave: c.chave, agora: now }),
       pensar: (mensagens) => { if (cortado()) throw new Error('investigação cortada'); return deps.pensar(mensagens, { motivo }); }
     });
   }

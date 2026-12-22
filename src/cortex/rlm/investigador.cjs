@@ -15,6 +15,7 @@
 const Agenda = require('../agenda.cjs');
 const Json = require('../../ia/json-tolerante.js');
 const { SISTEMA } = require('../lembrancas.js');
+const { criarQuadro } = require('./quadro.cjs');
 const { criarRepl } = require('./rlm-repl.cjs');
 
 const LIMITES = Object.freeze({ chamadas: 5, lidos: 14000 });
@@ -42,55 +43,59 @@ function lerPasso(resposta) {
   return {};
 }
 
+/** A resposta sem o <think> e sem a linha do pedido: o que sobra é o que a IA estava achando. */
+const notaDe = (resposta) => String(resposta || '').replace(/<think>[\s\S]*?<\/think>/g, '').split('\n').filter((l) => !/^[\s*`]*VER:/i.test(l)).join('\n').trim();
+
 /**
- * pensar(mensagens) -> texto. pistas: o que já se sabe (um exame pronto, por exemplo).
+ * pensar(mensagens) -> texto. pistas: o que já se sabe (um exame pronto, por exemplo). quadro: o que já foi olhado
+ * (quadro.cjs); retomado, a investigação segue dali, com as chamadas que restam.
  * -> { texto, chamadas, passos: [comando] } ou { motivo: 'nada' | 'vazia' | 'numero', recusada?, chamadas, passos }
+ * chamadas: as desta vez. As de antes, de uma investigação retomada, já entraram na conta do dia.
  */
-async function investigar({ pergunta, manifesto, pistas = [], memory, agora, indice, pensar, limites = LIMITES }) {
-  let chamadas = 0;
-  let lidos = 0;
-  const perguntar = async (mensagens) => { // as perguntas do sub_llm_map deixam sempre uma chamada para a resposta final
-    if (chamadas >= limites.chamadas - 1) return null;
-    chamadas += 1;
-    return pensar(mensagens);
+async function investigar({ pergunta, manifesto, pistas = [], memory, agora, indice, pensar, limites = LIMITES, quadro = criarQuadro() }) {
+  const antes = quadro.chamadas;
+  const chamar = async (mensagens) => {
+    quadro.chamou();
+    try { return await pensar(mensagens); } catch (e) {
+      quadro.chamou(-1);
+      throw Object.assign(e, { chamadas: quadro.chamadas - antes }); // as que responderam antes do corte gastaram cota
+    }
   };
+  // As perguntas do sub_llm_map deixam sempre uma chamada para a resposta final.
+  const perguntar = async (mensagens) => (quadro.chamadas >= limites.chamadas - 1 ? null : chamar(mensagens));
   const repl = criarRepl({ memory, agora, indice, perguntar });
-  const mensagens = [
-    { role: 'system', content: sistema() },
-    { role: 'user', content: `${manifesto}\n\n${pistas.length ? `Já sei:\n${pistas.join('\n')}\n\n` : ''}Pergunta: ${pergunta}` }
-  ];
-  const passos = [];
-  const vistos = new Set();
-  const fim = (resposta) => {
-    const lido = Agenda.lerAchado(resposta, mensagens);
-    return { ...lido, ...(lido.motivo === 'numero' ? { recusada: resposta } : {}), chamadas, passos };
+  const chaveDe = (nome, args) => `${nome} ${JSON.stringify(args)}`;
+  const vistos = new Set(quadro.passos.map((p) => chaveDe(p.nome, p.args)));
+  const acabou = () => quadro.chamadas >= limites.chamadas - 1 || quadro.lidos >= limites.lidos;
+  /** Cada passo recebe o quadro inteiro, e não a conversa: a próxima IA pode ser outra. */
+  const montar = () => {
+    const base = [manifesto, pistas.length ? `Já sei:\n${pistas.join('\n')}` : '', `Pergunta: ${pergunta}`, quadro.texto()].filter(Boolean).join('\n\n');
+    const pedido = acabou() ? 'Acabaram as consultas. Responda agora com ACHADO.' : 'Peça outro pedaço (VER) ou responda (ACHADO).';
+    return [
+      { role: 'system', content: sistema() },
+      { role: 'user', content: quadro.passos.length && !quadro.nota ? `${base}\n\n${pedido}` : base },
+      ...(quadro.nota ? [{ role: 'assistant', content: quadro.nota }, { role: 'user', content: pedido }] : [])
+    ];
   };
-  while (chamadas < limites.chamadas) {
-    chamadas += 1;
+  const fim = (r) => { quadro.fechar(); return { ...r, chamadas: quadro.chamadas - antes, passos: quadro.passos.map((p) => p.nome) }; };
+  const vazia = () => fim({ motivo: 'vazia' });
+  do {
+    const mensagens = montar();
+    const ultima = quadro.passos.length > 0 && acabou();
     // eslint-disable-next-line no-await-in-loop -- cada passo depende do que o anterior mostrou
-    const resposta = await pensar(mensagens);
+    const resposta = await chamar(mensagens);
     const passo = lerPasso(resposta);
-    if (passo.achado !== undefined) return fim(passo.achado);
-    if (!passo.ver) return { motivo: 'vazia', chamadas, passos };
-    const chave = `${passo.ver.nome} ${JSON.stringify(passo.ver.args)}`;
-    if (vistos.has(chave)) return { motivo: 'vazia', chamadas, passos };
-    vistos.add(chave);
-    passos.push(passo.ver.nome);
+    if (passo.achado !== undefined) {
+      const lido = Agenda.lerAchado(passo.achado, mensagens);
+      return fim(lido.motivo === 'numero' ? { ...lido, recusada: passo.achado } : lido);
+    }
+    if (ultima || !passo.ver || vistos.has(chaveDe(passo.ver.nome, passo.ver.args))) return vazia();
+    vistos.add(chaveDe(passo.ver.nome, passo.ver.args));
     // eslint-disable-next-line no-await-in-loop
     const visto = JSON.stringify(await repl.executar(passo.ver.nome, passo.ver.args));
-    lidos += visto.length;
-    const ultima = chamadas >= limites.chamadas - 1 || lidos >= limites.lidos;
-    mensagens.push(
-      { role: 'assistant', content: String(resposta).replace(/<think>[\s\S]*?<\/think>/g, '').trim().slice(-900) },
-      { role: 'user', content: `${visto}\n\n${ultima ? 'Acabaram as consultas. Responda agora com ACHADO.' : 'Peça outro pedaço (VER) ou responda (ACHADO).'}` }
-    );
-    if (ultima && chamadas < limites.chamadas) {
-      chamadas += 1;
-      // eslint-disable-next-line no-await-in-loop
-      return fim(lerPasso(await pensar(mensagens)).achado || '');
-    }
-  }
-  return { motivo: 'vazia', chamadas, passos };
+    quadro.anotar({ ...passo.ver, visto, nota: notaDe(resposta) });
+  } while (quadro.chamadas < limites.chamadas);
+  return vazia();
 }
 
 module.exports = { COMANDOS, LIMITES, investigar, lerPasso };

@@ -92,6 +92,8 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - `rlm-repl.cjs`: os comandos de leitura, com contrato. Nada que a IA escreve roda como código. O `sub_llm_map` recusa texto com menos de 4 KB, lê até 4 blocos e não abre outro dentro dele.
 - `forense.cjs` e `macros.cjs`: a linha do tempo de uma travada com a idade de cada leitura, e os três exames prontos.
 - `investigador.cjs`: de 4 a 8 chamadas de IA por investigação, conforme o esforço (abaixo). Quem usa: `ciclos/forense.cjs` (sozinho, uma por janela de 4 h com travada) e a Conversa, pela `memory.query`.
+- `quadro.cjs`: o que a investigação já olhou fica gravado fora do modelo. Cada passo pode cair em outra IA, e a pessoa pode voltar ao PC no meio: a próxima lê o quadro e segue dali. O palpite de uma IA vai separado dos dados e nunca serve de fonte. Vale 24 horas.
+- Na Conversa, `src/ia/conversa/quadro.js` faz o mesmo com as ações: o Nexo escreve o que já foi feito, desfeito e medido, e isso entra no pedido da próxima resposta.
 
 **Quando uma pergunta vale mais que uma IA.** Só o pensamento de fundo faz isso; a Conversa segue com uma resposta só.
 
@@ -101,6 +103,7 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - `src/cortex/bon-mav.cjs`: o voto. Quem confere é de outra família e só recebe os dados e as afirmações soltas, nunca a resposta inteira nem quem a deu.
 - `src/cortex/enxame/calibragem.cjs`: o peso de cada IA neste PC, pelas chances que ela deu às causas que um teste depois confirmou ou derrubou (Brier) e pelas respostas dela que foram cortadas.
 - `src/cortex/ciclos/enxame.cjs` junta tudo. Concordância entre IAs nunca confirma uma causa: ela entra no mapa como suspeita fraca, e só um experimento a promove.
+- `scripts/golden-replay.cjs` mede se isso vale o que gasta: 35 casos fixos com gabarito, respondidos por uma IA grátis, pelo Claude Opus 5.5 (só com `--pago` e um teto) e pela pilha. É rodado à mão; `--simular` só confere o caminho, com IAs falsas.
 
 ### A ponte visual (0.11.19)
 

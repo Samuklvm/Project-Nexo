@@ -17,7 +17,7 @@ const PARTES = {
   'src/space.js': ['src/space.js', 'src/space/estrelas.js', 'src/space/astros.js'],
   'src/ia/providers.js': ['src/ia/providers.js', 'src/ia/providers/catalogo.js', 'src/ia/providers/escolha-de-modelos.js'],
   'src/brain.js': ['src/brain.js', 'src/brain/episodios.js', 'src/brain/previsoes-e-avisos.js'],
-  'src/ia/conversa.js': ['src/ia/conversa.js', 'src/ia/conversa/imagem.js', 'src/ia/conversa/mensagens.js', 'src/ia/conversa/pacote.js'],
+  'src/ia/conversa.js': ['src/ia/conversa.js', 'src/ia/conversa/imagem.js', 'src/ia/conversa/quadro.js', 'src/ia/conversa/mensagens.js', 'src/ia/conversa/pacote.js'],
   'src/lab.js': ['src/lab.js', 'src/lab/espaco-e-regras.js', 'src/lab/medicao.js', 'src/lab/sessao.js'],
   'src/cortex/engine.js': ['src/cortex/engine.js', 'src/cortex/engine/leitura.cjs', 'src/cortex/engine/passos.cjs'],
   'electron/ia.cjs': ['electron/ia.cjs', 'electron/ia/chaves-e-estado.cjs', 'electron/ia/provedores.cjs', 'electron/ia/perguntar.cjs', 'electron/ia/conexoes.cjs'],
