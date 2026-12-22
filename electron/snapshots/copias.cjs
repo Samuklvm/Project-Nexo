@@ -87,10 +87,11 @@ function createCopias({ fs, path, dir, run, textos = () => '', registrar = () =>
     try {
       await fs.mkdir(pasta, { recursive: true });
       const ativo = { guid: null, arquivo: false };
-      const exportar = plano || energia.length ? guardarPlano(pasta, ativo).catch(() => {}) : null;
+      const comPlano = plano || energia.length > 0;
+      const exportar = comPlano ? guardarPlano(pasta, ativo).catch(() => {}) : Promise.resolve();
       const { prontos, naoLidos } = await completar(valores, at + prazoMs);
       // o plano pode demorar; passou do prazo, a mudança segue (os valores do plano que vão mudar estão no copia.json)
-      if (exportar) await ateOPrazo(exportar, at + prazoMs);
+      if (comPlano) await ateOPrazo(exportar, at + prazoMs);
       const pow = ativo.arquivo;
       const arquivos = ['copia.json', 'LEIA-ME.txt'];
       if (prontos.length) {
@@ -98,7 +99,7 @@ function createCopias({ fs, path, dir, run, textos = () => '', registrar = () =>
         await fs.writeFile(path.join(pasta, 'antes.reg'), BOM + Registro.texto(prontos), 'utf16le');
       }
       if (pow) arquivos.push('plano.pow');
-      await fs.writeFile(path.join(pasta, 'copia.json'), JSON.stringify({ versao: 1, at, origem, valores: prontos, naoLidos, energia, outros, plano: exportar ? { guid: ativo.guid, arquivo: pow } : null }, null, 2), 'utf8');
+      await fs.writeFile(path.join(pasta, 'copia.json'), JSON.stringify({ versao: 1, at, origem, valores: prontos, naoLidos, energia, outros, plano: comPlano ? { guid: ativo.guid, arquivo: pow } : null }, null, 2), 'utf8');
       await fs.writeFile(path.join(pasta, 'LEIA-ME.txt'), BOM + textos({ reg: prontos.length > 0, pow, at }), 'utf8');
       if (naoLidos.length) registrar(`a cópia de antes de ${origem} ficou sem ${naoLidos.length} de ${valores.length} valores (não deu para ler a tempo)`);
       const ms = now() - at;
