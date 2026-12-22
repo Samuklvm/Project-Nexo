@@ -19,7 +19,7 @@ async function servidor(t, rotas) {
   const s = http.createServer(async (req, res) => {
     let corpo = '';
     for await (const c of req) corpo += c;
-    const rota = rotas[req.url];
+    const rota = (Object.entries(rotas).find(([caminho]) => caminho === req.url) || [])[1];
     const r = typeof rota === 'function' ? rota(corpo ? JSON.parse(corpo) : null) : rota;
     res.writeHead(r ? 200 : 404, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(r || { error: 'não' }));
