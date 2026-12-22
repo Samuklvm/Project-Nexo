@@ -671,5 +671,8 @@
   "library.anterior": "← Назад",
   "library.ver": "Просмотр",
   "library.abrindo": "Запуск {name}…",
-  "library.graficoFps": "Средний FPS и 1% low по сессиям"
+  "library.graficoFps": "Средний FPS и 1% low по сессиям",
+  "common.risco.baixo": "низкий риск",
+  "common.risco.moderado": "умеренный риск",
+  "common.risco.alto": "высокий риск"
 }
