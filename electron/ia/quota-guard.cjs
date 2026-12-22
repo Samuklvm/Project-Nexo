@@ -6,13 +6,18 @@
  *  - Abaixo de 15% da cota, o trabalho de FUNDO (Cortex pensando em repouso, perfilador) não usa aquele modelo/provedor:
  *    a folga fica para a Conversa, que a pessoa está olhando.
  *  - 429/402 do OpenRouter: error.metadata.limit_source diz de quem é o limite.
- *      openrouter_key_limit / credits      -> quarentena da chave até a próxima meia-noite UTC (nada de insistir);
+ *      openrouter_key_limit, openrouter_credits e os orçamentos -> quarentena da chave até a data que o erro traz
+ *        (resets_at), no máximo até a próxima meia-noite UTC (nada de insistir);
+ *      openrouter_in_flight_budget         -> pedidos demais ao mesmo tempo: espera um minuto;
  *      upstream_provider_shared_pool       -> o pool do provedor por trás do modelo: troca de modelo na hora.
  *  - Retry-After (Groq e outros) vira o tempo de quarentena do modelo.
- * Só memória: cota de minuto não vale a pena gravar.
+ * A quarentena é gravada (com o roteamento), para reabrir o app não gastar uma pergunta à toa; a cota de minuto, não.
  */
 const FOLGA = 0.15;
 const DAY = 86400000;
+const QUARENTENA = new Set(['openrouter_key_limit', 'openrouter_guardrail_budget', 'openrouter_workspace_budget', 'openrouter_credits', 'credits']);
+/** Falta de crédito (o resto é limite que a pessoa pôs na chave ou na conta). */
+const ehCredito = (fonte) => /credits$/.test(String(fonte || ''));
 const UNIDADE = { h: 3600000, m: 60000, s: 1000, ms: 1 };
 
 const nextUtcMidnight = (t) => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1); };
@@ -76,7 +81,11 @@ function limitSource(body, now = Date.now()) {
   const meta = (body && body.error && body.error.metadata) || {};
   const fonte = String(meta.limit_source || '');
   if (!fonte) return null;
-  if (fonte === 'openrouter_key_limit' || fonte === 'credits') return { fonte, acao: 'quarentena', ate: nextUtcMidnight(now) };
+  if (QUARENTENA.has(fonte)) {
+    const volta = Date.parse(meta.resets_at);
+    return { fonte, acao: 'quarentena', ate: volta > now ? Math.min(volta, nextUtcMidnight(now)) : nextUtcMidnight(now) };
+  }
+  if (fonte === 'openrouter_in_flight_budget') return { fonte, acao: 'esperar', ate: now + 60000 };
   if (fonte === 'upstream_provider_shared_pool') return { fonte, acao: 'trocar', ate: 0 };
   return { fonte, acao: 'trocar', ate: 0 };
 }
@@ -84,6 +93,7 @@ function limitSource(body, now = Date.now()) {
 function createQuotaGuard({ now = Date.now, folga = FOLGA } = {}) {
   const cotas = new Map(); // chave -> { frac, ate, at }
   const quarentena = new Map(); // chave -> até quando
+  const fontes = new Map(); // chave -> de quem é o limite (limit_source)
   const chaveDe = (provedor, modelo) => (modelo ? `${provedor}|${modelo}` : String(provedor));
 
   /** Depois de cada resposta (boa ou não): guarda a fração que sobra no modelo e no provedor. */
@@ -113,11 +123,12 @@ function createQuotaGuard({ now = Date.now, folga = FOLGA } = {}) {
   /** Um erro: aplica limit_source e Retry-After. -> o que fazer ({ acao, ate, fonte }) ou null. */
   function falhou(provedor, modelo, { status, headers, body } = {}) {
     const ls = limitSource(body, now());
-    if (ls && ls.acao === 'quarentena') { quarentena.set(chaveDe(provedor), ls.ate); return ls; }
+    if (ls && ls.acao === 'quarentena') { quarentena.set(chaveDe(provedor), ls.ate); fontes.set(chaveDe(provedor), ls.fonte); return ls; }
     if (ls) return ls;
     if (Number(status) === 402) {
       const ate = nextUtcMidnight(now());
       quarentena.set(chaveDe(provedor), ate);
+      fontes.set(chaveDe(provedor), 'credits');
       return { fonte: 'credits', acao: 'quarentena', ate };
     }
     if (Number(status) === 429) {
@@ -126,13 +137,29 @@ function createQuotaGuard({ now = Date.now, folga = FOLGA } = {}) {
     }
     return null;
   }
+  /** Por que a conta inteira está em quarentena agora. -> { ate, fonte } | null */
+  function quarentenaDa(provedor) {
+    const ate = quarentena.get(chaveDe(provedor)) || 0;
+    return ate > now() ? { ate, fonte: fontes.get(chaveDe(provedor)) || null } : null;
+  }
+  /** Chave nova, ou a pessoa pediu um teste: a conta sai da quarentena. */
+  function liberar(provedor) {
+    for (const k of [...quarentena.keys()]) if (k === String(provedor) || k.startsWith(`${provedor}|`)) quarentena.delete(k);
+  }
+  const snapshot = () => Object.fromEntries([...quarentena].filter(([, ate]) => ate > now()).map(([k, ate]) => [k, { ate, fonte: fontes.get(k) || null }]));
+  function carregar(obj) {
+    for (const [k, q] of Object.entries(obj && typeof obj === 'object' ? obj : {})) {
+      const ate = Math.min(Number(q && q.ate) || 0, now() + DAY);
+      if (ate > now()) { quarentena.set(k, ate); if (typeof q.fonte === 'string') fontes.set(k, q.fonte); }
+    }
+  }
   function estado() {
     const out = {};
     for (const [k, r] of cotas) if (vale(r) && k.includes('|')) out[k] = { frac: r.frac };
     for (const [k, ate] of quarentena) if (ate > now()) out[k] = { ...(out[k] || {}), quarentenaAte: ate };
     return out;
   }
-  return { observar, pode, falhou, fracDe, emQuarentena, estado };
+  return { observar, pode, falhou, fracDe, emQuarentena, quarentenaDa, liberar, snapshot, carregar, estado };
 }
 
-module.exports = { createQuotaGuard, lerCota, limitSource, duracaoMs, FOLGA };
+module.exports = { createQuotaGuard, ehCredito, lerCota, limitSource, duracaoMs, FOLGA };

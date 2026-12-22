@@ -28,6 +28,8 @@
  *  - 0.11.17 (fatia 17.5): login 1-clique em ia/openrouter-oauth.cjs; a fila passa a ser ordenada pelo roteador
  *    (ia/roteamento.cjs: intenção local, perfil de 5 eixos, telemetria viva, cota Zero-429, failover sem retry cego e
  *    anel de privacidade), com o Raio-X na tela de Ajustes.
+ *  - 0.11.18 (fatia 18.5): a IA que já roda neste PC entra sozinha no fim da fila (ia/local-discovery.cjs) e um provedor
+ *    fora do ar vai para o fim em vez de atrasar cada pergunta (ia/circuit-breaker.cjs).
  */
 const Models = require('../src/ia/models.js');
 const Stream = require('../src/ia/stream.js');
@@ -58,18 +60,18 @@ function anthropicSdk(options) {
 }
 
 // As partes de createIa (electron/ia/), instaladas na ordem do código original.
-const PARTES = [require('./ia/chaves-e-estado.cjs'), require('./ia/provedores.cjs'), require('./ia/roteamento.cjs'), require('./ia/perguntar.cjs'), require('./ia/conexoes.cjs')];
+const PARTES = [require('./ia/chaves-e-estado.cjs'), require('./ia/provedores.cjs'), require('./ia/roteamento.cjs'), require('./ia/local-discovery.cjs').instalar, require('./ia/perguntar.cjs'), require('./ia/conexoes.cjs')];
 
-function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, anthropic = anthropicSdk, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {} }) {
+function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, anthropic = anthropicSdk, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {}, tr = (_chave, _vars, texto) => texto }) {
   const ctx = {}; // as partes (electron/ia/) leem e escrevem aqui
   Object.assign(ctx, {
     ALL, API, HEADERS, KEY_INFO_TTL, KEY_RE, MAX_PAGES, MODELS_TTL, Models, PAID, PAID_NOTICE, Providers,
     QUEUE, Stream, THOUGHT_MAX, TRY_MODELS, anthropic, attemptMs, createServer, dir, fetch, fs, home, iaError,
     idleMs, log, makeRedactor, now, openExternal, path, randomBytes, safeStorage, timeoutMs,
-    user
+    tr, user
   });
   ctx.oauth = createOpenRouterOAuth({ createServer, openExternal, fetch, ...(randomBytes ? { randomBytes } : {}) });
-  PARTES.forEach((instalar) => instalar(ctx)); // chaves-e-estado, provedores, roteamento, perguntar, conexoes
+  PARTES.forEach((instalar) => instalar(ctx)); // na ordem de PARTES
   const {
     ask, connectOAuth, connectedNow, disconnect, disconnectProvider, dismissChange, exportKeys, redact, refreshAll, setByok,
     setKey, setPaid, setProviderKey, state, test
