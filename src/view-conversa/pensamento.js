@@ -151,7 +151,7 @@
     const tr = (key, fallback) => window.NexoI18n?.t(`cortex.conversa.${key}`, fallback) || fallback;
     send.setAttribute('aria-label', ctx.busy ? tr('pararResposta', 'Parar a resposta') : tr('perguntar', 'Perguntar'));
     send.title = ctx.busy ? tr('parar', 'Parar') : tr('perguntarEnter', 'Perguntar (Enter)');
-    send.disabled = !ctx.busy && !input.value.trim();
+    send.disabled = !ctx.busy && !input.value.trim() && !ctx.imagem;
     input.disabled = ctx.busy;
     input.placeholder = placeholder(all.length);
     form.classList.toggle('is-editing', ctx.redo && !ctx.busy);

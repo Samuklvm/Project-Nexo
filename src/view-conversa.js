@@ -24,6 +24,8 @@
  * 0.11.17: a IA opera o app e o PC por ferramentas com schema; cada ação vira um cartão (src/view-conversa/cartoes.js)
  * com Confirmar/Recusar, o resultado medido e Desfazer. O antigo atalho local (frase → comando por regex) saiu; as
  * chaves do Cortex (semInterrupcoes, testar com uso) agora passam pela ferramenta cortex_modos.
+ * 0.11.19: a pessoa pode mandar uma imagem (src/view-conversa/imagem.js): uma IA grátis que enxerga lê, e o texto lido
+ * vai com a pergunta e fica embaixo da fala.
  * NexoConversaView.status() conta à câmara (view-cortex) se está conectado e pensando.
  */
 (() => {
@@ -34,7 +36,7 @@
   if (!box || !C) return;
 
   Object.assign(ctx, { C, box, bridge });
-  ['base', 'mente', 'pensamento', 'acoes', 'cartoes'].map((nome) => window.NexoPartes[`view-conversa/${nome}`]).forEach((instalar) => instalar(ctx)); 
+  ['base', 'mente', 'pensamento', 'acoes', 'cartoes', 'imagem'].map((nome) => window.NexoPartes[`view-conversa/${nome}`]).forEach((instalar) => instalar(ctx)); 
   const {
     $, act, has, load, loadMind, log, nearEnd, openThinks, paintLive, render, renderPick, scroller, stopTick, tell
   } = ctx;

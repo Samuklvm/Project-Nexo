@@ -68,27 +68,29 @@ function instalar(ctx) {
     if (f.kind === 'chave') invalidOf[to.id] = true;
   }
 
-  async function perguntarUma({ provedor, modelo, familia }, mensagens, { signal, maxTokens }) {
+  /** Uma pergunta, uma IA, uma tentativa. -> { texto, provedor, modelo, familia } ou null; aoFalhar(motivo) conta por quê. */
+  async function perguntarUma({ provedor, modelo, familia }, mensagens, { signal, maxTokens, rota = ROTA, quem = 'enxame', aoFalhar = null, extra = {} }) {
     const to = provedor === OPENROUTER ? null : provedor;
     const think = Stream.createThinkFilter();
     let texto = '';
     const max = ctx.tokensPara(modelo.id, maxTokens);
     const t = { t0: now(), ttft: 0, tokens: 0, entrada: Math.ceil(mensagens.reduce((n, m) => n + m.content.length, 0) / 4), pago: false };
-    const r = await streamChat({ model: modelo.id, messages: ctx.paraAnel(to, mensagens), max_tokens: max, stream: true, ...Providers.extraBody(to, modelo.id, max) }, {
+    const r = await streamChat({ model: modelo.id, messages: ctx.paraAnel(to, mensagens), max_tokens: max, stream: true, ...Providers.extraBody(to, modelo.id, max), ...extra }, {
       signal, to, onContent: (x) => { if (!t.ttft) t.ttft = now(); texto += think.feed(x); }, onHidden: () => { if (!t.ttft) t.ttft = now(); }
     });
     texto = (texto + think.flush()).trim();
     t.tokens = Number(r.usage?.completion_tokens) || Math.ceil(texto.length / 4);
     if (r.ok && texto) {
-      ctx.medir(to, modelo.id, ROTA, r, t);
+      ctx.medir(to, modelo.id, rota, r, t);
       ctx.countUse(to);
       return { texto, provedor: provedor.id, modelo: modelo.id, familia };
     }
     const entrada = { status: r.status, headers: r.headers, body: r.json, timeout: r.timeout };
     const bruto = to ? Providers.classify(to, entrada, now()) : Models.classifyFailure(entrada);
-    const f = ctx.medir(to, modelo.id, ROTA, { ...r, ok: false }, t, bruto) || bruto;
+    const f = ctx.medir(to, modelo.id, rota, { ...r, ok: false }, t, bruto) || bruto;
     anotarFalha(to, modelo.id, f);
-    log('ia', `enxame, ${provedor.name} ${modelo.id}: ${f.kind} (${r.status})`, 'aviso');
+    if (aoFalhar) aoFalhar(f);
+    log('ia', `${quem}, ${provedor.name} ${modelo.id}: ${f.kind} (${r.status})`, 'aviso');
     return null;
   }
 
@@ -123,7 +125,7 @@ function instalar(ctx) {
       return null;
     }
   }
-  Object.assign(ctx, { desempatar, enxame });
+  Object.assign(ctx, { desempatar, enxame, perguntarUma });
 }
 
 module.exports = { MAX, escolher, familiaDe, instalar };

@@ -68,6 +68,15 @@
 [data-view-panel="cortex"] .cv-sobre span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-view-panel="cortex"] .cv-sobre svg { width: 12px; height: 12px; }
 
+/* A imagem que vai com a pergunta: a miniatura e, do lado, para quem ela vai. */
+[data-view-panel="cortex"] .cv-img { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; padding: 8px 4px 8px 8px; border: 1px solid var(--hair-hi); border-radius: var(--r-sm); background: var(--cv-box); }
+[data-view-panel="cortex"] .cv-img[hidden] { display: none; }
+[data-view-panel="cortex"] .cv-img img { flex: none; width: 72px; height: 48px; border-radius: var(--r-xs); object-fit: cover; }
+[data-view-panel="cortex"] .cv-img p { flex: 1; min-width: 0; color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.45; }
+[data-view-panel="cortex"] .cv-img svg { width: 12px; height: 12px; }
+[data-view-panel="cortex"] .cv-main.is-solta .cv-form { border-color: var(--accent); }
+[data-view-panel="cortex"] .cv-you .cv-lida { max-width: min(100%, 560px); margin: 4px 0 0; }
+
 @container mente (max-width: 760px) {
   [data-view-panel="cortex"] .cx-fio li:not([aria-current]) span { display: none; }
   [data-view-panel="cortex"] .cx-fio li[aria-current] span { width: max-content; max-width: 160px; }

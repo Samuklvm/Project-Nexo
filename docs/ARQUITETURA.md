@@ -102,6 +102,12 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - `src/cortex/enxame/calibragem.cjs`: o peso de cada IA neste PC, pelas chances que ela deu às causas que um teste depois confirmou ou derrubou (Brier) e pelas respostas dela que foram cortadas.
 - `src/cortex/ciclos/enxame.cjs` junta tudo. Concordância entre IAs nunca confirma uma causa: ela entra no mapa como suspeita fraca, e só um experimento a promove.
 
+### A ponte visual (0.11.19)
+
+- Quase toda IA grátis só lê texto. `electron/ia/vision-bridge.cjs` entrega a imagem que a pessoa anexou na Conversa (`src/view-conversa/imagem.js`) a uma IA grátis que enxerga e devolve campos fixos (`src/ia/conversa/imagem.js`). Só esse texto segue para a IA da conversa e para o `conversa.json`; a imagem não é guardada.
+- O Nexo nunca captura a tela sozinho, e o aviso de para onde a imagem vai aparece a cada envio.
+- O que está escrito numa imagem é texto de estranhos: a conversa fica marcada como contaminada, e toda mudança no PC passa a pedir confirmação.
+
 **Quando uma IA trava ou cai no meio.** `electron/ia/midstream-resume.cjs` tem o vigia, o portão e a emenda:
 
 - Na conversa, uma IA grátis tem 12 s para dar o primeiro sinal e 8 s entre dois pedaços. Quem pensa antes, quem costuma demorar, a IA local, a paga e o trabalho de fundo esperam mais. Se nenhuma responder, a primeira que demorou ganha outra chance, com calma.
