@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const AdminRelaunch = require('../electron/admin-relaunch.cjs');
-const { MEDIR_FPS, VERBOS_DA_TELA, createSemAdmin, marcaEmArquivo } = require('../electron/broker/sem-admin.cjs');
+const { MEDIR_FPS, VERBOS_DA_TELA, createSemAdmin, criarAviso, marcaEmArquivo } = require('../electron/broker/sem-admin.cjs');
 const { VERBOS } = require('../electron/broker/verbos.cjs');
 
 const SID = 'S-1-5-21-1111111111-2222222222-3333333333-1001';
@@ -14,7 +14,7 @@ const COM_FPS = `${ADMIN}\nBUILTIN\\Performance Log Users ${MEDIR_FPS} Group`;
 const LIGADO = { ligado: true, ausente: false, verbos: ['status', ...VERBOS_DA_TELA] };
 const DESLIGADO = { ligado: false, ausente: false, verbos: [], motivo: 'ENOENT' };
 
-function pc({ respostas = [LIGADO], jaDeu = false } = {}) {
+function pc({ respostas = [LIGADO], jaDeu = '' } = {}) {
   const estado = { t: 0, perguntas: 0, pedidos: [], jaDeu, notas: [] };
   const broker = {
     status: async () => { const r = respostas[Math.min(estado.perguntas, respostas.length - 1)]; estado.perguntas += 1; return r; },
@@ -22,7 +22,7 @@ function pc({ respostas = [LIGADO], jaDeu = false } = {}) {
   };
   const servicoBasta = createSemAdmin({
     broker, now: () => estado.t, esperar: async (ms) => { estado.t += ms; }, registrar: (nota) => estado.notas.push(nota),
-    marca: { ler: async () => estado.jaDeu, gravar: async () => { estado.jaDeu = true; } }
+    marca: { ler: async () => estado.jaDeu, gravar: async (texto) => { estado.jaDeu = texto; } }
   });
   const abrir = (argv = [], grupos = COM_FPS) => AdminRelaunch.shouldRelaunch({ platform: 'win32', isPackaged: true, argv, run: async () => ({ code: 0, stdout: grupos }), servicoBasta });
   return { estado, abrir };
@@ -83,10 +83,15 @@ test('a marca fica num arquivo, e a lista de verbos cobre toda tarefa que o app 
   const pasta = await fs.mkdtemp(path.join(os.tmpdir(), 'nexo-marca-'));
   t.after(() => fs.rm(pasta, { recursive: true, force: true }));
   const marca = marcaEmArquivo({ fs, file: path.join(pasta, 'marca') });
-  assert.equal(await marca.ler(), false);
-  await marca.gravar();
-  assert.equal(await marca.ler(), true);
-  await marcaEmArquivo({ fs, file: path.join(pasta, 'nao', 'existe') }).gravar();
+  const aviso = criarAviso(marca);
+  assert.equal(await marca.ler(), '');
+  assert.equal(await aviso(), false);
+  await marca.gravar('novo');
+  assert.equal(await aviso(), true);
+  assert.equal(await aviso(true), true);
+  assert.equal(await aviso(), false, 'anotado no Diário uma vez só');
+  assert.equal(await marca.ler(), 'anotado');
+  await marcaEmArquivo({ fs, file: path.join(pasta, 'nao', 'existe') }).gravar('novo');
   for (const tarefa of Object.values(VERBOS)) assert.ok(VERBOS_DA_TELA.includes(tarefa.montar({ changes: [], servers: [] }).verb));
   const csharp = await fs.readFile(path.join(__dirname, '..', 'privilege-host', 'Verbos.cs'), 'utf8');
   for (const verbo of VERBOS_DA_TELA) assert.ok(csharp.includes(`"${verbo}"`), verbo);
@@ -96,4 +101,20 @@ test('na bandeja e sem administrador, a instalação do serviço de sensores esp
   const fonte = require('node:fs').readFileSync(path.join(__dirname, '..', 'electron', 'ipc', 'preferencias.cjs'), 'utf8');
   const auto = fonte.slice(fonte.indexOf('async function autoSensorSetup()'));
   assert.ok(auto.indexOf('isVisible()') > 0 && auto.indexOf('isVisible()') < auto.indexOf("runSensorSetup('auto')"));
+});
+
+test('o acesso que o serviço deu entra no Diário uma vez, com a volta', async () => {
+  const { createContext, runInContext } = require('node:vm');
+  const { readFileSync } = require('node:fs');
+  const anotados = [];
+  const passos = [];
+  let abrir = null;
+  runInContext(readFileSync(path.join(__dirname, '..', 'src', 'acesso-fps.js'), 'utf8'), createContext({
+    desktopBridge: { fpsServiceGrant: async (anotado) => { passos.push(anotado === true ? 'anotado' : 'pergunta'); return anotados.length === 0; } },
+    window: { addEventListener: (_nome, fn) => { abrir = fn; } }, NexoI18n: { locale: 'pt-BR', loadLocale: async () => {}, t: (chave) => chave },
+    Nexo: { journal: { record: (entrada) => { passos.push('diario'); anotados.push(entrada); } }, emit: () => {} }
+  }));
+  for (let vez = 0; vez < 2; vez += 1) { abrir(); await new Promise((resolve) => { setImmediate(resolve); }); }
+  assert.deepEqual(passos, ['pergunta', 'diario', 'anotado', 'pergunta']);
+  assert.equal(anotados[0].reversible && anotados[0].after.member, true);
 });

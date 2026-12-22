@@ -96,6 +96,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   getFpsAccess: () => call('fps:access'),
   grantFpsAccess: () => call('fps:grant'),
   revokeFpsAccess: () => call('fps:revoke'),
+  fpsServiceGrant: (anotado) => call('fps:service-grant', anotado === true),
   // Laboratório (Otimização extrema, beta)
   getLabStatus: () => call('lab:status'),
   labPreflight: () => call('lab:preflight'),

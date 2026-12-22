@@ -12,7 +12,7 @@ const { comBroker, createBroker, podeUsar } = require('../broker/broker-client.c
 const { createLeituras } = require('../broker/leituras.cjs');
 const { createManutencao } = require('../broker/manutencao.cjs');
 const { createModoSozinho } = require('../broker/modo-sozinho.cjs');
-const { createSemAdmin, marcaEmArquivo } = require('../broker/sem-admin.cjs');
+const { createSemAdmin, criarAviso, marcaEmArquivo } = require('../broker/sem-admin.cjs');
 const { systemTool } = require('../system-path.cjs');
 const { createSensorService } = require('../sensor-service.cjs');
 const nodeNet = require('net');
@@ -204,7 +204,8 @@ module.exports = function instalar(nx) {
   const leituras = createLeituras({ broker });
   const manutencao = createManutencao({ broker });
   const modoSozinho = createModoSozinho({ broker, elevate: pedirUac });
-  const servicoBasta = createSemAdmin({ broker, marca: marcaEmArquivo({ fs, file: path.join(app.getPath('userData'), 'medir-fps-liberado') }), registrar: (nota) => crumb('admin', nota) });
+  const marca = marcaEmArquivo({ fs, file: path.join(app.getPath('userData'), 'medir-fps-liberado') });
+  const servicoBasta = createSemAdmin({ broker, marca, registrar: (nota) => crumb('admin', nota) });
 
   // ---- Serviço de sensores (temperatura do processador com o driver PawnIO) ----
   const sensorService = process.platform === 'win32' ? createSensorService({
@@ -253,6 +254,8 @@ module.exports = function instalar(nx) {
   }
   const publicAccess = ({ sid, ...rest }) => ({ ...rest, ready: rest.inToken || rest.admin, needsRelogin: rest.member && !rest.inToken && !rest.admin });
   registerIpcHandler('fps:access', async () => publicAccess(await readAccess()));
+  const avisoDeAcesso = criarAviso(marca);
+  registerIpcHandler('fps:service-grant', async (_event, anotado) => avisoDeAcesso(anotado === true));
   for (const [channel, action] of [['fps:grant', 'add'], ['fps:revoke', 'remove']]) {
     registerIpcHandler(channel, async () => {
       const before = await readAccess();

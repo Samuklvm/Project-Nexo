@@ -7,7 +7,8 @@
  *   1. o serviço responde (no início do Windows ele pode demorar alguns segundos) e conhece todos os verbos da lista;
  *   2. a conta já pode medir FPS sem administrador. Se não pode, o serviço dá esse acesso uma vez; ele só vale no próximo
  *      login do Windows, e até lá o modo de antes continua.
- * marca: { ler(), gravar() } diz se esse acesso já foi dado uma vez. Quem o tirou pelo Diário não o recebe de volta.
+ * marca: { ler(), gravar(texto) } diz se esse acesso já foi dado uma vez ('' quando nunca). Quem o tirou pelo Diário não o
+ * recebe de volta. Começa em 'novo'; quando a tela anota a mudança no Diário, vira 'anotado' (criarAviso).
  */
 'use strict';
 
@@ -30,7 +31,7 @@ function createSemAdmin({ broker, marca, registrar = () => {}, now = Date.now, e
   async function darAcesso() {
     if (await marca.ler()) return 'a conta não mede FPS sem administrador';
     await broker.pedir('fps-access', { action: 'add' });
-    await marca.gravar();
+    await marca.gravar('novo');
     return 'medição de FPS liberada; vale no próximo login do Windows';
   }
 
@@ -52,8 +53,15 @@ function createSemAdmin({ broker, marca, registrar = () => {}, now = Date.now, e
 
 /** A marca num arquivo da pasta de dados. Sem conseguir gravar, o acesso pode ser dado outra vez: não faz mal. */
 const marcaEmArquivo = ({ fs, file }) => ({
-  ler: () => fs.access(file).then(() => true, () => false),
-  gravar: () => fs.writeFile(file, new Date().toISOString(), 'utf8').catch(() => {})
+  ler: () => fs.readFile(file, 'utf8').catch(() => ''),
+  gravar: (texto) => fs.writeFile(file, texto, 'utf8').catch(() => {})
 });
 
-module.exports = { MEDIR_FPS, VERBOS_DA_TELA, createSemAdmin, marcaEmArquivo };
+/** aviso() → o serviço liberou a medição de FPS e isso ainda não está no Diário? aviso(true): a tela já anotou. */
+const criarAviso = (marca) => async (anotado) => {
+  const novo = (await marca.ler()) === 'novo';
+  if (novo && anotado === true) await marca.gravar('anotado');
+  return novo;
+};
+
+module.exports = { MEDIR_FPS, VERBOS_DA_TELA, createSemAdmin, criarAviso, marcaEmArquivo };
