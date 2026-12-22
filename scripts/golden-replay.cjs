@@ -10,7 +10,7 @@
  *   --nivel medio|alto|maximo  o esforço da pilha (padrão: alto, até 6 pedidos por caso)
  *   --casos 12                 só os primeiros N, alternando os dois tipos
  *   --pausa 20                 segundos entre os casos (os limites grátis são por minuto)
- *   --saida arquivo.json       guarda cada resposta e, na próxima vez, continua de onde parou
+ *   --guardar                  guarda cada resposta em release/golden-<nível>.json e, na próxima vez, continua de onde parou
  *
  * Outras chaves grátis: NEXO_GOLDEN_GROQ, _NVIDIA, _GEMINI, _MISTRAL e _CLOUDFLARE. As chaves ficam só na memória.
  * Um caso sem resposta (sem cota, provedor fora do ar) fica de fora da comparação: não é erro da IA.
@@ -26,6 +26,9 @@ const { comparar, media, notaDe } = require('./golden/regua.cjs');
 
 const PROVEDORES = ['groq', 'nvidia', 'gemini', 'mistral', 'cloudflare'];
 const DESISTE = 3; // falhas seguidas que encerram um braço
+const PASTA = path.join(__dirname, '../release'); // fora do git
+/** O nome do arquivo sai daqui, nunca da linha de comando. */
+const ARQUIVOS = { medio: 'golden-medio.json', alto: 'golden-alto.json', maximo: 'golden-maximo.json' };
 const NOMES = { simples: 'uma IA grátis', opus: 'Claude Opus 5.5', pilha: 'pilha grátis' };
 
 /** Um de cada tipo por vez, para uma corrida curta não ver um tipo só. */
@@ -116,30 +119,31 @@ function tabela({ bracos, contra }) {
 }
 
 function lerOpcoes(args) {
-  const { values: v } = parseArgs({ args, options: { bracos: { type: 'string' }, casos: { type: 'string' }, nivel: { type: 'string', default: 'alto' }, pago: { type: 'string' }, pausa: { type: 'string' }, saida: { type: 'string' }, simular: { type: 'boolean', default: false } } });
+  const { values: v } = parseArgs({ args, options: { bracos: { type: 'string' }, casos: { type: 'string' }, nivel: { type: 'string', default: 'alto' }, pago: { type: 'string' }, pausa: { type: 'string' }, guardar: { type: 'boolean', default: false }, simular: { type: 'boolean', default: false } } });
   const tetoUsd = v.pago === undefined ? 0 : Number(v.pago);
   if (!(tetoUsd >= 0 && tetoUsd <= 20)) throw new Error('--pago é o teto em US$, de 0 a 20.');
   if (!['medio', 'alto', 'maximo'].includes(v.nivel)) throw new Error('--nivel é medio, alto ou maximo.');
   const bracos = v.bracos ? v.bracos.split(',') : ['simples', ...(tetoUsd > 0 || v.simular ? ['opus'] : []), 'pilha'];
   if (bracos.some((b) => !Object.hasOwn(NOMES, b))) throw new Error('--bracos aceita simples, opus e pilha.');
   if (bracos.includes('opus') && !(tetoUsd > 0) && !v.simular) throw new Error('O braço do Opus gasta dinheiro: diga o teto com --pago.');
-  return { bracos, nivel: v.nivel, tetoUsd, simular: v.simular, saida: v.saida, casos: v.casos ? Number(v.casos) : CASOS.length, pausaMs: v.simular ? 0 : 1000 * Number(v.pausa ?? 20) };
+  return { bracos, nivel: v.nivel, tetoUsd, simular: v.simular, guardar: v.guardar, casos: v.casos ? Number(v.casos) : CASOS.length, pausaMs: v.simular ? 0 : 1000 * Number(v.pausa ?? 20) };
 }
 
-async function main(args = process.argv.slice(2), env = process.env) {
+async function main(args = process.argv.slice(2), env = process.env, pasta = PASTA) {
   const o = lerOpcoes(args);
   if (!o.simular && !env.NEXO_GOLDEN_OPENROUTER && !PROVEDORES.some((id) => env[`NEXO_GOLDEN_${id.toUpperCase()}`])) throw new Error('Falta uma chave grátis em NEXO_GOLDEN_OPENROUTER (ou use --simular).');
   const ia = o.simular ? iaFalsa() : await iaDeVerdade({ env, tetoUsd: o.tetoUsd, log: () => {} });
   const todos = criarBracos({ ia, nivel: o.nivel });
   const bracos = Object.fromEntries(o.bracos.map((b) => [b, todos[b]]));
   const marca = { nivel: o.nivel, simulado: o.simular };
+  const arquivo = path.join(pasta, ARQUIVOS[Object.keys(ARQUIVOS).find((n) => n === o.nivel)]);
   let prontos = [];
-  if (o.saida && fs.existsSync(o.saida)) {
-    const antes = JSON.parse(fs.readFileSync(o.saida, 'utf8'));
-    if (antes.nivel !== marca.nivel || antes.simulado !== marca.simulado) throw new Error('Esse arquivo é de uma corrida com outras opções. Escolha outro nome.');
+  if (o.guardar && fs.existsSync(arquivo)) {
+    const antes = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
+    if (antes.simulado !== marca.simulado) throw new Error(`${path.basename(arquivo)} guarda uma corrida ${antes.simulado ? 'simulada' : 'de verdade'}. Mude o arquivo de lugar antes de começar outra.`);
     prontos = antes.resultados;
   }
-  const guardar = (feitos) => { if (o.saida) fs.writeFileSync(o.saida, JSON.stringify({ ...marca, resultados: feitos }, null, 1)); };
+  const guardar = (feitos) => { if (!o.guardar) return; fs.mkdirSync(pasta, { recursive: true }); fs.writeFileSync(arquivo, JSON.stringify({ ...marca, resultados: feitos }, null, 1)); };
   const feitos = await correr({
     casos: alternar(CASOS).slice(0, o.casos), bracos, prontos, pausaMs: o.pausaMs,
     aoTerminar: (r, ate) => { guardar(ate); if (!o.simular) console.log(`${r.caso} · ${NOMES[r.braco]}: ${r.falha || r.nota}`); }
