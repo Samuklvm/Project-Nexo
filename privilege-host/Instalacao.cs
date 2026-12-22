@@ -35,6 +35,8 @@ internal static class Instalacao
         var regras = new RegistrySecurity();
         regras.SetAccessRuleProtection(true, false);
         regras.AddAccessRule(new RegistryAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), RegistryRights.FullControl, AccessControlType.Allow));
+        // O administrador não lê, mas troca a permissão: é o que deixa a desinstalação apagar a chave.
+        regras.AddAccessRule(new RegistryAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), RegistryRights.ReadPermissions | RegistryRights.ChangePermissions, AccessControlType.Allow));
         using RegistryKey segredo = raiz.CreateSubKey("Segredo", RegistryKeyPermissionCheck.ReadWriteSubTree, regras);
         // A chave pode já existir com permissões herdadas: reaplica antes de ler ou gravar.
         segredo.SetAccessControl(regras);
