@@ -22,7 +22,7 @@ const AMBIENTE_MS = 2000;
 const METODOS = Object.freeze([
   'adotarMetodo', 'ajustarMetodos', 'answerTool', 'approve', 'armExtremo', 'cancelActive', 'checkRhythm', 'convites',
   'coordenador', 'coordenar', 'deny', 'discoveries', 'encerrarParadas', 'gameSessionsSince', 'get', 'healthView',
-  'importLegacy', 'incidentes', 'labForRun', 'labMemory', 'labRemember', 'labRestart', 'lembrar', 'list', 'metodos',
+  'importLegacy', 'incidentes', 'jornal', 'jornalLido', 'labForRun', 'labMemory', 'labRemember', 'labRestart', 'lembrar', 'list', 'metodos',
   'migrateLab', 'migrateSessions', 'observeDeep', 'observeEvent', 'observeHealth', 'observeIncidente', 'observeMinute',
   'observeOptimization', 'observePlan', 'observeQuick', 'observeSession', 'proposals', 'repouso', 'responderColateral',
   'responderConvite', 'sentir', 'sessionGet', 'sessionsPage', 'setSettings', 'sintesePronta', 'stats', 'testNow', 'testarMetodo', 'tick',

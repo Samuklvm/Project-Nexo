@@ -1,0 +1,14 @@
+/* Início: o Jornal do Guardião (0.11.19). Uma faixa curta entre o índice e o mapa; some quando a pessoa diz que leu. */
+.jornal { display: grid; grid-template-columns: minmax(180px, 270px) minmax(0, 1fr); gap: 4px 28px; margin-top: 28px; }
+.jornal[hidden] { display: none; }
+.jornal[hidden] + .orbit { margin-top: 28px; }
+.jornal header { grid-row: span 3; }
+.jornal h2 { font-family: var(--font); font-size: var(--fs-lg); font-weight: 600; }
+.jornal header p { margin-top: 2px; color: var(--ink-2); font-size: var(--fs-sm); }
+.jornal ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.jornal li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; max-width: 78ch; line-height: 1.5; }
+.jornal li .ico { width: 16px; height: 16px; margin-top: 3px; color: var(--accent); }
+.jornal li:is([data-tipo="incidente"], [data-tipo="colateral"]) .ico { color: var(--warn); }
+.jornal-passo { margin: 10px 0 0 28px; color: var(--ink-2); font-size: var(--fs-sm); }
+.jornal-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 14px 0 0 28px; }
+@media (max-width: 900px) { .jornal { grid-template-columns: minmax(0, 1fr); } .jornal header { grid-row: auto; margin-bottom: 10px; } }

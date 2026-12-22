@@ -59,6 +59,13 @@
     if (days < 7) return t('cortex.conversa.quando.dias', { n: days });
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
   }
+  /** O Jornal do Guardião (0.11.19): o que aconteceu desde a última vez que a pessoa usou o PC. */
+  function newsHtml() {
+    const j = window.NexoJornal?.visivel(ctx.jornal) ? ctx.jornal : null;
+    if (!j) return '';
+    const passo = j.passo ? `<li><p>${escapeHtml(t('cortex.jornal.proximo', { passo: j.passo }))}</p></li>` : '';
+    return `<li class="cv-mind"><h4>${t('cortex.jornal.titulo')}</h4><ul>${j.pontos.map((p) => `<li><p>${escapeHtml(p.texto)}</p></li>`).join('')}${passo}</ul></li>`;
+  }
   function mindHtml() {
     const itens = Array.isArray(ctx.mind?.itens) ? ctx.mind.itens.slice(0, 4) : [];
     if (!itens.length) return '';
@@ -156,7 +163,7 @@
     // O raciocínio ao vivo tem rolagem própria: guarda onde a pessoa estava nele antes de redesenhar (0.11.18).
     const antes = log.querySelector('.cv-think.is-live .cv-think-body, .cv-live .cv-think-body');
     const onde = antes ? { top: antes.scrollTop, fim: antes.scrollHeight - antes.scrollTop - antes.clientHeight < 24 } : null;
-    log.innerHTML = (empty ? welcome() + mindHtml() : '') + items.join('');
+    log.innerHTML = (empty ? welcome() + newsHtml() + mindHtml() : '') + items.join('');
     const depois = onde && log.querySelector('.cv-think.is-live .cv-think-body, .cv-live .cv-think-body');
     if (depois) depois.scrollTop = onde.fim ? depois.scrollHeight : onde.top;
     ideas.hidden = !empty;
@@ -186,7 +193,9 @@
   }
   async function loadMind() {
     ctx.mindAt = Date.now();
-    const [m, c] = await Promise.all([has('cortexRepouso') ? bridge.cortexRepouso().catch(() => null) : null, has('cortexConvites') ? bridge.cortexConvites().catch(() => null) : null]);
+    const ler = (nome) => (has(nome) ? bridge[nome]().catch(() => null) : null);
+    const [m, c, j] = await Promise.all([ler('cortexRepouso'), ler('cortexConvites'), ler('cortexJornal')]);
+    ctx.jornal = j;
     if (m) ctx.mind = m;
     if (c) ctx.invites = c;
     renderMood(); renderInvites();

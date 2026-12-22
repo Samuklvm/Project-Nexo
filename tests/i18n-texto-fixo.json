@@ -88,6 +88,7 @@
   "src/cortex/ciclos/coordenador-ia.cjs": [3, "ia"],
   "src/cortex/ciclos/descoberta.cjs": [2, "ia"],
   "src/cortex/ciclos/ferramentas.cjs": [7, "registro"],
+  "src/cortex/ciclos/jornal.cjs": [2, "registro"],
   "src/cortex/ciclos/laboratorio.cjs": [8, "registro"],
   "src/cortex/ciclos/medicao.cjs": [3, "registro"],
   "src/cortex/ciclos/metodos.cjs": [3, "ia"],

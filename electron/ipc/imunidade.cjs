@@ -56,6 +56,8 @@ module.exports = function instalar(nx) {
   registerIpcHandler('cortex:cancel-active', async () => ({ ok: await nx.cortex.cancelActive() }));
   // Fase 3 (0.11.16): o que o Cortex pensou sozinho, os convites pela Conversa e as perguntas de efeito colateral.
   registerIpcHandler('cortex:repouso', async () => nx.cortex.repouso());
+  registerIpcHandler('cortex:jornal', async () => nx.cortex.jornal());
+  registerIpcHandler('cortex:jornal-lido', async () => ({ ok: await nx.cortex.jornalLido() }));
   registerIpcHandler('cortex:convites', async () => nx.cortex.convites());
   registerIpcHandler('cortex:convite', async (_event, inv, escolha) => nx.cortex.responderConvite(cortexInv(inv), ['agora', 'depois', 'nao'].includes(escolha) ? escolha : null));
   registerIpcHandler('cortex:colateral', async (_event, knob, resposta) => nx.cortex.responderColateral(String(knob || '').slice(0, 80), resposta === 'tudo-bem' || resposta === 'importa' ? resposta : null));

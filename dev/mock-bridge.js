@@ -58,6 +58,11 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     const settings = { permission: ia ? 'sozinho' : 'observar', maxRisk: 'baixo', chosen: false, recommended: ia ? 'sozinho' : 'observar', iaLocal: ia, extremo: { on: false, modo: 'botao' },
       semInterrupcoes: { on: false, desde: null, ultimo: /[?&]resumo\b/.test(location.search) ? { desde: Date.now() - 2.5 * 3600e3, ate: Date.now() - 60e3 } : null } };
     let testando = null;
+    let jornalLido = false;
+    const jornalDemo = { at: now - 10 * 60000, desde: now - 9 * 3600e3, ate: now - 10 * 60000, lido: false, passo: 'Medir de novo o ajuste Plano de energia equilibrado', pontos: [
+      { tipo: 'causa', texto: 'Achei a causa de “Processador quente”: o plano de energia mantém o clock no máximo mesmo com o PC parado.' },
+      { tipo: 'consolidado', texto: 'Subiu nesta semana: uso da memória, de 50% para 61% num dia comum.' },
+      { tipo: 'testes', texto: 'Fiz 3 testes com o PC parado.' }] };
     let mockInvites = [{ id: "inv:7", tipo: "teste", inv: 7, objetivo: "Descobrir a causa de “Processador quente”.", alvo: "Plano de energia equilibrado", duracao: "cerca de 10 minutos", alteracoes: "Muda “Plano de energia equilibrado” só durante o teste.", volta: "Volta ao original no fim, mesmo se der errado (fica no Diário de alterações).", risco: "baixo" }];
     let ativosHoje = 1;
     const t1 = now - 3 * DAY - 5 * 3600e3;
@@ -298,6 +303,8 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
       cortexRepouso: async () => ({ ativo: true, hoje: 37, max: 144, humor: { humor: 'curioso', instrucao: 'fale com entusiasmo curioso', intensidade: 0.4 }, itens: [
         { at: now - 40 * 60000, tipo: 'reflexao', texto: '"Lentidão do processador" voltou 4 vezes desde a última vez que pensei nisso: é um padrão deste PC, não um acaso.' },
         { at: now - 90 * 60000, tipo: 'preparada', pergunta: 'Como está o meu PC hoje?', texto: 'Tudo estável: a temperatura com carga ficou no patamar de sempre e nenhuma investigação nova abriu desde ontem.' }] }),
+      cortexJornal: async () => (jornalLido ? { ...jornalDemo, lido: true } : jornalDemo),
+      cortexJornalLido: async () => { jornalLido = true; return { ok: true }; },
       cortexConvites: async () => ({ testando: null, itens: mockInvites }),
       cortexIncidentes: async () => [{ id: 1, at: now - 26 * 3600e3, motivo: 'fps', porque: 'o FPS caiu pela metade', jogo: true, n: 120, sinais: [
         { id: 'vram', nivel: 'aviso', texto: 'A memória da placa de vídeo encheu e o jogo passou a usar a RAM do PC (a memória compartilhada subiu 1,2 GB). Isso trava: baixe a qualidade das texturas ou a resolução.' },
