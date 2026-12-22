@@ -49,7 +49,10 @@ module.exports = function instalar(nx) {
   }
   app.on('before-quit', () => pgStreamer.cancelarTudo());
   async function travouAgora() {
-    const out = await guardarIncidente(caixaPreta.marcar());
+    const inc = caixaPreta.marcar();
+    // Fora de uma sessão a Caixa-Preta está vazia: quem viu os últimos 2 minutos foi o pulso (0.11.19).
+    if (!inc.amostras.length) inc.amostras = (nx.pulso?.copia(inc.at - CaixaPreta.JANELA_MS) || []).map((a) => ({ ...a, jogo: a.jogo === 1 }));
+    const out = await guardarIncidente(inc);
     crumb('caixa-preta', 'travou-agora', out ? String(out.n) : 'sem-memoria');
     return out ? { ok: true, id: out.id, n: out.n, sinais: out.sinais } : { ok: false, reason: t('monitor.naoConseguiGuardarAgoraMemoria') };
   }
