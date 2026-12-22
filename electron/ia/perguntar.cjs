@@ -3,13 +3,15 @@
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
 const { ehCredito } = require('./quota-guard.cjs');
+const { lerUso } = require('./teto-gasto.cjs');
+const Precos = require('../../src/ia/pricing-catalog.js');
 
 module.exports = function instalar(ctx) {
   const {
     Models, PAID, Providers, QUEUE, Stream, THOUGHT_MAX, TRY_MODELS, anyProvider, byok, countUse, freeOf, iaError,
     invalidOf, keys, load, log, now, paidAllowed, persistentOf, provPub, rankedOf, recommend, redact,
     refreshKeyInfo, refreshModels, refreshProviderModels, savePublic, serve, streamChat, tr, utcDay,
-    OPENROUTER, disjuntor, explicitos, medir, ordenarFila, ordenarRota, paraAnel, rotear, tokensPara
+    OPENROUTER, disjuntor, explicitos, medir, ordenarFila, ordenarRota, paraAnel, rotear, teto, tokensPara
   } = ctx;
   /*
    * Uma pergunta, ao vivo. -> { text, model, via, tried, writers, resumed, thought, incomplete? }
@@ -27,6 +29,12 @@ module.exports = function instalar(ctx) {
    * some). Cancelar: erro 'cancelado' com o texto que já tinha chegado em partial.
    */
   async function ask(messages, { signal, maxTokens = 400, onStep = null, onDelta = null, onThought = null, prefer = null, freeOnly = false, intencao = null, origem = 'conversa', imagem = false, privado = false, fundo = freeOnly } = {}) {
+    // fixo: onde acaba a parte igual em toda pergunta (o cache do provedor pago usa); o redator passa em cada lado.
+    const limpar = (m) => {
+      const texto = String((m && m.content) || '');
+      const fixo = m && m.role === 'system' && m.fixo > 0 ? redact(texto.slice(0, m.fixo)) : '';
+      return { content: (fixo + redact(fixo ? texto.slice(m.fixo) : texto)).slice(0, 12000), ...(fixo ? { fixo: fixo.length } : {}) };
+    };
     const step = (data) => { if (typeof onStep === 'function') try { onStep(data); } catch { /* a tela é opcional */ } };
     let reasoning = ''; // o raciocínio que a pessoa pode abrir depois ("Pensou por N s")
     let thinkAt = 0;
@@ -45,7 +53,7 @@ module.exports = function instalar(ctx) {
     const local = fundo ? null : ctx.acharLocal();
     if (!ctx.secret && !anyProvider(fundo)) await local;
     if (!ctx.secret && !anyProvider(fundo)) throw iaError('Conecte o OpenRouter (ou outro provedor grátis) primeiro, em Ajustes, Conexões.', 'desconectado');
-    const clean = (Array.isArray(messages) ? messages : []).slice(-30).map((m) => ({ role: ['system', 'user', 'assistant'].includes(m && m.role) ? m.role : 'user', content: redact(String((m && m.content) || '')).slice(0, 12000) }));
+    const clean = (Array.isArray(messages) ? messages : []).slice(-30).map((m) => ({ role: ['system', 'user', 'assistant'].includes(m && m.role) ? m.role : 'user', ...limpar(m) }));
     if (!clean.length) throw iaError('Pergunta vazia.');
     const rota = rotear(clean, { intencao, origem, imagem });
     const rOpts = { fundo, privado };
@@ -69,9 +77,10 @@ module.exports = function instalar(ctx) {
     // Piso de max_tokens para modelos que pensam (<think>), só nos grátis (o teto das pagas conta cada token).
     const body = (model, msgs, to) => {
       const max = to && to.paid ? tokens : tokensPara(model, tokens);
-      return { model, messages: paraAnel(to, msgs), max_tokens: max, stream: true, ...Providers.extraBody(to, model, max) };
+      const vao = to && to.sdk ? msgs : msgs.map(({ role, content }) => ({ role, content })); // "fixo" é só do Nexo
+      return { model, messages: paraAnel(to, vao), max_tokens: max, stream: true, ...Providers.extraBody(to, model, max) };
     };
-    const attempt = async (model, via, to) => {
+    const attempt = async (model, via, to, reserva) => {
       tried.push(model);
       const resuming = shown.length > 0;
       let kind = tried.length > 1 ? 'trocando' : 'perguntando';
@@ -84,6 +93,7 @@ module.exports = function instalar(ctx) {
       let pending = resuming ? '' : null; // continuação guardada até dar para achar a repetição
       let wrote = false;
       let thinkingSaid = false;
+      let recebido = ''; // tudo o que chegou, visível ou não: é o que a chave paga cobra
       const t = { t0: now(), ttft: 0, tokens: 0 }; // telemetria viva (health-meter)
       const push = (visible, final = false) => {
         let add = visible;
@@ -99,36 +109,47 @@ module.exports = function instalar(ctx) {
       const onHidden = (type, text) => {
         if (!t.ttft) t.ttft = now();
         thought += text.length;
+        recebido += text;
         think.hide(text);
         if (type === 'raciocinio') addThought(text);
         if (!thinkingSaid && !wrote) { thinkingSaid = true; step({ step: 'pensando', model, via, n: tried.length }); }
       };
       const onContent = (text) => {
         if (!t.ttft) t.ttft = now();
+        recebido += text;
         const h0 = think.hidden.length;
         const visible = think.feed(text);
         if (think.hidden.length > h0) addThought(think.hidden.slice(h0));
         if (think.thinking && !thinkingSaid && !wrote) { thinkingSaid = true; step({ step: 'pensando', model, via, n: tried.length }); }
         if (visible) push(visible);
       };
-      const r = await streamChat(body(model, resuming ? Stream.resumeMessages(clean, redact(before)) : clean, to), { signal, onContent, onHidden, to });
+      const enviadas = resuming ? Stream.resumeMessages(clean, redact(before)) : clean;
+      /** Troca a reserva do teto pelo gasto de verdade (ou pela estimativa, se o provedor não informou). */
+      const cobrar = (usage) => {
+        if (!reserva) return;
+        const u = lerUso(usage);
+        const inTexto = enviadas.map((m) => m.content).join('\n');
+        const outTexto = recebido;
+        const spent = Providers.costUsd(to, model, { ...u, inTexto, outTexto }, now());
+        const tk = { in: u.inTokens ?? Precos.estimarTokens(inTexto, model), out: u.outTokens ?? Precos.estimarTokens(outTexto, model) };
+        teto.conciliar(reserva, spent, tk.in + tk.out);
+        costUsd = Math.round((costUsd + spent) * 1e6) / 1e6;
+        if (u.inTokens !== undefined || u.outTokens !== undefined) tokensUsed = { in: (tokensUsed ? tokensUsed.in : 0) + (u.inTokens || 0), out: (tokensUsed ? tokensUsed.out : 0) + (u.outTokens || 0) };
+      };
+      let r;
+      try { r = await streamChat(body(model, enviadas, to), { signal, onContent, onHidden, to }); } catch (e) {
+        cobrar(null); // cancelada no meio: o provedor cobra o que já processou
+        await savePublic();
+        throw e;
+      }
+      if (r.ok || recebido) cobrar(r.usage);
+      else if (reserva) teto.soltar(reserva);
       if (r.ok) {
         push(think.flush(), true);
         t.tokens = r.usage && Number(r.usage.completion_tokens) > 0 ? Number(r.usage.completion_tokens) : Math.ceil((shown.length - before.length) / 4);
         if (shown.trim() && shown !== before) {
           medir(to, model, rota, r, t);
           countUse(to);
-          if (to && to.paid) {
-            const u = r.usage || {};
-            const spent = Providers.costUsd(to, model, { inTokens: Number.isFinite(u.prompt_tokens) ? u.prompt_tokens : undefined, outTokens: Number.isFinite(u.completion_tokens) ? u.completion_tokens : undefined, inChars: clean.reduce((n, m) => n + m.content.length, 0) + before.length, outChars: shown.length - before.length });
-            const b = byok();
-            b.spentUsd = Math.round((b.spentUsd + spent) * 1e6) / 1e6;
-            costUsd = Math.round((costUsd + spent) * 1e6) / 1e6;
-            if (Number.isFinite(u.prompt_tokens) || Number.isFinite(u.completion_tokens)) {
-              const t = tokensUsed || { in: 0, out: 0 };
-              tokensUsed = { in: t.in + (Number(u.prompt_tokens) || 0), out: t.out + (Number(u.completion_tokens) || 0) };
-            }
-          }
           await savePublic();
           return { done: true, model, via, finish: r.finish };
         }
@@ -151,12 +172,12 @@ module.exports = function instalar(ctx) {
         ...(out.incomplete ? { incomplete: true } : {}), ...(out.finish === 'length' ? { truncated: true } : {}),
       };
     };
-    const run = async (model, via, to = null) => {
+    const run = async (model, via, to = null, reserva = null) => {
       lastVia = via;
       const had = shown.length;
       const lastWriter = writers[writers.length - 1];
       let out;
-      try { out = await attempt(model, via, to); } catch (e) {
+      try { out = await attempt(model, via, to, reserva); } catch (e) {
         if (e && e.kind === 'cancelado') { e.partial = shown.trim(); e.reasoning = reasoning.trim(); e.thinkMs = thinkAt ? (thinkEnd || now()) - thinkAt : 0; }
         throw e;
       }
@@ -192,6 +213,8 @@ module.exports = function instalar(ctx) {
       }
       return null;
     };
+    /** O texto que vai e o limite de saída (com a folga de quem pensa antes). */
+    const piorCaso = () => ({ texto: `${clean.map((m) => m.content).join('\n')}${shown}`, maxTokens: tokens + 1536 });
     // 4) Chaves pagas de outros provedores (OpenAI, Google, Anthropic), só com o teto local do mês ainda com folga.
     const tryPaid = async (p) => {
       done.add(p.id);
@@ -200,10 +223,10 @@ module.exports = function instalar(ctx) {
       const m = ctx.pagoEscolhido(p, b.model[p.id]); // só IDs que o provedor lista (item 68)
       const g = provPub(p.id);
       if (!m || g.pausedUntil > now() || Number(g.limited[m.id]) > now()) return null;
-      // O pior caso desta resposta (tudo o que vai + o limite de saída) precisa caber no que sobra do teto.
-      const worst = Providers.costUsd(p, m.id, { inChars: clean.reduce((n, x) => n + x.content.length, 0) + shown.length, outTokens: tokens + 1536 });
-      if (b.spentUsd + worst > b.capUsd) return null;
-      const out = await run(m.id, 'pago', p);
+      // O pior caso desta resposta precisa caber no que sobra do teto; até ela chegar, o valor fica reservado.
+      const reserva = teto.reservar(Precos.preVoo(m, piorCaso(), now()));
+      if (!reserva) return null;
+      const out = await run(m.id, 'pago', p, reserva);
       if (out.done) { await savePublic(); return out; }
       const f = out.failure;
       if (f.kind === 'chave') invalidOf[p.id] = true;
@@ -269,9 +292,11 @@ module.exports = function instalar(ctx) {
       throw iaError(stop.kind === 'chave' ? 'O OpenRouter recusou a chave. Conecte de novo.' : 'A conta do OpenRouter está com crédito negativo, e isso bloqueia até os modelos grátis. Resolva no site do OpenRouter.', stop.kind);
     }
     // 3) Pago: só se a pessoa ligou, com teto, e se os grátis (OpenRouter e Groq) não deram conta.
-    if (!freeOnly && ctx.secret && await paidAllowed().catch(() => false)) {
+    if (!freeOnly && ctx.secret && ctx.pub.paid.on) {
       const twin = ranked.map((m) => Models.paidTwin(ctx.pub.models.list, m.id)).find(Boolean);
-      if (twin) {
+      // O preço do OpenRouter vem por token; o teto dele é conferido no gasto do mês que a própria conta informa.
+      const pior = twin ? Precos.preVoo({ in: twin.prompt * 1e6, out: twin.completion * 1e6 }, piorCaso(), now()).usd : 0;
+      if (twin && await paidAllowed(pior).catch(() => false)) {
         const out = await run(twin.id, 'pago');
         if (out.done) return finish(out);
       }

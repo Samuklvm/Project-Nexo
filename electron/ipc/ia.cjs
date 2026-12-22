@@ -28,11 +28,23 @@ module.exports = function instalar(nx) {
     };
   }
   registerIpcHandler('connections:get', connectionsView);
+  /** O disjuntor das chaves pagas (ia/teto-gasto.cjs): 80% do teto do mês, teto cheio ou o teto de tokens do dia. */
+  function avisarTeto({ nivel, gasto, teto }) {
+    const vars = { gasto: `US$ ${gasto.toFixed(2)}`, teto: `US$ ${teto.toFixed(2)}` };
+    const titulo = nx.tr('system.ia.teto.titulo', null, 'Chaves pagas no Nexo');
+    const texto = {
+      alerta: () => nx.tr('system.ia.teto.alerta', vars, 'Você já usou {gasto} dos {teto} deste mês. Quando o teto acabar, o Nexo segue só com as IAs grátis.'),
+      bloqueado: () => nx.tr('system.ia.teto.bloqueado', vars, 'O teto de {teto} deste mês não cobre mais uma resposta paga. O Nexo segue com as IAs grátis.'),
+      dia: () => nx.tr('system.ia.teto.dia', null, 'O limite de tokens de hoje das chaves pagas acabou. O Nexo segue com as IAs grátis até amanhã.')
+    }[nivel];
+    if (texto) nx.notifyOnce(`ia-teto-${nivel}-${vars.teto}-${new Date().toISOString().slice(0, nivel === 'dia' ? 10 : 7)}`, titulo, texto());
+  }
   const ia = createIa({
     fs, path, dir: app.getPath('userData'), fetch: (url, init) => net.fetch(url, init), safeStorage,
     openExternal: (url) => nx.abrirLogin(url), createServer: http.createServer,
     home: os.homedir(), user: (() => { try { return os.userInfo().username; } catch { return ''; } })(),
     tr: (chave, vars, texto) => nx.tr(chave, vars, texto),
+    aoTeto: avisarTeto,
     log: (etapa, e, level = 'erro') => { try { errorLog.record({ source: 'principal', level, message: `IA na nuvem: ${String((e && e.message) || e).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
   });
   ia.connectedNow(); // já lê a chave guardada, para o Cortex saber logo se há IA (o recomendado muda com ela)
@@ -44,7 +56,7 @@ module.exports = function instalar(nx) {
   registerIpcHandler('ia:disconnect-groq', async () => ia.disconnectGroq());
   registerIpcHandler('ia:set-provider-key', async (_event, id, key) => ia.setProviderKey(String(id || '').slice(0, 20), String(key || '').slice(0, 300)));
   registerIpcHandler('ia:disconnect-provider', async (_event, id) => ia.disconnectProvider(String(id || '').slice(0, 20)));
-  registerIpcHandler('ia:set-byok', async (_event, patch) => ia.setByok({ capUsd: Number(patch?.capUsd), model: patch?.model && typeof patch.model === 'object' ? Object.fromEntries(Object.entries(patch.model).slice(0, 4).map(([k, v]) => [String(k).slice(0, 20), String(v).slice(0, 60)])) : undefined }));
+  registerIpcHandler('ia:set-byok', async (_event, patch) => ia.setByok({ capUsd: Number(patch?.capUsd), tokensDia: Number(patch?.tokensDia), model: patch?.model && typeof patch.model === 'object' ? Object.fromEntries(Object.entries(patch.model).slice(0, 4).map(([k, v]) => [String(k).slice(0, 20), String(v).slice(0, 60)])) : undefined }));
   registerIpcHandler('ia:set-paid', async (_event, patch) => ia.setPaid({ on: patch?.on === true ? true : patch?.on === false ? false : undefined, capUsd: Number(patch?.capUsd) }));
   registerIpcHandler('ia:refresh-models', async () => ia.refreshModels(true));
   registerIpcHandler('ia:dismiss-change', async () => ia.dismissChange());

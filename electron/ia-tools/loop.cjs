@@ -15,12 +15,17 @@ const Schema = require('./schema.cjs');
 
 const FOLLOW_TOKENS = 500;
 
-/** O catálogo entra no fim do pedido de sistema (ou num pedido de sistema novo, se a conversa não tiver um). */
+/**
+ * O catálogo entra no pedido de sistema (ou num novo, se a conversa não tiver um): logo depois da parte fixa, quando a
+ * mensagem diz onde ela acaba (assim o cache do provedor pago cobre os dois), ou no fim.
+ */
 function withCatalog(messages, prompt) {
   const list = Array.isArray(messages) ? messages.slice() : [];
   const i = list.findIndex((m) => m && m.role === 'system');
   if (i < 0) return [{ role: 'system', content: prompt }, ...list];
-  list[i] = { ...list[i], content: `${list[i].content}\n\n${prompt}` };
+  const { content, fixo } = list[i];
+  const corte = fixo > 0 ? fixo : content.length;
+  list[i] = { ...list[i], content: `${content.slice(0, corte)}\n\n${prompt}${content.slice(corte)}`, ...(fixo > 0 ? { fixo: corte + 2 + prompt.length } : {}) };
   return list;
 }
 

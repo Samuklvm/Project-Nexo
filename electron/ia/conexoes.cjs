@@ -2,6 +2,9 @@
  * Conectar, chave própria e desconectar: parte de electron/ia.cjs (dividido pela guarda de tamanho, 0.11.17).
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
+const Precos = require('../../src/ia/pricing-catalog.js');
+const { PERFIS, simular } = require('../../src/ia/simulador-custo.js');
+
 module.exports = function instalar(ctx) {
   const {
     KEY_RE, Models, PAID, PAID_NOTICE, Providers, QUEUE, adopt, anyProvider, ask, byok,
@@ -16,18 +19,25 @@ module.exports = function instalar(ctx) {
     const ranked = ctx.pub.models ? Models.rankFree(ctx.pub.models.list, now()) : [];
     const providers = QUEUE.map(providerState);
     const b = byok();
+    /** O modelo pago para a tela: o preço de hoje, a virada anunciada e o custo de um mês em cada perfil. */
+    const pagoPub = (m) => {
+      const p = Precos.precoEm(m, now());
+      const virada = Precos.proximaVirada(m, now());
+      const mes = Object.fromEntries(Object.keys(PERFIS).map((k) => [k, simular(m, k, now())]));
+      return { id: m.id, label: m.label, in: p.in, out: p.out, mes, ...(virada ? { virada } : {}) };
+    };
     const paidKeys = PAID.map((p) => ({
       id: p.id, name: p.name, keyHint: p.keyHint,
       connected: Boolean(keys[p.id]), persistent: Boolean(keys[p.id]) && Boolean(persistentOf[p.id]), invalid: Boolean(invalidOf[p.id]),
       model: (ctx.pagoEscolhido(p, b.model[p.id]) || Providers.paidModel(p, b.model[p.id])).id,
-      models: ctx.pagosValidos(p).map((m) => ({ id: m.id, label: m.label, in: m.in, out: m.out }))
+      models: ctx.pagosValidos(p).map(pagoPub)
     }));
     return {
       ready: Boolean(ctx.secret || anyProvider()),
       groq: providers[0],
       providers,
       paidKeys,
-      byok: { capUsd: b.capUsd, spentUsd: b.spentUsd, month: b.month },
+      byok: { capUsd: b.capUsd, spentUsd: b.spentUsd, month: b.month, ...ctx.teto.estado() },
       connected: Boolean(ctx.secret),
       source: ctx.secret ? ctx.secret.source : null,
       persistent: Boolean(ctx.secret) && ctx.persistent,
@@ -132,6 +142,9 @@ module.exports = function instalar(ctx) {
     const b = byok();
     const cap = Number(patch.capUsd);
     if (Number.isFinite(cap)) b.capUsd = Math.max(0, Math.min(1000, Math.round(cap * 100) / 100));
+    const tk = Number(patch.tokensDia);
+    if (Number.isFinite(tk)) b.tokensDia = Math.max(0, Math.min(1e8, Math.round(tk)));
+    if (Number.isFinite(cap) || Number.isFinite(tk)) b.avisados = []; // teto novo: os avisos valem de novo
     if (patch.model && typeof patch.model === 'object') {
       for (const p of PAID) {
         const id = patch.model[p.id];
