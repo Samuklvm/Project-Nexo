@@ -27,6 +27,7 @@ const AGORA = new Date('2026-12-01T15:00:00Z');
 const RUIDO = 20; // pixels: o arredondamento de uma borda pode mudar 1 ou 2 entre duas aberturas iguais
 const TELA = { width: 1280, height: 1600 }; // alta: cada tela mostra mais do que só o começo
 const JANELA_MINIMA = { width: 1100, height: 1600 }; // a menor largura da janela (electron/window-bounds.cjs)
+const GITS = ['/usr/bin/git', '/usr/local/bin/git', '/opt/homebrew/bin/git', String.raw`C:\Program Files\Git\cmd\git.exe`]; // lugares fixos, sem procurar no PATH
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
 
 function opcoes(argv) {
@@ -172,7 +173,9 @@ const telasDe = (pasta) => [...new Set([...fs.readFileSync(path.join(pasta, 'ind
 /** A outra versão numa cópia de trabalho à parte, com a mesma ponte falsa desta (dev/), para comparar só o app. */
 async function comOutraVersao(ref, fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-visual-ref-'));
-  const git = (...args) => execFileSync('git', args, { cwd: RAIZ, stdio: 'ignore' });
+  const programa = GITS.find((x) => fs.existsSync(x));
+  if (!programa) throw new Error('Falta o Git para comparar com outra versão');
+  const git = (...args) => execFileSync(programa, args, { cwd: RAIZ, stdio: 'ignore' });
   git('worktree', 'add', '--detach', dir, ref);
   try {
     fs.cpSync(path.join(RAIZ, 'dev'), path.join(dir, 'dev'), { recursive: true, force: true });
