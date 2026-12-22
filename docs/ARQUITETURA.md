@@ -78,6 +78,8 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 
 - `pensamento24h.cjs` diz quando: a cada 10 min com o PC parado, a cada 20 min em uso, nunca durante um jogo. Bateria abaixo de 25%, calor, jogo e "Pausar 24/7" cortam a pergunta no meio.
 - `agenda.cjs` diz o quê: a pergunta mais importante que tem número novo. `curiosidades.cjs` junta os números; a resposta só é guardada se todo número dela estiver neles.
+- O pulso (`electron/runtime/pulso.cjs`, com `aneis.cjs` e `surpresas.cjs`) lê o PC de 1 em 1 segundo, só na memória, e avisa quando algo foge do normal daquele uso: a surpresa vira a próxima pergunta.
+- `ciclos/sintese.cjs` guarda o que muda o que ele sabe. Investigação que terminou sem causa: a IA sugere outras (`mind.js`), que entram no mapa como semente fraca e só um experimento promove. Reflexões que se acumulam: viram uma de um nível acima (`arvore.cjs`), com as folhas apontando para os registros medidos e a certeza da fonte mais fraca.
 - `electron/ia/orcamento-fundo.cjs` diz quanto: metade de cada limite grátis é sempre da pessoa, e o resto é espalhado até a cota renovar, em rodízio entre os modelos.
 
 **Em qual processo ele roda.** Por padrão, no principal. Com a flag `app.utilityWorker`, o Cortex e a memória vão para o utilityProcess, e a tela deixa de dividir o processo com o SQLite e com as contas das investigações:
