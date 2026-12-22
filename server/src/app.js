@@ -5,6 +5,7 @@
  *  /v1/me            conta: ver e APAGAR TUDO (direito da pessoa, LGPD)
  *  /v1/sync          uma cópia criptografada por PC; trazer dados de outro PC é escolha da pessoa no app
  *  /v2/sync          Sync 2.0: deltas cifrados ponta a ponta, cofre de contas e aprovação de PC (src/routes/sync-v2.js)
+ *  /v1/ingest        envio único do app: CBOR + X-Payload-BLAKE3, uma gravação e fila (src/routes/ingest.js)
  *  /v1/errors        relatórios de erro agrupados (com o e-mail só de quem está logado e aceitou)
  *  /v1/telemetry     um pacote por dia, anônimo (código aleatório do PC), só para quem ligou
  *  /v1/test-library  Biblioteca Global de Métodos de Teste, anônima (src/routes/test-library.js)
@@ -35,6 +36,8 @@ import { createTestLibrary } from './routes/test-library.js';
 import { createAdmin2, SELF_AUDIT } from './routes/admin2.js';
 import { createTools2 } from './tools-admin2.js';
 import { aggregateTelemetry } from './telemetria.js';
+import { createIngest, FILA_CRON } from './routes/ingest.js';
+import { createLongoPrazo } from './longo-prazo.js';
 
 export { SERVER_VERSION, ROLES } from './http.js';
 export { aggregateTelemetry } from './telemetria.js';
@@ -66,12 +69,15 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
   const syncV2 = createSyncV2({ session: (...args) => sessionRef(...args), limit, now });
   const { roleOf, session, login, logout, me, deleteMe, listDevices, putDevice, getDevice, deleteDevice } = createConta({ fetchImpl, ipKey, limit, now, extraWipe: syncV2.wipeStatements });
   sessionRef = session;
-  const { forgetErrorEmail, postErrors, postTelemetry, toolErrors } = createRelatos({ ipKey, limit, now, session });
+  const relatos = createRelatos({ ipKey, limit, now, session });
+  const { forgetErrorEmail, postErrors, postTelemetry, toolErrors } = relatos;
   const { adminLink, adminEnter, adminSession, panelPage } = createPainelSessao({ now, roleOf, session });
   // Biblioteca Global de Métodos de Teste (0.11.17, itens 30 e 31): anônima; a revogação é do painel.
   const testLibrary = createTestLibrary({ ipKey, limit, now, adminSession });
   const oauth = createOAuth({ now, limit, ipKey, json, readJson, page, adminSession, roleOf, ROLE_NAMES: ROLES, CAN });
   const contagem = createContagem({ now, limit, ipKey, json, readJson, HttpError });
+  const ingest = createIngest({ ipKey, limit, now, relatos, contagem });
+  const longoPrazo = createLongoPrazo({ now });
   const queries = createQueries({ now });
   const cron = createCron({ now, fetchImpl, queries });
   // Painel Admin 2.0 (frota, triagem, sync, flags, canário, exportar para o Claude, auditoria): src/routes/admin2.js.
@@ -80,7 +86,7 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
   const { adminApi, summaryData, usersData, errorListData, errorDetailRows, telemetryRows, markErrorByClaude, claudeHistory, dailyStats } = createPainel({ adminSession, cron, now, oauth, queries, extraRoutes: admin2.ADMIN_ROUTES, audit: admin2.audit, selfAudit: SELF_AUDIT });
   detailRef = errorDetailRows;
   // Ferramentas do Claude: as do Nexo e, só nos testes, as que o teste injeta.
-  const mcp = createMcp({ tools: [...createTools({ summaryData, usersData, errorListData, errorDetailRows, telemetryRows, aggregateTelemetry, markErrorByClaude, claudeHistory, queries, githubTotal: cron.githubTotal, dailyStats, vigias: (env, dias) => vigias(env, { dias, agora: now() }) }), ...createTools2(admin2.dados), ...extraTools], serverVersion: SERVER_VERSION, bearer: oauth.bearer, limit, json, now, emptyHeaders: { 'cache-control': 'no-store', ...SECURITY_HEADERS } });
+  const mcp = createMcp({ tools: [...createTools({ summaryData, usersData, errorListData, errorDetailRows, telemetryRows, aggregateTelemetry, markErrorByClaude, claudeHistory, queries, githubTotal: cron.githubTotal, dailyStats, porMes: longoPrazo.porMes, vigias: (env, dias) => vigias(env, { dias, agora: now() }) }), ...createTools2(admin2.dados), ...extraTools], serverVersion: SERVER_VERSION, bearer: oauth.bearer, limit, json, now, emptyHeaders: { 'cache-control': 'no-store', ...SECURITY_HEADERS } });
 
   /** Rotas fixas: "MÉTODO caminho" → função (request, env, url). */
   const ROUTES = new Map([
@@ -89,6 +95,7 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
     ['GET /v1/me', me],
     ['DELETE /v1/me', deleteMe],
     ['GET /v1/sync', listDevices],
+    ['POST /v1/ingest', ingest.ingest],
     ['POST /v1/errors', postErrors],
     ['POST /v1/errors/forget-email', forgetErrorEmail],
     ['POST /v1/telemetry', postTelemetry],
@@ -157,8 +164,12 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
         return json({ error: status >= 500 ? 'Erro interno do servidor.' : error.message, ...(status < 500 && error?.code ? { code: String(error.code).slice(0, 40) } : {}) }, status);
       }
     },
-    /** Limpeza diária (cron). */
-    async scheduled(_event, env) {
+    /** Cron: a fila do /v1/ingest de 2 em 2 minutos (e o resumo de longo prazo quando ela está vazia); a limpeza, uma vez por dia. */
+    async scheduled(event, env) {
+      if (event?.cron === FILA_CRON) {
+        if (!await ingest.drain(env)) await longoPrazo.resumir(env);
+        return;
+      }
       const at = now();
       // Contagem: cada parte por si (uma falha não impede as outras nem as limpezas).
       try { await cron.fotoDiaria(env); } catch (error) { console.error('nexo-cron foto', error?.name || 'Error'); }
@@ -186,6 +197,8 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
         env.DB.prepare('DELETE FROM oauth_clients WHERE created_at < ? AND client_id NOT IN (SELECT client_id FROM oauth_grants)').bind(at - 7 * DAY),
         env.DB.prepare('DELETE FROM claude_actions WHERE at < ?').bind(at - 180 * DAY),
         ...cron.limpeza(env),
+        ...ingest.limpeza(env, at),
+        ...longoPrazo.limpeza(env, at),
         ...testLibrary.limpeza(env, at),
         ...admin2.limpeza(env)
       ]);

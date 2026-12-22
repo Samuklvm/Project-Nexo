@@ -1,6 +1,9 @@
 /*
  * Rotas que recebem dados dos PCs: relatórios de erro agrupados, telemetria diária anônima
  * e a leitura dos erros por chave de acesso das ferramentas (sem e-mails).
+ *
+ * Cada rota tem duas metades: conferir e limpar o que chegou, e os comandos que gravam. O POST /v1/ingest usa as mesmas
+ * metades em horas diferentes: confere na chegada e grava pela fila (src/routes/ingest.js).
  */
 import { DAY, EMAIL, HttpError, json, readJson } from '../http.js';
 import { sha256Hex } from '../crypto.js';
@@ -20,7 +23,11 @@ export function createRelatos(deps) {
     const installId = String(body.installId || '');
     if (!RE.installId.test(installId)) throw new HttpError(400, 'Instalação inválida.');
     await limit(env, `errmail:${installId}`, 20);
-    const result = await env.DB.prepare('UPDATE error_reports SET email = NULL, email_verified = 1 WHERE install_id = ? AND email IS NOT NULL').bind(installId).run();
+    const [result] = await env.DB.batch([
+      env.DB.prepare('UPDATE error_reports SET email = NULL, email_verified = 1 WHERE install_id = ? AND email IS NOT NULL').bind(installId),
+      // O que ainda espera na fila do /v1/ingest também perde o e-mail.
+      env.DB.prepare('UPDATE ingest_raw SET email = NULL WHERE origem = ? AND email IS NOT NULL').bind(installId)
+    ]);
     return json({ ok: true, cleared: result?.meta?.changes ?? 0 });
   }
 
@@ -36,16 +43,27 @@ export function createRelatos(deps) {
     return EMAIL.test(contact) ? { email: contact, verified: 0 } : { email: null, verified: 1 };
   }
 
-  /** Os dois comandos de um relatório válido: o grupo do erro (texto limpo de novo) e a contagem deste PC. */
-  function reportStatements(env, report, { installId, email, verified, version, platform, at }) {
-    const source = SOURCES.has(report.source) ? report.source : 'principal';
-    const level = LEVELS.has(report.level) ? report.level : 'erro';
-    const message = redact(text(report.message, LIMITS.message)) || 'Erro sem mensagem';
-    const stack = redact(text(report.stack, LIMITS.stack));
-    const context = redact(text(report.context, LIMITS.context));
-    const count = clampInt(report.count, 1, 100000, 1);
-    const lastAt = Math.min(at, clampInt(report.lastAt, at - 400 * DAY, at, at));
-    const firstAt = Math.min(lastAt, clampInt(report.firstAt, at - 400 * DAY, at, lastAt));
+  /** Só os relatórios que valem, com o texto limpo de novo e as datas conferidas. */
+  function cleanReports(list, at) {
+    return (Array.isArray(list) ? list.slice(0, LIMITS.reportsPerPost) : []).filter((report) => report && RE.signature.test(String(report.signature || ''))).map((report) => {
+      const lastAt = Math.min(at, clampInt(report.lastAt, at - 400 * DAY, at, at));
+      return {
+        signature: String(report.signature),
+        source: SOURCES.has(report.source) ? report.source : 'principal',
+        level: LEVELS.has(report.level) ? report.level : 'erro',
+        message: redact(text(report.message, LIMITS.message)) || 'Erro sem mensagem',
+        stack: redact(text(report.stack, LIMITS.stack)),
+        context: redact(text(report.context, LIMITS.context)),
+        count: clampInt(report.count, 1, 100000, 1),
+        firstAt: Math.min(lastAt, clampInt(report.firstAt, at - 400 * DAY, at, lastAt)),
+        lastAt
+      };
+    });
+  }
+
+  /** Os comandos de um relatório já limpo: o grupo do erro, a contagem deste PC e o histórico por versão. */
+  function reportStatements(env, report, { installId, email, verified, version, platform }) {
+    const { source, level, message, stack, context, count, firstAt, lastAt } = report;
     return [
       env.DB.prepare(`INSERT INTO error_groups (signature, source, level, message, stack, context, first_at, last_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(signature) DO UPDATE SET message = excluded.message, context = excluded.context, stack = CASE WHEN excluded.stack != '' THEN excluded.stack ELSE error_groups.stack END,
@@ -81,20 +99,21 @@ export function createRelatos(deps) {
     const version = RE.version.test(String(body.version || '')) ? body.version : '0.0.0';
     const platform = PLATFORMS.has(body.platform) ? body.platform : 'win32';
     const { email, verified } = await reportEmail(request, env, body);
-    const valid = (Array.isArray(body.reports) ? body.reports.slice(0, LIMITS.reportsPerPost) : []).filter((report) => report && RE.signature.test(String(report.signature || '')));
-    if (!valid.length) return json({ ok: true, accepted: 0 });
     const at = now();
-    const statements = valid.flatMap((report) => reportStatements(env, report, { installId, email, verified, version, platform, at }));
-    const reopen = await reopenStatement(env, [...new Set(valid.map((report) => report.signature))], version);
-    if (reopen) statements.push(reopen);
-    statements.push(seenInstall(env, installId, version, platform, 'erros'));
-    await env.DB.batch(statements);
-    return json({ ok: true, accepted: valid.length });
+    const reports = cleanReports(body.reports, at);
+    if (!reports.length) return json({ ok: true, accepted: 0 });
+    await env.DB.batch(await errorWrites(env, reports, { installId, email, verified, version, platform, at }));
+    return json({ ok: true, accepted: reports.length });
+  }
+
+  /** Tudo que uma leva de relatórios limpos grava: cada erro, a reabertura dos corrigidos que voltaram e a instalação. */
+  async function errorWrites(env, reports, who) {
+    const reopen = await reopenStatement(env, [...new Set(reports.map((report) => report.signature))], who.version);
+    return [...reports.flatMap((report) => reportStatements(env, report, who)), ...(reopen ? [reopen] : []), seenInstall(env, who, 'erros')];
   }
 
   /** Primeira e última vez que uma instalação apareceu (base de "usuários novos" no painel). */
-  function seenInstall(env, installId, version, platform, via) {
-    const at = now();
+  function seenInstall(env, { installId, version, platform, at }, via) {
     return env.DB.prepare(`INSERT INTO installs (install_id, first_seen, last_seen, first_version, last_version, platform, via) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(install_id) DO UPDATE SET last_seen = MAX(installs.last_seen, excluded.last_seen), last_version = excluded.last_version, platform = excluded.platform`).bind(installId, at, at, version, version, platform, via);
   }
@@ -108,26 +127,37 @@ export function createRelatos(deps) {
     await limit(env, `tel:${installId}`, 30);
     // A16-p1: limite por IP antes de qualquer escrita no D1 (um installId inventado por pedido não passa daqui).
     await limit(env, `telip:${(await ipKey(request, env)).slice(3)}`, 300);
-    const data = cleanTelemetry(body.data);
-    if (!data) throw new HttpError(400, 'Telemetria inválida.');
-    const today = dayOf(now());
-    if (body.day !== undefined && !isCalendarDay(body.day)) throw Object.assign(new HttpError(400, 'Dia inválido.'), { code: 'dia-invalido' });
-    const day = body.day || today;
-    // Dia no futuro (relógio do PC adiantado): recusa em vez de gravar como hoje — senão sobrescreveria o resumo de hoje.
-    if (day > today) throw Object.assign(new HttpError(400, 'Dia no futuro: confira o relógio do PC.'), { code: 'dia-futuro' });
-    if (day < dayOf(now() - 7 * DAY)) throw Object.assign(new HttpError(400, 'Dia antigo demais.'), { code: 'dia-antigo' });
-    const partial = body.partial === true ? 1 : 0;
-    if (partial && day !== today) throw Object.assign(new HttpError(400, 'Resumo parcial só vale para hoje.'), { code: 'parcial-fora-de-hoje' });
+    const entry = cleanDay(body);
     const version = RE.version.test(String(body.version || '')) ? body.version : '0.0.0';
     const platform = PLATFORMS.has(body.platform) ? body.platform : 'win32';
-    // O completo sempre substitui o parcial; um parcial nunca substitui um completo já recebido.
-    await env.DB.batch([
+    await env.DB.batch(telemetryWrites(env, entry, { installId, version, platform, at: now() }));
+    return json({ ok: true, partial: entry.partial === 1 });
+  }
+
+  /** Um resumo do dia conferido: { data, day, partial }. Fora do combinado, erro 400 com o código do motivo. */
+  function cleanDay(body) {
+    const refuse = (code, message) => Object.assign(new HttpError(400, message), { code });
+    const data = cleanTelemetry(body.data);
+    if (!data) throw refuse('telemetria-invalida', 'Telemetria inválida.');
+    const today = dayOf(now());
+    if (body.day !== undefined && !isCalendarDay(body.day)) throw refuse('dia-invalido', 'Dia inválido.');
+    const day = body.day || today;
+    // Dia no futuro (relógio do PC adiantado): recusa em vez de gravar como hoje — senão sobrescreveria o resumo de hoje.
+    if (day > today) throw refuse('dia-futuro', 'Dia no futuro: confira o relógio do PC.');
+    if (day < dayOf(now() - 7 * DAY)) throw refuse('dia-antigo', 'Dia antigo demais.');
+    const partial = body.partial === true ? 1 : 0;
+    if (partial && day !== today) throw refuse('parcial-fora-de-hoje', 'Resumo parcial só vale para hoje.');
+    return { data, day, partial };
+  }
+
+  /** O completo sempre substitui o parcial; um parcial nunca substitui um completo já recebido. */
+  function telemetryWrites(env, { data, day, partial }, who) {
+    return [
       env.DB.prepare(`INSERT INTO telemetry (install_id, day, version, platform, data, received_at, partial) VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(install_id, day) DO UPDATE SET version = excluded.version, platform = excluded.platform, data = excluded.data, received_at = excluded.received_at, partial = excluded.partial
-        WHERE excluded.partial = 0 OR telemetry.partial = 1`).bind(installId, day, version, platform, JSON.stringify(data), now(), partial),
-      seenInstall(env, installId, version, platform, 'telemetria')
-    ]);
-    return json({ ok: true, partial: Boolean(partial) });
+        WHERE excluded.received_at >= telemetry.received_at AND (excluded.partial = 0 OR telemetry.partial = 1)`).bind(who.installId, day, who.version, who.platform, JSON.stringify(data), who.at, partial),
+      seenInstall(env, who, 'telemetria')
+    ];
   }
 
   /* ---------- Ferramentas (chave de acesso, só leitura dos erros, sem e-mails) ---------- */
@@ -147,5 +177,5 @@ export function createRelatos(deps) {
       GROUP BY g.signature ORDER BY g.last_at DESC LIMIT 200`).bind(status, status).all();
     return json({ groups: results, generatedAt: now() });
   }
-  return { forgetErrorEmail, postErrors, postTelemetry, toolErrors };
+  return { forgetErrorEmail, postErrors, postTelemetry, toolErrors, reportEmail, cleanReports, errorWrites, cleanDay, telemetryWrites };
 }

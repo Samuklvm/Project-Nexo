@@ -149,7 +149,7 @@ O servidor roda na **Cloudflare** (Workers e banco D1), num endereço `*.workers
   - **Biblioteca e laboratório:** quantos jogos por loja e quantos instalados (**sem os nomes**), quantas sessões gravadas e com FPS, e quantas alterações do Diário foram aplicadas ou revertidas no dia (pelo nome fixo da ação).
 - **O que nunca vai:** nome do computador ou do usuário, e-mail, conta, pastas, nomes de arquivos, de programas ou de jogos, texto digitado, endereço de rede e os valores lidos dos sensores um a um.
 - **Com o quê:** um código aleatório criado neste PC. **Sem e-mail, sem conta, sem nome do computador**, mesmo se você estiver com a sincronização ligada (a telemetria nunca leva a sessão).
-- **Retenção:** 120 dias. O painel do criador mostra só somas e medianas entre os PCs.
+- **Retenção:** 120 dias. O painel do criador mostra só somas e medianas entre os PCs. O que o app manda pelo envio único (`/v1/ingest`) passa antes por uma fila, já limpo, e sai dela em minutos; a marca de que aquele envio chegou some em até 3 dias. Depois dos 120 dias ficam só dois resumos por dia, por até 25 meses: **quantos** PCs diferentes apareceram (um cálculo aproximado, do qual não dá para voltar ao código de nenhum PC) e a **distribuição** das medidas somada entre todos.
 
 ### Contagem de uso (ligada por padrão)
 
