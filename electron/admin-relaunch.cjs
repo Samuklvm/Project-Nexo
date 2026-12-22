@@ -1,4 +1,7 @@
 /*
+ * Desde a 0.11.18, com o serviço de ajustes respondendo, o Nexo fica sem administrador (broker/sem-admin.cjs) e nada
+ * daqui roda. O que segue é a reserva, para quando o serviço falta.
+ *
  * O Nexo sempre como administrador (0.11.15, pedido do Samuel): aberto sem admin numa conta que É administradora (o
  * token filtrado do UAC), o Nexo pede o UAC uma vez e passa a rodar como admin. Conta padrão (não administradora):
  * nunca pede, porque o UAC pediria a senha de outra conta e o Nexo passaria a rodar como ela (outra pasta de dados,
@@ -65,10 +68,11 @@ function relaunchScript(exePath, argv = [], { fallback = false } = {}) {
 
 /**
  * Decide se esta abertura deve pedir para virar administrador.
- * deps: platform, isPackaged, argv, run(file, args) -> { code, stdout } (whoami pelo caminho do System32).
+ * deps: platform, isPackaged, argv, run(file, args) -> { code, stdout } (whoami pelo caminho do System32) e
+ * servicoBasta({ grupos, timing }) -> true quando o serviço de ajustes dispensa o administrador.
  * -> { relaunch: boolean, admin: boolean|null, reason, timing }
  */
-async function shouldRelaunch({ platform = process.platform, isPackaged, argv = [], run }) {
+async function shouldRelaunch({ platform = process.platform, isPackaged, argv = [], run, servicoBasta = async () => false }) {
   const timing = relaunchTiming(argv);
   if (platform !== 'win32') return { relaunch: false, admin: null, reason: 'plataforma', timing };
   if (!isPackaged) return { relaunch: false, admin: null, reason: 'desenvolvimento', timing };
@@ -79,6 +83,7 @@ async function shouldRelaunch({ platform = process.platform, isPackaged, argv = 
   if (isElevated(who.stdout)) return { relaunch: false, admin: true, reason: 'ja-admin', timing, sid };
   if (argv.includes(RELAUNCHED) || argv.includes(NO_ADMIN)) return { relaunch: false, admin: false, reason: 'ja-tentou', timing, sid };
   if (!isAdminMember(who.stdout)) return { relaunch: false, admin: false, reason: 'conta-padrao', timing, sid };
+  if (await servicoBasta({ grupos: who.stdout, timing })) return { relaunch: false, admin: false, reason: 'servico', timing, sid };
   // Escondido não pede o UAC (ficaria atrás de tudo), mas pode usar a tarefa da bandeja, que não pede nada.
   if (timing === 'nunca') return { relaunch: false, admin: false, reason: 'escondido', timing, sid };
   return { relaunch: true, admin: false, reason: 'pedir-uac', timing, sid };

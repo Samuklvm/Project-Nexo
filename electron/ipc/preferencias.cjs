@@ -12,6 +12,7 @@ const { comBroker, createBroker, podeUsar } = require('../broker/broker-client.c
 const { createLeituras } = require('../broker/leituras.cjs');
 const { createManutencao } = require('../broker/manutencao.cjs');
 const { createModoSozinho } = require('../broker/modo-sozinho.cjs');
+const { createSemAdmin, marcaEmArquivo } = require('../broker/sem-admin.cjs');
 const { systemTool } = require('../system-path.cjs');
 const { createSensorService } = require('../sensor-service.cjs');
 const nodeNet = require('net');
@@ -203,6 +204,7 @@ module.exports = function instalar(nx) {
   const leituras = createLeituras({ broker });
   const manutencao = createManutencao({ broker });
   const modoSozinho = createModoSozinho({ broker, elevate: pedirUac });
+  const servicoBasta = createSemAdmin({ broker, marca: marcaEmArquivo({ fs, file: path.join(app.getPath('userData'), 'medir-fps-liberado') }), registrar: (nota) => crumb('admin', nota) });
 
   // ---- Serviço de sensores (temperatura do processador com o driver PawnIO) ----
   const sensorService = process.platform === 'win32' ? createSensorService({
@@ -229,6 +231,8 @@ module.exports = function instalar(nx) {
   /** Sempre ativo: na primeira abertura (e quando o serviço muda de versão) o Nexo instala o serviço; o Windows pede a permissão. */
   async function autoSensorSetup() {
     if (!sensorService || !app.isPackaged) return;
+    // Sem administrador, instalar abre a janela do Windows: na bandeja, espera a pessoa abrir o Nexo.
+    if (nx.nexoAdminCache !== true && !nx.mainWindow?.isVisible()) { nx.mainWindow?.once('show', () => { setTimeout(() => autoSensorSetup().catch(() => {}), 5000); }); return; }
     const state = await sensorService.status().catch(() => null);
     if (!state?.needsInstall) return;
     const last = JSON.parse(await fs.readFile(SENSOR_SETUP_FILE(), 'utf8').catch(() => '{}'));
@@ -284,6 +288,6 @@ if ($dg) { $vbs = [int]$dg.VirtualizationBasedSecurityStatus; $hvci = [bool](@($
   Object.assign(nx, {
     AUTOSTART_FILE, TRAVOU_ATALHO, applySettings, applyTray, autoSensorSetup, broker, detectImageExtension, elevate,
     leituras, loadSettings, machineId, manutencao, modoSozinho, notifyOnce, notifyTravou, readCountPreference, readSharePreference, readSystemFacts,
-    sensorService, showWindow, startHidden, writeCountPreference, writeSharePreference
+    sensorService, servicoBasta, showWindow, startHidden, writeCountPreference, writeSharePreference
   });
 };

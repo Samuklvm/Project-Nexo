@@ -4,7 +4,7 @@
  *
  * createBroker({ net, run }) →
  *   pedir(verb, args, { timeout })  → o resultado do verbo; lança com `enviado` dizendo se o pedido chegou a sair
- *   status()                        → { ligado, versao, verbos, sozinho, conta } (nunca lança)
+ *   status()                        → { ligado, ausente, versao, verbos, sozinho, conta } (nunca lança)
  * podeUsar({ app, platform })     → este Nexo pode falar com o serviço?
  * comBroker({ broker, elevate, registrar }) → a mesma assinatura do elevate: tenta o serviço e, se ele não puder
  *   atender, pede a permissão do Windows como sempre. Um pedido que ficou sem resposta nunca é repetido pelo outro caminho.
@@ -98,7 +98,7 @@ function createBroker({ net, run, platform = process.platform, pipe = PIPE }) {
     try {
       const r = await pedir('status', {}, { timeout: 5000 });
       return { ligado: true, versao: r.host, verbos: Array.isArray(r.verbs) ? r.verbs.map(String) : [], sozinho: r.solo === true, conta: String(r.account || '') };
-    } catch (erro) { return { ligado: false, versao: null, verbos: [], motivo: erro.message }; }
+    } catch (erro) { return { ligado: false, ausente: erro.ausente === true, versao: null, verbos: [], motivo: erro.message }; }
   }
 
   return { pedir, status };
