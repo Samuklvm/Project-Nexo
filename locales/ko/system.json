@@ -34,7 +34,6 @@
   "system.ia.teto.bloqueado": "이번 달 한도인 {teto}를 초과하여 유료 응답을 더 이상 제공할 수 없습니다. Nexo는 무료 AI로 계속 작동합니다.",
   "system.ia.teto.dia": "유료 키의 오늘 토큰 한도가 소진되었습니다. 내일까지만 Nexo가 무료 AI로 계속 작동합니다.",
   "system.ia.leitura.pronta": "읽기 완료.",
-  "system.ia.leitura.itens": "읽기 완료: 항목 {n}개.",
   "system.ia.politica.contaminada": "확인이 필요해요: 이 대화에서 Nexo 외부의 텍스트를 읽었으며, 이후 여러분의 동의 없이는 PC를 변경하지 않습니다.",
   "system.ia.politica.triade": "확인하기 전에 검토하세요: 이 대화에서 Nexo 외부의 텍스트와 사용자 데이터를 읽었습니다. 본인이 직접 요청한 경우에만 확인을 눌러주세요.",
   "system.ia.politica.saida": "확인하기 전에 주소를 확인하세요: 이 대화에서 사용자 데이터를 읽었습니다.",
