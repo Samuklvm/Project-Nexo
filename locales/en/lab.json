@@ -86,5 +86,15 @@
   "analysis.episodesCount": "episodes",
   "analysis.desktopOnly": "Process reading is available in the desktop app.",
   "analysis.measuring": "Measuring…",
-  "analysis.measureFailed": "Could not read processes."
+  "analysis.measureFailed": "Could not read processes.",
+  "analysis.leituraProcessosDisponivelAplicativo": "Process reading is available in the desktop app.",
+  "analysis.medindo": "Measuring…",
+  "analysis.naoFoiPossivelLer": "Could not read the processes.",
+  "analysis.cortexViuProblemaReal": "Cortex saw a real issue in the last few minutes and opened an investigation.",
+  "analysis.monitoramentoAtivo": "Active monitoring",
+  "analysis.analiseConcluidaNadaPreocupante": "Analysis complete: nothing to worry about.",
+  "insight.memory.summary_linux": "With low free RAM, the system starts using the disk as support, and everything slows down.",
+  "insight.uptime.summary_linux": "Restarting clears memory leaks and applies pending system updates.",
+  "insight.session.memory.summary_linux": "Staying near 100% RAM forces the system to use the disk as support and causes freezes.",
+  "analysis.analiseConcluida": "Analysis complete: {count} {count2}."
 }
