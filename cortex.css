@@ -228,7 +228,9 @@ body[data-view="cortex"] .titlebar { position: relative; z-index: 2; }
   border: 1px solid var(--silk-hi); background: linear-gradient(180deg, #7a141d, #4d0b11); font: 600 9.5px/1 var(--display); letter-spacing: 0.24em; text-transform: uppercase; color: var(--bone); box-shadow: 0 6px 18px rgba(179, 32, 44, 0.35); }
 [data-view-panel="cortex"] .cx-reco::before, .cx-first .cx-reco::before { content: ""; width: 6px; height: 6px; transform: rotate(45deg); background: var(--gold-hi); }
 [data-view-panel="cortex"] .cx-pact-extra { margin: 22px auto 0; max-width: 760px; padding: 22px 26px; text-align: center; border: 1px solid rgba(var(--gild), 0.22); background: rgba(10, 9, 13, 0.6); }
-[data-view-panel="cortex"] .cx-pact-extra > p { font: 400 15px/1.4 var(--font); color: var(--bone-dim); }
+[data-view-panel="cortex"] .cx-pact-extra > p { font: 400 15px/1.4 var(--font); color: var(--bone-dim); margin: 0; }
+[data-view-panel="cortex"] .cx-pact-extra > * + .cx-btn { margin-top: 14px; }
+[data-view-panel="cortex"] .cx-pact-extra > * + p { margin-top: 18px; }
 [data-view-panel="cortex"] .cx-risks { display: inline-flex; gap: 0; margin-top: 14px; border: 1px solid rgba(var(--gild), 0.35); }
 [data-view-panel="cortex"] .cx-risks button { padding: 11px 18px; border: 0; border-left: 1px solid rgba(var(--gild), 0.2); background: transparent; color: var(--bone-dim); font: 600 11px/1 var(--display); letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; transition: background 0.25s, color 0.25s; }
 [data-view-panel="cortex"] .cx-risks button:first-child { border-left: 0; }

@@ -53,6 +53,7 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     const ia = /[?&]ia\b/.test(location.search);
     const listeners = new Set();
     const emit = (payload) => listeners.forEach((cb) => { try { cb(payload); } catch (error) { console.error(error); } });
+    const solo = { servico: true, liberado: false };
     const settings = { permission: ia ? 'sozinho' : 'observar', maxRisk: 'baixo', chosen: false, recommended: ia ? 'sozinho' : 'observar', iaLocal: ia, extremo: { on: false, modo: 'botao' },
       semInterrupcoes: { on: false, desde: null, ultimo: /[?&]resumo\b/.test(location.search) ? { desde: Date.now() - 2.5 * 3600e3, ate: Date.now() - 60e3 } : null } };
     let testando = null;
@@ -268,6 +269,8 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
         memoria: { bytes: 3.4e6, saude: { ok: true } }, investigacoes: { abertas: all.filter((d) => d.status !== 'concluida' && d.status !== 'aguardando').length, aguardando: all.filter((d) => d.status === 'aguardando').length, concluidas: all.filter((d) => d.status === 'concluida').length },
         ativosHoje, testesHoje: ativosHoje, testando, config: { ...settings }, desde: now - 9.3 * DAY, provadas: 1 }),
       cortexSettings: async () => ({ ...settings }),
+      cortexSoloState: async () => ({ ...solo }),
+      cortexSoloAllow: async () => { solo.liberado = true; return { ...solo, recusou: false }; },
       cortexSetSettings: async (patch = {}) => {
         if (typeof patch.semInterrupcoes === 'boolean' && Object.keys(patch).length === 1) {
           const q = settings.semInterrupcoes;

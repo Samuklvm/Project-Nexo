@@ -8,15 +8,17 @@ const assert = require('node:assert/strict');
 const net = require('node:net');
 const { execFile, execFileSync } = require('node:child_process');
 const { CHAVE, createBroker, comBroker } = require('../../electron/broker/broker-client.cjs');
+const { createManutencao } = require('../../electron/broker/manutencao.cjs');
 const { createLeituras } = require('../../electron/broker/leituras.cjs');
 const { TWEAKS } = require('../../electron/system-scan.cjs');
+const REG = `${process.env.SystemRoot}\\System32\\reg.exe`;
 const POWERSHELL = `${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
 
 const run = (file, args) => new Promise((resolve) => { execFile(file, args, (error, stdout) => resolve({ code: error ? 1 : 0, stdout: String(stdout || '') })); });
 const broker = createBroker({ net, run });
 const semUac = async (task) => { throw new Error(`${task} caiu no UAC`); };
 const elevar = comBroker({ broker, elevate: semUac, registrar: console.log });
-const ler = (key, name) => { try { return execFileSync('reg', ['query', `HKLM\\${key}`, '/v', name, '/reg:64'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return null; } };
+const ler = (key, name) => { try { return execFileSync(REG, ['query', `HKLM\\${key}`, '/v', name, '/reg:64'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return null; } };
 
 const MODOS = {
   async aceito() {
@@ -65,6 +67,31 @@ const MODOS = {
     assert.equal(noGrupo(), '1');
     assert.equal((await elevar('perf-log-users', { action: 'add' })).result.changed, false);
     if (estava === '0') { await elevar('perf-log-users', { action: 'remove' }); assert.equal(noGrupo(), '0'); }
+    // Manutenção: sem a permissão que só a janela do Windows grava, nada começa; com ela, começa, para e acaba.
+    const manutencao = createManutencao({ broker });
+    assert.equal(status.sozinho, false);
+    assert.match((await manutencao.rodar('sfc')).resumo, /permissão/);
+    assert.ok(await leituras.temporizadores() >= 0);
+    const SOZINHO = `HKLM\\SOFTWARE\\NexoDeviceCare\\Broker\\Sozinho`;
+    execFileSync(REG, ['add', SOZINHO, '/v', status.conta, '/t', 'REG_DWORD', '/d', '1', '/f', '/reg:64']);
+    assert.equal((await broker.status()).sozinho, true);
+    const unidade = process.env.SystemDrive[0];
+    const otimizada = await manutencao.rodar('otimizar-unidade', unidade);
+    console.log('defrag:', otimizada);
+    assert.ok(Number.isInteger(otimizada.code) && otimizada.resumo, 'o defrag terminou e disse algo');
+    const sfc = manutencao.rodar('sfc');
+    await new Promise((resolve) => { setTimeout(resolve, 6000); });
+    await assert.rejects(broker.pedir('job-start', { tool: 'defrag', drive: unidade }), /já tem uma manutenção/);
+    const uso = await manutencao.cpuUsada('sfc');
+    console.log('CPU do sfc em 5 s:', uso);
+    assert.ok(uso >= 0);
+    assert.equal(await manutencao.parar(), true);
+    assert.deepEqual(await sfc, { ok: false, cortada: true });
+    await assert.rejects(broker.pedir('job-start', { tool: 'defrag', drive: 'C: /x' }), /unidade inválida/);
+    await assert.rejects(broker.pedir('job-start', { tool: 'calc' }), /desconhecida/);
+    await broker.pedir('solo-off');
+    assert.equal((await broker.status()).sozinho, false);
+    assert.match((await manutencao.rodar('sfc')).resumo, /permissão/);
     // Vários pedidos ao mesmo tempo: o serviço atende um por vez, e nenhum pode se perder.
     const juntos = await Promise.all(Array.from({ length: 8 }, () => broker.status()));
     assert.deepEqual(juntos.map((s) => s.ligado), Array(8).fill(true), JSON.stringify(juntos));

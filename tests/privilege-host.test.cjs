@@ -101,10 +101,21 @@ test('comBroker: recusado ou ausente cai no UAC; sem resposta não repete', asyn
   assert.equal(r.result.ok, false);
 });
 
-test('serviço: nenhum verbo abre programa, e o pipe tem as travas do roteiro', () => {
+test('serviço: só a manutenção abre programa, e o pipe tem as travas do roteiro', () => {
   const pasta = path.join(RAIZ, 'privilege-host');
-  const fontes = fs.readdirSync(pasta).filter((nome) => nome.endsWith('.cs')).map((nome) => fs.readFileSync(path.join(pasta, nome), 'utf8')).join('\n');
+  const ABRE = 'Manutencao.cs'; // o único arquivo que abre programa: três, de System32, com argumentos fixos
+  const ler = (nome) => fs.readFileSync(path.join(pasta, nome), 'utf8');
+  const nomes = fs.readdirSync(pasta).filter((nome) => nome.endsWith('.cs'));
+  const fontes = nomes.filter((nome) => nome !== ABRE).map(ler).join('\n');
   assert.doesNotMatch(fontes, /Process\.Start|ProcessStartInfo|CreateProcess|ShellExecute|powershell|cmd\.exe/i);
+  const manutencao = ler(ABRE);
+  assert.equal(manutencao.match(/Process\.Start\(/g).length, 1);
+  assert.match(manutencao, /Process\.Start\(new ProcessStartInfo\(Path\.Combine\(Environment\.SystemDirectory, programa\), argumentos\)/);
+  assert.match(manutencao, /UseShellExecute = false/);
+  assert.deepEqual([...manutencao.matchAll(/ Abrir\(([^,]+),/g)].map((m) => m[1]), ['$"{ferramenta}.exe"', '"powercfg.exe"', 'string programa']);
+  assert.match(manutencao, /switch \{ "sfc" => "sfc", "defrag" => "defrag", _ => throw/);
+  assert.match(fontes, /"job-start" => Permissao\.Vale\(pessoa\) \? Manutencao\.Comecar\(args\) : throw/);
+  assert.doesNotMatch(ler('Permissao.cs'), /CreateSubKey|SetValue/, 'o serviço nunca dá a permissão, só confere e tira');
   assert.match(fontes, /FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_REJECT_REMOTE_CLIENTS, 1,/);
   assert.match(fontes, /D:P\(D;;GA;;;NU\)/);
   assert.match(fontes, /S:\(ML;;NW;;;ME\)/);
