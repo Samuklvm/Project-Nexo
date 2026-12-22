@@ -144,19 +144,22 @@ test('grafo grosseiro: cadeias lineares viram uma aresta e voltam por expandir',
 });
 
 test('telemetria interna: soma os processos, divide pelos núcleos e resume p50/p95 e heap', () => {
+  let t = 0; let gasto = 0;
   const app = { getAppMetrics: () => [
-    { type: 'Browser', cpu: { percentCPUUsage: 8 }, memory: { workingSetSize: 200 * 1024 } },
-    { type: 'Tab', cpu: { percentCPUUsage: 4 }, memory: { workingSetSize: 300 * 1024 } }
+    { pid: 1, creationTime: 10, type: 'Browser', cpu: { percentCPUUsage: 99, cumulativeCPUUsage: 100 + gasto * 2 }, memory: { workingSetSize: 200 * 1024 } },
+    { pid: 2, creationTime: 11, type: 'Tab', cpu: { percentCPUUsage: 99, cumulativeCPUUsage: 50 + gasto }, memory: { workingSetSize: 300 * 1024 } }
   ] };
   const proc = { memoryUsage: () => ({ rss: 300 * 1024 * 1024, heapUsed: 50 * 1024 * 1024, heapTotal: 80 * 1024 * 1024 }) };
-  const m = createAppMetrics({ app, proc, cores: () => 4, now: () => 1 });
-  const a = m.amostra();
-  assert.equal(a.cpu, 3);
+  const m = createAppMetrics({ app, proc, cores: () => 4, now: () => t });
+  const passar = () => { t += 1000; gasto += 0.04; return m.amostra(); }; // 0,12 s de processador por segundo, em 4 núcleos
+  assert.equal(m.amostra().cpu, null, 'a primeira amostra não tem com o que comparar');
+  const a = passar();
+  assert.equal(a.cpu, 3, 'só o tempo acumulado conta (percentCPUUsage muda com quem mais lê)');
   assert.equal(a.memMB, 500);
   assert.equal(a.processos, 2);
   assert.deepEqual(a.porTipo, { Browser: 200, Tab: 300 });
   assert.equal(a.principal.heapUsadoMB, 50);
-  for (let i = 0; i < 200; i += 1) m.amostra();
+  for (let i = 0; i < 200; i += 1) passar();
   const r = m.resumo();
   assert.equal(r.amostras, m.JANELA);
   assert.equal(r.cpu.p95, 3);

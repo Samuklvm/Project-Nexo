@@ -206,6 +206,7 @@ module.exports = function instalar(nx) {
   // Jogo pelo caminho; sem caminho (anticheat, loja), pelo nome do processo conhecido da biblioteca.
   const matchGame = Object.assign((exePath) => library.matchPath(exePath), { byName: (name) => library.matchName(name) });
   const watcher = (IS_LINUX ? (options) => createLinuxWatcher({ linux, ...options }) : createWatcher)({
+    eventos: nx.winEvents,
     match: matchGame,
     onProblem: (kind, reason) => noteInterruption('observador-de-jogos', `${kind}: ${reason}`, { motivo: kind }, kind === 'desistiu' ? 'erro' : 'aviso'),
     onStart: (game) => {

@@ -6,8 +6,10 @@
  *   - process.memoryUsage() do principal: o heap do V8 (usado/total) e o RSS.
  *
  * CPU% é a soma dos processos dividida pelos núcleos (0 a 100 do PC inteiro), como o medidor de Ajustes sempre mostrou.
+ * O uso é a diferença do tempo de processador acumulado (cumulativeCPUUsage, item 54) entre duas amostras daqui: o
+ * percentCPUUsage conta desde a última leitura de qualquer um, e Ajustes, sessão e alarme de memória leem o mesmo app.
+ * A primeira amostra não tem com o que comparar (null).
  * Guarda as últimas 120 amostras num anel de números (sem objeto por amostra) e devolve o resumo com p50/p95.
- * A troca para cumulativeCPUUsage (item 54) fica para a fatia de telemetria v2: aqui só lemos o que já existe.
  */
 'use strict';
 
@@ -32,6 +34,18 @@ function createAppMetrics({ app, proc = process, cores = () => os.cpus().length,
   const rss = new Float64Array(JANELA);
   const heap = new Float64Array(JANELA);
   let n = 0;
+  let antes = null;
+
+  /** % de um núcleo gasto por todos os processos desde a amostra anterior; processo novo conta do zero dele. */
+  function usoDesdeAntes(metrics, t) {
+    const segundos = new Map(metrics.filter((m) => Number.isFinite(m.cpu?.cumulativeCPUUsage)).map((m) => [`${m.pid}:${m.creationTime}`, m.cpu.cumulativeCPUUsage]));
+    const anterior = antes;
+    antes = { t, segundos };
+    if (!anterior || !segundos.size || t <= anterior.t) return null;
+    let gasto = 0;
+    for (const [id, valor] of segundos) gasto += Math.max(0, valor - (anterior.segundos.get(id) || 0));
+    return (gasto * 1000 * 100) / (t - anterior.t);
+  }
 
   const lerApp = () => {
     try { return typeof app?.getAppMetrics === 'function' ? app.getAppMetrics() || [] : []; } catch { return []; }
@@ -45,11 +59,13 @@ function createAppMetrics({ app, proc = process, cores = () => os.cpus().length,
     const metrics = lerApp();
     const nucleos = Math.max(1, Number(cores()) || 1);
     const soma = (f) => metrics.reduce((s, m) => s + (Number(f(m)) || 0), 0);
-    const cpuPct = soma((m) => m.cpu?.percentCPUUsage) / nucleos;
+    const t = now();
+    const uso = usoDesdeAntes(metrics, t);
+    const cpuPct = uso === null ? null : uso / nucleos;
     const memMB = soma((m) => m.memory?.workingSetSize) / 1024; // workingSetSize vem em KB
     const mem = lerHeap();
     const out = {
-      t: now(),
+      t,
       cpu: r1(cpuPct),
       memMB: r1(memMB),
       processos: metrics.length,
@@ -61,7 +77,7 @@ function createAppMetrics({ app, proc = process, cores = () => os.cpus().length,
       principal: { rssMB: r1(mem.rss / MB), heapUsadoMB: r1(mem.heapUsed / MB), heapTotalMB: r1(mem.heapTotal / MB) }
     };
     const i = n % JANELA;
-    cpu[i] = cpuPct;
+    cpu[i] = cpuPct ?? Number.NaN;
     rss[i] = memMB;
     heap[i] = mem.heapUsed / MB;
     n += 1;

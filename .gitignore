@@ -19,3 +19,4 @@ privilege-host/obj/
 privilege-host/publish/
 privilege-host/testes/bin/
 privilege-host/testes/obj/
+native/shm/build/

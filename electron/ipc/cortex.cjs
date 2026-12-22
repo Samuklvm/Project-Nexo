@@ -190,6 +190,7 @@ module.exports = function instalar(nx) {
   async function cortexQueryForeground() {
     if (IS_LINUX) return foregroundIsGame({ fg: await linux.foreground() }, probeMatch, cortexIsGame.learn);
     if (process.platform !== 'win32') return null;
+    if (nx.winEvents.disponivel()) return foregroundIsGame(await nx.winEvents.primeiroPlano(), probeMatch, cortexIsGame.learn);
     const { code, stdout } = await runPowerShellCode(FOREGROUND_SCRIPT, 15000);
     if (code !== 0) throw new Error(`a consulta do primeiro plano falhou (código ${code})`);
     const line = stdout.trim().split(/\r?\n/).filter(Boolean).pop();

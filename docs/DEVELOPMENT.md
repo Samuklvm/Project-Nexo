@@ -9,6 +9,7 @@
 ```powershell
 npm install
 npm run build:sensors
+npm run build:shm      # optional: fast sensor reads (needs Visual Studio with C++)
 npm start
 ```
 
