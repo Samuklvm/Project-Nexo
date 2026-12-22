@@ -11,6 +11,7 @@
  * sozinha, uma vez, e se falhar de novo fica para a próxima rodada (o teste de paridade avisa).
  * Os planos grátis limitam pedidos por minuto: há uma pausa entre pedidos (I18N_PAUSE_MS, padrão 7 s), o 429/503 espera
  * o tempo que a API pede e tenta de novo, e a cota do dia esgotada encerra a rodada guardando o que já foi traduzido.
+ * I18N_MAX_MIN limita os minutos da rodada: no fim do prazo ela também guarda o que fez (o robô grava antes do corte do CI).
  */
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -21,6 +22,7 @@ const core = require('./i18n-sync-core.cjs');
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'locales');
 const BATCH = 60;
 const PAUSA_MS = Number(process.env.I18N_PAUSE_MS) || 7000;
+const PRAZO = Number(process.env.I18N_MAX_MIN) > 0 ? Date.now() + Number(process.env.I18N_MAX_MIN) * 60000 : Infinity;
 const TENTATIVAS = 4;
 const dormir = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -116,6 +118,7 @@ async function main() {
   for (const [lang, p] of Object.entries(plan)) {
     const translated = {};
     for (let i = 0; i < p.traduzir.length && !parou; i += BATCH) {
+      if (Date.now() > PRAZO) { parou = 'o prazo desta rodada acabou.'; continue; } // grava o que já veio e encerra
       const items = p.traduzir.slice(i, i + BATCH);
       try {
         const resposta = await pedir(provider, core.prompt(lang, items, state.glossary));
