@@ -1,0 +1,42 @@
+name: Conferir as telas
+
+# Abre todas as telas da prévia num Chrome sem janela, em português, alemão e russo: erro no console, texto cortado ou
+# passando da janela e foto que muda sozinha reprovam. As fotos ficam guardadas na execução por 7 dias.
+
+on:
+  pull_request:
+    paths: ['src/**', 'locales/**', 'assets/**', 'dev/**', 'index.html', 'app.js', '*.css', 'scripts/visual-e2e.cjs', '.github/workflows/visual.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  telas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Playwright, fora da pasta do projeto
+        run: npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund playwright-core@1.63.0
+
+      - name: Todas as telas
+        env:
+          NEXO_CHROME: /usr/bin/google-chrome
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node scripts/visual-e2e.cjs --saida "$RUNNER_TEMP/telas"
+
+      - name: Guardar as fotos
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: telas
+          path: ${{ runner.temp }}/telas
+          retention-days: 7
+          if-no-files-found: ignore
