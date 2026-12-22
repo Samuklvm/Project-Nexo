@@ -1,14 +1,15 @@
 /* Diário de alterações (página Atividade), detalhes de cada operação (catálogo) e reversão. */
 (function () {
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
-  const STATUS = { applied: 'Aplicada', reverted: 'Revertida', failed: 'Falhou' };
-  const when = (at) => new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-  const signed = (value) => `${value > 0 ? '+' : ''}${value.toFixed(1).replace('.', ',')}%`;
+  const { fmtDate, fmtNumber } = window.NexoI18n;
+  const STATUS = { get applied() { return t('activity.status.applied'); }, get reverted() { return t('activity.status.reverted'); }, get failed() { return t('activity.status.failed'); } };
+  const when = (at) => fmtDate(at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const falhou = (error) => (error.message ? t('activity.falhaReverter', { erro: error.message }) : t('activity.falhaReverterSemDetalhe'));
 
   function summaryOf(entry) {
     if (entry.actionId === 'power-plan-switch') return `${entry.before?.name || '?'} → ${entry.after?.name || '?'}`;
     if (entry.actionId === 'lab-session' || entry.actionId === 'perf-log-users') return entry.detail || '';
-    if (Number.isFinite(entry.after?.removedCount)) return t('activity.itens', { removedCount: entry.after.removedCount.toLocaleString('pt-BR'), bytesFreed: formatBytes(entry.after.bytesFreed || 0) });
+    if (Number.isFinite(entry.after?.removedCount)) return plural('activity.itens', entry.after.removedCount, { bytesFreed: formatBytes(entry.after.bytesFreed || 0) });
     return entry.detail || '';
   }
 
@@ -17,8 +18,8 @@
     const label = { single: t('activity.nucleo'), multi: t('activity.variosNucleos') };
     return ['single', 'multi'].filter((key) => measure[key]).map((key) => {
       const result = measure[key];
-      return result.verdict === 'sem-diferenca' ? t('activity.dentroRuidoRuido', { key: label[key], deltaPct: signed(result.deltaPct), noisePct: result.noisePct.toFixed(1).replace('.', ',') })
-        : t('activity.confianca', { key: label[key], deltaPct: signed(result.deltaPct), confidence: result.confidence });
+      return result.verdict === 'sem-diferenca' ? t('activity.dentroRuidoRuido', { key: label[key], deltaPct: pctComSinal(result.deltaPct), noisePct: fmtNumber(result.noisePct, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
+        : t('activity.confianca', { key: label[key], deltaPct: pctComSinal(result.deltaPct), confidence: textoConfianca(result.confidence) });
     }).join(' · ');
   }
 
@@ -35,7 +36,7 @@
       const reverted = entry.revertedAt ? ` · ${t('activity.revertida', { revertedAt: when(entry.revertedAt) })}` : '';
       const measureRow = measured ? `<div class="j-measure">${t('activity.medicao')} ${escapeHtml(measured)}</div>` : '';
       const noteRow = entry.revertNote && entry.status !== 'reverted' ? `<div class="j-meta">${escapeHtml(entry.revertNote)}</div>` : '';
-      const revertButton = canRevert ? `<button class="btn sm" type="button" data-revert="${escapeHtml(entry.id)}">Reverter</button>` : '';
+      const revertButton = canRevert ? `<button class="btn sm" type="button" data-revert="${escapeHtml(entry.id)}">${t('activity.reverter')}</button>` : '';
       const infoButton = info ? `<button class="btn sm ghost" type="button" data-op="${escapeHtml(entry.actionId)}">${t('activity.detalhesOperacao')}</button>` : '';
       return `<li class="j-item" data-id="${escapeHtml(entry.id)}" data-status="${escapeHtml(entry.status)}">
         <div class="j-head"><strong>${escapeHtml(entry.title)}</strong>
@@ -57,11 +58,11 @@
     const rows = [
       [t('activity.altera'), entry.oQueAltera], [t('activity.podeAjudar'), entry.porQuePodeAjudar], [t('activity.quandoPodeNaoAjudar'), entry.quandoNaoAjuda],
       [t('activity.podeMudar'), entry.oQuePodeMudar], [t('activity.comoFeito'), entry.mecanismo], [t('activity.comoReverter'), entry.reversao], [t('activity.comoMedimos'), entry.medicao],
-      ['Compatibilidade', `${entry.compat.windows}. ${entry.compat.hardware}.`], [t('activity.estadoValidacao'), entry.estado]
+      [t('activity.compatibilidade'), `${entry.compat.windows}. ${entry.compat.hardware}.`], [t('activity.estadoValidacao'), entry.estado]
     ];
     const sourceItem = (source) => {
       const title = source.url ? `<button class="link" type="button" data-doc="${escapeHtml(source.url)}">${escapeHtml(source.titulo)}</button>` : escapeHtml(source.titulo);
-      return `<li>${title} <span class="chip">${source.evidencia === 'oficial' ? 'fonte oficial' : source.evidencia}</span></li>`;
+      return `<li>${title} <span class="chip">${escapeHtml(t(`catalogo.evidencia.${source.evidencia}`))}</span></li>`;
     };
     const sources = entry.fontes.map(sourceItem).join('');
     const rowItem = ([name, text]) => `<div><dt>${name}</dt><dd>${escapeHtml(text)}</dd></div>`;
@@ -69,9 +70,9 @@
       title: entry.titulo, wide: true,
       html: `<div class="chips-row"><span class="chip risk-${entry.risco}">${NexoCatalog.RISK_LABEL[entry.risco]}</span>
         <span class="chip">${entry.reversivel === true ? t('activity.reversivel') : entry.reversivel === 'parcial' ? t('activity.reversaoParcial') : t('activity.naoReversivel')}</span>
-        <span class="chip">${entry.persistente ? 'Persistente' : t('activity.temporaria')}</span><span class="chip">${entry.exigeReinicio ? 'Exige reiniciar' : 'Sem reinício'}</span><span class="chip">${admin}</span></div>
-        <dl class="op">${rows.map(rowItem).join('')}<div><dt>Fontes</dt><dd><ul class="sources">${sources}</ul></dd></div></dl>`,
-      actions: [{ id: 'close', label: 'Fechar', tone: 'primary' }]
+        <span class="chip">${entry.persistente ? t('activity.persistente') : t('activity.temporaria')}</span><span class="chip">${entry.exigeReinicio ? t('activity.exigeReiniciar') : t('activity.semReinicio')}</span><span class="chip">${admin}</span></div>
+        <dl class="op">${rows.map(rowItem).join('')}<div><dt>${t('activity.fontes')}</dt><dd><ul class="sources">${sources}</ul></dd></div></dl>`,
+      actions: [{ id: 'close', label: t('activity.fechar'), tone: 'primary' }]
     });
     document.querySelector('.dialog-body').addEventListener('click', (event) => {
       const button = event.target.closest('[data-doc]');
@@ -97,7 +98,7 @@
       if (!check.ok) { showToast(check.reason); return false; }
       try { return await Nexo.revertNetwork(entry); }
       catch (error) {
-        Nexo.journal.update(id, { revertNote: `Falha ao reverter: ${error.message || 'erro desconhecido'}` });
+        Nexo.journal.update(id, { revertNote: falhou(error) });
         showToast(error.message || t('activity.naoFoiPossivelReverter'));
         Nexo.emit('journal');
         return false;
@@ -106,16 +107,16 @@
     if (entry.actionId === 'opt-run') {
       const check = Nexo.journal.canRevert(entry, null);
       if (!check.ok) { showToast(check.reason); return false; }
-      if (!await Nexo.confirm({ title: t('activity.reverterOtimizacao'), body: t('activity.tudoEssaOtimizacaoMudou'), confirmLabel: 'Reverter', tone: 'danger' })) return false;
+      if (!await Nexo.confirm({ title: t('activity.reverterOtimizacao'), body: t('activity.tudoEssaOtimizacaoMudou'), confirmLabel: t('activity.reverter'), tone: 'danger' })) return false;
       try {
         const answer = await desktopBridge.revertOptimization({ runId: entry.before.runId });
         if (!answer.remaining) Nexo.journal.markReverted(id, plural('activity.ajustesDeVolta', answer.reverted));
-        else Nexo.journal.update(id, { revertNote: t('activity.voltaramNaoTenteNovo', { reverted: answer.reverted, remaining: answer.remaining, declined: answer.declined ? t('activity.semPermissaoWindows') : 'voltaram' }) });
+        else Nexo.journal.update(id, { revertNote: t(answer.declined ? 'activity.voltaramSemPermissao' : 'activity.voltaramParte', { reverted: answer.reverted, remaining: answer.remaining }) });
         showToast(answer.remaining ? t('activity.parteOtimizacaoNaoVoltou') : t('activity.otimizacaoRevertidaTudoVoltou'));
         Nexo.emit('journal');
         return !answer.remaining;
       } catch (error) {
-        Nexo.journal.update(id, { revertNote: `Falha ao reverter: ${error.message || 'erro desconhecido'}` });
+        Nexo.journal.update(id, { revertNote: falhou(error) });
         showToast(error.message || t('activity.naoFoiPossivelReverter'));
         Nexo.emit('journal');
         return false;
@@ -126,16 +127,16 @@
       const now = scan?.items?.find((item) => item.id === entry.before.id);
       const check = Nexo.journal.canRevert(entry, now ? { values: now.values } : null);
       if (!check.ok) { showToast(check.reason); return false; }
-      if (check.conflict && !await Nexo.confirm({ title: t('activity.reverterMesmoAssim'), body: check.reason, confirmLabel: 'Reverter', tone: 'danger' })) return false;
+      if (check.conflict && !await Nexo.confirm({ title: t('activity.reverterMesmoAssim'), body: check.reason, confirmLabel: t('activity.reverter'), tone: 'danger' })) return false;
       try {
         await desktopBridge.applyTweaks([{ id: entry.before.id, values: entry.before.values, revert: true }]);
         Nexo.journal.markReverted(id, t('activity.valorAnteriorVolta'));
-        showToast(t('activity.valorAnteriorVolta2', { title: entry.title, reboot: entry.after?.reboot === 'reiniciar' ? t('activity.valeDepoisReiniciarPc') : '' }));
+        showToast(t(entry.after?.reboot === 'reiniciar' ? 'activity.voltouAoReiniciar' : 'activity.voltou', { title: entry.title }));
         Nexo.emit('journal');
         Nexo.emit('scan-changed');
         return true;
       } catch (error) {
-        Nexo.journal.update(id, { revertNote: `Falha ao reverter: ${error.message || 'erro desconhecido'}` });
+        Nexo.journal.update(id, { revertNote: falhou(error) });
         showToast(error.message || t('activity.naoFoiPossivelReverter'));
         Nexo.emit('journal');
         return false;
@@ -146,7 +147,7 @@
     const check = Nexo.journal.canRevert(entry, { activeGuid: active?.guid, activeName: active?.name });
     if (!check.ok) { showToast(check.reason); return false; }
     if (check.conflict) {
-      const confirmed = await Nexo.confirm({ title: t('activity.reverterMesmoAssim'), body: check.reason, confirmLabel: 'Reverter', tone: 'danger' });
+      const confirmed = await Nexo.confirm({ title: t('activity.reverterMesmoAssim'), body: check.reason, confirmLabel: t('activity.reverter'), tone: 'danger' });
       if (!confirmed) return false;
     }
     try {
@@ -158,7 +159,7 @@
       Nexo.emit('power');
       return true;
     } catch (error) {
-      Nexo.journal.update(id, { revertNote: `Falha ao reverter: ${error.message || 'erro desconhecido'}` });
+      Nexo.journal.update(id, { revertNote: falhou(error) });
       showToast(error.message || t('activity.naoFoiPossivelReverter'));
       Nexo.emit('journal');
       return false;

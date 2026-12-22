@@ -132,9 +132,19 @@ function setText(id, value) {
 function plural(key, count, vars) {
   return window.NexoI18n?.tp(key, count, vars) ?? key;
 }
+/** Diferença com sinal, no formato do idioma: "+4,2%", "-1.0%". */
+function pctComSinal(value, digits = 1) {
+  if (!Number.isFinite(value)) return '--';
+  return `${value > 0 ? '+' : ''}${window.NexoI18n.fmtNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
+}
 /** "risco baixo", no idioma da tela (nivel: baixo, moderado, alto). */
 function textoRisco(nivel) {
   return window.NexoI18n?.t(`common.risco.${nivel}`, String(nivel ?? '')) ?? nivel;
+}
+/** "alta", "média"…: a confiança guardada nas medições (os nomes em português são os ids do motor). */
+function textoConfianca(nivel) {
+  const id = { alta: 'alta', 'média': 'media', baixa: 'baixa', nenhuma: 'nenhuma' }[nivel];
+  return id ? window.NexoI18n.t(`common.confianca.${id}`) : String(nivel ?? '');
 }
 /**
  * Tabela de textos montada na abertura (listas de etapas, nomes de estado): refeita sozinha quando o idioma muda, para
