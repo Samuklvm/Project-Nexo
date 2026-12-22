@@ -49,7 +49,7 @@
       sobre(null);
       const reply = msgs()[msgs().length - 1];
       if (imagem && reply?.kind !== 'imagem') ctx.tirarImagem(); // se ninguém conseguiu olhar, ela continua anexada
-      if (reply?.role === 'erro' && reply.kind === 'desconectado') ctx.connected = false;
+      if (reply?.motivo === 'desconectado') ctx.connected = false;
       if (reply?.role === 'assistant') ctx.afterReply?.(reply); // 0.11.17: as ações (Diário e navegação)
     } catch (error) {
       ctx.data = { ...ctx.data, conv: { ...ctx.data.conv, msgs: [...msgs(), { role: 'user', text: q, at: Date.now() }, { role: 'erro', text: why(error), at: Date.now() }] } };

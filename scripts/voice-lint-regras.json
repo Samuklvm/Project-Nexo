@@ -1,0 +1,42 @@
+{
+  "pt-BR": {
+    "cliche": ["mergulhe (?:em|no|na|fundo)", "desbloque\\w+ (?:todo )?o (?:verdadeiro )?potencial", "no mundo (?:de hoje|acelerado|digital)", "revolucion[áa]ri[oa]", "de última geração", "próximo nível", "potencialize", "eleve (?:sua|seu)", "vale (?:ressaltar|destacar|lembrar) que", "é importante (?:notar|ressaltar|destacar)", "em suma,", "sem esforço", "solução completa", "como num passe de mágica", "embarque nessa", "divisor de águas"],
+    "meta": ["como (?:uma )?(?:ia|inteligência artificial),", "(?:como|sou) um modelo de linguagem", "enquanto (?:ia|modelo de linguagem)", "não tenho sentimentos", "espero (?:que isso ajude|ter ajudado)", "fico feliz em ajudar", "claro! aqui (?:está|vai)", "ótima pergunta"]
+  },
+  "en": {
+    "cliche": ["\\bdelve", "unlock (?:the|your) (?:full |true )?potential", "\\bunleash", "\\bseamless", "game[- ]chang", "cutting[- ]edge", "state[- ]of[- ]the[- ]art", "in today's (?:fast|digital|world)", "elevate your", "next level", "it(?:'s| is) (?:important|worth) (?:to note|noting)", "look no further", "\\beffortless", "\\bsupercharge", "dive (?:in|into|deep)", "\\brevolutionary"],
+    "meta": ["as an ai\\b", "(?:as|i'm|i am) a (?:large )?language model", "i hope this helps", "great question", "happy to help", "(?:sure|certainly|of course)! here", "i don't have feelings"]
+  },
+  "es": {
+    "cliche": ["sum[ée]rgete", "desbloque\\w+ (?:todo )?(?:el|tu) (?:verdadero )?potencial", "en el mundo (?:de hoy|actual|digital)", "revolucionari[oa]", "de última generación", "de vanguardia", "siguiente nivel", "cabe (?:destacar|señalar)", "es importante (?:destacar|señalar|tener en cuenta)", "sin esfuerzo", "potencia tu", "eleva tu"],
+    "meta": ["como (?:una )?(?:ia|inteligencia artificial),", "(?:como|soy) un modelo de lenguaje", "espero que (?:esto )?(?:te )?ayude", "¡?(?:gran|excelente|buena) pregunta", "¡claro! aquí"]
+  },
+  "fr": {
+    "cliche": ["plongez (?:dans|au)", "lib[ée]rez (?:tout )?(?:le|votre) (?:plein )?potentiel", "dans le monde (?:d'aujourd'hui|actuel|numérique)", "révolutionnaire", "de pointe\\b", "dernière génération", "niveau supérieur", "il (?:est important|convient) de (?:noter|souligner)", "sans effort", "changer la donne"],
+    "meta": ["en tant qu['’](?:ia|intelligence artificielle)", "(?:en tant que|je suis un) modèle de langage", "j['’]espère que (?:cela|ça)", "(?:excellente|bonne) question", "bien sûr ! voici"]
+  },
+  "de": {
+    "cliche": ["tauche (?:ein|tief)", "volle[sn]? potenzial", "in der heutigen (?:welt|zeit|schnelllebigen)", "revolutionär", "auf dem neuesten stand der technik", "bahnbrechend", "nächste (?:level|stufe)", "es ist wichtig zu (?:beachten|erwähnen)", "mühelos", "nahtlos", "spielveränder"],
+    "meta": ["als (?:eine )?ki,", "(?:als|bin ein) (?:großes )?sprachmodell", "ich hoffe, das hilft", "(?:tolle|gute|großartige) frage", "natürlich! hier"]
+  },
+  "it": {
+    "cliche": ["immergiti", "sblocca (?:tutto )?il (?:vero |pieno )?potenziale", "nel mondo (?:di oggi|odierno|digitale)", "rivoluzionari[oa]", "all'avanguardia", "ultima generazione", "livello successivo", "è importante (?:notare|sottolineare)", "senza sforzo", "eleva (?:il|la) tu"],
+    "meta": ["come (?:una )?(?:ia|intelligenza artificiale),", "(?:come|sono un) modello linguistico", "spero (?:che questo|di essere)", "(?:ottima|bella) domanda", "certo! ecco"]
+  },
+  "ja": {
+    "cliche": ["可能性を(?:最大限に)?(?:引き出|解き放)", "今日のデジタル", "革命的", "最先端", "次のレベル", "シームレス", "ゲームチェンジャー", "重要な点は", "注目すべき"],
+    "meta": ["(?:AI|人工知能)として(?:、|は|の)", "言語モデルとして", "お役に立てれば", "良い質問", "もちろんです[!！]"]
+  },
+  "ko": {
+    "cliche": ["잠재력을 (?:최대한|마음껏)", "오늘날의 (?:디지털|빠른)", "혁명적", "최첨단", "다음 단계로 끌어", "매끄러운 경험", "게임 체인저", "주목할 (?:만한|점)"],
+    "meta": ["AI로서", "언어 모델로서", "도움이 되(?:었으면|길)", "좋은 질문", "물론입니다[!！]"]
+  },
+  "zh-CN": {
+    "cliche": ["释放.{0,4}潜[力能]", "在当今", "革命性", "尖端", "更上一层楼", "无缝", "颠覆性", "值得(?:注意|一提)的是", "毫不费力"],
+    "meta": ["作为(?:一个|一款|一名)?(?:AI|人工智能|语言模型)", "希望(?:这|能)(?:对你|对您)?有?(?:所)?帮助", "(?:好|很棒的|很好的)问题[!！]", "当然[!！]以下"]
+  },
+  "ru": {
+    "cliche": ["погрузитесь", "раскро(?:йте|ем) (?:весь |полный )?потенциал", "в современном (?:мире|цифровом)", "революционн", "передов(?:ой|ая|ые) технолог", "новый уровень", "важно отметить", "стоит отметить", "без усилий", "бесшовн"],
+    "meta": ["как (?:ии|искусственный интеллект),", "(?:как|я) (?:большая )?языковая модель", "надеюсь, это помо", "(?:отличный|хороший) вопрос", "конечно! вот"]
+  }
+}

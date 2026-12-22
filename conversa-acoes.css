@@ -24,7 +24,6 @@
 [data-view-panel="cortex"] .cv-silence .cv-sigil svg { width: 34px; height: 34px; }
 [data-view-panel="cortex"] .cv-silence h3 { margin: 6px 0 8px; font-size: var(--fs-xl); font-weight: 500; letter-spacing: -0.01em; line-height: 1.3; text-wrap: balance; }
 [data-view-panel="cortex"] .cv-silence p { margin-top: 6px; color: var(--ink-2); line-height: 1.55; }
-[data-view-panel="cortex"] .cv-start .cv-ob { margin-top: 18px; padding: 14px 16px; border: 1px solid oklch(0.722 0.108 222 / 0.32); border-radius: 12px; background: var(--well); }
 [data-view-panel="cortex"] .cv-ob ol { display: grid; gap: 12px; margin-top: 12px; }
 [data-view-panel="cortex"] .cv-ob h3 { font-size: var(--fs-md); font-weight: 600; }
 [data-view-panel="cortex"] .cv-ob header p, [data-view-panel="cortex"] .cv-ob li p { margin-top: 2px; color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.5; }

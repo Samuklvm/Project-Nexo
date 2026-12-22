@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const Voz = require('./voice-lint.cjs');
 
 const SOURCE = 'pt-BR';
 const TARGETS = ['en', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh-CN', 'ru'];
@@ -73,7 +74,7 @@ function plan(state) {
       const src = state.source[ns] || {}; const dst = (state.targets[lang] || {})[ns] || {};
       for (const [key, text] of Object.entries(src)) {
         const changed = !emDia(state, lang, key, text);
-        if (changed || !validTranslation(text, dst[key])) traduzir.push({ ns, key, text });
+        if (changed || !validTranslation(text, dst[key]) || Voz.acusar(lang, dst[key]).length) traduzir.push({ ns, key, text });
       }
       for (const key of Object.keys(dst)) if (!Object.hasOwn(src, key)) orfas.push({ ns, key });
     }
@@ -88,7 +89,7 @@ function prompt(lang, items, glossary) {
   const terms = Object.entries(glossary.terms || {}).map(([pt, byLang]) => (byLang && byLang[lang] ? `"${pt}" -> "${byLang[lang]}"` : null)).filter(Boolean);
   const system = [
     `You translate the user interface of Nexo Device Care (a free PC care app for gamers) from Brazilian Portuguese to ${NAMES[lang]}.`,
-    'Return ONLY a JSON object with exactly the same keys. Keep every {placeholder} exactly as written, keep HTML tags, keep punctuation style and a friendly, short tone.',
+    'Return ONLY a JSON object with exactly the same keys. Keep every {placeholder} exactly as written, keep HTML tags, keep punctuation style and a friendly, short tone. No marketing clichés, and never speak as an AI model.',
     `Never translate these terms: ${(glossary.protected || []).join(', ') || 'Nexo, Cortex'}.`,
     terms.length ? `Use these official translations: ${terms.join('; ')}.` : ''
   ].filter(Boolean).join('\n');
@@ -96,8 +97,8 @@ function prompt(lang, items, glossary) {
   return [{ role: 'system', content: system }, { role: 'user', content: user }];
 }
 
-/** Lê a resposta da IA (com ou sem cerca de código) e guarda só as chaves pedidas que passam na conferência. */
-function accept(items, raw) {
+/** Lê a resposta da IA (com ou sem cerca de código) e guarda só as chaves pedidas que passam na conferência e na lente de voz. */
+function accept(items, raw, lang) {
   let parsed = null;
   const text = String(raw || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
   try { parsed = JSON.parse(text); } catch { return { ok: {}, falhas: items.map((i) => i.key) }; }
@@ -105,7 +106,7 @@ function accept(items, raw) {
   // Pedido de uma chave só: a IA às vezes copia errado (ou traduz) o nome da chave; a única resposta é a dela.
   if (items.length === 1 && parsed && !Object.hasOwn(parsed, items[0].key) && Object.keys(parsed).length === 1) parsed = { [items[0].key]: Object.values(parsed)[0] };
   for (const i of items) {
-    if (parsed && validTranslation(i.text, parsed[i.key])) ok[i.key] = parsed[i.key];
+    if (parsed && validTranslation(i.text, parsed[i.key]) && !Voz.acusar(lang, parsed[i.key]).length) ok[i.key] = parsed[i.key];
     else falhas.push(i.key);
   }
   return { ok, falhas };

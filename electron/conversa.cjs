@@ -30,6 +30,8 @@
  *
  *  - 0.11.19: send(..., { imagem }) leva uma imagem que a pessoa anexou à ponte visual (electron/ia/vision-bridge.cjs) antes
  *    de perguntar. Na fala fica o texto lido (imagem: { resumo, textos… }), nunca a imagem.
+ *  - Quando nenhuma IA responde (nem a local), quem responde é o quadro offline (src/ia/offline-blackboard.js), só com o que
+ *    está guardado neste PC: via 'offline', com o motivo da queda. Linha 'erro' ficou só para cancelar e para a imagem.
  *
  * Quase toda chamada devolve a mesma visão: { atual, convs: [{ id, titulo, at, n, fixada }], conv: { id, titulo, msgs, modelo }, busy }.
  * context(): o que o Cortex sabe agora, no formato do packText (main.cjs junta). Leitura que falha manda o que deu.
@@ -38,6 +40,7 @@
 
 const { t: txt } = require('../src/i18n.js');
 const Conversa = require('../src/ia/conversa.js');
+const Offline = require('../src/ia/offline-blackboard.js');
 const { askWithTools } = require('./ia-tools/loop.cjs');
 
 const MAX_CONVS = 60;
@@ -109,10 +112,16 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     };
   }
 
-  async function pack(extra = null) {
-    let ctx = {};
-    try { ctx = (await context(extra || {})) || {}; } catch (e) { log('conversa', `contexto: ${e && e.message}`, 'aviso'); }
-    return Conversa.packText(ctx);
+  async function sabido(extra = null) {
+    try { return (await context(extra || {})) || {}; } catch (e) { log('conversa', `contexto: ${e && e.message}`, 'aviso'); return {}; }
+  }
+  /** O último degrau da queda: a resposta montada só com a memória deste PC. */
+  function semIa(e, { ctx, question, history, started }) {
+    const kind = String((e && e.kind) || 'erro');
+    if (kind === 'erro') log('conversa', `sem IA: ${e && e.message}`, 'aviso'); // falha sem nome pode ser defeito nosso
+    const anterior = history.filter((m) => m.role === 'user').at(-1);
+    const { text } = Offline.responder({ ctx, pergunta: question, anterior: anterior ? anterior.text : '' });
+    return { role: 'assistant', text: text.slice(0, Conversa.LIMITS.answer), at: now(), via: 'offline', ms: now() - started, motivo: Offline.motivoDe(kind), detalhe: String((e && e.message) || '').slice(0, 300) };
   }
 
   /** Abre uma conversa (sem id: a que estava aberta). */
@@ -155,10 +164,12 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     sortConvs();
     void save();
     let reply;
+    let ctx = null;
     try {
       if (imagem) { vista = await ia.verImagem(imagem, question, { signal: controller.signal, onStep }); fala.imagem = vista; }
       if (typeof onStep === 'function') try { onStep({ step: 'juntando' }); } catch { /* a tela é opcional */ }
-      const messages = Conversa.buildMessages({ pack: await pack({ ...(extra || {}), pergunta: question }), history, question, imagem: vista, localeName: localeName() });
+      ctx = await sabido({ ...(extra || {}), pergunta: question });
+      const messages = Conversa.buildMessages({ pack: Conversa.packText(ctx), history, question, imagem: vista, localeName: localeName() });
       const perm = executor ? await Promise.resolve().then(permission).catch(() => 'observar') : 'observar';
       const { out, acoes } = await askWithTools({ ask: ia.ask, messages, executor, permission: perm, sessao: executor?.sessaoDe ? executor.sessaoDe([...history, fala]) : undefined, signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
       const full = String(out.text).trim();
@@ -178,7 +189,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
       if (partial) {
         reply = { role: 'assistant', text: partial.slice(0, Conversa.LIMITS.answer), at: now(), parada: true, ms: now() - started };
         if (e.reasoning) { reply.pensamento = String(e.reasoning).slice(0, Conversa.LIMITS.thought); reply.pensouMs = e.thinkMs; }
-      }
+      } else if (!cut && ctx) reply = semIa(e, { ctx, question, history, started });
       else reply = { role: 'erro', text: cut ? txt('system.ia.conversa.cancelada') : String((e && e.message) || txt('system.ia.conversa.semResposta')).slice(0, 300), at: now(), kind: cut ? 'cancelada' : String((e && e.kind) || 'erro') };
     } finally {
       if (busy && busy.controller === controller) busy = null;
@@ -249,7 +260,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     return view();
   }
 
-  async function preview() { return { pack: await pack(), identity: Conversa.IDENTITY }; }
+  async function preview() { return { pack: Conversa.packText(await sabido()), identity: Conversa.IDENTITY }; }
 
   async function fixar(id, on) {
     await load();
