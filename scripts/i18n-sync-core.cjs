@@ -102,6 +102,8 @@ function accept(items, raw) {
   const text = String(raw || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
   try { parsed = JSON.parse(text); } catch { return { ok: {}, falhas: items.map((i) => i.key) }; }
   const ok = {}; const falhas = [];
+  // Pedido de uma chave só: a IA às vezes copia errado (ou traduz) o nome da chave; a única resposta é a dela.
+  if (items.length === 1 && parsed && !Object.hasOwn(parsed, items[0].key) && Object.keys(parsed).length === 1) parsed = { [items[0].key]: Object.values(parsed)[0] };
   for (const i of items) {
     if (parsed && validTranslation(i.text, parsed[i.key])) ok[i.key] = parsed[i.key];
     else falhas.push(i.key);

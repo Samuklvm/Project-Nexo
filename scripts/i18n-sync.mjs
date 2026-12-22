@@ -137,9 +137,10 @@ async function traduzirLote(provider, lang, items, glossary) {
   let perdidas = 0;
   for (const key of falhas) {
     const one = items.filter((it) => it.key === key);
-    const again = core.accept(one, (await pedir(provider, core.prompt(lang, one, glossary))) || '');
+    const veio = (await pedir(provider, core.prompt(lang, one, glossary))) || '';
+    const again = core.accept(one, veio);
     Object.assign(ok, again.ok);
-    if (again.falhas.length) { perdidas += 1; console.warn(`${lang}: ${key} não passou na conferência; fica para a próxima.`); }
+    if (again.falhas.length) { perdidas += 1; console.warn(`${lang}: ${key} não passou na conferência; fica para a próxima. Veio: ${veio.slice(0, 200) || 'nada'}`); }
   }
   return { ok, falhas: perdidas };
 }
