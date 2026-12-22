@@ -7,7 +7,7 @@ html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\s*/, '');
 html = html.replace(/href="([\w-]+\.css)"/g, 'href="../$1"');
 html = html.replace(/src="assets\//g, 'src="../assets/');
 html = html.replace(/src="(src\/[^"]+|app\.js)"/g, 'src="../$1"');
-html = html.replace('<script src="../src/core.js"></script>', '<script src="mock-bridge.js"></script>\n  <script src="mock-bridge/biblioteca.js"></script>\n  <script src="mock-bridge/analise-profunda.js"></script>\n  <script src="../src/core.js"></script>');
+html = html.replace('<script src="../src/core.js"></script>', '<script src="mock-bridge.js"></script>\n  <script src="mock-bridge/biblioteca.js"></script>\n  <script src="mock-bridge/analise-profunda.js"></script>\n  <script src="../src/cortex/live-stream.js"></script>\n  <script src="mock-bridge/mente.js"></script>\n  <script src="../src/core.js"></script>');
 // Arquivos de assets/ (o vídeo do céu) ficam um nível acima da prévia.
 html = html.replace('<script src="mock-bridge.js"></script>', '<script>window.__assetBase = "../";</script>\n  <script src="mock-bridge.js"></script>');
 // Raio-X na prévia: a leitura real interpretada pelo mesmo módulo do app, com valores de exemplo.

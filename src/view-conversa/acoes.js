@@ -44,7 +44,9 @@
       // O sismógrafo mora aqui na tela (src/brain.js): vai junto para o pacote da pergunta.
       let sismografo = null;
       try { const s = Nexo.store?.brain?.sismografo?.(); if (s?.temp) sismografo = { temp: s.temp, regimes: (s.regimes || []).slice(0, 1) }; } catch { sismografo = null; }
-      take(await bridge.conversaSend(id, q, { ...(replace ? { refazer: true } : {}), ...(sismografo ? { sismografo } : {}) }));
+      const trace = ctx.sobre?.trace || null; // "Questionar no Chat": o assunto da Caixa de Vidro vai junto
+      take(await bridge.conversaSend(id, q, { ...(replace ? { refazer: true } : {}), ...(sismografo ? { sismografo } : {}), ...(trace ? { trace } : {}) }));
+      sobre(null);
       const reply = msgs()[msgs().length - 1];
       if (reply?.role === 'erro' && reply.kind === 'desconectado') ctx.connected = false;
       if (reply?.role === 'assistant') ctx.afterReply?.(reply); // 0.11.17: as ações (Diário e navegação)
@@ -56,6 +58,20 @@
       if (!input.disabled && Nexo.inSala?.('conversa')) input.focus();
     }
   }
+
+  /** O assunto da Caixa de Vidro que a próxima pergunta leva: aparece em cima da caixa, com um X para tirar. */
+  function sobre(assunto) {
+    ctx.sobre = assunto;
+    const chip = $('cv-sobre');
+    if (!chip) return;
+    chip.hidden = !assunto;
+    $('cv-sobre-t').textContent = assunto ? t('cortex.conversa.sobre', { assunto: assunto.titulo }) : '';
+  }
+  Nexo.questionarCortex = ({ trace, titulo }) => {
+    Nexo.showCortexPart?.('conversa', { scroll: true });
+    sobre({ trace, titulo });
+    if (!input.disabled) input.focus();
+  };
 
   async function act(promise) {
     try { take(await promise); } catch (error) { showToast?.(why(error)); }
@@ -183,6 +199,7 @@
     if (action === 'parar-teste' && has('cortexCancelActive')) { bridge.cortexCancelActive().then(() => showToast?.(t('cortex.conversa.inv.parei'))).catch((e) => showToast?.(why(e))); return; }
     if (action === 'conectar') Nexo.spotlight?.(document.getElementById('ia-sheet'));
     if (action === 'pack') void togglePack();
+    if (action === 'sem-assunto') { sobre(null); input.focus(); }
     if (action === 'nova' && !ctx.busy) { pack.hidden = true; ctx.redo = false; void act(bridge.conversaNew()).then(() => input.focus()); }
     if (action === 'exportar' && ctx.data.conv?.id && has('conversaExport')) {
       bridge.conversaExport(ctx.data.conv.id).then((r) => { if (r?.ok) showToast?.(t('cortex.conversa.ui.exportada')); }).catch((e) => showToast?.(why(e)));

@@ -202,6 +202,10 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   cortexToolAnswer: (id, yes) => call('cortex:tool-answer', { id, yes }),
   cortexExport: () => call('cortex:export'),
   onCortexUpdate: subscribe('cortex:update'),
+  // Caixa de Vidro (18.5d): a porta chega por 'mente:porta' (no fim deste arquivo)
+  menteAbrir: () => call('mente:abrir'),
+  menteFechar: () => call('mente:fechar'),
+  menteCancelar: () => call('mente:cancelar'),
   // Biblioteca de jogos
   scanGames: () => call('games:scan'),
   listGames: () => call('games:list'),
@@ -299,4 +303,8 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
 // "só a mesma origem" (vale também para file://): nenhuma outra página recebe a porta.
 ipcRenderer.on('utility:canal', (event) => {
   if (event.ports && event.ports[0]) window.postMessage({ nexo: 'utility-canal' }, '/', [event.ports[0]]);
+});
+// A porta da Caixa de Vidro (18.5d), pelo mesmo caminho.
+ipcRenderer.on('mente:porta', (event) => {
+  if (event.ports && event.ports[0]) window.postMessage({ nexo: 'mente-porta' }, '/', [event.ports[0]]);
 });

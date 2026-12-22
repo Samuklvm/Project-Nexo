@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="sync2.css" />
   <link rel="stylesheet" href="cortex.css" />
   <link rel="stylesheet" href="cortex-organismo.css" />
+  <link rel="stylesheet" href="glassbox.css" />
   <link rel="stylesheet" href="conversa-acoes.css" />
   <link rel="stylesheet" href="ia-raiox.css" />
 </head>
@@ -186,6 +187,7 @@
         </header>
         <div class="cx-part" id="cx-investigacoes" role="tabpanel" aria-labelledby="cx-part-investigacoes" hidden>
           <p class="cx-thought" id="cx-thought" hidden></p>
+          <section class="cx-sec cx-mente" id="cx-mente" aria-labelledby="cx-mente-t"></section>
           <section class="cx-sec" aria-labelledby="cx-journal-t">
             <header class="section-head"><h2 id="cx-journal-t" data-i18n="cortex.inv.journal">Diário de investigações</h2><nav class="segmented" id="cx-tabs" data-i18n-aria-label="cortex.inv.byState" aria-label="Investigações por estado"></nav></header>
             <div class="cx-journal">
@@ -415,6 +417,7 @@
                   <header><strong id="cv-pack-t" data-i18n="cortex.conversa.ui.pack">O que vai junto com a pergunta</strong><button class="cv-icon" type="button" data-cv="pack" aria-label="Fechar" data-i18n-aria-label="cortex.conversa.ui.fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></header>
                   <div class="cv-pack-body" id="cv-pack-body"></div>
                 </section>
+                <div class="cv-sobre" id="cv-sobre" hidden><span id="cv-sobre-t"></span><button class="cv-icon" type="button" data-cv="sem-assunto" aria-label="Tirar o assunto da pergunta" data-i18n-aria-label="cortex.conversa.semAssunto"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
                 <form class="cv-form" id="cv-form">
                   <label class="sr-only" for="cv-input" data-i18n="cortex.conversa.ui.perguntaRotulo">Pergunta para o Cortex</label>
                   <textarea id="cv-input" rows="1" maxlength="2000"></textarea>
@@ -848,6 +851,8 @@
   <script src="src/view-conversa/acoes.js"></script>
   <script src="src/view-conversa/cartoes.js"></script>
   <script src="src/view-conversa.js"></script>
+  <script src="src/cortex/glassbox.js"></script>
+  <script src="src/view-cortex-glassbox.js"></script>
   <script src="src/views/cortex/ia-onboarding.js"></script>
   <script src="src/settings-hub.js"></script>
   <script src="src/privacy-map.js"></script>

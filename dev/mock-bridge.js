@@ -272,6 +272,7 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
       cortexSoloState: async () => ({ ...solo }),
       cortexSoloAllow: async () => { solo.liberado = true; return { ...solo, recusou: false }; },
       cortexSetSettings: async (patch = {}) => {
+        if (typeof patch.pausa === 'boolean') { settings.pausa = { on: patch.pausa }; emit({ settings: { ...settings } }); return { ok: true, settings: { ...settings } }; }
         if (typeof patch.semInterrupcoes === 'boolean' && Object.keys(patch).length === 1) {
           const q = settings.semInterrupcoes;
           if (q.on !== patch.semInterrupcoes) settings.semInterrupcoes = patch.semInterrupcoes ? { on: true, desde: Date.now(), ultimo: q.ultimo } : { on: false, desde: null, ultimo: { desde: q.desde || Date.now(), ate: Date.now() } };

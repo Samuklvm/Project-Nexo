@@ -37,16 +37,17 @@ const TRABALHOS = Object.freeze({
 });
 const GUARDADOS = Object.freeze({ reflexao: 'reflexao', lembranca: 'lembranca', retificacao: 'retificacao', replay: 'replay' });
 
-/** O evento que um registro da memória vira, ou null quando ele não conta nada de novo (números, crenças, provas). */
+/** (O passo vai junto só para o processo principal recontar a frase no idioma da tela: a linha do tempo não o guarda.)
+ * O evento que um registro da memória vira, ou null quando ele não conta nada de novo (números, crenças, provas). */
 function doRegistro(kind, { inv = null, data = {} } = {}, rotulo = (k) => k) {
   const d = data || {};
   if (GUARDADOS[kind]) return { estado: 'CONSOLIDANDO_MEMORIA', codigo: GUARDADOS[kind], inv, texto: d.texto || d.text || null };
   if (kind !== 'pensamento') return null;
   const passo = d.step || {};
-  if (passo.type === 'plano') return { estado: PLANOS[passo.prediction?.action] || 'RACIOCINANDO_LIVRE', codigo: 'plano', inv, texto: d.text };
+  if (passo.type === 'plano') return { estado: PLANOS[passo.prediction?.action] || 'RACIOCINANDO_LIVRE', codigo: 'plano', inv, texto: d.text, passo };
   const [estado, codigo] = PASSOS[passo.type] || ['RACIOCINANDO_LIVRE', 'pensamento'];
   const cortes = passo.type === 'conclusao' ? (passo.verdict?.refuted || []).map((k) => rotulo(k)) : null;
-  return { estado, codigo, inv, texto: d.text, cortes };
+  return { estado, codigo, inv, texto: d.text, cortes, passo };
 }
 
 function criarMente({ viver, now = Date.now, rotulo = (k) => k } = {}) {
