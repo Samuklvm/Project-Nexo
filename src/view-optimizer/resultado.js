@@ -13,11 +13,11 @@
     const rows = Opt.METRICS.filter((metric) => result.comparison?.[metric.id]).map((metric) => {
       const c = result.comparison[metric.id];
       const tone = c.verdict === 'melhorou' ? 'ok' : c.verdict === 'piorou' ? 'bad' : 'muted';
-      const word = c.verdict === 'melhorou' ? 'melhorou' : c.verdict === 'piorou' ? 'piorou' : c.verdict === 'inconclusivo' ? t('cortex.otim.semDados') : t('cortex.otim.dentroRuido');
+      const word = c.verdict === 'melhorou' ? t('cortex.otim.melhorou') : c.verdict === 'piorou' ? t('cortex.otim.piorou') : c.verdict === 'inconclusivo' ? t('cortex.otim.semDados') : t('cortex.otim.dentroRuido');
       const values = metric.unit === 'ms' ? `${num(c.before, 1)} ms <i aria-hidden="true">→</i> ${num(c.after, 1)} ms` : `${pct(c.deltaPct ?? 0)}`;
       return `<li data-tone="${tone}"><span>${esc(metric.label)}</span><b>${values}</b><em>${esc(word)}${Number.isFinite(c.noisePct) && c.verdict !== 'inconclusivo' ? ` · ${t('cortex.otim.ruido', { noisePct: num(c.noisePct, 1) })}` : ''}</em></li>`;
     });
-    return rows.length ? `<ul class="opt-metrics">${rows.join('')}</ul>` : '<p class="muted">Sem medição comparável (a otimização parou antes de medir de novo).</p>';
+    return rows.length ? `<ul class="opt-metrics">${rows.join('')}</ul>` : `<p class="muted">${t('cortex.otim.semMedicaoComparavel')}</p>`;
   }
 
   function renderResult() {
@@ -40,13 +40,13 @@
             <h3>${esc(summary.headline)}</h3>
             ${summary.lines.map((line) => `<p>${esc(line)}</p>`).join('')}
             ${result.status !== 'completed' && result.reason ? `<p class="opt-reason">${esc(result.reason)}</p>` : ''}
-            <div class="opt-go-row left">${canRevert ? '<button class="btn" type="button" data-opt-revert="1">' + t('cortex.otim.reverterTudo') + '</button>' : ''}${reboot ? `<button class="btn" type="button" data-reboot-test="${esc(reboot.id)}">Medir os controversos com reinício</button>` : ''}<button class="btn primary" type="button" data-opt-back="1">${t('cortex.otim.voltarRelatorio')}</button></div>
+            <div class="opt-go-row left">${canRevert ? '<button class="btn" type="button" data-opt-revert="1">' + t('cortex.otim.reverterTudo') + '</button>' : ''}${reboot ? `<button class="btn" type="button" data-reboot-test="${esc(reboot.id)}">${t('cortex.otim.medirControversos')}</button>` : ''}<button class="btn primary" type="button" data-opt-back="1">${t('cortex.otim.voltarRelatorio')}</button></div>
           </div>
           <div class="opt-hero-sky"><svg class="deep-sky deep-chart opt-sky finished" id="opt-run-sky" viewBox="0 0 1000 320" aria-hidden="true">${Nexo.deepView.chart(Nexo.deepView.report(), {}, {}, 'opt-done')}</svg></div>
         </div>
         <div class="deep-grid">
-          <section class="deep-card">${`<h4>${ico('i-spark')}Antes e depois</h4>`}<p class="muted">${t('cortex.otim.mesmasMedicoesAntesDepois')}</p>${metricRows(result)}</section>
-          <section class="deep-card">${`<h4>${ico('i-check')}O que foi feito</h4>`}${rows ? `<ul class="opt-done">${rows}</ul>` : '<p class="muted">' + t('cortex.otim.nadaFoiAplicado') + '</p>'}</section>
+          <section class="deep-card">${`<h4>${ico('i-spark')}${t('cortex.otim.antesDepois')}</h4>`}<p class="muted">${t('cortex.otim.mesmasMedicoesAntesDepois')}</p>${metricRows(result)}</section>
+          <section class="deep-card">${`<h4>${ico('i-check')}${t('cortex.otim.oQueFoiFeito')}</h4>`}${rows ? `<ul class="opt-done">${rows}</ul>` : '<p class="muted">' + t('cortex.otim.nadaFoiAplicado') + '</p>'}</section>
         </div>
       </div>`;
     const sky = document.getElementById('opt-run-sky');
@@ -69,7 +69,7 @@
     state.result = result;
     if (result.records?.length && result.id) {
       const done = result.records.filter((record) => !record.undone).length;
-      Nexo.journal.record({ actionId: 'opt-run', title: t('cortex.otim.otimizacaoPc', { done, done2: done === 1 ? 'ajuste' : 'ajustes' }), risk: result.records.some((record) => record.risk === 'moderado') ? 'moderado' : 'baixo', reversible: done > 0, riskSession: true,
+      Nexo.journal.record({ actionId: 'opt-run', title: plural('cortex.otim.otimizacaoPcN', done), risk: result.records.some((record) => record.risk === 'moderado') ? 'moderado' : 'baixo', reversible: done > 0, riskSession: true,
         authorization: t('cortex.otim.confirmacaoInterfaceFraseDigitada'), before: { runId: result.id }, after: { count: done, titles: result.records.filter((record) => !record.undone).map((record) => record.title).slice(0, 40) },
         detail: [result.summary?.headline, ...(result.summary?.lines || [])].filter(Boolean).join(' ') });
     }
@@ -123,7 +123,7 @@
       return;
     }
     if (state.error || !state.plan) {
-      box.innerHTML = `<div class="opt-empty"><h3>${t('cortex.otim.naoDeuMontarPlano')}</h3><p>${esc(state.error || 'Tente de novo.')}</p><div class="opt-go-row left"><button class="btn" type="button" data-opt-back="1">${t('cortex.otim.voltarRelatorio')}</button><button class="btn primary" type="button" data-opt-retry="1">${t('cortex.otim.tentarNovo')}</button></div></div>`;
+      box.innerHTML = `<div class="opt-empty"><h3>${t('cortex.otim.naoDeuMontarPlano')}</h3><p>${esc(state.error || t('cortex.otim.tenteDeNovo'))}</p><div class="opt-go-row left"><button class="btn" type="button" data-opt-back="1">${t('cortex.otim.voltarRelatorio')}</button><button class="btn primary" type="button" data-opt-retry="1">${t('cortex.otim.tentarNovo')}</button></div></div>`;
       return;
     }
     box.innerHTML = planHtml();
@@ -177,7 +177,7 @@
       const entry = Nexo.journal.list(100).find((item) => item.actionId === 'opt-run' && item.before?.runId === result.id && item.status === 'applied');
       if (entry && !answer.remaining) Nexo.journal.markReverted(entry.id, t('cortex.otim.tudoVolta'));
       Nexo.emit('journal');
-      showToast(answer.failed ? plural('cortex.otim.revertidosNao', answer.reverted, { failed: answer.failed, declined: answer.declined ? t('cortex.otim.semPermissaoWindows') : 'voltaram' }) : `Pronto: ${answer.reverted} ${answer.reverted === 1 ? 'ajuste voltou' : 'ajustes voltaram'} ao que era.`);
+      showToast(answer.failed ? plural(answer.declined ? 'cortex.otim.revertidosSemPermissao' : 'cortex.otim.revertidosParte', answer.reverted, { failed: answer.failed }) : plural('cortex.otim.prontoVoltaram', answer.reverted));
       renderResult();
     } catch (error) { showToast(error.message || t('cortex.otim.naoConseguiReverter')); }
   }

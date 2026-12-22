@@ -786,5 +786,6 @@
   "settings.ia.why.cfNoTrain": "a Cloudflare não treina com o que você manda",
   "settings.ia.why.local": "roda no seu PC: nada sai dele",
   "settings.ia.why.noQuota": "sem cota",
-  "settings.ia.why.mistralEu": "modelo europeu da Mistral"
+  "settings.ia.why.mistralEu": "modelo europeu da Mistral",
+  "settings.cloud.nenhumOutroPc": "Nenhum outro PC com cópia nesta conta. Ligue a sincronização no outro PC e ele aparece aqui."
 }

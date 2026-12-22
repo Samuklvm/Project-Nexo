@@ -39,7 +39,7 @@
     for (const process of [...(result.byCpu || []), ...(result.byMemory || [])]) {
       const id = Number(process.processId) || 0;
       if (!id) continue;
-      const existing = byId.get(id) || { processId: id, name: String(process.name || 'Processo'), cpuPercent: 0, memoryBytes: 0, memoryPercent: 0 };
+      const existing = byId.get(id) || { processId: id, name: String(process.name || t('analysis.processo')), cpuPercent: 0, memoryBytes: 0, memoryPercent: 0 };
       existing.cpuPercent = Math.max(existing.cpuPercent, Number(process.cpuPercent) || 0);
       existing.memoryBytes = Math.max(existing.memoryBytes, Number(process.memoryBytes) || 0);
       existing.memoryPercent = Math.max(existing.memoryPercent, Number(process.memoryPercent) || 0);
@@ -75,7 +75,6 @@
     const live = Nexo.store.brain.recentEpisodes(14 * 24 * 3600e3);
     const fromMemory = (memory?.episodes || []).map((e) => ({ kind: e.kind, start: e.start, peak: e.peak, minutes: Number.isFinite(e.minutes) ? e.minutes : Math.max(1, Math.round((e.end - e.start) / 60000)), culprit: e.culprit, ongoing: false }));
     const episodes = (memory ? [...live.filter((e) => e.ongoing), ...fromMemory] : live).slice(0, 8);
-    const weekdays = dayShort();
     const episodeItem = (e) => {
       const peak = (e.peak ?? null) !== null ? `${t(e.kind === 'throttle' ? 'analysis.minimum' : 'analysis.peak')} ${Math.round(e.peak)}${e.kind === 'thermal' ? ' °C' : '%'} · ` : '';
       const culprit = e.culprit ? ` · ${escapeHtml(e.culprit)}` : '';
@@ -99,11 +98,11 @@
     const fromMemory = memory?.habit?.[habitMetric];
     const useMemory = fromMemory && fromMemory.coverage >= Nexo.store.brain.learning().coverage;
     const { grid, max } = useMemory ? fromMemory : fromBrain;
-    const weekdays = dayShort();
     const rgb = habitMetric === 'cpu' ? '90, 215, 255' : '167, 146, 255';
     const now = new Date();
     const hourLabel = (_, hour) => `<span class="h-hour">${hour % 3 === 0 ? hour : ''}</span>`;
     let html = `<span></span>${Array.from({ length: 24 }, hourLabel).join('')}`;
+    const weekdays = dayShort();
     for (const day of DAY_ORDER) {
       html += `<span class="h-label">${weekdays[day]}</span>`;
       for (let hour = 0; hour < 24; hour += 1) {
@@ -172,7 +171,7 @@
 
   Nexo.quickAnalysis = async function quickAnalysis() {
     const button = document.getElementById('run-quick');
-    setAppStatus('Analisando');
+    setAppStatus(t('analysis.analisando'));
     const result = await measureProcesses(button);
     const saved = await sendQuick(result, Nexo.currentInsights());
     if (saved?.curiosidades?.length) showToast(t('analysis.cortexViuProblemaReal'));
@@ -180,7 +179,7 @@
     const count = Nexo.currentInsights().length;
     setAppStatus(t('analysis.monitoramentoAtivo'));
     recordActivity('analise-inteligente', count ? plural('common.atividade.observacoes', count) : t('common.atividade.nadaPreocupante'));
-    showToast(count ? t('analysis.analiseConcluida', { count, count2: count > 1 ? 'observações' : 'observação' }) : t('analysis.analiseConcluidaNadaPreocupante'));
+    showToast(count ? plural('analysis.analiseConcluidaN', count) : t('analysis.analiseConcluidaNadaPreocupante'));
   };
 
   document.getElementById('run-diagnosis')?.addEventListener('click', () => Nexo.runAnalysis());

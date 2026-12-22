@@ -4,6 +4,7 @@
  */
 (window.NexoPartes = window.NexoPartes || {})['view-deep/progresso'] = function instalar(ctx) {
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
+  const tp = (key, count, vars) => window.NexoI18n?.tp(key, count, vars) ?? key;
   const {
     AREA, CONFIDENCE, NODES, SEVERITY, STAGES, STAGE_LOOK, factsList, inCortex, intro, labelOf, pageSpace,
     paintNames, paintSky, panel, reportBox, runBox, sky, spaceMotion, stageName, veilLabels
@@ -85,19 +86,26 @@
   }
 
   /* ---------------- Relatório ---------------- */
-  const n = (value, digits = 0) => (Number.isFinite(value) ? Number(value).toLocaleString('pt-BR', { maximumFractionDigits: digits, minimumFractionDigits: digits }) : '—');
+  const n = (value, digits = 0) => (Number.isFinite(value) ? window.NexoI18n.fmtNumber(value, { maximumFractionDigits: digits, minimumFractionDigits: digits }) : '—');
   const mb = (bytes) => (bytes >= 1048576 * 10 ? `${Math.round(bytes / 1048576)} MB/s` : `${n(bytes / 1048576, 1)} MB/s`);
-  const duration = (ms) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`; };
+  const duration = (ms) => { const s = Math.round(ms / 1000); return s >= 60 ? t('cortex.deep.minutosSegundos', { min: Math.floor(s / 60), s: s % 60 }) : t('cortex.deep.segundos', { s }); };
   const toneOf = (score) => {
     if (score >= 80) return 'good';
     return score >= 55 ? 'warn' : 'bad';
   };
-  const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
   const AREA_ICON = { processador: 'i-chip', memoria: 'i-ram', video: 'i-gpu', disco: 'i-disk', windows: 'i-win', rede: 'i-net', energia: 'i-bolt', fundo: 'i-eye' };
   const AREA_NODE = { processador: 'cpu', memoria: 'memory', video: 'gpu', disco: 'disk', windows: 'windows', rede: 'network', energia: 'windows', fundo: 'windows' };
   const NODE_ICON = { cpu: 'i-chip', board: 'i-board', memory: 'i-ram', gpu: 'i-gpu', disk: 'i-disk', network: 'i-net', windows: 'i-win' };
   const icon = (id) => `<svg class="deep-ico" aria-hidden="true"><use href="#${id}"/></svg>`;
-  const KIND_LABEL = { antivirus: 'proteção', atualizacao: 'atualização', indexacao: 'indexação', manutencao: 'manutenção', nuvem: 'nuvem', navegador: 'navegador', comunicacao: 'chat', gravacao: 'gravação', overlay: 'overlay', rgb: 'RGB', audio: 'áudio', get 'papel-de-parede'() { return t('cortex.deep.papelParede'); }, get virtualizacao() { return t('cortex.deep.maquinaVirtual'); }, fabricante: 'fabricante', rede: 'rede', atualizador: 'atualizador', download: 'download', mineracao: 'mineração', midia: 'mídia', desenvolvimento: 'programação', desconhecido: 'desconhecido' };
+  const KIND_LABEL = porIdioma(() => ({
+    antivirus: t('cortex.deep.tipo.antivirus'), atualizacao: t('cortex.deep.tipo.atualizacao'), indexacao: t('cortex.deep.tipo.indexacao'),
+    manutencao: t('cortex.deep.tipo.manutencao'), nuvem: t('cortex.deep.tipo.nuvem'), navegador: t('cortex.deep.tipo.navegador'),
+    comunicacao: t('cortex.deep.tipo.comunicacao'), gravacao: t('cortex.deep.tipo.gravacao'), overlay: t('cortex.deep.tipo.overlay'), rgb: 'RGB',
+    audio: t('cortex.deep.tipo.audio'), 'papel-de-parede': t('cortex.deep.papelParede'), virtualizacao: t('cortex.deep.maquinaVirtual'),
+    fabricante: t('cortex.deep.tipo.fabricante'), rede: t('cortex.deep.tipo.rede'), atualizador: t('cortex.deep.tipo.atualizador'),
+    download: t('cortex.deep.tipo.download'), mineracao: t('cortex.deep.tipo.mineracao'), midia: t('cortex.deep.tipo.midia'),
+    desenvolvimento: t('cortex.deep.tipo.desenvolvimento'), desconhecido: t('cortex.deep.tipo.desconhecido')
+  }));
   /** Pedaço de HTML com texto escapado: el('p', 'muted', 'texto'). */
   const el = (name, cls, text) => `<${name}${cls ? ' class="' + cls + '"' : ''}>${escapeHtml(text)}</${name}>`;
   function paintStages(index, status) {
@@ -140,7 +148,7 @@
     paintStages(index, progress.status);
     let action = progress.action || '…';
     if (progress.status === 'cancelled') action = t('cortex.deep.analiseCancelada');
-    else if (progress.status === 'error') action = t('cortex.deep.naoConseguiTerminar', { error: progress.error || 'erro desconhecido' });
+    else if (progress.status === 'error') action = t('cortex.deep.naoConseguiTerminar', { error: progress.error || t('cortex.deep.erroDesconhecido') });
     setText('deep-action', action);
     const facts = (progress.facts || []).slice(-5);
     const key = facts.map((item) => item.text).join('|');
@@ -169,7 +177,7 @@
     const trust = [CONFIDENCE[item.confidence], item.gain].filter(Boolean).join(' · ');
     const cause = item.id.startsWith('causa-') && item.id !== 'causa-engasgos';
     return `<article class="finding${cause ? ' finding-cause' : ''}" data-severity="${escapeHtml(item.severity)}" data-node="${AREA_NODE[item.area] || 'windows'}" data-finding="${escapeHtml(item.id)}">
-      <header><span class="finding-badge">${icon(AREA_ICON[item.area] || 'i-spark')}</span>${el('span', 'finding-tag', SEVERITY[item.severity] || item.severity)}${el('strong', '', item.title)}${el('span', 'finding-area', item.area === 'windows' && Nexo.platform === 'linux' ? 'Sistema' : AREA[item.area] || '')}</header>
+      <header><span class="finding-badge">${icon(AREA_ICON[item.area] || 'i-spark')}</span>${el('span', 'finding-tag', SEVERITY[item.severity] || item.severity)}${el('strong', '', item.title)}${el('span', 'finding-area', item.area === 'windows' && Nexo.platform === 'linux' ? t('cortex.deep.sistema') : AREA[item.area] || '')}</header>
       ${detail}${proof}${how}
       <footer>${el('span', '', trust)}<span class="finding-actions">${actionButton(item.action)}</span></footer>
     </article>`;
@@ -226,14 +234,14 @@
   function planHtml(report) {
     const steps = NexoDeep.plan(report.profile || {}, report.findings || []);
     if (!steps.length) return '';
-    const GROUPS = [['bios', t('cortex.deep.bios'), t('cortex.deep.voceFazVez'), 'i-board'], ['laboratorio', t('cortex.deep.laboratorio'), t('cortex.deep.nexoTestaMedeNeste'), 'i-flask'], ['acompanhar', 'Acompanhar', t('cortex.deep.verMelhorou'), 'i-eye']];
+    const GROUPS = [['bios', t('cortex.deep.bios'), t('cortex.deep.voceFazVez'), 'i-board'], ['laboratorio', t('cortex.deep.laboratorio'), t('cortex.deep.nexoTestaMedeNeste'), 'i-flask'], ['acompanhar', t('cortex.deep.acompanhar'), t('cortex.deep.verMelhorou'), 'i-eye']];
     const item = (step) => {
       let status = '';
       if (step.kind === 'laboratorio') {
         const lab = labStatus(step.knobs || []);
-        const best = lab.best > 0 ? ', melhor +' + n(lab.best, 1) + '%' : '';
-        status = lab.tested ? `<span class="pill" data-role="done">testado: ${plural(lab.tested, 'opção', 'opções')}${best}</span>` : '<span class="pill" data-role="todo">a testar</span>';
-      } else if (step.done) status = '<span class="pill" data-role="done">feito</span>';
+        const best = lab.best > 0 ? t('cortex.deep.melhorOpcao', { pct: n(lab.best, 1) }) : '';
+        status = lab.tested ? `<span class="pill" data-role="done">${escapeHtml([tp('cortex.deep.opcoesTestadas', lab.tested), best].filter(Boolean).join(' · '))}</span>` : `<span class="pill" data-role="todo">${t('cortex.deep.aTestar')}</span>`;
+      } else if (step.done) status = `<span class="pill" data-role="done">${t('cortex.deep.feito')}</span>`;
       return `<li${step.done ? ' data-done="1"' : ''}>${el('strong', '', step.title)}${status}${el('p', 'muted', step.why)}</li>`;
     };
     const groups = GROUPS.map(([kind, label, hint, ico]) => {
@@ -248,12 +256,12 @@
   function behindRow(item, top, weight) {
     const width = Math.max(4, Math.min(100, (weight(item) / top) * 100));
     const gpuFirst = item.gpuAvg > item.cpuAvg;
-    const peak = item.cpuPeak >= item.cpuAvg * 2 && item.cpuPeak >= 8 ? ` (pico ${n(item.cpuPeak)}%)` : '';
-    const main = gpuFirst ? t('cortex.deep.video', { gpuAvg: n(item.gpuAvg, 1) }) : `${n(item.cpuAvg, 1)}% CPU${peak}`;
+    const peak = item.cpuPeak >= item.cpuAvg * 2 && item.cpuPeak >= 8;
+    const main = gpuFirst ? t('cortex.deep.video', { gpuAvg: n(item.gpuAvg, 1) }) : t(peak ? 'cortex.deep.cpuComPico' : 'cortex.deep.cpuPct', { cpu: n(item.cpuAvg, 1), pico: n(item.cpuPeak) });
     let second = null;
     if (gpuFirst && item.cpuAvg >= 0.5) second = `CPU ${n(item.cpuAvg, 1)}%`;
     else if (!gpuFirst && item.gpuAvg >= 1) second = t('cortex.deep.video2', { gpuAvg: n(item.gpuAvg, 1) });
-    const extra = [item.ioAvg >= 1048576 ? `disco ${mb(item.ioAvg)}` : null, second, item.impact === 'memoria' ? t('cortex.deep.gbMemoria', { memBytes: n(item.memBytes / 1073741824, 1) }) : null].filter(Boolean).join(' · ');
+    const extra = [item.ioAvg >= 1048576 ? t('cortex.deep.discoTaxa', { taxa: mb(item.ioAvg) }) : null, second, item.impact === 'memoria' ? t('cortex.deep.gbMemoria', { memBytes: n(item.memBytes / 1073741824, 1) }) : null].filter(Boolean).join(' · ');
     const known = item.kind !== 'desconhecido';
     const sub = [known && item.label.toLowerCase() !== item.name.toLowerCase() ? item.name : null, extra].filter(Boolean).join(' · ');
     const kindText = KIND_LABEL[item.kind];
@@ -271,15 +279,15 @@
     const top = Math.max(10, ...(obs.background || []).map(weight));
     const rows = (obs.background || []).filter((item) => item.impact !== 'nenhum').slice(0, 8).map((item) => behindRow(item, top, weight)).join('');
     const sys = obs.system || {};
-    const stats = [Number.isFinite(sys.cpuAvg) ? t('cortex.deep.processadorTotal', { cpuAvg: n(sys.cpuAvg) }) : null, Number.isFinite(sys.dpcAvg) ? `DPC ${n(sys.dpcAvg, 1)}%` : null, Number.isFinite(sys.diskBusyAvg) ? `disco ocupado ${n(sys.diskBusyAvg)}%` : null,
+    const stats = [Number.isFinite(sys.cpuAvg) ? t('cortex.deep.processadorTotal', { cpuAvg: n(sys.cpuAvg) }) : null, Number.isFinite(sys.dpcAvg) ? `DPC ${n(sys.dpcAvg, 1)}%` : null, Number.isFinite(sys.diskBusyAvg) ? t('cortex.deep.discoOcupado', { pct: n(sys.diskBusyAvg) }) : null,
       Number.isFinite(sys.availMBMin) ? t('cortex.deep.memoriaLivreMinGb', { availMBMin: n(sys.availMBMin / 1024, 1) }) : null, obs.self?.cpuAvg ? t('cortex.deep.proprioNexoUsouMedindo', { cpuAvg: n(obs.self.cpuAvg, 1) }) : null].filter(Boolean).join(' · ');
-    const intro = `Observei por ${n(obs.seconds)} s (${plural(obs.samples, 'leitura', 'leituras')}). ${games.length ? t('cortex.deep.jogoLaunchersProprioNexo') : t('cortex.deep.nenhumJogoAbertoPesa')}`;
+    const intro = `${tp('cortex.deep.observei', obs.samples, { s: n(obs.seconds) })} ${games.length ? t('cortex.deep.jogoLaunchersProprioNexo') : t('cortex.deep.nenhumJogoAbertoPesa')}`;
     const pills = games.length || launchers.length ? '<div class="pill-row">' + [...games, ...launchers].join('') + '</div>' : '';
     const body = rows ? '<ul class="ledger deep-ledger">' + rows + '</ul>' : '<p class="deep-clean">' + t('cortex.deep.nadaPesandoTras') + '</p>';
     return `<section class="deep-card deep-behind">${cardTitle('i-eye', games.length ? t('cortex.deep.rodaTrasJogo') : t('cortex.deep.rodaTras'))}${el('p', 'muted', intro)}${pills}${body}${el('small', 'muted', stats)}</section>`;
   }
   Object.assign(ctx, {
-    AREA_NODE, behindHtml, cardTitle, duration, el, findingHtml, gpuWake, icon, list, n, pcHtml, planHtml, plural,
+    AREA_NODE, behindHtml, cardTitle, duration, el, findingHtml, gpuWake, icon, list, n, pcHtml, planHtml,
     renderProgress, show, tickClock, toneOf
   });
 };

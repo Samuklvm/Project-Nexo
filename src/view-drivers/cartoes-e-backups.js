@@ -4,6 +4,7 @@
  */
 (window.NexoPartes = window.NexoPartes || {})['view-drivers/cartoes-e-backups'] = function instalar(ctx) {
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
+  const tp = (key, count, vars) => window.NexoI18n?.tp(key, count, vars) ?? key;
   const {
     COMPONENTS, D, HISTORY_KEY, RESTORE_AT_KEY, bridge, celebrate, downloads, filter, group, groupsBox, heroBox,
     ico, logos, notes, pick, renderBar, renderSky, restoreLine, restoreSwitch, silentSwitch, sleep, store, tile,
@@ -26,11 +27,11 @@
     const tone = s.missing || s.update || s.old ? 'warn' : 'good';
     const support = ctx.model.support;
     const fromOem = ctx.model.oem && !ctx.model.oem.error && !ctx.model.oem.disabled && D.OEM_NAME[ctx.model.oem.oem] && ctx.model.oem.packages;
-    const online = ctx.model.online ? t('drivers.versoesMaisRecentesNvidia', { oem: fromOem ? t('drivers.netListaOficial', { oem: D.OEM_NAME[ctx.model.oem.oem] }) : ' e do .NET' }) : t('drivers.semAcessoAosSites');
+    const online = ctx.model.online ? (fromOem ? t('drivers.versoesDaNvidiaNetEOem', { oem: D.OEM_NAME[ctx.model.oem.oem] }) : t('drivers.versoesDaNvidiaENet')) : t('drivers.semAcessoAosSites');
     const line = D.oemLine(ctx.model.oem, Date.now());
     const oemBox = line ? `<p class="drivers-oem" data-tone="${ctx.model.oem.error ? 'warn' : 'good'}">${tile(ctx.model.oem.oem, 'i-board', 'do-logo')}<span>${escapeHtml(line)}</span></p>` : '';
-    const bios = ctx.model.oem?.bios?.newer ? `<div class="drivers-bios"><span class="db-ico">${ico('i-alert')}</span><div><strong>${t('drivers.biosDisponivel', { version: escapeHtml(ctx.model.oem.bios.version) })}</strong><span>${t('drivers.biosNaoEntraBaixar', { v: t('drivers.voceTem'), installed: escapeHtml(ctx.model.oem.bios.installed || 'anterior'), kind: support?.kind === 'notebook' ? t('drivers.notebookTomada') : '' })}</span></div></div>` : '';
-    const supportBox = support ? `<div class="drivers-support">${support.brand ? tile(support.brand, 'i-board', 'ds-logo') : ''}<span class="ds-label">${support.kind === 'notebook' ? t('drivers.notebook') : support.kind === 'computador' ? t('drivers.computador') : t('drivers.placaMae')}</span><strong>${escapeHtml(`${support.maker}${support.model ? ` ${support.model}` : ''}`)}</strong><span class="ds-hint">${t('drivers.chipsetAudioRedeFeitos')}</span>${bios}<div class="ds-actions"><button class="btn sm" type="button" data-driver-url="${escapeHtml(support.url)}">${t('drivers.paginaSuporte')} ${escapeHtml(support.maker)}</button>${support.model ? `<button class="btn sm ghost" type="button" data-driver-copy="${escapeHtml(support.model)}">Copiar o modelo</button>` : ''}</div></div>` : '';
+    const bios = ctx.model.oem?.bios?.newer ? `<div class="drivers-bios"><span class="db-ico">${ico('i-alert')}</span><div><strong>${t('drivers.biosDisponivel', { version: escapeHtml(ctx.model.oem.bios.version) })}</strong><span>${[ctx.model.oem.bios.installed ? t('drivers.biosVoceTem', { installed: escapeHtml(ctx.model.oem.bios.installed) }) : '', support?.kind === 'notebook' ? t('drivers.biosNaoEntraNotebook') : t('drivers.biosNaoEntra')].filter(Boolean).join(' ')}</span></div></div>` : '';
+    const supportBox = support ? `<div class="drivers-support">${support.brand ? tile(support.brand, 'i-board', 'ds-logo') : ''}<span class="ds-label">${support.kind === 'notebook' ? t('drivers.notebook') : support.kind === 'computador' ? t('drivers.computador') : t('drivers.placaMae')}</span><strong>${escapeHtml(`${support.maker}${support.model ? ` ${support.model}` : ''}`)}</strong><span class="ds-hint">${t('drivers.chipsetAudioRedeFeitos')}</span>${bios}<div class="ds-actions"><button class="btn sm" type="button" data-driver-url="${escapeHtml(support.url)}">${escapeHtml(t('drivers.paginaSuporteDe', { marca: support.maker }))}</button>${support.model ? `<button class="btn sm ghost" type="button" data-driver-copy="${escapeHtml(support.model)}">${t('drivers.copiarModelo')}</button>` : ''}</div></div>` : '';
     box.innerHTML = `<div class="drivers-status"><h3 class="drivers-headline" data-tone="${tone}">${escapeHtml(D.headline(s))}</h3><p class="drivers-sub">${escapeHtml(t('drivers.conferido', { at: timeText(ctx.model.at), online }))}</p>${oemBox}${support ? '' : bios}<p class="drivers-rule">${t('drivers.nexoBaixaSoSite')}</p>${restoreToggle()}${toolsRow()}</div>${supportBox}`;
   }
   async function loadBackups() {
@@ -49,7 +50,7 @@
     renderBar();
     renderSky();
     const view = D.filterModel(ctx.model, filter);
-    box.innerHTML = view.groups.length ? view.groups.map(group).join('') : `<section class="drivers-group drivers-empty"><strong>${filter.query ? t('drivers.nadaEsseNome') : t('drivers.nadaPedindoAtencao')}</strong><span>${filter.query ? 'Tente outro nome de peça ou de fabricante.' : 'Tudo o que o Nexo consegue saber está em dia. Desligue o filtro para ver todos os drivers.'}</span></section>`;
+    box.innerHTML = view.groups.length ? view.groups.map(group).join('') : `<section class="drivers-group drivers-empty"><strong>${filter.query ? t('drivers.nadaEsseNome') : t('drivers.nadaPedindoAtencao')}</strong><span>${filter.query ? t('drivers.tenteOutroNome') : t('drivers.tudoEmDiaDesligueFiltro')}</span></section>`;
     // Comemoração só com a página aberta (a leitura quieta do começo guarda para quando a pessoa abrir).
     const visible = box.closest('.view')?.classList.contains('active');
     if (celebrate.size && visible) setTimeout(() => { celebrate.clear(); box.querySelectorAll('.driver.celebrate').forEach((li) => li.classList.remove('celebrate')); }, 1700);
@@ -144,7 +145,7 @@
   async function afterInstall(id, result) {
     if (result?.restore?.created && result.restore.at) { ctx.restoreAt = result.restore.at; store.set(RESTORE_AT_KEY, ctx.restoreAt); const line = document.getElementById('drivers-restore-line'); if (line) line.textContent = restoreLine(); }
     if (result?.ok) {
-      if (result.restart) notes.set(id, { tone: 'warn', text: t('drivers.reiniciePcTerminarInstalacao') });
+      if (result.restart) notes.set(id, { tone: 'warn', restart: true, text: t('drivers.reiniciePcTerminarInstalacao') });
       else if (result.windowed && result.note) notes.set(id, { tone: 'info', text: result.note });
       const itemOf = () => ctx.model?.groups.flatMap((g) => g.items).find((x) => x.id === id);
       const before = versionAtRequest.has(id) ? versionAtRequest.get(id) : itemOf()?.installed?.version || null;
@@ -187,7 +188,7 @@
       install: async (id, options) => {
         const result = await bridge.installDriver(id, { ...options, window: !ctx.silentOn });
         if (result?.restore?.created && result.restore.at) { ctx.restoreAt = result.restore.at; store.set(RESTORE_AT_KEY, ctx.restoreAt); }
-        if (result?.ok && result.restart) notes.set(id, { tone: 'warn', text: t('drivers.reiniciePcTerminarInstalacao') });
+        if (result?.ok && result.restart) notes.set(id, { tone: 'warn', restart: true, text: t('drivers.reiniciePcTerminarInstalacao') });
         else if (result?.ok && result.windowed && result.note) notes.set(id, { tone: 'info', text: result.note });
         else if (!result?.ok && result?.note) notes.set(id, { tone: 'warn', text: result.note, window: result.hung === true });
         if (result?.nothing) already.add(id);
@@ -202,14 +203,14 @@
     // Instalador cancelado também sai com código 0: só conta o que mudou de verdade na leitura nova.
     const items = new Map((ctx.model?.groups || []).flatMap((g) => g.items).map((i) => [i.id, i]));
     const changed = (id) => { const v = items.get(id)?.installed?.version || null; return Boolean(v) && v !== before.get(id); };
-    const really = out.done.filter((id) => notes.get(id)?.text?.startsWith('Reinicie') || D.installOutcome(items.get(id)?.state) === 'updated' || changed(id));
+    const really = out.done.filter((id) => notes.get(id)?.restart || D.installOutcome(items.get(id)?.state) === 'updated' || changed(id));
     for (const id of out.done.filter((x) => !really.includes(x))) notes.set(id, { tone: 'warn', text: t('drivers.instaladorFechouMasVersao') });
     render();
     const why = out.declined ? t('drivers.voceRecusouPermissaoAdministrador') : out.stopped ? t('drivers.pareiAntesFim') : '';
     // "Já estava instalado" não é falha: conta à parte.
-    const had = already.size ? ` ${already.size} já ${already.size === 1 ? 'estava em dia' : 'estavam em dia'}.` : '';
+    const had = already.size ? tp('drivers.jaEstavam', already.size) : '';
     const rest = ids.length - really.length - already.size;
-    showToast(rest === 0 ? `Pronto: ${really.length} ${really.length === 1 ? 'driver atualizado' : 'drivers atualizados'}.${had}` : t('drivers.atualizeiOutrosFicaramAviso', { really: really.length, ids: ids.length, had, why }));
+    showToast((rest === 0 ? [tp('drivers.prontoAtualizados', really.length), had] : [t('drivers.atualizeiDe', { really: really.length, ids: ids.length }), had, why, t('drivers.outrosComAviso')]).filter(Boolean).join(' '));
   }
   Object.assign(ctx, { afterInstall, load, loadBackups, render, renderHero, runBulk });
 };

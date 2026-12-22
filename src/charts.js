@@ -68,8 +68,8 @@
 
   function tickLabel(time, span) {
     const date = new Date(time);
-    if (span >= 20 * 3600e3) return date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    if (span >= 20 * 3600e3) return window.NexoI18n.fmtDate(date, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return window.NexoI18n.fmtDate(date, { hour: '2-digit', minute: '2-digit' });
   }
 
   /** options: {series:[{label,color,data:[[t,v]]}], from, to, yMin, yMax, unit, decimals} */
@@ -198,7 +198,7 @@
       if (!box || !info || !info.readings.length) { if (box) { box.hidden = true; } return; }
       const unit = state.options.unit || '';
       const reading = ({ serie, point }) => `<span data-css="color:${escapeHtml(serie.color)}">●</span> ${escapeHtml(serie.label)} ${escapeHtml(point[1].toFixed(0))}${escapeHtml(unit)}`;
-      const when = new Date(info.t).toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      const when = window.NexoI18n.fmtDate(info.t, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
       box.innerHTML = `<b>${when}</b> ${info.readings.map(reading).join(' · ')}`;
       box.hidden = false;
       box.style.left = `${Math.min(rect.width - 80, Math.max(80, info.x))}px`;

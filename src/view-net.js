@@ -28,13 +28,13 @@
     const extra = result.fixes.filter((fix) => fix.lastResort || !result.checks.some((check) => check.fix === fix.id));
     const checkItem = (check) => `<li data-level="${check.level}"><span class="net-dot" aria-hidden="true">${ICON[check.level] || '•'}</span><div><b>${escapeHtml(check.title)}</b><p>${escapeHtml(check.detail)}</p></div></li>`;
     const mainFixes = main.length ? `<div class="net-fixes"><h4>${t('cortex.net.correcoesSugeridas')}</h4>${main.map((fix) => fixRow(fix, true)).join('')}</div>` : '';
-    box.innerHTML = `<p class="net-summary ${result.problems ? 'bad' : result.warnings ? 'warn' : 'good'}">${escapeHtml(result.summary)} <small>Medido ${escapeHtml(new Date(result.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))}.</small></p>
+    box.innerHTML = `<p class="net-summary ${result.problems ? 'bad' : result.warnings ? 'warn' : 'good'}">${escapeHtml(result.summary)} <small>${escapeHtml(t('cortex.net.medidoAs', { hora: window.NexoI18n.fmtDate(result.at, { hour: '2-digit', minute: '2-digit' }) }))}</small></p>
       <ul class="net-checks">${result.checks.map(checkItem).join('')}</ul>
       ${mainFixes}
       <details class="net-more"><summary>${t('cortex.net.outrasFerramentasRede')}</summary>${extra.map((fix) => fixRow(fix, false)).join('')}</details>`;
   }
   const fixRow = (fix, primary) => `<div class="net-fix${fix.lastResort ? ' danger' : ''}"><div><b>${escapeHtml(fix.label)}</b><p class="muted">${escapeHtml((FIX_TEXT[fix.id] || (() => ''))(fix))}</p></div>
-    <button class="btn sm${primary ? ' primary' : fix.lastResort ? ' danger' : ''}" type="button" data-net-fix="${escapeHtml(fix.id)}">${fix.id === 'abrir-proxy' ? 'Abrir' : fix.lastResort ? 'Reparar' : 'Corrigir'}</button></div>`;
+    <button class="btn sm${primary ? ' primary' : fix.lastResort ? ' danger' : ''}" type="button" data-net-fix="${escapeHtml(fix.id)}">${fix.id === 'abrir-proxy' ? t('recursos.abrir') : fix.lastResort ? t('cortex.net.reparar') : t('cortex.net.corrigir')}</button></div>`;
 
   async function diagnose() {
     if (!bridge?.diagnoseNetwork) { showToast(t('cortex.net.disponivelAplicativoDesktop')); return; }
@@ -59,7 +59,7 @@
     const fix = given || last?.fixes.find((item) => item.id === id);
     if (!fix) return;
     if (id !== 'abrir-proxy' && id !== 'limpar-dns') {
-      const ok = await Nexo.confirm({ title: fix.label, body: (FIX_TEXT[id] || (() => ''))(fix), confirmLabel: fix.lastResort ? t('cortex.net.repararReiniciarDepois') : 'Corrigir', tone: fix.lastResort ? 'danger' : undefined });
+      const ok = await Nexo.confirm({ title: fix.label, body: (FIX_TEXT[id] || (() => ''))(fix), confirmLabel: fix.lastResort ? t('cortex.net.repararReiniciarDepois') : t('cortex.net.corrigir'), tone: fix.lastResort ? 'danger' : undefined });
       if (!ok) return;
     }
     setButtonBusy(button, true, t('cortex.net.aplicando'));

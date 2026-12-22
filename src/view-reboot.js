@@ -7,12 +7,12 @@
   const el = () => document.getElementById('reboot-test');
   const BOOT_MINUTES = 5.5; // reinício + espera do Windows sossegar + medição
   const VERDICT_TONE = { melhorou: 'risk-baixo', piorou: 'risk-alto', inconclusivo: 'risk-moderado' };
-  const OVERALL = { ganho: ['GANHO', 'risk-baixo'], perda: ['PERDA', 'risk-alto'], misto: ['MISTO', 'risk-moderado'], empate: ['EMPATE', ''], inconclusivo: ['INCONCLUSIVO', 'risk-moderado'] };
+  const OVERALL = { ganho: [() => t('cortex.reboot.seloGanho'), 'risk-baixo'], perda: [() => t('cortex.reboot.seloPerda'), 'risk-alto'], misto: [() => t('cortex.reboot.seloMisto'), 'risk-moderado'], empate: [() => t('cortex.reboot.seloEmpate'), ''], inconclusivo: [() => t('cortex.reboot.seloInconclusivo'), 'risk-moderado'] };
   const CONFIG = { get A() { return t('cortex.reboot.semAjustesValoresAntes'); }, get B() { return t('cortex.reboot.ajustes'); } };
   const view = { status: null, progress: null, composing: null, options: { protocol: 'completo', goal: 'jogos', auto: false }, hidden: false, timer: null, rescanned: null };
-  const dec = (value, digits = 1) => (Number.isFinite(value) ? value.toFixed(digits).replace('.', ',') : '--');
+  const dec = (value, digits = 1) => (Number.isFinite(value) ? numeroFixo(value, digits) : '--');
   const signed = (value) => (Number.isFinite(value) ? `${value > 0 ? '+' : ''}${dec(value)}%` : '--');
-  const when = (at) => (Number.isFinite(at) ? new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '--');
+  const when = (at) => (Number.isFinite(at) ? window.NexoI18n.fmtDate(at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '--');
   const metricValue = (metric, value) => {
     if (!Number.isFinite(value)) return '--';
     const number = dec(value, metric.unit === 'pts' || metric.unit === '' ? 0 : 1);
@@ -30,9 +30,9 @@
     const bootItem = (config, index) => {
       const boot = state.boots[index];
       const now = index === state.step && state.status === 'running';
-      let label = `boot ${index + 1}`;
-      if (boot) label = `boot ${index + 1} medido`;
-      else if (now) label = 'agora';
+      let label = t('cortex.reboot.bootN', { n: index + 1 });
+      if (boot) label = t('cortex.reboot.bootMedido', { n: index + 1 });
+      else if (now) label = t('cortex.reboot.agora');
       return `<li class="${boot ? 'done' : now ? 'now' : ''}"><strong>${config}</strong><span>${label}</span></li>`;
     };
     return `<ol class="rt-boots">${state.order.map(bootItem).join('')}</ol>`;
@@ -47,16 +47,15 @@
       const noise = Number.isFinite(item.noisePct) ? `±${dec(item.noisePct)}%` : '--';
       return `<tr><td>${escapeHtml(item.label)}${note}</td><td>${metricValue(metric, item.medianA)}</td><td>${metricValue(metric, item.medianB)}</td><td>${signed(item.gainPct)}</td><td>${noise}</td><td><span class="chip ${tone}">${label}</span></td></tr>`;
     };
-    return `<div class="table-scroll"><table class="exp rt-table"><thead><tr><th>Medida</th><th>${t('cortex.reboot.sem')}</th><th>${t('cortex.reboot.b')}</th><th>${t('cortex.reboot.diferenca')}</th><th>${t('cortex.reboot.variacaoEntreBoots')}</th><th>Veredito</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>`;
+    return `<div class="table-scroll"><table class="exp rt-table"><thead><tr><th>${t('cortex.reboot.medida')}</th><th>${t('cortex.reboot.sem')}</th><th>${t('cortex.reboot.b')}</th><th>${t('cortex.reboot.diferenca')}</th><th>${t('cortex.reboot.variacaoEntreBoots')}</th><th>${t('cortex.reboot.veredito')}</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>`;
   }
 
   function verdictCard(state, result, final) {
-    const [label, tone] = OVERALL[result.overall] || [result.overall, ''];
+    const [selo, tone] = OVERALL[result.overall] || [() => String(result.overall), ''];
     const kept = state.kept === 'B' ? t('cortex.reboot.ajustesFicaramAplicadosEstao') : t('cortex.reboot.pcFicouValoresAntes');
-    const discarded = result.discarded ? ` · ${plural('cortex.reboot.bootsPcOcupado', result.discarded)}` : '';
-    const keptText = final ? ` · ${escapeHtml(kept)}` : '';
-    return `<div class="rt-verdict"><span class="chip ${tone}">${label}</span><strong>${escapeHtml(RT.OVERALL_TEXT[result.overall] || '')}</strong>
-      <span class="muted">${t('cortex.reboot.ganhoCompostoObjetivo')} ${escapeHtml(RT.GOALS[state.goal]?.label || state.goal)}): <strong>${signed(result.composite)}</strong> · ${plural('cortex.reboot.bootsSemAjustes', result.counts.A, { b: result.counts.B, discarded, keptText })}</span></div>${resultTable(result)}`;
+    const linha = [plural('cortex.reboot.bootsSemECom', result.counts.A, { b: result.counts.B }), result.discarded ? plural('cortex.reboot.bootsPcOcupado', result.discarded) : '', final ? kept : ''].filter(Boolean).join(' · ');
+    return `<div class="rt-verdict"><span class="chip ${tone}">${escapeHtml(selo())}</span><strong>${escapeHtml(RT.OVERALL_TEXT[result.overall] || '')}</strong>
+      <span class="muted">${escapeHtml(t('cortex.reboot.ganhoComposto', { objetivo: RT.GOALS[state.goal]?.label || state.goal }))} <strong>${signed(result.composite)}</strong> · ${escapeHtml(linha)}</span></div>${resultTable(result)}`;
   }
 
   /** Tela de montar o teste com reinício: ajustes escolhidos, ordem, objetivo e o tempo estimado. */
@@ -66,17 +65,17 @@
     const admin = list.some((change) => change.admin);
     const permissions = RT.permissionCount(order, admin);
     const changeItem = (change) => `<li><strong>${escapeHtml(change.label)}</strong><span class="muted">${escapeHtml(change.beforeLabel)} → ${escapeHtml(change.afterLabel)}</span></li>`;
-    const permissionText = permissions ? plural('cortex.reboot.vaiPedirPermissao', permissions) : '';
+    const permissionText = permissions ? plural('cortex.reboot.windowsVaiPedir', permissions) : '';
     return `<div class="rt-head"><div><span class="badge risk sm">${t('cortex.reboot.testeReinicio')}</span><h4>${plural('cortex.reboot.medirAjustesReiniciando', list.length)}</h4>
-        <p class="muted">${t('cortex.reboot.cadaBootMedidoMesmo', { v: t('cortex.reboot.nexoReiniciaPcMede'), join: order.join(', ') })}</p></div></div>
+        <p class="muted">${t('cortex.reboot.comoFunciona', { ordem: order.join(', ') })}</p></div></div>
       <ul class="rt-changes">${list.map(changeItem).join('')}</ul>
       <div class="rt-options">
-        <div class="lab-field"><span>Ordem</span>${segment('protocol', view.options.protocol, Object.entries(RT.PROTOCOLS).map(([id, item]) => [id, item.label.split(' (')[0]]))}<small>${t('cortex.reboot.maisReiniciosSeparamMelhor', { label: escapeHtml(RT.PROTOCOLS[view.options.protocol].label) })}</small></div>
-        <div class="lab-field"><span>Objetivo</span>${segment('goal', view.options.goal, Object.entries(RT.GOALS).map(([id, item]) => [id, item.label]))}</div>
+        <div class="lab-field"><span>${t('cortex.reboot.ordem')}</span>${segment('protocol', view.options.protocol, Object.entries(RT.PROTOCOLS).map(([id, item]) => [id, item.label.split(/\s*[(（]/)[0]]))}<small>${t('cortex.reboot.maisReiniciosSeparamMelhor', { label: escapeHtml(RT.PROTOCOLS[view.options.protocol].label) })}</small></div>
+        <div class="lab-field"><span>${t('cortex.reboot.objetivo')}</span>${segment('goal', view.options.goal, Object.entries(RT.GOALS).map(([id, item]) => [id, item.label]))}</div>
         <label class="toggle-line"><input type="checkbox" id="rt-auto" ${view.options.auto ? 'checked' : ''} /> ${t('cortex.reboot.reiniciarSozinhoEntreMedicoes')}</label>
       </div>
-      <p class="notes-line">${t('cortex.reboot.minTotalReiniciosSalve', { v: t('cortex.reboot.cerca'), minutos: Math.round(order.length * BOOT_MINUTES), order: order.length, permissionText })}</p>
-      <div class="rt-actions"><button class="btn ghost" type="button" data-rt="close">Voltar</button><button class="btn danger" type="button" data-rt="start">${t('cortex.reboot.comecarTeste')}</button></div>`;
+      <p class="notes-line">${[t('cortex.reboot.tempoTotal', { minutos: Math.round(order.length * BOOT_MINUTES), order: order.length }), permissionText, t('cortex.reboot.salveTudo')].filter(Boolean).join(' ')}</p>
+      <div class="rt-actions"><button class="btn ghost" type="button" data-rt="close">${t('app.back')}</button><button class="btn danger" type="button" data-rt="start">${t('cortex.reboot.comecarTeste')}</button></div>`;
   }
 
   /** Tela do teste em andamento: boots medidos, o próximo passo e o resultado parcial. */
@@ -86,17 +85,17 @@
     const config = state.order[state.step];
     let body = '';
     if (status.busy && progress) {
-      body = `<p><strong>${t('cortex.reboot.medindoBoot')} ${state.step + 1} de ${state.order.length} (${escapeHtml(CONFIG[config])}).</strong> ${t('cortex.reboot.naoUsePcAte')}</p><div class="progress-track"><span data-css="width:${Math.max(3, progress.pct)}%"></span></div><p class="muted">${escapeHtml(progress.text || '')}</p>`;
+      body = `<p><strong>${escapeHtml(t('cortex.reboot.medindoBootDe', { n: state.step + 1, total: state.order.length, config: CONFIG[config] }))}</strong> ${t('cortex.reboot.naoUsePcAte')}</p><div class="progress-track"><span data-css="width:${Math.max(3, progress.pct)}%"></span></div><p class="muted">${escapeHtml(progress.text || '')}</p>`;
     } else if (status.busy) {
       body = `<p class="muted">${escapeHtml(view.progress?.text || t('cortex.reboot.trabalhando'))}</p>`;
     } else if (status.action === 'switch') {
-      body = `<p>${t('cortex.reboot.faltaBoot', { config: config === 'B' ? t('cortex.reboot.aplicarAjustes') : t('cortex.reboot.voltarAosValoresAntes'), step: state.step + 1 })}</p><div class="rt-actions"><button class="btn danger" type="button" data-rt="continue">${config === 'B' ? 'Aplicar e continuar' : 'Voltar e continuar'}</button></div>`;
+      body = `<p>${t(config === 'B' ? 'cortex.reboot.faltaAplicar' : 'cortex.reboot.faltaVoltar', { step: state.step + 1 })}</p><div class="rt-actions"><button class="btn danger" type="button" data-rt="continue">${config === 'B' ? t('cortex.reboot.aplicarEContinuar') : t('cortex.reboot.voltarEContinuar')}</button></div>`;
     } else if (status.action === 'measure') {
       body = '<p>' + t('cortex.reboot.pcReiniciouProntoMedir') + '</p><div class="rt-actions"><button class="btn primary" type="button" data-rt="continue">' + t('cortex.reboot.medirAgora') + '</button></div>';
     } else {
       const seconds = status.restartAt ? Math.max(0, Math.round((status.restartAt - Date.now()) / 1000)) : null;
       const restartControl = seconds !== null ? `<span class="chip risk-moderado">${t('cortex.reboot.reiniciandoS', { seconds })}</span><button class="btn ghost" type="button" data-rt="abort-restart">${t('cortex.reboot.naoReiniciarAgora')}</button>` : '<button class="btn danger" type="button" data-rt="restart">' + t('cortex.reboot.reiniciarAgora') + '</button>';
-      body = `<p><strong>${t('cortex.reboot.reiniciePcMedirBoot')} ${state.step + 1} de ${state.order.length}</strong> ${t('cortex.reboot.depoisEntrarWindowsNexo', { config: escapeHtml(CONFIG[config]) })}</p>
+      body = `<p><strong>${escapeHtml(t('cortex.reboot.reinicieParaMedir', { n: state.step + 1, total: state.order.length, config: CONFIG[config] }))}</strong> ${t('cortex.reboot.depoisDeEntrar')}</p>
         <div class="rt-actions">${restartControl}</div>`;
     }
     const preview = status.preview ? `<details class="rt-preview"><summary>${t('cortex.reboot.parcialAteAgora')}</summary>${verdictCard(state, status.preview, false)}</details>` : '';
@@ -107,7 +106,7 @@
 
   function finishedHtml(status) {
     const { state } = status;
-    return `<div class="rt-head"><div><span class="badge risk sm">${t('cortex.reboot.testeReinicio')}</span><h4>${state.status === 'cancelled' ? 'Teste cancelado' : 'Resultado'} · ${state.changes.length} ajuste(s) · ${when(state.finishedAt)}</h4></div><button class="btn ghost sm" type="button" data-rt="hide">Fechar</button></div>
+    return `<div class="rt-head"><div><span class="badge risk sm">${t('cortex.reboot.testeReinicio')}</span><h4>${state.status === 'cancelled' ? t('cortex.reboot.testeCancelado') : t('cortex.reboot.resultado')} · ${plural('cortex.lab.nAjustes', state.changes.length)} · ${when(state.finishedAt)}</h4></div><button class="btn ghost sm" type="button" data-rt="hide">${t('window.close')}</button></div>
       ${timeline(state)}${noteLine(state.note)}
       ${state.result ? verdictCard(state, state.result, true) : '<p class="muted">' + t('cortex.reboot.semBootsSuficientesVeredito') + '</p>'}`;
   }
@@ -116,10 +115,10 @@
     const list = (status?.history || []).filter((item) => item.id !== status?.state?.id);
     if (!list.length) return '';
     const pastItem = (item) => {
-      const [label, tone] = OVERALL[item.result?.overall] || [t('cortex.reboot.semVeredito'), ''];
-      return `<li><span class="chip ${tone}">${label}</span><span>${when(item.finishedAt || item.createdAt)} · ${plural('cortex.lab.nAjustes', item.changes.length)}: ${escapeHtml(item.changes.slice(0, 3).map((change) => change.label).join(', '))}${item.changes.length > 3 ? '…' : ''}</span><span class="muted">${Number.isFinite(item.result?.composite) ? signed(item.result.composite) : ''} · ${item.kept === 'B' ? 'ajustes ficaram' : 'voltou ao original'}</span></li>`;
+      const [selo, tone] = OVERALL[item.result?.overall] || [() => t('cortex.reboot.semVeredito'), ''];
+      return `<li><span class="chip ${tone}">${escapeHtml(selo())}</span><span>${when(item.finishedAt || item.createdAt)} · ${plural('cortex.lab.nAjustes', item.changes.length)}: ${escapeHtml(item.changes.slice(0, 3).map((change) => change.label).join(', '))}${item.changes.length > 3 ? '…' : ''}</span><span class="muted">${[Number.isFinite(item.result?.composite) ? signed(item.result.composite) : '', item.kept === 'B' ? t('cortex.reboot.ajustesFicaram') : t('cortex.reboot.voltouOriginal')].filter(Boolean).join(' · ')}</span></li>`;
     };
-    return `<details class="rt-history"><summary>${t('cortex.reboot.testesReinicioAnteriores')}${list.length})</summary><ul>${list.map(pastItem).join('')}</ul></details>`;
+    return `<details class="rt-history"><summary>${t('cortex.reboot.testesAnteriores', { n: list.length })}</summary><ul>${list.map(pastItem).join('')}</ul></details>`;
   }
 
   /** Escolhe e desenha a tela do teste com reinício (montar, em andamento ou resultado). */
@@ -184,7 +183,7 @@
         return;
       }
       if (name === 'restart') {
-        const ok = view.options.auto && view.status?.state?.step === 0 ? true : await Nexo.confirm({ title: t('cortex.reboot.reiniciarPcAgora'), body: t('cortex.reboot.windowsReinicia15Segundos'), confirmLabel: 'Reiniciar', tone: 'danger' });
+        const ok = view.options.auto && view.status?.state?.step === 0 ? true : await Nexo.confirm({ title: t('cortex.reboot.reiniciarPcAgora'), body: t('cortex.reboot.windowsReinicia15Segundos'), confirmLabel: t('cortex.reboot.reiniciar'), tone: 'danger' });
         if (!ok) return;
         await bridge.rebootRestart();
       }

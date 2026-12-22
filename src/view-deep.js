@@ -32,7 +32,7 @@
     panel.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
     factsList.innerHTML = '';
     factsList.dataset.key = '';
-    renderProgress({ status: 'running', stageIndex: 0, nodes: {}, facts: [], action: 'começando…', elapsedMs: 0 });
+    renderProgress({ status: 'running', stageIndex: 0, nodes: {}, facts: [], action: t('cortex.deep.comecando'), elapsedMs: 0 });
     clearInterval(ctx.clock);
     ctx.clock = setInterval(tickClock, 1000);
     setAppStatus(t('cortex.deep.analisandoFundo'));
@@ -47,7 +47,7 @@
       renderReport(report);
       const bad = report.findings.filter((item) => item.severity === 'alta' || item.severity === 'media').length;
       recordActivity('verificacao-completa', bad ? plural('common.atividade.notaAjustar', bad, { nota: scoreOf(report) }) : t('common.atividade.notaNada', { nota: scoreOf(report) }));
-      showToast(bad ? t('cortex.deep.verificacaoCompletaConcluidaAjustar', { bad, bad2: bad > 1 ? 'pontos' : 'ponto' }) : t('cortex.deep.verificacaoCompletaConcluidaNada'));
+      showToast(bad ? plural('cortex.deep.concluidaAjustar', bad) : t('cortex.deep.verificacaoCompletaConcluidaNada'));
       Nexo.emit?.('deep-analysis', report);
     } catch (error) {
       showToast(error.message || t('cortex.deep.naoConseguiTerminarVerificacao'));

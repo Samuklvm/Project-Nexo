@@ -182,7 +182,7 @@
     if (!status || !desktopBridge?.listCopies) return;
     const copies = await desktopBridge.listCopies().catch(() => []);
     status.textContent = copies.length
-      ? NexoI18n.t('activity.copiesLast', { when: new Date(copies[0].at).toLocaleString(NexoI18n.locale, { dateStyle: 'short', timeStyle: 'short' }), count: copies.length })
+      ? NexoI18n.t('activity.copiesLast', { when: window.NexoI18n.fmtDate(copies[0].at, { dateStyle: 'short', timeStyle: 'short' }), count: copies.length })
       : NexoI18n.t('activity.copiesNone');
   }
   document.getElementById('copies-open')?.addEventListener('click', async () => {

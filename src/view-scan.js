@@ -131,18 +131,17 @@
         Nexo.journal.record({ actionId: 'registry-tweak', title: item.label, risk: item.risk, reversible: true, riskSession: true,
           authorization: item.admin ? t('cortex.scan.confirmacaoInterfacePermissaoAdministrador') : t('cortex.scan.confirmacaoInterface'),
           before: { id: item.id, values: item.values, label: item.current }, after: { id: item.id, values: done.values, label: done.label, reboot: item.reboot },
-          detail: `${item.current} → ${done.label}. ${REBOOT[item.reboot] || ''}.${failed.has(item.id) ? t('cortex.scan.windowsRecusouParteMudanca') : ''}` });
+          detail: [`${item.current} → ${done.label}.`, REBOOT[item.reboot] ? `${REBOOT[item.reboot]}.` : '', failed.has(item.id) ? t('cortex.scan.windowsRecusouParteMudanca') : ''].filter(Boolean).join(' ') });
         recorded += 1;
       }
       Nexo.emit('journal');
-      const refusedCount = failed.size ? `, ${plural('cortex.scan.recusados', failed.size)}` : '';
-      recordActivity('raio-x-do-pc', `${plural('cortex.scan.ajustesAplicados', recorded)}${refusedCount}`);
+      recordActivity('raio-x-do-pc', [plural('cortex.scan.ajustesAplicados', recorded), failed.size ? plural('cortex.scan.recusados', failed.size) : ''].filter(Boolean).join(' · '));
       state.scan = after || state.scan;
       state.picks.clear();
       render();
       const refusedNames = list.filter(({ item }) => failed.has(item.id)).map(({ item }) => item.label);
       const names = refusedNames.length > 3 ? t('cortex.scan.nomesEMais', { nomes: refusedNames.slice(0, 3).join(', '), n: refusedNames.length - 3 }) : refusedNames.join(', ');
-      if (refusedNames.length) showToast(t('cortex.scan.restoFoiAplicadoDiario', { declined: result?.declined ? t('cortex.scan.semPermissaoWindows') : t('cortex.scan.windowsRecusou'), names }));
+      if (refusedNames.length) showToast(t(result?.declined ? 'cortex.scan.semPermissaoResto' : 'cortex.scan.recusouResto', { names }));
       else showToast(list.some(({ item }) => item.reboot === 'reiniciar') ? t('cortex.scan.aplicadoReiniciePcValer') : t('cortex.scan.aplicadoReverterPeloDiario'));
     } catch (error) { showToast(error.message || t('cortex.scan.naoFoiPossivelAplicar')); }
     finally { state.busy = false; setButtonBusy(button, false); updateCount(); }

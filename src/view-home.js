@@ -76,7 +76,7 @@
     Nexo.num('system-temperature-value', hot, (v) => `${Math.round(v)} °C`);
     setText('system-temperature-state', Number.isFinite(hot) ? (hot >= 85 ? t('home.aboveIdeal') : t('home.withinExpected')) : t('home.noCompatibleSensor'));
     setText('uptime-value', formatUptime(snapshot.uptimeSeconds));
-    const sinceDate = new Date(Date.now() - snapshot.uptimeSeconds * 1000).toLocaleDateString(window.NexoI18n?.locale || 'pt-BR', { day: '2-digit', month: '2-digit' });
+    const sinceDate = window.NexoI18n.fmtDate(Date.now() - snapshot.uptimeSeconds * 1000, { day: '2-digit', month: '2-digit' });
     setText('uptime-detail', formatMessage('home.since', { date: sinceDate }));
     setText('rail-host', snapshot.hostname || 'Device Care');
     $$('.metric').forEach((metric, index) => metric.classList.toggle('is-elevated', (index === 0 && snapshot.cpuUsage >= 85) || (index === 1 && snapshot.memoryPercent >= 85) || (index === 2 && drive?.usedPercent >= 90)));

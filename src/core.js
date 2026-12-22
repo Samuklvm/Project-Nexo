@@ -132,10 +132,14 @@ function setText(id, value) {
 function plural(key, count, vars) {
   return window.NexoI18n?.tp(key, count, vars) ?? key;
 }
+/** Número com casas fixas, no formato do idioma: "4,2", "4.2". */
+function numeroFixo(value, digits = 1) {
+  return window.NexoI18n.fmtNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
 /** Diferença com sinal, no formato do idioma: "+4,2%", "-1.0%". */
 function pctComSinal(value, digits = 1) {
   if (!Number.isFinite(value)) return '--';
-  return `${value > 0 ? '+' : ''}${window.NexoI18n.fmtNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
+  return `${value > 0 ? '+' : ''}${numeroFixo(value, digits)}%`;
 }
 /** "risco baixo", no idioma da tela (nivel: baixo, moderado, alto). */
 function textoRisco(nivel) {

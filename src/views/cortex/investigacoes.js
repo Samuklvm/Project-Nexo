@@ -23,7 +23,7 @@
     try {
       const result = await bridge.recoverLab();
       const status = has('getLabStatus') ? await bridge.getLabStatus().catch(() => null) : null;
-      if (result?.recovered || (status && !status.pending)) { clearRestoreWarn(); showToast('Pronto: tudo voltou ao original.'); Nexo.loadPower?.(); }
+      if (result?.recovered || (status && !status.pending)) { clearRestoreWarn(); showToast(t('cortex.inv.tudoVoltouOriginal')); Nexo.loadPower?.(); }
       else showToast(t('cortex.inv.aindaNaoConseguiVoltar'));
     } catch (error) { showToast(error.message || t('cortex.inv.naoConseguiRecuperarAgora')); }
   }
@@ -31,7 +31,7 @@
     // O modo extremo manteve a combinação confirmada: entra no Diário como troca de plano, com volta em um clique.
     if (lab?.adotado && Nexo.journal) {
       const names = (Array.isArray(lab.knobs) ? lab.knobs : []).map((key) => KNOBS.get(String(key).split('=')[0])?.label).filter(Boolean);
-      const delta = Number.isFinite(lab.compositeDelta) ? ` (${lab.compositeDelta > 0 ? '+' : ''}${lab.compositeDelta.toFixed(1).replace('.', ',')}%)` : '';
+      const delta = Number.isFinite(lab.compositeDelta) ? ` (${pctComSinal(lab.compositeDelta)})` : '';
       if (lab.adotado.guid) Nexo.journal.record({ actionId: 'power-plan-switch', title: t('cortex.inv.planoAjustadoPeloCortex'), risk: 'moderado', reversible: true, riskSession: true,
         authorization: t('cortex.inv.modoExtremoCortexTestando'), before: lab.adotado.before, after: { guid: lab.adotado.guid, name: lab.adotado.name },
         detail: t('cortex.inv.ganhouPlano', { delta, nomes: names.length ? `: ${names.join(', ')}` : '' }) });

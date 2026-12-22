@@ -9,8 +9,8 @@
   const BENCH_MS = 1200;
   const SETTLE_MS = 900;
   const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
-  const num = (value) => (Number.isFinite(value) ? value.toFixed(1).replace('.', ',') : '--');
-  const signed = (value) => (Number.isFinite(value) ? `${value > 0 ? '+' : ''}${value.toFixed(1).replace('.', ',')}%` : '--');
+  const num = (value) => (Number.isFinite(value) ? numeroFixo(value) : '--');
+  const signed = (value) => pctComSinal(value);
   const CANCELLED = Symbol('cancelado');
 
   function overall(single, multi) {
@@ -65,7 +65,7 @@
     await desktopBridge.runCpuBench({ mode: 'single', ms: 400 });
     await desktopBridge.runCpuBench({ mode: 'multi', ms: 600 });
     for (let pair = 0; pair < PAIRS; pair += 1) {
-      const order = pair % 2 ? [[target, b, 'plano novo'], [current, a, 'plano atual']] : [[current, a, 'plano atual'], [target, b, 'plano novo']];
+      const order = pair % 2 ? [[target, b, t('cortex.exp.planoNovo')], [current, a, t('cortex.exp.planoAtual')]] : [[current, a, t('cortex.exp.planoAtual')], [target, b, t('cortex.exp.planoNovo')]];
       for (const [plan, side, label] of order) {
         // eslint-disable-next-line no-await-in-loop -- uma medição por vez: duas ao mesmo tempo disputariam o processador
         await use(plan);
@@ -99,23 +99,23 @@
 
     const check = await precheck();
     if (check.blockers.length) {
-      await Nexo.dialog({ title: t('cortex.exp.agoraNaoBomMomento'), html: notesList(check.blockers), actions: [{ id: 'ok', label: 'Entendi', tone: 'primary' }] }).done;
+      await Nexo.dialog({ title: t('cortex.exp.agoraNaoBomMomento'), html: notesList(check.blockers), actions: [{ id: 'ok', label: t('cortex.exp.entendi'), tone: 'primary' }] }).done;
       return;
     }
     const answer = await Nexo.dialog({
-      title: `Medir “${target.name}” contra “${current.name}”?`, wide: true,
+      title: t('cortex.exp.medirContra', { novo: target.name, atual: current.name }), wide: true,
       html: `<p>${t('cortex.exp.nexoVaiMedirVelocidade')}</p>
-        <ul><li>${t('cortex.exp.duraCerca')} <strong>30 segundos</strong>${t('cortex.exp.processadorCargaMaximaComputador')}</li>
+        <ul><li>${t('cortex.exp.dura30s')}</li>
         <li>${t('cortex.exp.vocePodeCancelarQualquer')}</li>
         <li>${t('cortex.exp.fimVoceEscolheManter')}</li></ul>
         ${notesList(check.warnings)}`,
-      actions: [{ id: 'no', label: 'Cancelar' }, { id: 'go', label: t('cortex.exp.iniciarTeste'), tone: 'primary' }]
+      actions: [{ id: 'no', label: t('cortex.exp.cancelar') }, { id: 'go', label: t('cortex.exp.iniciarTeste'), tone: 'primary' }]
     }).done;
     if (answer !== 'go') return;
 
     let cancelled = false;
     let entry = null;
-    const steps = [`Medir ${current.name} e ${target.name}, intercalados (${PAIRS} pares)`, `Deixar ${target.name} ativo`, t('cortex.exp.compararRuido')].map((label) => ({ label, state: 'pending' }));
+    const steps = [t('cortex.exp.medirIntercalados', { atual: current.name, novo: target.name, pares: PAIRS }), t('cortex.exp.deixarAtivo', { name: target.name }), t('cortex.exp.compararRuido')].map((label) => ({ label, state: 'pending' }));
     const ctx = { detail: '', render: null, active: current.guid, check() { if (cancelled) throw CANCELLED; } };
     const dialog = Nexo.dialog({
       title: t('cortex.exp.experimentoAndamento'), wide: true, dismissible: false, html: '',
@@ -150,20 +150,20 @@
       const decision = await Nexo.dialog({
         title: t('cortex.exp.resultadoExperimento'), wide: true, dismissible: false,
         html: resultHtml(current, target, a, b, single, multi, verdict, warnings),
-        actions: [{ id: 'revert', label: t('cortex.exp.voltar', { name: current.name }), tone: keepFirst ? '' : 'primary' }, { id: 'keep', label: `Manter ${target.name}`, tone: keepFirst ? 'primary' : '' }]
+        actions: [{ id: 'revert', label: t('cortex.exp.voltar', { name: current.name }), tone: keepFirst ? '' : 'primary' }, { id: 'keep', label: t('cortex.exp.manter', { name: target.name }), tone: keepFirst ? 'primary' : '' }]
       }).done;
       if (decision === 'revert') await Nexo.revertJournal(entry.id);
       else showToast(t('cortex.exp.mantidoVocePodeReverter', { name: target.name }));
-      recordActivity('experimento-de-energia', `${target.name}: ${verdict.replace('-', ' ')}`);
+      recordActivity('experimento-de-energia', `${target.name}: ${NexoLab.verdictText(verdict)}`);
     } catch (error) {
       dialog.close('error');
       if (!entry && ctx.active !== current.guid) {
         // Cancelou no meio dos pares: volta o plano original direto (a troca ainda não foi para o Diário).
         const restored = await desktopBridge.setPowerPlan(current.guid).then(() => true, () => false);
-        showToast(error === CANCELLED ? (restored ? `Teste cancelado. O plano ${current.name} foi restaurado.` : t('cortex.exp.testeCanceladoConfiraPlano')) : (error.message || t('cortex.exp.experimentoNaoPodeSer')));
+        showToast(error === CANCELLED ? (restored ? t('cortex.exp.testeCanceladoRestaurado', { name: current.name }) : t('cortex.exp.testeCanceladoConfiraPlano')) : (error.message || t('cortex.exp.experimentoNaoPodeSer')));
       } else if (entry) {
         const reverted = await Nexo.revertJournal(entry.id);
-        showToast(error === CANCELLED ? (reverted ? `Teste cancelado. O plano ${current.name} foi restaurado.` : t('cortex.exp.testeCanceladoConfiraPlano')) : (error.message || t('cortex.exp.experimentoNaoPodeSer')));
+        showToast(error === CANCELLED ? (reverted ? t('cortex.exp.testeCanceladoRestaurado', { name: current.name }) : t('cortex.exp.testeCanceladoConfiraPlano')) : (error.message || t('cortex.exp.experimentoNaoPodeSer')));
       } else showToast(error === CANCELLED ? t('cortex.exp.testeCanceladoNadaFoi') : (error.message || t('cortex.exp.experimentoNaoPodeSer')));
     }
   };

@@ -10,7 +10,7 @@
   const { $id, bridge, has } = cx;
   /* ---------- Propostas do Cortex (o plano do otimizador com a evidência dele) ---------- */
   const PROP_STATUS = { get proposta() { return t('cortex.forja.proposta'); }, get provada() { return t('cortex.forja.provadaNestePc'); }, get misto() { return t('cortex.forja.resultadoMisto'); }, get 'sem-ganho'() { return t('cortex.forja.semGanhoNestePc'); }, get 'volta-falhou'() { return t('cortex.forja.voltaFalhou'); }, get aplicada() { return t('cortex.forja.aplicadaVoce'); }, get desfeita() { return t('cortex.forja.desfeita'); }, get evitar() { return t('cortex.forja.pioraVoceUsa'); } };
-  const quoted = (names) => names.map((n) => `“${n}”`).join(', ').replace(/, ([^,]*)$/, ' e $1');
+  const quoted = (names) => window.NexoI18n.fmtList(names.map((n) => `“${n}”`));
   const PROP_CAT = { get jogo() { return t('cortex.forja.jogo'); }, get rede() { return t('cortex.forja.pingRede'); }, get energia() { return t('cortex.forja.energiaProcessador'); }, get inicio() { return t('cortex.forja.inicioSistema'); }, get windows() { return t('cortex.forja.sistemaMaisLeve'); }, get sistema() { return t('cortex.forja.discoMemoria'); }, get reinicio() { return t('cortex.forja.medirReinicio'); } };
   function renderProposals() {
     const host = $id('cx-proposals');
@@ -50,7 +50,7 @@
     const list = Array.isArray(d.items) ? d.items : [];
     const card = (i) => {
       const status = DISC_STATUS[i.status] ? i.status : 'ideia';
-      const pctTxt = Number.isFinite(i.delta) ? ` (${i.delta > 0 ? '+' : ''}${(Math.round(i.delta * 10) / 10).toFixed(1).replace('.', ',')}%)` : '';
+      const pctTxt = Number.isFinite(i.delta) ? ` (${pctComSinal(i.delta)})` : '';
       const note = status === 'testado' ? t('cortex.forja.noTeste', { ajuste: i.label, resultado: DISC_VERDICT[i.verdict] || t('cortex.forja.medido'), delta: pctTxt })
         : status === 'na-fila' ? t('cortex.forja.sabeProvar', { ajuste: i.label, risco: i.risco })
           : status === 'acima-do-risco' ? t('cortex.forja.acimaRisco', { ajuste: i.label, risco: i.risco })
@@ -62,7 +62,7 @@
         <p class="cx-disc-note">${escapeHtml(note)}</p>${!i.ajuste && i.como ? `<p class="cx-disc-how">${escapeHtml(i.como)}</p>` : ''}
         ${id ? `<div class="cx-actions"><button type="button" class="btn sm" data-disc-fonte="${id}">${t('cortex.forja.fonte', { site: 'Super User' })}</button></div>` : ''}</article>`;
     };
-    const when = d.at ? new Date(d.at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace(/\.$/, '') : null;
+    const when = d.at ? window.NexoI18n.fmtDate(d.at, { day: '2-digit', month: 'short' }).replace(/\.$/, '') : null;
     const empty = d.ativo
       ? t('cortex.forja.pcParadoIaProcura')
       : t('cortex.forja.conecteIaNuvemOpenrouter');

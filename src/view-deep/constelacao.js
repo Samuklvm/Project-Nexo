@@ -21,11 +21,11 @@
   const CHART = { cpu: [250, 86], memory: [640, 72], board: [480, 160], gpu: [815, 150], disk: [130, 190], windows: [345, 238], network: [680, 236] };
   const TOP = new Set(['cpu', 'memory']);
   /** No Linux a estrela do sistema se chama "Sistema", não "Windows". */
-  const labelOf = (item, platform = Nexo.platform) => (item.id === 'windows' && platform === 'linux' ? 'Sistema' : item.label);
+  const labelOf = (item, platform = Nexo.platform) => (item.id === 'windows' && platform === 'linux' ? t('cortex.deep.sistema') : item.label);
   const EDGES = [['cpu', 'memory'], ['cpu', 'board'], ['memory', 'board'], ['board', 'gpu'], ['board', 'disk'], ['board', 'windows'], ['board', 'network'], ['windows', 'network'], ['gpu', 'network'], ['disk', 'windows'], ['memory', 'gpu']];
-  const SEVERITY = { alta: 'Resolver', get media() { return t('cortex.deep.valeAjustar'); }, get baixa() { return t('cortex.deep.sugestao'); }, get info() { return t('cortex.deep.saber'); }, ok: 'Certo' };
+  const SEVERITY = { get alta() { return t('cortex.deep.gravidadeResolver'); }, get media() { return t('cortex.deep.valeAjustar'); }, get baixa() { return t('cortex.deep.sugestao'); }, get info() { return t('cortex.deep.saber'); }, get ok() { return t('cortex.deep.gravidadeCerto'); } };
   const CONFIDENCE = { get alta() { return t('cortex.deep.confiancaAlta'); }, get media() { return t('cortex.deep.confiancaMedia'); }, get baixa() { return t('cortex.deep.confiancaBaixa'); } };
-  const AREA = { get memoria() { return t('cortex.deep.memoria'); }, get video() { return t('cortex.deep.videoTela'); }, disco: 'Disco', windows: 'Windows', processador: 'Processador', rede: 'Rede', energia: 'Energia', get fundo() { return t('cortex.deep.tras'); } };
+  const AREA = { get memoria() { return t('cortex.deep.memoria'); }, get video() { return t('cortex.deep.videoTela'); }, get disco() { return t('cortex.deep.disco'); }, windows: 'Windows', get processador() { return t('cortex.deep.processador'); }, get rede() { return t('cortex.deep.rede'); }, get energia() { return t('cortex.deep.energia'); }, get fundo() { return t('cortex.deep.tras'); } };
   ctx.running = false;
   ctx.startedAt = 0;
   ctx.clock = null;
@@ -191,7 +191,7 @@
   // Cada etapa tem a cor e o ícone da peça que ela examina; a de "por trás" é lilás e a de carga, cor de brasa.
   const STAGE_LOOK = { parts: ['cpu', 'i-chip'], memory: ['memory', 'i-ram'], video: ['gpu', 'i-gpu'], disk: ['disk', 'i-disk'], drivers: ['board', 'i-chip'], windows: ['windows', 'i-win'], network: ['network', 'i-net'], behind: ['board', 'i-eye'], load: ['heat', 'i-bolt'], cross: ['memory', 'i-spark'] };
   /** Nome da etapa na plataforma: no Linux a do sistema não se chama "Windows". */
-  const stageName = (stage) => (stage?.id === 'windows' && Nexo.platform === 'linux' ? 'Sistema' : stage?.label || '');
+  const stageName = (stage) => (stage?.id === 'windows' && Nexo.platform === 'linux' ? t('cortex.deep.sistema') : stage?.label || '');
 
   function paintSky(progress) {
     drawSky();

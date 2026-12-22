@@ -20,7 +20,7 @@
     const bytes = chosen.reduce((total, category) => total + (category.bytes || 0), 0);
     const files = chosen.reduce((total, category) => total + (category.fileCount || 0), 0);
     setText('cleanup-total', formatBytes(bytes));
-    setText('cleanup-total-detail', chosen.length ? t('cortex.opt.itensCategoria', { files: files.toLocaleString('pt-BR'), chosen: chosen.length, chosen2: chosen.length > 1 ? 's' : '' }) : 'nada selecionado');
+    setText('cleanup-total-detail', chosen.length ? plural('cortex.opt.itensEmCategorias', chosen.length, { files: window.NexoI18n.fmtNumber(files) }) : t('cortex.opt.nadaSelecionado'));
     runButton().disabled = busy || !chosen.some((category) => category.fileCount > 0);
   }
 
@@ -29,7 +29,7 @@
     list().innerHTML = categories.map((category) => {
       const empty = !category.fileCount;
       const checked = !empty && !category.destructive;
-      const count = empty ? t('cortex.opt.nadaLimpar') : t('cortex.opt.itens', { fileCount: category.fileCount.toLocaleString('pt-BR') });
+      const count = empty ? t('cortex.opt.nadaLimpar') : plural('cortex.opt.nItens', category.fileCount);
       return `<li data-id="${category.id}"><label class="check"><input type="checkbox" ${checked ? 'checked' : ''} ${empty ? 'disabled' : ''} aria-label="${escapeHtml(category.label)}"><i></i></label>
         <div><strong>${escapeHtml(category.label)}<button class="info" type="button" data-op="cleanup-${category.id}" aria-label="Detalhes da operação: ${escapeHtml(category.label)}">i</button>${category.destructive ? `<span class="warn-tag">${t('cortex.opt.naoPodeSerDesfeito')}</span>` : ''}</strong><small>${escapeHtml(category.description)}</small></div>
         <div class="size">${empty ? '—' : formatBytes(category.bytes)}<small>${count}</small></div></li>`;
@@ -61,7 +61,7 @@
     const confirmed = await Nexo.confirm({
       title: t('cortex.opt.limparItensSelecionados'),
       body: t('cortex.opt.estesItensSeraoRemovidos'),
-      items: chosen.map((category) => t('cortex.opt.itens2', { label: category.label, bytes: formatBytes(category.bytes), fileCount: category.fileCount.toLocaleString('pt-BR'), destructive: category.destructive ? ' — definitivo' : '' })),
+      items: chosen.map((category) => plural(category.destructive ? 'cortex.opt.categoriaDefinitiva' : 'cortex.opt.categoriaItens', category.fileCount, { label: category.label, bytes: formatBytes(category.bytes) })),
       confirmLabel: t('cortex.opt.limparAgora')
     });
     if (!confirmed) return;
@@ -70,13 +70,13 @@
     setAppStatus(t('cortex.opt.limpandoArquivosAntigos'));
     try {
       const result = await desktopBridge.runCleanup(chosen.map((category) => category.id));
-      const message = result.removedCount ? t('cortex.opt.itensRemovidosLiberados', { removedCount: result.removedCount.toLocaleString('pt-BR'), bytesFreed: formatBytes(result.bytesFreed) }) : t('cortex.opt.nadaPrecisouSerRemovido');
+      const message = result.removedCount ? plural('cortex.opt.removidosLiberados', result.removedCount, { bytesFreed: formatBytes(result.bytesFreed) }) : t('cortex.opt.nadaPrecisouSerRemovido');
       showToast(message);
-      recordActivity('limpeza-segura', t('cortex.opt.itens3', { removedCount: result.removedCount, bytesFreed: formatBytes(result.bytesFreed) }));
+      recordActivity('limpeza-segura', plural('cortex.opt.itensLiberados', result.removedCount, { bytesFreed: formatBytes(result.bytesFreed) }));
       for (const item of result.results || []) {
         if (!item.removedCount && !item.bytesFreed) continue;
         const info = NexoCatalog.get(`cleanup-${item.id}`);
-        Nexo.journal.record({ actionId: `cleanup-${item.id}`, title: info?.titulo || 'Limpeza', risk: info?.risco || 'baixo', reversible: false, after: { removedCount: item.removedCount, bytesFreed: item.bytesFreed } });
+        Nexo.journal.record({ actionId: `cleanup-${item.id}`, title: info?.titulo || t('cortex.opt.limpeza'), risk: info?.risco || 'baixo', reversible: false, after: { removedCount: item.removedCount, bytesFreed: item.bytesFreed } });
       }
       Nexo.emit('journal');
       markCleanupRun();
@@ -131,7 +131,7 @@
         title: t('cortex.opt.ativarLimpezaAutomatica'),
         body: t('cortex.opt.appSoFaraLimpeza'),
         items: [t('cortex.opt.removeAte5000'), t('cortex.opt.aconteceMaximoVezHora'), t('cortex.opt.naoFechaProgramasNem')],
-        confirmLabel: 'Ativar'
+        confirmLabel: t('cortex.opt.ativar')
       });
       if (!confirmed) { autoToggle.checked = false; return; }
     }
@@ -174,7 +174,7 @@
     renderPower();
     Nexo.emit('journal');
     recordActivity('plano-de-energia', target.name);
-    if (notify) showToast(t('cortex.opt.planoEnergia2', { name: target.name }), before ? { label: 'Desfazer', run: () => Nexo.revertJournal(entry.id) } : null);
+    if (notify) showToast(t('cortex.opt.planoEnergia2', { name: target.name }), before ? { label: t('cortex.opt.desfazer'), run: () => Nexo.revertJournal(entry.id) } : null);
     return entry;
   };
 
@@ -185,14 +185,13 @@
     const current = Nexo.state.power.active;
     if (!plan) return;
     const info = NexoCatalog.get('power-plan-switch');
-    const currentName = current ? ` (${escapeHtml(current.name)})` : '';
     const choice = await Nexo.dialog({
       title: t('cortex.opt.trocar', { name: plan.name }), wide: true,
       html: `<p>${escapeHtml(info.oQueAltera)}</p>
-        <ul><li><strong>${t('cortex.opt.reversivel', { risco: NexoCatalog.RISK_LABEL[info.risco] })}</strong> ${t('cortex.opt.ficaGuardadoDiarioVoce', { v: t('cortex.opt.planoAtual'), currentName })}</li>
+        <ul><li><strong>${t('cortex.opt.reversivel', { risco: NexoCatalog.RISK_LABEL[info.risco] })}</strong> ${current ? t('cortex.opt.planoAtualNomeGuardado', { nome: escapeHtml(current.name) }) : t('cortex.opt.planoAtualGuardado')}</li>
         <li><strong>${t('cortex.opt.podeNaoAjudar')}</strong> ${escapeHtml(info.quandoNaoAjuda)}</li>
         <li><strong>${t('cortex.opt.querSaberAjudaNeste')}</strong> ${t('cortex.opt.trocarMedirComparaVelocidade')}</li></ul>`,
-      actions: [{ id: 'no', label: 'Cancelar' }, { id: 'switch', label: t('cortex.opt.soTrocar') }, { id: 'measure', label: t('cortex.opt.trocarMedir'), tone: 'primary' }]
+      actions: [{ id: 'no', label: t('app.cancel') }, { id: 'switch', label: t('cortex.opt.soTrocar') }, { id: 'measure', label: t('cortex.opt.trocarMedir'), tone: 'primary' }]
     }).done;
     if (choice === 'switch') {
       $$('.power-item').forEach((button) => { button.disabled = true; });

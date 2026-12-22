@@ -4,9 +4,10 @@
  */
 (window.NexoPartes = window.NexoPartes || {})['view-drivers/eventos'] = function instalar(ctx) {
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
+  const tp = (key, count, vars) => window.NexoI18n?.tp(key, count, vars) ?? key;
   const {
     ATTENTION_KEY, D, RESTORE_KEY, SILENT_KEY, afterInstall, bridge, downloads, filter, groupsBox, load,
-    loadBackups, logos, notes, remember, render, renderHero, restoreLine, runBulk, silentConsent, store, timeText,
+    loadBackups, logos, notes, remember, render, renderHero, restoreLine, runBulk, silentConsent, store,
     updateCard
   } = ctx;
   document.addEventListener('click', async (event) => {
@@ -55,7 +56,7 @@
     if (event.target.closest?.('[data-driver-bulk]') && event.target.closest('.drivers-view')) {
       const ids = D.updatePlan(ctx.model);
       if (!ids.length || !(await silentConsent())) return;
-      const ok = await Nexo.confirm({ title: `Atualizar ${ids.length} ${ids.length === 1 ? 'item' : 'itens'}?`, body: t('drivers.nexoBaixaTudoSite', { restoreOn: ctx.restoreOn ? t('drivers.antesPrimeiroCriaPonto') : '', silentOn: ctx.silentOn ? t('drivers.tudoSemJanelasPode') : t('drivers.cadaInstaladorAbreFrente') }), items: D.bulkNames(ctx.model, ids, 8), confirmLabel: t('drivers.atualizarTudo') });
+      const ok = await Nexo.confirm({ title: tp('drivers.atualizarItens', ids.length), body: [t('drivers.nexoBaixaTudoSite'), ctx.restoreOn ? t('drivers.antesPrimeiroCriaPonto') : '', ctx.silentOn ? t('drivers.tudoSemJanelasPode') : t('drivers.cadaInstaladorAbreFrente')].filter(Boolean).join(' '), items: D.bulkNames(ctx.model, ids, 8), confirmLabel: t('drivers.atualizarTudo') });
       if (ok) runBulk().catch(() => { ctx.bulk = null; renderHero(); });
       return;
     }
@@ -66,7 +67,7 @@
       let r = null;
       try { r = await bridge.backupDrivers(); } catch (error) { r = { ok: false, note: error?.message }; }
       ctx.backupBusy = '';
-      showToast(r?.ok ? t('drivers.backupFeitoDriversGuardados', { count: r.count, note: r.note ? ` ${r.note}` : '' }) : r?.note || t('drivers.backupNaoTerminou'));
+      showToast(r?.ok ? [tp('drivers.backupFeitoN', r.count), r.note, t('drivers.useAbrirPasta')].filter(Boolean).join(' ') : r?.note || t('drivers.backupNaoTerminou'));
       await loadBackups();
       return;
     }
@@ -75,7 +76,8 @@
     const bRestore = event.target.closest?.('[data-driver-backup-restore]');
     if (bRestore && bRestore.closest('.drivers-view') && !ctx.bulk && !ctx.backupBusy) {
       const name = bRestore.dataset.driverBackupRestore;
-      const ok = await Nexo.confirm({ title: t('drivers.restaurarDriversDesteBackup'), body: `O Windows reinstala os drivers do backup de ${(() => { const b = (ctx.backups || []).find((x) => x.name === name); return b ? `${new Date(b.at).toLocaleDateString('pt-BR')}, ${timeText(b.at)}` : name; })()}, só nas peças deste PC; nada é apagado. Restaurar não volta versão: se uma peça já tem driver igual ou mais novo, ela fica como está.`, confirmLabel: 'Restaurar' });
+      const chosen = (ctx.backups || []).find((x) => x.name === name);
+      const ok = await Nexo.confirm({ title: t('drivers.restaurarDriversDesteBackup'), body: t('drivers.restaurarBackupCorpo', { quando: chosen ? window.NexoI18n.fmtDate(chosen.at, { dateStyle: 'short', timeStyle: 'short' }) : name }), confirmLabel: t('recursos.restaurar') });
       if (!ok) return;
       ctx.backupBusy = 'restore';
       renderHero();

@@ -10,8 +10,8 @@
   if (!bridge?.cloudStatus) return;
   const body = () => document.getElementById('cloud-sync-body');
   const view = { status: null, account: null, devices: null, busy: false };
-  const when = (at) => (at ? new Date(at).toLocaleString(window.NexoI18n?.locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '--');
-  const size = (bytes) => (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+  const when = (at) => (at ? window.NexoI18n.fmtDate(at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '--');
+  const size = (bytes) => (bytes > 1024 * 1024 ? `${numeroFixo(bytes / 1024 / 1024)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
   /* ---------- O que viaja entre PCs ---------- */
   const lsGet = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -166,7 +166,7 @@
     const lastCopy = s.lastSyncAt ? t('settings.cloud.lastCopy', { when: when(s.lastSyncAt) }) : t('settings.cloud.noCopy');
     const deviceItem = (device) => `<li><div><strong>${escapeHtml(device.name)}</strong><span class="muted">${escapeHtml(t('settings.cloud.deviceMeta', { when: when(device.updatedAt), size: size(device.size), v: device.appVersion || '?' }))}</span></div><div class="btn-row"><button class="btn sm primary" type="button" data-pull="${escapeHtml(device.deviceId)}">${t('settings.cloud.trazerDados')}</button><button class="btn sm ghost" type="button" data-forget="${escapeHtml(device.deviceId)}">${t('settings.cloud.apagarCopia')}</button></div></li>`;
     let deviceList = '';
-    if (devices) deviceList = others.length ? `<ul class="cloud-devices">${others.map(deviceItem).join('')}</ul>` : '<p class="muted">Nenhum outro PC com cópia nesta conta. Ligue a sincronização no outro PC e ele aparece aqui.</p>';
+    if (devices) deviceList = others.length ? `<ul class="cloud-devices">${others.map(deviceItem).join('')}</ul>` : `<p class="muted">${t('settings.cloud.nenhumOutroPc')}</p>`;
     box.innerHTML = `<p>${escapeHtml(t('settings.cloud.as', { email: s.email }))} ${escapeHtml(lastCopy)}</p>
       <div class="btn-row"><button class="btn sm" type="button" data-cloud="push">${t('settings.cloud.enviarCopiaAgora')}</button><button class="btn sm" type="button" data-cloud="devices">${t('settings.cloud.trazerDadosOutroPc')}</button>${s.admin ? `<button class="btn sm primary" type="button" data-cloud="admin">${t('settings.cloud.abrirPainelCriador')}</button>` : ''}</div>
       ${deviceList}

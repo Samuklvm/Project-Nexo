@@ -15,7 +15,7 @@
       return Object.entries(value).filter(([, item]) => item !== null && item !== undefined && item !== '').map(([key, item]) => `${LABEL[key]?.() || key}: ${typeof item === 'object' ? JSON.stringify(item) : item}`).join(' · ');
     } catch { return String(context); }
   };
-  const when = (at) => new Date(at).toLocaleString(NexoI18n.locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const when = (at) => window.NexoI18n.fmtDate(at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
   /** Desenha o registro de erros agrupado (e os avisos, se a pessoa pedir). */
   function render() {

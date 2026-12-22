@@ -54,7 +54,7 @@
   };
 
   /* ---------- Busca: texto e palavras-chave, sem acento e sem diferença de maiúsculas ---------- */
-  const fold = (text) => String(text || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const fold = (text) => String(text || '').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const search = document.getElementById('aj-search');
   const empty = document.getElementById('aj-empty');
   const ITEMS = '[data-setting], [data-keywords], .setting-row, label.switch, .conn-card, .aj-mode';

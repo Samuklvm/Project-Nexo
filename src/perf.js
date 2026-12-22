@@ -46,7 +46,7 @@
       if (tier.tier === 'fraco') {
         Nexo.setEffects('lite');
         if (!Nexo.liveRateStored?.()) Nexo.setLiveRate?.('balanced');
-        showToast(`Modo leve ligado: este PC tem ${tier.cores} núcleos e ${String(tier.memGB).replace('.', ',')} GB. Dá para trocar em Ajustes.`);
+        showToast(window.NexoI18n.t('common.modoLeveLigado', { nucleos: tier.cores, gb: window.NexoI18n.fmtNumber(tier.memGB) }));
       }
     } catch { /* mantém o padrão */ }
   };
@@ -56,7 +56,7 @@
   async function sample() {
     try {
       const metrics = await bridge.getSelfMetrics();
-      setText('self-cpu', `${metrics.cpu.toFixed(1).replace('.', ',')}%`);
+      setText('self-cpu', `${numeroFixo(metrics.cpu)}%`);
       setText('self-mem', `${Math.round(metrics.memMB)} MB`);
       setText('self-proc', String(metrics.processes));
       // 0.11.18 (itens 12 e 16): heap do principal e o nível do governador de quadros.

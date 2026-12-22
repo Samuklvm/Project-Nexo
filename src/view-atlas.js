@@ -73,7 +73,7 @@
     const page = event.target.closest('[data-settings]'); if (page) bridge?.openWindowsSettings?.(page.dataset.settings).catch((error) => showToast(error.message));
   });
   Nexo.on('view', (view) => { if (view === 'atlas' && !state.checked) void check(); });
-  Nexo.commands.push({ get label() { return t('atlas.abrirAtlasOpcoes'); }, hint: 'Atlas', run: () => Nexo.go('atlas') });
+  Nexo.commands.push({ get label() { return t('atlas.abrirAtlasOpcoes'); }, get hint() { return t('nav.atlas'); }, run: () => Nexo.go('atlas') });
   document.addEventListener('nexo:locale-changed', () => { if (state.checked) void check(); renderStats(); renderGrid(); });
   renderStats();
   renderGrid();

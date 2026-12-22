@@ -40,8 +40,8 @@
     return h ? `${h}:${minutesAndSeconds}` : minutesAndSeconds;
   };
   const pct = (value) => (Number.isFinite(value) ? `${Math.round(value)}%` : '--');
-  const dec = (value, digits = 1) => (Number.isFinite(value) ? value.toFixed(digits).replace('.', ',') : '--');
-  const when = (at) => new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const dec = (value, digits = 1) => (Number.isFinite(value) ? numeroFixo(value, digits) : '--');
+  const when = (at) => window.NexoI18n.fmtDate(at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const avg = (list) => { const v = list.filter(Number.isFinite); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 
   /* ---------- Acesso ao FPS: grupo "Performance Log Users", liberado automaticamente com o UAC ---------- */
@@ -117,7 +117,7 @@
     ctx.rec.fg = sample.fg;
     ctx.rec.probeSelf = sample.self;
     const chip = document.getElementById('live-fg');
-    chip.textContent = sample.fg ? `Em primeiro plano: ${sample.fg.name}${sample.fg.isGame || ctx.rec.forcedGame === sample.fg.name ? ' · jogo detectado' : ''}` : t('cortex.sess.semProgramaPrimeiroPlano');
+    chip.textContent = sample.fg ? t(sample.fg.isGame || ctx.rec.forcedGame === sample.fg.name ? 'cortex.sess.primeiroPlanoJogo' : 'cortex.sess.primeiroPlanoNome', { nome: sample.fg.name }) : t('cortex.sess.semProgramaPrimeiroPlano');
     chip.classList.toggle('risk-baixo', Boolean(sample.fg?.isGame || ctx.rec.forcedGame === sample.fg?.name));
     const isGame = Boolean(sample.fg?.isGame || (ctx.rec.forcedGame && ctx.rec.forcedGame === sample.fg?.name));
     document.getElementById('live-mark-game').hidden = !sample.fg || isGame;
@@ -150,10 +150,10 @@
   }
 
   function fpsHtml(summary, hasSeries = true) {
-    const rows = [[t('cortex.sess.fpsMedio'), dec(summary.avgFps, 0)], ['1% baixo', dec(summary.p1LowFps, 0)], ['0,1% baixo', dec(summary.p01LowFps, 0)], [t('cortex.sess.tempoQuadroMediana'), `${dec(summary.frameMs?.p50)} ms`], [t('cortex.sess.tempoQuadroP99'), `${dec(summary.frameMs?.p99)} ms`], [t('cortex.sess.quadrosLentos'), String(summary.stutterCount)]];
+    const rows = [[t('cortex.sess.fpsMedio'), dec(summary.avgFps, 0)], [t('cortex.sess.umPorCentoBaixo'), dec(summary.p1LowFps, 0)], [t('cortex.sess.umDecimoBaixo'), dec(summary.p01LowFps, 0)], [t('cortex.sess.tempoQuadroMediana'), `${dec(summary.frameMs?.p50)} ms`], [t('cortex.sess.tempoQuadroP99'), `${dec(summary.frameMs?.p99)} ms`], [t('cortex.sess.quadrosLentos'), String(summary.stutterCount)]];
     if (summary.hasBusy) rows.push([t('cortex.sess.quadrosLimitadosPelaGpu'), `${dec(summary.gpuBoundShare * 100, 0)}%`], [t('cortex.sess.quadrosLimitadosPelaCpu'), `${dec(summary.cpuBoundShare * 100, 0)}%`]);
     const row = ([name, value]) => `<tr><th>${name}</th><td>${value}</td></tr>`;
-    return `<h4>${t('cortex.sess.fpsTempoQuadro')}</h4><table class="exp"><tbody>${rows.map(row).join('')}</tbody></table>${hasSeries ? '<div class="chart-body rep-chart"><canvas id="rep-fps" role="img" aria-label="FPS ao longo da sessão"></canvas></div>' : ''}
+    return `<h4>${t('cortex.sess.fpsTempoQuadro')}</h4><table class="exp"><tbody>${rows.map(row).join('')}</tbody></table>${hasSeries ? `<div class="chart-body rep-chart"><canvas id="rep-fps" role="img" aria-label="${t('cortex.sess.fpsAoLongo')}"></canvas></div>` : ''}
       <p class="muted">${t('cortex.sess.1BaixoFpsCorrespondente')}</p>`;
   }
 

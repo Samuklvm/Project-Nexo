@@ -31,11 +31,11 @@
       setText('drive-type', t('cortex.saude.unidadeLocal')); setText('drive-model', t('cortex.saude.nenhumaUnidadeDisponivel'));
       setText('drive-temp', t('cortex.saude.naoMedida')); setText('drive-format', '--'); setText('drive-state', t('cortex.saude.indisponivel'));
       setText('drive-used-capacity', '--'); setText('drive-total-capacity', '--');
-      setText('drive-used-label', '-- usados'); setText('drive-free-label', '-- livres');
+      setText('drive-used-label', t('cortex.saude.usados2', { usedBytes: '--' })); setText('drive-free-label', t('cortex.saude.livres2', { freeBytes: '--' }));
       bar.style.width = '0%'; optimizeButton.disabled = true;
       return;
     }
-    setText('drive-type', driveKind(drive)); setText('drive-model', drive.model ? `${drive.name} · ${drive.model}` : drive.name || `Disco ${drive.driveLetter}:`);
+    setText('drive-type', driveKind(drive)); setText('drive-model', drive.model ? `${drive.name} · ${drive.model}` : drive.name || t('cortex.saude.discoLetra', { letra: drive.driveLetter }));
     const temp = driveTemperature(drive);
     setText('drive-temp', Number.isFinite(temp) ? `${Math.round(temp)} °C` : t('cortex.saude.semSensorDesteDisco')); setText('drive-format', drive.fileSystem || '--');
     setText('drive-state', drive.usedPercent >= 95 ? t('cortex.saude.poucoEspacoLivre') : t('cortex.saude.leituraConcluida'));
@@ -54,7 +54,7 @@
     if (select.dataset.signature !== signature) {
       const previous = select.value || Nexo.state.snapshot?.primaryDrive?.driveLetter;
       const option = (drive) => {
-        const label = drive.name || `${drive.driveLetter}: Disco local`;
+        const label = drive.name || t('cortex.saude.discoLocal', { letra: drive.driveLetter });
         return `<option value="${escapeHtml(drive.driveLetter)}">${escapeHtml(label)}</option>`;
       };
       select.innerHTML = drives.length ? drives.map(option).join('') : '<option value="">' + t('cortex.saude.nenhumaUnidade') + '</option>';
@@ -129,7 +129,7 @@
 
   /* ---------- O que o Cortex cuidou (memória eterna) e quando volta a olhar ---------- */
   const HEALTH_TITLE = { get 'otimizar-unidade'() { return t('cortex.saude.otimizarUnidade'); }, get sfc() { return t('cortex.saude.verificarArquivosSistema'); } };
-  const day = (at) => new Date(at).toLocaleString(window.NexoI18n?.locale || 'pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const day = (at) => window.NexoI18n.fmtDate(at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const unit = (target) => (target ? ` ${target}${/^[A-Z]$/.test(String(target)) ? ':' : ''}` : '');
   const MODE_NOTE = {
     get observar() { return t('cortex.saude.modoSoObservarCortex'); },

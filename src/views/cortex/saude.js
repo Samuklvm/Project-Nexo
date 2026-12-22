@@ -20,9 +20,9 @@
     if (Number(h.id) > 0 && Number(h.id) <= journaledUpTo()) return; // já está no Diário
     const title = `${HEALTH_TITLE[h.skill] || t('cortex.saude.manutencao')}${h.skill === 'otimizar-unidade' && h.target ? ` ${String(h.target)}${/^[A-Z]$/.test(String(h.target)) ? ':' : ''}` : ''}`;
     const detail = h.status === 'cancelamento-pedido' ? t('cortex.saude.cortadaMeioPeloCortex')
-      : h.cortada ? t('cortex.saude.cortadaMeioPeloCortex2') : t('cortex.saude.peloCortexPcParado', { ok: h.ok ? 'concluída' : t('cortex.saude.naoConcluida2'), resumo: h.resumo ? ` · ${String(h.resumo).slice(0, 160)}` : '' });
+      : h.cortada ? t('cortex.saude.cortadaMeioPeloCortex2') : [t(h.ok ? 'cortex.saude.feitaPeloCortex' : 'cortex.saude.naoFeitaPeloCortex'), h.resumo ? String(h.resumo).slice(0, 160) : ''].filter(Boolean).join(' · ');
     recordActivity(h.skill === 'sfc' ? 'verificacao-sfc' : 'otimizacao-de-unidade', h.skill !== 'sfc' && h.target ? `${h.target}: · ${detail}` : detail);
-    Nexo.journal?.record?.({ actionId: h.skill === 'sfc' ? 'sfc-scan' : 'drive-optimize', title, risk: 'baixo', reversible: false, authorization: t('cortex.saude.cortexModo', { modo: MODE_NAME[h.permission || h.modo] || 'Testar sozinho com o PC parado' }), detail });
+    Nexo.journal?.record?.({ actionId: h.skill === 'sfc' ? 'sfc-scan' : 'drive-optimize', title, risk: 'baixo', reversible: false, authorization: t('cortex.saude.cortexModo', { modo: MODE_NAME[h.permission || h.modo] || MODE_NAME.sozinho }), detail });
     Nexo.emit?.('journal');
     if (Number(h.id) > 0) { try { localStorage.setItem(HEALTH_JOURNAL_KEY, String(Math.max(journaledUpTo(), Number(h.id)))); } catch { /* só nesta sessão */ } }
   }

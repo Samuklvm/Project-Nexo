@@ -55,7 +55,7 @@
     return out;
   }
 
-  const hora = (at) => new Date(at).toLocaleTimeString(window.NexoI18n?.locale || 'pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const hora = (at) => window.NexoI18n.fmtDate(at, { hour: '2-digit', minute: '2-digit' });
   const chip = (estado) => `<span class="cx-chip" data-s="${esc(estado === 'critico' ? 'aguardando' : estado === 'atencao' ? 'esperando' : estado === 'ok' ? 'apoiada' : 'aberta')}">${esc(ESTADO[estado] || t('imunidade.tela.saber'))}</span>`;
   const lines = (itens) => (itens || []).filter((i) => i && i.texto).map((i) => `<li data-n="${esc(i.nivel)}">${esc(i.texto)}</li>`).join('');
   function card(id, titulo, sec, extra = '', actions = '') {
