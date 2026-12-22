@@ -1217,7 +1217,7 @@
   "cortex.sess.quadrosLimitadosPelaGpu": "GPU-limitierte Frames",
   "cortex.sess.quadrosLimitadosPelaCpu": "CPU-limitierte Frames",
   "cortex.sess.fpsTempoQuadro": "FPS und Frame-Zeit",
-  "cortex.sess.1BaixoFpsCorrespondente": "„1% Low“ sind die FPS, die dem 99. Perzentil der Frame-Zeit entsprechen. Ein „langsamer Frame“ ist ein Frame, der mehr als das Doppelte des Medians und mehr als 30 ms benötigt hat.",
+  "cortex.sess.1BaixoFpsCorrespondente": "„1% low“ sind die FPS entsprechend dem 99. Perzentil der Frametime. Ein „langsamer Frame“ hat mehr als das Doppelte des Medians und über 30 ms gedauert.",
   "cortex.sess.sessaoExportadaArquivoLocal": "Sitzung in eine lokale Datei exportiert.",
   "cortex.sess.destaSessaoSoResumo": "Von dieser Sitzung wurde nur die kurze Zusammenfassung im Cortex-Speicher abgelegt (sie stammt von vor der vollständigen Sitzungsspeicherung).",
   "cortex.sess.aguardandoPermissaoWindows": "Warten auf Windows-Berechtigung",

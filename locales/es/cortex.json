@@ -1217,7 +1217,7 @@
   "cortex.sess.quadrosLimitadosPelaGpu": "Cuadros limitados por la GPU",
   "cortex.sess.quadrosLimitadosPelaCpu": "Cuadros limitados por la CPU",
   "cortex.sess.fpsTempoQuadro": "FPS y tiempo de cuadro",
-  "cortex.sess.1BaixoFpsCorrespondente": "“1% bajo” es el FPS correspondiente al percentil 99 del tiempo de cuadro. “Cuadro lento” es el que tomó más del doble de la mediana y más de 30 ms.",
+  "cortex.sess.1BaixoFpsCorrespondente": "“1% low” es el FPS correspondiente al percentil 99 del tiempo de fotograma. “Fotograma lento” es el que tardó más del doble de la mediana y más de 30 ms.",
   "cortex.sess.sessaoExportadaArquivoLocal": "Sesión exportada a un archivo local.",
   "cortex.sess.destaSessaoSoResumo": "De esta sesión, solo el resumen corto quedó en la memoria de Cortex (es de antes de la memoria completa de las sesiones).",
   "cortex.sess.aguardandoPermissaoWindows": "Esperando el permiso de Windows",

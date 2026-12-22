@@ -1217,7 +1217,7 @@
   "cortex.sess.quadrosLimitadosPelaGpu": "GPU制限フレーム",
   "cortex.sess.quadrosLimitadosPelaCpu": "CPU制限フレーム",
   "cortex.sess.fpsTempoQuadro": "FPSとフレーム時間",
-  "cortex.sess.1BaixoFpsCorrespondente": "「1% Low」はフレーム時間の99パーセンタイルに対応するFPSです。「低速フレーム」は中央値の2倍以上かつ30msを超えたフレームです。",
+  "cortex.sess.1BaixoFpsCorrespondente": "「1% low」とは、フレームタイムの99パーセンタイルに相当するFPSです。「スタッター」は中央値の2倍以上かつ30ms以上かかったフレームのことです。",
   "cortex.sess.sessaoExportadaArquivoLocal": "セッションをローカルファイルにエクスポートしました。",
   "cortex.sess.destaSessaoSoResumo": "このセッションは、Cortexのメモリに短い要約のみが残っています（完全なセッションデータ保存機能が実装される前のものです）。",
   "cortex.sess.aguardandoPermissaoWindows": "Windowsの許可を待機中",

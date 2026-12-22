@@ -1217,7 +1217,7 @@
   "cortex.sess.quadrosLimitadosPelaGpu": "Trames limitées par le GPU",
   "cortex.sess.quadrosLimitadosPelaCpu": "Trames limitées par le CPU",
   "cortex.sess.fpsTempoQuadro": "FPS et temps de trame",
-  "cortex.sess.1BaixoFpsCorrespondente": "“1% low” est le FPS correspondant au centile 99 du temps de trame. Une “trame lente” est une trame qui a pris plus du double de la médiane et plus de 30 ms.",
+  "cortex.sess.1BaixoFpsCorrespondente": "Le « 1% low » correspond au FPS du 99e percentile du temps d'image. Une « image lente » a pris plus du double de la médiane et plus de 30 ms.",
   "cortex.sess.sessaoExportadaArquivoLocal": "Session exportée vers un fichier local.",
   "cortex.sess.destaSessaoSoResumo": "De cette session, seul le résumé court est resté dans la mémoire de Cortex (elle date d'avant la mémoire complète des sessions).",
   "cortex.sess.aguardandoPermissaoWindows": "En attente de l'autorisation Windows",

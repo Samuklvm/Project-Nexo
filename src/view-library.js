@@ -7,11 +7,9 @@
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const bridge = desktopBridge;
   const state = { games: [], filter: 'installed', sort: 'recent', query: '', loading: false, loaded: false, connections: null, art: null, open: null, tab: 'geral' };
-  const when = (at) => new Date(at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+  const { when, short, hours, percent, storeName, coverName } = window.NexoLibraryText;
   const initials = (name) => String(name).split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join('').toUpperCase();
-  const short = (at) => { const date = new Date(at); return date.toLocaleDateString('pt-BR', date.getFullYear() === new Date().getFullYear() ? { day: '2-digit', month: 'short' } : { day: '2-digit', month: '2-digit', year: '2-digit' }); };
   const dec = (value) => (Number.isFinite(value) ? Math.round(value).toString() : '--');
-  const hours = (minutes) => (!Number.isFinite(minutes) ? null : minutes < 60 ? `${minutes} min` : `${(minutes / 60).toFixed(minutes < 600 ? 1 : 0).replace('.', ',')} h`);
   const sessionsOf = (game) => Nexo.sessions?.forGame?.(game.id, game.name) || [];
   const byId = (id) => state.games.find((game) => game.id === id);
   /** Para a telemetria: quantos jogos por loja (instalados e da conta), nunca os nomes. */
@@ -40,11 +38,11 @@
 
   function card(game, index) {
     const [session] = sessionsOf(game);
-    const meta = !game.installed ? (game.fromAccount === 'xbox' ? t('library.historicoContaXbox') : t('library.contaNaoInstalado')) : game.lastPlayed ? t('library.jogado', { lastPlayed: short(game.lastPlayed) }) : game.sizeBytes ? formatBytes(game.sizeBytes) : game.sourceLabel;
+    const meta = !game.installed ? (game.fromAccount === 'xbox' ? t('library.historicoContaXbox') : t('library.contaNaoInstalado')) : game.lastPlayed ? t('library.jogado', { lastPlayed: short(game.lastPlayed) }) : game.sizeBytes ? formatBytes(game.sizeBytes) : storeName(game);
     const fpsBadge = session?.report?.fps ? `<span class="fps-badge">${dec(session.report.fps.avgFps)} FPS</span>` : '';
-    const playtime = hours(game.playtimeMin) ? `<b>${hours(game.playtimeMin)}</b><span>jogadas</span>` : `<span>${game.installed ? t('library.prontoJogar') : t('library.naoInstalado')}</span>`;
+    const playtime = hours(game.playtimeMin) ? `<b>${hours(game.playtimeMin)}</b><span>${t('library.jogadas')}</span>` : `<span>${game.installed ? t('library.prontoJogar') : t('library.naoInstalado')}</span>`;
     return `<button class="game-card${game.installed ? '' : ' not-installed'}" type="button" data-game="${escapeHtml(game.id)}" data-css="--i:${Math.min(index, 24)}">
-      <div class="cover">${art(game)}<span class="src-badge">${escapeHtml(game.sourceLabel)}</span>${fpsBadge}
+      <div class="cover">${art(game)}<span class="src-badge">${escapeHtml(storeName(game))}</span>${fpsBadge}
         <div class="cover-info">${playtime}</div></div>
       <div class="game-meta"><strong>${escapeHtml(game.name)}</strong><span>${escapeHtml(meta)}</span></div></button>`;
   }
@@ -91,9 +89,9 @@
     const installed = games.filter((game) => game.installed);
     const account = games.length - installed.length;
     const counts = installed.reduce((acc, game) => { acc[game.source] = (acc[game.source] || 0) + 1; return acc; }, {});
-    const labels = Object.fromEntries(state.games.map((game) => [game.source, game.sourceLabel]));
-    const entries = [...(installed.length ? [['installed', `Instalados · ${installed.length}`]] : []), ...(account ? [['account', `Na conta · ${account}`], ['all', `Tudo · ${games.length}`]] : []),
-      ...Object.keys(counts).sort((a, b) => counts[b] - counts[a]).map((source) => [source, `${labels[source]} · ${counts[source]}`]), ...(apps ? [['apps', `Apps · ${apps}`]] : [])];
+    const labels = Object.fromEntries(state.games.map((game) => [game.source, storeName(game)]));
+    const entries = [...(installed.length ? [['installed', `${t('library.instalados')} · ${installed.length}`]] : []), ...(account ? [['account', `${t('library.naContaFiltro')} · ${account}`], ['all', `${t('library.tudo')} · ${games.length}`]] : []),
+      ...Object.keys(counts).sort((a, b) => counts[b] - counts[a]).map((source) => [source, `${labels[source]} · ${counts[source]}`]), ...(apps ? [['apps', `${t('library.apps')} · ${apps}`]] : [])];
     document.getElementById('lib-sources').innerHTML = entries.map(([id, label]) => `<button type="button" data-lib-source="${escapeHtml(id)}" aria-pressed="${state.filter === id}">${escapeHtml(label)}</button>`).join('');
   }
 
@@ -120,12 +118,12 @@
     artBox.innerHTML = `${background}${heroCover}`;
     if (hero.hero) Nexo.heroWake?.();
     const [session] = sessionsOf(hero);
-    setText('lib-hero-eyebrow', hero.lastPlayed ? t('library.jogadoUltimo', { lastPlayed: when(hero.lastPlayed) }) : hero.sourceLabel);
+    setText('lib-hero-eyebrow', hero.lastPlayed ? t('library.jogadoUltimo', { lastPlayed: when(hero.lastPlayed) }) : storeName(hero));
     document.getElementById('lib-hero-title').innerHTML = titleArt(hero);
     setText('lib-hero-sub', session ? session.report.conclusion : t('library.aindaSemSessaoGravada'));
-    stats.innerHTML = [hours(hero.playtimeMin) && [t('library.tempoJogo'), hours(hero.playtimeMin)], session?.report?.fps && [t('library.fpsMedio'), dec(session.report.fps.avgFps)], session?.report?.fps && ['1% baixo', dec(session.report.fps.p1LowFps)], ['Loja', hero.sourceLabel]]
+    stats.innerHTML = [hours(hero.playtimeMin) && [t('library.tempoJogo'), hours(hero.playtimeMin)], session?.report?.fps && [t('library.fpsMedio'), dec(session.report.fps.avgFps)], session?.report?.fps && [t('library.umPorCentoBaixo'), dec(session.report.fps.p1LowFps)], [t('library.loja'), storeName(hero)]]
       .filter(Boolean).map(([label, value]) => `<div><b>${escapeHtml(value)}</b><span>${escapeHtml(label)}</span></div>`).join('');
-    const launchButtons = hero.canLaunch ? `<button class="btn primary" type="button" data-play="${escapeHtml(hero.id)}"><svg><use href="#i-play"/></svg>Jogar</button><button class="btn" type="button" data-play-rec="${escapeHtml(hero.id)}"><svg><use href="#i-record"/></svg>${t('library.jogarGravar')}</button>` : '';
+    const launchButtons = hero.canLaunch ? `<button class="btn primary" type="button" data-play="${escapeHtml(hero.id)}"><svg><use href="#i-play"/></svg>${t('library.jogar')}</button><button class="btn" type="button" data-play-rec="${escapeHtml(hero.id)}"><svg><use href="#i-record"/></svg>${t('library.jogarGravar')}</button>` : '';
     actions.innerHTML = `${launchButtons}<button class="btn ghost" type="button" data-game="${escapeHtml(hero.id)}">${t('library.verJogo')}</button>`;
   }
 
@@ -140,7 +138,7 @@
     if (c?.discord?.enabled) chips.push('<span class="acc-chip"><span class="avatar"></span><span><b>Discord</b><small>' + t('library.mostrandoVoceJoga') + '</small></span></span>');
     const suggest = c?.steam?.installed && !c.steam.connected && c.steam.detected?.length;
     const detected = suggest ? c.steam.detected[0] : null;
-    const suggestButton = detected ? `<button class="acc-suggest" type="button" data-connect-steam="${escapeHtml(detected.steamId)}"><span class="avatar">${accountAvatar(detected.avatar)}</span><span><b>Conectar ${escapeHtml(detected.personaName)}</b><small>${t('library.contaSteamDestePc')}</small></span></button>` : '';
+    const suggestButton = detected ? `<button class="acc-suggest" type="button" data-connect-steam="${escapeHtml(detected.steamId)}"><span class="avatar">${accountAvatar(detected.avatar)}</span><span><b>${t('library.conectarNome', { name: escapeHtml(detected.personaName) })}</b><small>${t('library.contaSteamDestePc')}</small></span></button>` : '';
     box.innerHTML = `${chips.join('')}${suggestButton}<button class="btn sm" type="button" id="lib-connect">${chips.length ? t('library.gerenciarContas') : t('library.conectarContas')}</button>`;
   }
 
@@ -154,7 +152,7 @@
     // Depois de uma busca, o aviso só volta se aparecerem jogos novos sem capa (antes ficava para sempre na tela).
     banner.hidden = !state.loaded || (!running && (!missing || missing <= artSeen()));
     if (banner.hidden) return;
-    setText('art-banner-title', running ? t('library.buscandoCapasOficiais') : t('library.jogoSemCapa', { missing, missing2: missing > 1 ? 's' : '' }));
+    setText('art-banner-title', running ? t('library.buscandoCapasOficiais') : plural('library.jogosSemCapa', missing));
     setText('art-banner-text', running ? t('library.conferidosSteamMicrosoftStore', { done: state.art.done, total: state.art.total }) : t('library.nexoPodeBuscarCapa'));
     document.getElementById('art-progress-wrap').hidden = !running;
     if (running) document.getElementById('art-progress').style.width = `${state.art.total ? (state.art.done / state.art.total) * 100 : 0}%`;
@@ -175,7 +173,9 @@
     if (state.loading && !state.games.length) { grid.hidden = false; grid.innerHTML = Array.from({ length: 10 }, () => '<div class="game-card skeleton-card"><span class="skeleton"></span></div>').join(''); return; }
     const list = visible();
     // A quantidade já está em cada filtro; o título só diz o que está na grade.
-    setText('lib-count', { account: t('library.naConta'), installed: t('library.instalados'), apps: t('library.apps') }[state.filter] || (state.filter === 'all' ? t('library.todaBiblioteca') : state.games.find((game) => game.source === state.filter)?.sourceLabel || t('library.todaBiblioteca')));
+    const fixed = { account: t('library.naConta'), installed: t('library.instalados'), apps: t('library.apps') }[state.filter];
+    const fromStore = state.games.find((game) => game.source === state.filter);
+    setText('lib-count', fixed || (fromStore ? storeName(fromStore) : t('library.todaBiblioteca')));
     grid.hidden = !state.games.length; // sem jogos, o convite fica só no topo
     grid.innerHTML = list.length ? list.map(card).join('') : `<div class="sheet empty-art"><span>${t('library.nadaEsseFiltro')}</span></div>`;
   }
@@ -185,9 +185,9 @@
   /* ---------- Página do jogo ---------- */
   /* ---------- Dados completos (loja, conquistas, novidades) ---------- */
   const details = new Map(); // id -> { loading, data, error }
-  const TABS = porIdioma(() => [['geral', t('library.visaoGeral')], ['conquistas', 'Conquistas'], ['novidades', 'Novidades'], ['desempenho', 'Desempenho']]);
+  const TABS = porIdioma(() => [['geral', t('library.visaoGeral')], ['conquistas', t('library.abaConquistas')], ['novidades', t('library.abaNovidades')], ['desempenho', t('library.abaDesempenho')]]);
   const KIND = porIdioma(() => ({ atualizacao: [t('library.atualizacao'), 'risk-baixo'], anuncio: [t('library.anuncio'), ''], noticia: [t('library.noticia'), ''] }));
-  const num = (value) => (Number.isFinite(value) ? value.toLocaleString('pt-BR') : '—');
+  const num = (value) => (Number.isFinite(value) ? NexoI18n.fmtNumber(value) : '—');
 
   async function loadDetails(game, force = false) {
     if (!bridge?.getGameDetails || (!force && details.get(game.id)?.data)) return;
@@ -199,15 +199,15 @@
   }
 
   function consentCard(game) {
-    return `<section class="sheet gp-consent"><div><h3>${t('library.verTudoDesteJogo')}</h3><p class="muted">${t('library.ficaLigadoAjustesDesligar', { v: t('library.descricaoCapturasTelaGeneros'), source: game.source === 'steam' ? '' : ' (para jogos de outras lojas, procurando o mesmo nome exato)' })}</p></div><button class="btn primary" type="button" data-allow-online="${escapeHtml(game.id)}">${t('library.permitirCarregar')}</button></section>`;
+    return `<section class="sheet gp-consent"><div><h3>${t('library.verTudoDesteJogo')}</h3><p class="muted">${t('library.ficaLigadoAjustesDesligar', { v: t('library.descricaoCapturasTelaGeneros'), source: game.source === 'steam' ? '' : ` ${t('library.outrasLojasNomeExato')}` })}</p></div><button class="btn primary" type="button" data-allow-online="${escapeHtml(game.id)}">${t('library.permitirCarregar')}</button></section>`;
   }
 
   /** Aba "Visão geral" da página do jogo: capturas, descrição, requisitos e ficha da loja. */
   function overviewTab(game, info) {
     const store = info?.store;
     if (!store) return info?.appid === null ? '<p class="muted gp-empty">' + t('library.jogoNaoTemPagina') + '</p>' : '<p class="muted gp-empty">' + t('library.lojaNaoDevolveuDados') + '</p>';
-    const facts = [['Desenvolvedora', store.developers.join(', ')], ['Distribuidora', store.publishers.join(', ')], [t('library.lancamento'), store.comingSoon ? t('library.breve', { release: store.release }) : store.release], [t('library.generos'), store.genres.join(', ')], [t('library.precoLoja'), store.price], [t('library.avaliacoes'), store.recommendations ? t('library.recomendacoes', { recommendations: num(store.recommendations) }) : null], ['Conquistas', store.achievementsTotal ? String(store.achievementsTotal) : null], ['Controle', store.controller === 'full' ? t('library.suporteCompleto') : store.controller === 'partial' ? t('library.suporteParcial') : null]].filter(([, value]) => value);
-    const shotButton = (shot, index) => `<button type="button" class="shot" data-shot="${index}"><img src="${escapeHtml(shot.thumb)}" alt="Captura ${index + 1}" loading="lazy" decoding="async" /></button>`;
+    const facts = [[t('library.desenvolvedora'), store.developers.join(', ')], [t('library.distribuidora'), store.publishers.join(', ')], [t('library.lancamento'), store.comingSoon ? t('library.breve', { release: store.release }) : store.release], [t('library.generos'), store.genres.join(', ')], [t('library.precoLoja'), store.price], [t('library.avaliacoes'), store.recommendations ? t('library.recomendacoes', { recommendations: num(store.recommendations) }) : null], [t('library.abaConquistas'), store.achievementsTotal ? String(store.achievementsTotal) : null], [t('library.controle'), store.controller === 'full' ? t('library.suporteCompleto') : store.controller === 'partial' ? t('library.suporteParcial') : null]].filter(([, value]) => value);
+    const shotButton = (shot, index) => `<button type="button" class="shot" data-shot="${index}"><img src="${escapeHtml(shot.thumb)}" alt="${t('library.captura', { n: index + 1 })}" loading="lazy" decoding="async" /></button>`;
     const shots = store.screenshots.length ? `<div class="shots">${store.screenshots.map(shotButton).join('')}</div>` : '';
     const more = store.about && store.about !== store.description ? `<details class="gp-more"><summary>${t('library.lerMais')}</summary><p class="gp-about">${escapeHtml(store.about)}</p></details>` : '';
     const categoryChip = (item) => `<span class="chip">${escapeHtml(item)}</span>`;
@@ -243,20 +243,20 @@
     const c = state.connections?.steam;
     const notice = (title, text, action = '') => `<section class="sheet gp-notice"><h3>${title}</h3><p class="muted">${text}</p>${action}</section>`;
     if (!ach || ach.state === 'error') return notice(t('library.conquistasIndisponiveisAgora'), t('library.steamNaoRespondeuTente'));
-    if (ach.state === 'other-store') return notice(t('library.conquistasOutraLoja'), t('library.jogoConquistasDessaLoja', { sourceLabel: escapeHtml(game.sourceLabel) }));
-    if (ach.state === 'needs-steam') return notice(t('library.conecteSteam'), t('library.conquistasSaoContaConecte'), '<button class="btn primary sm" type="button" data-open-connections>Conectar</button>');
-    const account = c?.personaName ? ` Conta: ${escapeHtml(c.personaName)}.` : '';
+    if (ach.state === 'other-store') return notice(t('library.conquistasOutraLoja'), t('library.jogoConquistasDessaLoja', { sourceLabel: escapeHtml(storeName(game)) }));
+    if (ach.state === 'needs-steam') return notice(t('library.conecteSteam'), t('library.conquistasSaoContaConecte'), `<button class="btn primary sm" type="button" data-open-connections>${t('library.conectar')}</button>`);
+    const account = c?.personaName ? ` ${t('library.contaNome', { name: escapeHtml(c.personaName) })}` : '';
     if (ach.state === 'needs-key') return notice(t('library.entreSteamVerConquistas'), t('library.progressoConquistasVemConta', { account }), '<button class="btn primary sm" type="button" data-open-connections>' + t('library.entrarSteam') + '</button>');
     if (ach.state === 'none') return notice(t('library.semConquistas'), t('library.jogoNaoTemConquistas'));
     const pct = ach.total ? Math.round((ach.unlocked / ach.total) * 100) : 0;
     const privateNote = ach.state === 'private' ? '<p class="notes-line">' + t('library.perfilSteamDetalhesJogo') + '</p>' : '';
-    const progressText = ach.unlocked === ach.total && ach.total ? 'Platinou! Todas desbloqueadas.' : t('library.faltamPorcentagemCadaQuantos', { unlocked: ach.total - ach.unlocked });
+    const progressText = ach.unlocked === ach.total && ach.total ? t('library.platinou') : t('library.faltamPorcentagemCadaQuantos', { unlocked: ach.total - ach.unlocked });
     const achItem = (item) => {
       const icon = item.icon ? `<img src="${escapeHtml(item.icon)}" alt="" loading="lazy" decoding="async" />` : '<span class="ach-blank"></span>';
       const date = item.achieved && item.unlockedAt ? `<small>${when(item.unlockedAt)}</small>` : '';
-      const rarity = (item.percent ?? null) !== null ? `<em class="${item.percent < 5 ? 'rare' : ''}">${String(item.percent).replace('.', ',')}%</em>` : '';
+      const rarity = (item.percent ?? null) !== null ? `<em class="${item.percent < 5 ? 'rare' : ''}">${percent(item.percent)}</em>` : '';
       return `<li class="${item.achieved ? 'got' : 'locked'}">${icon}
-        <div><strong>${escapeHtml(item.name)}</strong><span>${item.description ? escapeHtml(item.description) : item.hidden ? 'Conquista oculta' : ''}</span></div>
+        <div><strong>${escapeHtml(item.name)}</strong><span>${item.description ? escapeHtml(item.description) : item.hidden ? t('library.conquistaOculta') : ''}</span></div>
         <div class="ach-meta">${date}${rarity}</div></li>`;
     };
     return `<section class="sheet ach-head"><div class="ach-ring" data-css="--p:${pct}"><b>${pct}%</b></div><div><h3>${t('library.conquistas', { unlocked: ach.unlocked, total: ach.total })}</h3><div class="progress-track"><span data-css="width:${pct}%"></span></div>
@@ -278,7 +278,7 @@
 
   function performanceTab(game, sessions) {
     const sessionItem = (session) => {
-      const fps = session.report?.fps ? `${dec(session.report.fps.avgFps)} FPS · 1% baixo ${dec(session.report.fps.p1LowFps)}` : t('library.semFps');
+      const fps = session.report?.fps ? `${dec(session.report.fps.avgFps)} FPS · ${t('library.umPorCentoBaixo')} ${dec(session.report.fps.p1LowFps)}` : t('library.semFps');
       return `<li><button class="link" type="button" data-session="${escapeHtml(session.id)}">${when(session.startedAt)}</button><span>${fps}</span><small>${escapeHtml(session.report?.conclusion || '')}</small></li>`;
     };
     const sessionList = sessions.length ? `<ul class="game-sessions">${sessions.slice(0, 6).map(sessionItem).join('')}</ul>` : '';
@@ -287,8 +287,8 @@
       <section class="sheet"><div class="sheet-head"><div><h3>${t('library.desempenhoNestePc')}</h3><p class="muted">${t('library.cadaBarraSessaoGravada')}</p></div></div>${window.NexoFpsChart(sessions)}
         ${sessionList}</section>
       <section class="sheet"><div class="sheet-head"><h3>${t('library.sobreCopia')}</h3></div><dl class="facts">
-        <div><dt>Loja</dt><dd>${escapeHtml(game.sourceLabel)}</dd></div><div><dt>${t('library.situacao')}</dt><dd>${game.installed ? t('library.instaladoNestePc') : game.fromAccount === 'xbox' ? t('library.historicoContaXbox') : t('library.contaNaoInstalado2')}</dd></div>
-        <div><dt>Capa</dt><dd>${escapeHtml(game.coverSource || 'arte gerada pelo Nexo')}</dd></div>${playtime}</dl>
+        <div><dt>${t('library.loja')}</dt><dd>${escapeHtml(storeName(game))}</dd></div><div><dt>${t('library.situacao')}</dt><dd>${game.installed ? t('library.instaladoNestePc') : game.fromAccount === 'xbox' ? t('library.historicoContaXbox') : t('library.contaNaoInstalado2')}</dd></div>
+        <div><dt>${t('library.capa')}</dt><dd>${escapeHtml(coverName(game))}</dd></div>${playtime}</dl>
         <p class="muted">${t('library.nexoReconheceJogoPrimeiro')}</p></section></div>`;
   }
 
@@ -302,7 +302,7 @@
     const entry = details.get(game.id);
     const info = entry?.data;
     const ach = info?.achievements?.state === 'ok' || info?.achievements?.state === 'private' ? info.achievements : null;
-    const stats = [[t('library.tempoJogo'), hours(game.playtimeMin) || '—'], [t('library.ultimaVez'), game.lastPlayed ? short(game.lastPlayed) : '—'], ['Conquistas', ach?.state === 'ok' ? `${ach.unlocked}/${ach.total}` : info?.store?.achievementsTotal ? t('library.jogo2', { achievementsTotal: info.store.achievementsTotal }) : '—'], ['Tamanho', game.sizeBytes ? formatBytes(game.sizeBytes) : '—'], [t('library.fpsMedio'), last ? dec(last.avgFps) : '—'], ['1% baixo', last ? dec(last.p1LowFps) : '—']];
+    const stats = [[t('library.tempoJogo'), hours(game.playtimeMin) || '—'], [t('library.ultimaVez'), game.lastPlayed ? short(game.lastPlayed) : '—'], [t('library.abaConquistas'), ach?.state === 'ok' ? `${ach.unlocked}/${ach.total}` : info?.store?.achievementsTotal ? t('library.jogo2', { achievementsTotal: info.store.achievementsTotal }) : '—'], [t('library.tamanho'), game.sizeBytes ? formatBytes(game.sizeBytes) : '—'], [t('library.fpsMedio'), last ? dec(last.avgFps) : '—'], [t('library.umPorCentoBaixo'), last ? dec(last.p1LowFps) : '—']];
     const tab = state.tab || 'geral';
     let body = '';
     if (tab === 'desempenho') body = performanceTab(game, sessions);
@@ -314,7 +314,7 @@
     const genres = info?.store?.genres?.length ? ` · ${escapeHtml(info.store.genres.slice(0, 3).join(' · '))}` : '';
     const tagline = info?.store?.description ? `<p class="gp-tagline">${escapeHtml(info.store.description)}</p>` : '';
     const recordButton = game.installed ? `<button class="btn" type="button" data-play-rec="${escapeHtml(game.id)}"><svg><use href="#i-record"/></svg>${t('library.jogarGravar')}</button>` : '';
-    const playButtons = game.canLaunch ? `<button class="btn primary" type="button" data-play="${escapeHtml(game.id)}"><svg><use href="#i-play"/></svg>${game.installed ? 'Jogar' : t('library.instalarPelaLoja')}</button>${recordButton}` : '';
+    const playButtons = game.canLaunch ? `<button class="btn primary" type="button" data-play="${escapeHtml(game.id)}"><svg><use href="#i-play"/></svg>${game.installed ? t('library.jogar') : t('library.instalarPelaLoja')}</button>${recordButton}` : '';
     const revealButton = game.installed ? `<button class="btn ghost" type="button" data-reveal="${escapeHtml(game.id)}">${t('library.abrirPasta')}</button>` : '';
     const refreshButton = info?.appid ? `<button class="btn ghost" type="button" data-refresh-details="${escapeHtml(game.id)}">${t('library.atualizarDados')}</button>` : '';
     const removeButton = game.source === 'manual' ? `<button class="btn ghost" type="button" data-remove="${escapeHtml(game.id)}">${t('library.tirarBiblioteca')}</button>` : '';
@@ -326,9 +326,9 @@
       return `<button type="button" role="tab" data-tab="${key}" aria-selected="${tab === key}">${label}${extra}</button>`;
     };
     page.innerHTML = `<div class="gp-backdrop" aria-hidden="true">${wideArt(game)}</div>
-      <button class="btn ghost sm gp-back" type="button" data-close-game>← Biblioteca</button>
+      <button class="btn ghost sm gp-back" type="button" data-close-game>${t('library.voltarBiblioteca')}</button>
       <header class="gp-head"><div class="cover gp-cover">${art(game, 'big')}</div><div class="gp-title">
-        <span class="eyebrow">${escapeHtml(game.sourceLabel)}${game.installed ? '' : t('library.naoInstalado2')}${genres}</span>${titleArt(game)}
+        <span class="eyebrow">${escapeHtml(storeName(game))}${game.installed ? '' : t('library.naoInstalado2')}${genres}</span>${titleArt(game)}
         ${tagline}
         <div class="btn-row">${playButtons}${revealButton}<button class="btn ghost" type="button" data-cover="${escapeHtml(game.id)}">${t('library.trocarCapa')}</button>${refreshButton}${removeButton}</div>
       </div></header>
@@ -343,11 +343,11 @@
   function showShot(index) {
     const shots = details.get(state.open)?.data?.store?.screenshots || [];
     let current = index;
-    const html = () => `<img class="shot-full" src="${escapeHtml(shots[current].full)}" alt="Captura ${current + 1}" /><p class="muted">${current + 1} de ${shots.length}</p>`;
-    const dialog = Nexo.dialog({ title: byId(state.open)?.name || 'Capturas', wide: true, html: html(), actions: [
-      { id: 'prev', label: '← Anterior', keepOpen: true, onClick: () => { current = (current - 1 + shots.length) % shots.length; dialog.setBody(html()); } },
+    const html = () => `<img class="shot-full" src="${escapeHtml(shots[current].full)}" alt="${t('library.captura', { n: current + 1 })}" /><p class="muted">${t('library.capturaDe', { n: current + 1, total: shots.length })}</p>`;
+    const dialog = Nexo.dialog({ title: byId(state.open)?.name || t('library.capturas'), wide: true, html: html(), actions: [
+      { id: 'prev', label: t('library.anterior'), keepOpen: true, onClick: () => { current = (current - 1 + shots.length) % shots.length; dialog.setBody(html()); } },
       { id: 'next', label: t('library.proxima'), keepOpen: true, onClick: () => { current = (current + 1) % shots.length; dialog.setBody(html()); } },
-      { id: 'close', label: 'Fechar', tone: 'primary' }] });
+      { id: 'close', label: t('window.close'), tone: 'primary' }] });
   }
 
   /* ---------- Ações ---------- */
@@ -381,8 +381,8 @@
       recordActivity(game.installed ? t('library.jogoAberto') : t('library.instalacaoPedida'), game.name);
       if (record && game.installed && !Nexo.sessions.isRecording()) {
         await Nexo.sessions.start({ name: game.name, gameId: game.id });
-        showToast(t('library.gravandoSessaoPareSessoes', { name: game.name }), { label: 'Ver', run: () => Nexo.go('sessions') });
-      } else showToast(game.installed ? `Abrindo ${game.name}…` : t('library.abrindoLoja', { name: game.name }));
+        showToast(t('library.gravandoSessaoPareSessoes', { name: game.name }), { label: t('library.ver'), run: () => Nexo.go('sessions') });
+      } else showToast(game.installed ? t('library.abrindo', { name: game.name }) : t('library.abrindoLoja', { name: game.name }));
     } catch (error) { showToast(error.message || t('library.naoFoiPossivelAbrir')); }
   }
 
@@ -433,6 +433,6 @@
   Nexo.on('connections', (connections) => { state.connections = connections; details.clear(); if (Nexo.state.view === 'library') scan(); else state.stale = true; });
   Nexo.on('learned', () => { if (Nexo.state.view === 'library') render(); });
   Nexo.on('view', (name) => { if (name === 'library') { syncAuto(); if (!state.loaded || state.stale) { state.stale = false; scan(); } else render(); } });
-  Nexo.commands.push({ label: t('library.abrirBibliotecaJogos'), hint: 'Jogos', run: () => Nexo.go('library') }, { label: t('library.procurarJogosInstaladosNovo'), hint: 'Jogos', run: () => { Nexo.go('library'); scan(); } });
+  Nexo.commands.push({ label: t('library.abrirBibliotecaJogos'), hint: t('nav.games'), run: () => Nexo.go('library') }, { label: t('library.procurarJogosInstaladosNovo'), hint: t('nav.games'), run: () => { Nexo.go('library'); scan(); } });
   render();
 })();
