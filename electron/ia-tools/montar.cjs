@@ -100,7 +100,7 @@ function createNexoExecutor(nx, { app, shell, aoAgir }) {
   const deteccao = createDeteccaoTools({ detector: { contexto: (o) => nx.detector.contexto(o), vanguard: () => nx.detector.vanguard() } });
   const descobrir = createDescobrir({ porNome: (nome) => executor.ferramenta(nome) });
   const executor = createExecutor({
-    tools: [...appTools, ...pcTools, ...deteccao, ...leituras, ...daMemoria, ...createFerramentasDoHost(nx.mcp), descobrir].map(anotar), guard, hooks: nx.mcp.hooks, permission: () => nx.cortex.settings()?.permission || 'observar',
+    tools: [...appTools, ...pcTools, ...deteccao, ...leituras, ...daMemoria, ...createFerramentasDoHost({ ...nx.mcp, fala: (n) => nx.falaDaConversa(n) }), descobrir].map(anotar), guard, hooks: nx.mcp.hooks, permission: () => nx.cortex.settings()?.permission || 'observar',
     log
   });
   // A Conversa fala com o barramento MCP interno: 12 meta-ferramentas, política por conversa (0.11.18, fatia 18.5c).

@@ -32,7 +32,7 @@
   async function ask(text, { again = false } = {}) {
     const imagem = again ? null : ctx.imagem;
     const q = String(text || '').trim() || (imagem ? t('cortex.conversa.imagem.pergunta') : '');
-    if (!q || ctx.busy || !has('conversaSend')) return;
+    if (!q || ctx.busy || !has('conversaSend') || (!imagem && ctx.comando(q))) return;
     if (again) ctx.redo = false; // "Gerar de novo" não troca a pergunta antiga
     const replace = ctx.redo && Boolean(ctx.data.conv?.id);
     ctx.busy = true; ctx.live = ''; ctx.thought = ''; ctx.thinkAt = 0; ctx.thinkEnd = 0; openThinks.delete('live'); ctx.step = { step: 'juntando' }; ctx.pendingQuestion = q;

@@ -158,6 +158,19 @@ module.exports = function instalar(ctx) {
     return !faltaLista() && !(orcamento.folga(daNuvem().map(deQuem)).ciclos > 0);
   }
   /**
+   * A cota de hoje está no fim (menos de um quarto em todas as IAs grátis que podem responder), ou só sobrou a deste PC,
+   * que lê pouco por vez: a conversa vai resumida. preferida: o provedor que a pessoa escolheu para a conversa.
+   */
+  function cotaBaixa(preferida = null) {
+    pronto();
+    lerChave();
+    const todas = semQuarentena(catalogo());
+    const dela = todas.filter((c) => c.provedor.id === preferida);
+    const nuvem = (dela.length ? dela : todas).filter((c) => !c.provedor.local);
+    if (!nuvem.length) return todas.some((c) => c.provedor.local);
+    return nuvem.every((c) => orcamento.usado(c.provedor.id, c.modelo.id) > 0.75);
+  }
+  /**
    * O rodízio entre provedores no trabalho de fundo: quem vai antes desta vez, ou null para seguir a fila de sempre (o
    * OpenRouter na frente). Só disputa provedor da nuvem que não treina com as perguntas; os outros seguem no fim da fila.
    */
@@ -256,5 +269,5 @@ module.exports = function instalar(ctx) {
   function liberar(id) { pronto(); quota.liberar(id); disjuntor.normalizar(id); guardar(); }
   const quarentenaDa = (id) => { pronto(); return quota.quarentenaDa(id); };
   function profilerDe() { pronto(); return profiler; }
-  Object.assign(ctx, { candidatosDoFundo, sobraDoFundo, disjuntor, esperaDe, liberar, quarentenaDa, rotear, ordenarRota: ordenar, ordenarFila, medir, paraAnel, explicitos, folga, semCotaNaNuvem, vezDoFundo, raioXRota: raioX, raioXAgora, perfilar, tokensPara, discovery, OPENROUTER, perguntarModelo, profilerDe });
+  Object.assign(ctx, { candidatosDoFundo, sobraDoFundo, disjuntor, esperaDe, liberar, quarentenaDa, rotear, ordenarRota: ordenar, ordenarFila, medir, paraAnel, explicitos, folga, cotaBaixa, semCotaNaNuvem, vezDoFundo, raioXRota: raioX, raioXAgora, perfilar, tokensPara, discovery, OPENROUTER, perguntarModelo, profilerDe });
 };

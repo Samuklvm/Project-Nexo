@@ -256,6 +256,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   conversaPreview: () => call('conversa:preview'),
   conversaRate: (id, index, voto) => call('conversa:rate', id, index, voto),
   conversaPin: (id, on) => call('conversa:pin', id, on),
+  conversaPonto: (id, op, alvo) => call('conversa:ponto', id, op, alvo),
   conversaModel: (id, prefer) => call('conversa:model', id, prefer),
   conversaExport: (id) => call('conversa:export', id),
   conversaOpenLink: (url) => call('conversa:open-link', url),

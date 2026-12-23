@@ -47,6 +47,7 @@
   const why = (error) => String((error && error.message) || '').replace(/^Error invoking remote method '[^']*': (?:[A-Za-z]*Error: )?/, '') || t('cortex.conversa.falha');
   const secs = (ms) => t('common.tempo.s', { s: numeroFixo(ms / 1000) });
   const whole = (ms) => t('common.tempo.s', { s: Math.max(1, Math.round(ms / 1000)) });
+  const lidas = (n) => (n > 0 ? window.NexoI18n.tp('cortex.conversa.fala.resumidas', n) : '');
   const usd = (v) => `US$ ${numeroFixo(v, v < 0.01 ? 4 : 2)}`;
   const nf = (n) => window.NexoI18n.fmtNumber(Math.round(n));
   const pad = (n) => String(n).padStart(2, '0');
@@ -59,6 +60,7 @@
     check: svg('<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'),
     up: svg('<path d="M7.5 10.5v9H4.8v-9zM7.5 10.5l3.6-6.3c1.4 0 2.3 1.1 2 2.5l-.6 2.8h5.3c1.2 0 2.1 1.1 1.8 2.3l-1.5 6.3c-.2.9-1 1.4-1.9 1.4H7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'),
     down: svg('<path d="M16.5 13.5v-9h2.7v9zM16.5 13.5l-3.6 6.3c-1.4 0-2.3-1.1-2-2.5l.6-2.8H6.2c-1.2 0-2.1-1.1-1.8-2.3l1.5-6.3c.2-.9 1-1.4 1.9-1.4h8.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'),
+    back: svg('<path d="M9 6.5 4.5 11 9 15.5M4.5 11H14a5.5 5.5 0 0 1 0 11h-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -2.5)"/>'),
     again: svg('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'),
     enter: svg('<path d="M19.5 5v6.5a3.5 3.5 0 0 1-3.5 3.5H5M9.5 10.5 5 15l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
     stop: svg('<rect x="7" y="7" width="10" height="10" rx="1.8" fill="currentColor"/>'),
@@ -116,7 +118,9 @@
   }
   function row(m, i, all) {
     if (m.role === 'user') {
-      const edit = !ctx.busy && i >= 0 && i === lastUserIndex(all) ? `<div class="cv-you-tools">${tool(`data-cv-edit-last="${i}"`, I.pen, t('cortex.conversa.fala.editar'))}</div>` : '';
+      const ultima = i === lastUserIndex(all);
+      const voltar = has('conversaPonto') && !ultima ? tool(`data-cv-voltar="${i}"`, I.back, t('cortex.conversa.fala.voltar')) : '';
+      const edit = !ctx.busy && i >= 0 ? `<div class="cv-you-tools">${ultima ? tool(`data-cv-edit-last="${i}"`, I.pen, t('cortex.conversa.fala.editar')) : voltar}</div>` : '';
       return `<li class="cv-msg cv-you"><div class="cv-bubble">${escapeHtml(m.text)}</div>${ctx.imagemHtml(m)}${edit}</li>`;
     }
     if (m.role === 'erro') {
@@ -126,7 +130,7 @@
     const who = Array.isArray(m.writers) && m.writers.length > 1 ? m.writers.map((w) => C.modelName(w)).join(' + ') : m.model ? C.modelName(m.model) : '';
     const cost = m.custoUsd > 0 ? usd(m.custoUsd) : '';
     const size = m.tokens ? `${nf(m.tokens.in + m.tokens.out)} tokens` : '';
-    const meta = [who, viaText(m.via), cost, size, Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(', ');
+    const meta = [who, viaText(m.via), cost, size, lidas(m.resumidas), Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(', ');
     const places = C.placesIn ? C.placesIn(m.text) : [];
     const go = places.length ? `<div class="cv-places">${places.map((p) => `<button class="btn sm" type="button" data-cv-place="${p.kind}:${p.id}">${t('cortex.conversa.fala.abrir', { lugar: escapeHtml(p.label) })}</button>`).join('')}</div>` : '';
     let prevUser = -1;

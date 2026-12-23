@@ -117,6 +117,7 @@ body[data-view="cortex"] .stage:has(> [data-view-panel="cortex"][data-part="conv
 [data-view-panel="cortex"] .cv-link { padding: 4px 0; border: 0; background: none; color: var(--accent); font-weight: 550; }
 [data-view-panel="cortex"] .cv-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 [data-view-panel="cortex"] .cv-cut { margin-top: 8px; color: var(--ink-3); font-size: var(--fs-sm); }
+[data-view-panel="cortex"] .cv-corte { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding: 8px 0; border-top: 1px dashed var(--hair-hi); color: var(--ink-3); font-size: var(--fs-sm); }
 [data-view-panel="cortex"] .cv-erro { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 14px; border: 1px solid oklch(0.785 0.127 35 / 0.32); border-radius: var(--r-md); background: oklch(0.74 0.15 35 / 0.08); color: var(--ink-2); }
 [data-view-panel="cortex"] .cv-erro svg { flex: none; width: 16px; height: 16px; color: var(--warn); }
 [data-view-panel="cortex"] .cv-erro p { flex: 1 1 260px; }

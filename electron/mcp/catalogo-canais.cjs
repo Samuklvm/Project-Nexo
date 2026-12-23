@@ -66,7 +66,7 @@ const META = {
     le: 'copies:list cortex:incidentes cortex:lab-memory log:list',
     pessoal: 'conversa:get conversa:preview',
     mundo: 'copies:open-folder log:open-folder log:report conversa:send',
-    muda: 'conversa:acao conversa:cancel conversa:model conversa:new conversa:pin conversa:rate conversa:rename cortex:import-legacy cortex:migrate-lab cortex:migrate-sessions log:crumb',
+    muda: 'conversa:acao conversa:cancel conversa:model conversa:new conversa:pin conversa:ponto conversa:rate conversa:rename cortex:import-legacy cortex:migrate-lab cortex:migrate-sessions log:crumb',
     apaga: 'conversa:delete conversa:export cortex:export log:clear log:export'
   } },
   'ui.inspect_state': { titulo: 'o que está aberto e rodando no Nexo agora', area: 'inicio', canais: {

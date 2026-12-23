@@ -137,6 +137,13 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - Um pedido de ferramenta ou um JSON pela metade não entra na resposta: o próximo modelo escreve o pedido inteiro. Num bloco de código só saem linhas inteiras, e a emenda é por linha.
 - Todo JSON escrito por IA é lido por `src/ia/json-tolerante.js` e conferido pelo contrato em `src/ia/esquema-json.cjs` (Zod). Resposta cortada vale até o último valor inteiro; o que vai agir (método de teste, ferramenta) só aceita JSON inteiro.
 
+**Conversa longa e volta atrás.** A IA recebe só as últimas falas; `electron/conversa-resumo.cjs` escreve o resto:
+
+- O começo vai em 450 a 650 tokens, por referência: cada linha é um trecho do que foi dito, com o número da fala, que a IA pode reler inteira (`tools.discover`, `fazer: fala`). Nenhum modelo escreve esse resumo.
+- Quem entra é escolhido por um índice FTS5 em memória: ação feita no PC pesa 3, fala da pessoa 2, resposta da IA 0,5.
+- Com mais de 75% da cota do dia usada em todas as IAs grátis que podem responder (`cotaBaixa`), ou só com a IA local, vai uma ida e volta inteira e o pacote do Cortex fica só com as linhas do assunto.
+- `electron/conversa-pontos.cjs` guarda por 30 dias o que saiu ao voltar a conversa ou editar uma pergunta. Voltar a conversa não mexe no PC: os ajustes daquele trecho continuam valendo, entram no quadro da próxima resposta e só são desfeitos com um clique.
+
 **Quando nenhuma IA responde.** A fila cai em três degraus: as IAs da nuvem, a IA local (Ollama, LM Studio, llama.cpp, Jan, KoboldCpp, GPT4All) e, por último, nenhuma IA.
 
 - `src/ia/offline-blackboard.js` recebe o mesmo contexto que iria para o modelo. Cada fonte (leitura de agora, sismógrafo, travadas, investigações, propostas, Imunidade…) pendura fatos num quadro, com peso tirado do próprio número; o controle escolhe pelo assunto da pergunta e a redação junta resposta, apoio e próximo passo.
