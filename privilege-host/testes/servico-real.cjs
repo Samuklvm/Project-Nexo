@@ -86,8 +86,12 @@ const MODOS = {
     const eventos = Inicio.lerEventos(await leituras.inicioDoWindows());
     const leitura = Inicio.interpretar(JSON.parse(execFileSync(POWERSHELL, ['-NoProfile', '-Command', Inicio.SCRIPT(Date.now() - 30 * 86400e3)], { maxBuffer: 64 * 1024 * 1024 }).toString()));
     console.log('inícios:', eventos, 'leitura:', { ...leitura, uso: leitura.uso.length, sessao: leitura.sessao && { inicio: leitura.sessao.inicio, processos: leitura.sessao.processos.length } });
-    assert.ok(Array.isArray(eventos) && Array.isArray(leitura.eventos), 'os dois caminhos leem o registro de desempenho');
-    assert.equal(leitura.eventos.length, eventos.length);
+    // O Windows Server do CI não tem esse registro: os dois caminhos têm que dizer o mesmo que o wevtutil, exista ele ou não.
+    const existe = (await run(`${process.env.SystemRoot}\\System32\\wevtutil.exe`, ['gl', Inicio.LOG])).code === 0;
+    console.log('registro de desempenho existe:', existe);
+    assert.equal(Array.isArray(eventos), existe, 'o serviço lê o registro quando ele existe');
+    assert.equal(Array.isArray(leitura.eventos), existe, 'a leitura do app também');
+    assert.equal(leitura.eventos?.length, eventos?.length);
     assert.equal(leitura.serialize, null);
     assert.ok(leitura.disco);
     // Adiar o Windows Update e devolver: adiar duas vezes ainda volta ao que era antes da primeira.
