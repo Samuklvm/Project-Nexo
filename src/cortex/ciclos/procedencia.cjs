@@ -1,5 +1,5 @@
 /*
- * Cortex · de onde vem o que ele usa (v0.11.20, item 58; as regras são de ../ppmf.cjs).
+ * Cortex · de onde vem o que ele usa (v0.11.20, fatia 20.3; as regras são de ../ppmf.cjs).
  *
  *  - caiu(r)             a lembrança se apoiava numa conclusão que foi corrigida: não volta a ser usada
  *  - serve(r)            ainda pode ser lembrada (não caiu e não passou do prazo)

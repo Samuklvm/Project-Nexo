@@ -1,4 +1,4 @@
-/* De onde vem o que o Cortex sabe (0.11.20, itens 58 e 59): origem, portão de risco, recibos, correção em cadeia e a curva de Platt. */
+/* De onde vem o que o Cortex sabe (0.11.20, fatia 20.3): origem, portão de risco, recibos, correção em cadeia e a curva de Platt. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

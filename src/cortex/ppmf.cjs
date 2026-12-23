@@ -1,5 +1,5 @@
 /*
- * Cortex · de onde vem o que ele sabe (v0.11.20, item 58). Puro: sem disco nem relógio.
+ * Cortex · de onde vem o que ele sabe (v0.11.20, fatia 20.3). Puro: sem disco nem relógio.
  *
  * Cada lembrança tem uma origem, e quem diz qual é o app, pelo tipo do registro e por quem o gravou. O texto nunca
  * decide a própria origem: uma página da internet que se diz "medido neste PC" continua sendo da internet.

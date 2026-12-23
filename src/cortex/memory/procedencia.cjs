@@ -1,5 +1,5 @@
 /*
- * Memória do Cortex · o carimbo de origem (v0.11.20, item 58; as regras são de ../ppmf.cjs).
+ * Memória do Cortex · o carimbo de origem (v0.11.20, fatia 20.3; as regras são de ../ppmf.cjs).
  *
  * O que o Cortex tira de outras lembranças (reflexão, lembrança) sai daqui com data.proc = { classe, raiz }: a origem mais
  * fraca entre quem escreveu e as fontes (data.folhas), e a raiz do recibo delas. O carimbo é sempre posto aqui: se quem
