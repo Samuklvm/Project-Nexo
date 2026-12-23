@@ -8,7 +8,7 @@
   const {
     AREA_NODE, CHART, EDGES, NODES, TOP, behindHtml, bridge, calm, cardTitle, duration, el, findingHtml, icon,
     labelOf, list, n, paintStates, pcHtml, planHtml, reportBox, show, softDef, space, starGlow, starSpark,
-    toneOf, veil
+    toneOf, usbHtml, veil
   } = ctx;
   /**
    * Termômetro de 30 °C até o limite da peça: verde com folga, amarelo perto, vermelho no limite. `placa`: o limite é o
@@ -251,7 +251,7 @@
           ${loadHtml(report)}
           ${routineHtml(routine)}
         </div>
-        <div class="deep-col">${testsHtml(report)}${pcHtml(report)}${planHtml(report)}${okHtml}</div>
+        <div class="deep-col">${testsHtml(report)}${pcHtml(report)}${usbHtml(report.profile?.usb)}${planHtml(report)}${okHtml}</div>
       </div>`;
     show('report');
     space(document.getElementById('deep-report-sky'), 'chart');

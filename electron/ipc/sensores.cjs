@@ -8,6 +8,7 @@ const { createWinEvents } = require('../win-events-s1.cjs');
 const { createShmReader } = require('../shm-reader.cjs');
 const { createLinuxAnel } = require('../linux/anel.cjs');
 const { createGpuSysfs } = require('../linux/gpu-sysfs.cjs');
+const { createConexaoPlaca } = require('../conexao-placa.cjs');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
@@ -22,7 +23,7 @@ module.exports = function instalar(nx) {
     runPowerShell, temperatureCache
   } = nx;
 
-  const NVIDIA_FULL_QUERY = 'temperature.gpu,utilization.gpu,memory.used,memory.total,clocks.gr,clocks.max.gr,power.draw,power.limit,clocks_throttle_reasons.active,utilization.memory,pcie.link.gen.current,pcie.link.gen.max';
+  const NVIDIA_FULL_QUERY = 'temperature.gpu,utilization.gpu,memory.used,memory.total,clocks.gr,clocks.max.gr,power.draw,power.limit,clocks_throttle_reasons.active,utilization.memory,pcie.link.gen.current,pcie.link.gen.max,pcie.link.width.current,name';
   let nvidiaQueryMode = null;
   nx.nvidiaSmiFile = undefined; // undefined = ainda não procurado; null = este PC não tem o nvidia-smi
   /** As placas NVIDIA agora, pelo nvidia-smi. Sem PowerShell: também serve logo depois de uma travada (0.11.19). */
@@ -40,7 +41,7 @@ module.exports = function instalar(nx) {
       }
       if (nvidiaQueryMode === 'basic') ({ stdout } = await run('temperature.gpu,utilization.gpu,memory.used,memory.total'));
       return stdout.trim().split(/\r?\n/).filter(Boolean).map((line, index) => {
-        const [temperature, usage, memoryUsed, memoryTotal, clock, clockMax, powerDraw, powerLimit, reasons, memUtil, pcieGen, pcieGenMax] = line.split(',');
+        const [temperature, usage, memoryUsed, memoryTotal, clock, clockMax, powerDraw, powerLimit, reasons, memUtil, pcieGen, pcieGenMax, pcieWidth, modelo] = line.split(',');
         const reasonBits = /^0x[0-9a-f]+$/i.test(String(reasons || '').trim()) ? Number.parseInt(String(reasons).trim(), 16) : null;
         return {
           name: `GPU ${index + 1}`,
@@ -48,7 +49,7 @@ module.exports = function instalar(nx) {
           usagePercent: num(usage) === null ? null : Math.max(0, Math.min(100, num(usage))),
           memoryUsedMb: num(memoryUsed),
           memoryTotalMb: num(memoryTotal),
-          clockMhz: num(clock), clockMaxMhz: num(clockMax), powerW: num(powerDraw), powerLimitW: num(powerLimit), memoryBusyPercent: num(memUtil), pcieGen: num(pcieGen), pcieGenMax: num(pcieGenMax),
+          clockMhz: num(clock), clockMaxMhz: num(clockMax), powerW: num(powerDraw), powerLimitW: num(powerLimit), memoryBusyPercent: num(memUtil), pcieGen: num(pcieGen), pcieGenMax: num(pcieGenMax), pcieWidth: num(pcieWidth), modelo: modelo?.trim() || null,
           // Bits do nvidia-smi: 0x4 limite de energia (software), 0x8 desaceleração de hardware, 0x20/0x40 calor, 0x80 freio de energia.
           limits: reasonBits === null ? null : { power: Boolean(reasonBits & 0x4 || reasonBits & 0x80), thermal: Boolean(reasonBits & 0x20 || reasonBits & 0x40), hardware: Boolean(reasonBits & 0x8), idle: Boolean(reasonBits & 0x1) }
         };
@@ -57,6 +58,12 @@ module.exports = function instalar(nx) {
       return [];
     }
   }
+
+  // A conexão com a placa-mãe ao longo do tempo: a memória fica no estado do Nexo (electron/conexao-placa.cjs).
+  const CHAVE_CONEXAO = 'placa.conexao';
+  nx.conexaoPlaca = createConexaoPlaca({ carregar: () => nx.abrirEstado().load(CHAVE_CONEXAO)?.value, guardar: (placas) => nx.abrirEstado().save(CHAVE_CONEXAO, placas) });
+  const daNvidia = (p) => ({ modelo: p.modelo, gen: p.pcieGen, largura: p.pcieWidth, uso: p.usagePercent, clock: p.clockMhz, clockMax: p.clockMaxMhz });
+  const placaDoLinux = IS_LINUX ? createGpuSysfs({ fs, path }) : null;
 
   async function getTemperatureReadings() {
     if (process.platform !== 'win32' && !IS_LINUX) return { acpiSensors: [], gpuSensors: [] };
@@ -91,6 +98,7 @@ $sensors | ConvertTo-Json -Compress
       lerNvidia()
     ]);
 
+    nx.conexaoPlaca.anotar(gpuSensors.length ? gpuSensors.map(daNvidia) : [await placaDoLinux?.conexao()].filter(Boolean));
     return { acpiSensors, gpuSensors };
   }
 
@@ -116,7 +124,7 @@ $sensors | ConvertTo-Json -Compress
   nx.winEvents = process.platform === 'win32' ? createWinEvents({ exe: helperPath }) : null;
   const pecaDoAnel = app.isPackaged ? path.join(process.resourcesPath, 'shm', 'nexo_shm.node') : path.join(APP_DIR, 'native', 'shm', 'dist', 'nexo_shm.node');
   nx.pecaDoAnel = pecaDoAnel; // o pulso do PC (vigia.cjs) usa a mesma peça
-  nx.anel = IS_LINUX ? createLinuxAnel({ fs, gpu: createGpuSysfs({ fs, path }) }) : createShmReader({ eventos: nx.winEvents, carregar: () => require(pecaDoAnel) });
+  nx.anel = IS_LINUX ? createLinuxAnel({ fs, gpu: placaDoLinux }) : createShmReader({ eventos: nx.winEvents, carregar: () => require(pecaDoAnel) });
 
   /** Depois da primeira leitura inteira, o coletor manda só os números (a flag telemetry.canalBinario volta ao JSON). */
   const canalLigado = () => nx.flags?.valor('telemetry.canalBinario') !== false;

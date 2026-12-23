@@ -12,7 +12,7 @@ const Rhythm = require('./rhythm.js');
 const {
   BACKUP_LATE_MS, CURIOUS, EXTREMO_MODOS, EXTREMO_OFF, GAME_LOAD, LOG_QUIET_MS, MIN, PERMISSIONS,
   PLATFORM_BENCHES, RHYTHM_MS, TICK_MS, diarioKnobs, disabled, finite, labMapEvents, labOutcome, machineOf,
-  riskRank, symptomOfEpisode, symptomsOfSession
+  riskRank, sessaoDoJogo, symptomOfEpisode, symptomsOfSession
 } = require('./ciclos/comum.cjs');
 const { instalarInvestigacao } = require('./ciclos/investigacao.cjs');
 const { instalarMedicao } = require('./ciclos/medicao.cjs');
@@ -396,7 +396,7 @@ function createCortex(origem = {}) {
     observeDeep: cerebro.observeDeep, observeQuick: cerebro.observeQuick, views: cerebro.views, horasLigado: cerebro.horasLigado, toolAsk: cerebro.toolAsk, answerTool: cerebro.answerTool, observePlan: cerebro.observePlan, observeOptimization: cerebro.observeOptimization, proposals: cerebro.proposals, discoveries: cerebro.discoveries,
     sessionsPage: cerebro.sessionsPage, sessionGet: cerebro.sessionGet, migrateSessions: cerebro.migrateSessions,
     /** Imunidade (carência do cache de shader): sessões de jogo gravadas desde `t` (ms). */
-    gameSessionsSince: (t) => safe('sessoes-desde', () => memory.events({ kind: 'sessao', from: Number(t) || 0, limit: 1000 }).filter((e) => e && e.data && e.data.game).length, null),
+    gameSessionsSince: (t, jogo) => safe('sessoes-desde', () => memory.events({ kind: 'sessao', from: Number(t) || 0, limit: 1000 }).filter((e) => sessaoDoJogo(e?.data, jogo)).length, null),
     labMemory: cerebro.labMemory, labForRun: cerebro.labForRun, labRemember: cerebro.labRemember, labRestart: cerebro.labRestart, migrateLab: cerebro.migrateLab, observeHealth: cerebro.observeHealth, healthView: cerebro.healthView,
     // Fase 3 (0.11.16): memória ponderada, voz, repouso, convites e efeitos colaterais.
     lembrar: cerebro.lembrar, vetoresPendentes: cerebro.vetoresPendentes, guardarVetores: cerebro.guardarVetores, sintesePronta: cerebro.sintesePronta, retrato: cerebro.retrato, jornal: cerebro.jornal, jornalLido: cerebro.jornalLido, sentir: cerebro.sentir, tom: cerebro.tom, repouso: cerebro.repouso, convites: cerebro.convites, responderConvite: cerebro.responderConvite, responderColateral: cerebro.responderColateral,

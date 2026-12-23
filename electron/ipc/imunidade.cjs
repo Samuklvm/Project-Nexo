@@ -20,9 +20,15 @@ module.exports = function instalar(nx) {
    * pura (src/cortex/imunidade.js), na tela. Ações a pedido: adiar o Windows Update (com volta) e limpar os arquivos de
    * dentro de um cache de shader quando o oráculo libera.
    */
+  /** Os jogos da Steam instalados, com a pasta steamapps em que cada um mora (uma por disco). */
+  function jogosSteam() {
+    return nx.library.list().filter((g) => g.installed && g.source === 'steam').map((g) => nx.library.get(g.id)).filter((g) => g?.appid && g.installDir)
+      .map((g) => ({ appid: String(g.appid), nome: g.name, steamapps: path.dirname(path.dirname(g.installDir)) }));
+  }
   const imunidade = createImunidade({
     platform: IS_LINUX ? 'linux' : process.platform, userData: app.getPath('userData'),
-    gameSessionsSince: async (t) => (await nx.cortex.gameSessionsSince?.(t)) ?? null, gameRunning: () => cortexGameInForeground(),
+    gameSessionsSince: async (t, jogo) => (await nx.cortex.gameSessionsSince?.(t, jogo)) ?? null, gameRunning: () => cortexGameInForeground(),
+    jogosSteam, raizSteam: () => nx.library.steamRoot(), conexao: () => nx.conexaoPlaca.estado(),
     leituras: nx.leituras,
     // O Cortex lembra do que o Windows apaga depois: os avisos de hardware (0.11.19) e as telas azuis, que viram investigação (0.11.20).
     aoLer: (d) => {
@@ -54,6 +60,7 @@ module.exports = function instalar(nx) {
     return resumido.resumo;
   }
   registerIpcHandler('imunidade:scan', async (_event, options) => imunidade.scan({ force: options?.force === true }));
+  registerIpcHandler('imunidade:forja', async (_event, jogo) => imunidade.forja({ id: String(jogo?.id || '').slice(0, 80), nome: String(jogo?.nome || '').slice(0, 80) }));
   registerIpcHandler('imunidade:adiar', async (_event, horas) => imunidade.adiar(Number(horas) || 2));
   registerIpcHandler('imunidade:desfazer', async () => imunidade.desfazer());
   registerIpcHandler('imunidade:limpar-shader', async (_event, id) => {

@@ -101,7 +101,7 @@ function sessionResumo(record) {
   const bg = (x) => (obj(x) && typeof x.name === 'string' ? { name: x.name.slice(0, 80), avg: num(x.avg), presence: num(x.presence) } : null);
   return {
     id: r.id.slice(0, 80), name: text(r.name, 80), startedAt, endedAt, durationS: finite(meta.durationS) ? Math.round(meta.durationS) : startedAt != null && endedAt != null ? Math.round((endedAt - startedAt) / 1000) : null,
-    profile: text(r.profile, 20), auto: r.auto === true, gameId: text(r.gameId, 80), game,
+    profile: text(r.profile, 20), auto: r.auto === true, gameId: text(r.gameId, 80), game, ...(obj(r.forja) ? { forja: flat(r.forja) } : {}),
     report: {
       meta: flat(meta), summary, game: game ? { name: game, seconds: finite(rep.game.seconds) ? Math.round(rep.game.seconds) : null } : null,
       foreground: list(rep.foreground, 8).filter((x) => obj(x) && typeof x.name === 'string').map((x) => ({ name: x.name.slice(0, 80), seconds: finite(x.seconds) ? Math.round(x.seconds) : 0, isGame: x.isGame === true })),

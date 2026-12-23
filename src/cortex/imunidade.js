@@ -10,12 +10,14 @@
  *  3. drivers(auditoria): assinatura Authenticode, HVCI rodando de verdade, lista de bloqueio de drivers vulneráveis,
  *     drivers vulneráveis conhecidos (WinRing0 e cia.). No Linux, as letras do kernel "tainted".
  *  4. shader(caches, ctx): o oráculo do cache de shader. Nunca apagar cache saudável; depois de driver novo, esperar 5
- *     aberturas de jogo; mesmo depois, só os arquivos de dentro (nunca a pasta), só a pedido.
+ *     aberturas de jogo; mesmo depois, só os arquivos de dentro (nunca a pasta), só a pedido. No Linux, também os
+ *     caches que a Steam e o driver NVIDIA deixam passar do tamanho (0.11.20).
  *  5. freio(amostras, eventos): o desembaralhador de throttling. Calor no silício x fome de energia (VRM/PPT/TDC/EDC,
  *     limite de energia da placa) x rédea do firmware (Kernel-Processor-Power 37, PROCHOT).
  *  6. calorDia(linhas) / deriva(dias): o quanto o PC esquenta para a mesma carga, dia a dia, e a tendência (pasta
  *     térmica secando, poeira, ventoinha).
- *  7. emboscadas(info, habito, agora): o escudo contra a manutenção do Windows que acorda no meio da partida.
+ *  7. conexao(placas): a placa de vídeo que passou a falar com a placa-mãe mais devagar do que já falou (0.11.20).
+ *  8. emboscadas(info, habito, agora): o escudo contra a manutenção do Windows que acorda no meio da partida.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -227,9 +229,27 @@
   }
 
   /* ---------------- 4. Oráculo do cache de shader ---------------- */
+  const GIB = 1024 ** 3;
+  /** Onde o índice de 32 bits do cache que a Steam junta por jogo dá a volta; e quando já vale avisar. */
+  const JUNTO_MAX = 4 * GIB;
+  const JUNTO_PERTO = 3.5 * GIB;
+  const NVIDIA_CHEIO = 0.9;
+  function estouros(steam) {
+    if (!steam) return [];
+    const itens = [];
+    for (const { nome, bytes } of steam.juntos.filter((j) => j.bytes >= JUNTO_PERTO).slice(0, 3)) {
+      const vars = { jogo: nome, gb: decimal(bytes / GIB) };
+      itens.push(bytes >= JUNTO_MAX ? { nivel: 'atencao', texto: t(`${O}.shader.juntoPassou`, vars) } : { nivel: 'info', texto: t(`${O}.shader.juntoPerto`, vars) });
+    }
+    if (steam.trocas > 0 && !itens.some((i) => i.nivel === 'atencao')) itens.push({ nivel: 'atencao', texto: tp(`${O}.shader.chaveTrocada`, steam.trocas) });
+    const nv = steam.nvidia;
+    if (nv && !nv.semLimpeza && nv.bytes >= nv.limite * NVIDIA_CHEIO) itens.push({ nivel: 'info', texto: t(`${O}.shader.nvidiaCheio`, { gb: decimal(nv.bytes / GIB), limite: decimal(nv.limite / GIB) }) });
+    return itens;
+  }
   const CARENCIA = 5; // aberturas de jogo depois de driver novo (o guia fala de 3 a 5; o Nexo fica com o lado seguro)
   /**
-   * caches: [{ id, nome, bytes, arquivos }]. ctx: { driverMudouEm, aberturasDesde, discoLivreGB, jogoAberto }.
+   * caches: [{ id, nome, bytes, arquivos }]. ctx: { driverMudouEm, aberturasDesde, discoLivreGB, jogoAberto, steam }.
+   * steam (só Linux, electron/imunidade/cache-linux.cjs): { juntos: [{ nome, bytes }], trocas, nvidia: { bytes, limite, semLimpeza } }.
    * Nada aqui apaga: devolve o estado de cada um e se o botão "limpar os arquivos de dentro" pode aparecer.
    */
   function shader(caches, ctx = {}) {
@@ -237,13 +257,14 @@
     const aberturas = finite(ctx.aberturasDesde) ? ctx.aberturasDesde : null;
     const carencia = finite(ctx.driverMudouEm) && (aberturas === null || aberturas < CARENCIA);
     const podeLimpar = !carencia && !ctx.jogoAberto && aberturas !== null;
-    const itens = [];
+    const itens = estouros(ctx.steam);
+    const estourou = itens.some((i) => i.nivel === 'atencao');
     if (carencia) itens.push({ nivel: 'info', texto: t(`${O}.shader.carencia`, { total: CARENCIA, feitas: aberturas ?? 0 }) });
     else itens.push({ nivel: 'ok', texto: t(`${O}.shader.protegidos`) });
     if (finite(ctx.discoLivreGB) && ctx.discoLivreGB < 10) itens.push({ nivel: 'atencao', texto: t(`${O}.shader.poucoEspaco`, { gb: decimal(ctx.discoLivreGB) }) });
     const total = lista.reduce((s, c) => s + (finite(c.bytes) ? c.bytes : 0), 0);
     return {
-      estado: pior(itens), itens, carencia, aberturas, faltam: carencia ? Math.max(0, CARENCIA - (aberturas || 0)) : 0, podeLimpar, totalBytes: total,
+      estado: pior(itens), itens, estourou, carencia, aberturas, faltam: carencia ? Math.max(0, CARENCIA - (aberturas || 0)) : 0, podeLimpar, totalBytes: total,
       caches: lista.map((c) => ({ id: c.id, nome: c.nome || c.id, bytes: finite(c.bytes) ? c.bytes : null, arquivos: finite(c.arquivos) ? c.arquivos : null, estado: carencia ? 'carencia' : 'protegido' }))
     };
   }
@@ -336,7 +357,18 @@
     return { cpu, gpu, itens, estado: pior(itens), dias: lista.length };
   }
 
-  /* ---------------- 7. Escudo contra emboscadas do Windows ---------------- */
+  /* ---------------- 7. A conexão da placa de vídeo com a placa-mãe ---------------- */
+  /** placas: electron/conexao-placa.cjs → [{ modelo, melhor: { gen, largura }, agora }]; agora = pior que a melhor, confirmado. */
+  function conexao(placas) {
+    const itens = (Array.isArray(placas) ? placas : []).map(({ modelo, melhor, agora }) => {
+      const link = (l) => `PCIe ${l.gen}.0 x${l.largura}`;
+      if (!agora) return { nivel: 'ok', texto: t(`${O}.conexao.ok`, { placa: modelo, agora: link(melhor) }) };
+      return { nivel: 'atencao', texto: t(`${O}.conexao.${agora.largura < melhor.largura ? 'linhas' : 'geracao'}`, { placa: modelo, antes: link(melhor), agora: link(agora) }) };
+    });
+    return { estado: pior(itens), itens };
+  }
+
+  /* ---------------- 8. Escudo contra emboscadas do Windows ---------------- */
   /**
    * info: { tarefas: [{ nome, proxima }] (UpdateOrchestrator, manutenção), servicing: { reinicioPendente, trabalhando,
    *         instalando }, waketimers: n, pausadoAte }.
@@ -380,9 +412,11 @@
     add('autopsia', r.autopsia, 'verificacao');
     add('drivers', r.drivers, 'verificacao');
     add('deriva', r.deriva, 'manutencao');
+    add('conexao', r.conexao, 'verificacao');
+    if (r.shader?.estourou) add('shader', r.shader, 'manutencao');
     if (r.emboscadas && r.emboscadas.aviso) out.push({ id: 'imunidade:emboscada', tipo: 'manutencao', texto: r.emboscadas.aviso.texto });
     return out;
   }
 
-  return { CARENCIA, PARADAS, VULNERAVEIS, nvmeLog, nvme, previsaoDesgaste, autopsia, donoDe, drivers, taintLetras, shader, freio, inclinacao, calorDia, deriva, emboscadas, avisos };
+  return { CARENCIA, PARADAS, VULNERAVEIS, nvmeLog, nvme, previsaoDesgaste, autopsia, donoDe, drivers, taintLetras, shader, freio, inclinacao, calorDia, deriva, conexao, emboscadas, avisos };
 }));

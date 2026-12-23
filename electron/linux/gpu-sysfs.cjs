@@ -5,6 +5,8 @@
  *  - quanto da memória o processador enxerga de uma vez (Resizable BAR ligado = toda ela);
  *  - quantas vezes a conexão PCIe repetiu um pacote com erro: num PC saudável fica parado no zero.
  *
+ *  - a conexão dela com a placa-mãe (.conexao(), item 35).
+ *
  * Uma placa que o Linux pôs para dormir não é lida: perguntar o uso a acordaria (notebook com duas placas).
  *
  * createGpuSysfs({ fs, path }) → .ler() → { gpu, vramDedMB, vramTotalMB, vramShrMB, visivelMB, visivelTotalMB, rebar,
@@ -16,6 +18,9 @@ const RAIZ = '/sys/class/drm';
 const AMD = '0x1002';
 const MB = 1048576;
 const QUASE_TODA = 0.99;
+/** GT/s → a geração do PCIe. */
+const GERACAO = { 2.5: 1, 5: 2, 8: 3, 16: 4, 32: 5, 64: 6 };
+const PONTE = '0x0604';
 
 function createGpuSysfs({ fs, path }) {
   let placa; // undefined = ainda não procurei; null = este PC não tem uma
@@ -39,7 +44,29 @@ function createGpuSysfs({ fs, path }) {
   }
   const dormindo = async () => /^suspend/.test(await fs.readFile(path.join(placa.pasta, 'power', 'runtime_status'), 'utf8').catch(() => ''));
 
+  /**
+   * A placa AMD traz uma ponte PCIe dentro dela, e a conexão "da placa" é a de dentro, sempre inteira. A do encaixe é a da
+   * ponte mais de fora que ainda é da AMD (a do processador AMD é de outro fabricante no registro: 0x1022).
+   */
+  async function doEncaixe() {
+    let pasta = await fs.realpath(placa.pasta).catch(() => placa.pasta);
+    for (;;) {
+      const acima = path.dirname(pasta);
+      const [fabricante, classe] = await Promise.all(['vendor', 'class'].map((nome) => fs.readFile(path.join(acima, nome), 'utf8').catch(() => '')));
+      if (fabricante.trim() !== AMD || !classe.startsWith(PONTE)) return pasta;
+      pasta = acima;
+    }
+  }
+
   return {
+    async conexao() {
+      if (placa === undefined) placa = await achar();
+      if (!placa || await dormindo()) return null;
+      placa.encaixe ??= await doEncaixe();
+      const linha = (nome) => fs.readFile(path.join(placa.encaixe, nome), 'utf8').catch(() => '');
+      const [velocidade, largura, uso] = await Promise.all([linha('current_link_speed'), linha('current_link_width'), ler('gpu_busy_percent')]);
+      return { modelo: 'AMD', gen: GERACAO[Number.parseFloat(velocidade)] ?? null, largura: Number(largura) || null, uso };
+    },
     async ler() {
       if (placa === undefined) placa = await achar();
       if (!placa) return null;

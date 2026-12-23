@@ -198,7 +198,7 @@
     const report = resumo?.report || { meta: { durationS: card.durationS || 0, hasFps: Number.isFinite(card.fpsAvg), hasGpuSensor: false }, summary: {}, game: card.game ? { name: card.game } : null, foreground: [], findings: [], background: {},
       fps: null, overhead: null, conclusion: t('cortex.sess.destaSessaoSoResumo'), limits: '' };
     return { id: card.id, name: card.name || card.game || t('cortex.sess.sessao4', { startedAt: when(card.startedAt) }), startedAt: card.startedAt, endedAt: card.endedAt, profile: card.profile || NexoProfiles.DEFAULT, auto: card.auto, report,
-      timeline: Array.isArray(got.timeline) ? got.timeline : [], fpsSeries: Array.isArray(got.fpsSeries) && got.fpsSeries.length ? got.fpsSeries : null, serieGone: got.serieGone === true };
+      timeline: Array.isArray(got.timeline) ? got.timeline : [], fpsSeries: Array.isArray(got.fpsSeries) && got.fpsSeries.length ? got.fpsSeries : null, serieGone: got.serieGone === true, forja: resumo?.forja || null };
   }
   Object.assign(ctx, {
     FPS_PREF, MAX_SECONDS, MIGRATED_KEY, PAGE, avg, bridge, clock, dec, drawLive, drawReportCharts, exportRecord,

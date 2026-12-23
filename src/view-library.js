@@ -328,13 +328,14 @@
     page.innerHTML = `<div class="gp-backdrop" aria-hidden="true">${wideArt(game)}</div>
       <button class="btn ghost sm gp-back" type="button" data-close-game>${t('library.voltarBiblioteca')}</button>
       <header class="gp-head"><div class="cover gp-cover">${art(game, 'big')}</div><div class="gp-title">
-        <span class="eyebrow">${escapeHtml(storeName(game))}${game.installed ? '' : t('library.naoInstalado2')}${genres}</span>${titleArt(game)}
+        <span class="eyebrow">${escapeHtml(storeName(game))}${game.installed ? '' : t('library.naoInstalado2')}${genres}</span><span id="gp-forja"></span>${titleArt(game)}
         ${tagline}
         <div class="btn-row">${playButtons}${revealButton}<button class="btn ghost" type="button" data-cover="${escapeHtml(game.id)}">${t('library.trocarCapa')}</button>${refreshButton}${removeButton}</div>
       </div></header>
       <div class="gp-stats">${stats.map(statItem).join('')}</div>
       <nav class="gp-tabs" role="tablist">${TABS.map(tabButton).join('')}</nav>
       <div class="gp-tab-body">${body}</div>`;
+    if (game.installed) void window.NexoForja.preencher(document.getElementById('gp-forja'), { id: game.id, nome: game.name });
     if (tab === 'desempenho' && game.installed) void window.NexoPerfilJogo.abrir(game, sessions);
     page.hidden = false;
     document.getElementById('lib-home').hidden = true;

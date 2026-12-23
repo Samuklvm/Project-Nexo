@@ -39,12 +39,13 @@
     });
     const autopsia = d.platform === 'win32' ? I.autopsia(d.dumps || [], d.eventos || {}) : null;
     const drivers = I.drivers(d.drivers || {});
-    const shader = I.shader(d.shaders || [], { driverMudouEm: d.driverMudouEm, aberturasDesde: d.aberturasDesde, discoLivreGB: d.discoLivreGB });
+    const shader = I.shader(d.shaders || [], { driverMudouEm: d.driverMudouEm, aberturasDesde: d.aberturasDesde, discoLivreGB: d.discoLivreGB, steam: d.steam });
     const freio = I.freio(loadedMinutes(), { firmware37: d.eventos?.firmware37 || 0 });
     let deriva = null;
     try { deriva = I.deriva(window.Nexo?.store?.calorDias?.() || []); } catch { deriva = null; }
     const emboscadas = d.windowsUpdate ? I.emboscadas(d.windowsUpdate, habit(), Date.now()) : null;
-    const out = { nvme, autopsia, drivers, shader, freio, deriva, emboscadas };
+    const conexao = d.conexao?.length ? I.conexao(d.conexao) : null;
+    const out = { nvme, autopsia, drivers, shader, freio, deriva, conexao, emboscadas };
     // Surpresa: um erro de hardware novo neste PC surpreende mais que um que já é rotina (Gamma-Poisson por dia).
     if (R && d.eventos?.whea?.length) {
       const today = Math.floor(Date.now() / DAY);
@@ -87,9 +88,10 @@
         casos ? `<ul class="cx-imu-list cx-imu-cases">${casos}</ul>` : ''));
     }
     cards.push(card('drivers', t('imunidade.tela.driversCarregados'), a.drivers));
-    const shaderActions = a.shader.podeLimpar ? a.shader.caches.filter((c) => c.arquivos > 0).slice(0, 4).map((c) => `<button type="button" class="btn sm" data-imu-shader="${esc(c.id)}" title="${esc(t('imunidade.tela.limparDica'))}">${t('imunidade.tela.limpar', { nome: esc(c.nome) })}</button>`).join('') : '';
+    const shaderActions = a.shader.podeLimpar ? a.shader.caches.filter((c) => c.arquivos > 0 && c.id !== 'steam').slice(0, 4).map((c) => `<button type="button" class="btn sm" data-imu-shader="${esc(c.id)}" title="${esc(t('imunidade.tela.limparDica'))}">${t('imunidade.tela.limpar', { nome: esc(c.nome) })}</button>`).join('') : '';
     const shaderList = a.shader.caches.length ? `<p class="cx-imu-big">${a.shader.caches.map((c) => `${esc(c.nome)}: ${gb(c.bytes)}`).join(' · ')}</p>` : '';
     cards.push(card('shader', t('imunidade.tela.cacheShader'), a.shader, shaderList, shaderActions));
+    cards.push(card('conexao', t('imunidade.tela.conexaoPlaca'), a.conexao));
     if (a.freio.itens.length) cards.push(card('freio', t('imunidade.tela.clockCaiu'), { estado: 'info', itens: a.freio.itens }));
     if (a.deriva && a.deriva.itens.length) cards.push(card('deriva', t('imunidade.tela.calorLongoSemanas'), a.deriva));
     if (a.emboscadas) {

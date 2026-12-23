@@ -92,6 +92,8 @@
       if (ctx.rec === rec && rec.plano !== false) rec.plano = plano;
     }, 30000);
   }
+  /** As primeiras partidas depois de um driver ou Proton novo refazem os shaders: o relatório avisa que o engasgo é disso. */
+  async function lerForja(rec) { rec.forja = await window.NexoForja.ler({ id: rec.gameId || '', nome: rec.name }); }
   const planoMudou = () => { if (ctx.rec && 'plano' in ctx.rec) ctx.rec.plano = false; };
   bridge?.onGameProfile?.((mudanca) => { if (mudanca.tipo !== 'voltou') planoMudou(); });
   Nexo.on('power', planoMudou);
@@ -130,7 +132,7 @@
       const result = await bridge.startProbe().catch((error) => ({ ok: false, reason: error.message }));
       if (!result.ok) { ctx.rec.useProbe = false; showLiveError(result.reason || t('cortex.sess.sondaNaoPodeSer')); }
     }
-    if (auto || ctx.rec.gameId) lerPlano(ctx.rec);
+    if (auto || ctx.rec.gameId) { lerPlano(ctx.rec); void lerForja(ctx.rec); }
     ctx.timers = [setInterval(tick, 1000), setInterval(() => Nexo.refreshSensors?.(), 5000)];
     Nexo.refreshSensors?.();
     setAppStatus(auto ? t('cortex.sess.gravandoAutomatico', { name: ctx.rec.name || t('cortex.sess.sessao') }) : t('cortex.sess.gravandoSessao2'));
@@ -160,7 +162,7 @@
       overhead, hasGpuSensor: finished.samples.some((sample) => Number.isFinite(sample.gpu)), forcedGame: finished.forcedGame, refreshHz: Nexo.refreshHz?.() ?? null });
     const label = finished.name || (report.game ? `${report.game.name}` : t('cortex.sess.sessao4', { startedAt: when(finished.startedAt) }));
     const probeGame = (() => { const counts = new Map(); for (const probe of finished.probes) if (probe.fg?.gameId) { counts.set(probe.fg.gameId, (counts.get(probe.fg.gameId) || 0) + 1); } return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || null; })();
-    const record = { id: finished.id, name: label, startedAt: finished.startedAt, endedAt, profile: finished.profile, report, auto: finished.auto, gameId: finished.gameId || probeGame, focus: focusOf(finished.probes), plano: finished.plano || null,
+    const record = { id: finished.id, name: label, startedAt: finished.startedAt, endedAt, profile: finished.profile, report, auto: finished.auto, gameId: finished.gameId || probeGame, focus: focusOf(finished.probes), plano: finished.plano || null, forja: finished.forja || null,
       // Linha do tempo com no máximo ~600 pontos (sessão longa fica com pontos de 10 s, 20 s…), para caber no orçamento.
       timeline: NexoSession.compactTimeline(finished.samples, finished.startedAt, Math.max(5, Math.ceil((endedAt - finished.startedAt) / 1000 / 600))), fpsSeries: fpsResult?.series?.slice(0, 2000) || null };
     // Cortex: a sessão entra inteira na memória (o resumo eterno, a linha do tempo e as amostras para a câmera).
@@ -201,7 +203,7 @@
     const background = bg.length ? `<h4>${t('cortex.sess.quemPesouSegundoPlano')}</h4><ul>${bg.map(lineItem).join('')}</ul>` : '';
     const overhead = r.overhead ? `<h4>${t('cortex.sess.custoNexo')}</h4><p>${t('cortex.sess.cpuPicoMb', { cpuAvg: dec(r.overhead.cpuAvg), cpuMax: dec(r.overhead.cpuMax), memMB: dec(r.overhead.memMB, 0), note: escapeHtml(r.overhead.note) })}</p>` : '';
     return `<div class="chips-row">${durationChip}${chip(NexoProfiles.nome(record.profile))}${gameChip}${chip(m.hasFps ? t('cortex.sess.fpsMedido') : t('cortex.sess.semFps'))}${chip(m.hasGpuSensor ? t('cortex.sess.sensorGpu') : t('cortex.sess.semSensorGpu'))}</div>
-      <p class="verdict">${escapeHtml(r.conclusion)}</p>
+      <p class="verdict">${escapeHtml(r.conclusion)}</p>${window.NexoForja.frase(record.forja)}
       <div class="findings">${(r.findings || []).map(findingHtml).join('')}</div>
       <h4>${t('cortex.sess.linhaTempo')}</h4>${record.timeline?.length ? `<div class="chart-body rep-chart"><canvas id="rep-chart" role="img" aria-label="${t('cortex.sess.graficoLinhaTempo')}"></canvas></div>` : `<p class="muted">${t('cortex.sess.linhaTempoDetalhadaDesta')}</p>`}
       ${r.fps ? `${fpsHtml(r.fps, record.fpsSeries?.length > 1)}<div id="rep-fluidez"></div>` : ''}

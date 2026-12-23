@@ -12,7 +12,7 @@
   if (!panel) return;
 
   Object.assign(ctx, { bridge, panel });
-  ['constelacao', 'progresso', 'relatorio'].map((nome) => window.NexoPartes[`view-deep/${nome}`]).forEach((instalar) => instalar(ctx)); // constelacao, progresso, relatorio
+  ['constelacao', 'progresso', 'portas-usb', 'relatorio'].map((nome) => window.NexoPartes[`view-deep/${nome}`]).forEach((instalar) => instalar(ctx)); // constelacao, progresso, portas-usb, relatorio
   const {
     AREA_NODE, CHART, NODES, buildSky, calm, chartSvg, drawSky, factsList, gpuWake, pageSpace, pageView,
     paintStates, renderProgress, renderReport, reportBox, scoreOf, show, space, spaceMotion, tickClock, veilLabels

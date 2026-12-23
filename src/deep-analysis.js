@@ -16,10 +16,10 @@
   partes.forEach((instalar) => instalar(ctx)); // etapas, observacao, achados, memoria-e-falhas, drivers-e-rede, perfil-e-nota
   const {
     BACKGROUND, BUGCHECKS, LAB_KNOBS, MIN_TOTAL_MS, NODES, SEVERITY_ORDER, STAGES, bugcheckOf, buildFindings,
-    classifyProcess, compareRuns, cpuSensors, diagnose, fingerprintOf, healthScore, impactOf, memoryOverclocked,
-    narrative, needsMoreTime, plan, runRecord, summarizeDrivers, summarizeGpuStress, summarizeLoad,
+    classifyProcess, compareRuns, cpuSensors, diagnose, fingerprintOf, gruposUsb, healthScore, impactOf,
+    memoryOverclocked, narrative, needsMoreTime, plan, runRecord, summarizeDrivers, summarizeGpuStress, summarizeLoad,
     summarizeObservation, summarizePings, tjMaxOf
   } = ctx;
 
-  return { NODES, STAGES, MIN_TOTAL_MS, BUGCHECKS, bugcheckOf, summarizeGpuStress, summarizeDrivers, summarizePings, diagnose, memoryOverclocked, plan, narrative, LAB_KNOBS, classifyProcess, summarizeObservation, needsMoreTime, summarizeLoad, cpuSensors, buildFindings, compareRuns, runRecord, fingerprintOf, healthScore, BACKGROUND, SEVERITY_ORDER, impactOf, tjMaxOf };
+  return { NODES, STAGES, gruposUsb, MIN_TOTAL_MS, BUGCHECKS, bugcheckOf, summarizeGpuStress, summarizeDrivers, summarizePings, diagnose, memoryOverclocked, plan, narrative, LAB_KNOBS, classifyProcess, summarizeObservation, needsMoreTime, summarizeLoad, cpuSensors, buildFindings, compareRuns, runRecord, fingerprintOf, healthScore, BACKGROUND, SEVERITY_ORDER, impactOf, tjMaxOf };
 });

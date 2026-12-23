@@ -9,6 +9,8 @@ const { execFile } = require('child_process');
 const { t } = require('../../src/i18n.js');
 const { streamScript } = require('../deep-scan.cjs');
 const { comSaude } = require('../broker/leituras.cjs');
+const { createCacheLinux } = require('./cache-linux.cjs');
+const { createForja } = require('./forja.cjs');
 const {
   DAY, MAX_DUMPS, MAX_DUMP_BYTES, PAUSE_SCRIPT, UNPAUSE_SCRIPT, WINDOWS_SCRIPT, parseKernelDump
 } = require('./despejo.cjs');
@@ -61,7 +63,7 @@ function hashLite(s) {
 /* ======================================================================================================
  * Coletor
  * ==================================================================================================== */
-function createImunidade({ platform = process.platform, userData, spawnFn, readDir = fs.promises.readdir, readFile = fs.promises.readFile, stat = fs.promises.stat, unlink = fs.promises.unlink, env = process.env, home = os.homedir(), now = Date.now, gameSessionsSince = () => null, gameRunning = () => false, run, leituras = null, aoLer = () => {} } = {}) {
+function createImunidade({ platform = process.platform, userData, spawnFn, readDir = fs.promises.readdir, readFile = fs.promises.readFile, stat = fs.promises.stat, unlink = fs.promises.unlink, env = process.env, home = os.homedir(), now = Date.now, gameSessionsSince = () => null, jogosSteam = () => [], raizSteam = () => null, conexao = () => [], gameRunning = () => false, run, leituras = null, aoLer = () => {} } = {}) {
   const statePath = userData ? path.join(userData, 'imunidade.json') : null;
   let state = { nvme: {}, driver: null, pausa: null };
   try { if (statePath) state = { ...state, ...JSON.parse(fs.readFileSync(statePath, 'utf8')) }; } catch { /* primeira vez */ }
@@ -153,6 +155,10 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     return state.driver;
   }
 
+  const forja = createForja({ estado: () => state, salvar: save, sessoesDoJogo: gameSessionsSince, now });
+  const cacheLinux = platform === 'linux' ? createCacheLinux({ readDir, readFile, stat, env, home, now, jogos: jogosSteam, raizSteam }) : null;
+  const carencia = async (drv) => (drv?.desde ? { driverMudouEm: drv.desde, aberturasDesde: await gameSessionsSince(drv.desde) } : { driverMudouEm: null, aberturasDesde: null });
+
   async function windows() {
     const lido = await runScript(WINDOWS_SCRIPT);
     if (lido && lido.admin !== true && leituras) {
@@ -173,7 +179,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
       platform: 'win32', admin: raw.admin, nvme, dumps, eventos: { whea: raw.whea, tdr: raw.tdr, firmware37: raw.fw37 },
       drivers: { platform: 'win32', drivers: raw.drivers, hvci: raw.hvci, blocklist: raw.blocklist, certPadding: raw.certPadding,
         pawnio: (() => { const p = raw.drivers.find((d) => /^pawnio/i.test(d.nome)); return p ? { presente: true, assinado: /^valid$/i.test(p.status || '') } : null; })() },
-      gpus: raw.gpus, driverMudouEm: drv && drv.desde ? drv.desde : null, aberturasDesde: drv && drv.desde ? await gameSessionsSince(drv.desde) : null,
+      gpus: raw.gpus, ...await carencia(drv),
       shaders: await shaders(), discoLivreGB: raw.discoLivreGB,
       windowsUpdate: { tarefas: raw.tarefas, servicing: raw.servicing, waketimers: raw.waketimers, pausadoAte: raw.pausadoAte, nexoPausou: Boolean(state.pausa && state.pausa.ate > now()) }
     };
@@ -204,9 +210,13 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
         save();
       }
     } catch { /* nvme-cli sem JSON */ }
+    const drv = noteDriver(await cacheLinux.driver());
+    forja.notarProtons(await cacheLinux.protons());
+    save();
+    const caches = await shaders();
     return { platform: 'linux', admin: false, nvme, dumps: [], eventos: { whea: [], tdr: [], firmware37: 0 },
-      drivers: { platform: 'linux', tainted: { valor: Number.isInteger(tainted) ? tainted : null, modulos } }, gpus: [], driverMudouEm: null, aberturasDesde: null,
-      shaders: await shaders(), discoLivreGB: null, windowsUpdate: null };
+      drivers: { platform: 'linux', tainted: { valor: Number.isInteger(tainted) ? tainted : null, modulos } }, gpus: [], ...await carencia(drv),
+      shaders: caches, steam: await cacheLinux.problemas(caches.find((c) => c.id === 'nv-gl')?.bytes), discoLivreGB: null, windowsUpdate: null };
   }
 
   let last = null; let lastAt = 0; let running = null;
@@ -217,6 +227,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
       try {
         last = platform === 'win32' ? await windows() : platform === 'linux' ? await linux() : { platform, nvme: [], dumps: [], eventos: {}, drivers: {}, shaders: [] };
         last.at = now();
+        last.conexao = conexao();
         lastAt = now();
         try { aoLer(last); } catch { /* quem escuta não derruba a leitura */ }
         return last;
@@ -258,10 +269,10 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     return { ok: true };
   }
 
-  /** Apaga só os arquivos de dentro de um cache (nunca pastas), se o oráculo deixar. `pode` vem da análise pura. */
+  /** Apaga só os arquivos de dentro de um cache (nunca pastas), se o oráculo deixar. `pode` vem da análise pura. O da Steam no Linux é dela: o Nexo só lê. */
   async function limparShader(id, { pode } = {}) {
     const hit = shaderDirs().find(([cid]) => cid === id);
-    if (!hit) return { ok: false, reason: t('imunidade.tela.cacheDesconhecido') };
+    if (!hit || id === 'steam') return { ok: false, reason: t('imunidade.tela.cacheDesconhecido') };
     if (pode !== true) return { ok: false, reason: t('imunidade.tela.oraculoNaoLibera') };
     if ((await gameRunning()) === true) return { ok: false, reason: t('imunidade.tela.jogoAbertoDepois') };
     let apagados = 0; let presos = 0; let bytes = 0; let budget = 50000;
@@ -283,7 +294,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
   /** A última leitura, sem coletar de novo (a Conversa usa: uma pergunta nunca espera o PowerShell). */
   const peek = () => last;
 
-  return { scan, peek, adiar, desfazer, limparShader, _state: () => state };
+  return { scan, peek, adiar, desfazer, limparShader, forja: forja.selo, _state: () => state };
 }
 
 module.exports = { createImunidade, hashLite, parseWindows };
