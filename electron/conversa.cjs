@@ -33,7 +33,12 @@
  *  - Quando nenhuma IA responde (nem a local), quem responde é o quadro offline (src/ia/offline-blackboard.js), só com o que
  *    está guardado neste PC: via 'offline', com o motivo da queda. Linha 'erro' ficou só para cancelar e para a imagem.
  *
- * Quase toda chamada devolve a mesma visão: { atual, convs: [{ id, titulo, at, n, fixada }], conv: { id, titulo, msgs, modelo }, busy }.
+ *  - ponto(id, op, alvo) (0.11.19): 'voltar' tira a conversa a partir de uma pergunta e guarda o trecho por 30 dias
+ *    (conversa-pontos.cjs), 'trazer' põe de volta, 'desfazer' reverte os ajustes feitos nele e 'resumir' faz a IA ler só um
+ *    resumo do que veio antes (conversa-resumo.cjs). A pessoa continua vendo tudo.
+ *
+ * Quase toda chamada devolve a mesma visão: { atual, convs: [{ id, titulo, at, n, fixada }], conv: { id, titulo, msgs, modelo,
+ * pontos, resumoAte }, busy }.
  * context(): o que o Cortex sabe agora, no formato do packText (main.cjs junta). Leitura que falha manda o que deu.
  */
 'use strict';
@@ -42,6 +47,8 @@ const { t: txt } = require('../src/i18n.js');
 const Conversa = require('../src/ia/conversa.js');
 const Offline = require('../src/ia/offline-blackboard.js');
 const { askWithTools } = require('./ia-tools/loop.cjs');
+const { createPontos } = require('./conversa-pontos.cjs');
+const { CURTO, TETO, podarPacote, resumir, tokens } = require('./conversa-resumo.cjs');
 
 const MAX_CONVS = 60;
 const PREFER_RE = /^[a-z][a-z0-9-]{1,29}$/; // id de provedor (groq, anthropic…); 'auto' ou vazio = a fila de sempre
@@ -52,10 +59,12 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
   let convs = []; // mais recente primeiro
   let atual = null;
   let loaded = false;
-  let busy = null; // { controller, id }
+  let busy = null; // { controller, id, history }
   let seq = 0;
   let writing = Promise.resolve();
   let preferNova = null; // o provedor escolhido numa conversa que ainda não nasceu (antes da primeira pergunta)
+
+  const pontos = createPontos({ fs, path, dir, now, log });
 
   const clip = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
   const titleFrom = (q) => { const t = clip(q, TITLE_MAX); return t.length < String(q || '').trim().length ? `${t.slice(0, TITLE_MAX - 1)}…` : t; };
@@ -66,6 +75,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     const out = { id: c.id, titulo: clip(c.titulo, TITLE_MAX) || txt('system.ia.conversa.titulo'), criada: Number.isFinite(c.criada) ? c.criada : 0, at: Number.isFinite(c.at) ? c.at : 0, msgs };
     if (c.fixada === true) out.fixada = true;
     if (typeof c.modelo === 'string' && PREFER_RE.test(c.modelo)) out.modelo = c.modelo;
+    if (Number.isInteger(c.resumoAte) && c.resumoAte > 0 && c.resumoAte <= msgs.length) out.resumoAte = c.resumoAte;
     return out;
   };
   const find = (id) => convs.find((c) => c.id === id) || null;
@@ -77,6 +87,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
   async function load() {
     if (loaded) return;
     loaded = true;
+    await pontos.carregar();
     let data = null;
     try { data = JSON.parse(await fs.readFile(FILE(), 'utf8')); } catch { data = null; }
     if (data && Array.isArray(data.convs)) {
@@ -107,9 +118,18 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     return {
       atual,
       convs: convs.map((x) => ({ id: x.id, titulo: x.titulo, at: x.at, n: x.msgs.length, ...(x.fixada ? { fixada: true } : {}) })),
-      conv: c ? { id: c.id, titulo: c.titulo, msgs: c.msgs.slice(), modelo: c.modelo || null } : { id: null, titulo: txt('system.ia.conversa.nova'), msgs: [], modelo: preferNova },
+      conv: c ? { id: c.id, titulo: c.titulo, msgs: c.msgs.slice(), modelo: c.modelo || null, pontos: pontos.resumo(c), resumoAte: c.resumoAte || 0 } : { id: null, titulo: txt('system.ia.conversa.nova'), msgs: [], modelo: preferNova },
       busy: busy ? busy.id : null
     };
+  }
+
+  /** Guarda só as últimas falas; o que aponta para uma posição da conversa desce junto. */
+  function aparar(c) {
+    const n = c.msgs.length - Conversa.LIMITS.stored;
+    if (n <= 0) return;
+    c.msgs = c.msgs.slice(n);
+    pontos.deslocar(c.id, n);
+    if (c.resumoAte > n) c.resumoAte -= n; else delete c.resumoAte;
   }
 
   async function sabido(extra = null) {
@@ -151,16 +171,17 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     } else if (refazer) {
       // Editar a última pergunta: ela e o que veio depois (a resposta ou o erro) saem; a nova entra no lugar.
       const last = c.msgs.map((m) => m.role).lastIndexOf('user');
-      if (last >= 0) { vista = c.msgs[last].imagem || null; c.msgs = c.msgs.slice(0, last); }
+      if (last >= 0) { vista = c.msgs[last].imagem || null; pontos.cortar(c, last); void pontos.gravar(); }
     }
     atual = c.id;
     const controller = new AbortController();
-    busy = { controller, id: c.id };
     const history = c.msgs.slice();
+    busy = { controller, id: c.id, history };
     const fala = { role: 'user', text: question, at: started, ...(vista ? { imagem: vista } : {}) };
     c.msgs.push(fala);
     c.at = started;
-    c.msgs = c.msgs.slice(-Conversa.LIMITS.stored);
+    const desde = c.resumoAte || 0;
+    aparar(c);
     sortConvs();
     void save();
     let reply;
@@ -169,9 +190,16 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
       if (imagem) { vista = await ia.verImagem(imagem, question, { signal: controller.signal, onStep }); fala.imagem = vista; }
       if (typeof onStep === 'function') try { onStep({ step: 'juntando' }); } catch { /* a tela é opcional */ }
       ctx = await sabido({ ...(extra || {}), pergunta: question });
-      const messages = Conversa.buildMessages({ pack: Conversa.packText(ctx), history, question, imagem: vista, localeName: localeName() });
+      const curto = Boolean(ia.cotaBaixa?.(c.modelo || null));
+      const pack = Conversa.packText(ctx);
+      const valendo = pontos.acoesDe(c.id);
+      let resumidas = 0;
+      const messages = Conversa.buildMessages({
+        pack: curto ? podarPacote(pack, question) : pack, history, question, imagem: vista, localeName: localeName(), desde, valendo, limites: curto ? CURTO : null,
+        resumir: ({ falas, quadro }) => { resumidas = falas.length; return resumir({ falas, pergunta: question, teto: TETO - tokens(quadro) }); }
+      });
       const perm = executor ? await Promise.resolve().then(permission).catch(() => 'observar') : 'observar';
-      const { out, acoes } = await askWithTools({ ask: ia.ask, messages, executor, permission: perm, sessao: executor?.sessaoDe ? executor.sessaoDe([...history, fala]) : undefined, signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
+      const { out, acoes } = await askWithTools({ ask: ia.ask, messages, executor, permission: perm, sessao: executor?.sessaoDe ? executor.sessaoDe([...history, { acoes: valendo }, fala]) : undefined, signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
       const full = String(out.text).trim();
       reply = { role: 'assistant', text: full.slice(0, Conversa.LIMITS.answer), at: now(), model: out.model, via: out.via, ms: now() - started };
       // O raciocínio fica guardado só para a pessoa abrir ("Pensou por N s"); o buildMessages nunca o manda de volta.
@@ -183,6 +211,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
       // Cortada pelo teto de tokens (truncated) ou pelo limite guardado: aparece como incompleta, nunca como inteira.
       if (out.incomplete || out.truncated || full.length > Conversa.LIMITS.answer) reply.incompleta = true;
       if (acoes.length) reply.acoes = acoes;
+      if (resumidas) reply.resumidas = resumidas;
     } catch (e) {
       const cut = controller.signal.aborted;
       const partial = cut && e && typeof e.partial === 'string' ? e.partial.trim() : '';
@@ -197,6 +226,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     const still = find(c.id); // pode ter sido apagada enquanto esperava
     if (still) {
       still.msgs.push(reply);
+      aparar(still);
       still.msgs = Conversa.cleanHistory(still.msgs);
       still.at = reply.at;
       sortConvs();
@@ -224,6 +254,36 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     return { ...view(), acao: Conversa.cleanAcoes([next])[0] || null };
   }
 
+  /** Voltar atrás, trazer de volta, desfazer os ajustes de um trecho e resumir o começo. */
+  async function ponto(id, op, alvo) {
+    await load();
+    const c = find(id);
+    if (!c) throw new Error(txt('system.ia.conversa.sumiu'));
+    if (busy) throw new Error(txt('system.ia.conversa.respondendo'));
+    const extra = {};
+    if (op === 'voltar') {
+      const i = Number(alvo);
+      if (c.msgs[i]?.role !== 'user') throw new Error(txt('system.ia.conversa.respostaSumiu'));
+      extra.texto = c.msgs[i].text; // volta para a caixa, para a pessoa escrever de outro jeito
+      pontos.cortar(c, i);
+    } else if (op === 'trazer') {
+      if (!pontos.trazer(c, alvo)) throw new Error(txt('system.ia.conversa.pontoSumiu'));
+    } else if (op === 'desfazer') {
+      if (!executor) throw new Error(txt('system.ia.conversa.semAcoes'));
+      extra.desfeitos = await pontos.desfazer(c.id, alvo, executor.answer);
+    } else if (op === 'resumir') {
+      const ultima = c.msgs.map((m) => m.role).lastIndexOf('user');
+      if (alvo === true && ultima > 0) c.resumoAte = ultima; else delete c.resumoAte;
+    } else throw new Error(txt('system.ia.conversa.pontoSumiu'));
+    await Promise.all([save(), pontos.gravar()]);
+    return { ...view(), ...extra };
+  }
+  /** Uma fala inteira da conversa que está sendo respondida, para a IA que só recebeu o resumo dela. */
+  function fala(n) {
+    const m = Conversa.cleanHistory(busy ? busy.history : find(atual)?.msgs, { erros: false })[Number(n) - 1];
+    return m ? { fala: Number(n), de: m.role === 'user' ? 'pessoa' : 'resposta', texto: m.text.slice(0, 3000) } : { erro: 'Essa fala não existe nesta conversa.' };
+  }
+
   function cancel() {
     if (!busy) return false;
     busy.controller.abort();
@@ -235,7 +295,8 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     if (busy && busy.id === id) cancel();
     convs = convs.filter((c) => c.id !== id);
     if (atual === id) atual = null;
-    await save();
+    pontos.apagarDa(id);
+    await Promise.all([save(), pontos.gravar()]);
     return view();
   }
 
@@ -290,7 +351,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     return { titulo: c.titulo, markdown: Conversa.toMarkdown(c, now()) };
   }
 
-  return { get, nova, send, acao, cancel, apagar, renomear, rate, preview, fixar, escolher, exportar };
+  return { get, nova, send, acao, ponto, fala, cancel, apagar, renomear, rate, preview, fixar, escolher, exportar };
 }
 
 module.exports = { createConversa };

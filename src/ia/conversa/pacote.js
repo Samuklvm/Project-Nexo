@@ -154,6 +154,7 @@
         if (finite(m.resumed) && m.resumed > 0) out.resumed = Math.min(9, Math.round(m.resumed));
         if (m.parada === true) out.parada = true;
         if (m.incompleta === true) out.incompleta = true;
+        if (finite(m.resumidas) && m.resumidas > 0) out.resumidas = Math.min(LIMITS.stored, Math.round(m.resumidas)); // 0.11.19: quantas falas foram só em resumo
         // 0.11.16: o raciocínio (só para a pessoa abrir, nunca volta para a IA), o custo e os tokens das chaves pagas.
         const pensamento = typeof m.pensamento === 'string' ? m.pensamento.trim().slice(0, LIMITS.thought) : '';
         if (pensamento) out.pensamento = pensamento; // com as quebras de linha (o str() juntaria tudo)
@@ -171,25 +172,35 @@
   /**
    * As mensagens para o modelo: [sistema (identidade + idioma da interface + pacote), ...últimas falas, pergunta]. As linhas de erro do Nexo
    * não vão; a fala mais antiga sai primeiro quando passa do teto (em mensagens ou em letras).
+   * 0.11.19: as que saem vão resumidas por quem chama, em resumir({ falas: [{ n, m }], quadro }) -> texto. desde: a pessoa
+   * pediu para resumir tudo antes desta fala. limites: tetos menores, quando a cota está no fim.
    */
   const comImagem = (texto, imagem) => (imagem ? `${texto}\n\n${textoDaImagem(imagem)}` : texto);
-  function buildMessages({ pack, history, question, imagem = null, identity = IDENTITY, localeName = '' } = {}) {
+  function buildMessages({ pack, history, question, imagem = null, identity = IDENTITY, localeName = '', desde = 0, limites = null, valendo = [], resumir = null } = {}) {
     const q = comImagem(String(question || '').trim().slice(0, LIMITS.question), limparImagem(imagem));
     const tudo = cleanHistory(history, { erros: false });
-    const talk = tudo.slice(-LIMITS.historyMsgs);
+    const { historyMsgs, historyChars } = { ...LIMITS, ...limites };
+    const antigas = desde > 0 ? cleanHistory(arr(history, 10000).slice(0, desde), { erros: false }).length : 0; // sem as linhas de erro, a posição é outra
+    const talk = tudo.slice(antigas).slice(-historyMsgs);
+    // Resposta comprida demais: vai o começo dela. Sem isto, a pergunta e a resposta de agora há pouco ficavam de fora.
+    const par = talk.slice(-2).map((m) => comImagem(m.text, m.imagem).length);
+    const teto = historyChars - (par.length > 1 ? par[0] : 0);
     let total = 0;
     const kept = [];
     for (let i = talk.length - 1; i >= 0; i -= 1) {
-      const content = comImagem(talk[i].text, talk[i].imagem);
+      let content = comImagem(talk[i].text, talk[i].imagem);
+      if (i === talk.length - 1 && content.length > teto && teto > 200) content = `${content.slice(0, teto - 1)}…`;
       total += content.length;
-      if (total > LIMITS.historyChars) break;
+      if (total > historyChars) break;
       kept.unshift({ role: talk[i].role, content });
     }
     while (kept.length && kept[0].role !== 'user') kept.shift(); // a conversa recomeça sempre numa fala da pessoa
     const lang = /^[\p{L} ()]{2,30}$/u.test(String(localeName)) ? `\nIdioma da interface: ${localeName}. Responda nesse idioma; se a pessoa escrever em outra língua, responda na língua dela.` : '';
     const fixo = `${identity}${lang}`;
-    const quadro = quadroDaConversa(tudo, tudo.length - kept.length);
-    const system = `${fixo}${quadro ? `\n\n${quadro}` : ''}\n\nO que o Cortex sabe deste PC agora:\n${String(pack || '').slice(0, LIMITS.packChars + 80)}`;
+    const fora = tudo.length - kept.length;
+    const quadro = quadroDaConversa(tudo, fora, valendo);
+    const comeco = fora > 0 && resumir ? resumir({ falas: tudo.slice(0, fora).map((m, i) => ({ n: i + 1, m })), quadro }) : '';
+    const system = `${fixo}${quadro ? `\n\n${quadro}` : ''}${comeco ? `\n\n${comeco}` : ''}\n\nO que o Cortex sabe deste PC agora:\n${String(pack || '').slice(0, LIMITS.packChars + 80)}`;
     return [{ role: 'system', content: system, fixo: fixo.length }, ...kept, { role: 'user', content: q }];
   }
 

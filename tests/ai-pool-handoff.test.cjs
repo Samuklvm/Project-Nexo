@@ -22,13 +22,13 @@ const inteira = (t) => ({ eventos: [...palavras(t), FIM] });
 const COTA_GEMINI = { status: 429, json: [{ error: { code: 429, status: 'RESOURCE_EXHAUSTED', details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '37s' }] } }] };
 
 /** responder(quem, modelo, corpo, n) -> { status, json } | { eventos, trava? } | { mudo: true } */
-async function montar(responder, opts = {}) {
+async function montar(responder, { modelos = MODELOS, ...opts } = {}) {
   const chamadas = [];
   const ate = (signal) => new Promise((_ok, falhar) => { signal.addEventListener('abort', () => falhar(new Error('aborted')), { once: true }); });
   const fetch = async (url, init = {}) => {
     const quem = url.includes('generativelanguage') ? 'gemini' : 'groq';
     const corpoJson = (status, json) => ({ ok: status < 300, status, headers: { get: () => null }, json: async () => json, body: null });
-    if (!url.endsWith('/chat/completions')) return corpoJson(200, { data: MODELOS[quem].map((id) => ({ id, context_window: 131072 })) });
+    if (!url.endsWith('/chat/completions')) return corpoJson(200, { data: modelos[quem].map((id) => ({ id, context_window: 131072 })) });
     const body = JSON.parse(init.body);
     chamadas.push({ quem, modelo: body.model, messages: body.messages });
     const r = responder(quem, body.model, body, chamadas.length);
@@ -59,6 +59,16 @@ test('Gemini no limite (429): outra IA responde, e o modelo no limite não é ch
   h.chamadas.length = 0;
   await h.perguntar();
   assert.deepEqual([...new Set(h.chamadas.map((c) => c.quem))], ['groq'], 'gastou pergunta num modelo que já tinha dito que está no limite');
+});
+
+test('cota no fim: só com todas as grátis perto do limite, ou na que a pessoa escolheu para a conversa', async () => {
+  const h = await montar(() => inteira('Certo.'), { modelos: { ...MODELOS, gemini: MODELOS.gemini.slice(0, 1) } });
+  assert.equal(h.ia.cotaBaixa(), false);
+  for (let i = 0; i < 16; i += 1) await h.perguntar(); // eslint-disable-line no-await-in-loop -- 16 das 20 do dia
+  assert.ok(h.chamadas.every((c) => c.quem === 'gemini'));
+  assert.equal(h.ia.cotaBaixa(), false, 'a outra ainda tem folga');
+  assert.equal(h.ia.cotaBaixa('gemini'), true);
+  assert.equal(h.ia.cotaBaixa('groq'), false);
 });
 
 test('5xx antes de começar: troca na hora', async () => {

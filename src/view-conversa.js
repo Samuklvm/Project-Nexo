@@ -26,6 +26,7 @@
  * chaves do Cortex (semInterrupcoes, testar com uso) agora passam pela ferramenta cortex_modos.
  * 0.11.19: a pessoa pode mandar uma imagem (src/view-conversa/imagem.js): uma IA grátis que enxerga lê, e o texto lido
  * vai com a pergunta e fica embaixo da fala.
+ * Também dá para voltar a conversa até uma pergunta antiga e trazer o trecho de volta (src/view-conversa/pontos.js).
  * NexoConversaView.status() conta à câmara (view-cortex) se está conectado e pensando.
  */
 (() => {
@@ -36,7 +37,7 @@
   if (!box || !C) return;
 
   Object.assign(ctx, { C, box, bridge });
-  ['base', 'mente', 'pensamento', 'acoes', 'cartoes', 'imagem'].map((nome) => window.NexoPartes[`view-conversa/${nome}`]).forEach((instalar) => instalar(ctx)); 
+  ['base', 'mente', 'pensamento', 'acoes', 'cartoes', 'imagem', 'pontos'].map((nome) => window.NexoPartes[`view-conversa/${nome}`]).forEach((instalar) => instalar(ctx)); 
   const {
     $, act, has, load, loadMind, log, nearEnd, openThinks, paintLive, render, renderPick, scroller, stopTick, tell
   } = ctx;

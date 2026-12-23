@@ -123,12 +123,13 @@
     const every = msgs();
     // Editando a última pergunta: enquanto a nova vai, a antiga e a resposta dela saem da tela (como no Claude).
     const all = ctx.busy && ctx.redo && lastUserIndex(every) >= 0 ? every.slice(0, lastUserIndex(every)) : every;
-    const items = all.map((m, i) => row(m, i, all));
+    const items = all.map((m, i) => ctx.linhasAntes(i) + row(m, i, all));
+    items.push(ctx.linhasAntes(all.length));
     if (ctx.busy) {
       if (ctx.pendingQuestion) items.push(row({ role: 'user', text: ctx.pendingQuestion, at: Date.now() }, -1, all));
       items.push(ctx.live ? liveRow() : ctx.thought ? thinkingRow() : `<li class="cv-msg cv-cortex cv-thinking">${SIGIL}<p class="cv-shimmer">${escapeHtml(stepText(ctx.step))}</p></li>`);
     }
-    const empty = !all.length && !ctx.busy;
+    const empty = !all.length && !ctx.busy && !ctx.data.conv?.pontos?.length;
     room.classList.toggle('is-empty', empty);
     // O raciocínio ao vivo tem rolagem própria: guarda onde a pessoa estava nele antes de redesenhar (0.11.18).
     const antes = log.querySelector('.cv-think.is-live .cv-think-body, .cv-live .cv-think-body');
@@ -151,6 +152,7 @@
     input.placeholder = placeholder(all.length);
     form.classList.toggle('is-editing', ctx.redo && !ctx.busy);
     $('cv-export')?.toggleAttribute('hidden', !all.length || ctx.busy);
+    ctx.renderResumir();
     renderPick();
     const lastReply = [...all].reverse().find((m) => m.role === 'assistant');
     const model = lastReply?.model || ctx.iaState?.recommended?.id;

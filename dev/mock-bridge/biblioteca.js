@@ -133,7 +133,7 @@
   const deltaHandlers = new Set();
   const thoughtHandlers = new Set();
   const stepTo = (s) => { for (const fn of stepHandlers) fn(s); };
-  const cview = () => { const c = conv.convs.find((x) => x.id === conv.atual); return { atual: conv.atual, convs: conv.convs.map((x) => ({ id: x.id, titulo: x.titulo, at: x.at, n: x.msgs.length, ...(x.fixada ? { fixada: true } : {}) })).sort((a, b) => (b.fixada ? 1 : 0) - (a.fixada ? 1 : 0)), conv: c ? { id: c.id, titulo: c.titulo, msgs: c.msgs.slice(), modelo: c.modelo || null } : { id: null, titulo: 'Nova conversa', msgs: [], modelo: null }, busy: conv.busy }; };
+  const cview = () => { const c = conv.convs.find((x) => x.id === conv.atual); return { atual: conv.atual, convs: conv.convs.map((x) => ({ id: x.id, titulo: x.titulo, at: x.at, n: x.msgs.length, ...(x.fixada ? { fixada: true } : {}) })).sort((a, b) => (b.fixada ? 1 : 0) - (a.fixada ? 1 : 0)), conv: c ? { id: c.id, titulo: c.titulo, msgs: c.msgs.slice(), modelo: c.modelo || null, resumoAte: c.resumoAte || 0, pontos: (c.pontos || []).filter((p) => p.de <= c.msgs.length).map((p) => ({ id: p.id, de: p.de, n: p.msgs.length, ate: Date.now() + 30 * 86400000, ajustes: p.ajustes })) } : { id: null, titulo: 'Nova conversa', msgs: [], modelo: null }, busy: conv.busy }; };
   const seedAt = Date.now();
   conv.convs.push({ id: 'cmock1', titulo: 'Por que o jogo travou ontem à noite?', at: seedAt - 86400000, msgs: [{ role: 'user', text: 'Por que o jogo travou ontem à noite?', at: seedAt - 86400000 }, { role: 'assistant', text: 'Ainda é **suspeita**: o disco estava cheio na hora.', at: seedAt - 86390000, model: 'nvidia/nemotron-3-ultra-550b-a55b:free', via: 'gratis', ms: 4100 }] });
   conv.convs.push({ id: 'cmock2', titulo: 'Vale trocar o plano de energia?', at: seedAt - 3 * 86400000, msgs: [{ role: 'user', text: 'Vale trocar o plano de energia?', at: seedAt - 3 * 86400000 }] });
@@ -188,6 +188,15 @@
     onConversaThought: (fn) => { thoughtHandlers.add(fn); return () => thoughtHandlers.delete(fn); },
     conversaPin: async (id, on) => { const c = conv.convs.find((x) => x.id === id); if (c) { if (on) c.fixada = true; else delete c.fixada; } return cview(); },
     conversaModel: async (id, prefer) => { const c = conv.convs.find((x) => x.id === id); if (c) c.modelo = prefer === 'auto' ? null : prefer; return cview(); },
+    conversaPonto: async (id, op, alvo) => {
+      const c = conv.convs.find((x) => x.id === id);
+      const p = (c.pontos || []).find((x) => x.id === alvo);
+      if (op === 'voltar') { const texto = c.msgs[alvo].text; c.pontos = [{ id: `p${Date.now()}`, de: alvo, msgs: c.msgs.slice(alvo), ajustes: 1 }]; c.msgs = c.msgs.slice(0, alvo); return { ...cview(), texto }; }
+      if (op === 'trazer') { c.msgs = [...c.msgs.slice(0, p.de), ...p.msgs]; c.pontos = []; }
+      if (op === 'desfazer') { p.ajustes = 0; return { ...cview(), desfeitos: { feitos: 1, falhas: 0 } }; }
+      if (op === 'resumir') c.resumoAte = alvo ? c.msgs.map((m) => m.role).lastIndexOf('user') : 0;
+      return cview();
+    },
     conversaExport: async () => ({ ok: true, file: 'C:\\Users\\voce\\Documents\\cortex-conversa.md' }),
     conversaOpenLink: async () => ({ ok: true })
   });

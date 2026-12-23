@@ -81,6 +81,7 @@ module.exports = function instalar(nx) {
     executor, permission: () => nx.cortex.settings()?.permission || 'observar',
     log: (etapa, message, level = 'aviso') => { try { errorLog.record({ source: 'principal', level, message: `Conversa: ${String(message).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
   });
+  nx.falaDaConversa = conversa.fala; // a IA relê uma fala que recebeu só em resumo (do-host.cjs)
   registerIpcHandler('conversa:get', async (_event, id) => conversa.get(typeof id === 'string' ? id.slice(0, 40) : undefined));
   registerIpcHandler('conversa:new', async () => conversa.nova());
   registerIpcHandler('conversa:send', async (event, id, text, options) => {
@@ -102,6 +103,8 @@ module.exports = function instalar(nx) {
     String(id || '').slice(0, 40), Number(index), String(actionId || '').slice(0, 40),
     ['confirmar', 'recusar', 'desfazer'].includes(op) ? op : ''
   ));
+  // 0.11.19: voltar atrás, trazer de volta, desfazer os ajustes daquele trecho e resumir o começo.
+  registerIpcHandler('conversa:ponto', async (_event, id, op, alvo) => conversa.ponto(String(id || '').slice(0, 40), String(op || '').slice(0, 20), typeof alvo === 'string' ? alvo.slice(0, 40) : alvo));
   registerIpcHandler('conversa:cancel', async () => ({ ok: conversa.cancel() }));
   registerIpcHandler('conversa:delete', async (_event, id) => conversa.apagar(String(id || '').slice(0, 40)));
   registerIpcHandler('conversa:rename', async (_event, id, titulo) => conversa.renomear(String(id || '').slice(0, 40), String(titulo || '').slice(0, 200)));

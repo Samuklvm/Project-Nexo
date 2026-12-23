@@ -43,7 +43,7 @@ const ACOES = {
   // Fatia 19.3: detalhar olha as ações acima; as outras abrem os servidores internos (mcp-host.cjs) e as habilidades.
   'tools.discover': {
     detalhar: ['nexo_descobrir', 'le'], procurar: ['mcp_discover', 'le'], schema: ['mcp_inspect_schema', 'le'], chamar: ['mcp_invoke', 'le pessoal fora'],
-    ler: ['mcp_read_resource', 'le pessoal fora'], digerir: ['mcp_digerir', 'le pessoal fora'], habilidade: ['nexo_habilidade', 'le']
+    ler: ['mcp_read_resource', 'le pessoal fora'], digerir: ['mcp_digerir', 'le pessoal fora'], habilidade: ['nexo_habilidade', 'le'], fala: ['nexo_fala', 'le']
   }
 };
 

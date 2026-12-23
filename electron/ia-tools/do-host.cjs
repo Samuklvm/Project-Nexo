@@ -14,7 +14,7 @@ const NOME = { type: 'string', maxLength: 80 };
 const DOCUMENTO = { type: 'string', maxLength: 320 };
 const CURSOR = { type: 'string', maxLength: 40 };
 
-function createFerramentasDoHost({ host, skills, subagente }) {
+function createFerramentasDoHost({ host, skills, subagente, fala = () => ({ erro: 'Sem conversa aberta.' }) }) {
   const pronta = (dados) => ({ ok: true, resumo: t('system.ia.leitura.pronta'), dados });
   /** O erro vai para a IA nos dados; a pessoa lê uma frase curta no cartão. */
   const falhou = (erro) => ({ ok: false, resumo: t('system.ia.leitura.semAcesso'), dados: { erro: String(erro).slice(0, 600) } });
@@ -47,7 +47,9 @@ function createFerramentasDoHost({ host, skills, subagente }) {
         return r.ocupado ? { ok: false, resumo: t('system.ia.leitura.leitorOcupado') } : { ok: true, resumo: tp('system.ia.leitura.itens', r.achados.length), dados: r };
       }),
     ferramenta('nexo_habilidade', 'Abre uma habilidade: a receita passo a passo para investigar um tipo de problema. Com anexo, lê um dos anexos dela.', { properties: { nome: { type: 'string', maxLength: 50 }, anexo: { type: 'string', maxLength: 60 } }, required: ['nome'] },
-      async ({ nome, anexo }) => resposta(skills.abrir(nome, anexo)))
+      async ({ nome, anexo }) => resposta(skills.abrir(nome, anexo))),
+    ferramenta('nexo_fala', 'Lê inteira uma fala antiga desta conversa que veio só em resumo. n: o número que aparece no resumo.', { properties: { n: { type: 'integer', minimum: 1, maximum: 200 } }, required: ['n'] },
+      async ({ n }) => resposta(fala(n)))
   ];
 }
 
