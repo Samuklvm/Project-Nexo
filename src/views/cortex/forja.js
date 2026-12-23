@@ -38,7 +38,8 @@
       ${list.length ? `<div class="cx-props">${list.slice(0, 12).map(card).join('')}</div>` : `<p class="cx-empty">${t('cortex.forja.aindaNaoHaPlano')}</p>`}`;
   }
   /* ---------- Descobertas da IA na internet (0.11.14): o que ela achou e o que o Cortex fez com cada ideia ---------- */
-  const DISC_STATUS = { get 'na-fila'() { return t('cortex.forja.filaLaboratorio'); }, get testado() { return t('cortex.forja.testadoNestePc'); }, get 'acima-do-risco'() { return t('cortex.forja.precisaModoExtremo'); }, get observando() { return t('cortex.forja.esperandoVoceLiberarTestes'); }, get ideia() { return t('cortex.forja.ideiaGuardadaForja'); } };
+  const DISC_STATUS = { get 'na-fila'() { return t('cortex.forja.filaLaboratorio'); }, get testado() { return t('cortex.forja.testadoNestePc'); }, get 'acima-do-risco'() { return t('cortex.forja.precisaModoExtremo'); }, get 'so-internet'() { return t('cortex.forja.soInternet'); }, get vencida() { return t('cortex.forja.dicaVencida'); }, get observando() { return t('cortex.forja.esperandoVoceLiberarTestes'); }, get ideia() { return t('cortex.forja.ideiaGuardadaForja'); } };
+  const NOTA_DA_ORIGEM = { 'so-internet': 'cortex.forja.esperaSinalDaqui', vencida: 'cortex.forja.esperaDicaNova' };
   const DISC_VERDICT = { get melhorou() { return t('cortex.forja.ganhou'); }, get piorou() { return t('cortex.forja.piorou'); }, get 'sem-diferenca'() { return t('cortex.forja.naoMudouAlemRuido'); }, get misto() { return t('cortex.forja.deuMisto'); } };
   function renderDiscoveries() {
     const host = $id('cx-discoveries');
@@ -53,6 +54,7 @@
       const note = status === 'testado' ? t('cortex.forja.noTeste', { ajuste: i.label, resultado: DISC_VERDICT[i.verdict] || t('cortex.forja.medido'), delta: pctTxt })
         : status === 'na-fila' ? t('cortex.forja.sabeProvar', { ajuste: i.label, risco: i.risco })
           : status === 'acima-do-risco' ? t('cortex.forja.acimaRisco', { ajuste: i.label, risco: i.risco })
+            : NOTA_DA_ORIGEM[status] ? t(NOTA_DA_ORIGEM[status], { ajuste: i.label })
             : status === 'observando' ? t('cortex.forja.soObserva', { ajuste: i.label })
               : t('cortex.forja.laboratorioAindaNaoSabe');
       const fonte = window.NexoFontes.fonteDe(i.fonte);

@@ -149,7 +149,7 @@ function instalarPensamento(cerebro) {
     else achado = Agenda.lerAchado(typeof resposta === 'string' ? resposta : resposta.texto, mensagens);
     if (achado.motivo === 'numero') mente.contar({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.cortou', cortes: [String(achado.recusada || resposta?.texto || resposta).slice(0, 200)] });
     if (!achado.texto) return 0;
-    const data = { tipo: c.tipo === 'preparar' ? 'preparada' : 'achado', pergunta: c.pergunta, texto: achado.texto, importancia: 5, ...(c.tipo === 'preparar' ? {} : { chave: c.chave }) };
+    const data = { tipo: c.tipo === 'preparar' ? 'preparada' : 'achado', pergunta: c.pergunta, texto: achado.texto, importancia: 5, ...(c.tipo === 'preparar' ? {} : { chave: c.chave, folhas: Arvore.eventoDe(c.chave) }) };
     return memory.record('lembranca', { data }) > 0 ? 1 : 0;
   }
 

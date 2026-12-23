@@ -26,6 +26,7 @@ const { instalarSaude } = require('./ciclos/saude.cjs');
 const { instalarFluidez } = require('./ciclos/fluidez.cjs');
 const { instalarSessoes } = require('./ciclos/sessoes.cjs');
 const { instalarTique } = require('./ciclos/tique.cjs');
+const { instalarProcedencia } = require('./ciclos/procedencia.cjs');
 const { instalarRepouso } = require('./ciclos/repouso.cjs');
 const { instalarForense } = require('./ciclos/forense.cjs');
 const { instalarLinhaDoTempo } = require('./ciclos/linha-do-tempo.cjs');
@@ -276,6 +277,7 @@ function createCortex(origem = {}) {
   // Cada ciclo se instala no estado comum, na ordem em que as partes do antigo cortex.cjs rodavam.
   instalarInvestigacao(cerebro);
   instalarMedicao(cerebro);
+  instalarProcedencia(cerebro);
   instalarFerramentas(cerebro);
   instalarObservacao(cerebro);
   instalarLacos(cerebro);

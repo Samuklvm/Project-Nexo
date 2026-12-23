@@ -80,7 +80,7 @@ function instalarSintese(cerebro) {
   // ---------- a árvore das reflexões ----------
 
   function perguntasDeSintese() {
-    const g = Arvore.galho(memory.list('reflexao', { limit: 400 }));
+    const g = Arvore.galho(memory.list('reflexao', { limit: 400 }).filter((r) => !cerebro.caiu(r)));
     return g ? [{ chave: `sintese:${g.nivel}`, tipo: 'sintese', marca: String(g.filhas.at(-1).id), galho: g }] : [];
   }
   function guardarSintese(c, resposta) {

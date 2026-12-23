@@ -119,11 +119,11 @@ Escolha até ${MAX_NEW} ideias úteis dos resultados. Quando duas fontes discord
     return out;
   }
 
-  /** Junta as ideias novas às guardadas: uma por chave (a mais antiga fica, com a fonte nova se não tinha), no máximo 60. */
+  /** Junta as ideias novas às guardadas: uma por chave (a mais antiga fica; `visto` é a última vez que a internet a disse), no máximo 60. */
   function merge(old, fresh) {
     const map = new Map();
     for (const i of Array.isArray(old) ? old : []) if (i && i.key) map.set(i.key, i);
-    for (const i of Array.isArray(fresh) ? fresh : []) if (i && i.key && !map.has(i.key)) map.set(i.key, i);
+    for (const i of Array.isArray(fresh) ? fresh : []) if (i && i.key) map.set(i.key, map.has(i.key) ? { ...map.get(i.key), visto: i.at } : i);
     return [...map.values()].sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0)).slice(0, MAX_IDEAS);
   }
 

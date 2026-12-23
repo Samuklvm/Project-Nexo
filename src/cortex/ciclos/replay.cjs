@@ -28,7 +28,7 @@ function instalarReplay(cerebro) {
     if (!erro) return null;
     const regs = ['hipotese', 'crenca', 'experimento', 'conclusao'].flatMap((kind) => memory.list(kind, { inv: erro.inv, limit: 500 }));
     const caso = Replay.montarCaso(erro, regs);
-    const b = Raciocinio.brier(previsoes.map((r) => r.data).filter((x) => x && finite(x.p)));
+    const b = Raciocinio.calibrador(previsoes.map((r) => r.data).filter((x) => x && finite(x.p)));
     const r = Replay.reavaliar(caso, { calibrar: (p) => (b.n >= 5 ? Raciocinio.calibrar(p, b) : p) });
     const id = memory.record('replay', { inv: erro.inv, ref: erro.id, data: { texto: r.texto, conclusao: r.conclusao, remedir: r.remedir, pAntes: r.pAntes, pAgora: r.pAgora, proxima: r.proxima, de: caso.desfecho.conclusao ? caso.desfecho.conclusao.id : null } });
     if (!(id > 0)) { log('replay', 'a reinvestigação não gravou'); return null; }
@@ -63,7 +63,8 @@ function instalarReplay(cerebro) {
       ];
       const ret = Replay.retificar({ id: original.id, inv: deInv, verdict: original.data.verdict }, { id: nova.id, inv, verdict: nova.data.verdict }, dependentes, rotulo);
       if (!ret) return null;
-      if (!(memory.record('retificacao', { inv, ref: original.id, data: { texto: ret.texto, de: ret.de, para: ret.para, acoes: ret.acoes.slice(0, 20) } }) > 0)) { log('retificar', 'a retificação não gravou'); return null; }
+      const queda = cerebro.derrubarDerivadas(original); // o que ele tinha aprendido com a conclusão errada cai junto
+      if (!(memory.record('retificacao', { inv, ref: original.id, data: { texto: ret.texto, de: ret.de, para: ret.para, acoes: ret.acoes.slice(0, 20), ...(queda.caidas.length ? queda : {}) } }) > 0)) { log('retificar', 'a retificação não gravou'); return null; }
       const knobs = [...new Set(ret.acoes.filter((a) => a.acao === 'retestar' && a.knob).map((a) => a.knob))];
       if (knobs.length && !memory.setMeta(RETESTAR_KEY, JSON.stringify([...new Set([...readRetestar(), ...knobs])].slice(-40)))) log('retificar', 'a lista para retestar não gravou');
       emit({ inv });

@@ -24,7 +24,7 @@ function instalarAjustes(cerebro) {
    */
   function calibration() {
     const pares = memory.list('previsao', { limit: 5000 }).map((r) => r.data).filter((d) => d && finite(d.p));
-    const b = Raciocinio.brier(pares);
+    const b = Raciocinio.calibrador(pares);
     if (!b.n) return { n: 0 };
     const r3 = (v) => (finite(v) ? Math.round(v * 1000) / 1000 : null);
     const fala70 = Raciocinio.calibrar(0.7, b);

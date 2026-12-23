@@ -81,7 +81,7 @@ test('descobertas: com a IA e o PC parado, a busca roda no máximo 1 vez por dia
   assert.equal(off.cortex.discoveries().ativo, false);
 });
 
-test('descobertas: o ajuste achado entra no lab (só ele, volta ao original); o arriscado só com o ponto de restauração criado com a pessoa', async () => {
+test('descobertas: o ajuste achado entra no lab (só ele, volta ao original); o arriscado só com um sinal deste PC e o ponto de restauração criado com a pessoa', async () => {
   const t = discoverySetup();
   assert.equal(t.cortex.setSettings({ permission: 'sozinho' }).ok, true);
   assert.equal(t.cortex.settings().maxRisk, 'alto', 'com a IA o modo extremo já vem ligado');
@@ -94,11 +94,15 @@ test('descobertas: o ajuste achado entra no lab (só ele, volta ao original); o 
   assert.deepEqual([rec.data.origem, rec.data.fonte, rec.data.stepId], ['descoberta', 'https://superuser.com/q/111', 'descoberta:ajuste:perfcheck']);
   await t.cortex.tick();
   assert.equal(t.env.lab.length, 1, 'boostmode é moderado: sem ponto de restauração, não testa');
-  assert.equal(t.cortex.discoveries().items.find((i) => i.key === 'ajuste:boostmode').status, 'na-fila');
+  assert.equal(t.cortex.discoveries().items.find((i) => i.key === 'ajuste:boostmode').status, 'so-internet');
   // A pessoa ligou o modo extremo na tela: o ponto é criado com ela ali e vale por 24 h.
   assert.equal((await t.cortex.armExtremo()).ok, true);
   t.clock.t += MIN;
   await goDeep(t); await t.cortex.tick();
+  assert.equal(t.env.lab.length, 1, 'só a internet falou dele: nem com o ponto de restauração (0.11.20)');
+  // Uma investigação deste PC apontou o mesmo ajuste: agora são duas fontes, e uma é medida aqui.
+  t.memory.record('conclusao', { inv: 1, data: { verdict: { status: 'apoiada', winner: 'ajuste:boostmode', refuted: [] } } });
+  await t.cortex.tick();
   assert.deepEqual(t.env.lab.map((o) => o.onlyKnobs[0]), ['perfcheck', 'boostmode']);
   const risky = t.env.lab[1];
   assert.deepEqual([risky.allowRisk, risky.requireRestorePoint, Boolean(risky.restorePoint)], ['alto', true, true]);

@@ -88,7 +88,7 @@ function instalarPropostas(cerebro) {
       const knob = idea && idea.ajuste;
       const info = knob ? Lab.knob(knob) : null;
       if (!info || !knobsHere.includes(knob)) continue;
-      if (!allowed(knob, info.risk)) continue;
+      if (!allowed(knob, info.risk) || !cerebro.ajusteLiberado(knob, info.risk, idea).pode) continue; // a internet sozinha não autoriza risco
       if (take({ step: { id: `descoberta:${idea.key}` }, knob, risk: info.risk, idea })) return out;
     }
     // Laboratório profundo (0.11.15), só no modo extremo: os ajustes do registro do Raio-X que valem na hora. Os de

@@ -47,14 +47,15 @@ function causasDe(texto, caso, mensagens, contexto) {
 }
 
 /**
- * respostas: [{ texto, modelo }]; contexto: { derrubadas: [{ id, causa, sintoma }], correlacao(causa), pesoDe(modelo) }
+ * respostas: [{ texto, modelo }]; contexto: { derrubadas: [{ id, causa, sintoma }], correlacao(causa), pesoDe(modelo) -> { peso, chance(p) } }
  * -> { eleitas: [{ causa, nome, motivo, p, votos: [{ m, p }] }], disputa, conferidas: [{ m, cortada }], cortes }
  */
 function votarCausas(respostas, { caso, mensagens, derrubadas = [], correlacao = () => null, pesoDe = pesoSempre1 }) {
   const contexto = { fonte: fonteDe(mensagens), derrubadas };
   const urnas = respostas.map((r) => {
     const { causas, motivos } = causasDe(r.texto, caso, mensagens, contexto);
-    return { m: r.modelo, peso: pesoDe(r.modelo).peso, causas, motivos, cortada: !causas.length && !ehNada(r.texto) };
+    const { peso, chance = (p) => p } = pesoDe(r.modelo);
+    return { m: r.modelo, peso, chance, causas, motivos, cortada: !causas.length && !ehNada(r.texto) };
   });
   const validas = urnas.filter((u) => !u.cortada);
   const total = validas.reduce((s, u) => s + u.peso, 0);
@@ -66,8 +67,8 @@ function votarCausas(respostas, { caso, mensagens, derrubadas = [], correlacao =
     for (const u of validas) {
       const v = u.causas.find((x) => x.causa === h.causa);
       const p = v ? v.p ?? SEM_CHANCE : SILENCIO;
-      if (v) votos.push({ m: u.m, p });
-      soma += u.peso * logit(p);
+      if (v) votos.push({ m: u.m, p }); // o voto guarda o que ela disse; na conta entra o que isso costuma valer
+      soma += u.peso * logit(v ? u.chance(p) : p);
     }
     const medido = { [Mind.PESO.junto]: EMPURRAO, [Mind.PESO.separado]: -EMPURRAO }[Mind.pesoDe(correlacao(h.causa))] || 0;
     return { causa: h.causa, nome: h.nome, motivo: h.motivo, p: Math.round(sigmoide(soma / total + medido) * 1000) / 1000, votos };
