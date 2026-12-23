@@ -100,8 +100,9 @@
     // ---- Linux ----
     E('linux-ppd', 'processador', 'laboratorio', 'conhecido', 'testar', { goto: 'lab', os: 'linux', fact: 'ppd', temas: ['energia'] }),
     E('linux-mangohud', 'video', 'guia', 'pouco-conhecido', 'provado', { goto: 'sessions', os: 'linux', fact: 'mangohud' }),
-    E('linux-gamemode', 'processador', 'guia', 'pouco-conhecido', 'testar', { os: 'linux', fact: 'gamemode' }),
-    E('linux-governor', 'processador', 'guia', 'raro', 'testar', { os: 'linux', fact: 'governor' }),
+    E('linux-gamemode', 'processador', 'laboratorio', 'pouco-conhecido', 'testar', { goto: 'lab', os: 'linux', fact: 'gamemode' }),
+    E('linux-governor', 'processador', 'laboratorio', 'raro', 'testar', { goto: 'lab', os: 'linux', fact: 'governor' }),
+    E('linux-zram', 'memoria', 'laboratorio', 'raro', 'testar', { goto: 'lab', os: 'linux' }),
     E('linux-session', 'video', 'guia', 'pouco-conhecido', 'literatura', { os: 'linux', fact: 'session', temas: ['latencia'] }),
     E('linux-trim', 'disco', 'acao', 'conhecido', 'provado', { goto: 'maintenance', os: 'linux' }),
     E('linux-startup', 'windows', 'guia', 'conhecido', 'provado', { goto: 'optimize', os: 'linux' }),

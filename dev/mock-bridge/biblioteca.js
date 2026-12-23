@@ -18,8 +18,11 @@
     localStorage.setItem('nexo-sessions-v1', JSON.stringify([{ id: 's1', name: 'Aurora Drift', gameId: 'steam-0', auto: true, startedAt: t, endedAt: t + 3600e3, profile: 'jogos', timeline: [{ s: 0, cpu: 30, maxCore: 60, mem: 55, gpu: 96 }, { s: 3600, cpu: 32, maxCore: 64, mem: 57, gpu: 97 }], fpsSeries: [88, 91, 86, 90],
       report: { conclusion: 'A placa de vídeo foi o limite em 94% do tempo: o processador tem folga.', findings: [], game: { name: 'Aurora Drift' }, fps: { avgFps: 89, p1LowFps: 61, p01LowFps: 48, frameMs: { p50: 11.2, p99: 16.4 }, stutterCount: 3, hasBusy: true, gpuBoundShare: 0.94, cpuBoundShare: 0.04 }, meta: { durationS: 3600, hasFps: true, hasGpuSensor: true }, foreground: [], background: {}, limits: 'Simulado.' } }]));
   }
+  const LINUX = window.__nexoPlatform === 'linux';
+  const ESPACO = () => (LINUX ? NexoLab.LINUX_SPACE : NexoLab.SPACE);
+  const ADOTADO = { name: 'Ajustes do Linux', itens: [{ arquivo: '/proc/sys/vm/page-cluster', antes: '3', depois: '0', ficava: false }, { disco: 'zram0', antes: 'zstd', depois: 'lz4' }] };
   const listeners = { lab: new Set(), settings: new Set() };
-  const settings = { autoSession: false, arrumarJogo: true, arrumarCriacao: true, limparEspera: true, placaFria: true, tray: false, openAtLogin: false, onlineCovers: false, packaged: true, platform: 'win32' };
+  const settings = { autoSession: false, arrumarJogo: true, arrumarCriacao: true, limparEspera: true, placaFria: true, pedirGameMode: false, tray: false, openAtLogin: false, onlineCovers: false, packaged: true, platform: 'win32' };
   let account = { configured: true, configSource: 'build', encrypted: true, profile: null, avatar: null };
   let cancelled = false;
   const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -308,16 +311,17 @@
     rebootAck: async () => { if (reboot.state) { reboot.state.journaled = true; } return { ok: true }; },
     onRebootProgress: (cb) => { reboot.listeners.add(cb); return () => reboot.listeners.delete(cb); },
     onRebootStatus: () => () => {}, onRebootShow: () => () => {},
-    labPreflight: async () => ({ platform: 'win32', onBattery: false, tempC: 47, cpuLoad: 9, pending: false, knobs: Object.fromEntries(NexoLab.SPACE.map((knob) => [knob.id, { available: knob.id !== 'boostpol', current: knob.values[0] }])) }),
+    labPreflight: async ({ senha } = {}) => ({ platform: LINUX ? 'linux' : 'win32', onBattery: false, tempC: 47, cpuLoad: 9, pending: false, knobs: Object.fromEntries(ESPACO().map((knob) => [knob.id, { available: knob.id !== 'boostpol' && (senha === true || !knob.senha), current: knob.values[0] }])) }),
     cancelLab: async () => { cancelled = true; return { ok: true }; }, recoverLab: async () => ({ recovered: false }), onLabRecovered: () => () => {},
     onLabEvent: (cb) => { listeners.lab.add(cb); return () => listeners.lab.delete(cb); },
     // Cortex: as funções vêm do cortexMock (no começo deste arquivo).
-    adoptLab: async () => ({ guid: 'x', name: 'Nexo — Ajustado (simulado)', before: { guid: 'a', name: 'Equilibrado' } }),
+    undoLab: async () => ({ ok: true }),
+    adoptLab: async () => (LINUX ? ADOTADO : { guid: 'x', name: 'Nexo — Ajustado (simulado)', before: { guid: 'a', name: 'Equilibrado' } }),
     // Prévia: o motor de verdade (src/lab.js) com um PC simulado, rápido, para ver a interface como ela é.
     runLab: async (options) => {
       cancelled = false;
       const emit = (event) => listeners.lab.forEach((cb) => cb(event));
-      const baseline = Object.fromEntries(NexoLab.SPACE.map((knob) => [knob.id, knob.values[knob.values.length - 1]]));
+      const baseline = Object.fromEntries(ESPACO().map((knob) => [knob.id, knob.values[knob.values.length - 1]]));
       let config = { ...baseline };
       let seed = 3;
       const noise = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647 - 0.5) * 0.012; };
@@ -328,18 +332,19 @@
         if (bench === 'disk' && config.aspm === 0) gain *= 1.09;
         if (bench === 'single' && config.boostmode === 2) gain *= 1.04;
         if (bench === 'multi' && config.boostmode === 2) gain *= 0.95;
+        if (bench === 'aperto' && config.zramtipo === 0) gain *= 1.12;
         return gain;
       };
       const system = {
         now: () => Date.now(), sleep: (ms) => wait(Math.min(ms, 30)),
-        preflight: async () => ({ platform: 'win32', onBattery: false, tempC: 47, cpuLoad: 9, pending: false, hybrid: false, knobs: Object.fromEntries(NexoLab.SPACE.map((knob) => [knob.id, { available: true, current: baseline[knob.id] }])) }),
+        preflight: async () => ({ platform: LINUX ? 'linux' : 'win32', onBattery: false, tempC: 47, cpuLoad: 9, pending: false, hybrid: false, knobs: Object.fromEntries(ESPACO().map((knob) => [knob.id, { available: true, current: baseline[knob.id] }])) }),
         createRestorePoint: async () => { await wait(300); return { ok: true, created: true }; },
         begin: async () => { await wait(200); }, readConfig: async () => ({ ...baseline }),
         apply: async (changes) => { for (const change of changes) config[change.id] = change.value; },
         bench: async (bench) => { await wait(25); if (cancelled) { throw new NexoLab.GuardError('cancelado', 'Você cancelou o teste.'); } return 100 * effect(bench) * (1 + noise()); },
         sample: async () => ({ tempC: 55, onBattery: false, cpuLoad: 20 }), errorEventsSince: async () => 0,
         restore: async () => { config = { ...baseline }; await wait(200); return { ok: true }; },
-        adopt: async (cfg) => ({ guid: 'adj', name: 'Nexo — Ajustado (simulado)', before: { guid: 'a', name: 'Equilibrado' }, config: cfg }),
+        adopt: async (cfg) => (LINUX ? ADOTADO : { guid: 'adj', name: 'Nexo — Ajustado (simulado)', before: { guid: 'a', name: 'Equilibrado' }, config: cfg }),
         finish: async () => {}
       };
       const result = await NexoLab.run(system, { ...options, limits: { budgetMs: (options.budgetMin || 30) * 60000 }, emit: (event) => emit(event.type === 'done' ? { type: 'done' } : event) });

@@ -36,7 +36,7 @@ const META = {
   'lab.benchmark': { titulo: 'medições, laboratório e FPS', area: 'laboratorio', canais: {
     le: 'bench:cpu bench:local bench:cancel lab:status lab:preflight lab:cancel fps:status reboot:status',
     muda: 'lab:run lab:recover fps:choose fps:clear fps:start fps:stop reboot:ack reboot:cancel reboot:abort-restart',
-    apaga: 'lab:adopt fps:access fps:service-grant cortex:lab-restart'
+    apaga: 'lab:adopt lab:desfazer fps:access fps:service-grant cortex:lab-restart'
   } },
   'drivers.inspect': { titulo: 'drivers deste PC', area: 'drivers', canais: {
     le: 'drivers:scan drivers:backups drivers:downloads drivers:icons',

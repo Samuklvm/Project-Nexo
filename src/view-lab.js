@@ -14,7 +14,7 @@
   const STAGES = porIdioma(() => [['preflight', t('cortex.lab.preChecagem')], ['ponto', t('cortex.lab.pontoRestauracao')], ['preparar', t('cortex.lab.ambienteTestes')], ['aquecer', t('cortex.lab.aquecimento')], ['testar', t('cortex.lab.testandoIdeias')], ['combinar', t('cortex.lab.combinacoesIneditas')], ['confirmar', t('cortex.lab.confirmacao')], ['restaurar', t('cortex.lab.restauracao')]]);
   // Nome curto de cada teste do laboratório (cabeçalho da tabela de resultados). Precisa ter TODOS os de NexoLab.BENCHES:
   // faltavam os 4 testes que entraram na 0.8.0 e a tabela mostrava "undefined" (o teste confere).
-  const BENCH_SHORT = { get single() { return t('cortex.lab.1Nucleo'); }, get multi() { return t('cortex.lab.todos'); }, get burst() { return t('cortex.lab.rajadas'); }, get frames() { return t('cortex.lab.quadros'); }, get latency() { return t('cortex.lab.latencia'); }, get timer() { return t('cortex.lab.timer'); }, get memory() { return t('cortex.lab.memoria'); }, get disk() { return t('cortex.lab.disco'); }, get network() { return t('cortex.lab.rede'); } };
+  const BENCH_SHORT = { get single() { return t('cortex.lab.1Nucleo'); }, get multi() { return t('cortex.lab.todos'); }, get burst() { return t('cortex.lab.rajadas'); }, get frames() { return t('cortex.lab.quadros'); }, get latency() { return t('cortex.lab.latencia'); }, get timer() { return t('cortex.lab.timer'); }, get memory() { return t('cortex.lab.memoria'); }, get aperto() { return t('cortex.lab.memoriaApertada'); }, get disk() { return t('cortex.lab.disco'); }, get network() { return t('cortex.lab.rede'); } };
   const GOAL_NOTE = { get jogos() { return t('cortex.lab.pesaMaisNucleoRajadas'); }, get geral() { return t('cortex.lab.todosTestesPesoParecido'); }, get pesado() { return t('cortex.lab.pesaMaisTodosNucleos'); }, get resposta() { return t('cortex.lab.pesaMaisLatenciaRajadas'); } };
   const VERDICT_TONE = { melhorou: 'risk-baixo', piorou: 'risk-alto', misto: 'risk-moderado', recusado: 'risk-moderado' };
   const NOVELTY = { get 'inedito-aqui'() { return t('cortex.lab.ineditoNestePc'); }, get 'pouco-conhecido'() { return t('cortex.lab.poucoConhecido'); }, get conhecido() { return t('cortex.lab.conhecido'); }, get raro() { return t('cortex.lab.quaseNinguemMexe'); } };
@@ -92,7 +92,7 @@
       const bestChip = best ? `<span class="chip risk-baixo">${t('cortex.lab.melhorValor', { valor: escapeHtml(valueText(knob.id, Number(best[0].split('=')[1]))), ganho: signed(best[1].mean) })}</span>` : '';
       const blockedChip = blocked.length ? `<span class="chip risk-alto">${plural('cortex.lab.bloqueados', blocked.length)}</span>` : '';
       return `<li class="${usable(knob) ? '' : 'knob-missing'}"><div><strong>${escapeHtml(knob.label)}</strong><span class="muted">${escapeHtml(knob.what)}</span></div>
-          <div class="chips-row"><span class="chip ${riskTone}">${textoRisco(knob.risk)}</span><span class="chip">${NOVELTY[knob.novelty] || knob.novelty}</span>${knob.hidden ? '<span class="chip">' + t('cortex.lab.ocultoWindows') + '</span>' : ''}${knob.hybrid ? '<span class="chip">' + t('cortex.lab.soProcessadoresP') + '</span>' : ''}${missingChip}${benchChip}
+          <div class="chips-row"><span class="chip ${riskTone}">${textoRisco(knob.risk)}</span><span class="chip">${NOVELTY[knob.novelty] || knob.novelty}</span>${knob.hidden ? '<span class="chip">' + t('cortex.lab.ocultoWindows') + '</span>' : ''}${knob.hybrid ? '<span class="chip">' + t('cortex.lab.soProcessadoresP') + '</span>' : ''}${knob.senha ? `<span class="chip">${t('cortex.lab.linuxPedeSenha')}</span>` : ''}${missingChip}${benchChip}
           <span class="chip">${t('cortex.lab.valoresTestados', { n: testedValues.length, total: knob.values.length })}</span>${bestChip}${blockedChip}</div></li>`;
     };
     const groupBlock = ([groupId, knobs]) => {
@@ -140,6 +140,8 @@
     const seconds = 40 + options.maxArms * (2 * 2 * side(2.4)) * 1.3 + options.combos * (3 * 2 * side(3)) + 5 * 2 * side(3);
     return Math.max(3, Math.min(options.budgetMin, Math.round(seconds / 60)));
   }
+  /** Linux: os ajustes que pedem a senha do sistema só entram se a pessoa marcar. */
+  const comSenha = () => Nexo.platform === 'linux' && document.getElementById('lab-senha').checked;
   function formError(message) { const box = document.getElementById('lab-form-error'); box.textContent = message || ''; box.hidden = !message; }
 
   function bindSegment(attr, key, cast = (value) => value) {
@@ -154,7 +156,7 @@
   async function check() {
     formError('');
     try {
-      const pre = await bridge.labPreflight();
+      const pre = await bridge.labPreflight({ senha: comSenha() });
       // Ajustes de núcleos híbridos (P/E) existem no plano de qualquer PC, mas só valem com núcleos híbridos.
       const hybridOnly = NexoLab.SPACE.filter((knob) => knob.hybrid && pre.knobs?.[knob.id]?.available).length;
       const available = Object.entries(pre.knobs || {}).filter(([id, knob]) => knob.available && !(pre.hybrid === false && NexoLab.knob(id)?.hybrid)).length;
@@ -162,11 +164,11 @@
       renderKnobs();
       const hybridNote = pre.hybrid === false && hybridOnly ? ` ${t('cortex.lab.saoSoNucleosHibridos', { hybridOnly })}` : '';
       const lines = [
-        [['win32', 'linux'].includes(pre.platform), t('cortex.lab.sistemaCompativel'), pre.platform === 'linux' ? t('cortex.lab.linuxPerfisEnergia') : pre.platform === 'win32' ? 'Windows' : t('cortex.lab.laboratorioRodaWindowsLinux')],
+        [['win32', 'linux'].includes(pre.platform), t('cortex.lab.sistemaCompativel'), pre.platform === 'linux' ? 'Linux' : pre.platform === 'win32' ? 'Windows' : t('cortex.lab.laboratorioRodaWindowsLinux')],
         [!pre.onBattery, t('cortex.lab.tomada'), pre.onBattery ? t('cortex.lab.ligueCarregador') : 'ok'],
         [Number.isFinite(pre.tempC) && pre.tempC < 80, t('cortex.lab.temperaturaProcessador'), Number.isFinite(pre.tempC) ? `${Math.round(pre.tempC)} °C` : t('cortex.lab.semLeituraSemEla')],
         [!(pre.cpuLoad >= 50), t('cortex.lab.processadorLivre'), Number.isFinite(pre.cpuLoad) ? t('cortex.lab.ocupado', { pct: Math.round(pre.cpuLoad) }) : '?'],
-        [available > 0, t('cortex.lab.ajustesDisponiveis'), `${t('cortex.lab.nDeTotal', { n: available, total: NexoLab.SPACE.length })}${hybridNote}`],
+        [available > 0, t('cortex.lab.ajustesDisponiveis'), `${t('cortex.lab.nDeTotal', { n: available, total: pre.platform === 'linux' ? NexoLab.LINUX_SPACE.length : NexoLab.SPACE.length })}${hybridNote}`],
         [!pre.pending, t('cortex.lab.semTestePendente'), pre.pending ? t('cortex.lab.recupereAnteriorPrimeiro') : 'ok']
       ];
       const checkItem = ([ok, label, detail]) => `<li class="${ok ? 'ok' : 'no'}"><b>${ok ? '✓' : '✕'}</b><span>${escapeHtml(label)}</span><small>${escapeHtml(detail)}</small></li>`;
@@ -230,7 +232,7 @@
     renderSteps('preflight');
     let result = null;
     try {
-      result = await bridge.runLab({ ...options, wild: document.getElementById('lab-wild').checked, consent, requireRestorePoint: document.getElementById('lab-restore').checked, evidence: mem.evidence, tabu: mem.tabu, runs: mem.runs });
+      result = await bridge.runLab({ ...options, senha: comSenha(), wild: document.getElementById('lab-wild').checked, consent, requireRestorePoint: document.getElementById('lab-restore').checked, evidence: mem.evidence, tabu: mem.tabu, runs: mem.runs });
     } catch (error) {
       result = { status: 'aborted', reason: error.message || t('cortex.lab.falhaInesperada'), arms: [], combos: [], log: [], riskSession: true, startedAt: Date.now(), evidence: mem.evidence, tabu: mem.tabu };
     } finally { setRisk(false); setAppStatus(t('cortex.lab.monitoramentoAtivo')); }
@@ -269,7 +271,7 @@
         detail: `${headlineOf(result)}. ${testedText} ${result.restoreFailed ? t('cortex.lab.restauracaoFalhouNexoTenta') : t('cortex.lab.planoOriginalRestauradoFim')}` });
     }
     if (result.adopted) {
-      Nexo.journal.record({ actionId: 'power-plan-switch', title: t('cortex.lab.planoAjustadoPeloLaboratorio'), risk: 'moderado', reversible: true, riskSession: true, authorization: t('cortex.lab.modoAutonomoLaboratorioConsentimento'), before: result.adopted.before, after: { guid: result.adopted.guid, name: result.adopted.name } });
+      registrarAdocao(result.adopted, t('cortex.lab.planoAjustadoPeloLaboratorio'), t('cortex.lab.modoAutonomoLaboratorioConsentimento'));
       Nexo.loadPower?.();
     }
     Nexo.emit('journal');
@@ -280,7 +282,7 @@
     const canAdopt = result.status === 'completed' && !result.adopted && combo?.verdict === 'melhorou';
     let stateNote = t('cortex.lab.planoOriginalAtivoNovo');
     if (result.restoreFailed) stateNote = t('cortex.lab.atencaoUseRecuperarAgora');
-    else if (result.adopted) stateNote = t('cortex.lab.adotadoComoPlanoDesfazer', { name: escapeHtml(result.adopted.name) });
+    else if (result.adopted) stateNote = result.adopted.guid ? t('cortex.lab.adotadoComoPlanoDesfazer', { name: escapeHtml(result.adopted.name) }) : t('cortex.lab.linuxAdotadosDesfazer');
     const armsTable = resultTable(result.arms.map((arm) => ({ name: arm.label, change: `${arm.fromLabel} → ${arm.valueLabel}`, ...arm })), t('cortex.lab.ideia'));
     const combosTable = resultTable(result.combos.map((item) => ({ name: item.wild ? t('cortex.lab.exploracaoRadical2') : t('cortex.lab.combinacao'), change: item.label, ...item })), t('cortex.lab.tipo'));
     const combosBlock = result.combos.length ? `<h4 class="lab-subhead">${t('cortex.lab.combinacoesIneditasN', { n: result.combos.length })}</h4>${combosTable}` : '';
@@ -300,20 +302,26 @@
     document.getElementById('lab-again').addEventListener('click', resetForm);
     document.getElementById('lab-recover-now')?.addEventListener('click', recover);
     document.getElementById('lab-adopt')?.addEventListener('click', async () => {
-      const ok = await Nexo.confirm({ title: t('cortex.lab.adotarCombinacao2'), body: t('cortex.lab.nexoCriaPlanoNovo'), confirmLabel: t('cortex.lab.adotar') });
+      const ok = await Nexo.confirm({ title: t('cortex.lab.adotarCombinacao2'), body: t(Nexo.platform === 'linux' ? 'cortex.lab.linuxAdotarExplica' : 'cortex.lab.nexoCriaPlanoNovo'), confirmLabel: t('cortex.lab.adotar') });
       if (!ok) return;
       try {
         await Nexo.loadPower?.();
         const adopted = await bridge.adoptLab(combo.config);
-        Nexo.journal.record({ actionId: 'power-plan-switch', title: t('cortex.lab.planoAjustadoPeloLaboratorio2'), risk: 'moderado', reversible: true, riskSession: true, authorization: t('cortex.lab.confirmacaoInterfaceDepoisSessao'), before: adopted.before, after: { guid: adopted.guid, name: adopted.name } });
+        registrarAdocao(adopted, t('cortex.lab.planoAjustadoPeloLaboratorio2'), t('cortex.lab.confirmacaoInterfaceDepoisSessao'));
         Nexo.emit('journal');
         Nexo.loadPower?.();
-        showToast(`Plano “${adopted.name}” ativo.`);
+        showToast(adopted.guid ? t('cortex.lab.planoAtivo', { name: adopted.name }) : t('cortex.lab.linuxAjustesAdotados'));
         document.getElementById('lab-adopt').remove();
       } catch (error) { showToast(error.message || t('cortex.lab.naoFoiPossivelAdotar')); }
     });
     renderKnobs();
     renderHistory();
+  }
+
+  /** No Linux, uma adoção pode trazer ajustes além do perfil de energia; cada parte volta pelo Diário. */
+  function registrarAdocao(adotado, title, authorization) {
+    if (adotado.guid) Nexo.journal.record({ actionId: 'power-plan-switch', title, risk: 'moderado', reversible: true, riskSession: true, authorization, before: adotado.before, after: { guid: adotado.guid, name: adotado.name } });
+    if (adotado.itens?.length) Nexo.labLinux.registrar(adotado.itens, authorization);
   }
 
   /** Tabela de resultados com uma coluna por teste usado na sessão (1 núcleo, todos, rajadas, latência, disco). */

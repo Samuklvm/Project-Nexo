@@ -67,6 +67,10 @@
     }
     return added;
   }
-  const spaceFor = (platform, { deep = false } = {}) => (platform === 'linux' ? LINUX_SPACE : deep ? [...SPACE, ...DEEP] : SPACE);
+  const spaceFor = (platform, { deep = false } = {}) => {
+    // `soPessoa`: só na rodada que a pessoa começa; o Cortex sozinho (deep) nem cogita.
+    if (platform === 'linux') return deep ? LINUX_SPACE.filter((knob) => !knob.soPessoa) : LINUX_SPACE;
+    return deep ? [...SPACE, ...DEEP] : SPACE;
+  };
   return { SPACE, LINUX_SPACE, GROUPS, GOALS, spaceFor, registerKnobs, deepKnobs: () => [...DEEP], BENCHES, BENCH_LABEL, DEFAULT_LIMITS, CONSENT_PHRASE, GuardError, validateStep, chooseCandidates, tpeScores, blockBootstrap, bootstrapBlock, estavel, supportedValues, spaceStats, updateEvidence, evaluateGuards, assertRunnable, judge, combine, run, armKey, comboKey, valueLabel, verdictText, benchesOf, sanitizeMemory, knob: (id) => KNOB.get(id) || null };
 });
