@@ -87,7 +87,7 @@ test('Windows: a Microsoft responde pelo protocolo MCP, a NVIDIA manda as notas,
   const pedidos = [];
   const perguntas = [];
   const vistos = [];
-  const ia = { ask: async (m) => { vistos.push(m); return { text: JSON.stringify({ ideias: [
+  const ia = { duasEtapas: async (m) => { vistos.push(m); return { text: JSON.stringify({ ideias: [
     { titulo: 'Modo de Jogo', porque: 'menos coisa em segundo plano', ajuste: null, como: 'ligar o Modo de Jogo', fonte: 'https://learn.microsoft.com/en-us/windows/uwp/gaming/game-mode' },
     { titulo: 'Inventada', porque: 'x', ajuste: null, como: 'y', fonte: 'https://learn.microsoft.com/en-us/windows/outra' }
   ] }), via: 'groq' }; } };
@@ -113,7 +113,7 @@ test('a Microsoft trocou a ferramenta, respondeu erro ou caiu: as outras fontes 
     const avisos = [];
     const fetch = rede({ ...SO, 'https://learn.microsoft.com/': microsoft });
     // eslint-disable-next-line no-await-in-loop -- um caso por vez
-    const out = await createDescoberta({ fetch, ia: { ask: async () => ({ text: '{"ideias":[]}' }) }, context: async () => ({ os: 'Windows 11' }), log: (_e, m) => avisos.push(m) }).run({});
+    const out = await createDescoberta({ fetch, ia: { duasEtapas: async () => ({ text: '{"ideias":[]}' }) }, context: async () => ({ os: 'Windows 11' }), log: (_e, m) => avisos.push(m) }).run({});
     assert.deepEqual([out.ok, out.results.length], [true, 1]);
     assert.equal(avisos.length, 1);
     assert.match(avisos[0], motivo);
@@ -123,7 +123,7 @@ test('a Microsoft trocou a ferramenta, respondeu erro ou caiu: as outras fontes 
 test('Linux: kernel e ArchWiki entram, intercalados, e amanhã o assunto é outro', async () => {
   const pedidos = [];
   const fetch = rede({ ...SO, 'https://www.kernel.org/': { ok: true, status: 200, text: async () => RST }, 'https://wiki.archlinux.org/': json({ query: { search: [{ title: 'Gaming', snippet: 'a' }, { title: 'Zram', snippet: 'b' }] } }) }, pedidos);
-  const ia = { ask: async () => ({ text: '{"ideias":[]}' }) };
+  const ia = { duasEtapas: async () => ({ text: '{"ideias":[]}' }) };
   const rodar = (dia) => createDescoberta({ fetch, ia, context: async () => ({ os: 'Linux 6.8.0', cpu: 'Intel(R) Core(TM) i7-12700K' }), now: () => dia * DAY }).run({});
   const out = await rodar(0);
   assert.deepEqual(out.results.map((r) => F.fonteDe(r.link).id), ['superuser', 'kernel', 'archwiki', 'archwiki']);

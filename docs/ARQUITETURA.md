@@ -139,10 +139,14 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 
 **Quando uma pergunta vale mais que uma IA.** Só o pensamento de fundo faz isso; a Conversa segue com uma resposta só.
 
-- `src/cortex/effort-controller.cjs`: quatro níveis de esforço, de 1 a 14 pedidos. Sobe quando a pergunta decide o que o Laboratório vai testar, a surpresa foi grande, a temperatura mudou de patamar ou as previsões andam erradas. Desce com pouca cota ou na bateria, e uma pergunta nunca leva mais que um décimo do que ainda cabe no dia.
+- `src/cortex/effort-controller.cjs`: quatro níveis de esforço, de 1 a 15 pedidos. Sobe quando a pergunta decide o que o Laboratório vai testar, a surpresa foi grande, a temperatura mudou de patamar ou as previsões andam erradas. Desce com pouca cota ou na bateria, e uma pergunta nunca leva mais que um décimo do que ainda cabe no dia.
 - `electron/ia/enxame.cjs`: a pergunta sai ao mesmo tempo para até 5 IAs grátis de famílias diferentes, uma tentativa cada. A chave paga nunca entra aqui; ela só desempata, se a pessoa ligar "Desempate" nos Ajustes, dentro do teto do mês.
 - `src/cortex/enxame/verificadores.cjs`: quatro conferências sem IA nenhuma (número que ninguém mediu, pedido perigoso, causa já derrubada, conta que não fecha).
 - `src/cortex/bon-mav.cjs`: o voto. Quem confere é de outra família e só recebe os dados e as afirmações soltas, nunca a resposta inteira nem quem a deu.
+- `src/cortex/ancoras.cjs`: cada dado que vai para a IA leva um endereço (`[ev:sensor:3]`, `[ev:mem:1820]`), e cada frase que volta tem de apontar para um que existe. Endereço inventado, número que ninguém mediu e unidade trocada derrubam a frase sem gastar IA.
+- `electron/ia/verify-march.cjs`: o conferente isolado. Vê só as afirmações soltas e os dados crus, e uma derrubada com prova inventada não vale. Entra no nível alto e em uma de cada quatro perguntas dos outros níveis.
+- `electron/ia/verify-adversarial.cjs`: no nível máximo, quatro IAs tentam derrubar cada uma por um lado (ancoragem, conta, dado vencido, exagero). Três cortam; duas a duas fica como suspeita.
+- `electron/ia/two-stage.cjs`: quando o app precisa de um formato fixo (o coordenador, as descobertas, os métodos da Forja), a IA pensa em texto livre e só depois outro pedido copia o texto para o formato. O que não estava no texto derruba o resultado.
 - `src/cortex/enxame/calibragem.cjs`: o peso de cada IA neste PC, pelas chances que ela deu às causas que um teste depois confirmou ou derrubou (Brier) e pelas respostas dela que foram cortadas.
 - `src/cortex/ciclos/enxame.cjs` junta tudo. Concordância entre IAs nunca confirma uma causa: ela entra no mapa como suspeita fraca, e só um experimento a promove.
 - `scripts/golden-replay.cjs` mede se isso vale o que gasta: 35 casos fixos com gabarito, respondidos por uma IA grátis, pelo Claude Opus 5.5 (só com `--pago` e um teto) e pela pilha. É rodado à mão; `--simular` só confere o caminho, com IAs falsas.

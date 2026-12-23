@@ -62,7 +62,7 @@ function instalarPensamento(cerebro) {
   }
   function doJogo({ e, chave }) {
     const antes = memory.events({ kind: 'sessao', to: e.at - 1, limit: 60, order: 'desc' }).filter((s) => s.data?.jogo && s.data.game === e.data.game).slice(0, 5);
-    const dados = [`agora: ${linhaDaSessao(e)}`, ...antes.map((s) => `antes: ${linhaDaSessao(s)}`)];
+    const dados = [{ ev: `mem:${e.id}`, t: `agora: ${linhaDaSessao(e)}` }, ...antes.map((s) => ({ ev: `mem:${s.id}`, t: `antes: ${linhaDaSessao(s)}` }))];
     return { chave, tipo: 'pos-jogo', marca: String(e.id), pergunta: txt('cortex.curiosidade.posJogo', { jogo: e.data.game || txt('cortex.curiosidade.umJogo') }), dados };
   }
   /** A maior surpresa do pulso nas últimas horas que ainda não foi pensada e cabe na conta do dia. */
@@ -84,7 +84,7 @@ function instalarPensamento(cerebro) {
   function dasInvestigacoes() {
     return list({ limit: 20 }).filter((i) => i.status === 'aberta' || i.status === 'esperando').slice(0, 3).map((i) => {
       const passos = memory.list('pensamento', { inv: i.inv, limit: 8 }).filter((r) => r.data?.text);
-      return { chave: `investigacao:${i.inv}`, tipo: 'investigacao', marca: String(passos.at(-1)?.id ?? 0), pergunta: txt('cortex.curiosidade.investigacao', { sintoma: rotulo(i.symptom) }), dados: passos.map((r) => String(r.data.text).slice(0, 240)) };
+      return { chave: `investigacao:${i.inv}`, tipo: 'investigacao', marca: String(passos.at(-1)?.id ?? 0), pergunta: txt('cortex.curiosidade.investigacao', { sintoma: rotulo(i.symptom) }), dados: passos.map((r) => ({ ev: `mem:${r.id}`, t: String(r.data.text).slice(0, 240) })) };
     }).filter((c) => c.dados.length);
   }
   function dasCuriosidades() {
@@ -131,7 +131,7 @@ function instalarPensamento(cerebro) {
     const motivo = MOTIVO[c.tipo];
     const esforco = cerebro.esforcoDe(c, { folga });
     if (c.tipo === 'forense') return cerebro.investigarTravada(c, { motivo, cortado, chamadas: esforco.passos });
-    if (esforco.vozes > 1) return cerebro.responderJunto(c, mensagens, esforco, { motivo, cortado });
+    if (esforco.vozes > 1 || esforco.conferentes) return cerebro.responderJunto(c, mensagens, esforco, { motivo, cortado });
     return deps.pensar(mensagens, { motivo });
   }
   /** resposta: o texto de uma IA, ou o que o enxame ou o exame decidiram. -> quantas lembranças novas ela deixou */
@@ -147,9 +147,10 @@ function instalarPensamento(cerebro) {
     if (c.tipo === 'preparar') achado = { texto: Lembrancas.lerPreparada(resposta) };
     else if (c.tipo === 'forense') achado = resposta; // o investigador já conferiu os números com tudo o que leu
     else achado = Agenda.lerAchado(typeof resposta === 'string' ? resposta : resposta.texto, mensagens);
-    if (achado.motivo === 'numero') mente.contar({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.cortou', cortes: [String(achado.recusada || resposta?.texto || resposta).slice(0, 200)] });
+    const cortes = achado.cortes?.map((x) => x.texto) || (achado.motivo === 'numero' ? [String(achado.recusada || resposta?.texto || resposta).slice(0, 200)] : []);
+    if (cortes.length) mente.contar({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.cortou', cortes });
     if (!achado.texto) return 0;
-    const data = { tipo: c.tipo === 'preparar' ? 'preparada' : 'achado', pergunta: c.pergunta, texto: achado.texto, importancia: 5, ...(c.tipo === 'preparar' ? {} : { chave: c.chave, folhas: Arvore.eventoDe(c.chave) }) };
+    const data = { tipo: c.tipo === 'preparar' ? 'preparada' : 'achado', pergunta: c.pergunta, texto: achado.texto, importancia: 5, ...(c.tipo === 'preparar' ? {} : { chave: c.chave, folhas: Arvore.eventoDe(c.chave), ...(achado.provas?.length ? { provas: achado.provas } : {}) }) };
     return memory.record('lembranca', { data }) > 0 ? 1 : 0;
   }
 

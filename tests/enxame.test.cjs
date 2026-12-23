@@ -9,7 +9,7 @@ const Bon = require('../src/cortex/bon-mav.cjs');
 const Calibragem = require('../src/cortex/enxame/calibragem.cjs');
 const Mind = require('../src/cortex/mind.js');
 const V = require('../src/cortex/enxame/verificadores.cjs');
-const { NIVEIS, nivelPara } = require('../src/cortex/effort-controller.cjs');
+const { NIVEIS, comAmostra, nivelPara } = require('../src/cortex/effort-controller.cjs');
 const { escolher, familiaDe } = require('../electron/ia/enxame.cjs');
 
 const user = (content) => [{ role: 'system', content: 's' }, { role: 'user', content }];
@@ -88,15 +88,6 @@ test('texto: ganha a que combina com as outras boas; a com número inventado nã
   assert.deepEqual([nada.nada, nada.ordem], [true, []]);
 });
 
-test('conferência: só a maioria de quem opinou derruba, e o pedido não conta quem respondeu', () => {
-  const [, pedido] = Bon.pedidoConferencia(['A placa estava no limite.', 'Fazia calor.'], user('gpu 97%'));
-  assert.match(pedido.content, /gpu 97%/);
-  assert.doesNotMatch(pedido.content, /modelo|outra IA/i);
-  assert.deepEqual(Bon.lerConferencia('Pensei.\n1 | OK\n**2 | X | 20 graus**\n9 | X', 2), [false, true]);
-  assert.deepEqual(Bon.lerConferencia(null, 2), [null, null]);
-  assert.deepEqual(Bon.derrubadasPor([[true, true], [false, true], [null, null]], 2), [1], 'empate não corta');
-});
-
 test('desempate: lê o último número, aceita "nenhuma" e recusa opção que não existe', () => {
   assert.equal(Bon.lerDesempate('talvez >>> 1, mas fico com\n>>> 2', 2), 1);
   assert.equal(Bon.lerDesempate('>>> 0', 2), -1);
@@ -132,6 +123,17 @@ test('conferência acumulada: quem é cortado perde peso desde o primeiro dia, e
 });
 
 /* ---------- o esforço ---------- */
+
+test('amostra: uma em cada quatro perguntas ganha um conferente, só com cota e só onde faltava um', () => {
+  const folga = { ciclos: 1000 };
+  const c = (nivel, e) => comAmostra(NIVEIS[nivel] && { ...NIVEIS[nivel], porque: [] }, { tipo: 'curiosidade', sorteio: 8, folga, ...e });
+  assert.deepEqual([c('baixo').conferentes, c('baixo').pedidos, c('baixo').porque], [1, 2, ['amostra']]);
+  assert.equal(c('baixo', { sorteio: 9 }).conferentes, 0);
+  assert.equal(c('baixo', { folga: { ciclos: 19 } }).conferentes, 0, 'dois pedidos não cabem em um décimo de 19');
+  assert.equal(c('baixo', { folga: null }).conferentes, 0);
+  assert.equal(c('baixo', { tipo: 'preparar' }).conferentes, 0);
+  assert.equal(c('alto').pedidos, 6, 'o alto já tem o dele');
+});
 
 test('esforço: sobe com a surpresa, o patamar e as previsões erradas; desce com a cota e a bateria', () => {
   const folga = { ciclos: 1000 };

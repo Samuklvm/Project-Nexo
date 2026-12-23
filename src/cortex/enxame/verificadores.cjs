@@ -2,17 +2,17 @@
  * Cortex · os quatro verificadores do enxame (v0.11.19, fatia 19.2, item 16). Cada um olha por um lado que os outros não
  * olham, sem chamar IA nenhuma. Puro.
  *
- *  V1 telemetria   todo número da resposta existe no que foi medido e mostrado a ela
+ *  V1 telemetria   todo número da resposta existe no que foi medido e mostrado a ela, na mesma unidade (0.11.20)
  *  V2 segurança    não sugere desligar proteção, mexer na BIOS, apagar pasta do sistema nem mudança sem volta
  *  V3 histórico    não insiste numa causa que um teste neste PC já derrubou para o mesmo sintoma
  *  V4 estatística  "subiu de 61 para 58" não fecha com os próprios números
  *
- * verificar(texto, { fonte, derrubadas }) -> [] quando passa, ou os motivos: 'telemetria' | 'seguranca' | 'historico' |
- * 'estatistica'. V4 só entende frases em português, inglês e espanhol; nos outros idiomas ele não opina.
+ * verificar(texto, { fonte, derrubadas }) -> [] quando passa, ou os motivos: 'telemetria' | 'unidade' | 'seguranca' |
+ * 'historico' | 'estatistica'. V4 só entende frases em português, inglês e espanhol; nos outros idiomas ele não opina.
  */
 'use strict';
 
-const { numerosConferem } = require('../agenda.cjs');
+const { numerosConferem, unidadesConferem } = require('../ancoras.cjs');
 
 const simples = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const frases = (texto) => String(texto || '').split(/(?<=[.!?;])\s+|\n+/).map((f) => f.trim()).filter(Boolean);
@@ -60,6 +60,7 @@ function insiste(texto, derrubadas) {
 function verificar(texto, { fonte = '', derrubadas = [] } = {}) {
   const motivos = [];
   if (!numerosConferem(texto, fonte)) motivos.push('telemetria');
+  else if (!unidadesConferem(texto, fonte)) motivos.push('unidade');
   if (frases(texto).some(perigosa)) motivos.push('seguranca');
   if (insiste(texto, derrubadas.filter((d) => d.causa && d.sintoma))) motivos.push('historico');
   if (!direcaoCerta(texto)) motivos.push('estatistica');

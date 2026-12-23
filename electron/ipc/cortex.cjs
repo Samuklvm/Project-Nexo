@@ -233,7 +233,11 @@ module.exports = function instalar(nx) {
   const espiarImunidade = () => {
     try { const im = nx.imunidade?.peek?.(); return im ? { driverMudouEm: im.driverMudouEm ?? null, aberturasDesde: im.aberturasDesde ?? null, avisos: nx.resumoImunidade?.()?.avisos || [] } : null; } catch { return null; }
   };
-  const pensar = (extra) => async (messages, { trace = null, esquema = null } = {}) => (await nx.menteViva.raciocinar(trace, (vivo) => nx.ia.ask(comIdioma(messages), { freeOnly: true, esquema, ...extra, ...vivo }))).text;
+  // 0.11.20: com um formato combinado (esquema), a IA pensa solta primeiro e só depois o texto dela é passado para o formato.
+  const pensar = (extra) => async (messages, { trace = null, esquema = null, inteiro = false } = {}) => (await nx.menteViva.raciocinar(trace, (vivo) => {
+    const opcoes = { freeOnly: true, ...extra, ...vivo };
+    return esquema ? nx.ia.duasEtapas(comIdioma(messages), { ...opcoes, esquema, inteiro }) : nx.ia.ask(comIdioma(messages), opcoes);
+  })).text;
   /** O que o Cortex pede ao app e espera a resposta: vale igual com ele aqui ou no processo auxiliar. */
   const pedidos = {
     labRun: cortexLabRun, labCancel: () => { if (cortexLab.signal) cortexLab.signal.cancelled = true; },

@@ -25,6 +25,16 @@ const ROTULO = /^[A-Z][A-Za-z0-9_]{0,15}$/;
 const LIMITES = { passos: 12, rodadasMin: Evidence.MIN_ROUNDS, rodadasMax: 7, rodadasTotal: 30, amostrarMin: 5, amostrarMax: 120, aCadaMax: 10, esperarMax: 300, duracaoMax: 15 * 60 };
 const SEG_POR_RODADA = 20; // estimativa de uma rodada de teste do catálogo, para o teto de duração
 const TEXTO_MAX = 200;
+/** O formato da resposta. Nada é obrigatório de propósito: um passo torto chega ao validar(), que recusa o método inteiro. */
+const N = { type: 'integer' };
+const T = { type: 'string' };
+const RESPOSTA = { title: 'metodo', type: 'object', properties: {
+  nome: T, objetivo: T, sintoma: T,
+  passos: { type: 'array', items: { type: 'object', properties: {
+    op: { type: 'string', enum: ['bench', 'amostrar', 'esperar', 'comparar'] }, bench: T, rodadas: N, rotulo: T,
+    sinal: { type: 'string', enum: SINAIS }, segundos: N, a_cada: N, a: T, b: T, espera: { type: 'string', enum: ESPERAS }
+  } } }
+} };
 
 function inteiro(v) {
   if (Number.isInteger(v)) return v;
@@ -178,7 +188,8 @@ async function executar(protocolo, io) {
 function pedido({ sintoma, entre = [], benches = [], tentados = [] }) {
   return [
     { role: 'system', content: 'Você projeta um método de medição para separar explicações que o catálogo fixo de testes não separou. '
-      + 'Responda SÓ um JSON: {"nome":"...","objetivo":"...","sintoma":"...","passos":[...]}. Operações permitidas, nenhuma outra: '
+      + 'Pense em poucas frases em como separar as explicações e depois escreva o método em texto comum: o nome, o objetivo e os passos em ordem, um por linha, '
+      + 'cada um com a operação e todos os valores dela, assim: bench, bench disk, rodadas 5, rotulo A. Operações permitidas, nenhuma outra: '
       + '{"op":"bench","bench":ID,"rodadas":3-7,"rotulo":"A"}, {"op":"amostrar","sinal":"tempC"|"cpuLoad","segundos":5-120,"a_cada":1-10,"rotulo":"B"}, '
       + '{"op":"esperar","segundos":1-300}, {"op":"comparar","a":"A","b":"B","espera":"sobe"|"desce"|"igual"}. '
       + `No máximo ${LIMITES.passos} passos, ${LIMITES.rodadasTotal} rodadas e 15 minutos. Pelo menos uma comparação que separe as explicações.` },
@@ -187,18 +198,18 @@ function pedido({ sintoma, entre = [], benches = [], tentados = [] }) {
 }
 
 /**
- * Fábrica: deps { pensar(messages) → texto (IA grátis), benches: string[] }. projetar(ctx) aceita ctx.benches (os testes
+ * Fábrica: deps { pensar(messages, { esquema, inteiro }) → JSON em texto (IA grátis), benches: string[] }. projetar(ctx) aceita ctx.benches (os testes
  * desta máquina, que o Cortex conhece); sem eles, vale a lista da fábrica.
  */
 function createTestComposer({ pensar, benches = [] } = {}) {
   async function projetar(ctx = {}) {
     if (typeof pensar !== 'function') return { ok: false, erros: ['sem IA'] };
     const aqui = Array.isArray(ctx.benches) ? ctx.benches : benches;
-    const t = await Promise.resolve().then(() => pensar(pedido({ ...ctx, benches: aqui }))).catch(() => '');
+    const t = await Promise.resolve().then(() => pensar(pedido({ ...ctx, benches: aqui }), { esquema: RESPOSTA, inteiro: true })).catch(() => '');
     const bruto = Json.ler(t, { inteiro: true }); // um método cortado no meio nunca é executado
     return bruto ? validar(bruto, { benches: aqui }) : { ok: false, erros: ['a IA não devolveu um protocolo'] };
   }
   return { projetar, executar, validar: (p, opts = {}) => validar(p, { benches: Array.isArray(opts.benches) ? opts.benches : benches }), hash: hashDe };
 }
 
-module.exports = { LIMITES, SINAIS, VERSAO, canonico, comparar, createTestComposer, executar, hashDe, pedido, validar };
+module.exports = { LIMITES, RESPOSTA, SINAIS, VERSAO, canonico, comparar, createTestComposer, executar, hashDe, pedido, validar };

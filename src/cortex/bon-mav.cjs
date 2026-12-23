@@ -1,22 +1,22 @@
 /*
  * Cortex · o voto do enxame (v0.11.19, fatia 19.2, itens 15 a 18). Várias IAs respondem à mesma pergunta; aqui os quatro
  * verificadores cortam as que não fecham e as que sobram votam, cada uma com o peso que ganhou acertando
- * (enxame/calibragem.cjs). Puro: quem chama as IAs é ciclos/enxame.cjs.
+ * (enxame/calibragem.cjs). Puro: quem chama as IAs é ciclos/enxame.cjs, e quem
+ * tenta derrubar a resposta depois do voto são electron/ia/verify-march.cjs e verify-adversarial.cjs.
  *
  *  - votarCausas: a chance de cada causa é a média, em log-odds, do que cada IA disse. Quem não citou a causa também
  *    conta: ela não a achou provável. Os minutos medidos puxam um pouco para cima ou para baixo.
  *  - votarTexto: ganha a resposta que mais combina com as outras boas, e não a mais bonita. Se a maioria diz que não há
  *    nada a contar, não há.
- *  - pedidoConferencia: outra IA recebe os números e as afirmações soltas, sem saber quem as disse nem ver a resposta
- *    inteira, e tenta derrubar cada uma. Só a maioria corta; empate não corta.
  *  - pedidoDesempate: o conselheiro só escolhe entre as opções que já passaram.
  * Um consenso não prova nada: a causa entra no mapa como suspeita fraca, e só um experimento a confirma.
  */
 'use strict';
 
 const Mind = require('./mind.js');
+const { semMarcas } = require('./ancoras.cjs');
 const { SISTEMA } = require('./lembrancas.js');
-const { frases, simples, verificar } = require('./enxame/verificadores.cjs');
+const { simples, verificar } = require('./enxame/verificadores.cjs');
 
 const SILENCIO = 0.15; // a chance que uma IA dá, sem dizer, à causa que ela não citou
 const SEM_CHANCE = 0.5; // citou sem dizer a chance
@@ -84,8 +84,8 @@ function votarCausas(respostas, { caso, mensagens, derrubadas = [], correlacao =
 
 const PALAVRA = /[\p{L}\d]{4,}|\d+(?:[.,]\d+)?/gu;
 function parecidas(a, b) {
-  const x = new Set(simples(a).match(PALAVRA) || []);
-  const y = new Set(simples(b).match(PALAVRA) || []);
+  const x = new Set(simples(semMarcas(a)).match(PALAVRA) || []);
+  const y = new Set(simples(semMarcas(b)).match(PALAVRA) || []);
   const juntas = [...x].filter((w) => y.has(w)).length;
   const todas = x.size + y.size - juntas;
   return todas ? juntas / todas : 0;
@@ -98,7 +98,7 @@ function votarTexto(respostas, { mensagens, derrubadas = [], pesoDe = pesoSempre
     const texto = String(r.texto || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
     const nada = ehNada(texto);
     const motivos = nada ? [] : verificar(texto, contexto);
-    if (!nada && texto.length < 12) motivos.push('vazia');
+    if (!nada && semMarcas(texto).length < 12) motivos.push('vazia');
     return { texto, modelo: r.modelo, peso: pesoDe(r.modelo).peso, nada, motivos };
   });
   const boas = lidas.filter((r) => !r.nada && !r.motivos.length);
@@ -114,42 +114,11 @@ function votarTexto(respostas, { mensagens, derrubadas = [], pesoDe = pesoSempre
     ordem: nada ? [] : ordem, nada,
     disputa: !nada && Boolean(dois) && dois.nota >= PERTO * um.nota && parecidas(um.texto, dois.texto) < DIFERENTES,
     conferidas: lidas.map((r) => ({ m: r.modelo, cortada: r.motivos.length > 0 })),
-    cortes: lidas.filter((r) => r.motivos.length).map((r) => ({ texto: r.texto.slice(0, 200), motivos: r.motivos }))
+    cortes: lidas.filter((r) => r.motivos.length).map((r) => ({ texto: semMarcas(r.texto).slice(0, 200), motivos: r.motivos }))
   };
 }
 
-// ---------- os conferentes e o conselheiro ----------
-
-const ALEGACOES_MAX = 4;
-const alegacoesDoTexto = (texto) => frases(texto).slice(0, ALEGACOES_MAX);
-
-function pedidoConferencia(alegacoes, mensagens) {
-  return [
-    { role: 'system', content: SISTEMA },
-    {
-      role: 'user',
-      content: `Dados medidos neste PC:\n${fonteDe(mensagens).slice(0, 6000)}\n\nTente derrubar cada afirmação abaixo usando só os dados acima:\n${alegacoes.map((a, i) => `${i + 1}. ${a}`).join('\n')}\n\n`
-        + 'Pense em poucas frases e termine com uma linha por afirmação, neste formato, em qualquer idioma:\n1 | X | o dado que a contradiz\n2 | OK\nUse X só quando um dado acima contradiz a afirmação. Falta de prova não derruba.'
-    }
-  ];
-}
-/** -> [true (derrubada) | false (de pé) | null (não disse)] */
-function lerConferencia(texto, n) {
-  const out = Array.from({ length: n }, () => null);
-  for (const linha of String(texto || '').replace(/[*`]/g, '').split('\n')) {
-    const m = /^\s*(\d{1,2})\s*\|\s*(x|ok)\b/i.exec(linha);
-    const i = m ? Number(m[1]) - 1 : -1;
-    if (i >= 0 && i < n) out[i] = m[2].toLowerCase() === 'x';
-  }
-  return out;
-}
-/** pareceres: o lerConferencia de cada conferente -> os índices derrubados pela maioria de quem opinou. */
-function derrubadasPor(pareceres, n) {
-  return Array.from({ length: n }, (_, i) => i).filter((i) => {
-    const ditos = pareceres.map((p) => p[i]).filter((v) => v !== null);
-    return ditos.length > 0 && ditos.filter(Boolean).length * 2 > ditos.length;
-  });
-}
+// ---------- o conselheiro ----------
 
 function pedidoDesempate(opcoes, mensagens) {
   return [
@@ -164,4 +133,4 @@ function lerDesempate(texto, n) {
   return v >= 0 && v <= n ? v - 1 : null;
 }
 
-module.exports = { alegacoesDoTexto, derrubadasPor, lerConferencia, lerDesempate, parecidas, pedidoConferencia, pedidoDesempate, votarCausas, votarTexto };
+module.exports = { lerDesempate, parecidas, pedidoDesempate, votarCausas, votarTexto };
