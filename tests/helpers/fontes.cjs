@@ -34,7 +34,7 @@ const PARTES = {
   'src/view-deep.js': ['src/view-deep.js', 'src/view-deep/constelacao.js', 'src/view-deep/progresso.js', 'src/view-deep/relatorio.js'],
   'src/view-drivers.js': ['src/view-drivers.js', 'src/view-drivers/base.js', 'src/view-drivers/cartoes-e-backups.js', 'src/view-drivers/eventos.js'],
   'src/view-optimizer.js': ['src/view-optimizer.js', 'src/view-optimizer/base.js', 'src/view-optimizer/resultado.js', 'src/view-optimizer/achados.js'],
-  'src/view-sessions.js': ['src/view-sessions.js', 'src/view-sessions/base.js', 'src/view-sessions/gravacao.js', 'src/view-sessions/pecas-linux.js'],
+  'src/view-sessions.js': ['src/view-sessions.js', 'src/view-sessions/base.js', 'src/view-sessions/caixa-preta.js', 'src/view-sessions/gravacao.js', 'src/view-sessions/pecas-linux.js'],
   'src/novidades.js': ['src/novidades.js', 'src/novidades/0.11.4-a-0.11.11.js', 'src/novidades/0.8.0-a-0.11.3.js'],
   'dev/mock-bridge.js': ['dev/mock-bridge.js', 'dev/mock-bridge/biblioteca.js', 'dev/mock-bridge/analise-profunda.js'],
 };

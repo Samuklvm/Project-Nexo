@@ -53,6 +53,7 @@ module.exports = function instalar(nx) {
     anel: async () => nx.anel.ler(),
     lerTemp: IS_LINUX ? async () => Math.max(...(await linux.temperatures()).map((z) => z.celsius)) : null,
     lerApp: (o) => (o === 'nexo' ? appMetrics.amostra() : medidas()),
+    aoLer: (linha, onde, seguida) => nx.pulsoNaCaixa(linha, onde, seguida),
     aoSurpreender: ({ at, ...data }) => nx.cortex.observeEvent({ kind: 'surpresa', at, data }),
     // Uma falha que se repete a cada segundo entra uma vez só no registro.
     registrar: (error) => { if (!avisou) { avisou = true; errorLog.record({ source: 'cortex', level: 'aviso', message: `O pulso falhou: ${String(error?.message || error).slice(0, 200)}`, context: { etapa: 'pulso' } }); } }

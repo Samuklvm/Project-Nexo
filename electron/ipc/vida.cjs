@@ -85,7 +85,7 @@ module.exports = function instalar(nx) {
   setInterval(vigia.conferirMemoria, MEMORIA_CADA_MS).unref?.();
 
   app.whenReady().then(() => {
-    try { powerMonitor.on('suspend', () => { vigia.dormiu(); const r = energia.dormir(); crumb('energia', 'antes de dormir', `${r.ms}ms`); }); } catch { /* sem powerMonitor */ }
+    try { powerMonitor.on('suspend', () => { vigia.dormiu(); nx.caixaPreta?.pausar(); const r = energia.dormir(); crumb('energia', 'antes de dormir', `${r.ms}ms`); }); } catch { /* sem powerMonitor */ }
     setTimeout(async () => {
       try {
         const marca = path.join(app.getPath('userData'), 'quedas-nativas.json');

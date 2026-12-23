@@ -315,6 +315,19 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
       cortexIncidentes: async () => [{ id: 1, at: now - 26 * 3600e3, motivo: 'fps', porque: 'o FPS caiu pela metade', jogo: true, n: 120, sinais: [
         { id: 'vram', nivel: 'aviso', texto: 'A memória da placa de vídeo encheu e o jogo passou a usar a RAM do PC (a memória compartilhada subiu 1,2 GB). Isso trava: baixe a qualidade das texturas ou a resolução.' },
         { id: 'shader', nivel: 'info', texto: 'O driver de vídeo mudou em 07/12 e esta é uma das primeiras aberturas de jogo depois disso: o jogo provavelmente estava recompilando o cache de shader.' }] }],
+      cortexIncidente: async (id) => {
+        const at = now - 26 * 3600e3;
+        const linhas = Array.from({ length: 121 }, (_, i) => { const s = i - 120; const perto = Math.max(0, s + 14); return { s, fps: Math.round(143 - perto * 6.4 + Math.sin(i / 2) * 4), cpu: Math.round(41 + Math.sin(i / 7) * 5 + perto), gpu: Math.round(88 + Math.sin(i / 5) * 4 - perto * 2) }; });
+        return { id, at, motivo: 'fps', porque: 'o FPS caiu pela metade', jogo: true, n: 120, sinais: [], linhas, investigacao: { inv: 'x', status: 'aberta' }, momentos: [
+          { s: -412, tipo: 'diario', nivel: 'info', texto: 'Ajuste no PC: Plano de energia trocado para Alto desempenho' },
+          { s: -14, tipo: 'medida', nivel: 'info', texto: 'memória da placa de vídeo em uso: de 7,1 GB para 7,9 GB' },
+          { s: -11, tipo: 'medida', nivel: 'info', texto: 'memória do PC emprestada à placa de vídeo: de 210 MB para 1,4 GB' },
+          { s: -8, tipo: 'medida', nivel: 'info', texto: 'quadros por segundo: de 143 para 58' },
+          { s: -1.4, tipo: 'quadro', nivel: 'aviso', texto: 'O quadro ruim: 312 ms com a imagem parada' },
+          { s: 0, tipo: 'travada', nivel: 'aviso', texto: 'o FPS caiu pela metade' },
+          { s: 0.3, tipo: 'placa', nivel: 'info', texto: 'Placa de vídeo logo depois: 74 °C, 61% de uso' }] };
+      },
+      cortexIncidenteExportar: async () => ({ ok: true, file: 'nexo-1.nexotrace' }),
       cortexTravouAgora: async () => ({ ok: true, id: 2, n: 30, sinais: [] }),
       cortexConvite: async (inv, escolha) => { mockInvites = mockInvites.filter((x) => x.inv !== inv); return escolha === 'agora' ? { ok: true, status: 'continua' } : { ok: true }; },
       cortexColateral: async (knob) => { mockInvites = mockInvites.filter((x) => x.knob !== knob); return { ok: true }; },

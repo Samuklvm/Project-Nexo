@@ -263,6 +263,9 @@ function instalarObservacao(cerebro) {
       const sinais = [...CaixaPreta.analisar(amostras, inc, ctx || {}), ...Marcas.sinais(inc.marcas)].map((x) => ({ id: x.id, nivel: x.nivel, texto: x.texto, valor: finite(x.valor) ? x.valor : null }));
       const extra = {};
       for (const k of ['de', 'para', 'quadroMs', 'silencioMs']) if (finite(inc[k])) extra[k] = Math.round(inc[k]);
+      // "Travou agora!": quanto tempo antes do atalho o quadro ruim aconteceu
+      if (finite(inc.quadroEm) && inc.quadroEm <= inc.at) extra.quadroHaMs = Math.round(inc.at - inc.quadroEm);
+      if (typeof inc.nome === 'string' && inc.nome) extra.nome = inc.nome.slice(0, 80);
       const placa = Forense.placaNaHora(ctx?.placa, inc.at);
       const data = { motivo: inc.motivo, jogo: inc.jogo === true, sinais, n: amostras.length, ...extra, ...(placa ? { placa } : {}), ...(inc.marcas?.length ? { marcas: inc.marcas } : {}) };
       const id = memory.addEvent({ kind: 'incidente', at: inc.at, data });
@@ -274,16 +277,25 @@ function instalarObservacao(cerebro) {
       return { id, at: inc.at, ...data };
     }, null);
   }
-  /** Os incidentes dos últimos 30 dias, do mais novo ao mais antigo (para a sala Sessões e a Conversa). */
-  function incidentes({ limit = 12 } = {}) {
-    return safe('incidente', () => memory.events({ kind: 'incidente', from: now() - 30 * DAY, limit: Math.max(1, Math.min(100, Number(limit) || 12)), order: 'desc' })
-      .map((e) => ({ id: e.id, at: e.at, motivo: e.data.motivo, porque: CaixaPreta.MOTIVO[e.data.motivo] || e.data.motivo, jogo: e.data.jogo === true, sinais: Array.isArray(e.data.sinais) ? e.data.sinais : [], n: e.data.n || 0 })), []);
+  /**
+   * Os incidentes dos últimos 30 dias, do mais novo ao mais antigo (para a sala Sessões e a Conversa). Com `texto`, os que
+   * combinam com ele vêm antes, de qualquer data.
+   */
+  function incidentes({ limit = 12, texto = '' } = {}) {
+    return safe('incidente', () => {
+      const n = Math.max(1, Math.min(100, Number(limit) || 12));
+      // as duas mais novas sempre cabem: a pergunta pode ser sobre a travada de agora
+      const achados = texto ? (memory.canonico?.buscarIncidentes(texto, Math.max(1, n - 2)) || []).map((id) => memory.evento(id)).filter(Boolean) : [];
+      const novos = memory.events({ kind: 'incidente', from: now() - 30 * DAY, limit: n, order: 'desc' });
+      return [...new Map([...achados, ...novos].map((e) => [e.id, e])).values()].slice(0, n).map(resumoDoIncidente);
+    }, []);
   }
+  const resumoDoIncidente = (e) => ({ id: e.id, at: e.at, motivo: e.data.motivo, porque: CaixaPreta.MOTIVO[e.data.motivo] || e.data.motivo, jogo: e.data.jogo === true, sinais: Array.isArray(e.data.sinais) ? e.data.sinais : [], n: e.data.n || 0, ...(e.data.nome ? { nome: e.data.nome } : {}) });
   /** A temperatura do processador mudou de patamar nos últimos 3 dias? (effort-controller.cjs) */
   const patamarSubiu = () => safe('sinais', () => sinais.patamar(), false);
   Object.assign(cerebro, {
     anomaliesOf, changed, engine, enqueue, horasLigado, incidentes, markDone, noteLab, observeEvent, observeIncidente,
-    observeMinute, observeQuick, patamarSubiu, pending, queueEvent, queued, reloadQueue, views
+    observeMinute, observeQuick, patamarSubiu, pending, queueEvent, queued, reloadQueue, resumoDoIncidente, views
   });
 }
 

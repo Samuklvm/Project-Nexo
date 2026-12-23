@@ -5,7 +5,7 @@
  *   inspect_manifest({ ref? })                          o índice, ou o original inteiro de um ponteiro
  *   slice_timeline({ em, antes?, depois?, campos? })    a linha do tempo em volta de um momento
  *   grep_logs({ texto?, tipo?, dias? })                 eventos e registros com esse texto, ao pé da letra
- *   fts5_query({ pergunta })                            os registros que mais combinam com a pergunta
+ *   fts5_query({ pergunta })                            os registros e as travadas que mais combinam com a pergunta
  *   compute_stats({ campo, dias?, com? })               a conta feita aqui, sobre todos os minutos
  *   sub_llm_map({ pergunta, tipo, dias? })              a pergunta em cada bloco de um texto comprido
  *
@@ -21,6 +21,7 @@ const Forense = require('./forense.cjs');
 const Lembrancas = require('../lembrancas.js');
 const Manifesto = require('./manifesto.cjs');
 const { MACROS } = require('./macros.cjs');
+const { textoDoIncidente } = require('../memory/busca-incidentes.cjs');
 const { DAY, MIN, finite } = require('../ciclos/comum.cjs');
 
 const SAIDA_MAX = 3600; // o que volta de cada comando; a Conversa corta em 4.000
@@ -136,7 +137,10 @@ function criarRepl({ memory, agora = Date.now, indice, perguntar = null, profund
       return caber({ total: achados.length, linhas: achados.slice(0, LINHAS) }, 'linhas');
     },
     fts5_query({ pergunta }) {
-      const achados = memory.buscar(pergunta, { limit: 12 }).map((r) => `[r:${r.id}] ${Manifesto.quando(r.at)} ${r.kind}: ${Lembrancas.textoDe(r.kind, r.data).slice(0, 300)}`);
+      const registros = memory.buscar(pergunta, { limit: 12 }).map((r) => `[r:${r.id}] ${Manifesto.quando(r.at)} ${r.kind}: ${Lembrancas.textoDe(r.kind, r.data).slice(0, 300)}`);
+      const travadas = (memory.canonico?.buscarIncidentes(pergunta, 4) || []).map((id) => memory.evento(id)).filter(Boolean)
+        .map((e) => `[e:${e.id}] ${Manifesto.quando(e.at)} incidente: ${textoDoIncidente(e.data).slice(0, 300)}`);
+      const achados = [...registros.slice(0, 12 - travadas.length), ...travadas];
       return caber({ total: achados.length, linhas: achados }, 'linhas');
     },
     compute_stats({ campo, com, dias = 14 }) {

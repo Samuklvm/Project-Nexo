@@ -72,7 +72,7 @@
     return window.NexoI18n.fmtDate(date, { hour: '2-digit', minute: '2-digit' });
   }
 
-  /** options: {series:[{label,color,data:[[t,v]]}], from, to, yMin, yMax, unit, decimals} */
+  /** options: {series:[{label,color,data:[[t,v]]}], from, to, yMin, yMax, unit, decimals, rotulos: [começo, fim], marcos: [t]} */
   function line(canvas, options, hover = null, progress = 1) {
     const { context, width, height } = prepare(canvas);
     const pad = { left: 38, right: 8, top: 10, bottom: 20 };
@@ -105,9 +105,9 @@
     }
     context.setLineDash([]);
     context.textAlign = 'left'; context.textBaseline = 'alphabetic';
-    context.fillText(tickLabel(from, to - from), pad.left, height - 4);
+    context.fillText(options.rotulos?.[0] ?? tickLabel(from, to - from), pad.left, height - 4);
     context.textAlign = 'right';
-    context.fillText(tickLabel(to, to - from), width - pad.right, height - 4);
+    context.fillText(options.rotulos?.[1] ?? tickLabel(to, to - from), width - pad.right, height - 4);
 
     for (const band of options.bands || []) {
       const top = yOf(Math.min(yMax, band.to));
@@ -116,6 +116,9 @@
       context.fillStyle = band.color; context.fillRect(pad.left, top, plotW, bottom - top);
       context.strokeStyle = band.line || band.color; context.setLineDash([4, 5]); context.beginPath(); context.moveTo(pad.left, Math.round(bottom) + 0.5); context.lineTo(width - pad.right, Math.round(bottom) + 0.5); context.stroke(); context.setLineDash([]);
     }
+
+    context.strokeStyle = 'rgba(255, 184, 107, 0.6)';
+    for (const marco of options.marcos || []) { const x = Math.round(xOf(marco)) + 0.5; context.beginPath(); context.moveTo(x, pad.top); context.lineTo(x, pad.top + plotH); context.stroke(); }
 
     context.save();
     if (progress < 1) { context.beginPath(); context.rect(0, 0, pad.left + plotW * progress + 8, height); context.clip(); }
