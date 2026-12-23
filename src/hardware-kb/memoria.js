@@ -219,6 +219,7 @@
       rebarCapable: info && !integrated ? info.rebar ?? null : null, needsRebar: Boolean(info?.needsRebar), legacyDriver: Boolean(info?.legacyDriver), entry: Boolean(info?.entry),
       variant: tier?.[1] ? tier[1].replace(/\s+/g, ' ') : null,
       vramBytes: finite(raw.vramBytes) && raw.vramBytes > 64 * 1024 ** 2 ? raw.vramBytes : null,
+      janelaBytes: finite(raw.janelaBytes) ? raw.janelaBytes : null, // quanto dela o processador enxerga (só o Linux com AMD conta)
       driver: { version: str(raw.driverVersion, 40) || null, date: str(raw.driverDate, 10) || null, ageDays: driverAge },
       link: decodeLink(raw.link), known: Boolean(info) || integrated
     };

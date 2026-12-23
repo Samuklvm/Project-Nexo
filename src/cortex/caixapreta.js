@@ -157,8 +157,8 @@
       const top = Array.isArray(s.cpu) ? s.cpu : [];
       estado.cpu = top.reduce((n, p) => n + (finite(p && p.cpu) ? p.cpu : 0), 0);
       const g = Array.isArray(s.gpu) ? s.gpu : [];
-      estado.gpu = g.length ? Math.max(...g.map((p) => (finite(p && p.util) ? p.util : 0))) : Number.NaN;
       const sys = s.sys && typeof s.sys === 'object' ? s.sys : {};
+      estado.gpu = g.length ? Math.max(...g.map((p) => (finite(p && p.util) ? p.util : 0))) : num(sys.gpu);
       estado.dpc = num(sys.dpc); estado.intr = num(sys.intr); estado.intrSeg = num(sys.intrSeg);
       estado.vramDed = num(sys.vramDedMB); estado.vramShr = num(sys.vramShrMB);
       const d = s.dwm && typeof s.dwm === 'object' ? s.dwm : {};
@@ -178,7 +178,7 @@
       const med = anel.mediana('fps', 30000, t);
       gravar();
       if (!estado.jogo) { baixos = 0; return null; }
-      if (finite(estado.worstMs) && estado.worstMs >= QUADRO_RUIM_MS) return incidente('travadinha', { quadroMs: Math.round(estado.worstMs) });
+      if (finite(estado.worstMs) && estado.worstMs >= QUADRO_RUIM_MS) return incidente('travadinha', { quadroMs: Math.round(estado.worstMs), ...(finite(p.worstEm) ? { quadroEm: p.worstEm } : {}) });
       baixos = finite(med) && med >= 30 && p.fps < med * 0.5 ? baixos + 1 : 0;
       if (baixos >= 2) { baixos = 0; return incidente('fps', { de: Math.round(med), para: Math.round(p.fps) }); }
       return null;

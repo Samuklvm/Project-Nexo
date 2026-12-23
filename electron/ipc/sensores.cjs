@@ -6,6 +6,9 @@ const { app } = require('electron');
 const { spawn } = require('child_process');
 const { createWinEvents } = require('../win-events-s1.cjs');
 const { createShmReader } = require('../shm-reader.cjs');
+const { createLinuxAnel } = require('../linux/anel.cjs');
+const { createGpuSysfs } = require('../linux/gpu-sysfs.cjs');
+const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
 const readline = require('readline');
@@ -112,7 +115,7 @@ $sensors | ConvertTo-Json -Compress
   nx.coletor = helperPath;
   nx.winEvents = process.platform === 'win32' ? createWinEvents({ exe: helperPath }) : null;
   const pecaDoAnel = app.isPackaged ? path.join(process.resourcesPath, 'shm', 'nexo_shm.node') : path.join(APP_DIR, 'native', 'shm', 'dist', 'nexo_shm.node');
-  nx.anel = createShmReader({ eventos: nx.winEvents, carregar: () => require(pecaDoAnel) });
+  nx.anel = IS_LINUX ? createLinuxAnel({ fs, gpu: createGpuSysfs({ fs, path }) }) : createShmReader({ eventos: nx.winEvents, carregar: () => require(pecaDoAnel) });
 
   function startSensorHost() {
     if (nx.sensorHost) return nx.sensorHost;

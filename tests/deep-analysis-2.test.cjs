@@ -56,6 +56,13 @@ test('revisão: casos que já enganaram os decodificadores e as regras', () => {
   assert.ok(clean.some((item) => item.id === 'estavel'));
   const broken = D.buildFindings({ profile, health: { platform: 'linux', events: { diskIo: 3 }, journalReadable: true } });
   assert.ok(!broken.some((item) => item.id === 'estavel') && broken.some((item) => item.id === 'linux-disco'));
+  // Placa AMD no Linux: a janela que o processador enxerga diz se o Resizable BAR está ligado; sem a leitura, nada é dito.
+  const amd = (janelaBytes, nome = 'AMD Radeon RX 6700 XT') => D.buildFindings({ profile: H.identify(baseInventory({ gpus: [{ name: nome, vendorId: '1002', vramBytes: 12 * GB, janelaBytes }] })) }).filter((item) => item.id.startsWith('gpu-rebar'));
+  assert.deepEqual(amd(12 * GB).map((item) => item.id), ['gpu-rebar-ok']);
+  assert.deepEqual(amd(256 * 1024 ** 2).map((item) => item.id), ['gpu-rebar']);
+  assert.match(JSON.stringify(amd(256 * 1024 ** 2)[0].evidence), /256,0 MB/);
+  assert.deepEqual(amd(undefined), []);
+  assert.deepEqual(amd(256 * 1024 ** 2, 'AMD Radeon RX 580'), [], 'placa que não tem o recurso');
   // Nenhum conselho manda pausar atualização ou desligar proteção.
   const all = JSON.stringify(D.BACKGROUND);
   assert.doesNotMatch(all, /pause as atualiza|pausar (as )?atualiza|desativ\w* o (antiv|defender)|desligu\w* o (antiv|defender)/i);

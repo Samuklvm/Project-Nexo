@@ -56,8 +56,8 @@ function createLinuxCollector({ fs, path, os, run = async () => ({ code: 1, stdo
         let name = null;
         const slot = String((await fs.realpath(dir).catch(() => '')) || '').split('/').pop();
         if (/^[\da-f:.]+$/i.test(slot)) { const out = await run('lspci', ['-mm', '-s', slot]); const parts = String(out.stdout || '').match(/"([^"]*)"/g); if (parts && parts.length >= 3) { name = `${parts[1].replace(/"/g, '')} ${parts[2].replace(/"/g, '')}`.replace(/\s+/g, ' ').slice(0, 80); } }
-        const vram = Number(await read(path.join(dir, 'mem_info_vram_total')));
-        gpus.push({ name: name || `GPU ${vendor}:${device}`, vendorId: /^[0-9A-F]{4}$/.test(vendor) ? vendor : null, deviceId: /^[0-9A-F]{4}$/.test(device) ? device : null, vramBytes: Number.isFinite(vram) && vram > 0 ? vram : null, link: await pciLink(dir) });
+        const [vram, janela] = (await Promise.all(['mem_info_vram_total', 'mem_info_vis_vram_total'].map((nome) => read(path.join(dir, nome))))).map(Number);
+        gpus.push({ name: name || `GPU ${vendor}:${device}`, vendorId: /^[0-9A-F]{4}$/.test(vendor) ? vendor : null, deviceId: /^[0-9A-F]{4}$/.test(device) ? device : null, vramBytes: Number.isFinite(vram) && vram > 0 ? vram : null, janelaBytes: Number.isFinite(janela) && janela > 0 ? janela : null, link: await pciLink(dir) });
       } else if (/^card\d+-/.test(entry)) {
         const dir = path.join('/sys/class/drm', entry);
         if ((await read(path.join(dir, 'status'))) !== 'connected') continue;

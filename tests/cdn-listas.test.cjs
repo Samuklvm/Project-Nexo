@@ -94,10 +94,10 @@ test('flags do painel: ficam abaixo da escolha da pessoa, e a regra que some dev
   const mudou = [];
   const f = createFlagsLocais({ ajustes: 'a', lerArquivo: () => JSON.stringify({ flags: { 'sync.lan': true } }), argv: ['--nexo-flag=ia.ferramentas'], aoMudar: (c) => mudou.push(c) });
   f.remotas({ 'sync.lan': false, 'ia.ferramentas': false, 'sync.automatico': false, estranha: true });
-  assert.deepEqual(f.todas(), { 'app.utilityWorker': false, 'ia.ferramentas': true, 'sync.automatico': false, 'sync.lan': true });
+  assert.deepEqual(f.todas(), { 'app.utilityWorker': false, 'ia.ferramentas': true, 'sync.automatico': false, 'sync.lan': true, 'telemetry.etwStutterRing': true });
   f.aplicar({ 'app.utilityWorker': true });
   f.remotas({ 'app.utilityWorker': false });
-  assert.deepEqual(f.todas(), { 'app.utilityWorker': true, 'ia.ferramentas': true, 'sync.automatico': true, 'sync.lan': true });
+  assert.deepEqual(f.todas(), { 'app.utilityWorker': true, 'ia.ferramentas': true, 'sync.automatico': true, 'sync.lan': true, 'telemetry.etwStutterRing': true });
   assert.deepEqual(mudou, [['sync.automatico'], ['app.utilityWorker'], ['sync.automatico']]);
 });
 

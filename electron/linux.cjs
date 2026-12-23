@@ -1,13 +1,14 @@
 /*
  * Camada Linux do Nexo. O que no Windows vem de PowerShell/CIM/Registro aqui vem de onde o Linux expõe:
  *  - unidades: /proc/mounts + statfs;  sensores: /sys/class/hwmon, cpufreq, gpu_busy_percent (AMD) e nvidia-smi;
- *  - programas: /proc/<pid>/stat e statm;  primeiro plano: xprop (_NET_ACTIVE_WINDOW / _NET_WM_PID; X11 e XWayland);
+ *  - programas: /proc/<pid>/stat e statm;  primeiro plano: o compositor do Wayland ou o xprop (X11 e XWayland);
  *  - energia: power-profiles-daemon (powerprofilesctl, sem root);  inicialização: ~/.config/autostart e /etc/xdg/autostart;
  *  - limpeza: /tmp, miniaturas antigas, relatórios do apport do próprio usuário e a Lixeira (especificação freedesktop).
  * Nada daqui roda como root. O TRIM passa pelo ajudante do pacote .deb (electron/broker/ajudante-linux.cjs) ou, sem
  * ele, pelo pkexec, que pede a senha (electron/elevate.cjs).
  */
 const { t } = require('../src/i18n.js');
+const { createDonoDaJanela } = require('./linux/dono-da-janela.cjs');
 
 const REAL_FS = new Set(['ext2', 'ext3', 'ext4', 'btrfs', 'xfs', 'f2fs', 'ntfs', 'ntfs3', 'fuseblk', 'vfat', 'exfat', 'zfs', 'bcachefs', 'jfs', 'reiserfs']);
 const SKIP_MOUNT = /^\/(snap|boot\/efi|var\/lib\/(docker|containers)|run|proc|sys|dev)(\/|$)/;
@@ -80,12 +81,13 @@ function hwmonType(name) {
 const SEM_ROTULO = { temp: 'Temperature', fan: 'Fan', in: 'Voltage', power: 'Power', freq: 'Clock' };
 const HWMON_LABEL = { coretemp: 'Processador (Intel)', k10temp: 'Processador (AMD)', zenpower: 'Processador (AMD)', get amdgpu() { return t('linux.placaVideoAmd'); }, get nouveau() { return t('linux.placaVideoNvidiaNouveau'); }, get i915() { return t('linux.videoIntel'); }, get xe() { return t('linux.videoIntel'); }, nvme: 'SSD NVMe', get drivetemp() { return t('linux.disco'); }, get acpitz() { return t('linux.zonaTermicaAcpi'); } };
 
-function createLinux({ fs, path, os, run, env = process.env }) {
+function createLinux({ fs, path, os, run, env = process.env, wayland = null }) {
   const home = () => env.HOME || os.homedir();
   const read = (file) => fs.readFile(file, 'utf8').then((text) => text.trim()).catch(() => null);
   const list = (dir) => fs.readdir(dir).catch(() => []);
   const which = async (command) => (await run('sh', ['-c', `command -v ${command}`])).code === 0;
   const minmax = new Map();
+  const dono = createDonoDaJanela({ fs, path, processos: () => processSample() });
 
   async function drives() {
     const mounts = parseMounts(await read('/proc/mounts') || '');
@@ -194,15 +196,28 @@ function createLinux({ fs, path, os, run, env = process.env }) {
     };
   }
 
-  /** Programa em primeiro plano (X11/XWayland). No Wayland puro o sistema não revela a janela ativa a outros apps. */
+  /** Um processo como o programa da frente. Sem o número dele não há o que vigiar: null. */
+  async function programa(pid) {
+    const [name, exe, cwd] = await Promise.all([read(`/proc/${pid}/comm`), fs.readlink(`/proc/${pid}/exe`).catch(() => null), fs.readlink(`/proc/${pid}/cwd`).catch(() => null)]);
+    // Jogos pelo Proton rodam como wine; a pasta de trabalho é a do jogo, então ela também serve para reconhecer.
+    return { pid, name: name || 'programa', path: exe && /wine|proton|steam-runtime|pressure-vessel/i.test(exe) && cwd ? path.join(cwd, 'jogo') : exe };
+  }
+  /**
+   * Programa em primeiro plano. No Wayland quem sabe é o compositor (electron/linux/wayland-toplevel.cjs); quando ele não
+   * conta (GNOME, KDE) ou no X11, vale o xprop, que enxerga o X11 e os jogos pelo XWayland.
+   */
   async function foreground() {
+    const janela = await wayland?.naFrente();
+    if (janela === null) return null;
+    if (janela) {
+      const pid = await dono.achar(janela.appId);
+      return pid ? { ...(await programa(pid)), ...(janela.telaCheia === null ? {} : { fullscreen: janela.telaCheia }) } : null;
+    }
     const active = parseActiveWindow((await run('xprop', ['-root', '_NET_ACTIVE_WINDOW'])).stdout);
     if (!active) return null;
     const pid = parseWmPid((await run('xprop', ['-id', active, '_NET_WM_PID'])).stdout);
     if (!pid) return null;
-    const [name, exe, cwd] = await Promise.all([read(`/proc/${pid}/comm`), fs.readlink(`/proc/${pid}/exe`).catch(() => null), fs.readlink(`/proc/${pid}/cwd`).catch(() => null)]);
-    // Jogos pelo Proton rodam como wine; a pasta de trabalho é a do jogo, então ela também serve para reconhecer.
-    return { pid, name: name || 'programa', path: exe && /wine|proton|steam-runtime|pressure-vessel/i.test(exe) && cwd ? path.join(cwd, 'jogo') : exe };
+    return programa(pid);
   }
 
   async function powerProfiles() {

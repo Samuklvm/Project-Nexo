@@ -70,7 +70,7 @@ O FPS vem do **PresentMon** (Intel, licença MIT), executado como programa separ
 | Recurso | Windows | Linux |
 |---|---|---|
 | Sensores | LibreHardwareMonitor (sensor-host .NET) | `/sys/class/hwmon`, `cpufreq`, `gpu_busy_percent` (AMD) e `nvidia-smi` |
-| Programas e sessões | PowerShell e contadores do Windows | `/proc` e `xprop` (X11 e XWayland; no Wayland puro a detecção automática de jogo não funciona) |
+| Programas e sessões | PowerShell e contadores do Windows | `/proc`, o compositor (Sway, Hyprland e parecidos, por `wlr-foreign-toplevel`) e `xprop` (X11 e XWayland; no GNOME e no KDE, um jogo em Wayland puro não é detectado sozinho) |
 | FPS | PresentMon | MangoHud (o Nexo lê o log; a opção de inicialização fica pronta em Sessões) |
 | Energia | planos do Windows (`powercfg`) | perfis do power-profiles-daemon |
 | Laboratório (beta) | 71 ajustes ocultos de energia (processador, núcleos, estados ociosos, núcleos híbridos, SATA/NVMe, PCIe, Wi-Fi), 9 testes, combinações inéditas, ponto de restauração; Raio-X de 109 ajustes (registro, serviços, plano ativo); teste com reinício (ABBA) | perfis de energia, sem root |

@@ -48,6 +48,7 @@ module.exports = function instalar(nx) {
   nx.emJogo = emJogo; // true, false ou null (ainda não sei): electron/ipc/ia.cjs decide com isso se a IA do PC pode trabalhar
   nx.focoDeJogo = (jogo) => {
     if (typeof jogo !== 'boolean') return;
+    nx.travadas?.foco(jogo);
     const entrou = jogo && emJogo() !== true;
     foco.em = Date.now();
     foco.jogo = jogo;

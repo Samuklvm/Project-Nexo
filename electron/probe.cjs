@@ -182,6 +182,8 @@ const maybe = (value, max) => (value === null || value === undefined || value ==
 function sysOf(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const out = { dpc: maybe(raw.dpc, 100), intr: maybe(raw.intr, 100), intrSeg: maybe(raw.intrSeg, 1e7), vramDedMB: maybe(raw.vramDedMB, 1e6), vramShrMB: maybe(raw.vramShrMB, 1e6) };
+  const gpu = maybe(raw.gpu, 100); // o uso da placa inteira: no Linux ninguém conta por programa
+  if (gpu !== null) out.gpu = gpu;
   // staleSince: desde quando o Windows parou de responder aos contadores (os campos que falharam vêm null).
   const staleSince = Number.isFinite(Number(raw.staleSince)) && Number(raw.staleSince) > 0 ? Number(raw.staleSince) : null;
   if (staleSince) return { ...out, staleSince };
@@ -248,7 +250,7 @@ function createProbe({ spawnFn = spawn, eventos = null, emit = () => {}, platfor
 }
 
 /** Sonda do Linux, toda em Node: primeiro plano (xprop), CPU por programa (/proc) e o custo do próprio Nexo. GPU por programa não tem fonte padrão no Linux. */
-function createLinuxProbe({ linux, emit = () => {}, match = () => null, interval = 4000, now = Date.now }) {
+function createLinuxProbe({ linux, anel = null, emit = () => {}, match = () => null, interval = 4000, now = Date.now }) {
   let timer = null;
   let previous = null;
   let previousAt = 0;
@@ -263,7 +265,7 @@ function createLinuxProbe({ linux, emit = () => {}, match = () => null, interval
     try { await tickBody(mine); } finally { busy = false; }
   }
   async function tickBody(mine) {
-    const [fg, snapshot] = await Promise.all([linux.foreground().catch(() => null), linux.processSample()]);
+    const [fg, snapshot, sys] = await Promise.all([linux.foreground().catch(() => null), linux.processSample(), anel?.ler().catch(() => null)]);
     if (mine !== generation || !timer) return;
     const at = now();
     const cores = Math.max(1, require('os').cpus().length);
@@ -279,7 +281,7 @@ function createLinuxProbe({ linux, emit = () => {}, match = () => null, interval
     }
     previous = snapshot; previousAt = at;
     const memory = process.memoryUsage().rss / 1048576;
-    const sample = normalizeProbe({ t: at, fg, cpu: cpu.toSorted((a, b) => b.cpu - a.cpu).slice(0, 5), gpu: [], self: { cpu: 0, memMB: Math.round(memory) } }, match);
+    const sample = normalizeProbe({ t: at, fg, cpu: cpu.toSorted((a, b) => b.cpu - a.cpu).slice(0, 5), gpu: [], sys, self: { cpu: 0, memMB: Math.round(memory) } }, match);
     if (!sample) return;
     emit(sample);
     for (const waiter of [...waiters]) waiter(sample);

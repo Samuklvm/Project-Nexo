@@ -10,6 +10,7 @@ const Engine = require('../engine.js');
 const Forense = require('../rlm/forense.cjs');
 const Skills = require('../skills.cjs');
 const { t: txt, tp: txp } = require('../../i18n.js');
+const Marcas = require('../marcas.cjs');
 const { createSinais } = require('../engine/sinais.cjs');
 const {
   DAY, GAME_LOAD, HOT_C, HOT_MINUTES, MIN, QUEUE_KINDS, QUEUE_MAX, diarioKnobs, finite, labMapEvents, machineOf,
@@ -248,11 +249,11 @@ function instalarObservacao(cerebro) {
     return safe('incidente', () => {
       if (!inc || !finite(inc.at) || !CaixaPreta.MOTIVO[inc.motivo]) return null;
       const amostras = Array.isArray(inc.amostras) ? inc.amostras.slice(-1200) : [];
-      const sinais = CaixaPreta.analisar(amostras, inc, ctx || {}).map((x) => ({ id: x.id, nivel: x.nivel, texto: x.texto, valor: finite(x.valor) ? x.valor : null }));
+      const sinais = [...CaixaPreta.analisar(amostras, inc, ctx || {}), ...Marcas.sinais(inc.marcas)].map((x) => ({ id: x.id, nivel: x.nivel, texto: x.texto, valor: finite(x.valor) ? x.valor : null }));
       const extra = {};
       for (const k of ['de', 'para', 'quadroMs', 'silencioMs']) if (finite(inc[k])) extra[k] = Math.round(inc[k]);
       const placa = Forense.placaNaHora(ctx?.placa, inc.at);
-      const data = { motivo: inc.motivo, jogo: inc.jogo === true, sinais, n: amostras.length, ...extra, ...(placa ? { placa } : {}) };
+      const data = { motivo: inc.motivo, jogo: inc.jogo === true, sinais, n: amostras.length, ...extra, ...(placa ? { placa } : {}), ...(inc.marcas?.length ? { marcas: inc.marcas } : {}) };
       const id = memory.addEvent({ kind: 'incidente', at: inc.at, data });
       if (!(id > 0)) { log('incidente', 'o incidente da caixa-preta não gravou'); return null; }
       if (amostras.length) memory.camera.put(`incidente:${id}`, amostras);

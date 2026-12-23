@@ -52,9 +52,9 @@ test('jogos no Linux: pastas da Steam (inclusive Proton) e do Heroic contam como
 test('MangoHud: lê só o bloco de quadros, em pedaços, e soma o FPS', async () => {
   const log = 'os,cpu,gpu,ram,kernel,driver,cpuscheduler\nArch,Ryzen,RX 6600,32GB,6.11,Mesa,\nfps,frametime,cpu_load,gpu_load,cpu_temp,gpu_temp,elapsed\n';
   let parsed = parseMangoChunk(log + '60,16.6,30,90,60,70,1\n120,8.3,', { header: null, rest: '' });
-  assert.deepEqual(parsed.frames, [{ ms: 16.6 }]);
+  assert.deepEqual(parsed.frames, [{ ms: 16.6, t: 0.000001 }]);
   parsed = parseMangoChunk('30,90,60,70,2\n', parsed.state);
-  assert.deepEqual(parsed.frames, [{ ms: 8.3 }]);
+  assert.deepEqual(parsed.frames, [{ ms: 8.3, t: 0.000002 }]);
   assert.match(launchOption('/home/a/.config/Nexo/mangohud'), /output_folder=\/home\/a\/\.config\/Nexo\/mangohud/);
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-mango-'));

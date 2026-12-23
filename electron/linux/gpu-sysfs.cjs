@@ -1,0 +1,58 @@
+/*
+ * A placa AMD pelo /sys (v0.11.20, item 10), sem root e sem abrir programa:
+ *
+ *  - memória dedicada em uso e a que transbordou para a RAM (GTT): o que trava o jogo quando a placa enche;
+ *  - quanto da memória o processador enxerga de uma vez (Resizable BAR ligado = toda ela);
+ *  - quantas vezes a conexão PCIe repetiu um pacote com erro: num PC saudável fica parado no zero.
+ *
+ * Uma placa que o Linux pôs para dormir não é lida: perguntar o uso a acordaria (notebook com duas placas).
+ *
+ * createGpuSysfs({ fs, path }) → .ler() → { gpu, vramDedMB, vramTotalMB, vramShrMB, visivelMB, visivelTotalMB, rebar,
+ * repeticoes, dormindo } (null em cada número = "não sei"), ou null sem placa AMD.
+ */
+'use strict';
+
+const RAIZ = '/sys/class/drm';
+const AMD = '0x1002';
+const MB = 1048576;
+const QUASE_TODA = 0.99;
+
+function createGpuSysfs({ fs, path }) {
+  let placa; // undefined = ainda não procurei; null = este PC não tem uma
+  const ler = async (arquivo) => {
+    const texto = await fs.readFile(path.join(placa.pasta, arquivo), 'utf8').catch(() => '');
+    return /^\d+\s*$/.test(texto) ? Number(texto) : null;
+  };
+  const emMB = async (arquivo) => { const n = await ler(arquivo); return n === null ? null : Math.round(n / MB); };
+
+  /** Com mais de uma placa AMD (a do processador e a dedicada), vale a de mais memória própria. */
+  async function achar() {
+    const placas = [];
+    for (const nome of await fs.readdir(RAIZ).catch(() => [])) {
+      if (!/^card\d+$/.test(nome)) continue;
+      const pasta = path.join(RAIZ, nome, 'device');
+      if ((await fs.readFile(path.join(pasta, 'vendor'), 'utf8').catch(() => '')).trim() !== AMD) continue;
+      const total = Number(await fs.readFile(path.join(pasta, 'mem_info_vram_total'), 'utf8').catch(() => 0));
+      placas.push({ pasta, total: Number.isFinite(total) ? total : 0 });
+    }
+    return placas.reduce((maior, p) => (!maior || p.total > maior.total ? p : maior), null);
+  }
+  const dormindo = async () => /^suspend/.test(await fs.readFile(path.join(placa.pasta, 'power', 'runtime_status'), 'utf8').catch(() => ''));
+
+  return {
+    async ler() {
+      if (placa === undefined) placa = await achar();
+      if (!placa) return null;
+      const dorme = await dormindo();
+      const acordada = (leitura, arquivo) => (dorme ? null : leitura(arquivo));
+      const [gpu, vramDedMB, vramTotalMB, vramShrMB, visivelMB, visivelTotalMB, repeticoes] = await Promise.all([
+        acordada(ler, 'gpu_busy_percent'), emMB('mem_info_vram_used'), emMB('mem_info_vram_total'), emMB('mem_info_gtt_used'),
+        emMB('mem_info_vis_vram_used'), emMB('mem_info_vis_vram_total'), acordada(ler, 'pcie_replay_count')
+      ]);
+      const rebar = vramTotalMB && visivelTotalMB ? visivelTotalMB >= vramTotalMB * QUASE_TODA : null;
+      return { gpu, vramDedMB, vramTotalMB, vramShrMB, visivelMB, visivelTotalMB, rebar, repeticoes, dormindo: dorme };
+    }
+  };
+}
+
+module.exports = { createGpuSysfs };

@@ -39,6 +39,7 @@ module.exports = function instalar(nx) {
   const appMetrics = createAppMetrics({ app });
   async function guardarIncidente(inc) {
     if (!inc) return null;
+    inc.marcas = nx.travadas?.perto(inc) || [];
     const d = (() => { try { return nx.imunidade.peek?.() || null; } catch { return null; } })();
     // A placa logo depois da travada (nvidia-smi, só em jogo: fora dele ela pode estar dormindo).
     const placa = inc.jogo ? await nx.lerNvidia().then(([p]) => (p ? { ...p, at: Date.now() } : null)).catch(() => null) : null;
@@ -65,7 +66,7 @@ module.exports = function instalar(nx) {
     try { void guardarIncidente(caixaPreta.sonda(sample, { ocioso: powerMonitor?.getSystemIdleTime?.() })); } catch { /* a caixa-preta nunca derruba a sonda */ }
     sendToWindow('session:probe', sample);
   };
-  const probe = IS_LINUX ? createLinuxProbe({ linux, emit: onProbeSample, match: probeMatch }) : createProbe({ eventos: nx.winEvents, emit: onProbeSample, match: probeMatch });
+  const probe = IS_LINUX ? createLinuxProbe({ linux, anel: nx.anel, emit: onProbeSample, match: probeMatch }) : createProbe({ eventos: nx.winEvents, emit: onProbeSample, match: probeMatch });
   const MANGO_DIR = () => path.join(app.getPath('userData'), 'mangohud');
   const fpsEmit = (channel, payload) => {
     if (channel === 'fps:update') { try { void guardarIncidente(caixaPreta.fps(payload)); } catch { /* a caixa-preta nunca derruba o FPS */ } }

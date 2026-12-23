@@ -1,8 +1,9 @@
 /*
- * Compila o leitor do anel de sensores (native/shm) com o node-gyp que já vem com o electron-builder e deixa o resultado
- * em native/shm/dist/nexo_shm.node. Usa só a Node-API, que não muda entre versões: o mesmo arquivo serve ao Node e ao
- * Electron. No Windows precisa do Visual Studio com C++ (o do GitHub já tem).
- *   npm run build:shm
+ * Compila as peças nativas com o node-gyp que já vem com o electron-builder: o leitor do anel de sensores (native/shm,
+ * Windows) e o aviso de pressão do Linux (native/psi). O resultado fica em native/<peça>/dist/nexo_<peça>.node. Usa só a
+ * Node-API, que não muda entre versões: o mesmo arquivo serve ao Node e ao Electron. No Windows precisa do Visual Studio
+ * com C++ e no Linux do gcc (os do GitHub já têm).
+ *   npm run build:shm        npm run build:psi
  *
  * O pacote de cabeçalhos do Node é baixado aqui e entregue pronto ao node-gyp (--tarball): o projeto usa o tar 8 em todas
  * as dependências, por segurança, e o node-gyp 12 ainda descompacta direto da rede de um jeito que o tar 8 não aceita.
@@ -14,7 +15,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const pasta = path.join(__dirname, '..', 'native', 'shm');
+const PECAS = { shm: 'x64', psi: process.arch };
+const peca = Object.keys(PECAS).find((nome) => nome === (process.argv[2] || 'shm'));
+if (!peca) throw new Error(`peça desconhecida; use uma destas: ${Object.keys(PECAS).join(', ')}`);
+const pasta = path.join(__dirname, '..', 'native', peca);
+const arquivo = `nexo_${peca}.node`;
 
 async function baixar(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(120000) });
@@ -34,16 +39,16 @@ async function cabecalhos(temporaria) {
 }
 
 async function principal() {
-  const temporaria = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-shm-'));
+  const temporaria = fs.mkdtempSync(path.join(os.tmpdir(), `nexo-${peca}-`));
   try {
     const origem = process.env.NEXO_NODE_DIR ? `--nodedir=${process.env.NEXO_NODE_DIR}` : `--tarball=${await cabecalhos(temporaria)}`;
-    execFileSync(process.execPath, [require.resolve('node-gyp/bin/node-gyp.js'), 'rebuild', '--release', '--arch=x64', origem], { cwd: pasta, stdio: 'inherit' });
+    execFileSync(process.execPath, [require.resolve('node-gyp/bin/node-gyp.js'), 'rebuild', '--release', `--arch=${PECAS[peca]}`, origem], { cwd: pasta, stdio: 'inherit' });
   } finally {
     fs.rmSync(temporaria, { recursive: true, force: true });
   }
   fs.mkdirSync(path.join(pasta, 'dist'), { recursive: true });
-  fs.copyFileSync(path.join(pasta, 'build', 'Release', 'nexo_shm.node'), path.join(pasta, 'dist', 'nexo_shm.node'));
-  console.log('ok: native/shm/dist/nexo_shm.node');
+  fs.copyFileSync(path.join(pasta, 'build', 'Release', arquivo), path.join(pasta, 'dist', arquivo));
+  console.log(`ok: native/${peca}/dist/${arquivo}`);
 }
 
 principal().catch((erro) => {

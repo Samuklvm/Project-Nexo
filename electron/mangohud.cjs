@@ -19,7 +19,9 @@ function parseMangoChunk(text, state = null) {
     if (!header) continue;
     const cells = line.split(',');
     const ms = Number(cells[header.indexOf('frametime')]);
-    if (Number.isFinite(ms) && ms > 0 && ms < 2000) frames.push({ ms });
+    if (!(Number.isFinite(ms) && ms > 0 && ms < 2000)) continue;
+    const ns = header.includes('elapsed') ? Number(cells[header.indexOf('elapsed')]) : Number.NaN; // desde o começo do log
+    frames.push(ns > 0 ? { ms, t: ns / 1e6 } : { ms });
   }
   return { frames, state: { header, rest } };
 }
@@ -34,6 +36,9 @@ function createMangoRunner({ fs, path, dir, emit = () => {}, now = Date.now, int
   let parse = { header: null, rest: '' };
   let frames = [];
   let lastEmit = 0;
+  // O log conta o tempo desde que começou, não a hora. A menor diferença já vista entre "agora" e a última linha é a
+  // hora em que ele começou: toda leitura chega um pouco depois do quadro, nunca antes.
+  let comecou = Infinity;
 
   async function newestLog() {
     const names = (await fs.readdir(dir).catch(() => [])).filter((name) => name.endsWith('.csv') && !name.endsWith('_summary.csv'));
@@ -46,7 +51,7 @@ function createMangoRunner({ fs, path, dir, emit = () => {}, now = Date.now, int
   }
 
   async function poll() {
-    if (!file) { file = await newestLog(); offset = 0; parse = { header: null, rest: '' }; if (!file) return; }
+    if (!file) { file = await newestLog(); offset = 0; comecou = Infinity; parse = { header: null, rest: '' }; if (!file) return; }
     const handle = await fs.open(file, 'r').catch(() => null);
     if (!handle) return;
     try {
@@ -57,6 +62,8 @@ function createMangoRunner({ fs, path, dir, emit = () => {}, now = Date.now, int
       offset += buffer.length;
       const result = parseMangoChunk(buffer.toString('utf8'), parse);
       parse = result.state;
+      const ultima = result.frames.at(-1)?.t;
+      if (ultima !== undefined) comecou = Math.min(comecou, now() - ultima);
       frames.push(...result.frames);
       if (frames.length > 400000) frames = frames.slice(-400000);
     } finally { await handle.close(); }
@@ -64,7 +71,8 @@ function createMangoRunner({ fs, path, dir, emit = () => {}, now = Date.now, int
       lastEmit = now();
       const recent = frames.slice(-240);
       const avgMs = recent.reduce((sum, frame) => sum + frame.ms, 0) / recent.length;
-      emit('fps:update', { fps: 1000 / avgMs, worstMs: Math.max(...recent.map((frame) => frame.ms)), frames: frames.length });
+      const pior = recent.reduce((a, frame) => (frame.ms > a.ms ? frame : a), recent[0]);
+      emit('fps:update', { fps: 1000 / avgMs, worstMs: pior.ms, frames: frames.length, ...(pior.t === undefined ? {} : { worstEm: comecou + pior.t }) });
     }
   }
 
