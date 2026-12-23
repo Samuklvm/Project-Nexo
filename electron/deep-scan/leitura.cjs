@@ -208,9 +208,13 @@ function parseObserveLine(line) {
       procs.push({ pid, cpu: num(row.cpu, 0, 100) || 0, io: num(row.io, 0, 1e12) || 0, mem: num(row.mem, 0, 2 ** 42) || 0 });
     }
     const gpu = asList(raw.gpu).slice(0, 40).map((row) => ({ pid: num(row?.pid, 1, 2 ** 31), util: num(row?.util, 0, 100) || 0, engine: /^[\w ]{1,20}$/.test(String(row?.engine || '')) ? String(row.engine) : null, d3: num(row?.d3, 0, 100) })).filter((row) => row.pid);
+    const motores = asList(raw.motores).slice(0, 24).map((m) => ({
+      id: text(m?.id, 80), tipo: text(m?.tipo, 20), uso: num(m?.uso, 0, 1000) || 0,
+      donos: asList(m?.donos).slice(0, 8).map((d) => ({ pid: num(d?.pid, 1, 2 ** 31), uso: num(d?.uso, 0, 100) || 0 })).filter((d) => d.pid)
+    })).filter((m) => m.id && m.tipo);
     const c = raw.cpu || {};
     return {
-      kind: 'tick', i: num(raw.i, 0, 1000), t: num(raw.t, 0, 1e14) || Date.now(), procs, gpu, fresh: procInfo(raw.fresh),
+      kind: 'tick', i: num(raw.i, 0, 1000), t: num(raw.t, 0, 1e14) || Date.now(), procs, gpu, motores, fresh: procInfo(raw.fresh),
       cpu: { total: num(c.total, 0, 100), dpc: num(c.dpc, 0, 100), irq: num(c.irq, 0, 100), maxFreq: num(c.maxFreq, 0, 200), perf: num(c.perf, 0, 400), limit: num(c.limit, 0, 100), mhz: num(c.mhz, 0, 20000) },
       mem: { availMB: num(raw.mem?.availMB, 0, 1e8), hardFaults: num(raw.mem?.hardFaults, 0, 1e9), commit: num(raw.mem?.commit, 0, 2 ** 50), limit: num(raw.mem?.limit, 0, 2 ** 50) },
       disk: { busy: num(raw.disk?.busy, 0, 100), queue: num(raw.disk?.queue, 0, 1e5), bytes: num(raw.disk?.bytes, 0, 1e12) },

@@ -3225,5 +3225,8 @@
   "atlas.item.xfade-opencl.titulo": "Transições na placa de vídeo no FFmpeg",
   "atlas.item.xfade-opencl.resumo": "O filtro xfade_opencl faz a transição entre dois vídeos na placa em vez do processador.",
   "atlas.item.xfade-opencl.porque": "Ajuda em vídeo grande, mas copiar cada quadro para a placa e de volta também custa tempo. Num vídeo pequeno pode ficar mais lento.",
-  "atlas.leitura.nvenc": "A {placa} tem {quantos} codificadores. Exporte em HEVC ou AV1 para usar todos."
+  "atlas.leitura.nvenc": "A {placa} tem {quantos} codificadores. Exporte em HEVC ou AV1 para usar todos.",
+  "atlas.item.dev-drive.titulo": "Dev Drive para código e pacotes",
+  "atlas.item.dev-drive.resumo": "Um disco do Windows 11 em que o antivírus confere os arquivos sem segurar quem está abrindo.",
+  "atlas.item.dev-drive.porque": "Ajuda quem compila e instala pacotes, que mexem em milhares de arquivos pequenos. Jogos e programas não ganham, e um disco que já tem arquivos não vira Dev Drive sem ser apagado."
 }

@@ -63,6 +63,8 @@ jobs:
         run: node sensor-host/testes/energia-real.cjs
       - name: O caminho do SSD até os jogos
         run: node sensor-host/testes/ssd-real.cjs
+      - name: Os Dev Drives
+        run: node sensor-host/testes/dev-drive-real.cjs
       - name: A hora de reiniciar
         run: node sensor-host/testes/reinicio-real.cjs
       - name: O aviso do Windows Update

@@ -126,8 +126,14 @@
     const self = list.filter((program) => program.role === 'self').reduce((acc, program) => ({ cpuAvg: round(acc.cpuAvg + program.cpuAvg, 1), memBytes: acc.memBytes + program.memBytes }), { cpuAvg: 0, memBytes: 0 });
     // O processador "dos outros": o total menos o que a própria medição do Nexo usou.
     system.cpuOthersAvg = finite(system.cpuAvg) ? round(Math.max(0, system.cpuAvg - self.cpuAvg), 1) : null;
+    const quem = (pid) => {
+      const info = procs.get(pid) || { name: `PID ${pid}`, path: null, window: false };
+      const { label, role } = classifyProcess({ ...info, pid }, { selfPids, probePid, services, match, classify, gpu3d: max(gpuByPid.get(pid)?.d3 || []) || 0 });
+      const nome = base(info.name);
+      return { role, label: role === 'game' || label.toLowerCase() === nome.toLowerCase() ? label : `${label} (${nome})` };
+    };
     return {
-      seconds, samples: n, cores, system, games: role('game'), launchers: role('launcher'), anticheat: role('anticheat'), self,
+      seconds, samples: n, cores, system, disputa: ctx.disputaNaPlaca(samples, quem), games: role('game'), launchers: role('launcher'), anticheat: role('anticheat'), self,
       background: background.slice(0, 12).map(publicProgram), quietCount: list.filter((program) => program.role === 'background' && program.impact === 'nenhum').length
     };
   }

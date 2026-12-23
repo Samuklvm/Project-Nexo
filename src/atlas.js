@@ -95,6 +95,7 @@
     E('block-msi', 'video', 'bloqueado', 'raro', 'testar', { os: 'win32' }),
     E('block-thermal', 'processador', 'bloqueado', 'raro', 'literatura', { temas: ['energia'] }),
     E('nvenc-duplo', 'video', 'guia', 'raro', 'literatura', { os: 'win32', fact: 'nvenc' }),
+    E('dev-drive', 'disco', 'guia', 'pouco-conhecido', 'literatura', { goto: 'maintenance', os: 'win32' }),
     E('xfade-opencl', 'video', 'guia', 'raro', 'testar'),
     // ---- Linux ----
     E('linux-ppd', 'processador', 'laboratorio', 'conhecido', 'testar', { goto: 'lab', os: 'linux', fact: 'ppd', temas: ['energia'] }),

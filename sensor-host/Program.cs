@@ -40,7 +40,7 @@ internal static class Program
             return 0;
         }
         if (args.Contains("--remove-service")) return ServiceRemoval.Run();
-        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args is ["--power" or "--ssd-path", ..])
+        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args.Contains("--dev-drives") || args is ["--power" or "--ssd-path", ..])
         {
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" });
             if (args is ["--power", .. var pedido])
@@ -52,6 +52,11 @@ internal static class Program
             {
                 List<PontoDaFila>? fila = onde is [var pasta, var mb] && int.TryParse(mb, out int tamanho) ? FilaDoSsd.Medir(pasta, Math.Clamp(tamanho, 64, 1024)) : null;
                 Console.WriteLine(JsonSerializer.Serialize(new { Volumes = CaminhoDoSsd.Ler(), Fila = fila }, JsonOptions));
+                return 0;
+            }
+            if (args.Contains("--dev-drives"))
+            {
+                Console.WriteLine(JsonSerializer.Serialize(DevDrive.Ler(), JsonOptions));
                 return 0;
             }
             if (args.Contains("--reboot-check"))

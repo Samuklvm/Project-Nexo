@@ -234,6 +234,7 @@
           { id: 'huggingface', nome: 'Hugging Face', pasta: 'C:\\Users\\voce\\.cache\\huggingface', bytes: 48e9, parcial: false, variavel: 'HF_HOME', mudada: false, inteira: true, comando: 'setx HF_HOME "D:\\caches\\huggingface"' },
           { id: 'nuget', nome: 'NuGet', pasta: 'D:\\caches\\nuget', bytes: 7.2e9, parcial: true, variavel: 'NUGET_PACKAGES', mudada: true, inteira: false, comando: null }
         ],
+        devDrive: window.__nexoPlatform === 'linux' ? null : { drives: [{ letra: 'E', tamanho: 214e9, confiavel: false }], defender: { rapido: false, antigo: false }, empresa: false, cabe: true },
         compilacao: window.__nexoPlatform === 'linux' ? { cache: null, sugerir: 'ccache', disco: 'segura', espera: 23, tmpfs: { pasta: '/tmp', livre: 9e9 } } : null
       };
     },
