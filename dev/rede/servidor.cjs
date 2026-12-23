@@ -3,14 +3,17 @@
  * /__up) em HTTP/2 sem criptografia. Para os testes sem rede, imita a fila do roteador: com alguém baixando ou enviando, o
  * pedido vazio espera mais.
  *
- *   node dev/rede/servidor.cjs 8080 20  → sem fila, com 20 ms de ping (a fila de verdade fica por conta do `tc` do Linux)
+ *   node dev/rede/servidor.cjs 8443 20  → sem fila, com 20 ms de ping (a fila de verdade fica por conta do `tc` do Linux) e com a
+ *                                        criptografia de dev/rede/chave.pem e certificado.pem, feitos na hora pelo CI
  */
 'use strict';
 
+const fs = require('node:fs');
 const http2 = require('node:http2');
+const path = require('node:path');
 
 /** mbps: vazão dividida entre os pedidos grandes (0 = sem limite); ping e cheio: espera do pedido vazio, em ms. */
-function abrir({ porta = 0, host = '127.0.0.1', mbps = 0, ping = 0, cheio = ping, recusar = null } = {}) {
+function abrir({ porta = 0, host = '127.0.0.1', mbps = 0, ping = 0, cheio = ping, recusar = null, tls = null } = {}) {
   /** Só a resposta; quem pediu pode já ter ido embora. */
   const responder = (st, status, resto = {}) => { if (st.destroyed || st.closed) return false; st.respond({ ':status': status, ...resto }); return true; };
   const vistos = { conexoes: 0, vazios: 0, recebidos: 0, enviados: 0 };
@@ -37,7 +40,8 @@ function abrir({ porta = 0, host = '127.0.0.1', mbps = 0, ping = 0, cheio = ping
     });
     st.on('end', () => { if (responder(st, 200)) st.end(); });
   };
-  const servidor = http2.createServer({ settings: { initialWindowSize: 1 << 20 } });
+  const ajustes = { settings: { initialWindowSize: 1 << 20 } };
+  const servidor = tls ? http2.createSecureServer({ ...ajustes, ...tls }) : http2.createServer(ajustes);
   servidor.on('session', (s) => { vistos.conexoes += 1; s.on('error', () => {}); });
   servidor.on('stream', (st, h) => {
     const url = new URL(h[':path'], 'http://x');
@@ -59,4 +63,5 @@ function abrir({ porta = 0, host = '127.0.0.1', mbps = 0, ping = 0, cheio = ping
 }
 
 module.exports = { abrir };
-if (require.main === module) void abrir({ porta: Number(process.argv[2]) || 8080, ping: Number(process.argv[3]) || 0, host: '0.0.0.0' }).then((s) => console.log(s.base));
+const doCi = (nome) => fs.readFileSync(path.join(__dirname, nome));
+if (require.main === module) void abrir({ tls: { key: doCi('chave.pem'), cert: doCi('certificado.pem') }, porta: Number(process.argv[2]) || 8080, ping: Number(process.argv[3]) || 0, host: '0.0.0.0' }).then(() => console.log('pronto'));

@@ -46,12 +46,14 @@ jobs:
           sudo ethtool -K pc tso off gso off gro off
           sudo ip netns exec longe ethtool -K servidor tso off gso off gro off
           for nome in casa rua; do sudo ip netns exec roteador ethtool -K "$nome" tso off gso off gro off; done
-          sudo ip netns exec longe "$(command -v node)" dev/rede/servidor.cjs 8080 20 > servidor.log 2>&1 &
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=longe.teste -addext subjectAltName=DNS:longe.teste -keyout dev/rede/chave.pem -out dev/rede/certificado.pem 2> /dev/null
+          echo '10.77.2.2 longe.teste' | sudo tee -a /etc/hosts
+          sudo ip netns exec longe "$(command -v node)" dev/rede/servidor.cjs 8443 20 > servidor.log 2>&1 &
           sleep 2
       - name: Roteador com fila enorme
         run: |
           for nome in casa rua; do sudo ip netns exec roteador tc qdisc add dev "$nome" root tbf rate 40mbit burst 32kbit limit 2500000; done
-          node dev/rede/fila-real.cjs http://10.77.2.2:8080 ruim
+          NODE_EXTRA_CA_CERTS=dev/rede/certificado.pem node dev/rede/fila-real.cjs https://longe.teste:8443 ruim
           sudo ip netns exec roteador tc -s qdisc
       - name: O mesmo roteador com controle de fila
         run: |
@@ -61,6 +63,6 @@ jobs:
             sudo ip netns exec roteador tc class add dev "$nome" parent 1: classid 1:1 htb rate 40mbit burst 16k
             sudo ip netns exec roteador tc qdisc add dev "$nome" parent 1:1 handle 10: fq_codel
           done
-          node dev/rede/fila-real.cjs http://10.77.2.2:8080 boa
+          NODE_EXTRA_CA_CERTS=dev/rede/certificado.pem node dev/rede/fila-real.cjs https://longe.teste:8443 boa
       - name: A internet de verdade
         run: node dev/rede/internet-real.cjs

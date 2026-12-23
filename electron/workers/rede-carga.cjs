@@ -5,6 +5,6 @@ const { createCarga } = require('../net/carga.cjs');
 
 const parar = new AbortController();
 parentPort.once('message', () => parar.abort());
-createCarga()({ sinal: parar.signal, aoPasso: (passo) => parentPort.postMessage({ passo }) })
+void createCarga()({ sinal: parar.signal, aoPasso: (passo) => parentPort.postMessage({ passo }) })
   .then((medida) => ({ medida }), (erro) => ({ erro: String(erro?.code || erro?.message || erro).slice(0, 80) }))
   .then((fim) => { parentPort.postMessage(fim); process.exit(0); });

@@ -57,7 +57,7 @@ function resumir(passos) {
   const ms = ultimos.reduce((soma, p) => soma + p.ms, 0);
   const vazao = (p) => (p.ms > 0 ? p.bytes * 8 / p.ms / 1000 : 0);
   const cheia = estavel(passos.map(vazao));
-  const calma = estavel(passos.map((p) => rpm(p) ?? NaN));
+  const calma = estavel(passos.map((p) => rpm(p) ?? Number.NaN));
   let confianca = 'baixa';
   if (cheia) confianca = calma ? 'alta' : 'media';
   return {
@@ -69,7 +69,7 @@ function resumir(passos) {
 const SENTIDOS = ['download', 'envio'];
 /** Quanto o ping sobe no pior dos dois sentidos; null sem medida. */
 function subida({ parada, ...lados } = {}) {
-  const extras = finitos(SENTIDOS.map((s) => (lados[s]?.ping ?? NaN) - (parada?.ping ?? NaN)).map((n) => Math.max(0, n)));
+  const extras = finitos(SENTIDOS.map((s) => (lados[s]?.ping ?? Number.NaN) - (parada?.ping ?? Number.NaN)).map((n) => Math.max(0, n)));
   return extras.length ? Math.max(...extras) : null;
 }
 

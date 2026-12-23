@@ -2,7 +2,7 @@
  * O teste da internet cheia contra uma fila de verdade (só no CI, .github/workflows/rede.yml): o kernel do Linux segura uma
  * "internet" de 40 Mbps e 20 ms num roteador entre este programa e dev/rede/servidor.cjs, cada um na sua rede.
  *
- *   node dev/rede/fila-real.cjs http://10.77.2.2:8080 ruim|boa
+ *   node dev/rede/fila-real.cjs https://longe.teste:8443 ruim|boa
  *
  * "ruim" é um roteador com fila enorme; "boa", o mesmo com controle de fila (fq_codel), que é o que o Nexo aconselha.
  */

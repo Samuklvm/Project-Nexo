@@ -121,26 +121,27 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
     const passos = [];
     let total = 0;
     let atual = { bytes: 0, novas: [], mesmas: [] };
-    let acabou = false;
+    const fim = new AbortController();
+    const acabou = () => fim.signal.aborted;
     const contar = (n) => {
       total += n; atual.bytes += n;
-      if (total >= teto[qual]) { acabou = true; for (const { s } of abertas) s.destroy(); } // na hora: numa internet rápida, 50 ms já são muitos MB
+      if (total >= teto[qual]) { fim.abort(); for (const { s } of abertas) s.destroy(); } // na hora: numa internet rápida, 50 ms já são muitos MB
     };
     const abrir = async () => { const { s } = await sessao(alvo); abertas.push({ s, carga: encher(s, qual, contar) }); };
     const vazao = () => { const p = passos.at(-1); return p ? p.bytes / p.ms * 1000 : 0; };
     /** Uma sonda perdida com a internet cheia demora o prazo inteiro: conta como o prazo, não some da conta. */
-    const nova = async (passo) => { const r = await sondaNova(alvo).catch(() => ({ tcp: PRAZO_SONDA_MS, tls: null, http: PRAZO_SONDA_MS, ping: PRAZO_SONDA_MS })); if (!acabou) passo.novas.push(r); };
-    const mesma = async (passo) => { const a = abertas[Math.floor(Math.random() * abertas.length)]; const r = await ida(a.s).catch(() => null); if (!acabou) passo.mesmas.push(r?.http ?? PRAZO_SONDA_MS); };
+    const nova = async (passo) => { const r = await sondaNova(alvo).catch(() => ({ tcp: PRAZO_SONDA_MS, tls: null, http: PRAZO_SONDA_MS, ping: PRAZO_SONDA_MS })); if (!acabou()) passo.novas.push(r); };
+    const mesma = async (passo) => { const a = abertas[Math.floor(Math.random() * abertas.length)]; const r = await ida(a.s).catch(() => null); if (!acabou()) passo.mesmas.push(r?.http ?? PRAZO_SONDA_MS); };
     const soltas = new Set();
     const guardar = (p) => { soltas.add(p); void p.finally(() => soltas.delete(p)); };
 
     try {
       await abrir();
       const sondar = (async () => {
-        while (!acabou) {
+        while (!acabou()) {
           const intervalo = vazao() > 0 ? BYTES_DO_PAR / (vazao() * FATIA_DAS_SONDAS) * 1000 : SONDA_MAX_MS;
           await dormir(Math.min(SONDA_MAX_MS, Math.max(SONDA_MIN_MS, intervalo)));
-          if (acabou || soltas.size > 20) continue;
+          if (acabou() || soltas.size > 20) continue;
           guardar(nova(atual)); guardar(mesma(atual));
         }
       })();
@@ -151,9 +152,9 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
         const feito = atual;
         atual = { bytes: 0, novas: [], mesmas: [] };
         const antes = vazao();
-        const fim = agora();
-        passos.push(Object.assign(feito, { ms: fim - marco }));
-        marco = fim;
+        const feitoEm = agora();
+        passos.push(Object.assign(feito, { ms: feitoEm - marco }));
+        marco = feitoEm;
         aoPasso?.({ sentido: qual, passo: passos.length, de: MAX_PASSOS, mbps: vazao() * 8 / 1e6 });
         const recusa = abertas.map((a) => a.carga.falha()).find(Boolean);
         if (recusa || (passos.length === PASSOS && total === 0)) throw new Error(recusa || 'sem-dados');
@@ -162,11 +163,11 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
         if (cresce && abertas.length < MAX_CONEXOES) await abrir().catch(() => {});
         if (!cresce && passos.length >= PASSOS * 2 && resumir(passos).confianca === 'alta') break;
       }
-      acabou = true;
+      fim.abort();
       await Promise.race([Promise.allSettled([sondar, ...soltas]), dormir(PRAZO_SONDA_MS / 5)]);
       return { ...resumir(passos), bytes: total, conexoes: abertas.length };
     } finally {
-      acabou = true;
+      fim.abort();
       for (const { s } of abertas) s.destroy();
     }
   }
