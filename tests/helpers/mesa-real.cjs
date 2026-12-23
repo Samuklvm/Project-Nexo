@@ -18,12 +18,12 @@ const { GUARDADO, ANOTACOES } = require('../../electron/linux/mesa-casca.cjs');
 const { linuxTool } = require('../../electron/system-path.cjs');
 
 const run = async (exe, args) => { try { return { code: 0, stdout: execFileSync(exe, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) }; } catch (e) { return { code: e.status ?? -1, stdout: String(e.stdout || '') }; } };
-const raiz = (texto) => execFileSync('sudo', ['sh', '-c', texto], { encoding: 'utf8' });
+const raiz = (texto) => execFileSync('/usr/bin/sudo', ['sh', '-c', texto], { encoding: 'utf8' });
 const ler = (arquivo) => fs.readFileSync(arquivo, 'utf8').trim();
 const trocas = () => ler('/proc/swaps').split('\n').slice(1).map((l) => l.split(/\s+/).filter((_, i) => i !== 3).join(' '));
 
 const filhos = [];
-const abrirMesa = () => createMesa({ exe: (nome) => `/usr/bin/${nome}`, spawnFn: (_pkexec, args, o) => { const f = spawn('sudo', args.slice(1), o); filhos.push(f); return f; } });
+const abrirMesa = () => createMesa({ exe: (nome) => `/usr/bin/${nome}`, spawnFn: (_pkexec, args, o) => { const f = spawn('/usr/bin/sudo', args.slice(1), o); filhos.push(f); return f; } });
 
 /** Prepara a troca comprimida e desliga a que o runner traz em disco. Devolve o que ligar de novo no fim. */
 function montarZram() {

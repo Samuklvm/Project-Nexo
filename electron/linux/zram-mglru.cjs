@@ -37,9 +37,10 @@ function createMemoriaLinux({ fs }) {
     const guarda = await ler(`${pasta}/backing_dev`);
     if (guarda && guarda !== 'none') return 'disco-junto';
     if (await ler(`${pasta}/recomp_algorithm`)) return 'recompressao';
-    const receitas = await Promise.all(RECEITAS.map(ler));
+    const receitas = await Promise.all(RECEITAS.map((receita) => ler(receita)));
     // "zstd(level=3)": o nível não aparece em lugar nenhum depois de aplicado, então não daria para devolver.
-    return receitas.some((r) => /^\s*compression-algorithm\s*=.*\(/m.test(r || '')) ? 'nivel-proprio' : '';
+    const nivel = (linha) => { const [chave, valor = ''] = linha.split('='); return chave.trim() === 'compression-algorithm' && valor.includes('('); };
+    return receitas.some((r) => (r || '').split('\n').some(nivel)) ? 'nivel-proprio' : '';
   }
 
   async function zram() {

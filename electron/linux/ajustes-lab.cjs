@@ -68,7 +68,7 @@ function createAjustesLinux({ fs, run, mesa, gamemode, memoria, aperto, temPerfi
   async function disco() {
     const [findmnt, lsblk] = [achar('findmnt'), achar('lsblk')];
     if (!findmnt || !lsblk) return null;
-    const fonte = String((await run(findmnt, ['-no', 'SOURCE', '-T', pasta], PRAZO_MS)).stdout).trim().replace(/\[.*$/, '');
+    const fonte = String((await run(findmnt, ['-no', 'SOURCE', '-T', pasta], PRAZO_MS)).stdout).split('[')[0].trim();
     if (!fonte.startsWith('/dev/')) return null;
     const { stdout } = await run(lsblk, ['-nrso', 'NAME,TYPE', fonte], PRAZO_MS);
     const discos = [...new Set(String(stdout).split('\n').map((l) => l.trim().split(/\s+/)).filter((c) => c[1] === 'disk').map((c) => c[0]))];
