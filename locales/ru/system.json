@@ -324,7 +324,6 @@
   "system.scan.op.longoVariavelSemFavorecerFoco0x14": "Длинный и переменный, без фокуса (0x14)",
   "system.scan.op.padraoWindows2": "По умолчанию в Windows (2)",
   "system.scan.op.minima10": "Минимальная (10%)",
-  "system.scan.op.zeroWindowsTrataComo10": "Ноль (Windows считает как 10%)",
   "system.scan.op.padrao20": "По умолчанию (20%)",
   "system.scan.op.semLimite": "Без ограничений",
   "system.scan.op.20PacotesPorMs": "20 пакетов в мс",
