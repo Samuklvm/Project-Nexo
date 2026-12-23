@@ -291,6 +291,8 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   signInSteam: () => call('steam:sign-in'),
   diagnoseNetwork: () => call('net:diagnose'),
   fixNetwork: (request) => call('net:fix', request),
+  creatorCaches: () => call('criadores:ver'),
+  cleanCreatorCache: (id) => call('criadores:limpar', id),
   loadTestNetwork: () => call('net:carga'),
   stopNetworkLoadTest: () => call('net:carga-parar'),
   onNetworkLoadStep: subscribe('net:carga-passo'),

@@ -223,6 +223,21 @@
         conselho: 'Quem resolve isso é o roteador: ligue nele o controle de fila (aparece como SQM, Smart Queue ou QoS) com limite de 280 Mbps de download e 133 Mbps de envio, e teste de novo. Se ele não tiver, limite a velocidade dos downloads enquanto alguém joga.'
       };
     },
+    creatorCaches: async () => {
+      await wait(500);
+      return {
+        edicao: [
+          { id: 'adobe', nome: 'Adobe (Premiere, After Effects, Media Encoder)', aberto: false, arquivos: 4210, bytes: 61e9, parados: { arquivos: 2874, bytes: 38.4e9 }, exemplos: [{ nome: 'casamento_cam2 48000.cfa', bytes: 1.9e9, dias: 212 }, { nome: 'viagem_drone.mpgindex', bytes: 640e6, dias: 141 }], lugares: [{ pasta: 'C:\\Users\\voce\\AppData\\Roaming\\Adobe\\Common\\Media Cache Files', disco: 'C:\\', uso: 0.91 }] },
+          { id: 'resolve', nome: 'DaVinci Resolve', aberto: true, arquivos: 930, bytes: 22e9, parados: { arquivos: 120, bytes: 6e9 }, exemplos: [], lugares: [{ pasta: 'D:\\CacheClip', disco: 'D:\\', uso: 0.44 }] }
+        ],
+        pesados: [
+          { id: 'huggingface', nome: 'Hugging Face', pasta: 'C:\\Users\\voce\\.cache\\huggingface', bytes: 48e9, parcial: false, variavel: 'HF_HOME', mudada: false, inteira: true, comando: 'setx HF_HOME "D:\\caches\\huggingface"' },
+          { id: 'nuget', nome: 'NuGet', pasta: 'D:\\caches\\nuget', bytes: 7.2e9, parcial: true, variavel: 'NUGET_PACKAGES', mudada: true, inteira: false, comando: null }
+        ],
+        compilacao: window.__nexoPlatform === 'linux' ? { cache: null, sugerir: 'ccache', disco: 'segura', espera: 23, tmpfs: { pasta: '/tmp', livre: 9e9 } } : null
+      };
+    },
+    cleanCreatorCache: async () => { await wait(500); return { ok: true, arquivos: 2874, bytes: 38.4e9 }; },
     stopNetworkLoadTest: async () => ({ ok: true }), onNetworkLoadStep: (cb) => { listeners.carga = cb; return () => {}; },
     gpuCooling: async () => ({ servico: true, ultimo: { nome: 'Hollow Knight: Silksong', em: Date.now(), aberto: true, motivo: null, calor: 64, giro: 63, pico: 70 } }),
     gameTuning: async () => ({ disponivel: true, servico: true, ultimo: { nome: 'Hollow Knight: Silksong', em: Date.now(), aberto: true, nucleos: 'cache', fundo: 6, abas: 14, energia: 'subiu', memoria: 2.4 * 1024 ** 3 } }),

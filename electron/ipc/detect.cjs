@@ -210,7 +210,7 @@ module.exports = function instalar(nx) {
   // Sem jogo aberto, um programa de criação na frente recebe quase o mesmo cuidado (perf/tipos-de-app.cjs).
   nx.porTipo = createPorTipo({
     ligado: () => nx.jogoAberto.quer() && nx.settings.arrumarCriacao, vivo: defaultAlive,
-    comecou: (programa) => { void nx.jogoAberto.comecou(programa); }, terminou: () => { void nx.jogoAberto.terminou(); }
+    comecou: (programa) => { void nx.jogoAberto.comecou(programa); void nx.criadorAbriu(programa); }, terminou: () => { void nx.jogoAberto.terminou(); }
   });
   const watcher = (IS_LINUX ? (options) => createLinuxWatcher({ linux, ...options }) : createWatcher)({
     eventos: nx.winEvents,

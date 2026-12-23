@@ -47,6 +47,7 @@ require('./electron/ipc/perfis-jogo.cjs')(nx); // depois do observador de jogos,
 require('./electron/ipc/memoria.cjs')(nx); // antes do PC arrumado para o jogo, que cuida da memória de espera
 require('./electron/ipc/jogo-aberto.cjs')(nx);
 require('./electron/ipc/ventoinhas.cjs')(nx);
+require('./electron/ipc/criadores.cjs')(nx);
 require('./electron/ipc/vigia.cjs')(nx); // depois do monitor e dos sensores, de onde ele lê
 require('./electron/ipc/pecas-linux.cjs')(nx);
 require('./electron/ipc/ia.cjs')(nx);

@@ -1056,6 +1056,9 @@ body.lite .rise, body.lite .game-card, body.lite .modal-backdrop > * { animation
 .net-more { margin-top: 14px; }
 .net-more summary { cursor: pointer; color: var(--mist); font-size: var(--fs-sm); margin-bottom: 8px; }
 .net-more .net-fix { margin-top: 8px; }
+.criadores-itens { list-style: none; margin: 0; padding: 0; }
+.criadores-itens p { max-width: 78ch; overflow-wrap: anywhere; }
+.criadores-itens .btn { flex: none; }
 .net-carga { margin-top: 16px; }
 .net-carga-botoes { display: flex; flex: none; gap: 8px; }
 .net-carga-linhas { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; max-width: 640px; }

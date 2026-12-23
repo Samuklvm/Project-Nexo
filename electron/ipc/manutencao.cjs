@@ -8,6 +8,7 @@ const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
 const { toolLauncher } = require('../elevate.cjs');
+const { protegido } = require('../criacao/nunca-apagar.cjs');
 const { decodeConsole } = require('../console-text.cjs');
 const { systemTool } = require('../system-path.cjs');
 const { linuxPrivileged } = require('../elevate.cjs');
@@ -34,6 +35,7 @@ module.exports = function instalar(nx) {
     for (const entry of entries) {
       if (out.length >= limit) break;
       const full = path.join(root, entry.name);
+      if (protegido(full)) continue;
       try {
         const stats = await fs.lstat(full);
         if (stats.isSymbolicLink()) continue;

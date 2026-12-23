@@ -294,7 +294,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
   /** A última leitura, sem coletar de novo (a Conversa usa: uma pergunta nunca espera o PowerShell). */
   const peek = () => last;
 
-  return { scan, peek, adiar, desfazer, limparShader, forja: forja.selo, _state: () => state };
+  return { scan, peek, adiar, desfazer, limparShader, shaderDirs, forja: forja.selo, _state: () => state };
 }
 
 module.exports = { createImunidade, hashLite, parseWindows };

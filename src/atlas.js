@@ -94,6 +94,8 @@
     E('block-oc', 'processador', 'bloqueado', 'conhecido', 'provado'),
     E('block-msi', 'video', 'bloqueado', 'raro', 'testar', { os: 'win32' }),
     E('block-thermal', 'processador', 'bloqueado', 'raro', 'literatura', { temas: ['energia'] }),
+    E('nvenc-duplo', 'video', 'guia', 'raro', 'literatura', { os: 'win32', fact: 'nvenc' }),
+    E('xfade-opencl', 'video', 'guia', 'raro', 'testar'),
     // ---- Linux ----
     E('linux-ppd', 'processador', 'laboratorio', 'conhecido', 'testar', { goto: 'lab', os: 'linux', fact: 'ppd', temas: ['energia'] }),
     E('linux-mangohud', 'video', 'guia', 'pouco-conhecido', 'provado', { goto: 'sessions', os: 'linux', fact: 'mangohud' }),
@@ -113,6 +115,13 @@
   const list = (value) => (Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : []);
 
   const PERFIS = porIdioma(() => ({ 'power-saver': t('atlas.leitura.perfilEconomia'), balanced: t('atlas.leitura.perfilEquilibrado'), performance: t('atlas.leitura.perfilDesempenho') }));
+
+  /** Quantos codificadores (NVENC) a placa tem, só quando passa de um: developer.nvidia.com/video-encode-and-decode-gpu-support-matrix-new */
+  function codificadores(placa) {
+    if (/\brtx\s*5090\b/i.test(placa)) return 3;
+    const deNotebook = /\blaptop\b/i.test(placa); // no notebook, só a 4080, a 4090 e a 5080 têm dois
+    return (deNotebook ? /\brtx\s*(4080|4090|5080)\b/i : /\brtx\s*(4080|4090|5080|4070\s*ti|5070\s*ti)\b/i).test(placa) ? 2 : null;
+  }
 
   const CHEIO = 0.8; // acima disso o SSD junta e reescreve mais dados para cada gravação
   /** As sobreposições de tela (MPO) e o que dá para conferir nos SSDs, no Windows. */
@@ -170,6 +179,8 @@
     out.capture = facts.historical === 1 ? { state: 'atencao', text: t('atlas.leitura.gravarAconteceuEstaLigadoWindows') }
       : facts.capture === 0 ? { state: 'ok', text: t('atlas.leitura.capturaJogosDesligada') }
       : { state: 'ok', text: t('atlas.leitura.gravarAconteceuEstaDesligadoPadrao') };
+    const nvenc = displays.map((display) => ({ placa: display.name, quantos: codificadores(display.name) })).find((lida) => lida.quantos);
+    if (nvenc) out.nvenc = { state: 'info', text: t('atlas.leitura.nvenc', nvenc) };
     Object.assign(out, lerVideoEDisco(facts));
     if (facts.vbs !== null && facts.vbs !== undefined) out.vbs = facts.vbs === 2 ? { state: 'info', text: facts.hvci ? t('atlas.leitura.vbsComHvci') : t('atlas.leitura.vbsSozinho') } : { state: 'info', text: t('atlas.leitura.vbsNaoEstaExecucao') };
     return out;

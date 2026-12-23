@@ -402,6 +402,11 @@
               <button class="btn primary" id="drive-optimize" type="button" data-i18n="cortex.saude.otimizarUnidade2">Otimizar unidade</button>
             </section>
           </div>
+          <section class="sheet criadores" id="criadores">
+            <div class="sheet-head"><div><h3 data-i18n="cortex.criadores.titulo">Espaço de quem cria e programa</h3><p class="muted" data-i18n="cortex.criadores.explica">Programas de edição e de programação guardam cópias que ninguém apaga. O Nexo mede quanto elas ocupam e mostra a lista antes de tirar qualquer coisa.</p></div>
+              <button class="btn" id="criadores-ver" type="button" data-i18n="cortex.criadores.ver">Medir</button></div>
+            <div id="criadores-lista" aria-live="polite"><p class="muted" data-i18n="cortex.criadores.antes">Medir não muda nada no PC. Caches de shader dos jogos nunca entram.</p></div>
+          </section>
           <section class="sheet net-doctor" id="net-doctor">
             <div class="sheet-head"><div><h3><span data-i18n="cortex.saude.internetLentaDiagnosticoRede">Internet lenta? Diagnóstico de rede</span> <button class="info" type="button" data-op="net-dns" aria-label="Detalhes da operação: diagnóstico de rede" data-i18n-aria-label="cortex.saude.detalhesOperacaoDiagnosticoRede">i</button></h3><p class="muted" data-i18n="cortex.saude.quandoInternetBoaMas">Para quando a internet está boa, mas os sites demoram para abrir. Mede o DNS, o IPv6, o proxy, o cabo e um site de verdade, e sugere a correção. Nada muda sem você confirmar.</p></div>
               <button class="btn primary" id="net-run" type="button" data-i18n="cortex.saude.diagnosticarRede">Diagnosticar a rede</button></div>
@@ -869,6 +874,7 @@
   <script src="src/telemetry.js"></script>
   <script src="src/view-net.js"></script>
   <script src="src/view-net-carga.js"></script>
+  <script src="src/view-criadores.js"></script>
   <script src="src/view-cloud.js"></script>
   <script src="src/view-sync2/painel.js"></script>
   <script src="src/view-sync2.js"></script>
