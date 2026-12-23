@@ -8,12 +8,23 @@ namespace Nexo.SensorHost;
 internal sealed class Amostrador : IDisposable
 {
     private const int Maiores = 5;
+    /// <summary>Programas que desenham por cima do jogo: a mesma lista de src/tela.js.</summary>
+    private static readonly HashSet<string> PorCima = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "rtss", "gameoverlayui", "gameoverlayui64", "nvidia overlay", "nvidia share", "eosoverlayrenderer-win64-shipping", "overwolf",
+        "discord", "discordptb", "discordcanary", "amdrsserv"
+    };
     private const double MB = 1024 * 1024;
 
     private readonly GpuPdhProbe _counters = new();
     private Dictionary<int, Processo> _antes = Processos.Ler().ToDictionary(process => process.Pid);
     private long _antesEm = Environment.TickCount64;
     private long? _semRespostaDesde;
+
+    private readonly Ritmo _ritmo = new();
+
+    /// <summary>Quanto esperar até a próxima leitura, pelo que esta custou.</summary>
+    public TimeSpan Proxima { get; private set; } = TimeSpan.FromSeconds(4);
 
     public object Ler()
     {
@@ -33,6 +44,8 @@ internal sealed class Amostrador : IDisposable
         int dwm = agora.FirstOrDefault(process => process.Name.Equals("dwm", StringComparison.OrdinalIgnoreCase)).Pid;
         Processo eu = porPid.GetValueOrDefault(Environment.ProcessId);
         Janela? fg = PrimeiroPlano.Ler();
+        double custo = Math.Round(uso.GetValueOrDefault(Environment.ProcessId), 2);
+        Proxima = _ritmo.Anotar(custo);
         return new
         {
             K = "sonda",
@@ -42,7 +55,8 @@ internal sealed class Amostrador : IDisposable
                 .Select(entry => new { Pid = entry.Key, porPid[entry.Key].Name, Cpu = Math.Round(entry.Value, 1) }),
             Gpu = gpu?.OrderByDescending(use => use.Util).Take(Maiores)
                 .Select(use => new { use.Pid, Name = porPid.GetValueOrDefault(use.Pid).Name ?? "", Util = Math.Round(use.Util, 1), use.Engine, D3 = Math.Round(use.D3, 1) }),
-            Self = new { Cpu = Math.Round(uso.GetValueOrDefault(Environment.ProcessId), 2), Wmi = 0, MemMB = Math.Round(eu.WorkingSet / MB, 1) },
+            Self = new { Cpu = custo, Wmi = 0, MemMB = Math.Round(eu.WorkingSet / MB, 1) },
+            Camadas = agora.Select(process => process.Name).Where(PorCima.Contains).Distinct(StringComparer.OrdinalIgnoreCase),
             Sys = Sistema(fg),
             Dwm = new
             {

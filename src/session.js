@@ -4,10 +4,10 @@
  * Funções puras; a coleta fica na interface e no processo principal.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./profiles.js'), require('./bottleneck.js'));
-  else root.NexoSession = factory(root.NexoProfiles, root.NexoBottleneck);
-})(typeof self !== 'undefined' ? self : this, function (Profiles, Bottleneck) {
-  const { t, tp, fmtNumber, fmtList } = typeof module === 'object' && module.exports ? require('./i18n.js') : self.NexoI18n;
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./profiles.js'), require('./bottleneck.js'), require('./tela.js'));
+  else root.NexoSession = factory(root.NexoProfiles, root.NexoBottleneck, root.NexoTela);
+})(typeof self !== 'undefined' ? self : this, function (Profiles, Bottleneck, Tela) {
+  const { t, tp, fmtNumber } = typeof module === 'object' && module.exports ? require('./i18n.js') : self.NexoI18n;
   const finite = (value) => typeof value === 'number' && Number.isFinite(value);
   const round1 = (value) => Math.round(value * 10) / 10;
   const comma = (value, digits = 0) => fmtNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -202,6 +202,8 @@
       } else if (game) {
         add({ id: 'no-fps', severity: 'info', title: t('cortex.analiseSessao.fpsTempoQuadroNaoForam'), detail: t('cortex.analiseSessao.ativeMedirFpsPresentmonProxima'), evidence: [t('cortex.analiseSessao.jogoDetectado', { name: game.name })], confidence: 90 });
       }
+      // O caminho do quadro até a tela, o Alt+Tab, as sobreposições e os dois blocos do processador (0.11.20).
+      for (const achado of Tela?.achados({ samples, active, probes, jogo: game?.name ?? null, fps, hz: refreshHz }) ?? []) add(achado);
       if (!findings.some((f) => f.severity !== 'info')) {
         add({ id: 'ok', severity: 'info', title: t('cortex.analiseSessao.nenhumGargaloEvidenteMedicoesSistema'), detail: t('cortex.analiseSessao.cpuGpuMemoriaTemperaturaFicaram'), evidence: [t('cortex.analiseSessao.segundosAnalisados', { segundos: activeSeconds })], limits: fpsLimit, confidence: 70 });
       }
@@ -215,7 +217,7 @@
       bottleneck: limit ? { verdict: limit.verdict, label: limit.label, explain: Bottleneck.explain(limit), limiter: limit.limiter, gpu: limit.gpu, cpu: limit.cpu } : null,
       background: { cpu: backgroundLoad(probes, 'cpu', 'cpu', 5), gpu: backgroundLoad(probes, 'gpu', 'util', 10) },
       fps, overhead,
-      conclusion: headline.length ? `${fmtList(headline)}.` : t('cortex.analiseSessao.nenhumGargaloEvidenteMedicoesSistema2'),
+      conclusion: headline.length ? `${headline.join('. ')}.` : t('cortex.analiseSessao.nenhumGargaloEvidenteMedicoesSistema2'),
       limits: t(fps ? 'cortex.analiseSessao.medidoComFps' : 'cortex.analiseSessao.medidoSemFps')
     };
   }

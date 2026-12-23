@@ -111,7 +111,7 @@ module.exports = function instalar(nx) {
   const deepAnalysis = createDeepAnalysis({
     platform: process.platform, runPowerShellCode, spawnFn: spawn,
     saudeDosDiscos: () => nx.leituras.saude(), reinicioPendente: () => nx.reinicioSeguro.pendente(),
-    portasUsb: () => usbDissector.ler(),
+    portasUsb: () => usbDissector.ler(), ftpm: () => nx.ftpm.ler(),
     linuxCollector: IS_LINUX ? DeepScan.createLinuxCollector({ fs, path, os, run: (file, args) => runCode(file, args) }) : null,
     linuxProcesses: IS_LINUX ? () => linux.processSample() : null,
     linuxSystem: IS_LINUX ? createLinuxSystemReader({ fs }) : null,

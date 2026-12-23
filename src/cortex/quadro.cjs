@@ -3,6 +3,7 @@
  * volta da travada; aqui saem as que vêm do quadro, do pulso do PC e da placa, no mesmo formato delas.
  *
  *   doQuadro(inc)              a placa demorou a desenhar ou o jogo demorou a montar (PresentMon: GPU Busy e CPU Busy)
+ *   desvio(inc)                o quadro ruim foi o que saiu do caminho direto até a tela (PresentMon: PresentMode)
  *   soDoJogo(inc, pulso)       o PC seguiu batendo no ritmo enquanto o jogo parou
  *   medidorAlheio(amostra, n)  outro PresentMon gastando processador (o do NVIDIA App já fez isso); n = o pid do nosso
  *   conexao(placa)             a placa está trabalhando com a conexão da placa-mãe abaixo do que ela aguenta
@@ -27,6 +28,8 @@ function doQuadro(inc) {
   return null;
 }
 
+const desvio = (inc) => (inc?.quadro?.desviou === true ? marca('desvio', null) : null);
+
 /** Só com a hora exata do quadro: sem ela, a janela tem segundos de folga e "nada aconteceu" não quer dizer nada. */
 function soDoJogo(inc, pulso) {
   const w = janela(inc);
@@ -50,7 +53,7 @@ function conexao(placa) {
 /** Tudo junto, só com o que se sabe. perto: as marcas da hora; se alguma explica a travada, "só do jogo" não acrescenta nada. */
 function doIncidente(inc, { perto = [], pulso = null, amostra = null, nosso = null, placa = null } = {}) {
   const explica = perto.some((m) => m.comum !== true && m.tipo !== 'usb-lento'); // meio milissegundo não para um jogo
-  return [doQuadro(inc), medidorAlheio(amostra, nosso), conexao(placa), explica ? null : soDoJogo(inc, pulso)].filter(Boolean);
+  return [doQuadro(inc), desvio(inc), medidorAlheio(amostra, nosso), conexao(placa), explica ? null : soDoJogo(inc, pulso)].filter(Boolean);
 }
 
-module.exports = { conexao, doIncidente, doQuadro, medidorAlheio, soDoJogo };
+module.exports = { conexao, desvio, doIncidente, doQuadro, medidorAlheio, soDoJogo };

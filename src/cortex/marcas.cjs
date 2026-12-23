@@ -35,6 +35,7 @@ const TIPOS = {
   'conexao-lenta': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.conexaoLenta', { valor: inteiro(m.valor), quem: m.quem }) },
   irq: atraso('driver'),
   'driver-soma': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.driverSoma', { quem: m.quem, valor: inteiro(m.valor) }) },
+  ftpm: { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.ftpm', { valor: inteiro(m.valor) }) },
   'pc-parou': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.pcParou', { valor: inteiro(m.valor) }) },
   'medidor-alheio': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.medidorAlheio', { quem: m.quem, valor: inteiro(m.valor) }) },
   freio: { nivel: 'aviso', texto: () => txt('cortex.marcas.win.freio') },
@@ -52,6 +53,7 @@ const TIPOS = {
   'psi-memory': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.psiMemoria', { valor: inteiro(m.valor) }) },
   'psi-io': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.psiDisco', { valor: inteiro(m.valor) }) },
   som: { nivel: 'aviso', texto: (m) => txt('cortex.marcas.som', { quem: m.quem, vezes: inteiro(m.valor) }) },
+  desvio: { nivel: 'aviso', texto: () => txt('cortex.marcas.win.desvio') },
   compositor: { nivel: 'info', texto: (m) => txt('cortex.marcas.win.compositor', { vezes: inteiro(m.valor) }) },
   programa: { nivel: 'info', texto: (m) => txt('cortex.marcas.win.programa', { quem: m.quem }) },
   'usb-lento': { nivel: 'info', texto: (m) => txt('cortex.marcas.win.usbLento', { quem: m.quem, valor: ms(m.valor) }) },
@@ -66,7 +68,7 @@ const TIPOS = {
 };
 /** Quem diz quem ficou parado, ou quem atrasou, vale no lugar da medida geral do mesmo assunto. */
 const NO_LUGAR_DE = {
-  'rede-descarte': 'rede-nao-lida',
+  'rede-descarte': 'rede-nao-lida', ftpm: 'pc-parou',
   'espera-memoria': 'psi-memory', 'espera-disco': 'psi-io',
   irq: ['irq-nucleo', 'driver-soma'], 'softirq-disco': 'irq-nucleo', 'softirq-rede': 'irq-nucleo', 'softirq-outro': 'irq-nucleo'
 };

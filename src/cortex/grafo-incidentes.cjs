@@ -24,8 +24,8 @@ const NO_DO_SINAL = Object.freeze({
   shader: 'shader_novo', 'shader-novo': 'shader_novo',
   'disco-lento': 'disco_espera', 'espera-disco': 'disco_espera', 'psi-io': 'disco_espera',
   pagina: 'page_faults', 'espera-memoria': 'page_faults', 'psi-memory': 'page_faults',
-  dwm: 'compositor', compositor: 'compositor',
-  whea: 'whea_erro', 'pc-parou': 'pausa_firmware', 'medidor-alheio': 'medidor_alheio',
+  dwm: 'compositor', compositor: 'compositor', desvio: 'compositor',
+  whea: 'whea_erro', 'pc-parou': 'pausa_firmware', ftpm: 'pausa_firmware', 'medidor-alheio': 'medidor_alheio',
   'quadro-jogo': 'quadro_cpu', 'quadro-gpu': 'gpu', 'espera-video': 'gpu', 'psi-cpu': 'cpu',
   freio: 'clock_queda', programa: 'programa_pesado', driver: 'driver_antigo'
 });

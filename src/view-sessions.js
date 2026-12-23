@@ -52,7 +52,7 @@
     if (event.type === 'start' && !ctx.rec) start({ auto: true, name: event.name, gameId: event.gameId, pid: event.pid });
     if (event.type === 'end' && ctx.rec?.auto && (!ctx.rec.watchPid || ctx.rec.watchPid === event.pid)) stop();
   });
-  bridge?.onFpsUpdate?.((update) => { if (ctx.rec) ctx.rec.lastFps = update.fps; });
+  bridge?.onFpsUpdate?.((update) => { if (ctx.rec) { ctx.rec.lastFps = update.fps; ctx.rec.quadro = { piorMs: update.worstMs ?? null, composto: update.composto ?? null }; } });
   bridge?.onFpsError?.((error) => { fps.active = false; if (ctx.rec) { ctx.rec.useFps = false; } showLiveError(error.message); showToast(t('cortex.sess.medicaoFpsNaoPode')); });
   bridge?.onFpsEnded?.(async () => { fps.active = false; if (ctx.rec && !ctx.rec.fpsResult) { try { ctx.rec.fpsResult = await bridge.stopFps(); } catch { /* o resumo final tenta de novo */ } } });
 

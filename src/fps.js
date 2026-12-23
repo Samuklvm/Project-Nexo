@@ -3,9 +3,9 @@
  * Lê as colunas pelo NOME (a ordem muda entre versões): MsBetweenPresents/FrameTime, MsCPUBusy, MsGPUBusy.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.NexoFps = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./tela.js'));
+  else root.NexoFps = factory(root.NexoTela);
+})(typeof self !== 'undefined' ? self : this, function (Tela) {
   const finite = (value) => typeof value === 'number' && Number.isFinite(value);
   const num = (text) => { const value = Number(String(text ?? '').trim()); return text === undefined || text === '' || String(text).trim().toUpperCase() === 'NA' ? NaN : value; };
 
@@ -20,6 +20,7 @@
     ms: ['msbetweenpresents', 'frametime'],
     cpuBusy: ['mscpubusy', 'cpubusy'], gpuBusy: ['msgpubusy', 'gpubusy'],
     dropped: ['dropped'],
+    modo: ['presentmode'],
     comecou: ['cpustartqpctimeinms', 'cpustartqpctime'] // --qpc_time_ms: o nome muda entre versões
   };
 
@@ -50,6 +51,7 @@
           : columns.displayed >= 0 ? String(cells[columns.displayed]).trim().toUpperCase() === 'NA' : false;
         return {
           ms, dropped,
+          caminho: columns.modo !== undefined ? Tela.caminho(cells[columns.modo]) : null,
           fim: columns.comecou !== undefined ? num(cells[columns.comecou]) + ms : NaN,
           cpuBusy: columns.cpuBusy !== undefined ? num(cells[columns.cpuBusy]) : NaN,
           gpuBusy: columns.gpuBusy !== undefined ? num(cells[columns.gpuBusy]) : NaN,
@@ -71,7 +73,7 @@
    * Resumo de um conjunto de quadros. "1% baixo" = FPS da MÉDIA do pior 1% dos quadros (como o CapFrameX e os
    * overlays); o percentil 99 continua disponível como p1Fps. Idem para 0,1%.
    */
-  function summarize(frames) {
+  function summarize(frames, hz = null) {
     const valid = frames.filter((frame) => finite(frame.ms) && frame.ms > 0);
     if (valid.length < 10) return null;
     const times = valid.map((frame) => frame.ms).sort((a, b) => a - b);
@@ -79,7 +81,7 @@
     const median = percentile(times, 50);
     const p99 = percentile(times, 99);
     const p999 = percentile(times, 99.9);
-    const stutterLimit = Math.max(2 * median, 30);
+    const stutterLimit = Math.max(2 * median, Tela.limites(hz).engasgoMs);
     const withBusy = valid.filter((frame) => finite(frame.cpuBusy) && finite(frame.gpuBusy));
     const share = (predicate) => (withBusy.length ? withBusy.filter(predicate).length / withBusy.length : null);
     return {
@@ -122,7 +124,12 @@
     return {
       push(frame) { frames.push(frame); let soma = total(); while (soma > windowMs && frames.length > 1) soma -= frames.shift().ms; },
       pior,
-      snapshot() { if (!frames.length) { return { fps: null, worstMs: null }; } return { fps: (frames.length * 1000) / total(), worstMs: pior().ms }; }
+      /** composto: quanto do último segundo passou pelo Windows antes da tela (null = o medidor não disse). */
+      snapshot() {
+        if (!frames.length) return { fps: null, worstMs: null };
+        const lidos = frames.filter((f) => f.caminho);
+        return { fps: (frames.length * 1000) / total(), worstMs: pior().ms, ...(lidos.length ? { composto: lidos.filter((f) => f.caminho === 'composto').length / lidos.length } : {}) };
+      }
     };
   }
 
@@ -134,11 +141,12 @@
   const FINE = 4000;          // 0 a 200 ms em passos de 0,05 ms
   const BINS = FINE + 59800;  // 200 ms a 60 s em passos de 1 ms
   const binOf = (ms) => (ms < 200 ? Math.floor(ms * 20) : Math.min(BINS - 1, FINE + Math.floor(ms - 200)));
-  function createAccumulator({ seriesLimit = 7200 } = {}) {
+  function createAccumulator({ seriesLimit = 7200, hz = null } = {}) {
     const counts = new Uint32Array(BINS);
     const sums = new Float64Array(BINS);
     let count = 0; let total = 0; let max = 0; let dropped = 0;
     let busy = 0; let gpuBound = 0; let cpuBound = 0;
+    const caminhos = { direto: 0, composto: 0 };
     const series = []; let acc = 0; let inSecond = 0;
     function push(frame) {
       if (!frame || !finite(frame.ms) || frame.ms <= 0) return;
@@ -146,6 +154,7 @@
       counts[bin] += 1; sums[bin] += frame.ms;
       count += 1; total += frame.ms; if (frame.ms > max) max = frame.ms;
       if (frame.dropped) dropped += 1;
+      if (frame.caminho) caminhos[frame.caminho] += 1;
       if (finite(frame.cpuBusy) && finite(frame.gpuBusy)) {
         busy += 1;
         if (frame.gpuBusy >= 0.9 * frame.ms) gpuBound += 1;
@@ -174,17 +183,20 @@
       }
       return sum / n;
     }
+    /** Quanto da sessão passou pelo compositor do Windows (0 a 1), ou null se o medidor não diz. */
+    const composto = () => (caminhos.direto + caminhos.composto ? caminhos.composto / (caminhos.direto + caminhos.composto) : null);
     function summary() {
       if (count < 10) return null;
       const median = quantile(50);
-      const stutterLimit = Math.max(2 * median, 30);
+      const stutterLimit = Math.max(2 * median, Tela.limites(hz).engasgoMs);
       let stutters = 0;
       for (let i = binOf(stutterLimit); i < BINS; i += 1) stutters += counts[i];
       return {
         frames: count, avgFps: 1000 / (total / count), p1LowFps: 1000 / worst(0.01), p01LowFps: 1000 / worst(0.001), p1Fps: 1000 / quantile(99), p01Fps: 1000 / quantile(99.9),
         frameMs: { p50: median, p95: quantile(95), p99: quantile(99), max },
         stutterCount: stutters, droppedShare: dropped / count,
-        gpuBoundShare: busy ? gpuBound / busy : null, cpuBoundShare: busy ? cpuBound / busy : null, hasBusy: busy > 0
+        gpuBoundShare: busy ? gpuBound / busy : null, cpuBoundShare: busy ? cpuBound / busy : null, hasBusy: busy > 0,
+        ...(composto() === null ? {} : { tela: { composto: composto() } })
       };
     }
     function perSecondSeries() {
@@ -194,7 +206,7 @@
       for (let i = 0; i < series.length; i += size) { const slice = series.slice(i, i + size); compact.push(slice.reduce((a, v) => a + v, 0) / slice.length); }
       return compact;
     }
-    return { push, summary, series: perSecondSeries, get count() { return count; } };
+    return { push, summary, composto, series: perSecondSeries, get count() { return count; } };
   }
 
   return { createFrameParser, summarize, perSecond, createRolling, createAccumulator, percentile };
