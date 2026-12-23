@@ -21,9 +21,9 @@
   const CABECALHO = 512;
   const BYTES = CABECALHO + VAGAS * BYTES_VAGA; // 1.311.232
   const VERSAO = 1;
-  // 18 campos de 4 bytes: os 13 da Caixa-Preta e 5 de sensores (para as próximas fatias não mudarem o formato).
+  // 18 campos de 4 bytes: os 14 da Caixa-Preta e 4 de sensores.
   const CAMPOS_F32 = ['fps', 'worstMs', 'cpu', 'gpu', 'dwmCpu', 'dwmGpu', 'dpc', 'intr', 'intrSeg', 'vramDed', 'vramShr',
-    'jogo', 'ocioso', 'cpuTemp', 'gpuTemp', 'mem', 'disk', 'reserva'];
+    'jogo', 'ocioso', 'cpuTemp', 'gpuTemp', 'mem', 'disk', 'vramFora'];
   const CAMPOS = ['t', ...CAMPOS_F32];
   const SEQ = 0;
   const GRAVADAS = 1;

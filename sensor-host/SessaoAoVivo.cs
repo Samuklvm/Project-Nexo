@@ -10,13 +10,15 @@ namespace Nexo.SensorHost;
  *  - "sonda 1" no stdin liga a leitura completa (programas, placa de vídeo, interrupções) a cada 4 s; "sonda 0" desliga.
  *  - "anel <nome>" escreve o resumo (processador, placa, temperaturas) a cada 1 s na memória compartilhada com esse nome
  *    (ShmRing.cs); "anel 0" para. A resposta é {"k":"anel","nome":"…","ok":true}.
+ *  - "pulso <nome>" liga o relógio de 100 batidas por segundo na memória com esse nome (Pulso.cs); "pulso 0" para.
+ *    A resposta é {"k":"pulso","nome":"…","ok":true}.
  *  - "atual 1" assina os avisos do Windows Update (AtualizacoesDoWindows.cs); "atual 0" desliga. A resposta é
  *    {"k":"atual","ok":true} e, depois, uma linha por aviso.
  *  - "espera <pid>" pergunta por quem esse programa espera (WctProbe.cs). O mesmo sai sozinho, uma vez, quando a janela da
  *    frente para de responder. A resposta é {"k":"espera","pid":…,"quem":"…","ciclo":false,"motivo":null}.
  *  - "fg" repete a janela da frente (e a confirmação) para quem começou a ouvir agora.
  *  - Fechar o stdin encerra o processo: se o app cair, nada fica para trás.
- * Cada linha do stdout é um JSON: {"k":"fg",...}, {"k":"sonda",...}, {"k":"anel",...}, {"k":"atual",...} ou {"k":"espera",...}.
+ * Cada linha do stdout é um JSON: {"k":"fg",...}, {"k":"sonda",...}, {"k":"anel",...}, {"k":"pulso",...}, {"k":"atual",...} ou {"k":"espera",...}.
  */
 internal sealed class SessaoAoVivo : IDisposable
 {
@@ -29,6 +31,7 @@ internal sealed class SessaoAoVivo : IDisposable
     private readonly object _gate = new();
     private readonly Timer _ronda, _sonda, _passo;
     private ShmRing? _anel;
+    private Pulso? _pulso;
     private GpuPdhProbe? _contadores;
     private Amostrador? _amostrador;
     private AtualizacoesDoWindows? _atualizacoes;
@@ -86,6 +89,8 @@ internal sealed class SessaoAoVivo : IDisposable
             else if (line == "sonda 0") Desligar();
             else if (line == "anel 0") FecharAnel();
             else if (line.StartsWith("anel ", StringComparison.Ordinal)) Escrever(new { K = "anel", Nome = line[5..], Ok = AbrirAnel(line[5..]) });
+            else if (line == "pulso 0") FecharPulso();
+            else if (line.StartsWith("pulso ", StringComparison.Ordinal)) Escrever(new { K = "pulso", Nome = line[6..], Ok = AbrirPulso(line[6..]) });
             else if (line == "atual 1") { _atualizacoes ??= new AtualizacoesDoWindows(Escrever); Escrever(new { K = "atual", Ok = _atualizacoes.Ouvindo }); }
             else if (line == "atual 0") DesligarAtualizacoes();
             else if (line.StartsWith("espera ", StringComparison.Ordinal) && int.TryParse(line[7..], out int pid) && pid > 4) Perguntar(pid);
@@ -127,6 +132,21 @@ internal sealed class SessaoAoVivo : IDisposable
         _contadores?.Dispose();
         _anel = null;
         _contadores = null;
+    }
+
+    private bool AbrirPulso(string name)
+    {
+        FecharPulso();
+        if (!ShmRing.ValidName(name)) return false;
+        try { _pulso = new Pulso(name); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+        return true;
+    }
+
+    private void FecharPulso()
+    {
+        _pulso?.Dispose();
+        _pulso = null;
     }
 
     private void Girar()
@@ -201,7 +221,7 @@ internal sealed class SessaoAoVivo : IDisposable
 
     public void Dispose()
     {
-        lock (_gate) { Desligar(); DesligarAtualizacoes(); FecharAnel(); _ronda.Dispose(); _sonda.Dispose(); _passo.Dispose(); }
+        lock (_gate) { Desligar(); DesligarAtualizacoes(); FecharAnel(); FecharPulso(); _ronda.Dispose(); _sonda.Dispose(); _passo.Dispose(); }
     }
 
     private delegate void WinEventProc(nint hook, uint type, nint window, int objectId, int childId, uint thread, uint time);

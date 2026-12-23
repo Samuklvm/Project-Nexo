@@ -19,7 +19,8 @@
     app: ['application'], pid: ['processid'],
     ms: ['msbetweenpresents', 'frametime'],
     cpuBusy: ['mscpubusy', 'cpubusy'], gpuBusy: ['msgpubusy', 'gpubusy'],
-    dropped: ['dropped']
+    dropped: ['dropped'],
+    comecou: ['cpustartqpctimeinms', 'cpustartqpctime'] // --qpc_time_ms: o nome muda entre versões
   };
 
   /** Alimenta linha a linha; devolve um quadro ({ms, cpuBusy, gpuBusy, dropped, app, pid}) ou null. */
@@ -49,6 +50,7 @@
           : columns.displayed >= 0 ? String(cells[columns.displayed]).trim().toUpperCase() === 'NA' : false;
         return {
           ms, dropped,
+          fim: columns.comecou !== undefined ? num(cells[columns.comecou]) + ms : NaN,
           cpuBusy: columns.cpuBusy !== undefined ? num(cells[columns.cpuBusy]) : NaN,
           gpuBusy: columns.gpuBusy !== undefined ? num(cells[columns.gpuBusy]) : NaN,
           app: columns.app !== undefined ? String(cells[columns.app]).trim() : '', pid: columns.pid !== undefined ? Number(cells[columns.pid]) : 0
@@ -115,9 +117,12 @@
   /** Janela deslizante para mostrar o FPS atual enquanto a sessão grava. */
   function createRolling(windowMs = 1000) {
     const frames = [];
+    const total = () => frames.reduce((a, f) => a + f.ms, 0);
+    const pior = () => frames.reduce((a, f) => (a === null || f.ms > a.ms ? f : a), null);
     return {
-      push(frame) { frames.push(frame.ms); let total = frames.reduce((a, v) => a + v, 0); while (total > windowMs && frames.length > 1) { total -= frames.shift(); } },
-      snapshot() { if (!frames.length) { return { fps: null, worstMs: null }; } const total = frames.reduce((a, v) => a + v, 0); return { fps: (frames.length * 1000) / total, worstMs: Math.max(...frames) }; }
+      push(frame) { frames.push(frame); let soma = total(); while (soma > windowMs && frames.length > 1) soma -= frames.shift().ms; },
+      pior,
+      snapshot() { if (!frames.length) { return { fps: null, worstMs: null }; } return { fps: (frames.length * 1000) / total(), worstMs: pior().ms }; }
     };
   }
 

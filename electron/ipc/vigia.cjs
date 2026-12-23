@@ -6,6 +6,8 @@
  *   nx.travadas.perto(inc)   as marcas da hora de um incidente
  *   nx.travadas.marcar(m)    uma marca que vem de fora (electron/ipc/pecas-linux.cjs)
  *   nx.travadas.colher()     no Windows, traz as marcas que ainda estão no serviço: chamar antes de perto()
+ *   nx.travadas.doIncidente(inc, placa)   as marcas do quadro, do pulso do PC e da placa (src/cortex/quadro.cjs)
+ *   nx.travadas.gasto(cpu)   no Windows, quanto o coletor gasta: acima do teto, o vigia fica mais leve
  *   nx.travadas.quadros(n)   no Windows, quantos quadros o medidor de FPS já contou: parados, o jogo travou agora
  *
  * A flag telemetry.etwStutterRing desliga tudo na hora: a Caixa-Preta volta a ter só as leituras de sempre.
@@ -14,6 +16,7 @@ const { app } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { criarMarcas } = require('../../src/cortex/marcas.cjs');
+const { doIncidente } = require('../../src/cortex/quadro.cjs');
 const { createEspera } = require('../linux/espera.cjs');
 const { createNucleos } = require('../linux/nucleos.cjs');
 const { createPsi } = require('../linux/psi.cjs');
@@ -21,6 +24,7 @@ const { createVigiaSom } = require('../linux/pipewire.cjs');
 const { createVigiaLinux } = require('../linux/vigia.cjs');
 const { linuxTool } = require('../system-path.cjs');
 const { createEtwRam } = require('../windows/etw-ram.cjs');
+const { createPulso100 } = require('../windows/pulso-100hz.cjs');
 
 const ABRIR_MS = 60000; // a abertura do app não é travada de ninguém
 const SAI_DEPOIS_MS = 90000; // um Alt+Tab não desliga: só quando ninguém vê o jogo na frente há um tempo
@@ -40,8 +44,9 @@ module.exports = function instalar(nx) {
       som: createVigiaSom({ exe: () => linuxTool('pw-top'), aoFalhar: ({ nome, vezes }) => marcas.marcar({ tipo: 'som', de: Date.now() - 1000, valor: vezes, quem: nome }) })
     });
   }
+  const pulso = process.platform === 'win32' ? createPulso100({ eventos: () => nx.winEvents, carregar: () => require(nx.pecaDoAnel) }) : null;
   const doWindows = () => createEtwRam({
-    marcas, eventos: () => nx.winEvents,
+    marcas, pulso, eventos: () => nx.winEvents,
     pedir: async (args) => {
       if (!nx.broker) throw new Error('ESEMSERVICO');
       return nx.broker.pedir('stutter-watch', args, { timeout: 8000, guardada: true });
@@ -82,5 +87,10 @@ module.exports = function instalar(nx) {
     }).catch(() => {});
     app.on('will-quit', () => vigia.fechar());
   }
-  nx.travadas = { foco, perto: marcas.perto, marcar: marcas.marcar, colher: async () => vigia?.colher?.(), quadros: (total) => vigia?.quadros?.(total) };
+  /** perto: o que as marcas já disseram daquele instante. */
+  const doQuadro = (inc, placa) => doIncidente(inc, { perto: inc.marcas, pulso, amostra: nx.lastProbeSample?.sample, nosso: nx.fpsRunner?.pid?.(), placa });
+  nx.travadas = {
+    foco, perto: marcas.perto, marcar: marcas.marcar, doIncidente: doQuadro,
+    colher: async () => vigia?.colher?.(), quadros: (total) => vigia?.quadros?.(total), gasto: (cpu) => vigia?.gasto?.(cpu)
+  };
 };

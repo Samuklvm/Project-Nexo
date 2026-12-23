@@ -7,11 +7,13 @@ const { spawn } = require('child_process');
 const readline = require('readline');
 const Fps = require('../src/fps.js');
 const { t } = require('../src/i18n.js');
+const { monotonico } = require('./windows/pulso-100hz.cjs');
 
 const SESSION = 'NexoFPS';
+const ATRASO_MAX_MS = 60000;
 const accessHint = () => t('system.fps.windowsNegouAcessoAosEventos');
 
-function createFpsRunner({ spawnFn = spawn, emit = () => {}, platform = process.platform } = {}) {
+function createFpsRunner({ spawnFn = spawn, emit = () => {}, platform = process.platform, relogio = monotonico, now = Date.now } = {}) {
   let child = null;
   let timer = null;
   // Acumulador sem limite: a sessão inteira entra no resumo (antes, só os primeiros 400 mil quadros).
@@ -32,6 +34,17 @@ function createFpsRunner({ spawnFn = spawn, emit = () => {}, platform = process.
     } catch { /* a sessão ETW some sozinha quando o processo termina */ }
   }
 
+  /** O pior quadro do último segundo: a hora em que ele acabou e quanto dele foi da placa e do jogo. */
+  function piorQuadro() {
+    const pior = rolling.pior();
+    if (!pior) return {};
+    const haMs = relogio() - pior.fim; // o PresentMon e o Node leem o mesmo contador do processador
+    return {
+      ...(haMs >= -50 && haMs < ATRASO_MAX_MS ? { worstEm: now() - Math.max(0, haMs) } : {}),
+      ...(Number.isFinite(pior.gpuBusy) || Number.isFinite(pior.cpuBusy) ? { quadro: { cpu: pior.cpuBusy, gpu: pior.gpuBusy } } : {})
+    };
+  }
+
   function start({ exe, pid }) {
     if (platform !== 'win32') throw new Error(t('system.fps.medicaoFpsSoExisteWindows'));
     if (child) throw new Error(t('system.fps.medicaoFpsJaEstaAndamento'));
@@ -43,7 +56,7 @@ function createFpsRunner({ spawnFn = spawn, emit = () => {}, platform = process.
     frames = Fps.createAccumulator();
     notes = [];
     startedAt = Date.now();
-    const args = ['--process_id', String(pid), '--output_stdout', '--no_console_stats', '--stop_existing_session', '--session_name', SESSION, '--terminate_on_proc_exit'];
+    const args = ['--process_id', String(pid), '--output_stdout', '--no_console_stats', '--stop_existing_session', '--session_name', SESSION, '--terminate_on_proc_exit', '--qpc_time_ms'];
     const spawned = spawnFn(exe, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     child = spawned;
 
@@ -55,7 +68,7 @@ function createFpsRunner({ spawnFn = spawn, emit = () => {}, platform = process.
     readline.createInterface({ input: spawned.stdout }).on('line', onLine);
     if (spawned.stderr) readline.createInterface({ input: spawned.stderr }).on('line', onLine);
 
-    timer = setInterval(() => emit('fps:update', { ...rolling.snapshot(), frames: frames.count }), 1000);
+    timer = setInterval(() => emit('fps:update', { ...rolling.snapshot(), ...piorQuadro(), frames: frames.count }), 1000);
     spawned.on('error', (error) => { clearInterval(timer); if (child === spawned) { child = null; } fail('falha-ao-iniciar', t('system.fps.naoFoiPossivelIniciarPresentmon', { message: error.message })); });
     spawned.on('exit', (code) => {
       clearInterval(timer);
@@ -80,7 +93,7 @@ function createFpsRunner({ spawnFn = spawn, emit = () => {}, platform = process.
     return result;
   }
 
-  return { start, stop, isRunning: () => child !== null };
+  return { start, stop, isRunning: () => child !== null, pid: () => child?.pid ?? null };
 }
 
 module.exports = { createFpsRunner, accessHint, SESSION };

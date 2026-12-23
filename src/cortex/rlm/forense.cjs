@@ -98,7 +98,7 @@ const SEGURANDO = Object.freeze({ power: 'limite de energia', thermal: 'calor', 
 function placaNaHora(placa, em) {
   if (!placa || !finito(placa.at) || placa.at < em || placa.at - em > 5000) return null;
   const out = { atrasoMs: Math.round(placa.at - em) };
-  for (const [de, para] of [['temperatureCelsius', 'temp'], ['usagePercent', 'uso'], ['clockMhz', 'clock'], ['clockMaxMhz', 'clockMax'], ['powerW', 'watts'], ['powerLimitW', 'wattsMax'], ['memoryUsedMb', 'memoriaMb'], ['memoryTotalMb', 'memoriaMax']]) {
+  for (const [de, para] of [['temperatureCelsius', 'temp'], ['usagePercent', 'uso'], ['clockMhz', 'clock'], ['clockMaxMhz', 'clockMax'], ['powerW', 'watts'], ['powerLimitW', 'wattsMax'], ['memoryUsedMb', 'memoriaMb'], ['memoryTotalMb', 'memoriaMax'], ['pcieGen', 'pcie'], ['pcieGenMax', 'pcieMax']]) {
     if (finito(placa[de])) out[para] = Math.round(placa[de]);
   }
   out.segurando = placa.limits ? Object.keys(SEGURANDO).filter((k) => placa.limits[k]).map((k) => SEGURANDO[k]) : null;

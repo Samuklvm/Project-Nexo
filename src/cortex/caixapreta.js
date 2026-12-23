@@ -17,7 +17,7 @@
   else root.NexoCaixaPreta = factory();
 })(typeof self !== 'undefined' ? self : this, () => {
   const { t: txt, fmtDate, fmtNumber } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
-  const CAMPOS = ['t', 'fps', 'worstMs', 'cpu', 'gpu', 'dwmCpu', 'dwmGpu', 'dpc', 'intr', 'intrSeg', 'vramDed', 'vramShr', 'jogo', 'ocioso'];
+  const CAMPOS = ['t', 'fps', 'worstMs', 'cpu', 'gpu', 'dwmCpu', 'dwmGpu', 'dpc', 'intr', 'intrSeg', 'vramDed', 'vramShr', 'vramFora', 'jogo', 'ocioso'];
   const CAP = 900; // 15 min a 1 Hz (com o FPS) ou 1 h a cada 4 s (só a sonda)
   const JANELA_MS = 120000; // o incidente guarda os últimos 2 minutos
   const ESPERA_MS = 60000; // um incidente por minuto, no máximo
@@ -80,12 +80,19 @@
   const quantil = (xs, q) => { if (!xs.length) return Number.NaN; const s = xs.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.max(0, Math.floor(q * (s.length - 1))))]; };
   const col = (amostras, c, filtro = () => true) => amostras.filter((a) => filtro(a) && finite(a[c])).map((a) => a[c]);
 
+  const quantoSubiu = (xs) => Math.max(...xs) - quantil(xs.slice(0, Math.max(1, Math.ceil(xs.length / 4))), 0);
   function vram(amostras) {
     const jogo = amostras.filter((a) => a.jogo);
+    // vramFora é a memória de vídeo só do jogo que está na RAM: com ela, não é preciso adivinhar pelo PC inteiro.
+    const fora = col(jogo, 'vramFora');
+    if (fora.length >= 3) {
+      if (quantoSubiu(fora) < 400) return null;
+      return { id: 'vram', nivel: 'aviso', texto: txt('cortex.caixaPreta.vramDoJogoNaRam', { fora: comma(Math.max(...fora) / 1024, 1), subiu: comma(quantoSubiu(fora) / 1024, 1) }), valor: Math.round(quantoSubiu(fora)) };
+    }
     const shr = col(jogo, 'vramShr');
     const ded = col(jogo, 'vramDed');
     if (shr.length < 3 || ded.length < 3) return null;
-    const subiu = Math.max(...shr) - quantil(shr.slice(0, Math.max(1, Math.ceil(shr.length / 4))), 0);
+    const subiu = quantoSubiu(shr);
     const cheia = quantil(ded, 0.9) >= Math.max(...ded) * 0.95;
     if (subiu < 400 || !cheia) return null;
     return { id: 'vram', nivel: 'aviso', texto: txt('cortex.caixaPreta.memoriaPlacaVideoEncheuJogo', { subiu: comma(subiu / 1024, 1) }), valor: Math.round(subiu) };
@@ -136,7 +143,7 @@
   /** anel: um anel pronto com a mesma interface (o de memória compartilhada, src/blackbox-ring.js); sem ele, criarAnel. */
   function criarCaixaPreta({ now = Date.now, cap = CAP, anel: pronto = null } = {}) {
     const anel = pronto && typeof pronto.push === 'function' ? pronto : criarAnel(cap);
-    const estado = { fps: Number.NaN, worstMs: Number.NaN, cpu: Number.NaN, gpu: Number.NaN, dwmCpu: Number.NaN, dwmGpu: Number.NaN, dpc: Number.NaN, intr: Number.NaN, intrSeg: Number.NaN, vramDed: Number.NaN, vramShr: Number.NaN, jogo: false, ocioso: Number.NaN, t: 0 };
+    const estado = { fps: Number.NaN, worstMs: Number.NaN, cpu: Number.NaN, gpu: Number.NaN, dwmCpu: Number.NaN, dwmGpu: Number.NaN, dpc: Number.NaN, intr: Number.NaN, intrSeg: Number.NaN, vramDed: Number.NaN, vramShr: Number.NaN, vramFora: Number.NaN, jogo: false, ocioso: Number.NaN, t: 0 };
     let ultimaSonda = 0;
     let ultimoIncidente = -Infinity;
     let fpsEm = 0;
@@ -160,7 +167,7 @@
       const sys = s.sys && typeof s.sys === 'object' ? s.sys : {};
       estado.gpu = g.length ? Math.max(...g.map((p) => (finite(p && p.util) ? p.util : 0))) : num(sys.gpu);
       estado.dpc = num(sys.dpc); estado.intr = num(sys.intr); estado.intrSeg = num(sys.intrSeg);
-      estado.vramDed = num(sys.vramDedMB); estado.vramShr = num(sys.vramShrMB);
+      estado.vramDed = num(sys.vramDedMB); estado.vramShr = num(sys.vramShrMB); estado.vramFora = num(sys.vramForaMB);
       const d = s.dwm && typeof s.dwm === 'object' ? s.dwm : {};
       estado.dwmCpu = num(d.cpu); estado.dwmGpu = num(d.gpu);
       estado.jogo = Boolean(s.fg && s.fg.isGame === true);
@@ -178,7 +185,7 @@
       const med = anel.mediana('fps', 30000, t);
       gravar();
       if (!estado.jogo) { baixos = 0; return null; }
-      if (finite(estado.worstMs) && estado.worstMs >= QUADRO_RUIM_MS) return incidente('travadinha', { quadroMs: Math.round(estado.worstMs), ...(finite(p.worstEm) ? { quadroEm: p.worstEm } : {}) });
+      if (finite(estado.worstMs) && estado.worstMs >= QUADRO_RUIM_MS) return incidente('travadinha', { quadroMs: Math.round(estado.worstMs), ...(finite(p.worstEm) ? { quadroEm: p.worstEm } : {}), ...(p.quadro ? { quadro: p.quadro } : {}) });
       baixos = finite(med) && med >= 30 && p.fps < med * 0.5 ? baixos + 1 : 0;
       if (baixos >= 2) { baixos = 0; return incidente('fps', { de: Math.round(med), para: Math.round(p.fps) }); }
       return null;
