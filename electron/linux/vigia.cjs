@@ -7,9 +7,10 @@
  *    do jogo está parado e onde (espera.cjs).
  *  - na mesma hora: se um núcleo do processador ficou tomado atendendo placas (nucleos.cjs).
  *  - 1 vez por segundo: se a placa AMD repetiu pacotes na conexão com o PC (o contador de anel.cjs).
+ *  - 1 vez por segundo: se a conexão perdeu pacotes, ou se o jogo parou de ler a rede (rede.cjs).
  *  - o som que falhou, contado pelo PipeWire (pipewire.cjs).
  *
- * Só lê /proc e /sys; não toca no processo do jogo. createVigiaLinux({ psi, som, espera, anel, nucleos, marcas, now }) →
+ * Só lê /proc e /sys; não toca no processo do jogo. createVigiaLinux({ psi, som, espera, anel, nucleos, rede, marcas, now }) →
  *   { armar(), entrar(pid), sair(), fechar(), ligado() }
  */
 'use strict';
@@ -20,13 +21,16 @@ const POR_SEGUNDO = 4;
 const LIMITE = Object.freeze({ cpu: 60, io: 30, memory: 10 });
 const NUCLEO_TOMADO = 50; // % da fatia que um núcleo passou atendendo placas
 const OLHAR_CADA_MS = 1000;
+/** A rede só vira marca longe do balanço de sempre: reenvios num segundo (e a parte do que foi mandado) e bytes parados. */
+const REDE = Object.freeze({ reenvios: 5, parte: 0.05, naoLidos: 128 * 1024, presos: 64 * 1024 });
 
-function createVigiaLinux({ psi, som, espera, anel, nucleos, marcas, now = Date.now, setTimer = setInterval, clearTimer = clearInterval }) {
+function createVigiaLinux({ psi, som, espera, anel, nucleos, rede, marcas, now = Date.now, setTimer = setInterval, clearTimer = clearInterval }) {
   let relogio = null;
   let jogo = null;
   let volta = 0;
   let olhouEm = -Infinity;
   let repeticoes = null;
+  let presosAntes = 0;
 
   async function olhar() {
     const t = now();
@@ -43,6 +47,17 @@ function createVigiaLinux({ psi, som, espera, anel, nucleos, marcas, now = Date.
     if (lido !== null && repeticoes !== null && lido > repeticoes) marcas.marcar({ tipo: 'pcie', de: now() - 1000, valor: lido - repeticoes });
     repeticoes = lido;
   }
+  async function conexao() {
+    const r = jogo === null ? null : await rede?.ler(jogo);
+    if (!r) return;
+    const marcar = (tipo, valor) => marcas.marcar({ tipo, de: now() - 1000, valor });
+    if (r.reenvios >= REDE.reenvios && r.reenvios >= r.enviados * REDE.parte) marcar('rede-perdeu', r.reenvios);
+    if (r.descartes > 0) marcar('rede-descarte', r.descartes);
+    if (r.naoLidos >= REDE.naoLidos) marcar('rede-nao-lida', r.naoLidos / 1024);
+    // Um envio grande passa por aqui e some; preso é o que continua lá no segundo seguinte.
+    if (r.presos >= REDE.presos && presosAntes >= REDE.presos) marcar('rede-presa', r.presos / 1024);
+    presosAntes = r.presos;
+  }
   async function placas(ms) {
     const pior = await nucleos.fatia();
     if (pior?.parte >= NUCLEO_TOMADO) marcas.marcar({ tipo: 'irq-nucleo', de: now() - ms, valor: pior.parte, quem: pior.nucleo });
@@ -50,7 +65,7 @@ function createVigiaLinux({ psi, som, espera, anel, nucleos, marcas, now = Date.
   function tique() {
     volta += 1;
     void placas(FATIA_MS).catch(() => {});
-    if (volta % POR_SEGUNDO === 0) void placa().catch(() => {});
+    if (volta % POR_SEGUNDO === 0) { void placa().catch(() => {}); void conexao().catch(() => {}); }
     const fatia = psi.fatia();
     if (!fatia) return;
     const t = now();
@@ -78,6 +93,8 @@ function createVigiaLinux({ psi, som, espera, anel, nucleos, marcas, now = Date.
       psi.zerar();
       nucleos.zerar();
       repeticoes = null;
+      presosAntes = 0;
+      rede?.zerar();
       som.comecar();
       relogio = setTimer(tique, FATIA_MS);
       relogio?.unref?.();
@@ -94,4 +111,4 @@ function createVigiaLinux({ psi, som, espera, anel, nucleos, marcas, now = Date.
   };
 }
 
-module.exports = { createVigiaLinux, LIMITE, FATIA_MS };
+module.exports = { createVigiaLinux, LIMITE, FATIA_MS, REDE };

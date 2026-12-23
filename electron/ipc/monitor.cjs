@@ -17,6 +17,8 @@ const { createAppMetrics } = require('../runtime/app-metrics.cjs');
 const NexoSessionRules = require('../../src/session.js');
 const Externos = require('../external-whitelist.cjs');
 const Nexotrace = require('../../src/cortex/nexotrace.js');
+const { createPresentMon } = require('../presentmon-conferido.cjs');
+const PRESENTMON_LOCK = require('../../third-party/presentmon.lock.json');
 const { t } = require('../../src/i18n.js');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
@@ -154,18 +156,13 @@ module.exports = function instalar(nx) {
   const PRESENTMON_PATH_FILE = () => path.join(app.getPath('userData'), 'presentmon.path');
   const isFile = (target) => fs.stat(target).then((stats) => stats.isFile()).catch(() => false);
 
-  /** 1) executável escolhido pelo usuário; 2) o que o instalador embutiu (se a versão fixada foi baixada na build). */
-  async function presentMonLocation() {
-    try {
-      const chosen = (await fs.readFile(PRESENTMON_PATH_FILE(), 'utf8')).trim();
-      if (chosen && await isFile(chosen)) return { path: chosen, source: 'escolhido' };
-    } catch { /* nada escolhido */ }
-    const bundled = app.isPackaged ? path.join(process.resourcesPath, 'tools', 'PresentMon.exe') : path.join(APP_DIR, 'third-party', 'bin', 'PresentMon.exe');
-    return (await isFile(bundled)) ? { path: bundled, source: 'embutido' } : null;
-  }
+  const presentMon = createPresentMon({
+    fs, crypto: require('node:crypto'), lock: PRESENTMON_LOCK, anotado: PRESENTMON_PATH_FILE,
+    embutido: () => (app.isPackaged ? path.join(process.resourcesPath, 'tools', 'PresentMon.exe') : path.join(APP_DIR, 'third-party', 'bin', 'PresentMon.exe'))
+  });
   async function fpsStatus() {
-    const location = await presentMonLocation();
-    return { available: Boolean(location), source: location?.source || null, name: location ? path.basename(location.path) : null, platform: process.platform };
+    const { path: exe, source, conferido, motivo } = await presentMon.achar();
+    return { available: Boolean(exe), source, conferido, motivo, name: exe ? path.basename(exe) : null, platform: process.platform };
   }
 
   registerIpcHandler('fps:status', async () => {
@@ -178,14 +175,15 @@ module.exports = function instalar(nx) {
     if (result.canceled || !result.filePaths[0]) return { canceled: true, ...(await fpsStatus()) };
     const chosen = result.filePaths[0];
     if (!/^presentmon.*\.exe$/i.test(path.basename(chosen))) throw new Error(t('monitor.escolhaExecutavelPresentmonArquivoPresentmon'));
-    await fs.writeFile(PRESENTMON_PATH_FILE(), chosen, 'utf8');
+    await presentMon.escolher(chosen);
     return fpsStatus();
   });
-  registerIpcHandler('fps:clear', async () => { await fs.rm(PRESENTMON_PATH_FILE(), { force: true }); return fpsStatus(); });
+  registerIpcHandler('fps:clear', async () => { await presentMon.esquecer(); return fpsStatus(); });
   registerIpcHandler('fps:start', async (_event, options) => {
     if (IS_LINUX) return fpsRunner.start();
-    const location = await presentMonLocation();
-    return fpsRunner.start({ exe: location?.path, pid: Number(options?.pid) });
+    const { path: exe, source, motivo } = await presentMon.achar();
+    if (motivo === 'mudou') throw new Error(t(source === 'escolhido' ? 'cortex.sess.medidorEscolhidoMudou' : 'cortex.sess.medidorDaCasaMudou'));
+    return fpsRunner.start({ exe, pid: Number(options?.pid) });
   });
   registerIpcHandler('fps:stop', async () => fpsRunner.stop());
 

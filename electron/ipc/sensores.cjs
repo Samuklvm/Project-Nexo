@@ -11,7 +11,7 @@ const { createGpuSysfs } = require('../linux/gpu-sysfs.cjs');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
-const readline = require('readline');
+const { createCanal } = require('../sensor-canal.cjs');
 const { nvidiaSmi } = require('../system-path.cjs');
 const { t } = require('../../src/i18n.js');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
@@ -118,6 +118,10 @@ $sensors | ConvertTo-Json -Compress
   nx.pecaDoAnel = pecaDoAnel; // o pulso do PC (vigia.cjs) usa a mesma peça
   nx.anel = IS_LINUX ? createLinuxAnel({ fs, gpu: createGpuSysfs({ fs, path }) }) : createShmReader({ eventos: nx.winEvents, carregar: () => require(pecaDoAnel) });
 
+  /** Depois da primeira leitura inteira, o coletor manda só os números (a flag telemetry.canalBinario volta ao JSON). */
+  const canalLigado = () => nx.flags?.valor('telemetry.canalBinario') !== false;
+  const canal = createCanal({ ligado: canalLigado });
+
   function startSensorHost() {
     if (nx.sensorHost) return nx.sensorHost;
     if (process.platform !== 'win32') {
@@ -128,18 +132,13 @@ $sensors | ConvertTo-Json -Compress
     const spawnedHost = spawn(helperPath, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
     nx.sensorHost = spawnedHost;
     nx.sensorHostStatus = 'starting';
-    const output = readline.createInterface({ input: spawnedHost.stdout });
-    output.on('line', (line) => {
+    spawnedHost.stdout.on('data', canal.receptor((leitura) => {
       if (nx.sensorHost !== spawnedHost) return;
       if (!nx.sensorRequestPending) return;
-      try {
-        nx.sensorRequestPending.resolve(JSON.parse(line));
-      } catch {
-        nx.sensorRequestPending.resolve({ status: 'error', devices: [], sensorCount: 0, issues: [{ device: t('sensores.coletor'), message: t('sensores.respostaSensorInvalida') }] });
-      }
+      nx.sensorRequestPending.resolve(leitura || { status: 'error', devices: [], sensorCount: 0, issues: [{ device: t('sensores.coletor'), message: t('sensores.respostaSensorInvalida') }] });
       clearTimeout(nx.sensorRequestPending.timeout);
       nx.sensorRequestPending = null;
-    });
+    }));
     spawnedHost.once('error', () => {
       if (nx.sensorHost !== spawnedHost) return;
       nx.sensorHostStatus = 'unavailable';
@@ -206,7 +205,7 @@ $sensors | ConvertTo-Json -Compress
       noteInterruption('sensores', 'a leitura detalhada passou de 20 s e foi interrompida', { fonte: 'coletor' }, 'aviso');
       pending.resolve({ status: 'timeout', collectedAt: new Date().toISOString(), devices: [], sensorCount: 0, issues: [{ device: t('sensores.coletor'), message: t('sensores.leituraSensoresDemorouDemaisFoi') }] });
     }, 20000);
-    host.stdin.write('{"command":"sample"}\n', (error) => {
+    host.stdin.write(canal.pedido(), (error) => {
       if (!error || nx.sensorRequestPending !== pending) return;
       clearTimeout(pending.timeout);
       nx.sensorRequestPending = null;

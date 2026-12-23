@@ -17,6 +17,7 @@ const { createSemAdmin, criarAviso, marcaEmArquivo } = require('../broker/sem-ad
 const { createSemJanela } = require('../broker/sem-janela.cjs');
 const { systemTool } = require('../system-path.cjs');
 const { createSensorService } = require('../sensor-service.cjs');
+const { createCanal } = require('../sensor-canal.cjs');
 const nodeNet = require('net');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
@@ -215,7 +216,8 @@ module.exports = function instalar(nx) {
   const sensorService = process.platform === 'win32' ? createSensorService({
     net: nodeNet, fs, path, crypto: require('crypto'), run: (file, args) => runCode(file, args, 8000), fetchBuffer: fetchBytes, elevate,
     userData: app.getPath('userData'), pawnio: PAWNIO,
-    hostDir: app.isPackaged ? path.join(process.resourcesPath, 'sensor-host') : path.join(APP_DIR, 'sensor-host', 'publish')
+    hostDir: app.isPackaged ? path.join(process.resourcesPath, 'sensor-host') : path.join(APP_DIR, 'sensor-host', 'publish'),
+    canal: createCanal({ ligado: () => nx.flags?.valor('telemetry.canalBinario') !== false })
   }) : null;
   nx.serviceReadable = true;
   nx.serviceCheckedAt = 0;

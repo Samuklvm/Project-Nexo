@@ -3,7 +3,6 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
-using LibreHardwareMonitor.Hardware;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -11,7 +10,8 @@ namespace Nexo.SensorHost;
 
 /*
  * Coletor de sensores do Nexo (LibreHardwareMonitor).
- *  - Sem argumentos: modo filho. O app escreve uma linha no stdin e recebe um JSON por linha no stdout.
+ *  - Sem argumentos: modo filho. O app escreve uma linha no stdin e recebe uma leitura no stdout (JSON, ou só os números
+ *    quando ele já conhece os sensores: CanalBinario.cs).
  *    Roda com as permissões do usuário; sem o driver PawnIO, temperaturas do processador e da placa-mãe ficam sem acesso.
  *  - "--service": serviço do Windows "NexoSensors" (instalado pelo app com a permissão da pessoa, UAC).
  *    Roda com permissão de sistema, usa o driver PawnIO e responde SOMENTE leituras pelo pipe local
@@ -62,12 +62,16 @@ internal static class Program
         return RunChild();
     }
 
-    /// <summary>Modo filho: cada linha recebida no stdin (o conteúdo não importa) vira uma leitura em JSON no stdout.</summary>
+    /// <summary>Modo filho: cada linha recebida no stdin vira uma leitura no stdout, em JSON ou só os números (CanalBinario.cs).</summary>
     private static int RunChild()
     {
         using var reader = new SensorReader("child");
-        while (Console.ReadLine() is not null)
-            Console.WriteLine(reader.ReadJson());
+        using Stream saida = Console.OpenStandardOutput();
+        while (Console.ReadLine() is { } pedido)
+        {
+            saida.Write(reader.Read(CanalBinario.MapaPedido(pedido)));
+            saida.Flush();
+        }
         return 0;
     }
 }
@@ -196,114 +200,6 @@ internal static class ServiceRemoval
     }
 }
 
-/** Abre o LibreHardwareMonitor uma vez e devolve leituras em JSON (com um pequeno cache). */
-internal sealed class SensorReader : IDisposable
-{
-    private readonly string _source;
-    private readonly object _gate = new();
-    private Computer? _computer;
-    private string? _cached;
-    private DateTime _cachedAt = DateTime.MinValue;
-
-    public SensorReader(string source) => _source = source;
-
-    /// <summary>Uma leitura de todos os sensores em JSON (reaproveitada por até 0,9 s; um erro vira uma leitura com status "error").</summary>
-    public string ReadJson()
-    {
-        lock (_gate)
-        {
-            if (_cached is not null && DateTime.UtcNow - _cachedAt < TimeSpan.FromMilliseconds(900)) return _cached;
-            try
-            {
-                _computer ??= Open();
-                _cached = JsonSerializer.Serialize(CreateSnapshot(_computer), Program.JsonOptions);
-            }
-            catch (Exception error)
-            {
-                _cached = JsonSerializer.Serialize(new SensorSnapshot("error", _source, RunningElevated(), DateTimeOffset.UtcNow, [], 0,
-                    [new SensorIssue("Coletor", CleanError(error.Message))]), Program.JsonOptions);
-            }
-            _cachedAt = DateTime.UtcNow;
-            return _cached;
-        }
-    }
-
-    private static Computer Open()
-    {
-        var computer = new Computer
-        {
-            IsCpuEnabled = true, IsGpuEnabled = true, IsMemoryEnabled = true, IsMotherboardEnabled = true,
-            IsStorageEnabled = true, IsNetworkEnabled = true, IsBatteryEnabled = true, IsPsuEnabled = true,
-            IsPowerMonitorEnabled = true, IsControllerEnabled = true
-        };
-        try { computer.Open(); return computer; }
-        catch { computer.Close(); throw; }
-    }
-
-    /// <summary>Se o coletor roda como administrador ou sistema (sem isso, parte dos sensores fica sem acesso).</summary>
-    private static bool RunningElevated()
-    {
-        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-        return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator) || identity.IsSystem;
-    }
-
-    private SensorSnapshot CreateSnapshot(Computer computer)
-    {
-        var devices = new List<HardwareEntry>();
-        var issues = new List<SensorIssue>();
-        foreach (IHardware hardware in computer.Hardware) ReadHardware(hardware, [], devices, issues);
-        return new SensorSnapshot("ready", _source, RunningElevated(), DateTimeOffset.UtcNow, devices, devices.Sum(device => device.Sensors.Count), issues);
-    }
-
-    /// <summary>Lê um componente e os subcomponentes dele; uma falha num componente vira um aviso e não para os outros.</summary>
-    private static void ReadHardware(IHardware hardware, IReadOnlyList<string> parentPath, ICollection<HardwareEntry> devices, ICollection<SensorIssue> issues)
-    {
-        string safeName = CleanName(hardware.Name);
-        string[] path = [.. parentPath, safeName];
-        try
-        {
-            hardware.Update();
-            var sensors = hardware.Sensors.Select(sensor => new SensorEntry(CleanName(sensor.Name), sensor.SensorType.ToString(),
-                Finite(sensor.Value), Finite(sensor.Min), Finite(sensor.Max), UnitFor(sensor.SensorType), sensor.IsDefaultHidden)).ToList();
-            devices.Add(new HardwareEntry(safeName, hardware.HardwareType.ToString(), string.Join(" › ", path), sensors));
-        }
-        catch (Exception error) { issues.Add(new SensorIssue(safeName, CleanError(error.Message))); }
-        foreach (IHardware child in hardware.SubHardware) ReadHardware(child, path, devices, issues);
-    }
-
-    private static float? Finite(float? value) => value is { } number && float.IsFinite(number) ? number : null;
-
-    private static string UnitFor(SensorType type) => type switch
-    {
-        SensorType.Temperature => "°C", SensorType.Voltage => "V", SensorType.Current => "A", SensorType.Power => "W",
-        SensorType.Clock => "MHz", SensorType.Frequency => "Hz",
-        SensorType.Load or SensorType.Control or SensorType.Level or SensorType.Humidity => "%",
-        SensorType.Fan => "RPM", SensorType.Flow => "L/h", SensorType.Data => "GB", SensorType.SmallData => "MB", SensorType.Throughput => "B/s",
-        SensorType.TimeSpan => "s", SensorType.Timing => "ns", SensorType.Energy => "mWh", SensorType.Noise => "dBA",
-        SensorType.Conductivity => "µS/cm", _ => ""
-    };
-
-    private static string CleanName(string? value)
-    {
-        string cleaned = (value ?? "Hardware").Replace('\r', ' ').Replace('\n', ' ').Trim();
-        return cleaned.Length > 120 ? cleaned[..120] : cleaned;
-    }
-
-    private static string CleanError(string? value)
-    {
-        string cleaned = (value ?? "Falha ao ler sensor").Replace('\r', ' ').Replace('\n', ' ').Trim();
-        return cleaned.Length > 180 ? cleaned[..180] : cleaned;
-    }
-
-    public void Dispose() { lock (_gate) { _computer?.Close(); _computer = null; } }
-
-    private sealed record SensorSnapshot(string Status, string Source, bool Elevated, DateTimeOffset CollectedAt,
-        IReadOnlyList<HardwareEntry> Devices, int SensorCount, IReadOnlyList<SensorIssue> Issues);
-    private sealed record HardwareEntry(string Name, string Type, string Path, IReadOnlyList<SensorEntry> Sensors);
-    private sealed record SensorEntry(string Name, string Type, float? Value, float? Min, float? Max, string Unit, bool Advanced);
-    private sealed record SensorIssue(string Device, string Message);
-}
-
 /** Serviço: atende o pipe local com leituras. Até 4 clientes ao mesmo tempo; nada além de leitura. */
 internal sealed class PipeService : BackgroundService
 {
@@ -338,25 +234,28 @@ internal sealed class PipeService : BackgroundService
         return security;
     }
 
-    /// <summary>Atende um cliente: cada linha recebida (até 256 caracteres, conteúdo ignorado) recebe uma leitura.</summary>
+    /// <summary>Atende um cliente: cada linha recebida (até 256 caracteres; só o número do mapa é olhado) recebe uma leitura.</summary>
     private async Task Serve(NamedPipeServerStream pipe, CancellationToken token)
     {
         await using (pipe)
         {
             using var reader = new StreamReader(pipe, Encoding.UTF8, false, 1024, leaveOpen: true);
-            await using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 1 << 16, leaveOpen: true) { AutoFlush = true, NewLine = "\n" };
             try
             {
                 var buffer = new char[256];
                 while (!token.IsCancellationRequested && pipe.IsConnected)
                 {
-                    // Lê até o fim da linha, mas nunca guarda mais que 256 caracteres: o conteúdo é ignorado.
+                    // Lê até o fim da linha, mas nunca guarda mais que 256 caracteres.
+                    var pedido = new StringBuilder(256);
                     int read;
                     bool sawNewline = false;
                     while (!sawNewline && (read = await reader.ReadAsync(buffer.AsMemory(), token)) > 0)
+                    {
+                        pedido.Append(buffer, 0, Math.Min(read, 256 - pedido.Length));
                         sawNewline = Array.IndexOf(buffer, '\n', 0, read) >= 0;
+                    }
                     if (!sawNewline) break;
-                    await writer.WriteLineAsync(_reader.ReadJson().AsMemory(), token);
+                    await pipe.WriteAsync(_reader.Read(CanalBinario.MapaPedido(pedido.ToString())), token);
                 }
             }
             catch (Exception) when (token.IsCancellationRequested || !pipe.IsConnected)

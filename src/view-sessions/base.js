@@ -64,7 +64,9 @@
     const { status } = fps;
     const where = status.source === 'escolhido' ? t('cortex.sess.escolhidoVoce') : t('cortex.sess.embutidoInstalador');
     setText('fps-note', status.available ? t('cortex.sess.componenteExigeGrupoPerformance', { name: status.name, where }) : status.platform && status.platform !== 'win32' ? t('cortex.sess.disponivelSoWindows') : t('cortex.sess.componenteNaoEncontradoEscolha'));
-    setText('fps-status-text', status.available ? `${status.name} · ${where}` : t('cortex.sess.naoEncontradoNestaInstalacao'));
+    const mudou = t(status.source === 'escolhido' ? 'cortex.sess.medidorEscolhidoMudou' : 'cortex.sess.medidorDaCasaMudou');
+    const versao = t(status.conferido ? 'cortex.sess.medidorConferido' : 'cortex.sess.medidorOutraVersao');
+    setText('fps-status-text', status.available ? `${status.name} · ${where} · ${versao}` : status.motivo === 'mudou' ? mudou : t('cortex.sess.naoEncontradoNestaInstalacao'));
     document.getElementById('fps-clear').hidden = status.source !== 'escolhido';
     if (status.platform === 'linux') {
       setText('fps-note', status.available ? t('cortex.sess.mangohudInstaladoRodeJogo') : t('cortex.sess.instaleMangohudPacoteMangohud'));

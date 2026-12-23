@@ -234,7 +234,7 @@ O que o Nexo **nunca** faz: mexer em `bcdedit` com BitLocker ou Secure Boot, gra
 
 ## Flags
 
-Recursos que podem ser desligados sem versão nova (`electron/runtime/flags-locais.cjs`): `app.utilityWorker`, `ia.ferramentas`, `sync.automatico`, `sync.lan` e `telemetry.etwStutterRing` (o vigia de travadas; desligada, ficam só as leituras leves). O valor sai, do mais fraco para o mais forte, de: padrão, regras do painel, `flags.json`, `"flags"` em `nexo-settings.json` e `--nexo-flag=chave` (ou `--nexo-flag=chave=0`) na linha de comando. Mudar nos ajustes vale na hora.
+Recursos que podem ser desligados sem versão nova (`electron/runtime/flags-locais.cjs`): `app.utilityWorker`, `ia.ferramentas`, `sync.automatico`, `sync.lan`, `telemetry.etwStutterRing` (o vigia de travadas; desligada, ficam só as leituras leves) e `telemetry.canalBinario` (o coletor manda só os números depois da primeira leitura; desligada, volta ao JSON inteiro). O valor sai, do mais fraco para o mais forte, de: padrão, regras do painel, `flags.json`, `"flags"` em `nexo-settings.json` e `--nexo-flag=chave` (ou `--nexo-flag=chave=0`) na linha de comando. Mudar nos ajustes vale na hora.
 
 As regras do painel chegam por `electron/runtime/cdn.cjs`, que baixa as listas públicas da CDN com ETag (`docs/SERVIDOR.md`, "Listas na CDN"). `electron/runtime/flags-remotas.cjs` decide no próprio PC o que cada regra significa para ele. A cópia guardada vale já na abertura e sem internet. Pela mesma porta vem o catálogo de modelos do OpenRouter (`electron/ia/catalogo.cjs`): o fluxo da CDN o lê uma vez por todos, e o app só vai direto à fonte se a lista passar de 12 h.
 
@@ -252,6 +252,8 @@ As regras do painel chegam por `electron/runtime/cdn.cjs`, que baixa as listas p
 ## Tamanho dos arquivos e testes
 
 Um arquivo tem de 150 a 350 linhas, com teto de 450 (`scripts/check-size.cjs`, que roda antes dos testes). Passou disso, vira um arquivo que junta e uma pasta com as peças.
+
+`scripts/bench-lacunas.cjs` mede num PC de verdade o que a documentação pública não responde (lacunas L1 a L4 do roteiro). Só lê, e o que não dá para medir sai como "não medido", com o motivo.
 
 Dois testes longos moram em `scripts/`: `soak.cjs` vive 48 h simuladas do Cortex e da IA e exige memória plana (24 h rodam no `npm test`), e `visual-e2e.cjs` fotografa todas as telas num Chromium sem janela, em português, alemão e russo, e reprova erro no console, texto cortado e foto que muda sozinha (`visual.yml` nos PRs; `--contra origin/main` mostra o que mudou).
 
