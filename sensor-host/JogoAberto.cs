@@ -6,13 +6,16 @@ namespace Nexo.SensorHost;
  *   "ler"                    → o que este PC tem: núcleos, caches, energia e se há um anti-cheat aberto
  *   "nucleos <pid> <ids>"    → o programa passa a preferir esses núcleos (NucleosDoPc.cs)
  *   "fundo <nomes com ;>"    → esses programas de fundo ficam no modo de eficiência (FundoLeve.cs)
+ *   "abas <nomes com ;>"     → as páginas desses programas também, quando ninguém os vê nem ouve (AbasParadas.cs)
+ *   "nexo <pids com ,>"      → as peças do próprio Nexo que trabalham escondidas; sem números, voltam ao normal
  *   "energia <guid>"         → o modo de energia (ModoDeEnergia.cs)
  *   "memoria"                → a memória do PC agora e o número do programa da frente (MemoriaDoPc.cs)
  *   "fim"                    → tudo como antes
  */
 internal sealed class JogoAberto
 {
-    private readonly FundoLeve _fundo = new();
+    private readonly FundoLeve _fundo = new("Fundo"), _nexo = new("Nexo");
+    private readonly AbasParadas _abas = new();
     private int _pid;
 
     public object? Pedir(string pedido)
@@ -23,6 +26,8 @@ internal sealed class JogoAberto
             "ler" => new { K = "jogo", Fato = "ler", Nucleos = NucleosDoPc.Ler(), Caches = NucleosDoPc.Caches(), Energia = ModoDeEnergia.Agora(), AntiCheat = AntiCheats.Aberto(Processos.Ler()) },
             "nucleos" when partes.Length == 3 && int.TryParse(partes[1], out int pid) && pid > 4 => Preferir(pid, partes[2]),
             "fundo" when partes.Length > 1 => Aliviar(pedido["fundo ".Length..]),
+            "abas" when partes.Length > 1 => Parar(pedido["abas ".Length..]),
+            "nexo" => AliviarNexo(partes.Length > 1 ? partes[1] : ""),
             "energia" when partes.Length == 2 && Guid.TryParse(partes[1], out Guid modo) => new { K = "jogo", Fato = "energia", Ok = ModoDeEnergia.Trocar(modo) },
             "memoria" => new { K = "jogo", Fato = "memoria", Memoria = MemoriaDoPc.Resumo(), Frente = PrimeiroPlano.Ler()?.Pid },
             "fim" => Desfazer(),
@@ -41,9 +46,28 @@ internal sealed class JogoAberto
 
     private object Aliviar(string nomes)
     {
-        _fundo.Aplicar(new HashSet<string>(nomes.Split(';', StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase));
+        HashSet<string> lista = Nomes(nomes);
+        _fundo.Manter(Processos.Ler(), p => lista.Contains(p.Name));
         return new { K = "jogo", Fato = "fundo", _fundo.Total };
     }
+
+    private object Parar(string nomes)
+    {
+        _abas.Cuidar(Nomes(nomes));
+        return new { K = "jogo", Fato = "abas", _abas.Total };
+    }
+
+    private object AliviarNexo(string texto)
+    {
+        HashSet<int> pids = [.. texto.Split(',').Select(parte => int.TryParse(parte, out int pid) ? pid : 0).Where(pid => pid > 4)];
+        _nexo.Manter(Processos.Ler(), p => pids.Contains(p.Pid));
+        return new { K = "jogo", Fato = "nexo", _nexo.Total };
+    }
+
+    /// <summary>A sessão chama a cada ronda (3 s) e quando a janela da frente troca.</summary>
+    public void Ronda(bool trocou) => _abas.Ronda(trocou);
+
+    private static HashSet<string> Nomes(string texto) => new(texto.Split(';', StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
 
     private void Soltar()
     {
@@ -54,6 +78,6 @@ internal sealed class JogoAberto
     private object Desfazer()
     {
         Soltar();
-        return new { K = "jogo", Fato = "fim", Fundo = _fundo.Devolver(), Energia = ModoDeEnergia.Devolver() };
+        return new { K = "jogo", Fato = "fim", Fundo = _fundo.Devolver(), Abas = _abas.Devolver(), Nexo = _nexo.Devolver(), Energia = ModoDeEnergia.Devolver() };
     }
 }

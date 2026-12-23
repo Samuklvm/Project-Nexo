@@ -69,7 +69,7 @@ const LIDO = { ...X3D, energia: { tomada: true, economia: false, equilibrado: tr
 /** Um coletor de mentira: `respostas` troca o que ele diz a cada fato. */
 function montar({ respostas = {}, ...opcoes } = {}) {
   const c = { pedidos: [], abertos: 0, resumos: [], relogios: [], ouvinte: null };
-  const padrao = { ler: LIDO, nucleos: { erro: 0 }, fundo: { total: 3 }, energia: { ok: true }, fim: { fundo: 3, energia: true } };
+  const padrao = { ler: LIDO, nucleos: { erro: 0 }, fundo: { total: 3 }, abas: { total: 9 }, nexo: { total: 1 }, energia: { ok: true }, fim: { fundo: 3, energia: true } };
   const eventos = {
     disponivel: () => true,
     abrir(o) {
@@ -98,10 +98,10 @@ const JOGO = { pid: 4242, name: 'Jogo' };
 test('o jogo abre: núcleos, fundo e energia; fecha: tudo volta antes de o coletor ser solto', async () => {
   const c = montar();
   await c.cuidado.comecou(JOGO);
-  assert.deepEqual(c.resumos.at(-1), { nome: 'Jogo', em: 1000, aberto: true, nucleos: 'cache', fundo: 3, energia: 'subiu', memoria: 0 });
-  assert.deepEqual(c.pedidos.map((p) => p.split(' ')[0]), ['ler', 'fundo', 'nucleos', 'energia']);
-  assert.equal(c.pedidos[2], `nucleos 4242 ${faixa(0, 16).join(',')}`);
-  assert.equal(c.pedidos[3], `energia ${MELHOR_DESEMPENHO}`);
+  assert.deepEqual(c.resumos.at(-1), { nome: 'Jogo', em: 1000, aberto: true, nucleos: 'cache', fundo: 3, abas: 9, energia: 'subiu', memoria: 0 });
+  assert.deepEqual(c.pedidos.map((p) => p.split(' ')[0]), ['ler', 'fundo', 'abas', 'nexo', 'nucleos', 'energia']);
+  assert.equal(c.pedidos[4], `nucleos 4242 ${faixa(0, 16).join(',')}`);
+  assert.equal(c.pedidos[5], `energia ${MELHOR_DESEMPENHO}`);
   await c.cuidado.terminou();
   assert.deepEqual(c.pedidos.slice(-2), ['fim', '(fechou)']);
   assert.equal(c.resumos.at(-1).aberto, false);
