@@ -10,7 +10,7 @@
   const {
     CAUSE_HOW, F, Hardware, SEVERITY_ORDER, SUSPECTS, backgroundFindings, bugcheckOf, comparisonFindings,
     diskFindings, diskTestFindings, driverFindings, duringFindings, finite, gpuStressFindings, loadFindings,
-    memoryFindings, memoryOverclocked, memtestFindings, networkFindings, inchandoFindings, usbFindings, videoFindings, virtualFindings,
+    memoryFindings, memoryOverclocked, memtestFindings, networkFindings, inchandoFindings, ssdFindings, usbFindings, videoFindings, virtualFindings,
     windowsFindings
   } = ctx;
   /* ======================================================================================================
@@ -120,6 +120,7 @@
     if (!profile.virtual) gpuStressFindings(gpuStress, profile, add);
     if (!profile.virtual) videoFindings(profile, facts, load, add);
     diskTestFindings(diskTest, profile, add);
+    ssdFindings(diskTest?.caminho, profile, add);
     diskFindings(profile, health, drives, add);
     driverFindings(drivers, profile, add);
     windowsFindings(profile, health, facts, startup, now, add);

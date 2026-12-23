@@ -47,7 +47,7 @@ function publicTests(tests) {
   const drivers = tests.drivers ? Object.fromEntries(Object.entries(tests.drivers.groups).map(([key, list]) => [key, list.slice(0, 12).map(({ name, provider, version, date, ids, ageDays, generic }) => ({ name, provider, version, date, ids, ageDays, generic }))])) : null;
   return {
     memtest: tests.memtest ? { testedMB: tests.memtest.testedMB, passes: tests.memtest.passes, errors: tests.memtest.errors, bandwidthMBs: tests.memtest.bandwidthMBs } : null,
-    gpuStress: tests.gpuStress || null, diskTest: tests.diskTest ? { sizeMB: tests.diskTest.sizeMB, seqWriteMBs: tests.diskTest.seqWriteMBs, latency: tests.diskTest.latency } : null,
+    gpuStress: tests.gpuStress || null, diskTest: tests.diskTest ? { sizeMB: tests.diskTest.sizeMB, seqWriteMBs: tests.diskTest.seqWriteMBs, latency: tests.diskTest.latency, jogoMBs: tests.diskTest.caminho?.jogo?.mbs ?? null } : null,
     drivers, network: tests.network ? { gateway: tests.network.gateway || null, internet: tests.network.internet || null, checks: (tests.network.doctor?.checks || []).map(({ id, level, title }) => ({ id, level, title })) } : null,
     during: tests.during || null
   };
