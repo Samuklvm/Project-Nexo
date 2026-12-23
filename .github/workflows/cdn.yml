@@ -1,4 +1,5 @@
-# Plano 2 (CDN estático, 0.11.18): copia as listas públicas do servidor (flags e Biblioteca de Métodos) para dois lugares
+# Plano 2 (CDN estático, 0.11.18): copia as listas públicas do servidor (flags e Biblioteca de Métodos) e, desde
+# a 0.11.19 (item 54), a lista de modelos do OpenRouter já enxuta (ai-catalog.json) para dois lugares
 # grátis que respondem com ETag: um Worker só de arquivos na Cloudflare (nexo-cdn, pedidos a arquivo não contam na cota)
 # e a branch "cdn" deste repositório, que o jsDelivr serve como reserva. Só publica quando algo mudou.
 # Usa os mesmos segredos de server.yml: CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID.
@@ -24,19 +25,27 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Montar as listas
-        run: node scripts/cdn-build.mjs --saida "$RUNNER_TEMP/cdn"
-      - name: Ver se mudou
-        id: mudou
+      - name: O que está publicado agora
+        id: antes
         run: |
           set -euo pipefail
           # "pai" é o commit que está na branch cdn agora (vazio na primeira vez).
           PAI="$(git ls-remote origin refs/heads/cdn | cut -f 1)"
           echo "pai=$PAI" >> "$GITHUB_OUTPUT"
-          SIM=true
           if [ -n "$PAI" ]; then
             git fetch --quiet --depth 1 origin "$PAI"
             git worktree add --quiet --detach "$RUNNER_TEMP/antes" "$PAI"
+          fi
+      - name: Montar as listas
+        run: node scripts/cdn-build.mjs --saida "$RUNNER_TEMP/cdn" --anterior "$RUNNER_TEMP/antes"
+      - name: Ver se mudou
+        id: mudou
+        env:
+          PAI: ${{ steps.antes.outputs.pai }}
+        run: |
+          set -euo pipefail
+          SIM=true
+          if [ -n "$PAI" ]; then
             if diff -rq --exclude=.git "$RUNNER_TEMP/antes" "$RUNNER_TEMP/cdn"; then SIM=false; fi
           fi
           echo "sim=$SIM" >> "$GITHUB_OUTPUT"
@@ -59,7 +68,7 @@ jobs:
       - name: Branch "cdn" (jsDelivr)
         if: steps.mudou.outputs.sim == 'true'
         env:
-          PAI: ${{ steps.mudou.outputs.pai }}
+          PAI: ${{ steps.antes.outputs.pai }}
         run: |
           set -euo pipefail
           # Uma árvore só com as listas, sem os arquivos do projeto: cada publicação é um commit em cima do anterior.

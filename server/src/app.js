@@ -40,25 +40,15 @@ import { createTools2 } from './tools-admin2.js';
 import { aggregateTelemetry } from './telemetria.js';
 import { createIngest, FILA_CRON } from './routes/ingest.js';
 import { createLongoPrazo } from './longo-prazo.js';
+import { createRateLimit } from './rate-limit.js';
 
 export { SERVER_VERSION, ROLES } from './http.js';
 export { aggregateTelemetry } from './telemetria.js';
 
 /** Cria o servidor do Nexo (sincronização, relatórios de erro, telemetria, Steam e painel do criador). */
 export function createApp({ fetchImpl = (...args) => fetch(...args), now = () => Date.now(), extraTools = [] } = {}) {
-  /** Limite diário por chave (pessoa, PC ou IP com hash). */
-  /**
-   * Contador do dia ATÔMICO: um só comando soma e devolve o total (antes, ler e depois gravar deixava dois pedidos ao
-   * mesmo tempo passarem do limite, ex.: as 100 análises pesadas do Claude). Passou do limite: recusa.
-   */
-  async function allow(env, key, max) {
-    const day = dayOf(now());
-    const row = await env.DB.prepare(`INSERT INTO rate (key, day, count) VALUES (?, ?, 1)
-      ON CONFLICT(key) DO UPDATE SET count = CASE WHEN rate.day = excluded.day THEN rate.count + 1 ELSE 1 END, day = excluded.day
-      RETURNING count`).bind(key, day).first();
-    return Number(row?.count) <= max;
-  }
-  async function limit(env, key, max) { if (!await allow(env, key, max)) throw new HttpError(429, 'Muitos pedidos hoje. Tente amanhã.'); }
+  // Limite diário por chave (pessoa, PC ou IP com hash), sempre atômico: D1, com o escudo por IP no Upstash se houver chave.
+  const { limit } = createRateLimit({ fetchImpl, now });
   const steam = createSteam({ fetchImpl, now, limit, json });
   // O IP nunca é guardado: só um resumo com o segredo do servidor (sem ele, não dá para voltar ao IP), apagado em um dia.
   const ipKey = async (request, env) => {

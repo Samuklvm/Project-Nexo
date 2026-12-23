@@ -106,7 +106,7 @@ const CURIOSIDADES = Object.freeze({
   relacoesSemCausa: ({ relacoes }) => (relacoes.length >= 2 ? relacoes.slice(-10).map((r) => `${r.de} e ${r.para} andam juntos (correlação ${Math.round(r.r * 100) / 100}${r.atraso ? `, ${r.atraso} min depois` : ''})`) : [])
 });
 
-const marcaDe = (linhas) => linhas.map((l) => l.replace(/\(?\d+ min\)?/g, '').replace(/\d+\.\d+/g, (n) => String(Math.round(Number(n))))).join('|');
+const marcaDe = (linhas) => linhas.map((l) => l.replace(/\(?\d{1,9} min\)?/g, '').replace(/\d{1,20}\.\d{1,20}/g, (n) => String(Math.round(Number(n))))).join('|');
 
 function curiosidades(dados) {
   return Object.entries(CURIOSIDADES).map(([id, contar]) => ({ id, dados: contar(dados) })).filter((c) => c.dados.length > 0)

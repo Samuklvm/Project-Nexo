@@ -140,7 +140,7 @@ const MODOS = {
     const ifIndex = Number(process.argv[3]);
     const servidores = () => execFileSync(POWERSHELL, ['-NoProfile', '-Command', `(Get-DnsClientServerAddress -InterfaceIndex ${ifIndex} -AddressFamily IPv4).ServerAddresses -join ','`]).toString().trim();
     const antes = servidores();
-    const troca = await elevar('net-dns', { ifIndex, servers: ['1.1.1.1', '1.0.0.1'] });
+    const troca = await elevar('net-dns', { ifIndex, servers: ['1.1.1.1', '1.0.0.1'] }); // NOSONAR: DNS público da Cloudflare, o mesmo que o app oferece
     assert.equal(troca.result.ok, true, troca.result.note);
     assert.equal(servidores(), '1.1.1.1,1.0.0.1');
     assert.equal((await elevar('net-dns', { ifIndex, reset: true })).result.ok, true);

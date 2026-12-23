@@ -5,7 +5,7 @@
  *    loopback em localhost, porta aleatória, que vive só durante o login) ou colar uma chave (sk-or-…), grátis ou paga.
  *  - A chave fica cifrada no cofre do sistema (safeStorage) em ia.bin. Sem cofre, ela vale só até fechar o app: nunca
  *    vai para o disco em texto puro. A chave nunca sai do processo principal (a tela só vê "conectado").
- *  - Modelos: a lista pública do OpenRouter, guardada por 1 h; o Nexo recomenda o melhor grátis (src/ia/models.js) e,
+ *  - Modelos: a lista pública do OpenRouter, guardada por 1 h (pela CDN do Nexo quando dá, ia/catalogo.cjs); o Nexo recomenda o melhor grátis (src/ia/models.js) e,
  *    a cada uso, confere se ele continua grátis. Se deixou de ser, troca e avisa.
  *  - Cota: falha do provedor por trás do modelo (429 do pool compartilhado, 5xx, demora) pula para o PRÓXIMO modelo
  *    sem repetir o mesmo (repetir queima a cota do dia). O limite do dia da conta para tudo até a meia-noite UTC.
@@ -46,7 +46,6 @@ const API = 'https://openrouter.ai/api/v1';
 const KEY_RE = /^sk-or-[A-Za-z0-9_-]{20,200}$/;
 const MODELS_TTL = 3600000; // a lista de modelos vale 1 h
 const KEY_INFO_TTL = 300000; // o resumo da chave (cota do dia, gasto) vale 5 min
-const MAX_PAGES = 6;
 const TRY_MODELS = 3; // modelos grátis tentados por pergunta antes de desistir
 const THOUGHT_MAX = 8000; // o raciocínio guardado por resposta (o "Pensou por N s" da Conversa)
 const HEADERS = { 'HTTP-Referer': 'https://nexodevicecare.vercel.app', 'X-Title': 'Nexo Device Care' };
@@ -70,13 +69,13 @@ const PARTES = [
   require('./ia/qualidade.cjs').instalar, require('./ia/enxame.cjs').instalar, require('./ia/vision-bridge.cjs').instalar, require('./ia/conexoes.cjs')
 ];
 
-function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, anthropic = anthropicSdk, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {}, aoTeto = () => {}, estadoPC = () => null, governo = {}, tr = (_chave, _vars, texto) => texto }) {
+function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, anthropic = anthropicSdk, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {}, aoTeto = () => {}, estadoPC = () => null, catalogoCdn = () => null, governo = {}, tr = (_chave, _vars, texto) => texto }) {
   const { falha, frase } = criarFalhas(tr);
   const ctx = {}; // as partes (electron/ia/) leem e escrevem aqui
   Object.assign(ctx, {
-    ALL, API, HEADERS, KEY_INFO_TTL, KEY_RE, MAX_PAGES, MODELS_TTL, Models, PAID, Providers,
+    ALL, API, HEADERS, KEY_INFO_TTL, KEY_RE, MODELS_TTL, Models, PAID, Providers,
     QUEUE, Stream, THOUGHT_MAX, TRY_MODELS, anthropic, attemptMs, createServer, dir, falha, fetch, frase, fs, home,
-    estadoPC, idleMs, log, makeRedactor, now, opcoesDoGoverno: governo, openExternal, path, randomBytes, safeStorage, timeoutMs,
+    catalogoCdn, estadoPC, idleMs, log, makeRedactor, now, opcoesDoGoverno: governo, openExternal, path, randomBytes, safeStorage, timeoutMs,
     user
   });
   ctx.oauth = createOpenRouterOAuth({ createServer, openExternal, fetch, textos: { ok: () => frase('login.abaOk'), erro: () => frase('login.abaErro') }, ...(randomBytes ? { randomBytes } : {}) });

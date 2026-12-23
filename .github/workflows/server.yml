@@ -8,6 +8,8 @@
 # Os segredos do próprio servidor (SESSION_SECRET e DATA_KEY) são criados aqui na primeira vez e nunca aparecem no log.
 # NUNCA apague o DATA_KEY na Cloudflare: sem ele, os dados sincronizados não abrem mais.
 # NUNCA troque o PC_PEPPER: a contagem de usuários perde a continuidade (todo PC vira PC novo).
+#   UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN   (opcionais, vão juntos) o escudo por IP conta no Upstash em vez do D1
+#   QSTASH_TOKEN, QSTASH_URL                           (opcionais) os alertas do criador tentam de novo se não chegarem
 #   NEXO_GITHUB_TOKEN      (opcional) token só de leitura para o servidor ler os downloads das releases sem limite apertado
 name: Publicar servidor
 on:
@@ -42,7 +44,8 @@ jobs:
       group: server-deploy
       cancel-in-progress: false
     env:
-      WRANGLER: npx --yes wrangler@4
+      # Versão fixa e sem scripts de instalação: nenhum pacote roda por conta própria com a chave por perto.
+      WRANGLER: npx --yes --ignore-scripts wrangler@4.176.2
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -131,6 +134,24 @@ jobs:
           echo "::add-mask::$TOKEN"
           printf '%s' "$TOKEN" | $WRANGLER secret put GITHUB_TOKEN > /dev/null
           echo "GITHUB_TOKEN atualizado no Worker."
+      - name: Upstash (opcional, copia para o Worker)
+        if: steps.check.outputs.ready == 'true'
+        working-directory: server
+        env:
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          QSTASH_TOKEN: ${{ secrets.QSTASH_TOKEN }}
+          QSTASH_URL: ${{ secrets.QSTASH_URL }}
+        # Sem eles o servidor segue igual: o D1 conta os pedidos e o alerta sai direto.
+        run: |
+          set -euo pipefail
+          for NAME in UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN QSTASH_TOKEN QSTASH_URL; do
+            VALUE="$(printf '%s' "${!NAME:-}" | tr -d '\r\n "' )"
+            if [ -z "$VALUE" ]; then echo "Sem $NAME."; continue; fi
+            echo "::add-mask::$VALUE"
+            printf '%s' "$VALUE" | $WRANGLER secret put "$NAME" > /dev/null
+            echo "$NAME atualizado no Worker."
+          done
       - name: Conferir no ar
         if: steps.check.outputs.ready == 'true' && steps.deploy.outputs.url != ''
         run: |

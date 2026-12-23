@@ -2,11 +2,12 @@
  * Provedores e modelos da fila: parte de electron/ia.cjs (dividido pela guarda de tamanho, 0.11.17).
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
+const Catalogo = require('./catalogo.cjs');
 const { validarIds } = require('./discovery-api.cjs');
 
 module.exports = function instalar(ctx) {
   const {
-    API, KEY_INFO_TTL, MAX_PAGES, MODELS_TTL, Models, Providers, anthropicClient, falha, invalidOf, keys, load,
+    KEY_INFO_TTL, MODELS_TTL, Models, Providers, anthropicClient, falha, invalidOf, keys, load,
     now, provPub, request, savePublic, saveSecret, sdkFailure
   } = ctx;
   // ---------- provedores da fila (Groq, NVIDIA, Gemini, Mistral) ----------
@@ -116,13 +117,6 @@ module.exports = function instalar(ctx) {
     return ctx.keyInfo;
   }
 
-  const slim = (m) => ({
-    id: m.id, name: m.name, created: m.created, context_length: m.context_length, expiration_date: m.expiration_date || null,
-    pricing: m.pricing ? { prompt: m.pricing.prompt, completion: m.pricing.completion, request: m.pricing.request } : null,
-    architecture: m.architecture ? { input_modalities: m.architecture.input_modalities, output_modalities: m.architecture.output_modalities } : null,
-    supported_parameters: Array.isArray(m.supported_parameters) ? m.supported_parameters.filter((p) => ['tools', 'structured_outputs', 'response_format', 'reasoning', 'include_reasoning'].includes(p)) : []
-  });
-
   /** Recalcula o recomendado; se o anterior deixou de ser grátis (ou sumiu), guarda o aviso da troca. */
   function recommend() {
     const ranked = Models.rankFree(ctx.pub.models ? ctx.pub.models.list : [], now());
@@ -133,19 +127,25 @@ module.exports = function instalar(ctx) {
     return ranked;
   }
 
+  /** A lista já lida pelo fluxo da CDN (ia/catalogo.cjs), ou null se ela não veio ou passou de 12 h. */
+  async function daCdn() {
+    let relogio;
+    try {
+      // 4 s: com a CDN fora do ar, quem está esperando a resposta não pode ficar aqui.
+      const doc = await Promise.race([ctx.catalogoCdn(), new Promise((fim) => { relogio = setTimeout(fim, 4000, null); })]);
+      return Catalogo.vale(doc, now()) ? doc.openrouter : null;
+    } catch { return null; } finally { clearTimeout(relogio); }
+  }
+
   async function refreshModels(force = false) {
     await load();
     if (!force && ctx.pub.models && now() - ctx.pub.models.at < MODELS_TTL) return ctx.pub.models;
-    const all = [];
-    let next = '/models';
-    for (let page = 0; next && page < MAX_PAGES; page += 1) {
-      // eslint-disable-next-line no-await-in-loop -- páginas em sequência (o "próximo" vem na resposta)
-      const r = await request(next, { key: null, ms: 30000 });
-      if (!r.ok || !r.json || !Array.isArray(r.json.data)) break;
-      for (const m of r.json.data) if (m && typeof m.id === 'string' && !m.id.startsWith('~') && !m.alias_target) all.push(slim(m));
-      const link = r.json.links && r.json.links.next;
-      next = typeof link === 'string' && link.startsWith(`${API}/models`) ? link.slice(API.length) : typeof link === 'string' && link.startsWith('/models') ? link : null;
-    }
+    // at 0: um modelo sumiu no meio de um pedido. A lista da CDN pode ainda ter ele: vai direto à fonte, como no "Atualizar".
+    const pronta = force || ctx.pub.models?.at === 0 ? null : await daCdn();
+    const all = pronta || (await Catalogo.lerOpenRouter(async (caminho) => {
+      const r = await request(caminho, { key: null, ms: 30000 });
+      return r.ok ? r.json : null;
+    })).lista;
     if (!all.length) return ctx.pub.models; // sem rede: fica a lista antiga
     ctx.pub.models = { at: now(), list: all };
     recommend();

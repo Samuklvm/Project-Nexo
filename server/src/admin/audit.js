@@ -6,7 +6,9 @@
  *    DETALHE (nunca segredo: chave criada, cookie, token). O cron da trava canária registra como 'sistema'.
  *  - Alertas: Discord (DISCORD_WEBHOOK_URL) e Slack (SLACK_WEBHOOK_URL), segredos do Worker. Só https nos hosts
  *    oficiais de webhook; sem segredo configurado, nada sai. Falha do webhook nunca derruba o pedido.
+ *    Com QSTASH_TOKEN, a entrega passa pelo QStash, que tenta de novo se o webhook estiver fora do ar (src/qstash.js).
  */
+import { createQstash } from '../qstash.js';
 import { clampInt, text } from '../validate.js';
 
 const DETALHE = ['status', 'fixedIn', 'role', 'email', 'id', 'label', 'key', 'enabled', 'rollout', 'minVersion', 'maxVersion', 'platforms', 'version', 'acao', 'note', 'reason'];
@@ -30,6 +32,7 @@ export function detalheDe(body) {
 }
 
 export function createAudit({ now, fetchImpl = (...args) => fetch(...args) }) {
+  const qstash = createQstash({ fetchImpl });
   /** Registra uma ação (comando pronto para entrar num batch, ou executado na hora com `run`). */
   function statement(env, { actor, role, action, target = null, detail = null }) {
     return env.DB.prepare('INSERT INTO audit_log (at, actor, role, action, target, detail) VALUES (?, ?, ?, ?, ?, ?)')
@@ -43,7 +46,7 @@ export function createAudit({ now, fetchImpl = (...args) => fetch(...args) }) {
     return results.map((row) => { let detail = null; try { detail = JSON.parse(row.detail); } catch { detail = null; } return { ...row, detail }; });
   }
 
-  /** Manda um alerta curto para os webhooks configurados. Devolve quantos aceitaram. */
+  /** Manda um alerta curto para os webhooks configurados. Devolve quantos aceitaram (ou ficaram com o QStash). */
   async function alertar(env, mensagem) {
     const texto = text(String(mensagem || ''), 1800);
     if (!texto) return 0;
@@ -52,6 +55,7 @@ export function createAudit({ now, fetchImpl = (...args) => fetch(...args) }) {
     if (WEBHOOK.slack.test(String(env.SLACK_WEBHOOK_URL || ''))) alvos.push([env.SLACK_WEBHOOK_URL, { text: texto }]);
     let ok = 0;
     for (const [url, corpo] of alvos) {
+      if (await qstash.entregar(env, url, corpo)) { ok += 1; continue; }
       try {
         const resposta = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(5000) });
         if (resposta.ok) ok += 1;

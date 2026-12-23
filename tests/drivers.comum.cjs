@@ -26,13 +26,13 @@ function sample() {
       dev('Intel(R) UHD Graphics 770', 'DISPLAY', 'Intel Corporation', '31.0.101.4502', '2023-06-10'),
       dev('Microsoft Basic Display Adapter', 'DISPLAY', 'Microsoft', '10.0', '2006-06-21'),
       dev('Realtek Gaming 2.5GbE Family Controller', 'NET', 'Realtek', '10.50.511.2021', '2021-05-11', '10EC:8125'),
-      dev('Intel(R) Wi-Fi 6E AX211 160MHz', 'NET', 'Microsoft', '22.0.0.1', '2022-01-01', '8086:51F1'),
+      dev('Intel(R) Wi-Fi 6E AX211 160MHz', 'NET', 'Microsoft', '22.0.0.1001', '2022-01-01', '8086:51F1'),
       dev('WAN Miniport (IP)', 'NET', 'Microsoft', '10.0', '2006-06-21'),
       dev('Realtek(R) Audio', 'MEDIA', 'Realtek Semiconductor Corp.', '6.0.9235.1', '2021-09-01'),
       dev('NVIDIA High Definition Audio', 'MEDIA', 'NVIDIA', '1.4', '2024-01-01'),
       dev('Intel(R) Management Engine Interface #1', 'SYSTEM', 'Intel', '2229.1.4.0', '2022-07-18'),
       dev('Standard NVM Express Controller', 'SCSIADAPTER', 'Microsoft', '10.0', '2006-06-21'),
-      dev('Intel(R) Wireless Bluetooth(R)', 'BLUETOOTH', 'Intel Corporation', '23.60.0.1', '2026-06-20')
+      dev('Intel(R) Wireless Bluetooth(R)', 'BLUETOOTH', 'Intel Corporation', '23.60.0.1001', '2026-06-20')
     ],
     others: [dev('Logitech G502 HERO', 'MOUSE', 'Logitech', '1.0', '2023-01-01', '046D:C08B'), dev('Logitech G502 HERO', 'MOUSE', 'Logitech', '1.0', '2023-01-01'), dev('Coisa Estranha', 'USB', 'Foo Corp', '1', '2024-01-01')],
     generic: 87,
@@ -135,7 +135,7 @@ const amdData = () => {
   const data = sample();
   data.devices = data.devices.filter((d) => !/NVIDIA|Intel\(R\) Management/.test(d.name));
   data.devices.push(dev('AMD Radeon RX 7800 XT', 'DISPLAY', 'Advanced Micro Devices, Inc.', '32.0.21025.1024', '2025-09-01', '1002:747E'));
-  data.devices.push(dev('AMD GPIO Controller', 'SYSTEM', 'Advanced Micro Devices, Inc', '2.2.0.130', '2023-01-01'));
+  data.devices.push(dev('AMD GPIO Controller', 'SYSTEM', 'Advanced Micro Devices, Inc', '2.2.0.1300', '2023-01-01'));
   return data;
 };
 
