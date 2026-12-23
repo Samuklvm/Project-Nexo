@@ -20,6 +20,7 @@ namespace Nexo.SensorHost;
  *  - "--session" e "--foreground": a sonda de sessão, também com as permissões do usuário (SessaoAoVivo.cs).
  *  - "--reboot-check": o que se perderia num reinício agora, uma leitura só (HoraDeReiniciar.cs).
  *  - "--usb-map": quem está em qual porta USB, uma leitura só (MapaUsb.cs).
+ *  - "--memory-map": a memória do PC e os programas que mais têm, uma leitura só (MemoriaDoPc.cs); "sem-janelas" não pergunta nada aos programas.
  *  - "--version": imprime a versão (o app reinstala o serviço quando ela muda).
  */
 internal static class Program
@@ -36,7 +37,7 @@ internal static class Program
             return 0;
         }
         if (args.Contains("--remove-service")) return ServiceRemoval.Run();
-        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map"))
+        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map"))
         {
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" });
             if (args.Contains("--reboot-check"))
@@ -47,6 +48,11 @@ internal static class Program
             if (args.Contains("--usb-map"))
             {
                 Console.WriteLine(JsonSerializer.Serialize(MapaUsb.Ler(), JsonOptions));
+                return 0;
+            }
+            if (args.Contains("--memory-map"))
+            {
+                Console.WriteLine(JsonSerializer.Serialize(MemoriaDoPc.Ler(!args.Contains("sem-janelas")), JsonOptions));
                 return 0;
             }
             return args.Contains("--session") ? SessaoAoVivo.Run() : SessaoAoVivo.RunOnce();

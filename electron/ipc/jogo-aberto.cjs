@@ -11,11 +11,12 @@ module.exports = function instalar(nx) {
   const { abrirEstado, crumb, labState, optState, registerIpcHandler, sendToWindow } = nx;
   const disponivel = () => process.platform === 'win32' && nx.winEvents?.disponivel() === true;
   const quer = () => disponivel() && nx.settings.arrumarJogo;
-  const estado = (ultimo) => ({ disponivel: disponivel(), ultimo });
+  const estado = (ultimo) => ({ disponivel: disponivel(), servico: Boolean(nx.broker), ultimo });
   const cuidado = createJogoAberto({
     eventos: nx.winEvents, ligado: quer, ocupado: () => Boolean(labState.running || optState.running || nx.rebootTest?.active()),
+    memoria: nx.memoriaDoPc.espera,
     aoMudar(resumo) {
-      crumb('jogo-aberto', resumo.aberto ? 'arrumado' : 'devolvido', `${resumo.nucleos} ${resumo.fundo} ${resumo.energia}`);
+      crumb('jogo-aberto', resumo.aberto ? 'arrumado' : 'devolvido', `${resumo.nucleos} ${resumo.fundo} ${resumo.energia} ${Math.round(resumo.memoria / 1048576)}`);
       abrirEstado().save(CHAVE, resumo);
       sendToWindow('jogo-aberto:mudou', estado(resumo));
     }

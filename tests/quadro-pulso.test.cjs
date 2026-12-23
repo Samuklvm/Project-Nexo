@@ -183,13 +183,16 @@ test('a memória de vídeo do próprio jogo vale mais que a soma do PC', () => {
 test('santuário: na sessão de jogo o coletor não abre processo nem se prende a outro programa', () => {
   // HoraDeReiniciar.cs abre programas para avisá-los de um reinício, só com o clique da pessoa. NucleosDoPc.cs (o jogo) e
   // FundoLeve.cs (os de fundo) ajustam com o menor acesso que o Windows aceita, sem ler nem escrever na memória de ninguém.
+  // MemoriaDoPc.cs só conta objetos de desenho, fora de jogo e com acesso de consulta; a sessão usa apenas o resumo do PC.
   const pasta = path.join(RAIZ, 'sensor-host');
   const daSessao = fs.readdirSync(pasta).filter((f) => f.endsWith('.cs') && f !== 'HoraDeReiniciar.cs');
   assert.ok(daSessao.includes('SessaoAoVivo.cs') && daSessao.includes('Pulso.cs'));
   for (const nome of daSessao) {
-    if (!['NucleosDoPc.cs', 'FundoLeve.cs'].includes(nome)) assert.doesNotMatch(ler('sensor-host', nome), /extern \w+ OpenProcess\(/, nome);
+    if (!['NucleosDoPc.cs', 'FundoLeve.cs', 'MemoriaDoPc.cs'].includes(nome)) assert.doesNotMatch(ler('sensor-host', nome), /extern \w+ OpenProcess\(/, nome);
     assert.doesNotMatch(ler('sensor-host', nome), /extern \w+ (?:OpenThread|ReadProcessMemory|WriteProcessMemory|SetWindowsHookEx\w*)\(/, nome);
   }
+  assert.match(ler('sensor-host', 'MemoriaDoPc.cs'), /PodePerguntarPouco = 0x1000;/);
+  assert.doesNotMatch(ler('sensor-host', 'SessaoAoVivo.cs') + ler('sensor-host', 'JogoAberto.cs'), /MemoriaDoPc\.Ler/);
   assert.match(ler('sensor-host', 'NucleosDoPc.cs'), /OpenProcess\(PodeAjustarPouco, /);
   assert.match(ler('sensor-host', 'FundoLeve.cs'), /PodeAjustar = 0x0200, PodeConsultar = 0x1000;/);
   assert.match(ler('electron', 'fps-runner.cjs'), /'--qpc_time_ms'/);
