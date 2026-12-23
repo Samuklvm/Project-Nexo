@@ -9,6 +9,9 @@ const Descoberta = require('../descoberta.js');
 const Lab = require('../../lab.js');
 const { DAY, RISKS, finite } = require('./comum.cjs');
 
+/** Por que o portão de origem segurou a ideia (../ppmf.cjs) → o que a página mostra. */
+const ESPERA = { 'so-palpite': 'so-internet', vencida: 'vencida' };
+
 function instalarDescoberta(cerebro) {
   const { busy, config, deep, deps, emit, held, iaReady, knobsHere, log, memory, now, safe } = cerebro;
 
@@ -58,7 +61,7 @@ function instalarDescoberta(cerebro) {
           if (t) { status = 'testado'; verdict = t.data.verdict || null; delta = finite(t.data.compositeDelta) ? t.data.compositeDelta : null; }
           else if (RISKS.indexOf(info.risk) > RISKS.indexOf(c.maxRisk)) status = 'acima-do-risco';
           else if (c.permission === 'observar') status = 'observando';
-          else status = 'na-fila';
+          else status = ESPERA[cerebro.ajusteLiberado(i.ajuste, info.risk, i).porque] || 'na-fila';
         }
         return { key: i.key, titulo: i.titulo, porque: i.porque, como: i.como, fonte: i.fonte, at: i.at, ajuste: info ? i.ajuste : null, label: info ? info.label || i.ajuste : null, risco: info ? info.risk : null, status, verdict, delta };
       });

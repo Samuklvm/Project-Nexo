@@ -21,8 +21,8 @@ function instalarRepouso(cerebro) {
   const LEMBRAVEIS = ['conclusao', 'retificacao', 'replay', 'reflexao', 'colateral', 'receita', 'lembranca', 'descoberta', 'pensamento'];
   const REFLETE = ['conclusao', 'replay', 'retificacao', 'colateral', 'receita', 'descoberta', 'pensamento', 'lembranca'];
   const APRENDIDO = ['achado', 'consolidado']; // das lembranças, só as que dizem algo novo contam para refletir
-  /** O que a busca não deve trazer: a receita que já caiu e a síntese da noite (ela vai inteira, por sintesePronta). */
-  const passou = (r) => (r.kind === 'receita' && !cerebro.receitaVale(r)) || (r.kind === 'lembranca' && r.data?.tipo === 'contexto');
+  /** O que a busca não deve trazer: o que se apoiava em conclusão corrigida ou já venceu, a receita que já caiu e a síntese da noite (ela vai inteira, por sintesePronta). */
+  const passou = (r) => !cerebro.serve(r) || (r.kind === 'receita' && !cerebro.receitaVale(r)) || (r.kind === 'lembranca' && r.data?.tipo === 'contexto');
   /** A conclusão não tem texto próprio: usa o motivo dela ou o último pensamento da investigação. */
   function comTexto(r) {
     if (!r || r.kind !== 'conclusao') return r;
@@ -73,7 +73,7 @@ function instalarRepouso(cerebro) {
   const REFLEXAO_KEY = 'cortex.reflexao.em';
   function desdeReflexao() {
     const desde = Number(memory.getMeta(REFLEXAO_KEY)) || 0;
-    const rows = REFLETE.flatMap((kind) => memory.list(kind, { since: desde + 1, limit: 200 })).filter((r) => r.kind !== 'lembranca' || APRENDIDO.includes(r.data?.tipo)).sort((a, b) => a.id - b.id).map(comTexto);
+    const rows = REFLETE.flatMap((kind) => memory.list(kind, { since: desde + 1, limit: 200 })).filter((r) => !cerebro.caiu(r) && (r.kind !== 'lembranca' || APRENDIDO.includes(r.data?.tipo))).sort((a, b) => a.id - b.id).map(comTexto);
     return { desde, rows, ...Lembrancas.reflexaoDevida(rows, desde) };
   }
   function guardarReflexoes(lista, via, fontes) {
@@ -101,9 +101,9 @@ function instalarRepouso(cerebro) {
     const conta = () => ({ ...cerebro.pensamentoHoje(), ativo: iaReady() && typeof deps.pensar === 'function' });
     return safe('repouso', () => {
       const since = now() - 3 * DAY;
-      const itens = [...memory.list('reflexao', { since, limit: 12 }).map((r) => ({ at: r.at, tipo: 'reflexao', texto: r.data.texto, via: r.data.via || null })),
+      const itens = [...memory.list('reflexao', { since, limit: 12 }).filter((r) => !cerebro.caiu(r)).map((r) => ({ at: r.at, tipo: 'reflexao', texto: r.data.texto, via: r.data.via || null })),
         ...memory.list('receita', { since, limit: 6 }).map((r) => ({ at: r.at, tipo: 'receita', texto: r.data.texto })),
-        ...memory.list('lembranca', { since, limit: 24 }).filter((r) => r.data && GUARDOU.includes(r.data.tipo)).map((r) => ({ at: r.at, tipo: r.data.tipo, pergunta: r.data.pergunta || null, texto: r.data.texto }))]
+        ...memory.list('lembranca', { since, limit: 24 }).filter((r) => r.data && GUARDOU.includes(r.data.tipo) && !cerebro.caiu(r)).map((r) => ({ at: r.at, tipo: r.data.tipo, pergunta: r.data.pergunta || null, texto: r.data.texto }))]
         .filter((x) => typeof x.texto === 'string' && x.texto).sort((a, b) => b.at - a.at).slice(0, 6);
       const proximo = safe('repouso', () => cerebro.textoDoPasso(cerebro.proximoPasso()), null);
       return { itens, humor: tom(), proximo, ...conta() };

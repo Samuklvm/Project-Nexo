@@ -34,11 +34,15 @@ function certezaDe({ kind, data } = {}) {
   return { retificacao: 0.9, replay: 0.8, colateral: 0.7, lembranca: 0.6, pensamento: 0.5, descoberta: 0.3 }[kind] ?? SEM_FONTE;
 }
 
+/** O evento medido que gerou a pergunta desta chave, como folha. */
+function eventoDe(chave) {
+  const evento = /^(?:surpresa|pos-jogo):(\d+)$/.exec(chave || '');
+  return evento ? [`evento:${evento[1]}`] : [];
+}
 /** As folhas de um registro: as dele, se já é uma reflexão; senão ele mesmo e o evento medido que o gerou. */
 function folhasDe(r) {
   if (r.kind === 'reflexao') return r.data?.folhas?.length ? r.data.folhas : (r.data?.refs || []).map((id) => `registro:${id}`);
-  const evento = /^(?:surpresa|pos-jogo):(\d+)$/.exec(r.data?.chave || '');
-  return evento ? [`registro:${r.id}`, `evento:${evento[1]}`] : [`registro:${r.id}`];
+  return [`registro:${r.id}`, ...eventoDe(r.data?.chave)];
 }
 
 /** Uma reflexão nova e os registros que ela cita → o que é guardado com ela. fontes: os registros que ela podia citar. */
@@ -84,4 +88,4 @@ function lerSintese(resposta, { nivel, filhas }) {
     .map((r) => ({ ...comFontes(r, filhas, nivel), ate: filhas.at(-1).id }));
 }
 
-module.exports = { NIVEIS, certezaDe, comFontes, folhasDe, galho, lerSintese, nivelDe, pedidoSintese };
+module.exports = { NIVEIS, certezaDe, comFontes, eventoDe, folhasDe, galho, lerSintese, nivelDe, pedidoSintese };

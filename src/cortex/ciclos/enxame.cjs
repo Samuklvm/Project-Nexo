@@ -30,7 +30,7 @@ function instalarEnxame(cerebro) {
   function guardarConferidas(resultados) {
     if (!memory.setMeta(META, JSON.stringify({ modelos: Calibragem.anotarConferencia(conferidas(), resultados, now()) }))) log('enxame', 'a conferência das IAs não gravou', 'aviso');
   }
-  const pesos = () => Calibragem.criarPesos(Calibragem.paresPorModelo(map.edges(), map.state), conferidas());
+  const pesos = (assunto) => Calibragem.criarPesos(Calibragem.paresPorModelo(map.edges(), map.state), conferidas(), assunto);
 
   /** e: { folga }. A pergunta que não paga por mais vozes volta 'baixo' sem olhar mais nada. */
   function esforcoDe(c, { folga = null } = {}) {
@@ -51,7 +51,7 @@ function instalarEnxame(cerebro) {
       chamadas += r.pedidos;
       return r.respostas;
     };
-    const pesoDe = pesos();
+    const pesoDe = pesos(c.tipo === 'hipotese' ? Calibragem.assuntoDe(c.caso.sintoma) : null);
     const contexto = { caso: c.caso, mensagens, derrubadas: derrubadas(), pesoDe };
     if (c.tipo === 'hipotese') {
       const minutos = memory.minutes({ from: now() - MINE_DAYS * DAY, limit: MINE_DAYS * 1440 });

@@ -10,6 +10,7 @@
  *    sim. O portão de interrupção usa isso para decidir o que merece atenção.
  *  - Brier com a decomposição de Murphy (1973): confiabilidade, resolução e incerteza das previsões do Cortex contra o
  *    que os testes mostraram. calibrar(p) devolve a confiança real (quando digo 70%, quanto eu acerto?).
+ *  - Platt (1999): com 200 previsões ou mais, uma curva só (dois números) corrige a chance dita, no lugar das 10 faixas.
  *  - previsao(hipóteses, crenças, passo): a probabilidade que o Cortex dava, antes do teste, ao resultado que a
  *    hipótese líder prevê. É o par (p, acertou) que entra no Brier.
  */
@@ -224,14 +225,52 @@
   }
   /**
    * A confiança real para uma probabilidade dita, pela tabela de Brier: na faixa com pelo menos `minN` previsões, a
-   * frequência observada puxa a dita (encolhimento com peso `m`). Sem histórico, a dita fica.
+   * frequência observada puxa a dita (encolhimento com peso `m`). Sem histórico, a dita fica. Com a curva de Platt na
+   * tabela (calibrador), vale ela.
    */
   function calibrar(p, tabela, { minN = 8, m = 8 } = {}) {
     if (!finite(p)) return p;
+    if (tabela?.platt) return sigmoide(tabela.platt.a * logit(p) + tabela.platt.b);
     const faixa = (tabela && tabela.faixas || []).find((f) => p >= f.de && (p < f.ate || (f.ate >= 1 && p <= 1)));
     if (!faixa || faixa.n < minN) return p;
     return clamp((faixa.n * faixa.observado + m * p) / (faixa.n + m), 0, 1);
   }
+
+  /* ---------------- Platt ---------------- */
+  const PLATT_MIN = 200; // com menos que isso a curva seguiria o acaso
+  const sigmoide = (x) => 1 / (1 + Math.exp(-x));
+  const logit = (p) => { const q = clamp(p, 0.005, 0.995); return Math.log(q / (1 - q)); };
+  /**
+   * A curva σ(a·logit(p) + b) que melhor explica os acertos, por Newton. Os alvos são os de Platt (nem 0 nem 1), para
+   * não ter certeza demais com poucos erros. pares: [{ p, y }]. -> { a, b } ou null (faltam amostras, só acertos, só
+   * erros, ou uma curva que desceria: quem diz mais chance acertaria menos).
+   */
+  function platt(pares, minimo = PLATT_MIN) {
+    const xs = (Array.isArray(pares) ? pares : []).filter((r) => r && finite(r.p) && [0, 1, true, false].includes(r.y)).map((r) => ({ x: logit(r.p), y: Number(r.y) }));
+    const sim = xs.reduce((s, r) => s + r.y, 0);
+    const nao = xs.length - sim;
+    if (xs.length < minimo || !sim || !nao) return null;
+    const alvo = [1 / (nao + 2), (sim + 1) / (sim + 2)];
+    let a = 1; let b = 0;
+    for (let volta = 0; volta < 50; volta += 1) {
+      let ga = 0; let gb = 0; let haa = 1e-9; let hab = 0; let hbb = 1e-9;
+      for (const { x, y } of xs) {
+        const q = sigmoide(a * x + b);
+        const erro = q - alvo[y];
+        const w = q * (1 - q);
+        ga += erro * x; gb += erro; haa += w * x * x; hab += w * x; hbb += w;
+      }
+      const det = haa * hbb - hab * hab;
+      if (!(det > 1e-12)) return null; // todas as chances ditas são iguais: não há curva
+      const da = (hbb * ga - hab * gb) / det;
+      const db = (haa * gb - hab * ga) / det;
+      a -= clamp(da, -2, 2); b -= clamp(db, -2, 2);
+      if (Math.abs(da) + Math.abs(db) < 1e-9) break;
+    }
+    return a > 0 && finite(a) && finite(b) ? { a, b } : null;
+  }
+  /** A tabela de Brier com a curva de Platt junto, quando já há previsões para ela: é o que calibrar() espera. */
+  const calibrador = (pares) => ({ ...brier(pares), platt: platt(pares) });
 
   /* ---------------- previsão do Cortex antes de um teste ---------------- */
   const SAME = (p, s) => p.action === s.action && p.target === s.target;
@@ -260,5 +299,5 @@
     return { expect, p: total > 0 ? clamp(p / total, 0, 1) : null, lider: lead.key };
   }
 
-  return { createDigest, createCusum, lgamma, digamma, klGamma, surpresaContagem, surpresaMedia, brier, calibrar, previsao };
+  return { createDigest, createCusum, lgamma, digamma, klGamma, surpresaContagem, surpresaMedia, brier, calibrador, calibrar, platt, previsao };
 }));
