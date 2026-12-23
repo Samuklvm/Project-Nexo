@@ -353,6 +353,10 @@
       return { aviso: { id: 'previa', at: Date.now() - 5400000, como: voltou ? 'tela-azul' : 'sem-aviso', estado: voltou ? 'devolvido' : 'pedir', itens: [{ nome: 'Agendamento de GPU por hardware (HAGS)', voltou, scan: 'hags', run: null }, { nome: 'Compressão de memória', voltou, scan: null, run: 'opt-previa' }] } };
     },
     resolveCrashedTweaks: async () => ({ aviso: null }),
+    // Com ?guardiao na prévia, uma atualização do Windows desfez dois ajustes.
+    guardedTweaks: async () => ({ anotar: [], aviso: new URLSearchParams(location.search).has('guardiao') ? { id: 'previa', at: Date.now() - 1800000, kbs: ['KB5072033'], itens: [{ id: 'hags', nome: 'Agendamento de GPU por hardware (HAGS)' }, { id: 'gamedvr', nome: 'Gravação de jogos em segundo plano (Game DVR)' }] } : null }),
+    syncGuardedTweaks: async () => ({ ok: true }),
+    resolveGuardedTweaks: async () => ({ aviso: null }),
     afterBootStatus: async () => null,
     runAfterBoot: async () => ({ status: 'completed', comparison: {}, undone: [], rebootAgain: false, log: [] })
   });

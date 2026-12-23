@@ -1,6 +1,7 @@
 /*
  * Listas públicas da CDN (v0.11.18, item 57): as regras das flags e a Biblioteca de Métodos, copiadas do servidor a cada
- * 30 min, e o catálogo de IAs (0.11.19, item 54), lido do OpenRouter (.github/workflows/cdn.yml). Ler daqui não gasta pedido do servidor e, sem mudança, a resposta é 304 sem corpo.
+ * 30 min, e o catálogo de IAs (0.11.19, item 54), lido do OpenRouter (.github/workflows/cdn.yml).
+ * Os avisos por versão do Windows (item 61) saem de config/avisos-windows.json. Ler daqui não gasta pedido do servidor e, sem mudança, a resposta é 304 sem corpo.
  *
  *  - Fontes em ordem: a CDN do Nexo na Cloudflare; se ela falhar, o jsDelivr. A reserva pode estar 12 h atrasada, então
  *    só entra quando a cópia guardada neste PC já passou de um dia (ou não existe).
@@ -20,7 +21,8 @@ const MAX_BYTES = 2 * 1024 * 1024;
 const LISTAS = {
   'flags.json': (doc) => doc?.v === 1 && Array.isArray(doc.flags),
   'biblioteca.json': (doc) => doc?.v === 1 && Array.isArray(doc.itens) && Array.isArray(doc.revogados),
-  'ai-catalog.json': Catalogo.formato
+  'ai-catalog.json': Catalogo.formato,
+  'avisos-windows.json': (doc) => doc?.v === 1 && Array.isArray(doc.avisos) && doc.avisos.every((a) => /^\d{4,6}(\.\d{1,6})?$/.test(a?.build) && Array.isArray(a.ajustes))
 };
 
 function createCdn({ fs, pasta, fetchImpl, now = Date.now, fontes = FONTES, timeoutMs = 15000 }) {
@@ -69,4 +71,4 @@ function createCdn({ fs, pasta, fetchImpl, now = Date.now, fontes = FONTES, time
   return { ler, guardada: (nome) => copia(nome)?.doc || null };
 }
 
-module.exports = { FONTES, createCdn };
+module.exports = { FONTES, LISTAS, createCdn };

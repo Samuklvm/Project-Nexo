@@ -68,6 +68,8 @@ ${lines.join('\n')}
 $vbs = $null
 try { $g = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop; $vbs = [int]$g.VirtualizationBasedSecurityStatus } catch {}
 $out['__vbs'] = $vbs
+$v = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+$out['__build'] = [string]$v.CurrentBuild + '.' + [string]$v.UBR
 [Console]::Out.Write(($out | ConvertTo-Json -Compress))`;
 }
 
@@ -171,7 +173,7 @@ function interpret(raw) {
   });
   const vbs = Number.isInteger(data.__vbs) ? data.__vbs : null;
   const usable = items.filter((item) => item.available);
-  return { items, groups: GROUPS, stats: { settings: usable.length, options: usable.reduce((total, item) => total + item.options.length, 0), catalog: catalogStats() },
+  return { items, build: /^\d{4,6}\.\d{1,6}$/.test(data.__build) ? data.__build : null, groups: GROUPS, stats: { settings: usable.length, options: usable.reduce((total, item) => total + item.options.length, 0), catalog: catalogStats() },
     vbs: ['desligada', 'parada', 'ativa'][vbs] || 'desconhecida', refused: REFUSED.map((item) => ({ ...item })) };
 }
 
@@ -204,10 +206,12 @@ function createSystemScan({ runPowerShell, run, elevate, copiar = async () => nu
     if (platform !== 'win32') return { supported: false, items: [], refused: REFUSED.map((item) => ({ ...item })), vbs: 'desconhecida', groups: GROUPS, stats: { settings: 0, options: 0, catalog: catalogStats() } };
     const [result, power] = await Promise.all([runPowerShell(readScript(), 30000), readPower()]);
     let parsed = {};
-    try { parsed = JSON.parse(String(result.stdout || '{}').trim() || '{}'); } catch { parsed = {}; }
+    let inteira = result.code === 0;
+    try { parsed = JSON.parse(String(result.stdout).trim()); } catch { inteira = false; }
     const lido = interpret(mergePower(parsed, power));
     if (result.code === 0) vistos = new Map(lido.items.map((item) => [item.id, item.values]));
-    return { supported: true, scannedAt: Date.now(), ...lido };
+    // inteira: falsa quando o Windows não respondeu (os valores vazios não querem dizer "no padrão").
+    return { supported: true, inteira, scannedAt: Date.now(), ...lido };
   }
 
   /**

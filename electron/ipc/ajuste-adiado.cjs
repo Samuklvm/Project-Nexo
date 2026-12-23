@@ -99,7 +99,7 @@ module.exports = function instalar(nx) {
   if (win) app.whenReady().then(() => { setTimeout(conferir, CONFERIR_MS).unref?.(); }).catch(() => {});
 
   nx.adiados = {
-    conferir,
+    conferir, podeSozinho,
     /** Raio-X: `antes` é a leitura de antes de mudar. Um pedido de volta (revert) só tira da espera. */
     raioX: (changes, antes, falharam) => {
       const feitos = changes.filter((c) => !falharam.includes(c.id));

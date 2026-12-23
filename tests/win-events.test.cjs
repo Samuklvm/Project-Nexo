@@ -51,6 +51,22 @@ test('um processo só para o observador e a sonda, e ele fecha com o último', a
   assert.equal(janela.pid(), null);
 });
 
+test('os avisos do Windows Update passam pelo mesmo processo, e só para quem pediu', async () => {
+  const { eventos, filhos } = falso();
+  const janelas = []; const atualizacoes = [];
+  const janela = eventos.abrir({ aoLer: (l) => janelas.push(l) });
+  const guarda = eventos.abrir({ atual: true, aoLer: (l) => atualizacoes.push(l.id) });
+  assert.equal(filhos.length, 1);
+  filhos[0].dizer({ k: 'atual', id: 19, at: 1, titulo: 'KB1' });
+  await espera();
+  assert.deepEqual([janelas.length, atualizacoes], [0, [19]]);
+  guarda.fechar();
+  await espera();
+  assert.equal(filhos[0].escrito, 'atual 1\natual 0\n');
+  janela.fechar();
+  assert.equal(filhos[0].morto, true);
+});
+
 test('coletor que cai duas vezes sem ler nada: o observador e a sonda voltam ao PowerShell', () => {
   const { eventos, filhos, spawnFn } = falso();
   const timers = [];

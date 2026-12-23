@@ -1422,6 +1422,8 @@
   "system.adiado.avisoDevolvido": "O ajuste já voltou ao valor de antes. Vale quando o PC reiniciar.",
   "system.adiado.avisoPedir": "Veja no Cortex, em Análise, se quer voltar ao valor de antes.",
   "system.adiado.acaoDesconhecida": "Essa escolha não existe.",
+  "system.guardiao.avisoTitulo": "Nexo: o Windows desfez um ajuste seu",
+  "system.guardiao.avisoTexto": "Veja no Cortex, em Análise, se quer pôr de volta.",
   "system.scan.item.activehours.nome": "Horas em que o Windows não reinicia",
   "system.scan.item.activehours.explica": "Fora destas horas, o Windows Update pode reiniciar o PC sozinho para terminar uma atualização. São 18 horas seguidas, o máximo que o Windows aceita. A opção recomendada cobre as horas em que este PC mais fica em uso, pelo que o Cortex guardou nas últimas semanas.",
   "system.scan.op.horasAutomaticasPadrao": "O Windows escolhe (padrão)"

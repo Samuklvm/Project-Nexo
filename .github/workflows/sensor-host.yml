@@ -47,6 +47,8 @@ jobs:
         run: node sensor-host/testes/sessao-real.cjs
       - name: A hora de reiniciar
         run: node sensor-host/testes/reinicio-real.cjs
+      - name: O aviso do Windows Update
+        run: node sensor-host/testes/atualizacao-real.cjs
       - name: O anel de sensores, dentro do Electron
         env:
           ELECTRON_RUN_AS_NODE: '1'

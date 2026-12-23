@@ -13,10 +13,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import Catalogo from '../electron/ia/catalogo.cjs';
+import Cdn from '../electron/runtime/cdn.cjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAX_BYTES = 2 * 1024 * 1024;
 const CATALOGO = 'ai-catalog.json';
+/** Ajustes com problema conhecido em cada versão do Windows: a lista mora no repositório e muda por PR. */
+const AVISOS = 'avisos-windows.json';
 /** Menos que isto é resposta pela metade: o OpenRouter lista centenas de modelos. */
 const MIN_MODELOS = 50;
 
@@ -62,6 +65,9 @@ export async function montar({ servidor, saida, anterior = null, fetchImpl = fet
     if (texto.length > MAX_BYTES || !serve(JSON.parse(texto))) throw new Error(`${nome}: lista fora do formato`);
     textos[nome] = texto;
   }
+  const avisos = readFileSync(path.join(ROOT, 'config', AVISOS), 'utf8');
+  if (!Cdn.LISTAS[AVISOS](JSON.parse(avisos))) throw new Error(`${AVISOS}: lista fora do formato`);
+  textos[AVISOS] = avisos;
   const ias = await catalogo({ fetchImpl, agora }) || (anterior && catalogoDeAntes(anterior));
   if (ias) textos[CATALOGO] = ias;
   mkdirSync(saida, { recursive: true });

@@ -38,6 +38,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `preferencias` | Ajustes do app (`nexo-settings.json`), privacidade, bandeja e início com o sistema |
 | `reinicio-seguro` | Antes de reiniciar: o que espera um reinício, o que se perderia e a contagem que não força programa a fechar (`nx.reinicioSeguro`) |
 | `ajuste-adiado` | O ajuste que só vale depois de reiniciar: anota quem aplicou, confere se o PC caiu com ele valendo e devolve o valor de antes (`nx.adiados`) |
+| `guardiao` | O guardião contra o Windows Update: confere o que a pessoa adotou depois de cada atualização e põe de volta o que ela desfez (`nx.guardiao`) |
 | `lab`, `analise`, `reinicio`, `otimizador` | Laboratório, análise profunda, teste com reinício, plano do otimizador |
 | `mente` | A Caixa de Vidro: a linha do tempo ao vivo do Cortex (`nx.menteViva`) e a porta que a tela abre |
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |

@@ -3905,5 +3905,18 @@
   "cortex.caiu.manter": "Manter assim",
   "cortex.caiu.naoVoltou": "Nem tudo voltou. Tente de novo e aceite a permissão do Windows.",
   "cortex.caiu.diario": "Voltou ao valor de antes depois de uma queda do PC.",
-  "cortex.caiu.ver": "Ver"
+  "cortex.caiu.ver": "Ver",
+  "cortex.guardado.titulo_one": "Uma atualização do Windows desfez um ajuste seu",
+  "cortex.guardado.titulo_other": "Uma atualização do Windows desfez {count} ajustes seus",
+  "cortex.guardado.comKb": "Foi depois da atualização {kb}.",
+  "cortex.guardado.semKb": "Foi depois de uma mudança de versão do Windows.",
+  "cortex.guardado.sugere": "Quer que o Nexo ponha de volta o que você tinha escolhido?",
+  "cortex.guardado.desfeito": "Desfeito pela atualização",
+  "cortex.guardado.repor": "Pôr de volta",
+  "cortex.guardado.repondo": "Pondo de volta…",
+  "cortex.guardado.deixar": "Deixar assim",
+  "cortex.guardado.voltou": "Pronto, seus ajustes estão valendo de novo.",
+  "cortex.guardado.naoVoltou": "Nem tudo foi posto de volta. Tente de novo e aceite a permissão do Windows.",
+  "cortex.guardado.diario": "Uma mudança de versão do Windows desfez este ajuste. O Nexo o pôs de volta em {quando}.",
+  "cortex.guardado.diarioKb": "A atualização {kb} do Windows desfez este ajuste. O Nexo o pôs de volta em {quando}."
 }
