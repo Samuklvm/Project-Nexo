@@ -13,6 +13,35 @@
 (function (root) {
   const antigas = ['0.11.4-a-0.11.11', '0.8.0-a-0.11.3'].flatMap((nome) => (root.NexoPartes || {})[`novidades/${nome}`] || []);
   const NOTAS = [
+    ['0.11.19', '2026-12-23', '🧠', [
+      ['📣', 'nona-parte', 'new', [
+        ['🧩', 'mais-parte-cortex'], ['🌐', 'traducao-incompleta']
+      ]],
+      ['🧠', 'dia-inteiro', 'new', [
+        ['💭', 'pensa-sempre'], ['💓', 'sente-pc'], ['🌙', 'rele-noite'],
+        ['🗞️', 'esteve-fora'], ['🔎', 'busca-sentido']
+      ]],
+      ['💬', 'conversa-nova', 'new', [
+        ['🔁', 'outra-continua'], ['🖼️', 'manda-imagem'], ['⏪', 'volta-atras'],
+        ['🔌', 'sem-ia'], ['📜', 've-registros']
+      ]],
+      ['🐝', 'mais-ias', 'new', [
+        ['🗳️', 'ias-conferem'], ['💻', 'ia-local-mais'], ['🔑', 'zai']
+      ]],
+      ['🛡️', 'cuida-pc', 'new', [
+        ['🪟', 'guardiao'], ['🚦', 'reiniciar-calma'], ['🪂', 'queda-volta'],
+        ['🚀', 'inicio-rapido']
+      ]],
+      ['⚡', 'melhorias', 'up', [
+        ['🎮', 'plano-jogo'], ['🧪', 'lab-continua'], ['📖', 'receitas'],
+        ['🩻', 'exame-travada'], ['🙋', 'voce-primeiro'], ['📚', 'fontes-oficiais'],
+        ['🎉', 'novidades-vivas'], ['🫧', 'barra-transparente']
+      ]],
+      ['🛠️', 'correcoes', 'fix', [
+        ['💾', 'reinicio-sem-forcar'], ['📞', 'teste-espera'], ['🧠', 'descartada-nao-volta'],
+        ['🗃️', 'conversa-sem-memoria'], ['🌍', 'windows-certo'], ['🐧', 'linux-desligar']
+      ]]
+    ]],
     ['0.11.18', '2026-12-22', '🌸', [
       ['📣', 'oitava-parte', 'new', [
         ['🧩', 'mais-parte-cortex'], ['🌐', 'traducao-incompleta']
