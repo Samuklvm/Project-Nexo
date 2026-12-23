@@ -158,13 +158,10 @@ internal sealed class SessaoAoVivo : IDisposable
         }
     }
 
-    /// <summary>
-    /// Quando um programa para de responder, o Windows põe uma cópia da janela no lugar, e ela é do dwm: por isso a última
-    /// janela de um programa de verdade fica guardada.
-    /// </summary>
+    /// <summary>A janela da frente parou de responder agora? Então pergunta, uma vez, por quem ela espera.</summary>
     private void VerSeParou(Janela? window)
     {
-        if (window is not null && !window.Name.Equals("dwm", StringComparison.OrdinalIgnoreCase)) _programa = (GetForegroundWindow(), window.Pid);
+        _programa = window is null ? default : (PrimeiroPlano.JanelaDaFrente(), window.Pid);
         bool parada = _programa.Janela != 0 && IsHungAppWindow(_programa.Janela);
         if (parada && !_parada) Perguntar(_programa.Pid);
         _parada = parada;
@@ -218,7 +215,6 @@ internal sealed class SessaoAoVivo : IDisposable
     [DllImport("user32.dll", ExactSpelling = true)] private static extern int GetMessageW(out Message message, nint window, uint min, uint max);
     [DllImport("user32.dll", ExactSpelling = true)] private static extern nint DispatchMessageW(ref Message message);
     [DllImport("user32.dll", ExactSpelling = true)] private static extern bool PostThreadMessageW(uint thread, uint message, nint wParam, nint lParam);
-    [DllImport("user32.dll", ExactSpelling = true)] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll", ExactSpelling = true)] private static extern bool IsHungAppWindow(nint window);
     [DllImport("user32.dll", ExactSpelling = true)] private static extern uint GetWindowThreadProcessId(nint window, out uint pid);
     [DllImport("kernel32.dll", ExactSpelling = true)] private static extern uint GetCurrentThreadId();

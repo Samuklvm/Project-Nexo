@@ -18,7 +18,9 @@ internal static class VigiaDeTravadas
 {
     private const string DoNucleo = "NexoTravadas-Nucleo", DasPartes = "NexoTravadas-Partes";
     private const double MaxCpu = 0.5;
-    private const int EntregaMs = 150;
+    private const int EntregaMs = 2500, PassoMs = 20;
+    private static readonly Guid Programas = new("22fb2cd6-0e7b-422b-a0c7-2fad1fd0e716");
+    private const ulong AbreEFecha = 0x10;
     private static readonly TimeSpan Ronda = TimeSpan.FromSeconds(5), Prazo = TimeSpan.FromSeconds(30), PorCpu = TimeSpan.FromSeconds(30);
     private static readonly Lock Trava = new();
     private static Ligado? _atual;
@@ -35,7 +37,10 @@ internal static class VigiaDeTravadas
         public void Dispose() { Relogio?.Dispose(); Nucleo?.Dispose(); Partes?.Dispose(); }
     }
 
-    /// <summary>{ on, pid, since } → { ok, n, marcas, eventos, perdidos, cpu, leve, pior }. pid é o do jogo.</summary>
+    /// <summary>
+    /// { on, pid, since, now } → { ok, n, marcas, eventos, perdidos, cpu, leve, pior, entrega }. pid é o do jogo. now: o jogo
+    /// acabou de travar, e vale esperar os eventos deste instante; sem ele, responde na hora com o que já chegou.
+    /// </summary>
     public static JsonObject Pedir(JsonObject args)
     {
         if ((bool?)args["on"] != true) { Encerrar(); return new JsonObject { ["ok"] = true }; }
@@ -47,20 +52,35 @@ internal static class VigiaDeTravadas
             Ligado vigia = _atual ??= Comecar();
             vigia.Instante.Jogo = pid;
             vigia.PedidoEm = Stopwatch.GetTimestamp();
-            if (!novo)
-            {
-                vigia.Nucleo?.Apressar();
-                vigia.Partes?.Apressar();
-                Thread.Sleep(EntregaMs);
-            }
+            double entrega = !novo && (bool?)args["now"] == true ? EsperarAteAgora(vigia) : 0;
             long agora = Acertar(vigia.Instante);
             JsonObject lido = vigia.Instante.Ler(novo ? 0 : desde, agora);
             lido["perdidos"] = (vigia.Nucleo?.Perdidos ?? 0) + (vigia.Partes?.Perdidos ?? 0);
             lido["cpu"] = Math.Round(vigia.Cpu, 3);
             lido["leve"] = vigia.Leve;
             lido["novo"] = novo;
+            lido["entrega"] = Math.Round(entrega);
             return lido;
         }
+    }
+
+    /// <summary>
+    /// O Windows entrega os eventos aos poucos, com até alguns segundos de atraso. Pede um retrato dos programas (um evento
+    /// com a hora de agora) e espera as duas sessões chegarem até esta hora: aí nada de antes ficou no caminho.
+    /// </summary>
+    private static double EsperarAteAgora(Ligado vigia)
+    {
+        long pedido = Stopwatch.GetTimestamp();
+        vigia.Partes?.Retrato(Programas, AbreEFecha);
+        vigia.Nucleo?.Apressar();
+        vigia.Partes?.Apressar();
+        double passou = 0;
+        while (passou < EntregaMs && !vigia.Instante.ChegouAte(pedido))
+        {
+            Thread.Sleep(PassoMs);
+            passou = Stopwatch.GetElapsedTime(pedido).TotalMilliseconds;
+        }
+        return passou;
     }
 
     public static void Encerrar()
@@ -98,10 +118,9 @@ internal static class VigiaDeTravadas
     private static void LigarPartes(Rastro partes)
     {
         const byte Aviso = 3, Info = 4, Tudo = 5;
-        const ulong QuadroInconsistente = 0x4, VidaDosObjetos = 0x80, Referencias = 0x4, Processo = 0x10;
-        var programas = new Guid("22fb2cd6-0e7b-422b-a0c7-2fad1fd0e716");
-        partes.Ligar(programas, Processo, Info, 1, 15);
-        partes.Retrato(programas, Processo);
+        const ulong QuadroInconsistente = 0x4, VidaDosObjetos = 0x80, Referencias = 0x4;
+        partes.Ligar(Programas, AbreEFecha, Info, 1, 15);
+        partes.Retrato(Programas, AbreEFecha);
         partes.Ligar(new Guid("9e9bba3c-2e38-40cb-99f4-9e8281425164"), QuadroInconsistente, Info, 24, 172);
         // As falhas do som ao tocar. O 11, que o plano cita, é a configuração de uma faixa, não uma falha.
         partes.Ligar(new Guid("ae4bd3be-f36f-45b6-8d21-bdd6fb832853"), 0, Tudo, 26, 29, 30, 31, 32, 33, 34, 35, 36, 37, 41, 44, 48, 49, 142);

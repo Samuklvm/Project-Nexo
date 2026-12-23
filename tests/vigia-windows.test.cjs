@@ -44,9 +44,9 @@ test('em jogo, repete o pedido e traz só o que é novo; ao sair, manda parar', 
   await respirar();
   v.vigia.entrar(88);
   await v.vigia.colher();
-  assert.deepEqual(v.pedidos.slice(1), [{ on: true, pid: 77, since: 1 }, { on: true, pid: 88, since: 2 }]);
+  assert.deepEqual(v.pedidos.slice(1), [{ on: true, pid: 77, since: 1 }, { on: true, pid: 88, since: 2, now: true }], 'só a travada pede para esperar os eventos deste instante');
   assert.deepEqual(v.marcas, [marca(1), marca(2), marca(3)], 'o que o próprio Nexo abre para medir não conta');
-  assert.deepEqual(v.vigia.estado(), { eventos: 5, perdidos: 0, cpu: 0.1, leve: false, pior: { ms: 3, quem: 'nvlddmkm.sys' } });
+  assert.deepEqual(v.vigia.estado(), { eventos: 5, perdidos: 0, cpu: 0.1, leve: false, entrega: 0, pior: { ms: 3, quem: 'nvlddmkm.sys' } });
   v.vigia.sair();
   v.vigia.sair();
   await respirar();

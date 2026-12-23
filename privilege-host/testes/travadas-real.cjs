@@ -45,6 +45,7 @@ async function principal() {
   assert.ok(programa, `o programa que abriu não virou marca: ${JSON.stringify(marcas)}`);
   console.log('hora da marca:', programa.at - antes, 'ms depois do começo;', depois - programa.at, 'ms antes do fim');
   assert.ok(programa.at >= antes - 50 && programa.at <= depois + 50, 'a hora do evento é a do relógio do app');
+  assert.ok(vigia.estado().entrega < 2500, 'as duas sessões chegaram até a hora do pedido');
   assert.ok(vigia.estado().eventos > 100, 'os eventos do núcleo chegam');
   assert.match(vigia.estado().pior.quem, /\.(sys|exe)$/i, 'os drivers têm nome');
 

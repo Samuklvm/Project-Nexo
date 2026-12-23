@@ -35,11 +35,15 @@ internal sealed class Instante(long frequencia, Func<ulong, string?> driverEm)
     private readonly Dictionary<(string Tipo, string? Quem, uint Linha), Soma> _somas = [];
     private readonly long _tamanhoDaFatia = frequencia / FatiasPorSegundo;
     private long _fimDaFatia, _qpcBase, _gravadas, _ultimoQuadro = long.MinValue;
+    private long _doNucleoAte, _dasPartesAte;
     private double _msBase, _piorMs;
     private string? _piorQuem;
 
     public uint Jogo { get; set; }
     public long Eventos { get; private set; }
+
+    /// <summary>As duas sessões já entregaram eventos desta hora em diante?</summary>
+    public bool ChegouAte(long qpc) { lock (_trava) return _doNucleoAte >= qpc && _dasPartesAte >= qpc; }
 
     /// <summary>Liga o relógio dos eventos ao de parede. Chamado de novo a cada leitura: os dois se afastam com as horas.</summary>
     public void Acertar(long qpc, double unixMs)
@@ -56,6 +60,7 @@ internal sealed class Instante(long frequencia, Func<ulong, string?> driverEm)
         lock (_trava)
         {
             Eventos++;
+            _doNucleoAte = Math.Max(_doNucleoAte, quando);
             if (quando >= _fimDaFatia) VirarFatia(quando);
             switch (fonte)
             {
@@ -110,6 +115,7 @@ internal sealed class Instante(long frequencia, Func<ulong, string?> driverEm)
         lock (_trava)
         {
             Eventos++;
+            _dasPartesAte = Math.Max(_dasPartesAte, quando);
             if (quando >= _fimDaFatia) VirarFatia(quando);
             switch (fonte)
             {

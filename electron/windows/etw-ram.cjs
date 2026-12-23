@@ -4,7 +4,7 @@
  *
  *  - O serviço do Nexo ouve os eventos do Windows na memória dele e devolve só as marcas prontas
  *    (privilege-host/VigiaDeTravadas.cs). O pedido se repete a cada 10 s para ele saber que ainda precisamos: 30 s sem
- *    pedido e ele para sozinho. Na hora de uma travada, colher() traz o que falta antes de a resposta ser montada.
+ *    pedido e ele para sozinho. Na hora de uma travada, colher() espera o que o Windows ainda não entregou (até 2,5 s) antes de a resposta ser montada.
  *  - Quando o programa da frente para de responder, ou os quadros dele param de chegar, o coletor do Nexo pergunta ao
  *    Windows por quem ele espera (sensor-host/WctProbe.cs).
  *
@@ -35,24 +35,24 @@ function createEtwRam({ pedir, eventos = () => null, marcas, now = Date.now, set
   function guardar(r) {
     // O serviço recomeçou (ele caiu, ou parou por falta de pedido): a contagem dele volta ao zero.
     desde = Number(r.n) || 0;
-    ultimo = { eventos: Number(r.eventos) || 0, perdidos: Number(r.perdidos) || 0, cpu: Number(r.cpu) || 0, leve: r.leve === true, pior: r.pior || null };
+    ultimo = { eventos: Number(r.eventos) || 0, perdidos: Number(r.perdidos) || 0, cpu: Number(r.cpu) || 0, leve: r.leve === true, entrega: Number(r.entrega) || 0, pior: r.pior || null };
     for (const m of Array.isArray(r.marcas) ? r.marcas : []) {
       if (m?.tipo === 'programa' && DO_NEXO.test(String(m.quem))) continue;
       marcas.marcar({ tipo: String(m?.tipo), de: Number(m?.de), at: Number(m?.at), valor: Number(m?.valor), quem: m?.quem ?? null });
     }
   }
-  async function umPedido() {
+  async function umPedido(agora) {
     if (now() - desistiuEm < DESISTE_MS) return;
     try {
-      const r = await pedir({ on: true, pid: jogo, since: desde });
+      const r = await pedir({ on: true, pid: jogo, since: desde, ...(agora ? { now: true } : {}) });
       // Saiu do jogo com o pedido no caminho: o "pare" pode ter chegado antes dele.
       if (relogio) guardar(r); else void parar();
     } catch { desistiuEm = now(); }
   }
   /** Um pedido por vez: quem chega no meio espera a vez, porque o que está andando pode ter lido antes da travada. */
-  function trazer() {
+  function trazer(agora = false) {
     const antes = andando;
-    const este = (async () => { await antes; if (relogio) await umPedido(); })();
+    const este = (async () => { await antes; if (relogio) await umPedido(agora); })();
     andando = este;
     void este.then(() => { if (andando === este) andando = null; });
     return este;
@@ -99,7 +99,7 @@ function createEtwRam({ pedir, eventos = () => null, marcas, now = Date.now, set
     async colher() {
       if (!relogio) return;
       let prazo;
-      await Promise.race([trazer(), new Promise((resolve) => { prazo = setTimeout(resolve, COLHER_MS); })]);
+      await Promise.race([trazer(true), new Promise((resolve) => { prazo = setTimeout(resolve, COLHER_MS); })]);
       clearTimeout(prazo);
     },
     /** O medidor de FPS conta os quadros a cada segundo: parados, o jogo travou agora, e ainda dá para ver por quem ele espera. */
