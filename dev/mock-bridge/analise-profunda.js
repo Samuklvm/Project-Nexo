@@ -270,7 +270,14 @@
     },
     fixFinding: async ({ ids }) => { await wait(900); const steps = (optPlan || buildMockPlan()).steps.filter((step) => ids.includes(step.id)); return { id: 'fix-mock', status: 'completed', steps: Object.fromEntries(steps.map((step) => [step.id, { status: 'feito', note: '' }])), records: steps.map((step, i) => ({ id: 'c' + i, stepId: step.id, kind: step.kind, title: step.title, risk: step.risk, reboot: step.reboot || 'nao' })) }; },
     revertOptimization: async () => ({ reverted: 1, failed: 0, declined: false, remaining: 0 }),
-    restartComputer: async () => ({ ok: true, seconds: 15 }), abortRestart: async () => ({ ok: true }),
+    // Com ?chamada na prévia, o microfone aparece em uso e há um arquivo sem salvar.
+    rebootInfo: async () => {
+      await wait(700);
+      const chamada = new URLSearchParams(location.search).has('chamada');
+      const portoes = [{ id: 'energia', estado: 'aviso', nomes: ['Steam'] }, { id: 'audio', estado: chamada ? 'bloqueado' : 'livre', nomes: chamada ? ['Discord'] : [], detalhe: 'microfone' }, { id: 'arquivos', estado: chamada ? 'bloqueado' : 'livre', nomes: chamada ? ['Bloco de notas'] : [], detalhe: 'marca' }, { id: 'testes', estado: 'livre', nomes: [] }];
+      return { lido: true, pendente: true, motivos: ['atualizacao', 'arquivos'], pacotes: [], livre: !chamada, portoes, voltam: ['Edge'], at: null };
+    },
+    restartComputer: async () => ({ ok: true, at: Date.now() + 15000 }), abortRestart: async () => ({ ok: true }),
     openVendorPage: async () => ({ ok: true }), openMemoryTest: async () => ({ ok: true }),
     // Página de Drivers: um desktop com NVIDIA + vídeo Intel, rede Realtek, Wi-Fi Intel genérico e componentes de jogo.
     scanDrivers: async () => { await wait(1200); return mockDrivers(); },

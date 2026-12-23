@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const RT = require('../src/reboot-test.js');
 const { createRebootTest, RUNONCE_KEY, RUNONCE_VALUE } = require('../electron/reboot-test.cjs');
+const { createReiniciar } = require('../electron/system/reiniciar.cjs');
 const Scan = require('../electron/system-scan.cjs');
 
 const CHANGE = { id: 'priosep', label: 'Divisão de tempo', before: [2], after: [38], beforeLabel: 'Padrão', afterLabel: '0x26', admin: true };
@@ -107,7 +108,7 @@ test('estado do disco: arquivo estranho ou adulterado é ignorado', () => {
 });
 
 /* ---------- Executor (com Windows de mentira) ---------- */
-function harness({ applyResult = () => ({ ok: true, failed: [] }), packaged = true } = {}) {
+function harness({ applyResult = () => ({ ok: true, failed: [] }), packaged = true, boaHora, codigo = 0 } = {}) {
   const files = new Map();
   const fs = {
     mkdir: async () => {}, rename: async (from, to) => { files.set(to, files.get(from)); files.delete(from); },
@@ -116,11 +117,14 @@ function harness({ applyResult = () => ({ ok: true, failed: [] }), packaged = tr
   const clock = { now: 1_000_000, uptimeS: 3600 };
   const calls = [];
   const applied = [];
+  const run = async (file, args) => { calls.push([file, ...args]); return { code: file === 'shutdown' ? codigo : 0, stdout: '' }; };
+  const contagem = {};
+  const reiniciar = createReiniciar({ run, now: () => clock.now, agendar: (f) => { contagem.acabar = f; }, cancelar: () => {} });
   const sys = {
-    fs, files, clock, calls, applied,
+    fs, files, clock, calls, applied, contagem,
     test: createRebootTest({
       fs, path, dir: '/data/reboot-test', platform: 'win32', isPackaged: packaged, exePath: 'C:\\Program Files\\Nexo\\Nexo.exe',
-      run: async (file, args) => { calls.push([file, ...args]); return { code: 0, stdout: '' }; },
+      run, reiniciar, boaHora,
       // O Explorer abriu 20 s depois do boot.
       runPowerShell: async () => ({ code: 0, stdout: JSON.stringify({ explorer: clock.now - clock.uptimeS * 1000 + 20000, processes: 210, services: 101 }) }),
       apply: async (changes) => { applied.push(changes); return applyResult(changes); },
@@ -180,7 +184,7 @@ test('executor: UAC recusado pausa o teste; cancelar volta ao A', async () => {
   assert.equal(status.state.status, 'cancelled');
   assert.equal(status.state.kept, 'A');
   assert.deepEqual(sys.applied.at(-1), [{ id: 'priosep', values: [2], revert: true }]);
-  assert.ok(sys.calls.some((call) => call[0] === 'shutdown' && call[1] === '/a'), 'cancela um reinício agendado');
+  assert.equal(status.restartAt, null, 'cancela um reinício agendado');
   await assert.rejects(sys.test.start({ changes: [{ ...CHANGE, after: [99] }] }), /catálogo/);
 });
 
@@ -193,10 +197,34 @@ test('executor: reinício automático só se pedido, e só depois de medir ou tr
   assert.ok(!sys.calls.some((call) => call[0] === 'shutdown'), 'abrir o Nexo esperando reinício não reinicia sozinho');
   reboot(sys);
   await sys.test.tick({ viaRunOnce: true, launchedAt: sys.clock.now });
-  const shutdown = sys.calls.find((call) => call[0] === 'shutdown');
-  assert.deepEqual(shutdown.slice(0, 4), ['shutdown', '/r', '/t', '60']);
   const status = await sys.test.status();
-  assert.ok(status.restartAt > sys.clock.now);
+  assert.equal(status.restartAt, sys.clock.now + 60000);
+  assert.ok(!sys.calls.some((call) => call[0] === 'shutdown'), 'durante a contagem nada foi pedido ao Windows');
+  await sys.contagem.acabar();
+  assert.deepEqual(sys.calls.find((call) => call[0] === 'shutdown'), ['shutdown', '/r', '/t', '0'], 'sem prazo, o Windows não força programa a fechar');
+});
+
+test('executor: com algo que se perderia, o reinício automático espera a pessoa', async () => {
+  const sys = harness({ boaHora: async () => false });
+  await sys.test.start({ changes: [HKCU], protocol: 'rapido', auto: true });
+  reboot(sys);
+  const { restartAt, state } = await sys.test.tick({ viaRunOnce: true, launchedAt: sys.clock.now });
+  assert.equal(restartAt, null);
+  assert.equal(state.status, 'running');
+  assert.match(state.note, /não reiniciou sozinho/);
+  await sys.test.restart(15);
+  assert.equal((await sys.test.status()).restartAt, sys.clock.now + 15000, 'com o clique dela, segue');
+});
+
+test('executor: se o Windows recusa o reinício no fim da contagem, o teste continua e diz por quê', async () => {
+  const sys = harness({ codigo: 1191 });
+  await sys.test.start({ changes: [HKCU], protocol: 'rapido' });
+  await sys.test.restart(15);
+  await sys.contagem.acabar();
+  const { restartAt, state } = await sys.test.status();
+  assert.equal(restartAt, null);
+  assert.equal(state.status, 'running');
+  assert.match(state.note, /Outra pessoa/);
 });
 
 test('executor: o tempo até a área de trabalho vem do RunOnce (mesmo se outra cópia já estava medindo)', async () => {

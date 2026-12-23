@@ -145,23 +145,6 @@ module.exports = function instalar(nx) {
       return { ...publicRun(result), id };
     } finally { optState.running = false; }
   });
-  /* Reiniciar agora (reinício pendente) ou direto na BIOS/UEFI (para ligar XMP, Resizable BAR...): só com o clique. */
-  registerIpcHandler('system:restart', async (_event, options) => {
-    if (process.platform !== 'win32') throw new Error(t('system.otimizador.reiniciePeloMenuSistema'));
-    const firmware = options?.firmware === true;
-    if (firmware) {
-      nx.pontoDeRetomada('reiniciar');
-      const answer = await elevate('restart-firmware', {});
-      if (answer.declined) return { declined: true };
-      if (!answer.result?.ok) throw new Error(answer.result?.note || t('system.otimizador.estePcNaoAceitouReiniciar'));
-      return { ok: true, seconds: 15 };
-    }
-    nx.pontoDeRetomada('reiniciar');
-    const result = await runCode(systemTool('shutdown'), ['/r', '/t', '15', '/c', t('system.otimizador.nexoVaiReiniciarPc15')], 10000);
-    if (result.code !== 0) throw new Error(t('system.otimizador.windowsNaoAceitouReiniciarAgora'));
-    return { ok: true, seconds: 15 };
-  });
-  registerIpcHandler('system:restart-abort', async () => { await runCode(systemTool('shutdown'), ['/a'], 10000); return { ok: true }; });
   registerIpcHandler('opt:cancel', async () => { if (optState.signal) optState.signal.cancelled = true; stopBench(); return { ok: true }; });
   registerIpcHandler('opt:status', async () => ({ running: optState.running }));
   async function pendingAfterBoot() {

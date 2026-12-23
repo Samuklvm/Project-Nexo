@@ -51,7 +51,7 @@ const META = {
     mundo: 'games:details games:fetch-art games:launch games:reveal games:scan'
   } },
   'health.maintain': { titulo: 'saúde do PC: rede, SSD, unidades, limpeza, inicialização', area: 'saude', canais: {
-    le: 'scan:run cleanup:preview cleanup:scan drives:list power:list net:diagnose imunidade:scan detect:vanguard opt:plan opt:status opt:runs opt:after-boot sensors:service-status system:facts system:tier system:power-source',
+    le: 'scan:run cleanup:preview cleanup:scan drives:list power:list net:diagnose imunidade:scan detect:vanguard opt:plan opt:status opt:runs opt:after-boot sensors:service-status system:facts system:tier system:power-source system:reboot-info',
     pessoal: 'startup:list opt:games',
     muda: 'power:set opt:cancel opt:revert imunidade:adiar imunidade:desfazer',
     apaga: 'scan:apply cleanup:run drives:optimize net:fix imunidade:limpar-shader detect:vanguard-fix opt:run opt:fix opt:after-boot-run sensors:service-install system:repair system:memtest system:restart system:restart-abort'

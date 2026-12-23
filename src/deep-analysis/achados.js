@@ -172,7 +172,8 @@
   /** Saúde no Linux: erros do kernel (quando o diário é legível), unidades com falha e reinício pendente. */
   function linuxFindings(health, add) {
     const events = health.events || {};
-    if (health.rebootPending?.update) add(F('reinicio-pendente', 'windows', 'media', t('cortex.da.achado.sistemaEstaEsperandoReiniciar'), t('cortex.da.achado.atualizacaoKernelOuBibliotecasSo'), { evidence: ['/var/run/reboot-required'], action: { how: t('cortex.da.achado.reinicieQuandoPuder') } }));
+    const nucleo = Boolean(health.rebootPending?.motivos?.includes('nucleo'));
+    if (health.rebootPending?.update || nucleo) add(F('reinicio-pendente', 'windows', 'media', t('cortex.da.achado.sistemaEstaEsperandoReiniciar'), t('cortex.da.achado.atualizacaoKernelOuBibliotecasSo'), { evidence: [health.rebootPending.update ? '/var/run/reboot-required' : t('cortex.reinicio.motivo.nucleo')], action: { how: t('cortex.da.achado.reinicieQuandoPuder') } }));
     if (!health.journalReadable) { add(F('diario-linux', 'windows', 'info', t('cortex.da.achado.diarioKernelNaoPodeSer'), t('cortex.da.achado.semEleErrosHardwareDisco'), {})); return; }
     if (events.mce) add(F('linux-mce', 'processador', 'alta', t('cortex.da.achado.processadorOuMemoriaMce', { mce: tp('cortex.da.achado.errosHardware', events.mce) }), t('cortex.da.achado.kernelRegistrouErrosMaquinaSinal'), { evidence: [t('cortex.da.achado.linhaSDiario30Dias', { mce: events.mce })] }));
     if (events.pcieAer) add(F('linux-aer', 'video', 'media', t('cortex.da.achado.barramentoPcieAer', { pcieAer: tp('cortex.da.achado.erros', events.pcieAer) }), t('cortex.da.achado.comunicacaoPlacaVideoOuSsd'), { evidence: [t('cortex.da.achado.linhaSDiario', { pcieAer: events.pcieAer })], confidence: 'media' }));

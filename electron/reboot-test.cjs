@@ -6,9 +6,11 @@
  *    continua quando for aberto de qualquer jeito (só não mede o tempo até a área de trabalho daquele boot);
  *  - trocar A↔B usa o Raio-X (catálogo fechado, validação e UAC dele). Nada novo é gravado fora do catálogo;
  *  - cancelar (ou abandonar um teste parado) sempre volta ao A, o valor de antes;
- *  - reiniciar sozinho só se a pessoa escolheu, com 60 s de aviso e "Não reiniciar" na tela (shutdown /a).
+ *  - reiniciar sozinho só se a pessoa escolheu, com 60 s de aviso e "Não reiniciar" na tela, e só se nada se perder
+ *    (boaHora: chamada, arquivo sem salvar). Senão, o teste espera ela reiniciar.
  */
 const RT = require('../src/reboot-test.js');
+const { createReiniciar } = require('./system/reiniciar.cjs');
 const { t, tp, fmtList } = require('../src/i18n.js');
 
 const RUNONCE_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce';
@@ -26,14 +28,13 @@ $out.processes = @(Get-Process).Count
 $out.services = @(Get-Service | Where-Object { $_.Status -eq 'Running' }).Count
 [Console]::Out.Write(($out | ConvertTo-Json -Compress))`;
 
-function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, bench, cpuLoad, memory, onBattery, uptime, exePath, isPackaged, platform = process.platform, now = Date.now, sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }), emit = () => {}, onProblem = () => {} }) {
+function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, bench, cpuLoad, memory, onBattery, uptime, exePath, isPackaged, platform = process.platform, now = Date.now, sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }), emit = () => {}, onProblem = () => {}, reiniciar = createReiniciar({ run, now }), boaHora = async () => true }) {
   /* Interrupções vão para o registro de erros do app (sem os valores medidos). Nunca derrubam o teste. */
   const problem = (kind, message) => { try { onProblem(kind, String(message || '').slice(0, 200)); } catch { /* registro indisponível */ } };
   const file = path.join(dir, 'state.json');
   const historyFile = path.join(dir, 'history.json');
   let busy = null;
   let signal = { cancelled: false };
-  let restartAt = null;
   let lastRunOnce = null; // quando o RunOnce abriu o Nexo neste boot (mesmo se outra cópia já estava medindo)
 
   const bootAt = () => now() - uptime() * 1000;
@@ -68,15 +69,18 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
     // Só reinicia o PC por causa de um teste em andamento (nunca por um pedido solto da interface).
     const current = await load();
     if (!current || current.status !== 'running') throw new Error(t('system.reinicio.naoHaTesteReinicioAndamento'));
-    const seconds = Math.max(5, Math.min(600, Math.round(delay)));
-    const outcome = await run('shutdown', ['/r', '/t', String(seconds), '/c', t('system.reinicio.nexoDeviceCareTesteReinicio')]);
-    if (outcome.code !== 0) throw new Error(t('system.reinicio.windowsNaoAceitouPedidoReinicio'));
-    restartAt = now() + seconds * 1000;
-    return { ok: true, at: restartAt };
+    return reiniciar.pedir({
+      segundos: delay, modo: 'simples',
+      falhou: async (motivo) => {
+        problem('reinicio-recusado', motivo);
+        const parado = await load();
+        if (parado?.status === 'running') await save({ ...parado, note: t(motivo === 'outra-conta' ? 'system.reinicio.outraContaAberta' : 'system.reinicio.windowsNaoAceitouPedidoReinicio') });
+        emit('reboot:progress', { stage: 'esperando', text: '', pct: 0 });
+      }
+    });
   }
   async function abortRestart() {
-    restartAt = null;
-    await run('shutdown', ['/a']).catch(() => ({ code: 1 }));
+    reiniciar.cancelarPedido();
     return { ok: true };
   }
 
@@ -235,7 +239,10 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
         }
         // wait-reboot: arma o RunOnce e, se a pessoa pediu, reinicia sozinho (com aviso de 60 s).
         await arm();
-        if (acted && state.auto) await restart(AUTO_RESTART_S).catch(() => {});
+        if (acted && state.auto) {
+          if (await boaHora()) await restart(AUTO_RESTART_S).catch(() => {});
+          else { state = { ...state, note: t('system.reinicio.esperandoVoceReiniciar') }; await save(state); }
+        }
         break;
       }
       return status(state);
@@ -291,7 +298,7 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
     const history = (await readJson(historyFile, [])).filter((item) => item && typeof item === 'object').slice(0, HISTORY_LIMIT);
     const action = state ? RT.nextAction(state, { bootAt: bootAt(), now: now() }) : { type: 'idle' };
     return {
-      supported: platform === 'win32', state, action: action.type, busy: Boolean(busy), restartAt: restartAt && restartAt > now() ? restartAt : null,
+      supported: platform === 'win32', state, action: action.type, busy: Boolean(busy), restartAt: state?.status === 'running' ? reiniciar.quando() : null,
       permissions: state ? RT.permissionCount(state.order.slice(state.step ? state.step - 1 : 0), state.admin) : 0,
       preview: state && state.boots.length >= 2 ? RT.verdict(state) : null, history
     };

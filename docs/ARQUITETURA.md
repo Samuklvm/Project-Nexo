@@ -36,6 +36,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `manutencao`, `bench`, `monitor` | Limpeza e energia; testes de desempenho; sonda ao vivo e FPS |
 | `drivers`, `detect`, `lojas` | Drivers com assinatura conferida; jogos e launchers; Steam, Xbox e Discord |
 | `preferencias` | Ajustes do app (`nexo-settings.json`), privacidade, bandeja e início com o sistema |
+| `reinicio-seguro` | Antes de reiniciar: o que espera um reinício, o que se perderia e a contagem que não força programa a fechar (`nx.reinicioSeguro`) |
 | `lab`, `analise`, `reinicio`, `otimizador` | Laboratório, análise profunda, teste com reinício, plano do otimizador |
 | `mente` | A Caixa de Vidro: a linha do tempo ao vivo do Cortex (`nx.menteViva`) e a porta que a tela abre |
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |
@@ -53,6 +54,8 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 |---|---|
 | `db/` | Afinação única do SQLite, esquema canônico e o guardião (cópia, conferência, recuperação) |
 | `lifecycle/` | Decisões do escudo de energia (`power-shield.cjs`) e do vigia (`watchdog.cjs`); retratos de queda nativa, que nunca saem do PC |
+| `system/` | O reinício do PC: marcadores de reinício pendente (`pending-reboot.cjs`), os seis portões (`safe-reboot-guard.cjs`) e o pedido sem `/f` (`reiniciar.cjs`) |
+| `linux/` | Só do Linux: os pedidos de "não desligue" do systemd (`inhibit.cjs`) e quem usa o som, pelo PipeWire (`som.cjs`) |
 | `broker/` | O cliente do serviço `privilege-host/`: a conversa assinada pelo pipe, a tradução das tarefas do `elevate` em verbos, o lote do otimizador dividido entre eles e a volta ao UAC quando o serviço não pode atender |
 | `snapshots/` | Camada A das cópias de segurança: um `.reg` só com os valores que vão mudar, o plano de energia e um LEIA-ME, em até 400 ms e sem administrador. A camada B é o ponto de restauração do Windows, em `elevate/` |
 | `runtime/` | Motor RAGE: barramento, flags, utilityProcess, pool de workers, gravação em pedaços, métricas do próprio app |

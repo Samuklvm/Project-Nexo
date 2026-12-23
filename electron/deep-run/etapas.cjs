@@ -9,7 +9,7 @@ module.exports = function instalar(ctx) {
     Deep, HISTORY_LIMIT, Hardware, MEMTEST_MS, Scan, actionEvery, cancelBench, cancelled, classify, collectHealth,
     collectInventory, diskTest, drives, fact, facts, freeMemory, gpuStress, gpuWake, loadTest, match, memoryTotal,
     memtest, netQuality, node, now, observe, onBattery, pace, platform, publicHealth, publicProfile, publicTests,
-    push, quiet, runPowerShellCode, screenDisplays, scriptWithEnv, selfPids, setAction, sleep, startup, store,
+    push, quiet, reinicioPendente, runPowerShellCode, screenDisplays, scriptWithEnv, selfPids, setAction, sleep, startup, store,
     until
   } = ctx;
   /* ---------------- etapas ---------------- */
@@ -44,6 +44,7 @@ module.exports = function instalar(ctx) {
       push(state);
       // Saúde, fatos, inicialização, discos e drivers correm em paralelo desde já; cada etapa usa o seu quando chega a vez.
       const healthP = quiet(collectHealth());
+      const esperaP = quiet(reinicioPendente());
       const factsP = quiet(facts());
       const startupP = quiet(startup());
       const drivesP = quiet(drives());
@@ -86,8 +87,9 @@ module.exports = function instalar(ctx) {
         }
       ]);
       if (cancelled(state)) return finishCancelled(state);
-      const [health, factsValue, drivesValue] = await until(state, Promise.all([healthP, factsP, drivesP])) || [];
+      const [health, factsValue, drivesValue, espera] = await until(state, Promise.all([healthP, factsP, drivesP, esperaP])) || [];
       if (cancelled(state)) return finishCancelled(state);
+      if (health && espera?.lido) health.rebootPending = { ...health.rebootPending, motivos: espera.motivos };
       const systemLetter = String(process.env.SystemDrive || 'C:').slice(0, 1).toUpperCase();
       const drivesMarked = (drivesValue || []).map((drive) => ({ ...drive, system: platform === 'win32' ? drive.driveLetter === systemLetter : drive.driveLetter === '/' || drive.id === '/' }));
       const tests = { memtest: null, gpuStress: null, diskTest: null, drivers: null, network: null, during: null };

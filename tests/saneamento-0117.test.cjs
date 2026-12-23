@@ -194,5 +194,5 @@ test('preload: só expõe o que a tela usa (os globais que a tela largou saem da
   assert.deepEqual(chaves.filter((k) => !depois.has(k) && !new RegExp(`\\b${k}\\b`).test(tela)), []);
   // O app.js (na raiz) também é tela: sem ele aqui, o getSystemSnapshot saiu da ponte e o painel ficou sem leituras.
   assert.ok(chaves.includes('getSystemSnapshot'));
-  for (const k of ['abortRestart', 'listOptimizations', 'listDrives', 'cloudSendErrors', 'setPrivacy']) assert.ok(!chaves.includes(k), k);
+  for (const k of ['listOptimizations', 'listDrives', 'cloudSendErrors', 'setPrivacy']) assert.ok(!chaves.includes(k), k);
 });

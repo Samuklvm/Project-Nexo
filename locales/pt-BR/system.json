@@ -1414,5 +1414,8 @@
   "descoberta.buscaRespondeu": "a busca respondeu {status}",
   "sincronia.lanFechada": "A conexão com o outro PC da rede fechou.",
   "sincronia.onedriveEnderecoEstranho": "O OneDrive devolveu um endereço de envio estranho.",
-  "servidor.respostaDeOutro": "A resposta não veio do servidor do Nexo."
+  "servidor.respostaDeOutro": "A resposta não veio do servidor do Nexo.",
+  "system.reinicio.outraContaAberta": "Outra pessoa está com a conta aberta neste PC, então o Windows não reiniciou. Saia da outra conta e tente de novo.",
+  "system.reinicio.esperandoVoceReiniciar": "Havia algo aberto que poderia se perder, então o Nexo não reiniciou sozinho. Salve o que precisar e reinicie quando puder.",
+  "system.reinicio.trabalhoEmAndamento": "Um trabalho do Nexo está em andamento"
 }

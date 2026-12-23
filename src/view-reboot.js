@@ -183,9 +183,11 @@
         return;
       }
       if (name === 'restart') {
-        const ok = view.options.auto && view.status?.state?.step === 0 ? true : await Nexo.confirm({ title: t('cortex.reboot.reiniciarPcAgora'), body: t('cortex.reboot.windowsReinicia15Segundos'), confirmLabel: t('cortex.reboot.reiniciar'), tone: 'danger' });
-        if (!ok) return;
-        await bridge.rebootRestart();
+        const answer = await Nexo.reiniciarPC({
+          titulo: t('cortex.reboot.reiniciarPcAgora'), texto: t('cortex.reboot.windowsReinicia15Segundos'), contagem: false,
+          seguir: (opcoes) => bridge.rebootRestart(opcoes), direto: view.options.auto && view.status?.state?.step === 0
+        });
+        if (answer.cancelado) return;
       }
       if (name === 'abort-restart') await bridge.rebootAbortRestart();
       if (name === 'continue') { view.progress = { stage: 'trabalhando', text: t('cortex.reboot.continuandoTeste') }; view.status = { ...view.status, busy: true }; render(); view.status = await bridge.rebootContinue(); }

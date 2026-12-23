@@ -109,6 +109,7 @@ $sensors | ConvertTo-Json -Compress
     ? path.join(process.resourcesPath, 'sensor-host', 'Nexo.SensorHost.exe')
     : path.join(APP_DIR, 'sensor-host', 'publish', 'Nexo.SensorHost.exe');
   /** O mesmo coletor também avisa a troca de janela e faz a sonda de sessão (0.11.18, item 51). */
+  nx.coletor = helperPath;
   nx.winEvents = process.platform === 'win32' ? createWinEvents({ exe: helperPath }) : null;
   const pecaDoAnel = app.isPackaged ? path.join(process.resourcesPath, 'shm', 'nexo_shm.node') : path.join(APP_DIR, 'native', 'shm', 'dist', 'nexo_shm.node');
   nx.anel = createShmReader({ eventos: nx.winEvents, carregar: () => require(pecaDoAnel) });

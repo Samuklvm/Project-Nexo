@@ -191,6 +191,6 @@ test('fiação: o principal grava o ponto de retomada ao fechar, ao desligar e a
   assert.match(main, /nx\.pontoDeRetomada\('fechar'\);[^;]*nx\.fecharCortex\(\);/);
   assert.match(main, /await ligarCortex\([^\n]*\n\s*await nx\.retomarModos\(\);/);
   assert.match(main, /if \(payload\?\.settings\) nx\.publicarModos\(payload\.settings\)/);
-  assert.equal((main.match(/nx\.pontoDeRetomada\('reiniciar'\);/g) || []).length, 3, 'reiniciar agora, na BIOS e o teste com reinício');
+  assert.equal((main.match(/nx\.pontoDeRetomada\('reiniciar'\)/g) || []).length, 4, 'reiniciar agora, na BIOS, pelo Linux e o teste com reinício');
   assert.doesNotMatch(main, /extremo[^\n]*pontoDeRetomada|pontoDeRetomada[^\n]*extremo/, 'o modo extremo nunca volta sozinho');
 });

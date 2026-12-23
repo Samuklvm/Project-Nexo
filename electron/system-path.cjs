@@ -51,4 +51,7 @@ function systemMonitor({ platform = process.platform, env = process.env, exists 
   return null;
 }
 
-module.exports = { systemTool, nvidiaSmi, systemMonitor, WINDOWS_TOOLS };
+/** Um programa do Linux pelo caminho fixo (nunca pelo PATH); sem ele, null. */
+const linuxTool = (name, exists = (file) => fs.existsSync(file)) => LINUX_BIN_DIRS.map((dir) => path.posix.join(dir, name)).find((file) => exists(file)) || null;
+
+module.exports = { systemTool, linuxTool, nvidiaSmi, systemMonitor, WINDOWS_TOOLS };
