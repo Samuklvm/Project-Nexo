@@ -89,7 +89,7 @@ function instalarSessoes(cerebro) {
       if (!ev) return null;
       const resumo = (ev.data && ev.data.resumo) || ((memory.findEvent('sessao-resumo', 'id', key) || {}).data || {}).resumo || null;
       const serie = memory.camera.get(SERIE(key), { limit: 1 })[0] || null;
-      return { card: Salas.sessionCard(ev, resumo), resumo, timeline: serie && Array.isArray(serie.timeline) ? serie.timeline : [], fpsSeries: serie && Array.isArray(serie.fpsSeries) ? serie.fpsSeries : [], serieGone: !serie };
+      return { card: Salas.sessionCard(ev, resumo), resumo, timeline: serie && Array.isArray(serie.timeline) ? serie.timeline : [], fpsSeries: serie && Array.isArray(serie.fpsSeries) ? serie.fpsSeries : [], serieGone: !serie, fluidez: cerebro.fluidezDaSessao(ev) };
     }, null);
   }
   /*

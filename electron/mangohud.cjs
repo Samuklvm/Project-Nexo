@@ -4,6 +4,7 @@
  * Opção de inicialização (Steam): MANGOHUD_CONFIG="output_folder=<pasta>,autostart_log=1,log_interval=0" mangohud %command%
  */
 const Fps = require('../src/fps.js');
+const { createSismografo } = require('../src/cortex/motores/sismografo.js');
 
 /** Lê as linhas novas do CSV; o cabeçalho de dados começa com "fps,frametime". Devolve tempos de quadro em ms. */
 function parseMangoChunk(text, state = null) {
@@ -36,6 +37,7 @@ function createMangoRunner({ fs, path, dir, emit = () => {}, now = Date.now, int
   let parse = { header: null, rest: '' };
   let frames = [];
   let lastEmit = 0;
+  let sismografo = createSismografo();
   // O log conta o tempo desde que começou, não a hora. A menor diferença já vista entre "agora" e a última linha é a
   // hora em que ele começou: toda leitura chega um pouco depois do quadro, nunca antes.
   let comecou = Infinity;
@@ -65,6 +67,7 @@ function createMangoRunner({ fs, path, dir, emit = () => {}, now = Date.now, int
       const ultima = result.frames.at(-1)?.t;
       if (ultima !== undefined) comecou = Math.min(comecou, now() - ultima);
       frames.push(...result.frames);
+      for (const frame of result.frames) sismografo.quadro(frame.ms);
       if (frames.length > 400000) frames = frames.slice(-400000);
     } finally { await handle.close(); }
     if (now() - lastEmit >= 1000 && frames.length) {
@@ -79,7 +82,7 @@ function createMangoRunner({ fs, path, dir, emit = () => {}, now = Date.now, int
   return {
     async start() {
       await fs.mkdir(dir, { recursive: true });
-      started = now(); file = null; frames = []; offset = 0; lastEmit = 0;
+      started = now(); file = null; frames = []; offset = 0; lastEmit = 0; sismografo = createSismografo();
       clearInterval(timer);
       timer = setInterval(() => { poll().catch(() => {}); }, interval);
       return { ok: true, waiting: true };
@@ -88,7 +91,8 @@ function createMangoRunner({ fs, path, dir, emit = () => {}, now = Date.now, int
       clearInterval(timer); timer = null;
       await poll().catch(() => {});
       if (!frames.length) return { summary: null, series: null, frames: 0 };
-      return { summary: Fps.summarize(frames), series: Fps.perSecond(frames), frames: frames.length };
+      const summary = Fps.summarize(frames);
+      return { summary: summary && { ...summary, ...sismografo.resumo() }, series: Fps.perSecond(frames), frames: frames.length };
     },
     poll,
     isRunning: () => Boolean(timer)

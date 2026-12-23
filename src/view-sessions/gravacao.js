@@ -6,7 +6,7 @@
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const {
     MAX_SECONDS, MIGRATED_KEY, PAGE, avg, bridge, clock, dec, drawLive, drawReportCharts, exportRecord, focusOf,
-    fps, fpsHtml, load, onProbe, pct, persist, recordFromMemory, refreshAccess, refreshFps, renderRec,
+    fps, fpsHtml, load, mostrarFluidez, onProbe, pct, persist, recordFromMemory, refreshAccess, refreshFps, renderRec,
     showLiveError, startFps, when
   } = ctx;
   Nexo.sessions = {
@@ -204,7 +204,7 @@
       <p class="verdict">${escapeHtml(r.conclusion)}</p>
       <div class="findings">${(r.findings || []).map(findingHtml).join('')}</div>
       <h4>${t('cortex.sess.linhaTempo')}</h4>${record.timeline?.length ? `<div class="chart-body rep-chart"><canvas id="rep-chart" role="img" aria-label="${t('cortex.sess.graficoLinhaTempo')}"></canvas></div>` : `<p class="muted">${t('cortex.sess.linhaTempoDetalhadaDesta')}</p>`}
-      ${r.fps ? fpsHtml(r.fps, record.fpsSeries?.length > 1) : ''}
+      ${r.fps ? `${fpsHtml(r.fps, record.fpsSeries?.length > 1)}<div id="rep-fluidez"></div>` : ''}
       <h4>${t('cortex.sess.programasPrimeiroPlano')}</h4>${fg}
       ${background}
       ${overhead}
@@ -214,11 +214,13 @@
   /** Abre o relatório de uma sessão gravada numa janela (a cópia local, se ainda existir; senão, a memória do Cortex). */
   async function openReport(id) {
     let record = load().find((session) => session.id === id) || null;
-    if (!record && bridge?.cortexSessionGet) { try { record = recordFromMemory(await bridge.cortexSessionGet(id)); } catch { record = null; } }
+    let guardada; // a leitura do Cortex, quando a sessão veio dele
+    if (!record && bridge?.cortexSessionGet) { try { guardada = await bridge.cortexSessionGet(id); record = recordFromMemory(guardada); } catch { record = null; } }
     if (!record) { showToast(t('cortex.sess.naoAcheiSessao')); return; }
     Nexo.dialog({ title: record.name, wide: true, html: reportHtml(record), actions: [
       { id: 'export', label: t('cortex.sess.exportarJson'), keepOpen: true, onClick: () => exportRecord(record) }, { id: 'close', label: t('window.close'), tone: 'primary' }] });
     requestAnimationFrame(() => drawReportCharts(record));
+    void mostrarFluidez(id, guardada?.fluidez);
   }
 
   /* ---------- Lista da sala: todas as sessões da memória do Cortex, em páginas ---------- */
