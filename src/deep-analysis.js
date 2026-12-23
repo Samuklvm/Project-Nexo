@@ -9,8 +9,8 @@
  * Funções puras; a coleta fica em electron/deep-scan.cjs e a orquestração em electron/deep-run.cjs.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./hardware-kb.js'), [require('./deep-analysis/etapas.js'), require('./deep-analysis/observacao.js'), require('./deep-analysis/achados.js'), require('./deep-analysis/memoria-e-falhas.js'), require('./deep-analysis/drivers-e-rede.js'), require('./deep-analysis/portas-usb.js'), require('./deep-analysis/programas-inchando.js'), require('./deep-analysis/caminho-do-ssd.js'), require('./deep-analysis/perfil-e-nota.js')]);
-  else root.NexoDeep = factory(root.NexoHardware, ['etapas', 'observacao', 'achados', 'memoria-e-falhas', 'drivers-e-rede', 'portas-usb', 'programas-inchando', 'caminho-do-ssd', 'perfil-e-nota'].map((nome) => root.NexoPartes[`deep-analysis/${nome}`]));
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./hardware-kb.js'), [require('./deep-analysis/etapas.js'), require('./deep-analysis/observacao.js'), require('./deep-analysis/achados.js'), require('./deep-analysis/memoria-e-falhas.js'), require('./deep-analysis/drivers-e-rede.js'), require('./deep-analysis/portas-usb.js'), require('./deep-analysis/programas-inchando.js'), require('./deep-analysis/caminho-do-ssd.js'), require('./deep-analysis/disputa-na-placa.js'), require('./deep-analysis/perfil-e-nota.js')]);
+  else root.NexoDeep = factory(root.NexoHardware, ['etapas', 'observacao', 'achados', 'memoria-e-falhas', 'drivers-e-rede', 'portas-usb', 'programas-inchando', 'caminho-do-ssd', 'disputa-na-placa', 'perfil-e-nota'].map((nome) => root.NexoPartes[`deep-analysis/${nome}`]));
 })(typeof self !== 'undefined' ? self : this, function (Hardware, partes) {
   const ctx = { Hardware };
   partes.forEach((instalar) => instalar(ctx)); // etapas, observacao, achados, memoria-e-falhas, drivers-e-rede, perfil-e-nota

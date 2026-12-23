@@ -10,6 +10,7 @@
   if (!run || !box) return;
   const { fmtBytes, fmtPercent } = window.NexoI18n;
   const CHEIO = 0.8;
+  const VALE_BYTES = 10e9;
   let visto = null;
 
   const linha = (titulo, texto, botao = '') => `<li class="net-fix"><div><b>${escapeHtml(titulo)}</b>${[].concat(texto).filter(Boolean).map((p) => `<p class="muted">${escapeHtml(p)}</p>`).join('')}</div>${botao}</li>`;
@@ -41,10 +42,23 @@
     return itens;
   }
 
+  /** O que falta para cada Dev Drive andar rápido ou, sem nenhum, se vale a pena criar um. */
+  function devDrives(dev, pesados) {
+    if (!dev) return [];
+    const total = pesados.reduce((soma, c) => soma + c.bytes, 0);
+    if (!dev.drives.length) return dev.cabe && total >= VALE_BYTES ? [linha(t('cortex.criadores.devCriar'), [t('cortex.criadores.devCriarTexto', { tamanho: fmtBytes(total) }), t('cortex.criadores.devCriarComo')])] : [];
+    return dev.drives.map((d) => {
+      const textos = [!d.confiavel && t('cortex.criadores.devSemConfianca', { disco: `${d.letra}:` }), dev.defender.antigo && t('cortex.criadores.devAntigo'), dev.defender.rapido === false && t('cortex.criadores.devLento'), dev.empresa && t('cortex.criadores.devEmpresa')].filter(Boolean);
+      const bom = d.confiavel && dev.defender.rapido === true;
+      return linha(`Dev Drive ${d.letra}: · ${fmtBytes(d.tamanho)}`, textos.length || !bom ? textos : t('cortex.criadores.devBom'));
+    });
+  }
+
   function render() {
     const partes = [
       grupo(t('cortex.criadores.grupoEdicao'), visto.edicao.map(deEdicao)),
       grupo(t('cortex.criadores.grupoProgramar'), visto.pesados.map(pesado)),
+      grupo(t('cortex.criadores.grupoDev'), devDrives(visto.devDrive, visto.pesados)),
       grupo(t('cortex.criadores.grupoCompilar'), compilar(visto.compilacao))
     ].join('');
     box.innerHTML = partes || `<p class="muted">${escapeHtml(t('cortex.criadores.nada'))}</p>`;

@@ -244,16 +244,22 @@ for ($i = 0; $i -le $ticks; $i++) {
     $rows = @(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $_.IDProcess -gt 0 } | ForEach-Object { [pscustomobject]@{ pid = [int]$_.IDProcess; cpu = [Math]::Round([double]$_.PercentProcessorTime / $cores, 2); io = [double]$_.IODataBytesPersec; mem = [double]$_.WorkingSetPrivate } })
     $top = @($rows | Sort-Object cpu -Descending | Select-Object -First 25) + @($rows | Sort-Object io -Descending | Select-Object -First 12) + @($rows | Sort-Object mem -Descending | Select-Object -First 8)
     $gpu = @()
+    $motores = @()
     try {
       $by = @{}
+      $usoDe = @{}
       foreach ($e in @(Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction Stop | Where-Object { $_.UtilizationPercentage -gt 0 })) {
-        if ($e.Name -match 'pid_(\d+)_.*engtype_(.+)$') {
-          $k = [int]$Matches[1]; $type = [string]$Matches[2]
+        if ($e.Name -match 'pid_(\d+)_(.*)_engtype_(.+)$') {
+          $k = [int]$Matches[1]; $type = [string]$Matches[3]; $motor = [string]$Matches[2]
+          if (-not $usoDe.ContainsKey($motor)) { $usoDe[$motor] = @{ tipo = $type; uso = 0.0; donos = @() } }
+          $usoDe[$motor].uso += [double]$e.UtilizationPercentage
+          $usoDe[$motor].donos += @{ pid = $k; uso = [double]$e.UtilizationPercentage }
           if (-not $by.ContainsKey($k)) { $by[$k] = @{} }
           if (-not $by[$k].ContainsKey($type)) { $by[$k][$type] = 0.0 }
           $by[$k][$type] += [double]$e.UtilizationPercentage
         }
       }
+      foreach ($m in $usoDe.Keys) { if ($usoDe[$m].uso -ge 20) { $motores += @{ id = $m; tipo = $usoDe[$m].tipo; uso = $usoDe[$m].uso; donos = @($usoDe[$m].donos | Sort-Object { $_.uso } -Descending | Select-Object -First 8) } } }
       foreach ($k in $by.Keys) {
         $best = 0.0; $bestType = ''; $d3 = 0.0
         foreach ($t in $by[$k].Keys) { $v = $by[$k][$t]; if ($v -gt $best) { $best = $v; $bestType = $t }; if ($t -eq '3D') { $d3 = $v } }
@@ -265,7 +271,7 @@ for ($i = 0; $i -le $ticks; $i++) {
     $dk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -Filter "Name='_Total'"
     $sy = Get-CimInstance Win32_PerfFormattedData_PerfOS_System
     $line = @{
-      kind = 'tick'; i = $i; t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); procs = $top; gpu = $gpu; fresh = (Fresh)
+      kind = 'tick'; i = $i; t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); procs = $top; gpu = $gpu; motores = $motores; fresh = (Fresh)
       cpu = @{ total = [double]$pi.PercentProcessorTime; dpc = [double]$pi.PercentDPCTime; irq = [double]$pi.PercentInterruptTime; maxFreq = [double]$pi.PercentofMaximumFrequency; perf = [double]$pi.PercentProcessorPerformance; limit = [double]$pi.PercentPerformanceLimit; mhz = [double]$pi.ProcessorFrequency }
       mem = @{ availMB = [double]$mm.AvailableMBytes; hardFaults = [double]$mm.PagesInputPersec; commit = [double]$mm.CommittedBytes; limit = [double]$mm.CommitLimit }
       disk = @{ busy = [Math]::Max(0, 100 - [double]$dk.PercentIdleTime); queue = [double]$dk.CurrentDiskQueueLength; bytes = [double]$dk.DiskBytesPersec }

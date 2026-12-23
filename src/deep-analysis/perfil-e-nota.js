@@ -10,7 +10,7 @@
   const {
     CAUSE_HOW, F, Hardware, SEVERITY_ORDER, SUSPECTS, backgroundFindings, bugcheckOf, comparisonFindings,
     diskFindings, diskTestFindings, driverFindings, duringFindings, finite, gpuStressFindings, loadFindings,
-    memoryFindings, memoryOverclocked, memtestFindings, networkFindings, inchandoFindings, ssdFindings, usbFindings, videoFindings, virtualFindings,
+    memoryFindings, memoryOverclocked, memtestFindings, networkFindings, inchandoFindings, disputaFindings, ssdFindings, usbFindings, videoFindings, virtualFindings,
     windowsFindings
   } = ctx;
   /* ======================================================================================================
@@ -128,6 +128,7 @@
     if (!profile.virtual) usbFindings(profile.usb, add);
     inchandoFindings(health?.inchando, add);
     backgroundFindings(observation, profile, add);
+    if (!profile.virtual) disputaFindings(observation, add);
     loadFindings(load, profile, facts, onBattery, add);
     comparisonFindings(comparison, add);
     // A causa provável vem por último porque lê todos os outros achados (e entra no topo do relatório).
