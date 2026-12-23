@@ -14,6 +14,7 @@ const { createVentoinhas } = require('../../electron/perf/ventoinhas.cjs');
 const SYSTEM32 = path.join(process.env.SystemRoot, 'System32');
 const PASTA = 'C:\\nexo-nvml';
 const DLL = path.join(SYSTEM32, 'nvml.dll');
+const FALSA = path.join(__dirname, 'nvml-falsa.dll'); // o fluxo do CI compila aqui, a partir de nvml-falsa.c
 const run = (file, args) => new Promise((resolve) => { execFile(file, args, (error, stdout) => resolve({ code: error ? 1 : 0, stdout: String(stdout || '') })); });
 const espera = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const sc = (acao) => run(path.join(SYSTEM32, 'sc.exe'), [acao, 'NexoBroker']);
@@ -52,7 +53,7 @@ async function principal() {
   const broker = createBroker({ net, run });
   const pedir = (on) => broker.pedir('gpu-fans', { on });
   assert.deepEqual(((r) => [r.ok, r.motivo])(await pedir(true)), [true, 'sem-nvidia'], 'sem o driver da NVIDIA, nada acontece');
-  await reiniciar(() => fs.copyFileSync(process.argv[2], DLL));
+  await reiniciar(() => fs.copyFileSync(FALSA, DLL));
 
   const cuidado = createVentoinhas({ ligado: () => true, pedir });
   await cuidado.comecou({ pid: 1, name: 'Jogo' });
