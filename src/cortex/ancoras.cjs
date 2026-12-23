@@ -69,7 +69,7 @@ function numerosConferem(resposta, fonte) {
   return numeros(resposta).every((n) => bate(n, tem));
 }
 
-const MEDIDA = /(\d+(?:[.,]\d+)?)\s?(µs|μs|us|ms|segundos?|s|minutos?|min|KB|MB|GB|TB|MHz|GHz)(?![\p{L}\d])/giu;
+const MEDIDA = /(?<![\d.,])(\d{1,12}(?:[.,]\d{1,6})?)\s?(µs|μs|us|ms|segundos?|s|minutos?|min|KB|MB|GB|TB|MHz|GHz)(?![\p{L}\d])/giu;
 const IGUAIS = Object.freeze({ 'μs': 'µs', us: 'µs', segundo: 's', segundos: 's', minuto: 'min', minutos: 'min' });
 const FAMILIA = Object.freeze({ 'µs': 'tempo', ms: 'tempo', s: 'tempo', min: 'tempo', kb: 'tamanho', mb: 'tamanho', gb: 'tamanho', tb: 'tamanho', mhz: 'relogio', ghz: 'relogio' });
 const medidas = (texto) => [...semMarcas(texto).matchAll(MEDIDA)].map(([, n, u]) => { const un = u.toLowerCase(); return { n: n.replace(',', '.'), un: IGUAIS[un] || un }; });
