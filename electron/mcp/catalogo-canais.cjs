@@ -52,9 +52,9 @@ const META = {
   } },
   'health.maintain': { titulo: 'saúde do PC: rede, SSD, unidades, limpeza, inicialização', area: 'saude', canais: {
     le: 'scan:run cleanup:preview cleanup:scan drives:list power:list net:diagnose imunidade:scan detect:vanguard opt:plan opt:status opt:runs opt:after-boot adiados:ver guardiao:ver sensors:service-status system:facts system:tier system:power-source system:reboot-info',
-    pessoal: 'startup:list opt:games',
-    muda: 'power:set opt:cancel opt:revert imunidade:adiar imunidade:desfazer guardiao:diario',
-    apaga: 'scan:apply cleanup:run drives:optimize net:fix imunidade:limpar-shader detect:vanguard-fix opt:run opt:fix opt:after-boot-run adiados:resolver guardiao:resolver sensors:service-install system:repair system:memtest system:restart system:restart-abort'
+    pessoal: 'startup:list inicio:ver opt:games',
+    muda: 'power:set opt:cancel opt:revert imunidade:adiar imunidade:desfazer guardiao:diario inicio:testar',
+    apaga: 'scan:apply cleanup:run drives:optimize net:fix imunidade:limpar-shader detect:vanguard-fix opt:run opt:fix opt:after-boot-run adiados:resolver guardiao:resolver inicio:tirar sensors:service-install system:repair system:memtest system:restart system:restart-abort'
   } },
   'jarvis.pc': { titulo: 'programas, sites, pastas, som, brilho e energia do PC', area: 'conversa', canais: {
     pessoal: 'system:top-processes'

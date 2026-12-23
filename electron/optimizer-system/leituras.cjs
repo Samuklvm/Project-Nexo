@@ -22,7 +22,7 @@ module.exports = function instalar(ctx) {
       const packaged = source === 'packaged';
       const state = packaged ? Number(item.approved) : null;
       const approved = packaged ? null : (/^[0-9A-F]+$/i.test(String(item.approved || '')) ? String(item.approved).toUpperCase() : null);
-      return { source, name: clean(item.name, 200), exe: clean(item.exe, 80), description: clean(packaged ? packagedName(item.name) : item.description, 80), company: clean(item.company, 60),
+      return { source, name: clean(item.name, 200), exe: clean(item.exe, 80), description: clean(packaged ? packagedName(item.name) : item.description, 80), company: clean(item.company, 60), arquivo: clean(item.file, 300), dentro: clean(item.inner, 80),
         approved, state: packaged ? state : null, enabled: packaged ? Actions.packagedEnabled(state) : Actions.approvedEnabled(approved), elevated: Actions.STARTUP_SOURCES[source].elevated };
     }).filter(Boolean).filter((item) => { try { Actions.validStartupTarget(item); return true; } catch { return false; } });
   }

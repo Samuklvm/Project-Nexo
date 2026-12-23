@@ -204,20 +204,9 @@
   });
   Nexo.on('power', renderPower);
 
-  /* ---------- Início com o Windows ---------- */
-  async function loadStartup() {
-    const box = document.getElementById('startup-list');
-    if (!desktopBridge?.listStartupItems) { box.innerHTML = '<li class="empty">' + t('cortex.opt.disponivelAplicativoDesktop') + '</li>'; return; }
-    try {
-      const items = await desktopBridge.listStartupItems();
-      box.innerHTML = items.length ? items.map((item) => `<li><strong>${escapeHtml(item.name)}</strong><small title="${escapeHtml(item.command)}">${escapeHtml(item.command)}</small></li>`).join('') : '<li class="empty">' + t('cortex.opt.nenhumProgramaInicio') + '</li>';
-    } catch { box.innerHTML = '<li class="empty">' + t('cortex.opt.naoFoiPossivelLer') + '</li>'; }
-  }
-
   document.getElementById('cleanup-rescan').addEventListener('click', scan);
   runButton().addEventListener('click', runCleanup);
-  document.getElementById('open-startup-settings').addEventListener('click', () => desktopBridge?.openWindowsSettings?.('startup'));
   Nexo.on('snapshot', maybeAutoClean);
-  Nexo.on('sala', (part) => { if (part === 'saude') { void scan(); Nexo.loadPower(); void loadStartup(); } });
+  Nexo.on('sala', (part) => { if (part === 'saude') { void scan(); Nexo.loadPower(); } });
   Nexo.scanCleanup = scan;
 })();

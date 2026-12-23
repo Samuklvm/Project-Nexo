@@ -148,6 +148,8 @@
   "system.scan.item.menudelay.explica": "Quanto tempo o Windows espera antes de abrir um submenu ao passar o mouse.",
   "system.scan.item.startupdelay.nome": "Atraso dos programas de inicialização",
   "system.scan.item.startupdelay.explica": "O Windows espera alguns segundos antes de abrir os programas que iniciam com ele. Sem o atraso, eles abrem junto com a área de trabalho.",
+  "system.scan.item.startupidle.nome": "Esperar o PC sossegar antes de abrir os programas",
+  "system.scan.item.startupidle.explica": "Do Windows 11 24H2 em diante, os programas que iniciam com o PC esperam ele ficar ocioso para abrir. Num SSD rápido, tirar a espera pode ajudar; num PC modesto, tudo abre junto e engasga. O Cortex pode medir isso para você.",
   "system.scan.item.bgapps.nome": "Apps da Microsoft Store em segundo plano",
   "system.scan.item.bgapps.explica": "Bloqueia os apps da loja de rodarem escondidos (notificações deles podem atrasar). Vale principalmente no Windows 10.",
   "system.scan.item.mouseaccel.nome": "Aceleração do mouse (\"aumentar precisão do ponteiro\")",
@@ -1426,5 +1428,8 @@
   "system.guardiao.avisoTexto": "Veja no Cortex, em Análise, se quer pôr de volta.",
   "system.scan.item.activehours.nome": "Horas em que o Windows não reinicia",
   "system.scan.item.activehours.explica": "Fora destas horas, o Windows Update pode reiniciar o PC sozinho para terminar uma atualização. São 18 horas seguidas, o máximo que o Windows aceita. A opção recomendada cobre as horas em que este PC mais fica em uso, pelo que o Cortex guardou nas últimas semanas.",
-  "system.scan.op.horasAutomaticasPadrao": "O Windows escolhe (padrão)"
+  "system.scan.op.horasAutomaticasPadrao": "O Windows escolhe (padrão)",
+  "system.inicio.naoGravou": "O Windows não deixou mudar esse ajuste.",
+  "system.inicio.naoLeu": "Não consegui ler o início do Windows agora.",
+  "system.inicio.naoCabe": "Esse teste não serve para este PC agora."
 }

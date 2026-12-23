@@ -11,6 +11,7 @@ const { CHAVE, createBroker, comBroker } = require('../../electron/broker/broker
 const { createManutencao } = require('../../electron/broker/manutencao.cjs');
 const { createLeituras } = require('../../electron/broker/leituras.cjs');
 const { TWEAKS } = require('../../electron/system-scan.cjs');
+const Inicio = require('../../electron/perf/boot-optimizer.cjs');
 const REG = `${process.env.SystemRoot}\\System32\\reg.exe`;
 const POWERSHELL = `${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
 
@@ -81,6 +82,18 @@ const MODOS = {
     const despejos = await leituras.telasAzuis();
     console.log('telas azuis:', despejos);
     assert.ok(Array.isArray(despejos));
+    // Os inícios medidos pelo Windows: pelo serviço e pela leitura do app, que aqui roda como administrador.
+    const eventos = Inicio.lerEventos(await leituras.inicioDoWindows());
+    const leitura = Inicio.interpretar(JSON.parse(execFileSync(POWERSHELL, ['-NoProfile', '-Command', Inicio.SCRIPT(Date.now() - 30 * 86400e3)], { maxBuffer: 64 * 1024 * 1024 }).toString()));
+    console.log('inícios:', eventos, 'leitura:', { ...leitura, uso: leitura.uso.length, sessao: leitura.sessao && { inicio: leitura.sessao.inicio, processos: leitura.sessao.processos.length } });
+    // O Windows Server do CI não tem esse registro: os dois caminhos têm que dizer o mesmo que o wevtutil, exista ele ou não.
+    const existe = (await run(`${process.env.SystemRoot}\\System32\\wevtutil.exe`, ['gl', Inicio.LOG])).code === 0;
+    console.log('registro de desempenho existe:', existe);
+    assert.equal(Array.isArray(eventos), existe, 'o serviço lê o registro quando ele existe');
+    assert.equal(Array.isArray(leitura.eventos), existe, 'a leitura do app também');
+    assert.equal(leitura.eventos?.length, eventos?.length);
+    assert.equal(leitura.serialize, null);
+    assert.ok(leitura.disco);
     // Adiar o Windows Update e devolver: adiar duas vezes ainda volta ao que era antes da primeira.
     const UPDATE = ['SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings', 'PauseUpdatesExpiryTime'];
     const pausa = ler(...UPDATE);
