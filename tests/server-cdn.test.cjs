@@ -72,7 +72,7 @@ test('sem mudança o texto é idêntico, mesmo horas depois (a ETag da CDN não 
   assert.deepEqual([await s.get('flags.json'), await s.get('biblioteca.json')], antes);
 });
 
-test('montador: grava as duas listas e o _headers; resposta ruim não publica nada', async () => {
+test('montador: grava as listas e o _headers; resposta ruim não publica nada', async () => {
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-cdn-'));
   try {
     const s = servidor();
@@ -80,7 +80,7 @@ test('montador: grava as duas listas e o _headers; resposta ruim não publica na
     const pelaRota = (url) => app.fetch(new Request(url), s.env, { waitUntil() {} });
     const saida = path.join(pasta, 'boa');
     await build.montar({ servidor: 'https://api.exemplo', saida, fetchImpl: pelaRota });
-    assert.deepEqual(fs.readdirSync(saida).sort(), ['_headers', 'biblioteca.json', 'flags.json']);
+    assert.deepEqual(fs.readdirSync(saida).sort(), ['_headers', 'avisos-windows.json', 'biblioteca.json', 'flags.json']);
     assert.equal(fs.readFileSync(path.join(saida, 'flags.json'), 'utf8'), (await s.get('flags.json')).texto);
     const ruins = {
       fora: async () => new Response('{"error":"x"}', { status: 503 }),

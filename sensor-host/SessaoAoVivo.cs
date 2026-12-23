@@ -10,9 +10,11 @@ namespace Nexo.SensorHost;
  *  - "sonda 1" no stdin liga a leitura completa (programas, placa de vídeo, interrupções) a cada 4 s; "sonda 0" desliga.
  *  - "anel <nome>" escreve o resumo (processador, placa, temperaturas) a cada 1 s na memória compartilhada com esse nome
  *    (ShmRing.cs); "anel 0" para. A resposta é {"k":"anel","nome":"…","ok":true}.
+ *  - "atual 1" assina os avisos do Windows Update (AtualizacoesDoWindows.cs); "atual 0" desliga. A resposta é
+ *    {"k":"atual","ok":true} e, depois, uma linha por aviso.
  *  - "fg" repete a janela da frente (e a confirmação) para quem começou a ouvir agora.
  *  - Fechar o stdin encerra o processo: se o app cair, nada fica para trás.
- * Cada linha do stdout é um JSON: {"k":"fg",...}, {"k":"sonda",...} ou {"k":"anel",...}.
+ * Cada linha do stdout é um JSON: {"k":"fg",...}, {"k":"sonda",...}, {"k":"anel",...} ou {"k":"atual",...}.
  */
 internal sealed class SessaoAoVivo : IDisposable
 {
@@ -27,6 +29,7 @@ internal sealed class SessaoAoVivo : IDisposable
     private ShmRing? _anel;
     private GpuPdhProbe? _contadores;
     private Amostrador? _amostrador;
+    private AtualizacoesDoWindows? _atualizacoes;
     private int _ultimo = -1, _rondas;
     private bool _confirmar;
 
@@ -79,6 +82,8 @@ internal sealed class SessaoAoVivo : IDisposable
             else if (line == "sonda 0") Desligar();
             else if (line == "anel 0") FecharAnel();
             else if (line.StartsWith("anel ", StringComparison.Ordinal)) Escrever(new { K = "anel", Nome = line[5..], Ok = AbrirAnel(line[5..]) });
+            else if (line == "atual 1") { _atualizacoes ??= new AtualizacoesDoWindows(Escrever); Escrever(new { K = "atual", Ok = _atualizacoes.Ouvindo }); }
+            else if (line == "atual 0") DesligarAtualizacoes();
             else if (line == "fg") { _ultimo = -1; Verificar(ronda: false); }
         }
     }
@@ -88,6 +93,12 @@ internal sealed class SessaoAoVivo : IDisposable
         _sonda.Change(Timeout.Infinite, Timeout.Infinite);
         _amostrador?.Dispose();
         _amostrador = null;
+    }
+
+    private void DesligarAtualizacoes()
+    {
+        _atualizacoes?.Dispose();
+        _atualizacoes = null;
     }
 
     private bool AbrirAnel(string name)
@@ -159,7 +170,7 @@ internal sealed class SessaoAoVivo : IDisposable
 
     public void Dispose()
     {
-        lock (_gate) { Desligar(); FecharAnel(); _ronda.Dispose(); _sonda.Dispose(); _passo.Dispose(); }
+        lock (_gate) { Desligar(); DesligarAtualizacoes(); FecharAnel(); _ronda.Dispose(); _sonda.Dispose(); _passo.Dispose(); }
     }
 
     private delegate void WinEventProc(nint hook, uint type, nint window, int objectId, int childId, uint thread, uint time);

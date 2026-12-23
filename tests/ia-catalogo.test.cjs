@@ -61,7 +61,7 @@ test('fluxo: OpenRouter fora do ar, pela metade ou curto demais não segura as f
     assert.equal((await montar({ ...opcoes, anterior }))['ai-catalog.json'], antes, nome);
     const primeira = await montar({ ...opcoes, anterior: path.join(pasta, 'nao-existe') });
     /* eslint-enable no-await-in-loop */
-    assert.deepEqual(Object.keys(primeira), Object.keys(LISTAS), `${nome}: sem catálogo nenhum, as outras saem`);
+    assert.deepEqual(Object.keys(primeira), [...Object.keys(LISTAS), 'avisos-windows.json'], `${nome}: sem catálogo nenhum, as outras saem`);
   }
   fs.writeFileSync(path.join(anterior, 'ai-catalog.json'), '{"v":1}');
   assert.equal((await montar({ servidor: 'https://api.exemplo', saida: path.join(pasta, 'torto'), anterior, fetchImpl: internet({}) }))['ai-catalog.json'], undefined);
