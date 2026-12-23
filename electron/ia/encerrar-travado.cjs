@@ -21,10 +21,10 @@ async function noLinux(fs) {
   const pastas = (await fs.readdir('/proc')).filter((n) => /^\d+$/.test(n));
   const lidos = await Promise.all(pastas.map(async (pid) => {
     const estado = await fs.readFile(`/proc/${pid}/status`, 'utf8').catch(() => '');
-    const nome = /^Name:\s*(.+)$/m.exec(estado)?.[1] || '';
+    const nome = /^Name:\t(\S.*)$/m.exec(estado)?.[1] || '';
     if (!NOMES.test(nome)) return null;
     const linha = await fs.readFile(`/proc/${pid}/cmdline`, 'utf8').catch(() => '');
-    return { pid: Number(pid), pai: Number(/^PPid:\s*(\d+)$/m.exec(estado)?.[1]), nome, linha: linha.replaceAll('\0', ' ') };
+    return { pid: Number(pid), pai: Number(/^PPid:\t(\d+)$/m.exec(estado)?.[1]), nome, linha: linha.replaceAll('\0', ' ') };
   }));
   return lidos.filter(Boolean);
 }
