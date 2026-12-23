@@ -227,6 +227,8 @@ module.exports = function instalar(nx) {
   const folgaDaIa = () => { try { return nx.ia.folga(); } catch { return null; } }; // quanto da cota grátis sobra para o Cortex
   // A carga da placa de vídeo da verificação é desenhada na janela (oculta na bandeja também serve): sem ela, não roda.
   const janelaPronta = () => Boolean(nx.mainWindow && !nx.mainWindow.isDestroyed());
+  /** Quem edita, renderiza ou está numa chamada usa o PC mesmo sem tocar no mouse. */
+  const ociosoSeg = () => (nx.porTipo?.naFrente() ? 0 : powerMonitor?.getSystemIdleTime?.());
   const naBateria = () => Boolean(powerMonitor?.isOnBatteryPower?.());
   // 0.11.18 (item 70): o driver de vídeo trocado há pouco vira pista do motor (o mesmo peek da Caixa-Preta).
   // 0.11.20: e os avisos dela viram a pergunta que o Cortex deixa pronta.
@@ -271,7 +273,7 @@ module.exports = function instalar(nx) {
     nx.cortexMemory = opened.ok ? opened.memory : null;
     nx.cortex = createCortex({
       ...pedidos, memory: opened, rhythm: createRhythm(), now: Date.now, platform: process.platform, isGame: cortexIsGame,
-      idleSec: () => powerMonitor?.getSystemIdleTime?.(), onBattery: naBateria, iaConnected: iaConectada, iaFolga: folgaDaIa, deepReady: janelaPronta,
+      idleSec: ociosoSeg, onBattery: naBateria, iaConnected: iaConectada, iaFolga: folgaDaIa, deepReady: janelaPronta,
       imunidade: espiarImunidade, rotulo: nx.conversaLabel,
       // Saúde: otimizar unidade e SFC como habilidades (sozinho só com elevação silenciosa; senão, um cartão).
       health: cortexHealth,
@@ -290,7 +292,7 @@ module.exports = function instalar(nx) {
     const mudou = completo || jogos !== jogosMandados;
     jogosMandados = jogos;
     return {
-      idioma: nx.i18nMain?.locale, ociosoSeg: powerMonitor?.getSystemIdleTime?.() ?? 0, bateria: naBateria(), ia: iaConectada(), folga: folgaDaIa(), janela: janelaPronta(),
+      idioma: nx.i18nMain?.locale, ociosoSeg: ociosoSeg() ?? 0, bateria: naBateria(), ia: iaConectada(), folga: folgaDaIa(), janela: janelaPronta(),
       imunidade: espiarImunidade(),
       ...(mudou ? { biblioteca, vistos } : {})
     };

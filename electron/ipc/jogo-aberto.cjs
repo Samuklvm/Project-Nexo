@@ -1,19 +1,31 @@
 /*
  * Processo principal · o PC arrumado para o jogo aberto (0.11.20, item 62; regras em electron/perf/jogo-aberto.cjs). O
- * observador de jogos avisa quando um jogo abre e fecha. Só no Windows e com o coletor do Nexo: sem ele, seria preciso um
- * PowerShell ligado o tempo todo.
+ * observador de jogos avisa quando um jogo, ou um programa de criação (perf/tipos-de-app.cjs), abre e fecha. No Windows, com
+ * o coletor do Nexo: sem ele, seria preciso um PowerShell ligado o tempo todo. No Linux, com os grupos do systemd da pessoa.
  */
+const fs = require('node:fs/promises');
+const { app, BrowserWindow } = require('electron');
+const { createCgroups } = require('../linux/cgroups-v2.cjs');
+const { pecasDoNexo } = require('../perf/ecoqos.cjs');
 const { createJogoAberto } = require('../perf/jogo-aberto.cjs');
+const { createJogoAbertoLinux } = require('../perf/jogo-aberto-linux.cjs');
 
 const CHAVE = 'jogo-aberto.ultimo';
+const CHAVE_GRUPOS = 'jogo-aberto.grupos';
+const LINUX = process.platform === 'linux';
 
 module.exports = function instalar(nx) {
   const { abrirEstado, crumb, labState, optState, registerIpcHandler, sendToWindow } = nx;
-  const disponivel = () => process.platform === 'win32' && nx.winEvents?.disponivel() === true;
+  const cgroups = LINUX ? createCgroups({ fs, run: nx.runCode, anotar: (lista) => abrirEstado().save(CHAVE_GRUPOS, lista) }) : null;
+  let temGrupos = false;
+  const disponivel = () => (LINUX ? temGrupos : process.platform === 'win32' && nx.winEvents?.disponivel() === true);
   const quer = () => disponivel() && nx.settings.arrumarJogo;
   const estado = (ultimo) => ({ disponivel: disponivel(), servico: Boolean(nx.broker), ultimo });
-  const cuidado = createJogoAberto({
-    eventos: nx.winEvents, ligado: quer, ocupado: () => Boolean(labState.running || optState.running || nx.rebootTest?.active()),
+  const cuidado = (LINUX ? createJogoAbertoLinux : createJogoAberto)({
+    eventos: nx.winEvents, cgroups, ligado: quer,
+    // Com o Nexo na frente, a pessoa espera por ele: aí as peças dele andam normal.
+    pecasDoNexo: () => (BrowserWindow.getFocusedWindow() ? [] : pecasDoNexo(app.getAppMetrics())),
+    ocupado: () => Boolean(labState.running || optState.running || nx.rebootTest?.active()),
     memoria: nx.memoriaDoPc.espera,
     aoMudar(resumo) {
       crumb('jogo-aberto', resumo.aberto ? 'arrumado' : 'devolvido', `${resumo.nucleos} ${resumo.fundo} ${resumo.energia} ${Math.round(resumo.memoria / 1048576)}`);
@@ -23,6 +35,16 @@ module.exports = function instalar(nx) {
   });
   /** Nada daqui pode atrapalhar o jogo nem a gravação da sessão. */
   const tentar = (promessa) => promessa.catch((error) => { crumb('jogo-aberto', 'falhou', String(error?.message || error).slice(0, 120)); return null; });
+
+  for (const evento of ['browser-window-focus', 'browser-window-blur']) app.on(evento, () => { void tentar(cuidado.pecas()); });
+  /** Devolve o que uma queda do Nexo deixou e só então liga o observador, que depende da resposta. */
+  async function abrirGrupos() {
+    temGrupos = await cgroups.disponivel();
+    if (!temGrupos) return;
+    await cgroups.devolver(abrirEstado().load(CHAVE_GRUPOS)?.value);
+    if (quer()) await nx.vigiarJogos();
+  }
+  if (LINUX) void app.whenReady().then(() => tentar(abrirGrupos()));
 
   registerIpcHandler('jogo-aberto:ver', async () => {
     const guardado = cuidado.ultimo() || abrirEstado().load(CHAVE)?.value;

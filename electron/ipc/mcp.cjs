@@ -58,7 +58,7 @@ module.exports = function instalar(nx) {
   const subagente = criarSubagente({
     pensar: async (mensagens, { sinal, esquema }) => (await nx.ia.ask(mensagens, { signal: sinal, esquema, freeOnly: true, fundo: false, maxTokens: 500, intencao: 'resumo' })).text
   });
-  const hooks = registrarNativos(criarHooks({ log, motivoDoErro: () => t('system.ia.hook.falhou') }), { redigir: redact, emJogo, soltar: () => subagente.parar('jogo') });
+  const hooks = registrarNativos(criarHooks({ log, motivoDoErro: () => t('system.ia.hook.falhou') }), { redigir: redact, emJogo, tipoNaFrente: () => nx.porTipo?.naFrente() ?? null, soltar: () => subagente.parar('jogo') });
   const skills = criarSkills({ fs, path, pasta: path.join(__dirname, '..', 'skills'), log });
 
   function raizes() {

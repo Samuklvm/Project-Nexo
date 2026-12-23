@@ -14,7 +14,8 @@ const { createSteamDetails } = require('../steam-details.cjs');
 const Xbox = require('../xbox.cjs');
 const DiscordRpc = require('../discord.cjs');
 const nodeNet = require('net');
-const { createLinuxWatcher } = require('../watcher.cjs');
+const { createLinuxWatcher, defaultAlive } = require('../watcher.cjs');
+const { createPorTipo } = require('../perf/tipos-de-app.cjs');
 const { createLaunchers } = require('../detect/launchers.cjs');
 const { createDetector } = require('../detect/index.cjs');
 const fsSync = require('fs');
@@ -206,9 +207,15 @@ module.exports = function instalar(nx) {
   // ---- Observador de jogos (sessão automática; opcional) ----
   // Jogo pelo caminho; sem caminho (anticheat, loja), pelo nome do processo conhecido da biblioteca.
   const matchGame = Object.assign((exePath) => library.matchPath(exePath), { byName: (name) => library.matchName(name) });
+  // Sem jogo aberto, um programa de criação na frente recebe quase o mesmo cuidado (perf/tipos-de-app.cjs).
+  nx.porTipo = createPorTipo({
+    ligado: () => nx.jogoAberto.quer() && nx.settings.arrumarCriacao, vivo: defaultAlive,
+    comecou: (programa) => { void nx.jogoAberto.comecou(programa); }, terminou: () => { void nx.jogoAberto.terminou(); }
+  });
   const watcher = (IS_LINUX ? (options) => createLinuxWatcher({ linux, ...options }) : createWatcher)({
     eventos: nx.winEvents,
     match: matchGame,
+    porTipo: nx.porTipo,
     onProblem: (kind, reason) => noteInterruption('observador-de-jogos', `${kind}: ${reason}`, { motivo: kind }, kind === 'desistiu' ? 'erro' : 'aviso'),
     onStart: (game) => {
       // O plano de energia deste jogo, se a pessoa escolheu um; depois o resto do PC, que depende de qual plano ficou.

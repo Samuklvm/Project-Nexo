@@ -72,12 +72,13 @@
   document.getElementById('account-chip').addEventListener('click', () => { Nexo.go('settings', { anchor: 'account-sheet' }); });
 
   /* ---------- Segundo plano ---------- */
-  const TOGGLES = { 'set-tray': 'tray', 'set-auto': 'autoSession', 'set-login': 'openAtLogin', 'set-covers': 'onlineCovers', 'set-arrumar': 'arrumarJogo', 'set-espera': 'limparEspera', 'set-placa-fria': 'placaFria' };
+  const TOGGLES = { 'set-tray': 'tray', 'set-auto': 'autoSession', 'set-login': 'openAtLogin', 'set-covers': 'onlineCovers', 'set-arrumar': 'arrumarJogo', 'set-criacao': 'arrumarCriacao', 'set-espera': 'limparEspera', 'set-placa-fria': 'placaFria' };
   let semEspera = false; // o serviço de ajustes não está neste PC
   function applySettings(settings) {
     for (const [id, key] of Object.entries(TOGGLES)) document.getElementById(id).checked = Boolean(settings[key]);
     document.getElementById('set-login').disabled = !settings.packaged;
     document.getElementById('set-espera').disabled = semEspera || !settings.arrumarJogo; // faz parte do cuidado de cima
+    document.getElementById('set-criacao').disabled = !settings.arrumarJogo;
     // Importar credenciais e integrações é coisa de quem gera a build: some na versão instalada.
     if (packaged !== Boolean(settings.packaged)) { packaged = Boolean(settings.packaged); render(); }
     const importButton = document.getElementById('integrations-import');
@@ -100,6 +101,7 @@
     else if (ultimo) {
       const partes = [
         ultimo.fundo > 0 && plural('settings.arrumar.fundo', ultimo.fundo),
+        ultimo.abas > 0 && plural('settings.arrumar.abas', ultimo.abas),
         ['cache', 'rapidos', 'anti-cheat', 'negado'].includes(ultimo.nucleos) && t({ cache: 'settings.arrumar.nucleosCache', rapidos: 'settings.arrumar.nucleosRapidos' }[ultimo.nucleos] || 'settings.arrumar.protegido'),
         ultimo.energia === 'subiu' && t('settings.arrumar.energia'),
         ultimo.memoria > 0 && t('settings.espera.soltou', { tamanho: NexoI18n.fmtBytes(ultimo.memoria) })
