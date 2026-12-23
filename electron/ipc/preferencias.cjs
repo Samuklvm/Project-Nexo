@@ -14,6 +14,7 @@ const { createAjudante } = require('../broker/ajudante-linux.cjs');
 const { createManutencao } = require('../broker/manutencao.cjs');
 const { createModoSozinho } = require('../broker/modo-sozinho.cjs');
 const { createSemAdmin, criarAviso, marcaEmArquivo } = require('../broker/sem-admin.cjs');
+const { createSemJanela } = require('../broker/sem-janela.cjs');
 const { systemTool } = require('../system-path.cjs');
 const { createSensorService } = require('../sensor-service.cjs');
 const nodeNet = require('net');
@@ -200,7 +201,7 @@ module.exports = function instalar(nx) {
   registerIpcHandler('settings:set', async (_event, patch) => applySettings(patch));
 
   // ---- Elevação centralizada: o serviço do Nexo faz o que conhece; o resto (ou sem o serviço) pede a permissão (UAC) ----
-  const pedirUac = createElevator({ runPowerShell: runPowerShellCode, fs, path, dir: path.join(app.getPath('userData'), 'elevate') });
+  const { elevate: pedirUac, semJanela } = createSemJanela(createElevator({ runPowerShell: runPowerShellCode, fs, path, dir: path.join(app.getPath('userData'), 'elevate') }));
   const broker = podeUsar({ app }) ? createBroker({ net: nodeNet, run: (file, args) => runCode(file, args, 5000) }) : null;
   const elevate = broker ? comBroker({ broker, elevate: pedirUac, registrar: (nota) => crumb('servico', nota) }) : pedirUac;
   const leituras = createLeituras({ broker });
@@ -296,6 +297,6 @@ if ($dg) { $vbs = [int]$dg.VirtualizationBasedSecurityStatus; $hvci = [bool](@($
   Object.assign(nx, {
     AUTOSTART_FILE, TRAVOU_ATALHO, applySettings, applyTray, autoSensorSetup, broker, detectImageExtension, elevate,
     leituras, loadSettings, machineId, manutencao, modoSozinho, notifyOnce, notifyTravou, readCountPreference, readSharePreference, readSystemFacts,
-    sensorService, servicoBasta, showWindow, startHidden, writeCountPreference, writeSharePreference
+    semJanela, sensorService, servicoBasta, showWindow, startHidden, writeCountPreference, writeSharePreference
   });
 };

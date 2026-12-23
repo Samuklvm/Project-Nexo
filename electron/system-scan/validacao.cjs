@@ -51,6 +51,7 @@ function readScript() {
     if (entry.kind === 'power') return;
     lines.push(`$out[${psQuote(`${tweak.id}#${index}`)}] = Read-Value ${psQuote(psPath(entry))} ${psQuote(entry.name)}`);
   }));
+  for (const { id, politica } of TWEAKS) if (politica) lines.push(`$out[${psQuote(`__politica:${id}`)}] = Read-Value ${psQuote(`HKLM:\\${politica[0]}`)} ${psQuote(politica[1])}`);
   return String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
 function Read-Value($path, $name) {
@@ -158,9 +159,12 @@ function interpret(raw) {
       else if (Array.isArray(range) && range.length === 2) options = options.filter((option) => option.values[index] >= range[0] && option.values[index] <= range[1]);
     });
     const needsValue = tweak.requiresExisting || tweak.entries.some((entry) => entry.kind === 'power');
-    const available = (!needsValue || values.every((value) => value !== null)) && options.length >= 2;
+    // Uma política da empresa manda no ajuste: o Nexo não oferece nada por cima dela.
+    const daEmpresa = tweak.politica && (data[`__politica:${tweak.id}`] ?? null) !== null;
+    const available = !daEmpresa && (!needsValue || values.every((value) => value !== null)) && options.length >= 2;
     const match = options.find((option) => option.values.every((value, index) => value === values[index]))
-      || options.find((option) => option.values.every((value, index) => (value === null ? effective[index] === null : value === effective[index])));
+      || options.find((option) => option.values.every((value, index) => (value === null ? effective[index] === null : value === effective[index])))
+      || options.find((option) => option.basta && option.values.slice(0, option.basta).every((value, index) => value === effective[index]));
     return { id: tweak.id, group: tweak.group, label: tweak.label, what: tweak.what, risk: tweak.risk, evidence: tweak.evidence, reboot: tweak.reboot, available,
       admin: tweak.entries.some((entry) => entry.hive === 'HKLM'), values, current: !available ? t('system.scan.atual.naoExiste') : match ? match.label : t('system.scan.atual.personalizado'), currentKind: match?.kind || 'personalizado',
       options: options.map((option) => ({ values: option.values, k: option.k || null, label: option.label, kind: option.kind })), atual: available && match ? options.indexOf(match) : -1 };
@@ -253,7 +257,7 @@ function createSystemScan({ runPowerShell, run, elevate, copiar = async () => nu
     return { ok: failed.size === 0, failed: [...failed], declined, after: await scan() };
   }
 
-  return { scan, apply };
+  return { scan, apply, lidos: () => new Map(vistos) };
 }
 
 module.exports = {

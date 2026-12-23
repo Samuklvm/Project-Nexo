@@ -99,7 +99,7 @@ module.exports = function instalar(nx) {
     'imunidade:scan': 180000, 'imunidade:adiar': 40000, 'imunidade:desfazer': 40000, 'imunidade:limpar-shader': 180000
   };
   for (const channel of ['analysis:deep-run', 'opt:after-boot-run', 'bench:cpu', 'bench:local', 'lab:run', 'lab:adopt', 'lab:recover', 'reboot:start', 'reboot:continue', 'reboot:restart', 'account:sign-in', 'steam:sign-in', 'xbox:sign-in', 'cloud:connect', 'net:fix', 'scan:apply',
-    'cleanup:run', 'drives:optimize', 'system:repair', 'opt:run', 'opt:fix', 'opt:revert', 'system:restart', 'updates:download', 'updates:install', 'sensors:service-install', 'fps:access', 'fps:choose', 'app:uninstall', 'account:import-config', 'integrations:import', 'games:add', 'games:set-cover']) SLOW_IPC_MS[channel] = Infinity;
+    'cleanup:run', 'drives:optimize', 'system:repair', 'opt:run', 'opt:fix', 'opt:revert', 'adiados:resolver', 'system:restart', 'updates:download', 'updates:install', 'sensors:service-install', 'fps:access', 'fps:choose', 'app:uninstall', 'account:import-config', 'integrations:import', 'games:add', 'games:set-cover']) SLOW_IPC_MS[channel] = Infinity;
   const slowSeen = new Map();
   function noteSlowIpc(channel, ms) {
     const hour = Math.floor(Date.now() / 3600000);

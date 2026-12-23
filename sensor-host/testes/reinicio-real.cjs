@@ -2,7 +2,8 @@
  * "Dá para reiniciar agora?" num Windows de verdade (.github/workflows/sensor-host.yml):
  *   npm run build:sensors && node sensor-host/testes/reinicio-real.cjs
  * Abre uma janela com a marca de "não salvo" e outra sem, e confere o que o coletor conta e o que o app decide.
- * Nada é reiniciado aqui.
+ * Confere também o registro de quedas do Windows (electron/system/deferred-reboot.cjs) e as horas ativas do Raio-X.
+ * Nada é reiniciado nem mudado aqui.
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -10,6 +11,8 @@ const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const { avaliar, lerColetor } = require('../../electron/system/safe-reboot-guard.cjs');
 const { createPendingReboot } = require('../../electron/system/pending-reboot.cjs');
+const Adiado = require('../../electron/system/deferred-reboot.cjs');
+const Scan = require('../../electron/system-scan.cjs');
 const { systemTool } = require('../../electron/system-path.cjs');
 
 const exec = promisify(execFile);
@@ -60,11 +63,20 @@ async function principal() {
   limpa.removeAllListeners('exit');
   limpa.stdin.end('\n');
 
-  const pendente = await createPendingReboot({
-    platform: 'win32',
-    runPowerShell: (script) => exec(systemTool('powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true })
-  }).ler();
+  const runPowerShell = (script) => exec(systemTool('powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true });
+  const pendente = await createPendingReboot({ platform: 'win32', runPowerShell }).ler();
   assert.equal(pendente.lido, true);
   console.log('reinício pendente:', JSON.stringify(pendente));
+
+  const { stdout: registro } = await runPowerShell(Adiado.SCRIPT(Date.now() - 400 * 86400000));
+  const eventos = Adiado.interpretar(JSON.parse(registro));
+  console.log('inícios e quedas:', JSON.stringify(eventos).slice(0, 600), '| cru:', registro.slice(0, 400));
+  assert.ok(eventos.some((e) => e.tipo === 'inicio'), 'este Windows ligou pelo menos uma vez');
+  assert.ok(eventos.every((e) => e.at > Date.UTC(2020, 0, 1) && e.at <= Date.now()), 'as horas saem em UTC');
+  assert.deepEqual(JSON.parse((await runPowerShell(Adiado.SCRIPT(Date.now()))).stdout), [], 'sem eventos, a lista vem vazia');
+
+  const { stdout: lido } = await runPowerShell(Scan.readScript());
+  const horas = Scan.interpret(JSON.parse(lido)).items.find((item) => item.id === 'activehours');
+  console.log('horas ativas:', horas.values, horas.current, horas.available);
 }
 principal().then(() => { console.log('ok'); process.exit(0); }, (erro) => { console.error(erro); process.exit(1); });

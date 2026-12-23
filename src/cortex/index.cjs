@@ -385,7 +385,7 @@ function createCortex(origem = {}) {
     ativo: true,
     observeMinute: cerebro.observeMinute, observeEvent: cerebro.observeEvent, observeSession: cerebro.observeSession, importLegacy: cerebro.importLegacy, tick: cerebro.tick, checkRhythm: cerebro.checkRhythm, start, stop, cancelActive,
     settings: cerebro.settings, setSettings: cerebro.setSettings, armExtremo: cerebro.armExtremo, testNow: cerebro.testNow, approve: cerebro.approve, deny: (inv) => cerebro.answer(inv, false), list: cerebro.list, get: cerebro.get, stats: cerebro.stats,
-    observeDeep: cerebro.observeDeep, observeQuick: cerebro.observeQuick, views: cerebro.views, toolAsk: cerebro.toolAsk, answerTool: cerebro.answerTool, observePlan: cerebro.observePlan, observeOptimization: cerebro.observeOptimization, proposals: cerebro.proposals, discoveries: cerebro.discoveries,
+    observeDeep: cerebro.observeDeep, observeQuick: cerebro.observeQuick, views: cerebro.views, horasLigado: cerebro.horasLigado, toolAsk: cerebro.toolAsk, answerTool: cerebro.answerTool, observePlan: cerebro.observePlan, observeOptimization: cerebro.observeOptimization, proposals: cerebro.proposals, discoveries: cerebro.discoveries,
     sessionsPage: cerebro.sessionsPage, sessionGet: cerebro.sessionGet, migrateSessions: cerebro.migrateSessions,
     /** Imunidade (carência do cache de shader): sessões de jogo gravadas desde `t` (ms). */
     gameSessionsSince: (t) => safe('sessoes-desde', () => memory.events({ kind: 'sessao', from: Number(t) || 0, limit: 1000 }).filter((e) => e && e.data && e.data.game).length, null),

@@ -8,6 +8,7 @@ const os = require('os');
 const path = require('path');
 const { createSystemScan, validateChange: validateScanChange, TWEAKS: SCAN_TWEAKS } = require('../system-scan.cjs');
 const BootGuard = require('../boot-guard.cjs');
+const ActiveHours = require('../system/active-hours.cjs');
 const Reinicio = require('../../src/cortex/reinicio.cjs');
 const { createRebootTest } = require('../reboot-test.cjs');
 const nodeNet = require('net');
@@ -117,7 +118,13 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
   });
   // ---- Raio-X do PC (registro e sistema) ----
   const systemScan = createSystemScan({ runPowerShell: runPowerShellCode, run: runCode, elevate: (task, args) => elevate(task, args), copiar: nx.copias.guardar });
-  registerIpcHandler('scan:run', async () => systemScan.scan());
+  /** A leitura com a opção das horas ativas que serve a este PC (electron/system/active-hours.cjs). */
+  const comHoras = async (scan) => {
+    if (!scan?.supported) return scan;
+    const baldes = await Promise.resolve().then(() => nx.cortex.horasLigado?.()).catch(() => null);
+    return ActiveHours.recomendar(scan, ActiveHours.janela(baldes));
+  };
+  registerIpcHandler('scan:run', async () => comHoras(await systemScan.scan()));
   registerIpcHandler('scan:apply', async (_event, changes) => {
     if (labState.running) throw new Error(t('system.rede.laboratorioEstaMedindoAgoraEspere'));
     if (await rebootTest.active()) throw new Error(t('system.rede.haTesteReinicioAndamentoTermine'));
@@ -126,7 +133,11 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
       values: Array.isArray(change?.values) ? change.values.slice(0, 8).map((value) => (value === null || typeof value === 'number' || typeof value === 'string' ? value : undefined)) : [],
       revert: change?.revert === true
     }));
-    return systemScan.apply(clean);
+    if (!systemScan.lidos().size) await systemScan.scan(); // pedido sem o Raio-X aberto: lê o valor de antes
+    const antes = systemScan.lidos();
+    const feito = await systemScan.apply(clean);
+    nx.adiados.raioX(clean, antes, feito.failed);
+    return { ...feito, after: await comHoras(feito.after) };
   });
   // ---- Teste com reinício (mede A/B atravessando reinícios; troca os valores pelo Raio-X) ----
   const rebootTest = createRebootTest({

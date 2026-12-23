@@ -109,7 +109,10 @@ test('plano de energia: lê do /qh, só índices que o PC aceita, grava pelo pow
 });
 
 test('o que reduz a segurança fica só na lista de recusados', () => {
-  const all = JSON.stringify(Scan.TWEAKS);
+  // Do Windows Update, só as horas em que ele não reinicia o PC: nada que pause ou desligue as atualizações.
+  const doUpdate = Scan.TWEAKS.flatMap((tweak) => tweak.entries).filter((entry) => /WindowsUpdate/i.test(entry.key));
+  assert.deepEqual(doUpdate.map((entry) => entry.name), ['SmartActiveHoursState', 'ActiveHoursStart', 'ActiveHoursEnd']);
+  const all = JSON.stringify(Scan.TWEAKS.filter((tweak) => tweak.id !== 'activehours'));
   assert.doesNotMatch(all, /Defender|DisableAntiSpyware|EnableLUA|FeatureSettingsOverride|DeviceGuard|HypervisorEnforced|WindowsUpdate|wuauserv/i);
   for (const id of ['antivirus', 'vbs', 'mitigations', 'uac', 'updates']) assert.ok(Scan.REFUSED.some((item) => item.id === id), id);
 });

@@ -1819,6 +1819,8 @@ body.lite .driver.celebrate::before, body.lite .driver.celebrate::after { displa
 .opt-afterboot .ab-ico svg { width: 18px; height: 18px; }
 .opt-afterboot .ab-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .opt-afterboot .opt-metrics { margin-top: 12px; }
+.opt-afterboot .ab-itens { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.opt-afterboot .ab-itens li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
 
 /* Idiomas (0.11.17, 17.2): textos até 30% mais longos (alemão, russo, francês) e leitura confortável em japonês,
    coreano e chinês, sem baixar fontes CJK (usa as do sistema). Métricas com números tabulares não tremem ao trocar. */

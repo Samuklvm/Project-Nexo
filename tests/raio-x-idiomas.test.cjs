@@ -22,7 +22,7 @@ test('todo ajuste, opção e recusa tem texto em locales/pt-BR, e nenhuma chave 
     usar(`system.scan.item.${tweak.id}.explica`);
     for (const option of tweak.options) {
       if (option.k) usar(`system.scan.op.${option.k}`);
-      else assert.match(option.label, /^[\d.,]+ ?(ms|s|%|min|KB|MB|GB|h)?$/, `${tweak.id}: só número pode ficar no catálogo`);
+      else assert.match(option.label, /^(?:[\d.,]+ ?(?:ms|s|%|min|KB|MB|GB|h)?|\d\d:00 – \d\d:00)$/, `${tweak.id}: só número pode ficar no catálogo`);
     }
   }
   for (const item of Scan.REFUSED) { usar(`system.scan.recusado.${item.id}.nome`); usar(`system.scan.recusado.${item.id}.motivo`); }
