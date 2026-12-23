@@ -74,7 +74,7 @@ function criarLado({ enviar, now = Date.now, criarMemoria = createMemory, criarC
       deepCancel: () => { ponte.avisar('dep.deepCancel'); },
       cancelarPensar: () => { ponte.avisar('dep.cancelarPensar'); },
       health: { platform: plataforma, ...Object.fromEntries(saude.map((nome) => [nome, (...args) => ponte.pedir(`saude.${nome}`, args)])) },
-      compositor: require('../forge/test-composer.cjs').createTestComposer({ pensar: (mensagens) => ponte.pedir('dep.pensarCodigo', [mensagens]) }),
+      compositor: require('../forge/test-composer.cjs').createTestComposer({ pensar: pedir('pensarCodigo') }),
       emit: (canal, dados) => { ponte.avisar('emitir', [canal, dados]); espelhar(); },
       viver: (evento) => { ponte.avisar('viver', [evento]); },
       log: (entrada) => { ponte.avisar('registrar', [entrada]); }

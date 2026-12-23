@@ -66,7 +66,8 @@ const Governador = require('./ia/governador.cjs');
 const PARTES = [
   require('./ia/chaves-e-estado.cjs'), require('./ia/llamacpp-llguidance.cjs').instalar, Governador.instalar, require('./ia/provedores.cjs'),
   require('./ia/roteamento.cjs'), require('./ia/local-discovery.cjs').instalar, require('./ia/perguntar.cjs'), Governador.envolver,
-  require('./ia/qualidade.cjs').instalar, require('./ia/enxame.cjs').instalar, require('./ia/vision-bridge.cjs').instalar, require('./ia/conexoes.cjs')
+  require('./ia/qualidade.cjs').instalar, require('./ia/enxame.cjs').instalar, require('./ia/two-stage.cjs').instalar,
+  require('./ia/vision-bridge.cjs').instalar, require('./ia/conexoes.cjs')
 ];
 
 function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, anthropic = anthropicSdk, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {}, aoTeto = () => {}, estadoPC = () => null, catalogoCdn = () => null, governo = {}, tr = (_chave, _vars, texto) => texto }) {
@@ -90,7 +91,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     setProviderKey, disconnectProvider, setByok,
     setGroqKey: (value) => setProviderKey('groq', value),
     disconnectGroq: () => disconnectProvider('groq'),
-    refreshModels: refreshAll, ask, enxame: ctx.enxame, desempatar: ctx.desempatar, verImagem: ctx.verImagem, test, dismissChange, _redact: redact,
+    refreshModels: refreshAll, ask, duasEtapas: ctx.duasEtapas, enxame: ctx.enxame, desempatar: ctx.desempatar, verImagem: ctx.verImagem, test, dismissChange, _redact: redact,
     exportKeys, // cofre de contas (electron/sync/vault-accounts.cjs)
     // 17.5: Raio-X do Leque de IAs, micro-benchmark e descoberta de plataformas
     raioX: async () => { await ctx.load(); return { ...ctx.raioXAgora(), qualidade: await ctx.qualidade.resumo() }; },

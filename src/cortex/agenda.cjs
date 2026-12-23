@@ -4,11 +4,13 @@
  *  - escolher(candidatas, historico, agora): a mais importante que tem algo novo a responder. Cada pergunta tem um
  *    descanso, e uma com os mesmos números da última vez não volta (pensar de novo no mesmo dado só gasta cota).
  *    Quem espera há mais tempo sobe na fila, para nenhuma ficar esquecida.
- *  - pedidoAchado / lerAchado: a pergunta à IA com os números na mão. A resposta só vale se todo número dela estiver
- *    nos dados; [NADA] quer dizer que não havia nada a dizer, e nada é guardado.
+ *  - pedidoAchado / lerAchado: a pergunta à IA com os números na mão, cada um com o endereço dele (ancoras.cjs, 0.11.20).
+ *    Da resposta só fica a frase que aponta para um dado que existe e que diz o mesmo; [NADA] quer dizer que não havia
+ *    nada a dizer, e nada é guardado.
  */
 'use strict';
 
+const Ancoras = require('./ancoras.cjs');
 const { SISTEMA } = require('./lembrancas.js');
 
 const HORA = 3600000;
@@ -30,6 +32,8 @@ const DESCANSO = Object.freeze({ 'curiosidade:ultimaHora': HORA }); // perguntas
 const SOBE_POR_HORA = 1;
 const SOBE_MAX = 40;
 const GUARDA = 80; // perguntas lembradas no histórico
+const PROVAS_MAX = 6; // dados guardados junto de um achado
+const MENOR = 12; // letras: menos que isso não diz nada
 
 /** Uma marca curta do que foi perguntado (FNV-1a): igual à da última vez = nada de novo. */
 function marca(texto) {
@@ -65,31 +69,32 @@ function anotar(historico, c, agora) {
   return Object.fromEntries(todas.sort((a, b) => b[1].em - a[1].em).slice(0, GUARDA));
 }
 
+/** dados: linhas de texto, ou { ev: 'mem:1820', t: linha } quando ela vem de um registro da memória. */
 function pedidoAchado(pergunta, dados, { pacote = '' } = {}) {
-  const contexto = pacote ? `O que eu sei deste PC agora:\n${String(pacote).slice(0, 2000)}\n\n` : '';
+  const doPC = Ancoras.ancorar(String(pacote).slice(0, 2000).split('\n').filter((l) => l.trim()), 'pc');
+  const contexto = doPC.length ? `O que eu sei deste PC agora:\n${doPC.join('\n')}\n\n` : '';
   return [
     { role: 'system', content: SISTEMA },
-    { role: 'user', content: `${contexto}Números que medi:\n${dados.map((l) => `- ${l}`).join('\n').slice(0, 3000)}\n\nPergunta: ${pergunta}\n\nResponda em até 3 frases curtas, só com números que estão acima, sem calcular números novos. Se os números não mostram nada que valha a pena contar, responda exatamente [NADA].` }
+    { role: 'user', content: `${contexto}Números que medi:\n${Ancoras.ancorar(dados).map((l) => `- ${l}`).join('\n').slice(0, 3600)}\n\nPergunta: ${pergunta}\n\nResponda em até 3 frases curtas, só com números que estão acima, sem calcular números novos. ${Ancoras.PEDIDO} Se os números não mostram nada que valha a pena contar, responda exatamente [NADA].` }
   ];
 }
 
-const NUMERO = /\d+(?:[.,]\d+)?/g;
-const numeros = (texto) => (String(texto).match(NUMERO) || []).map((n) => n.replace(',', '.'));
-/** Todo número da resposta está nos dados? (arredondado também vale: 61,4 dito como 61) */
-function numerosConferem(resposta, fonte) {
-  const tem = numeros(fonte).map(Number);
-  return numeros(resposta).every((n) => {
-    const casas = (n.split('.')[1] || '').length;
-    return tem.some((v) => Number(v.toFixed(casas)) === Number(n));
-  });
-}
-/** -> { texto } quando vale guardar; { motivo: 'nada' | 'vazia' | 'numero' } quando não. */
+/**
+ * -> { texto, provas: [{ ev, linha }], cortes: [{ texto, motivo }] } quando vale guardar;
+ *    { motivo: 'nada' | 'vazia' | 'numero' | 'fonte', cortes? } quando não. 'fonte': nenhuma frase saiu dos dados.
+ * Um pedido sem endereços (o exame de uma travada tem os dele) só confere os números.
+ */
 function lerAchado(resposta, mensagens) {
   const texto = String(resposta || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
   if (/\[NADA\]/i.test(texto) || /^nada[.!]?$/i.test(texto)) return { motivo: 'nada' };
-  if (texto.length < 12) return { motivo: 'vazia' };
+  if (Ancoras.semMarcas(texto).length < MENOR) return { motivo: 'vazia' };
   const fonte = mensagens.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
-  return numerosConferem(texto, fonte) ? { texto: texto.slice(0, 600) } : { motivo: 'numero' };
+  const ancoras = Ancoras.lerAncoras(mensagens);
+  if (!ancoras.size) return Ancoras.numerosConferem(texto, fonte) ? { texto: texto.slice(0, 600) } : { motivo: 'numero' };
+  const r = Ancoras.conferir(texto, ancoras, { resto: /^Pergunta: (.*)$/m.exec(fonte)?.[1] || '' });
+  if (r.texto.length < MENOR) return { motivo: 'numero', cortes: r.cortes };
+  if (r.semEvidencia) return { motivo: 'fonte', cortes: [...r.cortes, { texto: r.texto.slice(0, 200), motivo: 'fonte' }] };
+  return { texto: r.texto.slice(0, 600), provas: r.fontes.slice(0, PROVAS_MAX).map((ev) => ({ ev, linha: ancoras.get(ev).slice(0, 200) })), cortes: r.cortes };
 }
 
-module.exports = { TIPOS, anotar, escolher, lerAchado, marca, numerosConferem, pedidoAchado };
+module.exports = { TIPOS, anotar, escolher, lerAchado, marca, numerosConferem: Ancoras.numerosConferem, pedidoAchado };

@@ -10,13 +10,17 @@
  */
 'use strict';
 
+const { marca } = require('../agenda.cjs');
+const { frasesDe } = require('../ancoras.cjs');
 const Bon = require('../bon-mav.cjs');
 const Calibragem = require('../enxame/calibragem.cjs');
-const { nivelPara } = require('../effort-controller.cjs');
+const { comAmostra, nivelPara } = require('../effort-controller.cjs');
 const Raciocinio = require('../raciocinio.js');
 const Relations = require('../relations.js');
 const { t: txt } = require('../../i18n.js');
-const { DAY, MINE_DAYS } = require('./comum.cjs');
+const Lentes = require('../../../electron/ia/verify-adversarial.cjs');
+const March = require('../../../electron/ia/verify-march.cjs');
+const { DAY, MINE_DAYS, finite } = require('./comum.cjs');
 
 const META = 'cortex.enxame';
 const VOZES_MIN = 3; // com menos respostas boas que isso, o nível máximo pergunta de novo
@@ -35,10 +39,10 @@ function instalarEnxame(cerebro) {
   /** e: { folga }. A pergunta que não paga por mais vozes volta 'baixo' sem olhar mais nada. */
   function esforcoDe(c, { folga = null } = {}) {
     if (c.tipo !== 'forense' && typeof deps.pensarEmGrupo !== 'function') return nivelPara({});
-    return safe('esforco', () => nivelPara({
+    return safe('esforco', () => comAmostra(nivelPara({
       tipo: c.tipo, bits: c.bits, folga, bateria: onBattery(), patamar: cerebro.patamarSubiu(),
       brier: Raciocinio.brier(memory.list('previsao', { limit: 200 }).map((r) => r.data).filter(Boolean))
-    }), nivelPara({}));
+    }), { tipo: c.tipo, folga, sorteio: Number.parseInt(marca(`${c.chave}|${c.marca}`), 36) }), nivelPara({}));
   }
 
   const derrubadas = () => map.edges().filter((e) => e.type === 'causa' && map.state(e.id) === 'derrubada').map((e) => ({ id: e.from, causa: rotulo(e.from), sintoma: rotulo(e.to) }));
@@ -93,16 +97,33 @@ function instalarEnxame(cerebro) {
     return resultado.eleitas ? { eleitas: [resultado.eleitas[i], ...resultado.eleitas.filter((_, k) => k !== i)] } : { texto: opcoes[i] };
   }
 
+  /** O que ajuda a ver um dado vencido: que horas são e quando o driver de vídeo mudou. */
+  function paraSituar() {
+    const quando = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
+    const driver = safe('imunidade', () => deps.imunidade?.()?.driverMudouEm, null);
+    return [`agora: ${quando(now())} (UTC)`, ...(finite(driver) ? [`o driver de vídeo mudou em ${quando(driver)} (UTC)`] : [])];
+  }
+
+  /** Um ou mais conferentes isolados; no nível máximo, as quatro lentes. Uma frase cai inteira quando uma parte dela cai. */
   async function conferir(resultado, c, mensagens, { n, evitar, grupo }) {
-    const alegacoes = resultado.eleitas ? resultado.eleitas.map((h) => txt('cortex.hipotese.alegacao', { causa: h.nome, sintoma: c.caso.nome })) : Bon.alegacoesDoTexto(resultado.texto);
+    const alegacoes = resultado.eleitas
+      ? resultado.eleitas.map((h, frase) => ({ frase, texto: txt('cortex.hipotese.alegacao', { causa: h.nome, sintoma: c.caso.nome }) }))
+      : March.propor(resultado.texto);
     if (!alegacoes.length) return resultado;
-    const pareceres = await grupo(Bon.pedidoConferencia(alegacoes, mensagens), { fase: 'conferente', n, evitar: [...new Set(evitar)] })
-      .then((rs) => rs.map((r) => Bon.lerConferencia(r.texto, alegacoes.length)), (e) => { log('enxame', `sem conferente: ${e?.message || e}`, 'aviso'); return []; });
-    const fora = new Set(Bon.derrubadasPor(pareceres, alegacoes.length));
+    const textos = alegacoes.map((a) => a.texto);
+    const semQuemConfira = (e) => log('enxame', `sem conferente: ${e?.message || e}`, 'aviso');
+    const familias = [...new Set(evitar)];
+    let fora = new Set();
+    if (n >= Object.keys(Lentes.LENTES).length) {
+      const r = await Lentes.refutar(textos, mensagens, { grupo, evitar: familias, contexto: paraSituar(), aoFalhar: semQuemConfira });
+      fora = r.fora;
+      if (r.disputadas.length) mente.contar({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.disputa', texto: textos[r.disputadas[0]].slice(0, 200) });
+    } else fora = await March.conferir(textos, mensagens, { grupo, n, evitar: familias }).catch((e) => { semQuemConfira(e); return fora; });
     if (!fora.size) return resultado;
-    mente.contar({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.cortou', cortes: [...fora].map((i) => alegacoes[i].slice(0, 200)) });
-    if (resultado.eleitas) return { eleitas: resultado.eleitas.filter((_, i) => !fora.has(i)) };
-    return { texto: alegacoes.filter((_, i) => !fora.has(i)).join(' ') };
+    mente.contar({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.cortou', cortes: [...fora].map((i) => textos[i].slice(0, 200)) });
+    const frases = new Set([...fora].map((i) => alegacoes[i].frase));
+    if (resultado.eleitas) return { eleitas: resultado.eleitas.filter((_, i) => !frases.has(i)) };
+    return { texto: frasesDe(resultado.texto).filter((_, i) => !frases.has(i)).join(' ') };
   }
 
   Object.assign(cerebro, { esforcoDe, responderJunto });
