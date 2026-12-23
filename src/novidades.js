@@ -13,6 +13,32 @@
 (function (root) {
   const antigas = ['0.11.4-a-0.11.11', '0.8.0-a-0.11.3'].flatMap((nome) => (root.NexoPartes || {})[`novidades/${nome}`] || []);
   const NOTAS = [
+    ['0.11.20', '2026-12-23', '🕵️', [
+      ['📣', 'decima-parte', 'new', [
+        ['🧩', 'mais-parte-cortex'], ['🌐', 'traducao-incompleta']
+      ]],
+      ['🕵️', 'quem-travou', 'new', [
+        ['🎯', 'nome-culpado'], ['🎞️', 'linha-tempo'], ['⏱️', 'travou-agora'],
+        ['🔬', 'investiga-na-hora'], ['🌊', 'nota-fluidez']
+      ]],
+      ['🪶', 'mais-leve', 'new', [
+        ['👻', 'some-da-memoria'], ['🖼️', 'visual-igual']
+      ]],
+      ['🎮', 'pc-arrumado', 'new', [
+        ['🧹', 'arruma-sozinho'], ['❄️', 'placa-fria'], ['📶', 'internet-cheia']
+      ]],
+      ['🛡️', 'nao-inventa', 'new', [
+        ['✅', 'confere-antes'], ['🥊', 'ia-contra-ia'], ['🏷️', 'de-onde-veio']
+      ]],
+      ['⚡', 'melhorias', 'up', [
+        ['🔌', 'portas-usb'], ['🧷', 'placa-encaixe'], ['💽', 'ssd-de-jogo'],
+        ['🔥', 'forja-fria'], ['🔋', 'plano-intacto'], ['🐧', 'linux-mais']
+      ]],
+      ['🛠️', 'correcoes', 'fix', [
+        ['🧠', 'memoria-bandeja'], ['🌸', 'fundo-no-jogo'], ['🌐', 'diagnosticar-rede'],
+        ['💬', 'erros-limpos'], ['🎬', 'teste-placa']
+      ]]
+    ]],
     ['0.11.19', '2026-12-23', '🧠', [
       ['📣', 'nona-parte', 'new', [
         ['🧩', 'mais-parte-cortex'], ['🌐', 'traducao-incompleta']
