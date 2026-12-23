@@ -18,25 +18,34 @@ function abrir({ porta = 0, host = '127.0.0.1', mbps = 0, ping = 0, cheio = ping
   const responder = (st, status, resto = {}) => { if (st.destroyed || st.closed) return false; st.respond({ ':status': status, ...resto }); return true; };
   const vistos = { conexoes: 0, vazios: 0, recebidos: 0, enviados: 0 };
   let grandes = 0;
-  const TICK = 5;
-  const parte = () => (mbps ? Math.max(1024, Math.round(mbps * 1e6 / 8 / 1000 * TICK / Math.max(1, grandes))) : 64 * 1024);
+  const porMs = () => mbps * 125 / Math.max(1, grandes); // bytes por ms que cabem a cada pedido grande
+  const parte = () => (mbps ? Math.max(1024, Math.round(porMs() * 5)) : 64 * 1024);
+  /** Quanto esperar depois de `bytes`, pelo relógio: os temporizadores do Windows andam de 15 em 15 ms, e o atraso de um é descontado no próximo. */
+  const compasso = () => {
+    let livre = performance.now();
+    return (bytes) => { const agora = performance.now(); livre = Math.max(livre, agora - 50) + bytes / porMs(); return livre - agora; };
+  };
   const mandar = (st, total) => {
     let faltam = total;
+    const esperar = compasso();
     const passo = () => {
       if (st.destroyed) return;
       if (faltam <= 0) { st.end(); return; }
       const n = Math.min(faltam, parte());
       faltam -= n; vistos.enviados += n;
-      const seguir = () => (mbps ? setTimeout(passo, TICK) : setImmediate(passo));
+      const espera = mbps ? esperar(n) : 0;
+      const seguir = () => (espera > 0 ? setTimeout(passo, espera) : setImmediate(passo));
       if (st.write(Buffer.alloc(n))) seguir(); else st.once('drain', seguir);
     };
     passo();
   };
   const receber = (st) => {
+    const esperar = compasso();
     st.on('data', (d) => {
       vistos.recebidos += d.length;
       if (!mbps) return;
-      st.pause(); setTimeout(() => st.resume(), d.length / (mbps * 1e6 / 8 / 1000 / Math.max(1, grandes)));
+      const espera = esperar(d.length);
+      if (espera > 0) { st.pause(); setTimeout(() => st.resume(), espera); }
     });
     st.on('end', () => { if (responder(st, 200)) st.end(); });
   };
