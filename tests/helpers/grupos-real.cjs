@@ -64,10 +64,6 @@ async function principal() {
     await semMemoria.devolver();
     await esperar(300);
     assert.deepEqual([lerDo(fundo, 'memory.high'), lerDo(fundo, 'cpu.weight')], ['max', '100']);
-
-    // Por que a volta escreve 100 em vez de limpar o campo.
-    const mudar = async (peso) => { await run(linuxTool('systemctl'), ['--user', 'set-property', '--runtime', fundo, `CPUWeight=${peso}`]); await esperar(500); return lerDo(fundo, 'cpu.weight'); };
-    console.log('peso 20:', await mudar(20), '| campo vazio:', await mudar(''), '| peso 100:', await mudar(100));
   } finally {
     for (const nome of ['dropbox', 'jogo']) await run(linuxTool('systemctl'), ['--user', 'stop', `app-teste-${nome}-${process.pid}.scope`]);
     for (const filho of abertos) filho.kill();
