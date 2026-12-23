@@ -52,6 +52,15 @@
     return `<details class="ia-raiox-plat"><summary>${esc(t('settings.raiox.platforms'))}</summary><ul>${lista.map((p) => `<li data-estado="${esc(p.estado)}"><b>${esc(p.nome)}</b> · ${esc(estado(p))}</li>`).join('')}</ul></details>`;
   }
 
+  /** Acerto de primeira das habilidades e dos pedidos com formato combinado (electron/ia/qualidade.cjs). */
+  function qualidade(q, t, tp) {
+    const itens = q ? [...q.habilidade.map((i) => ({ ...i, tipo: 'skill' })), ...q.pedido.map((i) => ({ ...i, tipo: 'prompt' }))] : [];
+    if (!itens.length) return '';
+    const nota = (i) => (i.taxa === null ? tp('settings.raiox.quality.few', i.usos, { min: q.minimo }) : tp('settings.raiox.quality.rate', i.usos, { pct: pct(i.taxa) }));
+    return `<details class="ia-raiox-plat"><summary>${esc(t('settings.raiox.quality.title'))}</summary><p class="muted">${esc(t('settings.raiox.quality.intro'))}</p>`
+      + `<ul>${itens.map((i) => `<li><b>${esc(t(`settings.raiox.${i.tipo}.${i.nome}`))}</b> · ${esc(nota(i))}</li>`).join('')}</ul></details>`;
+  }
+
   /** dados: o ia.raioX() do processo principal (+ plataformas, quando a busca rodou). */
   function render(dados, t, tp) {
     const d = dados || {};
@@ -61,7 +70,7 @@
       ? `<div class="ia-raiox-wrap"><table class="ia-raiox"><thead><tr>${head}</tr></thead><tbody>${modelos.map((m) => linha(m, t)).join('')}</tbody></table></div>`
       : `<p class="muted">${esc(t('settings.raiox.empty'))}</p>`;
     return `<article class="conn-card ia-raiox-card"><header><div><h4>${esc(t('settings.raiox.title'))}</h4><p class="muted">${esc(t('settings.raiox.intro'))}</p></div></header>`
-      + `${ultima(d.ultima, t)}${daqui(d.local, t, tp)}${tabela}${plataformas(d.plataformas, t)}`
+      + `${ultima(d.ultima, t)}${daqui(d.local, t, tp)}${tabela}${qualidade(d.qualidade, t, tp)}${plataformas(d.plataformas, t)}`
       + `<div class="btn-row"><button class="btn sm ghost" type="button" data-raiox="refresh">${esc(t('settings.raiox.refresh'))}</button>`
       + `<button class="btn sm ghost" type="button" data-raiox="probe">${esc(t('settings.raiox.probe'))}</button>`
       + `<button class="btn sm ghost" type="button" data-raiox="discover">${esc(t('settings.raiox.discover'))}</button></div></article>`;

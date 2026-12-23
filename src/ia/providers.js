@@ -26,6 +26,10 @@
  * OpenAI, com um token de API (Bearer) e o ID da conta (32 caracteres hexadecimais). A cota grátis é da conta (10 mil
  * "neurons" por dia, volta à meia-noite UTC). A lista de modelos não é a da OpenAI: vem de /ai/models/search. Sem treino.
  *
+ * Z.ai (conferido em 22/12/2026): api.z.ai/api/paas/v4, compatível com a OpenAI. Só os modelos "Free" da tabela de preços
+ * dela (GLM-4.7-Flash e GLM-4.5-Flash); sem endereço documentado para listar modelos. Não publica o limite grátis: vale o
+ * código que vem no erro. Diz que não treina com o conteúdo da API, salvo para prevenir abuso, e processa em Singapura.
+ *
  * llama.cpp local (opcional): o llama-server que a própria pessoa roda no PC, compatível com a OpenAI em
  * http://127.0.0.1:<porta>/v1. Só endereços do próprio PC (127.0.0.1/localhost): nada sai do PC. Fica no fim da fila
  * (é o mais lento), mas nunca tem cota.
@@ -41,9 +45,9 @@
   const ctx = { Models, Precos };
   partes.forEach((instalar) => instalar(ctx)); // catalogo, escolha-de-modelos
   const {
-    ANTHROPIC, CLOUDFLARE, GEMINI, GOOGLE_PAID, GROQ, LOCAL, MISTRAL, NVIDIA, OPENAI, PAID, QUEUE, apiOf, byId,
+    ANTHROPIC, CLOUDFLARE, GEMINI, GOOGLE_PAID, GROQ, LOCAL, MISTRAL, NVIDIA, OPENAI, PAID, QUEUE, ZAI, apiOf, byId,
     classify, classifyGroq, costUsd, extraBody, modelsFrom, modelsUrl, nextPacificMidnight, paidModel, rank,
-    rankCloudflare, rankGemini, rankGroq, rankLocal, rankMistral, rankNvidia, tokenOf
+    rankCloudflare, rankGemini, rankGroq, rankLocal, rankMistral, rankNvidia, rankZai, tokenOf
   } = ctx;
 
   /*
@@ -80,5 +84,5 @@
   /** O motivo de fim da Anthropic no vocabulário da OpenAI que o resto do Nexo usa. */
   const anthropicFinish = (reason) => (reason === 'max_tokens' ? 'length' : reason === 'refusal' ? 'content_filter' : 'stop');
 
-  return { GROQ, NVIDIA, CLOUDFLARE, GEMINI, MISTRAL, LOCAL, QUEUE, OPENAI, GOOGLE_PAID, ANTHROPIC, PAID, anthropicBody, anthropicFinish, paidModel, costUsd, byId, apiOf, tokenOf, modelsUrl, modelsFrom, rank, rankGroq, rankNvidia, rankCloudflare, rankGemini, rankMistral, rankLocal, classify, classifyGroq, nextPacificMidnight, extraBody };
+  return { GROQ, NVIDIA, CLOUDFLARE, ZAI, GEMINI, MISTRAL, LOCAL, QUEUE, OPENAI, GOOGLE_PAID, ANTHROPIC, PAID, anthropicBody, anthropicFinish, paidModel, costUsd, byId, apiOf, tokenOf, modelsUrl, modelsFrom, rank, rankGroq, rankNvidia, rankCloudflare, rankGemini, rankMistral, rankLocal, rankZai, classify, classifyGroq, nextPacificMidnight, extraBody };
 });

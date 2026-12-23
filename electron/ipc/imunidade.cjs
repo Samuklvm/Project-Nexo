@@ -8,6 +8,7 @@ const NexoLab = require('../../src/lab.js');
 const { createImunidade } = require('../imunidade.cjs');
 const Imunidade = require('../../src/cortex/imunidade.js');
 const Externos = require('../external-whitelist.cjs');
+const Fontes = require('../../src/cortex/fontes-descoberta.js');
 
 module.exports = function instalar(nx) {
   const {
@@ -71,11 +72,10 @@ module.exports = function instalar(nx) {
   registerIpcHandler('cortex:views', async () => nx.cortex.views());
   registerIpcHandler('cortex:proposals', async () => nx.cortex.proposals());
   registerIpcHandler('cortex:discoveries', async () => nx.cortex.discoveries());
-  // A fonte de uma descoberta: só uma pergunta do Super User pelo número (nunca um endereço livre vindo da IA).
-  registerIpcHandler('cortex:open-fonte', async (_event, id) => {
-    const n = String(id || '');
-    if (!/^\d{1,12}$/.test(n)) throw new Error(nx.tr('imunidade.memoria.link'));
-    await nx.abrirExterno(`https://superuser.com/q/${n}`, Externos.REGRAS.superuser);
+  // A fonte de uma descoberta: só uma página dos sites que o Cortex consulta (nunca um endereço livre vindo da IA).
+  registerIpcHandler('cortex:open-fonte', async (_event, link) => {
+    if (!Fontes.fonteDe(link)) throw new Error(nx.tr('imunidade.memoria.link'));
+    await nx.abrirExterno(String(link), Externos.REGRAS.descobertas);
     return { ok: true };
   });
   registerIpcHandler('cortex:tool-answer', async (_event, options) => nx.cortex.answerTool(cortexInv(options?.id), options?.yes === true));

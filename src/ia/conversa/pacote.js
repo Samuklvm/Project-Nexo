@@ -144,7 +144,7 @@
       if (imagem) out.imagem = imagem;
       if (m.role === 'assistant') {
         if (str(m.model, 120)) out.model = str(m.model, 120);
-        if (['pago', 'gratis', 'local', 'groq', 'nvidia', 'cloudflare', 'gemini', 'mistral', 'llamacpp', 'offline'].includes(m.via)) out.via = m.via;
+        if (['pago', 'gratis', 'local', 'groq', 'nvidia', 'cloudflare', 'zai', 'gemini', 'mistral', 'llamacpp', 'offline'].includes(m.via)) out.via = m.via;
         if (m.via === 'offline') { if (str(m.motivo, 30)) out.motivo = str(m.motivo, 30); if (str(m.detalhe, 300)) out.detalhe = str(m.detalhe, 300); } // 0.11.19: por que nenhuma IA respondeu
         if (finite(m.ms)) out.ms = Math.round(m.ms);
         if (m.voto === 'bom' || m.voto === 'ruim') out.voto = m.voto;

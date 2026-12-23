@@ -27,6 +27,7 @@
   function keyHint(id) {
     if (id === 'mistral') return t('settings.ia.32LetrasNumeros');
     if (id === 'cloudflare') return t('settings.ia.tokenApi');
+    if (id === 'zai') return t('settings.ia.zai.placeholder');
     if (id === 'googlepago') return t('settings.ia.hint.billing', { prefix: 'AIza' });
     return t('settings.ia.hint.starts', { prefix: PREFIX[id] || '' });
   }
@@ -72,6 +73,10 @@
       icon: '<path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M7 18h11a3.5 3.5 0 0 0 .4-7A6 6 0 0 0 7.1 9.6 4.2 4.2 0 0 0 7 18z"/>',
       brings: [t('settings.ia.gratisSemCartao'), t('settings.ia.cotaDiariaConta')], placeholder: t('settings.ia.tokenApi'), link: 'cloudflarekeys', account: true,
       intro: t('settings.ia.modelosAbertosCloudflareWorkers')
+    },
+    zai: {
+      icon: ICON_STAR, brings: [t('settings.ia.gratisSemCartao'), t('settings.ia.zai.brings')], placeholder: t('settings.ia.zai.placeholder'), link: 'zaikeys',
+      intro: t('settings.ia.zai.intro')
     },
     mistral: {
       icon: ICON_WIND, brings: [t('settings.ia.gratisPlanoExperiment'), t('settings.ia.modelosEuropeus')], placeholder: t('settings.ia.32LetrasNumeros'), link: 'mistralkeys',
@@ -214,7 +219,7 @@
       const provName = [...(state?.providers || []), ...(state?.paidKeys || [])].find((p) => p.id === prov)?.name || prov;
       /** O campo do mesmo formulário do botão: o guia e o cartão têm os mesmos campos na tela. */
       const field = (nome) => button.closest('[data-ia-form]')?.querySelector(`[data-campo="${nome}"]`);
-      const provLink = { openai: 'openaikeys', anthropic: 'anthropickeys', googlepago: 'geminikeys', groq: 'groqkeys', nvidia: 'nvidiakeys', cloudflare: 'cloudflarekeys', gemini: 'geminikeys', mistral: 'mistralkeys', llamacpp: 'llamacpp' }[prov];
+      const provLink = { openai: 'openaikeys', anthropic: 'anthropickeys', googlepago: 'geminikeys', groq: 'groqkeys', nvidia: 'nvidiakeys', cloudflare: 'cloudflarekeys', zai: 'zaikeys', gemini: 'geminikeys', mistral: 'mistralkeys', llamacpp: 'llamacpp' }[prov];
       if (action === 'prov-keys' && provLink) bridge.openLink(provLink);
       if (action === 'prov-key') {
         setButtonBusy(button, true, t('settings.ia.conferindo'));

@@ -73,7 +73,7 @@
   const SIGIL = '<span class="cv-sigil" aria-hidden="true"><svg><use href="#i-spool"/></svg></span>';
 
   // Os provedores da fila depois do OpenRouter (o "via" de cada resposta) e o nome que a tela mostra.
-  const PROV_NAMES = { groq: 'Groq', nvidia: 'NVIDIA NIM', cloudflare: 'Cloudflare', gemini: 'Google AI Studio', mistral: 'Mistral', llamacpp: 'llama.cpp local' };
+  const PROV_NAMES = { groq: 'Groq', nvidia: 'NVIDIA NIM', cloudflare: 'Cloudflare', zai: 'Z.ai', gemini: 'Google AI Studio', mistral: 'Mistral', llamacpp: 'llama.cpp local' };
 
   const tr = (key, vars, fallback) => window.NexoI18n?.t(`cortex.conversa.${key}`, vars, fallback) || fallback;
   function stepText(s) {

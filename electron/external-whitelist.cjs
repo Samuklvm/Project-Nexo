@@ -10,6 +10,7 @@
 'use strict';
 
 const { t } = require('../src/i18n.js');
+const { FONTES } = require('../src/cortex/fontes-descoberta.js');
 
 const MAX = 2048;
 
@@ -23,12 +24,12 @@ const REGRAS = Object.freeze({
   // Links fixos do app (repositório, páginas de chave dos provedores de IA, privacidade).
   fixos: {
     hosts: ['github.com', 'steamcommunity.com', 'openrouter.ai', 'console.groq.com', 'build.nvidia.com', 'aistudio.google.com',
-      'console.mistral.ai', 'dash.cloudflare.com', 'platform.openai.com', 'platform.claude.com']
+      'console.mistral.ai', 'z.ai', 'dash.cloudflare.com', 'platform.openai.com', 'platform.claude.com']
   },
   // Página de apoio ao projeto (barra do topo e rodapé de Conexões).
   apoio: { hosts: ['www.patreon.com'] },
-  // Fonte de uma descoberta do Cortex: só perguntas do Super User.
-  superuser: { hosts: ['superuser.com'] },
+  // Fonte de uma descoberta do Cortex: os sites da lista fechada (o caminho também é conferido por fonteDe).
+  descobertas: { hosts: FONTES.map((f) => f.host) },
   // Logins que abrem no navegador (Google, Microsoft/Xbox, OpenRouter). O servidor do Nexo entra pela regra comHosts.
   oauth: { hosts: ['accounts.google.com', 'login.microsoftonline.com', 'login.live.com', 'openrouter.ai'] },
   // Link de uma resposta da IA ou de uma página aberta pelo app: https comum, a pessoa já viu o endereço.

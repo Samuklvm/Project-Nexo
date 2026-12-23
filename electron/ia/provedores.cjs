@@ -23,6 +23,18 @@ module.exports = function instalar(ctx) {
     if (!key) return g.models;
     if (keys[p.id] && keys[p.id].auto && key === keys[p.id].key) return g.models; // a lista veio da sonda (local-discovery.cjs)
     if (!force && g.models && now() - g.models.at < MODELS_TTL) return g.models;
+    if (p.gratis) {
+      // Lista fixa: nada a baixar. Só ao conectar, um pedido de uma palavra ao modelo grátis diz se a chave vale.
+      if (force) {
+        const r = await request('/chat/completions', { method: 'POST', key, to: p, ms: 20000, body: { model: p.gratis.at(-1), messages: [{ role: 'user', content: 'ok' }], max_tokens: 1, ...Providers.extraBody(p) } });
+        const f = r.ok ? null : Providers.classify(p, { status: r.status, headers: r.headers, body: r.json, timeout: r.timeout }, now());
+        if (f && f.kind === 'chave') invalidOf[p.id] = true;
+        if (f && f.kind !== 'limite-modelo' && r.status !== 429) return { ...(g.models || {}), failure: f.kind }; // no limite: a chave é boa
+      }
+      invalidOf[p.id] = false;
+      g.models = { at: now(), list: p.gratis.map((id) => ({ id })) };
+      return g.models;
+    }
     if (p.sdk === 'anthropic') {
       // A lista fixa de modelos pagos já está no Nexo: aqui confere a chave e quais IDs dela a Anthropic lista (item 68).
       let ids = [];

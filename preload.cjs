@@ -200,7 +200,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   cortexProposals: () => call('cortex:proposals'),
   cortexDiscoveries: () => call('cortex:discoveries'),
   cortexRebootPlan: () => call('cortex:reboot-plan'),
-  cortexOpenFonte: (id) => call('cortex:open-fonte', id),
+  cortexOpenFonte: (link) => call('cortex:open-fonte', link),
   cortexToolAnswer: (id, yes) => call('cortex:tool-answer', { id, yes }),
   cortexExport: () => call('cortex:export'),
   onCortexUpdate: subscribe('cortex:update'),

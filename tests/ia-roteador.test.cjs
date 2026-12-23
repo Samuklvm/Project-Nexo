@@ -14,7 +14,7 @@ const { createHealthMeter } = require('../electron/ia/health-meter.cjs');
 const { classificar } = require('../electron/ia/intent-classifier.cjs');
 const { perfilEstatico, createProfiler } = require('../electron/ia/profiler.cjs');
 const { createRouter, scrubDuplo, tokensPara } = require('../electron/ia/router.cjs');
-const { createDiscovery, idsDe, validarIds, PLATAFORMAS } = require('../electron/ia/discovery-api.cjs');
+const { createDiscovery, idsDe, validarIds, PLATAFORMAS, REMOVIDOS } = require('../electron/ia/discovery-api.cjs');
 
 const NOW = Date.UTC(2026, 11, 16, 12, 0, 0);
 const KEY = `sk-or-v1-${'0123456789abcdef'.repeat(4)}`;
@@ -171,7 +171,9 @@ test('roteador: troca de modelo entre etapas da mesma tarefa; anel Zero-Treino n
 });
 
 test('descoberta: só listas oficiais; local em 250 ms; IDs pagos conferidos no /models; HF fora, Cerebras no fim', async () => {
-  assert.ok(!PLATAFORMAS.some((p) => p.id === 'huggingface' || p.id === 'puter'));
+  const fora = ['huggingface', 'puter', 'github', 'chutes', 'vercel', 'cohere', 'pollinations'];
+  assert.deepEqual(REMOVIDOS.map((p) => p.id), fora);
+  assert.ok(!PLATAFORMAS.some((p) => fora.includes(p.id)));
   assert.deepEqual(idsDe('ollama', { models: [{ name: 'llama3:8b' }] }), ['llama3:8b']);
   assert.deepEqual(idsDe('lista', ['a', { id: 'b' }]), ['a', 'b']);
   assert.deepEqual(validarIds([{ id: 'gpt-real' }, { id: 'gpt-ficticio' }], ['gpt-real', 'outro']).map((m) => m.id), ['gpt-real']);

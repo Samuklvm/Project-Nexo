@@ -11,6 +11,8 @@
  */
 'use strict';
 
+const { createHash } = require('crypto');
+
 const NOME = /^[a-z][a-z0-9-]{2,49}$/;
 const ANEXO = /^[a-z][a-z0-9-]{1,49}\.md$/;
 const CORPO_LINHAS = 500;
@@ -43,7 +45,7 @@ function criarSkills({ fs, path, pasta, log = () => {} }) {
     if (fs.statSync(arquivo).size > ARQUIVO_MAX) throw new Error('arquivo grande demais');
     return fs.readFileSync(arquivo, 'utf8');
   }
-  /** nome -> { nome, descricao, anexos }. Lidas uma vez; a que tem defeito fica de fora e vira registro. */
+  /** nome -> { nome, descricao, versao, anexos }. Lidas uma vez; a que tem defeito fica de fora e vira registro. */
   function todas() {
     if (prontas) return prontas;
     prontas = new Map();
@@ -51,10 +53,11 @@ function criarSkills({ fs, path, pasta, log = () => {} }) {
     try { pastas = fs.readdirSync(pasta, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort((a, b) => a.localeCompare(b)); } catch (e) { log('skills', `a pasta não abriu: ${e.message}`); }
     for (const nome of pastas) {
       try {
-        const skill = lerSkill(ler(path.join(pasta, nome, 'SKILL.md')));
+        const texto = ler(path.join(pasta, nome, 'SKILL.md')).replace(/\r\n/g, '\n');
+        const skill = lerSkill(texto);
         if (skill.nome !== nome) throw new Error(`a pasta e o nome não batem (${skill.nome})`);
         const anexos = fs.readdirSync(path.join(pasta, nome)).filter((f) => f !== 'SKILL.md' && ANEXO.test(f));
-        prontas.set(nome, Object.freeze({ nome, descricao: skill.descricao, anexos: Object.freeze(anexos) }));
+        prontas.set(nome, Object.freeze({ nome, descricao: skill.descricao, versao: createHash('sha256').update(texto).digest('hex').slice(0, 8), anexos: Object.freeze(anexos) }));
       } catch (e) { log('skills', `${nome} ficou de fora: ${String(e?.message || e).slice(0, 200)}`); }
     }
     return prontas;
@@ -66,7 +69,7 @@ function criarSkills({ fs, path, pasta, log = () => {} }) {
   function abrir(nome, anexo) {
     const skill = todas().get(nome);
     if (!skill) return { erro: `Essa habilidade não existe. As que existem: ${[...todas().keys()].join(', ') || 'nenhuma'}.` };
-    if (anexo === undefined) return { habilidade: nome, texto: lerSkill(ler(path.join(pasta, nome, 'SKILL.md'))).corpo, ...(skill.anexos.length ? { anexos: skill.anexos } : {}) };
+    if (anexo === undefined) return { habilidade: nome, versao: skill.versao, texto: lerSkill(ler(path.join(pasta, nome, 'SKILL.md'))).corpo, ...(skill.anexos.length ? { anexos: skill.anexos } : {}) };
     if (!skill.anexos.includes(anexo)) return { erro: `${nome} não tem esse anexo. Os que tem: ${skill.anexos.join(', ') || 'nenhum'}.` };
     return { habilidade: nome, anexo, texto: ler(path.join(pasta, nome, anexo)).trim() };
   }

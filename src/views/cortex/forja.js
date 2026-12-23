@@ -40,7 +40,6 @@
   /* ---------- Descobertas da IA na internet (0.11.14): o que ela achou e o que o Cortex fez com cada ideia ---------- */
   const DISC_STATUS = { get 'na-fila'() { return t('cortex.forja.filaLaboratorio'); }, get testado() { return t('cortex.forja.testadoNestePc'); }, get 'acima-do-risco'() { return t('cortex.forja.precisaModoExtremo'); }, get observando() { return t('cortex.forja.esperandoVoceLiberarTestes'); }, get ideia() { return t('cortex.forja.ideiaGuardadaForja'); } };
   const DISC_VERDICT = { get melhorou() { return t('cortex.forja.ganhou'); }, get piorou() { return t('cortex.forja.piorou'); }, get 'sem-diferenca'() { return t('cortex.forja.naoMudouAlemRuido'); }, get misto() { return t('cortex.forja.deuMisto'); } };
-  const fonteId = (link) => (/^https:\/\/superuser\.com\/q\/(\d{1,12})$/.exec(String(link || '')) || [])[1] || null;
   function renderDiscoveries() {
     const host = $id('cx-discoveries');
     if (!host) return;
@@ -56,11 +55,11 @@
           : status === 'acima-do-risco' ? t('cortex.forja.acimaRisco', { ajuste: i.label, risco: i.risco })
             : status === 'observando' ? t('cortex.forja.soObserva', { ajuste: i.label })
               : t('cortex.forja.laboratorioAindaNaoSabe');
-      const id = fonteId(i.fonte);
-      return `<article class="cx-prop cx-disc" data-s="${escapeHtml(status)}"><small>${escapeHtml(DISC_STATUS[status])}</small>
+      const fonte = window.NexoFontes.fonteDe(i.fonte);
+      return `<article class="cx-prop cx-disc" data-s="${escapeHtml(status)}"><small>${escapeHtml(DISC_STATUS[status])}${fonte?.oficial ? ` · ${escapeHtml(t('cortex.forja.fonteOficial'))}` : ''}</small>
         <strong>${escapeHtml(i.titulo || '')}</strong>${i.porque ? `<p>${escapeHtml(i.porque)}</p>` : ''}
         <p class="cx-disc-note">${escapeHtml(note)}</p>${!i.ajuste && i.como ? `<p class="cx-disc-how">${escapeHtml(i.como)}</p>` : ''}
-        ${id ? `<div class="cx-actions"><button type="button" class="btn sm" data-disc-fonte="${id}">${t('cortex.forja.fonte', { site: 'Super User' })}</button></div>` : ''}</article>`;
+        ${fonte ? `<div class="cx-actions"><button type="button" class="btn sm" data-disc-fonte="${escapeHtml(i.fonte)}">${t('cortex.forja.fonte', { site: fonte.nome })}</button></div>` : ''}</article>`;
     };
     const when = d.at ? window.NexoI18n.fmtDate(d.at, { day: '2-digit', month: 'short' }).replace(/\.$/, '') : null;
     const empty = d.ativo

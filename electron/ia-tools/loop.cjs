@@ -6,7 +6,8 @@
  * errou os argumentos, a segunda rodada ainda pode pedir ações: é a tentativa de acertar, uma vez (0.11.18).
  *
  * askWithTools({ ask, messages, executor, permission, sessao, signal, onDelta, onStep, onThought, prefer, maxTokens })
- *   -> { out, acoes }   out é o mesmo formato do ia.ask, com o texto limpo (sem blocos) e custo/tokens somados.
+ *   -> { out, acoes, receitas }   out é o mesmo formato do ia.ask, com o texto limpo (sem blocos) e custo/tokens somados.
+ *   receitas: as habilidades abertas e se deram certo de primeira (ia/qualidade.cjs); só vem quando houve alguma.
  * Sem executor, é o ia.ask de sempre.
  */
 'use strict';
@@ -58,6 +59,21 @@ const PREPARA = new Set(['nexo_descobrir', 'mcp_discover', 'mcp_inspect_schema',
 const incompleta = (a) => PREPARA.has(a.tool) || Boolean(a.dica);
 /** Os cartões que a pessoa vê: olhar o catálogo é assunto interno. */
 const mostrar = (acoes) => acoes.filter((a) => !PREPARA.has(a.tool));
+/**
+ * Cada habilidade aberta deu certo de primeira? Sim quando a IA mediu algo depois de abrir e nenhum pedido foi recusado nem
+ * falhou. Um pedido barrado pela permissão ou por um teste em andamento não é culpa da receita: não conta para nenhum lado.
+ */
+function julgar(todas) {
+  const receitas = new Map();
+  for (const [i, a] of todas.entries()) {
+    if (a.tool !== 'nexo_habilidade' || a.estado !== 'feito' || a.args.anexo) continue;
+    const depois = todas.slice(i + 1).filter((d) => !PREPARA.has(d.tool) || d.dica);
+    const contam = depois.filter((d) => d.estado !== 'bloqueado');
+    if (depois.length && !contam.length) continue;
+    receitas.set(a.args.nome, { nome: a.args.nome, versao: a.dados?.versao, ok: contam.length > 0 && contam.every((d) => !d.dica && d.estado !== 'falhou') });
+  }
+  return receitas.size ? { receitas: [...receitas.values()] } : {};
+}
 const textoPendente = (acoes) => t(acoes.length === 1 ? 'system.ia.acao.preparei' : 'system.ia.acao.prepareiVarias');
 
 async function askWithTools({ ask, messages, executor = null, permission = 'observar', sessao = undefined, signal, onDelta = null, onStep = null, onThought = null, prefer = null, maxTokens = 800 }) {
@@ -76,6 +92,7 @@ async function askWithTools({ ask, messages, executor = null, permission = 'obse
 
   step(onStep, { step: 'ferramentas' });
   let acoes = await executor.handle(calls, { sessao });
+  const todas = [...acoes]; // na ordem em que foram pedidas, para julgar as habilidades
   // Só as pendentes (esperando o Confirmar): o cartão já diz tudo, sem gastar outra rodada.
   if (!acoes.some((a) => a.estado !== 'pendente')) return { out: { ...first, text: shown || textoPendente(acoes) }, acoes };
 
@@ -99,8 +116,10 @@ async function askWithTools({ ask, messages, executor = null, permission = 'obse
     const outros = corrigir ? Schema.parseCalls(ultima.text, { names }) : [];
     if (outros.length) {
       step(onStep, { step: 'ferramentas' });
-      acoes = [...acoes.filter((a) => !incompleta(a)), ...await executor.handle(outros, { sessao })];
-      if (!acoes.some((a) => a.estado !== 'pendente')) return { out: { ...first, ...uso, text: shown || Schema.stripCalls(ultima.text, { names }) || textoPendente(acoes) }, acoes };
+      const novas = await executor.handle(outros, { sessao });
+      todas.push(...novas);
+      acoes = [...acoes.filter((a) => !incompleta(a)), ...novas];
+      if (!acoes.some((a) => a.estado !== 'pendente')) return { out: { ...first, ...uso, text: shown || Schema.stripCalls(ultima.text, { names }) || textoPendente(acoes) }, acoes, ...julgar(todas) };
       step(onStep, { step: 'concluindo' });
       ultima = await rodada(follow(acoes, messages, CONCLUA));
       uso = sumUsage({ costUsd: uso.costUsd, tokens: uso.tokens }, ultima);
@@ -111,7 +130,7 @@ async function askWithTools({ ask, messages, executor = null, permission = 'obse
     return falhou(uso);
   }
   const text = [shown, Schema.stripCalls(ultima.text, { names })].filter(Boolean).join('\n\n');
-  return { out: { ...first, ...uso, text, incomplete: first.incomplete || ultima.incomplete, truncated: first.truncated || ultima.truncated }, acoes: mostrar(acoes) };
+  return { out: { ...first, ...uso, text, incomplete: first.incomplete || ultima.incomplete, truncated: first.truncated || ultima.truncated }, acoes: mostrar(acoes), ...julgar(todas) };
 }
 
 module.exports = { askWithTools, withCatalog };

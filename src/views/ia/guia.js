@@ -20,6 +20,7 @@
     { id: 'mistral', nome: 'Mistral' },
     { id: 'nvidia', nome: 'NVIDIA NIM' },
     { id: 'cloudflare', nome: 'Cloudflare', conta: true },
+    { id: 'zai', nome: 'Z.ai' },
     { id: 'openai', nome: 'OpenAI', pago: true },
     { id: 'anthropic', nome: 'Anthropic (Claude)', pago: true },
     { id: 'googlepago', nome: 'Google', pago: true }

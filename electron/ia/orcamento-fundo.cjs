@@ -12,7 +12,7 @@
  *
  * Conferidos em 22/12/2026: OpenRouter (documentação oficial: 20 por minuto; 50 por dia, ou 1.000 com 10 créditos) e
  * Groq (a tabela oficial: 10 por minuto, 100 por dia, 8 mil tokens por minuto e 200 mil por dia, por modelo). Gemini,
- * NVIDIA, Cloudflare e Mistral não publicam número fixo: aqui vale o menor valor achado, e o 429 deles manda parar.
+ * NVIDIA, Cloudflare, Mistral e Z.ai não publicam número fixo: aqui vale o menor valor achado, e o 429 deles manda parar.
  */
 'use strict';
 
@@ -29,6 +29,7 @@ const LIMITES = Object.freeze({
   groq: Object.freeze({ por: 'modelo', rpm: 10, rpd: 100, tpm: 8000, tpd: 200000 }),
   nvidia: Object.freeze({ por: 'conta', rpm: 20, rpd: 500 }),
   cloudflare: Object.freeze({ por: 'conta', rpm: 20, rpd: 60 }),
+  zai: Object.freeze({ por: 'modelo', rpm: 5, rpd: 200 }),
   gemini: Object.freeze({ por: 'modelo', rpm: 5, rpd: 20, tpm: 125000 }),
   mistral: Object.freeze({ por: 'conta', rpm: 10, rpd: 300 })
 });

@@ -69,6 +69,7 @@
     { id: 'groq', name: 'Groq', trains: false, re: /^gsk_[A-Za-z0-9]{20,200}$/, model: { id: 'openai/gpt-oss-120b', name: 'openai/gpt-oss-120b', reasons: [{ c: 'params', n: 120 }, { c: 'contextK', n: 131 }, { c: 'groqFast' }] }, alternatives: [{ id: 'qwen/qwen3.8-27b', name: 'qwen/qwen3.8-27b' }] },
     { id: 'nvidia', name: 'NVIDIA NIM', trains: false, re: /^nvapi-[A-Za-z0-9_-]{20,200}$/, model: { id: 'nvidia/llama-3.1-nemotron-ultra-253b-v1', name: 'nvidia/llama-3.1-nemotron-ultra-253b-v1', reasons: [{ c: 'params', n: 253 }, { c: 'nvidiaHost' }, { c: 'nvidiaNoTrain' }] }, alternatives: [{ id: 'meta/llama-3.3-70b-instruct', name: 'meta/llama-3.3-70b-instruct' }] },
     { id: 'cloudflare', name: 'Cloudflare Workers AI', trains: false, re: /^[a-f0-9]{32}:[A-Za-z0-9_-]{35,80}$/, model: { id: '@cf/openai/gpt-oss-120b', name: 'openai/gpt-oss-120b', reasons: [{ c: 'params', n: 120 }, { c: 'cfHost' }, { c: 'cfNoTrain' }] }, alternatives: [{ id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', name: 'meta/llama-3.3-70b-instruct-fp8-fast' }] },
+    { id: 'zai', name: 'Z.ai', trains: false, re: /^[A-Za-z0-9._-]{24,200}$/, model: { id: 'glm-4.7-flash', name: 'glm-4.7-flash', reasons: [{ c: 'zaiFree' }, { c: 'zaiNoTrain' }] }, alternatives: [{ id: 'glm-4.5-flash', name: 'glm-4.5-flash' }] },
     { id: 'gemini', name: 'Google AI Studio', trains: true, re: /^AIza[A-Za-z0-9_-]{30,60}$/, model: { id: 'gemini-2.5-flash', name: 'gemini-2.5-flash', reasons: [{ c: 'flash' }, { c: 'contextM', n: 1 }] }, alternatives: [{ id: 'gemini-2.5-flash-lite', name: 'gemini-2.5-flash-lite' }] },
     { id: 'mistral', name: 'Mistral', trains: true, re: /^[A-Za-z0-9]{32}$/, model: { id: 'mistral-medium-latest', name: 'mistral-medium-latest', reasons: [{ c: 'contextK', n: 131 }, { c: 'tools' }, { c: 'mistralEu' }] }, alternatives: [{ id: 'mistral-small-latest', name: 'mistral-small-latest' }] },
     { id: 'llamacpp', name: 'llama.cpp', trains: false, re: /^http:\/\/(?:127\.0\.0\.1|localhost):\d{2,5}\/?$/, model: { id: 'qwen3-8b-q4_k_m.gguf', name: 'qwen3-8b-q4_k_m.gguf', reasons: [{ c: 'local' }, { c: 'noQuota' }] }, alternatives: [] }
@@ -115,6 +116,11 @@
     iaSetGroqKey: (key) => provOn('groq', key),
     iaDisconnectGroq: async () => provOff('groq'),
     iaSetProviderKey: (id, key) => provOn(id, key),
+    iaRaioX: async () => ({
+      ultima: null, local: null,
+      modelos: [{ provedor: 'zai', provedorNome: 'Z.ai', modelo: 'glm-4.7-flash', nome: 'glm-4.7-flash', anel: 'zero-treino', fortes: ['ferramentas'], fracos: ['velocidade'], ttftMs: 910, sucesso: 0.93, n: 14, cota: 0.8 }],
+      qualidade: { minimo: 5, habilidade: [{ nome: 'pc-lento', usos: 12, acertos: 10, taxa: 10 / 12 }, { nome: 'travadas-em-jogo', usos: 3, acertos: 3, taxa: null }], pedido: [{ nome: 'descoberta', usos: 9, acertos: 8, taxa: 8 / 9 }] }
+    }),
     iaDisconnectProvider: async (id) => provOff(id),
     iaSetByok: async (patch) => { const b = iaState.byok; if (Number.isFinite(patch.capUsd)) b.capUsd = patch.capUsd; if (Number.isFinite(patch.tokensDia)) b.tokensDia = patch.tokensDia; if (typeof patch.desempate === 'boolean') b.desempate = patch.desempate; b.fracao = b.capUsd > 0 ? b.spentUsd / b.capUsd : 0; b.nivel = b.capUsd > 0 ? 'livre' : 'desligado'; for (const [k, v] of Object.entries(patch.model || {})) { const pk = iaState.paidKeys.find((x) => x.id === k); if (pk) pk.model = v; } return JSON.parse(JSON.stringify(iaState)); },
     iaSetPaid: async (p) => { iaState.paid = { on: p.on ?? iaState.paid.on, capUsd: Number.isFinite(p.capUsd) ? p.capUsd : iaState.paid.capUsd }; return JSON.parse(JSON.stringify(iaState)); },

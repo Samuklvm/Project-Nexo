@@ -113,7 +113,13 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 - `electron/mcp/busca-de-ferramentas.cjs`: a procura (BM25) devolve de nenhuma a seis ferramentas, conforme o quanto cada uma combina.
 - `electron/ia-tools/hooks.cjs` e `hooks-nativos.cjs`: o que o Nexo confere antes e depois de cada ferramenta e quando um jogo vai para a frente. Só função do próprio app entra, e a lista fecha na abertura. Hook que falha fecha a porta.
 - `electron/ia-tools/skills-loader.cjs`: as habilidades em três níveis (nome e quando usar; a receita; os anexos). Cabeçalho com qualquer coisa além de nome e descrição é recusado.
+- `electron/ia/qualidade.cjs`: quantas vezes cada habilidade, e cada pedido com contrato, deu certo de primeira. Quem julga a habilidade é o `loop.cjs`; um 👎 ou refazer a mesma pergunta derruba o acerto. A conta recomeça quando o SKILL.md muda, e aparece no Raio-X.
 - `electron/ia-tools/subagente.cjs`: uma IA grátis à parte lê um registro comprido e devolve só os trechos que existem mesmo nele. Um por vez; para quando um jogo abre.
+
+**De onde vêm as descobertas.** `src/cortex/fontes-descoberta.js` diz o que perguntar a cada site e como ler a resposta; `electron/descoberta-fontes.cjs` faz os pedidos, em paralelo, e a falha de um não derruba os outros.
+
+- Windows: Super User, Microsoft Learn (pelo servidor MCP público dela) e as notas do driver da NVIDIA. Linux: Super User, docs do kernel.org e ArchWiki. A AMD e a Intel não publicam as notas num formato que um programa leia.
+- A lista de sites é fechada: a IA só pode citar um link que veio da busca, e o botão da fonte só abre um endereço que `fonteDe` reconhece.
 
 **Quando uma pergunta vale mais que uma IA.** Só o pensamento de fundo faz isso; a Conversa segue com uma resposta só.
 

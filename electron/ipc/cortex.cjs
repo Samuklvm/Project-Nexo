@@ -203,7 +203,11 @@ module.exports = function instalar(nx) {
     if (!cortexDescobertaRunner) {
       cortexDescobertaRunner = require('../descoberta.cjs').createDescoberta({
         fetch: (url, init) => net.fetch(url, init), ia: nx.ia,
-        context: async () => { const snap = await getSystemSnapshot().catch(() => null); return snap ? { os: snap.operatingSystem, cpu: snap.cpuModel } : {}; },
+        versao: app.getVersion(),
+        context: async () => {
+          const [snap, retrato] = await Promise.all([getSystemSnapshot, () => nx.detector.contexto()].map((ler) => Promise.resolve().then(ler).catch(() => null)));
+          return { os: snap?.operatingSystem, cpu: snap?.cpuModel, gpus: (retrato?.gpus || []).map((g) => g.nome) };
+        },
         log: (etapa, e) => { try { errorLog.record({ source: 'principal', level: 'aviso', message: `Descobertas: ${String((e && e.message) || e).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
       });
     }
