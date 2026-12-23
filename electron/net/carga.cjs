@@ -145,13 +145,15 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
         }
       })();
       let cresce = true;
+      let marco = agora(); // o passo conta também a espera de abrir a conexão nova: os bytes não param nela
       while (passos.length < MAX_PASSOS && total < teto[qual] && !sinal?.aborted) {
-        const inicio = agora();
-        while (agora() - inicio < passoMs && total < teto[qual] && !sinal?.aborted) await dormir(Math.min(50, passoMs / 4));
+        while (agora() - marco < passoMs && total < teto[qual] && !sinal?.aborted) await dormir(Math.min(50, passoMs / 4));
         const feito = atual;
         atual = { bytes: 0, novas: [], mesmas: [] };
         const antes = vazao();
-        passos.push(Object.assign(feito, { ms: agora() - inicio }));
+        const fim = agora();
+        passos.push(Object.assign(feito, { ms: fim - marco }));
+        marco = fim;
         aoPasso?.({ sentido: qual, passo: passos.length, de: MAX_PASSOS, mbps: vazao() * 8 / 1e6 });
         const recusa = abertas.map((a) => a.carga.falha()).find(Boolean);
         if (recusa || (passos.length === PASSOS && total === 0)) throw new Error(recusa || 'sem-dados');
