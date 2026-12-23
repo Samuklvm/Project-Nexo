@@ -28,6 +28,7 @@ const BYTES_DO_PAR = 6000; // uma sonda nova (aperto de mão inteiro) mais uma n
 const FATIA_DAS_SONDAS = 0.05;
 const SONDA_MIN_MS = 100;
 const SONDA_MAX_MS = 1000;
+const SONDA_PRIMEIRA_MS = 200; // antes de saber a vazão: numa internet de vários Gbps, o teto de dados chega em 1 s
 const PRAZO_SONDA_MS = 5000;
 const PARADAS = 8;
 
@@ -142,7 +143,7 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
       await abrir();
       const sondar = (async () => {
         while (!acabou()) {
-          const intervalo = vazao() > 0 ? BYTES_DO_PAR / (vazao() * FATIA_DAS_SONDAS) * 1000 : SONDA_MAX_MS;
+          const intervalo = vazao() > 0 ? BYTES_DO_PAR / (vazao() * FATIA_DAS_SONDAS) * 1000 : SONDA_PRIMEIRA_MS;
           await dormir(Math.min(SONDA_MAX_MS, Math.max(SONDA_MIN_MS, intervalo)));
           if (acabou() || soltas.size > 20) continue;
           guardar(nova(atual)); guardar(mesma(atual));
