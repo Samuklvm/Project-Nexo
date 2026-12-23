@@ -65,6 +65,11 @@ async function conferirTravadas(pedir) {
   assert.deepEqual(await marcas(false, [vram(300, 100, JOGO), vram(900, 0, 5), vram(0, 300, JOGO)]), [['vram-saiu', 1000001, 1000001, 200, null]]);
   assert.deepEqual(await marcas(false, [evento('0f67e49f', 37, 1000, partes([2, 0], [1, 3], u32(71), u32(0), u32(0), u32(0))), evento('c26c4f3c', 17, 1000)]), [['freio', 1000001, 1000001, 71, null], ['whea', 1000001, 1000001, 1, null]]);
 
+  // A resposta não espera a fatia de 250 ms fechar; o que ainda não chegou ao limite segue somando até lá.
+  const abriu = [programa(1, 3, 1000, 50, 'C:\\p.exe')];
+  assert.deepEqual(await marcas(false, abriu, { ate: 2000 }), [['programa', 1000001, 1000001, 1, 'p.exe']]);
+  assert.deepEqual(await marcas(true, [linha(5, JOGO), pagina(0, 8000, 5)], { ate: 9000 }), []);
+
   // Quem já leu pede só o que veio depois.
   const tudo = [atendeu(0, 3000), atendeu(300000, 303000), atendeu(600000, 603000)];
   assert.deepEqual([(await ler(true, tudo)).n, (await marcas(true, tudo, { desde: 2 })).length, (await marcas(true, tudo, { desde: 9 })).length], [3, 1, 0]);

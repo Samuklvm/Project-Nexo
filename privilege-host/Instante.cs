@@ -191,12 +191,23 @@ internal sealed class Instante(long frequencia, Func<ulong, string?> driverEm)
     private void VirarFatia(long quando)
     {
         long comeco = _fimDaFatia - _tamanhoDaFatia;
-        foreach (((string tipo, string? quem, _), Soma soma) in _somas) if (soma.Valor >= Minimo(tipo)) Gravar(tipo, quem, soma.De, soma.At, soma.Valor);
+        GravarSomas();
         _somas.Clear();
         double pior = Ms(_tomado.Max()) * 100 * FatiasPorSegundo / 1000;
         if (pior >= NucleoTomado && _drivers.Values.MaxBy(driver => driver.Fatia) is { Nome: { } culpado }) Gravar("driver-soma", culpado, comeco, _fimDaFatia, Math.Min(100, pior));
         if (pior > 0) { Array.Clear(_tomado); foreach (Driver driver in _drivers.Values) driver.Fatia = 0; }
         _fimDaFatia = quando - quando % _tamanhoDaFatia + _tamanhoDaFatia;
+    }
+
+    /// <summary>O que já passou do limite vira marca e sai da conta; o resto continua somando até a fatia virar.</summary>
+    private void GravarSomas()
+    {
+        foreach ((var chave, Soma soma) in _somas)
+        {
+            if (soma.Valor < Minimo(chave.Tipo)) continue;
+            Gravar(chave.Tipo, chave.Quem, soma.De, soma.At, soma.Valor);
+            _somas.Remove(chave);
+        }
     }
 
     private void Gravar(string tipo, string? quem, long de, long at, double valor)
@@ -210,7 +221,8 @@ internal sealed class Instante(long frequencia, Func<ulong, string?> driverEm)
     {
         lock (_trava)
         {
-            if (agora >= _fimDaFatia) VirarFatia(agora);
+            // As duas sessões não andam juntas: um evento atrasado cai na fatia ainda aberta, e quem perguntou não pode esperar ela fechar.
+            if (agora >= _fimDaFatia) VirarFatia(agora); else GravarSomas();
             var marcas = new JsonArray();
             for (long n = Math.Max(Math.Max(0, desde), _gravadas - Vagas); n < _gravadas; n++)
             {
