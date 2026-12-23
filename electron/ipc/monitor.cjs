@@ -39,6 +39,7 @@ module.exports = function instalar(nx) {
   const appMetrics = createAppMetrics({ app });
   async function guardarIncidente(inc) {
     if (!inc) return null;
+    await nx.travadas?.colher();
     inc.marcas = nx.travadas?.perto(inc) || [];
     const d = (() => { try { return nx.imunidade.peek?.() || null; } catch { return null; } })();
     // A placa logo depois da travada (nvidia-smi, só em jogo: fora dele ela pode estar dormindo).
@@ -69,7 +70,7 @@ module.exports = function instalar(nx) {
   const probe = IS_LINUX ? createLinuxProbe({ linux, anel: nx.anel, emit: onProbeSample, match: probeMatch }) : createProbe({ eventos: nx.winEvents, emit: onProbeSample, match: probeMatch });
   const MANGO_DIR = () => path.join(app.getPath('userData'), 'mangohud');
   const fpsEmit = (channel, payload) => {
-    if (channel === 'fps:update') { try { void guardarIncidente(caixaPreta.fps(payload)); } catch { /* a caixa-preta nunca derruba o FPS */ } }
+    if (channel === 'fps:update') { try { void guardarIncidente(caixaPreta.fps(payload)); nx.travadas?.quadros(payload?.frames); } catch { /* a caixa-preta nunca derruba o FPS */ } }
     sendToWindow(channel, payload);
   };
   const fpsRunner = IS_LINUX ? createMangoRunner({ fs, path, dir: MANGO_DIR(), emit: fpsEmit }) : createFpsRunner({ emit: fpsEmit });

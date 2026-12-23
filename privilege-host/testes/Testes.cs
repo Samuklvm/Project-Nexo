@@ -29,6 +29,7 @@ try
                 "crash-dumps" => (JsonNode?)Despejo.Ler(Convert.FromBase64String((string)dados["dmp"]!)) ?? "nada",
                 "power-requests" => new JsonArray([.. PedidosDeEnergia.Ler((string)dados["texto"]!).Select(nome => (JsonNode)nome)]),
                 "boot-events" => EventoDeInicio.Ler((string)dados["xml"]!),
+                "stutter-watch" => Travadas(dados),
                 _ => throw new ArgumentException("verbo desconhecido")
             };
             saida = new JsonObject { ["ok"] = true, ["result"] = new JsonObject { ["feito"] = feito } };
@@ -39,3 +40,19 @@ try
     return 0;
 }
 catch (Exception erro) when (erro is CryptographicException or FormatException) { Console.WriteLine($"RECUSADO {erro.Message}"); return 3; }
+
+/* Os eventos como o Windows os entrega: { jogo, eventos: [[fonte, id ou código, versão, hora, núcleo, pid, linha, hex]…], desde, ate }. O relógio dos eventos anda de 1 em 1 µs. */
+static JsonNode Travadas(JsonObject dados)
+{
+    var instante = new Instante(1_000_000, endereco => endereco switch { >= 0x2000 and < 0x3000 => "nvlddmkm.sys", >= 0x1000 and < 0x2000 => "ndis.sys", _ => null }) { Jogo = (uint)dados["jogo"]! };
+    instante.Acertar(0, 1_000_000);
+    foreach (JsonNode? evento in dados["eventos"]!.AsArray())
+    {
+        JsonArray e = evento!.AsArray();
+        uint fonte = Convert.ToUInt32((string)e[0]!, 16);
+        byte[] bytes = Convert.FromHexString((string)e[7]!);
+        if ((bool)dados["nucleo"]!) instante.DoNucleo(fonte, (int)e[1]!, (long)e[3]!, (int)e[4]!, bytes);
+        else instante.DaParte(fonte, (int)e[1]!, (int)e[2]!, (long)e[3]!, (uint)e[5]!, (uint)e[6]!, bytes);
+    }
+    return instante.Ler((long?)dados["desde"] ?? 0, (long)dados["ate"]!);
+}

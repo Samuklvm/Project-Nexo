@@ -5,9 +5,9 @@
  *
  * createWinEvents({ exe, exists, spawnFn }) →
  *   .disponivel()                 → o coletor está instalado e abre neste PC (senão, sonda-fonte.cjs usa o PowerShell)
- *   .abrir({ sonda, anel, atual, aoLer, aoSair }) → { fechar(), pid() }: aoLer recebe cada linha do tipo pedido (sonda: a
+ *   .abrir({ sonda, anel, atual, espera, aoLer, aoSair }) → { fechar(), pid(), perguntar(pid) }: aoLer recebe cada linha do tipo pedido (sonda: a
  *                                   leitura completa; anel: a resposta ao pedido da memória com esse nome, para
- *                                   shm-reader.cjs; atual: os avisos do Windows Update; senão, a janela da frente); aoSair(motivo) se o processo cair
+ *                                   shm-reader.cjs; atual: os avisos do Windows Update; espera: quem segura um programa parado, sozinho ou por perguntar(pid); senão, a janela da frente); aoSair(motivo) se o processo cair
  *   .primeiroPlano()              → { fg } de agora, numa chamada avulsa
  */
 const { spawn } = require('node:child_process');
@@ -55,8 +55,8 @@ function createWinEvents({ exe, exists = fs.existsSync, spawnFn = spawn, setTime
     });
   }
 
-  function abrir({ sonda = false, anel = '', atual = false, aoLer, aoSair = () => {} }) {
-    const ouvinte = { tipo: (anel && 'anel') || (sonda && 'sonda') || (atual && 'atual') || 'fg', aoLer, aoSair };
+  function abrir({ sonda = false, anel = '', atual = false, espera = false, aoLer, aoSair = () => {} }) {
+    const ouvinte = { tipo: (anel && 'anel') || (sonda && 'sonda') || (atual && 'atual') || (espera && 'espera') || 'fg', aoLer, aoSair };
     if (!processo) ligar();
     else if (ouvinte.tipo === 'fg') mandar('fg'); // já aberto por outro: a janela da frente de agora, sem esperar ela mudar
     if (sonda && !tem('sonda')) mandar('sonda 1');
@@ -65,6 +65,7 @@ function createWinEvents({ exe, exists = fs.existsSync, spawnFn = spawn, setTime
     ouvintes.add(ouvinte);
     return {
       pid: () => processo?.pid || null,
+      perguntar: (pid) => { if (ouvintes.has(ouvinte) && Number.isInteger(pid)) mandar(`espera ${pid}`); },
       fechar() {
         if (!ouvintes.delete(ouvinte)) return;
         if (!ouvintes.size) {

@@ -13,7 +13,7 @@ internal static class PrimeiroPlano
 
     public static Janela? Ler()
     {
-        nint window = GetForegroundWindow();
+        nint window = JanelaDaFrente();
         if (window == 0) return null;
         _ = GetWindowThreadProcessId(window, out uint pid);
         if (pid == 0) return null;
@@ -21,6 +21,22 @@ internal static class PrimeiroPlano
         string name = path is not null ? Processos.SemExtensao(System.IO.Path.GetFileName(path)) : Nome((int)pid);
         return name.Length == 0 ? null : new Janela((int)pid, name, path, TelaCheia(window));
     }
+
+    /// <summary>
+    /// A janela da frente. Quando um programa para de responder, o Windows põe na frente uma cópia dela, que é do dwm: sem
+    /// desfazer a troca, o jogo pareceria ter saído da frente bem na hora da travada.
+    /// </summary>
+    public static nint JanelaDaFrente()
+    {
+        nint window = GetForegroundWindow();
+        nint real = window != 0 && DaCopia is not null ? DaCopia(window) : 0;
+        return real != 0 ? real : window;
+    }
+
+    private delegate nint CopiaParaReal(nint copia);
+    /// <summary>A função não está na documentação da Microsoft: se um Windows não a tiver, fica a janela que ele disser.</summary>
+    private static readonly CopiaParaReal? DaCopia = NativeLibrary.TryLoad("user32.dll", out nint user32) && NativeLibrary.TryGetExport(user32, "HungWindowFromGhostWindow", out nint onde)
+        ? Marshal.GetDelegateForFunctionPointer<CopiaParaReal>(onde) : null;
 
     /// <summary>Caminho do executável; null quando o programa não deixa (alguns anti-cheats).</summary>
     private static string? Caminho(uint pid)

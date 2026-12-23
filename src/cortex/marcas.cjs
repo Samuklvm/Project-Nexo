@@ -13,7 +13,7 @@
 
 const { fmtNumber, t: txt } = require('../i18n.js');
 
-const VAGAS = 512;
+const VAGAS = 2048; // dois minutos cheios, mesmo num PC que marca o tempo todo
 const ANTES_MS = 250;
 const DEPOIS_MS = 30;
 const FUNDO_MS = 120000; // o "o tempo todo" com que a travada é comparada
@@ -28,8 +28,17 @@ const atraso = (de) => ({ nivel: 'aviso', texto: (m) => txt(`cortex.marcas.placa
 const parado = (lugar) => ({ nivel: 'aviso', texto: (m) => txt(`cortex.marcas.espera.${lugar}`, { quem: m.quem }) });
 /** tipo → { nivel, texto }. A ordem é a da resposta: do que mais explica uma travada ao que menos explica. */
 const TIPOS = {
+  whea: { nivel: 'aviso', texto: () => txt('cortex.marcas.win.whea') },
+  'travado-por': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.travadoPor', { quem: m.quem }) },
+  impasse: { nivel: 'aviso', texto: () => txt('cortex.marcas.win.impasse') },
   pcie: { nivel: 'aviso', texto: (m) => txt('cortex.marcas.pcie', { vezes: inteiro(m.valor) }) },
   irq: atraso('driver'),
+  'driver-soma': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.driverSoma', { quem: m.quem, valor: inteiro(m.valor) }) },
+  freio: { nivel: 'aviso', texto: () => txt('cortex.marcas.win.freio') },
+  pagina: { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.pagina', { valor: inteiro(m.valor) }) },
+  'vram-saiu': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.vramSaiu', { valor: inteiro(m.valor) }) },
+  'shader-novo': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.shaderNovo', { valor: inteiro(m.valor) }) },
+  'disco-lento': { nivel: 'aviso', texto: (m) => txt(m.quem ? 'cortex.marcas.win.discoLento' : 'cortex.marcas.win.discoLentoSemNome', { quem: m.quem, valor: inteiro(m.valor) }) },
   'softirq-disco': atraso('disco'),
   'softirq-rede': atraso('rede'),
   'softirq-outro': atraso('outro'),
@@ -40,12 +49,14 @@ const TIPOS = {
   'psi-memory': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.psiMemoria', { valor: inteiro(m.valor) }) },
   'psi-io': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.psiDisco', { valor: inteiro(m.valor) }) },
   som: { nivel: 'aviso', texto: (m) => txt('cortex.marcas.som', { quem: m.quem, vezes: inteiro(m.valor) }) },
+  compositor: { nivel: 'info', texto: (m) => txt('cortex.marcas.win.compositor', { vezes: inteiro(m.valor) }) },
+  programa: { nivel: 'info', texto: (m) => txt('cortex.marcas.win.programa', { quem: m.quem }) },
   'psi-cpu': { nivel: 'info', texto: (m) => txt('cortex.marcas.psiProcessador', { valor: inteiro(m.valor) }) }
 };
 /** Quem diz quem ficou parado, ou quem atrasou, vale no lugar da medida geral do mesmo assunto. */
 const NO_LUGAR_DE = {
   'espera-memoria': 'psi-memory', 'espera-disco': 'psi-io',
-  irq: 'irq-nucleo', 'softirq-disco': 'irq-nucleo', 'softirq-rede': 'irq-nucleo', 'softirq-outro': 'irq-nucleo'
+  irq: ['irq-nucleo', 'driver-soma'], 'softirq-disco': 'irq-nucleo', 'softirq-rede': 'irq-nucleo', 'softirq-outro': 'irq-nucleo'
 };
 
 /** De quando a quando olhar. exata = sabemos a hora do quadro ruim. */
@@ -101,7 +112,7 @@ function criarMarcas({ now = Date.now, vagas = VAGAS } = {}) {
 /** As marcas de um incidente viram sinais, na ordem de TIPOS. */
 function sinais(marcas) {
   const valem = new Map((Array.isArray(marcas) ? marcas : []).filter((m) => m && Object.hasOwn(TIPOS, m.tipo) && m.comum !== true).map((m) => [m.tipo, m]));
-  for (const [quem, geral] of Object.entries(NO_LUGAR_DE)) if (valem.has(quem)) valem.delete(geral);
+  for (const [quem, geral] of Object.entries(NO_LUGAR_DE)) if (valem.has(quem)) for (const tipo of [geral].flat()) valem.delete(tipo);
   return Object.entries(TIPOS).filter(([tipo]) => valem.has(tipo)).map(([tipo, { nivel, texto }]) => {
     const m = valem.get(tipo);
     return { id: tipo, nivel, texto: texto(m), valor: finite(m.valor) ? Math.round(m.valor) : null };
