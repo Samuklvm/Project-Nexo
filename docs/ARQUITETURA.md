@@ -41,6 +41,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `guardiao` | O guardião contra o Windows Update: confere o que a pessoa adotou depois de cada atualização e põe de volta o que ela desfez (`nx.guardiao`) |
 | `inicio-rapido` | O início do Windows: quem abre com o PC, quem está parado há 14 dias, quanto cada um atrasou e o teste da espera do Windows (`nx.inicioRapido`) |
 | `perfis-jogo` | O plano de energia de cada jogo: liga quando o jogo abre, devolve o de antes quando ele fecha, e decide se o observador de jogos fica ligado (`nx.perfisJogo`, `nx.vigiarJogos`) |
+| `vigia` | O vigia de travadas: com um jogo na frente, marca o que segurou o PC naquele instante, e a Caixa-Preta junta as marcas da hora da travada (`nx.vigia`, `src/cortex/marcas.cjs`) |
 | `lab`, `analise`, `reinicio`, `otimizador` | Laboratório, análise profunda, teste com reinício, plano do otimizador |
 | `mente` | A Caixa de Vidro: a linha do tempo ao vivo do Cortex (`nx.menteViva`) e a porta que a tela abre |
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |
@@ -60,7 +61,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `lifecycle/` | Decisões do escudo de energia (`power-shield.cjs`) e do vigia (`watchdog.cjs`); retratos de queda nativa, que nunca saem do PC |
 | `system/` | O reinício do PC: marcadores de reinício pendente (`pending-reboot.cjs`), os seis portões (`safe-reboot-guard.cjs`), o pedido sem `/f` (`reiniciar.cjs`), o ajuste que espera o reinício e volta depois de uma queda (`deferred-reboot.cjs`) e as horas ativas pelo uso (`active-hours.cjs`) |
 | `perf/` | O início do Windows: o que está parado e quanto cada programa atrasou (`boot-optimizer.cjs`) e o teste da espera entre um login e outro (`inicio-ab.cjs`) |
-| `linux/` | Só do Linux: os pedidos de "não desligue" do systemd (`inhibit.cjs`) e quem usa o som, pelo PipeWire (`som.cjs`) |
+| `linux/` | Só do Linux: os pedidos de "não desligue" do systemd (`inhibit.cjs`) e quem usa o som, pelo PipeWire (`som.cjs`); a janela da frente no Wayland (`wayland-toplevel.cjs`, `dono-da-janela.cjs`); a placa AMD pelo `/sys` e o resumo do PC (`gpu-sysfs.cjs`, `anel.cjs`); e o vigia de travadas: pressão, quem está parado e som falhando (`psi.cjs`, `espera.cjs`, `pipewire.cjs`, `vigia.cjs`) |
 | `broker/` | O cliente do serviço `privilege-host/`: a conversa assinada pelo pipe, a tradução das tarefas do `elevate` em verbos, o lote do otimizador dividido entre eles e a volta ao UAC quando o serviço não pode atender |
 | `snapshots/` | Camada A das cópias de segurança: um `.reg` só com os valores que vão mudar, o plano de energia e um LEIA-ME, em até 400 ms e sem administrador. A camada B é o ponto de restauração do Windows, em `elevate/` |
 | `runtime/` | Motor RAGE: barramento, flags, utilityProcess, pool de workers, gravação em pedaços, métricas do próprio app |
@@ -228,7 +229,7 @@ O que o Nexo **nunca** faz: mexer em `bcdedit` com BitLocker ou Secure Boot, gra
 
 ## Flags
 
-Recursos que podem ser desligados sem versão nova (`electron/runtime/flags-locais.cjs`): `app.utilityWorker`, `ia.ferramentas`, `sync.automatico` e `sync.lan`. O valor sai, do mais fraco para o mais forte, de: padrão, regras do painel, `flags.json`, `"flags"` em `nexo-settings.json` e `--nexo-flag=chave` (ou `--nexo-flag=chave=0`) na linha de comando. Mudar nos ajustes vale na hora.
+Recursos que podem ser desligados sem versão nova (`electron/runtime/flags-locais.cjs`): `app.utilityWorker`, `ia.ferramentas`, `sync.automatico`, `sync.lan` e `telemetry.etwStutterRing` (o vigia de travadas; desligada, ficam só as leituras leves). O valor sai, do mais fraco para o mais forte, de: padrão, regras do painel, `flags.json`, `"flags"` em `nexo-settings.json` e `--nexo-flag=chave` (ou `--nexo-flag=chave=0`) na linha de comando. Mudar nos ajustes vale na hora.
 
 As regras do painel chegam por `electron/runtime/cdn.cjs`, que baixa as listas públicas da CDN com ETag (`docs/SERVIDOR.md`, "Listas na CDN"). `electron/runtime/flags-remotas.cjs` decide no próprio PC o que cada regra significa para ele. A cópia guardada vale já na abertura e sem internet. Pela mesma porta vem o catálogo de modelos do OpenRouter (`electron/ia/catalogo.cjs`): o fluxo da CDN o lê uma vez por todos, e o app só vai direto à fonte se a lista passar de 12 h.
 
@@ -236,6 +237,7 @@ As regras do painel chegam por `electron/runtime/cdn.cjs`, que baixa as listas p
 
 - `sensor-host/`: leitor de sensores em .NET 10 com LibreHardwareMonitor. Só lê e responde em JSON. No modo `--session` ele roda com as permissões da pessoa, avisa quando a janela da frente muda e faz a leitura da sonda de sessão (`electron/win-events-s1.cjs`); sem ele, `electron/sonda-fonte.cjs` volta ao PowerShell. O resumo do PC (processador, placa, temperaturas) vai por 320 bytes de memória compartilhada (`ShmRing.cs`), que o app lê com `electron/shm-reader.cjs`. O CI testa tudo num Windows de verdade em `sensor-host.yml`.
 - `native/shm/`: a peça em C que copia essa memória para o app (`npm run build:shm`). Sempre uma cópia: o Electron não aceita memória de fora.
+- `native/psi/`: a peça em C que recebe do Linux o aviso de que algo ficou esperando memória, disco ou processador (`npm run build:psi`). Só abre arquivos de `/proc/pressure/`; sem ela, o app lê os totais. O CI compila e testa num Linux de verdade em `linux-helper.yml`.
 - `privilege-host/`: serviço de ajustes em .NET 10 (`NexoBroker`), que roda como SYSTEM e só cumpre verbos de uma lista fechada (`catalogo.json`, gerado por `scripts/privilege-catalog.cjs`). Nenhum verbo abre programa. O lado do app fica em `electron/broker/`. O instalador o põe em `Arquivos de Programas\Nexo Device Care\Broker` (`installer/servico.ps1`), fora da pasta do app, para não travar a atualização.
 - `installer/` e `installer-launcher/`: instalador NSIS e o instalador visual que o executa.
 - `installer/linux/`: o que só o pacote `.deb` leva: o ajudante `nexo-helper.py` (root, aberto pelo systemd a cada pedido, só faz o TRIM), a regra do polkit e os scripts de instalação. O lado do app é `electron/broker/ajudante-linux.cjs`; o CI instala e testa tudo em `linux-helper.yml`.

@@ -5,10 +5,10 @@ name: Conferir o ajudante do Linux
 
 on:
   pull_request:
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   push:
     branches: [main]
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   workflow_dispatch:
 
 permissions:
@@ -37,6 +37,12 @@ jobs:
 
       - name: Regra, scripts, cliente e ajudante
         run: node --test tests/ajudante-linux.test.cjs
+
+      # Como um usuário comum, no Linux de verdade deste runner: o aviso do sistema, a leitura dele e quem fica parado.
+      - name: Compilar e testar o aviso de pressão
+        run: |
+          npm run build:psi
+          NEXO_PSI=1 node --test tests/vigia-linux.test.cjs
 
       - name: Montar o .deb, com uma cópia do node no lugar do Nexo
         run: |

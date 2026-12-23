@@ -6,7 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['deep-analysis/achados'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
-  const { t, tp, fmtDate } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
+  const { t, tp, fmtBytes, fmtDate } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const { Hardware, MB, comma, finite, mbText, rateText, round } = ctx;
   /* ======================================================================================================
    * Achados
@@ -131,6 +131,12 @@
       } else if (gpu.vendor === 'NVIDIA' && gpu.rebarCapable && nv?.bar1MB && nv.bar1MB <= 256 && gpu.vramBytes && gpu.vramBytes > 4 * 1024 ** 3 && rebarPlatform(profile.cpu)) {
         add(F('gpu-rebar', 'video', 'baixa', t('cortex.da.achado.resizableBarDesligado'), t('cortex.da.achado.resizableBarProcessadorEnxergaMemoria'), { evidence: [t('cortex.da.achado.janelaMemoriaBar1Mb', { bar1MB: nv.bar1MB }), t('cortex.da.achado.memoriaPlaca', { vramBytes: Hardware.gbText(gpu.vramBytes) })], confidence: 'alta', action: { how: t('cortex.da.achado.biosLigueAbove4gDecoding2') } }));
       } else if (gpu.vendor === 'NVIDIA' && nv?.bar1MB && gpu.vramBytes && nv.bar1MB * 1024 * 1024 >= gpu.vramBytes * 0.9) add(F('gpu-rebar-ok', 'video', 'ok', t('cortex.da.achado.resizableBarLigado'), null));
+      if (gpu.vendor === 'AMD' && gpu.janelaBytes && gpu.vramBytes) {
+        if (gpu.janelaBytes >= gpu.vramBytes * 0.9) add(F('gpu-rebar-ok', 'video', 'ok', t('cortex.da.achado.resizableBarLigado'), null));
+        else if (gpu.rebarCapable && rebarPlatform(profile.cpu)) {
+          add(F('gpu-rebar', 'video', 'baixa', t('cortex.da.achado.resizableBarDesligado'), t('cortex.da.achado.rebarAmd'), { evidence: [t('cortex.da.achado.rebarJanela', { janela: fmtBytes(gpu.janelaBytes) }), t('cortex.da.achado.memoriaPlaca', { vramBytes: Hardware.gbText(gpu.vramBytes) })], confidence: 'alta', action: { how: t('cortex.da.achado.biosLigueAbove4gDecoding2') } }));
+        }
+      }
       if ((gpu.family === 'GeForce RTX 40' || gpu.family === 'GeForce RTX 50') && facts && facts.hags === 1) {
         add(F('gpu-hags', 'video', 'baixa', t('cortex.da.achado.agendamentoGpuAceleradoHardwareDesligado'), t('cortex.da.achado.geracaoQuadrosDlssRtx40'), { evidence: [gpu.name, t('cortex.da.achado.opcaoDesligadaWindows')], action: { how: t('cortex.da.achado.configuracoesSistemaTelaElementosGraficos2'), settings: 'graphics' } }));
       }

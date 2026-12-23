@@ -24,7 +24,10 @@ const H = 3600000;
 const DIA = 24 * H;
 const SINTOMAS_INCIDENTE = new Set(['travadas', 'quadros_ruins']);
 const SINTOMAS_CALOR = new Set(['temp_cpu', 'clock_queda', 'cpu', 'travadas', 'quadros_ruins']);
-const CAUSA_DO_SINAL = { vram: 'gpu', dwm: 'programa_pesado', audio: 'driver_antigo', shader: 'driver_antigo', mouse8k: 'cpu' };
+const CAUSA_DO_SINAL = {
+  vram: 'gpu', dwm: 'programa_pesado', audio: 'driver_antigo', shader: 'driver_antigo', mouse8k: 'cpu',
+  'espera-disco': 'disk', 'psi-io': 'disk', 'espera-memoria': 'mem', 'psi-memory': 'mem', 'espera-video': 'gpu', 'psi-cpu': 'cpu', som: 'cpu'
+};
 const CARENCIA_ABERTURAS = 5;
 const CUSUM_CACHE_MS = 10 * 60000;
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);

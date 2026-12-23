@@ -23,7 +23,9 @@ const PADROES = Object.freeze({
   'ia.ferramentas': true,
   // Sync 2.0 sozinho: a nuvem a cada 5 min e a rede local a cada 2 min. O botão "Sincronizar agora" continua valendo.
   'sync.automatico': true,
-  'sync.lan': true
+  'sync.lan': true,
+  // As marcas da Caixa-Preta (0.11.20): o que o sistema fez no instante da travada. Desligada, volta ao coletor leve.
+  'telemetry.etwStutterRing': true
 });
 
 function booleano(texto) {

@@ -10,6 +10,7 @@ const path = require('path');
 const { systemTool } = require('../system-path.cjs');
 const { DISK_MODEL_SCRIPT, parseDiskModels } = require('../disk-models.cjs');
 const { createLinux } = require('../linux.cjs');
+const { createWaylandToplevel } = require('../linux/wayland-toplevel.cjs');
 const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
@@ -72,7 +73,7 @@ module.exports = function instalar(nx) {
     });
   }
 
-  const linux = createLinux({ fs, path, os, run: (file, args) => runCode(file, args) });
+  const linux = createLinux({ fs, path, os, run: (file, args) => runCode(file, args), wayland: IS_LINUX ? createWaylandToplevel() : null });
 
   function getCpuSample() {
     return os.cpus().reduce((sample, cpu) => {
