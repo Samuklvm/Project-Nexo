@@ -21,6 +21,7 @@ internal sealed class Servico(Verbos verbos, ILogger<Servico> log) : BackgroundS
     {
         await Task.Yield();
         using CancellationTokenRegistration saida = parar.Register(() => { Manutencao.Encerrar(); VigiaDeTravadas.Encerrar(); });
+        try { Ventoinhas.DevolverSobras(); } catch (Exception erro) { log.LogWarning("ventoinhas: {Erro}", erro.Message); }
         VigiaDeTravadas.LimparSobras();
         string aplicativo = Instalacao.Aplicativo();
         using ECDsa identidade = Instalacao.Identidade();

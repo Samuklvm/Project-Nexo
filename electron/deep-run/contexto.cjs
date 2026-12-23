@@ -9,7 +9,7 @@ module.exports = function instalar(ctx) {
   const {
     platform = process.platform, now = Date.now, sleep = wait,
     runPowerShellCode, spawnFn, linuxCollector = null, linuxProcesses = null, linuxSystem = null,
-    saudeDosDiscos = async () => null, reinicioPendente = async () => null, portasUsb = async () => null, ftpm = async () => null,
+    saudeDosDiscos = async () => null, reinicioPendente = async () => null, portasUsb = async () => null, ftpm = async () => null, inchando = () => [],
     sensors = async () => null, nvidia = async () => [], bench = async () => null, cancelBench = () => {}, facts = async () => null,
     startup = async () => null, drives = async () => [], screenDisplays = () => [], selfPids = () => new Set(),
     match = null, classify = null, onBattery = () => false, gpuWake = () => {}, emit = () => {}, store = null, memoryTotal = () => null,
@@ -62,11 +62,11 @@ module.exports = function instalar(ctx) {
     return comUsb(Scan.parseInventory(result.stdout, saude), usb);
   }
   async function collectHealth() {
-    if (platform === 'linux' && linuxCollector) return linuxCollector.health();
+    if (platform === 'linux' && linuxCollector) return { ...await linuxCollector.health(), inchando: inchando() };
     if (platform !== 'win32') return null;
     const [result, tpm] = await Promise.all([runPowerShellCode(Scan.HEALTH_SCRIPT, 60000), quiet(ftpm())]);
     const health = Scan.parseHealth(result.stdout);
-    return health && { ...health, ftpm: tpm };
+    return health && { ...health, ftpm: tpm, inchando: inchando() };
   }
   const quiet = (promise) => Promise.resolve(promise).catch(() => null);
 

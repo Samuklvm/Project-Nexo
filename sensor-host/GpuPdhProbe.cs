@@ -32,6 +32,17 @@ internal sealed partial class GpuPdhProbe : IDisposable
         Collect(); // os percentuais são a diferença entre duas coletas: esta é a primeira
     }
 
+    /// <summary>Uma leitura avulsa de contadores que já são o valor de agora (tamanhos, não percentuais); NaN em quem não respondeu.</summary>
+    public static double[] Agora(params string[] paths)
+    {
+        if (PdhOpenQueryW(null, 0, out nint query) != 0) return [.. paths.Select(_ => double.NaN)];
+        nint[] counters = [.. paths.Select(path => PdhAddEnglishCounterW(query, path, 0, out nint counter) == 0 ? counter : 0)];
+        _ = PdhCollectQueryData(query);
+        double[] values = [.. counters.Select(Sum)];
+        _ = PdhCloseQuery(query);
+        return values;
+    }
+
     /// <summary>Uma coleta nova de todos os contadores; as leituras abaixo usam a última.</summary>
     public void Collect()
     {
@@ -111,7 +122,7 @@ internal sealed partial class GpuPdhProbe : IDisposable
     private nint Add(string path) => _query != 0 && PdhAddEnglishCounterW(_query, path, 0, out nint counter) == 0 ? counter : 0;
 
     /// <summary>Soma das instâncias de um contador, ou NaN se ele não respondeu.</summary>
-    private double Sum(nint counter) => ReadAll(counter) is { Count: > 0 } values ? values.Sum(item => item.Value) : double.NaN;
+    private static double Sum(nint counter) => ReadAll(counter) is { Count: > 0 } values ? values.Sum(item => item.Value) : double.NaN;
 
     /// <summary>Soma das instâncias de um programa ("pid_1234_luid_…"), ou NaN se ele não aparece.</summary>
     private static double SumOf(nint counter, int pid)

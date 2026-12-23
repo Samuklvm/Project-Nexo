@@ -72,10 +72,12 @@
   document.getElementById('account-chip').addEventListener('click', () => { Nexo.go('settings', { anchor: 'account-sheet' }); });
 
   /* ---------- Segundo plano ---------- */
-  const TOGGLES = { 'set-tray': 'tray', 'set-auto': 'autoSession', 'set-login': 'openAtLogin', 'set-covers': 'onlineCovers', 'set-arrumar': 'arrumarJogo' };
+  const TOGGLES = { 'set-tray': 'tray', 'set-auto': 'autoSession', 'set-login': 'openAtLogin', 'set-covers': 'onlineCovers', 'set-arrumar': 'arrumarJogo', 'set-espera': 'limparEspera', 'set-placa-fria': 'placaFria' };
+  let semEspera = false; // o serviço de ajustes não está neste PC
   function applySettings(settings) {
     for (const [id, key] of Object.entries(TOGGLES)) document.getElementById(id).checked = Boolean(settings[key]);
     document.getElementById('set-login').disabled = !settings.packaged;
+    document.getElementById('set-espera').disabled = semEspera || !settings.arrumarJogo; // faz parte do cuidado de cima
     // Importar credenciais e integrações é coisa de quem gera a build: some na versão instalada.
     if (packaged !== Boolean(settings.packaged)) { packaged = Boolean(settings.packaged); render(); }
     const importButton = document.getElementById('integrations-import');
@@ -99,15 +101,37 @@
       const partes = [
         ultimo.fundo > 0 && plural('settings.arrumar.fundo', ultimo.fundo),
         ['cache', 'rapidos', 'anti-cheat', 'negado'].includes(ultimo.nucleos) && t({ cache: 'settings.arrumar.nucleosCache', rapidos: 'settings.arrumar.nucleosRapidos' }[ultimo.nucleos] || 'settings.arrumar.protegido'),
-        ultimo.energia === 'subiu' && t('settings.arrumar.energia')
+        ultimo.energia === 'subiu' && t('settings.arrumar.energia'),
+        ultimo.memoria > 0 && t('settings.espera.soltou', { tamanho: NexoI18n.fmtBytes(ultimo.memoria) })
       ].filter(Boolean);
       texto = t(ultimo.aberto ? 'settings.arrumar.agora' : 'settings.arrumar.antes', { jogo: ultimo.nome, lista: partes.length ? NexoI18n.fmtList(partes) : t('settings.arrumar.nada') });
     }
     linha.textContent = texto;
     linha.hidden = !texto;
+    semEspera = estado?.servico === false || estado?.disponivel === false;
+    if (semEspera) document.getElementById('set-espera').disabled = true;
+    const nota = document.getElementById('espera-nota');
+    nota.hidden = estado?.servico !== false;
+    nota.textContent = nota.hidden ? '' : t('settings.espera.semServico');
   }
   bridge?.onGameTuning?.(mostrarArrumado);
-  Nexo.on('view', (view) => { if (view === 'settings') { void refresh(); bridge?.getSettings?.().then(applySettings).catch(() => {}); bridge?.gameTuning?.().then(mostrarArrumado).catch(() => {}); } });
+  /** As ventoinhas da placa: o que está acontecendo agora, ou por que o Nexo não mexeu nelas. */
+  const SEM_PLACA_FRIA = { 'sem-nvidia': 'semNvidia', 'driver-antigo': 'driverAntigo', 'sem-ventoinha': 'semVentoinha', 'outro-programa': 'outroPrograma', 'sem-leitura': 'semLeitura', negado: 'negado', medindo: 'medindo' };
+  function mostrarPlacaFria(estado) {
+    const { servico, ultimo } = estado || {};
+    const giro = (valor) => NexoI18n.fmtPercent(valor / 100);
+    let texto = '';
+    if (servico === false || ultimo?.motivo === 'sem-servico') texto = t('settings.espera.semServico');
+    else if (Object.hasOwn(SEM_PLACA_FRIA, ultimo?.motivo || '')) texto = t(`settings.placaFria.${SEM_PLACA_FRIA[ultimo.motivo]}`);
+    else if (ultimo?.aberto && ultimo.giro) texto = t('settings.placaFria.agora', { jogo: ultimo.nome, calor: ultimo.calor, giro: giro(ultimo.giro) });
+    else if (ultimo?.pico && !ultimo.aberto) texto = t('settings.placaFria.antes', { jogo: ultimo.nome, giro: giro(ultimo.pico) });
+    const linha = document.getElementById('placa-fria-ultimo');
+    linha.textContent = texto;
+    linha.hidden = !texto;
+    document.getElementById('set-placa-fria').disabled = servico === false;
+  }
+  bridge?.onGpuCooling?.(mostrarPlacaFria);
+  Nexo.on('view', (view) => { if (view === 'settings') { void refresh(); bridge?.getSettings?.().then(applySettings).catch(() => {}); bridge?.gameTuning?.().then(mostrarArrumado).catch(() => {}); bridge?.gpuCooling?.().then(mostrarPlacaFria).catch(() => {}); } });
 
   /* ---------- Contas e conexões (Steam deste PC, Xbox, Discord) ---------- */
   let connections = null;

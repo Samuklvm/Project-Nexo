@@ -71,6 +71,16 @@ jobs:
       - name: O vigia de travadas
         run: '& $env:APP privilege-host/testes/travadas-real.cjs'
 
+      - name: A memória de espera
+        run: '& $env:APP privilege-host/testes/memoria-real.cjs'
+
+      # Sem placa NVIDIA no CI: um driver de mentira guarda o giro num arquivo, para dar para matar o serviço e ver quem devolve.
+      - name: As ventoinhas voltam para a placa, até com o serviço morto
+        run: |
+          gcc -shared -static-libgcc -O1 -Wall -Werror -o privilege-host/testes/nvml-falsa.dll privilege-host/testes/nvml-falsa.c
+          if ($LASTEXITCODE -ne 0) { throw 'o driver de mentira não compilou' }
+          & $env:APP privilege-host/testes/ventoinhas-reais.cjs
+
       - name: Outro programa é recusado
         run: node privilege-host/testes/servico-real.cjs recusado
 
