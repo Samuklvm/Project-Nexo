@@ -118,6 +118,8 @@
     { id: 'transparency', category: 'windows', pick: (item, ctx) => (ctx.igpuOnly ? option(item, 0) : null), why: (ctx) => (ctx.gpuName ? t('cortex.plano.efeitoVidroPesaVideoIntegrado', { gpuName: ctx.gpuName }) : t('cortex.plano.efeitoVidroPesaNoSeu')) },
     { id: 'visualfx', category: 'windows', pick: (item, ctx) => (ctx.weak ? option(item, 2) : null), why: () => t('cortex.plano.nestePcMaisModestoAnimacoes') },
     { id: 'lastaccess', category: 'sistema', pick: recommended, why: () => t('cortex.plano.cadaArquivoLidoDeixaGerar') },
+    // Nunca o contrário: no Windows 11 a compressão de memória roda dentro do SysMain.
+    { id: 'sysmain', category: 'sistema', pick: (item, ctx) => (ctx.has('mem-sysmain-desligado') ? option(item, 2) : null), evidence: 'medido', why: () => t('cortex.plano.sysmainComprimeMemoria') },
     { id: 'hibernate', category: 'sistema', pick: (item, ctx) => (ctx.desktop && ctx.has('disco-cheio') ? option(item, 0) : null), why: (ctx) => (ctx.ramText ? t('cortex.plano.discoSistemaEstaQuaseCheio', { ramText: ctx.ramText }) : t('cortex.plano.discoSistemaQuaseCheioSemTamanho')) }
   ];
   /** Controversos que só valem depois de reiniciar: medir com o teste com reinício (ABBA), nunca aplicar no escuro. */
@@ -126,7 +128,6 @@
     { id: 'netthrottle', value: 0xFFFFFFFF },
     { id: 'timerglobal', value: 1 },
     { id: 'tcpwait', value: 30 },
-    { id: 'sysmain', value: 3, when: (ctx) => ctx.systemSsd },
     { id: 'svchostsplit', value: 16777216, when: (ctx) => ctx.ramGB >= 16 }
   ];
 
@@ -247,7 +248,7 @@
       if (!item) continue;
       const target = rule.pick(item, ctx);
       if (!target || sameValues(target.values, item.values) || item.evidence === 'mito') continue;
-      add({ id: `raiox-${rule.id}`, category: rule.category, kind: 'scan', method: item.reboot === 'reiniciar' ? 'reiniciar' : 'aplicar', admin: item.admin, risk: item.risk, evidence: item.evidence, reboot: item.reboot,
+      add({ id: `raiox-${rule.id}`, category: rule.category, kind: 'scan', method: item.reboot === 'reiniciar' ? 'reiniciar' : 'aplicar', admin: item.admin, risk: item.risk, evidence: rule.evidence || item.evidence, reboot: item.reboot,
         title: item.label, why: rule.why(ctx), from: item.current, to: target.label, change: { kind: 'scan', id: item.id, values: target.values } });
     }
     const rebootChanges = [];
@@ -264,6 +265,7 @@
 
     /* ---------- Disco e memória ---------- */
     if (ctx.has('mem-sem-paginacao')) add({ id: 'sistema-paginacao', category: 'sistema', kind: 'pagefile', method: 'reiniciar', admin: true, reboot: 'reiniciar', evidence: 'medido', title: t('cortex.plano.religarArquivoPaginacaoTamanhoAutomatico'), why: t('cortex.plano.semEleQuandoMemoriaEnche'), change: { kind: 'pagefile', auto: true } });
+    if (ctx.has('mem-sem-compressao')) add({ id: 'sistema-compressao', category: 'sistema', kind: 'compressao', method: 'aplicar', admin: true, evidence: 'medido', title: t('cortex.plano.religarCompressao'), why: t('cortex.plano.semCompressaoUsaDisco'), change: { kind: 'compressao', ligada: true } });
     const full = ctx.finding('disco-cheio');
     if (full) add({ id: 'manual-disco', category: 'manual', kind: 'manual', method: 'manual', title: full.title, why: t('cortex.plano.manutencaoLimpezaSeguraLiberarTemporarios'), goto: 'maintenance' });
 

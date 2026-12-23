@@ -133,15 +133,15 @@ async function conferirOtimizador(s) {
   const jogo = { kind: 'priority', exe: 'jogo.exe', value: 3 };
   const placa = { kind: 'nic', guid, keyword: '*EEE', value: '0' };
   const APROVADOS = 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved';
-  assert.deepEqual(await feito(item, { ...item, value: null }, jogo, { ...jogo, value: null }, placa, { kind: 'pagefile', auto: true }), [
+  assert.deepEqual(await feito(item, { ...item, value: null }, jogo, { ...jogo, value: null }, placa, { kind: 'pagefile', auto: true }, { kind: 'compressao', ligada: false }), [
     `c0 ${APROVADOS}\\Run|Meu App (1)|0300000000AA`, `ItemDoInicio { Id = c1, Chave = ${APROVADOS}\\Run, Nome = Meu App (1), Dado =  }`,
     'Prioridade { Id = c2, Exe = jogo.exe, Classe = 3 }', 'Prioridade { Id = c3, Exe = jogo.exe, Classe =  }',
-    `OpcaoDaPlaca { Id = c4, Placa = ${guid.toLowerCase()}, Palavra = *EEE, Valor = 0 }`, 'Paginacao { Id = c5, Automatica = True }'
+    `OpcaoDaPlaca { Id = c4, Placa = ${guid.toLowerCase()}, Palavra = *EEE, Valor = 0 }`, 'Paginacao { Id = c5, Automatica = True }', 'Compressao { Id = c6, Ligada = False }'
   ]);
   const ruins = [
     { ...item, source: 'user-run' }, { ...item, source: 'packaged' }, { ...item, name: 'a\\b' }, { ...item, name: 'a\n' }, { ...item, value: '030' }, { ...item, value: 3 },
     { ...jogo, exe: 'Explorer.EXE' }, { ...jogo, exe: 'nexo device care.exe' }, { ...jogo, exe: '..\\jogo.exe' }, { ...jogo, exe: 'jogo.exe\n' }, { ...jogo, exe: 'lsa\u212ass.exe' }, { ...jogo, value: 0 }, { ...jogo, value: 7 }, { ...jogo, value: '3' },
-    { ...placa, guid: "x' OR 1=1" }, { ...placa, keyword: 'NetworkAddress' }, { ...placa, value: '12345' }, { ...placa, value: 0 }, { kind: 'pagefile' }, { kind: 'pagefile', auto: 'true' }, { kind: 'qos', exe: 'jogo.exe', on: true }, { ...jogo, id: 'x' }
+    { ...placa, guid: "x' OR 1=1" }, { ...placa, keyword: 'NetworkAddress' }, { ...placa, value: '12345' }, { ...placa, value: 0 }, { kind: 'pagefile' }, { kind: 'pagefile', auto: 'true' }, { kind: 'compressao', ligada: 1 }, { kind: 'qos', exe: 'jogo.exe', on: true }, { ...jogo, id: 'x' }
   ];
   for (const ruim of ruins) assert.equal(await feito(jogo, ruim), undefined, JSON.stringify(ruim));
   assert.equal(await feito(jogo, { ...jogo, id: 'c0' }), undefined, 'identificador repetido');

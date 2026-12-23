@@ -35,7 +35,8 @@ const TWEAKS = comTextos([
       { values: [36], k: 'curtoVariavelSemFavorecerFoco0x24', kind: 'alternativa' }, { values: [20], k: 'longoVariavelSemFavorecerFoco0x14', kind: 'alternativa' }, { values: [2], k: 'padraoWindows2', kind: 'padrao' }] },
   { id: 'sysresp', group: 'agendador', risk: 'baixo', evidence: 'controverso', reboot: 'reiniciar',
     entries: [e('HKLM', MMCSS, 'SystemResponsiveness', 'dword', 20)],
-    options: [{ values: [10], k: 'minima10', kind: 'alternativa' }, { values: [0], k: 'zeroWindowsTrataComo10', kind: 'alternativa' }, { values: [14], label: '14%', kind: 'alternativa' }, { values: [20], k: 'padrao20', kind: 'padrao' }] },
+    // Só estes dois mudam algo: o Windows arredonda para baixo de 10 em 10, e abaixo de 10 volta para 20 (documentação do MMCSS).
+    options: [{ values: [10], k: 'minima10', kind: 'alternativa' }, { values: [20], k: 'padrao20', kind: 'padrao' }] },
   { id: 'netthrottle', group: 'agendador', risk: 'baixo', evidence: 'controverso', reboot: 'reiniciar',
     entries: [e('HKLM', MMCSS, 'NetworkThrottlingIndex', 'dword', 10)],
     options: [{ values: [DWORD_MAX], k: 'semLimite', kind: 'alternativa' }, { values: [20], k: '20PacotesPorMs', kind: 'alternativa' }, { values: [10], k: 'padrao10', kind: 'padrao' }] },

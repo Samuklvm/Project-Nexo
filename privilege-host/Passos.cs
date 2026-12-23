@@ -12,6 +12,7 @@ internal sealed record ItemDoInicio(string Id, string Chave, string Nome, byte[]
 internal sealed record Prioridade(string Id, string Exe, int? Classe) : Passo(Id);
 internal sealed record OpcaoDaPlaca(string Id, string Placa, string Palavra, string Valor) : Passo(Id);
 internal sealed record Paginacao(string Id, bool Automatica) : Passo(Id);
+internal sealed record Compressao(string Id, bool Ligada) : Passo(Id);
 
 /*
  * Lê os passos do otimizador. As listas fechadas (origens do início, opções de placa de rede e programas em que o Nexo
@@ -43,7 +44,8 @@ internal sealed partial class Passos(JsonObject raiz)
             "startup" => Inicio(id, mudanca),
             "priority" => new Prioridade(id, Jogo(id, Texto(mudanca, "exe")), Classe(id, mudanca["value"])),
             "nic" => Placa(id, mudanca),
-            "pagefile" => new Paginacao(id, mudanca["auto"] is JsonValue auto && auto.TryGetValue(out bool ligado) ? ligado : throw new ArgumentException($"{id}: valor inválido")),
+            "pagefile" => new Paginacao(id, Bool(id, mudanca["auto"])),
+            "compressao" => new Compressao(id, Bool(id, mudanca["ligada"])),
             _ => throw new ArgumentException($"{id}: tipo de mudança desconhecido")
         };
     }
@@ -76,6 +78,9 @@ internal sealed partial class Passos(JsonObject raiz)
         if (!ValorDaPlaca().IsMatch(valor)) throw new ArgumentException($"{id}: valor da placa inválido");
         return new OpcaoDaPlaca(id, guid.ToString("B"), palavra, valor);
     }
+
+    private static bool Bool(string id, JsonNode? valor) =>
+        valor is JsonValue dado && dado.TryGetValue(out bool ligado) ? ligado : throw new ArgumentException($"{id}: valor inválido");
 
     private static string Texto(JsonObject de, string campo) =>
         de[campo] is JsonValue valor && valor.GetValueKind() == JsonValueKind.String ? (string)valor! : "";

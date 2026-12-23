@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Management;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
@@ -51,6 +52,7 @@ internal static class Otimizador
             case Prioridade jogo: PrioridadeDoJogo(hklm, jogo); break;
             case OpcaoDaPlaca opcao: Placa(hklm, opcao); break;
             case Paginacao pagina: ArquivoDePaginacao(pagina.Automatica); break;
+            case Compressao memoria: CompressaoDeMemoria(memoria.Ligada); break;
             default: throw new InvalidOperationException("passo sem execução");
         }
     }
@@ -112,6 +114,18 @@ internal static class Otimizador
         using var busca = new ManagementObjectSearcher(new ManagementScope(@"\\.\root\StandardCimv2"), new ObjectQuery($"SELECT * FROM MSFT_NetAdapter WHERE InterfaceGuid = '{guid}'"));
         foreach (ManagementObject placa in busca.Get().Cast<ManagementObject>())
             using (placa) placa.InvokeMethod("Restart", null, null)?.Dispose();
+    }
+
+    /// <summary>O mesmo que o Enable-MMAgent -MemoryCompression faz; vale na hora.</summary>
+    private static void CompressaoDeMemoria(bool ligar)
+    {
+        string metodo = ligar ? "Enable" : "Disable";
+        using var agente = new ManagementClass(@"\\.\root\Microsoft\Windows\PS_MMAgent", "PS_MMAgent", null);
+        using ManagementBaseObject pedido = agente.GetMethodParameters(metodo);
+        pedido["MemoryCompression"] = true; // qual das partes ligar ou desligar
+        using ManagementBaseObject resposta = agente.InvokeMethod(metodo, pedido, null);
+        long codigo = Convert.ToInt64(resposta["ReturnValue"], CultureInfo.InvariantCulture);
+        if (codigo != 0) throw new InvalidOperationException($"o Windows respondeu {codigo}");
     }
 
     private static void ArquivoDePaginacao(bool automatico)

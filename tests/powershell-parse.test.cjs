@@ -41,7 +41,8 @@ function scripts() {
       { id: 'c2', kind: 'priority', exe: 'RobloxPlayerBeta.exe', value: 3 },
       { id: 'c3', kind: 'qos', exe: 'RobloxPlayerBeta.exe', on: true, nla: null },
       { id: 'c4', kind: 'nic', guid: '{11111111-2222-3333-4444-555555555555}', keyword: '*EEE', value: '0' },
-      { id: 'c5', kind: 'pagefile', auto: true }
+      { id: 'c5', kind: 'pagefile', auto: true },
+      { id: 'c6', kind: 'compressao', ligada: true }
     ]
   });
   return out;

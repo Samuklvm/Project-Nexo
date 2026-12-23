@@ -24,6 +24,8 @@ const GROUPS = {
 };
 const ORDER = ['servicos', 'rede', 'video'];
 const MAX_CHANGES = 4;
+// No Windows 11, a compressão de memória roda dentro do SysMain: testar sem ele deixaria o PC pior durante dias.
+const NUNCA = new Set(['sysmain']);
 const MANUAL = 3;
 const AUTOMATICO = 2;
 
@@ -31,7 +33,7 @@ const same = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.le
 
 /** A opção B de um ajuste (ou null: não há um passo seguro a testar a partir do valor atual). */
 function optionFor(item) {
-  const options = Array.isArray(item?.options) ? item.options : [];
+  const options = Array.isArray(item?.options) && !NUNCA.has(item.id) ? item.options : [];
   if (item.group === 'servicos') {
     if (!same(item.values, [AUTOMATICO])) return null;
     return options.find((option) => same(option.values, [MANUAL])) || null;
