@@ -8,7 +8,7 @@
 'use strict';
 const dgram = require('node:dgram');
 
-const GROUP = '224.0.0.251';
+const GROUP = '224.0.0.251'; // NOSONAR: o grupo do mDNS, fixo na RFC 6762; não é o endereço de ninguém
 const PORT = 5353;
 const SERVICE = '_nexo-sync._tcp.local';
 const TYPE = { A: 1, PTR: 12, TXT: 16, SRV: 33, ANY: 255 };

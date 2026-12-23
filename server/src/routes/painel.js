@@ -283,16 +283,23 @@ export function createPainel(deps) {
     // Auditoria (Admin 2.0): toda mudança que deu certo, com só os campos conhecidos do corpo (nunca segredo).
     const copia = request.method === 'POST' && audit && !selfAudit.has(rest) ? request.clone() : null;
     const auditar = async (resposta, action, target = null) => {
-      if (!copia || !resposta.ok) return resposta;
+      if (!copia || !resposta.ok) return;
       let corpo = null;
       try { corpo = JSON.parse(await copia.text()); } catch { corpo = null; }
       await audit.registrar(env, { actor: admin.email, role: admin.role, action, target, detail: detalheDe(corpo) }).catch(() => {});
-      return resposta;
     };
-    if (handler) return auditar(await handler(context), rest);
+    if (handler) {
+      const resposta = await handler(context);
+      await auditar(resposta, rest);
+      return resposta;
+    }
     const detail = /^erros\/([0-9a-f]{16})$/.exec(rest || '');
     const errorHandler = detail && ADMIN_ERROR_ROUTES.get(request.method);
-    if (errorHandler) return auditar(await errorHandler(context, detail[1]), 'erros/status', detail[1]);
+    if (errorHandler) {
+      const resposta = await errorHandler(context, detail[1]);
+      await auditar(resposta, 'erros/status', detail[1]);
+      return resposta;
+    }
     throw new HttpError(404, 'Não encontrado.');
   }
   return { adminApi, summaryData, usersData, errorListData, errorDetailRows, telemetryRows, markErrorByClaude, claudeHistory, dailyStats };

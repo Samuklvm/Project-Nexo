@@ -124,7 +124,7 @@ test('item 61/A16-p1: o contador do dia é atômico (pedidos ao mesmo tempo não
   const results = await Promise.all(Array.from({ length: 40 }, (_, i) => call('POST', '/v1/telemetry', { body: { installId: 'install-paralelo-000001', version: '0.11.17', platform: 'win32', data: { hw: { cores: i + 1 } } }, headers: { 'cf-connecting-ip': '203.0.113.9' } })));
   assert.equal(results.filter((r) => r.status === 200).length, 30, 'o limite de 30 por instalação vale mesmo com tudo junto');
   assert.equal(env.DB.raw.prepare("SELECT count FROM rate WHERE key = 'tel:install-paralelo-000001'").get().count, 40);
-  assert.match(read('server/src/app.js'), /RETURNING count`\)\.bind\(key, day\)\.first\(\);/);
+  assert.match(read('server/src/rate-limit.js'), /RETURNING count`\)\.bind\(key, day\)\.first\(\);/);
 });
 
 test('A16-p1 (item 69): a telemetria passa pelo limite por IP antes de gravar (installId inventado não fura)', async () => {

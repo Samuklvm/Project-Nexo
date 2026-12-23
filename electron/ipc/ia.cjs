@@ -47,6 +47,8 @@ module.exports = function instalar(nx) {
     aoTeto: avisarTeto,
     // O que diz se a IA deste PC pode trabalhar agora (ia/local-quando.cjs). Nada aqui dispara leitura nova.
     estadoPC: () => ({ jogo: nx.emJogo?.() ?? null, ociosoS: powerMonitor?.getSystemIdleTime?.(), bateria: Boolean(powerMonitor?.isOnBatteryPower?.()), livre: os.freemem() }),
+    // A lista de modelos já lida pelo fluxo da CDN (ia/catalogo.cjs). O nx.cdn nasce depois deste módulo (utility.cjs).
+    catalogoCdn: () => nx.cdn?.ler('ai-catalog.json') ?? null,
     log: (etapa, e, level = 'erro') => { try { errorLog.record({ source: 'principal', level, message: `IA na nuvem: ${String((e && e.message) || e).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }
   });
   ia.connectedNow(); // já lê a chave guardada, para o Cortex saber logo se há IA (o recomendado muda com ela)

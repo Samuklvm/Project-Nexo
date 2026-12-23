@@ -42,6 +42,15 @@ Os testes rodam o Worker de verdade no Node, com o D1 simulado em SQLite (`serve
    | `CLOUDFLARE_ACCOUNT_ID` | o ID da conta (aparece na lateral do painel da Cloudflare) |
    | `NEXO_ADMIN_EMAILS` | o e-mail Google de quem entra no painel como dono (vírgula separa vários) |
 
+   Opcionais, da [Upstash](https://upstash.com) (plano grátis, sem cartão):
+
+   | Segredo | Para quê |
+   |---|---|
+   | `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` | o limite por IP das rotas públicas conta no Redis (500 mil comandos por mês, 2 por pedido) e deixa as gravações do D1 para os dados. Sem eles, ou com a cota no fim, o D1 conta sozinho |
+   | `QSTASH_TOKEN` e, fora da região padrão, `QSTASH_URL` | os alertas do canário e do kill switch tentam de novo se o Discord ou o Slack estiver fora do ar (1.000 mensagens por dia) |
+
+   Não cadastre forma de pagamento nessa conta: sem ela, passar da cota é um erro que o servidor contorna; com ela, vira cobrança.
+
    O ID do cliente Google (público) vem de `config/google-client.json`, o mesmo que as builds usam.
 
 4. Rode o fluxo **Publicar servidor** (*Actions → Publicar servidor → Run workflow*), ou mande algo de `server/` para a `main`. Ele roda os testes, cria o banco `nexo` se não existir, aplica as migrações, publica o Worker, cria os segredos `SESSION_SECRET`, `DATA_KEY` e `PC_PEPPER` (só na primeira vez, sem aparecer no log) e confere `/health`. O endereço sai no fim do log: `https://nexo-api.<subdomínio>.workers.dev`.

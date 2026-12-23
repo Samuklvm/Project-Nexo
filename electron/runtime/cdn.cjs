@@ -1,6 +1,6 @@
 /*
  * Listas públicas da CDN (v0.11.18, item 57): as regras das flags e a Biblioteca de Métodos, copiadas do servidor a cada
- * 30 min (.github/workflows/cdn.yml). Ler daqui não gasta pedido do servidor e, sem mudança, a resposta é 304 sem corpo.
+ * 30 min, e o catálogo de IAs (0.11.19, item 54), lido do OpenRouter (.github/workflows/cdn.yml). Ler daqui não gasta pedido do servidor e, sem mudança, a resposta é 304 sem corpo.
  *
  *  - Fontes em ordem: a CDN do Nexo na Cloudflare; se ela falhar, o jsDelivr. A reserva pode estar 12 h atrasada, então
  *    só entra quando a cópia guardada neste PC já passou de um dia (ou não existe).
@@ -12,13 +12,15 @@
 'use strict';
 
 const path = require('node:path');
+const Catalogo = require('../ia/catalogo.cjs');
 
 const FONTES = ['https://nexo-cdn.nexo-device-care.workers.dev', 'https://cdn.jsdelivr.net/gh/Samuklvm/Project-Nexo@cdn'];
 const DIA = 24 * 3600 * 1000;
 const MAX_BYTES = 2 * 1024 * 1024;
 const LISTAS = {
   'flags.json': (doc) => doc?.v === 1 && Array.isArray(doc.flags),
-  'biblioteca.json': (doc) => doc?.v === 1 && Array.isArray(doc.itens) && Array.isArray(doc.revogados)
+  'biblioteca.json': (doc) => doc?.v === 1 && Array.isArray(doc.itens) && Array.isArray(doc.revogados),
+  'ai-catalog.json': Catalogo.formato
 };
 
 function createCdn({ fs, pasta, fetchImpl, now = Date.now, fontes = FONTES, timeoutMs = 15000 }) {

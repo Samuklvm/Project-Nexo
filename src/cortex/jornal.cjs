@@ -35,7 +35,9 @@ function cortar(texto, max = TEXTO_MAX) {
   const frase = janela.lastIndexOf('. ');
   if (frase >= max / 2) return janela.slice(0, frase + 1);
   const palavra = janela.slice(0, max - 1).lastIndexOf(' ');
-  return `${janela.slice(0, palavra > max / 2 ? palavra : max - 1).replace(/[\s,;:]+$/, '')}…`;
+  let fim = palavra > max / 2 ? palavra : max - 1;
+  while (fim > 0 && ' ,;:'.includes(janela[fim - 1])) fim -= 1;
+  return `${janela.slice(0, fim)}…`;
 }
 
 /**

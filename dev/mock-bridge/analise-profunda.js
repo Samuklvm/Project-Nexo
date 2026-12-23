@@ -151,11 +151,11 @@
     const packages = dell ? [
       pkg('R1VKP', 'Realtek High Definition Audio Driver', 'Audio', '6.0.9700.1, A05', '6.0.9700.1', '2026-10-02', 'https://dl.dell.com/FOLDER11223344M/1/Realtek-High-Definition-Audio-Driver_R1VKP_WIN64_6.0.9700.1_A05.exe', 'exe', 352718840, ['HDAUDIO\\FUNC_01&VEN_10EC&DEV_0897&SUBSYS_10280BEB']),
       pkg('7CHKN', 'Intel Serial IO Driver', 'Chipset', '30.100.2405.44, A02', null, '2026-08-21', 'https://dl.dell.com/FOLDER11223355M/1/Intel-Serial-IO-Driver_7CHKN_WIN64_30.100.2405.44_A02.exe', 'exe', 5242880, ['PCI\\VEN_8086&DEV_7AF8']),
-      pkg('W1FI6', 'Intel AX211 Wi-Fi Driver', 'Network', '23.80.0.4, A08', '23.80.0.4', '2026-09-30', 'https://dl.dell.com/FOLDER11223399M/1/Intel-AX211-WiFi-Driver_W1FI6_WIN64_23.80.0.4_A08.exe', 'exe', 41943040, ['PCI\\VEN_8086&DEV_51F1&SUBSYS_00948086'])
+      pkg('W1FI6', 'Intel AX211 Wi-Fi Driver', 'Network', '23.80.0.400, A08', '23.80.0.400', '2026-09-30', 'https://dl.dell.com/FOLDER11223399M/1/Intel-AX211-WiFi-Driver_W1FI6_WIN64_23.80.0.400_A08.exe', 'exe', 41943040, ['PCI\\VEN_8086&DEV_51F1&SUBSYS_00948086'])
     ] : [
       pkg('a1', 'Realtek Audio Driver', 'Audio', 'V6.0.9700.1', '6.0.9700.1', '2026-10-02', 'https://dlcdnets.asus.com/pub/ASUS/mb/03CHIPSET/Realtek_Audio_6.0.9700.1.zip', 'zip', 440401920, ['HDAUDIO\\FUNC_01&VEN_10EC&DEV_0897&SUBSYS_10438882']),
       pkg('c1', 'Intel Serial IO Driver', 'Chipset', 'V30.100.2405.44 (WHQL)', null, '2026-08-21', 'https://dlcdnets.asus.com/pub/ASUS/mb/03CHIPSET/Intel_SerialIO_30.100.2405.44.zip', 'zip', 5242880, ['PCI\\VEN_8086&DEV_7AF8']),
-      pkg('w1', 'Intel Wi-Fi Driver', 'WIRELESS', 'V23.80.0.4', '23.80.0.4', '2026-09-30', 'https://dlcdnets.asus.com/pub/ASUS/mb/08WIRELESS/Intel_WiFi_23.80.0.4.zip', 'zip', 41943040, ['PCI\\VEN_8086&DEV_51F1&SUBSYS_00948086'])
+      pkg('w1', 'Intel Wi-Fi Driver', 'WIRELESS', 'V23.80.0.400', '23.80.0.400', '2026-09-30', 'https://dlcdnets.asus.com/pub/ASUS/mb/08WIRELESS/Intel_WiFi_23.80.0.400.zip', 'zip', 41943040, ['PCI\\VEN_8086&DEV_51F1&SUBSYS_00948086'])
     ];
     const oem = dell
       ? { oem: 'dell', label: 'Dell XPS 15 9530', key: '0BEB', at: Date.now() - 4 * 60 * 1000, packages: which === 'dell-off' ? [] : packages, bios: { version: '1.14.0', date: '2026-09-15' }, ...(which === 'dell-off' ? { error: { source: 'dell', stage: 'index', code: 'network' } } : {}) }
@@ -176,24 +176,24 @@
         amdGpu ? d('AMD Radeon RX 7800 XT', 'DISPLAY', 'Advanced Micro Devices, Inc.', '32.0.21025.1024', '2025-09-01', '1002:747E') : d('NVIDIA GeForce RTX 4070 SUPER', 'DISPLAY', 'NVIDIA', '32.0.15.6614', '2025-10-30', '10DE:2783'),
         d('Intel(R) UHD Graphics 770', 'DISPLAY', 'Intel Corporation', '31.0.101.4502', '2023-06-10', '8086:4680'),
         d('Realtek Gaming 2.5GbE Family Controller', 'NET', 'Realtek', '10.50.511.2021', '2021-05-11', '10EC:8125'),
-        { ...d('Intel(R) Wi-Fi 6E AX211 160MHz', 'NET', 'Microsoft', '22.0.0.1', '2022-01-01', '8086:51F1'), hwids: ['PCI\\VEN_8086&DEV_51F1&SUBSYS_00948086&REV_01'] },
+        { ...d('Intel(R) Wi-Fi 6E AX211 160MHz', 'NET', 'Microsoft', '22.0.0.1001', '2022-01-01', '8086:51F1'), hwids: ['PCI\\VEN_8086&DEV_51F1&SUBSYS_00948086&REV_01'] },
         d('WAN Miniport (IP)', 'NET', 'Microsoft', '10.0.22621.1', '2006-06-21'),
         { ...d('Realtek(R) Audio', 'MEDIA', 'Realtek Semiconductor Corp.', '6.0.9235.1', '2021-09-01'), hwids: [`HDAUDIO\\FUNC_01&VEN_10EC&DEV_0897&SUBSYS_${pc.sub}`] },
-        d('NVIDIA High Definition Audio', 'MEDIA', 'NVIDIA', '1.4.0.1', '2024-01-01'),
+        d('NVIDIA High Definition Audio', 'MEDIA', 'NVIDIA', '1.4.0.1001', '2024-01-01'),
         d('Intel(R) Management Engine Interface #1', 'SYSTEM', 'Intel', '2229.1.4.0', '2022-07-18'),
         d('Intel(R) SMBus - 7AA3', 'SYSTEM', 'INTEL', '10.1.18793.8276', '2018-03-15'),
         { ...d('Intel(R) Serial IO I2C Host Controller - 7AF8', 'SYSTEM', 'Intel Corporation', '30.100.2221.20', '2022-05-30'), hwids: ['PCI\\VEN_8086&DEV_7AF8&REV_11'] },
         d('Standard NVM Express Controller', 'SCSIADAPTER', 'Microsoft', '10.0.22621.3672', '2006-06-21'),
-        d('Intel(R) Wireless Bluetooth(R)', 'BLUETOOTH', 'Intel Corporation', '23.60.0.1', '2024-06-20'),
-        d('Elgato HD60 X', 'MEDIA', 'Elgato', '1.4.0.0', '2023-11-02', '0FD9:0082'),
+        d('Intel(R) Wireless Bluetooth(R)', 'BLUETOOTH', 'Intel Corporation', '23.60.0.1001', '2024-06-20'),
+        d('Elgato HD60 X', 'MEDIA', 'Elgato', '1.4.0.1000', '2023-11-02', '0FD9:0082'),
         d('Parsec Virtual Display Adapter', 'DISPLAY', 'Parsec Cloud, Inc.', '0.45.0.0', '2023-02-10')
       ],
       others: [
-        d('Logitech G502 HERO Gaming Mouse', 'MOUSE', 'Logitech', '1.1.48.0', '2024-03-12', '046D:C08B'),
-        d('Razer Huntsman Mini', 'KEYBOARD', 'Razer Inc', '3.5.1.0', '2019-08-20', '1532:0257'),
-        d('8BitDo Ultimate Controller', 'HIDCLASS', '8BitDo', '1.0.2.0', '2023-11-02', '2DC8:3106'),
-        d('EPSON L3250 Series', 'PRINTER', 'EPSON', '3.1.0.0', '2022-02-15', '04B8:1188'),
-        d('Wacom Tablet', 'HIDCLASS', 'Wacom Technology', '6.4.5.4', '2024-09-01', '056A:0374')
+        d('Logitech G502 HERO Gaming Mouse', 'MOUSE', 'Logitech', '1.1.4800.0', '2024-03-12', '046D:C08B'),
+        d('Razer Huntsman Mini', 'KEYBOARD', 'Razer Inc', '3.5.1000.0', '2019-08-20', '1532:0257'),
+        d('8BitDo Ultimate Controller', 'HIDCLASS', '8BitDo', '1.0.2000.0', '2023-11-02', '2DC8:3106'),
+        d('EPSON L3250 Series', 'PRINTER', 'EPSON', '3.1.0.1000', '2022-02-15', '04B8:1188'),
+        d('Wacom Tablet', 'HIDCLASS', 'Wacom Technology', '6.4.5.4000', '2024-09-01', '056A:0374')
       ],
       generic: 94,
       runtimes: {
