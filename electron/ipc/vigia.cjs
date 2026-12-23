@@ -22,6 +22,7 @@ const { createNucleos } = require('../linux/nucleos.cjs');
 const { createPsi } = require('../linux/psi.cjs');
 const { createVigiaSom } = require('../linux/pipewire.cjs');
 const { createVigiaLinux } = require('../linux/vigia.cjs');
+const { createRede } = require('../linux/rede.cjs');
 const { linuxTool } = require('../system-path.cjs');
 const { createEtwRam } = require('../windows/etw-ram.cjs');
 const { createPulso100 } = require('../windows/pulso-100hz.cjs');
@@ -40,7 +41,7 @@ module.exports = function instalar(nx) {
   function doLinux() {
     const peca = app.isPackaged ? path.join(process.resourcesPath, 'psi', 'nexo_psi.node') : path.join(APP_DIR, 'native', 'psi', 'dist', 'nexo_psi.node');
     return createVigiaLinux({
-      marcas, anel: nx.anel, nucleos: createNucleos({ ler: (arquivo) => fs.promises.readFile(arquivo, 'utf8') }), espera: createEspera({ fs: fs.promises }), psi: createPsi({ fs, carregar: () => require(peca) }),
+      marcas, anel: nx.anel, nucleos: createNucleos({ ler: (arquivo) => fs.promises.readFile(arquivo, 'utf8') }), espera: createEspera({ fs: fs.promises }), rede: createRede({ fs: fs.promises }), psi: createPsi({ fs, carregar: () => require(peca) }),
       som: createVigiaSom({ exe: () => linuxTool('pw-top'), aoFalhar: ({ nome, vezes }) => marcas.marcar({ tipo: 'som', de: Date.now() - 1000, valor: vezes, quem: nome }) })
     });
   }

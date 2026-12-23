@@ -6,6 +6,7 @@
  *  - install(): baixa o instalador oficial do PawnIO (versão e SHA-256 fixados), confere o hash aqui e de novo
  *    no passo elevado, e pede ao Windows (UAC) para instalar o driver e o serviço. A pessoa pode recusar.
  */
+const { createCanal } = require('./sensor-canal.cjs');
 const { t } = require('../src/i18n.js');
 
 const PIPE = '\\\\.\\pipe\\NexoSensors';
@@ -23,25 +24,17 @@ function parseRegVersion(text) {
 }
 const sameVersion = (a, b) => Boolean(a && b && String(a).split('.').slice(0, 2).join('.') === String(b).split('.').slice(0, 2).join('.'));
 
-function createSensorService({ net, fs, path, crypto, run, fetchBuffer, elevate, userData, hostDir, pawnio, timeoutMs = 12000 }) {
+function createSensorService({ net, fs, path, crypto, run, fetchBuffer, elevate, userData, hostDir, pawnio, timeoutMs = 12000, canal = createCanal() }) {
   let bundledVersion;
 
   function read() {
     return new Promise((resolve) => {
-      let buffer = '';
       let done = false;
       const finish = (value) => { if (done) { return; } done = true; clearTimeout(timer); socket.destroy(); resolve(value); };
       const socket = net.connect(PIPE);
       const timer = setTimeout(() => finish(null), timeoutMs);
-      socket.setEncoding('utf8');
-      socket.on('connect', () => socket.write('sample\n'));
-      socket.on('data', (chunk) => {
-        buffer += chunk;
-        if (buffer.length > 8 * 1024 * 1024) { finish(null); return; }
-        const newline = buffer.indexOf('\n');
-        if (newline < 0) return;
-        try { finish(JSON.parse(buffer.slice(0, newline))); } catch { finish(null); }
-      });
+      socket.on('connect', () => socket.write(canal.pedido()));
+      socket.on('data', canal.receptor(finish));
       socket.on('error', () => finish(null));
       socket.on('close', () => finish(null));
     });

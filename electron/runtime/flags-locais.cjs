@@ -25,7 +25,9 @@ const PADROES = Object.freeze({
   'sync.automatico': true,
   'sync.lan': true,
   // As marcas da Caixa-Preta (0.11.20): o que o sistema fez no instante da travada. Desligada, volta ao coletor leve.
-  'telemetry.etwStutterRing': true
+  'telemetry.etwStutterRing': true,
+  // O coletor de sensores mandar só os números depois da primeira leitura (0.11.20). Desligada, volta ao JSON inteiro.
+  'telemetry.canalBinario': true
 });
 
 function booleano(texto) {

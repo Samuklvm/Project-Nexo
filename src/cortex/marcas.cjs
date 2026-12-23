@@ -58,10 +58,15 @@ const TIPOS = {
   'psi-cpu': { nivel: 'info', texto: (m) => txt('cortex.marcas.psiProcessador', { valor: inteiro(m.valor) }) },
   'quadro-gpu': { nivel: 'info', texto: (m) => txt('cortex.marcas.win.quadroGpu', { valor: inteiro(m.valor) }) },
   'quadro-jogo': { nivel: 'info', texto: (m) => txt('cortex.marcas.win.quadroJogo', { valor: inteiro(m.valor) }) },
+  'rede-perdeu': { nivel: 'info', texto: (m) => txt('cortex.marcas.rede.perdeu', { valor: inteiro(m.valor) }) },
+  'rede-presa': { nivel: 'info', texto: (m) => txt('cortex.marcas.rede.presa', { valor: inteiro(m.valor) }) },
+  'rede-descarte': { nivel: 'info', texto: (m) => txt('cortex.marcas.rede.descarte', { valor: inteiro(m.valor) }) },
+  'rede-nao-lida': { nivel: 'info', texto: (m) => txt('cortex.marcas.rede.naoLida', { valor: inteiro(m.valor) }) },
   'so-do-jogo': { nivel: 'info', texto: () => txt('cortex.marcas.win.soDoJogo') }
 };
 /** Quem diz quem ficou parado, ou quem atrasou, vale no lugar da medida geral do mesmo assunto. */
 const NO_LUGAR_DE = {
+  'rede-descarte': 'rede-nao-lida',
   'espera-memoria': 'psi-memory', 'espera-disco': 'psi-io',
   irq: ['irq-nucleo', 'driver-soma'], 'softirq-disco': 'irq-nucleo', 'softirq-rede': 'irq-nucleo', 'softirq-outro': 'irq-nucleo'
 };
