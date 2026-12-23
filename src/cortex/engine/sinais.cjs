@@ -26,7 +26,8 @@ const SINTOMAS_INCIDENTE = new Set(['travadas', 'quadros_ruins']);
 const SINTOMAS_CALOR = new Set(['temp_cpu', 'clock_queda', 'cpu', 'travadas', 'quadros_ruins']);
 const CAUSA_DO_SINAL = {
   vram: 'gpu', dwm: 'programa_pesado', audio: 'driver_antigo', shader: 'driver_antigo', mouse8k: 'cpu',
-  'espera-disco': 'disk', 'psi-io': 'disk', 'espera-memoria': 'mem', 'psi-memory': 'mem', 'espera-video': 'gpu', 'psi-cpu': 'cpu', som: 'cpu'
+  'espera-disco': 'disk', 'psi-io': 'disk', 'espera-memoria': 'mem', 'psi-memory': 'mem', 'espera-video': 'gpu', 'psi-cpu': 'cpu', som: 'cpu',
+  irq: 'driver_antigo', 'softirq-rede': 'driver_antigo', 'softirq-disco': 'disk', 'softirq-outro': 'cpu', 'irq-nucleo': 'driver_antigo'
 };
 const CARENCIA_ABERTURAS = 5;
 const CUSUM_CACHE_MS = 10 * 60000;

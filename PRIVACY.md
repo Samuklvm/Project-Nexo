@@ -87,6 +87,7 @@ Nexo works the same way locally, with the sources Linux provides: `/proc` (CPU, 
 - **Permissions:** the app never runs as root. The `.deb` package installs a helper (`nexo-helper`) that runs as root only while it serves a request, only accepts requests from the installed Nexo and only runs TRIM on the SSD. Whoever administers the PC and is sitting at it does not have to type the password for TRIM (polkit rule `50-nexo-care.rules`); every other case, the AppImage and removing the package ask for the password through pkexec.
 - **Start with the system:** creates `~/.config/autostart/nexo-device-care.desktop`; uninstalling through the app deletes that file, the data, the caches and the AppImage (or removes the `.deb` package).
 - **Discord:** talks through Discord's local socket in `$XDG_RUNTIME_DIR` (native, Flatpak or Snap).
+- **Deep look and game scheduler (Linux only, off until you turn them on):** the deep look uses your distribution's **bpftrace**, as administrator, to measure how long each driver held the processor. It reads the driver's name and the time, nothing else, and that stays on this computer. The scheduler uses a **scx** program from your distribution and reads nothing of yours. Both stop when you turn them off or when Nexo closes.
 
 ## Optional component: PresentMon
 

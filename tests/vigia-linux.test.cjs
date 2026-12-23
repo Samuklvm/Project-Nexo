@@ -259,7 +259,7 @@ test('o vigia marca o que segurou o jogo e quem parou; sem jogo, só o aviso do 
   const v = { agora: 10000, fatia: null, repeticoes: 5, tique: null, marcas: [], som: 0, avisar: null, olhadas: 0 };
   const vigia = createVigiaLinux({
     psi: { fatia: () => v.fatia, zerar() {}, armar: (f) => { v.avisar = f; }, fechar() { v.fechou = true; } },
-    som: { comecar: () => { v.som += 1; }, parar: () => { v.som -= 1; } }, anel: { ler: async () => ({ repeticoes: v.repeticoes }) },
+    som: { comecar: () => { v.som += 1; }, parar: () => { v.som -= 1; } }, anel: { ler: async () => ({ repeticoes: v.repeticoes }) }, nucleos: { zerar() {}, fatia: async () => ({ nucleo: 0, parte: 12 }) },
     espera: { quem: async (pid) => { v.olhadas += 1; return pid === 77 ? [{ nome: 'Loader', onde: 'disco' }, { nome: 'Outra', onde: 'disco' }, { nome: '?', onde: null }] : []; } },
     marcas: { comecar() {}, marcar: (m) => v.marcas.push(m) }, now: () => v.agora, setTimer: (f, ms) => { assert.equal(ms, 250); v.tique = f; return { unref() {} }; }, clearTimer: () => { v.tique = null; }
   });

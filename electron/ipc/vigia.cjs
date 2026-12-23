@@ -4,6 +4,7 @@
  *
  *   nx.travadas.foco(jogo)   o primeiro plano mudou (ou continua): quem já leu isso avisa, nada aqui pergunta de novo
  *   nx.travadas.perto(inc)   as marcas da hora de um incidente
+ *   nx.travadas.marcar(m)    uma marca que vem de fora (electron/ipc/pecas-linux.cjs)
  *
  * A flag telemetry.etwStutterRing desliga tudo na hora: a Caixa-Preta volta a ter só as leituras de sempre.
  */
@@ -12,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { criarMarcas } = require('../../src/cortex/marcas.cjs');
 const { createEspera } = require('../linux/espera.cjs');
+const { createNucleos } = require('../linux/nucleos.cjs');
 const { createPsi } = require('../linux/psi.cjs');
 const { createVigiaSom } = require('../linux/pipewire.cjs');
 const { createVigiaLinux } = require('../linux/vigia.cjs');
@@ -30,7 +32,7 @@ module.exports = function instalar(nx) {
   function doLinux() {
     const peca = app.isPackaged ? path.join(process.resourcesPath, 'psi', 'nexo_psi.node') : path.join(APP_DIR, 'native', 'psi', 'dist', 'nexo_psi.node');
     return createVigiaLinux({
-      marcas, anel: nx.anel, espera: createEspera({ fs: fs.promises }), psi: createPsi({ fs, carregar: () => require(peca) }),
+      marcas, anel: nx.anel, nucleos: createNucleos({ ler: (arquivo) => fs.promises.readFile(arquivo, 'utf8') }), espera: createEspera({ fs: fs.promises }), psi: createPsi({ fs, carregar: () => require(peca) }),
       som: createVigiaSom({ exe: () => linuxTool('pw-top'), aoFalhar: ({ nome, vezes }) => marcas.marcar({ tipo: 'som', de: Date.now() - 1000, valor: vezes, quem: nome }) })
     });
   }
@@ -40,6 +42,7 @@ module.exports = function instalar(nx) {
 
   function parar() { clearTimeout(sair); sair = null; vigia.sair(); }
   function foco(jogo) {
+    if (jogo === true) nx.pecasLinux?.jogo(); // o agendador de jogo não depende da flag das marcas
     if (!vigia || jogo !== true || !ligada()) return;
     clearTimeout(sair);
     sair = setTimeout(parar, SAI_DEPOIS_MS);
@@ -60,5 +63,5 @@ module.exports = function instalar(nx) {
     }).catch(() => {});
     app.on('will-quit', () => vigia.fechar());
   }
-  nx.travadas = { foco, perto: marcas.perto };
+  nx.travadas = { foco, perto: marcas.perto, marcar: marcas.marcar };
 };

@@ -44,6 +44,7 @@ require('./electron/ipc/guardiao.cjs')(nx); // depois do ajuste que espera o rei
 require('./electron/ipc/inicio-rapido.cjs')(nx); // depois do otimizador, que tira do início
 require('./electron/ipc/perfis-jogo.cjs')(nx); // depois do observador de jogos, do Laboratório e do otimizador
 require('./electron/ipc/vigia.cjs')(nx); // depois do monitor e dos sensores, de onde ele lê
+require('./electron/ipc/pecas-linux.cjs')(nx);
 require('./electron/ipc/ia.cjs')(nx);
 require('./electron/ipc/mcp.cjs')(nx); // antes da Conversa, que usa os servidores internos
 require('./electron/ipc/jarvis.cjs')(nx);

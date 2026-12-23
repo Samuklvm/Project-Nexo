@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..', '..');
 
 const PARTES = {
   'src/view-cortex.js': ['base', 'investigacoes', 'forja', 'salas', 'conversa', 'laboratorio', 'painel', 'cena', 'ambiente', 'efeitos', 'saude', 'inicio'].map((p) => `src/views/cortex/${p}.js`),
-  'main.cjs': ['main.cjs', ...['registro', 'estado', 'vida', 'idioma', 'sistema', 'sensores', 'atualizacao', 'janela', 'manutencao', 'bench', 'monitor', 'drivers', 'preferencias', 'detect', 'lab', 'analise', 'reinicio-seguro', 'reinicio', 'cortex', 'imunidade', 'otimizador', 'ajuste-adiado', 'guardiao', 'inicio-rapido', 'perfis-jogo', 'vigia', 'ia', 'jarvis', 'lojas', 'sync', 'desinstalar'].map((p) => `electron/ipc/${p}.cjs`)],
+  'main.cjs': ['main.cjs', ...['registro', 'estado', 'vida', 'idioma', 'sistema', 'sensores', 'atualizacao', 'janela', 'manutencao', 'bench', 'monitor', 'drivers', 'preferencias', 'detect', 'lab', 'analise', 'reinicio-seguro', 'reinicio', 'cortex', 'imunidade', 'otimizador', 'ajuste-adiado', 'guardiao', 'inicio-rapido', 'perfis-jogo', 'vigia', 'pecas-linux', 'ia', 'jarvis', 'lojas', 'sync', 'desinstalar'].map((p) => `electron/ipc/${p}.cjs`)],
   'src/cortex/cortex.cjs': ['src/cortex/cortex.cjs', 'src/cortex/ciclos/comum.cjs', 'src/cortex/index.cjs', ...['investigacao', 'medicao', 'ferramentas', 'observacao', 'propostas', 'descoberta', 'laboratorio', 'saude', 'sessoes', 'tique', 'repouso', 'replay', 'ajustes'].map((p) => `src/cortex/ciclos/${p}.cjs`)],
   'src/hardware-kb.js': ['src/hardware-kb.js', 'src/hardware-kb/processador.js', 'src/hardware-kb/amd-e-chipset.js', 'src/hardware-kb/memoria.js', 'src/hardware-kb/telas-discos-rede.js'],
   'src/deep-analysis.js': ['src/deep-analysis.js', 'src/deep-analysis/etapas.js', 'src/deep-analysis/observacao.js', 'src/deep-analysis/achados.js', 'src/deep-analysis/memoria-e-falhas.js', 'src/deep-analysis/drivers-e-rede.js', 'src/deep-analysis/perfil-e-nota.js'],
@@ -34,7 +34,7 @@ const PARTES = {
   'src/view-deep.js': ['src/view-deep.js', 'src/view-deep/constelacao.js', 'src/view-deep/progresso.js', 'src/view-deep/relatorio.js'],
   'src/view-drivers.js': ['src/view-drivers.js', 'src/view-drivers/base.js', 'src/view-drivers/cartoes-e-backups.js', 'src/view-drivers/eventos.js'],
   'src/view-optimizer.js': ['src/view-optimizer.js', 'src/view-optimizer/base.js', 'src/view-optimizer/resultado.js', 'src/view-optimizer/achados.js'],
-  'src/view-sessions.js': ['src/view-sessions.js', 'src/view-sessions/base.js', 'src/view-sessions/gravacao.js'],
+  'src/view-sessions.js': ['src/view-sessions.js', 'src/view-sessions/base.js', 'src/view-sessions/gravacao.js', 'src/view-sessions/pecas-linux.js'],
   'src/novidades.js': ['src/novidades.js', 'src/novidades/0.11.4-a-0.11.11.js', 'src/novidades/0.8.0-a-0.11.3.js'],
   'dev/mock-bridge.js': ['dev/mock-bridge.js', 'dev/mock-bridge/biblioteca.js', 'dev/mock-bridge/analise-profunda.js'],
 };
