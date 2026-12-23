@@ -75,9 +75,9 @@ test('fica guardado em disco, some depois de 30 dias e junto com a conversa', as
   assert.equal((await r.abrir().get(v.atual)).conv.pontos.length, 0);
   const w = await r.c.send(null, 'segredo');
   await r.c.ponto(w.atual, 'voltar', 0);
-  assert.match(r.fs.files.get('/d/conversa-pontos.json'), /segredo/);
+  assert.match(r.fs.files.get(path.join('/d', 'conversa-pontos.json')), /segredo/);
   await r.c.apagar(w.atual);
-  assert.doesNotMatch(r.fs.files.get('/d/conversa-pontos.json'), /segredo/);
+  assert.doesNotMatch(r.fs.files.get(path.join('/d', 'conversa-pontos.json')), /segredo/);
 });
 
 test('voltar não mexe no PC: a próxima IA fica sabendo do ajuste que ainda vale, e um clique desfaz', async () => {
@@ -89,7 +89,7 @@ test('voltar não mexe no PC: a próxima IA fica sabendo do ajuste que ainda val
     answer: async (a, op) => { assert.equal(op, 'desfazer'); return { ...a, estado: 'desfeito' }; }
   };
   const r = montar({ executor });
-  r.fs.files.set('/d/conversa.json', JSON.stringify({ v: 2, atual: 'c1', convs: [{ id: 'c1', titulo: 'x', at: 1, msgs: [{ role: 'user', text: 'liga', at: 1 }, { role: 'assistant', text: 'liguei', at: 2, acoes: [feita] }] }] }));
+  r.fs.files.set(path.join('/d', 'conversa.json'), JSON.stringify({ v: 2, atual: 'c1', convs: [{ id: 'c1', titulo: 'x', at: 1, msgs: [{ role: 'user', text: 'liga', at: 1 }, { role: 'assistant', text: 'liguei', at: 2, acoes: [feita] }] }] }));
   let v = await r.c.ponto('c1', 'voltar', 0);
   assert.equal(v.conv.pontos[0].ajustes, 1);
   await r.c.send('c1', 'e agora?');
@@ -178,7 +178,7 @@ test('pacote podado: fica o topo, o título do item e o que tem a ver com a perg
 test('conversa que passa de 200 falas: o ponto e o resumo descem junto com ela', async () => {
   const r = montar();
   const msgs = Array.from({ length: 199 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', text: `f${i}`, at: i + 1 }));
-  r.fs.files.set('/d/conversa.json', JSON.stringify({ v: 2, atual: 'c1', convs: [{ id: 'c1', titulo: 'x', at: 1, resumoAte: 100, msgs }] }));
+  r.fs.files.set(path.join('/d', 'conversa.json'), JSON.stringify({ v: 2, atual: 'c1', convs: [{ id: 'c1', titulo: 'x', at: 1, resumoAte: 100, msgs }] }));
   await r.c.ponto('c1', 'voltar', 198);
   let v = await r.c.send('c1', 'nova');
   assert.equal(v.conv.msgs.length, C.LIMITS.stored);
