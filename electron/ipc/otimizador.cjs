@@ -112,6 +112,7 @@ module.exports = function instalar(nx) {
       // Com ajuste que só vale depois de reiniciar, guarda também a medição de antes: a conferência depois do reinício compara com ela.
       const baseline = result.status === 'completed' && result.rebootPending && result.before ? { before: result.before, rebootPending: true, endedAt: result.endedAt } : {};
       if (result.records.length) await optimizerSystem.saveRun({ id, at: result.startedAt, game: stored.game ? stored.game.name : null, records: result.records, ...baseline }).catch(() => {});
+      nx.adiados.plano(id, result.records);
       if (result.status === 'aborted') noteInterruption('otimizacao', result.reason, { codigo: result.code || 'erro', passos: plan.steps.filter((step) => step.selected).length });
       crumb('otimizacao', result.status, String(result.records.length));
       nx.cortex.observeOptimization({ ...publicRun(result), id }); // o Cortex lê o que a pessoa aplicou
@@ -138,6 +139,7 @@ module.exports = function instalar(nx) {
       const result = await NexoOptimizer.fix(system, stored, ids, { consent });
       const id = `fix-${result.startedAt.toString(36)}`;
       if (result.records.length) await optimizerSystem.saveRun({ id, at: result.startedAt, game: null, records: result.records }).catch(() => {});
+      nx.adiados.plano(id, result.records);
       crumb('correcao', result.status, ids.join(',').slice(0, 80));
       nx.cortex.observeOptimization({ ...publicRun(result), id });
       // Depois de mudar o PC, o plano antigo não vale mais (o que já foi feito sai da lista na próxima leitura).
@@ -174,6 +176,7 @@ module.exports = function instalar(nx) {
       ping: () => optimizerSystem.ping(),
       revert: async (ids) => {
         await optimizerSystem.revertRun(saved.id, ids);
+        nx.adiados.desfeito(saved.id, ids);
         const after = (await optimizerSystem.loadStore()).runs.find((item) => item.id === saved.id);
         return { records: ids.map((recordId) => ({ id: recordId, ok: Boolean(after?.records.find((record) => record.id === recordId)?.undone) })) };
       }
@@ -195,8 +198,10 @@ module.exports = function instalar(nx) {
     if (optState.running) throw new Error(t('system.otimizador.otimizacaoEstaRodandoEspereEla'));
     const runId = String(options?.runId || '').slice(0, 40);
     const ids = Array.isArray(options?.ids) ? options.ids.slice(0, 400).map((value) => String(value).slice(0, 8)) : null;
-    return optimizerSystem.revertRun(runId, ids);
+    const feito = await optimizerSystem.revertRun(runId, ids);
+    if (!feito.failed) nx.adiados.desfeito(runId, ids);
+    return feito;
   });
   registerIpcHandler('opt:runs', async () => (await optimizerSystem.loadStore()).runs.map((run) => ({ id: run.id, at: run.at, game: run.game, total: run.records.filter((record) => record.ok).length, active: run.records.filter((record) => record.ok && !record.undone).length })));
-  Object.assign(nx, { optState });
+  Object.assign(nx, { optState, optimizerSystem });
 };

@@ -1417,5 +1417,12 @@
   "servidor.respostaDeOutro": "A resposta não veio do servidor do Nexo.",
   "system.reinicio.outraContaAberta": "Outra pessoa está com a conta aberta neste PC, então o Windows não reiniciou. Saia da outra conta e tente de novo.",
   "system.reinicio.esperandoVoceReiniciar": "Havia algo aberto que poderia se perder, então o Nexo não reiniciou sozinho. Salve o que precisar e reinicie quando puder.",
-  "system.reinicio.trabalhoEmAndamento": "Um trabalho do Nexo está em andamento"
+  "system.reinicio.trabalhoEmAndamento": "Um trabalho do Nexo está em andamento",
+  "system.adiado.avisoTitulo": "Nexo: o PC caiu depois de um ajuste",
+  "system.adiado.avisoDevolvido": "O ajuste já voltou ao valor de antes. Vale quando o PC reiniciar.",
+  "system.adiado.avisoPedir": "Veja no Cortex, em Análise, se quer voltar ao valor de antes.",
+  "system.adiado.acaoDesconhecida": "Essa escolha não existe.",
+  "system.scan.item.activehours.nome": "Horas em que o Windows não reinicia",
+  "system.scan.item.activehours.explica": "Fora destas horas, o Windows Update pode reiniciar o PC sozinho para terminar uma atualização. São 18 horas seguidas, o máximo que o Windows aceita. A opção recomendada cobre as horas em que este PC mais fica em uso, pelo que o Cortex guardou nas últimas semanas.",
+  "system.scan.op.horasAutomaticasPadrao": "O Windows escolhe (padrão)"
 }

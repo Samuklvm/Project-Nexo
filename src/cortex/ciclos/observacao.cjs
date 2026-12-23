@@ -57,6 +57,9 @@ function instalarObservacao(cerebro) {
     }
     return out;
   }
+  /** Quatro semanas de minutos, por hora: em que horas este PC costuma estar ligado (o Raio-X sugere as horas ativas). */
+  const horasLigado = () => safe('horas-ligado', () => memory.minuteBuckets({ from: now() - 28 * DAY, to: now(), bucketMs: 3600000 }), []);
+
   /** As vistas da parte de análise, da memória eterna (60 s de cache: a página pode redesenhar à vontade). */
   let viewsCache = null;
   function views() {
@@ -266,7 +269,7 @@ function instalarObservacao(cerebro) {
   /** A temperatura do processador mudou de patamar nos últimos 3 dias? (effort-controller.cjs) */
   const patamarSubiu = () => safe('sinais', () => sinais.patamar(), false);
   Object.assign(cerebro, {
-    anomaliesOf, changed, engine, enqueue, incidentes, markDone, noteLab, observeEvent, observeIncidente,
+    anomaliesOf, changed, engine, enqueue, horasLigado, incidentes, markDone, noteLab, observeEvent, observeIncidente,
     observeMinute, observeQuick, patamarSubiu, pending, queueEvent, queued, reloadQueue, views
   });
 }

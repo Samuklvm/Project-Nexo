@@ -3890,5 +3890,20 @@
   "cortex.reinicio.portao.testes": "O Nexo está no meio de um trabalho. Espere ele terminar.",
   "cortex.reinicio.semLer.energia": "Não deu para saber se algum programa precisa do PC acordado.",
   "cortex.reinicio.semLer.audio": "Não deu para saber se há uma chamada em andamento.",
-  "cortex.reinicio.semLer.arquivos": "Não deu para saber se há arquivos sem salvar."
+  "cortex.reinicio.semLer.arquivos": "Não deu para saber se há arquivos sem salvar.",
+  "cortex.caiu.titulo_one": "O PC caiu com um ajuste novo valendo",
+  "cortex.caiu.titulo_other": "O PC caiu com {count} ajustes novos valendo",
+  "cortex.caiu.telaAzul": "O Windows anotou uma tela azul em {quando}.",
+  "cortex.caiu.botao": "O PC foi desligado pelo botão em {quando}, o que costuma ser um travamento.",
+  "cortex.caiu.semAviso": "O PC desligou sem aviso em {quando}. Pode ter sido um travamento ou falta de luz.",
+  "cortex.caiu.jaVoltou": "Por segurança, o Nexo voltou ao valor de antes. Isso passa a valer quando o PC reiniciar.",
+  "cortex.caiu.sugere": "O ajuste pode não ter culpa, mas voltar ao valor de antes é o mais seguro.",
+  "cortex.caiu.voltou": "Voltou ao valor de antes",
+  "cortex.caiu.aindaVale": "Ainda com o valor novo",
+  "cortex.caiu.voltar": "Voltar ao valor de antes",
+  "cortex.caiu.voltando": "Voltando…",
+  "cortex.caiu.manter": "Manter assim",
+  "cortex.caiu.naoVoltou": "Nem tudo voltou. Tente de novo e aceite a permissão do Windows.",
+  "cortex.caiu.diario": "Voltou ao valor de antes depois de uma queda do PC.",
+  "cortex.caiu.ver": "Ver"
 }

@@ -160,7 +160,7 @@ function disabled(opened) {
     approve: async () => ({ ok: false, reason: txt('cortex.ciclo.cortexEstaDesligadoMemoriaDele') }), deny: () => false,
     armExtremo: async () => ({ ok: false, reason: txt('cortex.ciclo.cortexEstaDesligadoMemoriaDele') }), testNow: async () => ({ ok: false, reason: txt('cortex.ciclo.cortexEstaDesligadoMemoriaDele') }), list: () => [], get: () => null,
     observeDeep: () => false, observeQuick: () => ({ ok: false }), views: () => null, toolAsk: () => null,
-    observePlan: () => false, observeOptimization: () => false, proposals: () => ({ at: null, items: [] }), discoveries: () => ({ at: null, tried: null, ativo: false, items: [] }), answerTool: () => ({ ok: false, reason: txt('cortex.ciclo.cortexEstaDesligadoMemoriaDele') }),
+    horasLigado: () => [], observePlan: () => false, observeOptimization: () => false, proposals: () => ({ at: null, items: [] }), discoveries: () => ({ at: null, tried: null, ativo: false, items: [] }), answerTool: () => ({ ok: false, reason: txt('cortex.ciclo.cortexEstaDesligadoMemoriaDele') }),
     // Sem a memória, a sala Sessões mostra o armazenamento local (items null) e a migração espera a próxima abertura.
     sessionsPage: () => ({ items: null, next: null, total: 0 }), sessionGet: () => null, gameSessionsSince: () => null, migrateSessions: () => ({ ok: false, migrated: 0 }),
     // Sem a memória, o laboratório usa a cópia local que a tela manda (como antes) e a migração espera.

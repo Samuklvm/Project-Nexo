@@ -345,6 +345,14 @@
       };
       return api;
     })(),
+    // Com ?queda na prévia, o PC caiu com dois ajustes valendo (?queda=voltou: o serviço já devolveu).
+    crashedTweaks: async () => {
+      const queda = new URLSearchParams(location.search).get('queda');
+      if (queda === null) return { aviso: null };
+      const voltou = queda === 'voltou';
+      return { aviso: { id: 'previa', at: Date.now() - 5400000, como: voltou ? 'tela-azul' : 'sem-aviso', estado: voltou ? 'devolvido' : 'pedir', itens: [{ nome: 'Agendamento de GPU por hardware (HAGS)', voltou, scan: 'hags', run: null }, { nome: 'Compressão de memória', voltou, scan: null, run: 'opt-previa' }] } };
+    },
+    resolveCrashedTweaks: async () => ({ aviso: null }),
     afterBootStatus: async () => null,
     runAfterBoot: async () => ({ status: 'completed', comparison: {}, undone: [], rebootAgain: false, log: [] })
   });

@@ -4,6 +4,9 @@
  */
 const { DWORD_MAX, MMCSS, comTextos, e, pw, svc } = require('./base.cjs');
 
+const WU = 'SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings';
+const hora = (h) => `${String(h).padStart(2, '0')}:00`;
+
 /** values: um item por entrada; null = valor ausente (o Windows usa o padrão dele). k: o texto da opção (system.scan.op.*). */
 const TWEAKS = comTextos([
   { id: 'gamedvr', group: 'jogos', risk: 'baixo', evidence: 'medido', reboot: 'nao',
@@ -219,6 +222,12 @@ const TWEAKS = comTextos([
   { id: 'deliveryopt', group: 'memoria', risk: 'baixo', evidence: 'medido', reboot: 'nao',
     entries: [e('HKLM', 'SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization', 'DODownloadMode')],
     options: [{ values: [0], k: 'soMicrosoft', kind: 'recomendado' }, { values: [1], k: 'soPcsMinhaRede', kind: 'alternativa' }, { values: [null], k: 'padraoWindows', kind: 'padrao' }] },
+  // Só as horas em que o Windows Update não reinicia o PC; a atualização em si o Nexo nunca desliga. No automático, as
+  // horas são as que o Windows achou: basta o primeiro valor para reconhecer.
+  { id: 'activehours', group: 'memoria', risk: 'baixo', evidence: 'medido', reboot: 'nao',
+    politica: ['SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate', 'SetActiveHours'],
+    entries: [e('HKLM', WU, 'SmartActiveHoursState', 'dword', 1), e('HKLM', WU, 'ActiveHoursStart', 'dword', 8), e('HKLM', WU, 'ActiveHoursEnd', 'dword', 17)],
+    options: [{ values: [1, 8, 17], basta: 1, k: 'horasAutomaticasPadrao', kind: 'padrao' }, ...Array.from({ length: 24 }, (_, h) => ({ values: [0, h, (h + 18) % 24], label: `${hora(h)} – ${hora((h + 18) % 24)}`, kind: 'alternativa' }))] },
   { id: 'feedback', group: 'memoria', risk: 'baixo', evidence: 'varia', reboot: 'nao',
     entries: [e('HKCU', 'Software\\Microsoft\\Siuf\\Rules', 'NumberOfSIUFInPeriod')],
     options: [{ values: [0], k: 'nuncaPerguntar', kind: 'recomendado' }, { values: [null], k: 'padraoWindows', kind: 'padrao' }] },
