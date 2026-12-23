@@ -77,6 +77,9 @@ async function principal() {
     const csrss = Number(/"csrss\.exe","(\d+)"/i.exec(execFileSync(systemTool('tasklist.exe'), ['/fi', 'imagename eq csrss.exe', '/fo', 'csv', '/nh'], { encoding: 'utf8' }))[1]);
     console.log('um programa protegido do Windows:', JSON.stringify(await c.pedir('nucleos', `${csrss} ${metade[0]}`)));
 
+    assert.equal(olhar(jogo.pid).nucleos, 0, 'outro programa no lugar: o anterior volta');
+    assert.equal((await c.pedir('nucleos', `${jogo.pid} ${metade.join(',')}`)).erro, 0);
+
     // Fundo: só o programa da lista, e a leitura de fora confirma.
     assert.equal((await c.pedir('fundo', 'NexoTesteDeFundo;NaoExiste')).total, 1);
     const leve = olhar(fundo.pid);

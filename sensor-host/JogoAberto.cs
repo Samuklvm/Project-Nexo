@@ -31,6 +31,7 @@ internal sealed class JogoAberto
     private object Preferir(int pid, string texto)
     {
         uint[] ids = [.. texto.Split(',').Select(parte => uint.TryParse(parte, out uint id) ? id : 0).Where(id => id != 0)];
+        if (_pid != 0 && _pid != pid) Soltar(); // um jogo por vez: o anterior volta antes
         int erro = ids.Length == 0 ? -1 : NucleosDoPc.Preferir(pid, ids);
         if (erro == 0) _pid = pid;
         return new { K = "jogo", Fato = "nucleos", Pid = pid, Erro = erro };
@@ -42,10 +43,15 @@ internal sealed class JogoAberto
         return new { K = "jogo", Fato = "fundo", _fundo.Total };
     }
 
-    private object Desfazer()
+    private void Soltar()
     {
         if (_pid != 0) _ = NucleosDoPc.Preferir(_pid, []); // o jogo costuma já ter fechado: aí não há o que tirar
         _pid = 0;
+    }
+
+    private object Desfazer()
+    {
+        Soltar();
         return new { K = "jogo", Fato = "fim", Fundo = _fundo.Devolver(), Energia = ModoDeEnergia.Devolver() };
     }
 }
