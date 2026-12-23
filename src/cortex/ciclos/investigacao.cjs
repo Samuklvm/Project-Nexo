@@ -41,7 +41,8 @@ function instalarInvestigacao(cerebro) {
     // As 500 mais novas dos 30 dias (da mais nova para a mais antiga).
     const past = memory.events({ kind: 'lentidao', from: t - 30 * DAY, to: t, limit: 500, order: 'desc' })
       .filter((e) => e.data && symptomOfEpisode(e.data) === symptom && finite(e.data.start) && finite(e.data.end))
-      .map((e) => ({ from: Math.max(e.data.start, e.data.end - WINDOW_MAX_MIN * MIN), to: e.data.end, culprit: e.data.culprit || null }));
+      .map((e) => ({ from: Math.max(e.data.start, e.data.end - WINDOW_MAX_MIN * MIN), to: e.data.end, culprit: e.data.culprit || null }))
+      .concat(cerebro.janelasDosCasos(symptom));
     for (const ep of past) {
       if (out.length >= EPISODES_MAX) break;
       if (out.some((o) => Math.abs(o.to - ep.to) < 5 * MIN)) continue; // a própria lentidão atual
@@ -95,10 +96,11 @@ function instalarInvestigacao(cerebro) {
     const eps = episodesFor(symptom, anomaly);
     if (target === 'rotina') return lookRoutine(eps, symptom);
     const fromDeep = Skills.DEEP_SIGNALS.has(target);
-    if (!COLUMN[target] && target !== 'programa_pesado' && !fromDeep) throw new Error(txt('cortex.ciclo.naoGuardoMinutos', { target }));
-    const analyses = fromDeep ? memory.events({ kind: 'analise-profunda', from: now() - 60 * DAY, limit: 200, order: 'desc' }) : null;
-    if (fromDeep && !analyses.length) throw new Error(txt('cortex.ciclo.aindaNaoHaAnaliseProfunda'));
-    const looks = eps.map((ep) => (fromDeep ? Skills.lookDeep(target, ep, analyses) : lookEpisode(target, ep))).filter(Boolean);
+    const casos = cerebro.lembraPorIncidente(target, symptom) ? cerebro.olharCasos(target, symptom) : null;
+    if (!casos && !COLUMN[target] && target !== 'programa_pesado' && !fromDeep) throw new Error(txt('cortex.ciclo.naoGuardoMinutos', { target }));
+    const analyses = fromDeep && !casos ? memory.events({ kind: 'analise-profunda', from: now() - 60 * DAY, limit: 200, order: 'desc' }) : null;
+    if (analyses && !analyses.length) throw new Error(txt('cortex.ciclo.aindaNaoHaAnaliseProfunda'));
+    const looks = casos || eps.map((ep) => (fromDeep ? Skills.lookDeep(target, ep, analyses) : lookEpisode(target, ep))).filter(Boolean);
     if (!looks.length) throw new Error(txt('cortex.ciclo.semMinutosGuardadosVoltaLentidoes'));
     const seen = looks.filter((l) => l.present);
     const frac = seen.length / looks.length;

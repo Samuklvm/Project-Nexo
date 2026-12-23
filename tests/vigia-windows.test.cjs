@@ -12,7 +12,7 @@ const { createEtwRam } = require('../electron/windows/etw-ram.cjs');
 const { createBroker } = require('../electron/broker/broker-client.cjs');
 const { CATALOGO } = require('../electron/detect/anticheat.cjs');
 const { criarMarcas, sinais, TIPOS } = require('../src/cortex/marcas.cjs');
-const { CAUSA_DO_SINAL } = require('../src/cortex/engine/sinais.cjs');
+const { NO_DO_SINAL } = require('../src/cortex/grafo-incidentes.cjs');
 const { servicoFalso } = require('./helpers/servico-falso.cjs');
 
 const RAIZ = path.join(__dirname, '..');
@@ -114,7 +114,7 @@ test('os sinais do Windows têm texto, causa conhecida e ordem', () => {
   for (const s of todos) assert.doesNotMatch(s.texto, /\{|cortex\.|undefined|null/, s.texto);
   assert.match(sinais([m('driver-soma')])[0].texto, /nvlddmkm\.sys.*42%/);
   assert.doesNotMatch(sinais([m('disco-lento', { quem: null })])[0].texto, /\{|null/);
-  for (const tipo of Object.keys(CAUSA_DO_SINAL)) assert.ok(Object.hasOwn(TIPOS, tipo) || ['vram', 'dwm', 'audio', 'shader', 'mouse8k'].includes(tipo), tipo);
+  for (const tipo of Object.keys(NO_DO_SINAL)) assert.ok(Object.hasOwn(TIPOS, tipo) || ['vram', 'dwm', 'audio', 'shader', 'mouse8k', 'driver'].includes(tipo), tipo);
   // Tudo que o serviço sabe mandar tem de ser conhecido aqui.
   const doServico = [...ler('privilege-host', 'Instante.cs').matchAll(/(?:Pior|Somar|Gravar)\("([a-z-]+)"/g)].map((x) => x[1]);
   assert.ok(doServico.length >= 10);

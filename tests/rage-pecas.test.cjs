@@ -187,10 +187,11 @@ test('item 70: incidentes, driver novo e CUSUM de temperatura viram pistas do mo
   const s = createSinais({ memory, now: () => agora, imunidade: () => ({ driverMudouEm: agora - 2 * 24 * H, aberturasDesde: 1 }) });
   const travadas = s.correlations({ symptom: 'travadas', at: agora });
   const porCausa = Object.fromEntries(travadas.map((e) => [e.from, e]));
-  assert.equal(porCausa.gpu.weight, 0.6); // 2 incidentes com VRAM
-  assert.equal(porCausa.gpu.to, 'travadas');
-  assert.equal(porCausa.gpu.origem, 'caixa-preta');
-  assert.equal(porCausa.driver_antigo.origem, 'caixa-preta'); // o DPC já apontou; a Imunidade não duplica
+  assert.equal(porCausa.vram_spill.weight, 0.6); // 2 incidentes com VRAM
+  assert.equal(porCausa.vram_spill.to, 'travadas');
+  assert.equal(porCausa.vram_spill.origem, 'caixa-preta');
+  assert.equal(porCausa.dpc_latency.weight, 0.45);
+  assert.equal(porCausa.driver_antigo.origem, 'imunidade');
   assert.equal(porCausa.temp_cpu.origem, 'cusum');
   const clock = s.correlations({ symptom: 'clock_queda', at: agora });
   assert.deepEqual(clock.map((e) => e.from), ['temp_cpu']);

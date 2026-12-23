@@ -26,7 +26,10 @@
   // profunda enxerga (src/cortex/skills.cjs): entram no mapa deste PC quando ela acha.
   const UNITS = {
     cpu: '%', mem: '%', disk: '%', gpu: '%', temp_cpu: '°C', temp: '°C', clock_queda: null, page_faults: null, travadas: null,
-    quadros_ruins: null, programa_pesado: null, rotina: null, driver_antigo: null, inicio_pesado: null
+    quadros_ruins: null, programa_pesado: null, rotina: null, driver_antigo: null, inicio_pesado: null,
+    // Só a Caixa-Preta, o pulso e o Windows enxergam (0.11.20): entram no mapa quando este PC mostra (grafo-incidentes.cjs).
+    vram_spill: null, dpc_latency: null, usb_8khz: null, wct_deadlock: null, pcie_replay: null, shader_novo: null, disco_espera: null,
+    compositor: null, som_falhou: null, whea_erro: null, medidor_alheio: null, pausa_firmware: null, quadro_cpu: null, tela_azul: null
   };
   const SIGNALS = {};
   const signal = (id, unit) => { SIGNALS[id] = { ...(unit ? { unit } : {}), get label() { return t(`cortex.signal.${id}`); } }; };

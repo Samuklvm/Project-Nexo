@@ -17,7 +17,7 @@ function instalarTique(cerebro) {
   const {
     archiveGames, asGame, buildReference, busy, call, changed, config, deep, deepInstrument, deps,
     discoveryInstrument, emit, engine, enqueue, gameInForeground, healthInstrument, idleSec, interruptActive,
-    isGame, later, log, map, markDone, memory, now, pending, proposalInstrument, queued, rhythm, safe, syncMap,
+    isGame, later, log, map, memory, now, proposalInstrument, rhythm, safe, syncMap,
     today
   } = cerebro;
 
@@ -108,6 +108,7 @@ function instalarTique(cerebro) {
 
   async function daily() {
     await onceToday('cortex.correlacoes', 'correlacoes', mine);
+    await onceToday('cortex.patamar', 'lacos', cerebro.notarPatamar);
     await onceToday('cortex.manutencao', 'manutencao', async () => {
       memory.camera.prune();
       await memory.backupDaily();
@@ -187,14 +188,7 @@ function instalarTique(cerebro) {
     cerebro.ticking = true;
     try {
       if (await busy()) return;
-      while (pending.length) {
-        const { anomaly: an, eventId } = pending[0];
-        const inv = await call('abrir', () => engine.open(an), -1);
-        pending.shift();
-        if (eventId != null) { queued.delete(eventId); markDone(eventId, an.at || now()); }
-        if (inv > 0) changed.add(inv);
-        else log('abrir', `investigação de ${an.symptom} não abriu`);
-      }
+      await cerebro.abrirFila();
       safe('jogos', archiveGames, null);
       if (deep()) await call('profundo', daily, null);
       const ids = await call('retomar', () => engine.resume(), []);

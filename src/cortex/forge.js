@@ -121,7 +121,9 @@
     const raw = [];
     const used = new Set();
     const add = (h, weight) => {
-      if (used.has(h.key) || !here(h.cause)) return false;
+      if (!here(h.cause)) return false;
+      // O mapa já traz esta causa e um órgão também a viu agora (Caixa-Preta, Imunidade): vale o peso maior dos dois.
+      if (used.has(h.key)) { const ja = raw.find((r) => r.h.key === h.key); if (ja && h.source === 'correlacao') ja.weight = Math.max(ja.weight, weight); return false; }
       used.add(h.key);
       raw.push({ h, weight });
       return true;

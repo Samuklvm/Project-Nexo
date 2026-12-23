@@ -153,6 +153,8 @@ function instalarObservacao(cerebro) {
 
   /** Anomalias de um evento gravado (o mesmo texto que a tela mandou). */
   function anomaliesOf(kind, at, data, id) {
+    const dosLacos = cerebro.anomaliasDosLacos(kind, at, data, id); // Caixa-Preta, pulso e Imunidade (lacos.cjs)
+    if (dosLacos) return dosLacos;
     if (kind === 'lentidao') {
       const symptom = symptomOfEpisode(data);
       if (!symptom) return [];
@@ -181,8 +183,10 @@ function instalarObservacao(cerebro) {
   function reloadQueue() {
     const m = readMark();
     // Na ordem dos ids (a marca é o maior id tratado: fora de ordem, um evento mais antigo poderia ser pulado).
-    const evs = QUEUE_KINDS.flatMap((kind) => memory.events({ kind, from: m.at, limit: 500 })).filter((e) => e.id > m.id && !queued.has(e.id)).sort((a, b) => a.id - b.id);
+    // A tela azul é gravada com a hora em que aconteceu, dias antes da leitura.
+    const evs = QUEUE_KINDS.flatMap((kind) => memory.events({ kind, from: kind === 'tela-azul' ? now() - 7 * DAY : m.at, limit: 500 })).filter((e) => e.id > m.id && !queued.has(e.id)).sort((a, b) => a.id - b.id);
     for (const e of evs) queueEvent(e.id, e.kind, e.at, e.data || {});
+    cerebro.filaLida = true;
   }
 
   function observeMinute(m) {
@@ -210,6 +214,11 @@ function instalarObservacao(cerebro) {
     syncMap();
   }
 
+  /** O evento entra no mapa deste PC e abre (ou alimenta) a investigação na hora. */
+  function fecharLaco(id, kind, at, data) {
+    safe('lacos', () => { cerebro.notarNoMapa(kind, at, data); queueEvent(id, kind, at, data); cerebro.abrirJa(); }, null);
+  }
+
   function reopen(edgeId) {
     for (const c of memory.list('conclusao', { limit: 1000 })) {
       const d = c.data || {};
@@ -227,6 +236,7 @@ function instalarObservacao(cerebro) {
       const at = finite(Number(e.at)) ? Number(e.at) : now();
       let data = e.data && typeof e.data === 'object' ? e.data : {};
       if (JSON.stringify(data).length > 64 * 1024) data = { truncado: true };
+      if (kind === 'tela-azul' && memory.events({ kind, from: at, to: at, limit: 1 }).length) return; // a Imunidade relê os mesmos despejos a cada verificação
       const id = memory.addEvent({ kind, at, data });
       if (id < 0) log('evento', 'evento não gravou');
       if (kind === 'lentidao') {
@@ -236,6 +246,7 @@ function instalarObservacao(cerebro) {
         const culprit = typeof data.culprit === 'string' ? data.culprit.slice(0, 80) : null;
         if (culprit && data.kind === 'cpu' && !isGame(culprit) && !(memory.record('relacao', { data: { edgeId: 'programa_pesado>cpu', kind: 'visto', at, culprit, origem: 'lentidao' } }) > 0)) log('evento', 'relação do culpado não gravou');
       } else if (kind === 'lab') noteLab(data); // um resultado do lab não abre investigação
+      else if (id > 0 && (kind === 'surpresa' || kind === 'tela-azul')) fecharLaco(id, kind, at, data);
       else if (kind === 'diario') mudadosCache = null; // o Diário mudou: a próxima investigação relê os ajustes mexidos
     }, null);
   }
@@ -258,6 +269,7 @@ function instalarObservacao(cerebro) {
       if (!(id > 0)) { log('incidente', 'o incidente da caixa-preta não gravou'); return null; }
       if (amostras.length) memory.camera.put(`incidente:${id}`, amostras);
       cerebro.sentir('travou');
+      fecharLaco(id, 'incidente', inc.at, data);
       emit({ incidente: id });
       return { id, at: inc.at, ...data };
     }, null);

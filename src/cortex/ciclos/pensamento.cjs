@@ -101,7 +101,7 @@ function instalarPensamento(cerebro) {
     const jogo = posJogo(st);
     const s = surpresa(st);
     const d = cerebro.desdeReflexao();
-    const pergunta = Lembrancas.perguntaProvavel({ investigacoes: list({ limit: 10 }).map((i) => ({ sintoma: rotulo(i.symptom), status: i.status })), propostas: proposals().items });
+    const pergunta = Lembrancas.perguntaProvavel({ investigacoes: list({ limit: 10 }).map((i) => ({ sintoma: rotulo(i.symptom), status: i.status })), imunidade: safe('imunidade', () => cerebro.deps.imunidade?.() || null, null), propostas: proposals().items });
     return [
       ...(jogo ? [doJogo(jogo)] : []),
       ...(s ? [daSurpresa(s)] : []),
