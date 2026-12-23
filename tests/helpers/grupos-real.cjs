@@ -26,10 +26,9 @@ async function principal() {
   /** Um programa que gasta um núcleo, no próprio grupo, preso ao núcleo 0 para disputar com o outro. */
   const abrir = (nome) => {
     const programa = path.join(pasta, nome);
-    fs.copyFileSync(process.execPath, programa);
-    fs.chmodSync(programa, 0o755);
+    fs.symlinkSync('/bin/sh', programa); // o Linux dá ao processo o nome do atalho
     const unidade = `app-teste-${nome}-${process.pid}.scope`;
-    abertos.push(spawn(linuxTool('systemd-run'), ['--user', '--scope', '--slice=app.slice', `--unit=${unidade}`, linuxTool('taskset'), '-c', '0', programa, '-e', 'for (;;);'], { stdio: 'ignore' }));
+    abertos.push(spawn(linuxTool('systemd-run'), ['--user', '--scope', '--slice=app.slice', `--unit=${unidade}`, linuxTool('taskset'), '-c', '0', programa, '-c', 'while :; do :; done'], { stdio: 'ignore' }));
     return unidade;
   };
   let anotado = null;
