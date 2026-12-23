@@ -21,18 +21,19 @@ const { makeRedactor } = require('../electron/scrubber.cjs');
 const MIN = 60000;
 const DIA = 24 * 60 * MIN;
 const T0 = new Date(2026, 11, 23, 20, 0, 0).getTime();
-const nasPastas = (t) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-linha-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 })); return dir; };
+/** `antes` fecha o que ficou aberto na pasta: o Windows não apaga um banco em uso. */
+const nasPastas = (t, antes = () => {}) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-linha-')); t.after(() => { antes(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); }); return dir; };
 
 function pc(t) {
-  const dir = nasPastas(t);
+  let aberta = null;
+  const dir = nasPastas(t, () => aberta?.close());
   const clock = { t: T0 };
   const now = () => clock.t;
   const opened = createMemory({ dir, now });
   const { memory } = opened;
-  let aberta = true;
-  t.after(() => { if (aberta) memory.close(); });
+  aberta = memory;
   const cortex = Cortex.createCortex({ memory: opened, platform: 'win32', rhythm: createRhythm(), now, idleSec: () => 0, gameInForeground: async () => false, onBattery: () => false });
-  return { dir, clock, memory, cortex, fechar: () => { aberta = false; memory.close(); } };
+  return { dir, clock, memory, cortex, fechar: () => { aberta = null; memory.close(); } };
 }
 /** Dois minutos a 1 Hz: a placa enche nos últimos 14 s e o FPS cai nos últimos 8. */
 function doisMinutos(em, extra = () => ({})) {

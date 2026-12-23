@@ -8,6 +8,8 @@
     <RootNamespace>Nexo.SensorHost</RootNamespace>
     <PublishSingleFile>true</PublishSingleFile>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- O coletor passa quase o tempo todo parado: sem os contadores que o .NET guarda para otimizar código quente. -->
+    <TieredPGO>false</TieredPGO>
     <!-- Versão do protocolo do serviço: o app reinstala o serviço quando ela muda. -->
     <Version>2.0.0</Version>
   </PropertyGroup>
