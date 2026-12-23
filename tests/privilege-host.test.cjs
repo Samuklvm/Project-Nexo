@@ -12,7 +12,7 @@ const { doRaioX } = require('../electron/broker/verbos.cjs');
 const { TWEAKS } = require('../electron/system-scan.cjs');
 const { parseKernelDump } = require('../electron/imunidade.cjs');
 const { despejoFalso } = require('./helpers/despejo-falso.cjs');
-const { conferirTravadas } = require('./helpers/eventos-windows.cjs');
+const { conferirPortaUsb, conferirTravadas } = require('./helpers/eventos-windows.cjs');
 const { servicoFalso } = require('./helpers/servico-falso.cjs');
 
 const RAIZ = path.join(__dirname, '..');
@@ -173,6 +173,7 @@ test('serviço em C#: aperto de mão, catálogo, contador e HMAC', { skip: proce
   assert.equal((await s.pedir('net-dns', { ifIndex: 7, servers: ['1.1.1.1', '2606:4700:4700::1111', '1.0.0.1'] })).result.feito, '(7, 1.1.1.1,1.0.0.1, 2606:4700:4700::1111)');
   for (const ruim of [{ ifIndex: 0, reset: true }, { ifIndex: 7, servers: [] }, { ifIndex: 7, servers: ['1.1.1.1; calc'] }]) assert.equal((await s.pedir('net-dns', ruim)).ok, false);
   assert.equal((await s.pedir('restore-point', { description: "Nexo' & calc\n - antes" })).result.feito, 'Nexo    calc  - antes');
+  await conferirPortaUsb(s.pedir);
   // O despejo de tela azul lido em C# dá o mesmo que a leitura em JavaScript, inteiro, cortado ou com a lista quebrada.
   const { buf, T } = despejoFalso();
   const quebrado = Buffer.from(buf);

@@ -13,6 +13,7 @@ const DeepScan = require('../deep-scan.cjs');
 const { createDeepAnalysis, createLinuxSystemReader } = require('../deep-run.cjs');
 const { t } = require('../../src/i18n.js');
 const NetDoctor = require('../net-doctor.cjs');
+const { createUsbDissector } = require('../usb-dissector.cjs');
 
 module.exports = function instalar(nx) {
   const {
@@ -109,6 +110,7 @@ module.exports = function instalar(nx) {
   const deepAnalysis = createDeepAnalysis({
     platform: process.platform, runPowerShellCode, spawnFn: spawn,
     saudeDosDiscos: () => nx.leituras.saude(), reinicioPendente: () => nx.reinicioSeguro.pendente(),
+    portasUsb: () => createUsbDissector({ fs, path, coletor: async () => (await runCode(nx.coletor, ['--usb-map'], 15000)).stdout }).ler(),
     linuxCollector: IS_LINUX ? DeepScan.createLinuxCollector({ fs, path, os, run: (file, args) => runCode(file, args) }) : null,
     linuxProcesses: IS_LINUX ? () => linux.processSample() : null,
     linuxSystem: IS_LINUX ? createLinuxSystemReader({ fs }) : null,

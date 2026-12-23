@@ -120,7 +120,7 @@
     const network = (Array.isArray(inv.network) ? inv.network : []).slice(0, 8).map(decodeNetwork);
     return {
       kind: system.kind, kindLabel: system.kindLabel, virtual: system.virtual, system: { maker: system.maker, model: system.model }, cpu, board,
-      memory: decodeMemory(inv.memory, cpu), gpus, displays, disks, network, battery, os: decodeOs(inv.os),
+      memory: decodeMemory(inv.memory, cpu), gpus, displays, disks, network, battery, usb: inv.usb || null, os: decodeOs(inv.os),
       nvmeControllers: (Array.isArray(inv.nvme) ? inv.nvme : []).slice(0, 6).map((item) => ({ name: str(item?.name, 60) || null, link: decodeLink(item?.link) })).filter((item) => item.link)
     };
   }

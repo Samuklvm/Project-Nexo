@@ -18,9 +18,11 @@ internal sealed class Instante(long frequencia, Func<ulong, string?> driverEm)
     internal const uint Compositor = 0x9e9bba3c, Som = 0xae4bd3be, Direct3D = 0x5d8087dd, Video = 0x802ec45a, Programas = 0x22fb2cd6, Energia = 0x0f67e49f, Hardware = 0xc26c4f3c;
 
     private const int Vagas = 1024, FatiasPorSegundo = 4, Nucleos = 1024, MaxEnderecos = 4096;
-    private const double DriverMs = 2, PaginaMs = 20, DiscoMs = 100, ShaderMs = 20, NucleoTomado = 50, VideoMb = 16;
+    private const double DriverMs = 2, UsbMs = 0.5, PaginaMs = 20, DiscoMs = 100, ShaderMs = 20, NucleoTomado = 50, VideoMb = 16;
 
-    private sealed class Driver(string? nome) { public readonly string? Nome = nome; public long Fatia; }
+    private sealed class Driver(string? nome) { public readonly string? Nome = nome; public readonly bool Usb = nome is not null && PilhaUsb.Contains(nome); public long Fatia; }
+    /// <summary>Um mouse de 8 kHz chama a cada 0,125 ms: nestes, meio milissegundo já é fila (item 8).</summary>
+    private static readonly HashSet<string> PilhaUsb = new(StringComparer.OrdinalIgnoreCase) { "usbxhci.sys", "ucx01000.sys", "usbhub3.sys", "usbhub.sys", "usbport.sys", "usbccgp.sys", "hidusb.sys", "hidclass.sys", "mouhid.sys", "mouclass.sys", "kbdhid.sys", "kbdclass.sys" };
     private sealed class Soma { public long De, At; public double Valor; }
     private readonly record struct Marca(long N, string Tipo, double De, double At, double Valor, string? Quem);
 
@@ -83,7 +85,9 @@ internal sealed class Instante(long frequencia, Func<ulong, string?> driverEm)
         driver.Fatia += durou;
         double ms = Ms(durou);
         if (ms > _piorMs) { _piorMs = ms; _piorQuem = driver.Nome; }
-        if (ms >= DriverMs && driver.Nome is not null) Pior("irq", driver.Nome, comecou, quando, ms);
+        if (driver.Nome is null) return;
+        if (ms >= DriverMs) Pior("irq", driver.Nome, comecou, quando, ms);
+        else if (ms >= UsbMs && driver.Usb) Pior("usb-lento", driver.Nome, comecou, quando, ms);
     }
 
     private Driver DonoDe(ulong rotina)

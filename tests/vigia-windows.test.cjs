@@ -108,7 +108,7 @@ test('os quadros pararam de chegar: pergunta uma vez por parada', () => {
 
 test('os sinais do Windows têm texto, causa conhecida e ordem', () => {
   const m = (tipo, extra = {}) => ({ tipo, valor: 42, quem: 'nvlddmkm.sys', comum: false, ...extra });
-  const novos = ['whea', 'travado-por', 'impasse', 'irq', 'driver-soma', 'freio', 'pagina', 'vram-saiu', 'shader-novo', 'disco-lento', 'som', 'compositor', 'programa'];
+  const novos = ['whea', 'travado-por', 'impasse', 'irq', 'driver-soma', 'freio', 'pagina', 'vram-saiu', 'shader-novo', 'disco-lento', 'som', 'compositor', 'programa', 'usb-lento'];
   const todos = sinais(novos.toReversed().map((tipo) => m(tipo)));
   assert.deepEqual(todos.map((s) => s.id), novos.filter((tipo) => tipo !== 'driver-soma'), 'o atraso de um driver já diz o que a soma dele diria');
   for (const s of todos) assert.doesNotMatch(s.texto, /\{|cortex\.|undefined|null/, s.texto);
