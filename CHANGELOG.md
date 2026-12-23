@@ -6,6 +6,25 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## Português
 
+### 0.11.19: o Cortex que pensa o dia inteiro (nona parte)
+- Aviso: nona parte da atualização grande do Cortex, lançada em partes menores.
+- Aviso: a tradução segue incompleta (cerca de dois terços dos textos em 8 idiomas e metade em russo); o que falta aparece em inglês ou português.
+- Aviso: esta versão ainda não tem assinatura digital; o aviso e o que fazer continuam nas notas e no README.
+- Novo: pensamento contínuo com IA grátis (a cada 10 min parado, 20 em uso, nunca em jogo), pulso local de 28 medidas por segundo com surpresas por contexto, cientista noturno, contas da noite (t-digest e CUSUM) e ideias em três níveis.
+- Novo: "Enquanto você esteve fora" no Início, etiqueta do que o Cortex faz na Conversa e busca por sentido opcional (FTS5 e vetores, modelo local de 157 MB).
+- Novo: Conversa que troca de IA grátis no meio da resposta, funciona sem IA, lê imagens, volta atrás (/voltar), resume (/resumir), consulta a memória por partes e lê registros do Windows por servidores MCP internos só de leitura, com cinco roteiros de investigação.
+- Novo: enxame de até 5 IAs grátis com quatro verificadores e peso por acerto, desempate opcional com IA paga (desligado), hipóteses da IA como suspeita fraca e quadro de raciocínio que sobrevive à troca de IA.
+- Novo: Z.ai, Jan, KoboldCpp e GPT4All; governador que põe a pessoa na frente; "Acerto de primeira" no Raio-X das IAs; catálogo de IAs pela CDN.
+- Novo: guardião contra o Windows Update, reinício com motivos e portões, volta do ajuste adiado depois de uma queda e horas ativas pelo uso real.
+- Novo: início mais rápido (programas parados há 14 dias, atraso de cada um e teste do `WaitForIdleState`) e plano de energia por jogo.
+- Melhoria: teste A/B que continua por até 30 dias no mesmo ambiente, conferência de 10 s antes de medir, receitas provadas pelo Laboratório e exame de cada travada com erros WHEA.
+- Melhoria: descobertas com Microsoft Learn, notas da NVIDIA, kernel e ArchWiki; lista fechada de pastas e tipos de arquivo para a IA.
+- Melhoria: janela de Novidades com emoji por item, cor por versão e meses; barra lateral mais transparente.
+- Correção: o reinício pelo Nexo não usa mais o fechamento forçado do Windows, e o teste com reinício espera chamada ou arquivo sem salvar.
+- Correção: relação descartada que voltava a pesar; Conversa que quebrava sem a memória do Cortex; buscas sem a versão do Windows; conserto ou limpeza cortado pelo desligamento no Linux.
+- Bastidores: limite de pedidos no servidor, com Upstash e QStash opcionais e desligados; lente de voz nos 10 idiomas; o instalador de teste abre o app e confere as leituras.
+- Testes: suíte completa — 2.086 aprovados, zero falhas (3 só rodam no Windows).
+
 ### 0.11.18: o Nexo de cara nova e o Cortex à vista (oitava parte)
 - Aviso: oitava parte da atualização grande do Cortex, lançada em partes menores.
 - Aviso: a tradução sai incompleta nesta versão; o que falta aparece em inglês ou português, e o app avisa quem usa um idioma incompleto (porcentagem em Ajustes, Geral). O resto chega nas próximas atualizações.
@@ -341,6 +360,25 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 ---
 
 ## English
+
+### 0.11.19: the Cortex that thinks all day (ninth part)
+- Notice: ninth part of the big Cortex update, released in smaller pieces.
+- Notice: the translation is still incomplete (about two thirds of the texts in 8 languages and half in Russian); what is missing shows in English or Portuguese.
+- Notice: this version is not digitally signed yet; the notice and what to do remain in the notes and the README.
+- New: continuous thinking with free AI (every 10 min idle, 20 in use, never in a game), a local pulse of 28 readings per second with surprises by context, a night scientist, nightly math (t-digest and CUSUM) and ideas in three levels.
+- New: "While you were away" on Home, a label in Conversation with what Cortex is doing, and optional search by meaning (FTS5 and vectors, 157 MB local model).
+- New: Conversation switches free AIs mid-answer, works with no AI, reads images, goes back (/rewind), summarizes (/compact), looks up memory in parts and reads Windows logs through internal read-only MCP servers, with five investigation guides.
+- New: a swarm of up to 5 free AIs with four verifiers and weight by accuracy, optional tie-break with a paid AI (off), AI hypotheses as weak suspects and a reasoning board that survives switching AIs.
+- New: Z.ai, Jan, KoboldCpp and GPT4All; a governor that puts the person first; "Right the first time" in the AI X-ray; AI catalog through the CDN.
+- New: guardian against Windows Update, restarts with reasons and gates, return of a pending tweak after a crash and active hours from real use.
+- New: faster startup (programs unused for 14 days, each one's delay and a `WaitForIdleState` test) and a power plan per game.
+- Improvement: A/B tests that continue for up to 30 days in the same environment, a 10 s check before measuring, recipes proved by the Lab and an exam of every stutter with WHEA errors.
+- Improvement: findings with Microsoft Learn, NVIDIA notes, the kernel and ArchWiki; a closed list of folders and file types for the AI.
+- Improvement: What's new window with an emoji per item, a color per version and months; more transparent sidebar.
+- Fix: restarting from Nexo no longer uses Windows' forced close, and the restart test waits for a call or an unsaved file.
+- Fix: a discarded link that regained weight; Conversation breaking without Cortex's memory; searches without the Windows version; repair or cleanup cut off by a shutdown on Linux.
+- Behind the scenes: request limits on the server, with Upstash and QStash optional and off; voice lint in the 10 languages; the test installer opens the app and checks the readings.
+- Tests: full suite — 2,086 passed, zero failures (3 only run on Windows).
 
 ### 0.11.18: a fresh Nexo and a Cortex you can watch (eighth part)
 - Notice: eighth part of the big Cortex update, released in smaller pieces.

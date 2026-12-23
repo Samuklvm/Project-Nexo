@@ -34,9 +34,9 @@
 
 ---
 
-## What's new in 0.11.18
+## What's new in 0.11.19
 
-**A fresh Nexo and a Cortex you can watch.** Screens were reorganized, the background became an animated flower field and "Live Mind" shows what Cortex is doing, step by step. Nexo opens without administrator: a small service makes the system changes. Before every Windows change, it saves a backup you can restore without the app. The AI guide compares the free options with your own key, and the spending cap is checked before each question. The translation into the other 9 languages is still incomplete, and the app tells you when parts are missing.
+**The Cortex that thinks all day.** With a free AI connected, it follows the PC, asks itself questions and tells you on Home what it found while you were away. Conversation moves to another AI when one gets stuck, reads images and answers even with no AI at all. Nexo puts back tweaks that Windows Update undoes, shows what you could lose before a restart and turns on each game's power plan. The translation into the other 9 languages is still incomplete, and the app tells you when parts are missing.
 
 | Version | What changed |
 |---|---|
@@ -51,13 +51,14 @@
 | 0.11.16 | Conversation that shows its reasoning and thinks on its own while the PC is idle, memory across conversations, Cortex that weighs the Change log tweaks and the stutter black box. |
 | 0.11.17 | Conversation that controls the app and the PC, 10 languages, encrypted Sync 2.0, free AI router, Global Method Library and Riot, Battle.net and Lutris in the Library. |
 | 0.11.18 | Reorganized interface, Biome Flowers background, Cortex Live Mind, Nexo without administrator, backup before every change, AI guide and cap, and more translated parts (translation still incomplete). |
+| 0.11.19 | Cortex that thinks all day, Conversation that switches AIs, reads images and works with no AI, guardian against Windows Update, faster startup and a power plan per game. |
 
-[Version 0.11.18](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.18) · [Detailed notes](docs/releases/v0.11.18.md) · [Full version history](CHANGELOG.md#english)
+[Version 0.11.19](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.19) · [Detailed notes](docs/releases/v0.11.19.md) · [Full version history](CHANGELOG.md#english)
 
 ## 📥 Installation
 
 > [!NOTE]
-> The Windows installers for 0.11.18 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
+> The Windows installers for 0.11.19 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
 
 1. Download from the [latest release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
    - **Windows:** `Nexo-Instalador-*.exe` (visual installer) or `Nexo-Setup-*.exe`.
