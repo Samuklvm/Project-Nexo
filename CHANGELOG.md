@@ -6,6 +6,24 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## Português
 
+### 0.11.20: o detetive das travadas (décima parte)
+- Aviso: décima parte da atualização grande do Cortex, lançada em partes menores.
+- Aviso: a tradução segue incompleta (inglês, espanhol e francês quase prontos, alemão perto de 80%, quatro idiomas em dois terços e russo na metade); o que falta aparece em inglês ou português.
+- Aviso: esta versão ainda não tem assinatura digital; o aviso e o que fazer continuam nas notas e no README.
+- Novo: Caixa-Preta com o nome de quem segurou o PC (eventos do Windows ao vivo pelo serviço de ajustes; PSI, PipeWire e sysfs no Linux), pausa do PC ou só do jogo (pulso de 100 Hz) e quem trava quem (WCT), que não roda com anti-cheat aberto.
+- Novo: linha do tempo de cada travada, arquivo `.nexotrace` sem dados pessoais, "Travou agora!" que acha o quadro ruim, busca de travadas na Conversa e investigação aberta na hora.
+- Novo: nota de fluidez no relatório, com o momento da piora e a comparação com sessões e ajustes anteriores; ligações de causa aprendidas à noite (PCMCI+).
+- Novo: o PC arrumado quando um jogo abre (energia, programas de fundo e núcleos), ventoinhas NVIDIA adiantadas (desligado), teste da internet cheia (RPM), vazamento de memória e memória de espera (desligado).
+- Novo: escudo contra resposta inventada, com procedência de cada lembrança, confiança calibrada, âncoras em medidas do PC, conferência das falas e IAs que tentam derrubar a resposta.
+- Novo: conexão da placa de vídeo, mapa das portas USB, SSD lido com fila e estado do BypassIO, blocos do Ryzen, engasgo do fTPM e selo "Forja fria".
+- Novo (Linux): jogo em primeiro plano no Sway, no Hyprland e parecidos, Olhar profundo (bpftrace), Agendador de jogo (sched_ext), uso da placa AMD e aviso do cache de shader da NVIDIA.
+- Melhoria: memória devolvida na bandeja, minimizado, coberto ou sem foco (de 187 para 21 MB só do Nexo, minimizado, num Windows de teste sem placa de vídeo), sem mudar o visual.
+- Melhoria: memória de vídeo contada só para o jogo, volta do Alt+Tab, caminho dos quadros até a tela, programas por cima do jogo e engasgo conforme o monitor.
+- Melhoria: Ollama dentro da memória de vídeo livre, plano de energia da pessoa nunca editado, PresentMon conferido antes de abrir e canal binário dos sensores.
+- Correção: app escondido gastava a mesma memória de aberto; fundo animado rodava com o jogo na frente; "Diagnosticar a rede" não fazia nada; mensagens de erro com um pedaço técnico em inglês.
+- Correção: teste da placa de vídeo parava ao esconder a janela; resumo da sessão com maiúscula no meio; textos do Linux sobre o Wayland.
+- Testes: suíte completa — 2.341 aprovados, zero falhas (4 pulados no Linux).
+
 ### 0.11.19: o Cortex que pensa o dia inteiro (nona parte)
 - Aviso: nona parte da atualização grande do Cortex, lançada em partes menores.
 - Aviso: a tradução segue incompleta (cerca de dois terços dos textos em 8 idiomas e metade em russo); o que falta aparece em inglês ou português.
@@ -360,6 +378,24 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 ---
 
 ## English
+
+### 0.11.20: the stutter detective (tenth part)
+- Notice: tenth part of the big Cortex update, released in smaller pieces.
+- Notice: the translation is still incomplete (English, Spanish and French almost done, German near 80%, four languages at two thirds and Russian at half); what is missing shows in English or Portuguese.
+- Notice: this version is not digitally signed yet; the notice and what to do remain in the notes and the README.
+- New: a Black box that names what held the PC (live Windows events through the system service; PSI, PipeWire and sysfs on Linux), a pause of the PC or only of the game (100 Hz pulse) and who is blocking whom (WCT), which does not run with an anti-cheat open.
+- New: a timeline for every stutter, a `.nexotrace` file without personal data, "Froze just now!" that finds the bad frame, stutter search in Conversation and investigations opened right away.
+- New: smoothness score in the report, with the moment it got worse and a comparison with earlier sessions and tweaks; causal links learned at night (PCMCI+).
+- New: the PC tidied up when a game opens (power, background programs and cores), earlier NVIDIA fans (off), full internet test (RPM), memory leaks and standby memory (off).
+- New: a shield against made-up answers, with the origin of every memory, calibrated confidence, anchors in PC measurements, checked statements and AIs that try to knock the answer down.
+- New: graphics card connection, USB port map, SSD read with a queue and BypassIO state, Ryzen blocks, fTPM stutter and the "Cold forge" badge.
+- New (Linux): foreground game on Sway, Hyprland and similar, Deep look (bpftrace), Game scheduler (sched_ext), AMD card usage and an NVIDIA shader cache warning.
+- Improvement: memory given back in the tray, minimized, covered or unfocused (from 187 to 21 MB of Nexo's own, minimized, on a test Windows with no graphics card), with no change in the visuals.
+- Improvement: video memory counted for the game alone, return from Alt+Tab, the frames' path to the screen, programs over the game and hitches according to the monitor.
+- Improvement: Ollama within free video memory, the person's power plan is never edited, PresentMon checked before opening and a binary sensor channel.
+- Fix: the hidden app used as much memory as when open; the animated background ran with a game in front; "Diagnose the network" did nothing; error messages with a raw technical piece.
+- Fix: the graphics card test stopped when the window was hidden; session summary with a capital letter in the middle; Linux texts about Wayland.
+- Tests: full suite — 2,341 passed, zero failures (4 skipped on Linux).
 
 ### 0.11.19: the Cortex that thinks all day (ninth part)
 - Notice: ninth part of the big Cortex update, released in smaller pieces.
