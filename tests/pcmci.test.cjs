@@ -160,8 +160,8 @@ test('item 24: a noite grava o atraso no Gêmeo, sobe a ligação do mapa e tira
   opened.memory.batch(() => {
     for (let i = 3000; i > 0; i -= 1) {
       gpu = 0.6 * gpu + g();
-      temp = 0.5 * temp + 0.7 * antes[1] + g(); // a temperatura segue a placa de 2 minutos atrás
-      mem = 0.5 * mem + 0.7 * antes[1] + g(); // e a memória também: as duas parecem juntas sem ser
+      temp = 0.2 * temp + 2 * antes[1] + g(); // a temperatura segue a placa de 2 minutos atrás
+      mem = 0.2 * mem + 2 * antes[1] + g(); // e a memória também: as duas parecem juntas sem ser
       antes.unshift(gpu); antes.pop();
       opened.memory.addMinute({ t: clock.t - i * MIN, cpu: 20, mem: 50 + 3 * mem, disk: 40, gpu: 50 + 4 * gpu, temp: 60 + 3 * temp, cpuTemp: null, clock: null, clockRatio: null });
     }
