@@ -18,6 +18,7 @@ internal static class CaminhoDoSsd
     private const uint Perguntar = 3; // FS_BPIO_OP_QUERY: só pergunta, não liga nada
     private const uint PedirBypassIo = 0x90448, PedirPropriedade = 0x2D1400; // FSCTL_MANAGE_BYPASS_IO e IOCTL_STORAGE_QUERY_PROPERTY
     private const uint LerAtributos = 0x80, Compartilhar = 7, Existente = 3, Pasta = 0x02000000;
+    private const uint SemCache = 0x20000000; // o atalho é da leitura sem cache: aberto do jeito comum, o NTFS responde "não" sobre a própria abertura
     private const int TamanhoDaPergunta = 24, TamanhoDaResposta = 352;
 
     public static List<VolumeLido> Ler() => [.. DriveInfo.GetDrives().Where(d => d is { DriveType: DriveType.Fixed, IsReady: true }).Take(12).Select(d => Ler(d.Name))];
@@ -26,7 +27,7 @@ internal static class CaminhoDoSsd
     {
         string letra = raiz[..1];
         int? barramento = Barramento(letra);
-        using SafeFileHandle pasta = CreateFileW(raiz, LerAtributos, Compartilhar, 0, Existente, Pasta, 0);
+        using SafeFileHandle pasta = CreateFileW(raiz, LerAtributos, Compartilhar, 0, Existente, Pasta | SemCache, 0);
         if (pasta.IsInvalid) return new VolumeLido(letra, barramento, Marshal.GetLastPInvokeError(), null, null, null, null);
         byte[] pergunta = new byte[TamanhoDaPergunta], resposta = new byte[TamanhoDaResposta];
         BitConverter.TryWriteBytes(pergunta, Perguntar);

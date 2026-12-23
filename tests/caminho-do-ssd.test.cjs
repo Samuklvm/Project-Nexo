@@ -25,6 +25,12 @@ test('coletor: livre, preso e sem resposta são três coisas diferentes', () => 
   assert.equal(doColetor('{}'), null);
 });
 
+test('coletor: um "não" do próprio NTFS é sobre a pergunta, não sobre o SSD (Windows do CI, 23/12)', () => {
+  const r = ler([{ ...C, estado: 0xC00004D5, driver: 'ntfs.sys', motivo: 'Handles opened for cached IO not supported' }], null);
+  assert.deepEqual(r.volumes, [{ letra: 'C', nvme: true, livre: null, driver: null, motivo: null }]);
+  assert.deepEqual(achados(r), []);
+});
+
 test('achados: diz quem impede o atalho e nunca manda desligar proteção', () => {
   const preso = achados(ler([{ ...C, estado: 1, driver: 'fvevol.sys', motivo: 'x' }, { ...C, letra: 'D', estado: 1, driver: 'fvevol.sys' }, { ...C, letra: 'E', estado: 1, driver: 'nuvem.sys' }]));
   assert.deepEqual(preso.map((f) => [f.id, f.severity]), [['ssd-atalho-fvevol.sys', 'info'], ['ssd-atalho-nuvem.sys', 'info'], ['ssd-fila-ok', 'ok']]);

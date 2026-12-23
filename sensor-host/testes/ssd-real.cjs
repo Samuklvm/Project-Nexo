@@ -23,6 +23,7 @@ async function principal() {
   for (const v of volumes) {
     const dito = await rodar(systemTool('fsutil.exe'), ['bypassio', 'state', '/v', `${v.letra}:\\`], { windowsHide: true }).then((r) => r.stdout, (erro) => `${erro.stdout}${erro.message}`);
     console.log(v, '\n', dito);
+    assert.equal(v.livre === null, !/BypassIo on/i.test(dito), 'o Nexo só fica sem resposta quando o fsutil também fica');
     if (v.livre === true) assert.match(dito, /is currently supported/i);
     if (v.livre === false) assert.doesNotMatch(dito, /is currently supported/i);
     if (v.driver) assert.ok(dito.toLowerCase().includes(v.driver.toLowerCase()), `${v.driver} é quem o fsutil também aponta`);
