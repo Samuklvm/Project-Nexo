@@ -71,7 +71,7 @@ function createMangoRunner({ fs, path, dir, emit = () => {}, now = Date.now, int
       lastEmit = now();
       const recent = frames.slice(-240);
       const avgMs = recent.reduce((sum, frame) => sum + frame.ms, 0) / recent.length;
-      const pior = recent.reduce((a, frame) => (frame.ms > a.ms ? frame : a));
+      const pior = recent.reduce((a, frame) => (frame.ms > a.ms ? frame : a), recent[0]);
       emit('fps:update', { fps: 1000 / avgMs, worstMs: pior.ms, frames: frames.length, ...(pior.t === undefined ? {} : { worstEm: comecou + pior.t }) });
     }
   }

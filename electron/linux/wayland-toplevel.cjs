@@ -46,7 +46,7 @@ function leitor(corpo) {
   let em = 0;
   const numero = () => { const v = corpo.readUInt32LE(em); em += 4; return v; };
   const bloco = () => { const n = numero(); const b = corpo.subarray(em, em + n); em += alinhar(n); return b; };
-  return { numero, texto: () => bloco().toString('utf8').replace(/\0.*$/s, ''), lista: () => { const b = bloco(); return Array.from({ length: b.length >> 2 }, (_, i) => b.readUInt32LE(i * 4)); } };
+  return { numero, texto: () => bloco().toString('utf8').split('\0', 1)[0], lista: () => { const b = bloco(); return Array.from({ length: b.length >> 2 }, (_, i) => b.readUInt32LE(i * 4)); } };
 }
 /** Separa as mensagens inteiras de um pedaço do fluxo; o que sobrou espera o próximo. */
 function separar(bytes) {

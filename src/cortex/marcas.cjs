@@ -85,7 +85,7 @@ function criarMarcas({ now = Date.now, vagas = VAGAS } = {}) {
       const doTipo = recentes.filter((m) => m.tipo === tipo);
       const dentro = doTipo.filter((m) => m.at >= w.de);
       if (!dentro.length) continue;
-      const pior = dentro.reduce((a, m) => ((m.valor ?? 0) > (a.valor ?? 0) ? m : a));
+      const pior = dentro.reduce((a, m) => ((m.valor ?? 0) > (a.valor ?? 0) ? m : a), dentro[0]);
       out.push({ tipo, vezes: dentro.length, valor: pior.valor, quem: pior.quem, antesMs: Math.max(0, Math.round(w.ate - DEPOIS_MS - pior.at)), comum: fora(doTipo, w, inicio) >= COMUM, exata: w.exata });
     }
     return out;

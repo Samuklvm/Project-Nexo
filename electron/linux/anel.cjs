@@ -13,7 +13,7 @@ const MIN_MS = 200; // duas leituras coladas dariam uma conta sem precisão: rep
 
 /** /proc/stat → os tempos do processador, em centésimos de segundo, e o total de interrupções atendidas. */
 function interpretarStat(texto) {
-  const tempos = /^cpu +([\d ]+)$/m.exec(String(texto))?.[1].split(' ').map(Number);
+  const tempos = /^cpu +(\d[\d ]*)$/m.exec(String(texto))?.[1].split(' ').map(Number);
   const interrupcoes = Number(/^intr (\d+)/m.exec(String(texto))?.[1]);
   if (!tempos || tempos.length < 7) return null;
   // user, nice, system, idle, iowait, irq, softirq, steal; os de convidado já estão dentro de user e nice.
