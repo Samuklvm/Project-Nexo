@@ -39,11 +39,14 @@ internal static class PrimeiroPlano
 
     private static string Nome(int pid) => Processos.Ler().FirstOrDefault(process => process.Pid == pid).Name ?? "";
 
-    private static bool TelaCheia(nint window)
+    /// <summary>O monitor onde está a maior parte da janela.</summary>
+    public static nint Monitor(nint window) => MonitorFromWindow(window, NearestMonitor);
+
+    public static bool TelaCheia(nint window)
     {
         if (!GetWindowRect(window, out Rect rect)) return false;
         var monitor = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-        if (!GetMonitorInfoW(MonitorFromWindow(window, NearestMonitor), ref monitor)) return false;
+        if (!GetMonitorInfoW(Monitor(window), ref monitor)) return false;
         Rect screen = monitor.Monitor;
         return rect.Left <= screen.Left && rect.Top <= screen.Top && rect.Right >= screen.Right && rect.Bottom >= screen.Bottom;
     }

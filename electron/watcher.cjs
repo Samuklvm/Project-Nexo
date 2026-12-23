@@ -63,8 +63,9 @@ const defaultAlive = (pid) => { try { process.kill(pid, 0); return true; } catch
 /**
  * Lógica de decisão separada do PowerShell para ser testável.
  * `match(path)` devolve o jogo da biblioteca (ou null). Exige 2 leituras seguidas para evitar alarme falso.
+ * `porTipo` (perf/tipos-de-app.cjs) recebe as leituras enquanto nenhum jogo está aberto.
  */
-function createWatchLogic({ match = () => null, alive = defaultAlive, onStart = () => {}, onEnd = () => {} } = {}) {
+function createWatchLogic({ match = () => null, alive = defaultAlive, onStart = () => {}, onEnd = () => {}, porTipo = null } = {}) {
   let candidate = null;
   let current = null;
   return {
@@ -73,18 +74,22 @@ function createWatchLogic({ match = () => null, alive = defaultAlive, onStart = 
       if (current) return;
       const game = match(reading.path) || (reading.path ? null : match.byName?.(reading.name)) || null;
       const classified = game ? { isGame: game.kind !== 'app' } : Session.classifyForeground({ name: reading.name, path: reading.path, fullscreen: reading.fullscreen === true });
-      if (!classified.isGame) { candidate = null; return; }
+      if (!classified.isGame) { candidate = null; porTipo?.ver(reading); return; }
       if (candidate && candidate.pid === reading.pid) {
         current = { pid: reading.pid, name: game?.name || String(reading.name || t('biblioteca.main.jogo')).slice(0, 60), gameId: game?.id || null, since: Date.now() };
         candidate = null;
+        porTipo?.esquecer();
         onStart({ ...current });
       } else candidate = { pid: reading.pid };
     },
     tick() {
       if (current && !alive(current.pid)) { const ended = current; current = null; onEnd({ ...ended, endedAt: Date.now() }); }
+      if (!current) porTipo?.ronda();
     },
     current: () => (current ? { ...current } : null),
-    reset() { candidate = null; current = null; }
+    reset() { candidate = null; current = null; },
+    /** O observador foi desligado de propósito: quem estava sendo cuidado pelo tipo é devolvido. */
+    soltar() { porTipo?.parar(); }
   };
 }
 
@@ -93,7 +98,7 @@ function createWatchLogic({ match = () => null, alive = defaultAlive, onStart = 
  * mesmo encerramento, uma vez só por processo; a referência nunca fica presa e a volta automática é limitada.
  * Linha que chega de um processo que já não é o atual é ignorada.
  */
-function createWatcher({ spawnFn = spawn, eventos = null, platform = process.platform, match, alive, onStart, onEnd, onProblem = () => {}, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+function createWatcher({ spawnFn = spawn, eventos = null, platform = process.platform, match, alive, onStart, onEnd, porTipo, onProblem = () => {}, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   let child = null;
   let timer = null;
   let wanted = false;
@@ -101,9 +106,10 @@ function createWatcher({ spawnFn = spawn, eventos = null, platform = process.pla
   let restartTimer = null;
   let healthyTimer = null;
   let state = 'parado';
-  const logic = createWatchLogic({ match, alive, onStart, onEnd });
+  const logic = createWatchLogic({ match, alive, onStart, onEnd, porTipo });
   function stop() {
     wanted = false;
+    logic.soltar();
     clearTimer(restartTimer); restartTimer = null;
     clearTimer(healthyTimer); healthyTimer = null;
     child?.fechar();
@@ -148,11 +154,11 @@ function createWatcher({ spawnFn = spawn, eventos = null, platform = process.pla
  * Linux: mesma lógica, lendo o primeiro plano pelo xprop a cada 3 s (X11/XWayland). Geração (A22): leitura que
  * termina depois de parar (ou de um parar-e-ligar) é descartada; leituras nunca se sobrepõem.
  */
-function createLinuxWatcher({ linux, match, alive, onStart, onEnd, interval = 3000 }) {
+function createLinuxWatcher({ linux, match, alive, onStart, onEnd, porTipo, interval = 3000 }) {
   let timer = null;
   let generation = 0;
   let busy = false;
-  const logic = createWatchLogic({ match, alive, onStart, onEnd });
+  const logic = createWatchLogic({ match, alive, onStart, onEnd, porTipo });
   const tick = async () => {
     if (busy) return;
     busy = true;
@@ -166,7 +172,7 @@ function createLinuxWatcher({ linux, match, alive, onStart, onEnd, interval = 30
   };
   return {
     start() { if (!timer) { generation += 1; timer = setInterval(() => { tick().catch(() => {}); }, interval); } return { ok: true }; },
-    stop() { generation += 1; clearInterval(timer); timer = null; logic.reset(); },
+    stop() { generation += 1; clearInterval(timer); timer = null; logic.soltar(); logic.reset(); },
     isRunning: () => Boolean(timer), current: () => logic.current(), _tick: tick
   };
 }

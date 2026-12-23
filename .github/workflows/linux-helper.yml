@@ -5,10 +5,10 @@ name: Conferir o ajudante do Linux
 
 on:
   pull_request:
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   push:
     branches: [main]
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   workflow_dispatch:
 
 permissions:
@@ -43,6 +43,14 @@ jobs:
         run: |
           npm run build:psi
           NEXO_PSI=1 node --test tests/vigia-linux.test.cjs
+
+      # Sem root: os programas de fundo dão a vez para o jogo, pelo systemd da própria pessoa.
+      - name: Os grupos de programas
+        run: |
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          for i in $(seq 20); do systemctl --user is-active default.target && break; sleep 1; done
+          node tests/helpers/grupos-real.cjs
 
       - name: Montar o .deb, com uma cópia do node no lugar do Nexo
         run: |

@@ -1,19 +1,22 @@
 /*
  * O PC arrumado para o jogo aberto (v0.11.20, item 62): os núcleos certos para o jogo, os programas de fundo no modo de
- * eficiência e o modo de energia no máximo. Tudo temporário: volta quando o jogo fecha, e o coletor desfaz sozinho se o
+ * eficiência (e, desde a 0.11.21, as páginas que ninguém vê e as peças escondidas do Nexo: perf/ecoqos.cjs) e o modo de
+ * energia no máximo. Um programa de criação na frente (perf/tipos-de-app.cjs) recebe o mesmo, menos os núcleos. Tudo temporário: volta quando o jogo fecha, e o coletor desfaz sozinho se o
  * Nexo cair (sensor-host/JogoAberto.cs).
  *
  * Um programa que não deixa ser ajustado (acesso negado, o jeito de vários anti-cheats) é anotado pelo número do processo
  * e nunca é perguntado de novo. Com um anti-cheat aberto, o processo do jogo nem é tocado.
  *
- *   createJogoAberto({ eventos, ligado, ocupado, aoMudar }) → { comecou(jogo), terminou(), aoSair(), ultimo() }
+ *   createJogoAberto({ eventos, ligado, ocupado, aoMudar }) → { comecou(jogo), terminou(), pecas(), aoSair(), ultimo() }
  *     eventos   → win-events-s1.cjs (a conversa com o coletor)
  *     ocupado() → um teste do Nexo está medindo o PC agora: nada muda
  *     memoria   → { ligada(), cuidar(lida, pid) } de perf/memoria-de-espera.cjs
- *     aoMudar(resumo) → { nome, em, aberto, nucleos, fundo, energia, memoria }: memoria em bytes soltos neste jogo
+ *     pecasDoNexo() → os números das peças do Nexo que podem andar devagar agora; pecas() manda a lista de novo
+ *     aoMudar(resumo) → { nome, em, aberto, nucleos, fundo, abas, energia, memoria }: memoria em bytes soltos neste jogo
  */
 const { FUNDO, escolherNucleos } = require('./topology-scheduler.cjs');
 const { MELHOR_DESEMPENHO, porqueNao } = require('./power-overlay.cjs');
+const { PAGINAS } = require('./ecoqos.cjs');
 
 const ESPERA_MS = 5000;
 const RONDA_MS = 2 * 60000; // um atualizador que abriu no meio do jogo também entra
@@ -21,7 +24,7 @@ const ACESSO_NEGADO = 5;
 const MAX_NEGADOS = 200;
 const SAIDA_MS = 1500;
 
-function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false, memoria = null, aoMudar = () => {}, agora = Date.now, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false, memoria = null, pecasDoNexo = () => [], aoMudar = () => {}, agora = Date.now, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   let conversa = null;
   let pergunta = null; // { fato, responder }
   let relogio = null;
@@ -48,7 +51,11 @@ function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false,
   }
   const abrir = () => eventos.abrir({ jogo: true, aoLer: (lida) => { if (lida.fato === pergunta?.fato || lida.fato === 'erro') pergunta?.responder(lida.fato === 'erro' ? null : lida); }, aoSair: parar });
 
-  async function nucleos(pid, pc) {
+  const total = async (fato, nomes) => (await pedir(fato, nomes.join(';')))?.total;
+  const pecas = () => pedir('nexo', pecasDoNexo().join(','));
+
+  async function nucleos({ pid, tipo }, pc) {
+    if (tipo) return 'nao-e-jogo';
     if (pc.antiCheat) return 'anti-cheat';
     if (negados.has(pid)) return 'negado';
     const { motivo, ids } = escolherNucleos(pc);
@@ -67,7 +74,7 @@ function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false,
   }
   /** Ao abrir o jogo e a cada ronda. Quem olha se o jogo está na frente é o cuidar(). */
   async function espera() {
-    if (!memoria?.ligada()) return 0;
+    if (!memoria?.ligada() || resumo.nucleos === 'nao-e-jogo') return 0;
     const lida = await pedir('memoria');
     return lida ? memoria.cuidar(lida, resumo.pid) : 0;
   }
@@ -76,10 +83,11 @@ function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false,
     relogio = setTimer(() => {
       void emFila(async () => {
         if (!conversa) return;
-        const total = (await pedir('fundo', FUNDO.join(';')))?.total;
+        const [antes, antesAbas] = [resumo.fundo, resumo.abas];
+        resumo.fundo = (await total('fundo', FUNDO)) ?? antes;
+        resumo.abas = (await total('abas', PAGINAS)) ?? antesAbas;
         const solta = await espera();
-        if ((Number.isInteger(total) && total !== resumo.fundo) || solta) {
-          resumo.fundo = total ?? resumo.fundo;
+        if (resumo.fundo !== antes || resumo.abas !== antesAbas || solta) {
           resumo.memoria += solta;
           aoMudar(contar());
         }
@@ -95,8 +103,10 @@ function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false,
     conversa = abrir();
     const pc = await pedir('ler');
     if (!pc) { await desfazer(); return null; }
-    const fundo = (await pedir('fundo', FUNDO.join(';')))?.total || 0;
-    resumo = { pid: jogo.pid, nome: String(jogo.name || '').slice(0, 80), em: agora(), aberto: true, nucleos: await nucleos(jogo.pid, pc), fundo, energia: await energia(pc.energia), memoria: 0 };
+    const fundo = (await total('fundo', FUNDO)) || 0;
+    const abas = (await total('abas', PAGINAS)) || 0;
+    await pecas();
+    resumo = { pid: jogo.pid, nome: String(jogo.name || '').slice(0, 80), em: agora(), aberto: true, nucleos: await nucleos(jogo, pc), fundo, abas, energia: await energia(pc.energia), memoria: 0 };
     resumo.memoria = await espera();
     if (conversa) rondar(); else resumo.aberto = false; // o coletor caiu no meio
     aoMudar(contar());
@@ -114,6 +124,8 @@ function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false,
   return {
     comecou: (jogo) => emFila(() => arrumar(jogo)),
     terminou: () => emFila(desfazer),
+    /** A janela do Nexo entrou ou saiu da frente. */
+    pecas: () => emFila(async () => { if (conversa) await pecas(); }),
     /** O Nexo está fechando, e o coletor cai junto com ele: null se não há o que desfazer, ou a espera (curta) por isso. */
     aoSair() {
       if (!conversa) return null;

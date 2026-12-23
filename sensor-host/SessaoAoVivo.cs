@@ -112,6 +112,13 @@ internal sealed class SessaoAoVivo : IDisposable
         catch (Exception erro) when (erro is IOException or UnauthorizedAccessException or System.Security.SecurityException) { Escrever(new { K = "jogo", Fato = "erro" }); }
     }
 
+    /// <summary>Uma conferência que falha fica para a próxima ronda.</summary>
+    private void RondaDoJogo(bool trocou)
+    {
+        try { _jogo.Ronda(trocou); }
+        catch (Exception erro) when (erro is IOException or UnauthorizedAccessException or System.Security.SecurityException) { /* o Registro recusou a anotação */ }
+    }
+
     private void Desligar()
     {
         _sonda.Change(Timeout.Infinite, Timeout.Infinite);
@@ -179,6 +186,7 @@ internal sealed class SessaoAoVivo : IDisposable
             Janela? window = PrimeiroPlano.Ler();
             int pid = window?.Pid ?? 0;
             VerSeParou(window);
+            RondaDoJogo(trocou: !ronda);
             if (pid != _ultimo)
             {
                 _ultimo = pid;

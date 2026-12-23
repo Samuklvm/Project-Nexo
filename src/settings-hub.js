@@ -96,6 +96,7 @@
       get: () => Nexo.autoLite.get(), set: (v) => Nexo.autoLite.set(v),
       say: (v) => [v.battery && t('settings.autoLite.battery'), v.game && t('settings.autoLite.game')].filter(Boolean).join(' + ') || onOff(false) },
     { id: 'arrumarJogo', sec: 'desempenho', key: 'settings.arrumar.title', def: true, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-arrumar'), say: onOff },
+    { id: 'arrumarCriacao', sec: 'desempenho', key: 'settings.criacao.title', def: true, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-criacao'), say: onOff },
     { id: 'limparEspera', sec: 'desempenho', key: 'settings.espera.title', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-espera'), say: onOff },
     { id: 'placaFria', sec: 'desempenho', key: 'settings.placaFria.title', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-placa-fria'), say: onOff },
     { id: 'tray', sec: 'segundo-plano', key: 'settings.background.tray', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-tray'), say: onOff },

@@ -49,6 +49,61 @@ function conversa() {
   };
 }
 
+/** Uma janela pequena, ou uma que cobre a tela; fecha quando a entrada fecha. */
+const JANELA = (cobre) => String.raw`
+Add-Type -AssemblyName System.Windows.Forms
+$f = New-Object Windows.Forms.Form -Property @{ Text = 'Nexo teste'; Width = 400; Height = 300 }
+if (${cobre ? 1 : 0}) { $f.FormBorderStyle = 'None'; $f.WindowState = 'Maximized'; $f.TopMost = $true; $f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds }
+$f.Show(); $f.Activate()
+[Windows.Forms.Application]::DoEvents()
+[Console]::WriteLine('aberta')
+$linha = [Console]::In.ReadLineAsync()
+while (-not $linha.IsCompleted) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 20 }`;
+async function abrirJanela(programa, cobre) {
+  const janela = spawn(programa, ['-NoProfile', '-Sta', '-Command', JANELA(cobre)], { stdio: ['pipe', 'pipe', 'inherit'] });
+  await new Promise((resolve) => { janela.stdout.once('data', resolve); });
+  await espera(300);
+  return { async fechar() { const saiu = new Promise((resolve) => { janela.once('exit', resolve); }); janela.stdin.end(); await saiu; await espera(300); } };
+}
+
+/**
+ * As páginas de um programa: leves só enquanto nenhuma janela dele está à vista. A "página" é uma cópia do node com o
+ * argumento que os navegadores usam, e a janela é de uma cópia do PowerShell com o mesmo nome de programa.
+ */
+async function paginasEscondidas(c, pasta) {
+  const pagina = path.join(pasta, 'NexoNavegador.exe');
+  fs.copyFileSync(process.execPath, pagina);
+  fs.mkdirSync(path.join(pasta, 'janela'));
+  const comJanela = path.join(pasta, 'janela', 'NexoNavegador.exe');
+  fs.copyFileSync(systemTool('powershell.exe'), comJanela);
+  const parte = (tipo) => spawn(pagina, ['-e', 'setInterval(() => {}, 1000)', '--', `--type=${tipo}`], { stdio: 'ignore' });
+  const [renderizador, som] = [parte('renderer'), parte('utility')];
+  const leves = async () => (await c.pedir('abas', 'NexoNavegador;NaoExiste')).total;
+  try {
+    await espera(500);
+    const comecou = performance.now();
+    assert.equal(await leves(), 1, 'só a página, nunca a parte do som');
+    console.log(`páginas conferidas em ${Math.round(performance.now() - comecou)} ms`);
+    assert.equal(olhar(som.pid).controle, 0);
+    const lida = olhar(renderizador.pid);
+    if (lida.modoLido) assert.deepEqual([lida.controle, lida.leve], [1, 1]);
+
+    const janela = await abrirJanela(comJanela, false);
+    const apareceu = performance.now();
+    while (olhar(renderizador.pid).controle && performance.now() - apareceu < 25000) await espera(100);
+    console.log(`a janela apareceu e a página voltou em ${Math.round(performance.now() - apareceu)} ms`);
+    assert.equal(olhar(renderizador.pid).controle, 0, 'com a janela à vista, a página volta sozinha');
+    assert.equal(await leves(), 0);
+
+    const porCima = await abrirJanela(systemTool('powershell.exe'), true);
+    assert.equal(await leves(), 1, 'atrás de um programa em tela cheia, ninguém está vendo');
+    await porCima.fechar();
+    assert.equal(await leves(), 0);
+    await janela.fechar();
+    assert.equal(await leves(), 1, 'a janela fechou');
+  } finally { renderizador.kill(); som.kill(); }
+}
+
 async function principal() {
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-jogo-'));
   const copia = path.join(pasta, 'NexoTesteDeFundo.exe');
@@ -92,6 +147,14 @@ async function principal() {
     const agora = (await c.pedir('ler')).energia.modo;
     console.log('energia:', antes, JSON.stringify(subiu), agora);
     if (antes && antes !== MELHOR_DESEMPENHO) { assert.equal(subiu.ok, true); assert.equal(agora, MELHOR_DESEMPENHO); }
+
+    await paginasEscondidas(c, pasta);
+
+    // Uma peça do próprio Nexo, pelo número; sem números, volta.
+    assert.equal((await c.pedir('nexo', String(jogo.pid))).total, 1);
+    if (leve.modoLido) assert.equal(olhar(jogo.pid).leve, 1);
+    assert.equal((await c.pedir('nexo')).total, 0);
+    assert.equal(olhar(jogo.pid).controle, 0);
 
     // O fim devolve tudo.
     console.log('fim:', JSON.stringify(await c.pedir('fim')));
