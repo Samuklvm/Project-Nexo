@@ -36,10 +36,11 @@ function pastaFalsa() {
   programa('systemctl', 'echo discard,pri=100');
   const casca = CASCA.replace('PATH=/usr/sbin', `PATH=${em('/bin')}:/usr/sbin`)
     .replace(/(^|[\s"=(<])\/(sys|proc|run|etc)\/(?!\$)/gm, (_, antes, qual) => `${antes}${raiz}/${qual}/`).replaceAll('|/sys/', `|${raiz}/sys/`).replaceAll('|/proc/', `|${raiz}/proc/`);
+  por('/casca.sh', casca);
   const filhos = [];
   const abrir = (opcoes = {}) => createMesa({
     exe: (nome) => `/usr/bin/${nome}`,
-    spawnFn: (_bin, _args, o) => { const f = spawn('/bin/sh', ['-c', casca, 'nexo-mesa'], o); filhos.push(f); return f; },
+    spawnFn: (_bin, _args, o) => { const f = spawn('/bin/sh', [em('/casca.sh')], o); filhos.push(f); return f; },
     prazoMs: 5000,
     ...opcoes
   });
