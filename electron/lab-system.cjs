@@ -3,13 +3,14 @@
  *
  * Ambiente de testes dentro do PC:
  *  - o plano de energia ATIVO é copiado (powercfg /duplicatescheme) para "Nexo Lab (temporário)"; o original nunca é editado;
- *  - os ajustes vão só para o clone, só na tomada (/setacvalueindex), e só valores validados pelo motor;
+ *  - os ajustes vão só para o clone, só na tomada, e só valores validados pelo motor;
  *  - uma trava (lab-lock.json) + uma entrada RunOnce garantem a volta ao plano original mesmo se o PC travar no meio;
  *  - no fim: plano original ativo de novo, clone apagado, trava e RunOnce removidos.
- * Todos os comandos são fixos; powercfg só aceita os verbos da lista ALLOWED_POWERCFG.
+ * Planos: electron/windows/energia.cjs (o coletor, ou o powercfg só com os verbos da lista ALLOWED_POWERCFG).
  */
 const Lab = require('../src/lab.js');
 const { t } = require('../src/i18n.js');
+const { createEnergia, parseActive, parseAliases, parseDuplicate, parseIndexes, parseList, parseQueryAll } = require('./windows/energia.cjs');
 
 const LAB_PLAN_NAME = 'Nexo Lab (temporário)';
 const BALANCED = '381b4222-f694-41f0-9685-ff5bb260df2e';
@@ -17,88 +18,6 @@ const RUNONCE_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce
 const RUNONCE_VALUE = 'NexoLabRecovery';
 const ALLOWED_POWERCFG = new Set(['/aliases', '/getactivescheme', '/list', '/duplicatescheme', '/changename', '/setactive', '/setacvalueindex', '/qh', '/export', '/delete']);
 const ERROR_PROVIDERS = ['Microsoft-Windows-WHEA-Logger', 'Microsoft-Windows-Kernel-Power', 'Microsoft-Windows-Kernel-Processor-Power', 'Display', 'nvlddmkm', 'amdkmdag', 'amdwddmg', 'igfx'];
-const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
-
-/* ---------- Leitura da saída do powercfg (independente do idioma do Windows) ---------- */
-function parseAliases(text) {
-  const map = {};
-  for (const line of String(text).split(/\r?\n/)) {
-    const match = line.trim().match(/^([0-9a-f-]{36})\s+(\S+)$/i);
-    if (match) map[match[2].toUpperCase()] = match[1].toLowerCase();
-  }
-  return map;
-}
-function parseActive(text) { const match = String(text).match(GUID); return match ? match[0].toLowerCase() : null; }
-function parseList(text) {
-  return String(text).split(/\r?\n/).map((line) => {
-    const guid = line.match(GUID);
-    if (!guid) return null;
-    // Nome entre parênteses: indexOf em vez de regex (linear mesmo com muitos parênteses).
-    const open = line.indexOf('(');
-    const close = open >= 0 ? line.indexOf(')', open + 1) : -1;
-    return { guid: guid[0].toLowerCase(), name: close > open ? line.slice(open + 1, close).trim() : t('system.laboratorio.plano'), active: line.trim().endsWith('*') };
-  }).filter(Boolean);
-}
-const parseDuplicate = parseActive;
-/** Na saída de /qh, os dois últimos 0x… são o índice na tomada (AC) e na bateria (DC). */
-function parseIndexes(text) {
-  const values = [...String(text).matchAll(/0x([0-9a-f]{8})/gi)].map((match) => Number.parseInt(match[1], 16));
-  if (values.length < 2) return null;
-  return { ac: values[values.length - 2], dc: values[values.length - 1] };
-}
-/**
- * Saída completa de "powercfg /qh <plano>" (todos os subgrupos, inclusive ocultos), independente do idioma:
- * a indentação separa subgrupo (2 espaços) de configuração (4); "GUID Alias" é a linha sem GUID logo depois;
- * índices possíveis terminam em ": 000"; nas faixas, os 0x… vêm como mínimo, máximo, incremento, CA e CC.
- * Devolve { "<subGuid>/<guid>": { ac, dc, min, max, indexes }, "alias:SUB/SETTING": mesma entrada }.
- */
-function parseQueryAll(text) {
-  const map = {};
-  let sub = null;
-  let subAlias = null;
-  let current = null;
-  let lastGuidLine = null;
-  const flush = () => {
-    if (!current) return;
-    const hex = current.hex;
-    if (hex.length >= 2) {
-      const entry = { ac: hex[hex.length - 2], dc: hex[hex.length - 1] };
-      if (current.indexes.length) entry.indexes = current.indexes;
-      else if (hex.length >= 4) { entry.min = hex[0]; entry.max = hex[1]; }
-      map[`${current.sub}/${current.guid}`] = entry;
-      if (current.subAlias && current.alias) map[`alias:${current.subAlias}/${current.alias}`] = entry;
-    }
-    current = null;
-  };
-  for (const raw of String(text).split(/\r?\n/)) {
-    const line = raw.replace(/\t/g, '    ');
-    const guid = line.match(GUID);
-    const indent = line.length - line.trimStart().length;
-    if (guid && /\(/.test(line)) {
-      if (indent <= 1) { flush(); sub = null; subAlias = null; lastGuidLine = 'scheme'; continue; }
-      if (indent <= 3) { flush(); sub = guid[0].toLowerCase(); subAlias = null; lastGuidLine = 'sub'; continue; }
-      flush();
-      current = { sub, subAlias, guid: guid[0].toLowerCase(), alias: null, hex: [], indexes: [] };
-      lastGuidLine = 'setting';
-      continue;
-    }
-    const alias = line.match(/:\s*([A-Z][A-Z0-9_]{2,})\s*$/);
-    if (alias && !/0x/i.test(line) && lastGuidLine) {
-      if (lastGuidLine === 'sub') subAlias = alias[1];
-      if (lastGuidLine === 'setting' && current) current.alias = alias[1];
-      lastGuidLine = null;
-      continue;
-    }
-    lastGuidLine = null;
-    if (!current) continue;
-    const index = line.match(/:\s*(\d{3})\s*$/);
-    if (index) { current.indexes.push(Number.parseInt(index[1], 10)); continue; }
-    const value = line.match(/0x([0-9a-f]{8})/i);
-    if (value) current.hex.push(Number.parseInt(value[1], 16));
-  }
-  flush();
-  return map;
-}
 
 function interpretRestorePoint(elevated) {
   if (!elevated) return { ok: false, created: false, note: t('system.laboratorio.semResposta') };
@@ -129,7 +48,7 @@ async function quietCheck({ cpuLoad, diskBusy, sleep }) {
 }
 
 function createLabSystem(deps) {
-  const { diskBusy = null, run, runSync = null, runPowerShell, bench, readTemp, cpuLoad, onBattery, isHybrid = async () => null, benchSupport = async () => null, envTag = async () => null, elevate, fs, path, dir, exePath, isPackaged, platform = process.platform, now = Date.now, sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) } = deps;
+  const { diskBusy = null, run, nativo = null, runSync = null, runPowerShell, bench, readTemp, cpuLoad, onBattery, isHybrid = async () => null, benchSupport = async () => null, envTag = async () => null, elevate, fs, path, dir, exePath, isPackaged, platform = process.platform, now = Date.now, sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) } = deps;
   const lockFile = path.join(dir, 'lab-lock.json');
   let session = null;
 
@@ -139,19 +58,19 @@ function createLabSystem(deps) {
     if (result.code !== 0) throw new Error(t('system.laboratorio.powercfgFalhouCodigo', { args: args[0], code: result.code }));
     return result.stdout;
   }
-  const active = async () => parseActive(await powercfg(['/getactivescheme']));
-  const plans = async () => parseList(await powercfg(['/list']));
+  const energia = createEnergia({ powercfg, nativo });
+  const active = energia.ativo;
+  const plans = energia.planos;
   const readLock = async () => { try { return JSON.parse(await fs.readFile(lockFile, 'utf8')); } catch { return null; } };
 
   let lastInfo = {};
   /**
-   * Lê todos os ajustes do plano de uma vez (powercfg /qh <plano>, uma chamada só). Se a saída não puder ser lida
-   * (formato inesperado), cai para uma consulta por ajuste. Guarda faixa e índices para recusar valores que o PC não aceita.
+   * Lê todos os ajustes do plano de uma vez. Se a leitura não vier inteira (formato inesperado), cai para uma consulta
+   * por ajuste. Guarda faixa e índices para recusar valores que o PC não aceita.
    */
   async function readKnobs(scheme) {
     const knobs = {};
-    let dump = {};
-    try { dump = parseQueryAll(await powercfg(['/qh', scheme])); } catch { dump = {}; }
+    const dump = await energia.ler(scheme);
     const fromDump = Object.keys(dump).length > 0;
     for (const knob of Lab.SPACE) {
       let entry = fromDump ? dump[`${knob.subGuid}/${knob.guid}`] || (knob.alias ? dump[`alias:${knob.sub}/${knob.setting}`] : null) : null;
@@ -168,7 +87,7 @@ function createLabSystem(deps) {
     return knobs;
   }
   /**
-   * Defesa extra: o valor tem que caber no que o próprio powercfg informou para este PC NESTA sessão. Sem leitura
+   * Defesa extra: o valor tem que caber no que o próprio Windows informou para este PC NESTA sessão. Sem leitura
    * (ajuste que o PC não expõe ou leitura que falhou), recusa — antes aceitava às cegas.
    */
   function fitsPc(id, value) {
@@ -178,6 +97,13 @@ function createLabSystem(deps) {
     if (Array.isArray(info.indexes) && info.indexes.length) return info.indexes.includes(value);
     if (Number.isFinite(info.min) && Number.isFinite(info.max)) return value >= info.min && value <= info.max;
     return true;
+  }
+
+  const valorDe = (knob, valor) => ({ sub: knob.subGuid, ajuste: knob.guid, ac: valor, nomes: settingArgs(knob), label: knob.label });
+  async function gravar(plano, valores) {
+    const [recusado] = await energia.gravar(plano, valores);
+    const valor = recusado && valores.find((v) => `${v.sub}/${v.ajuste}` === recusado);
+    if (recusado) throw new Error(t('system.laboratorio.estePcNaoAceitaValor', { label: valor?.label || recusado, value: valor?.ac ?? '' }));
   }
 
   const system = {
@@ -198,13 +124,12 @@ function createLabSystem(deps) {
       const original = list.find((plan) => plan.guid === originalGuid);
       await fs.mkdir(dir, { recursive: true });
       await powercfg(['/export', path.join(dir, `plano-original-${originalGuid}.pow`), originalGuid]).catch(() => {});
-      const labGuid = parseDuplicate(await powercfg(['/duplicatescheme', originalGuid]));
+      const labGuid = await energia.copiar(originalGuid, LAB_PLAN_NAME, t('system.laboratorio.planoTemporarioLaboratorioNexoApagado'));
       if (!labGuid) throw new Error(t('system.laboratorio.naoConseguiClonarPlanoEnergia'));
       session = { originalGuid, originalName: original?.name || t('system.laboratorio.planoAnterior'), labGuid, startedAt: now() };
       await fs.writeFile(lockFile, JSON.stringify(session), 'utf8');
-      await powercfg(['/changename', labGuid, LAB_PLAN_NAME, t('system.laboratorio.planoTemporarioLaboratorioNexoApagado')]);
       if (isPackaged && exePath) await run('reg', ['add', RUNONCE_KEY, '/v', RUNONCE_VALUE, '/t', 'REG_SZ', '/d', `"${exePath}" --lab-recover`, '/f']);
-      await powercfg(['/setactive', labGuid]);
+      await energia.ativar(labGuid);
       return { labGuid };
     },
     async readConfig() {
@@ -214,15 +139,16 @@ function createLabSystem(deps) {
     },
     async apply(changes) {
       if (!session) throw new Error(t('system.laboratorio.ambienteTestesNaoIniciado'));
-      for (const change of changes) {
+      const valores = changes.map((change) => {
         const knob = Lab.knob(change.id);
         if (!knob || knob.setting !== change.setting || knob.sub !== change.sub || !Number.isInteger(change.value)) throw new Error(t('system.laboratorio.ajusteForaEspacoLaboratorio'));
         if (!fitsPc(change.id, change.value)) throw new Error(t('system.laboratorio.estePcNaoAceitaValor', { label: knob.label, value: change.value }));
-        await powercfg(['/setacvalueindex', session.labGuid, ...settingArgs(knob), String(change.value)]);
-      }
-      // Ativar de novo o plano (que já é o ativo) é o que faz o Windows aplicar os valores novos: sem isso, o
-      // /setacvalueindex só muda o que está gravado e a medição seguinte rodaria com o valor antigo. Uma vez por lote.
-      await powercfg(['/setactive', session.labGuid]);
+        return valorDe(knob, change.value);
+      });
+      await gravar(session.labGuid, valores);
+      // Ativar de novo o plano (que já é o ativo) é o que faz o Windows aplicar os valores novos: sem isso, só muda o que
+      // está gravado e a medição seguinte rodaria com o valor antigo. Uma vez por lote.
+      await energia.ativar(session.labGuid);
     },
     bench: async (mode) => (await bench(mode)).mopsPerSec,
     /**
@@ -253,7 +179,7 @@ function createLabSystem(deps) {
       if (!lock) return { ok: true };
       const known = await plans();
       const target = known.some((plan) => plan.guid === lock.originalGuid) ? lock.originalGuid : BALANCED;
-      await powercfg(['/setactive', target]);
+      await energia.ativar(target);
       if (known.some((plan) => plan.guid === lock.labGuid)) await powercfg(['/delete', lock.labGuid]).catch(() => {});
       const ok = (await active()) === target;
       return { ok, target };
@@ -276,15 +202,12 @@ function createLabSystem(deps) {
     async adopt(config, base = null) {
       const lock = base || session || await readLock();
       if (!lock) throw new Error(t('system.laboratorio.semSessaoLaboratorio'));
-      const guid = parseDuplicate(await powercfg(['/duplicatescheme', lock.originalGuid]));
-      if (!guid) throw new Error(t('system.laboratorio.naoConseguiCriarPlanoAjustado'));
+      const valores = Object.entries(config).map(([id, value]) => valorDe(Lab.validateStep(id, value, value), value));
       const name = `Nexo — Ajustado (${new Date(now()).toLocaleDateString('pt-BR')})`;
-      await powercfg(['/changename', guid, name, t('system.laboratorio.criadoPeloLaboratorioNexoPartir')]);
-      for (const [id, value] of Object.entries(config)) {
-        const knob = Lab.validateStep(id, value, value);
-        await powercfg(['/setacvalueindex', guid, ...settingArgs(knob), String(value)]);
-      }
-      await powercfg(['/setactive', guid]);
+      const guid = await energia.copiar(lock.originalGuid, name, t('system.laboratorio.criadoPeloLaboratorioNexoPartir'));
+      if (!guid) throw new Error(t('system.laboratorio.naoConseguiCriarPlanoAjustado'));
+      await gravar(guid, valores);
+      await energia.ativar(guid);
       return { guid, name, before: { guid: lock.originalGuid, name: lock.originalName || t('system.laboratorio.planoAnterior') }, config };
     },
     async finish() {

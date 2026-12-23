@@ -93,7 +93,7 @@ module.exports = function instalar(nx) {
   Object.assign(nx, {
     vigiarJogos,
     perfisJogo: {
-      comecou, terminou: () => tentar(perfis.terminou()),
+      comecou, valendo: () => Boolean(perfis.aberto()), terminou: () => tentar(perfis.terminou()),
       /** Ao abrir: devolve o plano que uma queda deixou para trás e só depois começa a observar. */
       abrir: async () => { await tentar(perfis.terminou()); vigiarAberto(); if (nx.settings.autoSession || perfis.temPerfil()) await vigiarJogos(); else setTimeout(() => { void tentar(vigiarJogos()); }, CALMA_MS).unref?.(); }
     }

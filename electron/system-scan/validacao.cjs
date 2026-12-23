@@ -6,6 +6,8 @@ const { DWORD_MAX, GROUPS, GUID, HIVES, MAX_CHANGES, SAFE_KEY, SAFE_NAME, SAFE_S
 const { TWEAKS } = require('./ajustes.cjs');
 const { t } = require('../../src/i18n.js');
 const { doRaioX } = require('../snapshots/registro.cjs');
+const { createEnergia } = require('../windows/energia.cjs');
+const { createPlanoDoRaioX } = require('./plano.cjs');
 
 /** O que o Nexo encontra, explica e se recusa a mudar (deixa o PC menos seguro por um ganho pequeno ou nenhum). */
 const REFUSED = ['antivirus', 'vbs', 'mitigations', 'uac', 'updates', 'myths', 'core-services', 'remote']
@@ -151,7 +153,7 @@ function interpret(raw) {
     });
     // Valor ausente = o que o Windows usa por padrão (def), para reconhecer a opção certa.
     const effective = values.map((value, index) => (value === null ? tweak.entries[index].def : value));
-    // Plano de energia: só os índices que este PC aceita (vêm do powercfg /qh).
+    // Plano de energia: só os índices que este PC aceita (vêm da leitura do plano).
     let options = tweak.options;
     tweak.entries.forEach((entry, index) => {
       if (entry.kind !== 'power') return;
@@ -177,7 +179,7 @@ function interpret(raw) {
     vbs: ['desligada', 'parada', 'ativa'][vbs] || 'desconhecida', refused: REFUSED.map((item) => ({ ...item })) };
 }
 
-/** Junta a leitura do plano de energia ativo (powercfg /qh scheme_current) às chaves "<id>#<i>" da leitura do registro. */
+/** Junta a leitura do plano de energia ativo às chaves "<id>#<i>" da leitura do registro. */
 function mergePower(parsed, dump) {
   const out = { ...parsed };
   for (const tweak of TWEAKS) {
@@ -193,18 +195,18 @@ function mergePower(parsed, dump) {
 }
 
 /** `copiar`: a cópia rápida de antes de mudar (electron/snapshots/); sem ela, tudo segue igual. */
-function createSystemScan({ runPowerShell, run, elevate, copiar = async () => null, platform = process.platform }) {
+function createSystemScan({ runPowerShell, run, elevate, copiar = async () => null, nativo = null, guardaDoPlano = null, perfilValendo, platform = process.platform }) {
+  const energia = createEnergia({ nativo, powercfg: async (args) => {
+    const { code, stdout } = await run('powercfg', args);
+    if (code !== 0) throw new Error(t('system.laboratorio.powercfgFalhouCodigo', { args: args[0], code }));
+    return stdout;
+  } });
+  const plano = createPlanoDoRaioX({ energia, guarda: guardaDoPlano, perfilValendo });
   let vistos = new Map(); // id → valores da última leitura (a cópia usa se não conseguir ler na hora)
-  async function readPower() {
-    try {
-      const { parseQueryAll } = require('../lab-system.cjs');
-      const result = await run('powercfg', ['/qh', 'scheme_current']);
-      return result.code === 0 ? parseQueryAll(result.stdout) : {};
-    } catch { return {}; }
-  }
+  const readPower = async () => energia.ler(await energia.ativo());
   async function scan() {
     if (platform !== 'win32') return { supported: false, items: [], refused: REFUSED.map((item) => ({ ...item })), vbs: 'desconhecida', groups: GROUPS, stats: { settings: 0, options: 0, catalog: catalogStats() } };
-    const [result, power] = await Promise.all([runPowerShell(readScript(), 30000), readPower()]);
+    const [result, power] = await Promise.all([runPowerShell(readScript(), 30000), readPower().catch(() => ({}))]);
     let parsed = {};
     let inteira = result.code === 0;
     try { parsed = JSON.parse(String(result.stdout).trim()); } catch { inteira = false; }
@@ -215,7 +217,7 @@ function createSystemScan({ runPowerShell, run, elevate, copiar = async () => nu
   }
 
   /**
-   * Aplica (ou reverte) mudanças. HKCU direto pelo reg.exe; plano de energia pelo powercfg; HKLM juntas numa única
+   * Aplica (ou reverte) mudanças. HKCU direto pelo reg.exe; energia numa cópia do plano (plano.cjs); HKLM juntas numa única
    * elevação. Um valor recusado não derruba os outros: volta em "failed" (o Diário só guarda o que foi gravado).
    */
   async function apply(changes, { deferElevation = false } = {}) {
@@ -229,7 +231,7 @@ function createSystemScan({ runPowerShell, run, elevate, copiar = async () => nu
       await copiar({ origem: 'raio-x', valores: partes.flatMap((p) => p.valores), energia: partes.flatMap((p) => p.energia) });
     }
     const failed = new Set();
-    let powerChanged = false;
+    const daEnergia = [];
     for (const [i, tweak] of tweaks.entries()) {
       for (const [index, entry] of tweak.entries.entries()) {
         const value = list[i].values[index];
@@ -239,12 +241,12 @@ function createSystemScan({ runPowerShell, run, elevate, copiar = async () => nu
           const outcome = await run('reg', args);
           if (outcome.code !== 0 && value !== null) failed.add(tweak.id);
         } else if (entry.kind === 'power') {
-          const outcome = await run('powercfg', ['/setacvalueindex', 'scheme_current', entry.sub, entry.setting, String(value)]);
-          if (outcome.code !== 0) failed.add(tweak.id); else powerChanged = true;
+          daEnergia.push({ id: tweak.id, sub: entry.sub, setting: entry.setting, value });
         }
       }
     }
-    if (powerChanged) await run('powercfg', ['/setactive', 'scheme_current']);
+    let motivo = null;
+    for (const id of await plano.gravar(daEnergia).catch((erro) => { motivo = erro.message; return daEnergia.map((m) => m.id); })) failed.add(id);
     const elevatedIds = tweaks.filter((tweak) => tweak.entries.some((entry) => entry.hive === 'HKLM')).map((tweak) => tweak.id);
     /* O otimizador junta a parte de HKLM no lote dele (uma permissão do Windows para tudo): aqui só HKCU e plano. */
     if (deferElevation) return { ok: failed.size === 0, failed: [...failed], deferred: list.filter((change) => elevatedIds.includes(change.id)) };
@@ -257,7 +259,7 @@ function createSystemScan({ runPowerShell, run, elevate, copiar = async () => nu
       else if (!elevated?.result || !elevated.result.ok) ids.forEach((id) => failed.add(id));
       else for (const id of Array.isArray(elevated.result.failed) ? elevated.result.failed : [elevated.result.failed].filter(Boolean)) failed.add(String(id));
     }
-    if (failed.size === tweaks.length) throw new Error(t(declined ? 'system.scan.erro.permissao' : 'system.scan.erro.windows'));
+    if (failed.size === tweaks.length) throw new Error(declined ? t('system.scan.erro.permissao') : motivo || t('system.scan.erro.windows'));
     return { ok: failed.size === 0, failed: [...failed], declined, after: await scan() };
   }
 

@@ -122,6 +122,8 @@ $sensors | ConvertTo-Json -Compress
     : path.join(APP_DIR, 'sensor-host', 'publish', 'Nexo.SensorHost.exe');
   /** O mesmo coletor também avisa a troca de janela e faz a sonda de sessão (0.11.18, item 51). */
   nx.coletor = helperPath;
+  /** Os planos de energia pelo coletor (electron/windows/energia.cjs); fora do Windows, null. */
+  nx.energiaNativa = process.platform === 'win32' ? (args) => nx.runCode(helperPath, ['--power', ...args]) : null;
   nx.winEvents = process.platform === 'win32' ? createWinEvents({ exe: helperPath }) : null;
   const pecaDoAnel = app.isPackaged ? path.join(process.resourcesPath, 'shm', 'nexo_shm.node') : path.join(APP_DIR, 'native', 'shm', 'dist', 'nexo_shm.node');
   nx.pecaDoAnel = pecaDoAnel; // o pulso do PC (vigia.cjs) usa a mesma peça

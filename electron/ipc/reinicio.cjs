@@ -117,7 +117,8 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
     throw new Error(t('system.rede.correcaoDesconhecida'));
   });
   // ---- Raio-X do PC (registro e sistema) ----
-  const systemScan = createSystemScan({ runPowerShell: runPowerShellCode, run: runCode, elevate: (task, args) => elevate(task, args), copiar: nx.copias.guardar });
+  const systemScan = createSystemScan({ runPowerShell: runPowerShellCode, run: runCode, elevate: (task, args) => elevate(task, args), copiar: nx.copias.guardar, nativo: nx.energiaNativa,
+    guardaDoPlano: { ler: () => nx.abrirEstado().load('raiox.planos')?.value, gravar: (v) => nx.abrirEstado().save('raiox.planos', v) }, perfilValendo: () => Boolean(nx.perfisJogo?.valendo()) });
   /** A leitura com a opção das horas ativas que serve a este PC (electron/system/active-hours.cjs). */
   const comHoras = async (scan) => {
     if (!scan?.supported) return scan;

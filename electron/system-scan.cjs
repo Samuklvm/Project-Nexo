@@ -5,7 +5,7 @@
  * Regras:
  *  - catálogo FECHADO: só as chaves e os valores desta lista. Nada é montado a partir do que vem da interface;
  *  - ler não pede nada; gravar em HKCU não pede permissão; gravar em HKLM passa por UMA elevação (UAC) por vez;
- *  - configurações do plano de energia ATIVO vão pelo powercfg (na tomada), só GUIDs do catálogo e índices que o PC aceita;
+ *  - configurações do plano de energia ATIVO vão numa cópia dele (na tomada), só GUIDs do catálogo e índices que o PC aceita;
  *  - serviços só aparecem se existirem no PC, e nenhum serviço de segurança, atualização, rede ou áudio está na lista;
  *  - todo valor anterior é guardado (inclusive "não existia") para a reversão pelo Diário;
  *  - o que reduz a segurança do PC (antivírus, integridade de memória, mitigações do processador, UAC, atualizações)

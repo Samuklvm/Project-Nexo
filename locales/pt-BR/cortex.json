@@ -1024,7 +1024,7 @@
   "cortex.scan.memoriaSistema": "Memória e sistema",
   "cortex.scan.navegadoresSegundoPlano": "Navegadores e segundo plano",
   "cortex.scan.redeTcpIp": "Rede (TCP/IP)",
-  "cortex.scan.planoEnergiaAtivoTomada": "Plano de energia ativo (na tomada)",
+  "cortex.scan.planoEnergiaAtivoTomada": "Cópia do seu plano de energia (na tomada)",
   "cortex.scan.servicos": "Serviços",
   "cortex.scan.dependePc": "depende do PC",
   "cortex.scan.valeHora": "vale na hora",
