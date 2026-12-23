@@ -77,7 +77,7 @@ function criarLinux({ fs, path }) {
       const [produto, marca, classe, tipos, ritmos] = await Promise.all([ler(nome, 'product'), ler(nome, 'manufacturer'), ler(nome, 'bDeviceClass'), Promise.all(partes.map(tipoDe)), Promise.all(partes.map(ritmo))]);
       return {
         id: id.get(nome), pai: id.get(nome.slice(0, nome.lastIndexOf('.'))) ?? null, controlador: doBarramento.get(nome.split('-')[0]),
-        porta: Number(/\d+$/.exec(nome)[0]), nome: produto || marca, hub: classe === '09', tipos, hz: Math.max(0, ...ritmos)
+        porta: Number(nome.split(/[-.]/).at(-1)), nome: produto || marca, hub: classe === '09', tipos, hz: Math.max(0, ...ritmos)
       };
     }));
     return limpar({ controladores: pecas.length, aparelhos: lidos });
