@@ -188,6 +188,10 @@ function validateChange(change) {
       if (typeof change.auto !== 'boolean' || (!revert && change.auto !== true)) throw new Error(t('system.otimizador.arquivoPaginacaoValorInvalido'));
       return { id: change.id, kind: 'pagefile', auto: change.auto, revert };
     }
+    case 'compressao': {
+      if (typeof change.ligada !== 'boolean' || (!revert && !change.ligada)) throw new Error(t('system.otimizador.compressaoValorInvalido'));
+      return { id: change.id, kind: 'compressao', ligada: change.ligada, revert };
+    }
     default: throw new Error(t('system.otimizador.tipoMudancaForaCatalogoOtimizador'));
   }
 }
@@ -195,7 +199,7 @@ function validateChange(change) {
 /** Precisa do lote elevado (UAC)? Os de HKCU vão direto, sem pedir nada. */
 function needsElevation(change) {
   if (change.kind === 'startup') return STARTUP_SOURCES[change.source].elevated;
-  return ['priority', 'qos', 'nic', 'pagefile'].includes(change.kind);
+  return ['priority', 'qos', 'nic', 'pagefile', 'compressao'].includes(change.kind);
 }
 
 /** Funções curtas do lote (o script inteiro vai na linha de comando, que tem limite de tamanho). */
@@ -241,6 +245,7 @@ function batchStep(change) {
   if (change.kind === 'pagefile') {
     return `T ${id} { $cs = Get-CimInstance Win32_ComputerSystem; Set-CimInstance -InputObject $cs -Property @{ AutomaticManagedPagefile = ${change.auto ? '$true' : '$false'} } -ErrorAction Stop }`;
   }
+  if (change.kind === 'compressao') return `T ${id} { ${change.ligada ? 'Enable' : 'Disable'}-MMAgent -MemoryCompression -ErrorAction Stop | Out-Null }`;
   throw new Error(t('system.otimizador.essaMudancaNaoVaiLote'));
 }
 const BATCH_EPILOGUE = ['foreach ($n in @($NR.Keys)) { try { Restart-NetAdapter -Name $n -Confirm:$false -ErrorAction Stop } catch {} }'];

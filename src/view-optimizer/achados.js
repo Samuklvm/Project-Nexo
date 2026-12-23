@@ -71,7 +71,8 @@
     const id = finding.id;
     const byId = (list) => list.filter((stepId) => steps.some((step) => step.id === stepId));
     const MAP = { 'gravacao-fundo': [['raiox-gamedvr'], t('cortex.conserto.desligarGravacao')], 'modo-jogo': [['raiox-gamemode'], t('cortex.conserto.ligarModoJogo')], 'gpu-hags': [['raiox-hags'], t('cortex.conserto.ligarAgendamentoGpu')],
-      'plano-economia': [['energia-plano'], t('cortex.conserto.sairPlanoEconomia')], 'modo-energia': [['energia-modo'], t('cortex.conserto.usarMelhorDesempenho')], 'mem-sem-paginacao': [['sistema-paginacao'], t('cortex.conserto.religarPaginacao')] };
+      'plano-economia': [['energia-plano'], t('cortex.conserto.sairPlanoEconomia')], 'modo-energia': [['energia-modo'], t('cortex.conserto.usarMelhorDesempenho')], 'mem-sem-paginacao': [['sistema-paginacao'], t('cortex.conserto.religarPaginacao')],
+      'mem-sysmain-desligado': [['raiox-sysmain'], t('cortex.conserto.religarServico')], 'mem-sem-compressao': [['sistema-compressao'], t('cortex.conserto.religarCompressao')] };
     if (MAP[id]) { const ids = byId(MAP[id][0]); return ids.length ? { kind: 'steps', ids, label: MAP[id][1] } : (decorated.plan ? { kind: 'done' } : null); }
     if (id === 'inicializacao') {
       const ids = steps.filter((step) => step.kind === 'startup' && step.verdict === 'desligar').map((step) => step.id);

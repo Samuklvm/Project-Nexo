@@ -34,6 +34,8 @@ test('serviços só de Automático para Manual (nada desativado); risco e testad
   assert.ok(next.changes.every((c) => !tested.includes(c.id)));
   assert.equal(Reinicio.optionFor({ group: 'servicos', values: [4], options: [{ values: [3], kind: 'alternativa' }] }), null, 'serviço desativado: não mexe');
   assert.equal(Reinicio.pick([], {}), null);
+  const sysmain = items.find((item) => item.id === 'sysmain');
+  assert.deepEqual([sysmain.values, Reinicio.optionFor(sysmain)], [[2], null], 'a compressão de memória roda dentro dele: nunca entra num teste');
 });
 
 test('guarda pré-voo: lê BitLocker e Secure Boot e bloqueia qualquer ajuste que toque no boot', async () => {

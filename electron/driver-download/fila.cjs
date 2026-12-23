@@ -3,6 +3,7 @@
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
 const { t } = require('../../src/i18n.js');
+const { lerDireto } = require('../perf/leitura-direta.cjs');
 
 module.exports = function instalar(ctx) {
   const {
@@ -62,19 +63,7 @@ module.exports = function instalar(ctx) {
     };
   }
   /** O hash do pedaço que já estava no disco (para conferir o arquivo inteiro quando continua de onde parou). */
-  async function hashExisting(file, hash, bytes) {
-    const fh = await fs.open(file, 'r');
-    try {
-      const buf = Buffer.alloc(1024 * 1024);
-      let done = 0;
-      while (done < bytes) {
-        const { bytesRead } = await fh.read(buf, 0, Math.min(buf.length, bytes - done), done);
-        if (!bytesRead) break;
-        hash.update(buf.subarray(0, bytesRead));
-        done += bytesRead;
-      }
-    } finally { await fh.close(); }
-  }
+  const hashExisting = (file, hash, bytes) => lerDireto(fs, file, (pedaco) => hash.update(pedaco), { ate: bytes });
 
   const canceled = () => new DownloadError('canceled');
   /** Erro local de arquivo: sem espaço vira 'disk'; o resto (permissão, arquivo em uso) vira 'file'. Nunca "Sem internet". */

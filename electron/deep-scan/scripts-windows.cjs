@@ -195,6 +195,9 @@ try { $plan = (& "$env:SystemRoot\System32\powercfg.exe" /getactivescheme) -join
 $ov = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes'
 $bad = @(Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -and @(0, 22, 45) -notcontains [int]$_.ConfigManagerErrorCode } | Select-Object -First 12 | ForEach-Object { @{ name = [string]$_.Name; code = [int]$_.ConfigManagerErrorCode } })
 $soft = @(Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' | ForEach-Object { [string]$_.DisplayName } | Where-Object { $_ -match '^(AMD Chipset Software|Intel\(R\) Chipset Device Software|AMD Software|NVIDIA Graphics Driver|NVIDIA App|NVIDIA GeForce Experience|Wallpaper Engine|MSI Afterburner|RivaTuner|Armoury Crate|iCUE|NZXT CAM|Razer Synapse|Logitech G HUB|SteelSeries GG|MSI Center|Nahimic)' } | Select-Object -Unique -First 20)
+# Sem permissão para perguntar, o processo da compressão à vista já responde que ela está ligada.
+$mc = $null
+try { $mc = [bool](Get-MMAgent -ErrorAction Stop).MemoryCompression } catch { if (Get-Process -Name 'Memory Compression') { $mc = $true } }
 $out = @{
   events = @{ bugcheck = (Sum $bug); unexpected = (Sum $kp); whea = (Sum $whea); wheaIds = $wheaIds; tdr = (Sum $tdr); tdrDrivers = $tdrDrivers; disk = (Sum $disk); storReset = (Sum $stor); ntfs = (Sum $ntfs); firmwareLimit = (Sum $fw); appCrash = (Sum $app); appHang = (Sum $hang); updateFail = (Sum $wu); lowMemory = (Sum $res); gpuErrors = (Sum $nvx) }
   bugCodes = $bugCodes; kpCodes = $kpCodes; powerLoss = $kpInfo
@@ -205,6 +208,7 @@ $out = @{
   lastBoot = $os.LastBootUpTime.ToString('o')
   memory = @{ totalKB = [double]$os.TotalVisibleMemorySize; freeKB = [double]$os.FreePhysicalMemory; virtualKB = [double]$os.TotalVirtualMemorySize; freeVirtualKB = [double]$os.FreeVirtualMemory }
   pagefile = @{ automatic = [bool]$cs.AutomaticManagedPagefile; files = $pf }
+  compression = $mc; sysmain = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\SysMain' -Name Start).Start
   plan = $plan; overlayAc = [string]$ov.ActiveOverlayAcPowerScheme; overlayDc = [string]$ov.ActiveOverlayDcPowerScheme
   problemDevices = $bad
   vcacheService = [bool](Get-Service -Name 'amd3dvcache*')

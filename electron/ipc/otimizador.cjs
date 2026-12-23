@@ -33,7 +33,7 @@ module.exports = function instalar(nx) {
   function stopBench() { if (nx.activeBench) { nx.activeBench.cancelled = true; for (const worker of nx.activeBench.workers) worker.terminate(); } }
   const PLAN_TTL_MS = 30 * 60 * 1000;
   /** O que vai para a tela: sem os dados internos de cada mudança (a interface devolve só os ids marcados). */
-  const publicPlan = (plan) => ({ ...plan, steps: plan.steps.map(({ change, ...step }) => ({ ...step, changes: change?.kind === 'reboot-test' ? change.changes : undefined, node: change?.kind === 'pagefile' ? 'memory' : undefined })) });
+  const publicPlan = (plan) => ({ ...plan, steps: plan.steps.map(({ change, ...step }) => ({ ...step, changes: change?.kind === 'reboot-test' ? change.changes : undefined, node: ['pagefile', 'compressao'].includes(change?.kind) ? 'memory' : undefined })) });
   const publicRun = (result) => ({ ...result, records: (result.records || []).map(({ id, stepId, kind, title, category, risk, reboot, undone }) => ({ id, stepId, kind, title, category, risk, reboot, undone: Boolean(undone) })) });
   async function optimizerBusy() {
     if (labState.running) return t('system.otimizador.laboratorioEstaMedindoAgoraEspere');
