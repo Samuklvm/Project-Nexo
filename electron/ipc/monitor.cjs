@@ -39,7 +39,7 @@ module.exports = function instalar(nx) {
   const appMetrics = createAppMetrics({ app });
   async function guardarIncidente(inc) {
     if (!inc) return null;
-    inc.marcas = nx.vigia?.perto(inc) || [];
+    inc.marcas = nx.travadas?.perto(inc) || [];
     const d = (() => { try { return nx.imunidade.peek?.() || null; } catch { return null; } })();
     // A placa logo depois da travada (nvidia-smi, só em jogo: fora dele ela pode estar dormindo).
     const placa = inc.jogo ? await nx.lerNvidia().then(([p]) => (p ? { ...p, at: Date.now() } : null)).catch(() => null) : null;

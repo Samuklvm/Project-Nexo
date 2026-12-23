@@ -2,8 +2,8 @@
  * Processo principal · o vigia de travadas (v0.11.20, fatia 20.1): com um jogo na frente, o que o sistema fez em cada
  * instante vira marca, e a Caixa-Preta junta à travada só o que caiu na hora dela (src/cortex/marcas.cjs).
  *
- *   nx.vigia.foco(jogo)   o primeiro plano mudou (ou continua): quem já leu isso avisa, nada aqui pergunta de novo
- *   nx.vigia.perto(inc)   as marcas da hora de um incidente
+ *   nx.travadas.foco(jogo)   o primeiro plano mudou (ou continua): quem já leu isso avisa, nada aqui pergunta de novo
+ *   nx.travadas.perto(inc)   as marcas da hora de um incidente
  *
  * A flag telemetry.etwStutterRing desliga tudo na hora: a Caixa-Preta volta a ter só as leituras de sempre.
  */
@@ -60,5 +60,5 @@ module.exports = function instalar(nx) {
     }).catch(() => {});
     app.on('will-quit', () => vigia.fechar());
   }
-  nx.vigia = { foco, perto: marcas.perto };
+  nx.travadas = { foco, perto: marcas.perto };
 };
