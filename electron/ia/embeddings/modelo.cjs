@@ -12,6 +12,7 @@
 const crypto = require('node:crypto');
 const fsPadrao = require('node:fs');
 const path = require('node:path');
+const { lerDireto } = require('../../perf/leitura-direta.cjs');
 
 const VERSAO = 'c721113d59a1d91b447450324f51c4b3332c924a';
 const BASE = `https://huggingface.co/hotchpotch/bekko-embedding-v1-a8m/resolve/${VERSAO}`;
@@ -44,7 +45,7 @@ function createModelo({ dir, fetch, fs = fsPadrao, catalogo = CATALOGO, log = ()
 
   async function conferir(a, parte) {
     const soma = crypto.createHash('sha256');
-    for await (const pedaco of fs.createReadStream(parte)) soma.update(pedaco);
+    await lerDireto(fs.promises, parte, (pedaco) => soma.update(pedaco));
     if (soma.digest('hex') === a.sha256) return;
     fs.rmSync(parte, { force: true });
     throw Object.assign(new Error(`${a.nome}: o SHA-256 não bateu`), { codigo: 'hash' });

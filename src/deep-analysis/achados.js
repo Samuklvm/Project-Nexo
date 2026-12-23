@@ -73,6 +73,10 @@
     if (memory.mixed && memory.modules.length >= 2) add(F('mem-misturada', 'memoria', 'baixa', t('cortex.da.achado.pentesMemoriaDiferentes'), t('cortex.da.achado.pentesDiferentesPlacaUsaVelocidade'), { evidence: memory.modules.map((module) => `${module.slot || '?'}: ${Hardware.gbText(module.capacityBytes)} ${module.part || ''}`.trim()), confidence: 'media', action: { how: t('cortex.da.achado.pcEstaEstavelPodeDeixar') } }));
     const pagefile = health?.pagefile;
     if (pagefile && !pagefile.automatic && !(pagefile.files || []).length && gb !== null && gb <= 32) add(F('mem-sem-paginacao', 'memoria', 'media', t('cortex.da.achado.arquivoPaginacaoDesligado'), t('cortex.da.achado.semArquivoPaginacaoQuandoMemoria'), { evidence: [t('cortex.da.achado.memoriaSemPaginacao', { total: Hardware.gbText(total) })], action: { how: t('cortex.da.achado.painelControleSistemaConfiguracoesAvancadas') } }));
+    // Com o SysMain desligado, a compressão nem pode ser ligada: um achado só, o que resolve os dois. No manual ele também não começa sozinho.
+    const win11 = profile.os?.platform !== 'linux' && Number(profile.os?.build) >= 22000;
+    if (win11 && [3, 4].includes(health?.sysmain)) add(F('mem-sysmain-desligado', 'memoria', 'baixa', t('cortex.da.achado.sysmainDesligado'), t('cortex.da.achado.sysmainDesligadoPorque'), { evidence: [t('cortex.da.achado.servicoDesativado')], action: { how: t('cortex.da.achado.sysmainComoLigar') } }));
+    else if (health?.compression === false) add(F('mem-sem-compressao', 'memoria', 'baixa', t('cortex.da.achado.compressaoDesligada'), t('cortex.da.achado.compressaoDesligadaPorque'), { action: { how: t('cortex.da.achado.compressaoComoLigar') } }));
   }
   const pcieOfChipset = (chipset) => { const m = String(chipset?.pcie || '').match(/PCIe\s+(\d)\.0/); return m ? Number(m[1]) : null; };
   const rebarPlatform = (cpu) => (cpu?.vendor === 'Intel' && (cpu.generation >= 10 || /Ultra/.test(cpu.family || ''))) || (cpu?.vendor === 'AMD' && ['zen2', 'zen3', 'zen3+', 'zen4', 'zen5'].includes(cpu.zen));

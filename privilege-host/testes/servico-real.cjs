@@ -31,25 +31,29 @@ async function conferirOtimizador() {
   const guid = '{0ABCDEF0-1111-2222-3333-444455556666}';
   const reg = (acao, chave, ...resto) => execFileSync(REG, [acao, chave, ...resto, '/f', '/reg:64'], { stdio: 'pipe' });
   const paginacao = () => execFileSync(POWERSHELL, ['-NoProfile', '-Command', '(Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile']).toString().trim() === 'True';
+  // No Windows Server a compressão vem desligada, e o serviço dela também.
+  const comprimida = () => execFileSync(POWERSHELL, ['-NoProfile', '-Command', '(Get-MMAgent).MemoryCompression']).toString().trim() === 'True';
+  const compressao = (ligada) => ({ id: 'c7', kind: 'compressao', ligada, revert: true });
+  execFileSync(POWERSHELL, ['-NoProfile', '-Command', 'Set-Service SysMain -StartupType Automatic; Start-Service SysMain']);
   const inicio = (value) => ({ id: 'c1', kind: 'startup', source: 'machine-run', name: 'Teste do Nexo', value, revert: value === null });
   const jogo = (value) => ({ id: 'c2', kind: 'priority', exe: 'jogo-de-teste.exe', value, revert: value === null });
   const pagina = (auto) => ({ id: 'c3', kind: 'pagefile', auto, revert: true });
   const placa = (keyword, value, id = 'c4') => ({ id, kind: 'nic', guid, keyword, value, revert: true });
   reg('add', `HKLM\\${PLACA}`, '/v', 'NetCfgInstanceId', '/t', 'REG_SZ', '/d', guid);
   reg('add', `HKLM\\${PLACA}\\Ndi\\Params\\*EEE\\Enum`, '/v', '0', '/t', 'REG_SZ', '/d', 'Disabled');
-  const antes = paginacao();
+  const [antes, comprimia] = [paginacao(), comprimida()];
   try {
-    const ida = await aplicar(inicio('030000000000000000000000'), jogo(3), pagina(!antes), placa('*EEE', '0'), placa('*EEE', '7', 'c5'), placa('GigaLite', '0', 'c6'));
-    assert.deepEqual([ida.done, ida.failed], [['c1', 'c2', 'c3', 'c4'], ['c5', 'c6']], 'valor e opção que a placa não oferece são recusados');
+    const ida = await aplicar(inicio('030000000000000000000000'), jogo(3), pagina(!antes), placa('*EEE', '0'), placa('*EEE', '7', 'c5'), placa('GigaLite', '0', 'c6'), compressao(!comprimia));
+    assert.deepEqual([ida.done, ida.failed], [['c1', 'c2', 'c3', 'c4', 'c7'], ['c5', 'c6']], 'valor e opção que a placa não oferece são recusados');
     assert.match(ler(APROVADOS, 'Teste do Nexo'), /REG_BINARY\s+030000000000000000000000/);
     assert.match(ler(`${JOGO}\\PerfOptions`, 'CpuPriorityClass'), /0x3/);
     assert.match(ler(PLACA, '*EEE'), /REG_SZ\s+0/);
-    assert.equal(paginacao(), !antes);
-    const volta = await aplicar(inicio(null), jogo(null), pagina(antes));
-    assert.deepEqual([volta.done, volta.failed], [['c1', 'c2', 'c3'], []]);
+    assert.deepEqual([paginacao(), comprimida()], [!antes, !comprimia]);
+    const volta = await aplicar(inicio(null), jogo(null), pagina(antes), compressao(comprimia));
+    assert.deepEqual([volta.done, volta.failed], [['c1', 'c2', 'c3', 'c7'], []]);
     assert.equal(ler(APROVADOS, 'Teste do Nexo'), null);
     assert.throws(() => execFileSync(REG, ['query', `HKLM\\${JOGO}`, '/reg:64'], { stdio: 'pipe' }), 'a chave vazia do jogo não fica para trás');
-    assert.equal(paginacao(), antes);
+    assert.deepEqual([paginacao(), comprimida()], [antes, comprimia]);
   } finally { reg('delete', `HKLM\\${PLACA}`); }
 }
 

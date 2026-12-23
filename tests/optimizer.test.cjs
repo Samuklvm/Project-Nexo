@@ -72,8 +72,8 @@ test('plano: cada passo cita o PC, com método, risco e o que fica de fora', () 
   // Controversos com reinício: um passo só, desmarcado, com as mudanças.
   const reboot = find(plan, 'reinicio-teste');
   assert.equal(reboot.selected, false);
-  // SysMain só porque o disco do sistema é SSD; o agrupamento de serviços só com 16 GB ou mais.
-  assert.deepEqual(reboot.change.changes.map((change) => change.id).sort(), ['netthrottle', 'svchostsplit', 'sysmain', 'sysresp', 'tcpwait', 'timerglobal']);
+  // O SysMain nunca entra (a compressão de memória roda dentro dele); o agrupamento de serviços só com 16 GB ou mais.
+  assert.deepEqual(reboot.change.changes.map((change) => change.id).sort(), ['netthrottle', 'svchostsplit', 'sysresp', 'tcpwait', 'timerglobal']);
   const small = Opt.buildPlan({ report: { profile: { ...desktop, memory: { totalBytes: 8 * GB }, disks: [{ kind: 'hdd', system: true }] }, findings: [] }, scan });
   assert.deepEqual(find(small, 'reinicio-teste').change.changes.map((change) => change.id).sort(), ['netthrottle', 'sysresp', 'tcpwait', 'timerglobal']);
   // Só a pessoa: BIOS, Wi-Fi 5 GHz, ajuste dentro do Discord.
@@ -256,7 +256,8 @@ test('lote elevado: ponto de restauração, Raio-X e ações juntos; nada fora d
       { id: 'c2', kind: 'priority', exe: 'RobloxPlayerBeta.exe', value: 3 },
       { id: 'c3', kind: 'qos', exe: 'RobloxPlayerBeta.exe', on: true, nla: null },
       { id: 'c4', kind: 'nic', guid: '{11111111-2222-3333-4444-555555555555}', keyword: '*EEE', value: '0' },
-      { id: 'c5', kind: 'pagefile', auto: true }
+      { id: 'c5', kind: 'pagefile', auto: true },
+      { id: 'c6', kind: 'compressao', ligada: true }
     ]
   });
   assert.match(body, /Checkpoint-Computer/);
@@ -268,6 +269,7 @@ test('lote elevado: ponto de restauração, Raio-X e ações juntos; nada fora d
   assert.match(body, /-RegistryKeyword '\*EEE' -RegistryValue '0' -NoRestart/);
   assert.match(body, /Restart-NetAdapter/);
   assert.match(body, /AutomaticManagedPagefile = \$true/);
+  assert.match(body, /Enable-MMAgent -MemoryCompression -ErrorAction Stop/);
   assert.ok(body.length < 12000, `tamanho ${body.length}`);
   assert.throws(() => optimizerBatchBody({ changes: [{ id: 'c1', kind: 'gpu-pref', exe: 'C:\\g\\game.exe', value: 'GpuPreference=2;' }] }), /sem necessidade de administrador/);
   assert.throws(() => optimizerBatchBody({ changes: [{ id: 'x1', kind: 'pagefile', auto: true }] }), /Identificador/);

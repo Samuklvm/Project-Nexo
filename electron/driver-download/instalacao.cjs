@@ -3,6 +3,7 @@
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
 const { t } = require('../../src/i18n.js');
+const { lerDireto } = require('../perf/leitura-direta.cjs');
 
 module.exports = function instalar(ctx) {
   const {
@@ -174,13 +175,9 @@ module.exports = function instalar(ctx) {
     item.cancel = null;
     try {
       setPhase(item, 'verifying', { speed: null, eta: null });
-      // Aos pedaços: o pacote pode ter mais de 1 GB.
+      // Aos pedaços e direto do disco: o pacote pode ter mais de 1 GB, e não deve tirar da memória o jogo aberto.
       const own = crypto.createHash('sha256');
-      const handle = await fs.open(file, 'r');
-      try {
-        const buf = Buffer.alloc(1024 * 1024);
-        for (;;) { const { bytesRead } = await handle.read(buf, 0, buf.length, null); if (!bytesRead) break; own.update(buf.subarray(0, bytesRead)); }
-      } finally { await handle.close(); }
+      await lerDireto(fs, file, (pedaco) => own.update(pedaco));
       item.sha256 = own.digest('hex');
       await verify(item);
       setPhase(item, 'ready');

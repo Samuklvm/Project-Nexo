@@ -107,6 +107,13 @@ module.exports = function instalar(ctx) {
           elevated.push({ record, change });
           continue;
         }
+        if (item.kind === 'compressao') {
+          const ligada = revert ? item.before : true;
+          const change = Actions.validateChange({ id, kind: 'compressao', ligada, revert });
+          Object.assign(record, { target: {}, before: revert ? item.after : false, after: ligada });
+          elevated.push({ record, change });
+          continue;
+        }
         if (item.kind === 'power-plan') {
           const guid = String(revert ? item.before : item.guid || '').toLowerCase();
           if (!/^[0-9a-f-]{36}$/.test(guid)) throw new Error(t('system.otimizador.planoInvalido'));

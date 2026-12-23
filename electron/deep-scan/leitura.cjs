@@ -150,6 +150,7 @@ function parseHealth(stdout) {
     lastBoot: isoTime(raw.lastBoot),
     memory: { totalKB: num(raw.memory?.totalKB, 1, 2 ** 40), freeKB: num(raw.memory?.freeKB, 0, 2 ** 40), virtualKB: num(raw.memory?.virtualKB, 1, 2 ** 42), freeVirtualKB: num(raw.memory?.freeVirtualKB, 0, 2 ** 42) },
     pagefile: { automatic: raw.pagefile?.automatic === true, files: asList(raw.pagefile?.files).slice(0, 8).map((item) => ({ drive: /^[A-Za-z]$/.test(String(item.drive || '')) ? String(item.drive).toUpperCase() : null, allocMB: num(item.allocMB, 0, 1e7), usedMB: num(item.usedMB, 0, 1e7), peakMB: num(item.peakMB, 0, 1e7) })) },
+    compression: typeof raw.compression === 'boolean' ? raw.compression : null, sysmain: num(raw.sysmain, 0, 4),
     planGuid: plan ? plan[0].toLowerCase() : null, overlayAc: guid(raw.overlayAc), overlayDc: guid(raw.overlayDc),
     problemDevices: asList(raw.problemDevices).slice(0, 12).map((item) => ({ name: text(item.name, 80), code: num(item.code, 1, 64) })).filter((item) => item.name && item.code),
     vcacheService: raw.vcacheService === true, gameBar: raw.gameBar === true,
