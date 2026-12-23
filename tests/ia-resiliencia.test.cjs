@@ -33,6 +33,7 @@ function harness({ local = () => null, chat = () => texto('ok'), daily = null, f
   });
   const fetch = async (url, init = {}) => {
     if (url.endsWith('/chat/completions')) { env.chamadas.push(url); const r = env.chat(url, JSON.parse(init.body).model); if (!r) throw new Error('ECONNREFUSED'); return resp(r); }
+    if (url.endsWith('/api/chat')) return resp({ status: 404, json: {} }); // só imita a lista do Ollama: a pergunta vai pela porta comum
     if (url.startsWith('http://127.0.0.1')) { const r = env.local(url); if (!r) throw new Error('ECONNREFUSED'); return resp({ json: r }); }
     if (url.endsWith('/key')) return resp({ json: { data: { is_free_tier: true, free_model_daily_requests: env.daily } } });
     if (url.includes('groq')) return resp({ json: { data: [{ id: 'openai/gpt-oss-120b', context_window: 131072 }] } });

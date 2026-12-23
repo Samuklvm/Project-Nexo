@@ -8,6 +8,7 @@ const path = require('path');
 const http = require('http');
 const { createIa } = require('../ia.cjs');
 const Externos = require('../external-whitelist.cjs');
+const { encerrarTravado } = require('../ia/encerrar-travado.cjs');
 
 module.exports = function instalar(nx) {
   const { discord, errorLog, fileUrl, integrationConfig, library, registerIpcHandler, steamAccount } = nx;
@@ -47,6 +48,9 @@ module.exports = function instalar(nx) {
     aoTeto: avisarTeto,
     // O que diz se a IA deste PC pode trabalhar agora (ia/local-quando.cjs). Nada aqui dispara leitura nova.
     estadoPC: () => ({ jogo: nx.emJogo?.() ?? null, ociosoS: powerMonitor?.getSystemIdleTime?.(), bateria: Boolean(powerMonitor?.isOnBatteryPower?.()), livre: os.freemem() }),
+    // 0.11.20: a conta de um modelo local na placa de vídeo, e o processo dele que travou ao sair (ia/placa-local.cjs).
+    memoriaDaPlaca: () => nx.memoriaDaPlaca(),
+    encerrarTravado: () => encerrarTravado({ fs, powershell: nx.runPowerShellCode }),
     // A lista de modelos já lida pelo fluxo da CDN (ia/catalogo.cjs). O nx.cdn nasce depois deste módulo (utility.cjs).
     catalogoCdn: () => nx.cdn?.ler('ai-catalog.json') ?? null,
     log: (etapa, e, level = 'erro') => { try { errorLog.record({ source: 'principal', level, message: `IA na nuvem: ${String((e && e.message) || e).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } }

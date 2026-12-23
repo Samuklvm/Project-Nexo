@@ -52,7 +52,7 @@ module.exports = function instalar(nx) {
     const entrou = jogo && emJogo() !== true;
     foco.em = Date.now();
     foco.jogo = jogo;
-    if (entrou) hooks.jogoNaFrente();
+    if (entrou) { hooks.jogoNaFrente(); void nx.ia?.jogoAbriu(); } // a IA deste PC devolve a memória da placa
   };
 
   const subagente = criarSubagente({

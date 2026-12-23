@@ -78,7 +78,11 @@ function instalar(ctx) {
     const s = localAgora();
     if (!s) return null;
     const lista = ctx.freeOf(LOCAL);
-    return { nome: PLATAFORMAS.find((p) => p.id === s.programa)?.nome || LOCAL.name, modelos: lista.length, carregados: lista.filter((m) => daquele(m.id).carregado).map((m) => m.name).slice(0, 3) };
+    const cabem = lista.map((m) => ({ modelo: m.name, plano: ctx.planoLocal(m.id) })).find((x) => x.plano && !x.plano.folgada);
+    return {
+      nome: PLATAFORMAS.find((p) => p.id === s.programa)?.nome || LOCAL.name, modelos: lista.length, carregados: lista.filter((m) => daquele(m.id).carregado).map((m) => m.name).slice(0, 3),
+      placa: cabem ? { modelo: cabem.modelo, conversa: cabem.plano.opcoes.num_ctx, ...cabem.plano } : null, devolvida: ctx.placaDevolvida()
+    };
   }
   /** A ordem dos modelos daqui: sem nada lido do programa, fica a que ele mandou. */
   function ordemLocal(lista) {

@@ -111,6 +111,7 @@ A lógica mora em `src/cortex/`; `electron/ipc/cortex.cjs` só a liga ao sistema
 
 - `local-discovery.cjs` procura seis programas nas portas de fábrica, `local-capacidades.cjs` lê qual é, os modelos, o tamanho e o que já está na memória, e `local-quando.cjs` decide se dá para usar agora.
 - O fundo só usa com o PC parado, na tomada e sem jogo. A que o Nexo achou sozinho, só com modelo menor que 9 bilhões de parâmetros, e nunca liga o pensamento do Cortex por conta própria.
+- No Ollama, `vram-planner.cjs` calcula com que tamanho o modelo cabe na placa (`electron/memoria-da-placa.cjs`), `ollama-nativo.cjs` o abre assim pela porta própria dele, e `placa-local.cjs` pede a placa de volta quando um jogo abre. Um modelo travado na saída só é encerrado se foi o Nexo que o abriu (`encerrar-travado.cjs`, só o processo do modelo).
 - No llama.cpp, `llamacpp-llguidance.cjs` pede primeiro a análise livre e depois o JSON com contrato. O texto que veio do PC vai em tokens comuns, então um registro não consegue se passar por ordem. O Nexo nunca manda `%llguidance`: servidor montado sem esse suporte se encerra ao receber isso.
 
 **Como a IA consulta anos de memória.** `src/cortex/rlm/` não despeja a memória na conversa: entrega um índice e abre o pedaço pedido.

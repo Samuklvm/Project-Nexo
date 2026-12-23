@@ -64,19 +64,19 @@ function anthropicSdk(options) {
 const Governador = require('./ia/governador.cjs');
 
 const PARTES = [
-  require('./ia/chaves-e-estado.cjs'), require('./ia/llamacpp-llguidance.cjs').instalar, Governador.instalar, require('./ia/provedores.cjs'),
+  require('./ia/chaves-e-estado.cjs'), require('./ia/placa-local.cjs').instalar, require('./ia/llamacpp-llguidance.cjs').instalar, Governador.instalar, require('./ia/provedores.cjs'),
   require('./ia/roteamento.cjs'), require('./ia/local-discovery.cjs').instalar, require('./ia/perguntar.cjs'), Governador.envolver,
   require('./ia/qualidade.cjs').instalar, require('./ia/enxame.cjs').instalar, require('./ia/two-stage.cjs').instalar,
   require('./ia/vision-bridge.cjs').instalar, require('./ia/conexoes.cjs')
 ];
 
-function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, anthropic = anthropicSdk, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {}, aoTeto = () => {}, estadoPC = () => null, catalogoCdn = () => null, governo = {}, tr = (_chave, _vars, texto) => texto }) {
+function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, anthropic = anthropicSdk, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {}, aoTeto = () => {}, estadoPC = () => null, memoriaDaPlaca = async () => null, encerrarTravado = async () => false, catalogoCdn = () => null, governo = {}, tr = (_chave, _vars, texto) => texto }) {
   const { falha, frase } = criarFalhas(tr);
   const ctx = {}; // as partes (electron/ia/) leem e escrevem aqui
   Object.assign(ctx, {
     ALL, API, HEADERS, KEY_INFO_TTL, KEY_RE, MODELS_TTL, Models, PAID, Providers,
     QUEUE, Stream, THOUGHT_MAX, TRY_MODELS, anthropic, attemptMs, createServer, dir, falha, fetch, frase, fs, home,
-    catalogoCdn, estadoPC, idleMs, log, makeRedactor, now, opcoesDoGoverno: governo, openExternal, path, randomBytes, safeStorage, timeoutMs,
+    catalogoCdn, encerrarTravado, estadoPC, idleMs, log, makeRedactor, memoriaDaPlaca, now, opcoesDoGoverno: governo, openExternal, path, randomBytes, safeStorage, timeoutMs,
     user
   });
   ctx.oauth = createOpenRouterOAuth({ createServer, openExternal, fetch, textos: { ok: () => frase('login.abaOk'), erro: () => frase('login.abaErro') }, ...(randomBytes ? { randomBytes } : {}) });
@@ -99,6 +99,7 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     perfilar: async () => { await ctx.load(); const r = await ctx.perfilar(); await ctx.savePublic(); return r; },
     descobrir: () => ctx.discovery.varrer(),
     cotaBaixa: (preferida) => ctx.cotaBaixa(preferida), // 0.11.19: a conversa vai resumida para a cota render
+    jogoAbriu: () => ctx.jogoAbriu(), // 0.11.20: a IA deste PC devolve a memória da placa
     folga: () => ctx.folga(), // 0.11.19: quantos pensamentos do Cortex ainda cabem hoje na cota grátis
     importKey: (id, value) => (id === 'openrouter' ? setKey(value) : setProviderKey(id, value))
   };
