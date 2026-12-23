@@ -7,15 +7,20 @@
  *
  * Higienização do catálogo (68, dez/2026):
  *  - Hugging Face (camada grátis) sai: a rota grátis passou a responder 402 (pagamento) e fica fora do Nexo.
- *  - Cerebras desce para o fim (o grátis virou teste de 30 dias).
+ *  - Cerebras desce para o fim (o grátis virou um crédito de 30 dias que pede forma de pagamento).
  *  - Os IDs dos modelos pagos (OpenAI, Google, Anthropic) são conferidos contra o /models do próprio provedor quando a
  *    chave está conectada: um ID que o provedor não lista não é usado (validarIds).
- *  - Puter só existe como SDK de navegador com login próprio: fica de fora (seria uma ponte web, não uma API).
+ *  - Relidos em 22/12/2026, na página de cada um (item 45). Entra a Z.ai, só com os modelos que ela chama de "Free". Ficam
+ *    de fora: GitHub Models (encerrado em 30/07/2026), Chutes (só planos pagos), Vercel AI Gateway (o crédito grátis exige
+ *    forma de pagamento), Cohere (os termos proíbem uso pessoal ou doméstico), Puter (os termos proíbem apps de terceiros
+ *    sobre o serviço) e Pollinations (a chave gasta saldo e nada garante que só o grátis seja usado).
  */
+const { ZAI } = require('../../src/ia/providers.js');
+
 const LOCAL_MS = 250;
 const REMOTO_MS = 8000;
 
-/** formato: como ler a lista. publico: dá para listar sem chave. conectavel: o Nexo já conversa com ela (fila). */
+/** formato: como ler a lista. fixos: os modelos quando não há endereço de lista. publico: dá para listar sem chave. conectavel: o Nexo já conversa com ela (fila). */
 const PLATAFORMAS = Object.freeze([
   { id: 'openrouter', nome: 'OpenRouter', modelos: 'https://openrouter.ai/api/v1/models', formato: 'openai', publico: true, conectavel: true, treina: false },
   { id: 'groq', nome: 'Groq', modelos: 'https://api.groq.com/openai/v1/models', formato: 'openai', publico: false, conectavel: true, treina: false },
@@ -23,12 +28,7 @@ const PLATAFORMAS = Object.freeze([
   { id: 'gemini', nome: 'Google AI Studio', modelos: 'https://generativelanguage.googleapis.com/v1beta/openai/models', formato: 'openai', publico: false, conectavel: true, treina: true },
   { id: 'cloudflare', nome: 'Cloudflare Workers AI', modelos: null, formato: 'cloudflare', publico: false, conectavel: true, treina: false },
   { id: 'mistral', nome: 'Mistral', modelos: 'https://api.mistral.ai/v1/models', formato: 'openai', publico: false, conectavel: true, treina: true },
-  { id: 'github', nome: 'GitHub Models', modelos: 'https://models.github.ai/catalog/models', formato: 'lista', publico: true, conectavel: false, treina: false },
-  { id: 'cohere', nome: 'Cohere', modelos: 'https://api.cohere.com/v1/models', formato: 'cohere', publico: false, conectavel: false, treina: false },
-  { id: 'zai', nome: 'Z.ai', modelos: 'https://api.z.ai/api/paas/v4/models', formato: 'openai', publico: false, conectavel: false, treina: false },
-  { id: 'chutes', nome: 'Chutes', modelos: 'https://llm.chutes.ai/v1/models', formato: 'openai', publico: true, conectavel: false, treina: false },
-  { id: 'pollinations', nome: 'Pollinations', modelos: 'https://text.pollinations.ai/models', formato: 'lista', publico: true, conectavel: false, treina: false },
-  { id: 'vercel', nome: 'Vercel AI Gateway', modelos: 'https://ai-gateway.vercel.sh/v1/models', formato: 'openai', publico: true, conectavel: false, treina: false },
+  { id: 'zai', nome: 'Z.ai', modelos: null, fixos: ZAI.gratis, formato: 'openai', publico: false, conectavel: true, treina: false },
   { id: 'cerebras', nome: 'Cerebras', modelos: 'https://api.cerebras.ai/v1/models', formato: 'openai', publico: false, conectavel: false, treina: false, rebaixado: 'teste de 30 dias' },
   { id: 'llamacpp', nome: 'llama.cpp (neste PC)', modelos: 'http://127.0.0.1:8080/v1/models', formato: 'openai', publico: true, conectavel: true, treina: false, local: true },
   { id: 'ollama', nome: 'Ollama (neste PC)', modelos: 'http://127.0.0.1:11434/api/tags', formato: 'ollama', publico: true, conectavel: true, treina: false, local: true },
@@ -39,7 +39,12 @@ const PLATAFORMAS = Object.freeze([
 ]);
 const REMOVIDOS = Object.freeze([
   { id: 'huggingface', nome: 'Hugging Face (grátis)', motivo: '402' },
-  { id: 'puter', nome: 'Puter', motivo: 'ponte-web' }
+  { id: 'puter', nome: 'Puter', motivo: 'termos' },
+  { id: 'github', nome: 'GitHub Models', motivo: 'encerrado' },
+  { id: 'chutes', nome: 'Chutes', motivo: 'pago' },
+  { id: 'vercel', nome: 'Vercel AI Gateway', motivo: 'forma-de-pagamento' },
+  { id: 'cohere', nome: 'Cohere', motivo: 'termos' },
+  { id: 'pollinations', nome: 'Pollinations', motivo: 'sem-garantia-de-gratis' }
 ]);
 
 /** Os IDs de uma resposta de lista de modelos, em qualquer um dos formatos conhecidos. */
@@ -69,6 +74,7 @@ function createDiscovery({ fetch, chaves = () => null, now = Date.now } = {}) {
   async function ler(p) {
     const extra = chaves(p.id);
     const url = (extra && extra.url) || p.modelos;
+    if (p.fixos && extra) return { estado: 'ok', modelos: [...p.fixos], ms: 0 };
     if (!url) return { estado: extra ? 'indisponivel' : 'precisa-chave', modelos: [] };
     if (!extra && !p.publico) return { estado: 'precisa-chave', modelos: [] };
     const ctrl = new AbortController();

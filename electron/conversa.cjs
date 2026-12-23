@@ -171,6 +171,8 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     } else if (refazer) {
       // Editar a última pergunta: ela e o que veio depois (a resposta ou o erro) saem; a nova entra no lugar.
       const last = c.msgs.map((m) => m.role).lastIndexOf('user');
+      // A mesma pergunta de novo diz que a resposta não serviu; com outro texto, foi a pergunta que mudou.
+      if (last >= 0 && c.msgs[last].text === question && c.msgs[last + 1]) void ia.qualidade?.reprovar(c.msgs[last + 1].at);
       if (last >= 0) { vista = c.msgs[last].imagem || null; pontos.cortar(c, last); void pontos.gravar(); }
     }
     atual = c.id;
@@ -199,7 +201,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
         resumir: ({ falas, quadro }) => { resumidas = falas.length; return resumir({ falas, pergunta: question, teto: TETO - tokens(quadro) }); }
       });
       const perm = executor ? await Promise.resolve().then(permission).catch(() => 'observar') : 'observar';
-      const { out, acoes } = await askWithTools({ ask: ia.ask, messages, executor, permission: perm, sessao: executor?.sessaoDe ? executor.sessaoDe([...history, { acoes: valendo }, fala]) : undefined, signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
+      const { out, acoes, receitas = [] } = await askWithTools({ ask: ia.ask, messages, executor, permission: perm, sessao: executor?.sessaoDe ? executor.sessaoDe([...history, { acoes: valendo }, fala]) : undefined, signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
       const full = String(out.text).trim();
       reply = { role: 'assistant', text: full.slice(0, Conversa.LIMITS.answer), at: now(), model: out.model, via: out.via, ms: now() - started };
       // O raciocínio fica guardado só para a pessoa abrir ("Pensou por N s"); o buildMessages nunca o manda de volta.
@@ -211,6 +213,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
       // Cortada pelo teto de tokens (truncated) ou pelo limite guardado: aparece como incompleta, nunca como inteira.
       if (out.incomplete || out.truncated || full.length > Conversa.LIMITS.answer) reply.incompleta = true;
       if (acoes.length) reply.acoes = acoes;
+      if (!reply.incompleta) for (const r of receitas) void ia.qualidade?.anotar('habilidade', r.nome, r.ok, { at: reply.at, versao: r.versao });
       if (resumidas) reply.resumidas = resumidas;
     } catch (e) {
       const cut = controller.signal.aborted;
@@ -317,6 +320,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
     const i = Number(index);
     if (!c || !Number.isInteger(i) || i < 0 || i >= c.msgs.length || c.msgs[i].role !== 'assistant') throw new Error(txt('system.ia.conversa.respostaSumiu'));
     if (voto === 'bom' || voto === 'ruim') c.msgs[i].voto = voto; else delete c.msgs[i].voto;
+    void ia.qualidade?.reprovar(c.msgs[i].at, voto === 'ruim');
     await save();
     return view();
   }

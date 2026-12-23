@@ -40,8 +40,8 @@ const MI_MODELS = [
 ];
 
 test('provedores: a fila na ordem do plano, os que treinam por último, e cada chave no seu formato', () => {
-  assert.deepEqual(P.QUEUE.map((p) => p.id), ['groq', 'nvidia', 'cloudflare', 'gemini', 'mistral', 'llamacpp']);
-  assert.deepEqual(P.QUEUE.map((p) => p.trains), [false, false, false, true, true, false]);
+  assert.deepEqual(P.QUEUE.map((p) => p.id), ['groq', 'nvidia', 'cloudflare', 'zai', 'gemini', 'mistral', 'llamacpp']);
+  assert.deepEqual(P.QUEUE.map((p) => p.trains), [false, false, false, false, true, true, false]);
   for (const p of P.QUEUE.filter((x) => KEYS[x.id])) {
     assert.ok(p.keyRe.test(KEYS[p.id]), p.id);
     for (const other of P.QUEUE.filter((x) => KEYS[x.id])) if (other !== p && other.id !== 'mistral') assert.ok(!other.keyRe.test(KEYS[p.id]) || p.id === 'mistral', `${other.id} aceitou ${p.id}`);
@@ -146,7 +146,7 @@ test('chaves: cada provedor confere a sua, guarda cifrada à parte (ia-<id>.bin)
   }
   const s = await h.ia.state();
   assert.equal(s.ready, true);
-  assert.deepEqual(s.providers.map((p) => [p.id, p.connected]), [['groq', false], ['nvidia', true], ['cloudflare', false], ['gemini', true], ['mistral', true], ['llamacpp', false]]);
+  assert.deepEqual(s.providers.map((p) => [p.id, p.connected]), [['groq', false], ['nvidia', true], ['cloudflare', false], ['zai', false], ['gemini', true], ['mistral', true], ['llamacpp', false]]);
   assert.equal(s.providers.find((p) => p.id === 'gemini').model.id, 'gemini-2.5-flash');
   assert.equal(s.providers.find((p) => p.id === 'gemini').trains, true);
   assert.ok(!String(h.files.get(path.join('/dados', 'ia.json'))).includes(KEYS.gemini), 'a chave vazou para o arquivo público');
@@ -253,16 +253,16 @@ test('costura: IPC, preload, links das chaves, cartões nos Ajustes, nomes na Co
   const main = require('./helpers/fontes.cjs').joined('main.cjs');
   assert.match(main, /registerIpcHandler\('ia:set-provider-key'/);
   assert.match(main, /registerIpcHandler\('ia:disconnect-provider'/);
-  for (const k of ['nvidiakeys', 'geminikeys', 'mistralkeys', 'cloudflarekeys', 'llamacpp']) assert.match(main, new RegExp(`${k}: 'https://`));
+  for (const k of ['nvidiakeys', 'geminikeys', 'mistralkeys', 'cloudflarekeys', 'zaikeys', 'llamacpp']) assert.match(main, new RegExp(`${k}: 'https://`));
   const preload = read('preload.cjs');
   assert.match(preload, /iaSetProviderKey: \(id, key\) => call\('ia:set-provider-key', id, key\)/);
   assert.match(preload, /iaDisconnectProvider: \(id\) => call\('ia:disconnect-provider', id\)/);
   const view = read('src/view-ia.js');
-  for (const id of ['nvidia', 'cloudflare', 'gemini', 'mistral', 'llamacpp']) assert.match(view, new RegExp(`\\b${id}: \\{`));
+  for (const id of ['nvidia', 'cloudflare', 'zai', 'gemini', 'mistral', 'llamacpp']) assert.match(view, new RegExp(`\\b${id}: \\{`));
   assert.match(view, /trainsNote/);
   const conv = read('src/view-conversa.js');
-  assert.match(conv, /PROV_NAMES = \{ groq: 'Groq', nvidia: 'NVIDIA NIM', cloudflare: 'Cloudflare', gemini: 'Google AI Studio', mistral: 'Mistral', llamacpp: 'llama.cpp local' \}/);
-  assert.match(read('src/ia/conversa.js'), /'groq', 'nvidia', 'cloudflare', 'gemini', 'mistral', 'llamacpp', 'offline'\]\.includes\(m\.via\)/);
+  assert.match(conv, /PROV_NAMES = \{ groq: 'Groq', nvidia: 'NVIDIA NIM', cloudflare: 'Cloudflare', zai: 'Z\.ai', gemini: 'Google AI Studio', mistral: 'Mistral', llamacpp: 'llama.cpp local' \}/);
+  assert.match(read('src/ia/conversa.js'), /'groq', 'nvidia', 'cloudflare', 'zai', 'gemini', 'mistral', 'llamacpp', 'offline'\]\.includes\(m\.via\)/);
   assert.match(read('dev/mock-bridge.js'), /iaSetProviderKey: \(id, key\) => provOn\(id, key\)/);
 });
 

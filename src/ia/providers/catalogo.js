@@ -61,6 +61,19 @@
     limitScope: 'provedor',
     tries: 2
   });
+  // Z.ai: não tem lista de modelos documentada e cobra por quase todos, então só entram os que a tabela de preços dela
+  // chama de "Free". A chave é conferida com um pedido de uma palavra (electron/ia/provedores.cjs).
+  const ZAI = Object.freeze({
+    id: 'zai',
+    name: 'Z.ai',
+    api: 'https://api.z.ai/api/paas/v4',
+    keyRe: /^(?!gsk_|nvapi-|AIza|sk-)[A-Za-z0-9][A-Za-z0-9._-]{23,199}$/, // o formato não está na documentação dela
+    keysUrl: 'https://z.ai/manage-apikey/apikey-list',
+    trains: false,
+    limitScope: 'modelo',
+    tries: 2,
+    gratis: Object.freeze(['glm-4.7-flash', 'glm-4.5-flash'])
+  });
   const LOCAL = Object.freeze({
     id: 'llamacpp',
     name: 'llama.cpp',
@@ -73,9 +86,9 @@
     limitScope: 'provedor',
     tries: 1
   });
-  /** A fila depois do OpenRouter, na ordem do plano: os que não treinam (Groq, NVIDIA, Cloudflare), os que podem treinar
+  /** A fila depois do OpenRouter, na ordem do plano: os que não treinam (Groq, NVIDIA, Cloudflare, Z.ai), os que podem treinar
    *  (Gemini, Mistral) e o llama.cpp local por último (sem cota, mas o mais lento). */
-  const QUEUE = Object.freeze([GROQ, NVIDIA, CLOUDFLARE, GEMINI, MISTRAL, LOCAL]);
+  const QUEUE = Object.freeze([GROQ, NVIDIA, CLOUDFLARE, ZAI, GEMINI, MISTRAL, LOCAL]);
 
   /** O endereço da API do provedor com a chave dada (Cloudflare tem a conta no caminho; o local é o próprio endereço). */
   function apiOf(provider, key) {
@@ -173,7 +186,7 @@
 
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   Object.assign(ctx, {
-    ANTHROPIC, CLOUDFLARE, GEMINI, GOOGLE_PAID, GROQ, LOCAL, MISTRAL, NVIDIA, OPENAI, PAID, QUEUE, apiOf, byId,
+    ANTHROPIC, CLOUDFLARE, GEMINI, GOOGLE_PAID, GROQ, LOCAL, MISTRAL, NVIDIA, OPENAI, PAID, QUEUE, ZAI, apiOf, byId,
     cmp, costUsd, modelsFrom, modelsUrl, paidModel, tokenOf
   });
 });

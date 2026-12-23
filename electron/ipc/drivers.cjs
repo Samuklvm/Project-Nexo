@@ -297,6 +297,7 @@ module.exports = function instalar(nx) {
     nvidiakeys: 'https://build.nvidia.com/settings/api-keys',
     geminikeys: 'https://aistudio.google.com/apikey',
     mistralkeys: 'https://console.mistral.ai/api-keys',
+    zaikeys: 'https://z.ai/manage-apikey/apikey-list',
     cloudflarekeys: 'https://dash.cloudflare.com/profile/api-tokens',
     llamacpp: 'https://github.com/ggml-org/llama.cpp/tree/master/tools/server',
     openaikeys: 'https://platform.openai.com/api-keys',

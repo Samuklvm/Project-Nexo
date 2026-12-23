@@ -15,6 +15,7 @@
   "electron/db/db-guardian.cjs": [1, "interno"],
   "electron/deep-scan/leitura.cjs": [1, "script"],
   "electron/deep-scan/scripts-windows.cjs": [1, "script"],
+  "electron/descoberta-fontes.cjs": [1, "registro"],
   "electron/diag.cjs": [1, "interno"],
   "electron/discord.cjs": [1, "interno"],
   "electron/driver-backup.cjs": [3, "script"],

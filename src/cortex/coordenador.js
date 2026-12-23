@@ -35,7 +35,7 @@
   const TEXTO_MAX = 240;
   // O formato da resposta. Os campos dos itens são opcionais de propósito: quem confere (e conta o que cortou) é o ler().
   const CASO = { inv: { type: 'integer' }, porque: { type: 'string' } };
-  const RESPOSTA = { type: 'object', properties: {
+  const RESPOSTA = { title: 'coordenador', type: 'object', properties: {
     hipoteses: { type: 'array', items: { type: 'object', properties: { inv: { type: 'integer' }, texto: { type: 'string' } } } },
     medir: { type: 'object', properties: { ...CASO, acao: { type: 'string' } } },
     encerrar: { type: 'array', items: { type: 'object', properties: CASO } }

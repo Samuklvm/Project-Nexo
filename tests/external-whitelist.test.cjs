@@ -57,8 +57,8 @@ test('apoio ao projeto: só o Patreon, pelo endereço exato', () => {
 test('criarAbridor: entrega ao sistema só o endereço conferido e registra a recusa sem o endereço inteiro', async () => {
   const abertos = []; const avisos = [];
   const abrir = criarAbridor({ shell: { openExternal: async (url) => { abertos.push(url); } }, log: (motivo, host) => avisos.push([motivo, host]) });
-  assert.equal(await abrir('https://superuser.com/q/42', REGRAS.superuser), 'https://superuser.com/q/42');
-  await assert.rejects(() => abrir('https://mal.example/segredo?token=abc', REGRAS.superuser), (e) => e.code === 'LINK_RECUSADO' && /não permitido/.test(e.message));
+  assert.equal(await abrir('https://superuser.com/q/42', REGRAS.descobertas), 'https://superuser.com/q/42');
+  await assert.rejects(() => abrir('https://mal.example/segredo?token=abc', REGRAS.descobertas), (e) => e.code === 'LINK_RECUSADO' && /não permitido/.test(e.message));
   assert.deepEqual(abertos, ['https://superuser.com/q/42']);
   assert.deepEqual(avisos, [['recusado', 'mal.example']]);
   assert.throws(() => criarAbridor({}), TypeError);

@@ -6,7 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['providers/escolha-de-modelos'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
-  const { GEMINI, Models, byId, cmp } = ctx;
+  const { GEMINI, Models, ZAI, byId, cmp } = ctx;
   // ---------- Groq ----------
 
   // Modelos do Groq que não são de conversa: voz, transcrição, guardas de segurança e os "compound" (que buscam na web
@@ -139,7 +139,32 @@
       .map(({ tier, ...m }) => m);
   }
 
-  const RANKERS = { groq: rankGroq, nvidia: rankNvidia, cloudflare: rankCloudflare, gemini: rankGemini, mistral: rankMistral, llamacpp: rankLocal };
+  // ---------- Z.ai ----------
+
+  /** A lista é a fixa do catálogo, já do melhor para o pior. */
+  function rankZai(models) {
+    return (Array.isArray(models) ? models : [])
+      .filter((m) => m && ZAI.gratis.includes(m.id))
+      .map((m) => ({ id: m.id, name: m.id, reasons: [{ c: 'zaiFree' }, { c: 'zaiNoTrain' }] }));
+  }
+  /*
+   * A Z.ai põe o motivo num código próprio dentro do erro: 1113 (sem saldo: o modelo deixou de ser grátis), 1302 (pedidos
+   * ao mesmo tempo), 1305 (modelo cheio), 1308 e 1310 (acabou a cota do período), 1211 (o modelo não existe) e 1301 (o
+   * filtro de conteúdo dela recusou: outro provedor tenta).
+   */
+  function classifyZai(err) {
+    const doModelo = (waitMs) => ({ kind: 'limite-modelo', retryOther: true, stop: false, waitMs, scope: 'modelo' });
+    switch (String(err.code || '')) {
+      case '1113': return doModelo(86400000);
+      case '1302': return doModelo(60000);
+      case '1305': return { kind: 'ocupado', retryOther: true, stop: false, waitMs: 0, scope: 'modelo' };
+      case '1308': case '1310': return doModelo(3600000);
+      case '1301': return { kind: 'erro', retryOther: false, stop: true, waitMs: 0, scope: 'provedor' };
+      default: return null;
+    }
+  }
+
+  const RANKERS = { groq: rankGroq, nvidia: rankNvidia, cloudflare: rankCloudflare, zai: rankZai, gemini: rankGemini, mistral: rankMistral, llamacpp: rankLocal };
   /** Os modelos de conversa de um provedor, do melhor para o pior. */
   function rank(provider, models) {
     const f = RANKERS[provider && provider.id ? provider.id : provider];
@@ -231,6 +256,8 @@
     const msg = String(err.message || '');
     const busy = { kind: 'ocupado', retryOther: true, stop: false, waitMs: 0, scope: 'modelo' };
     if (timeout || code === 0) return busy;
+    const proprio = p.id === 'zai' ? classifyZai(err) : null;
+    if (proprio) return proprio;
     // O Gemini responde 400 (INVALID_ARGUMENT) para chave inválida.
     if (code === 401 || code === 403 || (p.id === 'gemini' && code === 400 && /api key|API_KEY_INVALID/i.test(`${msg} ${JSON.stringify(err.details || '')}`))) {
       return { kind: 'chave', retryOther: false, stop: true, waitMs: 0, scope: 'provedor' };
@@ -259,10 +286,11 @@
     const gem = id === 'gemini' || id === 'googlepago';
     const usage = provider && provider.paid ? { stream_options: { include_usage: true } } : {}; // o custo vem no fim do fluxo
     if (gem && /^gemini-/i.test(String(model || ''))) return { reasoning_effort: 'low', max_tokens: Math.min(8000, maxTokens + 1536), ...usage };
+    if (id === 'zai') return { thinking: { type: 'disabled' } }; // ele pensa por padrão, e o pensamento gastaria a resposta
     return usage;
   }
   Object.assign(ctx, {
     classify, classifyGroq, extraBody, nextPacificMidnight, rank, rankCloudflare, rankGemini, rankGroq, rankLocal,
-    rankMistral, rankNvidia
+    rankMistral, rankNvidia, rankZai
   });
 });

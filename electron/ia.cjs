@@ -67,7 +67,7 @@ const Governador = require('./ia/governador.cjs');
 const PARTES = [
   require('./ia/chaves-e-estado.cjs'), require('./ia/llamacpp-llguidance.cjs').instalar, Governador.instalar, require('./ia/provedores.cjs'),
   require('./ia/roteamento.cjs'), require('./ia/local-discovery.cjs').instalar, require('./ia/perguntar.cjs'), Governador.envolver,
-  require('./ia/enxame.cjs').instalar, require('./ia/vision-bridge.cjs').instalar, require('./ia/conexoes.cjs')
+  require('./ia/qualidade.cjs').instalar, require('./ia/enxame.cjs').instalar, require('./ia/vision-bridge.cjs').instalar, require('./ia/conexoes.cjs')
 ];
 
 function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServer, randomBytes, anthropic = anthropicSdk, home = '', user = '', now = Date.now, timeoutMs = 60000, idleMs = 30000, attemptMs = 120000, log = () => {}, aoTeto = () => {}, estadoPC = () => null, governo = {}, tr = (_chave, _vars, texto) => texto }) {
@@ -94,7 +94,8 @@ function createIa({ fs, path, dir, fetch, safeStorage, openExternal, createServe
     refreshModels: refreshAll, ask, enxame: ctx.enxame, desempatar: ctx.desempatar, verImagem: ctx.verImagem, test, dismissChange, _redact: redact,
     exportKeys, // cofre de contas (electron/sync/vault-accounts.cjs)
     // 17.5: Raio-X do Leque de IAs, micro-benchmark e descoberta de plataformas
-    raioX: async () => { await ctx.load(); return ctx.raioXAgora(); },
+    raioX: async () => { await ctx.load(); return { ...ctx.raioXAgora(), qualidade: await ctx.qualidade.resumo() }; },
+    qualidade: ctx.qualidade, // 0.11.19: acerto de primeira das habilidades e dos pedidos com contrato
     perfilar: async () => { await ctx.load(); const r = await ctx.perfilar(); await ctx.savePublic(); return r; },
     descobrir: () => ctx.discovery.varrer(),
     cotaBaixa: (preferida) => ctx.cotaBaixa(preferida), // 0.11.19: a conversa vai resumida para a cota render

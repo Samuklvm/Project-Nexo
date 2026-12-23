@@ -75,8 +75,7 @@ test('a parte com rede: busca no Super User, a IA lê e só sai ideia conferida;
   assert.equal(out.ok, true);
   assert.deepEqual(out.ideas.map((i) => i.key), ['ajuste:perfcheck']);
   assert.equal(out.via, 'groq');
-  assert.equal(urls.length, 3);
-  assert.ok(urls.every((u) => u.startsWith('https://api.stackexchange.com/2.3/search/excerpts?') && /site=superuser/.test(u)));
+  assert.equal(urls.filter((u) => u.startsWith('https://api.stackexchange.com/2.3/search/excerpts?') && u.includes('site=superuser')).length, 3);
   assert.equal(out.results.length, 1, 'a mesma pergunta em duas buscas conta uma vez');
   assert.match(asks[0][1].content, /perfcheck: Intervalo de checagem/);
 
@@ -86,14 +85,14 @@ test('a parte com rede: busca no Super User, a IA lê e só sai ideia conferida;
   assert.deepEqual([noIa.ok, noIa.reason], [false, 'desconectado']);
 });
 
-test('ligação: o processo principal passa a busca ao Cortex, abre só a fonte pelo número e a página mostra as descobertas', () => {
+test('ligação: o processo principal passa a busca ao Cortex, abre só a fonte da lista fechada e a página mostra as descobertas', () => {
   const main = joined('main.cjs');
   assert.match(main, /discover: \(options\) => cortexDescoberta\(\)\.run\(options\)/);
   assert.match(main, /registerIpcHandler\('cortex:discoveries', async \(\) => (?:nx\.)?cortex\.discoveries\(\)\)/);
-  assert.ok(main.includes("if (!/^\\d{1,12}$/.test(n)) throw new Error(nx.tr('imunidade.memoria.link'));"), 'só o número da pergunta');
+  assert.ok(main.includes("if (!Fontes.fonteDe(link)) throw new Error(nx.tr('imunidade.memoria.link'));"), 'só um site da lista fechada');
   const preload = read('preload.cjs');
   assert.match(preload, /cortexDiscoveries: \(\) => call\('cortex:discoveries'\)/);
-  assert.match(preload, /cortexOpenFonte: \(id\) => call\('cortex:open-fonte', id\)/);
+  assert.match(preload, /cortexOpenFonte: \(link\) => call\('cortex:open-fonte', link\)/);
   assert.match(read('index.html'), /id="cx-discoveries"/);
   const view = joined('src/view-cortex.js');
   assert.match(view, /function renderDiscoveries\(\)/);
