@@ -28,7 +28,7 @@ const META = {
     segredo: 'account:get account:import-config account:sign-in account:sign-out cloud:admin cloud:connect cloud:delete-remote cloud:disconnect cloud:forget ia:connect ia:disconnect ia:disconnect-groq ia:disconnect-provider ia:set-groq-key ia:set-key ia:set-provider-key steam:connect steam:disconnect steam:set-key steam:sign-in xbox:sign-in xbox:sign-out'
   } },
   'cortex.investigate': { titulo: 'investigações, testes e propostas do Cortex', area: 'investigacoes', canais: {
-    le: 'mente:abrir mente:agora mente:fechar cortex:list cortex:get cortex:stats cortex:views cortex:proposals cortex:rhythm cortex:repouso cortex:jornal cortex:convites cortex:health analysis:deep-last analysis:deep-status',
+    le: 'mente:abrir mente:agora mente:fechar cortex:list cortex:get cortex:stats cortex:views cortex:proposals cortex:rhythm cortex:repouso cortex:jornal cortex:convites cortex:health analysis:deep-last analysis:usb-ports analysis:deep-status',
     mundo: 'cortex:discoveries',
     muda: 'cortex:approve cortex:deny cortex:test-now cortex:cancel-active mente:cancelar cortex:convite cortex:jornal-lido cortex:colateral cortex:event cortex:minute cortex:quick cortex:travou-agora analysis:deep-run analysis:deep-cancel',
     apaga: 'cortex:reboot-plan reboot:start reboot:restart reboot:continue'
@@ -52,7 +52,7 @@ const META = {
     mundo: 'games:details games:fetch-art games:launch games:reveal games:scan'
   } },
   'health.maintain': { titulo: 'saúde do PC: rede, SSD, unidades, limpeza, inicialização', area: 'saude', canais: {
-    le: 'perfil-jogo:ver perfil-jogo:plano scan:run cleanup:preview cleanup:scan drives:list power:list net:diagnose imunidade:scan detect:vanguard opt:plan opt:status opt:runs opt:after-boot adiados:ver guardiao:ver sensors:service-status system:facts system:tier system:power-source system:reboot-info',
+    le: 'perfil-jogo:ver perfil-jogo:plano scan:run cleanup:preview cleanup:scan drives:list power:list net:diagnose imunidade:scan imunidade:forja detect:vanguard opt:plan opt:status opt:runs opt:after-boot adiados:ver guardiao:ver sensors:service-status system:facts system:tier system:power-source system:reboot-info',
     pessoal: 'startup:list inicio:ver opt:games',
     muda: 'power:set perfil-jogo:guardar opt:cancel opt:revert imunidade:adiar imunidade:desfazer guardiao:diario inicio:testar',
     apaga: 'scan:apply cleanup:run drives:optimize net:fix imunidade:limpar-shader detect:vanguard-fix opt:run opt:fix opt:after-boot-run adiados:resolver guardiao:resolver inicio:tirar sensors:service-install system:repair system:memtest system:restart system:restart-abort'

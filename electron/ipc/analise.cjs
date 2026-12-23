@@ -107,10 +107,11 @@ module.exports = function instalar(nx) {
     try { doctor = NetDoctor.analyze(await nx.netDoctor.measure()); } catch { doctor = null; }
     return { gateway: local, internet: remote, doctor: doctor ? { checks: doctor.checks, fixes: doctor.fixes } : null };
   }
+  const usbDissector = createUsbDissector({ fs, path, coletor: async () => (await runCode(nx.coletor, ['--usb-map'], 15000)).stdout });
   const deepAnalysis = createDeepAnalysis({
     platform: process.platform, runPowerShellCode, spawnFn: spawn,
     saudeDosDiscos: () => nx.leituras.saude(), reinicioPendente: () => nx.reinicioSeguro.pendente(),
-    portasUsb: () => createUsbDissector({ fs, path, coletor: async () => (await runCode(nx.coletor, ['--usb-map'], 15000)).stdout }).ler(),
+    portasUsb: () => usbDissector.ler(),
     linuxCollector: IS_LINUX ? DeepScan.createLinuxCollector({ fs, path, os, run: (file, args) => runCode(file, args) }) : null,
     linuxProcesses: IS_LINUX ? () => linux.processSample() : null,
     linuxSystem: IS_LINUX ? createLinuxSystemReader({ fs }) : null,
@@ -158,6 +159,7 @@ module.exports = function instalar(nx) {
   });
   registerIpcHandler('analysis:deep-cancel', async () => deepAnalysis.cancel());
   registerIpcHandler('analysis:deep-status', async () => deepAnalysis.status());
+  registerIpcHandler('analysis:usb-ports', async () => usbDissector.ler());
   registerIpcHandler('analysis:deep-last', async () => deepAnalysis.last());
   Object.assign(nx, { deepAnalysis });
 };

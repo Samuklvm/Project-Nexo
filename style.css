@@ -647,6 +647,7 @@ body.risk-session .app::after { content: ""; position: fixed; inset: 0; z-index:
 .gp-back { margin: 6px 0 0; background: oklch(from var(--bg) 0.17 0.03 h / 0.4); }
 .gp-head { display: grid; grid-template-columns: 220px 1fr; gap: 32px; align-items: end; padding: 70px 8px 26px; }
 .gp-cover { width: 220px; box-shadow: 0 0 0 1px var(--hair-hi); }
+.forja-fria { margin-left: 10px; }
 .gp-title h2 { font-size: var(--fs-3xl); font-weight: 650; letter-spacing: -0.02em; line-height: 1.08; margin: 8px 0 14px; }
 .gp-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; margin: 0 0 18px; border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--hair); background: var(--hair); }
 .gp-stats div { padding: 14px 18px; background: var(--s1); }
@@ -1277,6 +1278,22 @@ body.lite .deep-facts li.fresh { animation: none; }
 .pc-means li { position: relative; padding-left: 15px; font-size: var(--fs-sm); color: var(--mist); }
 .pc-means li::before { content: "→"; position: absolute; left: 0; color: rgba(var(--node-rgb), 0.85); }
 .pc-know { margin-top: 10px; font-size: var(--fs-sm); }
+
+/* As portas USB: um quadro por grupo, com o número da porta, quem está nela e o que passa por hub logo abaixo */
+.deep-usb { --card-rgb: 145, 221, 190; }
+.usb-grupos { display: grid; gap: 14px; margin: 12px 0 14px; }
+.usb-grupo { padding-top: 12px; border-top: 1px solid var(--hair); }
+.usb-grupo > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
+.usb-grupo > header strong { font-size: var(--fs-md); font-weight: 650; }
+.usb-grupo ul { display: grid; gap: 6px; margin-top: 8px; }
+.usb-grupo li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 4px 10px; align-items: center; }
+.usb-grupo li > ul { grid-column: 2; margin-top: 2px; padding-left: 12px; border-left: 1px solid var(--hair); }
+.usb-porta { width: 26px; height: 20px; display: grid; place-items: center; border-radius: var(--r-xs); font: 600 var(--fs-xs) var(--mono); color: var(--ink-2); background: var(--fill); border: 1px solid var(--hair); }
+.usb-nome { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.usb-nome small { display: block; font-size: var(--fs-xs); color: var(--mist); }
+.usb-grupo li[data-rapido] > .usb-porta { color: var(--good); border-color: oklch(0.84 0.114 167 / 0.5); }
+.usb-grupo li[data-rapido] > .usb-nome { font-weight: 650; }
+.usb-grupo li[data-rapido] > .usb-nome small { font-weight: 450; }
 
 /* Teste de carga: termômetros até o limite da peça e as pistas do PCIe */
 .load-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

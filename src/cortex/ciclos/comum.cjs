@@ -205,7 +205,14 @@ function diarioKnobs(d, knobs) {
   return out;
 }
 
+/** A sessão guardada é de jogo? Com `jogo` ({ id, nome }), é deste jogo? */
+function sessaoDoJogo(data, jogo) {
+  if (!data?.game || !jogo) return Boolean(data?.game);
+  return (Boolean(jogo.id) && data.resumo?.gameId === jogo.id) || (Boolean(jogo.nome) && data.game.toLowerCase() === jogo.nome.toLowerCase());
+}
+
 module.exports = {
+  sessaoDoJogo,
   MIN, DAY, EXIT_IDLE_SEC, ENTER_IDLE_SEC, RHYTHM_MS, TICK_MS, FLUSH_MS, BENCH_ROUNDS, REF_MAX_AGE, FG_DEEP_MS,
   FG_LEVE_BACKOFF_MS, QUEUE_KINDS, MINE_DAYS, GAME_PAD_MIN, HOT_MINUTES, CURIOUS, GAME_LOAD, BACKUP_LATE_MS,
   BACKUP_RETRY_MS, QUEUE_MAX, LOG_QUIET_MS, PERMISSIONS, WATCH_MS, HEALTH_IDLE_SEC, RISKS, EXTREMO_MODOS,

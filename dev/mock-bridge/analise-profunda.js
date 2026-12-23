@@ -26,7 +26,12 @@
     displays: [{ adapter: 'NVIDIA GeForce RTX 4060 Ti', name: 'LG ULTRAGEAR', output: 'DisplayPort', width: 2560, height: 1440, hz: 165, maxHz: 165, primary: true }],
     disks: [{ model: 'KINGSTON SNV2S1000G', media: 'SSD', bus: 'NVMe', size: 1e12, health: 'Healthy', system: true }, { model: 'ST2000DM008-2FR102', media: 'HDD', bus: 'SATA', size: 2e12, health: 'Healthy', rpm: 7200 }],
     network: [{ name: 'Wi-Fi', description: 'Realtek RTL8852BE WiFi 6 802.11ax PCIe Adapter', up: true, linkMbps: 960, kind: 'wifi', wifi: { signal: 82, standard: '802.11ax', band: 5 } }],
-    os: { platform: 'win32', caption: 'Microsoft Windows 11 Pro', build: 26100 }
+    os: { platform: 'win32', caption: 'Microsoft Windows 11 Pro', build: 26100 },
+    usb: { controladores: 3, aparelhos: [
+      { id: 1, pai: null, controlador: 0, porta: 2, nome: 'Receptor do mouse 8K', hub: false, tipos: ['mouse'], hz: 8000 }, { id: 2, pai: null, controlador: 0, porta: 5, nome: 'Webcam Full HD', hub: false, tipos: ['camera', 'audio'], hz: null },
+      { id: 3, pai: null, controlador: 0, porta: 7, nome: 'Hub USB 3.0', hub: true, tipos: [], hz: null }, { id: 4, pai: 3, controlador: 0, porta: 1, nome: 'SSD externo', hub: false, tipos: ['disco'], hz: null }, { id: 5, pai: 3, controlador: 0, porta: 3, nome: 'Headset', hub: false, tipos: ['audio'], hz: null },
+      { id: 6, pai: null, controlador: 1, porta: 1, nome: 'Teclado mecânico', hub: false, tipos: ['teclado'], hz: 1000 }
+    ] }
   };
   const procs = new Map([[4100, { name: 'RobloxPlayerBeta', path: 'C:\\Users\\voce\\AppData\\Local\\Roblox\\Versions\\v\\RobloxPlayerBeta.exe', window: true }], [4200, { name: 'steamwebhelper' }], [4300, { name: 'chrome' }], [4301, { name: 'chrome' }], [4400, { name: 'Discord' }], [4500, { name: 'wallpaper64' }], [4600, { name: 'MsMpEng' }], [4700, { name: 'Nexo Device Care' }], [4800, { name: 'svchost' }]]);
   const services = new Map([[4800, ['DoSvc']]]);
@@ -43,6 +48,7 @@
     onGpuWake: (cb) => { wakeListeners.add(cb); return () => wakeListeners.delete(cb); },
     getDeepAnalysisStatus: async () => (state && state.status === 'running' ? JSON.parse(JSON.stringify(state)) : null),
     getLastDeepAnalysis: async () => saved,
+    readUsbPorts: async () => inventory.usb,
     cancelDeepAnalysis: async () => { if (state) state.cancel = true; return { ok: true }; },
     runDeepAnalysis: async () => {
       const startedAt = Date.now();

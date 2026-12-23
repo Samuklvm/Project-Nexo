@@ -44,5 +44,24 @@
     add(F('usb-mouse-ok', 'windows', 'ok', t('cortex.da.usb.boaPorta', vars), null));
   }
 
-  Object.assign(ctx, { usbFindings });
+  /**
+   * O mapa para a tela (item 36): [{ n, estado, itens: [{ nome, porta, tipos, hz, hub, rapido, filhos }] }], um por
+   * controlador. estado só existe com um mouse ou teclado rápido no PC: onde ele está ('mouse'), onde caberia melhor
+   * ('livre') e onde não convém ('pesado').
+   */
+  function gruposUsb(usb) {
+    const aparelhos = Array.isArray(usb?.aparelhos) ? usb.aparelhos : [];
+    const temRapido = aparelhos.some(rapido);
+    const pesado = (a) => a.tipos.some((tipo) => PESADOS.has(tipo));
+    const ramo = (lista, pai, fundo = 0) => lista.filter((a) => a.pai === pai).toSorted((a, b) => (a.porta ?? 0) - (b.porta ?? 0))
+      .map((a) => ({ nome: a.nome, porta: a.porta, tipos: a.tipos, hz: a.hz, hub: a.hub, rapido: rapido(a), filhos: a.hub && fundo < 6 ? ramo(lista, a.id, fundo + 1) : [] }));
+    return Array.from({ length: usb?.controladores || 0 }, (_, i) => {
+      const daqui = aparelhos.filter((a) => a.controlador === i);
+      const livre = daqui.some(pesado) ? 'pesado' : 'livre';
+      const estado = daqui.some(rapido) ? 'mouse' : livre;
+      return { n: i + 1, estado: temRapido ? estado : null, itens: ramo(daqui, null) };
+    });
+  }
+
+  Object.assign(ctx, { gruposUsb, usbFindings });
 });

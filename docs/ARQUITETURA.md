@@ -77,6 +77,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `detect/` | Jogos, launchers, anti-cheat, GPU híbrida, telas |
 | `elevate/`, `system-scan/`, `optimizer-system/` | Corpo das tarefas com administrador, catálogo do Raio-X, leitura e aplicação do otimizador |
 | `deep-scan/`, `deep-run/`, `driver-download/`, `imunidade/`, `forge/` | Etapas de cada recurso, separadas do arquivo que as junta |
+| `conexao-placa.cjs`, `imunidade/cache-linux.cjs`, `imunidade/forja.cjs` | O que piorou no PC: a conexão da placa de vídeo, os caches de shader do Linux e o selo "Forja fria" |
 
 ## Cortex
 
