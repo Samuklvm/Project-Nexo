@@ -23,8 +23,8 @@ function partes(frase) {
   return ps.length > 1 && ps.every((p) => p.split(/\s/).length >= 4) ? ps : [frase];
 }
 /** -> [{ frase: posição na resposta, texto }] */
-function propor(texto) {
-  return frasesDe(texto).flatMap((f, frase) => partes(semMarcas(f)).filter((t) => t.length > 3 && !t.endsWith('?')).map((t) => ({ frase, texto: t }))).slice(0, MAX);
+function propor(texto, max = MAX) {
+  return frasesDe(texto).flatMap((f, frase) => partes(semMarcas(f)).filter((t) => t.length > 3 && !t.endsWith('?')).map((t) => ({ frase, texto: t }))).slice(0, max);
 }
 
 /** Só os dados: as linhas com endereço; sem nenhuma, o pedido inteiro, como antes da 0.11.20. */
@@ -51,18 +51,19 @@ function provaFalsa(resto, ancoras) {
   const citados = resto.match(/\bev:[a-z]+:\d{1,12}\b/g) || [];
   return ancoras.size > 0 && citados.length > 0 && !citados.some((id) => ancoras.has(id));
 }
-/** -> [true (derrubada) | false (de pé) | null (não disse)] */
-function lerParecer(texto, n, ancoras = new Map()) {
+/** -> por afirmação: { derruba, resto: o que veio depois } ou null (não disse) */
+function lerVereditos(texto, n) {
   const out = Array.from({ length: n }, () => null);
   for (const linha of String(texto || '').replace(/[*`]/g, '').split('\n')) {
     const m = VEREDITO.exec(linha);
     const i = m ? Number(m[1]) - 1 : -1;
     if (i < 0 || i >= n) continue;
-    const derruba = /^(?:x|refuted)$/i.test(m[2]);
-    out[i] = derruba && provaFalsa(m[3], ancoras) ? null : derruba;
+    out[i] = { derruba: /^(?:x|refuted)$/i.test(m[2]), resto: m[3] };
   }
   return out;
 }
+/** -> [true (derrubada) | false (de pé) | null (não disse)] */
+const lerParecer = (texto, n, ancoras = new Map()) => lerVereditos(texto, n).map((v) => (!v || (v.derruba && provaFalsa(v.resto, ancoras)) ? null : v.derruba));
 /** pareceres: o lerParecer de cada conferente -> os índices derrubados pela maioria de quem opinou. Empate não corta. */
 function derrubadasPor(pareceres, n) {
   return Array.from({ length: n }, (_, i) => i).filter((i) => {
@@ -78,4 +79,4 @@ async function conferir(afirmacoes, mensagens, { grupo, n = 1, evitar = [] }) {
   return new Set(derrubadasPor(respostas.map((r) => lerParecer(r.texto, afirmacoes.length, ancoras)), afirmacoes.length));
 }
 
-module.exports = { conferir, dadosDe, derrubadasPor, lerParecer, pedido, propor };
+module.exports = { MAX, conferir, dadosDe, derrubadasPor, lerParecer, lerVereditos, pedido, propor };
