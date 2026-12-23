@@ -5,6 +5,8 @@
  *
  *   abrir(nome, tamanho = 320) → alça | null (o anel não existe)      ler(alça) → ArrayBuffer(tamanho) | null (escrita no meio)
  *   fechar(alça)
+ *   guardar(pid) → true se o Windows tirou da RAM o que esse processo do Nexo não está usando (só no Windows; o que ele
+ *                  voltar a usar o Windows devolve na hora). Quem escolhe os processos é electron/lifecycle/faxina.cjs.
  */
 #ifndef _WIN32
 #define _GNU_SOURCE
@@ -156,11 +158,36 @@ static napi_value fechar(napi_env env, napi_callback_info info) {
   return NULL;
 }
 
+static napi_value guardar(napi_env env, napi_callback_info info) {
+  napi_value argumento[1], resposta;
+  size_t quantos = 1;
+  uint32_t pid = 0;
+  bool feito = false;
+  if (napi_get_cb_info(env, info, &quantos, argumento, NULL, NULL) != napi_ok || quantos < 1
+      || napi_get_value_uint32(env, argumento[0], &pid) != napi_ok || pid == 0) {
+    bool pendente = false;
+    napi_is_exception_pending(env, &pendente);
+    if (!pendente) napi_throw_type_error(env, NULL, "pid invalido");
+    return NULL;
+  }
+#ifdef _WIN32
+  HANDLE processo = OpenProcess(PROCESS_SET_QUOTA, FALSE, (DWORD)pid);
+  if (processo) {
+    /* (-1, -1) é o pedido documentado para o Windows esvaziar o conjunto de trabalho; nenhum limite novo fica valendo. */
+    feito = SetProcessWorkingSetSize(processo, (SIZE_T)-1, (SIZE_T)-1) != 0;
+    CloseHandle(processo);
+  }
+#endif
+  napi_get_boolean(env, feito, &resposta);
+  return resposta;
+}
+
 static napi_value iniciar(napi_env env, napi_value exports) {
   const napi_property_descriptor funcoes[] = {
     { "abrir", NULL, abrir, NULL, NULL, NULL, napi_enumerable, NULL },
     { "ler", NULL, ler, NULL, NULL, NULL, napi_enumerable, NULL },
-    { "fechar", NULL, fechar, NULL, NULL, NULL, napi_enumerable, NULL }
+    { "fechar", NULL, fechar, NULL, NULL, NULL, napi_enumerable, NULL },
+    { "guardar", NULL, guardar, NULL, NULL, NULL, napi_enumerable, NULL }
   };
   napi_define_properties(env, exports, sizeof(funcoes) / sizeof(funcoes[0]), funcoes);
   return exports;

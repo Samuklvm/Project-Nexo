@@ -66,23 +66,28 @@
     const LOTE_MS = 120;
     let passes = span > 10000 ? 6 : 4;
     let alive = true;
-    const stop = () => { if (!alive) return; alive = false; gl.getExtension('WEBGL_lose_context')?.loseContext(); };
+    const stop = () => { document.removeEventListener('visibilitychange', escondeu); if (!alive) return; alive = false; gl.getExtension('WEBGL_lose_context')?.loseContext(); };
     // Processo de vídeo caiu ou a placa foi reiniciada: a carga para por aqui (a leitura da análise segue sem ela).
     canvas.addEventListener('webglcontextlost', () => { alive = false; }, { once: true });
     // Com a janela minimizada ou escondida não há quadros de tela (requestAnimationFrame para): aí o laço segue por
     // temporizador, e o gl.finish() garante que cada volta seja trabalho de verdade na placa.
-    const next = () => { if (document.hidden) setTimeout(() => frame(performance.now()), 0); else requestAnimationFrame(frame); };
+    let quadro = 0; // o quadro de tela que o laço espera (0: nenhum)
+    const next = (folga) => { if (document.hidden) setTimeout(() => frame(performance.now()), folga); else quadro = requestAnimationFrame(frame); };
+    // Escondida no meio da espera, o quadro não vem mais: o laço troca para o temporizador na hora.
+    const escondeu = () => { if (document.hidden && quadro) { cancelAnimationFrame(quadro); quadro = 0; next(0); } };
     const frame = (now) => {
+      quadro = 0;
       if (!alive || gl.isContextLost()) { alive = false; return; }
       const started = performance.now();
       for (let i = 0; i < passes; i += 1) { gl.uniform1f(time, now / 1000 + i); gl.drawArrays(gl.TRIANGLES, 0, 3); }
       gl.finish();
       if (performance.now() - started > LOTE_MS && passes > 1) passes -= 1;
       // Escondida: uma folga curta entre lotes, para a placa nunca ficar presa num trabalho sem fim.
-      if (now < until) { if (document.hidden) setTimeout(() => frame(performance.now()), 4); else requestAnimationFrame(frame); } else stop();
+      if (now < until) next(4); else stop();
     };
     gpuLoad = { stop };
-    next();
+    document.addEventListener('visibilitychange', escondeu);
+    next(0);
   }
 
   /* ---------------- Relatório ---------------- */

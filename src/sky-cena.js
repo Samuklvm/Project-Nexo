@@ -9,7 +9,7 @@
  *
  * Anda no relógio único (Nexo.clock, no máximo 30 quadros por segundo). Fica só a imagem parada no modo Leve, com
  * "reduzir movimento" do sistema, com papel de parede escolhido pela pessoa, sem WebGL na placa de vídeo ou se a placa
- * não der conta nem na menor resolução. Pausa com a janela escondida, fora de foco, com o app ocioso e enquanto o céu
+ * não der conta nem na menor resolução. Com a janela escondida ela sai da memória; pausa fora de foco, com o app ocioso e enquanto o céu
  * da Análise (que cobre o fundo) está tocando.
  */
 (function () {
@@ -18,6 +18,7 @@
   const CAMADAS = `${window.__assetBase || ''}assets/scene/flores-camadas.js`;
   const ARTE = { w: 1376, h: 768 };
   const LARGURAS = [2064, 1600, 1200, 900]; // resoluções do desenho, da melhor para a mais leve
+  const SOLTA_MS = 10000; // escondida por este tempo, a cena sai da placa de vídeo
   const SOBRA = 1.06 * 1.06; // .sky-art passa 3% de cada lado e ainda é ampliada
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const q = { t: 0, forca: 0, perto: 0, estrelas: 1, moscas: 1, olharX: 0, olharY: 0, mouseX: 0.5, mouseY: 0.5 };
@@ -31,6 +32,7 @@
   let andando = false;
   let degrau = 0;
   let lentos = 0;
+  let soltando = null;
   let ritmo = 1; // a pressa do vento
 
   const outroFundo = () => Boolean(document.documentElement.style.getPropertyValue('--wallpaper-image'));
@@ -147,7 +149,10 @@
 
   async function update() {
     marcar();
+    clearTimeout(soltando);
     if (!pode()) { desmontar(); return; }
+    // Escondida: devolve as texturas e o desenho. Na volta a cena é montada de novo e o vento cresce, como na abertura.
+    if (document.hidden) { soltando = setTimeout(() => { if (document.hidden) desmontar(); }, SOLTA_MS); return; }
     if (!cena) await preparar();
     if (deveAndar() && !andando) { andando = true; lentos = 0; Nexo.clock.add(quadro); }
   }

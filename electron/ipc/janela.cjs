@@ -20,6 +20,15 @@ module.exports = function instalar(nx) {
   // Mesmo appId do electron-builder (package.json > build.appId): é o que liga a janela ao atalho do Menu Iniciar.
   const APP_USER_MODEL_ID = 'com.samuklvm.nexo';
 
+  /*
+   * Escondida, a tela precisa continuar medindo a 1 Hz (sessões, laboratório) e, ao mesmo tempo, soltar a memória do
+   * desenho. `backgroundThrottling: false` fazia só a primeira parte: com ele o document.hidden nunca vira true, e a
+   * janela na bandeja segurava tudo como se estivesse à vista. Estes dois ajustes mantêm os temporizadores e a
+   * prioridade no ritmo normal sem mentir para a tela.
+   */
+  app.commandLine?.appendSwitch('disable-background-timer-throttling');
+  app.commandLine?.appendSwitch('disable-renderer-backgrounding');
+
   // Barra de tarefas do Windows: grava na própria janela o ID, o ícone (do .exe instalado) e o nome. Assim o Windows
   // não depende do cache de ícones nem de um atalho antigo (que mostrava "Electron" ou um ícone em branco).
   function pinTaskbarIdentity(win) {
@@ -37,6 +46,8 @@ module.exports = function instalar(nx) {
       ...fitWorkArea(workArea),
       frame: false,
       show: false,
+      // Aberto com o Windows (--hidden): a tela nasce sabendo que está escondida e não desenha nada até aparecer.
+      paintWhenInitiallyHidden: !nx.startHidden,
       backgroundColor: '#060919',
       title: 'Nexo Device Care',
       // No Windows o .ico (16 a 256 px) dá o ícone nítido na barra de tarefas; o PNG fica para o Linux.
@@ -47,9 +58,7 @@ module.exports = function instalar(nx) {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
-        additionalArguments: nx.installUiLanguage ? [`--nexo-ui-language=${nx.installUiLanguage}`] : [],
-        // Sessões e laboratório medem a 1 Hz mesmo com um jogo em tela cheia por cima da janela.
-        backgroundThrottling: false
+        additionalArguments: nx.installUiLanguage ? [`--nexo-ui-language=${nx.installUiLanguage}`] : []
       }
     });
     pinTaskbarIdentity(nx.mainWindow);

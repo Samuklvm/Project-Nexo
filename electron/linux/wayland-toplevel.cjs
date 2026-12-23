@@ -18,7 +18,7 @@
 'use strict';
 
 const net = require('node:net');
-const path = require('node:path');
+const path = require('node:path').posix; // só roda no Linux: a barra é sempre esta
 
 const WLR = 'zwlr_foreign_toplevel_manager_v1';
 const EXT = 'ext_foreign_toplevel_list_v1';

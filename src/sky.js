@@ -65,12 +65,25 @@
   const FLY_SPRITES = [sprite('rgba(220,255,140,A)'), sprite('rgba(255,226,130,A)'), sprite('rgba(150,240,255,A)')];
   const STAR_SPRITE = sprite('rgba(200,225,255,A)', 24);
 
+  // Reduzido pelo governador de quadros (0.11.18): densidade 1,0 até a folga voltar.
+  const densidade = () => Math.min(devicePixelRatio || 1, Nexo.rage ? Nexo.rage.dpr() : 1.25);
   function resize() {
-    // Reduzido pelo governador de quadros (0.11.18): densidade 1,0 até a folga voltar.
-    ratio = Math.min(devicePixelRatio || 1, Nexo.rage ? Nexo.rage.dpr() : 1.25);
-    width = canvas.width = Math.round(innerWidth * ratio);
-    height = canvas.height = Math.round(innerHeight * ratio);
+    ratio = densidade();
+    width = Math.round(innerWidth * ratio);
+    height = Math.round(innerHeight * ratio);
+    vestir();
     build();
+  }
+
+  /**
+   * O canvas só ocupa memória quando tem o que mostrar: no modo Leve ele fica sempre vazio, e escondido ninguém vê.
+   * As estrelas e os vagalumes continuam nos mesmos lugares (width e height não mudam).
+   */
+  function vestir() {
+    const vazio = Nexo.effectsLite || document.hidden;
+    const w = vazio ? 1 : width;
+    const h = vazio ? 1 : height;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   }
 
   function build() {
@@ -226,6 +239,7 @@
     context.globalAlpha = 1;
   }
   function wake() {
+    vestir();
     if (running) return;
     if (still()) { drawStill(); return; }
     running = true;
@@ -233,7 +247,8 @@
   }
 
   addEventListener('resize', () => { resize(); wake(); });
-  Nexo.on('rage', () => { resize(); wake(); });
+  // Só parou ou voltou (janela escondida, jogo): a densidade é a mesma e cada estrela continua onde estava.
+  Nexo.on('rage', () => { if (densidade() !== ratio) resize(); wake(); });
   addEventListener('pointermove', (event) => { pointer = { x: event.clientX * ratio, y: event.clientY * ratio }; }, { passive: true });
   document.addEventListener('pointerleave', () => { pointer = null; });
   document.addEventListener('visibilitychange', wake);
