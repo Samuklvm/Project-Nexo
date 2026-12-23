@@ -12,6 +12,8 @@ function montar({ leve = false, reduzir = false, papel = '', placa = true, foco 
   const quadros = [];
   const estado = { foco, papel, leve, sala, pensando: false, criadas: 0, soltas: 0, job: null };
   const ouvintes = {};
+  const daPagina = {};
+  const relogios = [];
   const canvas = () => ({ width: 0, height: 0, setAttribute() {}, addEventListener() {}, remove() { estado.naTela = false; } });
   const Nexo = {
     get effectsLite() { return estado.leve; },
@@ -27,9 +29,10 @@ function montar({ leve = false, reduzir = false, papel = '', placa = true, foco 
     Image: class { decode() { return Promise.resolve(); } },
     matchMedia: () => ({ matches: reduzir }),
     addEventListener() {},
+    setTimeout: (fn, ms) => relogios.push({ fn, ms }), clearTimeout: (id) => { if (id) relogios[id - 1].fn = () => {}; },
     NexoFloresDesenho: { PLANOS: ['ceu'], criar: () => { if (!placa) return null; estado.criadas += 1; return { quadro: (q) => quadros.push({ ...q }), solta: () => { estado.soltas += 1; } }; } },
     document: {
-      body, hidden: false, hasFocus: () => estado.foco, addEventListener() {}, getElementById: () => null,
+      body, hidden: false, hasFocus: () => estado.foco, addEventListener: (nome, fn) => { daPagina[nome] = fn; }, getElementById: () => null,
       createElement: canvas,
       documentElement: { addEventListener() {}, style: { getPropertyValue: () => estado.papel } },
       querySelector: () => ({ appendChild: () => { estado.naTela = true; } })
@@ -37,7 +40,8 @@ function montar({ leve = false, reduzir = false, papel = '', placa = true, foco 
   };
   vm.runInNewContext(ler('src/sky-cena.js'), contexto);
   const assenta = () => new Promise((resolve) => { setTimeout(resolve, 5); });
-  return { estado, quadros, body, Nexo, assenta, avisa: (nome) => ouvintes[nome].forEach((fn) => fn()) };
+  const esconder = (sim) => { contexto.document.hidden = sim; return daPagina.visibilitychange(); };
+  return { estado, quadros, body, Nexo, assenta, relogios, esconder, avisa: (nome) => ouvintes[nome].forEach((fn) => fn()) };
 }
 
 test('fundo padrão: as cinco camadas vêm embutidas, em webp, e o vídeo antigo saiu', () => {
@@ -129,4 +133,22 @@ test('o campo venta mais enquanto a IA pensa, e só na Conversa', async () => {
   const calmo = await anda('conversa', false);
   assert.ok(await anda('conversa', true) > calmo * 1.15);
   assert.equal(await anda('', true), calmo);
+});
+
+test('fundo padrão: escondida, a cena sai da memória depois de 10 s e volta com a janela', async () => {
+  const app = montar();
+  await app.assenta();
+  assert.equal(app.estado.criadas, 1);
+  await app.esconder(true);
+  assert.equal(app.estado.soltas, 0, 'uma escondida rápida não desmonta nada');
+  assert.equal(app.relogios.at(-1).ms, 10000);
+  await app.esconder(false);
+  app.relogios.at(-1).fn();
+  assert.equal(app.estado.soltas, 0, 'voltou antes do prazo');
+  await app.esconder(true);
+  app.relogios.at(-1).fn();
+  assert.equal(app.estado.soltas, 1);
+  await app.esconder(false);
+  assert.equal(app.estado.criadas, 2);
+  assert.equal(app.quadros.at(-1).forca, 0, 'recomeça igual à imagem parada');
 });

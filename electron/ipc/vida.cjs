@@ -7,6 +7,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const { createPowerShield } = require('../lifecycle/power-shield.cjs');
 const { MEMORIA_CADA_MS, createWatchdog } = require('../lifecycle/watchdog.cjs');
+const { createFaxina, limparTela } = require('../lifecycle/faxina.cjs');
 const Nativas = require('../lifecycle/quedas-nativas.cjs');
 
 /** Ações que a pessoa começa e que não podem ser cortadas pela suspensão por inatividade. */
@@ -81,6 +82,19 @@ module.exports = function instalar(nx) {
     win.on('unresponsive', vigia.travou);
     win.on('responsive', vigia.voltou);
     win.on('show', vigia.mostrou);
+  });
+  // A tela devolve de tempos em tempos a memória de que não precisa (faxina.cjs). Durante um teste ou medição, espera.
+  const faxina = createFaxina({
+    limpar: () => limparTela(janela()?.webContents),
+    podeLimpar: () => !nx.labState?.running && !nx.optState?.running && !nx.activeBench && !nx.deepAnalysis?.isRunning?.() && !nx.cortex?.rhythm?.()?.testando
+  });
+  app.on('browser-window-created', (_event, win) => {
+    const principal = (f) => () => { if (win === janela()) f(); };
+    for (const nome of ['hide', 'minimize']) win.on(nome, principal(faxina.escondeu));
+    for (const nome of ['show', 'restore', 'focus']) win.on(nome, principal(faxina.voltou));
+    win.on('blur', principal(faxina.saiu));
+    // Aberto direto na bandeja: a janela nunca avisa que se escondeu.
+    win.webContents.once('did-finish-load', principal(() => { if (nx.startHidden && !win.isVisible()) faxina.escondeu(); else faxina.abriu(); }));
   });
   setInterval(vigia.conferirMemoria, MEMORIA_CADA_MS).unref?.();
 

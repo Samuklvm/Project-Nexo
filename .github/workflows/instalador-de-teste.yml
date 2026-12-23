@@ -110,6 +110,20 @@ jobs:
           if (-not $vivo -or -not $segundo) { throw 'O Nexo abriu e fechou sozinho.' }
           if (-not $leu) { throw 'As leituras ou as telas do Nexo falharam (detalhe acima).' }
 
+      # Só informa (aberto, minimizado e de volta), ao lado da última versão publicada: serve para notar um aumento.
+      - name: A memória do Nexo, antes e agora
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $antes = Join-Path $env:RUNNER_TEMP 'publicada'
+          gh release download --repo $env:GITHUB_REPOSITORY --pattern 'Nexo-Setup-*.exe' --dir $antes
+          7z x (Get-ChildItem $antes -Filter '*.exe' | Select-Object -First 1).FullName "-o$antes\setup" -y | Out-Null
+          7z x (Get-ChildItem "$antes\setup" -Recurse -Filter 'app-*.7z' | Select-Object -First 1).FullName "-o$antes\app" -y | Out-Null
+          ./scripts/medir-memoria.ps1 -Exe "$antes\app\Nexo Device Care.exe" -Nome 'publicada'
+          ./scripts/medir-memoria.ps1 -Exe 'release\win-unpacked\Nexo Device Care.exe' -Nome 'esta'
+
       - name: Guardar o instalador
         uses: actions/upload-artifact@v7
         with:
