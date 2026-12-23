@@ -35,6 +35,17 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Sonda da compressão de memória
+        continue-on-error: true
+        run: |
+          Get-ChildItem "$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules\MMAgent" | Format-Table Name, Length
+          Get-Content "$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules\MMAgent\*.cdxml" -Raw
+          Get-CimInstance Win32_OperatingSystem | Format-List Caption, BuildNumber
+          Get-Service SysMain | Format-List Name, Status, StartType
+          powershell -NoProfile -Command "Get-MMAgent | Format-List *; (Get-MMAgent).MemoryCompression; Get-Process 'Memory Compression' -ErrorAction SilentlyContinue"
+          Set-Service SysMain -StartupType Automatic; Start-Service SysMain; Start-Sleep 3
+          powershell -NoProfile -Command "Get-MMAgent | Format-List *; (Get-MMAgent).CimClass; Get-Process 'Memory Compression' -ErrorAction SilentlyContinue; Enable-MMAgent -MemoryCompression; Get-MMAgent | Format-List *; Get-Process 'Memory Compression' -ErrorAction SilentlyContinue"
+          exit 1
       - name: Protocolo e catálogo (C# contra o cliente do app)
         env:
           NEXO_DOTNET: '1'
