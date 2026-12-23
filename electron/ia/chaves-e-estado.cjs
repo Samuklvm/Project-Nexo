@@ -202,7 +202,7 @@ module.exports = function instalar(ctx) {
       vigia.fim();
     }
   }
-  async function streamChat(pedido, { signal, onContent, onHidden, to = null, espera = null }) {
+  async function streamChat(pedido, { signal, onContent, onHidden, to = null, espera = null, enviar = null }) {
     const body = Capacidades.sanear(pedido); // sem o que este modelo recusa com 400
     const cred = credOf(to);
     if (!cred) return { ok: false, status: 401, headers: null, json: null, timeout: false };
@@ -216,7 +216,7 @@ module.exports = function instalar(ctx) {
     try {
       let response;
       try {
-        response = await fetch(`${to ? Providers.apiOf(to, cred) : API}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal: sig });
+        response = enviar ? await enviar(body, sig) : await fetch(`${to ? Providers.apiOf(to, cred) : API}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal: sig });
       } catch (e) {
         if (userCut()) throw falha('cancelado', null, 'cancelado');
         return { ok: false, status: 0, headers: null, json: null, timeout: true, parado: vigia.motivo, error: e };

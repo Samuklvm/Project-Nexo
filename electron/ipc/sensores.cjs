@@ -9,6 +9,7 @@ const { createShmReader } = require('../shm-reader.cjs');
 const { createLinuxAnel } = require('../linux/anel.cjs');
 const { createGpuSysfs } = require('../linux/gpu-sysfs.cjs');
 const { createConexaoPlaca } = require('../conexao-placa.cjs');
+const { criarMemoriaDaPlaca } = require('../memoria-da-placa.cjs');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
@@ -271,5 +272,6 @@ $sensors | ConvertTo-Json -Compress
     if (process.platform !== 'win32') return { byCpu: [], byMemory: [] };
     return winTopProcesses();
   }
+  nx.memoriaDaPlaca = criarMemoriaDaPlaca({ nvidia: lerNvidia, linux: async () => placaDoLinux?.ler(), sensores: getHardwareSensors });
   Object.assign(nx, { getHardwareSensors, getSystemSnapshot, getTemperatureReadings, getTopProcesses, lerNvidia });
 };

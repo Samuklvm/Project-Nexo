@@ -36,10 +36,18 @@
     return `<p class="notes-line">${esc(t('settings.raiox.last', { model: u.modelo, intent: t(`settings.raiox.intent.${u.intencao}`), reason: motivo }))}</p>`;
   }
 
-  /** A IA deste PC: o programa, quantos modelos e quais já estão na memória. */
-  function daqui(l, t, tp) {
+  /** O modelo deste PC na placa de vídeo: coube inteiro, abriu com uma conversa menor ou ficou parte no processador. */
+  function naPlaca(p, t, f) {
+    const como = ['camadas', 'conversa'].find((c) => p.cedeu.includes(c)) || 'inteiro';
+    return t(`settings.raiox.placa.${como}`, { modelo: p.modelo, usa: f.bytes(p.usa), tem: f.bytes(p.tem), tokens: f.numero(p.conversa), ficam: p.naPlaca, camadas: p.camadas });
+  }
+  /** A IA deste PC: o programa, quantos modelos, quais já estão na memória e como ela usa a placa. */
+  function daqui(l, t, tp, f) {
     if (!l) return '';
-    return `<p class="notes-line">${esc(tp('settings.raiox.local', l.modelos, { nome: l.nome, carregados: l.carregados.join(', ') || t('settings.raiox.none') }))}</p>`;
+    const linhas = [tp('settings.raiox.local', l.modelos, { nome: l.nome, carregados: l.carregados.join(', ') || t('settings.raiox.none') })];
+    if (l.placa) linhas.push(naPlaca(l.placa, t, f));
+    if (l.devolvida) linhas.push(t('settings.raiox.placa.devolvida', { tamanho: f.bytes(l.devolvida.bytes), modelos: l.devolvida.modelos.join(', '), quando: f.quando(l.devolvida.em) }));
+    return linhas.map((x) => `<p class="notes-line">${esc(x)}</p>`).join('');
   }
 
   function plataformas(lista, t) {
@@ -62,7 +70,7 @@
   }
 
   /** dados: o ia.raioX() do processo principal (+ plataformas, quando a busca rodou). */
-  function render(dados, t, tp) {
+  function render(dados, t, tp, f) {
     const d = dados || {};
     const modelos = Array.isArray(d.modelos) ? d.modelos.filter((m) => m.n > 0 || m.ttftMs !== null) : [];
     const head = ['model', 'strong', 'weak', 'ttft', 'success', 'quota'].map((c) => `<th>${esc(t(`settings.raiox.col.${c}`))}</th>`).join('');
@@ -70,7 +78,7 @@
       ? `<div class="ia-raiox-wrap"><table class="ia-raiox"><thead><tr>${head}</tr></thead><tbody>${modelos.map((m) => linha(m, t)).join('')}</tbody></table></div>`
       : `<p class="muted">${esc(t('settings.raiox.empty'))}</p>`;
     return `<article class="conn-card ia-raiox-card"><header><div><h4>${esc(t('settings.raiox.title'))}</h4><p class="muted">${esc(t('settings.raiox.intro'))}</p></div></header>`
-      + `${ultima(d.ultima, t)}${daqui(d.local, t, tp)}${tabela}${qualidade(d.qualidade, t, tp)}${plataformas(d.plataformas, t)}`
+      + `${ultima(d.ultima, t)}${daqui(d.local, t, tp, f)}${tabela}${qualidade(d.qualidade, t, tp)}${plataformas(d.plataformas, t)}`
       + `<div class="btn-row"><button class="btn sm ghost" type="button" data-raiox="refresh">${esc(t('settings.raiox.refresh'))}</button>`
       + `<button class="btn sm ghost" type="button" data-raiox="probe">${esc(t('settings.raiox.probe'))}</button>`
       + `<button class="btn sm ghost" type="button" data-raiox="discover">${esc(t('settings.raiox.discover'))}</button></div></article>`;
@@ -87,9 +95,13 @@
     ancora.after(host);
     const t = (key, vars) => window.NexoI18n?.t(key, vars, key) || key;
     const tp = (key, count, vars) => window.NexoI18n?.tp(key, count, vars, key) || key;
+    const f = {
+      bytes: (n) => window.NexoI18n.fmtBytes(n), numero: (n) => window.NexoI18n.fmtNumber(n),
+      quando: (n) => window.NexoI18n.fmtDate(n, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    };
     let dados = null;
     let plats = null;
-    const desenhar = () => { host.innerHTML = render({ ...(dados || {}), plataformas: plats }, t, tp); };
+    const desenhar = () => { host.innerHTML = render({ ...(dados || {}), plataformas: plats }, t, tp, f); };
     const carregar = async () => { try { dados = await bridge.iaRaioX(); } catch { dados = null; } desenhar(); };
     host.addEventListener('click', async (event) => {
       const b = event.target.closest('[data-raiox]');

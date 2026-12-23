@@ -82,7 +82,7 @@ function criarGovernador({ now = Date.now, falha, respiroMs = RESPIRO_MS, espera
   async function governar(prioridade, { signal = null, chave = null, conta = true } = {}, fn) {
     if (prioridade < 2) {
       naFrente += 1;
-      for (const x of fundo) if (x.noLocal) x.controle.abort();
+      soltarLocal();
       try { return await fn(signal); } finally {
         naFrente -= 1;
         ultimaDela = Date.now();
@@ -105,7 +105,9 @@ function criarGovernador({ now = Date.now, falha, respiroMs = RESPIRO_MS, espera
     op.noLocal += 1;
     try { return await fn(); } finally { op.noLocal -= 1; }
   }
-  return { governar, noLocal, estado: () => ({ naFrente, fundo: fundo.size, naHora: hora.length }) };
+  /** Um jogo abriu: o que o fundo pediu à IA deste PC para agora. A resposta que a pessoa espera segue. */
+  const soltarLocal = () => { for (const x of fundo) if (x.noLocal) x.controle.abort(); };
+  return { governar, noLocal, soltarLocal, estado: () => ({ naFrente, fundo: fundo.size, naHora: hora.length }) };
 }
 
 /** Parte de electron/ia.cjs, logo depois do cliente HTTP: ctx.governar() e o streamChat que sabe quem está na IA local. */

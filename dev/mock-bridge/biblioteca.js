@@ -117,7 +117,8 @@
     iaDisconnectGroq: async () => provOff('groq'),
     iaSetProviderKey: (id, key) => provOn(id, key),
     iaRaioX: async () => ({
-      ultima: null, local: null,
+      ultima: null,
+      local: { nome: 'Ollama', modelos: 2, carregados: [], placa: { modelo: 'llama3.1:8b', usa: 6.4e9, tem: 6.9e9, conversa: 5120, naPlaca: 32, camadas: 32, cedeu: ['lote', 'conversa'] }, devolvida: { em: Date.now() - 3600000, bytes: 5.4e9, modelos: ['llama3.1:8b'] } },
       modelos: [{ provedor: 'zai', provedorNome: 'Z.ai', modelo: 'glm-4.7-flash', nome: 'glm-4.7-flash', anel: 'zero-treino', fortes: ['ferramentas'], fracos: ['velocidade'], ttftMs: 910, sucesso: 0.93, n: 14, cota: 0.8 }],
       qualidade: { minimo: 5, habilidade: [{ nome: 'pc-lento', usos: 12, acertos: 10, taxa: 10 / 12 }, { nome: 'travadas-em-jogo', usos: 3, acertos: 3, taxa: null }], pedido: [{ nome: 'descoberta', usos: 9, acertos: 8, taxa: 8 / 9 }] }
     }),
