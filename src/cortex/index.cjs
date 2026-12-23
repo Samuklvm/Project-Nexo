@@ -30,6 +30,7 @@ const { instalarForense } = require('./ciclos/forense.cjs');
 const { instalarPensamento } = require('./ciclos/pensamento.cjs');
 const { instalarSintese } = require('./ciclos/sintese.cjs');
 const { instalarEnxame } = require('./ciclos/enxame.cjs');
+const { instalarCausal } = require('./ciclos/causal.cjs');
 const { instalarCientista } = require('./ciclos/cientista.cjs');
 const { instalarJornal } = require('./ciclos/jornal.cjs');
 const { instalarReplay } = require('./ciclos/replay.cjs');
@@ -284,6 +285,7 @@ function createCortex(origem = {}) {
   instalarTique(cerebro);
   instalarRepouso(cerebro);
   instalarSintese(cerebro);
+  instalarCausal(cerebro);
   instalarCientista(cerebro);
   instalarJornal(cerebro);
   instalarForense(cerebro);

@@ -19,7 +19,7 @@ function instalar(porta, { pool = null, servicos = {}, sair = () => process.exit
   const canais = new Set();
 
   async function executar(tarefa, dados) {
-    if (pool && Tarefas.pesada(tarefa, dados)) return pool.executar(tarefa, dados);
+    if (pool && Tarefas.pesada(tarefa, dados)) return pool.executar(tarefa, dados, { timeoutMs: Object.hasOwn(Tarefas.LONGAS, tarefa) ? Tarefas.LONGAS[tarefa] : undefined });
     return Tarefas.rodar(tarefa, dados);
   }
 

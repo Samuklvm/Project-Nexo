@@ -245,6 +245,8 @@ module.exports = function instalar(nx) {
     deepCancel: () => deepAnalysis.cancel(),
     // Calor no meio da verificação: os mesmos sensores que ela lê (Tj máx. quando o sensor diz), sem o sample() a cada 5 s.
     deepHeat: async () => ({ ...require('../../src/cortex/skills.cjs').heatOf(await getHardwareSensors()), cpuModel: os.cpus()[0]?.model || null, baseMHz: os.cpus()[0]?.speed || null }),
+    // 0.11.20: quem mexe em quem nos minutos guardados. Só num worker do processo auxiliar; sem ele, o Cortex passa sem a conta.
+    causal: (dados) => nx.utility.chamar('causal.pcmci', dados, { soLa: true, timeoutMs: 11 * 60000 }).catch((e) => { if (e?.message === 'ESEMAUXILIAR') return null; throw e; }),
     // Descobertas na internet (0.11.14): busca aberta com o nome do sistema e do processador, a IA lê e o Cortex só
     // agenda o que o Laboratório já sabe testar. Nada da internet roda direto (src/cortex/descoberta.js).
     discover: (options) => cortexDescoberta().run(options),

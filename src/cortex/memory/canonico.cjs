@@ -51,6 +51,7 @@ module.exports = function instalar(ctx) {
     cjk: db.prepare('INSERT OR IGNORE INTO episodic_cjk (gram, id) VALUES (?, ?)'),
     no: db.prepare('INSERT INTO digital_twin_nodes (id, kind, label, data, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, label = excluded.label, data = excluded.data, at = excluded.at'),
     aresta: db.prepare('INSERT INTO digital_twin_edges (src, dst, kind, weight, data, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(src, dst, kind) DO UPDATE SET weight = excluded.weight, data = excluded.data, at = excluded.at'),
+    esquecer: db.prepare('DELETE FROM digital_twin_edges WHERE kind = ? AND at < ?'),
     bloco: db.prepare('INSERT OR IGNORE INTO memory_blocks (hash, kind, bytes, data, at) VALUES (?, ?, ?, ?, ?)'),
     lerBloco: db.prepare('SELECT hash, kind, bytes, data, at FROM memory_blocks WHERE hash = ?'),
     artefato: db.prepare("INSERT INTO forge_artifacts (id, kind, hash, status, data, at) VALUES (?, ?, ?, COALESCE(?, 'rascunho'), ?, ?) ON CONFLICT(id) DO UPDATE SET hash = excluded.hash, status = excluded.status, data = excluded.data, atualizado = excluded.at"),
@@ -128,6 +129,8 @@ module.exports = function instalar(ctx) {
     buscarCjk,
     no: (id, { kind, label = null, data = null } = {}) => q.no.run(String(id), String(kind), label, json(data), ctx.now()),
     aresta: (src, dst, { kind = 'liga', weight = null, data = null } = {}) => q.aresta.run(String(src), String(dst), String(kind), finito(weight) ? weight : null, json(data), ctx.now()),
+    /** Tira as arestas deste tipo que a última conta não viu mais (gravadas antes de `antes`). */
+    esquecerArestas: (kind, antes) => Number(q.esquecer.run(String(kind), Math.floor(Number(antes) || 0)).changes),
     bloco: (hash, kind, dados) => {
       const buf = Buffer.isBuffer(dados) ? dados : Buffer.from(String(dados));
       return Number(q.bloco.run(String(hash).toLowerCase(), String(kind), buf.length, buf, ctx.now()).changes) === 1;

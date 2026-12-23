@@ -66,7 +66,7 @@ function createUtilityHost({
     for (const [id, p] of pendentes) {
       clearTimeout(p.timer);
       pendentes.delete(id);
-      void local(p.tarefa, p.dados).then(p.resolve, p.reject);
+      if (p.soLa) p.reject(new Error('ESEMAUXILIAR')); else void local(p.tarefa, p.dados).then(p.resolve, p.reject);
     }
     if (!morto) return;
     if (parando) { evento('saiu'); return; }
@@ -119,9 +119,10 @@ function createUtilityHost({
     return true;
   }
 
+  /** soLa: conta longa demais para o processo principal; sem o auxiliar, recusa em vez de rodar aqui. */
   function chamar(tarefa, dados, opcoes = {}) {
     if (!proc) iniciar();
-    if (!proc) return local(tarefa, dados);
+    if (!proc) return opcoes.soLa ? Promise.reject(new Error('ESEMAUXILIAR')) : local(tarefa, dados);
     serial += 1;
     const id = serial;
     return new Promise((resolve, reject) => {
@@ -131,10 +132,11 @@ function createUtilityHost({
         reject(new Error(`tarefa ${tarefa} passou de ${ms} ms no processo auxiliar`));
       }, ms);
       if (timer && typeof timer.unref === 'function') timer.unref();
-      pendentes.set(id, { tarefa, dados, resolve, reject, timer });
+      pendentes.set(id, { tarefa, dados, resolve, reject, timer, soLa: opcoes.soLa === true });
       try { proc.postMessage({ tipo: 'rpc', id, tarefa, dados }); } catch {
         clearTimeout(timer);
         pendentes.delete(id);
+        if (opcoes.soLa) { reject(new Error('ESEMAUXILIAR')); return; }
         local(tarefa, dados).then(resolve, reject);
       }
     });

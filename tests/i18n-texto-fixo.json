@@ -107,6 +107,7 @@
   "src/cortex/arvore.cjs": [4, "ia"],
   "src/cortex/bon-mav.cjs": [3, "ia"],
   "src/cortex/ciclos/ajustes.cjs": [3, "registro"],
+  "src/cortex/ciclos/causal.cjs": [1, "registro"],
   "src/cortex/ciclos/cientista.cjs": [6, "registro"],
   "src/cortex/ciclos/coordenador-ia.cjs": [3, "ia"],
   "src/cortex/ciclos/descoberta.cjs": [2, "ia"],

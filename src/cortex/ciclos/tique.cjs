@@ -107,7 +107,8 @@ function instalarTique(cerebro) {
   }
 
   async function daily() {
-    await onceToday('cortex.correlacoes', 'correlacoes', mine);
+    // Com o PCMCI+ rodando no worker, as correlações do dia esperam: é ele que diz quais são eco de um terceiro sinal.
+    if (!cerebro.causalRodando()) await onceToday('cortex.correlacoes', 'correlacoes', mine);
     await onceToday('cortex.patamar', 'lacos', cerebro.notarPatamar);
     await onceToday('cortex.manutencao', 'manutencao', async () => {
       memory.camera.prune();
@@ -146,7 +147,7 @@ function instalarTique(cerebro) {
     const t = now();
     const rows = memory.minutes({ from: t - MINE_DAYS * DAY, to: t, limit: MINE_DAYS * 1440 });
     const tauto = (e) => pairOf(e.from, e.to) === 'temp|temp_cpu'; // no Windows temp == cpuTemp: a "correlação" é a mesma medida duas vezes
-    const fresh = Relations.mineCorrelations(rows, map.edges()).filter((e) => !tauto(e));
+    const fresh = Relations.mineCorrelations(rows, map.edges()).filter((e) => !tauto(e) && !cerebro.soEco(e)); // o PCMCI+ da noite diz quais eram só eco de um terceiro sinal
     const calm = fresh.length ? withoutGames(rows) : rows;
     const calmPairs = new Set((calm === rows ? fresh : Relations.mineCorrelations(calm, map.edges()).filter((e) => !tauto(e))).map((e) => pairOf(e.from, e.to)));
     const open = new Set(memory.list('investigacao', { limit: 1000 }).filter((r) => !memory.latest('conclusao', { inv: r.id })).map((r) => r.data && r.data.symptom));
@@ -190,7 +191,10 @@ function instalarTique(cerebro) {
       if (await busy()) return;
       await cerebro.abrirFila();
       safe('jogos', archiveGames, null);
-      if (deep()) await call('profundo', daily, null);
+      if (deep()) {
+        cerebro.causalInstrument().catch((e) => log('causal', e, 'aviso')); // uma vez por noite, num worker (0.11.20)
+        await call('profundo', daily, null);
+      }
       const ids = await call('retomar', () => engine.resume(), []);
       let worked = false; // algum passo andou: a referência espera um tique sem mais nada a fazer
       cerebro.testRan = false;

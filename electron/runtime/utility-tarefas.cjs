@@ -8,13 +8,16 @@
  *   estatistica.resumo { valores }              → { n, media, p50, p95, p99, min, max }
  *   estatistica.cusum  { valores, warmup, k, h } → alarmes [{ i, dir, desvio, valor }] (o CUSUM do Cortex)
  *   serie.lttb         { xs, ys, limite }        → índices escolhidos (Uint32Array)
+ *   causal.pcmci       { nomes, series, usar, limiar } → quem mexe em quem, e quanto depois (src/cortex/motores/pcmci.js)
  *
  * PESADAS: as que o utilityProcess manda para o pool de workers quando a entrada é grande (LIMIAR_PESADA valores).
+ * LONGAS: as que vão sempre para o pool, com o prazo de cada uma: levam segundos ou minutos.
  */
 'use strict';
 
 const Lttb = require('../../src/ui/lttb.js');
 const Raciocinio = require('../../src/cortex/raciocinio.js');
+const Pcmci = require('../../src/cortex/motores/pcmci.js');
 
 const LIMIAR_PESADA = 20000;
 const MAX_VALORES = 5000000;
@@ -68,10 +71,13 @@ const TAREFAS = {
   ping: () => ({ pong: true, pid: process.pid }),
   'estatistica.resumo': resumo,
   'estatistica.cusum': cusum,
-  'serie.lttb': lttb
+  'serie.lttb': lttb,
+  'causal.pcmci': (dados) => Pcmci.pcmci(dados)
 };
 
 const PESADAS = new Set(['estatistica.resumo', 'estatistica.cusum', 'serie.lttb']);
+
+const LONGAS = Object.freeze({ 'causal.pcmci': 10 * 60000 });
 
 function tamanhoEntrada(dados) {
   if (!dados) return 0;
@@ -80,6 +86,7 @@ function tamanhoEntrada(dados) {
 
 /** Vai para o pool? Só tarefa pesada com entrada grande (abaixo disso, mandar para outra thread custa mais que fazer). */
 function pesada(tarefa, dados) {
+  if (Object.hasOwn(LONGAS, tarefa)) return true;
   return PESADAS.has(tarefa) && tamanhoEntrada(dados) >= LIMIAR_PESADA;
 }
 
@@ -88,4 +95,4 @@ function rodar(tarefa, dados) {
   return TAREFAS[tarefa](dados);
 }
 
-module.exports = { TAREFAS, PESADAS, LIMIAR_PESADA, rodar, pesada, resumo, cusum, lttb, quantil };
+module.exports = { LONGAS, TAREFAS, PESADAS, LIMIAR_PESADA, rodar, pesada, resumo, cusum, lttb, quantil };

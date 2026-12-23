@@ -249,5 +249,5 @@
     return best;
   }
 
-  return { SIGNALS, STATES, correlacaoEntre, createMap, makeEdge, mineCorrelations, seedEdges };
+  return { COLUMNS, SIGNALS, STATES, correlacaoEntre, createMap, makeEdge, mineCorrelations, seedEdges };
 });
