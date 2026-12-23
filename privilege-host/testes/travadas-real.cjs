@@ -18,6 +18,9 @@ const espera = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const aberta = async (nome) => (await run(path.join(SYSTEM32, 'logman.exe'), ['query', nome, '-ets'])).code === 0;
 const abertas = async () => [await aberta('NexoTravadas-Nucleo'), await aberta('NexoTravadas-Partes')];
 
+const doWhoami = (m) => m.tipo === 'programa' && /^whoami\.exe$/i.test(m.quem);
+const VEZES = 150;
+
 async function principal() {
   const broker = createBroker({ net, run });
   const pedidos = [];
@@ -41,7 +44,7 @@ async function principal() {
   const pedido = Date.now();
   await vigia.colher();
   console.log(`marcas em ${Date.now() - pedido} ms; estado:`, vigia.estado());
-  const programa = marcas.find((m) => m.tipo === 'programa' && /^whoami\.exe$/i.test(m.quem));
+  const programa = marcas.find(doWhoami);
   assert.ok(programa, `o programa que abriu não virou marca: ${JSON.stringify(marcas)}`);
   console.log('hora da marca:', programa.at - antes, 'ms depois do começo;', depois - programa.at, 'ms antes do fim');
   assert.ok(programa.at >= antes - 50 && programa.at <= depois + 50, 'a hora do evento é a do relógio do app');
@@ -49,11 +52,24 @@ async function principal() {
   assert.ok(vigia.estado().eventos > 100, 'os eventos do núcleo chegam');
   assert.match(vigia.estado().pior.quem, /\.(sys|exe)$/i, 'os drivers têm nome');
 
+  // A resposta tem que trazer o que acabou de acontecer, sempre: um evento que só chega no pedido seguinte fica fora da travada.
+  const atrasadas = [];
+  for (let vez = 0; vez < VEZES; vez += 1) {
+    const daqui = marcas.length;
+    execFileSync(path.join(SYSTEM32, 'whoami.exe'));
+    await vigia.colher();
+    if (!marcas.slice(daqui).some(doWhoami)) atrasadas.push(vez);
+  }
+  await vigia.colher();
+  const chegaram = marcas.filter(doWhoami).length;
+  console.log(`${VEZES} vezes: ${atrasadas.length} atrasadas (${atrasadas.join(', ')}), ${chegaram} de ${VEZES + 1} chegaram no fim`);
+  assert.deepEqual([atrasadas.length, chegaram], [0, VEZES + 1]);
+
   await espera(45000);
   await vigia.colher();
   console.log('depois de 45 s:', vigia.estado(), 'pedidos:', pedidos.map((p) => p.ms));
   console.log('marcas:', JSON.stringify(marcas.slice(-40)));
-  assert.equal(marcas.filter((m) => m === programa || (m.tipo === 'programa' && /^whoami/i.test(m.quem))).length, 1, 'uma marca não chega duas vezes');
+  assert.equal(marcas.filter(doWhoami).length, VEZES + 1, 'uma marca não chega duas vezes');
   assert.ok(vigia.estado().cpu > 0 && vigia.estado().cpu < 0.5, `o vigia gastou ${vigia.estado().cpu}% do processador`);
   assert.equal(vigia.estado().leve, false);
 
