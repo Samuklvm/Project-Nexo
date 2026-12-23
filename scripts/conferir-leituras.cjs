@@ -56,6 +56,11 @@ async function conferir() {
   }
   console.log('Telas abertas:', menu.join(', '));
 
+  // O que o Atlas confere neste Windows (SSDs, TRIM, sobreposições de tela): o PowerShell tem que responder inteiro.
+  const fatos = await tela.evaluate(() => window.nexoDesktop.getSystemFacts());
+  console.log('Atlas:', JSON.stringify(fatos));
+  if (!Number.isFinite(fatos.build)) erros.push('As leituras do Atlas não chegaram.');
+
   // Os erros de antes de o Playwright entrar (a abertura do app) só estão no registro do próprio Nexo.
   const registrados = await tela.evaluate(async () => {
     const { groups } = await window.nexoDesktop.listErrors({ limit: 200 });

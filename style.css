@@ -744,6 +744,15 @@ body.risk-session .app::after { content: ""; position: fixed; inset: 0; z-index:
 .atlas-meta { margin-left: auto; min-width: 0; overflow: hidden; color: var(--ink-3); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
 .atlas-card h3 { font-size: var(--fs-lg); font-weight: 600; }
 .atlas-card p { font-size: var(--fs-md); }
+.atlas-selo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.atlas-card .atlas-selo { font-size: var(--fs-sm); color: var(--ink-3); }
+.atlas-selo b { font-weight: 600; color: var(--selo); }
+[data-selo="provado"] { --selo: var(--good); }
+[data-selo="literatura"] { --selo: var(--c-cpu); }
+[data-selo="testar"] { --selo: oklch(0.794 0.126 11); }
+[data-selo="mito"] { --selo: var(--warn); }
+.atlas-filters .atlas-selos { margin-left: auto; }
+.atlas-selos button::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--selo); vertical-align: middle; }
 .atlas-card .btn-row { margin-top: auto; padding-top: 6px; }
 .atlas-finding { display: grid; gap: 2px; padding: 8px 0 0; border-top: 1px solid var(--hair); font-size: var(--fs-sm); }
 .atlas-finding b { font-size: var(--fs-xs); }
