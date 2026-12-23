@@ -306,6 +306,8 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   onGameProfile: subscribe('perfil-jogo:mudou'),
   gameTuning: () => call('jogo-aberto:ver'),
   onGameTuning: subscribe('jogo-aberto:mudou'),
+  gpuCooling: () => call('ventoinhas:ver'),
+  onGpuCooling: subscribe('ventoinhas:mudou'),
   linuxParts: () => call('pecas-linux:estado'),
   setLinuxPart: (peca, ligar) => call('pecas-linux:ligar', { peca, ligar }),
   onLinuxParts: subscribe('pecas-linux:mudou'),
