@@ -35,11 +35,6 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Sonda temporária
-        run: |
-          powershell -NoProfile -Command 'Start-Service SysMain; $c = New-Object System.Management.ManagementClass("\\.\root\Microsoft\Windows\PS_MMAgent","PS_MMAgent",$null); $c.Methods | % { $_.Name; $_.InParameters.Properties | % { "  in " + $_.Name + " " + $_.Type }; $_.OutParameters.Properties | % { "  out " + $_.Name + " " + $_.Type } }; $p = $c.GetMethodParameters("Enable"); "pedido nulo: " + ($null -eq $p); $p["MemoryCompression"] = $true; $r = $c.InvokeMethod("Enable", $p, $null); "resposta nula: " + ($null -eq $r); if ($r) { $r.Properties | % { $_.Name + "=" + $_.Value } }; (Get-MMAgent).MemoryCompression; $p = $c.GetMethodParameters("Disable"); $p["MemoryCompression"] = $true; $r = $c.InvokeMethod("Disable", $p, $null); (Get-MMAgent).MemoryCompression'
-          Set-Service SysMain -StartupType Disabled
-
       - name: Protocolo e catálogo (C# contra o cliente do app)
         env:
           NEXO_DOTNET: '1'
