@@ -7,6 +7,7 @@
 
 const Arvore = require('../arvore.cjs');
 const Lembrancas = require('../lembrancas.js');
+const { classeDe } = require('../ppmf.cjs');
 const Voz = require('../voz.js');
 const { DAY } = require('./comum.cjs');
 
@@ -39,12 +40,14 @@ function instalarRepouso(cerebro) {
     return safe('lembrar', () => {
       const cands = new Map();
       const q = typeof pergunta === 'string' ? pergunta.slice(0, 400) : '';
-      if (q && typeof memory.buscar === 'function') for (const r of memory.buscar(q, { limit: 30, kinds: LEMBRAVEIS, vetor, modelo })) cands.set(r.id, r);
+      if (q && typeof memory.buscar === 'function') for (const r of memory.buscar(q, { limit: 30, kinds: LEMBRAVEIS, vetor, modelo })) cands.set(r.id, { ...r, achada: true });
       for (const kind of ['conclusao', 'retificacao', 'replay', 'reflexao', 'colateral', 'receita', 'lembranca']) {
         for (const r of memory.list(kind, { since: now() - 60 * DAY, limit: 15 })) if (!cands.has(r.id)) cands.set(r.id, { ...r, rank: 0 });
       }
-      return Lembrancas.escolher([...cands.values()].filter((r) => !passou(r)).map(comTexto), { agora: now(), k: Math.max(1, Math.min(12, Number(k) || 6)) })
-        .map((l) => ({ at: l.at, kind: l.kind, texto: l.texto, importancia: l.importancia }));
+      // Texto tirado da internet só entra quando tem a ver com a pergunta: com ele no pacote, a IA não muda nada sem confirmar.
+      const serve = (r) => !passou(r) && (r.achada || classeDe(r) !== 'EXTERNAL_WEB');
+      return Lembrancas.escolher([...cands.values()].filter(serve).map(comTexto), { agora: now(), k: Math.max(1, Math.min(12, Number(k) || 6)) })
+        .map((l) => ({ id: l.id, at: l.at, kind: l.kind, texto: l.texto, importancia: l.importancia, origem: classeDe(cands.get(l.id)) }));
     }, []);
   }
 

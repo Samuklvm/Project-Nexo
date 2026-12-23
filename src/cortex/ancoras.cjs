@@ -87,7 +87,7 @@ function unidadesConferem(resposta, fonte) {
 /** As frases, cada uma com os endereços que vieram depois do ponto dela. */
 function frasesDe(texto) {
   const out = [];
-  for (const pedaco of String(texto || '').split(/(?<=[.!?;])\s+|\n+/)) {
+  for (const pedaco of String(texto || '').split(/(?<=[.!?;])\s+|(?<=[。！？])|\n+/)) {
     let resto = pedaco.trim();
     while (out.length) {
       const m = /^\[([^\][]{1,200})\][.;]?\s*/.exec(resto);

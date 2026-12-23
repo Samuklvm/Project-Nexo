@@ -81,6 +81,7 @@
     if (!s || s.step === 'juntando') return tr('passo.juntando', null, 'Juntando o que eu sei deste PC…');
     if (s.step === 'ferramentas') return tr('passo.ferramentas', null, 'Rodando o que você pediu no Nexo…');
     if (s.step === 'concluindo') return tr('passo.concluindo', null, 'Conferindo o resultado medido…');
+    if (s.step === 'conferindo') return t('cortex.conversa.passo.conferindo');
     if (s.step === 'olhando') return t('cortex.conversa.imagem.olhando', { name });
     const prov = PROV_NAMES[s.via];
     if (prov && (s.step === 'trocando' || s.step === 'perguntando')) return s.step === 'trocando' ? tr('passo.trocandoProv', { name, prov }, t('cortex.conversa.modelosGratisEstavamOcupados', { name, prov })) : tr('passo.perguntandoProv', { name, prov }, `Perguntando ao ${name} pelo ${prov}…`);
@@ -116,6 +117,14 @@
     const tentar = !ligar && prevUser >= 0 ? `<button class="cv-link" type="button" data-cv-retry="${prevUser}">${t('cortex.offline.tentar')}</button>` : '';
     return `<p class="cv-cut" title="${escapeHtml(m.detalhe || '')}">${t('cortex.offline.nota')} ${motivo} ${ligar}${tentar}</p>`;
   }
+  /** O que a conferência tirou da resposta (0.11.20), recolhido. Conferida sem corte vira só uma palavra na linha de baixo. */
+  function cortesHtml(m) {
+    const cortes = m.conferencia?.cortes || [];
+    if (!cortes.length) return '';
+    const item = (c) => `<li><s>${escapeHtml(c.texto)}</s> ${escapeHtml(c.tool ? t('cortex.conversa.conferencia.contra', { fonte: t(`cortex.conversa.tool.${c.tool}`) }) : t('cortex.conversa.conferencia.semFonte'))}</li>`;
+    const key = `c${m.at}`;
+    return `<details class="cv-think" data-cv-think="${key}"${openThinks.has(key) ? ' open' : ''}><summary>${window.NexoI18n.tp('cortex.conversa.conferencia.tirei', cortes.length)}</summary><div class="cv-think-body"><ul>${cortes.map(item).join('')}</ul></div></details>`;
+  }
   function row(m, i, all) {
     if (m.role === 'user') {
       const ultima = i === lastUserIndex(all);
@@ -130,7 +139,7 @@
     const who = Array.isArray(m.writers) && m.writers.length > 1 ? m.writers.map((w) => C.modelName(w)).join(' + ') : m.model ? C.modelName(m.model) : '';
     const cost = m.custoUsd > 0 ? usd(m.custoUsd) : '';
     const size = m.tokens ? `${nf(m.tokens.in + m.tokens.out)} tokens` : '';
-    const meta = [who, viaText(m.via), cost, size, lidas(m.resumidas), Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(', ');
+    const meta = [who, viaText(m.via), cost, size, lidas(m.resumidas), m.conferencia?.n ? t('cortex.conversa.conferencia.feita') : '', Number.isFinite(m.ms) ? secs(m.ms) : '', m.at ? hm(m.at) : ''].filter(Boolean).join(', ');
     const places = C.placesIn ? C.placesIn(m.text) : [];
     const go = places.length ? `<div class="cv-places">${places.map((p) => `<button class="btn sm" type="button" data-cv-place="${p.kind}:${p.id}">${t('cortex.conversa.fala.abrir', { lugar: escapeHtml(p.label) })}</button>`).join('')}</div>` : '';
     let prevUser = -1;
@@ -140,7 +149,7 @@
     else if (m.parada) note = `<p class="cv-cut">${t('cortex.conversa.fala.parada')}</p>`;
     else if (m.incompleta) note = `<p class="cv-cut">${t('cortex.conversa.fala.incompleta')} ${prevUser < 0 ? '' : `<button class="cv-link" type="button" data-cv-retry="${prevUser}">${t('cortex.conversa.fala.gerar')}</button>`}</p>`;
     else if (m.resumed) note = `<p class="cv-cut cv-cut-soft" title="${t('cortex.conversa.fala.continuadaDica')}">${m.resumed > 1 ? t('cortex.conversa.fala.continuadas', { n: m.resumed }) : t('cortex.conversa.fala.continuada')}</p>`;
-    return `<li class="cv-msg cv-cortex">${thinkBlock(`m${m.at || i}`, m.pensamento, m.pensouMs || 0)}<div class="cv-text">${toHtml(m.text)}</div>${note}${ctx.acoesHtml ? ctx.acoesHtml(m, i) : ''}${go}
+    return `<li class="cv-msg cv-cortex">${thinkBlock(`m${m.at || i}`, m.pensamento, m.pensouMs || 0)}<div class="cv-text">${toHtml(m.text)}</div>${cortesHtml(m)}${note}${ctx.acoesHtml ? ctx.acoesHtml(m, i) : ''}${go}
       <div class="cv-tools">${tool(`data-cv-copy="${i}"`, I.copy, t('copy.button'))}${tool(`data-cv-rate="${i}" data-voto="bom"`, I.up, t('cortex.conversa.fala.boa'), m.voto === 'bom')}${tool(`data-cv-rate="${i}" data-voto="ruim"`, I.down, t('cortex.conversa.fala.ruim'), m.voto === 'ruim')}${prevUser < 0 ? '' : tool(`data-cv-retry="${prevUser}"`, I.again, t('cortex.conversa.fala.gerar'))}<small>${escapeHtml(meta)}</small></div></li>`;
   }
   function greet(h = new Date().getHours()) {

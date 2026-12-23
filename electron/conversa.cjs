@@ -47,6 +47,9 @@ const { t: txt } = require('../src/i18n.js');
 const Conversa = require('../src/ia/conversa.js');
 const Offline = require('../src/ia/offline-blackboard.js');
 const { askWithTools } = require('./ia-tools/loop.cjs');
+const Fontes = require('./ia/fontes-da-fala.cjs');
+const Cove = require('./ia/verify-cove.cjs');
+const { familiaDe } = require('./ia/enxame.cjs');
 const { createPontos } = require('./conversa-pontos.cjs');
 const { CURTO, TETO, podarPacote, resumir, tokens } = require('./conversa-resumo.cjs');
 
@@ -135,6 +138,22 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
   async function sabido(extra = null) {
     try { return (await context(extra || {})) || {}; } catch (e) { log('conversa', `contexto: ${e && e.message}`, 'aviso'); return {}; }
   }
+  /**
+   * A resposta como a pessoa vai ler (0.11.20): sem os endereços das lembranças, sem a frase que apontou para uma que não
+   * existe e sem o que o PC, perguntado agora, desmentiu. A conferência que falha ou demora deixa a resposta como veio.
+   */
+  async function conferida(out, acoes, { messages, signal, onStep, aoConferir, poupar }) {
+    const { texto, comFonte, cortes } = Fontes.separar(String(out.text).trim(), Fontes.enderecosEm(messages, acoes));
+    const pode = !poupar && !out.incomplete && typeof executor?.ler === 'function' && typeof ia.enxame === 'function';
+    const r = pode ? await Cove.conferir(texto, {
+      ler: executor.ler, acoes, comFonte, evitar: [familiaDe(out.model)], signal,
+      grupo: (msgs, opcoes) => ia.enxame(msgs, { ...opcoes, daPessoa: true }),
+      aoComecar: () => { onStep?.({ step: 'conferindo' }); aoConferir?.({ comecou: true }); }
+    }).catch((e) => { if (!signal.aborted) log('conversa', `sem conferência: ${e?.message || e}`, 'aviso'); return null; }) : null;
+    const todos = [...cortes, ...(r?.cortes || [])];
+    if (todos.length) aoConferir?.({ cortes: todos.map((x) => x.texto) });
+    return { texto: (r ? r.texto : texto) || (todos.length ? txt('system.ia.conversa.tudoCaiu') : ''), conferencia: r || todos.length ? { n: r?.n || 0, cortes: todos } : null };
+  }
   /** O último degrau da queda: a resposta montada só com a memória deste PC. */
   function semIa(e, { ctx, question, history, started }) {
     const kind = String((e && e.kind) || 'erro');
@@ -155,7 +174,7 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
   async function nova() { await load(); atual = null; preferNova = null; await save(); return view(); }
 
   /** Uma pergunta na conversa id (sem id ou id desconhecido: começa uma nova). -> { ...view, reply } */
-  async function send(id, text, { onStep = null, onDelta = null, onThought = null, refazer = false, extra = null, imagem = null } = {}) {
+  async function send(id, text, { onStep = null, onDelta = null, onThought = null, refazer = false, extra = null, imagem = null, aoConferir = null } = {}) {
     await load();
     const question = String(text || '').trim().slice(0, Conversa.LIMITS.question);
     if (!question) throw new Error(txt('system.ia.conversa.escreva'));
@@ -201,8 +220,13 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
         resumir: ({ falas, quadro }) => { resumidas = falas.length; return resumir({ falas, pergunta: question, teto: TETO - tokens(quadro) }); }
       });
       const perm = executor ? await Promise.resolve().then(permission).catch(() => 'observar') : 'observar';
-      const { out, acoes, receitas = [] } = await askWithTools({ ask: ia.ask, messages, executor, permission: perm, sessao: executor?.sessaoDe ? executor.sessaoDe([...history, { acoes: valendo }, fala]) : undefined, signal: controller.signal, maxTokens: 800, onStep, onDelta, onThought, prefer: c.modelo || null });
-      const full = String(out.text).trim();
+      const sessao = executor?.sessaoDe ? executor.sessaoDe([...history, { acoes: valendo }, fala]) : undefined;
+      // Uma lembrança tirada da internet é texto de um estranho: com ela no pedido, nada muda o PC sem o sim da pessoa.
+      if (sessao && ctx.lembrancas?.some((l) => l.origem === 'EXTERNAL_WEB')) sessao.contaminada = true;
+      const vivo = Fontes.criarFiltro(onDelta);
+      const { out, acoes, receitas = [] } = await askWithTools({ ask: ia.ask, messages, executor, permission: perm, sessao, signal: controller.signal, maxTokens: 800, onStep, onDelta: vivo.feed, onThought, prefer: c.modelo || null });
+      vivo.flush();
+      const { texto: full, conferencia } = await conferida(out, acoes, { messages, signal: controller.signal, onStep, aoConferir, poupar: curto });
       reply = { role: 'assistant', text: full.slice(0, Conversa.LIMITS.answer), at: now(), model: out.model, via: out.via, ms: now() - started };
       // O raciocínio fica guardado só para a pessoa abrir ("Pensou por N s"); o buildMessages nunca o manda de volta.
       if (out.reasoning) { reply.pensamento = String(out.reasoning).slice(0, Conversa.LIMITS.thought); reply.pensouMs = out.thinkMs; }
@@ -213,11 +237,12 @@ function createConversa({ fs, path, dir, ia, context = async () => ({}), localeN
       // Cortada pelo teto de tokens (truncated) ou pelo limite guardado: aparece como incompleta, nunca como inteira.
       if (out.incomplete || out.truncated || full.length > Conversa.LIMITS.answer) reply.incompleta = true;
       if (acoes.length) reply.acoes = acoes;
+      if (conferencia) reply.conferencia = conferencia;
       if (!reply.incompleta) for (const r of receitas) void ia.qualidade?.anotar('habilidade', r.nome, r.ok, { at: reply.at, versao: r.versao });
       if (resumidas) reply.resumidas = resumidas;
     } catch (e) {
       const cut = controller.signal.aborted;
-      const partial = cut && e && typeof e.partial === 'string' ? e.partial.trim() : '';
+      const partial = cut && e && typeof e.partial === 'string' ? Fontes.separar(e.partial).texto : '';
       if (partial) {
         reply = { role: 'assistant', text: partial.slice(0, Conversa.LIMITS.answer), at: now(), parada: true, ms: now() - started };
         if (e.reasoning) { reply.pensamento = String(e.reasoning).slice(0, Conversa.LIMITS.thought); reply.pensouMs = e.thinkMs; }

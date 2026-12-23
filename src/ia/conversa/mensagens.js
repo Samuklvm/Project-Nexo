@@ -62,6 +62,14 @@
     }).filter(Boolean);
   }
 
+  /** O que foi conferido no PC antes de mostrar (0.11.20): quantas afirmações e as que saíram da resposta. */
+  function cleanConferencia(c) {
+    if (!c || typeof c !== 'object') return null;
+    const cortes = arr(c.cortes, 6).map((x) => (x && str(x.texto, 200) ? { texto: str(x.texto, 200), ...(ACAO_NAME.test(x.tool) ? { tool: x.tool } : {}) } : null)).filter(Boolean);
+    const n = finite(c.n) && c.n > 0 ? Math.min(20, Math.round(c.n)) : 0;
+    return n || cortes.length ? { n, cortes } : null;
+  }
+
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
   const comma = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
   const str = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
@@ -76,6 +84,6 @@
   const VERDICT = { apoiada: 'PROVADO por teste', correlacionada: 'só aparece junto (não provado)', 'nao-resolvido': 'não resolvida' };
   const PROPOSAL = { proposta: 'proposta, ainda não testada', provada: 'provada no laboratório', misto: 'teste misto', 'sem-ganho': 'testada, sem ganho', aplicada: 'aplicada', desfeita: 'aplicada e desfeita', 'volta-falhou': 'teste com volta que falhou' };
   Object.assign(comum, {
-    IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, VERDICT, arr, cleanAcoes, comma, day, finite, limparImagem, quadroDaConversa, str, sugestoes, textoDaImagem
+    IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, VERDICT, arr, cleanAcoes, cleanConferencia, comma, day, finite, limparImagem, quadroDaConversa, str, sugestoes, textoDaImagem
   });
 });

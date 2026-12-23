@@ -151,8 +151,19 @@ function createBarramento({ executor, sdk = () => ({ ...require('@modelcontextpr
     return out;
   }
 
+  /**
+   * Uma leitura para conferir a resposta da IA (electron/ia/verify-cove.cjs). Só roda o que tem readOnlyHint e não pede
+   * argumento; o resultado não entra na conversa. -> { resumo, dados } ou null
+   */
+  async function ler(nome) {
+    const tool = porNome(nome);
+    if (!tool || classeDe(tool) !== 'leitura' || !executor.conferir(nome, {}).ok) return null;
+    const acao = await executor.um(nome, {}, { permissao: 'observar' });
+    return acao.estado === 'feito' ? { resumo: acao.resumo, dados: acao.dados } : null;
+  }
+
   return {
-    answer: executor.answer, handle, list: executor.list, metas, resultsText: executor.resultsText, sessaoDe: executor.sessaoDe,
+    answer: executor.answer, handle, ler, list: executor.list, metas, resultsText: executor.resultsText, sessaoDe: executor.sessaoDe,
     nomes: () => [...Object.keys(ACOES), ...POR_FERRAMENTA.keys()],
     prompt: (opcoes) => `${Schema.toolPrompt([], { ...opcoes, catalogo: catalogo(), exemplo: `${Schema.OPEN} name="jarvis.pc">{"fazer": "abrir_app", "app": "Spotify"}${Schema.CLOSE}` })}${receitas()}`,
     fechar: async () => { const c = ligacao; ligacao = null; if (c) await (await c).close(); }

@@ -175,7 +175,7 @@
         for (const fn of deltaHandlers) fn({ add: words[i] });
         await wait(window.__mockWordMs ?? 45);
       }
-      const reply = { role: 'assistant', at: Date.now(), model: 'google/gemma-4-31b-it:free', via: 'gratis', ms: Date.now() - at, writers: ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free'], resumed: 1, text: full, pensamento: why, pensouMs: Date.now() - thinkAt };
+      const reply = { role: 'assistant', at: Date.now(), model: 'google/gemma-4-31b-it:free', via: 'gratis', ms: Date.now() - at, writers: ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free'], resumed: 1, text: full, pensamento: why, pensouMs: Date.now() - thinkAt, conferencia: { n: 3, cortes: [{ texto: 'A memória está em 83% agora.', tool: 'pc_agora' }] } };
       c.msgs.push(reply); conv.busy = null; return { ...cview(), reply };
     },
     conversaControl: async (id, text, answer) => {

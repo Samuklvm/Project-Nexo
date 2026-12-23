@@ -38,6 +38,16 @@ function createLeituras({ canal }) {
       (e) => ({ quando: data(e.lastAt), nivel: e.level, mensagem: texto(e.message, 160), vezes: e.count }), (r) => r?.groups),
     listar('memoria_copias', 'Lista as cópias que o Nexo guardou antes de mudar o PC (servem para voltar atrás).', 'copies:list', [],
       (c) => ({ quando: data(c.at), origem: texto(c.origem, 40), itens: c.itens })),
+    ler('pc_agora', 'Mede agora: uso do processador e da memória e a temperatura mais alta.', async () => {
+      const s = await canal('system:snapshot');
+      const temps = Object.values(s?.temperatureReadings || {}).flat().map((r) => r?.celsius).filter(Number.isFinite);
+      const dados = {
+        processador: Number.isFinite(s?.cpuUsage) ? `${Math.round(s.cpuUsage)}%` : null, memoriaEmUso: Number.isFinite(s?.memoryPercent) ? `${s.memoryPercent}%` : null,
+        memoriaTotal: gb(s?.memoryTotalBytes) ? `${gb(s.memoryTotalBytes)} GB` : null, maisQuente: temps.length ? `${Math.round(Math.max(...temps))} °C` : null
+      };
+      const partes = [dados.processador && t('system.ia.leitura.cpuAgora', { uso: dados.processador }), dados.memoriaEmUso && t('system.ia.leitura.memoriaAgora', { uso: dados.memoriaEmUso }), dados.maisQuente];
+      return { ok: true, resumo: partes.filter(Boolean).join(' · ') || pronto(), dados };
+    }),
     listar('pc_unidades', 'Lista as unidades de disco: tamanho e espaço livre.', 'drives:list', [],
       (d) => ({ unidade: texto(d.letter, 20), sistema: texto(d.fileSystem, 20), totalGb: gb(d.sizeBytes), livreGb: gb(d.freeBytes) })),
     listar('pc_inicializacao', 'Lista os programas que abrem junto com o PC (só os nomes).', 'startup:list', [], (p) => ({ nome: texto(p.name, 60) })),

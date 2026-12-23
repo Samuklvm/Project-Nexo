@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function instalar(comum) {
   'use strict';
   const { t: txt, fmtDate } = typeof module === 'object' && module.exports ? require('../../i18n.js') : self.NexoI18n;
-  const { IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, VERDICT, arr, cleanAcoes, comma, day, finite, limparImagem, quadroDaConversa, str, textoDaImagem } = comum;
+  const { IDENTITY, LIMITS, PROPOSAL, ROLES, STATUS, VERDICT, arr, cleanAcoes, cleanConferencia, comma, day, finite, limparImagem, quadroDaConversa, str, textoDaImagem } = comum;
   /**
    * O pacote do que o Cortex sabe, em texto. ctx (tudo opcional):
    *  pc { os, cpu, threads, ramGb, cpuUse, memUse, tempMax }
@@ -68,10 +68,15 @@
 
     // Fase 3 (0.11.16): as lembranças que mais pesam para esta pergunta (recência × importância × relevância).
     const LEMBRA = { conclusao: 'conclusão', retificacao: 'retificação', replay: 'aprendi com um erro', reflexao: 'reflexão', colateral: 'efeito colateral', receita: 'provado neste PC', lembranca: 'preparei', descoberta: 'descoberta', pensamento: 'pensamento' };
+    // 0.11.20: cada uma com o endereço e a origem. A resposta aponta de volta, e o Nexo tira o endereço antes de mostrar.
+    const ORIGEM = { EMPIRICAL_TEST: 'testado neste PC', OS_KERNEL: 'medido neste PC', USER_CONFIRMED: 'a pessoa confirmou', USER_HISTORY: 'uso da pessoa', LLM_INFERENCE: 'dedução de IA, não testada', EXTERNAL_WEB: 'dica da internet, não testada aqui' };
     const lembr = arr(c.lembrancas, 8).filter((l) => l && str(l.texto, 300));
     if (lembr.length) {
-      out.push('Lembranças do Cortex que mais pesam para esta pergunta:');
-      for (const l of lembr) out.push(`- ${finite(l.at) ? `${day(l.at)} ` : ''}(${LEMBRA[l.kind] || 'lembrança'}) ${str(l.texto, 300)}`);
+      out.push(`Lembranças do Cortex que mais pesam para esta pergunta${lembr.some((l) => finite(l.id)) ? ' (termine a frase que usar uma delas com o endereço dela, copiado igual)' : ''}:`);
+      for (const l of lembr) {
+        const tipo = [LEMBRA[l.kind] || 'lembrança', ORIGEM[l.origem]].filter(Boolean).join(', ');
+        out.push(`- ${finite(l.id) ? `[ev:mem:${l.id}] ` : ''}${finite(l.at) ? `${day(l.at)} ` : ''}(${tipo}) ${str(l.texto, 300).replaceAll('ev:', '')}`);
+      }
     }
 
     // Fase 4: os incidentes da caixa-preta (travadas guardadas) e o que cada um mostrou.
@@ -161,6 +166,8 @@
         if (finite(m.pensouMs) && m.pensouMs > 0) out.pensouMs = Math.round(m.pensouMs);
         if (finite(m.custoUsd) && m.custoUsd > 0) out.custoUsd = Math.round(m.custoUsd * 1e6) / 1e6;
         if (m.tokens && finite(m.tokens.in) && finite(m.tokens.out)) out.tokens = { in: Math.max(0, Math.round(m.tokens.in)), out: Math.max(0, Math.round(m.tokens.out)) };
+        const conferencia = cleanConferencia(m.conferencia);
+        if (conferencia) out.conferencia = conferencia;
         const acoes = cleanAcoes(m.acoes); // 0.11.17: os cartões das ferramentas
         if (acoes.length) out.acoes = acoes;
       }

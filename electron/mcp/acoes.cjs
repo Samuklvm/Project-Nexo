@@ -31,7 +31,7 @@ const ACOES = {
   'jarvis.pc': {
     abrir_app: ['pc_abrir_app', 'muda'], focar_app: ['pc_focar_app', 'le'], fechar_app: ['pc_fechar_app', 'apaga'],
     abrir_site: ['pc_abrir_site', 'muda fora so-ida'], abrir_pasta: ['pc_abrir_pasta', 'le'], processos: ['pc_processos', 'le pessoal fora'],
-    contexto: ['pc_contexto', 'le pessoal fora'], volume: ['pc_volume', 'muda'], energia: ['pc_energia', 'muda'], brilho: ['pc_brilho', 'muda']
+    contexto: ['pc_contexto', 'le pessoal fora'], agora: ['pc_agora', 'le'], volume: ['pc_volume', 'muda'], energia: ['pc_energia', 'muda'], brilho: ['pc_brilho', 'muda']
   },
   'forge.manage': { pedidos: ['forja_pedidos', 'le'] },
   'memory.query': {

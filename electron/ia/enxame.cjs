@@ -97,9 +97,10 @@ function instalar(ctx) {
 
   /**
    * -> { respostas: [{ texto, provedor, modelo, familia }], pedidos } na ordem em que foram escolhidas. evitar: famílias
-   * que já falaram (quem confere não pode ser parente de quem respondeu).
+   * que já falaram (quem confere não pode ser parente de quem respondeu). daPessoa: ela está esperando (a conferência da
+   * Conversa), então não fica na fila do fundo; a cota continua sendo a do fundo.
    */
-  const enxame = (mensagens, opcoes = {}) => ctx.governar(2, { signal: opcoes.signal, chave: chaveDe(mensagens) }, (signal) => perguntarATodas(mensagens, { ...opcoes, signal }));
+  const enxame = (mensagens, opcoes = {}) => ctx.governar(opcoes.daPessoa ? 1 : 2, { signal: opcoes.signal, chave: chaveDe(mensagens) }, (signal) => perguntarATodas(mensagens, { ...opcoes, signal }));
   async function perguntarATodas(mensagens, { n = 3, maxTokens = 500, signal = null, evitar = [] }) {
     await load();
     await atualizarListas();

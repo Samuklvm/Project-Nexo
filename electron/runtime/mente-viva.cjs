@@ -6,7 +6,7 @@
  * criarMenteViva({ MessageChannelMain, testando, now }) →
  *   ver, contar          contar algo na linha do tempo; ler um assunto inteiro (para a Conversa)
  *   raciocinar(t, ask)   chama a IA com o raciocínio ao vivo no trace t, e com um cancelar que funciona
- *   conversa()           os avisos de uma pergunta na Conversa: { lembrou, agiu, fim }
+ *   conversa()           os avisos de uma pergunta na Conversa: { lembrou, agiu, conferindo, cortou, fim }
  *   abrir(webContents) / fechar()          a porta da tela
  *   saiu() / voltou()    a pessoa saiu e voltou: na volta, a tela ganha o "Enquanto você estava fora"
  */
@@ -48,7 +48,10 @@ function criarMenteViva({ MessageChannelMain = null, testando = () => null, now 
     return n;
   }
 
-  /** A Conversa aparece pelo que faz, nunca pelo que diz: a pergunta e a resposta ficam só nela. */
+  /**
+   * A Conversa aparece pelo que faz, nunca pelo que diz: a pergunta e a resposta ficam só nela. A exceção é a frase que
+   * a conferência tirou da resposta (0.11.20).
+   */
   function conversa() {
     const trace = `conversa-${(seq += 1)}`;
     linha.ver({ estado: 'RACIOCINANDO_LIVRE', codigo: 'conversa.pensando', trace });
@@ -58,6 +61,8 @@ function criarMenteViva({ MessageChannelMain = null, testando = () => null, now 
         const [estado, codigo] = ACOES[acao?.estado] || ['EXECUTANDO_FERRAMENTA', null]; // sem estado ainda: começou agora
         linha.ver({ estado, codigo, trace, cortes: acao?.estado === 'bloqueado' ? [acao.resumo] : null, dados: { acao: acao?.tool } });
       },
+      conferindo: () => linha.ver({ estado: 'VERIFICANDO_CRITICOS', codigo: 'conversa.conferindo', trace }),
+      cortou: (cortes) => linha.ver({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.cortou', trace, cortes }),
       fim: descansar
     };
   }
