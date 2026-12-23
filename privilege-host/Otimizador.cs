@@ -121,10 +121,11 @@ internal static class Otimizador
     {
         string metodo = ligar ? "Enable" : "Disable";
         using var agente = new ManagementClass(@"\\.\root\Microsoft\Windows\PS_MMAgent", "PS_MMAgent", null);
-        using ManagementBaseObject pedido = agente.GetMethodParameters(metodo);
+        using ManagementBaseObject pedido = agente.GetMethodParameters(metodo) ?? throw new InvalidOperationException("sem os campos do pedido");
         pedido["MemoryCompression"] = true; // qual das partes ligar ou desligar
-        using ManagementBaseObject resposta = agente.InvokeMethod(metodo, pedido, null);
-        long codigo = Convert.ToInt64(resposta["ReturnValue"], CultureInfo.InvariantCulture);
+        // Esta classe pode não devolver nada quando dá certo; erro de verdade vira ManagementException.
+        using ManagementBaseObject? resposta = agente.InvokeMethod(metodo, pedido, null);
+        long codigo = Convert.ToInt64(resposta?["ReturnValue"], CultureInfo.InvariantCulture);
         if (codigo != 0) throw new InvalidOperationException($"o Windows respondeu {codigo}");
     }
 
