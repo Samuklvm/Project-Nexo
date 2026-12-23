@@ -159,9 +159,9 @@ test('o serviço ouve só na memória e o coletor não toca no jogo', () => {
   assert.match(ler('privilege-host', 'Verbos.cs'), /"stutter-watch" => VigiaDeTravadas\.Pedir\(args\)/);
   const wct = ler('sensor-host', 'WctProbe.cs');
   assert.doesNotMatch(wct, /OpenProcess\(|ReadProcessMemory/);
-  assert.match(wct, /if \(processos\.Any\(p => AntiCheats\.Contains\(p\.Name\)\)\) return/);
+  assert.match(wct, /if \(AntiCheats\.Aberto\(processos\)\) return/);
   assert.match(wct, /if \(Marshal\.GetLastWin32Error\(\) == AcessoNegado\) return/);
-  const lista = /AntiCheats = [^{]*\{([^}]*)\}/.exec(wct)[1].match(/[\w]+/g);
+  const lista = /Nomes = [^{]*\{([^}]*)\}/.exec(ler('sensor-host', 'AntiCheats.cs'))[1].match(/[\w]+/g);
   assert.deepEqual(lista.toSorted(), CATALOGO.flatMap((ac) => ac.processos).toSorted(), 'a mesma lista de electron/detect/anticheat.cjs');
   assert.match(ler('electron', 'ipc', 'monitor.cjs'), /await nx\.travadas\?\.colher\(\);\n\s+inc\.marcas = nx\.travadas\?\.perto\(inc\)/);
 });

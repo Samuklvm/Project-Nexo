@@ -16,11 +16,6 @@ internal sealed record Espera(int Pid, string? Quem, bool Ciclo, string? Motivo)
  */
 internal static class WctProbe
 {
-    // Os mesmos nomes de electron/detect/anticheat.cjs (tests/win-events.test.cjs confere).
-    private static readonly HashSet<string> AntiCheats = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "vgc", "vgtray", "easyanticheat", "easyanticheat_eos", "start_protected_game", "beservice", "beservice_x64", "faceit", "faceitclient", "faceitservice", "randgrid"
-    };
     private const int MaxLinhas = 64, MaxNos = 16;
     private static readonly TimeSpan Prazo = TimeSpan.FromMilliseconds(500);
     // WAITCHAIN_NODE_INFO no Windows de 64 bits: tipo, estado e, numa linha de execução, o processo dela.
@@ -33,7 +28,7 @@ internal static class WctProbe
     public static Espera Ler(int pid, uint primeira = 0)
     {
         List<Processo> processos = Processos.Ler();
-        if (processos.Any(p => AntiCheats.Contains(p.Name))) return new Espera(pid, null, false, "anticheat");
+        if (AntiCheats.Aberto(processos)) return new Espera(pid, null, false, "anticheat");
         nint sessao = OpenThreadWaitChainSession(0, 0);
         if (sessao == 0) return new Espera(pid, null, false, "sem-sessao");
         nint nos = Marshal.AllocHGlobal(TamanhoDoNo * MaxNos);

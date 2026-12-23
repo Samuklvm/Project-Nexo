@@ -43,6 +43,7 @@ require('./electron/ipc/ajuste-adiado.cjs')(nx); // depois do otimizador e do Ra
 require('./electron/ipc/guardiao.cjs')(nx); // depois do ajuste que espera o reinício
 require('./electron/ipc/inicio-rapido.cjs')(nx); // depois do otimizador, que tira do início
 require('./electron/ipc/perfis-jogo.cjs')(nx); // depois do observador de jogos, do Laboratório e do otimizador
+require('./electron/ipc/jogo-aberto.cjs')(nx);
 require('./electron/ipc/vigia.cjs')(nx); // depois do monitor e dos sensores, de onde ele lê
 require('./electron/ipc/pecas-linux.cjs')(nx);
 require('./electron/ipc/ia.cjs')(nx);
@@ -254,9 +255,9 @@ app.on('before-quit', (event) => {
   watcher.stop();
   probe.stop();
   nx.pontoDeRetomada('fechar');
-  // Com o Cortex no processo auxiliar, o app espera ele gravar e soltar o banco (2,5 s no máximo) antes de sair.
-  const fechando = nx.fecharCortex();
-  if (fechando) { event.preventDefault(); fechando.finally(() => app.quit()); }
+  // O Cortex no processo auxiliar grava e solta o banco (2,5 s no máximo), e o que mudou por causa de um jogo volta (1,5 s).
+  const fechando = [nx.fecharCortex(), nx.jogoAberto.aoSair()].filter(Boolean);
+  if (fechando.length) { event.preventDefault(); void Promise.allSettled(fechando).then(() => app.quit()); }
   nx.fecharEstado();
   // stop() do FPS é assíncrono: a falha ao fechar não pode virar rejeição sem tratamento na saída do app.
   Promise.resolve(fpsRunner.stop()).catch(() => {});
