@@ -26,37 +26,41 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Uma internet de 40 Mbps e 20 ms entre duas redes
+      # Quem envia não enche a própria fila (o Linux segura cada conexão antes disso): o gargalo tem de ser outra máquina no meio.
+      - name: Um roteador de 40 Mbps no meio, com 20 ms de ping
         run: |
           sudo modprobe -a sch_tbf sch_htb sch_fq_codel || { sudo apt-get update -q && sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe -a sch_tbf sch_htb sch_fq_codel; }
-          sudo ip netns add casa
-          sudo ip link add fora type veth peer name dentro
-          sudo ip link set dentro netns casa
-          sudo ip addr add 10.77.0.1/24 dev fora
-          sudo ip link set fora up
-          sudo ip netns exec casa ip addr add 10.77.0.2/24 dev dentro
-          sudo ip netns exec casa ip link set dentro up
-          sudo ip netns exec casa ip link set lo up
-          sudo ip netns exec casa ethtool -K dentro tso off gso off gro off
-          sudo ethtool -K fora tso off gso off gro off
-          sudo ip netns exec casa "$(command -v node)" dev/rede/servidor.cjs 8080 20 > servidor.log 2>&1 &
+          sudo ip netns add roteador
+          sudo ip netns add longe
+          sudo ip link add pc type veth peer name casa netns roteador
+          sudo ip -n longe link add servidor type veth peer name rua netns roteador
+          sudo ip addr add 10.77.1.2/24 dev pc
+          sudo ip -n roteador addr add 10.77.1.1/24 dev casa
+          sudo ip -n roteador addr add 10.77.2.1/24 dev rua
+          sudo ip -n longe addr add 10.77.2.2/24 dev servidor
+          sudo ip link set pc up
+          for porta in 'roteador casa' 'roteador rua' 'longe servidor' 'longe lo'; do read -r rede nome <<< "$porta"; sudo ip -n "$rede" link set "$nome" up; done
+          sudo ip netns exec roteador sysctl -q net.ipv4.ip_forward=1
+          sudo ip route add 10.77.2.0/24 via 10.77.1.1
+          sudo ip -n longe route add default via 10.77.2.1
+          sudo ethtool -K pc tso off gso off gro off
+          sudo ip netns exec longe ethtool -K servidor tso off gso off gro off
+          for nome in casa rua; do sudo ip netns exec roteador ethtool -K "$nome" tso off gso off gro off; done
+          sudo ip netns exec longe "$(command -v node)" dev/rede/servidor.cjs 8080 20 > servidor.log 2>&1 &
           sleep 2
       - name: Roteador com fila enorme
         run: |
-          for lado in 'fora' 'dentro'; do
-            dentro=(); [ "$lado" = dentro ] && dentro=(ip netns exec casa)
-            sudo "${dentro[@]}" tc qdisc add dev "$lado" root tbf rate 40mbit burst 32kbit limit 2500000
-          done
-          node dev/rede/fila-real.cjs http://10.77.0.2:8080 ruim
+          for nome in casa rua; do sudo ip netns exec roteador tc qdisc add dev "$nome" root tbf rate 40mbit burst 32kbit limit 2500000; done
+          node dev/rede/fila-real.cjs http://10.77.2.2:8080 ruim
+          sudo ip netns exec roteador tc -s qdisc
       - name: O mesmo roteador com controle de fila
         run: |
-          for lado in 'fora' 'dentro'; do
-            dentro=(); [ "$lado" = dentro ] && dentro=(ip netns exec casa)
-            sudo "${dentro[@]}" tc qdisc del dev "$lado" root
-            sudo "${dentro[@]}" tc qdisc add dev "$lado" root handle 1: htb default 1
-            sudo "${dentro[@]}" tc class add dev "$lado" parent 1: classid 1:1 htb rate 40mbit burst 16k
-            sudo "${dentro[@]}" tc qdisc add dev "$lado" parent 1:1 handle 10: fq_codel
+          for nome in casa rua; do
+            sudo ip netns exec roteador tc qdisc del dev "$nome" root
+            sudo ip netns exec roteador tc qdisc add dev "$nome" root handle 1: htb default 1
+            sudo ip netns exec roteador tc class add dev "$nome" parent 1: classid 1:1 htb rate 40mbit burst 16k
+            sudo ip netns exec roteador tc qdisc add dev "$nome" parent 1:1 handle 10: fq_codel
           done
-          node dev/rede/fila-real.cjs http://10.77.0.2:8080 boa
+          node dev/rede/fila-real.cjs http://10.77.2.2:8080 boa
       - name: A internet de verdade
         run: node dev/rede/internet-real.cjs
