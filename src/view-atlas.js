@@ -2,7 +2,7 @@
 (function () {
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const bridge = desktopBridge;
-  const state = { status: 'all', query: '', findings: {}, checked: false };
+  const state = { status: 'all', selo: '', query: '', findings: {}, checked: false };
   const STATE_LABEL = { get ok() { return t('atlas.estado.ok'); }, get atencao() { return t('atlas.estado.atencao'); }, get info() { return t('atlas.estado.info'); }, get desconhecido() { return t('atlas.naoFoiPossivelConferir'); } };
 
   /** O botão diz para onde leva: um "Abrir" solto não contava nada. */
@@ -19,6 +19,7 @@
     const look = Object.values(state.findings).filter((finding) => finding?.state === 'atencao').length;
     const extra = [['all', t('atlas.tudo', { count: order.reduce((sum, status) => sum + (counts[status] || 0), 0) })], ...(look ? [['atencao', t('atlas.valeOlharAqui', { count: look })]] : [])];
     document.getElementById('atlas-extra').innerHTML = extra.map(([id, label]) => `<button type="button" data-atlas="${id}" aria-pressed="${state.status === id}">${escapeHtml(label)}</button>`).join('');
+    document.getElementById('atlas-selos').innerHTML = Object.entries(NexoAtlas.SELO).map(([id, label]) => `<button type="button" data-atlas-selo="${id}" data-selo="${id}" title="${escapeHtml(t(`atlas.seloExplica.${id}`))}" aria-pressed="${state.selo === id}">${escapeHtml(label)}</button>`).join('');
   }
 
   /** Desenha os cartões do Atlas de opções conforme o filtro e a busca. */
@@ -27,6 +28,7 @@
     const items = NexoAtlas.forPlatform(Nexo.platform).filter((item) => {
       if (state.status === 'atencao') { if (state.findings[item.fact]?.state !== 'atencao') return false; }
       else if (state.status !== 'all' && item.status !== state.status) return false;
+      if (state.selo && item.selo !== state.selo) return false;
       return !query || NexoAtlas.busca(item).includes(query);
     });
     // O que pede atenção neste PC vem primeiro; o resto mantém a ordem do catálogo.
@@ -42,6 +44,7 @@
       return `<article class="atlas-card" data-status="${item.status}">
         <header><span class="atlas-tag">${escapeHtml(NexoAtlas.STATUS[item.status])}</span><span class="atlas-meta">${escapeHtml(NexoAtlas.AREA[item.area])}, ${escapeHtml(window.NexoI18n.lowerFirst(NexoAtlas.FAME[item.fama]))}</span></header>
         <h3>${escapeHtml(item.titulo)}</h3><p>${escapeHtml(item.resumo)}</p><p class="muted">${escapeHtml(item.porque)}</p>
+        <p class="atlas-selo" data-selo="${item.selo}"><b>${escapeHtml(NexoAtlas.SELO[item.selo])}</b><span>${escapeHtml(t(`atlas.seloExplica.${item.selo}`))}</span></p>
         ${findingHtml}
         ${actionRow}</article>`;
     }).join('') : '<p class="empty">' + t('atlas.nadaEsseFiltro') + '</p>';
@@ -66,6 +69,15 @@
   };
   document.getElementById('atlas-status').addEventListener('click', filter);
   document.getElementById('atlas-extra').addEventListener('click', filter);
+  document.getElementById('atlas-selos').addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-atlas-selo]');
+    if (!chip) return;
+    const { atlasSelo } = chip.dataset;
+    state.selo = atlasSelo === state.selo ? '' : atlasSelo;
+    renderStats();
+    renderGrid();
+    document.querySelector(`[data-atlas-selo="${atlasSelo}"]`)?.focus({ preventScroll: true });
+  });
   document.getElementById('atlas-search').addEventListener('input', (event) => { state.query = event.target.value.trim(); renderGrid(); });
   document.getElementById('atlas-refresh').addEventListener('click', check);
   document.getElementById('atlas-grid').addEventListener('click', (event) => {

@@ -324,7 +324,6 @@
   "system.scan.op.longoVariavelSemFavorecerFoco0x14": "Lungo e variabile, senza favorire il focus (0x14)",
   "system.scan.op.padraoWindows2": "Predefinito Windows (2)",
   "system.scan.op.minima10": "Minima (10%)",
-  "system.scan.op.zeroWindowsTrataComo10": "Zero (Windows la tratta come 10%)",
   "system.scan.op.padrao20": "Predefinito (20%)",
   "system.scan.op.semLimite": "Senza limite",
   "system.scan.op.20PacotesPorMs": "20 pacchetti per ms",

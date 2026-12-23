@@ -42,7 +42,8 @@ async function principal() {
   await esperar(2500);
   assert.equal(fs.readdirSync(pasta).length, 1, 'o teste estava no meio');
   cortado.kill();
-  await esperar(1500);
+  // Quem apaga é o Windows, quando as leituras que já estavam no disco terminam: num disco lento, passa de 1 s.
+  for (let i = 0; i < 100 && fs.readdirSync(pasta).length; i += 1) await esperar(200);
   assert.deepEqual(fs.readdirSync(pasta), [], 'encerrado no meio, o arquivo some do mesmo jeito');
   console.log('ok');
 }

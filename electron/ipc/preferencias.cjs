@@ -286,7 +286,17 @@ $hist = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\Current
 $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard
 $vbs = $null; $hvci = $null
 if ($dg) { $vbs = [int]$dg.VirtualizationBasedSecurityStatus; $hvci = [bool](@($dg.SecurityServicesRunning) -contains 2) }
-[pscustomobject]@{ memory = $mem; displays = $disp; hags = $hags; gameMode = $gm; capture = $cap; historical = $hist; vbs = $vbs; hvci = $hvci } | ConvertTo-Json -Depth 4 -Compress`;
+$fsk = 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'
+$trim = (Get-ItemProperty -LiteralPath $fsk -Name DisableDeleteNotification).DisableDeleteNotification
+$mpo = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name OverlayTestMode).OverlayTestMode
+$ovl = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -Name DisableOverlays).DisableOverlays
+$ssd = @(Get-PhysicalDisk | Where-Object { [string]$_.MediaType -eq 'SSD' } | ForEach-Object { [string]$_.DeviceId })
+$parts = @(Get-Partition | Where-Object { $ssd -contains [string]$_.DiskNumber } | ForEach-Object {
+  $l = if ([int]$_.DriveLetter -gt 0) { [string]$_.DriveLetter } else { '' }
+  $v = if ($l) { Get-Volume -DriveLetter $l } else { $null }
+  [pscustomobject]@{ letra = $l; inicio = [double]$_.Offset; tamanho = if ($v) { [double]$v.Size } else { 0 }; livre = if ($v) { [double]$v.SizeRemaining } else { 0 } }
+})
+[pscustomobject]@{ memory = $mem; displays = $disp; hags = $hags; gameMode = $gm; capture = $cap; historical = $hist; vbs = $vbs; hvci = $hvci; build = [Environment]::OSVersion.Version.Build; mpo = $mpo; overlays = $ovl; semTrim = $trim; ssds = $parts } | ConvertTo-Json -Depth 4 -Compress`;
   async function readSystemFacts() {
     if (IS_LINUX) {
       const [profiles, mangohud, gamemode, governor] = await Promise.all([linux.powerProfiles(), linux.which('mangohud'), linux.which('gamemoded'), fs.readFile('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor', 'utf8').then((text) => text.trim()).catch(() => null)]);
