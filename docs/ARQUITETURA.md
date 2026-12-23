@@ -40,6 +40,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `ajuste-adiado` | O ajuste que só vale depois de reiniciar: anota quem aplicou, confere se o PC caiu com ele valendo e devolve o valor de antes (`nx.adiados`) |
 | `guardiao` | O guardião contra o Windows Update: confere o que a pessoa adotou depois de cada atualização e põe de volta o que ela desfez (`nx.guardiao`) |
 | `inicio-rapido` | O início do Windows: quem abre com o PC, quem está parado há 14 dias, quanto cada um atrasou e o teste da espera do Windows (`nx.inicioRapido`) |
+| `perfis-jogo` | O plano de energia de cada jogo: liga quando o jogo abre, devolve o de antes quando ele fecha, e decide se o observador de jogos fica ligado (`nx.perfisJogo`, `nx.vigiarJogos`) |
 | `lab`, `analise`, `reinicio`, `otimizador` | Laboratório, análise profunda, teste com reinício, plano do otimizador |
 | `mente` | A Caixa de Vidro: a linha do tempo ao vivo do Cortex (`nx.menteViva`) e a porta que a tela abre |
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |

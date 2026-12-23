@@ -42,6 +42,7 @@ require('./electron/ipc/otimizador.cjs')(nx);
 require('./electron/ipc/ajuste-adiado.cjs')(nx); // depois do otimizador e do Raio-X, que anotam nele
 require('./electron/ipc/guardiao.cjs')(nx); // depois do ajuste que espera o reinício
 require('./electron/ipc/inicio-rapido.cjs')(nx); // depois do otimizador, que tira do início
+require('./electron/ipc/perfis-jogo.cjs')(nx); // depois do observador de jogos, do Laboratório e do otimizador
 require('./electron/ipc/ia.cjs')(nx);
 require('./electron/ipc/mcp.cjs')(nx); // antes da Conversa, que usa os servidores internos
 require('./electron/ipc/jarvis.cjs')(nx);
@@ -219,7 +220,7 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     // Cortex: memória eterna + ciclo. Falha aqui nunca impede o app de abrir (vira um Cortex desligado e um registro).
     startCortex().catch((error) => errorLog.record({ source: 'cortex', level: 'erro', message: `O Cortex não começou: ${error?.message || error}`, context: { etapa: 'abrir' } }));
     if (process.platform === 'win32' && app.isPackaged) setTimeout(() => autoSensorSetup().catch(() => {}), 5000);
-    if (nx.settings.autoSession) library.scan().catch(() => []).then(() => watcher.start()).catch((error) => console.error('[observador de jogos]', error));
+    nx.perfisJogo.abrir().catch((error) => console.error('[observador de jogos]', error));
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
