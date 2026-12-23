@@ -132,7 +132,7 @@
       const result = await bridge.startProbe().catch((error) => ({ ok: false, reason: error.message }));
       if (!result.ok) { ctx.rec.useProbe = false; showLiveError(result.reason || t('cortex.sess.sondaNaoPodeSer')); }
     }
-    if (auto || ctx.rec.gameId) { lerPlano(ctx.rec); lerForja(ctx.rec); }
+    if (auto || ctx.rec.gameId) { lerPlano(ctx.rec); void lerForja(ctx.rec); }
     ctx.timers = [setInterval(tick, 1000), setInterval(() => Nexo.refreshSensors?.(), 5000)];
     Nexo.refreshSensors?.();
     setAppStatus(auto ? t('cortex.sess.gravandoAutomatico', { name: ctx.rec.name || t('cortex.sess.sessao') }) : t('cortex.sess.gravandoSessao2'));
