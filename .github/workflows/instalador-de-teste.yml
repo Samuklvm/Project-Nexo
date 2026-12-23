@@ -123,6 +123,9 @@ jobs:
           7z x (Get-ChildItem "$antes\setup" -Recurse -Filter 'app-*.7z' | Select-Object -First 1).FullName "-o$antes\app" -y | Out-Null
           ./scripts/medir-memoria.ps1 -Exe "$antes\app\Nexo Device Care.exe" -Nome 'publicada'
           ./scripts/medir-memoria.ps1 -Exe 'release\win-unpacked\Nexo Device Care.exe' -Nome 'esta'
+          Start-Process -FilePath 'release\win-unpacked\Nexo Device Care.exe' -ArgumentList '--remote-debugging-port=9333'
+          node scripts/medir-engasgo.cjs
+          Get-Process -Name 'Nexo Device Care' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
       - name: Guardar o instalador
         uses: actions/upload-artifact@v7

@@ -8,12 +8,13 @@ const F = require('../electron/lifecycle/faxina.cjs');
 function montar({ pode = () => true, limpar } = {}) {
   let marcado = null;
   let limpezas = 0;
+  const guardou = [];
   const faxina = F.createFaxina({
-    limpar: limpar || (() => { limpezas += 1; }), podeLimpar: pode,
+    limpar: limpar || ((tudo) => { limpezas += 1; guardou.push(tudo); }), podeLimpar: pode,
     agendar: (fn, ms) => { marcado = { fn, ms }; return marcado; }, cancelar: (r) => { if (r === marcado) marcado = null; }
   });
   const passa = async () => { const r = marcado; marcado = null; r.fn(); await new Promise((ok) => { setImmediate(ok); }); };
-  return { faxina, passa, prazo: () => marcado?.ms ?? null, limpezas: () => limpezas };
+  return { faxina, passa, prazo: () => marcado?.ms ?? null, limpezas: () => limpezas, guardou };
 }
 
 test('faxina: abriu, escondeu, saiu de foco e voltou, cada um no seu prazo; depois, a rotina', async () => {
@@ -37,6 +38,41 @@ test('faxina: escondida, o "perdeu o foco" que vem junto não atrasa a limpeza',
   m.faxina.escondeu();
   m.faxina.saiu();
   assert.equal(m.prazo(), F.ESCONDIDA_MS);
+});
+
+test('faxina: ganhar o foco logo ao abrir não cancela a limpeza da abertura', async () => {
+  const m = montar();
+  m.faxina.abriu();
+  m.faxina.voltou();
+  assert.equal(m.prazo(), F.ABRIU_MS);
+  await m.passa();
+  assert.equal(m.prazo(), F.REPETE_MS);
+  m.faxina.voltou();
+  assert.equal(m.prazo(), F.REPETE_MS);
+});
+
+test('faxina: sai da RAM ao abrir (uma vez), de lado e escondida; com a pessoa usando, só a limpeza leve', async () => {
+  const m = montar();
+  m.faxina.abriu();
+  await m.passa();
+  await m.passa();
+  m.faxina.saiu();
+  await m.passa();
+  m.faxina.escondeu();
+  await m.passa();
+  await m.passa();
+  m.faxina.voltou();
+  await m.passa();
+  assert.deepEqual(m.guardou, [true, false, true, true, true, false]);
+});
+
+test('faxina: guarda cada processo do Nexo uma vez, e a falta da peça nativa não quebra nada', () => {
+  const pedidos = [];
+  const peca = { guardar: (pid) => { pedidos.push(pid); if (pid === 7) throw new Error('saiu'); return pid !== 9; } };
+  assert.equal(F.guardarNexo({ carregar: () => peca, pids: [4, 7, 9, 4, null, undefined, 0, 12] }), 2);
+  assert.deepEqual(pedidos, [4, 7, 9, 12]);
+  assert.equal(F.guardarNexo({ carregar: () => { throw new Error('não compilada'); }, pids: [4] }), 0);
+  assert.equal(F.guardarNexo({ carregar: () => ({}), pids: [4] }), 0, 'peça de uma versão antiga');
 });
 
 test('faxina: com um teste rodando ela espera, e uma falha não chega a ninguém', async () => {

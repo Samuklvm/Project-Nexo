@@ -9,6 +9,7 @@
  *                                   leitura completa; anel: a resposta ao pedido da memória com esse nome, para
  *                                   shm-reader.cjs; pulso: o mesmo, para windows/pulso-100hz.cjs; atual: os avisos do Windows Update; espera: quem segura um programa parado, sozinho ou por perguntar(pid); jogo: as respostas a pedir(texto), para perf/jogo-aberto.cjs; senão, a janela da frente); aoSair(motivo) se o processo cair
  *   .primeiroPlano()              → { fg } de agora, numa chamada avulsa
+ *   .pid()                        → o processo aberto agora, ou null
  */
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -97,7 +98,7 @@ function createWinEvents({ exe, exists = fs.existsSync, spawnFn = spawn, setTime
     });
   }
 
-  return { abrir, disponivel, primeiroPlano };
+  return { abrir, disponivel, primeiroPlano, pid: () => processo?.pid || null };
 }
 
 module.exports = { createWinEvents };

@@ -7,7 +7,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const { createPowerShield } = require('../lifecycle/power-shield.cjs');
 const { MEMORIA_CADA_MS, createWatchdog } = require('../lifecycle/watchdog.cjs');
-const { createFaxina, limparTela } = require('../lifecycle/faxina.cjs');
+const { createFaxina, guardarNexo, limparTela } = require('../lifecycle/faxina.cjs');
 const Nativas = require('../lifecycle/quedas-nativas.cjs');
 
 /** Ações que a pessoa começa e que não podem ser cortadas pela suspensão por inatividade. */
@@ -85,7 +85,13 @@ module.exports = function instalar(nx) {
   });
   // A tela devolve de tempos em tempos a memória de que não precisa (faxina.cjs). Durante um teste ou medição, espera.
   const faxina = createFaxina({
-    limpar: () => limparTela(janela()?.webContents),
+    limpar: async (guardar) => {
+      await limparTela(janela()?.webContents);
+      if (!guardar || process.platform !== 'win32') return;
+      // Só os processos do próprio Nexo: os do Electron e os dois coletores que ele abre.
+      const pids = [...app.getAppMetrics().map((m) => m.pid), nx.sensorHost?.pid, nx.winEvents?.pid()];
+      guardarNexo({ carregar: () => require(nx.pecaDoAnel), pids });
+    },
     podeLimpar: () => !nx.labState?.running && !nx.optState?.running && !nx.activeBench && !nx.deepAnalysis?.isRunning?.() && !nx.cortex?.rhythm?.()?.testando
   });
   app.on('browser-window-created', (_event, win) => {
