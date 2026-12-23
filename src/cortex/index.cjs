@@ -28,6 +28,7 @@ const { instalarSessoes } = require('./ciclos/sessoes.cjs');
 const { instalarTique } = require('./ciclos/tique.cjs');
 const { instalarRepouso } = require('./ciclos/repouso.cjs');
 const { instalarForense } = require('./ciclos/forense.cjs');
+const { instalarLinhaDoTempo } = require('./ciclos/linha-do-tempo.cjs');
 const { instalarPensamento } = require('./ciclos/pensamento.cjs');
 const { instalarSintese } = require('./ciclos/sintese.cjs');
 const { instalarEnxame } = require('./ciclos/enxame.cjs');
@@ -291,6 +292,7 @@ function createCortex(origem = {}) {
   instalarCientista(cerebro);
   instalarJornal(cerebro);
   instalarForense(cerebro);
+  instalarLinhaDoTempo(cerebro);
   instalarEnxame(cerebro);
   instalarPensamento(cerebro);
   instalarReplay(cerebro);
@@ -399,7 +401,7 @@ function createCortex(origem = {}) {
     // Fase 3 (0.11.16): memória ponderada, voz, repouso, convites e efeitos colaterais.
     lembrar: cerebro.lembrar, vetoresPendentes: cerebro.vetoresPendentes, guardarVetores: cerebro.guardarVetores, sintesePronta: cerebro.sintesePronta, retrato: cerebro.retrato, jornal: cerebro.jornal, jornalLido: cerebro.jornalLido, sentir: cerebro.sentir, tom: cerebro.tom, repouso: cerebro.repouso, convites: cerebro.convites, responderConvite: cerebro.responderConvite, responderColateral: cerebro.responderColateral,
     // Fase 4 (0.11.16): a caixa-preta.
-    observeIncidente: cerebro.observeIncidente, incidentes: cerebro.incidentes, observeWhea: cerebro.observeWhea, consultar: cerebro.consultar, paginaDaMemoria: cerebro.paginaDaMemoria,
+    observeIncidente: cerebro.observeIncidente, incidentes: cerebro.incidentes, linhaDoTempo: cerebro.linhaDoTempo, observeWhea: cerebro.observeWhea, consultar: cerebro.consultar, paginaDaMemoria: cerebro.paginaDaMemoria,
     // 0.11.17 (item 28): o coordenador científico da IA.
     coordenador: cerebro.coordenador, coordenar: cerebro.coordenadorInstrument, encerrarParadas: cerebro.encerrarParadas,
     // 0.11.17 (item 29): métodos novos de teste projetados pela IA e a biblioteca local deles.

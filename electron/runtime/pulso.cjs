@@ -5,9 +5,10 @@
  *  - Na bateria, uma leitura a cada 5 s. Com o Cortex pausado, nenhuma.
  *  - Quando algo foge do costume (src/cortex/surpresas.cjs), liga a rajada: 2 min a 10 leituras por segundo, para ver
  *    de perto. No fim dela o Cortex recebe UMA surpresa, com tudo o que mudou nesse tempo.
- *  - O costume deste PC fica num arquivo pequeno (30 em 30 min e ao sair): só médias, nenhum nome de programa.
+ *  - O costume deste PC fica num arquivo pequeno (30 em 30 min e ao sair): só médias, nenhum nome de programa. Com um
+ *    jogo na frente nada vai para o disco: a gravação espera ele fechar.
  *
- * criarPulso({ fs, os, arquivo, now, ligado, naBateria, ocioso, jogo, anel, lerTemp, lerApp, aoSurpreender, registrar })
+ * criarPulso({ fs, os, arquivo, now, ligado, naBateria, ocioso, jogo, anel, lerTemp, lerApp, aoLer, aoSurpreender, registrar })
  *   -> { comecar, parar, minuto, copia, estado }
  */
 'use strict';
@@ -61,6 +62,8 @@ function criarPulso(d) {
   let relogioRajada = null;
   let volta = 0;
   let lendo = false;
+  let devendo = false; // a gravação que o jogo adiou
+  let seguida = false; // a leitura anterior foi a do tique anterior (sem pausa no meio)
   let emJogo = null; // null = não sei
   let minutoEm = 0;
   let devagarEm = -Infinity;
@@ -113,14 +116,17 @@ function criarPulso(d) {
       if (t - devagarEm >= DEVAGAR_MS || t < devagarEm) await devagar(t);
       linha[onde.jogo] = emJogo === null ? Number.NaN : Number(emJogo);
       principal.grava();
+      d.aoLer?.(linha, onde, seguida);
+      seguida = true;
       const s = surpresas.amostra(linha, contexto(), t);
       if (s) surpreendeu(s);
     } catch (error) { d.registrar?.(error); } finally { lendo = false; }
   }
   function tique() {
     volta += 1;
-    if (volta % GRAVAR_CADA === 0) gravar();
-    if (!d.ligado()) { if (relogioRajada) pararRajada(); return; }
+    if (volta % GRAVAR_CADA === 0) devendo = true;
+    if (devendo && emJogo !== true) { devendo = false; gravar(); }
+    if (!d.ligado()) { seguida = false; if (relogioRajada) pararRajada(); return; }
     if (volta % (d.naBateria() ? NA_BATERIA : 1) === 0) void ler();
   }
 

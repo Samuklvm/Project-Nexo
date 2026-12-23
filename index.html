@@ -303,7 +303,7 @@
             </div>
           </section>
           <section class="sheet bb" id="bb-panel" hidden aria-labelledby="bb-t">
-            <div class="sheet-head"><div><h3 id="bb-t" data-i18n="cortex.sessoes.caixaPreta">Caixa-preta</h3><p class="muted" data-i18n="cortex.sessoes.enquantoSessaoGravaNexo">Enquanto a sessão grava, o Nexo guarda os últimos minutos num anel na memória. Quando o FPS despenca, um quadro trava ou o PC para de responder (ou você aperta “Travou agora!”, Ctrl+Alt+F11 mesmo com o jogo na frente), esses 2 minutos ficam guardados com o que eles mostram.</p></div></div>
+            <div class="sheet-head"><div><h3 id="bb-t" data-i18n="cortex.sessoes.caixaPreta">Caixa-preta</h3><p class="muted" data-i18n="cortex.linha.sempreArmada">O Nexo guarda os últimos minutos na memória do PC o tempo todo, sem gravar nada no disco. Quando o FPS despenca, um quadro trava ou o PC para de responder, esses 2 minutos ficam guardados. Você também pode marcar a hora: aperte Ctrl+Alt+F11 com o jogo na frente e ele acha o quadro ruim dos últimos 10 segundos.</p></div></div>
             <ol class="bb-list" id="bb-list"></ol>
           </section>
           <div class="section-head"><div><h2 data-i18n="cortex.sessoes.sessoesSalvas">Sessões salvas</h2><p id="sess-count" data-i18n="cortex.sessoes.todasSessoesCortexGuardou">Todas as sessões que o Cortex guardou, das mais recentes para as mais antigas. O resumo de cada uma fica para sempre, só neste computador; a linha do tempo detalhada fica 7 dias.</p></div></div>
@@ -840,6 +840,7 @@
   <script src="src/view-journal.js"></script>
   <script src="src/acesso-fps.js"></script>
   <script src="src/view-sessions/base.js"></script>
+  <script src="src/view-sessions/caixa-preta.js"></script>
   <script src="src/view-sessions/fluidez.js"></script>
   <script src="src/view-sessions/gravacao.js"></script>
   <script src="src/view-sessions/pecas-linux.js"></script>

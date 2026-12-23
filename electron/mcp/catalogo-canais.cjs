@@ -64,11 +64,11 @@ const META = {
     le: 'cortex:tool-ask', apaga: 'cortex:tool-answer'
   } },
   'memory.query': { titulo: 'o que o Nexo guardou: travadas, erros, cópias e laboratório', area: 'saude', canais: {
-    le: 'copies:list cortex:incidentes cortex:lab-memory log:list',
+    le: 'copies:list cortex:incidente cortex:incidentes cortex:lab-memory log:list',
     pessoal: 'conversa:get conversa:preview',
     mundo: 'copies:open-folder log:open-folder log:report conversa:send',
     muda: 'conversa:acao conversa:cancel conversa:model conversa:new conversa:pin conversa:ponto conversa:rate conversa:rename cortex:import-legacy cortex:migrate-lab cortex:migrate-sessions log:crumb',
-    apaga: 'conversa:delete conversa:export cortex:export log:clear log:export'
+    apaga: 'conversa:delete conversa:export cortex:export cortex:incidente-exportar log:clear log:export'
   } },
   'ui.inspect_state': { titulo: 'o que está aberto e rodando no Nexo agora', area: 'inicio', canais: {
     le: 'window:get-state app:self-metrics sensors:snapshot system:snapshot'

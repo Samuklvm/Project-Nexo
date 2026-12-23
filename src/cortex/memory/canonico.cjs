@@ -5,7 +5,7 @@
  * eternas: cada registro e evento que já era gravado ganha um espelho na tabela certa, na mesma transação.
  *   'previsao'                → calibration_predictions (o banco calcula a nota de Brier por gatilho)
  *   'laboratorio' e 'rodada'  → lab_experiments
- *   evento 'incidente'        → blackbox_incidents
+ *   evento 'incidente'        → blackbox_incidents (e o índice de busca dele, busca-incidentes.cjs)
  *   registro com texto        → episodic_events (uma visão sobre os registros e o índice de busca: o texto não é
  *                               copiado) e, se tiver japonês/coreano/chinês, o índice auxiliar episodic_cjk
  * Na primeira abertura com o schema novo, o que já existia é copiado uma vez (meta canonico_v).
@@ -16,6 +16,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { instalarBusca } = require('./busca-incidentes.cjs');
 
 const SCHEMA_SQL = path.join(__dirname, '..', '..', '..', 'electron', 'db', 'schema.sql');
 const VERSAO = 2;
@@ -61,6 +62,7 @@ module.exports = function instalar(ctx) {
     calibracao: db.prepare('SELECT COUNT(brier) AS n, AVG(brier) AS brier FROM calibration_predictions WHERE at >= ?')
   };
 
+  let travadas = null; // a busca nasce depois da cópia do histórico: até lá, ela mesma pega o que faltar
   const finito = (v) => typeof v === 'number' && Number.isFinite(v);
 
   function espelharRegistro(id, at, kind, data) {
@@ -75,7 +77,8 @@ module.exports = function instalar(ctx) {
 
   function espelharEvento(id, at, kind, data) {
     if (kind !== 'incidente' || !data || typeof data.motivo !== 'string') return;
-    q.incidente.run(id, at, data.motivo, data.jogo === true ? 1 : 0, JSON.stringify(Array.isArray(data.sinais) ? data.sinais : []), JSON.stringify(data));
+    const { changes } = q.incidente.run(id, at, data.motivo, data.jogo === true ? 1 : 0, JSON.stringify(Array.isArray(data.sinais) ? data.sinais : []), JSON.stringify(data));
+    if (changes) travadas?.indexar(id, data);
   }
 
   // O espelho nunca derruba a gravação eterna: se falhar, o registro fica e a cópia de abertura refaz depois.
@@ -113,6 +116,7 @@ module.exports = function instalar(ctx) {
     return n;
   }
   copiarHistorico();
+  travadas = instalarBusca(ctx, bigramas);
 
   /** Busca CJK: os registros que têm todos os pares de caracteres da pergunta, os mais novos primeiro. */
   function buscarCjk(texto, limite = 30) {
@@ -127,6 +131,7 @@ module.exports = function instalar(ctx) {
     versao: () => db.prepare('PRAGMA user_version').get().user_version,
     temCjk: (texto) => CJK.test(String(texto || '')),
     buscarCjk,
+    buscarIncidentes: travadas.buscar,
     no: (id, { kind, label = null, data = null } = {}) => q.no.run(String(id), String(kind), label, json(data), ctx.now()),
     aresta: (src, dst, { kind = 'liga', weight = null, data = null } = {}) => q.aresta.run(String(src), String(dst), String(kind), finito(weight) ? weight : null, json(data), ctx.now()),
     /** Tira as arestas deste tipo que a última conta não viu mais (gravadas antes de `antes`). */

@@ -36,7 +36,7 @@ module.exports = function instalar(nx) {
     // o Cortex pode morar no processo auxiliar: tudo dele vem por promessa
     const [statsLidas, viewsLidas, lista, propostas, lembrancas, incidentes, voz, sintese, retrato] = await Promise.all([
       nx.cortex.stats(), nx.cortex.views(), nx.cortex.list({ limit: 10 }), nx.cortex.proposals(),
-      lembrar(extra), nx.cortex.incidentes({ limit: 5 }), nx.cortex.tom(),
+      lembrar(extra), nx.cortex.incidentes({ limit: 5, texto: typeof extra?.pergunta === 'string' ? extra.pergunta.slice(0, 400) : '' }), nx.cortex.tom(),
       extra?.semSintese ? null : nx.cortex.sintesePronta(), nx.cortex.retrato()
     ]);
     if (lembrancas?.length) vivo?.lembrou(lembrancas.length);
@@ -59,7 +59,7 @@ module.exports = function instalar(nx) {
       sintese, // 0.11.19: o resumo que ele preparou com o PC parado
       retrato, // 0.11.19: o que é normal neste PC, só com contas
       questionado: extra && typeof extra.trace === 'string' ? nx.menteViva.contar(extra.trace) : null, // "Questionar no Chat"
-      incidentes: (incidentes || []).map((i) => ({ at: i.at, porque: i.porque, jogo: i.jogo, sinais: i.sinais.map((x) => x.texto) })),
+      incidentes: (incidentes || []).map((i) => ({ at: i.at, porque: i.porque, jogo: i.jogo, nome: i.nome, sinais: i.sinais.map((x) => x.texto) })),
       voz
     };
   }

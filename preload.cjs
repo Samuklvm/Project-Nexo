@@ -201,6 +201,8 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   cortexRepouso: () => call('cortex:repouso'),
   cortexTravouAgora: () => call('cortex:travou-agora'),
   cortexIncidentes: () => call('cortex:incidentes'),
+  cortexIncidente: (id) => call('cortex:incidente', id),
+  cortexIncidenteExportar: (id) => call('cortex:incidente-exportar', id),
   cortexJornal: () => call('cortex:jornal'),
   cortexJornalLido: () => call('cortex:jornal-lido'),
   cortexConvites: () => call('cortex:convites'),

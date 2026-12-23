@@ -16,11 +16,12 @@ const { createPgStreamer } = require('../runtime/pg-streamer.cjs');
 const { createAppMetrics } = require('../runtime/app-metrics.cjs');
 const NexoSessionRules = require('../../src/session.js');
 const Externos = require('../external-whitelist.cjs');
+const Nexotrace = require('../../src/cortex/nexotrace.js');
 const { t } = require('../../src/i18n.js');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
 module.exports = function instalar(nx) {
-  const { IS_LINUX, crumb, linux, registerIpcHandler } = nx;
+  const { IS_LINUX, crumb, errorLog, linux, registerIpcHandler } = nx;
 
   // ---- Sessões de observação: amostra do sistema, sonda de programas e medição de FPS ----
   const sendToWindow = (channel, payload) => {
@@ -37,26 +38,42 @@ module.exports = function instalar(nx) {
   const caixaPreta = CaixaPreta.criarCaixaPreta({ now: Date.now, anel: anelCaixaPreta });
   const pgStreamer = createPgStreamer();
   const appMetrics = createAppMetrics({ app });
+  /** O jogo da frente, se a sonda acabou de dizer qual é. */
+  function nomeDoJogo(inc) {
+    const { at, sample } = nx.lastProbeSample || {};
+    return inc.jogo && sample?.fg?.isGame && Date.now() - at < 15000 ? String(sample.fg.name || '').slice(0, 80) || null : null;
+  }
   async function guardarIncidente(inc) {
     if (!inc) return null;
     await nx.travadas?.colher();
     inc.marcas = nx.travadas?.perto(inc) || [];
+    inc.nome = nomeDoJogo(inc);
     const d = (() => { try { return nx.imunidade.peek?.() || null; } catch { return null; } })();
     // A placa logo depois da travada (nvidia-smi, só em jogo: fora dele ela pode estar dormindo).
     const placa = inc.jogo ? await nx.lerNvidia().then(([p]) => (p ? { ...p, at: Date.now() } : null)).catch(() => null) : null;
     inc.marcas.push(...(nx.travadas?.doIncidente(inc, placa) || []));
     const out = await nx.cortex.observeIncidente(inc, { driverMudouEm: d?.driverMudouEm ?? null, aberturasDesde: d?.aberturasDesde ?? null, placa });
-    if (out) {
-      void pgStreamer.gravar(path.join(app.getPath('userData'), 'caixa-preta', 'anel.bin'), anelCaixaPreta.exportar())
-        .then((r) => { if (!r.ok && !r.cancelada) crumb('caixa-preta', 'anel-disco', r.erro); });
-    }
+    if (out) { anelPorGravar = anelCaixaPreta.exportar(); foraDoJogo(!inc.jogo); }
     return out;
+  }
+  // A cópia inteira do anel (1,3 MB) só vai para o disco quando o jogo sai da frente: gravar no meio dele poderia travar de novo.
+  let anelPorGravar = null;
+  function foraDoJogo(fora) {
+    if (!fora || !anelPorGravar) return;
+    const bytes = anelPorGravar;
+    anelPorGravar = null;
+    void pgStreamer.gravar(path.join(app.getPath('userData'), 'caixa-preta', 'anel.bin'), bytes)
+      .then((r) => { if (!r.ok && !r.cancelada) crumb('caixa-preta', 'anel-disco', r.erro); });
+  }
+  /** A caixa sempre armada (0.11.20): cada leitura do pulso entra no anel, com ou sem sessão gravando. */
+  function pulsoNaCaixa(linha, onde, seguida) {
+    const inc = caixaPreta.pulso(linha, onde, seguida);
+    if (inc) void guardarIncidente(inc);
+    foraDoJogo(linha[onde.jogo] !== 1);
   }
   app.on('before-quit', () => pgStreamer.cancelarTudo());
   async function travouAgora() {
     const inc = caixaPreta.marcar();
-    // Fora de uma sessão a Caixa-Preta está vazia: quem viu os últimos 2 minutos foi o pulso (0.11.19).
-    if (!inc.amostras.length) inc.amostras = (nx.pulso?.copia(inc.at - CaixaPreta.JANELA_MS) || []).map((a) => ({ ...a, jogo: a.jogo === 1 }));
     const out = await guardarIncidente(inc);
     crumb('caixa-preta', 'travou-agora', out ? String(out.n) : 'sem-memoria');
     return out ? { ok: true, id: out.id, n: out.n, sinais: out.sinais } : { ok: false, reason: t('monitor.naoConseguiGuardarAgoraMemoria') };
@@ -110,6 +127,28 @@ module.exports = function instalar(nx) {
   registerIpcHandler('session:probe-stop', async () => { caixaPreta.pausar(); return probe.stop(); });
   registerIpcHandler('cortex:travou-agora', async () => travouAgora());
   registerIpcHandler('cortex:incidentes', async () => nx.cortex.incidentes({ limit: 12 }));
+  registerIpcHandler('cortex:incidente', async (_event, id) => {
+    const linha = await nx.cortex.linhaDoTempo(Number(id));
+    if (linha) delete linha.cru;
+    return linha;
+  });
+  /** As placas pelo código do fabricante e do modelo: diz qual é, sem número de série. */
+  async function placasDeVideo() {
+    const { gpuDevice = [] } = await app.getGPUInfo('basic').catch(() => ({}));
+    const hexa = (n) => Number(n || 0).toString(16).padStart(4, '0');
+    return gpuDevice.map((g) => `${hexa(g.vendorId)}:${hexa(g.deviceId)}`);
+  }
+  registerIpcHandler('cortex:incidente-exportar', async (_event, id) => {
+    const linha = await nx.cortex.linhaDoTempo(Number(id));
+    if (!linha) throw new Error(t('monitor.travadaNaoEstaNaMemoria'));
+    const picked = await dialog.showSaveDialog(nx.mainWindow, {
+      title: t('monitor.salvarTravada'), defaultPath: path.join(app.getPath('documents'), `nexo-${linha.id}.nexotrace`), filters: [{ name: 'Nexo', extensions: ['nexotrace'] }]
+    });
+    if (picked.canceled || !picked.filePath) return { ok: false, cancelled: true };
+    const pc = { sistema: `${os.type()} ${os.release()}`, processador: os.cpus()[0]?.model, nucleos: os.cpus().length, memoriaGb: Math.round(os.totalmem() / 1073741824), placas: await placasDeVideo() };
+    await fs.writeFile(picked.filePath, JSON.stringify(Nexotrace.montar({ linha, pc, nexo: app.getVersion(), leia: t('monitor.nexotraceLeia'), redigir: errorLog.redact }), null, 1), 'utf8');
+    return { ok: true, file: picked.filePath };
+  });
   registerIpcHandler('session:probe-test', async () => probe.test());
 
   const PRESENTMON_PATH_FILE = () => path.join(app.getPath('userData'), 'presentmon.path');
@@ -162,5 +201,5 @@ module.exports = function instalar(nx) {
     await nx.abrirExterno(uri, Externos.REGRAS.configuracoes);
     return { ok: true };
   });
-  Object.assign(nx, { appMetrics, caixaPreta, cortexIsGame, fpsRunner, isFile, probe, probeMatch, sendToWindow, travouAgora });
+  Object.assign(nx, { appMetrics, caixaPreta, cortexIsGame, fpsRunner, isFile, probe, probeMatch, pulsoNaCaixa, sendToWindow, travouAgora });
 };

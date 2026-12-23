@@ -500,6 +500,13 @@ table.exp tbody th { text-align: left; color: var(--moon); font-weight: 600; }
 .bb-item li { margin: 2px 0; line-height: 1.45; }
 .bb-item li.warn { color: var(--warn, oklch(0.788 0.124 82)); }
 .bb-item p { margin: 2px 0 0; }
+.bb-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.bb-linha { display: grid; gap: 10px; margin-top: 12px; }
+.bb-graf { height: 130px; }
+.bb-item .bb-momentos { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.bb-momentos li { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.bb-momentos time { color: var(--mist); font-family: var(--mono); font-size: var(--fs-xs); text-align: right; font-variant-numeric: tabular-nums; }
+.bb-momentos .zero span { font-weight: 600; }
 .sess-card { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 16px; padding: 12px 18px; contain-intrinsic-size: auto 62px; }
 .sess-card + .sess-card { border-top: 1px solid var(--hair); }
 .sess-main { display: grid; gap: 4px; }

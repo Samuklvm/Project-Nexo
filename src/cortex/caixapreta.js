@@ -6,6 +6,8 @@
  *  - criarCaixaPreta({ now }): junta as duas fontes (a sonda a cada 4 s e o FPS a cada 1 s) num estado só e grava no
  *    anel; detecta a travada (FPS caindo à metade da mediana, um quadro de mais de 250 ms ou a sonda que parou de
  *    responder porque o PC congelou) e devolve o incidente: os últimos 2 minutos do anel + o que eles mostram.
+ *    Sem sessão gravando, o pulso do PC mantém o anel cheio (0.11.20): a caixa fica sempre armada, só em memória.
+ *    "Travou agora!" ancora a travada no pior quadro dos últimos segundos, não no instante do atalho.
  *  - analisar(amostras, ctx): as correlações da fase 4, cada uma com o porquê em português:
  *      VRAM estourando para a RAM (memória compartilhada da placa subindo no jogo com a dedicada cheia);
  *      compositor (DWM) pesando no jogo; áudio estalando (tempo de DPC/interrupção acima de 2%, o limiar que costuma
@@ -23,6 +25,10 @@
   const ESPERA_MS = 60000; // um incidente por minuto, no máximo
   const CONGELOU_MS = 20000; // a sonda fala a cada 4 s: 20 s em silêncio com ela ligada = o PC parou de responder
   const QUADRO_RUIM_MS = 250; // um quadro de 1/4 de segundo é uma travadinha que todo mundo vê
+  const REACAO_MS = 10000; // entre a travada e a pessoa apertar o atalho
+  const RUIM_A_OLHO_MS = 40; // abaixo disso ninguém pararia para marcar
+  const VEZES_O_NORMAL = 3;
+  const SONDA_FALOU_MS = 10000; // com a sonda falando, o pulso só confere o silêncio
   const CARENCIA_SHADER = 5; // as mesmas 5 aberturas da Imunidade
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
   const num = (v) => (finite(v) ? v : Number.NaN);
@@ -145,9 +151,14 @@
     const anel = pronto && typeof pronto.push === 'function' ? pronto : criarAnel(cap);
     const estado = { fps: Number.NaN, worstMs: Number.NaN, cpu: Number.NaN, gpu: Number.NaN, dwmCpu: Number.NaN, dwmGpu: Number.NaN, dpc: Number.NaN, intr: Number.NaN, intrSeg: Number.NaN, vramDed: Number.NaN, vramShr: Number.NaN, vramFora: Number.NaN, jogo: false, ocioso: Number.NaN, t: 0 };
     let ultimaSonda = 0;
+    let ultimoPulso = 0;
     let ultimoIncidente = -Infinity;
     let fpsEm = 0;
     let baixos = 0;
+    // Os últimos segundos de FPS (as vagas são reaproveitadas): onde a marcação da pessoa procura o quadro ruim.
+    const recentes = new Array(12).fill(null);
+    const recentesEm = new Float64Array(12);
+    let vaga = 0;
     function incidente(motivo, extra = {}) {
       const at = now();
       if (motivo !== 'manual' && at - ultimoIncidente < ESPERA_MS) return null;
@@ -156,6 +167,15 @@
       return { at, motivo, jogo: estado.jogo === true, amostras, ...extra };
     }
     function gravar() { estado.t = now(); anel.push(estado); }
+    /** O pior quadro dos últimos segundos, se foi ruim a ponto de a pessoa notar: { quadroMs, quadroEm, quadro }. */
+    function ancora() {
+      const t = now();
+      let pior = null;
+      for (let k = 0; k < recentes.length; k += 1) if (recentes[k] && t - recentesEm[k] <= REACAO_MS && finite(recentes[k].worstMs) && !(pior && pior.worstMs >= recentes[k].worstMs)) pior = recentes[k];
+      const normal = 1000 / anel.mediana('fps', 30000, t);
+      if (!pior || pior.worstMs < Math.max(RUIM_A_OLHO_MS, finite(normal) ? VEZES_O_NORMAL * normal : 0)) return {};
+      return { quadroMs: Math.round(pior.worstMs), ...(finite(pior.worstEm) ? { quadroEm: pior.worstEm } : {}), ...(pior.quadro ? { quadro: pior.quadro } : {}) };
+    }
     function sonda(s, { ocioso = null } = {}) {
       if (!s || typeof s !== 'object') return null;
       const t = now();
@@ -181,6 +201,7 @@
       if (!p || !finite(p.fps)) return null;
       const t = now();
       fpsEm = t;
+      recentes[vaga] = p; recentesEm[vaga] = t; vaga = (vaga + 1) % recentes.length;
       estado.fps = p.fps; estado.worstMs = num(p.worstMs);
       const med = anel.mediana('fps', 30000, t);
       gravar();
@@ -191,10 +212,23 @@
       return null;
     }
     /** "Travou agora!": a pessoa marca o momento; sempre guarda (sem a espera de 1 min). */
-    const marcar = () => incidente('manual');
+    const marcar = () => incidente('manual', ancora());
+    /** linha: a leitura do pulso (src/cortex/aneis.cjs), uma por segundo; onde: a posição de cada campo nela; seguida: não houve pausa antes dela. */
+    function pulso(linha, onde, seguida = true) {
+      const t = now();
+      const gap = seguida && ultimoPulso ? t - ultimoPulso : 0;
+      ultimoPulso = t;
+      if (ultimaSonda && t - ultimaSonda < SONDA_FALOU_MS) return null;
+      for (const c of ['cpu', 'gpu', 'dwmCpu', 'dwmGpu', 'dpc', 'intr', 'intrSeg', 'vramDed', 'vramShr', 'ocioso']) estado[c] = linha[onde[c]];
+      estado.vramFora = Number.NaN;
+      estado.jogo = linha[onde.jogo] === 1;
+      if (t - fpsEm > 5000) { estado.fps = Number.NaN; estado.worstMs = Number.NaN; }
+      gravar();
+      return estado.jogo && gap > CONGELOU_MS ? incidente('congelou', { silencioMs: gap }) : null;
+    }
     /** A sonda parou de propósito (sessão acabou) ou o PC dormiu: o silêncio que vem não é congelamento. */
-    const pausar = () => { ultimaSonda = 0; baixos = 0; };
-    return { anel, sonda, fps, marcar, pausar, estado: () => ({ ...estado }) };
+    const pausar = () => { ultimaSonda = 0; ultimoPulso = 0; baixos = 0; };
+    return { anel, sonda, fps, pulso, marcar, pausar, estado: () => ({ ...estado }) };
   }
 
   const MOTIVO = {
@@ -202,5 +236,5 @@
     get travadinha() { return txt('cortex.caixaPreta.motivo.travadinha'); }, get manual() { return txt('cortex.caixaPreta.motivo.manual'); }
   };
 
-  return { CAMPOS, CAP, JANELA_MS, ESPERA_MS, CONGELOU_MS, QUADRO_RUIM_MS, CARENCIA_SHADER, MOTIVO, criarAnel, criarCaixaPreta, analisar, vram, dwm, audio, mouse8k, shader };
+  return { CAMPOS, CAP, JANELA_MS, ESPERA_MS, CONGELOU_MS, QUADRO_RUIM_MS, REACAO_MS, CARENCIA_SHADER, MOTIVO, criarAnel, criarCaixaPreta, analisar, vram, dwm, audio, mouse8k, shader };
 });

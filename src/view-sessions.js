@@ -8,9 +8,9 @@
 (function () {
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const ctx = {}; // as partes (src/view-sessions/) leem e escrevem aqui
-  ['base', 'fluidez', 'gravacao', 'pecas-linux'].map((nome) => window.NexoPartes[`view-sessions/${nome}`]).forEach((instalar) => instalar(ctx)); // base, fluidez, gravacao, pecas-linux
+  ['base', 'caixa-preta', 'fluidez', 'gravacao', 'pecas-linux'].map((nome) => window.NexoPartes[`view-sessions/${nome}`]).forEach((instalar) => instalar(ctx)); // base, caixa-preta, fluidez, gravacao, pecas-linux
   const {
-    FPS_PREF, bridge, chip, dec, fps, loadMore, migrateOnce, onProbe, openReport, refreshFps, renderList,
+    FPS_PREF, bridge, dec, fps, loadMore, migrateOnce, onProbe, openReport, refreshFps, renderList,
     renderRec, showLiveError, start, startFps, stop
   } = ctx;
 
@@ -18,31 +18,6 @@
   document.getElementById('rec-toggle').addEventListener('click', () => (ctx.rec ? stop() : start()));
   document.getElementById('sess-list').addEventListener('click', (event) => { const open = event.target.closest('[data-open]'); if (open) openReport(open.dataset.open); });
   document.getElementById('sess-more').addEventListener('click', loadMore);
-  /* ---------- Caixa-preta (fase 4, 0.11.16): os incidentes guardados e o "Travou agora!" ---------- */
-  const BB_NIVEL = { aviso: 'warn', info: 'muted' };
-  async function renderBlackBox() {
-    const host = document.getElementById('bb-panel');
-    const list = document.getElementById('bb-list');
-    if (!host || !list || typeof bridge?.cortexIncidentes !== 'function') return;
-    let items = [];
-    try { items = await bridge.cortexIncidentes(); } catch { items = []; }
-    host.hidden = !Array.isArray(items) || !items.length;
-    if (host.hidden) { list.innerHTML = ''; return; }
-    const when = (at) => window.NexoI18n.fmtDate(at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    list.innerHTML = items.slice(0, 8).map((x) => `<li class="bb-item"><div class="bb-head"><strong>${escapeHtml(when(x.at))}${x.jogo ? t('cortex.sess.jogo') : ''}</strong>${chip(x.porque || 'travada')}</div>
-      ${x.sinais.length ? `<ul>${x.sinais.map((g) => `<li class="${BB_NIVEL[g.nivel] || ''}">${escapeHtml(g.texto)}</li>`).join('')}</ul>` : '<p class="muted">' + t('cortex.sess.nenhumSinalForteNos') + '</p>'}</li>`).join('');
-  }
-  document.getElementById('live-froze')?.addEventListener('click', async () => {
-    if (typeof bridge?.cortexTravouAgora !== 'function') return;
-    try {
-      const r = await bridge.cortexTravouAgora();
-      showToast(r?.ok ? t('cortex.sess.guardeiUltimos2Minutos') : (r?.reason || t('cortex.sess.naoConseguiGuardarAgora')));
-    } catch (error) { showToast(error.message || t('cortex.sess.naoConseguiGuardarAgora')); }
-    void renderBlackBox();
-  });
-  if (typeof bridge?.onCortexUpdate === 'function') bridge.onCortexUpdate((p) => { if (p && (p.incidente != null || p.travouAgora)) void renderBlackBox(); });
-  void renderBlackBox();
-
   document.getElementById('live-mark-game').addEventListener('click', () => { if (!ctx.rec?.fg) { return; } ctx.rec.forcedGame = ctx.rec.fg.name; onProbe({ ...ctx.rec.probes[ctx.rec.probes.length - 1] }); showToast(t('cortex.sess.marcadoComoJogoNesta', { name: ctx.rec.fg.name })); });
   document.getElementById('live-fps-now').addEventListener('click', () => { if (ctx.rec?.fg) startFps(ctx.rec.fg.pid); });
   document.getElementById('fps-choose').addEventListener('click', async () => { try { const status = await bridge.chooseFps(); if (!status.canceled) showToast(t('cortex.sess.presentmonEscolhido')); } catch (error) { showToast(error.message || t('cortex.sess.naoFoiPossivelUsar')); } refreshFps(); });
