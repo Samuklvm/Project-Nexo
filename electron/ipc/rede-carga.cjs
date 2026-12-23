@@ -11,7 +11,7 @@ const { fmtNumber, t } = require('../../src/i18n.js');
 
 const CHAVE = 'rede.carga';
 const PRAZO_MS = 60000; // a medida inteira leva uns 25 s
-const SEM_CAMINHO = /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ENETUNREACH|EHOSTUNREACH|ETIMEDOUT|sem-resposta|sem-dados|fechou)$/;
+const SEM_CAMINHO = /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ENETUNREACH|EHOSTUNREACH|ETIMEDOUT|sem-resposta|sem-dados|sem-http2|fechou)$/;
 
 module.exports = function instalar(nx) {
   const { abrirEstado, labState, registerIpcHandler, sendToWindow } = nx;

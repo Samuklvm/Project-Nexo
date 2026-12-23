@@ -5,7 +5,7 @@
  *   medir({ base, aoPasso, sinal }) → { at, bytes, parada: { ping }, download: {…}, envio: {…} } (cada lado: rpm.cjs, resumir)
  *
  * Usa os servidores do teste de velocidade da Cloudflare (developers.cloudflare.com/network-quality/reference/measurement-endpoints)
- * com HTTP/2, como o rascunho do IETF pede: começa com uma conexão e abre mais uma por segundo, até 16, enquanto a vazão subir.
+ * com HTTP/2, como o rascunho do IETF pede (o endereço principal, speed.cloudflare.com, só fala HTTP/1.1; o h3. fala os dois): começa com uma conexão e abre mais uma por segundo, até 16, enquanto a vazão subir.
  * As sondas gastam no máximo 5% da vazão. Nada além dos pedidos vai para a Cloudflare: o resultado fica no PC.
  *
  * Travas: até 10 s e um teto de bytes por sentido. Só roda quando a pessoa pede, porque gasta a franquia de quem tem uma.
@@ -14,7 +14,7 @@
 
 const { PASSOS, estavel, mediana, resumir } = require('./rpm.cjs');
 
-const BASE = 'https://speed.cloudflare.com';
+const BASE = 'https://h3.speed.cloudflare.com';
 const MAX_CONEXOES = 16;
 const PASSO_MS = 1000;
 const MAX_PASSOS = 10;
@@ -28,6 +28,7 @@ const BYTES_DO_PAR = 6000; // uma sonda nova (aperto de mão inteiro) mais uma n
 const FATIA_DAS_SONDAS = 0.05;
 const SONDA_MIN_MS = 100;
 const SONDA_MAX_MS = 1000;
+const SONDA_PRIMEIRA_MS = 200; // antes de saber a vazão: numa internet de vários Gbps, o teto de dados chega em 1 s
 const PRAZO_SONDA_MS = 5000;
 const PARADAS = 8;
 
@@ -49,7 +50,7 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
         if (!alvo.seguro) { clearTimeout(prazo); resolve({ soquete: cru, tcp, tls: null }); return; }
         const seguro = tls.connect({ socket: cru, servername: alvo.nome, ALPNProtocols: ['h2'] });
         seguro.once('error', falhar);
-        seguro.once('secureConnect', () => { clearTimeout(prazo); resolve({ soquete: seguro, tcp, tls: agora() - inicio - tcp }); });
+        seguro.once('secureConnect', () => { if (seguro.alpnProtocol !== 'h2') { falhar(new Error('sem-http2')); return; } clearTimeout(prazo); resolve({ soquete: seguro, tcp, tls: agora() - inicio - tcp }); });
       });
     });
   }
@@ -62,6 +63,9 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
     return { s, tempos };
   }
 
+  /** Quanto o servidor diz que gastou com o pedido, em ms: a documentação fala em cfReqDur, e ele manda cfSpeedEdge e cfSpeedWorker. */
+  const gastoLa = (texto) => [...String(texto || '').matchAll(/\bcf(?:ReqDur|SpeedEdge|SpeedWorker);dur=([\d.]{1,12})/g)].reduce((soma, m) => soma + (Number(m[1]) || 0), 0);
+
   /**
    * Um pedido vazio na conexão: ms até a resposta inteira, e o ping (sem o tempo que o servidor diz que gastou). O ping sai
    * daqui, e não do TCP, porque antivírus e VPN atendem o TCP dentro do próprio PC.
@@ -73,7 +77,7 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
       const prazo = setTimeout(() => { pedido.close(); reject(new Error('sem-resposta')); }, PRAZO_SONDA_MS);
       let status = 0;
       let servidor = 0;
-      pedido.once('response', (h) => { status = h[':status']; servidor = Number(/cfReqDur;dur=([\d.]{1,12})/.exec(String(h['server-timing'] || ''))?.[1]) || 0; });
+      pedido.once('response', (h) => { status = h[':status']; servidor = gastoLa(h['server-timing']); });
       pedido.once('error', (erro) => { clearTimeout(prazo); reject(erro); });
       pedido.once('close', () => { clearTimeout(prazo); const ms = agora() - inicio; if (status === 200) resolve({ http: ms, ping: Math.max(0, ms - servidor) }); else reject(new Error(status ? `resposta-${status}` : 'fechou')); });
       pedido.resume();
@@ -121,26 +125,27 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
     const passos = [];
     let total = 0;
     let atual = { bytes: 0, novas: [], mesmas: [] };
-    let acabou = false;
+    const fim = new AbortController();
+    const acabou = () => fim.signal.aborted;
     const contar = (n) => {
       total += n; atual.bytes += n;
-      if (total >= teto[qual]) { acabou = true; for (const { s } of abertas) s.destroy(); } // na hora: numa internet rápida, 50 ms já são muitos MB
+      if (total >= teto[qual]) { fim.abort(); for (const { s } of abertas) s.destroy(); } // na hora: numa internet rápida, 50 ms já são muitos MB
     };
     const abrir = async () => { const { s } = await sessao(alvo); abertas.push({ s, carga: encher(s, qual, contar) }); };
     const vazao = () => { const p = passos.at(-1); return p ? p.bytes / p.ms * 1000 : 0; };
     /** Uma sonda perdida com a internet cheia demora o prazo inteiro: conta como o prazo, não some da conta. */
-    const nova = async (passo) => { const r = await sondaNova(alvo).catch(() => ({ tcp: PRAZO_SONDA_MS, tls: null, http: PRAZO_SONDA_MS, ping: PRAZO_SONDA_MS })); if (!acabou) passo.novas.push(r); };
-    const mesma = async (passo) => { const a = abertas[Math.floor(Math.random() * abertas.length)]; const r = await ida(a.s).catch(() => null); if (!acabou) passo.mesmas.push(r?.http ?? PRAZO_SONDA_MS); };
+    const nova = async (passo) => { const r = await sondaNova(alvo).catch(() => ({ tcp: PRAZO_SONDA_MS, tls: null, http: PRAZO_SONDA_MS, ping: PRAZO_SONDA_MS })); if (!acabou()) passo.novas.push(r); };
+    const mesma = async (passo) => { const a = abertas[Math.floor(Math.random() * abertas.length)]; const r = await ida(a.s).catch(() => null); if (!acabou()) passo.mesmas.push(r?.http ?? PRAZO_SONDA_MS); };
     const soltas = new Set();
     const guardar = (p) => { soltas.add(p); void p.finally(() => soltas.delete(p)); };
 
     try {
       await abrir();
       const sondar = (async () => {
-        while (!acabou) {
-          const intervalo = vazao() > 0 ? BYTES_DO_PAR / (vazao() * FATIA_DAS_SONDAS) * 1000 : SONDA_MAX_MS;
+        while (!acabou()) {
+          const intervalo = vazao() > 0 ? BYTES_DO_PAR / (vazao() * FATIA_DAS_SONDAS) * 1000 : SONDA_PRIMEIRA_MS;
           await dormir(Math.min(SONDA_MAX_MS, Math.max(SONDA_MIN_MS, intervalo)));
-          if (acabou || soltas.size > 20) continue;
+          if (acabou() || soltas.size > 20) continue;
           guardar(nova(atual)); guardar(mesma(atual));
         }
       })();
@@ -151,9 +156,9 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
         const feito = atual;
         atual = { bytes: 0, novas: [], mesmas: [] };
         const antes = vazao();
-        const fim = agora();
-        passos.push(Object.assign(feito, { ms: fim - marco }));
-        marco = fim;
+        const feitoEm = agora();
+        passos.push(Object.assign(feito, { ms: feitoEm - marco }));
+        marco = feitoEm;
         aoPasso?.({ sentido: qual, passo: passos.length, de: MAX_PASSOS, mbps: vazao() * 8 / 1e6 });
         const recusa = abertas.map((a) => a.carga.falha()).find(Boolean);
         if (recusa || (passos.length === PASSOS && total === 0)) throw new Error(recusa || 'sem-dados');
@@ -162,11 +167,11 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
         if (cresce && abertas.length < MAX_CONEXOES) await abrir().catch(() => {});
         if (!cresce && passos.length >= PASSOS * 2 && resumir(passos).confianca === 'alta') break;
       }
-      acabou = true;
+      fim.abort();
       await Promise.race([Promise.allSettled([sondar, ...soltas]), dormir(PRAZO_SONDA_MS / 5)]);
       return { ...resumir(passos), bytes: total, conexoes: abertas.length };
     } finally {
-      acabou = true;
+      fim.abort();
       for (const { s } of abertas) s.destroy();
     }
   }
