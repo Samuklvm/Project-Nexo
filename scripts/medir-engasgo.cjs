@@ -22,12 +22,10 @@ async function telaDoNexo() {
 async function medir() {
   const canal = new WebSocket(await telaDoNexo());
   await new Promise((ok, falhou) => { canal.onopen = ok; canal.onerror = falhou; });
-  const esperando = new Map();
-  canal.onmessage = ({ data }) => { const m = JSON.parse(data); esperando.get(m.id)?.(m.result?.result?.value); };
+  // Um pedido de cada vez: a próxima mensagem é sempre a resposta dele.
   const naTela = (expression) => new Promise((ok) => {
-    const id = esperando.size + 1;
-    esperando.set(id, ok);
-    canal.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+    canal.onmessage = ({ data }) => ok(JSON.parse(data).result?.result?.value);
+    canal.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
   });
   await naTela(`(() => { const q = window.__quadros = []; const f = (t) => { q.push(t); requestAnimationFrame(f); }; requestAnimationFrame(f); })()`);
   while (await naTela('performance.now()') < FAXINA_MS + 20_000) await espera(1000);
