@@ -42,6 +42,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `inicio-rapido` | O início do Windows: quem abre com o PC, quem está parado há 14 dias, quanto cada um atrasou e o teste da espera do Windows (`nx.inicioRapido`) |
 | `perfis-jogo` | O plano de energia de cada jogo: liga quando o jogo abre, devolve o de antes quando ele fecha, e decide se o observador de jogos fica ligado (`nx.perfisJogo`, `nx.vigiarJogos`) |
 | `vigia` | O vigia de travadas: com um jogo na frente, marca o que segurou o PC naquele instante, e a Caixa-Preta junta as marcas da hora da travada (`nx.travadas`, `src/cortex/marcas.cjs`) |
+| `pecas-linux` | As duas peças do Linux que só a pessoa liga, com a senha do sistema: o olhar profundo (qual driver atrasou o jogo) e o agendador de jogo (`nx.pecasLinux`) |
 | `lab`, `analise`, `reinicio`, `otimizador` | Laboratório, análise profunda, teste com reinício, plano do otimizador |
 | `mente` | A Caixa de Vidro: a linha do tempo ao vivo do Cortex (`nx.menteViva`) e a porta que a tela abre |
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |
@@ -61,7 +62,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `lifecycle/` | Decisões do escudo de energia (`power-shield.cjs`) e do vigia (`watchdog.cjs`); retratos de queda nativa, que nunca saem do PC |
 | `system/` | O reinício do PC: marcadores de reinício pendente (`pending-reboot.cjs`), os seis portões (`safe-reboot-guard.cjs`), o pedido sem `/f` (`reiniciar.cjs`), o ajuste que espera o reinício e volta depois de uma queda (`deferred-reboot.cjs`) e as horas ativas pelo uso (`active-hours.cjs`) |
 | `perf/` | O início do Windows: o que está parado e quanto cada programa atrasou (`boot-optimizer.cjs`) e o teste da espera entre um login e outro (`inicio-ab.cjs`) |
-| `linux/` | Só do Linux: os pedidos de "não desligue" do systemd (`inhibit.cjs`) e quem usa o som, pelo PipeWire (`som.cjs`); a janela da frente no Wayland (`wayland-toplevel.cjs`, `dono-da-janela.cjs`); a placa AMD pelo `/sys` e o resumo do PC (`gpu-sysfs.cjs`, `anel.cjs`); e o vigia de travadas: pressão, quem está parado e som falhando (`psi.cjs`, `espera.cjs`, `pipewire.cjs`, `vigia.cjs`) |
+| `linux/` | Só do Linux: os pedidos de "não desligue" do systemd (`inhibit.cjs`) e quem usa o som, pelo PipeWire (`som.cjs`); a janela da frente no Wayland (`wayland-toplevel.cjs`, `dono-da-janela.cjs`); a placa AMD pelo `/sys` e o resumo do PC (`gpu-sysfs.cjs`, `anel.cjs`); e o vigia de travadas: pressão, quem está parado e som falhando (`psi.cjs`, `espera.cjs`, `pipewire.cjs`, `nucleos.cjs`, `vigia.cjs`); e as peças opcionais com administrador (`com-senha.cjs`, `profundo.cjs`, `agendador.cjs`) |
 | `broker/` | O cliente do serviço `privilege-host/`: a conversa assinada pelo pipe, a tradução das tarefas do `elevate` em verbos, o lote do otimizador dividido entre eles e a volta ao UAC quando o serviço não pode atender |
 | `snapshots/` | Camada A das cópias de segurança: um `.reg` só com os valores que vão mudar, o plano de energia e um LEIA-ME, em até 400 ms e sem administrador. A camada B é o ponto de restauração do Windows, em `elevate/` |
 | `runtime/` | Motor RAGE: barramento, flags, utilityProcess, pool de workers, gravação em pedaços, métricas do próprio app |

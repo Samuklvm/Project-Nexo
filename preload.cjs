@@ -300,6 +300,9 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   saveGameProfile: (options) => call('perfil-jogo:guardar', options),
   activePowerPlan: () => call('perfil-jogo:plano'),
   onGameProfile: subscribe('perfil-jogo:mudou'),
+  linuxParts: () => call('pecas-linux:estado'),
+  setLinuxPart: (peca, ligar) => call('pecas-linux:ligar', { peca, ligar }),
+  onLinuxParts: subscribe('pecas-linux:mudou'),
   detectVanguard: () => call('detect:vanguard'),
   fixVanguard: () => call('detect:vanguard-fix'),
   // Atlas e conta

@@ -29,6 +29,7 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
   localStorage.setItem('nexo-brain-v1', JSON.stringify(brainSeed.serialize()));
 
   const perfis = {};
+  const pecasLinux = { profundo: { instalado: true, estado: 'desligado', motivo: null }, agendador: { disponivel: 'sim', programa: 'scx_lavd', estado: 'desligado', motivo: 'jogo-fechou', temJogo: false } };
   const plans = [{ guid: 'a', name: 'Equilibrado', active: true }, { guid: 'b', name: 'Alto desempenho', active: false }, { guid: 'c', name: 'Economia de energia', active: false }];
   // window.__leiturasParadas (scripts/visual-e2e.cjs): a foto não pode depender de quantas vezes a tela já perguntou.
   let tick = 0;
@@ -344,6 +345,8 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
     gameProfile: async (id) => ({ planos: plans.map((plan) => ({ ...plan })), perfil: perfis[id] || null, valendo: false, sumiu: false }),
     saveGameProfile: async ({ id, plano }) => { if (plano) perfis[id] = { plano }; else delete perfis[id]; return { ok: true }; },
     activePowerPlan: async () => plans.find((plan) => plan.active) || null, onGameProfile: () => () => {},
+    linuxParts: async () => (window.__nexoPlatform === 'linux' ? pecasLinux : null), onLinuxParts: () => () => {},
+    setLinuxPart: async (peca, ligar) => { pecasLinux[peca] = { ...pecasLinux[peca], estado: ligar ? 'ligado' : 'desligado' }; return pecasLinux; },
     cancelCpuBench: async () => ({ ok: true }),
     runCpuBench: async ({ mode, ms }) => { await new Promise((resolve) => { setTimeout(resolve, ms > 500 ? 220 : 80); }); const boost = plans.find((plan) => plan.active)?.guid === 'b' ? 1.09 : 1; return { mode, threads: mode === 'single' ? 1 : 7, ms, mopsPerSec: (mode === 'single' ? 152 : 880) * boost * (1 + (Math.random() - 0.5) * 0.024) }; },
     openDoc: async () => ({ ok: true }),

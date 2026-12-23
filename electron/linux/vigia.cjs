@@ -5,10 +5,11 @@
  *
  *  - 4 vezes por segundo: quanto se esperou processador, disco e memória (psi.cjs). Passou do limite, olha uma vez quem
  *    do jogo está parado e onde (espera.cjs).
+ *  - na mesma hora: se um núcleo do processador ficou tomado atendendo placas (nucleos.cjs).
  *  - 1 vez por segundo: se a placa AMD repetiu pacotes na conexão com o PC (o contador de anel.cjs).
  *  - o som que falhou, contado pelo PipeWire (pipewire.cjs).
  *
- * Só lê /proc e /sys; não toca no processo do jogo. createVigiaLinux({ psi, som, espera, anel, marcas, now }) →
+ * Só lê /proc e /sys; não toca no processo do jogo. createVigiaLinux({ psi, som, espera, anel, nucleos, marcas, now }) →
  *   { armar(), entrar(pid), sair(), fechar(), ligado() }
  */
 'use strict';
@@ -17,9 +18,10 @@ const FATIA_MS = 250;
 const POR_SEGUNDO = 4;
 // % do tempo em que alguém ficou esperando, para valer uma marca. Memória pesa mais: quem espera por ela para de vez.
 const LIMITE = Object.freeze({ cpu: 60, io: 30, memory: 10 });
+const NUCLEO_TOMADO = 50; // % da fatia que um núcleo passou atendendo placas
 const OLHAR_CADA_MS = 1000;
 
-function createVigiaLinux({ psi, som, espera, anel, marcas, now = Date.now, setTimer = setInterval, clearTimer = clearInterval }) {
+function createVigiaLinux({ psi, som, espera, anel, nucleos, marcas, now = Date.now, setTimer = setInterval, clearTimer = clearInterval }) {
   let relogio = null;
   let jogo = null;
   let volta = 0;
@@ -41,8 +43,13 @@ function createVigiaLinux({ psi, som, espera, anel, marcas, now = Date.now, setT
     if (lido !== null && repeticoes !== null && lido > repeticoes) marcas.marcar({ tipo: 'pcie', de: now() - 1000, valor: lido - repeticoes });
     repeticoes = lido;
   }
+  async function placas(ms) {
+    const pior = await nucleos.fatia();
+    if (pior?.parte >= NUCLEO_TOMADO) marcas.marcar({ tipo: 'irq-nucleo', de: now() - ms, valor: pior.parte, quem: pior.nucleo });
+  }
   function tique() {
     volta += 1;
+    void placas(FATIA_MS).catch(() => {});
     if (volta % POR_SEGUNDO === 0) void placa().catch(() => {});
     const fatia = psi.fatia();
     if (!fatia) return;
@@ -69,6 +76,7 @@ function createVigiaLinux({ psi, som, espera, anel, marcas, now = Date.now, setT
       if (relogio) return;
       marcas.comecar();
       psi.zerar();
+      nucleos.zerar();
       repeticoes = null;
       som.comecar();
       relogio = setTimer(tique, FATIA_MS);

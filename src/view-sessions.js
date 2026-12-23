@@ -8,7 +8,7 @@
 (function () {
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const ctx = {}; // as partes (src/view-sessions/) leem e escrevem aqui
-  ['base', 'gravacao'].map((nome) => window.NexoPartes[`view-sessions/${nome}`]).forEach((instalar) => instalar(ctx)); // base, gravacao
+  ['base', 'gravacao', 'pecas-linux'].map((nome) => window.NexoPartes[`view-sessions/${nome}`]).forEach((instalar) => instalar(ctx)); // base, gravacao, pecas-linux
   const {
     FPS_PREF, bridge, chip, dec, fps, loadMore, migrateOnce, onProbe, openReport, refreshFps, renderList,
     renderRec, showLiveError, start, startFps, stop
@@ -81,7 +81,7 @@
   bridge?.onFpsError?.((error) => { fps.active = false; if (ctx.rec) { ctx.rec.useFps = false; } showLiveError(error.message); showToast(t('cortex.sess.medicaoFpsNaoPode')); });
   bridge?.onFpsEnded?.(async () => { fps.active = false; if (ctx.rec && !ctx.rec.fpsResult) { try { ctx.rec.fpsResult = await bridge.stopFps(); } catch { /* o resumo final tenta de novo */ } } });
 
-  Nexo.on('sala', (part) => { if (part === 'sessoes') { refreshFps(); renderList(); } });
+  Nexo.on('sala', (part) => { if (part === 'sessoes') { refreshFps(); renderList(); ctx.atualizarPecas(); } });
   Nexo.commands.push(
     { label: t('cortex.sess.iniciarSessaoObservacao'), hint: t('cortex.sess.sessoesCortex'), run: () => { Nexo.go('sessions'); if (!ctx.rec) start(); } },
     { label: t('cortex.sess.pararSessaoVerRelatorio'), hint: t('cortex.sess.sessoesCortex'), run: () => { if (ctx.rec) stop(); else showToast(t('cortex.sess.nenhumaSessaoAndamento')); } }
@@ -89,5 +89,6 @@
   renderRec();
   renderList();
   refreshFps();
+  ctx.atualizarPecas();
   migrateOnce();
 })();

@@ -45,9 +45,10 @@ const META = {
     apaga: 'drivers:install drivers:restore-backup'
   } },
   'sessions.query': { titulo: 'sessões gravadas e jogos da Biblioteca', area: 'sessoes', canais: {
-    le: 'session:probe-test watch:current',
+    le: 'session:probe-test watch:current pecas-linux:estado',
     pessoal: 'cortex:session-get cortex:sessions-page games:list',
     muda: 'cortex:session session:probe-start session:probe-stop session:sample games:add games:set-cover games:remove-manual',
+    apaga: 'pecas-linux:ligar',
     mundo: 'games:details games:fetch-art games:launch games:reveal games:scan'
   } },
   'health.maintain': { titulo: 'saúde do PC: rede, SSD, unidades, limpeza, inicialização', area: 'saude', canais: {

@@ -23,10 +23,17 @@ const FOLGA_MS = Object.freeze({ fps: 5000, travadinha: 2000, manual: 10000, con
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 
 const inteiro = (v) => fmtNumber(v, { maximumFractionDigits: 0 });
+const ms = (v) => fmtNumber(v, { maximumFractionDigits: 1 });
+const atraso = (de) => ({ nivel: 'aviso', texto: (m) => txt(`cortex.marcas.placas.${de}`, { quem: m.quem, valor: ms(m.valor) }) });
 const parado = (lugar) => ({ nivel: 'aviso', texto: (m) => txt(`cortex.marcas.espera.${lugar}`, { quem: m.quem }) });
 /** tipo → { nivel, texto }. A ordem é a da resposta: do que mais explica uma travada ao que menos explica. */
 const TIPOS = {
   pcie: { nivel: 'aviso', texto: (m) => txt('cortex.marcas.pcie', { vezes: inteiro(m.valor) }) },
+  irq: atraso('driver'),
+  'softirq-disco': atraso('disco'),
+  'softirq-rede': atraso('rede'),
+  'softirq-outro': atraso('outro'),
+  'irq-nucleo': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.placas.nucleo', { quem: m.quem, valor: inteiro(m.valor) }) },
   'espera-memoria': parado('memoria'),
   'espera-disco': parado('disco'),
   'espera-video': parado('video'),
@@ -35,8 +42,11 @@ const TIPOS = {
   som: { nivel: 'aviso', texto: (m) => txt('cortex.marcas.som', { quem: m.quem, vezes: inteiro(m.valor) }) },
   'psi-cpu': { nivel: 'info', texto: (m) => txt('cortex.marcas.psiProcessador', { valor: inteiro(m.valor) }) }
 };
-/** Quem diz quem ficou parado vale no lugar da medida geral do mesmo assunto. */
-const NO_LUGAR_DE = { 'espera-memoria': 'psi-memory', 'espera-disco': 'psi-io' };
+/** Quem diz quem ficou parado, ou quem atrasou, vale no lugar da medida geral do mesmo assunto. */
+const NO_LUGAR_DE = {
+  'espera-memoria': 'psi-memory', 'espera-disco': 'psi-io',
+  irq: 'irq-nucleo', 'softirq-disco': 'irq-nucleo', 'softirq-rede': 'irq-nucleo', 'softirq-outro': 'irq-nucleo'
+};
 
 /** De quando a quando olhar. exata = sabemos a hora do quadro ruim. */
 function janela(inc) {
