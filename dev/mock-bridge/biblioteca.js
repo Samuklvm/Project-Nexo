@@ -19,7 +19,7 @@
       report: { conclusion: 'A placa de vídeo foi o limite em 94% do tempo: o processador tem folga.', findings: [], game: { name: 'Aurora Drift' }, fps: { avgFps: 89, p1LowFps: 61, p01LowFps: 48, frameMs: { p50: 11.2, p99: 16.4 }, stutterCount: 3, hasBusy: true, gpuBoundShare: 0.94, cpuBoundShare: 0.04 }, meta: { durationS: 3600, hasFps: true, hasGpuSensor: true }, foreground: [], background: {}, limits: 'Simulado.' } }]));
   }
   const listeners = { lab: new Set(), settings: new Set() };
-  const settings = { autoSession: false, tray: false, openAtLogin: false, onlineCovers: false, packaged: true, platform: 'win32' };
+  const settings = { autoSession: false, arrumarJogo: true, tray: false, openAtLogin: false, onlineCovers: false, packaged: true, platform: 'win32' };
   let account = { configured: true, configSource: 'build', encrypted: true, profile: null, avatar: null };
   let cancelled = false;
   const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -215,6 +215,7 @@
     setSteamKey: async () => JSON.parse(JSON.stringify(conn)),
     scanGames: async () => { await wait(500); return games; }, listGames: async () => games, launchGame: async () => ({ ok: true }), revealGame: async () => ({ ok: true }),
     setGameCover: async () => ({ canceled: true }), addGame: async () => ({ canceled: true }), removeManualGame: async () => ({ games }), onGamesUpdated: () => () => {},
+    gameTuning: async () => ({ disponivel: true, ultimo: { nome: 'Hollow Knight: Silksong', em: Date.now(), aberto: true, nucleos: 'cache', fundo: 6, energia: 'subiu' } }),
     getSettings: async () => ({ ...settings }), setSettings: async (patch) => { Object.assign(settings, patch); listeners.settings.forEach((cb) => cb({ ...settings })); return { ...settings }; },
     onSettingsChanged: (cb) => { listeners.settings.add(cb); return () => listeners.settings.delete(cb); }, onWatchGame: () => () => {}, currentWatchedGame: async () => null,
     // Página do jogo: loja, conquistas e novidades de exemplo (o formato que o processo principal devolve).

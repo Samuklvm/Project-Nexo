@@ -5,10 +5,10 @@ name: Conferir o coletor de sensores
 
 on:
   pull_request:
-    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/system/**', '.github/workflows/sensor-host.yml']
+    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/perf/**', 'electron/system/**', '.github/workflows/sensor-host.yml']
   push:
     branches: [main]
-    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/system/**', '.github/workflows/sensor-host.yml']
+    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/perf/**', 'electron/system/**', '.github/workflows/sensor-host.yml']
   workflow_dispatch:
 
 permissions:
@@ -47,6 +47,8 @@ jobs:
         run: node sensor-host/testes/sessao-real.cjs
       - name: Um programa travado por outro
         run: node sensor-host/testes/espera-real.cjs
+      - name: O PC arrumado para o jogo
+        run: node sensor-host/testes/jogo-real.cjs
       - name: O pulso do PC
         run: node sensor-host/testes/pulso-real.cjs
       - name: O canal leve dos sensores

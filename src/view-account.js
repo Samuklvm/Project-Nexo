@@ -72,7 +72,7 @@
   document.getElementById('account-chip').addEventListener('click', () => { Nexo.go('settings', { anchor: 'account-sheet' }); });
 
   /* ---------- Segundo plano ---------- */
-  const TOGGLES = { 'set-tray': 'tray', 'set-auto': 'autoSession', 'set-login': 'openAtLogin', 'set-covers': 'onlineCovers' };
+  const TOGGLES = { 'set-tray': 'tray', 'set-auto': 'autoSession', 'set-login': 'openAtLogin', 'set-covers': 'onlineCovers', 'set-arrumar': 'arrumarJogo' };
   function applySettings(settings) {
     for (const [id, key] of Object.entries(TOGGLES)) document.getElementById(id).checked = Boolean(settings[key]);
     document.getElementById('set-login').disabled = !settings.packaged;
@@ -88,7 +88,26 @@
     });
   }
   bridge?.onSettingsChanged?.((settings) => applySettings({ ...settings, packaged }));
-  Nexo.on('view', (view) => { if (view === 'settings') { void refresh(); bridge?.getSettings?.().then(applySettings).catch(() => {}); } });
+
+  /** O que o Nexo arrumou no último jogo (ou está arrumando agora), embaixo do ajuste. */
+  function mostrarArrumado(estado) {
+    const linha = document.getElementById('arrumar-ultimo');
+    const { ultimo } = estado || {};
+    let texto = '';
+    if (estado?.disponivel === false) texto = t('settings.arrumar.semColetor');
+    else if (ultimo) {
+      const partes = [
+        ultimo.fundo > 0 && plural('settings.arrumar.fundo', ultimo.fundo),
+        ['cache', 'rapidos', 'anti-cheat', 'negado'].includes(ultimo.nucleos) && t({ cache: 'settings.arrumar.nucleosCache', rapidos: 'settings.arrumar.nucleosRapidos' }[ultimo.nucleos] || 'settings.arrumar.protegido'),
+        ultimo.energia === 'subiu' && t('settings.arrumar.energia')
+      ].filter(Boolean);
+      texto = t(ultimo.aberto ? 'settings.arrumar.agora' : 'settings.arrumar.antes', { jogo: ultimo.nome, lista: partes.length ? NexoI18n.fmtList(partes) : t('settings.arrumar.nada') });
+    }
+    linha.textContent = texto;
+    linha.hidden = !texto;
+  }
+  bridge?.onGameTuning?.(mostrarArrumado);
+  Nexo.on('view', (view) => { if (view === 'settings') { void refresh(); bridge?.getSettings?.().then(applySettings).catch(() => {}); bridge?.gameTuning?.().then(mostrarArrumado).catch(() => {}); } });
 
   /* ---------- Contas e conexões (Steam deste PC, Xbox, Discord) ---------- */
   let connections = null;

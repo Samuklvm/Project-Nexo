@@ -11,6 +11,8 @@ const { t } = require('../../src/i18n.js');
 
 const CHAVE = 'jogos.perfis';
 const CONFERIR_MS = 20000;
+/** Só para arrumar o PC (ligado de fábrica), o observador espera a abertura do Nexo passar: ele lê a biblioteca inteira. */
+const CALMA_MS = 30000;
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 /** O clone que o Laboratório usa durante um teste é apagado no fim dele: não serve de perfil. */
 const TEMPORARIO = /^Nexo Lab\b/;
@@ -47,9 +49,9 @@ module.exports = function instalar(nx) {
   }
   const comecou = async (jogo) => { const r = await tentar(perfis.comecou(jogo)); vigiarAberto(); return r; };
 
-  /** O observador de jogos fica ligado para gravar sessões sozinho ou para cuidar dos perfis; sem nenhum dos dois, desliga. */
+  /** O observador de jogos fica ligado para gravar sessões sozinho, cuidar dos perfis ou arrumar o PC para o jogo; sem nada disso, desliga. */
   async function vigiarJogos({ recomecar = false } = {}) {
-    if (!nx.settings.autoSession && !perfis.temPerfil()) { watcher.stop(); return; }
+    if (!nx.settings.autoSession && !perfis.temPerfil() && !nx.jogoAberto?.quer()) { watcher.stop(); return; }
     if (recomecar && watcher.isRunning()) watcher.stop(); // para a gravação automática ver um jogo que já estava aberto
     if (!library.list().length) await library.scan().catch(() => []);
     watcher.start();
@@ -93,7 +95,7 @@ module.exports = function instalar(nx) {
     perfisJogo: {
       comecou, terminou: () => tentar(perfis.terminou()),
       /** Ao abrir: devolve o plano que uma queda deixou para trás e só depois começa a observar. */
-      abrir: async () => { await tentar(perfis.terminou()); vigiarAberto(); await vigiarJogos(); }
+      abrir: async () => { await tentar(perfis.terminou()); vigiarAberto(); if (nx.settings.autoSession || perfis.temPerfil()) await vigiarJogos(); else setTimeout(() => { void tentar(vigiarJogos()); }, CALMA_MS).unref?.(); }
     }
   });
 };

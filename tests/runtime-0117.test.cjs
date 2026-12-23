@@ -188,7 +188,7 @@ test('fiação: o principal grava o ponto de retomada ao fechar, ao desligar e a
   const main = joined('main.cjs');
   assert.match(main, /require\('\.\/electron\/ipc\/estado\.cjs'\)\(nx\);/);
   assert.match(main, /powerMonitor\.on\('shutdown', \(\) => nx\.pontoDeRetomada\('desligar'\)\)/);
-  assert.match(main, /nx\.pontoDeRetomada\('fechar'\);[^;]*nx\.fecharCortex\(\);/);
+  assert.match(main, /nx\.pontoDeRetomada\('fechar'\);[^;]*nx\.fecharCortex\(\)/);
   assert.match(main, /await ligarCortex\([^\n]*\n\s*await nx\.retomarModos\(\);/);
   assert.match(main, /if \(payload\?\.settings\) nx\.publicarModos\(payload\.settings\)/);
   assert.equal((main.match(/nx\.pontoDeRetomada\('reiniciar'\)/g) || []).length, 4, 'reiniciar agora, na BIOS, pelo Linux e o teste com reinício');

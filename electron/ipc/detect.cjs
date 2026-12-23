@@ -211,7 +211,8 @@ module.exports = function instalar(nx) {
     match: matchGame,
     onProblem: (kind, reason) => noteInterruption('observador-de-jogos', `${kind}: ${reason}`, { motivo: kind }, kind === 'desistiu' ? 'erro' : 'aviso'),
     onStart: (game) => {
-      void nx.perfisJogo.comecou(game); // o plano de energia deste jogo, se a pessoa escolheu um
+      // O plano de energia deste jogo, se a pessoa escolheu um; depois o resto do PC, que depende de qual plano ficou.
+      void nx.perfisJogo.comecou(game).then(() => nx.jogoAberto.comecou(game));
       if (!nx.settings.autoSession) return;
       sendToWindow('watch:game', { type: 'start', name: game.name, gameId: game.gameId, pid: game.pid });
       // "Sem interrupções" (Cortex): nada de notificação no começo do jogo; a sessão é gravada do mesmo jeito.
@@ -219,7 +220,7 @@ module.exports = function instalar(nx) {
       if (!quiet && !nx.mainWindow?.isVisible() && Notification.isSupported()) new Notification({ title: nx.tr('system.notify.sessionTitle', { game: game.name }, 'Gravando a sessão de {game}'), body: nx.tr('system.notify.sessionBody', null, 'O Nexo começou a observar o desempenho. O relatório fica pronto quando o jogo fechar.'), icon: path.join(APP_DIR, 'assets', 'icon.png') }).show();
     },
     onEnd: (game) => {
-      void nx.perfisJogo.terminou();
+      void nx.jogoAberto.terminou().then(() => nx.perfisJogo.terminou());
       sendToWindow('watch:game', { type: 'end', name: game.name, gameId: game.gameId, pid: game.pid });
     }
   });

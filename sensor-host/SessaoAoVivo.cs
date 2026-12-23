@@ -16,9 +16,10 @@ namespace Nexo.SensorHost;
  *    {"k":"atual","ok":true} e, depois, uma linha por aviso.
  *  - "espera <pid>" pergunta por quem esse programa espera (WctProbe.cs). O mesmo sai sozinho, uma vez, quando a janela da
  *    frente para de responder. A resposta é {"k":"espera","pid":…,"quem":"…","ciclo":false,"motivo":null}.
+ *  - "jogo <pedido>" arruma o PC para o jogo aberto e desfaz no fim (JogoAberto.cs). A resposta é {"k":"jogo","fato":"…"}.
  *  - "fg" repete a janela da frente (e a confirmação) para quem começou a ouvir agora.
  *  - Fechar o stdin encerra o processo: se o app cair, nada fica para trás.
- * Cada linha do stdout é um JSON: {"k":"fg",...}, {"k":"sonda",...}, {"k":"anel",...}, {"k":"pulso",...}, {"k":"atual",...} ou {"k":"espera",...}.
+ * Cada linha do stdout é um JSON: {"k":"fg",...}, {"k":"sonda",...}, {"k":"anel",...}, {"k":"pulso",...}, {"k":"atual",...}, {"k":"espera",...} ou {"k":"jogo",...}.
  */
 internal sealed class SessaoAoVivo : IDisposable
 {
@@ -35,6 +36,7 @@ internal sealed class SessaoAoVivo : IDisposable
     private GpuPdhProbe? _contadores;
     private Amostrador? _amostrador;
     private AtualizacoesDoWindows? _atualizacoes;
+    private readonly JogoAberto _jogo = new();
     private int _ultimo = -1, _rondas;
     private bool _confirmar, _parada;
     private int _perguntando;
@@ -53,6 +55,7 @@ internal sealed class SessaoAoVivo : IDisposable
     public static int Run()
     {
         using var session = new SessaoAoVivo();
+        session.CuidarDoJogo("fim"); // o que uma queda no meio de um jogo deixou para trás
         uint thread = GetCurrentThreadId();
         // Nesta thread, por causa da fila de mensagens: é por ela que o Windows entrega os avisos.
         WinEventProc callback = (_, _, _, _, _, _, _) => session.Verificar(ronda: false);
@@ -94,8 +97,19 @@ internal sealed class SessaoAoVivo : IDisposable
             else if (line == "atual 1") { _atualizacoes ??= new AtualizacoesDoWindows(Escrever); Escrever(new { K = "atual", Ok = _atualizacoes.Ouvindo }); }
             else if (line == "atual 0") DesligarAtualizacoes();
             else if (line.StartsWith("espera ", StringComparison.Ordinal) && int.TryParse(line[7..], out int pid) && pid > 4) Perguntar(pid);
+            else if (line.StartsWith("jogo ", StringComparison.Ordinal)) CuidarDoJogo(line[5..]);
             else if (line == "fg") { _ultimo = -1; Verificar(ronda: false); }
         }
+    }
+
+    /// <summary>Um pedido que o Windows recusar responde "erro": o app segue sem aquela parte.</summary>
+    private void CuidarDoJogo(string pedido)
+    {
+        try
+        {
+            if (_jogo.Pedir(pedido) is { } resposta) Escrever(resposta);
+        }
+        catch (Exception erro) when (erro is IOException or UnauthorizedAccessException or System.Security.SecurityException) { Escrever(new { K = "jogo", Fato = "erro" }); }
     }
 
     private void Desligar()
@@ -225,7 +239,7 @@ internal sealed class SessaoAoVivo : IDisposable
 
     public void Dispose()
     {
-        lock (_gate) { Desligar(); DesligarAtualizacoes(); FecharAnel(); FecharPulso(); _ronda.Dispose(); _sonda.Dispose(); _passo.Dispose(); }
+        lock (_gate) { CuidarDoJogo("fim"); Desligar(); DesligarAtualizacoes(); FecharAnel(); FecharPulso(); _ronda.Dispose(); _sonda.Dispose(); _passo.Dispose(); }
     }
 
     private delegate void WinEventProc(nint hook, uint type, nint window, int objectId, int childId, uint thread, uint time);

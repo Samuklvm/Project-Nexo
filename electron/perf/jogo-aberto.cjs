@@ -1,0 +1,114 @@
+/*
+ * O PC arrumado para o jogo aberto (v0.11.20, item 62): os núcleos certos para o jogo, os programas de fundo no modo de
+ * eficiência e o modo de energia no máximo. Tudo temporário: volta quando o jogo fecha, e o coletor desfaz sozinho se o
+ * Nexo cair (sensor-host/JogoAberto.cs).
+ *
+ * Um programa que não deixa ser ajustado (acesso negado, o jeito de vários anti-cheats) é anotado pelo número do processo
+ * e nunca é perguntado de novo. Com um anti-cheat aberto, o processo do jogo nem é tocado.
+ *
+ *   createJogoAberto({ eventos, ligado, ocupado, aoMudar }) → { comecou(jogo), terminou(), aoSair(), ultimo() }
+ *     eventos   → win-events-s1.cjs (a conversa com o coletor)
+ *     ocupado() → um teste do Nexo está medindo o PC agora: nada muda
+ *     aoMudar(resumo) → { nome, em, aberto, nucleos, fundo, energia }
+ */
+const { FUNDO, escolherNucleos } = require('./topology-scheduler.cjs');
+const { MELHOR_DESEMPENHO, porqueNao } = require('./power-overlay.cjs');
+
+const ESPERA_MS = 5000;
+const RONDA_MS = 2 * 60000; // um atualizador que abriu no meio do jogo também entra
+const ACESSO_NEGADO = 5;
+const MAX_NEGADOS = 200;
+const SAIDA_MS = 1500;
+
+function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false, aoMudar = () => {}, agora = Date.now, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+  let conversa = null;
+  let pergunta = null; // { fato, responder }
+  let relogio = null;
+  let resumo = null;
+  let fila = Promise.resolve();
+  const negados = new Set();
+  const emFila = (tarefa) => { const feita = fila.then(tarefa); fila = feita.catch(() => {}); return feita; };
+
+  function parar() {
+    clearTimer(relogio);
+    relogio = null;
+    conversa = null;
+    pergunta?.responder(null);
+    if (resumo?.aberto) { resumo.aberto = false; aoMudar({ ...resumo }); }
+  }
+  /** Uma pergunta por vez; sem resposta no prazo, null. */
+  function pedir(fato, resto = '') {
+    if (!conversa) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const prazo = setTimer(() => pergunta?.responder(null), ESPERA_MS);
+      pergunta = { fato, responder: (dado) => { clearTimer(prazo); pergunta = null; resolve(dado); } };
+      conversa.pedir(`${fato}${resto && ` ${resto}`}`);
+    });
+  }
+  const abrir = () => eventos.abrir({ jogo: true, aoLer: (lida) => { if (lida.fato === pergunta?.fato || lida.fato === 'erro') pergunta?.responder(lida.fato === 'erro' ? null : lida); }, aoSair: parar });
+
+  async function nucleos(pid, pc) {
+    if (pc.antiCheat) return 'anti-cheat';
+    if (negados.has(pid)) return 'negado';
+    const { motivo, ids } = escolherNucleos(pc);
+    if (!ids.length) return motivo;
+    const feito = await pedir('nucleos', `${pid} ${ids.join(',')}`);
+    if (feito?.erro === 0) return motivo;
+    if (feito?.erro !== ACESSO_NEGADO) return 'recusado';
+    if (negados.size >= MAX_NEGADOS) negados.clear();
+    negados.add(pid);
+    return 'negado';
+  }
+  async function energia(lida) {
+    const nao = porqueNao(lida);
+    if (nao) return nao;
+    return (await pedir('energia', MELHOR_DESEMPENHO))?.ok ? 'subiu' : 'recusado';
+  }
+  function rondar() {
+    relogio = setTimer(() => {
+      void emFila(async () => {
+        if (!conversa) return;
+        const total = (await pedir('fundo', FUNDO.join(';')))?.total;
+        if (Number.isInteger(total) && resumo && total !== resumo.fundo) { resumo.fundo = total; aoMudar({ ...resumo }); }
+        if (conversa) rondar();
+      });
+    }, RONDA_MS);
+    relogio?.unref?.();
+  }
+
+  async function arrumar(jogo) {
+    if (conversa) await desfazer(); // outro jogo abriu, ou o mesmo depois de uma queda do observador
+    if (!ligado() || ocupado() || !eventos?.disponivel()) return null;
+    conversa = abrir();
+    const pc = await pedir('ler');
+    if (!pc) { await desfazer(); return null; }
+    const fundo = (await pedir('fundo', FUNDO.join(';')))?.total || 0;
+    resumo = { nome: String(jogo.name || '').slice(0, 80), em: agora(), aberto: true, nucleos: await nucleos(jogo.pid, pc), fundo, energia: await energia(pc.energia) };
+    if (conversa) rondar(); else resumo.aberto = false; // o coletor caiu no meio
+    aoMudar({ ...resumo });
+    return resumo;
+  }
+  async function desfazer() {
+    if (!conversa) return;
+    const aberta = conversa;
+    clearTimer(relogio);
+    await pedir('fim'); // só fecha depois da resposta: o último a fechar encerra o coletor, e ele precisa desfazer antes
+    parar();
+    aberta.fechar();
+  }
+
+  return {
+    comecou: (jogo) => emFila(() => arrumar(jogo)),
+    terminou: () => emFila(desfazer),
+    /** O Nexo está fechando, e o coletor cai junto com ele: null se não há o que desfazer, ou a espera (curta) por isso. */
+    aoSair() {
+      if (!conversa) return null;
+      aoMudar = () => {};
+      let prazo;
+      return Promise.race([emFila(desfazer), new Promise((resolve) => { prazo = setTimer(resolve, SAIDA_MS); })]).finally(() => clearTimer(prazo));
+    },
+    ultimo: () => (resumo ? { ...resumo } : null)
+  };
+}
+
+module.exports = { createJogoAberto };
