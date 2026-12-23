@@ -9,7 +9,8 @@
  *   createJogoAberto({ eventos, ligado, ocupado, aoMudar }) → { comecou(jogo), terminou(), aoSair(), ultimo() }
  *     eventos   → win-events-s1.cjs (a conversa com o coletor)
  *     ocupado() → um teste do Nexo está medindo o PC agora: nada muda
- *     aoMudar(resumo) → { nome, em, aberto, nucleos, fundo, energia }
+ *     memoria   → { ligada(), cuidar(lida, pid) } de perf/memoria-de-espera.cjs
+ *     aoMudar(resumo) → { nome, em, aberto, nucleos, fundo, energia, memoria }: memoria em bytes soltos neste jogo
  */
 const { FUNDO, escolherNucleos } = require('./topology-scheduler.cjs');
 const { MELHOR_DESEMPENHO, porqueNao } = require('./power-overlay.cjs');
@@ -20,7 +21,7 @@ const ACESSO_NEGADO = 5;
 const MAX_NEGADOS = 200;
 const SAIDA_MS = 1500;
 
-function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false, aoMudar = () => {}, agora = Date.now, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false, memoria = null, aoMudar = () => {}, agora = Date.now, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   let conversa = null;
   let pergunta = null; // { fato, responder }
   let relogio = null;
@@ -34,7 +35,7 @@ function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false,
     relogio = null;
     conversa = null;
     pergunta?.responder(null);
-    if (resumo?.aberto) { resumo.aberto = false; aoMudar({ ...resumo }); }
+    if (resumo?.aberto) { resumo.aberto = false; aoMudar(contar()); }
   }
   /** Uma pergunta por vez; sem resposta no prazo, null. */
   function pedir(fato, resto = '') {
@@ -64,12 +65,24 @@ function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false,
     if (nao) return nao;
     return (await pedir('energia', MELHOR_DESEMPENHO))?.ok ? 'subiu' : 'recusado';
   }
+  /** Ao abrir o jogo e a cada ronda. Quem olha se o jogo está na frente é o cuidar(). */
+  async function espera() {
+    if (!memoria?.ligada()) return 0;
+    const lida = await pedir('memoria');
+    return lida ? memoria.cuidar(lida, resumo.pid) : 0;
+  }
+  function contar({ pid: _pid, ...visto } = resumo) { return visto; }
   function rondar() {
     relogio = setTimer(() => {
       void emFila(async () => {
         if (!conversa) return;
         const total = (await pedir('fundo', FUNDO.join(';')))?.total;
-        if (Number.isInteger(total) && resumo && total !== resumo.fundo) { resumo.fundo = total; aoMudar({ ...resumo }); }
+        const solta = await espera();
+        if ((Number.isInteger(total) && total !== resumo.fundo) || solta) {
+          resumo.fundo = total ?? resumo.fundo;
+          resumo.memoria += solta;
+          aoMudar(contar());
+        }
         if (conversa) rondar();
       });
     }, RONDA_MS);
@@ -83,10 +96,11 @@ function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false,
     const pc = await pedir('ler');
     if (!pc) { await desfazer(); return null; }
     const fundo = (await pedir('fundo', FUNDO.join(';')))?.total || 0;
-    resumo = { nome: String(jogo.name || '').slice(0, 80), em: agora(), aberto: true, nucleos: await nucleos(jogo.pid, pc), fundo, energia: await energia(pc.energia) };
+    resumo = { pid: jogo.pid, nome: String(jogo.name || '').slice(0, 80), em: agora(), aberto: true, nucleos: await nucleos(jogo.pid, pc), fundo, energia: await energia(pc.energia), memoria: 0 };
+    resumo.memoria = await espera();
     if (conversa) rondar(); else resumo.aberto = false; // o coletor caiu no meio
-    aoMudar({ ...resumo });
-    return resumo;
+    aoMudar(contar());
+    return contar();
   }
   async function desfazer() {
     if (!conversa) return;
@@ -107,7 +121,7 @@ function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false,
       let prazo;
       return Promise.race([emFila(desfazer), new Promise((resolve) => { prazo = setTimer(resolve, SAIDA_MS); })]).finally(() => clearTimer(prazo));
     },
-    ultimo: () => (resumo ? { ...resumo } : null)
+    ultimo: () => (resumo ? contar() : null)
   };
 }
 

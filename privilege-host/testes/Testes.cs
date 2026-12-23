@@ -31,6 +31,7 @@ try
                 "power-requests" => new JsonArray([.. PedidosDeEnergia.Ler((string)dados["texto"]!).Select(nome => (JsonNode)nome)]),
                 "boot-events" => EventoDeInicio.Ler((string)dados["xml"]!),
                 "stutter-watch" => Travadas(dados),
+                "memory-standby" => ContaDeMemoria.Precisa((long)dados["total"]!, (long)dados["livre"]!, (long)dados["espera"]!),
                 "usb-porta" => PortaUsb.Ler(Convert.FromHexString((string)dados["hex"]!)).ToString(),
                 _ => throw new ArgumentException("verbo desconhecido")
             };

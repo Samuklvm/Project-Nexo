@@ -7,6 +7,7 @@ namespace Nexo.SensorHost;
  *   "nucleos <pid> <ids>"    → o programa passa a preferir esses núcleos (NucleosDoPc.cs)
  *   "fundo <nomes com ;>"    → esses programas de fundo ficam no modo de eficiência (FundoLeve.cs)
  *   "energia <guid>"         → o modo de energia (ModoDeEnergia.cs)
+ *   "memoria"                → a memória do PC agora e o número do programa da frente (MemoriaDoPc.cs)
  *   "fim"                    → tudo como antes
  */
 internal sealed class JogoAberto
@@ -23,6 +24,7 @@ internal sealed class JogoAberto
             "nucleos" when partes.Length == 3 && int.TryParse(partes[1], out int pid) && pid > 4 => Preferir(pid, partes[2]),
             "fundo" when partes.Length > 1 => Aliviar(pedido["fundo ".Length..]),
             "energia" when partes.Length == 2 && Guid.TryParse(partes[1], out Guid modo) => new { K = "jogo", Fato = "energia", Ok = ModoDeEnergia.Trocar(modo) },
+            "memoria" => new { K = "jogo", Fato = "memoria", Memoria = MemoriaDoPc.Resumo(), Frente = PrimeiroPlano.Ler()?.Pid },
             "fim" => Desfazer(),
             _ => null
         };

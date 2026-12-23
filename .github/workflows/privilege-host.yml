@@ -71,6 +71,9 @@ jobs:
       - name: O vigia de travadas
         run: '& $env:APP privilege-host/testes/travadas-real.cjs'
 
+      - name: A memória de espera
+        run: '& $env:APP privilege-host/testes/memoria-real.cjs'
+
       - name: Outro programa é recusado
         run: node privilege-host/testes/servico-real.cjs recusado
 

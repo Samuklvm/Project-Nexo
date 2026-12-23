@@ -98,7 +98,7 @@ const JOGO = { pid: 4242, name: 'Jogo' };
 test('o jogo abre: núcleos, fundo e energia; fecha: tudo volta antes de o coletor ser solto', async () => {
   const c = montar();
   await c.cuidado.comecou(JOGO);
-  assert.deepEqual(c.resumos.at(-1), { nome: 'Jogo', em: 1000, aberto: true, nucleos: 'cache', fundo: 3, energia: 'subiu' });
+  assert.deepEqual(c.resumos.at(-1), { nome: 'Jogo', em: 1000, aberto: true, nucleos: 'cache', fundo: 3, energia: 'subiu', memoria: 0 });
   assert.deepEqual(c.pedidos.map((p) => p.split(' ')[0]), ['ler', 'fundo', 'nucleos', 'energia']);
   assert.equal(c.pedidos[2], `nucleos 4242 ${faixa(0, 16).join(',')}`);
   assert.equal(c.pedidos[3], `energia ${MELHOR_DESEMPENHO}`);
@@ -121,6 +121,21 @@ test('um jogo que não deixa é anotado e nunca mais é perguntado', async () =>
   assert.equal(c.pedidos.filter((p) => p.startsWith('nucleos')).length, 1);
   await c.cuidado.comecou({ ...JOGO, pid: 99 });
   assert.equal(c.pedidos.filter((p) => p.startsWith('nucleos')).length, 2, 'outro processo é outra pergunta');
+});
+
+test('memória de espera: só com o ajuste ligado, e o total solto se soma no resumo', async () => {
+  const vistos = [];
+  const memoria = { ligada: () => true, cuidar: async (lida, pid) => { vistos.push([lida.frente, pid]); return 500; } };
+  const c = montar({ memoria, respostas: { memoria: { memoria: {}, frente: 7 } } });
+  await c.cuidado.comecou(JOGO);
+  assert.equal(c.resumos.at(-1).memoria, 500);
+  await c.vence(120000);
+  assert.equal(c.resumos.at(-1).memoria, 1000);
+  assert.equal('pid' in c.resumos.at(-1), false, 'o número do processo não vai para a tela');
+  assert.deepEqual(vistos, [[7, 4242], [7, 4242]]);
+  const desligado = montar({ memoria: { ...memoria, ligada: () => false } });
+  await desligado.cuidado.comecou(JOGO);
+  assert.equal(desligado.pedidos.some((p) => p.startsWith('memoria')), false);
 });
 
 test('com um anti-cheat aberto, o processo do jogo não é tocado', async () => {
