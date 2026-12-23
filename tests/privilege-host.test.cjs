@@ -12,6 +12,7 @@ const { doRaioX } = require('../electron/broker/verbos.cjs');
 const { TWEAKS } = require('../electron/system-scan.cjs');
 const { parseKernelDump } = require('../electron/imunidade.cjs');
 const { despejoFalso } = require('./helpers/despejo-falso.cjs');
+const { precisaLimpar } = require('../electron/perf/memoria-de-espera.cjs');
 const { conferirPortaUsb, conferirTravadas } = require('./helpers/eventos-windows.cjs');
 const { servicoFalso } = require('./helpers/servico-falso.cjs');
 
@@ -147,12 +148,37 @@ async function conferirOtimizador(s) {
   assert.equal(await feito(), undefined, 'pedido vazio');
 }
 
+/** A memória de espera: o serviço faz a mesma conta do app. As ventoinhas: a curva só esfria, e qualquer dúvida devolve. */
+async function conferirPlacaEMemoria(pedir) {
+  const GB = 1024 ** 3;
+  for (const m of [[16, 0.3, 6], [16, 2, 9], [16, 0.3, 2], [64, 2, 40], [64, 1.4, 40], [8, 0.41, 5]].map(([total, livre, espera]) => ({ total: total * GB, livre: Math.round(livre * GB), espera: espera * GB }))) {
+    assert.equal((await pedir('memory-standby', m)).result.feito, precisaLimpar(m), JSON.stringify(m));
+  }
+  const placa = async (passos, extra = {}) => (await pedir('gpu-fans', { ventoinhas: 2, alvo: 30, ...extra, passos: passos.map((p) => (typeof p === 'number' ? { calor: p } : p)) })).result.feito;
+  const giros = (r) => r.map((p) => p.giro);
+  const NOSSA = [true, true]; const DELA = [false, false];
+  assert.deepEqual(giros(await placa([35, 55, 65, 74, 78, 90])), [35, 49, 65, 88, 100, 100], 'sobe na hora');
+  assert.deepEqual(giros(await placa([80, 77, 73, 60, 60, 60])), [100, 100, 97, 94, 91, 88], 'desce devagar, e só com 4 °C de respiro');
+  assert.deepEqual(giros(await placa([60, 60, 45], { alvo: 80 })), [80, 80, 77], 'nunca menos do que a placa já pedia nesse calor');
+  let r = await placa([60, {}, 60]);
+  assert.deepEqual([r[0].manual, r[1], r[2]], [NOSSA, { motivo: 'sem-leitura', giro: null, manual: DELA }, { motivo: 'sem-leitura', giro: null, manual: DELA }], 'sem temperatura, a placa volta a mandar');
+  r = await placa([60, { calor: 60, outro: 40 }]);
+  assert.deepEqual(r[1], { motivo: 'outro-programa', giro: null, manual: DELA });
+  r = await placa([60, { calor: 62, recusa: true }]);
+  assert.deepEqual(r[1], { motivo: 'negado', giro: null, manual: DELA });
+  assert.deepEqual(await placa([60], { manual: true }), [{ motivo: 'outro-programa', giro: null, manual: NOSSA }], 'giro escolhido pela pessoa não é tocado');
+  assert.deepEqual(await placa([60], { ventoinhas: 0 }), [{ motivo: 'sem-ventoinha', giro: null, manual: [] }]);
+  r = await placa([60, { calor: 60, fim: true, presa: true }, { calor: 60, presa: true }, 60]);
+  assert.deepEqual(r.slice(1), [{ motivo: 'parado', giro: 100, manual: NOSSA }, { motivo: 'parado', giro: 100, manual: NOSSA }, { motivo: 'parado', giro: null, manual: DELA }], 'o driver não devolveu: 100% até devolver');
+}
+
 /* O C# de verdade contra o cliente de verdade. Precisa do .NET 10 (NEXO_DOTNET=1): roda no CI do serviço. */
-test('serviço em C#: aperto de mão, catálogo, contador e HMAC', { skip: process.env.NEXO_DOTNET ? false : 'sem NEXO_DOTNET=1' }, async () => {
+test('serviço em C#: aperto de mão, catálogo, contador e HMAC', { skip: process.env.NEXO_DOTNET ? false : 'sem NEXO_DOTNET=1' }, async (t) => {
   const projeto = path.join(RAIZ, 'privilege-host', 'testes', 'Testes.csproj');
   assert.equal(spawnSync('dotnet', ['build', projeto, '-v', 'q', '-nologo'], { stdio: 'inherit' }).status, 0);
   const abrir = async () => {
     const filho = spawn('dotnet', [path.join(path.dirname(projeto), 'bin', 'Debug', 'net10.0', 'Testes.dll')], { stdio: ['pipe', 'pipe', 'inherit'] });
+    t.after(() => filho.kill()); // uma falha no meio não deixa o teste esperando
     const linhas = require('node:readline').createInterface({ input: filho.stdout })[Symbol.asyncIterator]();
     const ler = async () => (await linhas.next()).value;
     const conversa = Conversa.abrir(await ler());
@@ -199,6 +225,7 @@ test('serviço em C#: aperto de mão, catálogo, contador e HMAC', { skip: proce
   assert.deepEqual((await s.pedir('boot-events', { xml })).result.feito, { id: 101, at: Date.UTC(2026, 11, 20, 10, 0, 0, 500), d: { Name: 'Discord.exe', TotalTime: '8200' } });
   await conferirOtimizador(s);
   await conferirTravadas(s.pedir);
+  await conferirPlacaEMemoria(s.pedir);
   s.fim();
   // Uma linha repetida (replay) e uma alterada fecham a conversa.
   const r = await abrir();

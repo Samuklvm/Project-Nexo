@@ -72,7 +72,7 @@
   document.getElementById('account-chip').addEventListener('click', () => { Nexo.go('settings', { anchor: 'account-sheet' }); });
 
   /* ---------- Segundo plano ---------- */
-  const TOGGLES = { 'set-tray': 'tray', 'set-auto': 'autoSession', 'set-login': 'openAtLogin', 'set-covers': 'onlineCovers', 'set-arrumar': 'arrumarJogo', 'set-espera': 'limparEspera' };
+  const TOGGLES = { 'set-tray': 'tray', 'set-auto': 'autoSession', 'set-login': 'openAtLogin', 'set-covers': 'onlineCovers', 'set-arrumar': 'arrumarJogo', 'set-espera': 'limparEspera', 'set-placa-fria': 'placaFria' };
   let semEspera = false; // o serviço de ajustes não está neste PC
   function applySettings(settings) {
     for (const [id, key] of Object.entries(TOGGLES)) document.getElementById(id).checked = Boolean(settings[key]);
@@ -115,7 +115,23 @@
     nota.textContent = nota.hidden ? '' : t('settings.espera.semServico');
   }
   bridge?.onGameTuning?.(mostrarArrumado);
-  Nexo.on('view', (view) => { if (view === 'settings') { void refresh(); bridge?.getSettings?.().then(applySettings).catch(() => {}); bridge?.gameTuning?.().then(mostrarArrumado).catch(() => {}); } });
+  /** As ventoinhas da placa: o que está acontecendo agora, ou por que o Nexo não mexeu nelas. */
+  const SEM_PLACA_FRIA = { 'sem-nvidia': 'semNvidia', 'driver-antigo': 'driverAntigo', 'sem-ventoinha': 'semVentoinha', 'outro-programa': 'outroPrograma', 'sem-leitura': 'semLeitura', negado: 'negado', medindo: 'medindo' };
+  function mostrarPlacaFria(estado) {
+    const { servico, ultimo } = estado || {};
+    const giro = (valor) => NexoI18n.fmtPercent(valor / 100);
+    let texto = '';
+    if (servico === false || ultimo?.motivo === 'sem-servico') texto = t('settings.espera.semServico');
+    else if (Object.hasOwn(SEM_PLACA_FRIA, ultimo?.motivo || '')) texto = t(`settings.placaFria.${SEM_PLACA_FRIA[ultimo.motivo]}`);
+    else if (ultimo?.aberto && ultimo.giro) texto = t('settings.placaFria.agora', { jogo: ultimo.nome, calor: ultimo.calor, giro: giro(ultimo.giro) });
+    else if (ultimo?.pico && !ultimo.aberto) texto = t('settings.placaFria.antes', { jogo: ultimo.nome, giro: giro(ultimo.pico) });
+    const linha = document.getElementById('placa-fria-ultimo');
+    linha.textContent = texto;
+    linha.hidden = !texto;
+    document.getElementById('set-placa-fria').disabled = servico === false;
+  }
+  bridge?.onGpuCooling?.(mostrarPlacaFria);
+  Nexo.on('view', (view) => { if (view === 'settings') { void refresh(); bridge?.getSettings?.().then(applySettings).catch(() => {}); bridge?.gameTuning?.().then(mostrarArrumado).catch(() => {}); bridge?.gpuCooling?.().then(mostrarPlacaFria).catch(() => {}); } });
 
   /* ---------- Contas e conexões (Steam deste PC, Xbox, Discord) ---------- */
   let connections = null;

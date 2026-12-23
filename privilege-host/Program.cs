@@ -25,6 +25,9 @@ internal static class Program
         builder.Logging.AddFilter<EventLogLoggerProvider>("Nexo.PrivilegeHost", LogLevel.Information);
         builder.Services.AddSingleton<Verbos>();
         builder.Services.AddHostedService<Servico>();
+        // Toda saída em que ainda dá para rodar código, inclusive um erro sem dono, passa por aqui.
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Ventoinhas.Sair();
+        AppDomain.CurrentDomain.UnhandledException += (_, _) => Ventoinhas.Sair();
         builder.Build().Run();
         return 0;
     }
