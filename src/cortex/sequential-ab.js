@@ -15,6 +15,7 @@
  *    da sessão, só valem as somas dela. O estado é um JSON pequeno.
  *
  *   criar({ alfa, g, maxAmostras, minEfeito }) → estado · somar(estado, { d, x }) · novaSessao(estado) · ler(estado)
+ *   cabe(estado) → a sessão atual já vale como prova? · sanear(cru) → o estado lido do disco, conferido, ou null
  *   ler → { veredito: 'melhor'|'pior'|'igual'|'inconclusivo'|'medindo', e, n, efeito, ic: [de, ate] }
  */
 (function (root, factory) {
@@ -106,5 +107,23 @@
     return { veredito, e: Math.exp(Math.min(LOG_MAX, log)), n, efeito, ic };
   }
 
-  return { PADRAO, criar, ler, novaSessao, somar };
+  /** A sessão atual já tem pares bastantes para virar prova sozinha? */
+  const cabe = (estado) => contas(estado.s) !== null;
+
+  const CAMPOS = ['n', 'd', 'dd', 'x', 'xx', 'xd'];
+  const inteiro = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+  /** Um estado que veio do disco: devolve uma cópia só com o que a conta usa, ou null se algo não fecha. */
+  function sanear(cru) {
+    if (cru?.v !== 1 || !Array.isArray(cru.fechadas) || cru.fechadas.length > 200 || !inteiro(cru.s?.n, 1e6) || !CAMPOS.every((k) => finite(cru.s[k]))) return null;
+    if (!cru.fechadas.every((f) => inteiro(f?.n, 1e6) && finite(f.log) && finite(f.efeito) && f.zz > 0 && finite(f.zz))) return null;
+    try {
+      const limpo = criar({ alfa: cru.alfa, g: cru.g, maxAmostras: cru.maxAmostras, minEfeito: cru.minEfeito });
+      // JSON não guarda Infinity: "ainda não dá para dizer" volta como null.
+      limpo.fechadas = cru.fechadas.map((f) => ({ n: f.n, log: f.log, efeito: f.efeito, zz: f.zz, meia: finite(f.meia) ? f.meia : Infinity }));
+      for (const k of CAMPOS) limpo.s[k] = cru.s[k];
+      return limpo;
+    } catch { return null; }
+  }
+
+  return { PADRAO, cabe, criar, ler, novaSessao, sanear, somar };
 });

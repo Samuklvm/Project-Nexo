@@ -118,13 +118,13 @@
   }
 
   /**
-   * Escolhe as próximas ideias: primeiro as nunca testadas aqui (menor risco e mais promissoras primeiro), espalhadas
+   * Escolhe as próximas ideias: primeiro o teste que parou no meio; depois as nunca testadas aqui (menor risco e mais promissoras primeiro), espalhadas
    * entre os grupos; depois pelo TPE (l(x)/g(x) da evidência, com esquecimento; o ganho médio desempata). Tabu fica de fora.
    * support: { id: { indexes | min/max } } lido do PC; hybrid: false tira os ajustes de núcleos de eficiência.
    * only: lista de ajustes (o Cortex pede um por vez); com ela, só esses viram braços. Sem ela (null), todos.
    * envTag: o ambiente atual (driver de vídeo + Windows), para o TPE dar mais peso ao que foi medido nele.
    */
-  function chooseCandidates({ baseline = {}, evidence = {}, tabu = [], count = 4, allowRisk = 'moderado', support = null, hybrid = null, benchSupport = null, only = null, envTag = null, now = Date.now() } = {}) {
+  function chooseCandidates({ baseline = {}, evidence = {}, tabu = [], count = 4, allowRisk = 'moderado', support = null, hybrid = null, benchSupport = null, only = null, envTag = null, goal = 'geral', now = Date.now() } = {}) {
     const blocked = new Set(tabu);
     const wanted = Array.isArray(only) ? new Set(only.map(String)) : null;
     const maxRisk = RISK_RANK[allowRisk] || 1;
@@ -144,9 +144,11 @@
         if (blocked.has(key)) return;
         const seen = evidence[key];
         const untested = !seen || !seen.n;
+        // Um teste cortado no meio (a pessoa voltou ao PC) termina antes de qualquer ideia nova.
+        const resumed = ctx.continua(seen, { goal, envTag, now, de: ctx.partida([knob.id], baseline) });
         const tpeScore = untested ? null : (tpe.get(key) ?? 0);
-        const score = untested ? 1000 - (RISK_RANK[knob.risk] || 1) * 10 + (knob.prior ?? PRIOR[knob.id] ?? 1) * 4 + (NOVELTY_BONUS[knob.novelty] || 0) - index * 0.5 : tpeScore + (seen.mean || 0) * 0.01;
-        arms.push({ ...arm, key, untested, score, tpe: tpeScore === null ? null : round1(tpeScore), risk: knob.risk, group: knob.group, benches, novelty: untested ? 'inedito-aqui' : knob.novelty });
+        const score = resumed ? 2000 : untested ? 1000 - (RISK_RANK[knob.risk] || 1) * 10 + (knob.prior ?? PRIOR[knob.id] ?? 1) * 4 + (NOVELTY_BONUS[knob.novelty] || 0) - index * 0.5 : tpeScore + (seen.mean || 0) * 0.01;
+        arms.push({ ...arm, key, untested, ...(resumed ? { resumed } : {}), score, tpe: tpeScore === null ? null : round1(tpeScore), risk: knob.risk, group: knob.group, benches, novelty: untested ? 'inedito-aqui' : knob.novelty });
       });
     }
     arms.sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));
