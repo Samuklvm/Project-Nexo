@@ -406,6 +406,9 @@
             <div class="sheet-head"><div><h3><span data-i18n="cortex.saude.internetLentaDiagnosticoRede">Internet lenta? Diagnóstico de rede</span> <button class="info" type="button" data-op="net-dns" aria-label="Detalhes da operação: diagnóstico de rede" data-i18n-aria-label="cortex.saude.detalhesOperacaoDiagnosticoRede">i</button></h3><p class="muted" data-i18n="cortex.saude.quandoInternetBoaMas">Para quando a internet está boa, mas os sites demoram para abrir. Mede o DNS, o IPv6, o proxy, o cabo e um site de verdade, e sugere a correção. Nada muda sem você confirmar.</p></div>
               <button class="btn primary" id="net-run" type="button" data-i18n="cortex.saude.diagnosticarRede">Diagnosticar a rede</button></div>
             <div id="net-result"><p class="muted" data-i18n="cortex.saude.levaUns15Segundos">Leva uns 15 segundos e não muda nada no PC.</p></div>
+            <div class="net-carga"><div class="net-fix"><div><b data-i18n="cortex.net.cargaTitulo">O ping sobe quando a internet está cheia?</b><p class="muted" data-i18n="cortex.net.cargaExplica">Alguém baixa um arquivo grande e o seu jogo online trava? Este teste enche o download e depois o envio, e mede quanto o ping sobe. Leva uns 25 segundos.</p></div>
+              <div class="net-carga-botoes"><button class="btn sm" id="net-carga-stop" type="button" data-i18n="cortex.net.cargaParar" hidden>Parar</button><button class="btn sm" id="net-carga-run" type="button" data-i18n="cortex.net.cargaTestar">Testar</button></div></div>
+              <div id="net-carga-result"></div></div>
           </section>
         </div>
         <div class="cx-part cx-sala cx-conversa" id="cx-conversa" role="tabpanel" aria-labelledby="cx-part-conversa">
@@ -863,6 +866,7 @@
   <script src="src/view-errors.js"></script>
   <script src="src/telemetry.js"></script>
   <script src="src/view-net.js"></script>
+  <script src="src/view-net-carga.js"></script>
   <script src="src/view-cloud.js"></script>
   <script src="src/view-sync2/painel.js"></script>
   <script src="src/view-sync2.js"></script>

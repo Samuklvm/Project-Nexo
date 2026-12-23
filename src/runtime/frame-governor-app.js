@@ -29,10 +29,15 @@
   document.addEventListener('visibilitychange', oculto);
   oculto();
 
-  // Jogo em primeiro plano (a sonda manda a cada 4 s enquanto uma sessão grava): nada de céu animado por cima dele.
+  // Jogo em primeiro plano (a sonda manda a cada 4 s enquanto uma sessão grava): nada de céu animado por cima dele. Quando a
+  // sessão acaba, a sonda para de mandar, então o silêncio também solta a pausa.
+  let silencio = null;
   try {
-    window.desktopBridge?.onProbe?.((amostra) => {
-      if (amostra && amostra.fg && amostra.fg.isGame === true) rage.pausar('jogo'); else rage.retomar('jogo');
+    desktopBridge?.onProbe?.((amostra) => {
+      clearTimeout(silencio);
+      if (amostra?.fg?.isGame !== true) { rage.retomar('jogo'); return; }
+      rage.pausar('jogo');
+      silencio = setTimeout(() => rage.retomar('jogo'), 30000);
     });
   } catch { /* fora do app desktop */ }
 

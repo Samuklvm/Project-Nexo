@@ -1,6 +1,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-const call = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
+// O Electron embrulha o erro do processo principal ("Error invoking remote method 'canal': Error: …"): a tela mostra só a frase.
+const EMBRULHO = /^Error invoking remote method '[^']{0,200}': (?:[A-Za-z]{0,40}Error: )?/;
+const call = async (channel, ...args) => {
+  try { return await ipcRenderer.invoke(channel, ...args); } catch (error) { throw new Error(String(error?.message || error).replace(EMBRULHO, '')); }
+};
 const UI_LANGUAGES = new Set(['en', 'pt-BR', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh-CN', 'ru']);
 const uiLanguageArg = process.argv.find(arg => arg.startsWith('--nexo-ui-language='));
 const installedUiLanguage = uiLanguageArg?.slice('--nexo-ui-language='.length);
@@ -287,6 +291,9 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   signInSteam: () => call('steam:sign-in'),
   diagnoseNetwork: () => call('net:diagnose'),
   fixNetwork: (request) => call('net:fix', request),
+  loadTestNetwork: () => call('net:carga'),
+  stopNetworkLoadTest: () => call('net:carga-parar'),
+  onNetworkLoadStep: subscribe('net:carga-passo'),
   signInXbox: () => call('xbox:sign-in'),
   signOutXbox: () => call('xbox:sign-out'),
   setDiscord: (patch) => call('discord:set', patch),

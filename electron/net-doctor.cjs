@@ -14,6 +14,7 @@
  * Nada aqui muda o PC: as correções ficam em main.cjs/elevate.cjs, com confirmação e registro no Diário.
  */
 const { t, tp, fmtNumber } = require('../src/i18n.js');
+const { checagem } = require('./net/rpm.cjs');
 
 const NAMES = ['www.google.com', 'www.youtube.com', 'www.wikipedia.org', 'www.microsoft.com', 'www.cloudflare.com', 'www.amazon.com'];
 /*
@@ -61,7 +62,7 @@ $dc = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\Tc
   disabledComponents = if ($null -ne $dc) { [int]$dc } else { $null }
 } | ConvertTo-Json -Compress -Depth 4`;
 
-function createNetDoctor({ dns, net, https, os, fs, platform = process.platform, runPowerShell, resolveProxy, randomBytes = require('node:crypto').randomBytes, now = () => performance.now() }) {
+function createNetDoctor({ dns, net, https, os, fs, platform = process.platform, runPowerShell, resolveProxy, carga, randomBytes = require('node:crypto').randomBytes, now = () => performance.now() }) {
   const timed = async (work, timeoutMs) => {
     const start = now();
     let timer;
@@ -182,6 +183,7 @@ function createNetDoctor({ dns, net, https, os, fs, platform = process.platform,
     }
     results.http = [];
     for (const url of HTTP_PROBES) results.http.push(await httpProbe(url));
+    results.carga = carga?.() || null; // o último teste da internet cheia (só roda quando a pessoa pede)
     return results;
   }
 
@@ -293,6 +295,9 @@ function analyze(m) {
     if (wired && Number.isFinite(mbps) && mbps > 0 && mbps <= 100) add({ id: 'link', level: 'aviso', title: t('system.rede.caboLento', { velocidade: adapter.linkSpeed || `${mbps} Mbps` }), detail: t('system.rede.caboBomNumaPortaGigabit', { description: adapter.description }) });
     else add({ id: 'link', level: 'ok', title: wired ? t('system.rede.caboRede') : 'Wi-Fi', detail: adapter.linkSpeed ? t('system.rede.conectadoA', { placa: adapter.description, velocidade: adapter.linkSpeed }) : `${adapter.description}.` });
   }
+
+  const cheia = checagem(m.carga, { t, fmtNumber });
+  if (cheia) add(cheia);
 
   // Sempre à mão: limpar o cache de DNS; e, só no Windows, o reparo profundo como último recurso.
   fixes.set('limpar-dns', { id: 'limpar-dns', label: t('system.rede.limparCacheDns'), windowsOnly: false, admin: false, reversible: false });

@@ -21,3 +21,4 @@ privilege-host/testes/bin/
 privilege-host/testes/obj/
 native/shm/build/
 native/psi/build/
+dev/rede/*.pem

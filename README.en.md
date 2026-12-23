@@ -123,7 +123,7 @@
   </tr>
 </table>
 
-- **Slow internet? Network diagnosis:** for when the connection is fine but sites take long to open. It compares your network's DNS with Cloudflare's and Google's, tests IPv6, the proxy, the cable and a real site, and suggests the fix (like switching DNS), with undo from the Journal.
+- **Slow internet? Network diagnosis:** for when the connection is fine but sites take long to open. It compares your network's DNS with Cloudflare's and Google's, tests IPv6, the proxy, the cable and a real site, and suggests the fix (like switching DNS), with undo from the Journal. A second test fills the connection and shows how much the ping rises, which is what stalls an online game when someone downloads a file.
 - **Safe cleanup:** old temporary files, crash reports and the Recycle Bin, with a preview of what goes and how much space comes back.
 - **Power plan, startup and maintenance:** switch power plans with a benchmark before and after, see programs that start with the system, optimize drives and check system files.
 - **Deep analysis:** in at least 60 seconds, it understands the PC part by part (the chipset and what it allows, the processor generation, each memory stick's rated speed from its part number, the PCIe link of the graphics card and the SSD, the monitor's port and refresh rate), reads 30 days of events, shows what weighs behind the game (never blaming the game, the launchers or Nexo itself), runs a short load test and builds a plan for that PC.

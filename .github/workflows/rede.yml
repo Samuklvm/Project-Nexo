@@ -1,0 +1,68 @@
+name: Conferir o teste da internet cheia
+
+# O teste (electron/net/) roda contra uma fila de verdade do Linux (tc) e contra a Cloudflare, antes de ir para uma release.
+
+on:
+  pull_request:
+    paths: ['electron/net/**', 'dev/rede/**', '.github/workflows/rede.yml']
+  push:
+    branches: [main]
+    paths: ['electron/net/**', 'dev/rede/**', '.github/workflows/rede.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fila:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Quem envia não enche a própria fila (o Linux segura cada conexão antes disso): o gargalo tem de ser outra máquina no meio.
+      - name: Um roteador de 40 Mbps no meio, com 20 ms de ping
+        run: |
+          sudo modprobe -a sch_tbf sch_htb sch_fq_codel || { sudo apt-get update -q && sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe -a sch_tbf sch_htb sch_fq_codel; }
+          sudo ip netns add roteador
+          sudo ip netns add longe
+          sudo ip link add pc type veth peer name casa netns roteador
+          sudo ip -n longe link add servidor type veth peer name rua netns roteador
+          sudo ip addr add 10.77.1.2/24 dev pc
+          sudo ip -n roteador addr add 10.77.1.1/24 dev casa
+          sudo ip -n roteador addr add 10.77.2.1/24 dev rua
+          sudo ip -n longe addr add 10.77.2.2/24 dev servidor
+          sudo ip link set pc up
+          for porta in 'roteador casa' 'roteador rua' 'longe servidor' 'longe lo'; do read -r rede nome <<< "$porta"; sudo ip -n "$rede" link set "$nome" up; done
+          sudo ip netns exec roteador sysctl -q net.ipv4.ip_forward=1
+          sudo ip route add 10.77.2.0/24 via 10.77.1.1
+          sudo ip -n longe route add default via 10.77.2.1
+          sudo ethtool -K pc tso off gso off gro off
+          sudo ip netns exec longe ethtool -K servidor tso off gso off gro off
+          for nome in casa rua; do sudo ip netns exec roteador ethtool -K "$nome" tso off gso off gro off; done
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=longe.teste -addext subjectAltName=DNS:longe.teste -keyout dev/rede/chave.pem -out dev/rede/certificado.pem 2> /dev/null
+          echo '10.77.2.2 longe.teste' | sudo tee -a /etc/hosts
+          sudo ip netns exec longe "$(command -v node)" dev/rede/servidor.cjs 8443 20 > servidor.log 2>&1 &
+          sleep 2
+      - name: Roteador com fila enorme
+        run: |
+          for nome in casa rua; do sudo ip netns exec roteador tc qdisc add dev "$nome" root tbf rate 40mbit burst 32kbit limit 2500000; done
+          NODE_EXTRA_CA_CERTS=dev/rede/certificado.pem node dev/rede/fila-real.cjs https://longe.teste:8443 ruim
+          sudo ip netns exec roteador tc -s qdisc
+      - name: O mesmo roteador com controle de fila
+        run: |
+          for nome in casa rua; do
+            sudo ip netns exec roteador tc qdisc del dev "$nome" root
+            sudo ip netns exec roteador tc qdisc add dev "$nome" root handle 1: htb default 1
+            sudo ip netns exec roteador tc class add dev "$nome" parent 1: classid 1:1 htb rate 40mbit burst 16k
+            sudo ip netns exec roteador tc qdisc add dev "$nome" parent 1:1 handle 10: fq_codel
+          done
+          NODE_EXTRA_CA_CERTS=dev/rede/certificado.pem node dev/rede/fila-real.cjs https://longe.teste:8443 boa
+      - name: A internet de verdade
+        run: node dev/rede/internet-real.cjs
