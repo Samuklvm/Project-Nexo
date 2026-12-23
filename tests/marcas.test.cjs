@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { criarMarcas, janela, sinais, TIPOS } = require('../src/cortex/marcas.cjs');
 const { criarCaixaPreta } = require('../src/cortex/caixapreta.js');
-const { CAUSA_DO_SINAL } = require('../src/cortex/engine/sinais.cjs');
+const { NO_DO_SINAL } = require('../src/cortex/grafo-incidentes.cjs');
 const { createMangoRunner } = require('../electron/mangohud.cjs');
 const { createMemory } = require('../src/cortex/memory.cjs');
 const { createCortex } = require('../src/cortex/cortex.cjs');
@@ -63,7 +63,7 @@ test('os sinais: quem ficou parado vale no lugar da medida geral, e todo sinal t
   for (const s of lidos) assert.ok(s.texto.length > 30 && !/cortex\.|[{}]/.test(s.texto), s.id);
   assert.match(lidos.find((s) => s.id === 'espera-disco').texto, /Loader/);
   assert.deepEqual(sinais(undefined), []);
-  for (const id of ['espera-disco', 'psi-io', 'espera-memoria', 'psi-memory', 'espera-video', 'psi-cpu', 'som']) assert.ok(CAUSA_DO_SINAL[id], `${id} aponta uma causa do mapa`);
+  for (const id of ['espera-disco', 'psi-io', 'espera-memoria', 'psi-memory', 'espera-video', 'psi-cpu']) assert.ok(NO_DO_SINAL[id], `${id} aponta um nó do mapa`);
 });
 
 test('MangoHud: a hora do pior quadro sai do log, e a Caixa-Preta a leva para o incidente', async () => {

@@ -5,7 +5,6 @@
 const { app, shell, dialog } = require('electron');
 const fs = require('fs/promises');
 const path = require('path');
-const Imunidade = require('../../src/cortex/imunidade.js');
 const { createConversa } = require('../conversa.cjs');
 const { createNexoExecutor } = require('../ia-tools/montar.cjs');
 const Externos = require('../external-whitelist.cjs');
@@ -25,17 +24,6 @@ module.exports = function instalar(nx) {
       for (const r of Array.isArray(group) ? group : []) if (Number.isFinite(r?.celsius) && (max === null || r.celsius > max)) max = r.celsius;
     }
     return max;
-  }
-  /** A Imunidade em poucas linhas para a Conversa: só a última leitura (nunca coleta na hora da pergunta). */
-  function conversaImunidade() {
-    const d = imunidade.peek?.();
-    if (!d || !d.at) return null;
-    try {
-      const nvme = (d.nvme || []).map((disk) => (disk.log ? { ...Imunidade.nvme(disk.log, disk.historico || []), id: disk.id, nome: disk.nome } : null)).filter(Boolean);
-      const r = { nvme, autopsia: d.platform === 'win32' ? Imunidade.autopsia(d.dumps || [], d.eventos || {}) : null, drivers: Imunidade.drivers(d.drivers || {}) };
-      const vida = nvme.filter((x) => Number.isFinite(x.vida)).map((x) => t('jarvis.vida', { nome: x.nome || 'SSD', vida: x.vida }));
-      return { at: d.at, avisos: Imunidade.avisos(r).map((a) => a.texto).slice(0, 4), ssd: vida.slice(0, 2), telasAzuis: r.autopsia ? r.autopsia.casos.length : null };
-    } catch { return null; }
   }
   let vivo = null; // os avisos da pergunta em andamento para a Caixa de Vidro (uma pergunta por vez)
   /** As lembranças para esta pergunta: por palavra e, com o modelo baixado, também por sentido (0.11.19). */
@@ -64,7 +52,7 @@ module.exports = function instalar(nx) {
       analise: views.deep ? { at: views.deep.at, sinais: (views.deep.signals || []).map(conversaLabel) } : null,
       aprendizado: views.learning ? { days: views.learning.days, episodes: views.learning.episodes } : null,
       // 0.11.16: a Imunidade (última leitura) e o sismógrafo da temperatura (vem da tela, onde ele mora).
-      imunidade: conversaImunidade(),
+      imunidade: nx.resumoImunidade(),
       sismografo: extra && extra.sismografo ? extra.sismografo : null,
       // Fase 3: as lembranças que mais pesam para esta pergunta (recência × importância × relevância) e o humor do Cortex.
       lembrancas: lembrancas || [],

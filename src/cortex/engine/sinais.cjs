@@ -6,9 +6,8 @@
  * acontecer neste PC. Correlação nunca prova nada (a regra de ouro do mapa continua: só experimento leva a "apoiada");
  * ela só muda o peso inicial das suspeitas, para o motor testar primeiro o que a máquina já mostrou.
  *
- *   Caixa-Preta  incidentes das últimas 24 h: cada sinal do incidente aponta uma causa do mapa
- *                (VRAM estourando → gpu; compositor → programa_pesado; DPC alto e cache de shader → driver_antigo;
- *                mouse em 8 kHz → cpu). Vale para travadas e quadros ruins.
+ *   Caixa-Preta  incidentes das últimas 24 h: cada sinal do incidente aponta um nó do mapa (src/cortex/grafo-incidentes.cjs:
+ *                VRAM estourando → vram_spill, DPC alto → dpc_latency...). Vale para travadas e quadros ruins.
  *   Imunidade    driver de vídeo trocado há menos de 7 dias e menos de 5 aberturas de jogo desde então → driver_antigo.
  *   CUSUM        a média por hora da temperatura do processador (7 dias) mudou de patamar para cima nas últimas 72 h
  *                (src/cortex/raciocinio.js createCusum) → temp_cpu, para os sintomas que o calor explica.
@@ -19,34 +18,22 @@
 'use strict';
 
 const Raciocinio = require('../raciocinio.js');
+const { nosDe } = require('../grafo-incidentes.cjs');
 
 const H = 3600000;
 const DIA = 24 * H;
 const SINTOMAS_INCIDENTE = new Set(['travadas', 'quadros_ruins']);
 const SINTOMAS_CALOR = new Set(['temp_cpu', 'clock_queda', 'cpu', 'travadas', 'quadros_ruins']);
-const CAUSA_DO_SINAL = {
-  vram: 'gpu', dwm: 'programa_pesado', audio: 'driver_antigo', shader: 'driver_antigo', mouse8k: 'cpu',
-  'espera-disco': 'disk', 'psi-io': 'disk', 'espera-memoria': 'mem', 'psi-memory': 'mem', 'espera-video': 'gpu', 'psi-cpu': 'cpu', som: 'cpu',
-  irq: 'driver_antigo', 'softirq-rede': 'driver_antigo', 'softirq-disco': 'disk', 'softirq-outro': 'cpu', 'irq-nucleo': 'driver_antigo',
-  'driver-soma': 'driver_antigo', pagina: 'mem', 'disco-lento': 'disk', 'vram-saiu': 'gpu', 'travado-por': 'programa_pesado', compositor: 'programa_pesado', programa: 'programa_pesado', freio: 'temp_cpu',
-  'medidor-alheio': 'programa_pesado', 'quadro-gpu': 'gpu', 'conexao-lenta': 'gpu', 'usb-lento': 'cpu'
-};
 const CARENCIA_ABERTURAS = 5;
 const CUSUM_CACHE_MS = 10 * 60000;
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 
 const ligacao = (from, to, weight, origem) => ({ id: `${from}>${to}`, from, to, weight: Math.round(weight * 100) / 100, origem });
 
-/** Sinais dos incidentes recentes → { causa: quantas vezes }. */
+/** Incidentes recentes → { nó do mapa: em quantos deles apareceu }. */
 function contarIncidentes(eventos) {
   const conta = {};
-  for (const e of eventos) {
-    const sinais = e && e.data && Array.isArray(e.data.sinais) ? e.data.sinais : [];
-    for (const s of sinais) {
-      const causa = s && CAUSA_DO_SINAL[s.id];
-      if (causa) conta[causa] = (conta[causa] || 0) + 1;
-    }
-  }
+  for (const e of eventos) for (const no of nosDe(e?.data?.sinais)) conta[no] = (conta[no] || 0) + 1;
   return conta;
 }
 
@@ -110,4 +97,4 @@ function createSinais({ memory, now = Date.now, imunidade = () => null } = {}) {
   return { correlations, patamar, limparCache: () => { cache = null; } };
 }
 
-module.exports = { createSinais, contarIncidentes, deriva, CAUSA_DO_SINAL };
+module.exports = { createSinais, contarIncidentes, deriva };

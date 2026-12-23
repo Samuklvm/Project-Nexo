@@ -116,14 +116,18 @@ module.exports = function instalar(parte) {
     }
   }
 
-  function create(anomaly) {
-    const inv = put('investigacao', { data: { anomaly, symptom: anomaly.symptom } });
-    heads.set(inv, { id: inv, kind: 'investigacao', inv: null, data: { anomaly, symptom: anomaly.symptom } });
+  function forjar(anomaly) {
     const extra = typeof correlations === 'function' ? correlations(anomaly) : correlations;
     // O que este sistema tem (ctx.knobs / ctx.benches): o forjador não prevê ajuste nem teste que não existe aqui.
     const here = (typeof ctx === 'function' ? ctx() : ctx) || {};
     // here.mudados: ajustes que o Diário de alterações mostra mexidos ({ knob: quando }); pesam mais, sem podar nenhum.
-    const hyps = Forge.forge(anomaly, map, { correlations: Array.isArray(extra) ? extra : [], knobs: here.knobs, benches: here.benches, mudados: here.mudados, now: now() });
+    return Forge.forge(anomaly, map, { correlations: Array.isArray(extra) ? extra : [], knobs: here.knobs, benches: here.benches, mudados: here.mudados, now: now() });
+  }
+
+  function create(anomaly) {
+    const inv = put('investigacao', { data: { anomaly, symptom: anomaly.symptom } });
+    heads.set(inv, { id: inv, kind: 'investigacao', inv: null, data: { anomaly, symptom: anomaly.symptom } });
+    const hyps = forjar(anomaly);
     for (const h of hyps) put('hipotese', { inv, data: h });
     put('crenca', { inv, data: { beliefs: Object.fromEntries(hyps.map((h) => [h.key, h.prior])) } });
     const value = anomaly.data && finite(anomaly.data.value) ? anomaly.data.value : undefined;
@@ -133,6 +137,25 @@ module.exports = function instalar(parte) {
     return inv;
   }
 
+  /**
+   * A travada nova mostrou um sinal que ninguém aqui suspeitava (anomaly.data.nos, da Caixa-Preta): entra como suspeita,
+   * com o peso que teria numa investigação nova, e as outras cedem na mesma proporção.
+   */
+  function desconfiar(s, anomaly) {
+    const nos = Array.isArray(anomaly.data?.nos) ? anomaly.data.nos : [];
+    const conhecidas = new Set(s.hyps.map((h) => h.cause));
+    if (nos.every((no) => conhecidas.has(no))) return;
+    const novas = forjar(anomaly).filter((h) => nos.includes(h.cause) && !conhecidas.has(h.cause));
+    if (!novas.length) return;
+    const resto = 1 - novas.reduce((soma, h) => soma + h.prior, 0);
+    const beliefs = Object.fromEntries(s.hyps.map((h) => [h.key, (finite(s.beliefs[h.key]) ? s.beliefs[h.key] : h.prior) * resto]));
+    for (const h of novas) { put('hipotese', { inv: s.inv, data: h }); beliefs[h.key] = h.prior; }
+    s.crencaId = put('crenca', { inv: s.inv, prev: s.crencaId, data: { beliefs } });
+    s.beliefs = beliefs;
+    s.hyps.push(...novas);
+    for (const h of novas) think(s.inv, { type: 'suspeito', hypothesis: slimHyp(h), belief: h.prior });
+  }
+
   function attachOnce(anomaly) {
     const symptom = anomaly && anomaly.symptom;
     if (typeof symptom !== 'string' || !symptom) return null;
@@ -140,6 +163,7 @@ module.exports = function instalar(parte) {
     if (inv == null) return null;
     const s = load(inv);
     if (!s) return null;
+    desconfiar(s, anomaly);
     if (s.waiting) {
       const a = s.waiting.data.action;
       const given = anomaly.data && anomaly.data.outcome;

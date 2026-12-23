@@ -85,6 +85,7 @@ function instalarCientista(cerebro) {
       ligacoes: Consolidador.ligacoes(map.edges().filter((e) => map.state(e.id) !== 'derrubada'))
     };
     if (!memory.setMeta(RETRATO, JSON.stringify(retrato))) log('cientista', 'o retrato da noite não gravou', 'aviso');
+    cerebro.notarViradas(retrato.viradas);
     return retrato.medidas.length;
   }
   /** O retrato da última noite, com a nota das previsões de agora. null: ainda não fez, ou é velho demais. */

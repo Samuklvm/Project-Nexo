@@ -21,7 +21,7 @@ const FG_DEEP_MS = 30000; // no profundo, o primeiro plano (PowerShell) só a ca
 // No leve, depois de "tem jogo" ou "não sei", 10 min sem perguntar de novo: a ociosidade do Windows ignora o controle,
 // e quem joga com ele parece parado o tempo todo (a consulta pesaria a cada minuto durante o jogo).
 const FG_LEVE_BACKOFF_MS = 10 * MIN;
-const QUEUE_KINDS = ['lentidao', 'sessao']; // eventos que viram anomalia (e são relidos depois de reiniciar)
+const QUEUE_KINDS = ['lentidao', 'sessao', 'incidente', 'surpresa', 'tela-azul']; // eventos que viram anomalia (e são relidos depois de reiniciar)
 const MINE_DAYS = 14;
 const GAME_PAD_MIN = 15; // minutos em volta de um minuto com o jogo de culprit que ainda contam como "jogando"
 const HOT_MINUTES = 5; // minutos quentes (>= HOT_C) fora de jogo para a temperatura contar como acima do normal

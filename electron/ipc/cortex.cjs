@@ -229,7 +229,10 @@ module.exports = function instalar(nx) {
   const janelaPronta = () => Boolean(nx.mainWindow && !nx.mainWindow.isDestroyed());
   const naBateria = () => Boolean(powerMonitor?.isOnBatteryPower?.());
   // 0.11.18 (item 70): o driver de vídeo trocado há pouco vira pista do motor (o mesmo peek da Caixa-Preta).
-  const espiarImunidade = () => { try { return nx.imunidade?.peek?.() || null; } catch { return null; } };
+  // 0.11.20: e os avisos dela viram a pergunta que o Cortex deixa pronta.
+  const espiarImunidade = () => {
+    try { const im = nx.imunidade?.peek?.(); return im ? { driverMudouEm: im.driverMudouEm ?? null, aberturasDesde: im.aberturasDesde ?? null, avisos: nx.resumoImunidade?.()?.avisos || [] } : null; } catch { return null; }
+  };
   const pensar = (extra) => async (messages, { trace = null, esquema = null } = {}) => (await nx.menteViva.raciocinar(trace, (vivo) => nx.ia.ask(comIdioma(messages), { freeOnly: true, esquema, ...extra, ...vivo }))).text;
   /** O que o Cortex pede ao app e espera a resposta: vale igual com ele aqui ou no processo auxiliar. */
   const pedidos = {
@@ -275,7 +278,6 @@ module.exports = function instalar(nx) {
   /** O retrato que o Cortex lê sem esperar quando mora no processo auxiliar (a cada 2 s). */
   let jogosMandados = '';
   function ambiente(completo) {
-    const im = espiarImunidade();
     const biblioteca = nx.library.execNames();
     const vistos = cortexIsGame.nomes();
     const jogos = JSON.stringify([biblioteca, vistos]);
@@ -283,7 +285,7 @@ module.exports = function instalar(nx) {
     jogosMandados = jogos;
     return {
       idioma: nx.i18nMain?.locale, ociosoSeg: powerMonitor?.getSystemIdleTime?.() ?? 0, bateria: naBateria(), ia: iaConectada(), folga: folgaDaIa(), janela: janelaPronta(),
-      imunidade: im ? { driverMudouEm: im.driverMudouEm ?? null, aberturasDesde: im.aberturasDesde ?? null } : null,
+      imunidade: espiarImunidade(),
       ...(mudou ? { biblioteca, vistos } : {})
     };
   }

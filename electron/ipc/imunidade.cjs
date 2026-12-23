@@ -24,8 +24,35 @@ module.exports = function instalar(nx) {
     platform: IS_LINUX ? 'linux' : process.platform, userData: app.getPath('userData'),
     gameSessionsSince: async (t) => (await nx.cortex.gameSessionsSince?.(t)) ?? null, gameRunning: () => cortexGameInForeground(),
     leituras: nx.leituras,
-    aoLer: (d) => { if (d.eventos?.whea?.length) nx.cortex.observeWhea(d.eventos.whea); } // 0.11.19: o Cortex lembra dos avisos depois que o Windows os apaga
+    // O Cortex lembra do que o Windows apaga depois: os avisos de hardware (0.11.19) e as telas azuis, que viram investigação (0.11.20).
+    aoLer: (d) => {
+      if (d.eventos?.whea?.length) nx.cortex.observeWhea(d.eventos.whea);
+      if (d.platform === 'win32' && d.dumps?.length) for (const tela of telasAzuis(d)) nx.cortex.observeEvent(tela);
+    }
   });
+  /** As telas azuis lidas, na forma de evento do Cortex: só o código, o nome do driver e os sinais em volta. */
+  function telasAzuis(d) {
+    return Imunidade.autopsia(d.dumps, d.eventos || {}).casos.map((c) => ({
+      kind: 'tela-azul', at: c.at,
+      data: { codigo: c.codigo, nome: c.nome, suspeito: c.suspeito, area: c.area, sinais: [...(c.whea ? [{ id: 'whea' }] : []), ...(c.suspeito ? [{ id: 'driver' }] : [])] }
+    }));
+  }
+  let resumido = { de: '', resumo: null };
+  /** A última leitura em poucas linhas, para a Conversa e para o Cortex (nunca coleta na hora). O Cortex pede a cada 2 s: a conta só é refeita quando a leitura ou o idioma muda. */
+  function resumoImunidade() {
+    const d = imunidade.peek?.();
+    if (!d?.at) return null;
+    const de = `${d.at}:${nx.i18nMain?.locale}`;
+    if (resumido.de === de) return resumido.resumo;
+    resumido = { de, resumo: null };
+    try {
+      const nvme = (d.nvme || []).map((disk) => (disk.log ? { ...Imunidade.nvme(disk.log, disk.historico || []), id: disk.id, nome: disk.nome } : null)).filter(Boolean);
+      const r = { nvme, autopsia: d.platform === 'win32' ? Imunidade.autopsia(d.dumps || [], d.eventos || {}) : null, drivers: Imunidade.drivers(d.drivers || {}) };
+      const vida = nvme.filter((x) => Number.isFinite(x.vida)).map((x) => nx.tr('jarvis.vida', { nome: x.nome || 'SSD', vida: x.vida }));
+      resumido.resumo = { at: d.at, avisos: Imunidade.avisos(r).map((a) => a.texto).slice(0, 4), ssd: vida.slice(0, 2), telasAzuis: r.autopsia ? r.autopsia.casos.length : null };
+    } catch { /* leitura estranha: a Conversa segue sem ela */ }
+    return resumido.resumo;
+  }
   registerIpcHandler('imunidade:scan', async (_event, options) => imunidade.scan({ force: options?.force === true }));
   registerIpcHandler('imunidade:adiar', async (_event, horas) => imunidade.adiar(Number(horas) || 2));
   registerIpcHandler('imunidade:desfazer', async () => imunidade.desfazer());
@@ -103,5 +130,5 @@ module.exports = function instalar(nx) {
     for (const [id, value] of Object.entries(config && typeof config === 'object' ? config : {})) if (NexoLab.knob(id) && Number.isInteger(value)) clean[id] = value;
     return labSystem.adoptCurrent(clean);
   });
-  Object.assign(nx, { imunidade });
+  Object.assign(nx, { imunidade, resumoImunidade });
 };
