@@ -49,7 +49,7 @@ function abrir({ porta = 0, host = '127.0.0.1', mbps = 0, ping = 0, cheio = ping
     st.on('error', () => {});
     if (!bytes) {
       vistos.vazios += 1;
-      setTimeout(() => { if (responder(st, 200, { 'server-timing': 'cfReqDur;dur=0.5' })) st.end(); }, grandes ? cheio : ping);
+      setTimeout(() => { if (responder(st, 200, { 'server-timing': 'cfSpeedEdge;dur=0.2, cfSpeedWorker;dur=0.3, cfL4;desc="?rtt=9999"' })) st.end(); }, grandes ? cheio : ping);
       return;
     }
     if (recusar) { if (responder(st, recusar)) st.end(); return; }

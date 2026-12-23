@@ -5,7 +5,7 @@
  *   medir({ base, aoPasso, sinal }) → { at, bytes, parada: { ping }, download: {…}, envio: {…} } (cada lado: rpm.cjs, resumir)
  *
  * Usa os servidores do teste de velocidade da Cloudflare (developers.cloudflare.com/network-quality/reference/measurement-endpoints)
- * com HTTP/2, como o rascunho do IETF pede: começa com uma conexão e abre mais uma por segundo, até 16, enquanto a vazão subir.
+ * com HTTP/2, como o rascunho do IETF pede (o endereço principal, speed.cloudflare.com, só fala HTTP/1.1; o h3. fala os dois): começa com uma conexão e abre mais uma por segundo, até 16, enquanto a vazão subir.
  * As sondas gastam no máximo 5% da vazão. Nada além dos pedidos vai para a Cloudflare: o resultado fica no PC.
  *
  * Travas: até 10 s e um teto de bytes por sentido. Só roda quando a pessoa pede, porque gasta a franquia de quem tem uma.
@@ -14,7 +14,7 @@
 
 const { PASSOS, estavel, mediana, resumir } = require('./rpm.cjs');
 
-const BASE = 'https://speed.cloudflare.com';
+const BASE = 'https://h3.speed.cloudflare.com';
 const MAX_CONEXOES = 16;
 const PASSO_MS = 1000;
 const MAX_PASSOS = 10;
@@ -49,7 +49,7 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
         if (!alvo.seguro) { clearTimeout(prazo); resolve({ soquete: cru, tcp, tls: null }); return; }
         const seguro = tls.connect({ socket: cru, servername: alvo.nome, ALPNProtocols: ['h2'] });
         seguro.once('error', falhar);
-        seguro.once('secureConnect', () => { clearTimeout(prazo); resolve({ soquete: seguro, tcp, tls: agora() - inicio - tcp }); });
+        seguro.once('secureConnect', () => { if (seguro.alpnProtocol !== 'h2') { falhar(new Error('sem-http2')); return; } clearTimeout(prazo); resolve({ soquete: seguro, tcp, tls: agora() - inicio - tcp }); });
       });
     });
   }
@@ -62,6 +62,9 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
     return { s, tempos };
   }
 
+  /** Quanto o servidor diz que gastou com o pedido, em ms: a documentação fala em cfReqDur, e ele manda cfSpeedEdge e cfSpeedWorker. */
+  const gastoLa = (texto) => [...String(texto || '').matchAll(/\bcf(?:ReqDur|SpeedEdge|SpeedWorker);dur=([\d.]{1,12})/g)].reduce((soma, m) => soma + (Number(m[1]) || 0), 0);
+
   /**
    * Um pedido vazio na conexão: ms até a resposta inteira, e o ping (sem o tempo que o servidor diz que gastou). O ping sai
    * daqui, e não do TCP, porque antivírus e VPN atendem o TCP dentro do próprio PC.
@@ -73,7 +76,7 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
       const prazo = setTimeout(() => { pedido.close(); reject(new Error('sem-resposta')); }, PRAZO_SONDA_MS);
       let status = 0;
       let servidor = 0;
-      pedido.once('response', (h) => { status = h[':status']; servidor = Number(/cfReqDur;dur=([\d.]{1,12})/.exec(String(h['server-timing'] || ''))?.[1]) || 0; });
+      pedido.once('response', (h) => { status = h[':status']; servidor = gastoLa(h['server-timing']); });
       pedido.once('error', (erro) => { clearTimeout(prazo); reject(erro); });
       pedido.once('close', () => { clearTimeout(prazo); const ms = agora() - inicio; if (status === 200) resolve({ http: ms, ping: Math.max(0, ms - servidor) }); else reject(new Error(status ? `resposta-${status}` : 'fechou')); });
       pedido.resume();
