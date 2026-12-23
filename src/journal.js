@@ -98,6 +98,10 @@
         const changed = Array.isArray(current?.values) && JSON.stringify(current.values) !== JSON.stringify(entry.after?.values);
         return { ok: true, conflict: changed, reason: changed ? t('cortex.diario.esseAjusteMudouNovoDepois') : '' };
       }
+      if (entry.actionId === 'lab-linux') {
+        if (!Array.isArray(entry.before?.itens) || !entry.before.itens.length) return { ok: false, conflict: false, reason: t('cortex.diario.valorAnteriorNaoFoiGuardado') };
+        return { ok: true, conflict: false, reason: '' }; // quem confere se mudou é o processo principal, na hora
+      }
       if (entry.actionId === 'opt-run') {
         // Os valores anteriores ficam no processo principal (registro das otimizações); aqui só o id da otimização.
         if (!entry.before?.runId) return { ok: false, conflict: false, reason: t('cortex.diario.otimizacaoNaoFoiGuardada') };

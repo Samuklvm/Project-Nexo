@@ -29,7 +29,8 @@
     termico: { get label() { return t('lab.espaco.termico'); }, get hint() { return t('lab.espaco.vemPrimeiroQuandoEsquentaVentilacao'); } },
     armazenamento: { get label() { return t('lab.espaco.armazenamentoSataNvme'); }, get hint() { return t('lab.espaco.economiaEnergiaDiscosEntrarRepouso'); } },
     barramento: { label: 'PCI Express', get hint() { return t('lab.espaco.economiaEnergiaBarramentoOndeFicam'); } },
-    rede: { get label() { return t('lab.espaco.rede'); }, get hint() { return t('lab.espaco.economiaEnergiaAdaptadorSemFio'); } }
+    rede: { get label() { return t('lab.espaco.rede'); }, get hint() { return t('lab.espaco.economiaEnergiaAdaptadorSemFio'); } },
+    memoria: { get label() { return t('lab.espaco.linuxMemoriaGrupo'); }, get hint() { return t('lab.espaco.linuxMemoriaGrupoQue'); } }
   };
 
   const CPU = ['single', 'multi', 'burst', 'frames'];
@@ -219,12 +220,26 @@
       get what() { return t('lab.espaco.deixaRadioWiFiCochilar'); } }
   ];
 
-  /* No Linux o laboratório testa os perfis do power-profiles-daemon (sem root). Ajustes finos do processador no Linux
-     (EPP, governador) exigem root a cada mudança, e o Nexo não roda como root. */
+  /* No Linux o laboratório testa os perfis do power-profiles-daemon e o GameMode, sem root. Os outros (`senha`) só entram
+     quando a pessoa começa a rodada e digita a senha do sistema (0.11.21, electron/linux/ajustes-lab.cjs). */
   const LINUX_SPACE = [
     { id: 'ppd', group: 'desempenho', sub: 'PPD', setting: 'PROFILE', get label() { return t('lab.espaco.perfilEnergiaSistema'); }, values: [2, 1, 0], risk: 'baixo', novelty: 'conhecido', hidden: false, platform: 'linux', affects: ['single', 'multi', 'burst'],
       names: { get 0() { return t('lab.espaco.economiaEnergia'); }, get 1() { return t('lab.espaco.equilibrado'); }, get 2() { return t('lab.espaco.desempenho'); } },
-      get what() { return t('lab.espaco.perfilPowerProfilesDaemonMuda'); } }
+      get what() { return t('lab.espaco.perfilPowerProfilesDaemonMuda'); } },
+    { id: 'gamemode', group: 'desempenho', sub: 'GAMEMODE', setting: 'REQUEST', get label() { return t('lab.espaco.linuxGamemode'); }, values: [0, 1], names: ONOFF, risk: 'baixo', novelty: 'pouco-conhecido', hidden: false, platform: 'linux', soPessoa: true, affects: ['single', 'multi', 'burst', 'frames'],
+      get what() { return t('lab.espaco.linuxGamemodeQue'); } },
+    { id: 'cpulinux', group: 'desempenho', sub: 'CPUFREQ', setting: 'GOVERNOR', get label() { return t('lab.espaco.linuxProcessador'); }, values: [0, 1, 2, 3], risk: 'moderado', novelty: 'pouco-conhecido', hidden: false, platform: 'linux', soPessoa: true, senha: true, affects: ['single', 'multi', 'burst', 'frames', 'latency'],
+      names: { get 0() { return t('lab.espaco.economiaEnergia'); }, get 1() { return t('lab.espaco.equilibrado'); }, get 2() { return t('lab.espaco.linuxRespostaRapida'); }, get 3() { return t('lab.espaco.desempenho'); }, get 9() { return t('lab.espaco.linuxComoEstava'); } },
+      get what() { return t('lab.espaco.linuxProcessadorQue'); } },
+    { id: 'agendadordisco', group: 'armazenamento', sub: 'BLOCK', setting: 'SCHEDULER', get label() { return t('lab.espaco.linuxFilaDisco'); }, values: [0, 1, 2, 3], risk: 'baixo', novelty: 'pouco-conhecido', hidden: false, platform: 'linux', soPessoa: true, senha: true, affects: ['disk'],
+      names: { get 0() { return t('lab.espaco.linuxSemFila'); }, 1: 'mq-deadline', 2: 'kyber', 3: 'bfq', get 9() { return t('lab.espaco.linuxComoEstava'); } },
+      get what() { return t('lab.espaco.linuxFilaDiscoQue'); } },
+    { id: 'mglru', group: 'memoria', sub: 'VM', setting: 'LRU_GEN', get label() { return t('lab.espaco.linuxMglru'); }, values: [0, 7], names: { get 0() { return t('lab.espaco.desligado'); }, get 7() { return t('lab.espaco.linuxCompleto'); } }, risk: 'moderado', novelty: 'raro', hidden: false, platform: 'linux', soPessoa: true, senha: true, affects: ['aperto'],
+      get what() { return t('lab.espaco.linuxMglruQue'); } },
+    { id: 'pagecluster', group: 'memoria', sub: 'VM', setting: 'PAGE_CLUSTER', get label() { return t('lab.espaco.linuxPaginas'); }, values: [0, 1, 2, 3], names: { get 0() { return t('lab.espaco.linuxUmaPagina'); }, 1: '2', 2: '4', 3: '8' }, risk: 'baixo', novelty: 'raro', hidden: false, platform: 'linux', soPessoa: true, senha: true, affects: ['aperto'],
+      get what() { return t('lab.espaco.linuxPaginasQue'); } },
+    { id: 'zramtipo', group: 'memoria', sub: 'ZRAM', setting: 'COMP_ALGORITHM', get label() { return t('lab.espaco.linuxZram'); }, values: [0, 1], names: { 0: 'lz4', 1: 'zstd', get 9() { return t('lab.espaco.linuxComoEstava'); } }, risk: 'moderado', novelty: 'raro', hidden: false, platform: 'linux', soPessoa: true, senha: true, affects: ['aperto'],
+      get what() { return t('lab.espaco.linuxZramQue'); } }
   ];
 
   return { SPACE, LINUX_SPACE, GROUPS, PROC, DISK, PCIE, AMD_SLIDER, WIFI };

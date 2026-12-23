@@ -16,17 +16,17 @@
   const NOVELTY_BONUS = { raro: 3, 'pouco-conhecido': 2, conhecido: 0 };
   /** Impacto esperado (0 a 3): decide a ordem das ideias nunca testadas, junto com o risco e a raridade. */
   const PRIOR = { perfepp: 3, boostmode: 3, minstate: 3, idledisable: 3, idlestatemax: 3, autonomous: 2, latperf: 2, mincores: 2, incpol: 2, boostpol: 2, aspm: 2, nvmeidle: 2, ahcilpm: 2,
-    schedpolicy: 2, shortschedpolicy: 2, perfepp1: 2, cpconcurrency: 2, dectime: 2, perfcheck: 2, maxcores: 1, cooling: 1, diskidle: 0, distributeutil: 0, perfhistory: 1, heteropolicy: 1 };
+    schedpolicy: 2, shortschedpolicy: 2, perfepp1: 2, cpconcurrency: 2, dectime: 2, perfcheck: 2, maxcores: 1, cooling: 1, cpulinux: 3, gamemode: 2, zramtipo: 2, pagecluster: 2, mglru: 2, agendadordisco: 1, diskidle: 0, distributeutil: 0, perfhistory: 1, heteropolicy: 1 };
 
-  const BENCHES = ['single', 'multi', 'burst', 'frames', 'latency', 'timer', 'memory', 'disk', 'network'];
+  const BENCHES = ['single', 'multi', 'burst', 'frames', 'latency', 'timer', 'memory', 'aperto', 'disk', 'network'];
   const BENCH_LABEL = { get single() { return t('lab.regra.nucleo'); }, get multi() { return t('lab.regra.todosNucleos'); }, get burst() { return t('lab.regra.rajadasCurtasResposta'); }, get frames() { return t('lab.regra.ritmoQuadrosSimulacaoJogo'); }, get latency() { return t('lab.regra.latenciaAcordarNucleo'); },
-    get timer() { return t('lab.regra.precisaoTimer'); }, get memory() { return t('lab.regra.latenciaMemoria'); }, get disk() { return t('lab.regra.discoGravacoesCurtasPausas'); }, get network() { return t('lab.regra.respostaRoteador'); } };
+    get timer() { return t('lab.regra.precisaoTimer'); }, get memory() { return t('lab.regra.latenciaMemoria'); }, get aperto() { return t('lab.regra.memoriaApertada'); }, get disk() { return t('lab.regra.discoGravacoesCurtasPausas'); }, get network() { return t('lab.regra.respostaRoteador'); } };
   /** Objetivo da sessão: o peso de cada teste no ganho composto. */
   const GOALS = {
-    jogos: { get label() { return t('lab.regra.jogos'); }, weights: { single: 0.2, burst: 0.2, frames: 0.35, latency: 0.2, timer: 0.15, multi: 0.1, memory: 0.1, disk: 0.1, network: 0.2 } },
-    geral: { get label() { return t('lab.regra.usoGeral'); }, weights: { single: 0.2, multi: 0.2, burst: 0.2, frames: 0.1, latency: 0.15, timer: 0.05, memory: 0.1, disk: 0.2, network: 0.1 } },
-    pesado: { get label() { return t('lab.regra.trabalhoPesado'); }, weights: { multi: 0.5, single: 0.2, burst: 0.1, frames: 0.05, latency: 0.05, timer: 0.02, memory: 0.15, disk: 0.15, network: 0.05 } },
-    resposta: { get label() { return t('lab.regra.respostaInstantanea'); }, weights: { burst: 0.3, latency: 0.35, timer: 0.15, frames: 0.15, single: 0.1, memory: 0.05, disk: 0.2, network: 0.2 } }
+    jogos: { get label() { return t('lab.regra.jogos'); }, weights: { single: 0.2, burst: 0.2, frames: 0.35, latency: 0.2, timer: 0.15, multi: 0.1, memory: 0.1, aperto: 0.1, disk: 0.1, network: 0.2 } },
+    geral: { get label() { return t('lab.regra.usoGeral'); }, weights: { single: 0.2, multi: 0.2, burst: 0.2, frames: 0.1, latency: 0.15, timer: 0.05, memory: 0.1, aperto: 0.2, disk: 0.2, network: 0.1 } },
+    pesado: { get label() { return t('lab.regra.trabalhoPesado'); }, weights: { multi: 0.5, single: 0.2, burst: 0.1, frames: 0.05, latency: 0.05, timer: 0.02, memory: 0.15, aperto: 0.2, disk: 0.15, network: 0.05 } },
+    resposta: { get label() { return t('lab.regra.respostaInstantanea'); }, weights: { burst: 0.3, latency: 0.35, timer: 0.15, frames: 0.15, single: 0.1, memory: 0.05, aperto: 0.2, disk: 0.2, network: 0.2 } }
   };
   const DEFAULT_LIMITS = { maxTempC: 88, maxTempRiseC: 12, minEffectPct: 3, maxNoisePct: 12, settleMs: 1500, screenPairs: 2, pairs: 4, confirmPairs: 6, budgetMs: 20 * 60 * 1000,
     thermalTolC: 1.5, thermalSlopeCps: 0.08, thermalWaitMs: 120 * 1000, thermalAbort: false, bootstrapResamples: 2000, bootstrapAlpha: 0.05, bootstrapMinBlock: 4, bootstrapAdaptive: true, eta: 3 };

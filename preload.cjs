@@ -118,11 +118,12 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   fpsServiceGrant: (anotado) => call('fps:service-grant', anotado === true),
   // Laboratório (Otimização extrema, beta)
   getLabStatus: () => call('lab:status'),
-  labPreflight: () => call('lab:preflight'),
+  labPreflight: (options) => call('lab:preflight', options),
   runLab: (options) => call('lab:run', options),
   cancelLab: () => call('lab:cancel'),
   recoverLab: () => call('lab:recover'),
   adoptLab: (config) => call('lab:adopt', config),
+  undoLab: (itens, mesmoAssim) => call('lab:desfazer', { itens, mesmoAssim }),
   scanSystem: () => call('scan:run'),
   applyTweaks: (changes) => call('scan:apply', changes),
   reportError: (payload) => ipcRenderer.send('log:report', payload),

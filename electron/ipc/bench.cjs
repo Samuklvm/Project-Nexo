@@ -2,13 +2,15 @@
  * Processo principal · testes de desempenho: os workers que sempre terminam (processador, rajada, latência, disco,
  * quadros, timer e memória), o gateway da rede e o teste de CPU com dono.
  */
-const { app, powerMonitor } = require('electron');
+const { app, powerMonitor, utilityProcess } = require('electron');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
 const { Worker } = require('worker_threads');
 const nodeNet = require('net');
 const { workerResult, runWorkers, latencyPair } = require('../bench-worker.cjs');
+const { createAperto } = require('../linux/aperto.cjs');
+const { createMemoriaLinux } = require('../linux/zram-mglru.cjs');
 const { t } = require('../../src/i18n.js');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
@@ -50,6 +52,21 @@ module.exports = function instalar(nx) {
   const TIMER_WORKER = workerFile('timer.cjs');
   /* Latência da memória: percorre 32 MB em ordem aleatória (cada leitura depende da anterior, sem ajuda do cache). Pontuação: leituras por µs. */
   const MEMORY_WORKER = workerFile('memory.cjs');
+  /* Memória apertada, só no Linux: páginas por ms com mais dados do que cabem no grupo dele (electron/linux/aperto.cjs). */
+  const memoriaLinux = createMemoriaLinux({ fs });
+  const aperto = process.platform === 'linux' ? createAperto({ fs, run: runCode, memoria: memoriaLinux, abrir: abrirAperto }) : null;
+  function abrirAperto() {
+    const filho = utilityProcess.fork(workerFile('aperto.cjs'), [], { serviceName: 'Nexo Aperto', stdio: 'ignore' });
+    const saiu = new Promise((_, reject) => { filho.once('exit', () => reject(new Error('aperto-saiu'))); });
+    saiu.catch(() => { /* sair depois da resposta é o normal */ });
+    return new Promise((resolve, reject) => {
+      saiu.catch(reject);
+      filho.once('spawn', () => resolve({
+        pid: filho.pid, encerrar: () => { filho.kill(); },
+        pedir: (dados) => Promise.race([saiu, new Promise((pronto) => { filho.once('message', pronto); filho.postMessage(dados); })])
+      }));
+    });
+  }
   nx.activeBench = null;
   let framesWork = 0;
   const PRIVATE_IP = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)\d{1,3}\.\d{1,3}(\.\d{1,3})?$/;
@@ -87,7 +104,7 @@ module.exports = function instalar(nx) {
 
   /** Testes extras do laboratório. A pontuação segue a regra dos outros: maior é melhor. */
   async function runLabBench(mode, ms) {
-    if (!['latency', 'disk', 'frames', 'timer', 'memory', 'network'].includes(mode)) return runCpuBench(mode, ms);
+    if (!['latency', 'disk', 'frames', 'timer', 'memory', 'network', 'aperto'].includes(mode)) return runCpuBench(mode, ms);
     if (nx.activeBench) throw new Error(t('system.bench.jaExisteTesteAndamento'));
     const state = { workers: [], cancelled: false };
     nx.activeBench = state;
@@ -112,6 +129,10 @@ module.exports = function instalar(nx) {
       if (mode === 'memory') {
         const result = await runWorker(MEMORY_WORKER, { ms }, state);
         return { mode, threads: 1, ms, mopsPerSec: result.readsPerUs, detail: result };
+      }
+      if (mode === 'aperto') {
+        const result = await aperto.medir(ms);
+        return { mode, threads: 1, ms, mopsPerSec: result.porMs, detail: result };
       }
       if (mode === 'network') {
         const target = await findGateway();
@@ -199,5 +220,5 @@ module.exports = function instalar(nx) {
     return { ok: true };
   });
   registerIpcHandler('system:power-source', async () => ({ onBattery: Boolean(powerMonitor?.isOnBatteryPower?.()) }));
-  Object.assign(nx, { connectTime, findGateway, isHybridCpu, runCpuBench, runLabBench, workerFile });
+  Object.assign(nx, { aperto, memoriaLinux, connectTime, findGateway, isHybridCpu, runCpuBench, runLabBench, workerFile });
 };
