@@ -22,6 +22,8 @@ namespace Nexo.SensorHost;
  *  - "--usb-map": quem está em qual porta USB, uma leitura só (MapaUsb.cs).
  *  - "--memory-map": a memória do PC e os programas que mais têm, uma leitura só (MemoriaDoPc.cs); "sem-janelas" não pergunta nada aos programas.
  *  - "--power": os planos de energia pela powrprof.dll, um pedido só (PlanoDeEnergia.cs). Só grava em plano criado pelo Nexo.
+ *  - "--ssd-path": o caminho dos SSDs até os jogos, uma leitura só (CaminhoDoSsd.cs); com "<pasta> <MB>", mede também a fila num
+ *    arquivo do Nexo dentro dela (FilaDoSsd.cs).
  *  - "--version": imprime a versão (o app reinstala o serviço quando ela muda).
  */
 internal static class Program
@@ -38,12 +40,18 @@ internal static class Program
             return 0;
         }
         if (args.Contains("--remove-service")) return ServiceRemoval.Run();
-        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args is ["--power", ..])
+        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args is ["--power" or "--ssd-path", ..])
         {
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" });
             if (args is ["--power", .. var pedido])
             {
                 Console.WriteLine(JsonSerializer.Serialize(PlanoDeEnergia.Atender(pedido), JsonOptions));
+                return 0;
+            }
+            if (args is ["--ssd-path", .. var onde])
+            {
+                List<PontoDaFila>? fila = onde is [var pasta, var mb] && int.TryParse(mb, out int tamanho) ? FilaDoSsd.Medir(pasta, Math.Clamp(tamanho, 64, 1024)) : null;
+                Console.WriteLine(JsonSerializer.Serialize(new { Volumes = CaminhoDoSsd.Ler(), Fila = fila }, JsonOptions));
                 return 0;
             }
             if (args.Contains("--reboot-check"))

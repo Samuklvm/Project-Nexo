@@ -13,6 +13,10 @@ module.exports = function instalar(ctx) {
     until
   } = ctx;
   /* ---------------- etapas ---------------- */
+  function textoDoDisco(p) {
+    if (p.phase === 'jogo') return t('cortex.da.passo.lendoComoJogo');
+    return p.phase === 'seq' ? t('cortex.da.passo.gravandoDiscoMb', { mb: p.mb }) : t('cortex.da.passo.gravacoesPequenasConfirmadas', { done: p.done });
+  }
   const AREA_NODE = { processador: 'cpu', memoria: 'memory', video: 'gpu', disco: 'disk', windows: 'windows', energia: 'windows', fundo: 'windows', rede: 'network' };
   const levelOf = (findings, areas) => {
     const relevant = findings.filter((item) => areas.includes(item.area));
@@ -135,7 +139,7 @@ module.exports = function instalar(ctx) {
       stageStart = stage(3, t('cortex.da.passo.conferindoTipoSaudeLinkDiscos')); node(state, 'disk', 'active');
       for (const line of lines.filter((item) => item.node === 'disk').slice(0, 3)) fact(state, 'disk', line.text);
       const diskAction = actionEvery(state);
-      const diskResult = await until(state, quiet(diskTest({ signal, onProgress: (p) => diskAction(p.phase === 'seq' ? t('cortex.da.passo.gravandoDiscoMb', { mb: p.mb }) : t('cortex.da.passo.gravacoesPequenasConfirmadas', { done: p.done })) })));
+      const diskResult = await until(state, quiet(diskTest({ signal, onProgress: (p) => diskAction(textoDoDisco(p)) })));
       if (cancelled(state)) return finishCancelled(state);
       tests.diskTest = diskResult?.ok ? diskResult : null;
       if (tests.diskTest) fact(state, 'disk', (tests.diskTest.latency ? t('cortex.da.passo.gravacaoMbSRespostaMs', { seqWriteMBs: Math.round(tests.diskTest.seqWriteMBs), ms: fmtNumber(tests.diskTest.latency.p50Ms, { maximumFractionDigits: 2 }) }) : t('cortex.da.passo.gravacaoMbS', { seqWriteMBs: Math.round(tests.diskTest.seqWriteMBs) })));

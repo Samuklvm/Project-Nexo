@@ -10,6 +10,7 @@ const { Worker } = require('worker_threads');
 const { nvidiaSmi } = require('../system-path.cjs');
 const NexoSessionRules = require('../../src/session.js');
 const DeepScan = require('../deep-scan.cjs');
+const { doColetor: ssdDoColetor } = require('../deep-scan/ssd.cjs');
 const { createDeepAnalysis, createLinuxSystemReader } = require('../deep-run.cjs');
 const { t } = require('../../src/i18n.js');
 const NetDoctor = require('../net-doctor.cjs');
@@ -107,6 +108,11 @@ module.exports = function instalar(nx) {
     try { doctor = NetDoctor.analyze(await nx.netDoctor.measure()); } catch { doctor = null; }
     return { gateway: local, internet: remote, doctor: doctor ? { checks: doctor.checks, fixes: doctor.fixes } : null };
   }
+  /** O disco lido como um jogo lê. O arquivo é apagado pelo Windows quando o coletor acaba, mesmo cancelado no meio. */
+  async function caminhoDoSsd(dir, sizeMB, { signal, onProgress }) {
+    onProgress?.({ phase: 'jogo' });
+    return execFileAsync(nx.coletor, ['--ssd-path', dir, String(sizeMB)], { windowsHide: true, timeout: 45000, signal }).then((r) => ssdDoColetor(r.stdout), () => null);
+  }
   const usbDissector = createUsbDissector({ fs, path, coletor: async () => (await runCode(nx.coletor, ['--usb-map'], 15000)).stdout });
   const deepAnalysis = createDeepAnalysis({
     platform: process.platform, runPowerShellCode, spawnFn: spawn,
@@ -135,7 +141,10 @@ module.exports = function instalar(nx) {
       try { const st = await fs.statfs(app.getPath('userData')); freeMB = (Number(st.bavail) * Number(st.bsize)) / 1048576; } catch { freeMB = null; }
       if (freeMB !== null && freeMB < 600) return null;
       const sizeMB = freeMB !== null && freeMB < 2048 ? 64 : 256;
-      try { return await deepWorker(DISKTEST_WORKER, { dir, sizeMB, smallCount: 300, ms: 40000 }, { signal, onProgress }); }
+      try {
+        const medido = await deepWorker(DISKTEST_WORKER, { dir, sizeMB, smallCount: 300, ms: 40000 }, { signal, onProgress });
+        return medido?.ok && !IS_LINUX ? { ...medido, caminho: await caminhoDoSsd(dir, sizeMB, { signal, onProgress }) } : medido;
+      }
       finally {
         // Cancelado no meio, o worker não chega a apagar: apaga aqui.
         for (const name of ['nexo-teste-disco.tmp', 'nexo-teste-disco-4k.tmp']) await fs.rm(path.join(dir, name), { force: true }).catch(() => {});

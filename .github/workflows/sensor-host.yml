@@ -5,10 +5,10 @@ name: Conferir o coletor de sensores
 
 on:
   pull_request:
-    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/windows/energia.cjs', 'electron/lab-system.cjs', 'electron/system-scan/**', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/memoria/**', 'electron/perf/**', 'electron/system/**', '.github/workflows/sensor-host.yml']
+    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/deep-scan/ssd.cjs', 'electron/windows/energia.cjs', 'electron/lab-system.cjs', 'electron/system-scan/**', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/memoria/**', 'electron/perf/**', 'electron/system/**', '.github/workflows/sensor-host.yml']
   push:
     branches: [main]
-    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/windows/energia.cjs', 'electron/lab-system.cjs', 'electron/system-scan/**', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/memoria/**', 'electron/perf/**', 'electron/system/**', '.github/workflows/sensor-host.yml']
+    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/deep-scan/ssd.cjs', 'electron/windows/energia.cjs', 'electron/lab-system.cjs', 'electron/system-scan/**', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/memoria/**', 'electron/perf/**', 'electron/system/**', '.github/workflows/sensor-host.yml']
   workflow_dispatch:
 
 permissions:
@@ -61,6 +61,8 @@ jobs:
         run: node sensor-host/testes/memoria-real.cjs
       - name: Os planos de energia
         run: node sensor-host/testes/energia-real.cjs
+      - name: O caminho do SSD até os jogos
+        run: node sensor-host/testes/ssd-real.cjs
       - name: A hora de reiniciar
         run: node sensor-host/testes/reinicio-real.cjs
       - name: O aviso do Windows Update
