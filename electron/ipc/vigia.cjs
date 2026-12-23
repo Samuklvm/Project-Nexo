@@ -5,6 +5,8 @@
  *   nx.travadas.foco(jogo)   o primeiro plano mudou (ou continua): quem já leu isso avisa, nada aqui pergunta de novo
  *   nx.travadas.perto(inc)   as marcas da hora de um incidente
  *   nx.travadas.marcar(m)    uma marca que vem de fora (electron/ipc/pecas-linux.cjs)
+ *   nx.travadas.colher()     no Windows, traz as marcas que ainda estão no serviço: chamar antes de perto()
+ *   nx.travadas.quadros(n)   no Windows, quantos quadros o medidor de FPS já contou: parados, o jogo travou agora
  *
  * A flag telemetry.etwStutterRing desliga tudo na hora: a Caixa-Preta volta a ter só as leituras de sempre.
  */
@@ -18,10 +20,12 @@ const { createPsi } = require('../linux/psi.cjs');
 const { createVigiaSom } = require('../linux/pipewire.cjs');
 const { createVigiaLinux } = require('../linux/vigia.cjs');
 const { linuxTool } = require('../system-path.cjs');
+const { createEtwRam } = require('../windows/etw-ram.cjs');
 
 const ABRIR_MS = 60000; // a abertura do app não é travada de ninguém
 const SAI_DEPOIS_MS = 90000; // um Alt+Tab não desliga: só quando ninguém vê o jogo na frente há um tempo
 const LIGADO_CADA_MS = 60000;
+const SONDA_VALE_MS = 10000;
 const APP_DIR = path.join(__dirname, '..', '..');
 
 module.exports = function instalar(nx) {
@@ -36,7 +40,21 @@ module.exports = function instalar(nx) {
       som: createVigiaSom({ exe: () => linuxTool('pw-top'), aoFalhar: ({ nome, vezes }) => marcas.marcar({ tipo: 'som', de: Date.now() - 1000, valor: vezes, quem: nome }) })
     });
   }
-  const vigia = IS_LINUX ? doLinux() : null;
+  const doWindows = () => createEtwRam({
+    marcas, eventos: () => nx.winEvents,
+    pedir: async (args) => {
+      if (!nx.broker) throw new Error('ESEMSERVICO');
+      return nx.broker.pedir('stutter-watch', args, { timeout: 8000, guardada: true });
+    }
+  });
+  const vigia = IS_LINUX ? doLinux() : process.platform === 'win32' ? doWindows() : null;
+  /** O processo do jogo: o que a sonda acabou de ler ou, sem ela, uma pergunta só. */
+  async function quemJoga() {
+    if (IS_LINUX) return (await linux.foreground())?.pid;
+    const { at, sample } = nx.lastProbeSample || {};
+    if (Date.now() - at < SONDA_VALE_MS && sample?.fg?.isGame) return sample.fg.pid;
+    return vigia.ligado() ? null : (await nx.winEvents.primeiroPlano())?.fg?.pid;
+  }
   let sair = null;
   let armado = false;
 
@@ -47,7 +65,8 @@ module.exports = function instalar(nx) {
     clearTimeout(sair);
     sair = setTimeout(parar, SAI_DEPOIS_MS);
     sair.unref?.();
-    if (!vigia.ligado()) void linux.foreground().then((fg) => { if (sair) vigia.entrar(fg?.pid); }).catch(() => vigia.entrar(null));
+    // No Windows, de novo a cada aviso: trocar de jogo sem passar pela área de trabalho muda o processo.
+    if (!vigia.ligado() || !IS_LINUX) void quemJoga().catch(() => null).then((pid) => { if (sair) vigia.entrar(pid); });
   }
   /** Acompanha a flag: ligada arma o aviso do sistema, desligada fecha tudo. */
   function conferir() {
@@ -63,5 +82,5 @@ module.exports = function instalar(nx) {
     }).catch(() => {});
     app.on('will-quit', () => vigia.fechar());
   }
-  nx.travadas = { foco, perto: marcas.perto, marcar: marcas.marcar };
+  nx.travadas = { foco, perto: marcas.perto, marcar: marcas.marcar, colher: async () => vigia?.colher?.(), quadros: (total) => vigia?.quadros?.(total) };
 };

@@ -45,6 +45,8 @@ jobs:
         run: node --test tests/win-events.test.cjs tests/shm-reader.test.cjs
       - name: Janelas, leitura completa e fim do processo
         run: node sensor-host/testes/sessao-real.cjs
+      - name: Um programa travado por outro
+        run: node sensor-host/testes/espera-real.cjs
       - name: A hora de reiniciar
         run: node sensor-host/testes/reinicio-real.cjs
       - name: O aviso do Windows Update

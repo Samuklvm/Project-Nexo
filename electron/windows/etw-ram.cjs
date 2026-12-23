@@ -1,0 +1,115 @@
+/*
+ * O vigia de travadas do Windows (v0.11.20, fatia 20.1, itens 1 a 7): com um jogo na frente, traz para as marcas da
+ * Caixa-Preta o que o Windows contou naquele instante. Nada passa pelo disco.
+ *
+ *  - O serviço do Nexo ouve os eventos do Windows na memória dele e devolve só as marcas prontas
+ *    (privilege-host/VigiaDeTravadas.cs). O pedido se repete a cada 10 s para ele saber que ainda precisamos: 30 s sem
+ *    pedido e ele para sozinho. Na hora de uma travada, colher() traz o que falta antes de a resposta ser montada.
+ *  - Quando o programa da frente para de responder, ou os quadros dele param de chegar, o coletor do Nexo pergunta ao
+ *    Windows por quem ele espera (sensor-host/WctProbe.cs).
+ *
+ * Sem o serviço instalado, a primeira parte não existe e o resto segue. createEtwRam({ pedir, eventos, marcas, now }) →
+ *   { entrar(pid), sair(), fechar(), armar(), colher(), quadros(total), ligado(), estado() }
+ *   pedir: (args) => o verbo "stutter-watch"; eventos: () => electron/win-events-s1.cjs, ou null
+ */
+'use strict';
+
+const PEDIR_CADA_MS = 10000;
+const COLHER_MS = 4000; // a pessoa clicou em "Travou agora!": a resposta não espera mais que isso
+const DESISTE_MS = 10 * 60000;
+const MUDO = 2; // segundos seguidos sem quadro novo
+const PAROU_HA_MS = 3000; // o coletor só percebe depois de a janela ficar um tempo sem responder
+/** O que o próprio Nexo abre para medir não é "um programa abriu na hora da travada". */
+const DO_NEXO = /^(?:nexo[ .]|presentmon|nvidia-smi\.exe$|reg\.exe$|conhost\.exe$)/i;
+
+function createEtwRam({ pedir, eventos = () => null, marcas, now = Date.now, setTimer = setInterval, clearTimer = clearInterval }) {
+  let relogio = null;
+  let jogo = 0;
+  let desde = 0;
+  let desistiuEm = -Infinity;
+  let andando = null;
+  let ouvinte = null;
+  let ultimo = null;
+  let conta = { total: 0, paradas: 0 };
+
+  function guardar(r) {
+    // O serviço recomeçou (ele caiu, ou parou por falta de pedido): a contagem dele volta ao zero.
+    desde = Number(r.n) || 0;
+    ultimo = { eventos: Number(r.eventos) || 0, perdidos: Number(r.perdidos) || 0, cpu: Number(r.cpu) || 0, leve: r.leve === true, pior: r.pior || null };
+    for (const m of Array.isArray(r.marcas) ? r.marcas : []) {
+      if (m?.tipo === 'programa' && DO_NEXO.test(String(m.quem))) continue;
+      marcas.marcar({ tipo: String(m?.tipo), de: Number(m?.de), at: Number(m?.at), valor: Number(m?.valor), quem: m?.quem ?? null });
+    }
+  }
+  async function umPedido() {
+    if (now() - desistiuEm < DESISTE_MS) return;
+    try {
+      const r = await pedir({ on: true, pid: jogo, since: desde });
+      // Saiu do jogo com o pedido no caminho: o "pare" pode ter chegado antes dele.
+      if (relogio) guardar(r); else void parar();
+    } catch { desistiuEm = now(); }
+  }
+  /** Um pedido por vez: quem chega no meio espera a vez, porque o que está andando pode ter lido antes da travada. */
+  function trazer() {
+    const antes = andando;
+    const este = (async () => { await antes; if (relogio) await umPedido(); })();
+    andando = este;
+    void este.then(() => { if (andando === este) andando = null; });
+    return este;
+  }
+  const parar = () => pedir({ on: false }).catch(() => {});
+
+  function ouvir() {
+    const fonte = eventos();
+    if (ouvinte || !fonte?.disponivel()) return;
+    ouvinte = fonte.abrir({
+      espera: true,
+      aoLer: ({ pid, quem, ciclo }) => {
+        if (pid !== jogo || !(quem || ciclo)) return;
+        marcas.marcar({ tipo: quem ? 'travado-por' : 'impasse', de: now() - PAROU_HA_MS, at: now(), valor: null, quem: quem || null });
+      },
+      aoSair: () => { ouvinte = null; }
+    });
+  }
+
+  return {
+    armar() {},
+    entrar(pid) {
+      if (Number.isInteger(pid) && pid > 4) jogo = pid;
+      ouvir();
+      if (relogio) return;
+      marcas.comecar();
+      desde = 0;
+      conta = { total: 0, paradas: 0 };
+      relogio = setTimer(() => void trazer(), PEDIR_CADA_MS);
+      relogio?.unref?.();
+      void trazer();
+    },
+    sair() {
+      if (!relogio) return;
+      clearTimer(relogio);
+      relogio = null;
+      jogo = 0;
+      ouvinte?.fechar();
+      ouvinte = null;
+      if (!andando && now() - desistiuEm >= DESISTE_MS) void parar();
+    },
+    fechar() { this.sair(); },
+    /** As marcas até agora. Nunca lança e nunca segura mais que COLHER_MS. */
+    async colher() {
+      if (!relogio) return;
+      let prazo;
+      await Promise.race([trazer(), new Promise((resolve) => { prazo = setTimeout(resolve, COLHER_MS); })]);
+      clearTimeout(prazo);
+    },
+    /** O medidor de FPS conta os quadros a cada segundo: parados, o jogo travou agora, e ainda dá para ver por quem ele espera. */
+    quadros(total) {
+      conta = total > 0 && total === conta.total ? { total, paradas: conta.paradas + 1 } : { total, paradas: 0 };
+      if (conta.paradas === MUDO && jogo) ouvinte?.perguntar(jogo);
+    },
+    ligado: () => relogio !== null,
+    estado: () => ultimo
+  };
+}
+
+module.exports = { createEtwRam, PEDIR_CADA_MS, COLHER_MS };

@@ -12,6 +12,7 @@ const { doRaioX } = require('../electron/broker/verbos.cjs');
 const { TWEAKS } = require('../electron/system-scan.cjs');
 const { parseKernelDump } = require('../electron/imunidade.cjs');
 const { despejoFalso } = require('./helpers/despejo-falso.cjs');
+const { conferirTravadas } = require('./helpers/eventos-windows.cjs');
 const { servicoFalso } = require('./helpers/servico-falso.cjs');
 
 const RAIZ = path.join(__dirname, '..');
@@ -196,6 +197,7 @@ test('serviço em C#: aperto de mão, catálogo, contador e HMAC', { skip: proce
     <EventData><Data Name='Name'>Discord.exe</Data><Data Name='TotalTime'>8200</Data><Data Name='Path'>C:\\Users\\ana</Data></EventData></Event>`;
   assert.deepEqual((await s.pedir('boot-events', { xml })).result.feito, { id: 101, at: Date.UTC(2026, 11, 20, 10, 0, 0, 500), d: { Name: 'Discord.exe', TotalTime: '8200' } });
   await conferirOtimizador(s);
+  await conferirTravadas(s.pedir);
   s.fim();
   // Uma linha repetida (replay) e uma alterada fecham a conversa.
   const r = await abrir();

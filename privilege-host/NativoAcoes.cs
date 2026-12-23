@@ -60,14 +60,16 @@ internal static partial class Nativo
     [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentProcess();
 
     /// <summary>O SYSTEM já tem o privilégio de backup, desligado; liga só neste processo.</summary>
-    internal static bool LigarBackup()
+    internal static bool LigarBackup() => LigarPrivilegio("SeBackupPrivilege");
+
+    internal static bool LigarPrivilegio(string nome)
     {
         const uint TOKEN_ADJUST_PRIVILEGES = 0x20, TOKEN_QUERY = 0x8, SE_PRIVILEGE_ENABLED = 0x2;
         using var eu = new SafeProcessHandle(GetCurrentProcess(), false);
         if (!OpenProcessToken(eu, TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out SafeAccessTokenHandle token)) return false;
         using (token)
         {
-            if (!LookupPrivilegeValueW(null, "SeBackupPrivilege", out long luid)) return false;
+            if (!LookupPrivilegeValueW(null, nome, out long luid)) return false;
             // Devolve sucesso mesmo sem ligar tudo: o último erro é que diz se ligou.
             return AdjustTokenPrivileges(token, false, new TOKEN_PRIVILEGES { Count = 1, Luid = luid, Attributes = SE_PRIVILEGE_ENABLED }, 0, IntPtr.Zero, IntPtr.Zero) && Marshal.GetLastWin32Error() == 0;
         }

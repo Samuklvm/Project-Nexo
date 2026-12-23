@@ -12,9 +12,11 @@ namespace Nexo.SensorHost;
  *    (ShmRing.cs); "anel 0" para. A resposta é {"k":"anel","nome":"…","ok":true}.
  *  - "atual 1" assina os avisos do Windows Update (AtualizacoesDoWindows.cs); "atual 0" desliga. A resposta é
  *    {"k":"atual","ok":true} e, depois, uma linha por aviso.
+ *  - "espera <pid>" pergunta por quem esse programa espera (WctProbe.cs). O mesmo sai sozinho, uma vez, quando a janela da
+ *    frente para de responder. A resposta é {"k":"espera","pid":…,"quem":"…","ciclo":false,"motivo":null}.
  *  - "fg" repete a janela da frente (e a confirmação) para quem começou a ouvir agora.
  *  - Fechar o stdin encerra o processo: se o app cair, nada fica para trás.
- * Cada linha do stdout é um JSON: {"k":"fg",...}, {"k":"sonda",...}, {"k":"anel",...} ou {"k":"atual",...}.
+ * Cada linha do stdout é um JSON: {"k":"fg",...}, {"k":"sonda",...}, {"k":"anel",...}, {"k":"atual",...} ou {"k":"espera",...}.
  */
 internal sealed class SessaoAoVivo : IDisposable
 {
@@ -31,7 +33,9 @@ internal sealed class SessaoAoVivo : IDisposable
     private Amostrador? _amostrador;
     private AtualizacoesDoWindows? _atualizacoes;
     private int _ultimo = -1, _rondas;
-    private bool _confirmar;
+    private bool _confirmar, _parada;
+    private int _perguntando;
+    private (nint Janela, int Pid) _programa;
 
     private SessaoAoVivo()
     {
@@ -84,6 +88,7 @@ internal sealed class SessaoAoVivo : IDisposable
             else if (line.StartsWith("anel ", StringComparison.Ordinal)) Escrever(new { K = "anel", Nome = line[5..], Ok = AbrirAnel(line[5..]) });
             else if (line == "atual 1") { _atualizacoes ??= new AtualizacoesDoWindows(Escrever); Escrever(new { K = "atual", Ok = _atualizacoes.Ouvindo }); }
             else if (line == "atual 0") DesligarAtualizacoes();
+            else if (line.StartsWith("espera ", StringComparison.Ordinal) && int.TryParse(line[7..], out int pid) && pid > 4) Perguntar(pid);
             else if (line == "fg") { _ultimo = -1; Verificar(ronda: false); }
         }
     }
@@ -139,6 +144,7 @@ internal sealed class SessaoAoVivo : IDisposable
         {
             Janela? window = PrimeiroPlano.Ler();
             int pid = window?.Pid ?? 0;
+            VerSeParou(window);
             if (pid != _ultimo)
             {
                 _ultimo = pid;
@@ -150,6 +156,34 @@ internal sealed class SessaoAoVivo : IDisposable
             _rondas = 0;
             Escrever(new { K = "fg", Fg = window });
         }
+    }
+
+    /// <summary>
+    /// Quando um programa para de responder, o Windows põe uma cópia da janela no lugar, e ela é do dwm: por isso a última
+    /// janela de um programa de verdade fica guardada.
+    /// </summary>
+    private void VerSeParou(Janela? window)
+    {
+        if (window is not null && !window.Name.Equals("dwm", StringComparison.OrdinalIgnoreCase)) _programa = (GetForegroundWindow(), window.Pid);
+        bool parada = _programa.Janela != 0 && IsHungAppWindow(_programa.Janela);
+        if (parada && !_parada) Perguntar(_programa.Pid);
+        _parada = parada;
+    }
+
+    /// <summary>Fora da trava e uma de cada vez: com o programa parado, a resposta pode demorar.</summary>
+    private void Perguntar(int pid)
+    {
+        if (Interlocked.Exchange(ref _perguntando, 1) == 1) return;
+        uint linha = _programa.Pid == pid ? GetWindowThreadProcessId(_programa.Janela, out _) : 0;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                Espera e = WctProbe.Ler(pid, linha);
+                Escrever(new { K = "espera", e.Pid, e.Quem, e.Ciclo, e.Motivo });
+            }
+            finally { Volatile.Write(ref _perguntando, 0); }
+        });
     }
 
     private void Amostrar()
@@ -184,5 +218,8 @@ internal sealed class SessaoAoVivo : IDisposable
     [DllImport("user32.dll", ExactSpelling = true)] private static extern int GetMessageW(out Message message, nint window, uint min, uint max);
     [DllImport("user32.dll", ExactSpelling = true)] private static extern nint DispatchMessageW(ref Message message);
     [DllImport("user32.dll", ExactSpelling = true)] private static extern bool PostThreadMessageW(uint thread, uint message, nint wParam, nint lParam);
+    [DllImport("user32.dll", ExactSpelling = true)] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll", ExactSpelling = true)] private static extern bool IsHungAppWindow(nint window);
+    [DllImport("user32.dll", ExactSpelling = true)] private static extern uint GetWindowThreadProcessId(nint window, out uint pid);
     [DllImport("kernel32.dll", ExactSpelling = true)] private static extern uint GetCurrentThreadId();
 }

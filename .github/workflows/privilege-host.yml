@@ -5,10 +5,10 @@ name: Conferir o serviço de ajustes
 
 on:
   pull_request:
-    paths: ['privilege-host/**', 'installer/servico.ps1', 'electron/broker/**', 'electron/perf/**', 'electron/system-scan/**', '.github/workflows/privilege-host.yml']
+    paths: ['privilege-host/**', 'installer/servico.ps1', 'electron/broker/**', 'electron/perf/**', 'electron/system-scan/**', 'electron/windows/**', 'tests/helpers/eventos-windows.cjs', '.github/workflows/privilege-host.yml']
   push:
     branches: [main]
-    paths: ['privilege-host/**', 'installer/servico.ps1', 'electron/broker/**', 'electron/perf/**', 'electron/system-scan/**', '.github/workflows/privilege-host.yml']
+    paths: ['privilege-host/**', 'installer/servico.ps1', 'electron/broker/**', 'electron/perf/**', 'electron/system-scan/**', 'electron/windows/**', 'tests/helpers/eventos-windows.cjs', '.github/workflows/privilege-host.yml']
   workflow_dispatch:
 
 permissions:
@@ -67,6 +67,9 @@ jobs:
 
       - name: O Nexo é atendido
         run: '& $env:APP privilege-host/testes/servico-real.cjs aceito'
+
+      - name: O vigia de travadas
+        run: '& $env:APP privilege-host/testes/travadas-real.cjs'
 
       - name: Outro programa é recusado
         run: node privilege-host/testes/servico-real.cjs recusado

@@ -3,7 +3,8 @@
  * ajustes que precisam dele.
  *
  * createBroker({ net, run }) →
- *   pedir(verb, args, { timeout })  → o resultado do verbo; lança com `enviado` dizendo se o pedido chegou a sair
+ *   pedir(verb, args, { timeout, guardada })  → o resultado do verbo; lança com `enviado` dizendo se o pedido chegou a
+ *                                     sair. guardada: aceita a chave lida há pouco, para quem pergunta muitas vezes
  *   status()                        → { ligado, ausente, versao, verbos, sozinho, conta } (nunca lança)
  * podeUsar({ app, platform })     → este Nexo pode falar com o serviço?
  * comBroker({ broker, elevate, registrar }) → a mesma assinatura do elevate: tenta o serviço e, se ele não puder
@@ -24,16 +25,21 @@ const MAX_RESPOSTA = 1024 * 1024;
 const PIPE_VOLTANDO = new Set(['ENOENT', 'EBUSY']);
 const TENTATIVAS = 8;
 const ENTRE_TENTATIVAS_MS = 125;
+const CHAVE_VALE_MS = 10 * 60000;
 
 const lerPublica = (texto) => /Publica\s+REG_SZ\s+([A-Za-z0-9+/=]{80,100})/.exec(String(texto || ''))?.[1] || null;
 
 const umaLinha = (texto) => String(texto).replace(/\s+/g, ' ').slice(0, 200);
 
 function createBroker({ net, run, platform = process.platform, pipe = PIPE }) {
-  async function publica() {
+  let lida = null; // { chave, em }: ler o Registro abre um programa, e não vale a pena a cada 10 s no meio de um jogo
+  async function publica(guardada) {
     if (platform !== 'win32') return null;
+    if (guardada && lida && Date.now() - lida.em < CHAVE_VALE_MS) return lida.chave;
     const r = await run('reg', ['query', CHAVE, '/v', 'Publica', '/reg:64']);
-    return r.code === 0 ? lerPublica(r.stdout) : null;
+    const chave = r.code === 0 ? lerPublica(r.stdout) : null;
+    lida = chave && { chave, em: Date.now() };
+    return chave;
   }
 
   function conversar(chave, corpo, timeout) {
@@ -86,10 +92,10 @@ function createBroker({ net, run, platform = process.platform, pipe = PIPE }) {
     }
   }
 
-  async function pedir(verb, args = {}, { timeout = PRAZOS[verb] || PRAZO_MS } = {}) {
-    const chave = await publica();
+  async function pedir(verb, args = {}, { timeout = PRAZOS[verb] || PRAZO_MS, guardada = false } = {}) {
+    const chave = await publica(guardada);
     if (!chave) throw Object.assign(new Error('o serviço do Nexo não está instalado'), { enviado: false, ausente: true });
-    const r = await conversarComEspera(chave, JSON.stringify({ verb, args }), timeout);
+    const r = await conversarComEspera(chave, JSON.stringify({ verb, args }), timeout).catch((erro) => { lida = null; throw erro; });
     if (r.ok !== true) throw Object.assign(new Error(String(r.error || 'o serviço do Nexo recusou o pedido').slice(0, 200)), { enviado: true, recusado: true });
     return { host: r.host, ...r.result };
   }
