@@ -215,6 +215,15 @@
     setSteamKey: async () => JSON.parse(JSON.stringify(conn)),
     scanGames: async () => { await wait(500); return games; }, listGames: async () => games, launchGame: async () => ({ ok: true }), revealGame: async () => ({ ok: true }),
     setGameCover: async () => ({ canceled: true }), addGame: async () => ({ canceled: true }), removeManualGame: async () => ({ games }), onGamesUpdated: () => () => {},
+    loadTestNetwork: async () => {
+      for (const [sentido, mbps] of [['parada', null], ['download', 312], ['envio', 148]]) { listeners.carga?.({ sentido, mbps, passo: 1, de: 10 }); await wait(700); }
+      return {
+        medida: { at: Date.now(), bytes: 512e6, parada: { ping: 14 }, download: { ping: 96, mbps: 312, rpm: 610 }, envio: { ping: 168, mbps: 148, rpm: 402 } },
+        nivel: 'problema', titulo: 'O ping sobe quando a internet está cheia', medido: '', sobe: 154, anterior: { at: Date.now() - 86400000, sobe: 171 },
+        conselho: 'Quem resolve isso é o roteador: ligue nele o controle de fila (aparece como SQM, Smart Queue ou QoS) com limite de 280 Mbps de download e 133 Mbps de envio, e teste de novo. Se ele não tiver, limite a velocidade dos downloads enquanto alguém joga.'
+      };
+    },
+    stopNetworkLoadTest: async () => ({ ok: true }), onNetworkLoadStep: (cb) => { listeners.carga = cb; return () => {}; },
     gpuCooling: async () => ({ servico: true, ultimo: { nome: 'Hollow Knight: Silksong', em: Date.now(), aberto: true, motivo: null, calor: 64, giro: 63, pico: 70 } }),
     gameTuning: async () => ({ disponivel: true, servico: true, ultimo: { nome: 'Hollow Knight: Silksong', em: Date.now(), aberto: true, nucleos: 'cache', fundo: 6, energia: 'subiu', memoria: 2.4 * 1024 ** 3 } }),
     getSettings: async () => ({ ...settings }), setSettings: async (patch) => { Object.assign(settings, patch); listeners.settings.forEach((cb) => cb({ ...settings })); return { ...settings }; },

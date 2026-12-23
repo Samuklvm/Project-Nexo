@@ -23,7 +23,7 @@ module.exports = function instalar(nx) {
     sendToWindow, showWindow
   } = nx;
   const netDoctor = NetDoctor.createNetDoctor({
-    dns: require('dns'), net: nodeNet, https: require('https'), os, fs, platform: process.platform, runPowerShell: runPowerShellCode,
+    dns: require('dns'), net: nodeNet, https: require('https'), os, fs, platform: process.platform, runPowerShell: runPowerShellCode, carga: () => nx.redeCarga?.ultima(),
     resolveProxy: (url) => { try { return require('electron').session.defaultSession.resolveProxy(url); } catch { return Promise.resolve(null); } }
   });
   let netBusy = false;

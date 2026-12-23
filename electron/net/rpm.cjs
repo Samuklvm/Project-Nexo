@@ -7,7 +7,8 @@
  *   resumir(sentido)     → { mbps, ping, rpm, confianca } de um lado (download ou envio)
  *   subida(medida)       → quantos ms o ping sobe com a internet cheia, no pior dos dois sentidos
  *   nivel(medida)        → 'ok' | 'aviso' | 'problema', por essa subida, que é o que um jogo sente
- *   checagem(medida, t)  → a linha do diagnóstico de rede, com o que mudar no roteador
+ *   textos(medida, i18n) → o que a pessoa lê, com o que mudar no roteador
+ *   checagem(…)          → a mesma coisa como linha do diagnóstico de rede
  */
 'use strict';
 
@@ -82,14 +83,23 @@ function nivel(medida) {
 /** Os 90% que se põe no roteador: a fila passa a ficar nele, onde dá para organizar. */
 const limite = (mbps) => Math.max(1, Math.floor(mbps * 0.9));
 
-function checagem(medida, { t, fmtNumber, agora = Date.now() }) {
-  const level = agora - (medida?.at ?? 0) <= VALE_POR_MS ? nivel(medida) : null;
-  if (!level) return null;
+/** O que a pessoa lê: { nivel, titulo, medido, conselho } (conselho só quando o ping sobe demais). */
+function textos(medida, { t, fmtNumber }) {
+  const level = nivel(medida);
+  if (!level) return { nivel: null, titulo: t('system.rede.cargaIncompleta'), medido: '', conselho: null };
   const ms = (n) => (Number.isFinite(n) ? `${Math.round(n)} ms` : t('system.rede.semResposta'));
-  const medido = t('system.rede.cargaMedido', { parada: ms(medida.parada.ping), download: ms(medida.download?.ping), envio: ms(medida.envio?.ping) });
-  if (level === 'ok') return { id: 'carga', level, title: t('system.rede.cargaBoa'), detail: medido };
-  const conselho = t('system.rede.cargaConselho', { download: fmtNumber(limite(medida.download?.mbps ?? 0)), envio: fmtNumber(limite(medida.envio?.mbps ?? 0)) });
-  return { id: 'carga', level, title: t('system.rede.cargaRuim'), detail: `${medido} ${conselho}` };
+  return {
+    nivel: level, titulo: t(level === 'ok' ? 'system.rede.cargaBoa' : 'system.rede.cargaRuim'),
+    medido: t('system.rede.cargaMedido', { parada: ms(medida.parada.ping), download: ms(medida.download?.ping), envio: ms(medida.envio?.ping) }),
+    conselho: level === 'ok' ? null : t('system.rede.cargaConselho', { download: fmtNumber(limite(medida.download?.mbps ?? 0)), envio: fmtNumber(limite(medida.envio?.mbps ?? 0)) })
+  };
 }
 
-module.exports = { PASSOS, SENTIDOS, aparada, checagem, estavel, limite, mediana, nivel, resumir, rpm, subida };
+/** A última medida como linha do diagnóstico de rede; null depois de uma semana. */
+function checagem(medida, { t, fmtNumber, agora = Date.now() }) {
+  if (!(agora - (medida?.at ?? 0) <= VALE_POR_MS)) return null;
+  const { nivel: level, titulo, medido, conselho } = textos(medida, { t, fmtNumber });
+  return level && { id: 'carga', level, title: titulo, detail: [medido, conselho].filter(Boolean).join(' ') };
+}
+
+module.exports = { PASSOS, SENTIDOS, aparada, checagem, estavel, limite, mediana, nivel, resumir, rpm, subida, textos };

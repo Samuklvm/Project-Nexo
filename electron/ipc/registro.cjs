@@ -94,7 +94,7 @@ module.exports = function instalar(nx) {
   const SLOW_IPC_MS = {
     'system:snapshot': 15000, 'sensors:snapshot': 15000, 'watch:current': 5000, 'cloud:status': 8000, 'app:self-metrics': 5000, 'settings:get': 5000, 'privacy:get': 5000,
     'window:minimize': 3000, 'window:toggle-maximize': 3000, 'window:close': 3000, 'window:get-state': 3000, 'games:scan': 120000, 'games:fetch-art': 90000, 'scan:run': 120000,
-    'cleanup:scan': 120000, 'cleanup:preview': 90000, 'net:diagnose': 90000, 'lab:preflight': 60000, 'updates:check': 60000, 'session:probe-test': 60000, 'steam:connect': 60000, 'opt:plan': 120000, 'inicio:ver': 60000, 'inicio:testar': 90000, 'opt:games': 60000, 'drivers:scan': 150000, 'drivers:icons': 60000,
+    'cleanup:scan': 120000, 'cleanup:preview': 90000, 'net:diagnose': 90000, 'net:carga': 70000, 'lab:preflight': 60000, 'updates:check': 60000, 'session:probe-test': 60000, 'steam:connect': 60000, 'opt:plan': 120000, 'inicio:ver': 60000, 'inicio:testar': 90000, 'opt:games': 60000, 'drivers:scan': 150000, 'drivers:icons': 60000,
     'ia:connect': 330000, 'ia:test': 150000, 'ia:set-key': 30000, 'ia:set-groq-key': 30000, 'ia:set-provider-key': 30000, 'ia:refresh-models': 90000, 'conversa:send': 420000, 'conversa:ponto': 120000,
     'imunidade:scan': 180000, 'imunidade:adiar': 40000, 'imunidade:desfazer': 40000, 'imunidade:limpar-shader': 180000
   };

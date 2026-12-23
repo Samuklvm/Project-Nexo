@@ -46,6 +46,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `ventoinhas` | A placa de vídeo mais fria com o jogo aberto (`nx.ventoinhas`): repete o pedido ao serviço a cada 10 s; quem controla e devolve é ele |
 | `vigia` | O vigia de travadas: com um jogo na frente, marca o que segurou o PC naquele instante, e a Caixa-Preta junta as marcas da hora da travada (`nx.travadas`, `src/cortex/marcas.cjs`) |
 | `pecas-linux` | As duas peças do Linux que só a pessoa liga, com a senha do sistema: o olhar profundo (qual driver atrasou o jogo) e o agendador de jogo (`nx.pecasLinux`) |
+| `rede-carga` | O teste da internet cheia (`nx.redeCarga`), só a pedido: abre `workers/rede-carga.cjs`, guarda a última medida e a entrega ao diagnóstico de rede |
 | `lab`, `analise`, `reinicio`, `otimizador` | Laboratório, análise profunda, teste com reinício, plano do otimizador |
 | `mente` | A Caixa de Vidro: a linha do tempo ao vivo do Cortex (`nx.menteViva`) e a porta que a tela abre |
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |
@@ -64,6 +65,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `db/` | Afinação única do SQLite, esquema canônico e o guardião (cópia, conferência, recuperação) |
 | `lifecycle/` | Decisões do escudo de energia (`power-shield.cjs`) e do vigia (`watchdog.cjs`); retratos de queda nativa, que nunca saem do PC |
 | `system/` | O reinício do PC: marcadores de reinício pendente (`pending-reboot.cjs`), os seis portões (`safe-reboot-guard.cjs`), o pedido sem `/f` (`reiniciar.cjs`), o ajuste que espera o reinício e volta depois de uma queda (`deferred-reboot.cjs`) e as horas ativas pelo uso (`active-hours.cjs`) |
+| `net/` | A internet sob carga, como o IETF mede (RPM): quem enche e sonda (`carga.cjs`) e as contas e frases (`rpm.cjs`) |
 | `memoria/` | A leitura da memória no Windows e no Linux (`leitura.cjs`) e quem só acumula sem devolver (`vazamentos.cjs`) |
 | `perf/` | O início do Windows: o que está parado e quanto cada programa atrasou (`boot-optimizer.cjs`) e o teste da espera entre um login e outro (`inicio-ab.cjs`). Com um jogo aberto: em quais núcleos ele roda (`topology-scheduler.cjs`), quando o modo de energia sobe (`power-overlay.cjs`) e a ordem de tudo (`jogo-aberto.cjs`); `ventoinhas.cjs` repete o pedido da placa mais fria |
 | `linux/` | Só do Linux: os pedidos de "não desligue" do systemd (`inhibit.cjs`) e quem usa o som, pelo PipeWire (`som.cjs`); a janela da frente no Wayland (`wayland-toplevel.cjs`, `dono-da-janela.cjs`); a placa AMD pelo `/sys` e o resumo do PC (`gpu-sysfs.cjs`, `anel.cjs`); e o vigia de travadas: pressão, quem está parado e som falhando (`psi.cjs`, `espera.cjs`, `pipewire.cjs`, `nucleos.cjs`, `vigia.cjs`); e as peças opcionais com administrador (`com-senha.cjs`, `profundo.cjs`, `agendador.cjs`) |

@@ -1437,5 +1437,14 @@
   "system.scan.op.horasAutomaticasPadrao": "O Windows escolhe (padrão)",
   "system.inicio.naoGravou": "O Windows não deixou mudar esse ajuste.",
   "system.inicio.naoLeu": "Não consegui ler o início do Windows agora.",
-  "system.inicio.naoCabe": "Esse teste não serve para este PC agora."
+  "system.inicio.naoCabe": "Esse teste não serve para este PC agora.",
+  "system.rede.cargaBoa": "O ping aguenta a internet cheia",
+  "system.rede.cargaRuim": "O ping sobe quando a internet está cheia",
+  "system.rede.cargaIncompleta": "Não deu tempo de medir direito. Tente de novo.",
+  "system.rede.cargaMedido": "Ida e volta até a Cloudflare: {parada} com a internet parada, {download} com o download cheio e {envio} com o envio cheio.",
+  "system.rede.cargaConselho": "Quem resolve isso é o roteador: ligue nele o controle de fila (aparece como SQM, Smart Queue ou QoS) com limite de {download} Mbps de download e {envio} Mbps de envio, e teste de novo. Se ele não tiver, limite a velocidade dos downloads enquanto alguém joga.",
+  "system.rede.cargaComJogo": "Tem um jogo aberto, e este teste enche a internet. Feche o jogo e tente de novo.",
+  "system.rede.cargaOcupado": "O servidor do teste pediu uma pausa. Espere alguns minutos e tente de novo.",
+  "system.rede.cargaSemCaminho": "Não consegui falar com o servidor do teste (Cloudflare). Confira se a internet está funcionando; redes que só saem por proxy não deixam este teste passar.",
+  "system.rede.cargaFalhou": "O teste parou no meio. Tente de novo."
 }

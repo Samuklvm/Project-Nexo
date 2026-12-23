@@ -3,7 +3,7 @@
  * /__up) em HTTP/2 sem criptografia. Para os testes sem rede, imita a fila do roteador: com alguém baixando ou enviando, o
  * pedido vazio espera mais.
  *
- *   node dev/rede/servidor.cjs 8080     → servidor sem fila (a fila de verdade fica por conta do `tc` do Linux)
+ *   node dev/rede/servidor.cjs 8080 20  → sem fila, com 20 ms de ping (a fila de verdade fica por conta do `tc` do Linux)
  */
 'use strict';
 
@@ -11,6 +11,8 @@ const http2 = require('node:http2');
 
 /** mbps: vazão dividida entre os pedidos grandes (0 = sem limite); ping e cheio: espera do pedido vazio, em ms. */
 function abrir({ porta = 0, host = '127.0.0.1', mbps = 0, ping = 0, cheio = ping, recusar = null } = {}) {
+  /** Só a resposta; quem pediu pode já ter ido embora. */
+  const responder = (st, status, resto = {}) => { if (st.destroyed || st.closed) return false; st.respond({ ':status': status, ...resto }); return true; };
   const vistos = { conexoes: 0, vazios: 0, recebidos: 0, enviados: 0 };
   let grandes = 0;
   const TICK = 5;
@@ -33,7 +35,7 @@ function abrir({ porta = 0, host = '127.0.0.1', mbps = 0, ping = 0, cheio = ping
       if (!mbps) return;
       st.pause(); setTimeout(() => st.resume(), d.length / (mbps * 1e6 / 8 / 1000 / Math.max(1, grandes)));
     });
-    st.on('end', () => { if (!st.destroyed) { st.respond({ ':status': 200 }); st.end(); } });
+    st.on('end', () => { if (responder(st, 200)) st.end(); });
   };
   const servidor = http2.createServer({ settings: { initialWindowSize: 1 << 20 } });
   servidor.on('session', (s) => { vistos.conexoes += 1; s.on('error', () => {}); });
@@ -43,13 +45,13 @@ function abrir({ porta = 0, host = '127.0.0.1', mbps = 0, ping = 0, cheio = ping
     st.on('error', () => {});
     if (!bytes) {
       vistos.vazios += 1;
-      setTimeout(() => { if (!st.destroyed) { st.respond({ ':status': 200, 'server-timing': 'cfReqDur;dur=0.5' }); st.end(); } }, grandes ? cheio : ping);
+      setTimeout(() => { if (responder(st, 200, { 'server-timing': 'cfReqDur;dur=0.5' })) st.end(); }, grandes ? cheio : ping);
       return;
     }
-    if (recusar) { st.respond({ ':status': recusar }); st.end(); return; }
+    if (recusar) { if (responder(st, recusar)) st.end(); return; }
     grandes += 1;
     st.once('close', () => { grandes -= 1; });
-    if (url.pathname === '/__up') receber(st); else { st.respond({ ':status': 200 }); mandar(st, bytes); }
+    if (url.pathname === '/__up') receber(st); else if (responder(st, 200)) mandar(st, bytes);
   });
   return new Promise((resolve) => {
     servidor.listen(porta, host, () => resolve({ base: `http://${host}:${servidor.address().port}`, vistos, fechar: () => new Promise((fim) => { servidor.close(fim); }) }));
@@ -57,4 +59,4 @@ function abrir({ porta = 0, host = '127.0.0.1', mbps = 0, ping = 0, cheio = ping
 }
 
 module.exports = { abrir };
-if (require.main === module) void abrir({ porta: Number(process.argv[2]) || 8080, host: '0.0.0.0' }).then((s) => console.log(s.base));
+if (require.main === module) void abrir({ porta: Number(process.argv[2]) || 8080, ping: Number(process.argv[3]) || 0, host: '0.0.0.0' }).then((s) => console.log(s.base));

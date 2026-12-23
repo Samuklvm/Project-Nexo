@@ -4,7 +4,7 @@
  */
 (function () {
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
-  const bridge = window.desktopBridge;
+  const bridge = desktopBridge;
   const box = document.getElementById('net-result');
   const run = document.getElementById('net-run');
   if (!box || !run) return;

@@ -1,0 +1,62 @@
+name: Conferir o teste da internet cheia
+
+# O teste (electron/net/) roda contra uma fila de verdade do Linux (tc) e contra a Cloudflare, antes de ir para uma release.
+
+on:
+  pull_request:
+    paths: ['electron/net/**', 'dev/rede/**', '.github/workflows/rede.yml']
+  push:
+    branches: [main]
+    paths: ['electron/net/**', 'dev/rede/**', '.github/workflows/rede.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fila:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Uma internet de 40 Mbps e 20 ms entre duas redes
+        run: |
+          sudo modprobe -a sch_tbf sch_htb sch_fq_codel || { sudo apt-get update -q && sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe -a sch_tbf sch_htb sch_fq_codel; }
+          sudo ip netns add casa
+          sudo ip link add fora type veth peer name dentro
+          sudo ip link set dentro netns casa
+          sudo ip addr add 10.77.0.1/24 dev fora
+          sudo ip link set fora up
+          sudo ip netns exec casa ip addr add 10.77.0.2/24 dev dentro
+          sudo ip netns exec casa ip link set dentro up
+          sudo ip netns exec casa ip link set lo up
+          sudo ip netns exec casa ethtool -K dentro tso off gso off gro off
+          sudo ethtool -K fora tso off gso off gro off
+          sudo ip netns exec casa "$(command -v node)" dev/rede/servidor.cjs 8080 20 > servidor.log 2>&1 &
+          sleep 2
+      - name: Roteador com fila enorme
+        run: |
+          for lado in 'fora' 'dentro'; do
+            dentro=(); [ "$lado" = dentro ] && dentro=(ip netns exec casa)
+            sudo "${dentro[@]}" tc qdisc add dev "$lado" root tbf rate 40mbit burst 32kbit limit 2500000
+          done
+          node dev/rede/fila-real.cjs http://10.77.0.2:8080 ruim
+      - name: O mesmo roteador com controle de fila
+        run: |
+          for lado in 'fora' 'dentro'; do
+            dentro=(); [ "$lado" = dentro ] && dentro=(ip netns exec casa)
+            sudo "${dentro[@]}" tc qdisc del dev "$lado" root
+            sudo "${dentro[@]}" tc qdisc add dev "$lado" root handle 1: htb default 1
+            sudo "${dentro[@]}" tc class add dev "$lado" parent 1: classid 1:1 htb rate 40mbit burst 16k
+            sudo "${dentro[@]}" tc qdisc add dev "$lado" parent 1:1 handle 10: fq_codel
+          done
+          node dev/rede/fila-real.cjs http://10.77.0.2:8080 boa
+      - name: A internet de verdade
+        run: node dev/rede/internet-real.cjs

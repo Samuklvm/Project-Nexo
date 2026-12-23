@@ -122,7 +122,10 @@ function createCarga({ http2 = require('node:http2'), net = require('node:net'),
     let total = 0;
     let atual = { bytes: 0, novas: [], mesmas: [] };
     let acabou = false;
-    const contar = (n) => { total += n; atual.bytes += n; };
+    const contar = (n) => {
+      total += n; atual.bytes += n;
+      if (total >= teto[qual]) { acabou = true; for (const { s } of abertas) s.destroy(); } // na hora: numa internet rápida, 50 ms já são muitos MB
+    };
     const abrir = async () => { const { s } = await sessao(alvo); abertas.push({ s, carga: encher(s, qual, contar) }); };
     const vazao = () => { const p = passos.at(-1); return p ? p.bytes / p.ms * 1000 : 0; };
     /** Uma sonda perdida com a internet cheia demora o prazo inteiro: conta como o prazo, não some da conta. */
