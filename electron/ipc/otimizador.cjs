@@ -53,6 +53,8 @@ module.exports = function instalar(nx) {
     const allowRisk = ['baixo', 'moderado', 'alto'].includes(options?.allowRisk) ? options.allowRisk : 'moderado';
     const [scan, startup, nics, power, pre] = await Promise.all([systemScan.scan().catch(() => null), optimizerSystem.readStartup().catch(() => []), optimizerSystem.readNics().catch(() => []), optimizerSystem.readPower().catch(() => null), labSystem.preflight().catch(() => null)]);
     const sensors = Number.isFinite(pre?.tempC);
+    const parados = await nx.inicioRapido.parados().catch(() => new Map());
+    for (const item of startup) item.parado = parados.get(`${item.source}:${item.name}`);
     const plan = NexoOptimizer.buildPlan({ report: { ...report, plan: deepPlanOf(report) }, scan, startup, nics, game, power, nicTweaks: OptimizerActions.NIC_TWEAKS, allowRisk, sensors });
     optState.plan = { ...plan, at: Date.now(), game, reportAt: report.at };
     nx.cortex.observePlan(plan); // os itens do plano viram propostas do Cortex (só ids, títulos, risco e ajustes do lab)

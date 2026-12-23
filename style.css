@@ -241,7 +241,15 @@ svg.metric-planet { border-radius: 0; background: none; color: var(--accent); }
 .power-item strong { font-weight: 600; display: block; }
 .power-item small { color: var(--mist); font-size: var(--fs-xs); }
 .startup-list { display: grid; grid-template-columns: minmax(0, 1fr); margin-bottom: 14px; max-height: 270px; overflow-y: auto; scrollbar-width: thin; }
-.startup-list li { padding: 9px 0; border-bottom: 1px solid var(--hair); }
+.startup-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--hair); }
+.startup-list li > span { min-width: 0; }
+.startup-list li > .btn { flex: none; }
+.startup-list .parado small { color: var(--warn); }
+.startup-list .outros small { white-space: normal; }
+.startup-resumo { margin: 0 0 8px; font-size: var(--fs-sm); }
+.startup-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.startup-teste { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hair); }
+.startup-teste p { margin: 4px 0 10px; font-size: var(--fs-sm); }
 .startup-list li.empty { border: 0; }
 .startup-list strong { display: block; font-weight: 600; font-size: var(--fs-md); }
 .startup-list small { display: block; color: var(--mist); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

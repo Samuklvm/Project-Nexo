@@ -191,6 +191,10 @@ test('serviço em C#: aperto de mão, catálogo, contador e HMAC', { skip: proce
     '[PROCESS] \\Device\\HarddiskVolume3\\Program Files\\Mozilla Firefox\\firefox.exe', '', 'PERFBOOST:', '[PROCESS] C:\\x\\outro.exe', ''),
   ['firefox', 'Realtek High Definition Audio', 'UsoSvc']);
   assert.deepEqual(await pedidos('DISPLAY:', 'None.', '', 'SYSTEM:', 'None.', ''), []);
+  // Quem atrasou o início: do evento do Windows saem só os campos conhecidos.
+  const xml = `<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><EventID>101</EventID><TimeCreated SystemTime='2026-12-20T10:00:00.5000000Z'/><Computer>PC</Computer></System>
+    <EventData><Data Name='Name'>Discord.exe</Data><Data Name='TotalTime'>8200</Data><Data Name='Path'>C:\\Users\\ana</Data></EventData></Event>`;
+  assert.deepEqual((await s.pedir('boot-events', { xml })).result.feito, { id: 101, at: Date.UTC(2026, 11, 20, 10, 0, 0, 500), d: { Name: 'Discord.exe', TotalTime: '8200' } });
   await conferirOtimizador(s);
   s.fim();
   // Uma linha repetida (replay) e uma alterada fecham a conversa.

@@ -15,7 +15,7 @@ internal sealed class Verbos(ILogger<Verbos> log)
 {
     private const string FrequenciaChave = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore", FrequenciaNome = "SystemRestorePointCreationFrequency";
     private static readonly string[] Todos = ["status", "registry-set", "net-dns", "net-flush", "restore-point", "health", "crash-dumps", "update-pause", "update-resume", "fps-access",
-        "solo-off", "job-start", "job-status", "job-stop", "work-cpu", "wake-timers", "power-requests", "optimizer-set"];
+        "solo-off", "job-start", "job-status", "job-stop", "work-cpu", "wake-timers", "power-requests", "optimizer-set", "boot-events"];
     private const int CopiasGuardadas = 10;
     private static readonly TimeSpan PrazoDasCopias = TimeSpan.FromMilliseconds(400);
     private readonly Catalogo _catalogo = Catalogo.Embutido();
@@ -45,6 +45,7 @@ internal sealed class Verbos(ILogger<Verbos> log)
             "work-cpu" => Manutencao.Cpu(args),
             "wake-timers" => Manutencao.Temporizadores(),
             "power-requests" => Manutencao.Pedidos(),
+            "boot-events" => InicioDoWindows.Eventos(),
             _ => throw new ArgumentException("verbo desconhecido")
         };
         if (verbo is not ("status" or "job-status" or "work-cpu")) log.LogInformation("{Verbo}: ok={Ok}", verbo, (bool?)resultado["ok"]);

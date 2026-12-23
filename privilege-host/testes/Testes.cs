@@ -28,6 +28,7 @@ try
                 "restore-point" => Catalogo.LerDescricao(dados),
                 "crash-dumps" => (JsonNode?)Despejo.Ler(Convert.FromBase64String((string)dados["dmp"]!)) ?? "nada",
                 "power-requests" => new JsonArray([.. PedidosDeEnergia.Ler((string)dados["texto"]!).Select(nome => (JsonNode)nome)]),
+                "boot-events" => EventoDeInicio.Ler((string)dados["xml"]!),
                 _ => throw new ArgumentException("verbo desconhecido")
             };
             saida = new JsonObject { ["ok"] = true, ["result"] = new JsonObject { ["feito"] = feito } };

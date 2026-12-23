@@ -44,7 +44,7 @@ function ExeOf([string]$cmd) {
   return ($c -split '\s+')[0]
 }
 function Info([string]$file) {
-  $o = @{ exe = ''; description = ''; company = '' }
+  $o = @{ exe = ''; description = ''; company = ''; file = [string]$file }
   if (-not $file) { return $o }
   $o.exe = [IO.Path]::GetFileName($file)
   try { $vi = (Get-Item -LiteralPath $file -ErrorAction Stop).VersionInfo; $o.description = [string]$vi.FileDescription; $o.company = [string]$vi.CompanyName } catch {}
@@ -56,8 +56,10 @@ foreach ($s in @(@('user-run', 'HKCU', 'Software\Microsoft\Windows\CurrentVersio
   if (-not $key) { continue }
   foreach ($n in $key.GetValueNames()) {
     if (-not $n) { continue }
-    $i = Info (ExeOf ([string]$key.GetValue($n)))
-    [void]$out.Add([pscustomobject]@{ source = $s[0]; name = $n; exe = $i.exe; description = $i.description; company = $i.company; approved = (Approved $s[1] $s[3] $n) })
+    $cmd = [string]$key.GetValue($n)
+    $i = Info (ExeOf $cmd)
+    $inner = [regex]::Match($cmd, '--processStart[= ]"?([^"\s]+\.exe)', 'IgnoreCase').Groups[1].Value
+    [void]$out.Add([pscustomobject]@{ source = $s[0]; name = $n; exe = $i.exe; description = $i.description; company = $i.company; file = $i.file; inner = $inner; approved = (Approved $s[1] $s[3] $n) })
   }
 }
 foreach ($f in @(@('user-folder', 'HKCU', 'Startup'), @('machine-folder', 'HKLM', 'CommonStartup'))) {
@@ -68,7 +70,7 @@ foreach ($f in @(@('user-folder', 'HKCU', 'Startup'), @('machine-folder', 'HKLM'
     $target = $file.FullName
     if ($file.Extension -eq '.lnk') { try { $target = (New-Object -ComObject WScript.Shell).CreateShortcut($file.FullName).TargetPath } catch {} }
     $i = Info $target
-    [void]$out.Add([pscustomobject]@{ source = $f[0]; name = $file.Name; exe = $i.exe; description = $i.description; company = $i.company; approved = (Approved $f[1] 'StartupFolder' $file.Name) })
+    [void]$out.Add([pscustomobject]@{ source = $f[0]; name = $file.Name; exe = $i.exe; description = $i.description; company = $i.company; file = $i.file; approved = (Approved $f[1] 'StartupFolder' $file.Name) })
   }
 }
 $pk = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData'

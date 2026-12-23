@@ -102,6 +102,7 @@ if ($left.Count -eq 0) {
     if (process.platform !== 'win32' || !app.isPackaged) {
       throw new Error(t('desinstalar.desinstalacaoCompletaSoEstaDisponivel'));
     }
+    await nx.inicioRapido.parar().catch(() => {}); // um teste no meio deixaria o valor dele no Registro
     const installDir = path.dirname(process.execPath);
     const names = await fs.readdir(installDir);
     const uninstallerName = names.find((name) => /^Uninstall .*\.exe$/i.test(name));

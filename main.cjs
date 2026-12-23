@@ -41,6 +41,7 @@ require('./electron/ipc/imunidade.cjs')(nx);
 require('./electron/ipc/otimizador.cjs')(nx);
 require('./electron/ipc/ajuste-adiado.cjs')(nx); // depois do otimizador e do Raio-X, que anotam nele
 require('./electron/ipc/guardiao.cjs')(nx); // depois do ajuste que espera o reinício
+require('./electron/ipc/inicio-rapido.cjs')(nx); // depois do otimizador, que tira do início
 require('./electron/ipc/ia.cjs')(nx);
 require('./electron/ipc/mcp.cjs')(nx); // antes da Conversa, que usa os servidores internos
 require('./electron/ipc/jarvis.cjs')(nx);

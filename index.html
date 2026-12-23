@@ -381,7 +381,7 @@
             </section>
             <div class="stack">
               <section class="sheet"><div class="sheet-head"><div><h3><span data-i18n="cortex.conversa.tool.pc_energia">Plano de energia</span> <button class="info" type="button" data-op="power-plan-switch" aria-label="Detalhes da operação: plano de energia" data-i18n-aria-label="cortex.saude.detalhesOperacaoPlanoEnergia">i</button></h3><p class="muted" data-i18n="cortex.saude.defineQuantoSistemaPode">Define o quanto o sistema pode acelerar o processador. Ao escolher um plano, o Nexo pode medir se ele ajuda neste PC.</p><p class="tip" id="power-tip"></p></div></div><div id="power-list" aria-live="polite"><p class="empty" data-i18n="cortex.saude.lendoPlanosDisponiveis">Lendo os planos disponíveis…</p></div></section>
-              <section class="sheet"><div class="sheet-head"><div><h3 data-i18n="cortex.forja.inicioSistema">Início com o sistema</h3><p class="muted" data-i18n="cortex.saude.programasAbremSozinhosLigar">Programas que abrem sozinhos ao ligar o PC (somente leitura).</p></div></div><ul class="startup-list" id="startup-list" aria-live="polite"><li class="empty" data-i18n="cortex.saude.lendoLista">Lendo a lista…</li></ul><button class="btn sm" id="open-startup-settings" type="button" data-only="win32" data-i18n="cortex.saude.gerenciarWindows">Gerenciar no Windows</button></section>
+              <section class="sheet"><div class="sheet-head"><div><h3 data-i18n="cortex.forja.inicioSistema">Início com o sistema</h3><p class="muted"><span data-only="win32" data-i18n="cortex.inicio.explica">Programas que abrem sozinhos ao ligar o PC. Nada sai daqui sem o seu clique, e tudo volta pelo Diário.</span><span data-only="linux" data-i18n="cortex.saude.programasAbremSozinhosLigar">Programas que abrem sozinhos ao ligar o PC (somente leitura).</span></p></div></div><p class="muted startup-resumo" id="startup-resumo" hidden></p><ul class="startup-list" id="startup-list" aria-live="polite"><li class="empty" data-i18n="cortex.saude.lendoLista">Lendo a lista…</li></ul><div class="startup-acoes" data-only="win32"><button class="btn primary sm" id="startup-tirar-todos" type="button" hidden></button><button class="btn sm" id="open-startup-settings" type="button" data-i18n="cortex.saude.gerenciarWindows">Gerenciar no Windows</button></div><div class="startup-teste" id="startup-teste" hidden></div></section>
             </div>
           </div>
           <div class="split even">
@@ -818,6 +818,7 @@
   <script src="src/ajuste-caiu.js"></script>
   <script src="src/ajuste-guardado.js"></script>
   <script src="src/view-optimize.js"></script>
+  <script src="src/view-inicio.js"></script>
   <script src="src/vendors.js"></script>
   <script src="src/oem.js"></script>
   <script src="src/drivers/versoes-e-sites.js"></script>
