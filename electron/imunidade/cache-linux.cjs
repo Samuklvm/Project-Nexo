@@ -71,8 +71,7 @@ function createCacheLinux({ readDir, readFile, stat, env = {}, home, now = Date.
     async protons() {
       const lidos = await Promise.all(jogos().map(async ({ appid, steamapps }) => [appid, (await texto(path.join(steamapps, 'compatdata', String(appid), 'version'))).slice(0, 60)]));
       return Object.fromEntries(lidos.filter(([, versao]) => versao));
-    },
-    pastaDriver: () => path.join(home, '.cache', 'nvidia', 'GLCache')
+    }
   };
 }
 
