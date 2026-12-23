@@ -6,6 +6,7 @@
 const { spawn } = require('child_process');
 const readline = require('readline');
 const Fps = require('../src/fps.js');
+const { createSismografo } = require('../src/cortex/motores/sismografo.js');
 const { t } = require('../src/i18n.js');
 const { monotonico } = require('./windows/pulso-100hz.cjs');
 
@@ -18,6 +19,7 @@ function createFpsRunner({ spawnFn = spawn, emit = () => {}, platform = process.
   let timer = null;
   // Acumulador sem limite: a sessão inteira entra no resumo (antes, só os primeiros 400 mil quadros).
   let frames = Fps.createAccumulator();
+  let sismografo = createSismografo();
   let rolling = null;
   let parser = null;
   let startedAt = 0;
@@ -54,6 +56,7 @@ function createFpsRunner({ spawnFn = spawn, emit = () => {}, platform = process.
     parser = Fps.createFrameParser();
     rolling = Fps.createRolling(1000);
     frames = Fps.createAccumulator();
+    sismografo = createSismografo();
     notes = [];
     startedAt = Date.now();
     const args = ['--process_id', String(pid), '--output_stdout', '--no_console_stats', '--stop_existing_session', '--session_name', SESSION, '--terminate_on_proc_exit', '--qpc_time_ms'];
@@ -62,7 +65,7 @@ function createFpsRunner({ spawnFn = spawn, emit = () => {}, platform = process.
 
     const onLine = (line) => {
       const frame = parser.push(line);
-      if (frame) { frames.push(frame); rolling.push(frame); return; }
+      if (frame) { frames.push(frame); rolling.push(frame); sismografo.quadro(frame.ms); return; }
       if (!parser.ready || /error|denied|failed|access|negad/i.test(line)) { notes.push(String(line).slice(0, 200)); if (notes.length > 8) notes.shift(); }
     };
     readline.createInterface({ input: spawned.stdout }).on('line', onLine);
@@ -87,7 +90,8 @@ function createFpsRunner({ spawnFn = spawn, emit = () => {}, platform = process.
   async function stop() {
     clearInterval(timer);
     timer = null;
-    const result = { summary: frames.summary(), series: frames.series(), frames: frames.count };
+    const summary = frames.summary();
+    const result = { summary: summary && { ...summary, ...sismografo.resumo() }, series: frames.series(), frames: frames.count };
     if (child) { try { child.kill(); } catch { /* já encerrado */ } child = null; terminateSession(); }
     frames = Fps.createAccumulator();
     return result;

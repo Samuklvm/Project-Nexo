@@ -23,6 +23,7 @@ const { instalarPropostas } = require('./ciclos/propostas.cjs');
 const { instalarDescoberta } = require('./ciclos/descoberta.cjs');
 const { instalarLaboratorio } = require('./ciclos/laboratorio.cjs');
 const { instalarSaude } = require('./ciclos/saude.cjs');
+const { instalarFluidez } = require('./ciclos/fluidez.cjs');
 const { instalarSessoes } = require('./ciclos/sessoes.cjs');
 const { instalarTique } = require('./ciclos/tique.cjs');
 const { instalarRepouso } = require('./ciclos/repouso.cjs');
@@ -281,6 +282,7 @@ function createCortex(origem = {}) {
   instalarDescoberta(cerebro);
   instalarLaboratorio(cerebro);
   instalarSaude(cerebro);
+  instalarFluidez(cerebro);
   instalarSessoes(cerebro);
   instalarTique(cerebro);
   instalarRepouso(cerebro);

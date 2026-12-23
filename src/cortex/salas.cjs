@@ -63,6 +63,17 @@ function flat(o, depth = 1) {
   }
   return out;
 }
+/** O FPS da sessão: os números, mais o que o sismógrafo guardou (a distribuição dos quadros e as mudanças de ritmo). */
+function quadros(fps) {
+  const out = flat(fps);
+  if (!out) return null;
+  const d = obj(fps.dist);
+  if (d && finite(d.n) && Array.isArray(d.c)) out.dist = { d: 100, n: d.n, min: num(d.min), max: num(d.max), c: d.c.slice(0, 200).filter((c) => Array.isArray(c) && finite(c[0]) && finite(c[1])).map(([m, n]) => [m, n]) };
+  const troca = (x) => ({ s: num(x.s), antes: num(x.antes), depois: num(x.depois), ...(finite(x.durou) ? { durou: x.durou } : {}) });
+  if (Array.isArray(fps.trocas)) out.trocas = fps.trocas.slice(0, 12).filter(obj).map(troca);
+  if (obj(fps.engasgos)) out.engasgos = troca(fps.engasgos);
+  return out;
+}
 function finding(f) {
   const o = obj(f);
   if (!o || typeof o.id !== 'string') return null;
@@ -97,7 +108,7 @@ function sessionResumo(record) {
       findings: list(rep.findings, 12).map(finding).filter(Boolean),
       bottleneck: b ? { verdict: text(b.verdict, 30), label: text(b.label, 120), explain: text(b.explain, 400), limiter: text(b.limiter, 30), gpu: flat(b.gpu), cpu: flat(b.cpu) } : null,
       background: { cpu: bg(background.cpu), gpu: bg(background.gpu) },
-      fps: flat(rep.fps), overhead: flat(rep.overhead),
+      fps: quadros(rep.fps), overhead: flat(rep.overhead),
       conclusion: text(rep.conclusion, 400) || '', limits: text(rep.limits, 400) || ''
     }
   };

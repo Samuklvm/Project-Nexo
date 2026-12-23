@@ -228,7 +228,10 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
           findings: card.findings.map((f) => ({ ...f, id: 'x', detail: 'O 1% baixo ficou bem abaixo da média, o que o olho percebe como engasgos mesmo com FPS médio alto.', evidence: ['FPS médio 92; 1% baixo 51; 0,1% baixo 33.', '14 quadro(s) lento(s).'], limits: [], confidence: 76 })),
           fps: { avgFps: card.fpsAvg, p1LowFps: 51, p01LowFps: 33, frameMs: { p50: 10.6, p99: 24 }, stutterCount: 14, frames: 200000 }, overhead: { cpuAvg: 0.7, cpuMax: 1.8, memMB: 190, note: 'Inclui o Nexo, a sonda e o serviço WMI que responde a ela.' }, conclusion: card.conclusion, limits: 'Medições de sistema a 1 Hz e FPS do programa escolhido.' } } : null;
         const timeline = old ? [] : Array.from({ length: 240 }, (_, k) => ({ s: k * 10, cpu: 30 + 20 * Math.sin(k / 9), maxCore: 60 + 25 * Math.sin(k / 7), mem: 52, gpu: 80 + 15 * Math.sin(k / 11), temp: 70, fps: 90 }));
-        return { card: { ...card }, resumo, timeline, fpsSeries: old ? [] : Array.from({ length: 400 }, (_, k) => 90 + 12 * Math.sin(k / 13)), serieGone: old };
+        return { card: { ...card }, resumo, timeline, fpsSeries: old ? [] : Array.from({ length: 400 }, (_, k) => 90 + 12 * Math.sin(k / 13)), serieGone: old,
+          fluidez: old ? null : { indice: 78, trocas: [{ s: 1210, antes: 7.1, depois: 9.8, durou: 900 }], engasgos: { s: 1325, antes: 1.3, depois: 3.6 }, distancia: { sessoes: 6, ms: 2.4, pct: 23, parte: 'forma', peso: 0.8, pior: true, pctMedia: 3 },
+            mudanca: { titulo: 'Plano de energia: máximo desempenho', em: now - 5 * 86400e3, antes: 4, depois: 5, linhas: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.99, 0.999].map((p, k) => ({ p, pct: k < 8 ? -0.3 : -4 * (k - 6), de: -5 * k, ate: k < 8 ? 4 : -1, certo: k > 7 })),
+              controle: { jogo: 'Hades II', linhas: [{ p: 0.5, pct: -6, de: -9, ate: -3, certo: true }] } } } };
       },
       cortexMigrateSessions: async () => ({ ok: true, migrated: 0 }),
       cortexLabMemory: async () => ({ ok: true, evidence: { 'perfepp=20': { n: 3, mean: 4.2, wins: 3, losses: 0, guards: 0 }, 'minstate=100': { n: 2, mean: 0.4, wins: 0, losses: 0, guards: 0 }, 'idledisable=1': { n: 1, mean: 0, wins: 0, losses: 0, guards: 1 } }, tabu: ['idledisable=1'],

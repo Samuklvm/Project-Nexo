@@ -8,7 +8,7 @@
 (function () {
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const ctx = {}; // as partes (src/view-sessions/) leem e escrevem aqui
-  ['base', 'gravacao', 'pecas-linux'].map((nome) => window.NexoPartes[`view-sessions/${nome}`]).forEach((instalar) => instalar(ctx)); // base, gravacao, pecas-linux
+  ['base', 'fluidez', 'gravacao', 'pecas-linux'].map((nome) => window.NexoPartes[`view-sessions/${nome}`]).forEach((instalar) => instalar(ctx)); // base, fluidez, gravacao, pecas-linux
   const {
     FPS_PREF, bridge, chip, dec, fps, loadMore, migrateOnce, onProbe, openReport, refreshFps, renderList,
     renderRec, showLiveError, start, startFps, stop
