@@ -17,6 +17,8 @@
 const { linuxTool } = require('../system-path.cjs');
 
 const PESO = 20;
+// Volta escrevendo o padrão do Linux: com o campo vazio, o systemd esquece o peso e o núcleo do sistema continua com o 20.
+const COMUM = '100';
 const POUCA_MEMORIA = 0.1;
 const PRAZO_MS = 5000;
 const FUNDURA = 3;
@@ -35,7 +37,7 @@ const FUNDO = new Set([
 function interpretar(texto) {
   const valores = Object.fromEntries(String(texto).split('\n').map((l) => l.split('=')).filter((p) => p.length === 2));
   const solto = (v) => v === undefined || v === '' || v === '[not set]' || v === 'infinity' || v === '18446744073709551615';
-  return { peso: solto(valores.CPUWeight) ? null : valores.CPUWeight, memoria: solto(valores.MemoryHigh) ? null : valores.MemoryHigh };
+  return { peso: solto(valores.CPUWeight) || valores.CPUWeight === COMUM ? null : valores.CPUWeight, memoria: solto(valores.MemoryHigh) ? null : valores.MemoryHigh };
 }
 
 function createCgroups({ fs, run, achar = linuxTool, uid = process.getuid?.(), eu = process.pid, anotar = () => {} }) {
@@ -107,7 +109,7 @@ function createCgroups({ fs, run, achar = linuxTool, uid = process.getuid?.(), e
     leves.clear();
     vistos.clear();
     for (const [unidade, propriedades] of quem) {
-      const voltar = [...(propriedades.includes('CPUWeight') ? ['CPUWeight='] : []), ...(propriedades.includes('MemoryHigh') ? ['MemoryHigh=infinity'] : [])];
+      const voltar = [...(propriedades.includes('CPUWeight') ? [`CPUWeight=${COMUM}`] : []), ...(propriedades.includes('MemoryHigh') ? ['MemoryHigh=infinity'] : [])];
       // eslint-disable-next-line no-await-in-loop -- um pedido por vez; um grupo que já fechou só devolve erro
       if (voltar.length) await pedir('set-property', '--runtime', unidade, ...voltar);
     }

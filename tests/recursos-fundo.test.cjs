@@ -174,7 +174,7 @@ test('Linux: nuvem, busca de arquivos e o próprio Nexo dão a vez; o resto não
   assert.equal(await m.cg.aliviar({ pid: 777 }), 4);
   assert.equal(m.pedidos.length, 4, 'a segunda ronda não repete');
   assert.equal(await m.cg.devolver(), 4);
-  assert.ok(m.pedidos.slice(4).every((p) => p.endsWith(' CPUWeight=')));
+  assert.ok(m.pedidos.slice(4).every((p) => p.endsWith(' CPUWeight=100')));
   assert.deepEqual(m.anotado, []);
 });
 
@@ -196,13 +196,13 @@ test('Linux: com pouca memória livre, o programa fica do tamanho em que está',
   await m.cg.aliviar({ pid: 777 });
   assert.deepEqual(m.pedidos, ['--runtime app-gnome-dropbox-10.scope CPUWeight=20 MemoryHigh=5000']);
   await m.cg.devolver();
-  assert.equal(m.pedidos.at(-1), '--runtime app-gnome-dropbox-10.scope CPUWeight= MemoryHigh=infinity');
+  assert.equal(m.pedidos.at(-1), '--runtime app-gnome-dropbox-10.scope CPUWeight=100 MemoryHigh=infinity');
 });
 
 test('Linux: depois de uma queda, devolve o que ficou anotado e ignora o que não é unidade', async () => {
   const m = maquina({ grupos: {} });
   assert.equal(await m.cg.devolver([['app-x-1.scope', ['CPUWeight']], ['--now', ['CPUWeight']], 'lixo', ['../x.scope', ['CPUWeight']]]), 1);
-  assert.deepEqual(m.pedidos, ['--runtime app-x-1.scope CPUWeight=']);
+  assert.deepEqual(m.pedidos, ['--runtime app-x-1.scope CPUWeight=100']);
   assert.equal(await m.cg.devolver(undefined), 0);
 });
 
@@ -212,6 +212,7 @@ test('Linux: sem o controle de processador liberado, nem tenta', async () => {
   assert.equal(await m.cg.aliviar({ pid: 777 }), 0);
   assert.deepEqual(m.pedidos, []);
   assert.deepEqual(interpretar('CPUWeight=18446744073709551615\nMemoryHigh=infinity\n'), { peso: null, memoria: null });
+  assert.deepEqual(interpretar('CPUWeight=100\n').peso, null, 'o que o próprio Nexo devolveu');
   assert.deepEqual(interpretar('CPUWeight=50\nMemoryHigh=1024'), { peso: '50', memoria: '1024' });
 });
 

@@ -39,6 +39,7 @@ async function principal() {
     await esperar(1500);
     assert.equal(lerDo(fundo, 'cpu.weight'), '100');
     assert.equal(await cg.aliviar({ pid: 1 }), 1);
+    await esperar(300);
     assert.equal(lerDo(fundo, 'cpu.weight'), '20');
     assert.equal(lerDo(jogo, 'cpu.weight'), '100', 'só quem é de fundo');
     const antes = [usado(fundo), usado(jogo)];
@@ -49,6 +50,7 @@ async function principal() {
 
     // O Nexo caiu: outro abre, com a lista guardada, e devolve.
     await createCgroups({ fs: fs.promises, run }).devolver(structuredClone(anotado));
+    await esperar(300); // o systemd grava logo depois de responder
     assert.equal(lerDo(fundo, 'cpu.weight'), '100');
     assert.equal(await cg.devolver(), 1);
     assert.deepEqual(anotado, []);
@@ -56,10 +58,16 @@ async function principal() {
     // Com pouca memória livre, o teto entra e sai.
     const semMemoria = createCgroups({ fs: { ...fs.promises, readFile: (a, c) => (a === '/proc/meminfo' ? Promise.resolve('MemTotal: 100 kB\nMemAvailable: 5 kB\n') : fs.promises.readFile(a, c)) }, run });
     await semMemoria.aliviar({ pid: 1 });
+    await esperar(300);
     console.log('teto:', lerDo(fundo, 'memory.high'));
     assert.match(lerDo(fundo, 'memory.high'), /^\d+$/);
     await semMemoria.devolver();
+    await esperar(300);
     assert.deepEqual([lerDo(fundo, 'memory.high'), lerDo(fundo, 'cpu.weight')], ['max', '100']);
+
+    // Por que a volta escreve 100 em vez de limpar o campo.
+    const mudar = async (peso) => { await run(linuxTool('systemctl'), ['--user', 'set-property', '--runtime', fundo, `CPUWeight=${peso}`]); await esperar(500); return lerDo(fundo, 'cpu.weight'); };
+    console.log('peso 20:', await mudar(20), '| campo vazio:', await mudar(''), '| peso 100:', await mudar(100));
   } finally {
     for (const nome of ['dropbox', 'jogo']) await run(linuxTool('systemctl'), ['--user', 'stop', `app-teste-${nome}-${process.pid}.scope`]);
     for (const filho of abertos) filho.kill();
