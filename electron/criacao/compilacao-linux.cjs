@@ -21,7 +21,7 @@ function createCompilacaoLinux({ fs, tem }) {
   const pastaNaMemoria = (mounts) => ['/tmp', '/dev/shm'].find((pasta) => mounts.split('\n').some((linha) => { const [, onde, tipo] = linha.split(' '); return onde === pasta && tipo === 'tmpfs'; })) || null;
 
   async function ver() {
-    const [instalados, caches] = await Promise.all([COMPILADORES, CACHES].map(async (nomes) => { const ha = await Promise.all(nomes.map(tem)); return nomes.filter((_, i) => ha[i]); }));
+    const [instalados, caches] = await Promise.all([COMPILADORES, CACHES].map(async (nomes) => { const ha = await Promise.all(nomes.map((nome) => tem(nome))); return nomes.filter((_, i) => ha[i]); }));
     if (!instalados.length) return null;
     const [pressao, memoria, mounts] = await Promise.all(['/proc/pressure/io', '/proc/meminfo', '/proc/mounts'].map(ler));
     const espera = numero(pressao, /^some .*\bavg300=([\d.]+)/m);
