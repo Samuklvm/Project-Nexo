@@ -3159,5 +3159,12 @@
   "hardware.tipo.umidade": "Umidade",
   "hardware.filtroTudo": "Tudo",
   "hardware.agora": "Agora",
-  "common.fraseRisco": "ENTENDO O RISCO"
+  "common.fraseRisco": "ENTENDO O RISCO",
+  "atlas.item.nvenc-duplo.titulo": "Exportar vídeo com todos os codificadores da placa",
+  "atlas.item.nvenc-duplo.resumo": "Algumas placas NVIDIA têm dois ou três codificadores de vídeo (NVENC) e dividem o trabalho entre eles.",
+  "atlas.item.nvenc-duplo.porque": "Só acontece em HEVC e AV1. Em H.264, a placa usa um codificador só, por mais que tenha outros parados.",
+  "atlas.item.xfade-opencl.titulo": "Transições na placa de vídeo no FFmpeg",
+  "atlas.item.xfade-opencl.resumo": "O filtro xfade_opencl faz a transição entre dois vídeos na placa em vez do processador.",
+  "atlas.item.xfade-opencl.porque": "Ajuda em vídeo grande, mas copiar cada quadro para a placa e de volta também custa tempo. Num vídeo pequeno pode ficar mais lento.",
+  "atlas.leitura.nvenc": "A {placa} tem {quantos} codificadores. Exporte em HEVC ou AV1 para usar todos."
 }

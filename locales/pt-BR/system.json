@@ -1451,5 +1451,7 @@
   "system.rede.cargaComJogo": "Tem um jogo aberto, e este teste enche a internet. Feche o jogo e tente de novo.",
   "system.rede.cargaOcupado": "O servidor do teste pediu uma pausa. Espere alguns minutos e tente de novo.",
   "system.rede.cargaSemCaminho": "Não consegui falar com o servidor do teste (Cloudflare). Confira se a internet está funcionando; redes que só saem por proxy não deixam este teste passar.",
-  "system.rede.cargaFalhou": "O teste parou no meio. Tente de novo."
+  "system.rede.cargaFalhou": "O teste parou no meio. Tente de novo.",
+  "system.criadores.cheioTitulo": "O disco {disco} está {uso} cheio",
+  "system.criadores.cheioTexto": "É nele que o {programa} guarda os arquivos de trabalho. Restam {livre}. Libere espaço antes de exportar."
 }
