@@ -655,6 +655,10 @@ body.risk-session .app::after { content: ""; position: fixed; inset: 0; z-index:
 .fps-legend i.fps-low { background: oklch(0.975 0.01 232); height: 2px; vertical-align: 3px; }
 .game-sessions { display: grid; margin-top: 14px; }
 .game-sessions li { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--hair); }
+.gp-perfil { margin-top: 18px; }
+.gp-perfil-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
+.gp-perfil .warn { color: var(--warn); }
+.gp-perfil h4 { margin: 14px 0 0; font-size: var(--fs-sm); }
 .game-sessions small { grid-column: 1 / -1; color: var(--mist); }
 
 /* ---------- Otimização extrema (beta) ---------- */

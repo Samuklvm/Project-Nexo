@@ -289,7 +289,7 @@
       <section class="sheet"><div class="sheet-head"><h3>${t('library.sobreCopia')}</h3></div><dl class="facts">
         <div><dt>${t('library.loja')}</dt><dd>${escapeHtml(storeName(game))}</dd></div><div><dt>${t('library.situacao')}</dt><dd>${game.installed ? t('library.instaladoNestePc') : game.fromAccount === 'xbox' ? t('library.historicoContaXbox') : t('library.contaNaoInstalado2')}</dd></div>
         <div><dt>${t('library.capa')}</dt><dd>${escapeHtml(coverName(game))}</dd></div>${playtime}</dl>
-        <p class="muted">${t('library.nexoReconheceJogoPrimeiro')}</p></section></div>`;
+        <p class="muted">${t('library.nexoReconheceJogoPrimeiro')}</p></section></div><section class="sheet gp-perfil" id="gp-perfil" hidden></section>`;
   }
 
   /** Desenha a página do jogo (capa, botões, números e a aba aberta). */
@@ -335,6 +335,7 @@
       <div class="gp-stats">${stats.map(statItem).join('')}</div>
       <nav class="gp-tabs" role="tablist">${TABS.map(tabButton).join('')}</nav>
       <div class="gp-tab-body">${body}</div>`;
+    if (tab === 'desempenho' && game.installed) void window.NexoPerfilJogo.abrir(game, sessions);
     page.hidden = false;
     document.getElementById('lib-home').hidden = true;
   }

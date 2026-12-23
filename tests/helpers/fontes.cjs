@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..', '..');
 
 const PARTES = {
   'src/view-cortex.js': ['base', 'investigacoes', 'forja', 'salas', 'conversa', 'laboratorio', 'painel', 'cena', 'ambiente', 'efeitos', 'saude', 'inicio'].map((p) => `src/views/cortex/${p}.js`),
-  'main.cjs': ['main.cjs', ...['registro', 'estado', 'vida', 'idioma', 'sistema', 'sensores', 'atualizacao', 'janela', 'manutencao', 'bench', 'monitor', 'drivers', 'preferencias', 'detect', 'lab', 'analise', 'reinicio-seguro', 'reinicio', 'cortex', 'imunidade', 'otimizador', 'ajuste-adiado', 'guardiao', 'inicio-rapido', 'ia', 'jarvis', 'lojas', 'sync', 'desinstalar'].map((p) => `electron/ipc/${p}.cjs`)],
+  'main.cjs': ['main.cjs', ...['registro', 'estado', 'vida', 'idioma', 'sistema', 'sensores', 'atualizacao', 'janela', 'manutencao', 'bench', 'monitor', 'drivers', 'preferencias', 'detect', 'lab', 'analise', 'reinicio-seguro', 'reinicio', 'cortex', 'imunidade', 'otimizador', 'ajuste-adiado', 'guardiao', 'inicio-rapido', 'perfis-jogo', 'ia', 'jarvis', 'lojas', 'sync', 'desinstalar'].map((p) => `electron/ipc/${p}.cjs`)],
   'src/cortex/cortex.cjs': ['src/cortex/cortex.cjs', 'src/cortex/ciclos/comum.cjs', 'src/cortex/index.cjs', ...['investigacao', 'medicao', 'ferramentas', 'observacao', 'propostas', 'descoberta', 'laboratorio', 'saude', 'sessoes', 'tique', 'repouso', 'replay', 'ajustes'].map((p) => `src/cortex/ciclos/${p}.cjs`)],
   'src/hardware-kb.js': ['src/hardware-kb.js', 'src/hardware-kb/processador.js', 'src/hardware-kb/amd-e-chipset.js', 'src/hardware-kb/memoria.js', 'src/hardware-kb/telas-discos-rede.js'],
   'src/deep-analysis.js': ['src/deep-analysis.js', 'src/deep-analysis/etapas.js', 'src/deep-analysis/observacao.js', 'src/deep-analysis/achados.js', 'src/deep-analysis/memoria-e-falhas.js', 'src/deep-analysis/drivers-e-rede.js', 'src/deep-analysis/perfil-e-nota.js'],
@@ -18,7 +18,7 @@ const PARTES = {
   'src/ia/providers.js': ['src/ia/providers.js', 'src/ia/providers/catalogo.js', 'src/ia/providers/escolha-de-modelos.js'],
   'src/brain.js': ['src/brain.js', 'src/brain/episodios.js', 'src/brain/previsoes-e-avisos.js'],
   'src/ia/conversa.js': ['src/ia/conversa.js', 'src/ia/conversa/imagem.js', 'src/ia/conversa/quadro.js', 'src/ia/conversa/mensagens.js', 'src/ia/conversa/pacote.js'],
-  'src/lab.js': ['src/lab.js', 'src/lab/espaco-e-regras.js', 'src/lab/medicao.js', 'src/lab/sessao.js'],
+  'src/lab.js': ['src/lab.js', 'src/lab/espaco-e-regras.js', 'src/lab/continuar.js', 'src/lab/termica.js', 'src/lab/medicao.js', 'src/lab/sessao.js'],
   'src/cortex/engine.js': ['src/cortex/engine.js', 'src/cortex/engine/leitura.cjs', 'src/cortex/engine/passos.cjs'],
   'electron/ia.cjs': ['electron/ia.cjs', 'electron/ia/chaves-e-estado.cjs', 'electron/ia/provedores.cjs', 'electron/ia/perguntar.cjs', 'electron/ia/conexoes.cjs'],
   'electron/deep-run.cjs': ['electron/deep-run.cjs', 'electron/deep-run/contexto.cjs', 'electron/deep-run/etapas.cjs'],

@@ -179,13 +179,14 @@ module.exports = function instalar(nx) {
     nx.tray?.setContextMenu(buildTrayMenu());
   }
   async function applySettings(patch) {
+    const gravava = nx.settings.autoSession;
     for (const [key, value] of Object.entries(patch || {})) if (settingOk(key, value)) nx.settings[key] = key === 'flags' ? { ...nx.settings.flags, ...Flags.limpar(value) } : value;
     nx.flags?.aplicar(nx.settings.flags); // kill switch (item 28): vale na hora, sem reabrir o app
     await fs.writeFile(SETTINGS_FILE(), JSON.stringify(nx.settings), 'utf8');
     if (process.platform === 'win32' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: nx.settings.openAtLogin, name: 'NexoDeviceCare', args: ['--hidden'] });
     if (IS_LINUX && app.isPackaged) await setLinuxAutostart(nx.settings.openAtLogin);
     applyTray();
-    if (nx.settings.autoSession) { if (!nx.library.list().length) { await nx.library.scan().catch(() => []); } nx.watcher.start(); } else nx.watcher.stop();
+    await nx.vigiarJogos({ recomecar: nx.settings.autoSession && !gravava });
     sendToWindow('settings:changed', { ...nx.settings });
     return { ...nx.settings, packaged: app.isPackaged, platform: process.platform };
   }

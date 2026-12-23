@@ -84,6 +84,18 @@
     try { await beginRecording(options); } finally { ctx.starting = false; }
   }
 
+  /** Com qual plano de energia o jogo rodou. Lido uma vez, meio minuto depois de abrir; se mudar no meio, a sessão fica sem ele. */
+  function lerPlano(rec) {
+    setTimeout(async () => {
+      if (ctx.rec !== rec) return;
+      const plano = await bridge.activePowerPlan().catch(() => null);
+      if (ctx.rec === rec && rec.plano !== false) rec.plano = plano;
+    }, 30000);
+  }
+  const planoMudou = () => { if (ctx.rec && 'plano' in ctx.rec) ctx.rec.plano = false; };
+  bridge?.onGameProfile?.((mudanca) => { if (mudanca.tipo !== 'voltou') planoMudou(); });
+  Nexo.on('power', planoMudou);
+
   /** Começa uma sessão de observação (manual ou automática), com a sonda e o FPS se pedidos. */
   async function beginRecording(options) {
     if (!bridge?.sampleSession) { showToast(t('cortex.sess.sessoesEstaoDisponiveisAplicativo')); return; }
@@ -118,6 +130,7 @@
       const result = await bridge.startProbe().catch((error) => ({ ok: false, reason: error.message }));
       if (!result.ok) { ctx.rec.useProbe = false; showLiveError(result.reason || t('cortex.sess.sondaNaoPodeSer')); }
     }
+    if (auto || ctx.rec.gameId) lerPlano(ctx.rec);
     ctx.timers = [setInterval(tick, 1000), setInterval(() => Nexo.refreshSensors?.(), 5000)];
     Nexo.refreshSensors?.();
     setAppStatus(auto ? t('cortex.sess.gravandoAutomatico', { name: ctx.rec.name || t('cortex.sess.sessao') }) : t('cortex.sess.gravandoSessao2'));
@@ -147,7 +160,7 @@
       overhead, hasGpuSensor: finished.samples.some((sample) => Number.isFinite(sample.gpu)), forcedGame: finished.forcedGame, refreshHz: Nexo.refreshHz?.() ?? null });
     const label = finished.name || (report.game ? `${report.game.name}` : t('cortex.sess.sessao4', { startedAt: when(finished.startedAt) }));
     const probeGame = (() => { const counts = new Map(); for (const probe of finished.probes) if (probe.fg?.gameId) { counts.set(probe.fg.gameId, (counts.get(probe.fg.gameId) || 0) + 1); } return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || null; })();
-    const record = { id: finished.id, name: label, startedAt: finished.startedAt, endedAt, profile: finished.profile, report, auto: finished.auto, gameId: finished.gameId || probeGame, focus: focusOf(finished.probes),
+    const record = { id: finished.id, name: label, startedAt: finished.startedAt, endedAt, profile: finished.profile, report, auto: finished.auto, gameId: finished.gameId || probeGame, focus: focusOf(finished.probes), plano: finished.plano || null,
       // Linha do tempo com no máximo ~600 pontos (sessão longa fica com pontos de 10 s, 20 s…), para caber no orçamento.
       timeline: NexoSession.compactTimeline(finished.samples, finished.startedAt, Math.max(5, Math.ceil((endedAt - finished.startedAt) / 1000 / 600))), fpsSeries: fpsResult?.series?.slice(0, 2000) || null };
     // Cortex: a sessão entra inteira na memória (o resumo eterno, a linha do tempo e as amostras para a câmera).

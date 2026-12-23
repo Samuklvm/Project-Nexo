@@ -14,15 +14,15 @@
  * ninguém mexe. O Nexo não gera comandos em tempo de execução: o sistema real é injetado (electron/lab-system.cjs).
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./lab-space.js'), [require('./lab/espaco-e-regras.js'), require('./lab/medicao.js'), require('./lab/sessao.js')]);
-  else root.NexoLab = factory(root.NexoLabSpace, ['espaco-e-regras', 'medicao', 'sessao'].map((nome) => root.NexoPartes[`lab/${nome}`]));
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./lab-space.js'), [require('./lab/espaco-e-regras.js'), require('./lab/continuar.js'), require('./lab/termica.js'), require('./lab/medicao.js'), require('./lab/sessao.js')]);
+  else root.NexoLab = factory(root.NexoLabSpace, ['espaco-e-regras', 'continuar', 'termica', 'medicao', 'sessao'].map((nome) => root.NexoPartes[`lab/${nome}`]));
 })(typeof self !== 'undefined' ? self : this, function (LabSpace, partes) {
   const ctx = { LabSpace };
-  partes.forEach((instalar) => instalar(ctx)); // espaco-e-regras, medicao, sessao
+  partes.forEach((instalar) => instalar(ctx)); // na ordem: cada parte usa os nomes das anteriores
   const {
     ALL, BENCHES, BENCH_LABEL, CONSENT_PHRASE, DEFAULT_LIMITS, GOALS, GROUPS, GuardError, KNOB, LINUX_SPACE,
     RISK_RANK, SPACE, armKey, assertRunnable, benchesOf, blockBootstrap, bootstrapBlock, chooseCandidates, combine,
-    comboKey, evaluateGuards, finite, judge, run, spaceStats, supportedValues, tpeScores, updateEvidence,
+    comboKey, estavel, evaluateGuards, finite, judge, run, sanearProvas, spaceStats, supportedValues, tpeScores, updateEvidence,
     validateStep, valueLabel, verdictText
   } = ctx;
   /* eslint-enable no-await-in-loop */
@@ -40,7 +40,7 @@
     for (const [key, item] of Object.entries(evidence && typeof evidence === 'object' ? evidence : {})) {
       if (!valid(key) || !item || typeof item !== 'object') continue;
       clean[key] = { n: Math.max(0, Math.min(1000, Math.floor(item.n) || 0)), mean: finite(item.mean) ? Math.max(-100, Math.min(100, item.mean)) : 0,
-        wins: Math.max(0, Math.floor(item.wins) || 0), losses: Math.max(0, Math.floor(item.losses) || 0), guards: Math.max(0, Math.floor(item.guards) || 0), lastAt: finite(item.lastAt) ? item.lastAt : null, lastVerdict: typeof item.lastVerdict === 'string' ? item.lastVerdict.slice(0, 20) : null, ...(typeof item.env === 'string' && item.env ? { env: item.env.slice(0, 80) } : {}) };
+        wins: Math.max(0, Math.floor(item.wins) || 0), losses: Math.max(0, Math.floor(item.losses) || 0), guards: Math.max(0, Math.floor(item.guards) || 0), lastAt: finite(item.lastAt) ? item.lastAt : null, lastVerdict: typeof item.lastVerdict === 'string' ? item.lastVerdict.slice(0, 20) : null, ...(typeof item.env === 'string' && item.env ? { env: item.env.slice(0, 80) } : {}), ...sanearProvas(item.ab) };
     }
     return { evidence: clean, tabu: (Array.isArray(tabu) ? tabu : []).filter(valid).slice(0, 256) };
   }
@@ -68,5 +68,5 @@
     return added;
   }
   const spaceFor = (platform, { deep = false } = {}) => (platform === 'linux' ? LINUX_SPACE : deep ? [...SPACE, ...DEEP] : SPACE);
-  return { SPACE, LINUX_SPACE, GROUPS, GOALS, spaceFor, registerKnobs, deepKnobs: () => [...DEEP], BENCHES, BENCH_LABEL, DEFAULT_LIMITS, CONSENT_PHRASE, GuardError, validateStep, chooseCandidates, tpeScores, blockBootstrap, bootstrapBlock, supportedValues, spaceStats, updateEvidence, evaluateGuards, assertRunnable, judge, combine, run, armKey, comboKey, valueLabel, verdictText, benchesOf, sanitizeMemory, knob: (id) => KNOB.get(id) || null };
+  return { SPACE, LINUX_SPACE, GROUPS, GOALS, spaceFor, registerKnobs, deepKnobs: () => [...DEEP], BENCHES, BENCH_LABEL, DEFAULT_LIMITS, CONSENT_PHRASE, GuardError, validateStep, chooseCandidates, tpeScores, blockBootstrap, bootstrapBlock, estavel, supportedValues, spaceStats, updateEvidence, evaluateGuards, assertRunnable, judge, combine, run, armKey, comboKey, valueLabel, verdictText, benchesOf, sanitizeMemory, knob: (id) => KNOB.get(id) || null };
 });

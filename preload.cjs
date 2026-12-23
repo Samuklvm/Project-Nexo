@@ -296,6 +296,10 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   onSettingsChanged: subscribe('settings:changed'),
   onWatchGame: subscribe('watch:game'),
   currentWatchedGame: () => call('watch:current'),
+  gameProfile: (id) => call('perfil-jogo:ver', id),
+  saveGameProfile: (options) => call('perfil-jogo:guardar', options),
+  activePowerPlan: () => call('perfil-jogo:plano'),
+  onGameProfile: subscribe('perfil-jogo:mudou'),
   detectVanguard: () => call('detect:vanguard'),
   fixVanguard: () => call('detect:vanguard-fix'),
   // Atlas e conta

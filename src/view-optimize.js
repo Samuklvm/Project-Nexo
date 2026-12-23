@@ -171,7 +171,7 @@
     const result = await desktopBridge.setPowerPlan(target.guid);
     Nexo.state.power = { plans: result.plans, active: result.plans.find((plan) => plan.active) || null };
     const entry = Nexo.journal.record({ actionId: 'power-plan-switch', title: t('cortex.opt.planoEnergia'), risk: 'baixo', reversible: true, before: before ? { guid: before.guid, name: before.name } : null, after: { guid: target.guid, name: target.name } });
-    renderPower();
+    Nexo.emit('power');
     Nexo.emit('journal');
     recordActivity('plano-de-energia', target.name);
     if (notify) showToast(t('cortex.opt.planoEnergia2', { name: target.name }), before ? { label: t('cortex.opt.desfazer'), run: () => Nexo.revertJournal(entry.id) } : null);

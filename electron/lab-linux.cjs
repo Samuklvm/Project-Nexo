@@ -41,6 +41,7 @@ function createLinuxLabSystem({ linux, run, bench, readTemp, cpuLoad, onBattery,
     },
     bench: async (mode) => (await bench(mode)).mopsPerSec,
     // Antes de medir: processador e disco calmos, a mesma regra do Windows (até ~6 s esperando).
+    load: () => cpuLoad().catch(() => null),
     quiet: () => quietCheck({ cpuLoad, diskBusy, sleep }),
     async sample() { const [tempC, battery, load] = await Promise.all([readTemp(), onBattery(), cpuLoad()]); return { tempC, onBattery: battery, cpuLoad: load }; },
     async errorEventsSince(since) {

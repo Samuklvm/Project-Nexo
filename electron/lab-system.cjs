@@ -229,6 +229,7 @@ function createLabSystem(deps) {
      * Antes de medir: espera até ~6 s o processador e o disco sossegarem (outro programa pesando, ou o disco a 100 % com
      * atualização ou antivírus, estragaria a comparação). Disco ilegível não segura nada: aí só o processador decide.
      */
+    load: () => cpuLoad().catch(() => null),
     quiet: () => quietCheck({ cpuLoad, diskBusy, sleep }),
     async sample() { const [tempC, battery, load] = await Promise.all([readTemp(), onBattery(), cpuLoad()]); return { tempC, onBattery: battery, cpuLoad: load }; },
     async errorEventsSince(since) {

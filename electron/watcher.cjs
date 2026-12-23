@@ -171,4 +171,4 @@ function createLinuxWatcher({ linux, match, alive, onStart, onEnd, interval = 30
   };
 }
 
-module.exports = { createWatcher, createLinuxWatcher, createWatchLogic, WATCH_SCRIPT };
+module.exports = { createWatcher, createLinuxWatcher, createWatchLogic, defaultAlive, WATCH_SCRIPT };
