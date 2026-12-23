@@ -17,7 +17,7 @@ test.before(async () => { h = await createHarness(); });
 function redis({ erro = null } = {}) {
   const r = { contas: new Map(), pedidos: [], erro };
   r.fetchImpl = async (url, init) => {
-    if (!String(url).startsWith(REDIS)) return new Response('{}', { status: 404 });
+    if (new URL(url).origin !== REDIS) return new Response('{}', { status: 404 });
     const corpo = JSON.parse(init.body);
     r.pedidos.push({ url, corpo, headers: init.headers });
     if (r.erro === 'rede') throw new TypeError('sem rede');
