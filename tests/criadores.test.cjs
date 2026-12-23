@@ -14,7 +14,8 @@ const { createImunidade } = require('../electron/imunidade.cjs');
 const Atlas = require('../src/atlas.js');
 
 const DIA = 86400000;
-const base = fsSync.realpathSync(fsSync.mkdtempSync(path.join(os.tmpdir(), 'nexo-criadores-')));
+const base = fsSync.realpathSync.native( // no Windows, o nome curto da pasta temporária vira o comprido
+  fsSync.mkdtempSync(path.join(os.tmpdir(), 'nexo-criadores-')));
 after(() => fsSync.rmSync(base, { recursive: true, force: true, maxRetries: 5 }));
 let casas = 0;
 const casa = () => { const pasta = path.join(base, `casa${casas += 1}`); fsSync.mkdirSync(pasta); return pasta; };
