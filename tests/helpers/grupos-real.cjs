@@ -14,7 +14,9 @@ const { linuxTool } = require('../../electron/system-path.cjs');
 const esperar = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const run = async (exe, args) => { try { return { code: 0, stdout: execFileSync(exe, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) }; } catch (e) { console.log(args.join(' '), '→', String(e.stderr).trim()); return { code: e.status ?? -1, stdout: '' }; } };
 const grupo = (unidade) => `/sys/fs/cgroup/user.slice/user-${process.getuid()}.slice/user@${process.getuid()}.service/app.slice/${unidade}`;
-const lerDo = (unidade, arquivo) => fs.readFileSync(`${grupo(unidade)}/${arquivo}`, 'utf8').trim();
+// O systemd só cria o arquivo do peso quando alguém muda um: enquanto ele não existe, todos dividem por igual.
+const PADRAO = { 'cpu.weight': '100', 'memory.high': 'max' };
+const lerDo = (unidade, arquivo) => { try { return fs.readFileSync(`${grupo(unidade)}/${arquivo}`, 'utf8').trim(); } catch (e) { if (e.code === 'ENOENT' && fs.existsSync(grupo(unidade)) && PADRAO[arquivo]) return PADRAO[arquivo]; throw e; } };
 const usado = (unidade) => Number(/usage_usec (\d+)/.exec(lerDo(unidade, 'cpu.stat'))[1]);
 
 async function principal() {
