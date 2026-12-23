@@ -63,7 +63,7 @@
       const cpuTemp = Number.isFinite(deep.cpuTemperature) ? deep.cpuTemperature : (Number.isFinite(last.acpiTemperature) ? last.acpiTemperature : null);
       const sample = { t: raw.t, cpu: raw.cpu, maxCore: raw.maxCore, mem: raw.mem, gpu: Number.isFinite(deep.gpuLoad) ? deep.gpuLoad : (Number.isFinite(last.gpu) ? last.gpu : null), temp: cpuTemp,
         gpuTemp: Number.isFinite(deep.gpuTemperature) ? deep.gpuTemperature : (last.gpuTemperature ?? null), clockRatio: Nexo.store.brain.clockRatio(deep.cpuClock), fps: ctx.rec.lastFps ?? null,
-        gpu3d: last.gpu3d ?? null, gpuClockRatio: last.gpuClockRatio ?? null, gpuPowerPct: last.gpuPowerPct ?? null, gpuLimits: last.gpuLimits ?? null, gpuHot: last.gpuHot ?? null, vramPct: last.vramPct ?? null };
+        gpu3d: last.gpu3d ?? null, gpuClockRatio: last.gpuClockRatio ?? null, gpuPowerPct: last.gpuPowerPct ?? null, gpuLimits: last.gpuLimits ?? null, gpuHot: last.gpuHot ?? null, vramPct: last.vramPct ?? null, blocos: raw.blocos ?? null, ...ctx.rec.quadro };
       if (Number.isFinite(raw.cpu)) ctx.rec.samples.push(sample);
       ctx.rec.overheadCpu.push((raw.appCpu || 0) + (ctx.rec.probeSelf?.cpu || 0));
       ctx.rec.overheadMem.push((raw.appMemMB || 0) + (ctx.rec.probeSelf?.memMB || 0));

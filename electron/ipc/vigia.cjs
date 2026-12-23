@@ -7,6 +7,7 @@
  *   nx.travadas.marcar(m)    uma marca que vem de fora (electron/ipc/pecas-linux.cjs)
  *   nx.travadas.colher()     no Windows, traz as marcas que ainda estão no serviço: chamar antes de perto()
  *   nx.travadas.doIncidente(inc, placa)   as marcas do quadro, do pulso do PC e da placa (src/cortex/quadro.cjs)
+ *                              se o PC inteiro parou sem driver culpado num Ryzen com BIOS antiga, o TPM vira suspeito
  *   nx.travadas.gasto(cpu)   no Windows, quanto o coletor gasta: acima do teto, o vigia fica mais leve
  *   nx.travadas.quadros(n)   no Windows, quantos quadros o medidor de FPS já contou: parados, o jogo travou agora
  *
@@ -25,17 +26,20 @@ const { createVigiaLinux } = require('../linux/vigia.cjs');
 const { createRede } = require('../linux/rede.cjs');
 const { linuxTool } = require('../system-path.cjs');
 const { createEtwRam } = require('../windows/etw-ram.cjs');
+const { createFtpm } = require('../windows/ftpm.cjs');
 const { createPulso100 } = require('../windows/pulso-100hz.cjs');
 
 const ABRIR_MS = 60000; // a abertura do app não é travada de ninguém
 const SAI_DEPOIS_MS = 90000; // um Alt+Tab não desliga: só quando ninguém vê o jogo na frente há um tempo
 const LIGADO_CADA_MS = 60000;
-const SONDA_VALE_MS = 10000;
+const SONDA_VALE_MS = 15000; // a sonda fala a cada 4 a 10 s
+const DE_DRIVER = new Set(['irq', 'driver-soma', 'whea']);
 const APP_DIR = path.join(__dirname, '..', '..');
 
 module.exports = function instalar(nx) {
   const { IS_LINUX, linux } = nx;
   const marcas = criarMarcas();
+  nx.ftpm = createFtpm({ run: (exe, args) => nx.execFileAsync(exe, args, { windowsHide: true, timeout: 8000 }) });
   const ligada = () => nx.flags?.valor('telemetry.etwStutterRing') !== false;
 
   function doLinux() {
@@ -89,7 +93,13 @@ module.exports = function instalar(nx) {
     app.on('will-quit', () => vigia.fechar());
   }
   /** perto: o que as marcas já disseram daquele instante. */
-  const doQuadro = (inc, placa) => doIncidente(inc, { perto: inc.marcas, pulso, amostra: nx.lastProbeSample?.sample, nosso: nx.fpsRunner?.pid?.(), placa });
+  async function doQuadro(inc, placa) {
+    const dele = doIncidente(inc, { perto: inc.marcas, pulso, amostra: nx.lastProbeSample?.sample, nosso: nx.fpsRunner?.pid?.(), placa });
+    const parou = inc.marcas?.find((m) => m.tipo === 'pc-parou' && m.comum !== true);
+    if (!parou || inc.marcas.some((m) => DE_DRIVER.has(m.tipo) && m.comum !== true)) return dele;
+    const { suspeito } = await nx.ftpm.ler();
+    return suspeito === true ? [...dele, { ...parou, tipo: 'ftpm' }] : dele;
+  }
   nx.travadas = {
     foco, perto: marcas.perto, marcar: marcas.marcar, doIncidente: doQuadro,
     colher: async () => vigia?.colher?.(), quadros: (total) => vigia?.quadros?.(total), gasto: (cpu) => vigia?.gasto?.(cpu)

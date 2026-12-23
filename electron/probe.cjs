@@ -7,11 +7,15 @@
  *    Tarefas, soma os motores do MESMO tipo (3D, cópia, vídeo…) e fica com o tipo mais ocupado — antes somava todos
  *    os motores e cortava em 100% (três motores a 40% viravam "placa lotada"); a consulta de GPU roda a cada 8 s;
  *  - se a janela em primeiro plano está em tela cheia (jogo com o caminho protegido por anticheat);
- *  - o custo da própria sonda: o coletor, ou o PowerShell E o serviço WMI (WmiPrvSE) que responde às consultas dele.
+ *  - quais programas que desenham por cima do jogo estão abertos (src/tela.js);
+ *  - o custo da própria sonda (acima de 0,5% ela passa a olhar menos vezes, src/ritmo-da-sonda.js): o coletor, ou o PowerShell E o serviço WMI (WmiPrvSE) que responde às consultas dele.
  * O CAMINHO do executável é usado só aqui, para classificar o jogo, e NUNCA sai do processo principal.
  */
 const { spawn } = require('child_process');
+const os = require('os');
 const Session = require('../src/session.js');
+const { PROCESSOS_POR_CIMA } = require('../src/tela.js');
+const Ritmo = require('../src/ritmo-da-sonda.js');
 const { abrirFonte } = require('./sonda-fonte.cjs');
 const { t } = require('../src/i18n.js');
 
@@ -50,6 +54,10 @@ $tick = 0
 $gpu = @()
 $sys = @{}
 $dwmGpu = $null
+$porCima = @(${PROCESSOS_POR_CIMA.map((nome) => `'${nome}'`).join(', ')})
+$passos = @(${Ritmo.PASSOS.join(', ')})
+$passo = 0
+$media = 0.0
 while ($true) {
   try {
     $tick += 1
@@ -143,13 +151,16 @@ while ($true) {
     if ($prevSelf -gt 0) { $selfPct = ($selfNow - $prevSelf) * 100 / ($dt * $cores) }
     $prevSelf = $selfNow
     $self = [pscustomobject]@{ cpu = [Math]::Round($selfPct, 2); wmi = [Math]::Round($wmi, 2); memMB = [Math]::Round($me.WorkingSet64 / 1MB, 1) }
-    $out = [pscustomobject]@{ t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); fg = $fg; cpu = $top; gpu = $gpu; self = $self; sys = $sys; dwm = @{ cpu = $dwmCpu; gpu = $dwmGpu } }
+    $out = [pscustomobject]@{ t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); fg = $fg; cpu = $top; gpu = $gpu; self = $self; sys = $sys; dwm = @{ cpu = $dwmCpu; gpu = $dwmGpu }; camadas = @($procs | Where-Object { $porCima -contains $_.ProcessName } | ForEach-Object { [string]$_.ProcessName } | Select-Object -Unique) }
+    $media += ${Ritmo.PESO} * ($selfPct + $wmi - $media)
+    if ($media -gt ${Ritmo.TETO} -and $passo -lt $passos.Count - 1) { $passo += 1; $media = ${Ritmo.TETO / 2} }
+    elseif ($media -lt ${Ritmo.FOLGA} -and $passo -gt 0) { $passo -= 1; $media = ${Ritmo.TETO / 2} }
     [Console]::Out.WriteLine(($out | ConvertTo-Json -Depth 4 -Compress))
     [Console]::Out.Flush()
   } catch {
     [Console]::Out.WriteLine('{"error":"probe"}')
   }
-  Start-Sleep -Seconds 4
+  Start-Sleep -Seconds $passos[$passo]
 }
 `;
 
@@ -203,6 +214,7 @@ function normalizeProbe(raw, match = () => null) {
     cpu: asList(raw.cpu).slice(0, 5).map((item) => ({ pid: Number(item.pid) || 0, name: text(item.name), cpu: clamp(Number(item.cpu) || 0, 0, 100) })),
     // null: o contador da GPU falhou nesta leitura (desconhecido); [] é "nenhum programa usando a GPU".
     gpu: raw.gpu === null ? null : asList(raw.gpu).slice(0, 5).map((item) => ({ pid: Number(item.pid) || 0, name: text(item.name), util: clamp(Number(item.util) || 0, 0, 100), engine: /^[\w ]{1,20}$/.test(String(item.engine || '')) ? String(item.engine) : null, d3: Number.isFinite(Number(item.d3)) ? clamp(Number(item.d3), 0, 100) : null })),
+    camadas: asList(raw.camadas).map((nome) => text(nome).toLowerCase()).filter((nome) => PROCESSOS_POR_CIMA.includes(nome)).slice(0, PROCESSOS_POR_CIMA.length),
     // Caixa-preta (0.11.16): DPC/interrupções, memória da placa e o compositor (DWM), quando o Windows informa.
     sys: sysOf(raw.sys),
     dwm: raw.dwm && typeof raw.dwm === 'object' ? { cpu: maybe(raw.dwm.cpu, 100), gpu: maybe(raw.dwm.gpu, 100) } : null,
@@ -252,8 +264,9 @@ function createProbe({ spawnFn = spawn, eventos = null, emit = () => {}, platfor
 }
 
 /** Sonda do Linux, toda em Node: primeiro plano (xprop), CPU por programa (/proc) e o custo do próprio Nexo. GPU por programa não tem fonte padrão no Linux. */
-function createLinuxProbe({ linux, anel = null, emit = () => {}, match = () => null, interval = 4000, now = Date.now }) {
+function createLinuxProbe({ linux, anel = null, emit = () => {}, match = () => null, now = Date.now, custo = process.cpuUsage }) {
   let timer = null;
+  let ritmo = Ritmo.createRitmo();
   let previous = null;
   let previousAt = 0;
   let generation = 0;
@@ -264,13 +277,20 @@ function createLinuxProbe({ linux, anel = null, emit = () => {}, match = () => n
     if (busy) return;
     busy = true;
     const mine = generation;
+    const antes = custo();
+    const desde = now();
     try { await tickBody(mine); } finally { busy = false; }
+    // O processador que o Nexo gastou enquanto lia, espalhado pelo intervalo até a próxima leitura.
+    const { user, system } = custo(antes);
+    const intervalo = Math.max(ritmo.segundos() * 1000, now() - desde);
+    const antigo = ritmo.segundos();
+    if (ritmo.anotar((user + system) / 10 / intervalo / Math.max(1, os.cpus().length)) !== antigo && timer && mine === generation) agendar();
   }
   async function tickBody(mine) {
     const [fg, snapshot, sys] = await Promise.all([linux.foreground().catch(() => null), linux.processSample(), anel?.ler().catch(() => null)]);
     if (mine !== generation || !timer) return;
     const at = now();
-    const cores = Math.max(1, require('os').cpus().length);
+    const cores = Math.max(1, os.cpus().length);
     const cpu = [];
     if (previous) {
       const seconds = Math.max(0.5, (at - previousAt) / 1000);
@@ -283,12 +303,13 @@ function createLinuxProbe({ linux, anel = null, emit = () => {}, match = () => n
     }
     previous = snapshot; previousAt = at;
     const memory = process.memoryUsage().rss / 1048576;
-    const sample = normalizeProbe({ t: at, fg, cpu: cpu.toSorted((a, b) => b.cpu - a.cpu).slice(0, 5), gpu: [], sys, self: { cpu: 0, memMB: Math.round(memory) } }, match);
+    const sample = normalizeProbe({ t: at, fg, cpu: cpu.toSorted((a, b) => b.cpu - a.cpu).slice(0, 5), gpu: [], sys, camadas: [...snapshot.values()].map((proc) => proc.name), self: { cpu: 0, memMB: Math.round(memory) } }, match);
     if (!sample) return;
     emit(sample);
     for (const waiter of [...waiters]) waiter(sample);
   }
-  function start() { if (!timer) { generation += 1; timer = setInterval(() => { tick().catch(() => {}); }, interval); tick().catch(() => {}); } return { ok: true }; }
+  function agendar() { clearInterval(timer); timer = setInterval(() => { tick().catch(() => {}); }, ritmo.segundos() * 1000); }
+  function start() { if (!timer) { generation += 1; ritmo = Ritmo.createRitmo(); agendar(); tick().catch(() => {}); } return { ok: true }; }
   function stop() { generation += 1; clearInterval(timer); timer = null; previous = null; return { ok: true }; }
   function test(timeoutMs = 12000) {
     const startedHere = !timer;

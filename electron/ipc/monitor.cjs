@@ -2,10 +2,11 @@
  * Processo principal · monitor ao vivo: a sonda (probe) com a Caixa-Preta, o contador de quadros (PresentMon e
  * MangoHud), os núcleos e as páginas de configurações do sistema.
  */
-const { app, powerMonitor, dialog } = require('electron');
+const { app, powerMonitor, dialog, screen } = require('electron');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
+const { createBlocos } = require('../detect/blocos.cjs');
 const { createProbe } = require('../probe.cjs');
 const { createFpsRunner } = require('../fps-runner.cjs');
 const { createMangoRunner, launchOption: mangoLaunchOption } = require('../mangohud.cjs');
@@ -37,7 +38,9 @@ module.exports = function instalar(nx) {
   // 0.11.18 (itens 4 e 5): o anel da Caixa-Preta é o de memória compartilhada (16.384 amostras, zero lixo de memória),
   // e cada incidente grava o anel inteiro em disco aos pedaços, sem travar a sonda (caixa-preta/anel.bin).
   const anelCaixaPreta = BlackboxRing.criar();
-  const caixaPreta = CaixaPreta.criarCaixaPreta({ now: Date.now, anel: anelCaixaPreta });
+  /** A taxa do monitor principal, onde os jogos abrem: ela diz o que é um quadro ruim. */
+  const hz = () => { try { return screen.getPrimaryDisplay().displayFrequency || null; } catch { return null; } };
+  const caixaPreta = CaixaPreta.criarCaixaPreta({ now: Date.now, anel: anelCaixaPreta, hz });
   const pgStreamer = createPgStreamer();
   const appMetrics = createAppMetrics({ app });
   /** O jogo da frente, se a sonda acabou de dizer qual é. */
@@ -53,7 +56,7 @@ module.exports = function instalar(nx) {
     const d = (() => { try { return nx.imunidade.peek?.() || null; } catch { return null; } })();
     // A placa logo depois da travada (nvidia-smi, só em jogo: fora dele ela pode estar dormindo).
     const placa = inc.jogo ? await nx.lerNvidia().then(([p]) => (p ? { ...p, at: Date.now() } : null)).catch(() => null) : null;
-    inc.marcas.push(...(nx.travadas?.doIncidente(inc, placa) || []));
+    inc.marcas.push(...((await nx.travadas?.doIncidente(inc, placa)) || []));
     const out = await nx.cortex.observeIncidente(inc, { driverMudouEm: d?.driverMudouEm ?? null, aberturasDesde: d?.aberturasDesde ?? null, placa });
     if (out) { anelPorGravar = anelCaixaPreta.exportar(); foraDoJogo(!inc.jogo); }
     return out;
@@ -94,8 +97,9 @@ module.exports = function instalar(nx) {
     if (channel === 'fps:update') { try { void guardarIncidente(caixaPreta.fps(payload)); nx.travadas?.quadros(payload?.frames); } catch { /* a caixa-preta nunca derruba o FPS */ } }
     sendToWindow(channel, payload);
   };
-  const fpsRunner = IS_LINUX ? createMangoRunner({ fs, path, dir: MANGO_DIR(), emit: fpsEmit }) : createFpsRunner({ emit: fpsEmit });
+  const fpsRunner = IS_LINUX ? createMangoRunner({ fs, path, dir: MANGO_DIR(), emit: fpsEmit }) : createFpsRunner({ emit: fpsEmit, hz });
 
+  const blocos = createBlocos();
   let previousCores = null;
   /** Uso por núcleo desde a chamada anterior; a primeira chamada só marca o ponto de partida. */
   function sampleCores() {
@@ -121,6 +125,7 @@ module.exports = function instalar(nx) {
       t: Date.now(),
       cpu: perCore.length ? perCore.reduce((sum, value) => sum + value, 0) / perCore.length : null,
       maxCore: perCore.length ? Math.max(...perCore) : null,
+      blocos: blocos.ler(perCore),
       mem: (1 - os.freemem() / os.totalmem()) * 100,
       appCpu, appMemMB
     };

@@ -78,6 +78,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `elevate/`, `system-scan/`, `optimizer-system/` | Corpo das tarefas com administrador, catálogo do Raio-X, leitura e aplicação do otimizador |
 | `deep-scan/`, `deep-run/`, `driver-download/`, `imunidade/`, `forge/` | Etapas de cada recurso, separadas do arquivo que as junta |
 | `conexao-placa.cjs`, `imunidade/cache-linux.cjs`, `imunidade/forja.cjs` | O que piorou no PC: a conexão da placa de vídeo, os caches de shader do Linux e o selo "Forja fria" |
+| `detect/blocos.cjs`, `windows/ftpm.cjs` | Peças do processador que pesam no jogo: os dois blocos dos Ryzen de 12 e 16 núcleos e o engasgo antigo do módulo de segurança (fTPM) |
 
 ## Cortex
 

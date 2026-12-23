@@ -7,7 +7,7 @@ namespace Nexo.SensorHost;
  * Modo "--session" (0.11.18, item 51): filho do app, na sessão da pessoa (nunca como serviço: a sessão 0 não tem janelas).
  *  - O Windows avisa quando a janela da frente muda (SetWinEventHook, fora do contexto: nada é injetado em outro
  *    programa). Cada troca sai na hora e de novo 3 s depois (a confirmação); parado, uma linha a cada 30 s.
- *  - "sonda 1" no stdin liga a leitura completa (programas, placa de vídeo, interrupções) a cada 4 s; "sonda 0" desliga.
+ *  - "sonda 1" no stdin liga a leitura completa (programas, placa de vídeo, interrupções) a cada 4 s, ou menos vezes se ela pesar (Ritmo.cs); "sonda 0" desliga.
  *  - "anel <nome>" escreve o resumo (processador, placa, temperaturas) a cada 1 s na memória compartilhada com esse nome
  *    (ShmRing.cs); "anel 0" para. A resposta é {"k":"anel","nome":"…","ok":true}.
  *  - "pulso <nome>" liga o relógio de 100 batidas por segundo na memória com esse nome (Pulso.cs); "pulso 0" para.
@@ -208,7 +208,11 @@ internal sealed class SessaoAoVivo : IDisposable
         lock (_gate)
         {
             if (_amostrador is null) return;
-            try { Escrever(_amostrador.Ler()); }
+            try
+            {
+                Escrever(_amostrador.Ler());
+                _sonda.Change(_amostrador.Proxima, _amostrador.Proxima);
+            }
             catch (Exception) { Escrever(new { K = "sonda", Error = "probe" }); }
         }
     }

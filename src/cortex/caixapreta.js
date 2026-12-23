@@ -19,6 +19,7 @@
   else root.NexoCaixaPreta = factory();
 })(typeof self !== 'undefined' ? self : this, () => {
   const { t: txt, fmtDate, fmtNumber } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
+  const { limites } = typeof module === 'object' && module.exports ? require('../tela.js') : self.NexoTela;
   const CAMPOS = ['t', 'fps', 'worstMs', 'cpu', 'gpu', 'dwmCpu', 'dwmGpu', 'dpc', 'intr', 'intrSeg', 'vramDed', 'vramShr', 'vramFora', 'jogo', 'ocioso'];
   const CAP = 900; // 15 min a 1 Hz (com o FPS) ou 1 h a cada 4 s (só a sonda)
   const JANELA_MS = 120000; // o incidente guarda os últimos 2 minutos
@@ -26,8 +27,8 @@
   const CONGELOU_MS = 20000; // a sonda fala a cada 4 s: 20 s em silêncio com ela ligada = o PC parou de responder
   const QUADRO_RUIM_MS = 250; // um quadro de 1/4 de segundo é uma travadinha que todo mundo vê
   const REACAO_MS = 10000; // entre a travada e a pessoa apertar o atalho
-  const RUIM_A_OLHO_MS = 40; // abaixo disso ninguém pararia para marcar
   const VEZES_O_NORMAL = 3;
+  const VEZES_SOZINHO = 5; // num jogo a 30 quadros, 80 ms ainda não é travada
   const SONDA_FALOU_MS = 10000; // com a sonda falando, o pulso só confere o silêncio
   const CARENCIA_SHADER = 5; // as mesmas 5 aberturas da Imunidade
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -147,7 +148,7 @@
    * Cada chamada devolve o incidente quando a travada acabou de acontecer (ou null).
    */
   /** anel: um anel pronto com a mesma interface (o de memória compartilhada, src/blackbox-ring.js); sem ele, criarAnel. */
-  function criarCaixaPreta({ now = Date.now, cap = CAP, anel: pronto = null } = {}) {
+  function criarCaixaPreta({ now = Date.now, cap = CAP, anel: pronto = null, hz = () => null } = {}) {
     const anel = pronto && typeof pronto.push === 'function' ? pronto : criarAnel(cap);
     const estado = { fps: Number.NaN, worstMs: Number.NaN, cpu: Number.NaN, gpu: Number.NaN, dwmCpu: Number.NaN, dwmGpu: Number.NaN, dpc: Number.NaN, intr: Number.NaN, intrSeg: Number.NaN, vramDed: Number.NaN, vramShr: Number.NaN, vramFora: Number.NaN, jogo: false, ocioso: Number.NaN, t: 0 };
     let ultimaSonda = 0;
@@ -173,7 +174,7 @@
       let pior = null;
       for (let k = 0; k < recentes.length; k += 1) if (recentes[k] && t - recentesEm[k] <= REACAO_MS && finite(recentes[k].worstMs) && !(pior && pior.worstMs >= recentes[k].worstMs)) pior = recentes[k];
       const normal = 1000 / anel.mediana('fps', 30000, t);
-      if (!pior || pior.worstMs < Math.max(RUIM_A_OLHO_MS, finite(normal) ? VEZES_O_NORMAL * normal : 0)) return {};
+      if (!pior || pior.worstMs < Math.max(limites(hz()).olhoMs, finite(normal) ? VEZES_O_NORMAL * normal : 0)) return {};
       return { quadroMs: Math.round(pior.worstMs), ...(finite(pior.worstEm) ? { quadroEm: pior.worstEm } : {}), ...(pior.quadro ? { quadro: pior.quadro } : {}) };
     }
     function sonda(s, { ocioso = null } = {}) {
@@ -206,10 +207,15 @@
       const med = anel.mediana('fps', 30000, t);
       gravar();
       if (!estado.jogo) { baixos = 0; return null; }
-      if (finite(estado.worstMs) && estado.worstMs >= QUADRO_RUIM_MS) return incidente('travadinha', { quadroMs: Math.round(estado.worstMs), ...(finite(p.worstEm) ? { quadroEm: p.worstEm } : {}), ...(p.quadro ? { quadro: p.quadro } : {}) });
+      if (finite(estado.worstMs) && estado.worstMs >= ruimSozinho(med)) return incidente('travadinha', { quadroMs: Math.round(estado.worstMs), ...(finite(p.worstEm) ? { quadroEm: p.worstEm } : {}), ...(p.quadro ? { quadro: p.quadro } : {}) });
       baixos = finite(med) && med >= 30 && p.fps < med * 0.5 ? baixos + 1 : 0;
       if (baixos >= 2) { baixos = 0; return incidente('fps', { de: Math.round(med), para: Math.round(p.fps) }); }
       return null;
+    }
+    /** De quanto em diante um quadro vira incidente sem ninguém marcar: pela tela e pelo ritmo deste jogo, nunca acima de 250 ms. */
+    function ruimSozinho(fpsNormal) {
+      const doJogo = finite(fpsNormal) && fpsNormal > 0 ? (VEZES_SOZINHO * 1000) / fpsNormal : QUADRO_RUIM_MS;
+      return Math.min(QUADRO_RUIM_MS, Math.max(limites(hz()).travadaMs, doJogo));
     }
     /** "Travou agora!": a pessoa marca o momento; sempre guarda (sem a espera de 1 min). */
     const marcar = () => incidente('manual', ancora());

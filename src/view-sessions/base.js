@@ -154,6 +154,7 @@
   function fpsHtml(summary, hasSeries = true) {
     const rows = [[t('cortex.sess.fpsMedio'), dec(summary.avgFps, 0)], [t('cortex.sess.umPorCentoBaixo'), dec(summary.p1LowFps, 0)], [t('cortex.sess.umDecimoBaixo'), dec(summary.p01LowFps, 0)], [t('cortex.sess.tempoQuadroMediana'), `${dec(summary.frameMs?.p50)} ms`], [t('cortex.sess.tempoQuadroP99'), `${dec(summary.frameMs?.p99)} ms`], [t('cortex.sess.quadrosLentos'), String(summary.stutterCount)]];
     if (summary.hasBusy) rows.push([t('cortex.sess.quadrosLimitadosPelaGpu'), `${dec(summary.gpuBoundShare * 100, 0)}%`], [t('cortex.sess.quadrosLimitadosPelaCpu'), `${dec(summary.cpuBoundShare * 100, 0)}%`]);
+    if (Number.isFinite(summary.tela?.composto)) rows.push([t('cortex.sess.quadrosDiretos'), `${dec((1 - summary.tela.composto) * 100, 0)}%`]);
     const row = ([name, value]) => `<tr><th>${name}</th><td>${value}</td></tr>`;
     return `<h4>${t('cortex.sess.fpsTempoQuadro')}</h4><table class="exp"><tbody>${rows.map(row).join('')}</tbody></table>${hasSeries ? `<div class="chart-body rep-chart"><canvas id="rep-fps" role="img" aria-label="${t('cortex.sess.fpsAoLongo')}"></canvas></div>` : ''}
       <p class="muted">${t('cortex.sess.1BaixoFpsCorrespondente')}</p>`;

@@ -12,9 +12,10 @@ const { monotonico } = require('./windows/pulso-100hz.cjs');
 
 const SESSION = 'NexoFPS';
 const ATRASO_MAX_MS = 60000;
+const QUASE_NUNCA = 0.1; // o jogo costuma entregar direto à tela: um quadro que não foi é notícia
 const accessHint = () => t('system.fps.windowsNegouAcessoAosEventos');
 
-function createFpsRunner({ spawnFn = spawn, emit = () => {}, platform = process.platform, relogio = monotonico, now = Date.now } = {}) {
+function createFpsRunner({ spawnFn = spawn, emit = () => {}, platform = process.platform, relogio = monotonico, now = Date.now, hz = () => null } = {}) {
   let child = null;
   let timer = null;
   // Acumulador sem limite: a sessão inteira entra no resumo (antes, só os primeiros 400 mil quadros).
@@ -43,7 +44,7 @@ function createFpsRunner({ spawnFn = spawn, emit = () => {}, platform = process.
     const haMs = relogio() - pior.fim; // o PresentMon e o Node leem o mesmo contador do processador
     return {
       ...(haMs >= -50 && haMs < ATRASO_MAX_MS ? { worstEm: now() - Math.max(0, haMs) } : {}),
-      ...(Number.isFinite(pior.gpuBusy) || Number.isFinite(pior.cpuBusy) ? { quadro: { cpu: pior.cpuBusy, gpu: pior.gpuBusy } } : {})
+      ...(Number.isFinite(pior.gpuBusy) || Number.isFinite(pior.cpuBusy) ? { quadro: { cpu: pior.cpuBusy, gpu: pior.gpuBusy, desviou: pior.caminho === 'composto' && frames.composto() < QUASE_NUNCA } } : {})
     };
   }
 
@@ -55,7 +56,7 @@ function createFpsRunner({ spawnFn = spawn, emit = () => {}, platform = process.
     exePath = exe;
     parser = Fps.createFrameParser();
     rolling = Fps.createRolling(1000);
-    frames = Fps.createAccumulator();
+    frames = Fps.createAccumulator({ hz: hz() });
     sismografo = createSismografo();
     notes = [];
     startedAt = Date.now();
