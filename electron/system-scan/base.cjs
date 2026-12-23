@@ -31,7 +31,7 @@ function comTextos(tweaks) {
 
 /** def: o valor que o Windows usa quando a entrada não existe (para reconhecer o padrão). */
 const e = (hive, key, name, type = 'dword', def = null) => ({ hive, key, name, type, def });
-/** Configuração do plano de energia ATIVO (powercfg /setacvalueindex scheme_current), sem permissão especial. */
+/** Configuração do plano de energia, na tomada, sem permissão especial (gravada numa cópia dele: plano.cjs). */
 const pw = (sub, setting) => ({ hive: 'POWER', kind: 'power', sub, setting, key: `${sub}\\${setting}`, name: setting, type: 'dword', def: null });
 /**
  * Serviço do Windows (valor Start: 2 automático, 3 manual, 4 desativado). Só aparece se existir no PC.

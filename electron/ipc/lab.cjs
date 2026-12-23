@@ -54,7 +54,7 @@ module.exports = function instalar(nx) {
   // Disco ocupado também suja a referência de "PC parado" (0.11.16): o quiet() do lab olha processador e disco.
   const labDiskBusy = require('../disk-busy.cjs').createDiskBusy({ platform: process.platform, runPowerShell: runPowerShellCode, fs });
   const labSystem = IS_LINUX ? createLinuxLabSystem({ linux, run: runCode, bench: labBench, readTemp: () => readCpuTemperature(), cpuLoad: getCpuUsage, diskBusy: labDiskBusy, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()), fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : createLabSystem({
-    run: runCode, runPowerShell: runPowerShellCode, diskBusy: labDiskBusy,
+    run: runCode, nativo: nx.energiaNativa, runPowerShell: runPowerShellCode, diskBusy: labDiskBusy,
     runSync: (file, args, timeout) => execFileSync(systemTool(file), args, { timeout, windowsHide: true, stdio: 'ignore' }),
     bench: labBench, isHybrid: isHybridCpu, benchSupport: labBenchSupport, envTag: labEnvTag,
     readTemp: readCpuTemperature, cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()),

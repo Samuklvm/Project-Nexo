@@ -66,44 +66,7 @@ test('serviços: só os que dá para desligar sem perder o Windows; aparecem só
   assert.ok(scan.stats.options < scan.stats.catalog.options);
 });
 
-test('plano de energia: lê do /qh, só índices que o PC aceita, grava pelo powercfg sem UAC', async () => {
-  const DUMP = [
-    'Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)',
-    '  Subgroup GUID: 2a737441-1930-4402-8d77-b2bebba308a3  (USB settings)',
-    '    Power Setting GUID: 48e6b7a6-50f5-4782-a5d4-53bb8f07e226  (USB selective suspend setting)',
-    '      Possible Setting Index: 000', '      Possible Setting Friendly Name: Disabled',
-    '      Possible Setting Index: 001', '      Possible Setting Friendly Name: Enabled',
-    '    Current AC Power Setting Index: 0x00000001', '    Current DC Power Setting Index: 0x00000001',
-    '  Subgroup GUID: 238c9fa8-0aad-41ed-83f4-97be242c8f20  (Sleep)',
-    '    Power Setting GUID: bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d  (Allow wake timers)',
-    '      Possible Setting Index: 000', '      Possible Setting Friendly Name: Disable',
-    '      Possible Setting Index: 001', '      Possible Setting Friendly Name: Enable',
-    '    Current AC Power Setting Index: 0x00000001', '    Current DC Power Setting Index: 0x00000001',
-    '  Subgroup GUID: 0012ee47-9041-4b5d-9b77-535fba8b1442  (Hard disk)',
-    '    Power Setting GUID: 6738e2c4-e8a5-4a42-b16a-e040e769756e  (Turn off hard disk after)',
-    '      Minimum Possible Setting: 0x00000000', '      Maximum Possible Setting: 0xffffffff', '      Possible Settings increment: 0x00000001', '      Possible Settings units: Seconds',
-    '    Current AC Power Setting Index: 0x000004b0', '    Current DC Power Setting Index: 0x00000258'
-  ].join('\r\n');
-  const calls = [];
-  const scan = Scan.createSystemScan({
-    platform: 'win32',
-    runPowerShell: async () => ({ code: 0, stdout: '{}' }),
-    run: async (file, args) => { calls.push([file, ...args]); return { code: 0, stdout: file === 'powercfg' && args[0] === '/qh' ? DUMP : '' }; },
-    elevate: async () => { throw new Error('não deveria pedir UAC'); }
-  });
-  const result = await scan.scan();
-  const get = (id) => result.items.find((item) => item.id === id);
-  assert.equal(get('usbsuspend').available, true);
-  assert.equal(get('usbsuspend').current, 'Ativada (padrão)');
-  // O PC só aceita 0 e 1: "Só os importantes" (2) some da lista.
-  assert.deepEqual(get('waketimers').options.map((option) => option.values[0]), [0, 1]);
-  assert.equal(get('diskidle').current, 'Depois de 20 min (padrão)');
-  assert.equal(get('usb3lpm').available, false, 'configuração que não existe no plano');
-  assert.equal(get('usbsuspend').admin, false);
-  calls.length = 0;
-  await scan.apply([{ id: 'usbsuspend', values: [0] }, { id: 'diskidle', values: [0] }]);
-  assert.deepEqual(calls[0], ['powercfg', '/setacvalueindex', 'scheme_current', '2a737441-1930-4402-8d77-b2bebba308a3', '48e6b7a6-50f5-4782-a5d4-53bb8f07e226', '0']);
-  assert.deepEqual(calls[2], ['powercfg', '/setactive', 'scheme_current']);
+test('plano de energia: o que volta pelo Diário também passa pelo catálogo', () => {
   assert.throws(() => Scan.validateChange({ id: 'usbsuspend', values: [null], revert: true }));
   assert.throws(() => Scan.validateChange({ id: 'usbsuspend', values: [7] }), /catálogo/);
 });
