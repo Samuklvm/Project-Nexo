@@ -40,13 +40,26 @@
     return { hex: `0x${base.toString(16).toUpperCase().padStart(8, '0')}`, name: known ? known[0] : null, cls: known ? known[1] : null };
   }
 
+  /** O que o PC espera de um reinício: os cinco marcadores (electron/system/pending-reboot.cjs), ou só os dois da leitura antiga. */
+  const MOTIVO_DO_REINICIO = {
+    atualizacao: () => t('cortex.da.falha.windowsUpdatePediuReinicio'), componentes: () => t('cortex.da.falha.componentesWindowsPendentes'),
+    nome: () => t('cortex.reinicio.motivo.nome'), instalador: () => t('cortex.reinicio.motivo.instalador'), arquivos: () => t('cortex.reinicio.motivo.arquivos')
+  };
+  function motivosDoReinicio(espera) {
+    const ids = new Set(espera?.motivos || []);
+    if (espera?.update) ids.add('atualizacao');
+    if (espera?.servicing) ids.add('componentes');
+    return Object.keys(MOTIVO_DO_REINICIO).filter((id) => ids.has(id));
+  }
+
   function windowsFindings(profile, health, facts, startup, now, add) {
     if (!health) return;
     if (health.platform === 'linux') { linuxFindings(health, add); return; }
     const events = health.events || {};
     const os = profile.os || {};
     if (os.windows10) add(F('win10', 'windows', 'media', t('cortex.da.falha.windows10SemAtualizacoesSeguranca'), t('cortex.da.falha.suporteWindows10AcabouOutubro'), { evidence: [os.name || os.caption], action: { how: profile.cpu?.hybrid ? t('cortex.da.falha.esteProcessadorTemNucleosP') : t('cortex.da.falha.confiraEstePcAceitaWindows'), settings: 'windowsupdate' } }));
-    if (health.rebootPending?.servicing || health.rebootPending?.update) add(F('reinicio-pendente', 'windows', 'media', t('cortex.da.falha.windowsEstaEsperandoReiniciar'), t('cortex.da.falha.atualizacaoJaFoiBaixadaSo'), { evidence: [health.rebootPending.update ? t('cortex.da.falha.windowsUpdatePediuReinicio') : t('cortex.da.falha.componentesWindowsPendentes')], action: { how: t('cortex.da.falha.reinicieQuandoPuderReiniciarNao') } }));
+    const esperando = motivosDoReinicio(health.rebootPending);
+    if (esperando.length) add(F('reinicio-pendente', 'windows', 'media', t('cortex.da.falha.windowsEstaEsperandoReiniciar'), esperando.includes('atualizacao') || esperando.includes('componentes') ? t('cortex.da.falha.atualizacaoJaFoiBaixadaSo') : t('cortex.da.falha.mudancaSoValeDepois'), { evidence: esperando.map((id) => MOTIVO_DO_REINICIO[id]()), action: { how: t('cortex.da.falha.reinicieQuandoPuderReiniciarNao') } }));
     const boot = Date.parse(health.lastBoot || '');
     const uptimeDays = Number.isFinite(boot) ? (now - boot) / DAY : null;
     if (uptimeDays !== null && uptimeDays >= 7) add(F('tempo-ligado', 'windows', 'baixa', t('cortex.da.falha.diasSemReiniciarVerdade', { uptimeDays: Math.floor(uptimeDays) }), health.fastStartup ? t('cortex.da.falha.inicializacaoRapidaLigadaDesligarNao') : t('cortex.da.falha.vazamentosMemoriaDriversAcumulamPc'), { evidence: [t('cortex.da.falha.ultimoInicioCompleto', { lastBoot: shortDate(health.lastBoot) }), health.fastStartup ? t('cortex.da.falha.inicializacaoRapidaLigada') : null], action: { how: t('cortex.da.falha.useReiniciarNaoDesligarVez') } }));

@@ -183,6 +183,14 @@ test('serviço em C#: aperto de mão, catálogo, contador e HMAC', { skip: proce
     const { feito } = (await s.pedir('crash-dumps', { dmp: dmp.toString('base64') })).result;
     assert.deepEqual(feito, js ? { bugcheck: js.bugcheck, params: js.params, modulos: js.modulos } : 'nada');
   }
+  // Quem segura o PC acordado: só o nome sai, em qualquer idioma do Windows, e a seção que não impede de dormir fica fora.
+  const pedidos = async (...linhas) => (await s.pedir('power-requests', { texto: linhas.join('\r\n') })).result.feito;
+  assert.deepEqual(await pedidos('EXIBIÇÃO:', '[PROCESS] \\Device\\HarddiskVolume3\\Program Files\\Mozilla Firefox\\firefox.exe', 'video-playing', '', 'SISTEMA:',
+    '[DRIVER] Realtek High Definition Audio (HDAUDIO\\FUNC_01&VEN_10EC)', 'Um fluxo de áudio está em uso.', '[DRIVER] Legacy Kernel Caller',
+    '[SERVICE] \\Device\\HarddiskVolume3\\Windows\\System32\\svchost.exe (UsoSvc)', '', 'MODO AUSENTE:', 'Nenhum.', '', 'EXECUÇÃO:',
+    '[PROCESS] \\Device\\HarddiskVolume3\\Program Files\\Mozilla Firefox\\firefox.exe', '', 'PERFBOOST:', '[PROCESS] C:\\x\\outro.exe', ''),
+  ['firefox', 'Realtek High Definition Audio', 'UsoSvc']);
+  assert.deepEqual(await pedidos('DISPLAY:', 'None.', '', 'SYSTEM:', 'None.', ''), []);
   await conferirOtimizador(s);
   s.fim();
   // Uma linha repetida (replay) e uma alterada fecham a conversa.

@@ -171,9 +171,9 @@
     }
     const ok = await Nexo.confirm({ title: guide.title, body: `${intro} ${guide.after}`, items: [...steps, t('cortex.conserto.salvarPcReiniciaWindowsNexo')], confirmLabel: t('cortex.conserto.reiniciarBiosAgora'), cancelLabel: t('cortex.conserto.fazerDepois') });
     if (!ok) return;
-    const answer = await bridge.restartComputer({ firmware: true });
-    if (answer?.declined) { showToast(t('cortex.conserto.semPermissaoWindowsNaoReiniciar')); return; }
-    showToast(t('cortex.conserto.reiniciandoDiretoBios15Segundos'));
+    const answer = await Nexo.reiniciarPC({ titulo: guide.title, seguir: (opcoes) => bridge.restartComputer({ ...opcoes, firmware: true }), direto: true });
+    if (answer.declined) { showToast(t('cortex.conserto.semPermissaoWindowsNaoReiniciar')); return; }
+    if (answer.ok) showToast(t('cortex.reinicio.indoParaBios'));
   }
 
   async function runFix(findingId, button) {
@@ -204,10 +204,7 @@
         return;
       }
       if (fix.kind === 'restart') {
-        const ok = await Nexo.confirm({ title: t('cortex.conserto.reiniciarAgora2'), body: t('cortex.conserto.pcReinicia15SegundosSalve'), confirmLabel: t('cortex.conserto.reiniciar'), tone: 'danger' });
-        if (!ok) return;
-        await bridge.restartComputer({});
-        showToast(t('cortex.conserto.reiniciando15Segundos'));
+        await Nexo.reiniciarPC({ titulo: t('cortex.conserto.reiniciarAgora2'), texto: t('cortex.conserto.pcReinicia15SegundosSalve') });
         return;
       }
       if (fix.kind === 'bios') { await biosGuide(fix, report); return; }

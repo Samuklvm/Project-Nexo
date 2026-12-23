@@ -219,11 +219,12 @@ const TASKS = {
   'driver-restore': (args) => require('../driver-backup.cjs').driverRestoreBody(args),
   // Guarda do Vanguard (A10): zera DevOverrideEnable só se estiver ligado; quem reinicia é a pessoa.
   'vanguard-dev-override': () => require('../detect/launchers.cjs').vanguardFixBody(),
-  // Reiniciar direto na tela da BIOS/UEFI (shutdown /fw só funciona como administrador e em PCs com UEFI).
+  // Reiniciar direto na tela da BIOS/UEFI (shutdown /fw só funciona como administrador e em PCs com UEFI). Prazo zero:
+  // com prazo, o Windows fecharia os programas à força (electron/system/reiniciar.cjs).
   'restart-firmware': () => String.raw`
 $r = @{ ok = $false; note = '' }
 try {
-  $p = Start-Process -FilePath "$env:SystemRoot\System32\shutdown.exe" -ArgumentList '/r', '/fw', '/t', '15', '/c', 'O Nexo vai reiniciar direto na BIOS em 15 segundos (voce pediu). Salve o que estiver aberto.' -Wait -PassThru -WindowStyle Hidden
+  $p = Start-Process -FilePath "$env:SystemRoot\System32\shutdown.exe" -ArgumentList '/r', '/fw', '/t', '0' -Wait -PassThru -WindowStyle Hidden
   if ($p.ExitCode -eq 0) { $r.ok = $true } else { $r.note = "codigo $($p.ExitCode)" }
 } catch { $r.note = $_.Exception.Message }
 ${WRITE_RESULT}`

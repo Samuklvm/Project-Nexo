@@ -32,6 +32,7 @@ require('./electron/ipc/preferencias.cjs')(nx);
 require('./electron/ipc/detect.cjs')(nx);
 require('./electron/ipc/lab.cjs')(nx);
 require('./electron/ipc/analise.cjs')(nx);
+require('./electron/ipc/reinicio-seguro.cjs')(nx); // antes do teste com reinício, que usa a mesma contagem
 require('./electron/ipc/reinicio.cjs')(nx);
 require('./electron/ipc/mente.cjs')(nx); // antes de quem pensa
 require('./electron/ipc/cortex.cjs')(nx);

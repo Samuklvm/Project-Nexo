@@ -134,6 +134,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
     run: runCode, runPowerShell: runPowerShellCode, apply: (changes) => systemScan.apply(changes), validate: validateScanChange,
     bench: labBench, cpuLoad: getCpuUsage, memory: () => ({ total: os.totalmem(), free: os.freemem() }), onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()),
     uptime: () => os.uptime(), exePath: process.execPath, isPackaged: app.isPackaged, emit: (channel, payload) => sendToWindow(channel, payload),
+    reiniciar: nx.reinicioSeguro.contagem, boaHora: async () => (await nx.reinicioSeguro.conferir()).livre,
     onProblem: (kind, message) => noteInterruption('teste-com-reinicio', message, { motivo: kind })
   });
   const cleanRebootValue = (value) => (value === null || (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && value.length <= 200) ? value : undefined);
@@ -171,7 +172,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
     return { plan, guard, ativo: true };
   });
   registerIpcHandler('reboot:continue', async () => rebootTest.tick({}));
-  registerIpcHandler('reboot:restart', async () => rebootTest.restart(15));
+  registerIpcHandler('reboot:restart', async (_event, options) => nx.reinicioSeguro.comClique(options, () => rebootTest.restart(15)));
   registerIpcHandler('reboot:abort-restart', async () => rebootTest.abortRestart());
   registerIpcHandler('reboot:cancel', async () => rebootTest.cancel());
   registerIpcHandler('reboot:ack', async (_event, id) => rebootTest.ack(String(id || '').slice(0, 40)));

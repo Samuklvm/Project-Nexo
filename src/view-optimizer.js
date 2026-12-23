@@ -77,8 +77,7 @@
     if (!target || !target.closest('#opt-afterboot')) return;
     if (target.hasAttribute('data-afterboot-close')) { afterBoot.info = null; afterBoot.result = null; paintAfterBoot(); return; }
     if (target.hasAttribute('data-afterboot-restart')) {
-      const ok = await Nexo.confirm({ title: t('cortex.otim.reiniciarAgora2'), body: t('cortex.otim.salveEstiverAbertoWindows'), confirmLabel: t('cortex.reboot.reiniciar') });
-      if (ok) { try { await bridge.restartComputer({}); } catch (error) { showToast(error?.message || t('cortex.otim.naoConseguiReiniciar')); } }
+      try { await Nexo.reiniciarPC({ titulo: t('cortex.otim.reiniciarAgora2'), texto: t('cortex.otim.salveEstiverAbertoWindows') }); } catch (error) { showToast(error?.message || t('cortex.otim.naoConseguiReiniciar')); }
       return;
     }
     afterBoot.running = true;

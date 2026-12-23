@@ -27,7 +27,12 @@ module.exports = function instalar(nx) {
     registrar: (texto) => errorLog.record({ source: 'principal', level: 'aviso', message: `Energia: ${texto}` })
   });
   /** Em volta de cada ação da tela: as longas seguram o PC acordado enquanto rodam. */
-  const comEnergia = (canal, f) => (LONGAS.has(canal) ? energia.durante(canal, f) : f());
+  async function comEnergia(canal, f) {
+    if (!LONGAS.has(canal)) return f();
+    // No Linux, segurar a suspensão não segura o desligamento: um repair no meio também não pode ser cortado por ele.
+    const soltar = nx.reinicioSeguro?.inibidores?.segurar(nx.tr('system.reinicio.trabalhoEmAndamento'));
+    try { return await energia.durante(canal, f); } finally { soltar?.(); }
+  }
 
   /*
    * O PC vai dormir. A ordem importa: primeiro corta o que está medindo (uma medição que atravessa a suspensão não

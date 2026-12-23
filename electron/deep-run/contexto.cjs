@@ -9,7 +9,7 @@ module.exports = function instalar(ctx) {
   const {
     platform = process.platform, now = Date.now, sleep = wait,
     runPowerShellCode, spawnFn, linuxCollector = null, linuxProcesses = null, linuxSystem = null,
-    saudeDosDiscos = async () => null,
+    saudeDosDiscos = async () => null, reinicioPendente = async () => null,
     sensors = async () => null, nvidia = async () => [], bench = async () => null, cancelBench = () => {}, facts = async () => null,
     startup = async () => null, drives = async () => [], screenDisplays = () => [], selfPids = () => new Set(),
     match = null, classify = null, onBattery = () => false, gpuWake = () => {}, emit = () => {}, store = null, memoryTotal = () => null,
@@ -280,7 +280,7 @@ module.exports = function instalar(ctx) {
   Object.assign(ctx, {
     actionEvery, cancelBench, cancelled, classify, collectHealth, collectInventory, diskTest, drives, fact, facts,
     freeMemory, gpuStress, gpuWake, loadTest, match, memoryTotal, memtest, netQuality, node, now, observe,
-    onBattery, pace, platform, push, quiet, runPowerShellCode, screenDisplays, scriptWithEnv, selfPids, setAction,
+    onBattery, pace, platform, push, quiet, reinicioPendente, runPowerShellCode, screenDisplays, scriptWithEnv, selfPids, setAction,
     sleep, snapshot, startup, store, until
   });
 };

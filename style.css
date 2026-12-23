@@ -430,6 +430,7 @@ svg.metric-planet { border-radius: 0; background: none; color: var(--accent); }
 .dialog-body li::before { content: ""; position: absolute; left: 3px; top: 0.65em; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 .dialog-body strong { color: var(--moon); }
 .dialog-body p + p { margin-top: 10px; }
+.dialog-body ul + p { margin-top: 14px; }
 .dialog-body .notes li::before { background: var(--warn); }
 dl.op { display: grid; gap: 0; max-height: 52vh; overflow-y: auto; padding-right: 8px; scrollbar-width: thin; }
 dl.op > div { padding: 10px 0; border-bottom: 1px solid var(--hair); }

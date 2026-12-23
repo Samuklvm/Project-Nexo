@@ -91,14 +91,24 @@ internal static partial class Manutencao
     }
 
     /// <summary>Quantos temporizadores podem acordar o PC agora (powercfg /waketimers só responde a administradores).</summary>
-    public static JsonObject Temporizadores()
+    public static JsonObject Temporizadores() => Powercfg("/waketimers") is { } texto
+        ? new JsonObject { ["ok"] = true, ["count"] = texto.Split('\n').Count(linha => Temporizador().IsMatch(linha)) }
+        : new JsonObject { ["ok"] = false };
+
+    /// <summary>Quem pediu para o PC não dormir agora: só o nome do programa, do serviço ou do driver, nunca o caminho.</summary>
+    public static JsonObject Pedidos() => Powercfg("/requests") is { } texto
+        ? new JsonObject { ["ok"] = true, ["names"] = new JsonArray([.. PedidosDeEnergia.Ler(texto).Select(nome => (JsonNode)nome)]) }
+        : new JsonObject { ["ok"] = false };
+
+    private static string? Powercfg(string argumento)
     {
-        using Process processo = Abrir("powercfg.exe", ["/waketimers"]);
+        using Process processo = Abrir("powercfg.exe", [argumento]);
         Task<string> texto = processo.StandardOutput.ReadToEndAsync();
         processo.ErrorDataReceived += (_, _) => { };
         processo.BeginErrorReadLine();
-        if (!processo.WaitForExit(10000)) { processo.Kill(); return new JsonObject { ["ok"] = false }; }
-        return new JsonObject { ["ok"] = true, ["count"] = texto.Result.Split('\n').Count(linha => Temporizador().IsMatch(linha)) };
+        if (processo.WaitForExit(10000)) return texto.Result;
+        processo.Kill();
+        return null;
     }
 
     private static Process Abrir(string programa, string[] argumentos) => Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, programa), argumentos)
