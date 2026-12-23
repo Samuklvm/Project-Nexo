@@ -54,6 +54,7 @@ const TIPOS = {
   som: { nivel: 'aviso', texto: (m) => txt('cortex.marcas.som', { quem: m.quem, vezes: inteiro(m.valor) }) },
   compositor: { nivel: 'info', texto: (m) => txt('cortex.marcas.win.compositor', { vezes: inteiro(m.valor) }) },
   programa: { nivel: 'info', texto: (m) => txt('cortex.marcas.win.programa', { quem: m.quem }) },
+  'usb-lento': { nivel: 'info', texto: (m) => txt('cortex.marcas.win.usbLento', { quem: m.quem, valor: ms(m.valor) }) },
   'psi-cpu': { nivel: 'info', texto: (m) => txt('cortex.marcas.psiProcessador', { valor: inteiro(m.valor) }) },
   'quadro-gpu': { nivel: 'info', texto: (m) => txt('cortex.marcas.win.quadroGpu', { valor: inteiro(m.valor) }) },
   'quadro-jogo': { nivel: 'info', texto: (m) => txt('cortex.marcas.win.quadroJogo', { valor: inteiro(m.valor) }) },

@@ -35,6 +35,9 @@ async function conferirTravadas(pedir) {
   assert.deepEqual(await marcas(true, [atendeu(1000, 1100), atendeu(2000, 5000), atendeu(6000, 6100, 0x1010)]), [['irq', 1000002, 1000005, 3, 'nvlddmkm.sys']]);
   const calmo = await ler(true, [atendeu(1000, 1900), atendeu(2000, 2100, 0x9999)]);
   assert.deepEqual([calmo.marcas, calmo.pior, calmo.eventos], [[], { ms: 0.9, quem: 'nvlddmkm.sys' }, 2]);
+  // Na pilha USB, meio milissegundo já conta; nos outros drivers, não. A partir de 2 ms é um driver como qualquer outro.
+  assert.deepEqual(await marcas(true, [atendeu(1000, 1700, 0x3010), atendeu(2000, 2400, 0x3010), atendeu(3000, 3700)]), [['usb-lento', 1000001, 1000001.7, 0.7, 'USBXHCI.SYS']]);
+  assert.deepEqual(await marcas(true, [atendeu(1000, 4000, 0x3010)]), [['irq', 1000001, 1000004, 3, 'USBXHCI.SYS']]);
   assert.deepEqual(await marcas(true, [atendeu(1000, 9000, 0x9999)]), [], 'endereço sem dono não acusa ninguém');
   assert.deepEqual(await marcas(true, [[PLACAS, 68, 2, 5000, 0, 0, 0, '00'], ['ffffffff', 68, 2, 5000, 0, 0, 0, '']]), [], 'evento cortado ou desconhecido');
   // Muitos curtos também param um núcleo: 200 de 0,7 ms em 250 ms são 56% dele. Espalhados em dois núcleos, não.
@@ -67,4 +70,22 @@ async function conferirTravadas(pedir) {
   assert.deepEqual([(await ler(true, tudo)).n, (await marcas(true, tudo, { desde: 2 })).length, (await marcas(true, tudo, { desde: 9 })).length], [3, 1, 0]);
 }
 
-module.exports = { conferirTravadas };
+/** Uma porta USB como o hub a descreve (sensor-host/PortaUsb.cs). canais: [endereço, tipo, intervalo]. */
+async function conferirPortaUsb(pedir) {
+  const porta = (velocidade, canais, { hub = 0, estado = 1 } = {}) => {
+    const b = Buffer.alloc(35 + canais.length * 11);
+    b[23] = velocidade; b[24] = hub; b.writeUInt32LE(canais.length, 27); b.writeUInt32LE(estado, 31);
+    canais.forEach(([endereco, tipo, intervalo], i) => { b[35 + i * 11 + 2] = endereco; b[35 + i * 11 + 3] = tipo; b[35 + i * 11 + 6] = intervalo; });
+    return b.toString('hex');
+  };
+  const ler = async (hex) => /Ligada = (\w+), Hub = (\w+), VezesPorSegundo = (\d+)/.exec((await pedir('usb-porta', { hex })).result.feito).slice(1).join(' ');
+  assert.equal(await ler(porta(2, [[0x81, 3, 4], [0x82, 3, 1], [0x03, 2, 0]])), 'True False 8000', 'vale o canal mais rápido que manda para o PC');
+  assert.equal(await ler(porta(1, [[0x81, 3, 1]])), 'True False 1000');
+  assert.equal(await ler(porta(0, [[0x81, 3, 10]])), 'True False 100');
+  assert.equal(await ler(porta(2, [[0x01, 3, 1], [0x82, 2, 1], [0x83, 3, 0]])), 'True False 0', 'saída, dados em bloco e intervalo zero não contam');
+  assert.equal(await ler(porta(3, [], { hub: 1 })), 'True True 0');
+  assert.equal(await ler(porta(2, [[0x81, 3, 1]], { estado: 0 })), 'False False 0', 'porta vazia');
+  assert.equal(await ler('00'), 'False False 0');
+}
+
+module.exports = { conferirPortaUsb, conferirTravadas };

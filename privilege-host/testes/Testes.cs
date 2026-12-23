@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Nexo.PrivilegeHost;
+using Nexo.SensorHost;
 
 /*
  * O serviço sem o Windows, por stdin/stdout: a 1ª linha que sai é a chave pública; depois vem o aperto de mão de verdade
@@ -30,6 +31,7 @@ try
                 "power-requests" => new JsonArray([.. PedidosDeEnergia.Ler((string)dados["texto"]!).Select(nome => (JsonNode)nome)]),
                 "boot-events" => EventoDeInicio.Ler((string)dados["xml"]!),
                 "stutter-watch" => Travadas(dados),
+                "usb-porta" => PortaUsb.Ler(Convert.FromHexString((string)dados["hex"]!)).ToString(),
                 _ => throw new ArgumentException("verbo desconhecido")
             };
             saida = new JsonObject { ["ok"] = true, ["result"] = new JsonObject { ["feito"] = feito } };
@@ -44,7 +46,7 @@ catch (Exception erro) when (erro is CryptographicException or FormatException) 
 /* Os eventos como o Windows os entrega: { jogo, eventos: [[fonte, id ou código, versão, hora, núcleo, pid, linha, hex]…], desde, ate }. O relógio dos eventos anda de 1 em 1 µs. */
 static JsonNode Travadas(JsonObject dados)
 {
-    var instante = new Instante(1_000_000, endereco => endereco switch { >= 0x2000 and < 0x3000 => "nvlddmkm.sys", >= 0x1000 and < 0x2000 => "ndis.sys", _ => null }) { Jogo = (uint)dados["jogo"]! };
+    var instante = new Instante(1_000_000, endereco => endereco switch { >= 0x2000 and < 0x3000 => "nvlddmkm.sys", >= 0x1000 and < 0x2000 => "ndis.sys", >= 0x3000 and < 0x4000 => "USBXHCI.SYS", _ => null }) { Jogo = (uint)dados["jogo"]! };
     instante.Acertar(0, 1_000_000);
     foreach (JsonNode? evento in dados["eventos"]!.AsArray())
     {

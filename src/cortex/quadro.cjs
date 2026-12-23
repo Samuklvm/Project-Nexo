@@ -49,7 +49,7 @@ function conexao(placa) {
 
 /** Tudo junto, só com o que se sabe. perto: as marcas da hora; se alguma explica a travada, "só do jogo" não acrescenta nada. */
 function doIncidente(inc, { perto = [], pulso = null, amostra = null, nosso = null, placa = null } = {}) {
-  const explica = perto.some((m) => m.comum !== true);
+  const explica = perto.some((m) => m.comum !== true && m.tipo !== 'usb-lento'); // meio milissegundo não para um jogo
   return [doQuadro(inc), medidorAlheio(amostra, nosso), conexao(placa), explica ? null : soDoJogo(inc, pulso)].filter(Boolean);
 }
 
