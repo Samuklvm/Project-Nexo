@@ -23,8 +23,9 @@ async function principal() {
   const antes = await devDrive.ver();
   assert.deepEqual(antes.drives, [], 'a máquina do CI não nasce com Dev Drive');
 
-  const vhd = path.join(os.tmpdir(), 'nexo-dev.vhdx');
-  const roteiro = path.join(os.tmpdir(), 'nexo-dev.txt');
+  const pasta = fs.realpathSync.native(os.tmpdir()); // o diskpart só reconhece o disco virtual pelo nome comprido
+  const vhd = path.join(pasta, 'nexo-dev.vhdx');
+  const roteiro = path.join(pasta, 'nexo-dev.txt');
   const diskpart = async (...linhas) => { fs.writeFileSync(roteiro, linhas.join('\r\n')); return (await rodar(systemTool('diskpart'), ['/s', roteiro], { windowsHide: true, timeout: 120000 })).stdout; };
   await diskpart(`create vdisk file="${vhd}" maximum=61440 type=expandable`, 'attach vdisk', 'convert gpt', 'create partition primary', 'assign letter=V');
   try {
@@ -41,10 +42,10 @@ async function principal() {
       assert.equal(/is a trusted developer volume/i.test(dito), confiavel, 'o fsutil diz o mesmo');
     }
   } finally {
-    await diskpart(`select vdisk file="${vhd}"`, 'detach vdisk').catch((erro) => console.log(erro.message));
+    await diskpart(`select vdisk file="${vhd}"`, 'detach vdisk').catch((erro) => console.log(erro.message, erro.stdout));
     fs.rmSync(vhd, { force: true, maxRetries: 5 });
   }
   console.log('Dev Drive: tudo certo');
 }
 
-principal().catch((error) => { console.error(error); process.exitCode = 1; });
+principal().catch((error) => { console.error(error, error.stdout); process.exitCode = 1; });
