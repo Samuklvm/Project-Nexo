@@ -26,7 +26,8 @@ async function principal() {
   const peloColetor = createEnergia({ powercfg: semNada, nativo });
   const antes = await peloWindows.ativo();
   assert.equal(await peloColetor.ativo(), antes);
-  assert.deepEqual((await peloColetor.planos()).map((p) => p.guid).sort(), (await peloWindows.planos()).map((p) => p.guid).sort());
+  const guids = async (energia) => new Set((await energia.planos()).map((p) => p.guid));
+  assert.deepEqual(await guids(peloColetor), await guids(peloWindows));
 
   const cronometro = async (tarefa) => { const inicio = performance.now(); return [await tarefa(), Math.round(performance.now() - inicio)]; };
   const [a, msColetor] = await cronometro(() => peloColetor.ler(antes));
