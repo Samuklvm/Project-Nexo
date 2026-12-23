@@ -46,10 +46,10 @@ module.exports = function instalar(nx) {
   async function conversaContext(extra = {}) {
     const snap = await getSystemSnapshot().catch(() => null);
     // o Cortex pode morar no processo auxiliar: tudo dele vem por promessa
-    const [statsLidas, viewsLidas, lista, propostas, lembrancas, incidentes, voz, sintese] = await Promise.all([
+    const [statsLidas, viewsLidas, lista, propostas, lembrancas, incidentes, voz, sintese, retrato] = await Promise.all([
       nx.cortex.stats(), nx.cortex.views(), nx.cortex.list({ limit: 10 }), nx.cortex.proposals(),
       lembrar(extra), nx.cortex.incidentes({ limit: 5 }), nx.cortex.tom(),
-      extra?.semSintese ? null : nx.cortex.sintesePronta()
+      extra?.semSintese ? null : nx.cortex.sintesePronta(), nx.cortex.retrato()
     ]);
     if (lembrancas?.length) vivo?.lembrou(lembrancas.length);
     const stats = statsLidas || {};
@@ -69,6 +69,7 @@ module.exports = function instalar(nx) {
       // Fase 3: as lembranças que mais pesam para esta pergunta (recência × importância × relevância) e o humor do Cortex.
       lembrancas: lembrancas || [],
       sintese, // 0.11.19: o resumo que ele preparou com o PC parado
+      retrato, // 0.11.19: o que é normal neste PC, só com contas
       questionado: extra && typeof extra.trace === 'string' ? nx.menteViva.contar(extra.trace) : null, // "Questionar no Chat"
       incidentes: (incidentes || []).map((i) => ({ at: i.at, porque: i.porque, jogo: i.jogo, sinais: i.sinais.map((x) => x.texto) })),
       voz

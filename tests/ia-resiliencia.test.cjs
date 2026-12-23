@@ -21,9 +21,11 @@ const oi = [{ role: 'user', content: 'oi' }];
 const gratis = (id) => ({ id, name: id, created: T0 / 1000 - 86400 * 30, context_length: 131072, pricing: { prompt: '0', completion: '0', request: '0' }, architecture: { input_modalities: ['text'], output_modalities: ['text'] }, supported_parameters: ['tools'] });
 const texto = (content) => ({ status: 200, json: { choices: [{ message: { content }, finish_reason: 'stop' }] } });
 
+const LIVRE = Object.freeze({ jogo: false, ociosoS: 3600, bateria: false, livre: 32 * 2 ** 30 });
+
 /** local(url): a resposta de um servidor deste PC (nada = porta fechada). chat(url, modelo): a resposta de uma pergunta. */
-function harness({ local = () => null, chat = () => texto('ok'), daily = null, files = new Map() } = {}) {
-  const env = { agora: T0, local, chat, daily, chamadas: [] };
+function harness({ local = () => null, chat = () => texto('ok'), daily = null, files = new Map(), pc = LIVRE } = {}) {
+  const env = { agora: T0, local, chat, daily, pc, chamadas: [] };
   const resp = ({ status = 200, json, headers = {}, eventos = null }) => ({
     ok: status < 300, status, json: async () => json,
     headers: { get: (n) => (eventos && n.toLowerCase() === 'content-type' ? 'text/event-stream' : headers[n.toLowerCase()] ?? null) },
@@ -37,7 +39,7 @@ function harness({ local = () => null, chat = () => texto('ok'), daily = null, f
     return resp({ json: { data: [gratis('big/nemotron-120b-a12b:free'), gratis('mid/llama-70b:free')], links: { next: null } } });
   };
   const fs = { readFile: async (p) => { if (!files.has(p)) throw new Error('ENOENT'); return files.get(p); }, writeFile: async (p, v) => { files.set(p, v); }, rm: async (p) => { files.delete(p); } };
-  const abrir = () => createIa({ fs, path, dir: '/d', fetch, now: () => env.agora, safeStorage: cofreFalso({ disponivel: () => true, cifrar: (s) => Buffer.from(`enc:${s}`), decifrar: (b) => String(b).slice(4) }) });
+  const abrir = () => createIa({ fs, path, dir: '/d', fetch, now: () => env.agora, estadoPC: () => env.pc, governo: { respiroMs: 0 }, safeStorage: cofreFalso({ disponivel: () => true, cifrar: (s) => Buffer.from(`enc:${s}`), decifrar: (b) => String(b).slice(4) }) });
   return Object.assign(env, { ia: abrir(), abrir, files });
 }
 const comOllama = (url) => (url === `${OLLAMA}/api/tags` ? { models: [{ name: 'gpt-oss:cloud', remote_host: 'https://ollama.com:443' }, { name: 'qwen3:8b' }] } : null);
@@ -53,15 +55,27 @@ test('IA local: acha o Ollama deste PC sem configurar, responde à pessoa e não
   assert.ok(![...h.files.keys()].some((f) => f.endsWith('ia-llamacpp.bin')), 'o endereço achado não vai para o disco');
 });
 
-test('IA local: o trabalho de fundo não usa a que foi achada sozinha; o endereço que a pessoa ligou, sim', async () => {
+test('IA local no fundo: a achada sozinha só com o PC livre e modelo de bolso; nunca liga o pensamento do Cortex', async () => {
   const h = harness({ local: (url) => comOllama(url) || (url === `${OLLAMA}/v1/models` ? { data: [{ id: 'qwen3:8b' }] } : null) });
+  const fundo = () => h.ia.ask([{ role: 'user', content: `pensa ${h.agora += 1}` }], { freeOnly: true });
   await h.ia.state();
-  assert.equal(h.ia.connectedNow(), false, 'o Cortex não passa a pensar com a placa de vídeo da pessoa sem ela pedir');
-  await assert.rejects(h.ia.ask(oi, { freeOnly: true }), (e) => e.kind === 'desconectado');
+  assert.equal(h.ia.connectedNow(), false, 'sem a pessoa ligar uma IA, o Cortex não passa a pensar sozinho');
+  for (const [motivo, muda] of [['jogo', { jogo: true }], ['não sei se é jogo', { jogo: null }], ['bateria', { bateria: true }], ['em uso', { ociosoS: 20 }], ['sem memória livre', { livre: 2 ** 30 }]]) {
+    h.pc = { ...LIVRE, ...muda };
+    await assert.rejects(fundo(), (e) => e.kind === 'ocupado', motivo); // eslint-disable-line no-await-in-loop
+  }
   assert.equal(h.chamadas.length, 0);
+  h.pc = { ...LIVRE, jogo: true };
+  await assert.rejects(h.ia.ask(oi), (e) => e.kind === 'ocupado', 'no jogo, nem a pergunta da pessoa vai para uma IA que ela não ligou');
+  h.pc = LIVRE;
+  assert.equal((await fundo()).via, 'llamacpp');
+  h.pc = { ...LIVRE, jogo: true };
   await h.ia.setProviderKey('llamacpp', OLLAMA);
-  assert.equal(h.ia.connectedNow(), true);
-  assert.equal((await h.ia.ask(oi, { freeOnly: true })).via, 'llamacpp');
+  assert.equal(h.ia.connectedNow(), true, 'ligada à mão, ela conta como conectada mesmo enquanto espera');
+  assert.equal((await h.ia.ask(oi)).via, 'llamacpp', 'a pessoa ligou e perguntou: responde');
+  await assert.rejects(fundo(), (e) => e.kind === 'ocupado');
+  h.pc = LIVRE;
+  assert.equal((await fundo()).via, 'llamacpp');
 });
 
 test('IA local: servidor fechado sai da fila; desconectar vale até a pessoa ligar de novo', async () => {

@@ -3,7 +3,9 @@
  * pergunta deixou de ser "quantos pensamentos por dia" e virou "quanto dá para usar sem fazer falta para a pessoa".
  *
  *  - Cada resposta (da Conversa ou do fundo) conta nas janelas do modelo: pedidos por minuto e por dia, tokens por
- *    minuto e por dia. O fundo só entra se, depois dele, ainda sobrar PARTE_DELA de cada limite para a pessoa.
+ *    minuto e por dia. O fundo só entra se, depois dele, ainda sobrar a parte da pessoa em cada limite.
+ *  - A parte dela é aprendida (fatia 19.3): o dia de maior uso dela nos últimos 14, com uma folga de 25%, sempre entre
+ *    metade e 90% do limite. Quem conversa muito perde menos cota para o Cortex; quem não conversa cede a metade.
  *  - Os limites abaixo são um ponto de partida prudente: o que o provedor informa nos cabeçalhos, ou o OpenRouter no
  *    /key, vale mais. Provedor que limita a conta inteira conta junto todos os modelos dele.
  *  - Rodízio: o próximo pensamento vai para quem está com a menor fração usada, para nenhum modelo levar tudo sozinho.
@@ -17,6 +19,10 @@
 const MIN = 60000;
 const DAY = 24 * 60 * MIN;
 const PARTE_DELA = 0.5; // metade de cada limite é sempre da pessoa
+const PARTE_MAX = 0.9;
+const PARTE_DO_APOIO = 0.8; // o trabalho de apoio a um pedido dela usa até aqui (governador.cjs, P1)
+const FOLGA_DELA = 1.25;
+const DIAS_DELA = 14;
 
 const LIMITES = Object.freeze({
   openrouter: Object.freeze({ por: 'conta', rpm: 20, rpd: 50 }),
@@ -34,8 +40,9 @@ const deslocamento = (provedor) => (provedor === 'gemini' ? 8 * 60 * MIN : 0);
 const diaDe = (provedor, t) => Math.floor((t - deslocamento(provedor)) / DAY);
 const viraEm = (provedor, t) => (diaDe(provedor, t) + 1) * DAY + deslocamento(provedor);
 
-function criarOrcamentoFundo({ now = Date.now, estado = null } = {}) {
+function criarOrcamentoFundo({ now = Date.now, estado = null, uso = null } = {}) {
   const dias = new Map(); // chave -> { dia, pedidos, tokens }
+  const dela = new Map(); // chave -> { dia: pedidos que a pessoa fez naquele dia }
   const minutos = new Map(); // chave -> [{ at, tokens }] do último minuto
   const informados = new Map(); // provedor (ou provedor|modelo) -> { rpd?, tpm? } que o provedor disse
 
@@ -55,9 +62,23 @@ function criarOrcamentoFundo({ now = Date.now, estado = null } = {}) {
     return { pedidos: vivos.length, tokens: vivos.reduce((s, x) => s + x.tokens, 0) };
   }
 
-  /** Um pedido saiu para este modelo (deu certo ou não: os provedores contam os dois). */
-  function registrar(provedor, modelo, tokens = 0) {
+  /** A parte da pessoa neste limite, de 0,5 a 0,9, pelo dia em que ela mais usou. */
+  function parteDela(provedor, modelo) {
+    const { rpd } = limite(provedor, modelo);
+    const hoje = diaDe(provedor, now());
+    const usos = Object.entries(dela.get(chaveDe(provedor, modelo)) || {}).filter(([d]) => hoje - Number(d) < DIAS_DELA).map(([, n]) => n);
+    if (!rpd || !usos.length) return PARTE_DELA;
+    return Math.min(PARTE_MAX, Math.max(PARTE_DELA, (Math.max(...usos) * FOLGA_DELA) / rpd));
+  }
+
+  /** Um pedido saiu para este modelo (deu certo ou não: os provedores contam os dois). pessoa: foi ela quem pediu. */
+  function registrar(provedor, modelo, tokens = 0, { pessoa = false } = {}) {
     const chave = chaveDe(provedor, modelo);
+    if (pessoa) {
+      const hoje = diaDe(provedor, now());
+      const vivos = Object.entries(dela.get(chave) || {}).filter(([d]) => hoje - Number(d) < DIAS_DELA);
+      dela.set(chave, { ...Object.fromEntries(vivos), [hoje]: ((dela.get(chave) || {})[hoje] || 0) + 1 });
+    }
     const n = Math.max(0, Math.round(Number(tokens) || 0));
     const d = doDia(provedor, modelo);
     dias.set(chave, { dia: diaDe(provedor, now()), pedidos: d.pedidos + 1, tokens: d.tokens + n });
@@ -80,20 +101,22 @@ function criarOrcamentoFundo({ now = Date.now, estado = null } = {}) {
     const d = doDia(provedor, modelo);
     return Math.max(l.rpd ? d.pedidos / l.rpd : 0, l.tpd ? d.tokens / l.tpd : 0);
   }
-  /** O fundo pode mandar um pedido deste tamanho agora, deixando a parte da pessoa inteira? */
-  function pode(provedor, modelo, tokens = 0) {
+  /** O fundo pode mandar um pedido deste tamanho agora, deixando a parte da pessoa inteira? apoio: a parte do P1. */
+  function pode(provedor, modelo, tokens = 0, { apoio = false } = {}) {
     const l = limite(provedor, modelo);
     const d = doDia(provedor, modelo);
     const m = doMinuto(provedor, modelo);
-    const cabe = (teto, feito, mais) => !teto || feito + mais <= teto * (1 - PARTE_DELA);
+    const parte = apoio ? PARTE_DO_APOIO : 1 - parteDela(provedor, modelo);
+    const cabe = (teto, feito, mais) => !teto || feito + mais <= teto * parte + 1e-9;
     return cabe(l.rpd, d.pedidos, 1) && cabe(l.tpd, d.tokens, tokens) && cabe(l.rpm, m.pedidos, 1) && cabe(l.tpm, m.tokens, tokens);
   }
   /** Quantos pedidos de fundo ainda cabem hoje neste modelo (Infinity = sem limite conhecido). */
   function sobra(provedor, modelo, tokensPorPedido = 2200) {
     const l = limite(provedor, modelo);
     const d = doDia(provedor, modelo);
-    const pedidos = l.rpd ? l.rpd * (1 - PARTE_DELA) - d.pedidos : Infinity;
-    const tokens = l.tpd ? (l.tpd * (1 - PARTE_DELA) - d.tokens) / tokensPorPedido : Infinity;
+    const parte = 1 - parteDela(provedor, modelo) + 1e-9;
+    const pedidos = l.rpd ? l.rpd * parte - d.pedidos : Infinity;
+    const tokens = l.tpd ? (l.tpd * parte - d.tokens) / tokensPorPedido : Infinity;
     return Math.max(0, Math.floor(Math.min(pedidos, tokens)));
   }
   /**
@@ -127,7 +150,11 @@ function criarOrcamentoFundo({ now = Date.now, estado = null } = {}) {
     }
   }
   carregar(estado);
-  return { registrar, informar, usado, pode, sobra, folga, rodizio, snapshot, carregar };
+  for (const [chave, dias14] of Object.entries(uso && typeof uso === 'object' ? uso : {})) {
+    const bons = Object.entries(dias14 && typeof dias14 === 'object' ? dias14 : {}).filter(([d, n]) => Number.isInteger(Number(d)) && Number(n) > 0);
+    if (bons.length) dela.set(chave, Object.fromEntries(bons.map(([d, n]) => [d, Number(n)])));
+  }
+  return { registrar, informar, usado, pode, parteDela, sobra, folga, rodizio, snapshot, usoDela: () => Object.fromEntries(dela), carregar };
 }
 
-module.exports = { LIMITES, PARTE_DELA, criarOrcamentoFundo, diaDe, viraEm };
+module.exports = { LIMITES, PARTE_DELA, PARTE_DO_APOIO, PARTE_MAX, criarOrcamentoFundo, diaDe, viraEm };

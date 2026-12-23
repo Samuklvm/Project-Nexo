@@ -98,7 +98,7 @@ test('todo código que o Cortex conta tem a frase dele, e nenhuma frase sobra', 
   for (const [, c] of fontes.matchAll(/codigo: '([a-z.-]+)'/g)) codigos.add(c);
   for (const [, on, off] of fontes.matchAll(/codigo: \w+ \? '(\w+)' : '(\w+)'/g)) { codigos.add(on); codigos.add(off); }
   for (const [, c] of fontes.matchAll(/'(mcp\.[a-z]+)'/g)) codigos.add(c);
-  for (const [, m] of fontes.matchAll(/\{ motivo: '(coordenador)' \}/g)) codigos.add(`ia.${m}`);
+  for (const [, m] of fontes.matchAll(/\{ motivo: '(coordenador)'/g)) codigos.add(`ia.${m}`);
   const comNumero = new Set(['conversa.lembrou']);
   for (const c of codigos) {
     const chave = `ev.${G.chaveDe(c)}`;

@@ -193,7 +193,7 @@ function instalarAjustes(cerebro) {
       return { ok: false, reason: txt('cortex.ciclo.naoConseguiResponderPedidoAgora') };
     }
   }
-  Object.assign(cerebro, { CONFIRM_KNOBS, answer, approve, armExtremo, pick, setSettings, settings, stats });
+  Object.assign(cerebro, { CONFIRM_KNOBS, answer, approve, armExtremo, calibration, pick, setSettings, settings, stats });
 }
 
 module.exports = { instalarAjustes };

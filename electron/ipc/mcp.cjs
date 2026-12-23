@@ -45,6 +45,7 @@ module.exports = function instalar(nx) {
   // O primeiro plano, pelo que a sonda e o pulso já leram: nada aqui dispara uma leitura nova.
   const foco = { em: 0, jogo: null };
   const emJogo = () => (Date.now() - foco.em < FOCO_VALE_MS ? foco.jogo : null);
+  nx.emJogo = emJogo; // true, false ou null (ainda não sei): electron/ipc/ia.cjs decide com isso se a IA do PC pode trabalhar
   nx.focoDeJogo = (jogo) => {
     if (typeof jogo !== 'boolean') return;
     const entrou = jogo && emJogo() !== true;
@@ -54,7 +55,7 @@ module.exports = function instalar(nx) {
   };
 
   const subagente = criarSubagente({
-    pensar: async (mensagens, { sinal }) => (await nx.ia.ask(mensagens, { signal: sinal, freeOnly: true, fundo: false, maxTokens: 500, intencao: 'resumo' })).text
+    pensar: async (mensagens, { sinal, esquema }) => (await nx.ia.ask(mensagens, { signal: sinal, esquema, freeOnly: true, fundo: false, maxTokens: 500, intencao: 'resumo' })).text
   });
   const hooks = registrarNativos(criarHooks({ log, motivoDoErro: () => t('system.ia.hook.falhou') }), { redigir: redact, emJogo, soltar: () => subagente.parar('jogo') });
   const skills = criarSkills({ fs, path, pasta: path.join(__dirname, '..', 'skills'), log });

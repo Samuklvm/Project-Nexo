@@ -3,25 +3,30 @@
  *  1. refaz com a cabeça fria as previsões que saíram erradas (o replay, sem esperar os 30 min entre um e outro);
  *  2. compila as receitas: combinação confirmada no laboratório vira fato na memória, e a que deixou de valer cai;
  *  3. relê 14 dias (src/cortex/cientista.cjs): o que mudou de patamar e o que se repete;
- *  4. escolhe o próximo passo e deixa a síntese para a IA grátis fazer (a agenda do pensamento pega).
+ *  4. refaz o retrato do que é normal neste PC (src/cortex/consolidador.cjs), só com contas;
+ *  5. escolhe o próximo passo e deixa a síntese para a IA grátis fazer (a agenda do pensamento pega).
  * Tudo aqui é leitura da memória e conta: nenhum teste, nenhuma mudança no PC.
  * Parte do orquestrador src/cortex/index.cjs.
  */
 'use strict';
 
 const Cientista = require('../cientista.cjs');
+const Consolidador = require('../consolidador.cjs');
 const Receitas = require('../receitas.cjs');
 const { t: txt, tp: txp, fmtList, fmtNumber } = require('../../i18n.js');
 const { DAY, MIN, MINE_DAYS } = require('./comum.cjs');
 
 const NOITE = 'cortex.cientista'; // { em, passo }
+const DIAS = 'cortex.dias'; // a mediana de cada dia, por medida
+const RETRATO = 'cortex.retrato';
+const RETRATO_VALE = 14 * DAY;
 const REPLAYS = 3;
 const JA_CONTEI = 7 * DAY;
 const SINTESE_VALE = 36 * 60 * MIN;
 const LEITURA_VALE = 5 * MIN;
 
 function instalarCientista(cerebro) {
-  const { emit, list, log, memory, now, onBattery, rotulo, safe } = cerebro;
+  const { emit, list, log, map, memory, now, onBattery, rotulo, safe } = cerebro;
 
   const lembrancas = (tipo, desde = 0) => memory.list('lembranca', { since: desde, limit: 5000 }).filter((r) => r.data?.tipo === tipo);
   const lembrar = (data) => { const id = memory.record('lembranca', { data }); if (!(id > 0)) log('cientista', `a lembrança (${data.tipo}) não gravou`, 'aviso'); return id > 0; };
@@ -64,6 +69,34 @@ function instalarCientista(cerebro) {
     return achados.filter((a) => !contado.has(a.assinatura)).filter((a) => lembrar({ tipo: 'consolidado', assinatura: a.assinatura, texto: a.texto, importancia: 6 })).length;
   }
 
+  // ---------- o retrato do que é normal (sem IA) ----------
+
+  function retratar() {
+    const agora = now();
+    const guardados = Consolidador.lerDias(memory.getMeta(DIAS));
+    const desde = Consolidador.relerDesde(guardados, agora);
+    const minutos = memory.minutes({ from: desde, to: agora, limit: 32 * 1440 });
+    const dias = Consolidador.juntarDias(guardados, minutos, agora);
+    if (!memory.setMeta(DIAS, JSON.stringify(dias))) log('cientista', 'as medianas dos dias não gravaram', 'aviso');
+    const retrato = {
+      em: agora,
+      medidas: Consolidador.normais(minutos.filter((r) => r.t >= agora - MINE_DAYS * DAY)),
+      viradas: Consolidador.viradas(dias, agora),
+      ligacoes: Consolidador.ligacoes(map.edges().filter((e) => map.state(e.id) !== 'derrubada'))
+    };
+    if (!memory.setMeta(RETRATO, JSON.stringify(retrato))) log('cientista', 'o retrato da noite não gravou', 'aviso');
+    return retrato.medidas.length;
+  }
+  /** O retrato da última noite, com a nota das previsões de agora. null: ainda não fez, ou é velho demais. */
+  function retrato() {
+    return safe('cientista', () => {
+      const r = JSON.parse(memory.getMeta(RETRATO) || 'null');
+      if (!r || !(now() - r.em < RETRATO_VALE)) return null;
+      const { n, taxa, brier } = cerebro.calibration();
+      return { ...r, ligacoes: r.ligacoes.map((l) => ({ ...l, de: rotulo(l.de), para: rotulo(l.para) })), acerto: n >= 5 ? { n, taxa, brier } : null };
+    }, null);
+  }
+
   // ---------- o próximo passo ----------
 
   /** O que ele vai fazer em seguida, na ordem em que o tique trabalha. null: nada na fila. */
@@ -88,10 +121,11 @@ function instalarCientista(cerebro) {
     while (refeitas < REPLAYS && safe('cientista', () => cerebro.replayInstrument({ jaAgora: true }), null)) refeitas += 1;
     const receitas = safe('cientista', compilarReceitas, 0);
     const achados = safe('cientista', consolidar, 0);
+    const medidas = safe('cientista', retratar, 0);
     const passo = safe('cientista', proximoPasso, null);
     memory.setMeta(NOITE, JSON.stringify({ em: now(), passo }));
     emit({ repouso: true });
-    return { refeitas, receitas, achados, passo };
+    return { refeitas, receitas, achados, medidas, passo };
   }
 
   // ---------- a síntese feita com o PC parado ----------
@@ -109,7 +143,7 @@ function instalarCientista(cerebro) {
   /** A síntese da última noite, para o pacote da Conversa: { at, linhas } ou null quando já passou da hora. */
   const sintesePronta = () => safe('cientista', () => { const r = lembrancas('contexto', now() - SINTESE_VALE).at(-1); return r ? { at: r.at, linhas: r.data.linhas } : null; }, null);
 
-  Object.assign(cerebro, { cientistaInstrument, guardarContexto, perguntasDeContexto, proximoPasso, receitaVale, sintesePronta, textoDoPasso });
+  Object.assign(cerebro, { cientistaInstrument, guardarContexto, perguntasDeContexto, proximoPasso, receitaVale, retrato, sintesePronta, textoDoPasso });
 }
 
 module.exports = { instalarCientista };

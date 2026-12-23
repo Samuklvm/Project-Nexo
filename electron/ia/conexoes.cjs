@@ -13,7 +13,7 @@ module.exports = function instalar(ctx) {
     KEY_RE, Models, PAID, Providers, QUEUE, adopt, anyProvider, ask, byok,
     falha, frase, invalidOf, keys, liberar, load, log, now, persistentOf, provPub, providerOf,
     providerState, refreshKeyInfo, refreshModels, refreshProviderModels, saveProvider,
-    savePublic, saveSecret, serve, utcDay, vault
+    savePublic, saveSecret, utcDay, vault
   } = ctx;
   async function state() {
     await load();
@@ -165,7 +165,7 @@ module.exports = function instalar(ctx) {
   /** Resposta na hora (sem rede) para o Cortex: há uma chave guardada e o OpenRouter não a recusou. Na 1ª vez só começa a ler. */
   function connectedNow() {
     if (!ctx.loaded) { load().catch((e) => log('ia', e)); return false; }
-    return (Boolean(ctx.secret) && !(ctx.keyInfo && ctx.keyInfo.invalid)) || QUEUE.some((p) => serve(p, true) && !invalidOf[p.id]);
+    return (Boolean(ctx.secret) && !(ctx.keyInfo && ctx.keyInfo.invalid)) || QUEUE.some((p) => keys[p.id] && !keys[p.id].auto && !invalidOf[p.id]); // com a IA do PC ocupada agora, ela continua conectada
   }
 
   const refreshAll = async (force) => {

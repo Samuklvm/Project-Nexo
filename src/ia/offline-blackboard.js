@@ -25,6 +25,7 @@ const SALAS = {
   sabe: 'cortex.room.investigacoes.name', investigando: 'cortex.room.investigacoes.name', pecas: 'nav.hardware'
 };
 const TEMAS = Object.keys(SALAS);
+const TEMAS_DA_MEDIDA = { calorLeve: ['temperatura'], calorCarga: ['temperatura'], memoria: ['memoria', 'lentidao'], processador: ['lentidao'], placa: ['lentidao', 'travada'] };
 /** Siglas que valem em qualquer idioma; o resto das palavras vem de cortex.offline.termos.<assunto>. */
 const UNIVERSAIS = { temperatura: ['°c'], travada: ['fps', 'stutter'], lentidao: ['cpu', 'lag'], memoria: ['ram'], disco: ['ssd', 'hdd', 'nvme'], telaAzul: ['bsod'], internet: ['ping', 'wi-fi', 'wifi', 'dns'], pecas: ['hardware', 'gpu'] };
 const IDEIAS = { descobriu: 'sabe', lento: 'lentidao', proposta: 'propostas', investigando: 'investigando' }; // as sugestões da tela
@@ -83,6 +84,26 @@ const FONTES = {
     por(['temperatura'], 50, f('carga', { p50: grau(s.temp.p50), p99: grau(s.temp.p99) }));
     const r = lista(s.regimes, 1)[0];
     if (r && finito(r.at) && finito(r.antes) && finito(r.depois)) por(['temperatura'], 70, f(r.dir === 'sobe' ? 'esquentou' : 'esfriou', { dia: dia(r.at), antes: grau(r.antes), depois: grau(r.depois) }), r.dir === 'sobe' ? 'pista' : 'medida');
+  },
+  /** As contas da noite (src/cortex/consolidador.cjs): o normal deste PC, o que mudou de patamar e o que anda junto. */
+  normal({ retrato: r, sismografo: s }, por) {
+    if (!r) return;
+    const medida = (id) => t(`cortex.cientista.medida.${id}`);
+    const valor = (v, un) => (un === '%' ? pct(v) : `${grau(v)} ${un}`);
+    for (const m of lista(r.medidas, 6)) {
+      const temas = TEMAS_DA_MEDIDA[m && m.id];
+      if (!temas || !finito(m.p50) || !finito(m.p95) || (m.id === 'calorCarga' && s && s.temp)) continue; // o sismógrafo já conta essa
+      por(temas, 46, f('normal', { medida: medida(m.id), p50: valor(m.p50, m.un), p95: valor(m.p95, m.un) }));
+    }
+    for (const v of lista(r.viradas, 3)) {
+      const temas = TEMAS_DA_MEDIDA[v && v.id];
+      if (temas && finito(v.desde)) por([...temas, 'sabe'], 68, f('virada', { dia: dia(v.desde), medida: medida(v.id), antes: valor(v.antes, v.un), depois: valor(v.depois, v.un) }), 'pista');
+    }
+    for (const l of lista(r.ligacoes, 2)) {
+      const [a, b] = [limpo(l && l.de), limpo(l && l.para)];
+      if (a && b) por(['sabe', ...temasDe(`${a} ${b}`)], 36, f('juntos', { a: maiuscula(a), b }), 'pista');
+    }
+    if (r.acerto && finito(r.acerto.taxa)) por(['sabe'], 32, tp('cortex.offline.fato.acerto', r.acerto.n, { taxa: pct(r.acerto.taxa * 100) }));
   },
   travadas({ incidentes }, por) {
     lista(incidentes, 3).filter((x) => x && finito(x.at)).forEach((x, i) => {

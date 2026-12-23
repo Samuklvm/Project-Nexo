@@ -58,7 +58,7 @@ module.exports = function instalar(ctx) {
     g.models = { at: now(), list };
     return g.models;
   }
-  const rankedOf = (p) => Providers.rank(p, provPub(p.id).models ? provPub(p.id).models.list : []);
+  const rankedOf = (p) => { const lista = Providers.rank(p, provPub(p.id).models ? provPub(p.id).models.list : []); return p.local ? ctx.ordemLocal(lista) : lista; };
   const freeOf = (p) => {
     const g = provPub(p.id);
     if (g.pausedUntil > now()) return [];

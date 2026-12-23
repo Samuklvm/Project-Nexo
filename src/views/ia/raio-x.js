@@ -6,7 +6,7 @@
  * última escolha. "Medir agora" roda o micro-benchmark (no máximo 6 modelos por dia, só grátis); "Procurar
  * plataformas" lê as listas oficiais de modelos (sem chave, só as públicas).
  *
- * render(dados, t) é puro (testável); mount() liga no #ia-raiox quando a tela de Ajustes abre.
+ * render(dados, t, tp) é puro (testável); mount() liga no #ia-raiox quando a tela de Ajustes abre.
  */
 (function (root, factory) {
   const api = factory();
@@ -36,6 +36,12 @@
     return `<p class="notes-line">${esc(t('settings.raiox.last', { model: u.modelo, intent: t(`settings.raiox.intent.${u.intencao}`), reason: motivo }))}</p>`;
   }
 
+  /** A IA deste PC: o programa, quantos modelos e quais já estão na memória. */
+  function daqui(l, t, tp) {
+    if (!l) return '';
+    return `<p class="notes-line">${esc(tp('settings.raiox.local', l.modelos, { nome: l.nome, carregados: l.carregados.join(', ') || t('settings.raiox.none') }))}</p>`;
+  }
+
   function plataformas(lista, t) {
     if (!Array.isArray(lista) || !lista.length) return '';
     const estado = (p) => {
@@ -47,7 +53,7 @@
   }
 
   /** dados: o ia.raioX() do processo principal (+ plataformas, quando a busca rodou). */
-  function render(dados, t) {
+  function render(dados, t, tp) {
     const d = dados || {};
     const modelos = Array.isArray(d.modelos) ? d.modelos.filter((m) => m.n > 0 || m.ttftMs !== null) : [];
     const head = ['model', 'strong', 'weak', 'ttft', 'success', 'quota'].map((c) => `<th>${esc(t(`settings.raiox.col.${c}`))}</th>`).join('');
@@ -55,7 +61,7 @@
       ? `<div class="ia-raiox-wrap"><table class="ia-raiox"><thead><tr>${head}</tr></thead><tbody>${modelos.map((m) => linha(m, t)).join('')}</tbody></table></div>`
       : `<p class="muted">${esc(t('settings.raiox.empty'))}</p>`;
     return `<article class="conn-card ia-raiox-card"><header><div><h4>${esc(t('settings.raiox.title'))}</h4><p class="muted">${esc(t('settings.raiox.intro'))}</p></div></header>`
-      + `${ultima(d.ultima, t)}${tabela}${plataformas(d.plataformas, t)}`
+      + `${ultima(d.ultima, t)}${daqui(d.local, t, tp)}${tabela}${plataformas(d.plataformas, t)}`
       + `<div class="btn-row"><button class="btn sm ghost" type="button" data-raiox="refresh">${esc(t('settings.raiox.refresh'))}</button>`
       + `<button class="btn sm ghost" type="button" data-raiox="probe">${esc(t('settings.raiox.probe'))}</button>`
       + `<button class="btn sm ghost" type="button" data-raiox="discover">${esc(t('settings.raiox.discover'))}</button></div></article>`;
@@ -71,9 +77,10 @@
     host.className = 'ia-host';
     ancora.after(host);
     const t = (key, vars) => window.NexoI18n?.t(key, vars, key) || key;
+    const tp = (key, count, vars) => window.NexoI18n?.tp(key, count, vars, key) || key;
     let dados = null;
     let plats = null;
-    const desenhar = () => { host.innerHTML = render({ ...(dados || {}), plataformas: plats }, t); };
+    const desenhar = () => { host.innerHTML = render({ ...(dados || {}), plataformas: plats }, t, tp); };
     const carregar = async () => { try { dados = await bridge.iaRaioX(); } catch { dados = null; } desenhar(); };
     host.addEventListener('click', async (event) => {
       const b = event.target.closest('[data-raiox]');

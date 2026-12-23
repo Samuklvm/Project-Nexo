@@ -126,5 +126,5 @@ Escolha até ${MAX_NEW} ideias úteis dos resultados. Para cada uma: se ela corr
     return [...map.values()].sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0)).slice(0, MAX_IDEAS);
   }
 
-  return { SOURCE, MAX_IDEAS, MAX_NEW, osShort, cpuShort, queries, parseResults, prompt, parseIdeas, merge };
+  return { SOURCE, MAX_IDEAS, MAX_NEW, RESPOSTA, osShort, cpuShort, queries, parseResults, prompt, parseIdeas, merge };
 }));

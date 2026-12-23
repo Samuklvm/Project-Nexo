@@ -12,6 +12,7 @@
 'use strict';
 
 const { anelDe } = require('./router.cjs');
+const { chaveDe } = require('./governador.cjs');
 
 const MAX = 5;
 const FAMILIAS = /(gpt-oss|gpt|llama|qwen|gemini|gemma|mistral|magistral|ministral|codestral|deepseek|nemotron|glm|kimi|minimax|phi|granite|command|hermes|olmo|hunyuan|ernie|seed|step|grok|claude|lfm)/i;
@@ -69,12 +70,12 @@ function instalar(ctx) {
   }
 
   /** Uma pergunta, uma IA, uma tentativa. -> { texto, provedor, modelo, familia } ou null; aoFalhar(motivo) conta por quê. */
-  async function perguntarUma({ provedor, modelo, familia }, mensagens, { signal, maxTokens, rota = ROTA, quem = 'enxame', aoFalhar = null, extra = {} }) {
+  async function perguntarUma({ provedor, modelo, familia }, mensagens, { signal, maxTokens, rota = ROTA, quem = 'enxame', pessoa = false, aoFalhar = null, extra = {} }) {
     const to = provedor === OPENROUTER ? null : provedor;
     const think = Stream.createThinkFilter();
     let texto = '';
     const max = ctx.tokensPara(modelo.id, maxTokens);
-    const t = { t0: now(), ttft: 0, tokens: 0, entrada: Math.ceil(mensagens.reduce((n, m) => n + m.content.length, 0) / 4), pago: false };
+    const t = { t0: now(), ttft: 0, tokens: 0, entrada: Math.ceil(mensagens.reduce((n, m) => n + m.content.length, 0) / 4), pago: false, pessoa };
     const r = await streamChat({ model: modelo.id, messages: ctx.paraAnel(to, mensagens), max_tokens: max, stream: true, ...Providers.extraBody(to, modelo.id, max), ...extra }, {
       signal, to, onContent: (x) => { if (!t.ttft) t.ttft = now(); texto += think.feed(x); }, onHidden: () => { if (!t.ttft) t.ttft = now(); }
     });
@@ -98,7 +99,8 @@ function instalar(ctx) {
    * -> { respostas: [{ texto, provedor, modelo, familia }], pedidos } na ordem em que foram escolhidas. evitar: famílias
    * que já falaram (quem confere não pode ser parente de quem respondeu).
    */
-  async function enxame(mensagens, { n = 3, maxTokens = 500, signal = null, evitar = [] } = {}) {
+  const enxame = (mensagens, opcoes = {}) => ctx.governar(2, { signal: opcoes.signal, chave: chaveDe(mensagens) }, (signal) => perguntarATodas(mensagens, { ...opcoes, signal }));
+  async function perguntarATodas(mensagens, { n = 3, maxTokens = 500, signal = null, evitar = [] }) {
     await load();
     await atualizarListas();
     const limpas = limpar(mensagens);
