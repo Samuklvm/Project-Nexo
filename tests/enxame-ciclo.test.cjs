@@ -182,16 +182,19 @@ test('Cortex: errando muito, ele chama um conferente de outra família, e o que 
 
 test('Cortex: a surpresa enorme com as IAs divididas ganha segunda rodada e, se a pessoa ligou, o desempate', async () => {
   const lados = ['O navegador aberto ocupou o processador inteiro.', 'Uma atualização pesada mexeu no disco agora.'];
+  const falas = lados.map((l) => `${l} [ev:sensor:1]`);
   const x = pc({
-    grupo: (texto, o) => (o.evitar ? [['k', '1 | OK'], ['l', '1 | OK'], ['m', '1 | X']] : [['a', lados[0]], ['b', lados[1]]]),
+    grupo: (texto, o) => (o.evitar ? [[`lente${o.evitar.length}`, `1 | ${o.evitar.length % 2 ? 'REFUTED' : 'UNABLE_TO_REFUTE'}`]] : [['a', falas[0]], ['b', falas[1]]]),
     desempatar: () => ({ texto: 'Fico com a segunda.\n>>> 2', modelo: 'paga' })
   });
   previsoesErradas(x.memory);
   x.memory.addEvent({ kind: 'surpresa', at: T0, data: { bits: 9, medidas: [{ campo: 'cpu', valor: 95, esperado: 20 }] } });
   for (let i = 0; i < 4 && !x.env.grupos.length; i += 1) await x.pensa();
-  assert.deepEqual(x.env.grupos.map((g) => Boolean(g.evitar)), [false, false, true]);
+  assert.deepEqual(x.env.grupos.map((g) => Boolean(g.evitar)), [false, false, true, true, true, true]);
+  assert.deepEqual(x.env.grupos.slice(2).map((g) => g.evitar.length), [2, 3, 4, 5], 'cada lente numa família que ainda não falou');
   assert.equal(x.env.desempates, 1);
   const l = x.memory.list('lembranca', { limit: 9 }).find((y) => y.data.tipo === 'achado');
   assert.ok(l && lados.includes(l.data.texto), JSON.stringify(x.env.logs));
-  assert.ok(codigos(x.env).includes('ia.desempate'));
+  assert.equal(l.data.provas[0].ev, 'ev:sensor:1');
+  assert.ok(codigos(x.env).includes('ia.desempate') && codigos(x.env).includes('ia.disputa'), 'duas a duas: fica, e ele conta que houve disputa');
 });

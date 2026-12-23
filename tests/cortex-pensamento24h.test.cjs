@@ -81,7 +81,7 @@ test('agenda: quem espera há muito tempo passa na frente', () => {
 test('achado: número que não estava nos dados derruba a resposta; [NADA] não guarda nada', () => {
   const m = Agenda.pedidoAchado('Está quente?', ['média 61,4 °C, máximo 78 °C']);
   assert.equal(Agenda.lerAchado('A média foi 61 °C e o pico, 78 °C.', m).texto, 'A média foi 61 °C e o pico, 78 °C.');
-  assert.deepEqual(Agenda.lerAchado('O pico foi de 92 °C ontem à noite.', m), { motivo: 'numero' });
+  assert.equal(Agenda.lerAchado('O pico foi de 92 °C ontem à noite.', m).motivo, 'numero');
   assert.deepEqual(Agenda.lerAchado('[NADA]', m), { motivo: 'nada' });
   assert.deepEqual(Agenda.lerAchado('', m), { motivo: 'vazia' });
 });

@@ -20,7 +20,7 @@ const Relations = require('../relations.js');
 const { t: txt } = require('../../i18n.js');
 const Lentes = require('../../../electron/ia/verify-adversarial.cjs');
 const March = require('../../../electron/ia/verify-march.cjs');
-const { DAY, MINE_DAYS, finite } = require('./comum.cjs');
+const { DAY, MINE_DAYS } = require('./comum.cjs');
 
 const META = 'cortex.enxame';
 const VOZES_MIN = 3; // com menos respostas boas que isso, o nível máximo pergunta de novo
@@ -97,13 +97,6 @@ function instalarEnxame(cerebro) {
     return resultado.eleitas ? { eleitas: [resultado.eleitas[i], ...resultado.eleitas.filter((_, k) => k !== i)] } : { texto: opcoes[i] };
   }
 
-  /** O que ajuda a ver um dado vencido: que horas são e quando o driver de vídeo mudou. */
-  function paraSituar() {
-    const quando = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
-    const driver = safe('imunidade', () => deps.imunidade?.()?.driverMudouEm, null);
-    return [`agora: ${quando(now())} (UTC)`, ...(finite(driver) ? [`o driver de vídeo mudou em ${quando(driver)} (UTC)`] : [])];
-  }
-
   /** Um ou mais conferentes isolados; no nível máximo, as quatro lentes. Uma frase cai inteira quando uma parte dela cai. */
   async function conferir(resultado, c, mensagens, { n, evitar, grupo }) {
     const alegacoes = resultado.eleitas
@@ -115,7 +108,7 @@ function instalarEnxame(cerebro) {
     const familias = [...new Set(evitar)];
     let fora = new Set();
     if (n >= Object.keys(Lentes.LENTES).length) {
-      const r = await Lentes.refutar(textos, mensagens, { grupo, evitar: familias, contexto: paraSituar(), aoFalhar: semQuemConfira });
+      const r = await Lentes.refutar(textos, mensagens, { grupo, evitar: familias, contexto: Lentes.situar(now(), safe('imunidade', () => deps.imunidade?.()?.driverMudouEm, null)), aoFalhar: semQuemConfira });
       fora = r.fora;
       if (r.disputadas.length) mente.contar({ estado: 'VERIFICANDO_CRITICOS', codigo: 'ia.disputa', texto: textos[r.disputadas[0]].slice(0, 200) });
     } else fora = await March.conferir(textos, mensagens, { grupo, n, evitar: familias }).catch((e) => { semQuemConfira(e); return fora; });

@@ -93,7 +93,7 @@ test('os 8 estados têm nome, contagem e cor próprios', () => {
 });
 
 test('todo código que o Cortex conta tem a frase dele, e nenhuma frase sobra', () => {
-  const fontes = ['src/cortex/ciclos/ajustes.cjs', 'src/cortex/ciclos/coordenador-ia.cjs', 'src/cortex/ciclos/pensamento.cjs', 'src/cortex/ciclos/mente.cjs', 'electron/runtime/mente-viva.cjs'].map(read).join('\n');
+  const fontes = ['src/cortex/ciclos/ajustes.cjs', 'src/cortex/ciclos/coordenador-ia.cjs', 'src/cortex/ciclos/enxame.cjs', 'src/cortex/ciclos/pensamento.cjs', 'src/cortex/ciclos/mente.cjs', 'electron/runtime/mente-viva.cjs'].map(read).join('\n');
   const codigos = new Set(['pensamento', 'plano', 'ia.pensar', ...Object.values(PASSOS).map((p) => p[1]), ...Object.values(GUARDADOS), ...Object.keys(TRABALHOS).map((k) => `trabalho.${k}`), ...Object.values(MOTIVO).map((m) => `ia.${m}`)]);
   for (const [, c] of fontes.matchAll(/codigo: '([a-z.-]+)'/g)) codigos.add(c);
   for (const [, on, off] of fontes.matchAll(/codigo: \w+ \? '(\w+)' : '(\w+)'/g)) { codigos.add(on); codigos.add(off); }

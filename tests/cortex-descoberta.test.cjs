@@ -69,7 +69,7 @@ test('a parte com rede: busca no Super User, a IA lê e só sai ideia conferida;
     return { ok: true, status: 200, json: async () => ({ items: [{ question_id: 111, title: 'Power plan', excerpt: 'latency' }] }) };
   };
   const asks = [];
-  const ia = { ask: async (messages) => { asks.push(messages); return { text: '{"ideias":[{"titulo":"Checar mais vezes","porque":"p","ajuste":"perfcheck","fonte":"https://superuser.com/q/111"}]}', model: 'm', via: 'groq' }; } };
+  const ia = { duasEtapas: async (messages) => { asks.push(messages); return { text: '{"ideias":[{"titulo":"Checar mais vezes","porque":"p","ajuste":"perfcheck","fonte":"https://superuser.com/q/111"}]}', model: 'm', via: 'groq' }; } };
   const run = createDescoberta({ fetch, ia, context: async () => ({ os: 'Windows 11 Pro', cpu: 'AMD Ryzen 5 5600X 6-Core Processor' }) });
   const out = await run.run({ knobs: KNOBS });
   assert.equal(out.ok, true);
@@ -81,7 +81,7 @@ test('a parte com rede: busca no Super User, a IA lê e só sai ideia conferida;
 
   const empty = await createDescoberta({ fetch: async () => ({ ok: false, status: 503 }), ia, log: () => {} }).run({ knobs: KNOBS });
   assert.deepEqual([empty.ok, empty.reason], [false, 'a busca não trouxe nada agora']);
-  const noIa = await createDescoberta({ fetch, ia: { ask: async () => { throw new Error('desconectado'); } } }).run({ knobs: KNOBS });
+  const noIa = await createDescoberta({ fetch, ia: { duasEtapas: async () => { throw new Error('desconectado'); } } }).run({ knobs: KNOBS });
   assert.deepEqual([noIa.ok, noIa.reason], [false, 'desconectado']);
 });
 
