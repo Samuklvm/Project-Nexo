@@ -1,0 +1,60 @@
+/*
+ * Um servidor de mentira para o teste da internet cheia (electron/net/carga.cjs): responde como o da Cloudflare (/__down e
+ * /__up) em HTTP/2 sem criptografia. Para os testes sem rede, imita a fila do roteador: com alguém baixando ou enviando, o
+ * pedido vazio espera mais.
+ *
+ *   node dev/rede/servidor.cjs 8080     → servidor sem fila (a fila de verdade fica por conta do `tc` do Linux)
+ */
+'use strict';
+
+const http2 = require('node:http2');
+
+/** mbps: vazão dividida entre os pedidos grandes (0 = sem limite); ping e cheio: espera do pedido vazio, em ms. */
+function abrir({ porta = 0, host = '127.0.0.1', mbps = 0, ping = 0, cheio = ping, recusar = null } = {}) {
+  const vistos = { conexoes: 0, vazios: 0, recebidos: 0, enviados: 0 };
+  let grandes = 0;
+  const TICK = 5;
+  const parte = () => (mbps ? Math.max(1024, Math.round(mbps * 1e6 / 8 / 1000 * TICK / Math.max(1, grandes))) : 64 * 1024);
+  const mandar = (st, total) => {
+    let faltam = total;
+    const passo = () => {
+      if (st.destroyed) return;
+      if (faltam <= 0) { st.end(); return; }
+      const n = Math.min(faltam, parte());
+      faltam -= n; vistos.enviados += n;
+      const seguir = () => (mbps ? setTimeout(passo, TICK) : setImmediate(passo));
+      if (st.write(Buffer.alloc(n))) seguir(); else st.once('drain', seguir);
+    };
+    passo();
+  };
+  const receber = (st) => {
+    st.on('data', (d) => {
+      vistos.recebidos += d.length;
+      if (!mbps) return;
+      st.pause(); setTimeout(() => st.resume(), d.length / (mbps * 1e6 / 8 / 1000 / Math.max(1, grandes)));
+    });
+    st.on('end', () => { if (!st.destroyed) { st.respond({ ':status': 200 }); st.end(); } });
+  };
+  const servidor = http2.createServer({ settings: { initialWindowSize: 1 << 20 } });
+  servidor.on('session', (s) => { vistos.conexoes += 1; s.on('error', () => {}); });
+  servidor.on('stream', (st, h) => {
+    const url = new URL(h[':path'], 'http://x');
+    const bytes = Number(url.searchParams.get('bytes')) || 0;
+    st.on('error', () => {});
+    if (!bytes) {
+      vistos.vazios += 1;
+      setTimeout(() => { if (!st.destroyed) { st.respond({ ':status': 200, 'server-timing': 'cfReqDur;dur=0.5' }); st.end(); } }, grandes ? cheio : ping);
+      return;
+    }
+    if (recusar) { st.respond({ ':status': recusar }); st.end(); return; }
+    grandes += 1;
+    st.once('close', () => { grandes -= 1; });
+    if (url.pathname === '/__up') receber(st); else { st.respond({ ':status': 200 }); mandar(st, bytes); }
+  });
+  return new Promise((resolve) => {
+    servidor.listen(porta, host, () => resolve({ base: `http://${host}:${servidor.address().port}`, vistos, fechar: () => new Promise((fim) => { servidor.close(fim); }) }));
+  });
+}
+
+module.exports = { abrir };
+if (require.main === module) void abrir({ porta: Number(process.argv[2]) || 8080, host: '0.0.0.0' }).then((s) => console.log(s.base));
