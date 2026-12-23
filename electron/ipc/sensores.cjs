@@ -22,7 +22,7 @@ module.exports = function instalar(nx) {
     runPowerShell, temperatureCache
   } = nx;
 
-  const NVIDIA_FULL_QUERY = 'temperature.gpu,utilization.gpu,memory.used,memory.total,clocks.gr,clocks.max.gr,power.draw,power.limit,clocks_throttle_reasons.active,utilization.memory';
+  const NVIDIA_FULL_QUERY = 'temperature.gpu,utilization.gpu,memory.used,memory.total,clocks.gr,clocks.max.gr,power.draw,power.limit,clocks_throttle_reasons.active,utilization.memory,pcie.link.gen.current,pcie.link.gen.max';
   let nvidiaQueryMode = null;
   nx.nvidiaSmiFile = undefined; // undefined = ainda não procurado; null = este PC não tem o nvidia-smi
   /** As placas NVIDIA agora, pelo nvidia-smi. Sem PowerShell: também serve logo depois de uma travada (0.11.19). */
@@ -40,7 +40,7 @@ module.exports = function instalar(nx) {
       }
       if (nvidiaQueryMode === 'basic') ({ stdout } = await run('temperature.gpu,utilization.gpu,memory.used,memory.total'));
       return stdout.trim().split(/\r?\n/).filter(Boolean).map((line, index) => {
-        const [temperature, usage, memoryUsed, memoryTotal, clock, clockMax, powerDraw, powerLimit, reasons, memUtil] = line.split(',');
+        const [temperature, usage, memoryUsed, memoryTotal, clock, clockMax, powerDraw, powerLimit, reasons, memUtil, pcieGen, pcieGenMax] = line.split(',');
         const reasonBits = /^0x[0-9a-f]+$/i.test(String(reasons || '').trim()) ? Number.parseInt(String(reasons).trim(), 16) : null;
         return {
           name: `GPU ${index + 1}`,
@@ -48,7 +48,7 @@ module.exports = function instalar(nx) {
           usagePercent: num(usage) === null ? null : Math.max(0, Math.min(100, num(usage))),
           memoryUsedMb: num(memoryUsed),
           memoryTotalMb: num(memoryTotal),
-          clockMhz: num(clock), clockMaxMhz: num(clockMax), powerW: num(powerDraw), powerLimitW: num(powerLimit), memoryBusyPercent: num(memUtil),
+          clockMhz: num(clock), clockMaxMhz: num(clockMax), powerW: num(powerDraw), powerLimitW: num(powerLimit), memoryBusyPercent: num(memUtil), pcieGen: num(pcieGen), pcieGenMax: num(pcieGenMax),
           // Bits do nvidia-smi: 0x4 limite de energia (software), 0x8 desaceleração de hardware, 0x20/0x40 calor, 0x80 freio de energia.
           limits: reasonBits === null ? null : { power: Boolean(reasonBits & 0x4 || reasonBits & 0x80), thermal: Boolean(reasonBits & 0x20 || reasonBits & 0x40), hardware: Boolean(reasonBits & 0x8), idle: Boolean(reasonBits & 0x1) }
         };
@@ -115,6 +115,7 @@ $sensors | ConvertTo-Json -Compress
   nx.coletor = helperPath;
   nx.winEvents = process.platform === 'win32' ? createWinEvents({ exe: helperPath }) : null;
   const pecaDoAnel = app.isPackaged ? path.join(process.resourcesPath, 'shm', 'nexo_shm.node') : path.join(APP_DIR, 'native', 'shm', 'dist', 'nexo_shm.node');
+  nx.pecaDoAnel = pecaDoAnel; // o pulso do PC (vigia.cjs) usa a mesma peça
   nx.anel = IS_LINUX ? createLinuxAnel({ fs, gpu: createGpuSysfs({ fs, path }) }) : createShmReader({ eventos: nx.winEvents, carregar: () => require(pecaDoAnel) });
 
   function startSensorHost() {

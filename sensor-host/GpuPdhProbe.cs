@@ -13,7 +13,7 @@ internal sealed partial class GpuPdhProbe : IDisposable
     private const uint MoreData = 0x800007D2;
 
     private readonly nint _query;
-    private readonly nint _gpuEngine, _gpuDedicated, _gpuShared, _cpu, _dpc, _interrupt, _interruptsPerSec, _zones, _zonesCoarse;
+    private readonly nint _gpuEngine, _gpuDedicated, _gpuShared, _programLocal, _programRemote, _cpu, _dpc, _interrupt, _interruptsPerSec, _zones, _zonesCoarse;
 
     public GpuPdhProbe()
     {
@@ -21,6 +21,8 @@ internal sealed partial class GpuPdhProbe : IDisposable
         _gpuEngine = Add(@"\GPU Engine(*)\Utilization Percentage");
         _gpuDedicated = Add(@"\GPU Adapter Memory(*)\Dedicated Usage");
         _gpuShared = Add(@"\GPU Adapter Memory(*)\Shared Usage");
+        _programLocal = Add(@"\GPU Process Memory(*)\Local Usage");
+        _programRemote = Add(@"\GPU Process Memory(*)\Non Local Usage");
         _cpu = Add(@"\Processor(_Total)\% Processor Time");
         _dpc = Add(@"\Processor(_Total)\% DPC Time");
         _interrupt = Add(@"\Processor(_Total)\% Interrupt Time");
@@ -42,6 +44,12 @@ internal sealed partial class GpuPdhProbe : IDisposable
     public double InterruptsPerSec => Sum(_interruptsPerSec);
     public double GpuDedicatedBytes => Sum(_gpuDedicated);
     public double GpuSharedBytes => Sum(_gpuShared);
+
+    /// <summary>
+    /// A memória de vídeo de um programa: dentro da placa e fora dela (na RAM, bem mais lenta), em bytes. O
+    /// QueryVideoMemoryInfo só conta a de quem pergunta; estes contadores contam a de todos, sem abrir programa nenhum.
+    /// </summary>
+    public (double Local, double Remote) MemoryOf(int pid) => (SumOf(_programLocal, pid), SumOf(_programRemote, pid));
 
     /// <summary>
     /// Uso da placa por programa, como no Gerenciador de Tarefas: soma os motores do mesmo tipo e fica com o tipo mais
@@ -104,6 +112,13 @@ internal sealed partial class GpuPdhProbe : IDisposable
 
     /// <summary>Soma das instâncias de um contador, ou NaN se ele não respondeu.</summary>
     private double Sum(nint counter) => ReadAll(counter) is { Count: > 0 } values ? values.Sum(item => item.Value) : double.NaN;
+
+    /// <summary>Soma das instâncias de um programa ("pid_1234_luid_…"), ou NaN se ele não aparece.</summary>
+    private static double SumOf(nint counter, int pid)
+    {
+        List<(string Name, double Value)>? mine = ReadAll(counter)?.FindAll(item => item.Name.StartsWith($"pid_{pid}_", StringComparison.Ordinal));
+        return mine is { Count: > 0 } ? mine.Sum(item => item.Value) : double.NaN;
+    }
 
     private static List<(string Name, double Value)>? ReadAll(nint counter)
     {

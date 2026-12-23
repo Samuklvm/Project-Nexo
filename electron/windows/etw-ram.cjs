@@ -7,9 +7,13 @@
  *    pedido e ele para sozinho. Na hora de uma travada, colher() espera o que o Windows ainda não entregou (até 2,5 s) antes de a resposta ser montada.
  *  - Quando o programa da frente para de responder, ou os quadros dele param de chegar, o coletor do Nexo pergunta ao
  *    Windows por quem ele espera (sensor-host/WctProbe.cs).
+ *  - O pulso do PC diz se a pausa foi do PC inteiro (pulso-100hz.cjs).
  *
- * Sem o serviço instalado, a primeira parte não existe e o resto segue. createEtwRam({ pedir, eventos, marcas, now }) →
- *   { entrar(pid), sair(), fechar(), armar(), colher(), quadros(total), ligado(), estado() }
+ * Santuário (item 16): nenhum processo é aberto e nada é preso a outro programa. O serviço mede o próprio gasto e larga a
+ * parte mais cara; o coletor é medido pela sonda, e gasto(cpu) desliga o pulso até o fim do jogo se passar do teto.
+ *
+ * Sem o serviço instalado, a primeira parte não existe e o resto segue. createEtwRam({ pedir, eventos, marcas, pulso, now }) →
+ *   { entrar(pid), sair(), fechar(), armar(), colher(), quadros(total), gasto(cpu), ligado(), estado() }
  *   pedir: (args) => o verbo "stutter-watch"; eventos: () => electron/win-events-s1.cjs, ou null
  */
 'use strict';
@@ -17,12 +21,14 @@
 const PEDIR_CADA_MS = 10000;
 const COLHER_MS = 4000; // a pessoa clicou em "Travou agora!": a resposta não espera mais que isso
 const DESISTE_MS = 10 * 60000;
+const TETO_CPU = 0.5; // % do processador inteiro, o mesmo teto do serviço
+const SEGUIDAS = 3;
 const MUDO = 2; // segundos seguidos sem quadro novo
 const PAROU_HA_MS = 3000; // o coletor só percebe depois de a janela ficar um tempo sem responder
 /** O que o próprio Nexo abre para medir não é "um programa abriu na hora da travada". */
 const DO_NEXO = /^(?:nexo[ .]|presentmon|nvidia-smi\.exe$|reg\.exe$|conhost\.exe$)/i;
 
-function createEtwRam({ pedir, eventos = () => null, marcas, now = Date.now, setTimer = setInterval, clearTimer = clearInterval }) {
+function createEtwRam({ pedir, eventos = () => null, marcas, pulso = null, now = Date.now, setTimer = setInterval, clearTimer = clearInterval }) {
   let relogio = null;
   let jogo = 0;
   let desde = 0;
@@ -31,6 +37,9 @@ function createEtwRam({ pedir, eventos = () => null, marcas, now = Date.now, set
   let ouvinte = null;
   let ultimo = null;
   let conta = { total: 0, paradas: 0 };
+  let caras = 0;
+
+  function lerPulso() { for (const p of pulso?.colher() ?? []) marcas.marcar({ tipo: 'pc-parou', ...p }); }
 
   function guardar(r) {
     // O serviço recomeçou (ele caiu, ou parou por falta de pedido): a contagem dele volta ao zero.
@@ -81,7 +90,9 @@ function createEtwRam({ pedir, eventos = () => null, marcas, now = Date.now, set
       marcas.comecar();
       desde = 0;
       conta = { total: 0, paradas: 0 };
-      relogio = setTimer(() => void trazer(), PEDIR_CADA_MS);
+      caras = 0;
+      pulso?.abrir();
+      relogio = setTimer(() => { lerPulso(); void trazer(); }, PEDIR_CADA_MS);
       relogio?.unref?.();
       void trazer();
     },
@@ -90,6 +101,7 @@ function createEtwRam({ pedir, eventos = () => null, marcas, now = Date.now, set
       clearTimer(relogio);
       relogio = null;
       jogo = 0;
+      pulso?.fechar();
       ouvinte?.fechar();
       ouvinte = null;
       if (!andando && now() - desistiuEm >= DESISTE_MS) void parar();
@@ -98,6 +110,7 @@ function createEtwRam({ pedir, eventos = () => null, marcas, now = Date.now, set
     /** As marcas até agora. Nunca lança e nunca segura mais que COLHER_MS. */
     async colher() {
       if (!relogio) return;
+      lerPulso();
       let prazo;
       await Promise.race([trazer(true), new Promise((resolve) => { prazo = setTimeout(resolve, COLHER_MS); })]);
       clearTimeout(prazo);
@@ -106,6 +119,10 @@ function createEtwRam({ pedir, eventos = () => null, marcas, now = Date.now, set
     quadros(total) {
       conta = total > 0 && total === conta.total ? { total, paradas: conta.paradas + 1 } : { total, paradas: 0 };
       if (conta.paradas === MUDO && jogo) ouvinte?.perguntar(jogo);
+    },
+    gasto(cpu) {
+      caras = Number(cpu) > TETO_CPU ? caras + 1 : 0;
+      if (relogio && caras === SEGUIDAS) pulso?.fechar();
     },
     ligado: () => relogio !== null,
     estado: () => ultimo

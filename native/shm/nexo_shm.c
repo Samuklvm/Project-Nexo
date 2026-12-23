@@ -1,9 +1,9 @@
 /*
  * Leitor do anel de sensores (0.11.18, item 53): abre a memória que o coletor compartilha (sensor-host/ShmRing.cs) só
- * para leitura e devolve uma CÓPIA de 320 bytes. O Electron guarda a memória do JavaScript numa área fechada (V8 Memory
+ * para leitura e devolve uma CÓPIA (320 bytes; o pulso, sensor-host/Pulso.cs, diz o tamanho dele). O Electron guarda a memória do JavaScript numa área fechada (V8 Memory
  * Cage) e derruba o app se um ArrayBuffer apontar para fora dela: por isso nunca napi_create_external_arraybuffer.
  *
- *   abrir(nome) → alça | null (o anel não existe)      ler(alça) → ArrayBuffer(320) | null (escrita no meio)
+ *   abrir(nome, tamanho = 320) → alça | null (o anel não existe)      ler(alça) → ArrayBuffer(tamanho) | null (escrita no meio)
  *   fechar(alça)
  */
 #ifndef _WIN32
@@ -27,11 +27,13 @@
 
 #define TAMANHO 320
 #define POS_SEQUENCIA 8
+#define TAMANHO_MAX 65536
 #define NOME_MAX 128
 #define TENTATIVAS 1000
 
 typedef struct {
   const volatile uint8_t* vista;
+  uint32_t tamanho;
 #ifdef _WIN32
   HANDLE mapa;
 #endif
@@ -45,7 +47,7 @@ static void soltar(Anel* anel) {
   UnmapViewOfFile((const void*)anel->vista);
   CloseHandle(anel->mapa);
 #else
-  munmap((void*)anel->vista, TAMANHO);
+  munmap((void*)anel->vista, anel->tamanho);
 #endif
   anel->vista = NULL;
 }
@@ -60,15 +62,15 @@ static int mapear(Anel* anel, const char* nome) {
 #ifdef _WIN32
   anel->mapa = OpenFileMappingA(FILE_MAP_READ, FALSE, nome);
   if (!anel->mapa) return 0;
-  anel->vista = (const volatile uint8_t*)MapViewOfFile(anel->mapa, FILE_MAP_READ, 0, 0, TAMANHO);
+  anel->vista = (const volatile uint8_t*)MapViewOfFile(anel->mapa, FILE_MAP_READ, 0, 0, anel->tamanho);
   if (!anel->vista) CloseHandle(anel->mapa);
 #else
   struct stat info;
   int arquivo = shm_open(nome, O_RDONLY, 0);
   if (arquivo < 0) return 0;
   /* Menor que o anel: ler depois do fim derrubaria o processo (SIGBUS). */
-  if (fstat(arquivo, &info) == 0 && info.st_size >= TAMANHO) {
-    void* vista = mmap(NULL, TAMANHO, PROT_READ, MAP_SHARED, arquivo, 0);
+  if (fstat(arquivo, &info) == 0 && info.st_size >= (off_t)anel->tamanho) {
+    void* vista = mmap(NULL, anel->tamanho, PROT_READ, MAP_SHARED, arquivo, 0);
     anel->vista = vista == MAP_FAILED ? NULL : (const volatile uint8_t*)vista;
   }
   close(arquivo);
@@ -99,17 +101,22 @@ static Anel* alca(napi_env env, napi_callback_info info) {
 }
 
 static napi_value abrir(napi_env env, napi_callback_info info) {
-  napi_value argumento[1], objeto;
-  size_t quantos = 1, tamanho = 0;
+  napi_value argumento[2], objeto;
+  size_t quantos = 2, tamanho = 0;
+  uint32_t bytes = TAMANHO;
   char nome[NOME_MAX];
   if (napi_get_cb_info(env, info, &quantos, argumento, NULL, NULL) != napi_ok || quantos < 1
       || napi_get_value_string_utf8(env, argumento[0], NULL, 0, &tamanho) != napi_ok || tamanho == 0 || tamanho >= NOME_MAX
-      || napi_get_value_string_utf8(env, argumento[0], nome, NOME_MAX, &tamanho) != napi_ok) {
-    napi_throw_type_error(env, NULL, "nome invalido");
+      || napi_get_value_string_utf8(env, argumento[0], nome, NOME_MAX, &tamanho) != napi_ok
+      || (quantos > 1 && (napi_get_value_uint32(env, argumento[1], &bytes) != napi_ok || bytes < TAMANHO || bytes > TAMANHO_MAX))) {
+    bool pendente = false;
+    napi_is_exception_pending(env, &pendente);
+    if (!pendente) napi_throw_type_error(env, NULL, "nome ou tamanho invalido");
     return NULL;
   }
   Anel* anel = (Anel*)calloc(1, sizeof(Anel));
   if (!anel) return nulo(env);
+  anel->tamanho = bytes;
   if (!mapear(anel, nome)) { free(anel); return nulo(env); }
   if (napi_create_object(env, &objeto) != napi_ok || napi_wrap(env, objeto, anel, finalizar, NULL, NULL) != napi_ok) {
     soltar(anel);
@@ -122,7 +129,7 @@ static napi_value abrir(napi_env env, napi_callback_info info) {
 
 /* Seqlock: a sequência fica ímpar enquanto o coletor escreve; só vale a cópia com a mesma sequência par dos dois lados. */
 static napi_value ler(napi_env env, napi_callback_info info) {
-  uint8_t copia[TAMANHO];
+  uint8_t copia[TAMANHO_MAX];
   Anel* anel = alca(env, info);
   if (!anel) return NULL;
   if (!anel->vista) return nulo(env);
@@ -131,13 +138,13 @@ static napi_value ler(napi_env env, napi_callback_info info) {
     uint32_t antes = *sequencia;
     BARREIRA();
     if (antes == 0 || (antes & 1)) continue;
-    memcpy(copia, (const void*)anel->vista, TAMANHO);
+    memcpy(copia, (const void*)anel->vista, anel->tamanho);
     BARREIRA();
     if (*sequencia != antes) continue;
     void* destino = NULL;
     napi_value resultado;
-    if (napi_create_arraybuffer(env, TAMANHO, &destino, &resultado) != napi_ok) return NULL;
-    memcpy(destino, copia, TAMANHO);
+    if (napi_create_arraybuffer(env, anel->tamanho, &destino, &resultado) != napi_ok) return NULL;
+    memcpy(destino, copia, anel->tamanho);
     return resultado;
   }
   return nulo(env);

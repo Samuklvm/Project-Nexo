@@ -184,6 +184,8 @@ function sysOf(raw) {
   const out = { dpc: maybe(raw.dpc, 100), intr: maybe(raw.intr, 100), intrSeg: maybe(raw.intrSeg, 1e7), vramDedMB: maybe(raw.vramDedMB, 1e6), vramShrMB: maybe(raw.vramShrMB, 1e6) };
   const gpu = maybe(raw.gpu, 100); // o uso da placa inteira: no Linux ninguém conta por programa
   if (gpu !== null) out.gpu = gpu;
+  // Só do programa da frente: dentro da placa e fora dela, na RAM (o coletor do Nexo conta; o PowerShell não).
+  for (const campo of ['vramJogoMB', 'vramForaMB']) { const mb = maybe(raw[campo], 1e6); if (mb !== null) out[campo] = mb; }
   // staleSince: desde quando o Windows parou de responder aos contadores (os campos que falharam vêm null).
   const staleSince = Number.isFinite(Number(raw.staleSince)) && Number(raw.staleSince) > 0 ? Number(raw.staleSince) : null;
   if (staleSince) return { ...out, staleSince };

@@ -44,6 +44,7 @@ module.exports = function instalar(nx) {
     const d = (() => { try { return nx.imunidade.peek?.() || null; } catch { return null; } })();
     // A placa logo depois da travada (nvidia-smi, só em jogo: fora dele ela pode estar dormindo).
     const placa = inc.jogo ? await nx.lerNvidia().then(([p]) => (p ? { ...p, at: Date.now() } : null)).catch(() => null) : null;
+    inc.marcas.push(...(nx.travadas?.doIncidente(inc, placa) || []));
     const out = await nx.cortex.observeIncidente(inc, { driverMudouEm: d?.driverMudouEm ?? null, aberturasDesde: d?.aberturasDesde ?? null, placa });
     if (out) {
       void pgStreamer.gravar(path.join(app.getPath('userData'), 'caixa-preta', 'anel.bin'), anelCaixaPreta.exportar())
@@ -63,6 +64,7 @@ module.exports = function instalar(nx) {
   const onProbeSample = (sample) => {
     nx.lastProbeSample = { at: Date.now(), sample };
     nx.focoDeJogo?.(sample?.fg?.isGame);
+    nx.travadas?.gasto(sample?.self?.cpu);
     if (sample?.fg?.isGame === true && sample.fg.name) cortexIsGame.learn(sample.fg.name);
     try { void guardarIncidente(caixaPreta.sonda(sample, { ocioso: powerMonitor?.getSystemIdleTime?.() })); } catch { /* a caixa-preta nunca derruba a sonda */ }
     sendToWindow('session:probe', sample);

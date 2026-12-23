@@ -32,8 +32,11 @@ const TIPOS = {
   'travado-por': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.travadoPor', { quem: m.quem }) },
   impasse: { nivel: 'aviso', texto: () => txt('cortex.marcas.win.impasse') },
   pcie: { nivel: 'aviso', texto: (m) => txt('cortex.marcas.pcie', { vezes: inteiro(m.valor) }) },
+  'conexao-lenta': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.conexaoLenta', { valor: inteiro(m.valor), quem: m.quem }) },
   irq: atraso('driver'),
   'driver-soma': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.driverSoma', { quem: m.quem, valor: inteiro(m.valor) }) },
+  'pc-parou': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.pcParou', { valor: inteiro(m.valor) }) },
+  'medidor-alheio': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.medidorAlheio', { quem: m.quem, valor: inteiro(m.valor) }) },
   freio: { nivel: 'aviso', texto: () => txt('cortex.marcas.win.freio') },
   pagina: { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.pagina', { valor: inteiro(m.valor) }) },
   'vram-saiu': { nivel: 'aviso', texto: (m) => txt('cortex.marcas.win.vramSaiu', { valor: inteiro(m.valor) }) },
@@ -51,7 +54,10 @@ const TIPOS = {
   som: { nivel: 'aviso', texto: (m) => txt('cortex.marcas.som', { quem: m.quem, vezes: inteiro(m.valor) }) },
   compositor: { nivel: 'info', texto: (m) => txt('cortex.marcas.win.compositor', { vezes: inteiro(m.valor) }) },
   programa: { nivel: 'info', texto: (m) => txt('cortex.marcas.win.programa', { quem: m.quem }) },
-  'psi-cpu': { nivel: 'info', texto: (m) => txt('cortex.marcas.psiProcessador', { valor: inteiro(m.valor) }) }
+  'psi-cpu': { nivel: 'info', texto: (m) => txt('cortex.marcas.psiProcessador', { valor: inteiro(m.valor) }) },
+  'quadro-gpu': { nivel: 'info', texto: (m) => txt('cortex.marcas.win.quadroGpu', { valor: inteiro(m.valor) }) },
+  'quadro-jogo': { nivel: 'info', texto: (m) => txt('cortex.marcas.win.quadroJogo', { valor: inteiro(m.valor) }) },
+  'so-do-jogo': { nivel: 'info', texto: () => txt('cortex.marcas.win.soDoJogo') }
 };
 /** Quem diz quem ficou parado, ou quem atrasou, vale no lugar da medida geral do mesmo assunto. */
 const NO_LUGAR_DE = {

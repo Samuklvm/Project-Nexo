@@ -32,17 +32,18 @@ internal sealed class Amostrador : IDisposable
         List<GpuUse>? gpu = _counters.GpuByProcess();
         int dwm = agora.FirstOrDefault(process => process.Name.Equals("dwm", StringComparison.OrdinalIgnoreCase)).Pid;
         Processo eu = porPid.GetValueOrDefault(Environment.ProcessId);
+        Janela? fg = PrimeiroPlano.Ler();
         return new
         {
             K = "sonda",
             T = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            Fg = PrimeiroPlano.Ler(),
+            Fg = fg,
             Cpu = uso.Where(entry => entry.Value > 0.5).OrderByDescending(entry => entry.Value).Take(Maiores)
                 .Select(entry => new { Pid = entry.Key, porPid[entry.Key].Name, Cpu = Math.Round(entry.Value, 1) }),
             Gpu = gpu?.OrderByDescending(use => use.Util).Take(Maiores)
                 .Select(use => new { use.Pid, Name = porPid.GetValueOrDefault(use.Pid).Name ?? "", Util = Math.Round(use.Util, 1), use.Engine, D3 = Math.Round(use.D3, 1) }),
             Self = new { Cpu = Math.Round(uso.GetValueOrDefault(Environment.ProcessId), 2), Wmi = 0, MemMB = Math.Round(eu.WorkingSet / MB, 1) },
-            Sys = Sistema(),
+            Sys = Sistema(fg),
             Dwm = new
             {
                 Cpu = uso.TryGetValue(dwm, out double dwmCpu) ? Math.Round(dwmCpu, 1) : (double?)null,
@@ -52,13 +53,14 @@ internal sealed class Amostrador : IDisposable
     }
 
     /// <summary>Interrupções e memória da placa; staleSince diz desde quando algum contador não responde.</summary>
-    private object Sistema()
+    private object Sistema(Janela? fg)
     {
+        (double dentro, double fora) = fg is null ? (double.NaN, double.NaN) : _counters.MemoryOf(fg.Pid);
         double? dpc = Numero(_counters.DpcTime), intr = Numero(_counters.InterruptTime), porSegundo = Numero(_counters.InterruptsPerSec);
         double? dedicada = Numero(_counters.GpuDedicatedBytes / MB), compartilhada = Numero(_counters.GpuSharedBytes / MB);
         bool falhou = dpc is null || intr is null || porSegundo is null || dedicada is null || compartilhada is null;
         _semRespostaDesde = falhou ? _semRespostaDesde ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : null;
-        return new { Dpc = dpc, Intr = intr, IntrSeg = porSegundo, VramDedMB = dedicada, VramShrMB = compartilhada, StaleSince = _semRespostaDesde };
+        return new { Dpc = dpc, Intr = intr, IntrSeg = porSegundo, VramDedMB = dedicada, VramShrMB = compartilhada, VramJogoMB = Numero(dentro / MB), VramForaMB = Numero(fora / MB), StaleSince = _semRespostaDesde };
     }
 
     /// <summary>NaN (o contador falhou) vira null: o JSON não tem NaN e o app lê null como "não sei".</summary>

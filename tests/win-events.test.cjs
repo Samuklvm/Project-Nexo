@@ -138,6 +138,6 @@ test('coletor: nada injetado em outro programa, contadores em inglês e NaN quan
   const gpu = ler('GpuPdhProbe.cs');
   assert.match(gpu, /PdhAddEnglishCounterW/);
   assert.match(gpu, /: double\.NaN;/);
-  assert.match(ler('PrimeiroPlano.cs'), /QueryLimitedInformation = 0x1000/);
+  assert.match(ler('PrimeiroPlano.cs'), /CaminhoDoPrograma\.Ler\(pid\)/, 'o caminho do jogo vem sem abrir o processo dele');
   assert.match(ler('Program.cs'), /if \(args\.Contains\("--service"\)\)/);
 });

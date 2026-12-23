@@ -28,7 +28,8 @@ const CAUSA_DO_SINAL = {
   vram: 'gpu', dwm: 'programa_pesado', audio: 'driver_antigo', shader: 'driver_antigo', mouse8k: 'cpu',
   'espera-disco': 'disk', 'psi-io': 'disk', 'espera-memoria': 'mem', 'psi-memory': 'mem', 'espera-video': 'gpu', 'psi-cpu': 'cpu', som: 'cpu',
   irq: 'driver_antigo', 'softirq-rede': 'driver_antigo', 'softirq-disco': 'disk', 'softirq-outro': 'cpu', 'irq-nucleo': 'driver_antigo',
-  'driver-soma': 'driver_antigo', pagina: 'mem', 'disco-lento': 'disk', 'vram-saiu': 'gpu', 'travado-por': 'programa_pesado', compositor: 'programa_pesado', programa: 'programa_pesado', freio: 'temp_cpu'
+  'driver-soma': 'driver_antigo', pagina: 'mem', 'disco-lento': 'disk', 'vram-saiu': 'gpu', 'travado-por': 'programa_pesado', compositor: 'programa_pesado', programa: 'programa_pesado', freio: 'temp_cpu',
+  'medidor-alheio': 'programa_pesado', 'quadro-gpu': 'gpu', 'conexao-lenta': 'gpu'
 };
 const CARENCIA_ABERTURAS = 5;
 const CUSUM_CACHE_MS = 10 * 60000;
