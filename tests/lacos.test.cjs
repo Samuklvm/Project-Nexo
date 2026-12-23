@@ -114,6 +114,7 @@ test('item 17: em pausa, a travada espera na fila e sobrevive a fechar o app', a
   await d.cortex.setSettings({ pausa: false });
   await d.cortex.tick();
   assert.equal(d.cortex.list({ limit: 5 })[0]?.symptom, 'travadas');
+  d.fechar(); // o Windows não apaga a pasta com o banco aberto, e a limpeza de `c` roda antes da de `d`
   const e = abrir(t, { clock: { t: T0 + 2 * DIA } });
   await e.cortex.start({ timers: false });
   e.cortex.observeIncidente(travada(T0, [marca('irq')]));
