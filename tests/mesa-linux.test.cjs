@@ -97,6 +97,21 @@ comPasta('zram: desliga, refaz igual, religa e volta ao tipo de antes', async (p
   assert.match(p.ler('/proc/swaps'), /zram0/);
 });
 
+comPasta('zram: outro programa com o disco aberto: a casca espera; se ele não solta, a troca volta como estava', async (p) => {
+  const mesa = p.abrir();
+  await mesa.abrir();
+  p.segurar(3);
+  assert.equal(await mesa.zram('zram0', 'zstd'), 'zstd');
+  assert.match(p.ler('/proc/swaps'), /zram0/);
+  p.segurar(1000);
+  await assert.rejects(mesa.zram('zram0', 'lz4'), motivo('ocupada'));
+  assert.match(p.ler('/proc/swaps'), /zram0/, 'o PC não fica sem a memória comprimida');
+  assert.equal(p.ler('/sys/block/zram0/comp_algorithm'), 'zstd');
+  p.segurar.soltar();
+  assert.equal(await mesa.fechar(), true);
+  assert.equal(p.ler('/sys/block/zram0/comp_algorithm'), 'lz4');
+});
+
 comPasta('zram: sem memória livre para o que está guardado, ou com a troca ocupada, nada muda', async (p) => {
   const mesa = p.abrir();
   await mesa.abrir();

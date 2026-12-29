@@ -77,6 +77,21 @@ async function principal() {
     assert.equal(await ajustes.voltar(), true, 'a volta confere');
     assert.deepEqual({ mglru: ler(MGLRU), cluster: ler(CLUSTER), trocas: trocas(), tipo: ler('/sys/block/zram0/comp_algorithm') }, antes);
 
+    // Outro programa com o disco aberto (o udev faz isso sozinho, por um instante): espera; se ele não solta, volta como estava.
+    for (const [segundos, aceita] of [[1, true], [9, false]]) {
+      const abriu = Promise.withResolvers();
+      const f = spawn('/usr/bin/sudo', ['sh', '-c', `exec 3< /dev/zram0; echo aberto; exec sleep ${segundos}`], { stdio: ['ignore', 'pipe', 'inherit'] });
+      f.stdout.once('data', abriu.resolve);
+      await abriu.promise;
+      const solto = once(f, 'exit');
+      const pedido = uma.zram('zram0', 'zstd');
+      if (aceita) assert.equal(await pedido, 'zstd'); else await assert.rejects(pedido, (e) => e.motivo === 'ocupada');
+      assert.equal(trocas().length, 1, 'a memória comprimida continua ligada');
+      await solto;
+      await uma.volta();
+      assert.deepEqual({ trocas: trocas(), tipo: ler('/sys/block/zram0/comp_algorithm') }, { trocas: antes.trocas, tipo: antes.tipo });
+    }
+
     // O Nexo cai no meio: ninguém pede a volta, e ela acontece.
     await ajustes.aplicar('pagecluster', 0);
     await ajustes.aplicar('zramtipo', 1);
