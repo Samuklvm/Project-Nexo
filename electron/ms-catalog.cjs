@@ -170,8 +170,10 @@ function createMsCatalog({ fetchText, now = () => Date.now(), limitMs = LIMIT_MS
     }
     return { pending, items };
   }
+  /** O .cab de um driver que o Windows Update ofereceu: o código é o mesmo nos dois. */
+  const linkDe = async (id) => parseDownload(await fetchText(DIALOG, { method: 'POST', body: dialogBody(id), hosts: SITE_HOSTS }));
   const settled = () => Promise.all([...inflight.values()]).then(() => undefined);
-  return { lookup, settled };
+  return { linkDe, lookup, settled };
 }
 
 module.exports = { createMsCatalog, parseSearch, pickRow, parseDownload, searchTerm, searchTerms, dialogBody, FILE_HOSTS, SITE_HOSTS };

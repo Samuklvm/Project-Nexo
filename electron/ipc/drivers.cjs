@@ -14,6 +14,8 @@ const AmdSite = require('../amd-site.cjs');
 const Externos = require('../external-whitelist.cjs');
 const { t } = require('../../src/i18n.js');
 
+const WINDOWS_UPDATE = 'drivers-windows-update'; // a última busca, guardada no estado do app
+
 module.exports = function instalar(nx) {
   const { errorLog, registerIpcHandler, runPowerShellCode, sendToWindow, withTimeout } = nx;
 
@@ -84,7 +86,11 @@ module.exports = function instalar(nx) {
   };
   // Os aparelhos do PC e os drivers deles: a página de Drivers e a verificação completa leem daqui.
   nx.pnp = createPnp({ coletor: async () => (await nx.runCode(nx.coletor, ['--drivers'], 20000)).stdout });
-  const driversPage = DriversPage.createDrivers({ runPowerShellCode, pnp: nx.pnp, fileIcon: driverFileIcon, fetchBytes: oemFetchBytes, fetchText: catalogFetchText, fs,
+  const windowsUpdate = {
+    coletor: async () => (await nx.runCode(nx.coletor, ['--wu-drivers'], 240000)).stdout,
+    ler: () => nx.abrirEstado().load(WINDOWS_UPDATE)?.value ?? null, gravar: (busca) => nx.abrirEstado().save(WINDOWS_UPDATE, busca)
+  };
+  const driversPage = DriversPage.createDrivers({ runPowerShellCode, pnp: nx.pnp, windowsUpdate, fileIcon: driverFileIcon, fetchBytes: oemFetchBytes, fetchText: catalogFetchText, fs,
     // Vizinha da pasta de downloads de drivers (LOCALAPPDATA), calculada na hora: o .cab só é aberto ali dentro.
     catalogDir: () => path.join(path.dirname(require('../driver-download.cjs').downloadsDir(process.env, app.getPath('userData'), path)), 'driver-catalogs'),
     fetchJson: async (url) => {
