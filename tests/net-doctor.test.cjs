@@ -10,7 +10,7 @@ const { netDnsBody, netIpv6Body, netResetBody, TASKS } = require('../electron/el
 const dnsRow = (server, medianMs, extra = {}) => ({ server, medianMs, worstMs: medianMs, failures: 0, tries: 6, freshMs: medianMs * 2, freshFailures: 0, ...extra });
 const healthy = (over = {}) => ({
   platform: 'win32',
-  info: { ifIndex: 12, adapter: { name: 'Ethernet', description: 'Realtek PCIe GbE', linkSpeed: '1 Gbps', media: '802.3', bps: 1e9 }, dnsV4: ['192.168.0.1'], staticV4: [], staticV6: [], proxyEnable: 0, autoDetect: true },
+  info: { ifIndex: 12, gateway: '192.168.0.1', adapter: { name: 'Ethernet', description: 'Realtek PCIe GbE', linkSpeed: '1 Gbps', media: '802.3', bps: 1e9 }, dnsV4: ['192.168.0.1'], staticV4: [], staticV6: [], proxyEnable: 0, autoDetect: true },
   dnsSystem: [dnsRow('192.168.0.1', 18)], dnsPublic: { cloudflare: dnsRow('1.1.1.1', 12), google: dnsRow('8.8.8.8', 20) },
   lookup: { ok: true, ms: 9 }, ipv4: { ok: true, ms: 14 }, hasIpv6: false, ipv6: null, proxyLookup: { ms: 30, result: 'DIRECT' },
   http: [{ url: 'https://www.google.com/generate_204', ok: true, status: 204, dnsMs: 10, connectMs: 25, tlsMs: 60, firstByteMs: 90, totalMs: 95 }], ...over

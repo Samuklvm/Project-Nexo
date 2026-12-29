@@ -24,7 +24,7 @@
   const ESPACO = () => (LINUX ? NexoLab.LINUX_SPACE : NexoLab.SPACE);
   const ADOTADO = { name: 'Ajustes do Linux', itens: [{ arquivo: '/proc/sys/vm/page-cluster', antes: '3', depois: '0', ficava: false }, { disco: 'zram0', antes: 'zstd', depois: 'lz4' }] };
   const listeners = { lab: new Set(), settings: new Set() };
-  const settings = { autoSession: false, arrumarJogo: true, arrumarCriacao: true, limparEspera: true, placaFria: true, pedirGameMode: false, tray: false, openAtLogin: false, onlineCovers: false, packaged: true, platform: 'win32' };
+  const settings = { autoSession: false, arrumarJogo: true, arrumarCriacao: true, limparEspera: true, dnsReserva: true, placaFria: true, pedirGameMode: false, tray: false, openAtLogin: false, onlineCovers: false, packaged: true, platform: 'win32' };
   let account = { configured: true, configSource: 'build', encrypted: true, profile: null, avatar: null };
   let cancelled = false;
   const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });

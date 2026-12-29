@@ -135,8 +135,7 @@ internal sealed class Verbos(ILogger<Verbos> log)
     private static JsonObject Dns(JsonObject args)
     {
         (uint placa, string v4, string v6) = Catalogo.LerDns(args);
-        Nativo.TrocarDns(placa, v4, v6);
-        return new JsonObject { ["ok"] = true };
+        return new JsonObject { ["ok"] = true, ["doh"] = Nativo.TrocarDns(placa, v4, v6, (bool?)args["doh"] == true) };
     }
 
     /// <summary>O mesmo que o Checkpoint-Computer faz, sem o limite de um ponto a cada 24 h; o valor do limite volta no fim.</summary>

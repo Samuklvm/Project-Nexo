@@ -1402,7 +1402,6 @@
   "cortex.reboot.ajustesEmTeste_other": "{count} 個の調整をテスト中 · {createdAt} に開始",
   "cortex.reboot.mantidoPeloTesteReinicio": "{beforeLabel} → {afterLabel}。再起動テストにより維持されました ({overall})。",
   "cortex.reboot.pcVaiReiniciarVezes": "PCは {order} 回再起動します。初回は何も変更されません（基準測定のため）。いつでもキャンセルして元に戻せます。",
-  "cortex.net.trocaDnsDestaPlaca": "このネットワークアダプターのDNSを {provider} に変更します。管理者権限が必要です。ジャーナルから元に戻せます。",
   "cortex.net.dnsTrocado": "DNSを {label} に変更しました",
   "cortex.net.peloDiagnosticoRede": "ネットワーク診断によるものです。{restart}",
   "cortex.net.feitoReiniciePcValer": "{label}: 完了しました。PCを再起動して反映させてください。",

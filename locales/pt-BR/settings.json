@@ -278,6 +278,8 @@
   "settings.silencio.pessoa": "Você mudou o modo de energia neste horário, então o Nexo espera o próximo.",
   "settings.silencio.falhou": "O sistema não deixou trocar o modo de energia. O Nexo tenta de novo em alguns minutos.",
   "settings.placaFria.title": "Placa de vídeo mais fria no jogo",
+  "settings.dnsReserva.title": "Trocar o DNS se o da rede parar",
+  "settings.dnsReserva.help": "Quando a internet funciona mas nenhum site abre, quase sempre é o DNS da rede que parou. O Nexo põe um DNS público no lugar e devolve o da rede quando ele voltar ou quando você mudar de rede. Não mexe em PC de empresa, em VPN nem em DNS que você escolheu.",
   "settings.placaFria.help": "Enquanto o jogo está aberto, as ventoinhas da placa NVIDIA giram mais cedo, e ela perde menos velocidade por calor. O PC fica mais barulhento. Se o Nexo fechar ou algo falhar, a placa volta a cuidar das ventoinhas sozinha.",
   "settings.placaFria.agora": "Agora, em {jogo}: placa a {calor} °C, ventoinhas a {giro}.",
   "settings.placaFria.antes": "Da última vez, em {jogo}: ventoinhas até {giro}.",

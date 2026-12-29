@@ -156,9 +156,22 @@ function netDnsBody(args) {
   const servers = reset ? [] : (Array.isArray(args?.servers) ? args.servers : []).map(String);
   if (!reset && (!servers.length || servers.length > 6 || servers.some((ip) => !isIP(ip)))) throw new Error(t('system.elevado.servidoresDnsInvalidos'));
   const set = reset ? `Set-DnsClientServerAddress -InterfaceIndex ${index} -ResetServerAddresses -ErrorAction Stop` : `Set-DnsClientServerAddress -InterfaceIndex ${index} -ServerAddresses @(${servers.map(psQuote).join(', ')}) -ErrorAction Stop`;
+  // Criptografado (DoH), com volta para o DNS comum: o que o serviço faz por função do Windows, aqui pelo Registro (5 = 1 | 4).
+  const cripto = !reset && args?.doh === true ? servers : [];
+  const mexe = reset || cripto.length > 0; // a criptografia que a pessoa escolheu para os servidores dela fica
   return String.raw`
-$r = @{ ok = $false; note = '' }
+$r = @{ ok = $false; note = ''; doh = $false }
 try {
+  $doh = "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters\$((Get-NetAdapter -InterfaceIndex ${index} -ErrorAction Stop).InterfaceGuid)\DohInterfaceSettings"
+  if (${mexe ? '$true' : '$false'} -and [Environment]::OSVersion.Version.Build -ge 19645) {
+    Remove-Item -LiteralPath $doh -Recurse -Force -ErrorAction SilentlyContinue
+    foreach ($ip in @(${cripto.map(psQuote).join(', ')})) {
+      $onde = "$doh\$(if ($ip.Contains(':')) { 'Doh6' } else { 'Doh' })\$ip"
+      New-Item -Path $onde -Force -ErrorAction Stop | Out-Null
+      New-ItemProperty -LiteralPath $onde -Name DohFlags -PropertyType QWord -Value 5 -Force | Out-Null
+      $r.doh = $true
+    }
+  }
   ${set}
   Clear-DnsClientCache -ErrorAction SilentlyContinue
   $r.ok = $true

@@ -1503,7 +1503,6 @@
   "cortex.reboot.ajustesEmTeste_other": "{count} adjustments under test · started {createdAt}",
   "cortex.reboot.mantidoPeloTesteReinicio": "{beforeLabel} → {afterLabel}. Kept by the reboot test ({overall}).",
   "cortex.reboot.pcVaiReiniciarVezes": "The PC will reboot {order} times. On the first, nothing changes (it is the reference measurement). Canceling at any time returns to the original.",
-  "cortex.net.trocaDnsDestaPlaca": "Changes the DNS of this network adapter to {provider}. Requires administrator. Can be reverted via the Journal.",
   "cortex.net.dnsTrocado": "DNS changed to {label}",
   "cortex.net.peloDiagnosticoRede": "Via network diagnostics.{restart}",
   "cortex.net.feitoReiniciePcValer": "{label}: done. Restart your PC to apply.",

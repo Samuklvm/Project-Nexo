@@ -1402,7 +1402,6 @@
   "cortex.reboot.ajustesEmTeste_other": "{count} настроек на тестировании · начато {createdAt}",
   "cortex.reboot.mantidoPeloTesteReinicio": "{beforeLabel} → {afterLabel}. Сохранено по результатам теста с перезагрузкой ({overall}).",
   "cortex.reboot.pcVaiReiniciarVezes": "ПК перезагрузится {order} раз(а). Во время первой ничего не меняется (это контрольный замер). Отмена в любой момент возвращает исходное состояние.",
-  "cortex.net.trocaDnsDestaPlaca": "Изменяет DNS этого сетевого адаптера на {provider}. Требуются права администратора. Можно вернуть через Журнал.",
   "cortex.net.dnsTrocado": "DNS изменен на {label}",
   "cortex.net.peloDiagnosticoRede": "По результатам диагностики сети.{restart}",
   "cortex.net.feitoReiniciePcValer": "{label}: готово. Перезагрузите ПК, чтобы изменения вступили в силу.",

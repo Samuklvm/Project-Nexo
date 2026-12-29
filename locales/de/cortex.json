@@ -1402,7 +1402,6 @@
   "cortex.reboot.ajustesEmTeste_other": "{count} Anpassungen im Test · gestartet am {createdAt}",
   "cortex.reboot.mantidoPeloTesteReinicio": "{beforeLabel} → {afterLabel}. Beibehalten durch den Neustart-Test ({overall}).",
   "cortex.reboot.pcVaiReiniciarVezes": "Der PC wird {order} Mal neu starten. Beim ersten Mal ändert sich nichts (das ist die Referenzmessung). Ein Abbruch führt jederzeit zum Original zurück.",
-  "cortex.net.trocaDnsDestaPlaca": "Ändert den DNS dieser Netzwerkkarte auf {provider}. Erfordert Administratorrechte. Kann über das Protokoll rückgängig gemacht werden.",
   "cortex.net.dnsTrocado": "DNS geändert auf {label}",
   "cortex.net.peloDiagnosticoRede": "Durch Netzwerkdiagnose.{restart}",
   "cortex.net.feitoReiniciePcValer": "{label}: erledigt. Starten Sie den PC neu, damit es wirksam wird.",

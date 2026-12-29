@@ -101,6 +101,7 @@
     { id: 'arrumarJogo', sec: 'desempenho', key: 'settings.arrumar.title', def: true, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-arrumar'), say: onOff },
     { id: 'arrumarCriacao', sec: 'desempenho', key: 'settings.criacao.title', def: true, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-criacao'), say: onOff },
     { id: 'limparEspera', sec: 'desempenho', key: 'settings.espera.title', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-espera'), say: onOff },
+    { id: 'dnsReserva', sec: 'desempenho', key: 'settings.dnsReserva.title', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-dns-reserva'), say: onOff },
     { id: 'placaFria', sec: 'desempenho', key: 'settings.placaFria.title', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-placa-fria'), say: onOff },
     { id: 'pedirGameMode', sec: 'desempenho', key: 'settings.gamemode.title', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-gamemode'), say: onOff },
     { id: 'tray', sec: 'segundo-plano', key: 'settings.background.tray', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-tray'), say: onOff },

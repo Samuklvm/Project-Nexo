@@ -25,7 +25,7 @@ module.exports = function instalar(nx) {
     sendToWindow, showWindow
   } = nx;
   const netDoctor = NetDoctor.createNetDoctor({
-    dns: require('dns'), net: nodeNet, https: require('https'), os, fs, platform: process.platform, runPowerShell: runPowerShellCode, carga: () => nx.redeCarga?.ultima(),
+    dns: require('dns'), net: nodeNet, https: require('https'), os, fs, platform: process.platform, runPowerShell: runPowerShellCode, carga: () => nx.redeCarga?.ultima(), reserva: () => nx.dns?.emUso(),
     resolveProxy: (url) => { try { return require('electron').session.defaultSession.resolveProxy(url); } catch { return Promise.resolve(null); } }
   });
   let netBusy = false;
@@ -53,7 +53,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
   registerIpcHandler('net:fix', async (_event, request) => {
     const id = String(request?.id || '');
     if (labState.running) throw new Error(t('system.rede.laboratorioEstaMedindoAgoraEspere'));
-    const windowsOnly = ['dns-publico', 'dns-voltar', 'preferir-ipv4', 'ipv4-voltar', 'desligar-proxy', 'proxy-voltar', 'desligar-autodetect', 'autodetect-voltar', 'abrir-proxy', 'reparo-profundo'];
+    const windowsOnly = ['dns-publico', 'dns-voltar', 'dns-rede', 'preferir-ipv4', 'ipv4-voltar', 'desligar-proxy', 'proxy-voltar', 'desligar-autodetect', 'autodetect-voltar', 'abrir-proxy', 'reparo-profundo'];
     if (process.platform !== 'win32' && windowsOnly.includes(id)) throw new Error(t('system.rede.estaCorrecaoSoWindows'));
     const declined = (answer) => (answer.declined ? { declined: true } : null);
     if (process.platform === 'win32') await nx.copias.guardar({ origem: 'rede', valores: daRede(id) });
@@ -68,28 +68,9 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
       return { ok: flushed.code === 0, note: flushed.code === 0 ? '' : t('system.rede.esteLinuxNaoTemCache') };
     }
     if (id === 'abrir-proxy') { await nx.abrirExterno('ms-settings:network-proxy', Externos.REGRAS.configuracoes); return { ok: true }; }
-    if (id === 'dns-publico') {
-      const provider = NetDoctor.PUBLIC[request?.provider] ? request.provider : 'cloudflare';
-      const info = await netDoctor.systemInfo();
-      const ifIndex = Number(info.ifIndex);
-      if (!ifIndex) throw new Error(t('system.rede.naoAcheiPlacaRedeLeva'));
-      const before = { ifIndex, adapter: info.adapter?.name || null, dhcp: !(info.staticV4 || []).length && !(info.staticV6 || []).length, servers: [...(info.staticV4 || []), ...(info.staticV6 || [])].slice(0, 6) };
-      const servers = [...NetDoctor.PUBLIC[provider].v4, ...NetDoctor.PUBLIC[provider].v6];
-      await nx.copias.guardar({ origem: 'rede', outros: [{ tipo: 'dns', alvo: { ifIndex, adapter: before.adapter }, antes: { dhcp: before.dhcp, servers: before.servers } }] });
-      const answer = await elevate('net-dns', { ifIndex, servers });
-      if (answer.declined) return { declined: true };
-      if (!answer.result?.ok) throw new Error(answer.result?.note || t('system.rede.windowsNaoAceitouTrocarDns'));
-      return { ok: true, before, after: { provider, label: NetDoctor.PUBLIC[provider].label, servers } };
-    }
-    if (id === 'dns-voltar') {
-      const before = request?.before || {};
-      const ifIndex = Number(before.ifIndex);
-      const servers = Array.isArray(before.servers) ? before.servers.map(String).filter((ip) => nodeNet.isIP(ip)).slice(0, 6) : [];
-      const answer = await elevate('net-dns', before.dhcp || !servers.length ? { ifIndex, reset: true } : { ifIndex, servers });
-      if (answer.declined) return { declined: true };
-      if (!answer.result?.ok) throw new Error(answer.result?.note || t('system.rede.windowsNaoAceitouVoltarDns'));
-      return { ok: true };
-    }
+    if (id === 'dns-publico') return nx.dns.trocar(request?.provider);
+    if (id === 'dns-voltar') return nx.dns.voltar(request?.before);
+    if (id === 'dns-rede') return nx.dns.largarReserva();
     if (id === 'preferir-ipv4' || id === 'ipv4-voltar') {
       const info = await netDoctor.systemInfo();
       const current = Number.isInteger(info.disabledComponents) ? info.disabledComponents : null;
