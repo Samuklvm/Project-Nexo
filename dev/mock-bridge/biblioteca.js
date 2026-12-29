@@ -7,7 +7,8 @@
   };
   const day = 86400000; const now = Date.now();
   let quieto = { ligado: false, grade: '0'.repeat(168), agora: false, quieto: false, porque: null, muda: null };
-  const redeLinux = { placa: 'enp5s0', fila: { estado: 'pode', porque: '' }, avisos: { estado: 'pode', porque: '' } };
+  const portatil = new URLSearchParams(location.search).has('notebook');
+  const redeLinux = { placa: 'enp5s0', fila: portatil ? { estado: 'nao', porque: 'notebook' } : { estado: 'pode', porque: '' }, envio: portatil ? { estado: 'pode', porque: '' } : { estado: 'nao', porque: 'fila' }, avisos: { estado: 'pode', porque: '' } };
   const games = [
     ['Aurora Drift', 'steam', 'Steam', 205, 140, 1], ['Cinder Vale', 'steam', 'Steam', 18, 200, 3], ['Hollow Signal', 'epic', 'Epic Games', 280, 0, 6], ['Neon Tide', 'steam', 'Steam', 320, 180, 9],
     ['Lumen Protocol', 'xbox', 'Xbox', 160, 160, 0], ['Starfall Tactics', 'gog', 'GOG', 45, 0, 14], ['Pale Harbor', 'steam', 'Steam', 190, 120, 30], ['Ironbloom', 'ea', 'EA', 10, 0, 0],
@@ -248,7 +249,8 @@
     testLinuxNetwork: async (peca) => {
       await wait(1500);
       const item = { peca, placa: 'enp5s0', boot: '0f3f2c6e-1111-4222-8333-444455556666', ...(peca === 'fila' ? { tipo: 'cake', mbps: 133.2 } : { antes: { ligado: true, us: 3 } }) };
-      if (peca === 'fila') Object.assign(redeLinux.fila, { estado: 'ligada', item });
+      if (peca !== 'avisos') Object.assign(redeLinux[peca], { estado: 'ligada', item });
+      if (peca === 'envio') return { ficou: true, item, resumo: 'Com o envio cheio, o ping subia 154 ms. Com o BBR, sobe 18 ms.' };
       return peca === 'fila' ? { ficou: true, item, resumo: 'Com o envio cheio, o ping subia 154 ms. Com a fila organizada, sobe 9 ms.' } : { ficou: false, item, resumo: 'Ping até o roteador: 0,31 ms antes, 0,29 ms sem a espera da placa.' };
     },
     undoLinuxNetwork: async ({ peca }) => { Object.assign(redeLinux[peca], { estado: 'pode', item: null }); return { ok: true }; },

@@ -97,6 +97,23 @@ comPasta('zram: desliga, refaz igual, religa e volta ao tipo de antes', async (p
   assert.match(p.ler('/proc/swaps'), /zram0/);
 });
 
+comPasta('zram: a troca adotada continua no próximo início só onde o zram-generator monta a memória', async (p) => {
+  const RECEITA = '/etc/systemd/zram-generator.conf.d/99-nexo.conf';
+  const mesa = p.abrir();
+  await mesa.abrir();
+  await mesa.zram('zram0', 'zstd');
+  await mesa.zramFica('zram0');
+  assert.equal(fs.existsSync(p.em(RECEITA)), false, 'aqui o zram foi montado de outro jeito: vale até reiniciar');
+  p.por('/run/systemd/generator/dev-zram0.swap', '');
+  await mesa.zramFica('zram0');
+  assert.equal(p.ler(RECEITA), '# Nexo Device Care\n[zram0]\ncompression-algorithm = zstd');
+  await mesa.zram('zram0', 'lz4');
+  await mesa.zramFica('zram0', false);
+  assert.equal(fs.existsSync(p.em('/etc/systemd/zram-generator.conf.d')), false, 'desfazer não deixa nem a pasta');
+  await mesa.fechar();
+  assert.equal(p.ler('/sys/block/zram0/comp_algorithm'), 'lz4');
+});
+
 comPasta('zram: outro programa com o disco aberto: a casca espera; se ele não solta, a troca volta como estava', async (p) => {
   const mesa = p.abrir();
   await mesa.abrir();

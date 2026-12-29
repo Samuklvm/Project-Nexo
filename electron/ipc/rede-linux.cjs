@@ -1,5 +1,5 @@
 /*
- * Processo principal · a placa de rede no Linux (v0.11.21, item 24; regras em electron/linux/ajustes-rede.cjs). A pessoa
+ * Processo principal · a placa de rede no Linux (v0.11.21, itens 24 e 71; regras em electron/linux/ajustes-rede.cjs). A pessoa
  * clica, digita a senha do sistema, e o Nexo mede: sem melhora, nada fica. A IA conhece os canais, mas não os usa.
  */
 const { app } = require('electron');
@@ -9,6 +9,11 @@ const { createMesa } = require('../linux/mesa.cjs');
 const { fmtNumber, t } = require('../../src/i18n.js');
 
 const CHAVE = 'rede.linux';
+const PECAS = Object.freeze({
+  fila: { testar: 'organizar', mediu: 'system.rede.linuxFilaMediu', casas: 0 },
+  envio: { testar: 'enviar', mediu: 'system.rede.linuxEnvioMediu', casas: 0 },
+  avisos: { testar: 'responder', mediu: 'system.rede.linuxAvisosMediu', casas: 2 }
+});
 const MOTIVOS = Object.freeze({
   recusado: 'system.rede.linuxSenhaFechada', ocupada: 'system.rede.linuxMesaOcupada', 'sem-permissao': 'system.rede.linuxSemPermissao',
   mudou: 'system.rede.linuxMudou', alguem: 'system.rede.linuxAlguem', recusou: 'system.rede.linuxRecusou', 'sem-resposta': 'system.rede.linuxSemEco'
@@ -47,10 +52,12 @@ module.exports = function instalar(nx) {
 
   registerIpcHandler('rede-linux:ver', async () => (ajustes ? ajustes.ver() : null));
   registerIpcHandler('rede-linux:testar', async (_event, peca) => umaPorVez(async () => {
-    const r = peca === 'fila' ? await ajustes.organizar() : await ajustes.responder();
+    if (!Object.hasOwn(PECAS, peca)) throw Object.assign(new Error(t('system.rede.linuxNaoDeu')), { daPessoa: true });
+    const { testar, mediu, casas } = PECAS[peca];
+    const r = await ajustes[testar]();
     crumb('rede-linux', r.ficou ? 'ficou' : 'sem-ganho', r.item.peca);
-    const ms = (n) => fmtNumber(n, { maximumFractionDigits: r.item.peca === 'fila' ? 0 : 2 });
-    return { ...r, resumo: t(r.item.peca === 'fila' ? 'system.rede.linuxFilaMediu' : 'system.rede.linuxAvisosMediu', { antes: ms(r.antes), depois: ms(r.depois) }) };
+    const ms = (n) => fmtNumber(n, { maximumFractionDigits: casas });
+    return { ...r, resumo: t(mediu, { antes: ms(r.antes), depois: ms(r.depois) }) };
   }));
   registerIpcHandler('rede-linux:desfazer', async (_event, item) => umaPorVez(async () => {
     if (!itemDaRede(item)) throw Object.assign(new Error(t('system.rede.linuxNaoDeu')), { daPessoa: true });

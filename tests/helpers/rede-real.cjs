@@ -44,16 +44,20 @@ function ping() {
   const vezes = [...noPc(['ping', '-n', '-i', '0.1', '-c', '30', '-W', '3', '203.0.113.2']).matchAll(/time=([\d.]+)/g)].map((m) => Number(m[1])).sort((a, b) => a - b);
   return vezes[Math.floor(vezes.length / 2)];
 }
+/** Quanto já passou pelo modem, em bytes. */
+const passou = () => Number(/Sent (\d+) bytes/.exec(raiz('tc -n nxro -s qdisc show dev ro1'))[1]);
 async function medir() {
   const parada = ping();
   const enviando = spawn(SUDO, [...EM_PC, process.execPath, '-e', ENVIAR], { stdio: 'inherit' });
   const acabou = once(enviando, 'exit');
   await new Promise((pronto) => { setTimeout(pronto, 2000); });
+  const [comeco, desde] = [passou(), Date.now()];
   const cheia = ping();
+  const mbps = (passou() - comeco) * 8 / 1000 / (Date.now() - desde);
   await acabou;
   // O que ficou na fila do modem ainda leva um tempo para sair.
   await new Promise((pronto) => { setTimeout(pronto, 3000); });
-  return { at: Date.now(), parada: { ping: parada }, envio: { ping: cheia, mbps: 20 } };
+  return { at: Date.now(), parada: { ping: parada }, envio: { ping: cheia, mbps } };
 }
 
 async function fila() {
@@ -62,13 +66,18 @@ async function fila() {
   let teste = await medir();
   console.log('antes:', JSON.stringify(teste));
   assert.ok(teste.envio.ping > teste.parada.ping + 100, 'a internet de mentira precisa ter o defeito');
+  assert.ok(teste.envio.mbps > 15, 'o envio enche a internet');
   let guardado = null;
+  let notebook = false;
   // A placa de mentira não tem "device", e as rotas são as da rede separada.
-  const ler = (arquivo, ...r) => (arquivo === '/proc/net/route' ? Promise.resolve(noPc(['cat', arquivo])) : fs.promises.readFile(arquivo, ...r));
+  const ler = (arquivo, ...r) => {
+    if (arquivo.startsWith('/sys/class/power_supply/BAT0')) return Promise.resolve(arquivo.endsWith('type') ? 'Battery' : 'System');
+    return /^\/proc\/(sys\/)?net\//.test(arquivo) ? Promise.resolve(noPc(['cat', arquivo])) : fs.promises.readFile(arquivo, ...r);
+  };
   const rede = createAjustesRede({
-    fs: { readFile: ler, readdir: async () => [], stat: async (arquivo) => { if (!arquivo.endsWith('/device')) throw new Error('ENOENT'); } },
-    run: async (exe, args) => ({ code: 0, stdout: noPc([exe, ...args]) }), achar: linuxTool,
-    mesa: criarMesa(EM_PC), medir: async () => { teste = await medir(); console.log('com a fila:', JSON.stringify(teste), noPc(['tc', 'qdisc', 'show', 'dev', 'pc0']).trim()); return teste; },
+    fs: { readFile: ler, readdir: async () => (notebook ? ['BAT0'] : []), stat: async (arquivo) => { if (!arquivo.endsWith('/device')) throw new Error('ENOENT'); } },
+    run: async (exe, args) => { try { return { code: 0, stdout: noPc([exe, ...args]) }; } catch (erro) { return { code: erro.status, stdout: String(erro.stdout) }; } }, achar: linuxTool,
+    mesa: criarMesa(EM_PC), medir: async () => { teste = await medir(); console.log('depois:', JSON.stringify(teste), noPc(['tc', 'qdisc', 'show', 'dev', 'pc0']).trim()); return teste; },
     ultima: () => teste, guardado: () => guardado, guardar: (v) => { guardado = v; }
   });
   const original = noPc(['tc', 'qdisc', 'show', 'dev', 'pc0']);
@@ -92,6 +101,22 @@ async function fila() {
   const reserva = await medir();
   console.log('com o fq_codel:', JSON.stringify(reserva));
   assert.ok(reserva.envio.ping < reserva.parada.ping + 60);
+  raiz(`${EM_PC.join(' ')} tc qdisc del dev pc0 root`);
+
+  // O mesmo PC, agora um notebook: sem fila, com o jeito BBR de enviar. O módulo dele, quem carrega é o próprio Linux.
+  notebook = true;
+  teste = await medir();
+  console.log('antes do BBR:', JSON.stringify(teste));
+  const jeito = () => noPc(['cat', '/proc/sys/net/ipv4/tcp_congestion_control']).trim();
+  const deAntes = jeito();
+  const visto = await rede.ver();
+  assert.deepEqual([visto.fila.porque, visto.envio.estado], ['notebook', 'pode'], JSON.stringify(visto));
+  const b = await rede.enviar();
+  console.log(JSON.stringify(b));
+  assert.equal(b.ficou, true, 'o BBR derrubou o ping sem perder envio');
+  assert.equal(jeito(), 'bbr');
+  await rede.desfazer(b.item);
+  assert.equal(jeito(), deAntes);
 }
 
 /** Uma placa de mentira do próprio Linux, que aceita mudar a espera. */

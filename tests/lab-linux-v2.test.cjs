@@ -99,7 +99,7 @@ test('testa, volta exatamente ao que era e adota só o que mudou', async () => {
   assert.deepEqual(itens, [
     { arquivo: `${P0}/scaling_governor`, antes: 'powersave', depois: 'performance', ficava: false },
     { arquivo: `${P0}/energy_performance_preference`, antes: 'balance_power', depois: 'performance', ficava: false },
-    { disco: 'zram0', antes: 'lz4', depois: 'zstd' }, { gamemode: true, antes: false, depois: true }
+    { disco: 'zram0', antes: 'lz4', depois: 'zstd', ficava: false }, { gamemode: true, antes: false, depois: true }
   ]);
   assert.ok(itens.every(itemDoDiario));
   await mesa.fechar();
@@ -133,6 +133,9 @@ test('zram: só a troca única e simples de refazer; o resto diz por quê', asyn
   assert.equal((await ler({ '/sys/block/zram0/backing_dev': '/dev/sda3' })).porque, 'disco-junto');
   assert.equal((await ler({ '/sys/block/zram0/recomp_algorithm': '#1: zstd' })).porque, 'recompressao');
   assert.equal((await ler({ '/etc/systemd/zram-generator.conf': '[zram0]\ncompression-algorithm = zstd(level=3)' })).porque, 'nivel-proprio');
+  const pedaco = sistema({ '/etc/systemd/zram-generator.conf.d/10-meu.conf': '[zram0]\ncompression-algorithm = zstd(level=3)' });
+  pedaco.fs.readdir = async (pasta) => (pasta === '/etc/systemd/zram-generator.conf.d' ? ['10-meu.conf', '99-nexo.conf'] : []);
+  assert.equal((await createMemoriaLinux(pedaco).ler()).zram.porque, 'nivel-proprio', 'a receita da pessoa pode vir em pedaços');
 });
 
 test('GameMode: segura para medir, e no jogo não desliga quem já pediu', async () => {

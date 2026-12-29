@@ -806,6 +806,7 @@
   "system.rede.caboRede": "Cabo de rede",
   "system.rede.limparCacheDns": "Limpar o cache de DNS",
   "system.rede.reparoProfundoRede": "Reparo profundo da rede",
+  "system.otimizador.redeComRegrasDeOutros": "Este PC já tem regras de prioridade de rede que não são do Nexo, ou é de uma empresa. Elas ficam como estão.",
   "system.otimizador.registroUsuario": "Registro do usuário",
   "system.otimizador.registroPcTodosUsuarios": "Registro do PC (todos os usuários)",
   "system.otimizador.registroPcProgramas32Bits": "Registro do PC (programas de 32 bits)",
@@ -1495,6 +1496,7 @@
   "system.rede.linuxSemEco": "O roteador não respondeu ao teste de ping. Está tudo como antes.",
   "system.rede.linuxNaoDeu": "Não deu certo, e está tudo como antes.",
   "system.rede.linuxFilaMediu": "Com o envio cheio, o ping subia {antes} ms. Com a fila organizada, sobe {depois} ms.",
+  "system.rede.linuxEnvioMediu": "Com o envio cheio, o ping subia {antes} ms. Com o BBR, sobe {depois} ms.",
   "system.rede.linuxAvisosMediu": "Ping até o roteador: {antes} ms antes, {depois} ms sem a espera da placa.",
   "system.criadores.cheioTitulo": "O disco {disco} está {uso} cheio",
   "system.criadores.cheioTexto": "É nele que o {programa} guarda os arquivos de trabalho. Restam {livre}. Libere espaço antes de exportar."

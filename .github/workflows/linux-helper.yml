@@ -5,10 +5,10 @@ name: Conferir o ajudante do Linux
 
 on:
   pull_request:
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'tests/helpers/mtu-real.cjs', 'electron/net/mtu-qos.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'tests/helpers/gamemode-real.cjs', 'tests/helpers/mtu-real.cjs', 'electron/net/mtu-qos.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   push:
     branches: [main]
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'tests/helpers/mtu-real.cjs', 'electron/net/mtu-qos.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'tests/helpers/gamemode-real.cjs', 'tests/helpers/mtu-real.cjs', 'electron/net/mtu-qos.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   workflow_dispatch:
 
 permissions:
@@ -59,8 +59,16 @@ jobs:
           export XDG_RUNTIME_DIR="/run/user/$(id -u)"
           sudo apt-get install -y -q "linux-modules-extra-$(uname -r)" || true
           sudo modprobe zram && sudo modprobe bfq || true
+          sudo apt-get install -y -q systemd-zram-generator
           cat /proc/swaps; ls /sys/block; zramctl || true
           node tests/helpers/mesa-real.cjs
+
+      # O jogo entra no modo de jogo pelo número dele, e a loja que o abriu não; quem responde é o próprio GameMode.
+      - name: O GameMode
+        run: |
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          sudo apt-get install -y -q gamemode
+          node tests/helpers/gamemode-real.cjs
 
       # Uma internet de mentira com o defeito de verdade (fila comprida no modem): a fila organizada derruba o ping e sai
       # sem deixar rastro.

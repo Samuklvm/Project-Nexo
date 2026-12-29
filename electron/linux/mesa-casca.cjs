@@ -8,7 +8,8 @@
  *   zram <disco> <tipo>     troca a compressão, religando a memória    → ok <tipo lido de volta>
  *   fica <arquivo>          a mudança continua depois, e no reinício   → ok
  *   solta <arquivo>         fica como está, mas só até reiniciar       → ok
- *   zramfica                a compressão de agora fica até reiniciar  → ok
+ *   zramfica <disco> <fica|solta>  a compressão de agora continua     → ok
+ *                           com "fica", também depois de reiniciar, se quem monta o zram no início é o zram-generator
  *   fila, avisos, eco…      os da placa de rede (linux/mesa-casca-rede.cjs)
  *   volta                   devolve tudo o que não "fica"              → ok
  *
@@ -25,10 +26,12 @@ const { PEDIDOS, REDE } = require('./mesa-casca-rede.cjs');
 
 const ANOTACOES = '/run/nexo-mesa';
 const GUARDADO = '/etc/tmpfiles.d/nexo-ajustes.conf';
+/** Lida depois da receita da pessoa ou da distribuição, e só diz o tipo da compressão. */
+const RECEITA_DO_ZRAM = '/etc/systemd/zram-generator.conf.d/99-nexo.conf';
 
 const CASCA = String.raw`
 set -u; umask 077; PATH=/usr/sbin:/usr/bin:/sbin:/bin; LC_ALL=C; export PATH LC_ALL
-D=${ANOTACOES}; C=${GUARDADO}
+D=${ANOTACOES}; C=${GUARDADO}; R=${RECEITA_DO_ZRAM}
 serve() {
   case $1 in *..*|*[!A-Za-z0-9_/.-]*) return 1;; esac
   case $1 in
@@ -90,8 +93,15 @@ troca() { # disco tipo
   monta "$1" "$agora" "$tam" "$lim" "$4" "$d" || { echo perdida; return 1; }
   echo recusou; return 1
 }
+zramfica() { # disco fica|solta
+  rm -f "$D/zram" "$R"; rmdir "${'$'}{R%/*}" 2>/dev/null
+  case $1:$2 in zram[0-9]:fica|zram[0-9][0-9]:fica) ;; *) return 0;; esac
+  [ -e "/run/systemd/generator/dev-$1.swap" ] || return 0
+  [ -d "${'$'}{R%/*}" ] || { mkdir -p "${'$'}{R%/*}" && chmod 755 "${'$'}{R%/*}"; }
+  printf '# Nexo Device Care\n[%s]\ncompression-algorithm = %s\n' "$1" "$(le "/sys/block/$1/comp_algorithm")" > "$R" && chmod 644 "$R"
+}
 ${REDE}
-pendente() { for n in ordem zram fila avisos; do [ -e "$D/$n" ] && return 0; done; return 1; }
+pendente() { for n in ordem zram fila avisos envio; do [ -e "$D/$n" ] && return 0; done; return 1; }
 volta() {
   ruim=0; volta_rede || ruim=1
   if [ -e "$D/ordem" ]; then
@@ -132,7 +142,7 @@ while read -r c a b e resto; do
       case $b in ''|*[!a-z0-9_-]*) echo 'erro fora'; continue;; esac
       if ! anota "$a"; then echo 'erro leitura'; elif escreve "$a" "$b"; then echo "ok $(le "$a")"; else echo 'erro recusou'; fi;;
     zram) if m=$(troca "$a" "$b"); then echo "ok $(le "/sys/block/$a/comp_algorithm")"; else echo "erro $m"; fi;;
-    zramfica) rm -f "$D/zram"; echo ok;;
+    zramfica) if zramfica "$a" "$b"; then echo ok; else echo 'erro gravar'; fi;;
 ${PEDIDOS}
     fica) if fica "$a"; then echo ok; else echo 'erro gravar'; fi;;
     solta) sem_linha "$a"; esquece "$a"; echo ok;;
@@ -143,4 +153,4 @@ done
 fim
 `;
 
-module.exports = { CASCA, ANOTACOES, GUARDADO };
+module.exports = { CASCA, ANOTACOES, GUARDADO, RECEITA_DO_ZRAM };

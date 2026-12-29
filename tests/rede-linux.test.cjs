@@ -137,6 +137,45 @@ comPlaca('fila: só com um teste recente em que o envio derrubou o ping, e nunca
   assert.equal(p.filhos.length, 0, 'nem chega a pedir a senha');
 });
 
+const JEITO = '/proc/sys/net/ipv4/tcp_congestion_control';
+comPlaca('envio: só onde a fila não cabe; o ping melhorou sem perder velocidade, então fica, e desfazer devolve', { bateria: true }, async ({ p, rede }) => {
+  const visto = await rede.ver();
+  assert.deepEqual([visto.fila.porque, visto.envio.estado], ['notebook', 'pode']);
+  const r = await rede.enviar();
+  assert.deepEqual({ ficou: r.ficou, antes: r.antes, depois: r.depois, item: r.item }, { ficou: true, antes: 170, depois: 4, item: { peca: 'envio', placa: 'enp5s0', antes: 'cubic', boot: BOOT } });
+  assert.equal(p.ler(JEITO), 'bbr', 'continua depois de a mesa fechar');
+  assert.equal(itemDaRede(r.item), true);
+  assert.equal((await rede.ver()).envio.estado, 'ligada');
+  await rede.desfazer(r.item);
+  assert.equal(p.ler(JEITO), 'cubic');
+  await rede.enviar();
+  p.por(JEITO, 'htcp\n');
+  await rede.desfazer(r.item);
+  assert.equal(p.ler(JEITO), 'htcp', 'outra pessoa ou programa já trocou');
+});
+comPlaca('envio: mais lento, sem melhora ou com a internet caindo no meio, volta', { bateria: true, medir: async () => ({ parada: { ping: 10 }, envio: { ping: 14, mbps: 30 } }) }, async ({ p, rede, mesa }) => {
+  assert.equal((await rede.enviar()).ficou, false, 'o ping caiu porque o envio caiu');
+  assert.equal(p.ler(JEITO), 'cubic');
+  await mesa.abrir();
+  for (const mal of ['', 'a;id', '../x', 'B']) await assert.rejects(mesa.envio(mal), motivo('fora'), mal);
+  await mesa.envio('bbr');
+  p.filhos.at(-1).stdin.destroy();
+  await once(p.filhos.at(-1), 'close');
+  assert.equal(p.ler(JEITO), 'cubic', 'o Nexo caiu, e o jeito de antes voltou');
+});
+comPlaca('envio: com a fila à mão, sem o BBR ou já nele, não é oferecido', {}, async ({ p, rede, estado }) => {
+  const porque = async () => (await rede.ver()).envio.porque;
+  assert.equal(await porque(), 'fila');
+  await assert.rejects(rede.enviar(), /mudou/);
+  p.por('/sys/class/power_supply/BAT0/type', 'Battery\n');
+  estado.teste = medida(25);
+  assert.equal(await porque(), 'boa');
+  fs.rmSync(p.em('/lib/modules/6.18.0-nexo/modules.dep'));
+  assert.equal(await porque(), 'sem-bbr');
+  p.por(JEITO, 'bbr\n');
+  assert.equal(await porque(), 'ja');
+});
+
 comPlaca('avisos: mede com, sem, sem, com; ganhou, fica; desfazer devolve o valor de antes', {}, async ({ p, rede }) => {
   const r = await rede.responder();
   assert.equal(r.ficou, true);
@@ -171,7 +210,7 @@ comPlaca('o PC reiniciou desde então: desfazer não pede senha, porque já volt
 test('o que a tela devolve do Diário só passa no formato que o Nexo grava', () => {
   const bom = { peca: 'avisos', placa: 'enp5s0', antes: { ligado: true, us: 3 }, boot: BOOT };
   assert.equal(itemDaRede(bom), true);
-  for (const mal of [null, {}, { ...bom, placa: 'a b' }, { ...bom, boot: 'x' }, { ...bom, antes: { ligado: true, us: '3' } }, { ...bom, peca: 'disco' }]) assert.equal(itemDaRede(mal), false);
+  for (const mal of [null, {}, { ...bom, placa: 'a b' }, { ...bom, boot: 'x' }, { ...bom, antes: { ligado: true, us: '3' } }, { ...bom, peca: 'disco' }, { ...bom, peca: 'envio' }, { ...bom, peca: 'envio', antes: 'a b' }]) assert.equal(itemDaRede(mal), false);
 });
 
 test('Windows: um driver de rede em duas travadas de jogo é medição; uma vez, ou outro driver, não', () => {

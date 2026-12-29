@@ -1,6 +1,9 @@
 /* v0.11.18, item 59: o lote do "Otimizar este PC" pelo serviço do Nexo (electron/broker/otimizador.cjs). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { comBroker } = require('../electron/broker/broker-client.cjs');
 const { TWEAKS } = require('../electron/system-scan.cjs');
 
@@ -93,4 +96,23 @@ test('passo que falha no serviço volta em failed; mudança fora do catálogo ne
   await assert.rejects(otimizar({ ...LOTE, changes: [{ ...PRIORIDADE, exe: 'explorer.exe' }] }), /não é um jogo/);
   await assert.rejects(otimizar({ ...LOTE, registry: [{ id: 'inventado', values: [1] }] }), /fora do catálogo/);
   assert.equal(pedidos.length + janelas.length, 0);
+});
+
+test('PC com regras de rede de outra pessoa, ou de empresa: a prioridade do jogo não mexe em nada, e desfazer continua valendo', async (t) => {
+  const { createOptimizerSystem } = require('../electron/optimizer-system.cjs');
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-qos-'));
+  t.after(() => fs.rmSync(pasta, { recursive: true, force: true, maxRetries: 5 }));
+  const jogo = { name: 'Jogo', exe: 'C:\\Jogos\\jogo.exe', exeName: 'jogo.exe' };
+  for (const alheia of [true, false]) {
+    const { janelas, otimizar } = montar({ verbos: [] });
+    const sistema = createOptimizerSystem({ platform: 'win32', fs: fs.promises, path, run: async () => ({ code: 0, stdout: '' }), elevate: (_tarefa, args) => otimizar(args),
+      runPowerShell: async () => ({ code: 0, stdout: JSON.stringify({ gpu: null, priority: null, qos: false, nla: '', alheia }) }),
+      systemScan: { scan: async () => null, apply: async () => ({}) }, storeFile: path.join(pasta, 'otimizacoes.json') });
+    const { records: [feito] } = await sistema.execute([{ stepId: 'jogo-qos', kind: 'qos', exe: 'jogo.exe' }], { game: jogo });
+    assert.equal(feito.ok, !alheia);
+    assert.equal(janelas.length, alheia ? 0 : 1);
+    if (alheia) { assert.match(feito.error, /não são do Nexo/); continue; }
+    await sistema.execute([feito], { revert: true });
+    assert.deepEqual(janelas[1].args.changes[0], { id: feito.id, kind: 'qos', exe: 'jogo.exe', on: false, nla: null, revert: true });
+  }
 });
