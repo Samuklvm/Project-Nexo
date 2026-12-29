@@ -699,6 +699,8 @@
   "common.atividade.tipo.verificacao-completa": "Verificación completa",
   "common.atividade.tipo.otimizar-este-pc": "Optimizar este PC",
   "common.atividade.tipo.verificacao-sfc": "Verificación SFC",
+  "common.atividade.tipo.conserto-do-windows": "Reparación de Windows",
+  "common.atividade.tipo.som-reiniciado": "Sonido reiniciado",
   "common.atividade.tipo.limpeza-automatica": "Limpieza automática",
   "common.atividade.tipo.raio-x-do-pc": "Rayos X del PC",
   "common.atividade.tipo.experimento-de-energia": "Experimento de energía",
@@ -3275,5 +3277,15 @@
   "hardware.tipo.umidade": "Humedad",
   "hardware.filtroTudo": "Todo",
   "hardware.agora": "Ahora",
-  "common.fraseRisco": "ENTIENDO EL RIESGO"
+  "common.fraseRisco": "ENTIENDO EL RIESGO",
+  "atlas.item.nvenc-duplo.titulo": "Exportar video con todos los codificadores de la tarjeta",
+  "atlas.item.nvenc-duplo.resumo": "Algunas tarjetas NVIDIA tienen dos o tres codificadores de video (NVENC) y dividen el trabajo entre ellos.",
+  "atlas.item.nvenc-duplo.porque": "Solo pasa en HEVC y AV1. En H.264, la tarjeta usa un solo codificador, aunque tenga otros ociosos.",
+  "atlas.item.xfade-opencl.titulo": "Transiciones en la tarjeta gráfica en FFmpeg",
+  "atlas.item.xfade-opencl.resumo": "El filtro xfade_opencl hace la transición entre dos videos en la tarjeta en lugar del procesador.",
+  "atlas.item.xfade-opencl.porque": "Ayuda con videos grandes, pero copiar cada cuadro a la tarjeta y de vuelta también toma tiempo. En un video pequeño puede volverse más lento.",
+  "atlas.leitura.nvenc": "La {placa} tiene {quantos} codificadores. Exporta en HEVC o AV1 para usarlos todos.",
+  "atlas.item.dev-drive.titulo": "Dev Drive para código y paquetes",
+  "atlas.item.dev-drive.resumo": "Un disco de Windows 11 en el que el antivirus revisa los archivos sin frenar a quien los está abriendo.",
+  "atlas.item.dev-drive.porque": "Ayuda a quienes compilan e instalan paquetes, que mueven miles de archivos pequeños. Los juegos y programas no se benefician, y un disco que ya tiene archivos no se convierte en Dev Drive sin ser borrado."
 }
