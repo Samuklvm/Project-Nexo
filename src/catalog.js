@@ -80,6 +80,11 @@
       windows: 'compat.windows', hardware: 'compat.qualquer', estado: 'estado.testado',
       fontes: [FONTE('Guidance for configuring IPv6 in Windows for advanced users (Microsoft Learn)', 'https://learn.microsoft.com/troubleshoot/windows-server/networking/configure-ipv6-in-windows')]
     }),
+    OP('net-mtu', {
+      categoria: 'rede', risco: 'baixo', reversivel: true, persistente: true, exigeReinicio: false, exigeAdmin: true,
+      windows: 'compat.windows', hardware: 'net-dns.hardware', estado: 'estado.testado',
+      fontes: [FONTE('Set-NetIPInterface (Microsoft Learn)', 'https://learn.microsoft.com/powershell/module/nettcpip/set-netipinterface')]
+    }),
     OP('net-proxy-off', {
       categoria: 'rede', risco: 'baixo', reversivel: true, persistente: true, exigeReinicio: false, exigeAdmin: false,
       windows: 'compat.windows', hardware: 'compat.qualquer', estado: 'estado.testado',

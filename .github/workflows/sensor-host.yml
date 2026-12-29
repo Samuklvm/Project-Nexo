@@ -5,10 +5,10 @@ name: Conferir o coletor de sensores
 
 on:
   pull_request:
-    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/deep-scan/ssd.cjs', 'electron/windows/energia.cjs', 'electron/lab-system.cjs', 'electron/system-scan/**', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/memoria/**', 'electron/perf/**', 'electron/system/**', 'electron/heal/**', '.github/workflows/sensor-host.yml']
+    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/deep-scan/ssd.cjs', 'electron/windows/energia.cjs', 'electron/lab-system.cjs', 'electron/system-scan/**', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/memoria/**', 'electron/perf/**', 'electron/system/**', 'electron/heal/**', 'electron/net/**', 'electron/net-doctor.cjs', '.github/workflows/sensor-host.yml']
   push:
     branches: [main]
-    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/deep-scan/ssd.cjs', 'electron/windows/energia.cjs', 'electron/lab-system.cjs', 'electron/system-scan/**', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/memoria/**', 'electron/perf/**', 'electron/system/**', 'electron/heal/**', '.github/workflows/sensor-host.yml']
+    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/deep-scan/ssd.cjs', 'electron/windows/energia.cjs', 'electron/lab-system.cjs', 'electron/system-scan/**', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/memoria/**', 'electron/perf/**', 'electron/system/**', 'electron/heal/**', 'electron/net/**', 'electron/net-doctor.cjs', '.github/workflows/sensor-host.yml']
   workflow_dispatch:
 
 permissions:
@@ -57,6 +57,8 @@ jobs:
         run: node scripts/bench-lacunas.cjs
       - name: As portas USB
         run: node sensor-host/testes/usb-real.cjs
+      - name: Pacotes que não podem ser divididos, e a troca do tamanho
+        run: node sensor-host/testes/mtu-real.cjs
       - name: Como as placas chamam o processador, e o relógio do Windows
         run: node sensor-host/testes/irq-real.cjs
       - name: A memória e quem está inchando

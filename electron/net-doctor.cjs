@@ -8,6 +8,7 @@
  *  - conexão direta (TCP) por IPv4 e, se o PC tem endereço IPv6 público, por IPv6: IPv6 "meio quebrado" faz cada site
  *    tentar primeiro o caminho que não funciona;
  *  - proxy: o configurado responde? Quanto demora a procura automática de proxy (WPAD)?
+ *  - pacotes que somem no caminho: se um pacote inteiro chega à Cloudflare e ao Google (electron/net/mtu-qos.cjs);
  *  - o caminho de um site de verdade (DNS, conexão, criptografia e primeira resposta);
  *  - a velocidade em que o cabo ou o Wi-Fi conectou (cabo bom em porta de 100 Mbps é um clássico).
  *
@@ -16,10 +17,12 @@
 const { t, tp, fmtDate, fmtNumber } = require('../src/i18n.js');
 const { PUBLIC, maisRapido, naoMexer } = require('./net/auto-dns.cjs');
 const { createDoh } = require('./net/doh.cjs');
+const { createMtu, criarEnvio } = require('./net/mtu-qos.cjs');
 const { checagem } = require('./net/rpm.cjs');
 
 const NAMES = ['www.google.com', 'www.youtube.com', 'www.wikipedia.org', 'www.microsoft.com', 'www.cloudflare.com', 'www.amazon.com'];
 const DOH_DESDE = 19645; // a compilação do Windows que tem DNS criptografado
+const ENVIO = 'https://speed.cloudflare.com/__up';
 const HTTP_PROBES = ['https://www.google.com/generate_204', 'https://cp.cloudflare.com/generate_204'];
 
 const median = (list) => { const v = list.filter(Number.isFinite).sort((a, b) => a - b); if (!v.length) { return null; } const m = Math.floor(v.length / 2); return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
@@ -56,9 +59,10 @@ $empresa = [bool](Get-CimInstance Win32_ComputerSystem).PartOfDomain -or
   @(Get-ChildItem -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo').Count -gt 0 -or
   ($idx -and "$((Get-NetConnectionProfile -InterfaceIndex $idx).NetworkCategory)" -eq 'DomainAuthenticated') -or
   [bool]$regra.NameServer -or $null -ne $regra.DoHPolicy -or @(Get-ChildItem -LiteralPath "$politica\DnsPolicyConfig").Count -gt 0
+$mtu = if ($idx) { (Get-NetIPInterface -InterfaceIndex $idx -AddressFamily IPv4).NlMtu } else { $null }
 $dc = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DisabledComponents).DisabledComponents
 [pscustomobject]@{
-  ifIndex = $idx; gateway = if ($route) { [string]$route.NextHop } else { '' }
+  ifIndex = $idx; mtu = if ($mtu) { [int]$mtu } else { $null }; gateway = if ($route) { [string]$route.NextHop } else { '' }
   empresa = $empresa; virtual = [bool]($a -and -not $a.HardwareInterface)
   adapter = if ($a) { [pscustomobject]@{ name = [string]$a.Name; description = [string]$a.InterfaceDescription; linkSpeed = [string]$a.LinkSpeed; media = [string]$a.PhysicalMediaType; bps = [long]$a.ReceiveLinkSpeed } } else { $null }
   dnsV4 = @($v4 | ForEach-Object { [string]$_ }); dnsV6 = @($v6 | ForEach-Object { [string]$_ })
@@ -67,8 +71,9 @@ $dc = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\Tc
   disabledComponents = if ($null -ne $dc) { [int]$dc } else { $null }
 } | ConvertTo-Json -Compress -Depth 4`;
 
-function createNetDoctor({ dns, net, https, os, fs, platform = process.platform, runPowerShell, resolveProxy, carga, reserva, randomBytes = require('node:crypto').randomBytes, now = () => performance.now() }) {
+function createNetDoctor({ dns, net, https, os, fs, platform = process.platform, runPowerShell, resolveProxy, carga, reserva, sondarTamanho, randomBytes = require('node:crypto').randomBytes, now = () => performance.now() }) {
   const doh = createDoh({ https, randomBytes, now });
+  const mtus = sondarTamanho ? createMtu({ sondar: sondarTamanho, enviar: criarEnvio({ https, url: ENVIO, now }) }) : null;
   const timed = async (work, timeoutMs) => {
     const start = now();
     let timer;
@@ -151,6 +156,7 @@ function createNetDoctor({ dns, net, https, os, fs, platform = process.platform,
       const dev = route.split('\n').slice(1).map((line) => line.trim().split(/\s+/)).find((cols) => cols[1] === '00000000')?.[0];
       if (dev) {
         const speed = Number(String(await fs.readFile(`/sys/class/net/${dev}/speed`, 'utf8').catch(() => '')).trim());
+        info.mtu = Number(String(await fs.readFile(`/sys/class/net/${dev}/mtu`, 'utf8').catch(() => '')).trim()) || null;
         const wireless = await fs.stat(`/sys/class/net/${dev}/wireless`).then(() => true).catch(() => false);
         info.adapter = { name: dev, description: dev, linkSpeed: speed > 0 ? `${speed >= 1000 ? speed / 1000 : speed} ${speed >= 1000 ? 'Gbps' : 'Mbps'}` : '', media: wireless ? 'Native 802.11' : '802.3', bps: speed > 0 ? speed * 1e6 : 0 };
       }
@@ -190,6 +196,7 @@ function createNetDoctor({ dns, net, https, os, fs, platform = process.platform,
       try { answer = await Promise.race([resolveProxy('https://www.google.com/'), new Promise((resolve) => { setTimeout(() => resolve('TIMEOUT'), 12000); })]); } catch { answer = null; }
       results.proxyLookup = { ms: round(now() - start), result: String(answer || '').slice(0, 80) };
     }
+    results.mtu = mtus && results.ipv4.ok ? await mtus.medir(info.mtu, [PUBLIC.cloudflare.v4[0], PUBLIC.google.v4[0]]).catch(() => null) : null;
     results.http = [];
     for (const url of HTTP_PROBES) results.http.push(await httpProbe(url));
     results.carga = carga?.() || null; // o último teste da internet cheia (só roda quando a pessoa pede)
@@ -199,6 +206,7 @@ function createNetDoctor({ dns, net, https, os, fs, platform = process.platform,
   return { measure, systemInfo, analyze, PUBLIC };
 }
 
+const NAO_MEXER_MTU = new Set(['empresa', 'vpn']);
 const NAO_MEXER = { empresa: 'system.rede.dnsEmpresa', vpn: 'system.rede.dnsVpn', proprio: 'system.rede.dnsProprio' };
 
 /** A frase do topo do diagnóstico. */
@@ -306,6 +314,13 @@ function analyze(m) {
       add({ id: 'http', level: slowTls && level === 'ok' ? 'aviso' : level, title: level === 'ok' ? t('system.rede.abrindoSiteVerdade') : t('system.rede.siteVerdadeDemorou'), detail: `${t('system.rede.siteEtapas', etapas)}${slowTls ? ` ${t('system.rede.criptografiaLenta')}` : ''}` });
     }
   }
+
+  // Pacotes que somem no caminho (electron/net/mtu-qos.cjs).
+  if (m.mtu?.estado === 'buraco') {
+    const mexe = win && !NAO_MEXER_MTU.has(naoMexer(info)) && Number(info.ifIndex) > 0;
+    add({ id: 'mtu', level: 'problema', title: t('system.rede.pacotesSomem'), detail: `${t('system.rede.pacotesSomemDetalhe', { mtu: m.mtu.mtu, cabe: m.mtu.cabe })}${mexe ? '' : ` ${t('system.rede.pacotesSomemRoteador', { cabe: m.mtu.cabe })}`}`, ...(mexe && { fix: 'mtu-certo' }) });
+    if (mexe) fixes.set('mtu-certo', { id: 'mtu-certo', mtu: m.mtu.cabe, label: t('system.rede.usarPacoteMenor', { cabe: m.mtu.cabe }), windowsOnly: true, admin: true, reversible: true });
+  } else if (['certo', 'avisa', 'so-ping'].includes(m.mtu?.estado)) add({ id: 'mtu', level: 'ok', title: t('system.rede.pacotesPassam'), detail: t(m.mtu.estado === 'certo' ? 'system.rede.pacotesPassamInteiros' : 'system.rede.pacotesPassamAjustados', { mtu: m.mtu.mtu }) });
 
   // Velocidade do link.
   const adapter = info.adapter;

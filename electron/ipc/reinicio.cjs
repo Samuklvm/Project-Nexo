@@ -13,6 +13,8 @@ const Reinicio = require('../../src/cortex/reinicio.cjs');
 const { createRebootTest } = require('../reboot-test.cjs');
 const nodeNet = require('net');
 const NetDoctor = require('../net-doctor.cjs');
+const { sondarPeloColetor, sondarPeloPing } = require('../net/mtu-qos.cjs');
+const { linuxTool } = require('../system-path.cjs');
 const Externos = require('../external-whitelist.cjs');
 const { daRede } = require('../snapshots/registro.cjs');
 const { t } = require('../../src/i18n.js');
@@ -26,9 +28,11 @@ module.exports = function instalar(nx) {
   } = nx;
   const netDoctor = NetDoctor.createNetDoctor({
     dns: require('dns'), net: nodeNet, https: require('https'), os, fs, platform: process.platform, runPowerShell: runPowerShellCode, carga: () => nx.redeCarga?.ultima(), reserva: () => nx.dns?.emUso(),
+    sondarTamanho: process.platform === 'win32' ? sondarPeloColetor(async (args) => (await runCode(nx.coletor, args, 15000)).stdout) : sondarPeloPing(runCode, linuxTool),
     resolveProxy: (url) => { try { return require('electron').session.defaultSession.resolveProxy(url); } catch { return Promise.resolve(null); } }
   });
   let netBusy = false;
+  let ultimoMtu = null; // o que o último diagnóstico mediu: a correção só usa esse número
   registerIpcHandler('net:diagnose', async () => {
     if (netBusy) throw new Error(t('system.rede.diagnosticoRedeJaEstaRodando'));
     netBusy = true;
@@ -36,6 +40,7 @@ module.exports = function instalar(nx) {
       const measured = await netDoctor.measure();
       const result = NetDoctor.analyze(measured);
       const info = measured.info || {};
+      ultimoMtu = measured.mtu?.estado === 'buraco' ? { ifIndex: Number(info.ifIndex), mtu: measured.mtu.cabe } : null;
       return { ...result, at: Date.now(), platform: process.platform,
         context: { ifIndex: Number(info.ifIndex) || null, adapter: info.adapter?.name || null, dnsV4: (info.dnsV4 || []).slice(0, 4), staticDns: [...(info.staticV4 || []), ...(info.staticV6 || [])].slice(0, 6), disabledComponents: info.disabledComponents ?? null, proxyEnable: info.proxyEnable ?? null, proxyServer: info.proxyServer || null, autoDetect: info.autoDetect ?? null } };
     } finally { netBusy = false; }
@@ -53,7 +58,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
   registerIpcHandler('net:fix', async (_event, request) => {
     const id = String(request?.id || '');
     if (labState.running) throw new Error(t('system.rede.laboratorioEstaMedindoAgoraEspere'));
-    const windowsOnly = ['dns-publico', 'dns-voltar', 'dns-rede', 'preferir-ipv4', 'ipv4-voltar', 'desligar-proxy', 'proxy-voltar', 'desligar-autodetect', 'autodetect-voltar', 'abrir-proxy', 'reparo-profundo'];
+    const windowsOnly = ['dns-publico', 'dns-voltar', 'dns-rede', 'mtu-certo', 'mtu-voltar', 'preferir-ipv4', 'ipv4-voltar', 'desligar-proxy', 'proxy-voltar', 'desligar-autodetect', 'autodetect-voltar', 'abrir-proxy', 'reparo-profundo'];
     if (process.platform !== 'win32' && windowsOnly.includes(id)) throw new Error(t('system.rede.estaCorrecaoSoWindows'));
     const declined = (answer) => (answer.declined ? { declined: true } : null);
     if (process.platform === 'win32') await nx.copias.guardar({ origem: 'rede', valores: daRede(id) });
@@ -71,6 +76,17 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
     if (id === 'dns-publico') return nx.dns.trocar(request?.provider);
     if (id === 'dns-voltar') return nx.dns.voltar(request?.before);
     if (id === 'dns-rede') return nx.dns.largarReserva();
+    if (id === 'mtu-certo' || id === 'mtu-voltar') {
+      const info = await netDoctor.systemInfo();
+      const novo = id === 'mtu-certo' ? ultimoMtu : { ifIndex: Number(request?.before?.ifIndex), mtu: Number(request?.before?.mtu) };
+      if (!novo || (id === 'mtu-certo' && Number(info.ifIndex) !== novo.ifIndex)) throw new Error(t('system.rede.redeMudouMedirDeNovo'));
+      const before = { ifIndex: novo.ifIndex, mtu: info.mtu ?? null, adapter: info.adapter?.name || null };
+      await nx.copias.guardar({ origem: 'rede', outros: [{ tipo: 'mtu', alvo: { ifIndex: before.ifIndex, adapter: before.adapter }, antes: { mtu: before.mtu } }] });
+      const answer = await elevate('net-mtu', novo);
+      if (answer.declined) return { declined: true };
+      if (!answer.result?.ok) throw new Error(answer.result?.note || t('system.rede.windowsNaoAceitouMudanca'));
+      return { ok: true, before, after: { mtu: novo.mtu } };
+    }
     if (id === 'preferir-ipv4' || id === 'ipv4-voltar') {
       const info = await netDoctor.systemInfo();
       const current = Number.isInteger(info.disabledComponents) ? info.disabledComponents : null;

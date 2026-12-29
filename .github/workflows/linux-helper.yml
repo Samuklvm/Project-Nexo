@@ -5,10 +5,10 @@ name: Conferir o ajudante do Linux
 
 on:
   pull_request:
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'tests/helpers/mtu-real.cjs', 'electron/net/mtu-qos.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   push:
     branches: [main]
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'tests/helpers/mtu-real.cjs', 'electron/net/mtu-qos.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   workflow_dispatch:
 
 permissions:
@@ -68,6 +68,10 @@ jobs:
         run: |
           sudo modprobe sch_cake
           node tests/helpers/rede-real.cjs
+
+      # Um caminho que joga fora pacote grande sem avisar: o Nexo acha o tamanho certo e não confunde com ping barrado.
+      - name: Pacotes que somem no caminho
+        run: node tests/helpers/mtu-real.cjs
 
       - name: Montar o .deb, com uma cópia do node no lugar do Nexo
         run: |

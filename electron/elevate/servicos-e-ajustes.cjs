@@ -179,6 +179,20 @@ try {
 ${WRITE_RESULT}`;
 }
 
+/** O tamanho máximo de pacote (MTU) do IPv4 numa placa. O Windows guarda e usa na hora. */
+function netMtuBody(args) {
+  const index = ifIndexOf(args?.ifIndex);
+  const mtu = Number(args?.mtu);
+  if (!Number.isInteger(mtu) || mtu < 1280 || mtu > 9216) throw new Error(t('system.elevado.valorInvalido'));
+  return String.raw`
+$r = @{ ok = $false; note = '' }
+try {
+  Set-NetIPInterface -InterfaceIndex ${index} -AddressFamily IPv4 -NlMtuBytes ${mtu} -ErrorAction Stop
+  $r.ok = [int](Get-NetIPInterface -InterfaceIndex ${index} -AddressFamily IPv4 -ErrorAction Stop).NlMtu -eq ${mtu}
+} catch { $r.note = $_.Exception.Message }
+${WRITE_RESULT}`;
+}
+
 /** Preferência de IPv4 sobre IPv6 (DisabledComponents, documentado pela Microsoft). null tira o valor (padrão). */
 function netIpv6Body(args) {
   const value = args?.value === null ? null : Number(args?.value);
@@ -219,6 +233,7 @@ ${WRITE_RESULT}`;
 const TASKS = {
   'net-dns': (args) => netDnsBody(args),
   'net-ipv6': (args) => netIpv6Body(args),
+  'net-mtu': (args) => netMtuBody(args),
   'net-reset': () => netResetBody(),
   'net-flush': () => netFlushBody(),
   'restore-point': (args) => restorePointBody(String(args?.description || 'Nexo').slice(0, 64)),
@@ -308,5 +323,5 @@ function createElevator({ runPowerShell, fs, path, dir, now = Date.now }) {
 
 module.exports = {
   LINUX_TOOLS, OPTIMIZER_LIMIT, PAWNIO, SENSOR_SERVICE, TASKS, TIMEOUTS, TOOLS, createElevator, encode,
-  linuxPrivileged, netDnsBody, netIpv6Body, netResetBody, optimizerBatchBody, sensorServiceBody, toolLauncher
+  linuxPrivileged, netDnsBody, netIpv6Body, netMtuBody, netResetBody, optimizerBatchBody, sensorServiceBody, toolLauncher
 };

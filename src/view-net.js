@@ -14,6 +14,7 @@
   const FIX_TEXT = {
     'dns-publico': (fix) => { const [primeiro, reserva] = fix.provider === 'google' ? ['google888', 'cloudflare111'] : ['cloudflare111', 'google888']; return t('cortex.net.dnsComReserva', { provider: t(`cortex.net.${primeiro}`), reserva: t(`cortex.net.${reserva}`) }); },
     'dns-rede': () => t('cortex.net.dnsRedeVolta'),
+    'mtu-certo': (fix) => t('cortex.net.pacoteMenorExplica', { cabe: fix.mtu }),
     'preferir-ipv4': () => t('cortex.net.fazWindowsTentarIpv4'),
     'desligar-proxy': () => t('cortex.net.desligaProxyUsuarioWindows'),
     'desligar-autodetect': () => t('cortex.net.desligaDetectarConfiguracoesAutomaticamente'),
@@ -50,6 +51,7 @@
 
   const JOURNAL = {
     'dns-publico': { actionId: 'net-dns', title: (r) => t('cortex.net.dnsTrocado', { label: r.after.label }), risk: 'baixo' },
+    'mtu-certo': { actionId: 'net-mtu', title: (r) => t('cortex.net.pacoteTrocado', { mtu: r.after.mtu }), risk: 'baixo' },
     'preferir-ipv4': { actionId: 'net-ipv4-prefer', title: () => t('cortex.net.preferirIpv4VezIpv6'), risk: 'baixo' },
     'desligar-proxy': { actionId: 'net-proxy-off', title: () => t('cortex.net.proxyWindowsDesligado'), risk: 'baixo' },
     'desligar-autodetect': { actionId: 'net-autodetect-off', title: () => t('cortex.net.deteccaoAutomaticaProxyDesligada'), risk: 'baixo' }
@@ -80,7 +82,7 @@
   }
 
   /** Reversão pelo Diário (chamada por Nexo.revertJournal). */
-  const REVERT = { 'net-dns': 'dns-voltar', 'net-ipv4-prefer': 'ipv4-voltar', 'net-proxy-off': 'proxy-voltar', 'net-autodetect-off': 'autodetect-voltar' };
+  const REVERT = { 'net-dns': 'dns-voltar', 'net-mtu': 'mtu-voltar', 'net-ipv4-prefer': 'ipv4-voltar', 'net-proxy-off': 'proxy-voltar', 'net-autodetect-off': 'autodetect-voltar' };
   Nexo.revertNetwork = async function revertNetwork(entry) {
     const id = REVERT[entry.actionId];
     if (!id) return false;
