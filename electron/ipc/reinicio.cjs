@@ -214,5 +214,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
     if (result) sendToWindow('reboot:status', result);
   }
   registerIpcHandler('lab:cancel', async () => { if (labState.signal) { labState.signal.cancelled = true; } return { ok: true }; });
-  Object.assign(nx, { netDoctor, rebootTest, resumeRebootTest, systemScan });
+  /** Um teste do Nexo está medindo ou mudando o PC agora: quem mexe no PC por causa de um jogo espera. */
+  const medindo = () => Boolean(labState.running || nx.optState?.running || rebootTest.running());
+  Object.assign(nx, { medindo, netDoctor, rebootTest, resumeRebootTest, systemScan });
 };

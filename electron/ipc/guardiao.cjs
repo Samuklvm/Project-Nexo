@@ -101,7 +101,7 @@ module.exports = function instalar(nx) {
     abrirEstado().save(CHAVE_DIARIO, { ...e, anotar: [...e.anotar, { at: Date.now(), kbs, itens: repostos.map(({ id, run }) => ({ id, run })) }].slice(-20) });
     sendToWindow('guardiao:mudou', {});
   }
-  const ocupado = async () => labState.running || optState.running || nx.emJogo?.() === true || nx.deepAnalysis.isRunning() || nx.rebootTest.active();
+  const ocupado = async () => labState.running || optState.running || nx.emJogo?.() === true || nx.deepAnalysis.isRunning() || await nx.rebootTest.active();
 
   /** Marca a próxima conferência; um pedido mais tarde não atrasa o que já estava marcado. */
   function marcar(ms) {

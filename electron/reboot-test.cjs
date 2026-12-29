@@ -48,8 +48,10 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
     await fs.writeFile(temp, JSON.stringify(value), 'utf8');
     await fs.rename(temp, target);
   }
-  const load = async () => RT.sanitizeState(await readJson(file, null));
-  const save = (state) => writeJson(file, { ...state, updatedAt: now() });
+  let rodando = false; // o que está gravado agora, para quem precisa da resposta na hora: running()
+  const lembrar = (state) => { rodando = state?.status === 'running'; return state; };
+  const load = async () => lembrar(RT.sanitizeState(await readJson(file, null)));
+  const save = (state) => writeJson(file, { ...lembrar(state), updatedAt: now() });
 
   async function archive(state) {
     const history = (await readJson(historyFile, [])).filter((item) => item && item.id !== state.id);
@@ -305,9 +307,10 @@ function createRebootTest({ fs, path, dir, run, runPowerShell, apply, validate, 
   }
 
   /** Há um teste rodando (o laboratório e o Raio-X esperam ele acabar para não misturar as medidas). */
+  /* Assíncrono: sem `await`, a promessa vale sempre como "sim". Numa conta síncrona, running(). */
   async function active() { const state = await load(); return Boolean(state && state.status === 'running'); }
 
-  return { start, tick, cancel, ack, status, active, restart, abortRestart, bootAt, BOOT_SCRIPT };
+  return { start, tick, cancel, ack, status, active, running: () => rodando, restart, abortRestart, bootAt, BOOT_SCRIPT };
 }
 
 module.exports = { createRebootTest, RUNONCE_KEY, RUNONCE_VALUE, BOOT_SCRIPT, AUTO_RESTART_S };
