@@ -4,8 +4,11 @@
  * lote só, com uma permissão do Windows só.
  *
  * createLote({ broker, elevate, registrar }) → lote(args, options), com a mesma resposta do elevate('optimizer-batch'):
- *   { declined, code, result: { ok, note, failed, done, restore } }
+ *   { declined, code, result: { ok, note, failed, done, restore, backups? } }
  *   `declined` diz só do que sobrou para o UAC: o que o serviço já fez continua em `done`.
+ *
+ * Como a placa chama o processador (`irq`) só muda pelo serviço, e só com um ponto de restauração: é ele que devolve
+ * tudo sozinho se o PC não abrir. Sem um dos dois, o passo falha e nunca vai para a permissão do Windows.
  */
 'use strict';
 
@@ -14,6 +17,7 @@ const { VERBOS } = require('./verbos.cjs');
 
 const VERBO = 'optimizer-set';
 const SO_NO_UAC = new Set(['qos']);
+const soNoServico = (change) => change.kind === 'irq';
 const lista = (valor) => (Array.isArray(valor) ? valor.map(String) : []);
 
 /** Só os campos que o serviço lê: o app não manda o "revert" nem nada que sobre. */
@@ -28,13 +32,23 @@ function createLote({ broker, elevate, registrar = () => {} }) {
     }
   }
 
+  async function peloUac(args, options) {
+    const presas = (args.changes || []).filter(soNoServico).map((change) => change.id);
+    if (!presas.length) return elevate('optimizer-batch', args, options);
+    const resto = { ...args, changes: args.changes.filter((change) => !soNoServico(change)) };
+    if (!resto.changes.length && !resto.registry?.length) return { declined: false, code: 0, result: { ok: true, note: '', failed: presas, done: [], restore: null } };
+    const answer = await elevate('optimizer-batch', resto, options);
+    if (answer?.result) answer.result.failed = [...lista(answer.result.failed), ...presas];
+    return answer;
+  }
+
   return async function lote(args = {}, options = {}) {
     const changes = (args.changes || []).map(Actions.validateChange); // argumento inválido lança aqui, antes de qualquer pedido
     const registry = args.registry || [];
     const raioX = VERBOS['registry-tweaks'];
     const pedidoRaioX = registry.length ? raioX.montar({ changes: registry }) : null;
     const { verbos } = await broker.status();
-    if (!verbos.includes(VERBO)) return elevate('optimizer-batch', args, options);
+    if (!verbos.includes(VERBO)) return peloUac(args, options);
 
     const result = { ok: true, note: '', failed: [], done: [], restore: null };
     if (args.restorePoint) {
@@ -42,7 +56,7 @@ function createLote({ broker, elevate, registrar = () => {} }) {
       const { verb, args: descricao } = ponto.montar(args);
       const { r, incerto } = await tentar(verb, descricao);
       // O ponto vem antes de tudo: se o serviço não pôde nem tentar, o lote inteiro segue pelo caminho de sempre.
-      if (!r && !incerto) return elevate('optimizer-batch', args, options);
+      if (!r && !incerto) return peloUac(args, options);
       result.restore = r ? ponto.ler(r) : { ok: false, created: false, note: incerto };
     }
 
@@ -53,12 +67,21 @@ function createLote({ broker, elevate, registrar = () => {} }) {
       else if (incerto) result.failed.push(...registry.map((change) => change.id));
       else sobra.registry = registry;
     }
-    const doServico = changes.filter((change) => !SO_NO_UAC.has(change.kind));
+    const semPonto = (change) => soNoServico(change) && !change.revert && !result.restore?.ok;
+    result.failed.push(...changes.filter(semPonto).map((change) => change.id));
+    const doServico = changes.filter((change) => !SO_NO_UAC.has(change.kind) && !semPonto(change));
     if (doServico.length) {
       const { r, incerto } = await tentar(VERBO, { changes: doServico.map(paraServico) });
-      if (r) { result.done.push(...lista(r.done)); result.failed.push(...lista(r.failed)); }
+      if (r) {
+        result.done.push(...lista(r.done));
+        result.failed.push(...lista(r.failed));
+        if (r.backups) result.backups = r.backups;
+      }
       else if (incerto) result.failed.push(...doServico.map((change) => change.id));
-      else sobra.changes = changes;
+      else {
+        sobra.changes = changes.filter((change) => !soNoServico(change));
+        result.failed.push(...doServico.filter(soNoServico).map((change) => change.id));
+      }
     }
     if (!sobra.changes.length && !sobra.registry.length) return { declined: false, code: 0, result, via: 'servico' };
 

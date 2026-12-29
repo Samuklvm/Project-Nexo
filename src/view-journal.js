@@ -120,14 +120,33 @@
         return false;
       }
     }
+    if (entry.actionId === 'opt-irq') {
+      const check = Nexo.journal.canRevert(entry, null);
+      if (!check.ok) { showToast(check.reason); return false; }
+      try {
+        const answer = await desktopBridge.revertOptimization({ runId: entry.before.runId, ids: [entry.before.recordId] });
+        if (answer.failed) throw new Error(t('activity.placaNaoVoltou'));
+        Nexo.journal.markReverted(id, t('activity.valorAnteriorVolta'));
+        showToast(t('activity.voltouAoReiniciar', { title: entry.title }));
+        Nexo.emit('journal');
+        return true;
+      } catch (error) {
+        Nexo.journal.update(id, { revertNote: falhou(error) });
+        showToast(error.message || t('activity.naoFoiPossivelReverter'));
+        Nexo.emit('journal');
+        return false;
+      }
+    }
     if (entry.actionId === 'opt-run') {
       const check = Nexo.journal.canRevert(entry, null);
       if (!check.ok) { showToast(check.reason); return false; }
       if (!await Nexo.confirm({ title: t('activity.reverterOtimizacao'), body: t('activity.tudoEssaOtimizacaoMudou'), confirmLabel: t('activity.reverter'), tone: 'danger' })) return false;
       try {
         const answer = await desktopBridge.revertOptimization({ runId: entry.before.runId });
-        if (!answer.remaining) Nexo.journal.markReverted(id, plural('activity.ajustesDeVolta', answer.reverted));
-        else Nexo.journal.update(id, { revertNote: t(answer.declined ? 'activity.voltaramSemPermissao' : 'activity.voltaramParte', { reverted: answer.reverted, remaining: answer.remaining }) });
+        if (!answer.remaining) {
+          Nexo.journal.markReverted(id, plural('activity.ajustesDeVolta', answer.reverted));
+          Nexo.journal.placasVoltaram(entry.before.runId, null, t('activity.valorAnteriorVolta'));
+        } else Nexo.journal.update(id, { revertNote: t(answer.declined ? 'activity.voltaramSemPermissao' : 'activity.voltaramParte', { reverted: answer.reverted, remaining: answer.remaining }) });
         showToast(answer.remaining ? t('activity.parteOtimizacaoNaoVoltou') : t('activity.otimizacaoRevertidaTudoVoltou'));
         Nexo.emit('journal');
         return !answer.remaining;

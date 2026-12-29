@@ -101,6 +101,24 @@ test('plano: cada passo cita o PC, com método, risco e o que fica de fora', () 
   assert.ok(Opt.needsPhrase(plan.steps), 'prioridade e laboratório são moderados: pede a frase');
 });
 
+test('plano: a placa que chama o processador do jeito antigo entra desmarcada; os núcleos, só em desktop', () => {
+  const PCI = 'PCI\\VEN_10DE&DEV_2684\\4&2283F625&0&0019';
+  const interrupcoes = [{ device: PCI, what: 'msi', nome: 'GeForce RTX 4070', tipo: 'video' }, { device: PCI, what: 'nucleos', nome: 'GeForce RTX 4070', tipo: 'video' }];
+  const passos = (profile) => Opt.buildPlan({ report: { profile, findings: [] }, interrupcoes }).steps.filter((step) => step.kind === 'irq');
+  const noDesktop = passos(desktop);
+  assert.deepEqual(noDesktop.map((s) => [s.change, s.selected, s.reboot, s.risk]), interrupcoes.map(({ device, what }) => [{ kind: 'irq', device, what }, false, 'reiniciar', 'moderado']));
+  assert.equal(new Set(noDesktop.map((s) => s.id)).size, 2);
+  assert.match(noDesktop[0].title, /RTX 4070/);
+  assert.deepEqual(passos(laptop).map((s) => s.change.what), ['msi']);
+});
+
+test('plano: o relógio preciso para todos só entra em desktop', () => {
+  const scan = interpret({ 'timerglobal#0': null, 'sysresp#0': 20 });
+  const ids = (profile) => find(Opt.buildPlan({ report: { profile, findings: [] }, scan }), 'reinicio-teste').change.changes.map((c) => c.id);
+  assert.ok(ids(desktop).includes('timerglobal'));
+  assert.ok(!ids(laptop).includes('timerglobal'));
+});
+
 test('plano: notebook híbrido fixa a placa dedicada; sem sensor, o laboratório fica de fora; risco baixo não marca moderado', () => {
   const game = { name: 'Valorant', exe: 'C:\\Riot Games\\VALORANT\\live\\VALORANT.exe', exeName: 'VALORANT.exe' };
   const report = { profile: laptop, findings: [], plan: [{ id: 'lab-cpu', kind: 'laboratorio', title: 'x', knobs: ['perfepp'] }] };

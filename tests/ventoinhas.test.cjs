@@ -102,7 +102,7 @@ test('no app: desligado de fábrica, e o serviço devolve em toda saída', () =>
   const programa = ler('privilege-host', 'Program.cs');
   assert.match(programa, /ProcessExit \+= \(_, _\) => Ventoinhas\.Sair\(\)/);
   assert.match(programa, /UnhandledException \+= \(_, _\) => Ventoinhas\.Sair\(\)/);
-  assert.match(ler('privilege-host', 'Servico.cs'), /Ventoinhas\.DevolverSobras\(\)/);
+  assert.match(ler('privilege-host', 'Servico.cs'), /Ventoinhas\.DevolverSobras\b/);
   assert.match(ler('installer', 'servico.ps1'), /actions= restart\/5000\//, 'morto na hora, o Windows abre o serviço de novo');
   const nvml = ler('privilege-host', 'Nvml.cs');
   const pedidos = nvml.match(/\[DllImport\(Dll/g).length;

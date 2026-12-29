@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -24,6 +25,8 @@ namespace Nexo.SensorHost;
  *  - "--power": os planos de energia pela powrprof.dll, um pedido só (PlanoDeEnergia.cs). Só grava em plano criado pelo Nexo.
  *  - "--ssd-path": o caminho dos SSDs até os jogos, uma leitura só (CaminhoDoSsd.cs); com "<pasta> <MB>", mede também a fila num
  *    arquivo do Nexo dentro dela (FilaDoSsd.cs).
+ *  - "--irq": como a placa de vídeo, a rede e o som interno chamam o processador, uma leitura só (AparelhosPci.cs).
+ *  - "--timer": quanto dura um cochilo de 1 ms num programa que não pediu relógio preciso, uma medida só (RelogioDoWindows.cs).
  *  - "--version": imprime a versão (o app reinstala o serviço quando ela muda).
  */
 internal static class Program
@@ -40,7 +43,7 @@ internal static class Program
             return 0;
         }
         if (args.Contains("--remove-service")) return ServiceRemoval.Run();
-        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args.Contains("--dev-drives") || args is ["--power" or "--ssd-path", ..])
+        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args.Contains("--dev-drives") || args is ["--power" or "--ssd-path" or "--irq" or "--timer", ..])
         {
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" });
             if (args is ["--power", .. var pedido])
@@ -52,6 +55,19 @@ internal static class Program
             {
                 List<PontoDaFila>? fila = onde is [var pasta, var mb] && int.TryParse(mb, out int tamanho) ? FilaDoSsd.Medir(pasta, Math.Clamp(tamanho, 64, 1024)) : null;
                 Console.WriteLine(JsonSerializer.Serialize(new { Volumes = CaminhoDoSsd.Ler(), Fila = fila }, JsonOptions));
+                return 0;
+            }
+            if (args is ["--irq"])
+            {
+                List<Nucleo> nucleos = NucleosDoPc.Ler();
+                byte[]? escolhidos = NucleosDaPlaca.Escolher(nucleos);
+                Console.WriteLine(JsonSerializer.Serialize(new { Aparelhos = AparelhosPci.Ler(), Nucleos = escolhidos is null ? null : Convert.ToHexString(escolhidos) }, JsonOptions));
+                return 0;
+            }
+            if (args is ["--timer", .. var como])
+            {
+                if (como is [RelogioDoWindows.SemPedir]) Console.WriteLine(RelogioDoWindows.Cochilo().ToString(CultureInfo.InvariantCulture));
+                else Console.WriteLine(JsonSerializer.Serialize(RelogioDoWindows.Medir(), JsonOptions));
                 return 0;
             }
             if (args.Contains("--dev-drives"))

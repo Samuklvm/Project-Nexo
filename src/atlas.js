@@ -92,7 +92,7 @@
     E('block-vbs', 'seguranca', 'bloqueado', 'conhecido', 'literatura', { os: 'win32' }),
     E('block-secureboot', 'seguranca', 'bloqueado', 'conhecido', 'mito', { os: 'win32' }),
     E('block-oc', 'processador', 'bloqueado', 'conhecido', 'provado'),
-    E('block-msi', 'video', 'bloqueado', 'raro', 'testar', { os: 'win32' }),
+    E('irq-placas', 'video', 'acao', 'raro', 'testar', { goto: 'optimize', os: 'win32', temas: ['latencia'] }),
     E('block-thermal', 'processador', 'bloqueado', 'raro', 'literatura', { temas: ['energia'] }),
     E('nvenc-duplo', 'video', 'guia', 'raro', 'literatura', { os: 'win32', fact: 'nvenc' }),
     E('dev-drive', 'disco', 'guia', 'pouco-conhecido', 'literatura', { goto: 'maintenance', os: 'win32' }),

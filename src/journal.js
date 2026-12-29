@@ -107,6 +107,11 @@
         if (!entry.before?.runId) return { ok: false, conflict: false, reason: t('cortex.diario.otimizacaoNaoFoiGuardada') };
         return { ok: true, conflict: false, reason: '' };
       }
+      if (entry.actionId === 'opt-irq') {
+        // Quem devolve é o serviço de ajustes, com a volta que o processo principal guardou; os bytes daqui são para a pessoa ver.
+        if (!entry.before?.runId || !entry.before.recordId) return { ok: false, conflict: false, reason: t('cortex.diario.valorAnteriorNaoFoiGuardado') };
+        return { ok: true, conflict: false, reason: '' };
+      }
       if (['net-dns', 'net-ipv4-prefer', 'net-proxy-off', 'net-autodetect-off'].includes(entry.actionId)) {
         if (!entry.before || typeof entry.before !== 'object') return { ok: false, conflict: false, reason: t('cortex.diario.valorAnteriorNaoFoiGuardado') };
         return { ok: true, conflict: false, reason: '' };
@@ -114,8 +119,23 @@
       return { ok: false, conflict: false, reason: t('cortex.diario.naoHaReversaoAutomaticaEsta') };
     }
 
+    /** Uma linha por placa que passou a chamar o processador de outro jeito, com o valor cru de antes (item 16 da 0.11.21). */
+    function recordPlacas(runId, records, authorization) {
+      for (const { id, title, risk, antes } of records) {
+        const cru = antes.previousRawValue;
+        record({ actionId: 'opt-irq', title, risk, reversible: true, riskSession: true, requiresReboot: true, authorization, before: { runId, recordId: id }, ...antes,
+          detail: antes.previousRegType === 'AUSENTE' ? t('cortex.diario.placaSemValor') : t('cortex.diario.placaMudou', { antes: `${antes.previousRegType} ${cru}` }) });
+      }
+    }
+    /** Os registros `ids` da otimização voltaram por outro caminho (todos, sem `ids`): as linhas das placas saem do "valendo". */
+    function placasVoltaram(runId, ids, note) {
+      const minhas = load().filter((e) => e.actionId === 'opt-irq' && e.status === 'applied' && e.before?.runId === runId && (!ids || ids.includes(e.before.recordId)));
+      for (const { id } of minhas) update(id, { status: 'reverted', revertedAt: Date.now(), revertNote: note });
+      return minhas.length;
+    }
+
     return {
-      record, update, canRevert,
+      record, recordPlacas, placasVoltaram, update, canRevert,
       list: (limit = MAX_ENTRIES) => load().slice(-limit).reverse(),
       get: (id) => load().find((entry) => entry.id === id) || null,
       attachMeasurement: (id, measure) => update(id, { measure, evidenceDelta: deltaOf(measure) }),

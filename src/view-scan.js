@@ -68,13 +68,19 @@
     return option.kind === 'padrao' && !/^padrao|Padrao/.test(option.k || '') ? t('cortex.scan.opcaoPadrao', { opcao: option.label }) : option.label;
   }
 
+  /** Até 2,5 ms, o pedido de um programa está valendo para os outros; perto de 15, cada um continua com o seu. */
+  function relogio({ relogioMs: ms }) {
+    if (!ms) return '';
+    return `<span class="muted">${escapeHtml(t(ms <= 2.5 ? 'cortex.scan.relogioTodos' : 'cortex.scan.relogioCadaUm', { ms: window.NexoI18n.fmtNumber(ms, { maximumFractionDigits: 1 }) }))}</span>`;
+  }
+
   function row(item) {
     const [evidence, tone] = EVIDENCE[item.evidence] || [item.evidence, ''];
     const currentIndex = item.atual;
     const chosen = state.picks.has(item.id) ? state.picks.get(item.id) : currentIndex;
     const options = item.options.map((option, index) => `<option value="${index}" ${index === chosen ? 'selected' : ''}>${escapeHtml(nomeDaOpcao(option))}</option>`).join('');
     return `<li data-tweak="${escapeHtml(item.id)}"><label class="scan-pick"><span class="check"><input type="checkbox" data-pick ${state.picks.has(item.id) ? 'checked' : ''} /><i></i></span></label>
-      <div class="scan-main"><strong>${escapeHtml(item.label)}</strong><span class="muted">${escapeHtml(item.what)}</span>
+      <div class="scan-main"><strong>${escapeHtml(item.label)}</strong><span class="muted">${escapeHtml(item.what)}</span>${relogio(item)}
         <div class="chips-row"><span class="chip ${tone}">${escapeHtml(evidence)}</span><span class="chip ${RISK_TONE[item.risk] || ''}">${escapeHtml(textoRisco(item.risk))}</span><span class="chip">${escapeHtml(REBOOT[item.reboot] || '')}</span>${item.admin ? `<span class="chip">${t('cortex.scan.pedePermissaoUac')}</span>` : ''}${item.group === 'plano' ? `<span class="chip">${t('cortex.scan.planoEnergiaAtivo')}</span>` : ''}</div></div>
       <div class="scan-side"><small class="muted">${t('cortex.scan.agora', { valor: `<strong>${escapeHtml(item.current)}</strong>` })}</small><select data-option aria-label="${escapeHtml(t('cortex.scan.novoValor', { ajuste: item.label }))}">${options}</select></div></li>`;
   }

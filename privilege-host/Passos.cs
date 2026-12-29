@@ -46,6 +46,7 @@ internal sealed partial class Passos(JsonObject raiz)
             "nic" => Placa(id, mudanca),
             "pagefile" => new Paginacao(id, Bool(id, mudanca["auto"])),
             "compressao" => new Compressao(id, Bool(id, mudanca["ligada"])),
+            "irq" => Interrupcao.Ler(id, Texto(mudanca, "device"), Texto(mudanca, "what"), mudanca["back"]),
             _ => throw new ArgumentException($"{id}: tipo de mudança desconhecido")
         };
     }

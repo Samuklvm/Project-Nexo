@@ -14,6 +14,7 @@
  *     esquecer(teste)    a pessoa desfez ou mudou por outro caminho
  *     conferir()         → o aviso de uma queda nova, ou null (o que ainda espera resposta fica em pedindo())
  *     resolver(id, ação) 'devolver' | 'manter' | 'visto'
+ *     avisar(aviso)      outra parte já devolveu estes itens: eles saem da espera e o cartão conta
  */
 'use strict';
 
@@ -130,6 +131,13 @@ function createDeferredReboot({ ler, gravar, lerEventos, vigentes, devolver, pod
     return sozinho ? tentar(aviso, true) : aviso;
   }
 
+  function avisar({ como, itens }) {
+    const aviso = { id: randomUUID(), at: now(), como, itens, devolvidos: itens.map((item) => item.chave), estado: 'devolvido', visto: false };
+    const e = estado();
+    gravar({ itens: tirar(e.itens, aviso.devolvidos), avisos: [...e.avisos, aviso].slice(-MAX_AVISOS) });
+    return aviso;
+  }
+
   function trocar(aviso) {
     const e = estado();
     gravar({ ...e, avisos: e.avisos.map((a) => (a.id === aviso.id ? aviso : a)) });
@@ -149,7 +157,7 @@ function createDeferredReboot({ ler, gravar, lerEventos, vigentes, devolver, pod
     return null;
   }
 
-  return { anotar, conferir, esperando: () => estado().itens.length, esquecer, pedindo, resolver };
+  return { anotar, avisar, conferir, esperando: () => estado().itens.length, esquecer, pedindo, resolver };
 }
 
 module.exports = { DESISTIR_MS, OBSERVAR_MS, SCRIPT, createDeferredReboot, decidir, interpretar };

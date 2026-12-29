@@ -20,12 +20,14 @@ internal static class Otimizador
         using RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         var feitos = new JsonArray();
         var falhas = new JsonArray();
+        var voltas = new JsonObject();
         var reiniciar = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (Passo passo in passos)
         {
             try
             {
-                Um(hklm, passo);
+                if (passo is Interrupcao interrupcao) { if (Interrupcoes.Um(interrupcao) is { } volta) voltas[passo.Id] = volta; }
+                else Um(hklm, passo);
                 if (passo is OpcaoDaPlaca opcao) reiniciar.Add(opcao.Placa);
                 feitos.Add(passo.Id);
             }
@@ -41,7 +43,7 @@ internal static class Otimizador
             try { ReiniciarPlaca(placa); }
             catch (Exception erro) { log.LogWarning("optimizer-set: a placa não reiniciou: {Erro}", erro.Message); }
         }
-        return new JsonObject { ["ok"] = true, ["done"] = feitos, ["failed"] = falhas };
+        return new JsonObject { ["ok"] = true, ["done"] = feitos, ["failed"] = falhas, ["backups"] = voltas };
     }
 
     private static void Um(RegistryKey hklm, Passo passo)

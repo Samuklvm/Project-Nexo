@@ -20,8 +20,9 @@ internal sealed class Servico(Verbos verbos, ILogger<Servico> log) : BackgroundS
     protected override async Task ExecuteAsync(CancellationToken parar)
     {
         await Task.Yield();
-        using CancellationTokenRegistration saida = parar.Register(() => { Manutencao.Encerrar(); VigiaDeTravadas.Encerrar(); });
-        try { Ventoinhas.DevolverSobras(); } catch (Exception erro) { log.LogWarning("ventoinhas: {Erro}", erro.Message); }
+        using CancellationTokenRegistration saida = parar.Register(() => { Manutencao.Encerrar(); VigiaDeTravadas.Encerrar(); Tentar("interrupções", Interrupcoes.Fechar); });
+        Tentar("ventoinhas", Ventoinhas.DevolverSobras);
+        Tentar("interrupções", () => Interrupcoes.Abrir(log));
         VigiaDeTravadas.LimparSobras();
         string aplicativo = Instalacao.Aplicativo();
         using ECDsa identidade = Instalacao.Identidade();
@@ -37,6 +38,12 @@ internal sealed class Servico(Verbos verbos, ILogger<Servico> log) : BackgroundS
                 await Task.Delay(1000, parar);
             }
         }
+    }
+
+    private void Tentar(string parte, Action acao)
+    {
+        try { acao(); }
+        catch (Exception erro) { log.LogWarning("{Parte}: {Erro}", parte, erro.Message); }
     }
 
     /// <summary>D: quem abre. S: rótulo médio, então um programa com permissão baixa (como uma aba de navegador) não escreve.</summary>

@@ -72,6 +72,7 @@
       Nexo.journal.record({ actionId: 'opt-run', title: plural('cortex.otim.otimizacaoPcN', done), risk: result.records.some((record) => record.risk === 'moderado') ? 'moderado' : 'baixo', reversible: done > 0, riskSession: true,
         authorization: t('cortex.otim.confirmacaoInterfaceFraseDigitada'), before: { runId: result.id }, after: { count: done, titles: result.records.filter((record) => !record.undone).map((record) => record.title).slice(0, 40) },
         detail: [result.summary?.headline, ...(result.summary?.lines || [])].filter(Boolean).join(' ') });
+      Nexo.journal.recordPlacas(result.id, result.records.filter((record) => record.kind === 'irq' && !record.undone), t('cortex.otim.confirmacaoInterfaceFraseDigitada'));
     }
     if (result.lab) {
       const memory = Nexo.labMemory?.() || { evidence: {}, tabu: [], runs: [] };
@@ -174,6 +175,7 @@
     try {
       const answer = await bridge.revertOptimization({ runId: result.id });
       for (const record of result.records || []) record.undone = true;
+      if (!answer.failed) Nexo.journal.placasVoltaram(result.id, null, t('cortex.otim.tudoVolta'));
       const entry = Nexo.journal.list(100).find((item) => item.actionId === 'opt-run' && item.before?.runId === result.id && item.status === 'applied');
       if (entry && !answer.remaining) Nexo.journal.markReverted(entry.id, t('cortex.otim.tudoVolta'));
       Nexo.emit('journal');
