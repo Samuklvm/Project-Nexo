@@ -2,7 +2,12 @@
  * Processo principal · consertos com um clique (0.11.21, A8 do roteiro). As regras e os textos que rodam com permissão
  * ficam em electron/heal/. Nada daqui começa sozinho: é sempre a pessoa que pede.
  */
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { createSomLinux, createSomWindows, lerEstadoDoWireplumber } = require('../heal/audio-heal.cjs');
 const { createIntegridade } = require('../heal/os-integrity.cjs');
+const { linuxTool } = require('../system-path.cjs');
 const { t } = require('../../src/i18n.js');
 
 const GUARDADO = 'consertos.windows';
@@ -27,5 +32,17 @@ module.exports = function instalar(nx) {
       return feito;
     } finally { nx.healthState.running = false; }
   });
+
+  // ---- O som que parou e o microfone do fone Bluetooth ----
+  const estadoDoWireplumber = async () => {
+    const pasta = process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state');
+    return lerEstadoDoWireplumber(await fs.readFile(path.join(pasta, 'wireplumber', 'default-nodes'), 'utf8').catch(() => ''));
+  };
+  const som = process.platform === 'win32'
+    ? createSomWindows({ elevate: nx.elevate, coletor: async (args) => (await nx.runCode(nx.coletor, args, 15000)).stdout })
+    : createSomLinux({ run: nx.runCode, ferramenta: linuxTool, estadoDoWireplumber });
+  registerIpcHandler('som:ver', () => som.ler());
+  registerIpcHandler('som:reiniciar', () => som.reiniciar());
+  registerIpcHandler('som:microfone', (_event, id) => som.usarMicrofone(String(id)));
   Object.assign(nx, { integridade });
 };

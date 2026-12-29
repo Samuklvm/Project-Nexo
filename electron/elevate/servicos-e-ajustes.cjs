@@ -218,6 +218,7 @@ const TASKS = {
   'driver-backup': (args) => require('../driver-backup.cjs').driverBackupBody(args),
   'driver-restore': (args) => require('../driver-backup.cjs').driverRestoreBody(args),
   'os-integrity': (args) => require('../heal/os-integrity.cjs').integridadeBody(args),
+  'audio-restart': () => require('../heal/audio-heal.cjs').reiniciarSomBody(),
   // Guarda do Vanguard (A10): zera DevOverrideEnable só se estiver ligado; quem reinicia é a pessoa.
   'vanguard-dev-override': () => require('../detect/launchers.cjs').vanguardFixBody(),
   // Reiniciar direto na tela da BIOS/UEFI (shutdown /fw só funciona como administrador e em PCs com UEFI). Prazo zero:

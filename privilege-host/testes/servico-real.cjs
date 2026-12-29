@@ -77,6 +77,11 @@ const MODOS = {
     console.log('ponto de restauração:', (await elevar('restore-point', { description: 'Nexo - teste' })).result);
     await assert.rejects(broker.pedir('registry-set', { changes: [{ id: 'x', values: [{ key: 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run', name: 'x', value: 'calc' }] }] }), /fora do catálogo/);
     await assert.rejects(broker.pedir('cmd', { file: 'calc' }), /desconhecido/);
+    // O som: reinicia os dois serviços, ou diz qual está desativado e não mexe nele.
+    const parados = execFileSync(POWERSHELL, ['-NoProfile', '-Command', "(Get-Service AudioEndpointBuilder, Audiosrv | Where-Object StartType -eq 'Disabled').Name"]).toString().trim();
+    const som = await elevar('audio-restart');
+    console.log('som:', som, 'desativados:', parados || 'nenhum');
+    assert.deepEqual([som.via, som.result.ok, som.result.desativados.length > 0], ['servico', !parados, Boolean(parados)]);
     await conferirOtimizador();
     // Leituras de administrador: saúde dos discos, BitLocker e telas azuis.
     const leituras = createLeituras({ broker });

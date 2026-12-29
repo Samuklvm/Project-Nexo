@@ -15,11 +15,12 @@
  *  6. calorDia(linhas) / deriva(dias): o quanto o PC esquenta para a mesma carga ao longo dos meses, em imunidade-calor.js.
  *  7. conexao(placas): a placa de vídeo que passou a falar com a placa-mãe mais devagar do que já falou (0.11.20).
  *  8. emboscadas, horasDoWindows e emCirculo: o Windows Update, em imunidade-windows.js.
+ *  9. som: o som e o microfone, em imunidade-som.js.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./imunidade-pecas.js'), require('./imunidade-parada.js'), require('./imunidade-calor.js'), require('./imunidade-windows.js'));
-  else root.NexoImunidade = factory(root.NexoImunidadePecas, root.NexoImunidadeParada, root.NexoImunidadeCalor, root.NexoImunidadeWindows);
-}(typeof self !== 'undefined' ? self : this, (Pecas, Parada, Calor, Windows) => {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./imunidade-pecas.js'), require('./imunidade-parada.js'), require('./imunidade-calor.js'), require('./imunidade-windows.js'), require('./imunidade-som.js'));
+  else root.NexoImunidade = factory(root.NexoImunidadePecas, root.NexoImunidadeParada, root.NexoImunidadeCalor, root.NexoImunidadeWindows, root.NexoImunidadeSom);
+}(typeof self !== 'undefined' ? self : this, (Pecas, Parada, Calor, Windows, Som) => {
   const { t, tp, fmtNumber, fmtList } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
   const O = 'imunidade.orgao';
@@ -172,7 +173,7 @@
   }
 
   /* ---------------- tudo junto ---------------- */
-  const AREAS = new Set(['nvme', 'memoria', 'bateria', 'autopsia', 'drivers', 'deriva', 'conexao', 'windows-update', 'shader', 'emboscada']);
+  const AREAS = new Set(['nvme', 'memoria', 'bateria', 'autopsia', 'drivers', 'deriva', 'conexao', 'windows-update', 'shader', 'emboscada', 'som']);
   /** Os avisos que vale levar ao portão do Cortex (com a surpresa em bits quando o chamador a calcula). */
   function avisos(r = {}) {
     const out = [];
@@ -185,6 +186,7 @@
     add('deriva', r.deriva, 'manutencao');
     add('conexao', r.conexao, 'verificacao');
     add('windows-update', r.circulo, 'manutencao');
+    add('som', r.som, 'verificacao');
     if (r.shader?.estourou) add('shader', r.shader, 'manutencao');
     if (r.emboscadas && r.emboscadas.aviso) out.push({ id: 'imunidade:emboscada', tipo: 'manutencao', texto: r.emboscadas.aviso.texto });
     return out;
@@ -204,5 +206,5 @@
     return out;
   }
 
-  return { niveis, CARENCIA, VULNERAVEIS, ...Pecas, ...Parada, ...Calor, ...Windows, drivers, taintLetras, shader, freio, conexao, avisos };
+  return { niveis, CARENCIA, VULNERAVEIS, ...Pecas, ...Parada, ...Calor, ...Windows, ...Som, drivers, taintLetras, shader, freio, conexao, avisos };
 }));

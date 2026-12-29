@@ -7,7 +7,7 @@
   const falhou = (error) => (error.message ? t('activity.falhaReverter', { erro: error.message }) : t('activity.falhaReverterSemDetalhe'));
 
   /** O que cada tela devolve por conta própria. */
-  const DAS_TELAS = { silencio: () => Nexo.silencio.desfazer(), 'lab-linux': (entry) => Nexo.labLinux.desfazer(entry), 'rede-linux': (entry) => Nexo.redeLinux.desfazer(entry) };
+  const DAS_TELAS = { silencio: () => Nexo.silencio.desfazer(), microfone: (entry) => Nexo.somDoPc.desfazer(entry), 'lab-linux': (entry) => Nexo.labLinux.desfazer(entry), 'rede-linux': (entry) => Nexo.redeLinux.desfazer(entry) };
 
   function summaryOf(entry) {
     if (entry.actionId === 'power-plan-switch') return `${entry.before?.name || '?'} → ${entry.after?.name || '?'}`;
