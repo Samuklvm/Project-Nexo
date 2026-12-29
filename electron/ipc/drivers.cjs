@@ -7,6 +7,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const { fitWorkArea } = require('../window-bounds.cjs');
 const DriversPage = require('../drivers.cjs');
+const { createPnp } = require('../drivers/pnp.cjs');
 const DriverRules = require('../../src/drivers.js');
 const DriverSig = require('../driver-signature.cjs');
 const AmdSite = require('../amd-site.cjs');
@@ -81,7 +82,9 @@ module.exports = function instalar(nx) {
     reader.cancel().catch(() => {});
     return Buffer.concat(parts.map((p) => Buffer.from(p))).subarray(0, 3 * 1024 * 1024).toString('utf8');
   };
-  const driversPage = DriversPage.createDrivers({ runPowerShellCode, fileIcon: driverFileIcon, fetchBytes: oemFetchBytes, fetchText: catalogFetchText, fs,
+  // Os aparelhos do PC e os drivers deles: a página de Drivers e a verificação completa leem daqui.
+  nx.pnp = createPnp({ coletor: async () => (await nx.runCode(nx.coletor, ['--drivers'], 20000)).stdout });
+  const driversPage = DriversPage.createDrivers({ runPowerShellCode, pnp: nx.pnp, fileIcon: driverFileIcon, fetchBytes: oemFetchBytes, fetchText: catalogFetchText, fs,
     // Vizinha da pasta de downloads de drivers (LOCALAPPDATA), calculada na hora: o .cab só é aberto ali dentro.
     catalogDir: () => path.join(path.dirname(require('../driver-download.cjs').downloadsDir(process.env, app.getPath('userData'), path)), 'driver-catalogs'),
     fetchJson: async (url) => {

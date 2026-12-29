@@ -7,6 +7,7 @@ const PS_HEAD = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 function D($v) { if ($v -is [datetime]) { return $v.ToString('yyyy-MM-dd') }; return $null }
+function DU($v) { if ($v -is [datetime]) { return $v.ToUniversalTime().ToString('yyyy-MM-dd') }; return $null }
 function Link($id) {
   if (-not $id -or -not ([string]$id).StartsWith('PCI\')) { return $null }
   $r = @{}
@@ -91,7 +92,7 @@ $gpus = @(Get-CimInstance Win32_VideoController | ForEach-Object {
   $mem = $null
   foreach ($key in $vram.Keys) { if ($pnp.ToUpper().StartsWith($key)) { $mem = $vram[$key] } }
   if (-not $mem -and $_.AdapterRAM) { try { $mem = [double][uint32]$_.AdapterRAM } catch {} }
-  @{ name = [string]$_.Name; vendorId = $ven; deviceId = $dev; driverVersion = [string]$_.DriverVersion; driverDate = (D $_.DriverDate); vramBytes = $mem; link = (Link $pnp); problem = [int]$_.ConfigManagerErrorCode }
+  @{ name = [string]$_.Name; vendorId = $ven; deviceId = $dev; driverVersion = [string]$_.DriverVersion; driverDate = (DU $_.DriverDate); vramBytes = $mem; link = (Link $pnp); problem = [int]$_.ConfigManagerErrorCode }
 })
 $nvme = @(Get-CimInstance Win32_PnPEntity -Filter "PNPClass='SCSIAdapter'" | Where-Object { ([string]$_.PNPDeviceID).StartsWith('PCI\') -and ([string]$_.Name -match 'NVM|NVMe') } | ForEach-Object { @{ name = [string]$_.Name; link = (Link ([string]$_.PNPDeviceID)) } })
 $monName = @{}

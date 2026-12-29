@@ -1,6 +1,6 @@
 /*
  * Página de Drivers: o que está instalado neste PC e a versão mais recente nos sites oficiais.
- *  - Local: os drivers por função (o mesmo script da verificação completa), os dispositivos sem driver e os
+ *  - Local: os drivers por função e os dispositivos sem driver (drivers/pnp.cjs) e os
  *    componentes que os jogos usam (Visual C++, DirectX 9, .NET, Vulkan, PhysX), mais placa-mãe/notebook para achar a
  *    página de suporte certa.
  *  - Online, só de fontes oficiais e só leitura: o serviço de busca de drivers da NVIDIA e o índice de versões do .NET
@@ -14,97 +14,17 @@ const Vendors = require('../src/vendors.js');
 const OemCatalogs = require('./oem-catalogs.cjs');
 const MsCatalog = require('./ms-catalog.cjs');
 const Oem = require('../src/oem.js');
-
-const RUNTIMES_SCRIPT = Scan.PS_HEAD + String.raw`
-$cs = Get-CimInstance Win32_ComputerSystem
-$bb = Get-CimInstance Win32_BaseBoard
-$csp = Get-CimInstance Win32_ComputerSystemProduct
-$bios = Get-CimInstance Win32_BIOS
-$os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-function VC($arch) {
-  foreach ($base in @('HKLM:\SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes', 'HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes')) {
-    $k = Get-ItemProperty "$base\$arch"
-    if ($k -and [int]$k.Installed -eq 1) { return [string]$k.Version }
-  }
-  return $null
-}
-# Runtimes, e os programas oficiais que atualizam drivers (assistente da Intel, G HUB, GG, Synapse, iCUE, AMD).
-$un = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
-  Where-Object { [string]$_.DisplayName -match 'Visual C\+\+ .*Redistributable|PhysX|Logitech G HUB|SteelSeries GG|Razer Synapse|iCUE|Driver & Support Assistant|AMD Software' } |
-  Sort-Object { if ([string]$_.DisplayName -match 'Visual C\+\+') { 1 } else { 0 } } |
-  ForEach-Object { @{ name = [string]$_.DisplayName; version = [string]$_.DisplayVersion } } | Select-Object -First 80)
-# Programas instalados com ícone (DisplayIcon): o ícone de verdade de cada componente e de cada fabricante vem daqui.
-$apps = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' |
-  Where-Object { $_.DisplayName -and $_.DisplayIcon } |
-  ForEach-Object { @{ name = [string]$_.DisplayName; publisher = [string]$_.Publisher; icon = [string]$_.DisplayIcon } } | Select-Object -First 400)
-$sys = "$env:SystemRoot\System32"
-$wow = "$env:SystemRoot\SysWOW64"
-$dx = @{ d3dx9 = [bool]((Test-Path "$sys\d3dx9_43.dll") -or (Test-Path "$wow\d3dx9_43.dll")); xinput13 = [bool]((Test-Path "$sys\xinput1_3.dll") -or (Test-Path "$wow\xinput1_3.dll")); x3daudio = [bool]((Test-Path "$sys\X3DAudio1_7.dll") -or (Test-Path "$wow\X3DAudio1_7.dll")) }
-$ndp = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full'
-$desk = @()
-$pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
-foreach ($root in @("$env:ProgramFiles\dotnet\shared\Microsoft.WindowsDesktop.App", "$pf86\dotnet\shared\Microsoft.WindowsDesktop.App")) {
-  if (Test-Path $root) { $desk += @(Get-ChildItem $root -Directory | ForEach-Object { [string]$_.Name }) }
-}
-$vk = $null
-$vkf = Get-Item "$sys\vulkan-1.dll"
-if ($vkf) { $vk = [string]$vkf.VersionInfo.ProductVersion }
-$amd = Get-ItemProperty 'HKLM:\SOFTWARE\AMD\CN'
-$bad = @(Get-CimInstance Win32_PnPEntity -Filter 'ConfigManagerErrorCode <> 0' | Select-Object -First 12 | ForEach-Object {
-  $hw = [string](@($_.HardwareID)[0])
-  $ids = ''
-  if ($hw -match '(VEN|VID)_([0-9A-Fa-f]{4}).*?(DEV|PID)_([0-9A-Fa-f]{4})') { $ids = ($Matches[2] + ':' + $Matches[4]).ToUpper() }
-  @{ name = [string]$_.Name; code = [int]$_.ConfigManagerErrorCode; cls = [string]$_.PNPClass; ids = $ids; hwids = @($_.HardwareID | Select-Object -First 6 | ForEach-Object { [string]$_ }) }
-})
-$out = @{
-  os = @{ build = [int]$os.CurrentBuild; name = [string]$os.ProductName; display = [string]$os.DisplayVersion }
-  board = @{ maker = [string]$bb.Manufacturer; product = [string]$bb.Product; systemMaker = [string]$cs.Manufacturer; model = [string]$cs.Model; mobile = ([int]$cs.PCSystemType -eq 2); sku = [string]$cs.SystemSKUNumber; version = [string]$csp.Version; bios = [string]$bios.SMBIOSBIOSVersion }
-  vc = @{ x64 = (VC 'X64'); x86 = (VC 'X86'); arm64 = (VC 'ARM64') }
-  uninstall = $un
-  dx = $dx
-  netfx = [int]$ndp.Release
-  desktop = $desk
-  vulkan = $vk
-  amd = [string]$amd.RadeonSoftwareVersion
-  missing = $bad
-  apps = $apps
-  systemRoot = [string]$env:SystemRoot
-  programFiles = [string]$env:ProgramFiles
-}
-[Console]::Out.Write((ConvertTo-Json -InputObject $out -Depth 4 -Compress))`;
-
-/*
- * Todos os drivers numa leitura só (Win32_PnPSignedDriver é lento): as classes principais (como na verificação
- * completa), o resto dos dispositivos com driver de fabricante e quantos usam só o driver do próprio Windows.
- */
-const ALL_DRIVERS_SCRIPT = Scan.PS_HEAD + String.raw`
-$main = @('DISPLAY', 'NET', 'MEDIA', 'SYSTEM', 'HDC', 'SCSIADAPTER', 'BLUETOOTH')
-$skip = @('PROCESSOR', 'VOLUME', 'VOLUMESNAPSHOT', 'LEGACYDRIVER', 'COMPUTER', 'SOFTWAREDEVICE', 'SOFTWARECOMPONENT', 'EXTENSION', 'PRINTQUEUE', 'AUDIOENDPOINT')
-function Row($d) {
-  $hw = [string](@($d.HardWareID)[0])
-  $ids = ''
-  if ($hw -match '(VEN|VID)_([0-9A-Fa-f]{4}).*?(DEV|PID)_([0-9A-Fa-f]{4})') { $ids = ($Matches[2] + ':' + $Matches[4]).ToUpper() }
-  @{ name = [string]$d.DeviceName; cls = ([string]$d.DeviceClass).ToUpper(); provider = [string]$d.DriverProviderName; maker = [string]$d.Manufacturer; version = [string]$d.DriverVersion; date = (D $d.DriverDate); ids = $ids; signed = [bool]$d.IsSigned; hwids = @(@($(if ($ent.ContainsKey([string]$d.DeviceID)) { $ent[[string]$d.DeviceID] } else { $d.HardWareID })) | Select-Object -First 6 | ForEach-Object { [string]$_ }); inf = [string]$d.InfName }
-}
-# Win32_PnPSignedDriver só traz o primeiro código de hardware; a lista inteira vem do Win32_PnPEntity (pelo DeviceID).
-$ent = @{}
-Get-CimInstance Win32_PnPEntity | ForEach-Object { if ($_.PNPDeviceID) { $ent[[string]$_.PNPDeviceID] = @($_.HardwareID) } }
-$all = @(Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceName -and $_.DeviceClass })
-$devices = @($all | Where-Object { $c = ([string]$_.DeviceClass).ToUpper(); $main -contains $c -and ($c -ne 'SYSTEM' -or [string]$_.DriverProviderName -notmatch '^Microsoft') } | Select-Object -First 220 | ForEach-Object { Row $_ })
-$rest = @($all | Where-Object { $c = ([string]$_.DeviceClass).ToUpper(); $main -notcontains $c -and $skip -notcontains $c })
-$others = @($rest | Where-Object { [string]$_.DriverProviderName -notmatch '^Microsoft' } | Select-Object -First 160 | ForEach-Object { Row $_ })
-$genericAll = @($rest | Where-Object { [string]$_.DriverProviderName -match '^Microsoft' })
-$generic = $genericAll.Count
-# Os de driver da Microsoft não ganham cartão próprio, mas entram no casamento com os pacotes do fabricante do PC.
-$genericDevices = @($genericAll | Select-Object -First 300 | ForEach-Object { Row $_ })
-[Console]::Out.Write((ConvertTo-Json -InputObject @{ devices = $devices; others = $others; generic = $generic; genericDevices = $genericDevices } -Depth 4 -Compress))`;
+const Pnp = require('./drivers/pnp.cjs');
+const { ALL_DRIVERS_SCRIPT, COMPONENTES_SCRIPT, RUNTIMES_SCRIPT } = require('./drivers/scripts.cjs');
 
 function parseAllDrivers(stdout) {
   const body = String(stdout || '').trim();
   const start = body.indexOf('{');
   let raw = null;
   try { raw = start >= 0 ? JSON.parse(body.slice(start)) : null; } catch { raw = null; }
-  if (!raw || typeof raw !== 'object') return null;
+  return raw && typeof raw === 'object' ? limparDrivers(raw) : null;
+}
+function limparDrivers(raw) {
   // Cada linha passa pela mesma limpeza da verificação completa, mais os códigos de hardware e o INF.
   const rows = (list, max) => asList(list).slice(0, max).map((item) => {
     const row = Scan.parseDrivers(JSON.stringify([item]))[0];
@@ -142,6 +62,8 @@ function iconPath(value) {
 }
 const localDir = (value) => { const v = text(String(value || ''), 200); return /^[A-Za-z]:\\[^<>"|?*\u0000-\u001f]*$/.test(v) && !v.includes('..') ? trimEndChar(v, '\\') : null; };
 
+const limparSemDriver = (lista) => asList(lista).slice(0, 12).map((item) => ({ name: text(item?.name, 90), code: Number.isInteger(item?.code) ? item.code : null, cls: text(item?.cls, 30), ids: /^[0-9A-F]{4}:[0-9A-F]{4}$/.test(String(item?.ids || '')) ? item.ids : null, hwids: hwidsOf(item?.hwids) })).filter((item) => item.name);
+
 function parseRuntimes(stdout) {
   const body = String(stdout || '').trim();
   const start = body.indexOf('{');
@@ -161,7 +83,7 @@ function parseRuntimes(stdout) {
     amd: version(raw.amd),
     apps: asList(raw.apps).slice(0, 400).map((item) => ({ name: text(item?.name, 120), publisher: text(item?.publisher, 80), icon: iconPath(item?.icon) })).filter((item) => item.name && item.icon),
     systemRoot: localDir(raw.systemRoot), programFiles: localDir(raw.programFiles),
-    missing: asList(raw.missing).slice(0, 12).map((item) => ({ name: text(item?.name, 90), code: Number.isInteger(item?.code) ? item.code : null, cls: text(item?.cls, 30), ids: /^[0-9A-F]{4}:[0-9A-F]{4}$/.test(String(item?.ids || '')) ? item.ids : null, hwids: hwidsOf(item?.hwids) })).filter((item) => item.name)
+    missing: limparSemDriver(raw.missing)
   };
 }
 
@@ -297,7 +219,7 @@ function iconSources(runtimes) {
   return out;
 }
 
-function createDrivers({ runPowerShellCode, fetchJson, fetchText = null, fetchBytes = null, fs = null, catalogDir = null, oemLimitMs, fileIcon = null, now = () => Date.now(), platform = process.platform } = {}) {
+function createDrivers({ runPowerShellCode, pnp = null, fetchJson, fetchText = null, fetchBytes = null, fs = null, catalogDir = null, oemLimitMs, fileIcon = null, now = () => Date.now(), platform = process.platform } = {}) {
   // Catálogo oficial do fabricante do PC (Dell, HP, Lenovo, ASUS...): só quando o app injeta rede, disco e pasta.
   // Último recurso (parte 3): Catálogo da Microsoft, só para peça sem driver e sem fabricante identificável.
   const msCatalog = typeof fetchText === 'function' ? MsCatalog.createMsCatalog({ fetchText, now }) : null;
@@ -328,10 +250,12 @@ function createDrivers({ runPowerShellCode, fetchJson, fetchText = null, fetchBy
   }
   async function readLocal(force) {
     if (local && !force && now() - localAt < 10 * 60 * 1000) return local;
+    const aparelhos = pnp ? await pnp.ler() : null;
     const [drivers, runtimes] = await Promise.all([
-      runPowerShellCode(ALL_DRIVERS_SCRIPT, 110000).then((out) => parseAllDrivers(out.stdout)).catch(() => null),
-      runPowerShellCode(RUNTIMES_SCRIPT, 60000).then((out) => parseRuntimes(out.stdout)).catch(() => null)
+      aparelhos ? limparDrivers(Pnp.daPagina(aparelhos)) : runPowerShellCode(ALL_DRIVERS_SCRIPT, 110000).then((out) => parseAllDrivers(out.stdout)).catch(() => null),
+      runPowerShellCode(aparelhos ? COMPONENTES_SCRIPT : RUNTIMES_SCRIPT, 60000).then((out) => parseRuntimes(out.stdout)).catch(() => null)
     ]);
+    if (aparelhos && runtimes) runtimes.missing = limparSemDriver(Pnp.semDriver(aparelhos));
     local = { devices: drivers?.devices || [], others: drivers?.others || [], genericDevices: drivers?.genericDevices || [], generic: drivers?.generic ?? null, runtimes };
     localAt = now();
     return local;

@@ -3,13 +3,14 @@
  * Instalada por ele, na ordem do código original; os nomes das outras partes chegam por ctx.
  */
 const { t, fmtNumber } = require('../../src/i18n.js');
+const { daVerificacao } = require('../drivers/pnp.cjs');
 
 module.exports = function instalar(ctx) {
   const { Deep, GPU_STRESS_MS, Hardware, LOAD_MULTI_MS, LOAD_SINGLE_MS, Scan, deps, wait } = ctx;
   const {
     platform = process.platform, now = Date.now, sleep = wait,
     runPowerShellCode, spawnFn, linuxCollector = null, linuxProcesses = null, linuxSystem = null,
-    saudeDosDiscos = async () => null, reinicioPendente = async () => null, portasUsb = async () => null, ftpm = async () => null, inchando = () => [],
+    saudeDosDiscos = async () => null, reinicioPendente = async () => null, portasUsb = async () => null, ftpm = async () => null, aparelhos = async () => null, inchando = () => [],
     sensors = async () => null, nvidia = async () => [], limitesDaPlaca = async () => null, bench = async () => null, cancelBench = () => {}, facts = async () => null,
     startup = async () => null, drives = async () => [], screenDisplays = () => [], selfPids = () => new Set(),
     match = null, classify = null, onBattery = () => false, gpuWake = () => {}, emit = () => {}, store = null, memoryTotal = () => null,
@@ -279,12 +280,18 @@ module.exports = function instalar(ctx) {
     return stream.done.then(() => lines.join('\n'));
   }
 
+  /** Os drivers das peças principais, pelo coletor; sem ele, pelo PowerShell (bem mais lento). */
+  async function lerDrivers() {
+    const lista = await aparelhos();
+    return Scan.parseDrivers(lista ? JSON.stringify(daVerificacao(lista)) : (await runPowerShellCode(Scan.DRIVERS_SCRIPT, 90000)).stdout);
+  }
+
   /** Throttle do texto de ação vindo dos testes (o worker manda progresso várias vezes por segundo). */
   const actionEvery = (state, ms = 900) => { let last = 0; return (text) => { const at = now(); if (at - last >= ms) { last = at; setAction(state, text); } }; };
   Object.assign(ctx, {
     actionEvery, cancelBench, cancelled, classify, collectHealth, collectInventory, diskTest, drives, fact, facts,
-    freeMemory, gpuStress, gpuWake, loadTest, match, memoryTotal, memtest, netQuality, node, now, observe,
-    onBattery, pace, platform, push, quiet, reinicioPendente, runPowerShellCode, screenDisplays, scriptWithEnv, selfPids, setAction,
+    freeMemory, gpuStress, gpuWake, lerDrivers, loadTest, match, memoryTotal, memtest, netQuality, node, now, observe,
+    onBattery, pace, platform, push, quiet, reinicioPendente, screenDisplays, scriptWithEnv, selfPids, setAction,
     sleep, snapshot, startup, store, until
   });
 };

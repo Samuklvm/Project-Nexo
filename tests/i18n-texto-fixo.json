@@ -20,7 +20,7 @@
   "electron/discord.cjs": [1, "interno"],
   "electron/driver-backup.cjs": [3, "script"],
   "electron/driver-signature.cjs": [1, "script"],
-  "electron/drivers.cjs": [2, "script"],
+  "electron/drivers/scripts.cjs": [2, "script"],
   "electron/elevate/drivers-e-restauracao.cjs": [1, "script"],
   "electron/elevate/servicos-e-ajustes.cjs": [6, "script"],
   "electron/error-log.cjs": [3, "registro"],

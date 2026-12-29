@@ -7,9 +7,9 @@ const { t, tp, fmtNumber, fmtDate } = require('../../src/i18n.js');
 module.exports = function instalar(ctx) {
   const {
     Deep, HISTORY_LIMIT, Hardware, MEMTEST_MS, Scan, actionEvery, cancelBench, cancelled, classify, collectHealth,
-    collectInventory, diskTest, drives, fact, facts, freeMemory, gpuStress, gpuWake, loadTest, match, memoryTotal,
+    collectInventory, diskTest, drives, fact, facts, freeMemory, gpuStress, gpuWake, lerDrivers, loadTest, match, memoryTotal,
     memtest, netQuality, node, now, observe, onBattery, pace, platform, publicHealth, publicProfile, publicTests,
-    push, quiet, reinicioPendente, runPowerShellCode, screenDisplays, scriptWithEnv, selfPids, setAction, sleep, startup, store,
+    push, quiet, reinicioPendente, screenDisplays, scriptWithEnv, selfPids, setAction, sleep, startup, store,
     until
   } = ctx;
   /* ---------------- etapas ---------------- */
@@ -52,7 +52,7 @@ module.exports = function instalar(ctx) {
       const factsP = quiet(facts());
       const startupP = quiet(startup());
       const drivesP = quiet(drives());
-      const driversP = platform === 'win32' ? quiet(runPowerShellCode(Scan.DRIVERS_SCRIPT, 90000).then((out) => Scan.parseDrivers(out.stdout))) : Promise.resolve(null);
+      const driversP = platform === 'win32' ? quiet(lerDrivers()) : Promise.resolve(null);
       const battery = Boolean(onBattery());
       const signal = state.abort.signal;
 
