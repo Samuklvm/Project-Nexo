@@ -35,7 +35,7 @@ const electronStub = {
   },
   BrowserWindow: class { constructor() { this.webContents = { on() {}, setWindowOpenHandler() {}, send() {} }; } once() {} on() {} isDestroyed() { return false; } isVisible() { return true; } loadURL(url) { loadedUrl = url; } static getAllWindows() { return []; } },
   ipcMain: { handle: (channel, fn) => handlers.set(channel, fn), on() {} },
-  shell: { openExternal: async (url) => { abertos.push(url); } }, Menu: { setApplicationMenu() {} }, powerMonitor: { isOnBatteryPower: () => false }, dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showSaveDialog: async () => ({ canceled: true }) },
+  shell: { openExternal: async (url) => { abertos.push(url); } }, Menu: { setApplicationMenu() {} }, powerMonitor: { isOnBatteryPower: () => false, on() {} }, dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showSaveDialog: async () => ({ canceled: true }) },
   Tray: class { setToolTip() {} on() {} setContextMenu() {} destroy() {} }, Notification: class { static isSupported() { return false; } show() {} },
   nativeImage: { createFromPath: () => ({ resize: () => ({}) }) }, net: { fetch: async (url) => { netCalls.push(String(url)); return { ok: false, status: 503, json: async () => ({}) }; } }, safeStorage: cofreFalso({ disponivel: () => false })
 };
@@ -46,7 +46,8 @@ Module._load = function (request, ...rest) {
   if (request === 'electron-updater') return updaterStub;
   return originalLoad.call(this, request, ...rest);
 };
-require('../main.cjs');
+// O main.cjs anota os erros fatais e segue: sem isto, um erro ao abrir sairia com código 0 e o arquivo contaria como aprovado.
+try { require('../main.cjs'); } catch (erro) { process.exitCode = 1; throw erro; }
 Module._load = originalLoad;
 
 const call = (channel, ...args) => handlers.get(channel)({ senderFrame: { url: loadedUrl || require('node:url').pathToFileURL(path.join(__dirname, '..', 'index.html')).href } }, ...args);

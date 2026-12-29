@@ -54,10 +54,12 @@ async function principal() {
 
   // A resposta tem que trazer o que acabou de acontecer, sempre: um evento que só chega no pedido seguinte fica fora da travada.
   const atrasadas = [];
+  const gastos = [];
   for (let vez = 0; vez < VEZES; vez += 1) {
     const daqui = marcas.length;
     execFileSync(path.join(SYSTEM32, 'whoami.exe'));
     await vigia.colher();
+    gastos.push(vigia.estado().cpu);
     if (!marcas.slice(daqui).some(doWhoami)) atrasadas.push(vez);
   }
   await vigia.colher();
@@ -70,7 +72,11 @@ async function principal() {
   console.log('depois de 45 s:', vigia.estado(), 'pedidos:', pedidos.map((p) => p.ms));
   console.log('marcas:', JSON.stringify(marcas.slice(-40)));
   assert.equal(marcas.filter(doWhoami).length, VEZES + 1, 'uma marca não chega duas vezes');
-  assert.ok(vigia.estado().cpu > 0 && vigia.estado().cpu < 0.5, `o vigia gastou ${vigia.estado().cpu}% do processador`);
+  // O Windows conta o gasto em fatias de 15,6 ms: num trecho calmo, zero é uma leitura certa. Com trabalho, tem que aparecer.
+  gastos.push(vigia.estado().cpu);
+  console.log('maior gasto do vigia:', Math.max(...gastos), '% do processador');
+  assert.ok(Math.max(...gastos) > 0, 'o gasto do vigia não foi medido');
+  assert.ok(Math.max(...gastos) < 0.5, `o vigia gastou ${Math.max(...gastos)}% do processador`);
   assert.equal(vigia.estado().leve, false);
 
   vigia.sair();
