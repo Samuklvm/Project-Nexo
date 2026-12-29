@@ -10,6 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawn } = require('node:child_process');
 const { once } = require('node:events');
+const { setTimeout: espera } = require('node:timers/promises');
 const { createMesa } = require('../../electron/linux/mesa.cjs');
 const { createAjustesLinux } = require('../../electron/linux/ajustes-lab.cjs');
 const { createMemoriaLinux, MGLRU, CLUSTER } = require('../../electron/linux/zram-mglru.cjs');
@@ -38,13 +39,23 @@ const memoria = createMemoriaLinux({ fs: fs.promises });
 async function abrirAperto() {
   const calco = "const { EventEmitter } = require('node:events'); process.parentPort = Object.assign(new EventEmitter(), { postMessage: (m) => process.send(m) }); process.on('message', (data) => process.parentPort.emit('message', { data })); require(process.argv[1]);";
   const filho = spawn(process.execPath, ['-e', calco, path.join(__dirname, '../../electron/workers/aperto.cjs')], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+  const saiu = once(filho, 'exit').then(([codigo, sinal]) => { throw new Error(`o aperto saiu antes da resposta: ${codigo} ${sinal}\n${raiz('dmesg | tail -40')}`); });
+  saiu.catch(() => { /* sair depois da resposta é o normal */ });
   await once(filho, 'spawn');
-  return { pid: filho.pid, encerrar: () => filho.kill(), pedir: async (dados) => { filho.send(dados); const [r] = await once(filho, 'message'); return r; } };
+  return { pid: filho.pid, encerrar: () => filho.kill(), pedir: (dados) => { filho.send(dados); return Promise.race([saiu, demorou(filho.pid), once(filho, 'message').then(([r]) => r)]); } };
+}
+
+/** O que o processo preso está fazendo, visto pelo sistema: sem isto, um travamento vira só "o tempo acabou". */
+async function demorou(pid) {
+  await espera(20000, null, { ref: false });
+  const grupo = `/sys/fs/cgroup${ler(`/proc/${pid}/cgroup`).split('::')[1]}`;
+  throw new Error(`o aperto não respondeu\n${raiz(`grep -E 'State|VmRSS|VmSwap' /proc/${pid}/status; cat /proc/${pid}/stack /proc/swaps /sys/block/zram0/mm_stat; cd ${grupo} && grep . memory.current memory.max memory.swap.current memory.swap.max memory.events memory.pressure; dmesg | tail -40; true`)}`);
 }
 
 async function principal() {
   assert.notEqual(process.getuid(), 0, 'o app não roda como root: só a casca');
   const antigas = montarZram();
+  for (let i = 0; process.env.VEZES && i < Number(process.env.VEZES); i += 1) { const a = createAperto({ fs: fs.promises, run, memoria, abrir: abrirAperto }); raiz(`echo ${i % 2 ? 7 : 0} > ${MGLRU}; echo ${i % 4} > ${CLUSTER}`); const c = performance.now(); const r = await a.medir(1500).catch((e) => { console.log(i, String(e.message)); return null; }); console.log(i, r, Math.round(performance.now() - c)); }
   const aperto = createAperto({ fs: fs.promises, run, memoria, abrir: abrirAperto });
   const criar = (mesa) => createAjustesLinux({ fs: fs.promises, run, mesa, memoria, aperto, gamemode: { tem: () => false, soltar: async () => true }, pasta: os.homedir(), achar: linuxTool });
   try {
