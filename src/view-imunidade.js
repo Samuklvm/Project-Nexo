@@ -11,6 +11,7 @@
   const I = window.NexoImunidade;
   const R = window.NexoRaciocinio;
   const C = window.NexoConsertos;
+  const S = window.NexoSomDoPc;
   const bridge = typeof desktopBridge !== 'undefined' ? desktopBridge : window.nexoDesktop;
   let data = null; let analysis = null; let loading = false; let loadedAt = 0;
   const DAY = 86400000;
@@ -47,7 +48,7 @@
     const emboscadas = d.windowsUpdate ? I.emboscadas(d.windowsUpdate, habit(), Date.now()) : null;
     const circulo = I.emCirculo(d.windowsUpdate?.historico?.eventos, d.windowsUpdate?.historico?.cbs || [], Date.now());
     const conexao = d.conexao?.length ? I.conexao(d.conexao) : null;
-    const out = { nvme, bateria: I.bateria(d.baterias), memoria: I.memoria(d.memoria), autopsia, drivers, shader, freio, deriva, conexao, emboscadas, circulo };
+    const out = { nvme, bateria: I.bateria(d.baterias), memoria: I.memoria(d.memoria), autopsia, drivers, shader, freio, deriva, conexao, emboscadas, circulo, som: I.som(d.som) };
     // Surpresa: um erro de hardware novo neste PC surpreende mais que um que já é rotina (Gamma-Poisson por dia).
     if (R && d.eventos?.whea?.length) {
       const today = Math.floor(Date.now() / DAY);
@@ -98,6 +99,7 @@
     cards.push(card('conexao', t('imunidade.tela.conexaoPlaca'), a.conexao));
     if (a.freio.itens.length) cards.push(card('freio', t('imunidade.tela.clockCaiu'), { estado: 'info', itens: a.freio.itens }));
     if (a.deriva && a.deriva.itens.length) cards.push(card('deriva', t('imunidade.tela.calorLongoSemanas'), a.deriva));
+    if (a.som) cards.push(card('som', t('imunidade.tela.som'), a.som, '', S.botoes(a.som)));
     if (a.emboscadas) {
       const e = a.emboscadas;
       const acts = [];
@@ -116,7 +118,7 @@
     if (!bridge?.imunidadeScan || loading) return;
     if (!force && data && Date.now() - loadedAt < 10 * 60000) { analysis = analyze(data); render(); return; }
     loading = true; render();
-    try { [data] = await Promise.all([bridge.imunidadeScan({ force }), C.ler()]); loadedAt = Date.now(); analysis = analyze(data); if (analysis) window.Nexo?.emit?.('imunidade', I.niveis(I.avisos(analysis))); } catch (error) { toast(error?.message || t('imunidade.tela.naoConseguiLerAgora')); }
+    try { const [lido, som] = await Promise.all([bridge.imunidadeScan({ force }), S.ler(), C.ler()]); data = { ...lido, som }; loadedAt = Date.now(); analysis = analyze(data); if (analysis) window.Nexo?.emit?.('imunidade', I.niveis(I.avisos(analysis))); } catch (error) { toast(error?.message || t('imunidade.tela.naoConseguiLerAgora')); }
     loading = false; render();
     window.Nexo?.emit?.('imunidade');
   }
@@ -126,6 +128,7 @@
     if (!b || b.disabled) return;
     if (b.hasAttribute('data-imu-scan')) { void load(true); return; }
     if (b.dataset.conserto) { await C.clicou(b.dataset.conserto, render); return; }
+    if (b.dataset.som) { await S.clicou(b.dataset.som, analysis.som, async () => { data.som = await S.ler(); analysis = analyze(data); render(); }); return; }
     if (b.dataset.imuWu === 'concluir') { bridge.openWindowsSettings?.('windowsupdate'); return; }
     if (b.dataset.imuWu === 'adiar' || b.dataset.imuWu === 'desfazer') {
       b.disabled = true;

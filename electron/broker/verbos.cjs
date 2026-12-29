@@ -36,6 +36,7 @@ const VERBOS = {
     ler: (r) => ({ ok: r.ok === true, note: '' })
   },
   'net-flush': { montar: () => ({ verb: 'net-flush', args: {} }), ler: (r) => ({ ok: r.ok === true, note: '' }) },
+  'audio-restart': { montar: () => ({ verb: 'audio-restart', args: {} }), ler: (r) => ({ ok: r.ok === true, desativados: lista(r.desativados) }) },
   // O serviço põe no grupo a conta de quem pediu; o SID que a tela mandou não é usado.
   'perf-log-users': {
     montar: (args) => ({ verb: 'fps-access', args: { action: args?.action === 'remove' ? 'remove' : 'add' } }),

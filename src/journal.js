@@ -105,6 +105,10 @@
         return { ok: true, conflict: changed, reason: changed ? t('cortex.diario.esseAjusteMudouNovoDepois') : '' };
       }
       if (entry.actionId === 'silencio') return { ok: true, conflict: false, reason: '' }; // reverter é desligar
+      if (entry.actionId === 'microfone') {
+        if (!entry.before?.id) return { ok: false, conflict: false, reason: t('cortex.diario.valorAnteriorNaoFoiGuardado') };
+        return { ok: true, conflict: false, reason: '' };
+      }
       if (entry.actionId === 'rede-linux') {
         if (!entry.before?.item) return { ok: false, conflict: false, reason: t('cortex.diario.valorAnteriorNaoFoiGuardado') };
         return { ok: true, conflict: false, reason: '' }; // o que outro programa pôs no lugar, a casca não toca
