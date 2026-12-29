@@ -40,6 +40,10 @@ function pastaFalsa() {
   por('/sys/class/net/enp5s0/operstate', 'up\n');
   por('/fila', 'qdisc mq 0: root \nqdisc fq_codel 0: parent :1 limit 10240p\n');
   por('/espera', 'on 3\n');
+  por('/proc/sys/net/ipv4/tcp_congestion_control', 'cubic\n');
+  por('/proc/sys/net/ipv4/tcp_available_congestion_control', 'reno cubic\n');
+  por('/proc/sys/kernel/osrelease', '6.18.0-nexo\n');
+  por('/lib/modules/6.18.0-nexo/modules.dep', 'kernel/net/ipv4/tcp_bbr.ko.zst:\n');
   programa('tc', `case "$*" in
     'qdisc show dev enp5s0') cat ${em('/fila')};;
     *' cake '*) [ ! -e ${em('/sem-cake')} ] && echo "qdisc cake 4e58: root refcnt 2 bandwidth \${10}" > ${em('/fila')};;

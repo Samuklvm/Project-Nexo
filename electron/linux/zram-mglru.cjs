@@ -13,6 +13,7 @@
 const MGLRU = '/sys/kernel/mm/lru_gen/enabled';
 const CLUSTER = '/proc/sys/vm/page-cluster';
 const RECEITAS = ['/etc/systemd/zram-generator.conf', '/run/systemd/zram-generator.conf', '/usr/local/lib/systemd/zram-generator.conf', '/usr/lib/systemd/zram-generator.conf'];
+const DO_NEXO = '99-nexo.conf';
 
 /** "lzo [lz4] zstd" → { atual: 'lz4', todos: ['lzo','lz4','zstd'] } */
 function escolhido(texto) {
@@ -37,7 +38,11 @@ function createMemoriaLinux({ fs }) {
     const guarda = await ler(`${pasta}/backing_dev`);
     if (guarda && guarda !== 'none') return 'disco-junto';
     if (await ler(`${pasta}/recomp_algorithm`)) return 'recompressao';
-    const receitas = await Promise.all(RECEITAS.map((receita) => ler(receita)));
+    const pedacos = await Promise.all(RECEITAS.map(async (receita) => {
+      const nomes = await fs.readdir(`${receita}.d`).catch(() => []);
+      return nomes.filter((n) => n.endsWith('.conf') && n !== DO_NEXO).map((n) => `${receita}.d/${n}`);
+    }));
+    const receitas = await Promise.all([...RECEITAS, ...pedacos.flat()].map((receita) => ler(receita)));
     // "zstd(level=3)": o nível não aparece em lugar nenhum depois de aplicado, então não daria para devolver.
     const nivel = (linha) => { const [chave, valor = ''] = linha.split('='); return chave.trim() === 'compression-algorithm' && valor.includes('('); };
     return receitas.some((r) => (r || '').split('\n').some(nivel)) ? 'nivel-proprio' : '';

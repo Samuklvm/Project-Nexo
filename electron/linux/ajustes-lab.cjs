@@ -14,7 +14,7 @@
 
 const { linuxTool } = require('../system-path.cjs');
 const { escolhido, MGLRU, CLUSTER } = require('./zram-mglru.cjs');
-const { GUARDADO } = require('./mesa-casca.cjs');
+const { GUARDADO, RECEITA_DO_ZRAM } = require('./mesa-casca.cjs');
 
 const COMO_ESTAVA = 9;
 const POLITICAS = '/sys/devices/system/cpu/cpufreq';
@@ -149,8 +149,9 @@ function createAjustesLinux({ fs, run, mesa, gamemode, memoria, aperto, temPerfi
       if (id === 'gamemode') { itens.push({ gamemode: true, antes: false, depois: true }); continue; }
       await aplicar(id, valor); // eslint-disable-line no-await-in-loop -- um pedido por vez
       if (id === 'zramtipo') {
-        await mesa.zramFica(); // eslint-disable-line no-await-in-loop -- idem
-        itens.push({ disco: este.zram.disco, antes: este.zram.tipo, depois: COMPRESSAO[valor] });
+        const ficava = Boolean(await ler(RECEITA_DO_ZRAM)); // eslint-disable-line no-await-in-loop -- idem
+        await mesa.zramFica(este.zram.disco); // eslint-disable-line no-await-in-loop -- idem
+        itens.push({ disco: este.zram.disco, antes: este.zram.tipo, depois: COMPRESSAO[valor], ficava });
         continue;
       }
       for (const { arquivo, valor: antes } of originais.get(id)) {
@@ -171,7 +172,7 @@ function createAjustesLinux({ fs, run, mesa, gamemode, memoria, aperto, temPerfi
   async function desfazer(itens) {
     for (const item of itens.filter((i) => !i.gamemode)) {
       /* eslint-disable no-await-in-loop -- um pedido por vez à mesa */
-      if (item.disco) { await mesa.zram(item.disco, item.antes); await mesa.zramFica(); continue; }
+      if (item.disco) { await mesa.zram(item.disco, item.antes); await mesa.zramFica(item.disco, item.ficava === true); continue; }
       // Uma preferência que o governador de antes já põe sozinho pode recusar a escrita: vale o que ficou.
       await mesa.poe(item.arquivo, item.antes).catch((error) => { if (error.motivo !== 'recusou') throw error; });
       if (await agoraDe(item) !== item.antes) throw new Error('voltar');

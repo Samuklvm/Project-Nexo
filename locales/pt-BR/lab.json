@@ -329,7 +329,7 @@
   "lab.espaco.linuxPaginasQue": "Ao buscar um dado que saiu da memória, o Linux traz os vizinhos junto. Num HD isso ajuda; com memória comprimida, trazer só o que foi pedido costuma ser mais rápido.",
   "lab.espaco.linuxUmaPagina": "só a pedida",
   "lab.espaco.linuxZram": "Compressão da memória (zram)",
-  "lab.espaco.linuxZramQue": "O que não cabe na memória fica comprimido nela mesma. O lz4 é mais rápido; o zstd guarda mais no mesmo espaço. A troca vale até reiniciar o PC.",
+  "lab.espaco.linuxZramQue": "O que não cabe na memória fica comprimido nela mesma. O lz4 é mais rápido; o zstd guarda mais no mesmo espaço. A troca continua depois de reiniciar se quem monta essa memória no início é o zram-generator (Fedora, Arch e outros); senão, vale até reiniciar o PC.",
   "lab.espaco.linuxMemoriaGrupo": "Memória apertada",
   "lab.espaco.linuxMemoriaGrupoQue": "O que o Linux faz quando a memória não basta. Medido num programa do Nexo com pouca memória só para ele: o resto do PC não aperta.",
   "lab.sessao.voceCancelouTeste": "Você cancelou o teste.",

@@ -14,7 +14,7 @@ const { createMesa } = require('../../electron/linux/mesa.cjs');
 const { createAjustesLinux } = require('../../electron/linux/ajustes-lab.cjs');
 const { createMemoriaLinux, MGLRU, CLUSTER } = require('../../electron/linux/zram-mglru.cjs');
 const { createAperto } = require('../../electron/linux/aperto.cjs');
-const { GUARDADO, ANOTACOES } = require('../../electron/linux/mesa-casca.cjs');
+const { GUARDADO, ANOTACOES, RECEITA_DO_ZRAM } = require('../../electron/linux/mesa-casca.cjs');
 const { linuxTool } = require('../../electron/system-path.cjs');
 
 const run = async (exe, args) => { try { return { code: 0, stdout: execFileSync(exe, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) }; } catch (e) { return { code: e.status ?? -1, stdout: String(e.stdout || '') }; } };
@@ -31,6 +31,37 @@ function montarZram() {
   for (const nome of antigas) raiz(`swapoff ${nome}`);
   raiz('[ -e /sys/block/zram0 ] || cat /sys/class/zram-control/hot_add; echo 1 > /sys/block/zram0/reset; echo lz4 > /sys/block/zram0/comp_algorithm; echo 2G > /sys/block/zram0/disksize; mkswap /dev/zram0 >/dev/null; swapon -p 100 /dev/zram0');
   return antigas;
+}
+
+const compressao = () => /\[(.+)\]/.exec(ler('/sys/block/zram0/comp_algorithm'))[1];
+/** O que o sistema faz a cada início: o zram-generator lê as receitas e monta a memória comprimida. */
+const iniciar = () => raiz(`systemctl stop dev-zram0.swap systemd-zram-setup@zram0.service 2>/dev/null; swapoff /dev/zram0 2>/dev/null; echo 1 > /sys/block/zram0/reset
+  systemctl daemon-reload && systemctl start systemd-zram-setup@zram0.service && systemctl start dev-zram0.swap && udevadm settle`);
+/** Onde o zram-generator monta a memória, a troca adotada continua no próximo início, e desfazer não deixa rastro. */
+async function noProximoInicio(criar) {
+  const receita = '/etc/systemd/zram-generator.conf';
+  const antiga = raiz(`cat ${receita} 2>/dev/null || true`);
+  raiz(`printf '[zram0]\\nzram-size = 1024\\ncompression-algorithm = lz4\\nswap-priority = 100\\n' > ${receita}`);
+  iniciar();
+  assert.equal(compressao(), 'lz4');
+  const mesa = abrirMesa();
+  const ajustes = criar(mesa);
+  await mesa.abrir();
+  await ajustes.comecar();
+  const itens = await ajustes.adotar({ zramtipo: 1 });
+  await mesa.fechar();
+  console.log(itens, raiz(`cat ${RECEITA_DO_ZRAM}`));
+  iniciar();
+  assert.equal(compressao(), 'zstd', 'continua depois de reiniciar');
+  assert.equal(await ajustes.mudou(itens), false);
+  await mesa.abrir();
+  await ajustes.desfazer(itens);
+  await mesa.fechar();
+  assert.equal(compressao(), 'lz4');
+  assert.equal(fs.existsSync(path.dirname(RECEITA_DO_ZRAM)), false);
+  iniciar();
+  assert.equal(compressao(), 'lz4', 'o próximo início volta a ser o de antes');
+  raiz(`systemctl stop dev-zram0.swap systemd-zram-setup@zram0.service; ${antiga ? `printf %s '${antiga.replaceAll("'", '')}' > ${receita}` : `rm -f ${receita}`}; systemctl daemon-reload`);
 }
 
 const memoria = createMemoriaLinux({ fs: fs.promises });
@@ -118,6 +149,7 @@ async function principal() {
     assert.equal(ler(CLUSTER), antes.cluster);
     assert.equal(ler('/sys/block/zram0/comp_algorithm'), antes.tipo);
     assert.equal(fs.existsSync(GUARDADO), false);
+    await noProximoInicio(criar);
     console.log('tudo mudou, foi medido e voltou');
   } finally {
     raiz('swapoff /dev/zram0; echo 1 > /sys/block/zram0/reset; true');

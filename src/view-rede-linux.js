@@ -1,5 +1,5 @@
 /*
- * Os dois ajustes da placa de rede no Linux, embaixo do teste da internet cheia (v0.11.21, item 24). Cada um diz se dá para
+ * Os ajustes da rede no Linux, embaixo do teste da internet cheia (v0.11.21, itens 24 e 71). Cada um diz se dá para
  * usar neste PC, e por quê; o botão pede a senha, mede, e só deixa ligado se melhorou.
  */
 (function () {
@@ -10,6 +10,7 @@
   const { fmtNumber } = window.NexoI18n;
   const PECAS = {
     fila: { titulo: () => t('cortex.net.filaTitulo'), explica: () => t('cortex.net.filaExplica'), botao: () => t('cortex.net.filaOrganizar'), confirmar: () => t('cortex.net.filaConfirmar') },
+    envio: { titulo: () => t('cortex.net.envioTitulo'), explica: () => t('cortex.net.envioExplica'), botao: () => t('cortex.net.envioTestar'), confirmar: () => t('cortex.net.envioConfirmar') },
     avisos: { titulo: () => t('cortex.net.avisosTitulo'), explica: () => t('cortex.net.avisosExplica'), botao: () => t('cortex.net.avisosTestar'), confirmar: () => t('cortex.net.avisosConfirmar') }
   };
   const PORQUE = {
@@ -17,11 +18,14 @@
       'sem-tc': () => t('cortex.net.filaSemTc'), virtual: () => t('cortex.net.placaVirtual'), alguem: () => t('cortex.net.filaDeAlguem'),
       notebook: () => t('cortex.net.filaNotebook'), 'sem-teste': () => t('cortex.net.filaSemTeste'), boa: () => t('cortex.net.filaBoa')
     },
+    envio: { 'sem-bbr': () => t('cortex.net.envioSemBbr'), ja: () => t('cortex.net.envioJa'), 'sem-teste': () => t('cortex.net.filaSemTeste'), boa: () => t('cortex.net.filaBoa') },
     avisos: {
       'sem-fio': () => t('cortex.net.avisosSemFio'), virtual: () => t('cortex.net.placaVirtual'), 'sem-ethtool': () => t('cortex.net.avisosSemEthtool'),
       'nao-tem': () => t('cortex.net.avisosNaoTem'), ja: () => t('cortex.net.avisosJa')
     }
   };
+  /** O jeito de enviar é a saída de quem não pode ter a fila: com ela à mão, nem aparece. */
+  const pecas = () => ['fila', 'envio', 'avisos'].filter((peca) => agora?.[peca].porque !== 'fila');
   let agora = null;
   let ocupada = '';
   const ditos = {}; // o que a última medição de cada peça disse
@@ -31,6 +35,7 @@
     if (estado === 'nao') return PORQUE[peca][porque]();
     if (estado !== 'ligada') return '';
     if (peca === 'avisos') return t('cortex.net.avisosLigado');
+    if (peca === 'envio') return t('cortex.net.envioLigado');
     return item.mbps ? t('cortex.net.filaLigada', { mbps: fmtNumber(item.mbps, { maximumFractionDigits: 1 }) }) : t('cortex.net.filaLigadaSemConta');
   }
 
@@ -45,7 +50,7 @@
 
   /** O PC reiniciou desde então: a mudança já saiu sozinha, e o Diário deixa de dizer que ela vale. */
   function fecharVelhas() {
-    const vale = ['fila', 'avisos'].filter((peca) => agora?.[peca].estado === 'ligada').map((peca) => `${peca} ${agora[peca].item.boot}`);
+    const vale = pecas().filter((peca) => agora?.[peca].estado === 'ligada').map((peca) => `${peca} ${agora[peca].item.boot}`);
     const velhas = Nexo.journal.list().filter((e) => e.actionId === 'rede-linux' && e.status === 'applied' && !vale.includes(`${e.before.item.peca} ${e.before.item.boot}`));
     for (const { id } of velhas) Nexo.journal.markReverted(id, t('cortex.net.redeSaiuSozinha'));
     if (velhas.length) Nexo.emit('journal');
@@ -54,7 +59,7 @@
   function render() {
     box.hidden = !agora;
     if (!agora) return;
-    box.innerHTML = ['fila', 'avisos'].map(linha).join('');
+    box.innerHTML = pecas().map(linha).join('');
     if (!ocupada) return;
     for (const botao of box.querySelectorAll('[data-rede]')) {
       botao.disabled = true;
@@ -77,7 +82,7 @@
     if (r.parado) { ditos[peca] = t('cortex.net.redeParado'); return; }
     ditos[peca] = `${r.resumo} ${t(r.ficou ? 'cortex.net.redeFicou' : 'cortex.net.redeNaoFicou')}`;
     if (!r.ficou) return;
-    Nexo.journal.record({ actionId: 'rede-linux', title: titulo(), risk: 'moderado', reversible: true, authorization, before: { item: r.item }, ganhos: [{ tipo: peca === 'fila' ? 'envio' : 'roteador', antes: r.antes, depois: r.depois }], detail: `${r.resumo} ${t('cortex.net.redeAteReiniciar')}` });
+    Nexo.journal.record({ actionId: 'rede-linux', title: titulo(), risk: 'moderado', reversible: true, authorization, before: { item: r.item }, ganhos: [{ tipo: peca === 'avisos' ? 'roteador' : 'envio', antes: r.antes, depois: r.depois }], detail: `${r.resumo} ${t('cortex.net.redeAteReiniciar')}` });
     Nexo.emit('journal');
   }
   /** Pelo botão daqui ou pelo Diário: quem chama marca a linha. */

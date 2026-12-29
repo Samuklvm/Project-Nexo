@@ -6,8 +6,8 @@
  *   createMesa({ fs }) → {
  *     abrir()                → { ok, motivo }   motivo: 'recusado' (fechou a senha) · 'sem-permissao' · 'ocupada' · 'caiu'
  *     guarda(arquivo), poe(arquivo, valor), zram(disco, tipo) → o valor lido de volta; recusado vira erro com .motivo
- *     fica(arquivo), solta(arquivo), zramFica(), volta() → true, ou erro
- *     fila(placa, kbit), filaFica(), filaSai(placa), avisos(placa, ligado, µs), avisosFica(), eco(endereço)   a placa de rede
+ *     fica(arquivo), solta(arquivo), zramFica(disco, reiniciando), volta() → true, ou erro
+ *     fila(placa, kbit), filaFica(), filaSai(placa), avisos(placa, ligado, µs), avisosFica(), envio(jeito), envioFica(), eco(endereço)   a rede
  *     fechar()               espera a casca devolver tudo e sair
  *     aberta() }
  */
@@ -95,13 +95,16 @@ function createMesa({ exe = linuxTool, spawnFn = spawn, prazoMs = PRAZO_MS, setT
     zram: (disco, tipo) => pedir('zram', disco, tipo),
     fica: (arquivo) => pedir('fica', arquivo).then(() => true),
     solta: (arquivo) => pedir('solta', arquivo).then(() => true),
-    zramFica: () => pedir('zramfica').then(() => true),
+    /** reiniciando: vale também para o próximo início, onde o sistema deixa. */
+    zramFica: (disco, reiniciando = true) => pedir('zramfica', disco, reiniciando ? 'fica' : 'solta').then(() => true),
     volta: () => pedir('volta').then(() => true),
     fila: (placa, kbit) => pedir('fila', placa, kbit),
     filaFica: () => pedir('filafica').then(() => true),
     filaSai: (placa) => pedir('filasai', placa).then(() => true),
     avisos: (placa, ligado, us) => pedir('avisos', placa, ligado ? 'on' : 'off', us),
     avisosFica: () => pedir('avisosfica').then(() => true),
+    envio: (jeito) => pedir('envio', jeito),
+    envioFica: () => pedir('enviofica').then(() => true),
     eco: (endereco) => pedir('eco', endereco)
   };
 }
