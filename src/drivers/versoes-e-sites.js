@@ -26,7 +26,10 @@
   const nvidiaLine = (name) => {
     const n = String(name || '');
     if (!/nvidia|geforce|quadro|rtx|gtx|titan|tesla/i.test(n)) return null;
-    if (/quadro|tesla|\bRTX\s?A\d{3,4}\b|\bRTX\s?\d{4}\s?Ada\b|\bRTX PRO\b|NVIDIA T\d{3,4}\b|NVIDIA A\d{2,3}\b/i.test(n)) return 'pro';
+    if (/\btesla\b|NVIDIA [AHL]\d{2,3}X?\b/i.test(n)) return 'datacenter';
+    if (/\bquadro (?:[pm]\d{3,4}|g[pv]100|k(?:2200|1200|620))/i.test(n)) return 'pro-legacy';
+    if (/\bquadro (?:k?\d|fx|nvs|cx)|\bNVS \d/i.test(n)) return 'ended';
+    if (/quadro|\bRTX\s?A\d{3,4}\b|\bRTX\s?\d{4}\s?Ada\b|\bRTX PRO\b|NVIDIA T\d{3,4}\b/i.test(n)) return 'pro';
     if (/\bGT\s?6\d\d\b|\bGT\s?7[1-4]0\b|\bGTX\s?(6\d\d|7[6-9]0)\b|(?:GTX TITAN( Black| Z)?$)/i.test(n)) return 'ended';
     if (/\bGTX\s?(9\d\d|10[5-8]0)\b|\bGTX\s?(745|750)\b|TITAN Xp?\b|\bGT\s?1030\b|\bMX\s?[1-3]\d0\b/i.test(n)) return 'legacy';
     return 'modern';
@@ -145,7 +148,8 @@
         base.installed = { ...base.installed, version: nvidiaVersion(item.version) || item.version };
         const top = latest?.nvidia?.[line];
         if (line === 'ended') { out.push(card({ ...base, state: 'ended', note: t('system.drivers.nvidiaEncerrouAtualizacoesDestaGeracao'), action: { label: t('system.drivers.siteNvidia'), url: PAGES.nvidia } })); continue; }
-        if (line === 'pro') { out.push(card({ ...base, state: 'check', note: t('system.drivers.placaProfissionalDriverLinhaRtx'), action: { label: t('system.drivers.siteNvidia'), url: PAGES.nvidia } })); continue; }
+        // Placa de servidor: a NVIDIA não tem lista aberta para ela, então quem responde é o Windows Update.
+        if (line === 'datacenter') { out.push(Object.assign(card({ ...base, ...noLatest() }), { peloWindows: true })); continue; }
         if (top) {
           const newer = base.installed.version && compare(top.version, base.installed.version) > 0;
           out.push(card({
@@ -158,13 +162,13 @@
         }
         out.push(card({ ...base, ...noLatest(), action: { label: t('system.drivers.siteNvidia'), url: PAGES.nvidia } }));
       } else if (maker === 'AMD') {
-        if (runtimes?.amd) base.installed = { ...base.installed, version: `Adrenalin ${runtimes.amd}` };
-        const age = noLatest();
-        out.push(card({ ...base, ...age, action: { label: t('system.drivers.siteAmd'), url: PAGES.amd }, note: age.note || t('system.drivers.amdNaoPublicaVersaoMais') }));
+        const { installed, ...resposta } = ctx.amdVideo(item, latest, runtimes);
+        const cartao = card({ ...base, ...resposta, installed: { ...base.installed, ...installed }, action: { label: t('system.drivers.siteAmd'), url: PAGES.amd } });
+        // Placa profissional: o driver dela não está nas páginas que o Nexo lê.
+        out.push(ctx.amdLine(item.name) ? cartao : Object.assign(cartao, { peloWindows: true }));
       } else if (maker === 'Intel') {
-        // Vídeo integrado de notebook: muitas vezes só o driver do fabricante do notebook funciona bem.
-        const age = noLatest();
-        out.push(card({ ...base, ...age, action: mobile && support ? { label: t('system.drivers.suporte', { maker: support.maker }), url: support.url } : { label: t('system.drivers.assistenteIntel'), url: PAGES.intel }, note: age.note || (mobile ? t('system.drivers.notebookPrefiraDriverVideoSite') : t('system.drivers.assistenteOficialIntelDetectaVersao')) }));
+        // A lista da Intel e o Windows Update entram depois, em drivers/resolver.js.
+        out.push(card({ ...base, ...noLatest(), action: mobile && support ? { label: t('system.drivers.suporte', { maker: support.maker }), url: support.url } : { label: t('system.drivers.assistenteIntel'), url: PAGES.intel } }));
       } else {
         out.push(card({ ...base, ...noLatest(), action: support ? { label: t('system.drivers.suporte', { maker: support.maker }), url: support.url } : null }));
       }
@@ -210,13 +214,13 @@
       return card({ id: `audio-${item.name}`, icon: 'i-sound', source: item, name: item.name, maker, purpose: t('system.drivers.somCaixasFonesMicrofone'), installed: installedOf(item), ...noLatest(), action: vendorAction(maker, support) });
     });
   }
-  function boardCards(devices, now, support) {
+  function boardCards(devices, runtimes, latest, support) {
     const parts = devices.filter((item) => item.cls === 'SYSTEM' && /intel|amd|advanced micro/i.test(item.provider || '') && /management engine|serial io|smbus|gpio|psp|chipset|pci express root|i2c|dynamic tuning|gna|platform|pmf|ppm|uart/i.test(item.name));
     if (!parts.length) return [];
     const maker = chipMaker(parts[0]);
     const newest = [...parts].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
     const action = maker === 'AMD' && support?.kind !== 'notebook' ? { label: t('system.drivers.chipsetSiteAmd'), url: PAGES.amd } : vendorAction(maker, support);
-    return [card({ id: 'placa-chipset', icon: 'i-board', source: newest, name: `Chipset ${maker || ''}`.trim(), maker, purpose: tp('system.drivers.componentesPlacaGerenciamentoEnergiaBarramentos', parts.length), installed: installedOf(newest), ...noLatest(), action, extra: parts.slice(0, 6).map((item) => item.name) })];
+    return [card({ id: 'placa-chipset', icon: 'i-board', source: newest, name: `Chipset ${maker || ''}`.trim(), maker, purpose: tp('system.drivers.componentesPlacaGerenciamentoEnergiaBarramentos', parts.length), installed: installedOf(newest), ...noLatest(), ...(maker === 'AMD' ? ctx.amdChipset(latest, runtimes) : null), action, extra: parts.slice(0, 6).map((item) => item.name) })];
   }
   function diskCards(devices, now, support) {
     const list = devices.filter((item) => item.cls === 'SCSIADAPTER' || item.cls === 'HDC');

@@ -4,22 +4,28 @@
  *
  * resolver({ items, latest, devices, missing }) muda os cartões no lugar. latest.windowsUpdate vem de
  * electron/drivers/windows-update.cjs: { pending, at, erro, drivers }.
+ * latest.fabricantes vem de electron/drivers/fabricantes.cjs.
  *   oferta para a peça  → "Atualização disponível" (peça sem driver ou com erro continua dizendo isso), com o Baixar
  *   nada melhor         → "Em dia"; se o driver é o do próprio Windows, "Cuidado pelo Windows"
  *   ainda perguntando   → "Conferindo"; sem resposta → "Ainda sem conferir"
- * Placa de vídeo: a versão da NVIDIA, da AMD e da Intel não se decide por aqui (o Windows Update costuma ficar para trás).
+ *   a Intel respondeu   → o pacote dela, se for o mais novo; senão, "Em dia", dizendo que ela confirmou (drivers/fabricantes.js)
+ * Placa de vídeo: quem lançou é que responde (NVIDIA, AMD e Intel), porque o Windows Update costuma ficar para trás. Só a placa que
+ * o fabricante não põe em lista nenhuma (profissional da AMD, de servidor da NVIDIA) fica com o Windows Update.
  */
 (function (root, parte) {
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['drivers/resolver'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
   const { t, fmtDate, fmtList } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
-  const { CATALOG_HOSTS, GROUP_ICON, GROUP_OF, Oem, card, compare, dl, monthText, sizeText } = ctx;
+  const { CATALOG_HOSTS, GROUP_ICON, GROUP_OF, Oem, card, comIntel, compare, dl, monthText, sizeText } = ctx;
   /** Estas classes completam um driver que já existe (painel, ajuste do fabricante do PC): nunca tomam o lugar dele. */
   const COMPLEMENTO = new Set(['EXTENSION', 'SOFTWARECOMPONENT']);
   /** Peça que já tem quem responda por ela: o pacote do fabricante do PC, ou o próprio fabricante do vídeo. */
   const videoDe = (item) => (item.id.startsWith('video-') ? item.maker : null);
-  const jaResolvida = (item) => Boolean(item.coveredBy) || (videoDe(item) === 'NVIDIA' && ['update', 'ok', 'ended'].includes(item.state)) || (videoDe(item) === 'AMD' && item.state !== 'missing');
+  const FECHADO = new Set(['update', 'ok', 'ended']);
+  const doFabricante = (item) => ['NVIDIA', 'AMD'].includes(videoDe(item)) && !item.peloWindows;
+  const jaResolvida = (item) => Boolean(item.coveredBy) || (doFabricante(item) && (FECHADO.has(item.state) || (videoDe(item) === 'AMD' && item.state !== 'missing')))
+    || (item.id === 'placa-chipset' && FECHADO.has(item.state));
 
   /** 0 = não é desta peça; quanto maior, mais certeiro o código. */
   function serve(oferta, peca) {
@@ -55,10 +61,13 @@
   }
 
   const POR_CONFERIR = new Set(['check', 'generic']);
-  function semOferta(item, resposta) {
-    if (!item.sourceName || !POR_CONFERIR.has(item.state) || videoDe(item) === 'NVIDIA') return;
-    if (resposta !== 'respondeu') { if (resposta === 'perguntando' && item.state === 'check') item.state = 'checking'; return; }
-    if (videoDe(item)) return; // AMD e Intel lançam no site delas antes de mandar ao Windows Update
+  /** Vídeo Intel: enquanto ela não responde, o "nada mais novo" do Windows Update ainda não basta. */
+  const faltaIntel = (item, intel) => videoDe(item) === 'Intel' && Boolean(intel) && (intel.erro || !intel.at);
+  function semOferta(item, resposta, intel) {
+    if (!item.sourceName || !POR_CONFERIR.has(item.state) || doFabricante(item)) return;
+    const perguntando = resposta === 'perguntando' || (faltaIntel(item, intel) && intel.pending);
+    if (perguntando || resposta !== 'respondeu') { if (perguntando && item.state === 'check') item.state = 'checking'; return; }
+    if (faltaIntel(item, intel)) return;
     const doWindows = item.state === 'generic';
     item.state = doWindows ? 'windows' : 'ok';
     item.note = doWindows ? t('system.drivers.windowsCuidaDeste') : [item.note, t('system.drivers.nadaMelhorWindowsUpdate')].filter(Boolean).join(' ');
@@ -74,8 +83,10 @@
     return [grupo, item];
   }
 
-  function resolver({ items, latest, devices, missing }) {
+  function resolver({ items, latest, devices, missing, notebook = false }) {
     const wu = latest?.windowsUpdate;
+    const intel = latest?.fabricantes?.intel;
+    const daIntel = Array.isArray(intel?.drivers) ? intel.drivers : [];
     const resposta = !wu ? null : wu.at && !wu.erro ? 'respondeu' : wu.pending ? 'perguntando' : 'calado';
     const porNome = new Map();
     for (const peca of [...(devices || []), ...(missing || [])]) porNome.set(peca.name, [...(porNome.get(peca.name) || []), peca]);
@@ -88,8 +99,11 @@
       if (item.coveredBy && item.state === 'check') item.state = 'oem'; // quem responde é o pacote do fabricante do PC
       if (jaResolvida(item)) continue;
       // Mesma versão que a instalada: o Windows Update só quer reinstalar.
-      if (oferta && !(oferta.version && item.installed?.version && compare(oferta.version, item.installed.version) === 0)) oferecer(item, oferta);
-      else semOferta(item, resposta);
+      const nova = oferta && !(oferta.version && item.installed?.version && compare(oferta.version, item.installed.version) === 0) ? oferta : null;
+      const pacote = item.kind === 'oem' ? null : escolher(daIntel, pecas);
+      if (pacote && comIntel(item, pacote, { windows: nova, perguntando: resposta === 'perguntando', notebook })) continue;
+      if (nova) oferecer(item, nova);
+      else semOferta(item, resposta, intel);
     }
     for (const oferta of sobram.slice(0, 20)) {
       const [grupo, item] = cartaoSolto(oferta);

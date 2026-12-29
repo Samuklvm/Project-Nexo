@@ -4,7 +4,7 @@
  *    componentes que os jogos usam (Visual C++, DirectX 9, .NET, Vulkan, PhysX), mais placa-mãe/notebook para achar a
  *    página de suporte certa.
  *  - Online, só de fontes oficiais e só leitura: o serviço de busca de drivers da NVIDIA e o índice de versões do .NET
- *    da Microsoft, o fabricante do PC e o que o Windows Update tem para este PC (drivers/windows-update.cjs).
+ *    da Microsoft, as listas da Intel e da AMD (drivers/fabricantes.cjs), o fabricante do PC e o que o Windows Update tem para este PC (drivers/windows-update.cjs).
  *  - O que vem da internet é tratado como dado não confiável: versão no formato esperado, link só https e só do
  *    domínio do fabricante.
  */
@@ -15,6 +15,10 @@ const OemCatalogs = require('./oem-catalogs.cjs');
 const MsCatalog = require('./ms-catalog.cjs');
 const Oem = require('../src/oem.js');
 const Pnp = require('./drivers/pnp.cjs');
+const Nvidia = require('./drivers/nvidia.cjs');
+const { nvidiaLine, nvidiaUrl, officialLink, parseNvidia } = Nvidia;
+const { createFabricantes } = require('./drivers/fabricantes.cjs');
+const { amdDoPC } = require('../src/drivers.js');
 const { createWindowsUpdate } = require('./drivers/windows-update.cjs');
 const { ALL_DRIVERS_SCRIPT, COMPONENTES_SCRIPT, RUNTIMES_SCRIPT } = require('./drivers/scripts.cjs');
 
@@ -88,73 +92,6 @@ function parseRuntimes(stdout) {
   };
 }
 
-/* ---------------- NVIDIA: o serviço oficial de busca de drivers ---------------- */
-const NV_ENDPOINT = 'https://gfwsl.geforce.com/services_toolkit/services/com/nvidia/services/AjaxDriverService.php';
-// Série/produto de referência de cada linha: o Game Ready é o mesmo para todas as GeForce da linha (desktop e notebook).
-//  modern: RTX 20 em diante e GTX 16 (Turing+); legacy: GTX 900/10 (Maxwell/Pascal), que ficaram num ramo próprio.
-const NV_LINES = { modern: { psid: 131, pfid: 1092 }, legacy: { psid: 98, pfid: 778 } };
-// Notebook: o pacote é outro (mesmo número de versão, instalador "-notebook-"). Séries do serviço oficial
-// lookupValueSearch (TypeID=2/3): RTX 40 Series (Notebooks) 129 / RTX 4070 Laptop GPU 1006; GeForce 10 Series (Notebooks) 102 / GTX 1060 821.
-const NV_LINES_NOTEBOOK = { modern: { psid: 129, pfid: 1006 }, legacy: { psid: 102, pfid: 821 } };
-function nvidiaUrl(line = 'modern', { win11 = true, notebook = false } = {}) {
-  const lines = notebook ? NV_LINES_NOTEBOOK : NV_LINES;
-  const ref = lines[line] || lines.modern;
-  const params = new URLSearchParams({ func: 'DriverManualLookup', psid: String(ref.psid), pfid: String(ref.pfid), osID: win11 ? '135' : '57', languageCode: '1033', isWHQL: '0', beta: '0', dltype: '-1', dch: '1', upCRD: '0', qnf: '0', sort1: '1', numberOfResults: '1' });
-  return `${NV_ENDPOINT}?${params}`;
-}
-const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
-const safeDecode = (value) => { try { return decodeURIComponent(String(value || '')); } catch { return String(value || ''); } };
-const officialLink = (value, domains) => {
-  try {
-    const url = new URL(String(value || ''));
-    const host = url.hostname.toLowerCase();
-    return url.protocol === 'https:' && !url.username && !url.password && !url.port && domains.some((domain) => host === domain || host.endsWith(`.${domain}`)) ? url.href : null;
-  } catch { return null; }
-};
-/*
- * Para quais jogos o driver é "Game Ready": a NVIDIA escreve no começo das notas ("<b>Game Ready for A & B</b>").
- * Só o trecho em destaque, sem as tags, no máximo 8 nomes.
- */
-function gameReadyOf(raw) {
-  const html = safeDecode(raw).slice(0, 4000);
-  const key = 'game ready for ';
-  const at = html.toLowerCase().indexOf(key);
-  if (at < 0) return [];
-  let rest = html.slice(at + key.length);
-  const stops = ['</b>', '<br', '</p>', '. '].map((s) => rest.toLowerCase().indexOf(s)).filter((i) => i >= 0);
-  if (stops.length) rest = rest.slice(0, Math.min(...stops));
-  const clean = rest.replace(/<[^>]{0,200}>/g, ' ').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').slice(0, 400);
-  // Separa por ", " e pelo último " & "/" and ", só quando os dois lados parecem nomes de jogo (começam com maiúscula ou
-  // número e o da esquerda tem mais de uma palavra): "Ratchet & Clank" e "Indiana Jones and the Great Circle" ficam inteiros.
-  const parts = clean.split(/,\s+/).map((p) => p.trim()).filter(Boolean);
-  const out = [];
-  parts.forEach((part, i) => {
-    const last = i === parts.length - 1;
-    const amp = part.lastIndexOf(' & ');
-    const and = part.lastIndexOf(' and ');
-    const cut = last ? Math.max(amp, and) : -1;
-    const left = cut > 0 ? part.slice(0, cut).trim() : '';
-    const right = cut > 0 ? part.slice(cut + (cut === amp ? 3 : 5)).trim() : '';
-    const looksLikeTitle = (t) => /^[A-Z0-9]/.test(t);
-    if (left && right && looksLikeTitle(right) && (parts.length > 1 || left.includes(' '))) out.push(left, right);
-    else out.push(part.replace(/^(?:and|&)\s+/, ''));
-  });
-  return out.map((name) => text(name, 60)).filter((name) => name.length > 1).slice(0, 8);
-}
-function parseNvidia(json) {
-  const info = json?.IDS?.[0]?.downloadInfo;
-  if (!info || String(json?.Success) !== '1') return null;
-  const v = String(info.Version || '');
-  if (!/^\d{3}\.\d{2}$/.test(v)) return null;
-  const m = /([A-Z][a-z]{2}) (\d{1,2}), (\d{4})/.exec(String(info.ReleaseDateTime || ''));
-  const date = m && MONTHS[m[1]] ? `${m[3]}-${String(MONTHS[m[1]]).padStart(2, '0')}-${m[2].padStart(2, '0')}` : null;
-  return {
-    version: v, date, name: text(safeDecode(info.Name), 60) || 'GeForce Game Ready Driver',
-    details: officialLink(info.DetailsURL, ['nvidia.com']), download: officialLink(info.DownloadURL, ['nvidia.com']), size: text(String(info.DownloadURLFileSize || ''), 12) || null,
-    gameReady: gameReadyOf(info.ReleaseNotes)
-  };
-}
-
 /* ---------------- .NET: o índice oficial de versões da Microsoft ---------------- */
 const DOTNET_INDEX = 'https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json';
 function parseDotnet(json) {
@@ -178,20 +115,6 @@ function parseDotnetRelease(json) {
   const sha512 = /^[0-9a-f]{128}$/i.test(String(file?.hash || '')) ? String(file.hash).toLowerCase() : null;
   const v = version(desk?.version);
   return url && sha512 && v ? { version: v, url, sha512 } : null;
-}
-
-/**
- * Qual linha da NVIDIA consultar para a placa: 'modern' (Turing em diante), 'legacy' (Maxwell/Pascal, ramo próprio),
- * 'ended' (Kepler: a NVIDIA não lança mais driver), 'pro' (Quadro/RTX profissional: driver de outra linha, sem consulta)
- * ou null (não é NVIDIA).
- */
-function nvidiaLine(name) {
-  const n = String(name || '');
-  if (!/nvidia|geforce|quadro|rtx|gtx|titan|tesla/i.test(n)) return null;
-  if (/quadro|tesla|\bRTX\s?A\d{3,4}\b|\bRTX\s?\d{4}\s?Ada\b|\bRTX PRO\b|NVIDIA T\d{3,4}\b|NVIDIA A\d{2,3}\b/i.test(n)) return 'pro';
-  if (/(?:\bGT\s?6\d\d\b)|(?:\bGT\s?7[1-4]0\b)|(?:\bGTX\s?(?:6\d\d|7[6-9]0)\b)|(?:GTX TITAN(?: Black| Z)?$)/i.test(n)) return 'ended';
-  if (/\bGTX\s?(9\d\d|10[5-8]0)\b|\bGTX\s?(745|750)\b|TITAN Xp?\b|\bGT\s?1030\b|\bMX\s?[1-3]\d0\b/i.test(n)) return 'legacy';
-  return 'modern';
 }
 
 /*
@@ -220,11 +143,13 @@ function iconSources(runtimes) {
   return out;
 }
 
-function createDrivers({ runPowerShellCode, pnp = null, windowsUpdate = null, fetchJson, fetchText = null, fetchBytes = null, fs = null, catalogDir = null, oemLimitMs, fileIcon = null, now = () => Date.now(), platform = process.platform } = {}) {
+const LINHAS_NVIDIA = new Set(['modern', 'legacy', 'pro', 'pro-legacy']);
+function createDrivers({ runPowerShellCode, pnp = null, windowsUpdate = null, nvidiaStudio = () => false, fetchJson, fetchText = null, fetchBytes = null, fs = null, catalogDir = null, oemLimitMs, fileIcon = null, now = () => Date.now(), platform = process.platform } = {}) {
   // Catálogo oficial do fabricante do PC (Dell, HP, Lenovo, ASUS...): só quando o app injeta rede, disco e pasta.
   // Último recurso (parte 3): Catálogo da Microsoft, só para peça sem driver e sem fabricante identificável.
   const msCatalog = typeof fetchText === 'function' ? MsCatalog.createMsCatalog({ fetchText, now }) : null;
   const doWindows = windowsUpdate ? createWindowsUpdate({ now, ...windowsUpdate, linkDe: (id) => (msCatalog ? msCatalog.linkDe(id) : Promise.resolve(null)) }) : null;
+  const doFabricante = fetchBytes ? createFabricantes({ fetchBytes, now }) : null;
   const oemCatalogs = OemCatalogs.createOemCatalogs({ fetchBytes, runPowerShellCode, fs, catalogDir, now, ...(oemLimitMs ? { limitMs: oemLimitMs } : {}) });
   const iconCache = new Map(); // caminho → data: URL (ou null)
   async function localIcons(runtimes) {
@@ -250,6 +175,11 @@ function createDrivers({ runPowerShellCode, pnp = null, windowsUpdate = null, fe
     if (value) online.set(url, { at: now(), value });
     return value;
   }
+  /** Com o ramo para criação escolhido em Ajustes, vale o Studio; a linha que não tem Studio continua no Game Ready. */
+  async function daNvidia(line, options) {
+    const studio = nvidiaStudio() && line === 'modern' ? await cachedFetch(nvidiaUrl(line, { ...options, studio: true }), parseNvidia) : null;
+    return studio || cachedFetch(nvidiaUrl(line, options), parseNvidia);
+  }
   async function readLocal(force) {
     if (local && !force && now() - localAt < 10 * 60 * 1000) return local;
     const aparelhos = pnp ? await pnp.ler() : null;
@@ -269,11 +199,11 @@ function createDrivers({ runPowerShellCode, pnp = null, windowsUpdate = null, fe
     const latest = {};
     if (allowOnline) {
       const win11 = (runtimes?.os?.build || 0) >= 22000;
-      const lines = [...new Set((devices || []).filter((item) => item.cls === 'DISPLAY').map((item) => nvidiaLine(item.name)).filter((line) => line === 'modern' || line === 'legacy'))];
-      const nv = await Promise.all(lines.map(async (line) => [line, await cachedFetch(nvidiaUrl(line, { win11 }), parseNvidia)]));
+      const lines = [...new Set((devices || []).filter((item) => item.cls === 'DISPLAY').map((item) => nvidiaLine(item.name)).filter((line) => LINHAS_NVIDIA.has(line)))];
+      const nv = await Promise.all(lines.map(async (line) => [line, await daNvidia(line, { win11 })]));
       if (nv.length) latest.nvidia = Object.fromEntries(nv);
       if (nv.length && runtimes?.board?.mobile === true) {
-        latest.nvidiaNotebook = Object.fromEntries(await Promise.all(lines.map(async (line) => [line, await cachedFetch(nvidiaUrl(line, { win11, notebook: true }), parseNvidia)])));
+        latest.nvidiaNotebook = Object.fromEntries(await Promise.all(lines.map(async (line) => [line, await daNvidia(line, { win11, notebook: true })])));
       }
       if (runtimes?.desktop?.length) {
         latest.dotnet = await cachedFetch(DOTNET_INDEX, parseDotnet);
@@ -287,6 +217,10 @@ function createDrivers({ runPowerShellCode, pnp = null, windowsUpdate = null, fe
         try { oem = await oemCatalogs.lookup({ runtimes, devices: [...(devices || []), ...(genericDevices || []), ...(runtimes?.missing || [])] }); } catch { oem = null; }
         if (oem) latest.oem = oem;
       }
+      if (doFabricante) {
+        latest.fabricantes = doFabricante.lookup({ force, build: runtimes?.os?.build || 0, linhasAmd: amdDoPC(devices || [], runtimes?.board),
+          aparelhos: [...(devices || []), ...(others || []), ...(genericDevices || []), ...(runtimes?.missing || [])] });
+      }
       if (doWindows) latest.windowsUpdate = doWindows.lookup({ force });
       if (msCatalog) {
         const covered = new Set(Oem.matchPackages(runtimes?.missing || [], latest.oem?.packages || []).flatMap((m) => m.devices));
@@ -299,8 +233,8 @@ function createDrivers({ runPowerShellCode, pnp = null, windowsUpdate = null, fe
     return { platform, devices: devices || [], others: others || [], genericDevices: genericDevices || [], generic, runtimes, latest, icons, at: now() };
   }
   // A busca do fabricante do PC roda em segundo plano; isto espera ela terminar (a tela pergunta de novo depois).
-  const oemSettled = () => Promise.all([oemCatalogs ? oemCatalogs.settled() : null, msCatalog ? msCatalog.settled() : null, doWindows ? doWindows.settled() : null]).then(() => undefined);
+  const oemSettled = () => Promise.all([oemCatalogs ? oemCatalogs.settled() : null, msCatalog ? msCatalog.settled() : null, doWindows ? doWindows.settled() : null, doFabricante ? doFabricante.settled() : null]).then(() => undefined);
   return { scan, oemSettled };
 }
 
-module.exports = { expandCabScript: OemCatalogs.expandCabScript, createDrivers, parseDotnetRelease, dotnetReleaseUrl, NV_LINES_NOTEBOOK, iconSources, iconPath, ALL_DRIVERS_SCRIPT, RUNTIMES_SCRIPT, parseRuntimes, parseAllDrivers, parseNvidia, parseDotnet, nvidiaUrl, nvidiaLine, officialLink, NV_ENDPOINT, DOTNET_INDEX };
+module.exports = { expandCabScript: OemCatalogs.expandCabScript, createDrivers, parseDotnetRelease, dotnetReleaseUrl, iconSources, iconPath, ALL_DRIVERS_SCRIPT, RUNTIMES_SCRIPT, parseRuntimes, parseAllDrivers, parseDotnet, DOTNET_INDEX, ...Nvidia };

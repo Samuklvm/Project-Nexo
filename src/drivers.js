@@ -3,21 +3,21 @@
  * jogos, placa/notebook e as versões mais recentes das fontes oficiais) e monta os grupos e os cartões da página:
  * nome, para que serve, versão instalada e a mais recente, o estado e o botão para o site oficial certo.
  *  - O que o Windows Update tem para a peça entra no cartão dela (drivers/resolver.js), com o arquivo do Catálogo da Microsoft.
- *  - Sem a versão mais recente (fabricante sem consulta pública, ou sem internet), o estado vem da idade do driver.
+ *  - O que a AMD e a Intel publicaram para a peça entra no cartão dela (drivers/fabricantes.js).
  *  - Pacote do fabricante do PC (Dell, HP, Lenovo, ASUS): cartão próprio no grupo da peça, com Baixar; a peça coberta
  *    aponta para ele. Vídeo fica sempre com NVIDIA/AMD/Intel; BIOS só vira aviso.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./vendors.js'), require('./oem.js'), [require('./drivers/versoes-e-sites.js'), require('./drivers/outros-dispositivos.js'), require('./drivers/download.js'), require('./drivers/resolver.js'), require('./drivers/grupos.js')]);
-  else root.NexoDrivers = factory(root.NexoVendors, root.NexoOem, ['versoes-e-sites', 'outros-dispositivos', 'download', 'resolver', 'grupos'].map((nome) => root.NexoPartes[`drivers/${nome}`]));
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./vendors.js'), require('./oem.js'), [require('./drivers/versoes-e-sites.js'), require('./drivers/fabricantes.js'), require('./drivers/outros-dispositivos.js'), require('./drivers/download.js'), require('./drivers/resolver.js'), require('./drivers/grupos.js')]);
+  else root.NexoDrivers = factory(root.NexoVendors, root.NexoOem, ['versoes-e-sites', 'fabricantes', 'outros-dispositivos', 'download', 'resolver', 'grupos'].map((nome) => root.NexoPartes[`drivers/${nome}`]));
 })(typeof self !== 'undefined' ? self : this, function (Vendors, Oem, partes) {
   const ctx = { Oem, Vendors };
-  partes.forEach((instalar) => instalar(ctx)); // versoes-e-sites, outros-dispositivos, download, resolver, grupos
+  partes.forEach((instalar) => instalar(ctx)); // versoes-e-sites, fabricantes, outros-dispositivos, download, resolver, grupos
   const {
-    GROUPS, OEM_NAME, PAGES, STATES, biosNewer, brands, build, bulkNames, chipMaker, chips, compare, constellation,
+    GROUPS, OEM_NAME, PAGES, STATES, amdDoPC, amdLine, biosNewer, brands, build, bulkNames, chipMaker, chips, compare, constellation,
     coversText, downloadFor, filterModel, gameReadyText, headline, historyText, installOutcome, keepsZone,
     monthText, navDot, needsAttention, nvidiaLine, nvidiaVersion, oemLine, phaseText, progressText, runBulk,
     silentFor, sortItems, supportPage, trackHistory, updatePlan, vendorOf, windowsUpdateLine
   } = ctx;
-  return { build, silentFor, runBulk, bulkNames, constellation, sortItems, needsAttention, filterModel, chips, navDot, gameReadyText, trackHistory, historyText, updatePlan, biosNewer, oemLine, windowsUpdateLine, coversText, OEM_NAME, downloadFor, keepsZone, installOutcome, progressText, phaseText, headline, brands, vendorOf, compare, nvidiaVersion, nvidiaLine, supportPage, chipMaker, monthText, GROUPS, STATES, PAGES };
+  return { build, silentFor, runBulk, bulkNames, constellation, sortItems, needsAttention, filterModel, chips, navDot, gameReadyText, trackHistory, historyText, updatePlan, biosNewer, oemLine, windowsUpdateLine, coversText, OEM_NAME, downloadFor, keepsZone, installOutcome, progressText, phaseText, headline, brands, vendorOf, compare, nvidiaVersion, nvidiaLine, amdLine, amdDoPC, supportPage, chipMaker, monthText, GROUPS, STATES, PAGES };
 });

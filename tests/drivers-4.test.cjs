@@ -40,12 +40,12 @@ test('AMD: vídeo e chipset (desktop) ganham "Baixar e instalar pelo site da AMD
 });
 test('textos: esperando a AMD, instalando sem janela e erros novos', () => {
   assert.match(D.phaseText({ id: 'video-amd', phase: 'site' }), /site da AMD/);
-  assert.match(D.phaseText({ id: 'placa-chipset', phase: 'site' }), /placa-mãe/);
+  assert.match(D.phaseText({ id: 'placa-chipset', phase: 'site' }), /site da AMD/);
   assert.match(D.phaseText({ phase: 'installing', quiet: true }), /sem janela/);
   assert.match(D.phaseText({ phase: 'installing', quiet: false }), /janela do fabricante/);
   assert.notEqual(D.phaseText({ phase: 'error', error: 'site' }), D.phaseText({ phase: 'error', error: 'xyz' }));
 });
-test('atualizar tudo: AMD em dia não entra (não reinstala o Adrenalin toda vez) e chipset AMD nunca entra', () => {
+test('atualizar tudo: AMD sem versão conferida não entra (não reinstala o Adrenalin toda vez)', () => {
   const model = D.build(amdData(), NOW);
   const ids = D.updatePlan(model);
   assert.ok(!ids.some((id) => /amd|chipset/i.test(id)), ids.join(','));

@@ -26,7 +26,7 @@
     const support = supportPage(runtimes?.board || {});
     const items = {
       video: videoCards(devices, runtimes, latest, now, support), rede: netCards(devices, now, support), audio: audioCards(devices, now, support),
-      placa: boardCards(devices, now, support), disco: diskCards(devices, now, support), bluetooth: bluetoothCards(devices, now, support),
+      placa: boardCards(devices, runtimes, latest, support), disco: diskCards(devices, now, support), bluetooth: bluetoothCards(devices, now, support),
       semdriver: missingCards(runtimes, support), jogos: runtimeCards(runtimes, latest, devices)
     };
     // "Todos os outros": o que sobrou das classes principais com driver de fabricante (placa de captura, adaptador de
@@ -57,7 +57,7 @@
       const by = item.sourceName && oem.covered.get(item.sourceName);
       if (by && !item.id.startsWith('video-')) { item.coveredBy = by; item.action = null; item.download = null; }
     }
-    resolver({ items, latest, devices: [...devices, ...(Array.isArray(data.others) ? data.others : []), ...(Array.isArray(data.genericDevices) ? data.genericDevices : [])], missing: runtimes?.missing });
+    resolver({ items, latest, notebook: runtimes?.board?.mobile === true, devices: [...devices, ...(Array.isArray(data.others) ? data.others : []), ...(Array.isArray(data.genericDevices) ? data.genericDevices : [])], missing: runtimes?.missing });
     for (const [group, list] of Object.entries(oem.cards)) items[group] = [...list, ...(items[group] || [])];
     for (const list of Object.values(items)) for (const item of list) if (item.download) item.download = { ...item.download, silent: silentFor(item.download) };
     // Ordem guiada: em cada grupo, o que precisa de ação primeiro (a ordem de antes vale no empate).
@@ -66,7 +66,7 @@
     // Cada peça conta uma vez: a que o pacote do fabricante cobre aparece pelo cartão do pacote.
     const count = (...states) => all.filter((item) => !item.coveredBy && states.includes(item.state)).length;
     const summary = { total: all.length, update: count('update'), missing: count('missing', 'problem'), old: count('old'), generic: count('generic'), ok: count('ok', 'windows'), check: count('check', 'checking', 'ended'), oem: count('oem') };
-    return { groups, summary, support, oem: oemInfo(latest.oem, runtimes), catalogPending: latest?.catalog?.pending === true, windowsUpdate: latest?.windowsUpdate || null, online: Boolean(latest?.nvidia || latest?.dotnet || (latest?.oem && !latest.oem.error && !latest.oem.pending && !latest.oem.noList && Array.isArray(latest.oem.packages) && latest.oem.packages.length)), at: data.at || now };
+    return { groups, summary, support, oem: oemInfo(latest.oem, runtimes), catalogPending: latest?.catalog?.pending === true, windowsUpdate: latest?.windowsUpdate || null, fabricantesPending: latest?.fabricantes?.pending === true, online: Boolean(latest?.nvidia || latest?.dotnet || (latest?.oem && !latest.oem.error && !latest.oem.pending && !latest.oem.noList && Array.isArray(latest.oem.packages) && latest.oem.packages.length)), at: data.at || now };
   }
   /** Precisa de atenção = o Nexo SABE que há algo a fazer (e a peça não está coberta por um pacote). */
   const needsAttention = (item) => Boolean(item) && !item.coveredBy && ['update', 'missing', 'problem', 'generic', 'old'].includes(item.state);

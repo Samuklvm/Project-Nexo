@@ -30,7 +30,7 @@ function VC($arch) {
 }
 # Runtimes, e os programas oficiais que atualizam drivers (assistente da Intel, G HUB, GG, Synapse, iCUE, AMD).
 $un = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
-  Where-Object { [string]$_.DisplayName -match 'Visual C\+\+ .*Redistributable|PhysX|Logitech G HUB|SteelSeries GG|Razer Synapse|iCUE|Driver & Support Assistant|AMD Software' } |
+  Where-Object { [string]$_.DisplayName -match 'Visual C\+\+ .*Redistributable|PhysX|Logitech G HUB|SteelSeries GG|Razer Synapse|iCUE|Driver & Support Assistant|AMD Software|AMD Chipset Software' } |
   Sort-Object { if ([string]$_.DisplayName -match 'Visual C\+\+') { 1 } else { 0 } } |
   ForEach-Object { @{ name = [string]$_.DisplayName; version = [string]$_.DisplayVersion } } | Select-Object -First 80)
 # Programas instalados com ícone (DisplayIcon): o ícone de verdade de cada componente e de cada fabricante vem daqui.
@@ -49,7 +49,9 @@ foreach ($root in @("$env:ProgramFiles\dotnet\shared\Microsoft.WindowsDesktop.Ap
 $vk = $null
 $vkf = Get-Item "$sys\vulkan-1.dll"
 if ($vkf) { $vk = [string]$vkf.VersionInfo.ProductVersion }
-$amd = Get-ItemProperty 'HKLM:\SOFTWARE\AMD\CN'
+# A versão do Adrenalin fica na chave do driver de vídeo; as mais antigas também deixam em AMD\CN.
+$amd = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0*' | Where-Object { $_.RadeonSoftwareVersion } | Select-Object -First 1
+if (-not $amd) { $amd = Get-ItemProperty 'HKLM:\SOFTWARE\AMD\CN' }
 ` + semDriver + String.raw`$out = @{
   os = @{ build = [int]$os.CurrentBuild; name = [string]$os.ProductName; display = [string]$os.DisplayVersion }
   board = @{ maker = [string]$bb.Manufacturer; product = [string]$bb.Product; systemMaker = [string]$cs.Manufacturer; model = [string]$cs.Model; mobile = ([int]$cs.PCSystemType -eq 2); sku = [string]$cs.SystemSKUNumber; version = [string]$csp.Version; bios = [string]$bios.SMBIOSBIOSVersion }

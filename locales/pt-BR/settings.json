@@ -280,6 +280,8 @@
   "settings.silencio.plano_linux": "Precisa do power-profiles-daemon com o perfil de economia, que não apareceu neste PC.",
   "settings.silencio.pessoa": "Você mudou o modo de energia neste horário, então o Nexo espera o próximo.",
   "settings.silencio.falhou": "O sistema não deixou trocar o modo de energia. O Nexo tenta de novo em alguns minutos.",
+  "settings.nvidiaStudio.title": "Driver NVIDIA Studio, para quem cria",
+  "settings.nvidiaStudio.help": "A página de Drivers passa a oferecer o driver Studio, que a NVIDIA testa com programas de vídeo, foto e 3D. Ele roda jogos do mesmo jeito, mas chega um pouco depois do Game Ready. Placas mais antigas e profissionais só têm um driver, e nelas nada muda.",
   "settings.placaFria.title": "Placa de vídeo mais fria no jogo",
   "settings.dnsReserva.title": "Trocar o DNS se o da rede parar",
   "settings.dnsReserva.help": "Quando a internet funciona mas nenhum site abre, quase sempre é o DNS da rede que parou. O Nexo põe um DNS público no lugar e devolve o da rede quando ele voltar ou quando você mudar de rede. Não mexe em PC de empresa, em VPN nem em DNS que você escolheu.",

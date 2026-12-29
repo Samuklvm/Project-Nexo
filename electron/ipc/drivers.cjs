@@ -2,7 +2,7 @@
  * Processo principal · links externos e drivers: endereços confiáveis, página de drivers, fontes oficiais dos
  * fabricantes, downloads com assinatura conferida, site da AMD, cópias de segurança de drivers e ícones.
  */
-const { app, BrowserWindow, shell, net, screen } = require('electron');
+const { app, BrowserWindow, session, shell, net, screen } = require('electron');
 const fs = require('fs/promises');
 const path = require('path');
 const { fitWorkArea } = require('../window-bounds.cjs');
@@ -10,7 +10,7 @@ const DriversPage = require('../drivers.cjs');
 const { createPnp } = require('../drivers/pnp.cjs');
 const DriverRules = require('../../src/drivers.js');
 const DriverSig = require('../driver-signature.cjs');
-const AmdSite = require('../amd-site.cjs');
+const { createJanelaAmd } = require('../drivers/janela-amd.cjs');
 const Externos = require('../external-whitelist.cjs');
 const { t } = require('../../src/i18n.js');
 
@@ -90,7 +90,7 @@ module.exports = function instalar(nx) {
     coletor: async () => (await nx.runCode(nx.coletor, ['--wu-drivers'], 240000)).stdout,
     ler: () => nx.abrirEstado().load(WINDOWS_UPDATE)?.value ?? null, gravar: (busca) => nx.abrirEstado().save(WINDOWS_UPDATE, busca)
   };
-  const driversPage = DriversPage.createDrivers({ runPowerShellCode, pnp: nx.pnp, windowsUpdate, fileIcon: driverFileIcon, fetchBytes: oemFetchBytes, fetchText: catalogFetchText, fs,
+  const driversPage = DriversPage.createDrivers({ runPowerShellCode, pnp: nx.pnp, windowsUpdate, nvidiaStudio: () => nx.settings.nvidiaStudio === true, fileIcon: driverFileIcon, fetchBytes: oemFetchBytes, fetchText: catalogFetchText, fs,
     // Vizinha da pasta de downloads de drivers (LOCALAPPDATA), calculada na hora: o .cab só é aberto ali dentro.
     catalogDir: () => path.join(path.dirname(require('../driver-download.cjs').downloadsDir(process.env, app.getPath('userData'), path)), 'driver-catalogs'),
     fetchJson: async (url) => {
@@ -144,92 +144,11 @@ module.exports = function instalar(nx) {
   });
   const ONLY_WINDOWS = Object.freeze({ ok: false, get note() { return t('system.drivers.soWindows'); } });
   const cardId = (id) => { if (typeof id !== 'string' || !id || id.length > 200) throw new Error(t('system.drivers.cartaoInvalido')); return id; };
-  let amdSite = null;
-  let amdToken = 0;
-  function openAmdSite(id, plan, auto) {
-    // Uma página da AMD por vez: abrir outra cancelaria a primeira sem a pessoa perceber.
-    if (amdSite && amdSite.id !== id) throw new Error(t('system.drivers.termineOutroDownloadAmdPrimeiro'));
-    const token = `amd-${++amdToken}`;
-    // O pedido entra no motor ANTES da janela: se esse cartão já tem página aberta, nada de janela nova.
-    const snap = driverDownloads.external(id, plan, { auto, token });
-    if (!snap?.created) return snap;
-    const { session } = require('electron');
-    const ses = session.fromPartition('nexo-amd-site');
-    AmdSite.lockSession(ses);
-    const video = AmdSite.hiddenFor(id);
-    const bounds = fitWorkArea(screen?.getDisplayMatching?.(nx.mainWindow?.getBounds?.() || {})?.workAreaSize, { width: 1180, height: 820, minWidth: 640, minHeight: 480 });
-    const win = new BrowserWindow({
-      show: !video, parent: nx.mainWindow || undefined, ...bounds, backgroundColor: '#0b1020', autoHideMenuBar: true,
-      title: t('system.drivers.siteAmdNexoInstalaDriver'),
-      webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false, spellcheck: false }
-    });
-    const wc = win.webContents;
-    let started = false;
-    let dlItem = null;
-    let timer = null;
-    let poll = null;
-    const stopTimers = () => { clearTimeout(timer); clearInterval(poll); };
-    const detach = () => { stopTimers(); ses.removeListener('will-download', onDownload); if (amdSite?.token === token) amdSite = null; };
-    const close = () => { detach(); try { dlItem?.cancel(); } catch { /* já terminou */ } if (!win.isDestroyed()) win.destroy(); };
-    const reveal = () => { stopTimers(); if (!win.isDestroyed() && !started) { win.show(); win.focus(); } };
-    function onDownload(_event, item, contents) {
-      if (contents !== wc) return;
-      const url = item.getURL();
-      const name = item.getFilename();
-      if (started || !AmdSite.allowedDownload(url, name, { video })) { item.cancel(); if (!started) reveal(); return; }
-      started = true;
-      stopTimers();
-      dlItem = item;
-      const target = path.join(DRIVER_DOWNLOADS_DIR(), name);
-      require('fs').mkdirSync(DRIVER_DOWNLOADS_DIR(), { recursive: true });
-      item.setSavePath(target);
-      if (!win.isDestroyed()) win.hide();
-      item.on('updated', () => { if (!item.isPaused()) driverDownloads.progress(id, item.getReceivedBytes(), item.getTotalBytes(), token); });
-      let acabou = false;
-      void nx.guarda.vigiar(id, { parou: () => acabou, pausar: (motivo) => { item.pause(); driverDownloads.esperando(id, motivo, token); }, continuar: () => item.resume() });
-      item.once('done', (_e, state) => {
-        acabou = true;
-        nx.guarda.largar(id);
-        dlItem = null;
-        if (state === 'completed') driverDownloads.arrived(id, { file: target, url, profile: AmdSite.profileFor(name), token }).catch(() => {});
-        else driverDownloads.failed(id, state === 'cancelled' ? 'canceled' : 'offline', token);
-        close();
-      });
-    }
-    ses.on('will-download', onDownload);
-    wc.setWindowOpenHandler(({ url }) => {
-      const action = AmdSite.popupAction(url, { visible: !win.isDestroyed() && win.isVisible() });
-      if (action === 'stay') win.loadURL(url).catch(() => {});
-      else if (action === 'external') abrirExterno(url, Externos.REGRAS.link).catch(() => {});
-      return { action: 'deny' };
-    });
-    wc.on('will-navigate', (event, url) => { if (!AmdSite.allowedNav(url)) event.preventDefault(); });
-    wc.on('will-redirect', (event, url) => { if (!AmdSite.allowedNav(url)) event.preventDefault(); });
-    // A página não abriu (sem internet, AMD fora do ar): o cartão volta com o aviso, sem janela de erro do navegador.
-    wc.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
-      if (!isMainFrame || code === -3 || started) return;
-      driverDownloads.failed(id, 'site', token);
-      close();
-    });
-    win.on('closed', () => { if (!started) driverDownloads.failed(id, 'canceled', token); detach(); });
-    if (video) {
-      timer = setTimeout(reveal, AmdSite.HIDDEN_MS);
-      wc.on('did-finish-load', () => {
-        if (poll || started) return;
-        let tries = 0;
-        poll = setInterval(() => {
-          tries += 1;
-          if (started || win.isDestroyed()) { clearInterval(poll); return; }
-          wc.executeJavaScript(AmdSite.PICK_SCRIPT, true).then((href) => { if (href) clearInterval(poll); }).catch(() => {});
-          if (tries >= 20) clearInterval(poll);
-        }, 1500);
-      });
-    }
-    amdSite = { id, token, close };
-    driverDownloads.setCancel(id, close, token);
-    win.loadURL(AmdSite.PAGE).catch(() => {});
-    return snap;
-  }
+  const janelaAmd = createJanelaAmd({
+    BrowserWindow, session: () => session.fromPartition('nexo-amd-site'), downloads: driverDownloads, guarda: nx.guarda, dir: DRIVER_DOWNLOADS_DIR,
+    titulo: () => t('system.drivers.siteAmdNexoInstalaDriver'), pai: () => nx.mainWindow, abrirForaDoApp: (url) => { abrirExterno(url, Externos.REGRAS.link).catch(() => {}); },
+    medidas: () => fitWorkArea(screen?.getDisplayMatching?.(nx.mainWindow?.getBounds?.() || {})?.workAreaSize, { width: 1180, height: 820, minWidth: 640, minHeight: 480 })
+  });
   registerIpcHandler('drivers:download', async (_event, id, options = {}) => {
     cardId(id);
     if (process.platform !== 'win32') return { ...ONLY_WINDOWS };
@@ -237,7 +156,7 @@ module.exports = function instalar(nx) {
     if (!plan) throw new Error(t('system.drivers.esteDriverNaoTemDownload'));
     // "Baixar e instalar": o motor instala sozinho quando o arquivo fica pronto (com ou sem ponto, como a chave manda).
     const auto = options?.install === true ? { restorePoint: options?.restorePoint === true, window: options?.window === true } : null;
-    if (plan.via === 'amd-site') return openAmdSite(id, plan, auto);
+    if (plan.via === 'amd-site') return janelaAmd.abrir(id, plan, auto);
     return driverDownloads.start(id, plan, { auto });
   });
   registerIpcHandler('drivers:cancel', async (_event, id) => (process.platform === 'win32' ? driverDownloads.cancel(cardId(id)) : { ...ONLY_WINDOWS }));

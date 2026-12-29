@@ -35,7 +35,7 @@ function montarZram() {
   return antigas;
 }
 
-const compressao = () => /\[(.+)\]/.exec(ler('/sys/block/zram0/comp_algorithm'))[1];
+const compressao = () => /\[([^[\]]+)\]/.exec(ler('/sys/block/zram0/comp_algorithm'))[1];
 /** O que o sistema faz a cada início: o zram-generator lê as receitas e monta a memória comprimida. */
 const iniciar = () => raiz(`systemctl stop dev-zram0.swap systemd-zram-setup@zram0.service 2>/dev/null; swapoff /dev/zram0 2>/dev/null; ${LIMPAR}
   systemctl daemon-reload && systemctl start systemd-zram-setup@zram0.service && systemctl start dev-zram0.swap && udevadm settle`);

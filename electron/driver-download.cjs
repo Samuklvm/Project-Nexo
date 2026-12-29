@@ -41,6 +41,7 @@ function hashOf(plan) {
   if (hex(plan.sha512, 128)) return Object.freeze({ alg: 'sha512', hex: hex(plan.sha512, 128) });
   if (hex(plan.sha256, 64)) return Object.freeze({ alg: 'sha256', hex: hex(plan.sha256, 64) });
   if (plan.source === 'dell' && hex(plan.md5, 32)) return Object.freeze({ alg: 'md5', hex: hex(plan.md5, 32) });
+  if (plan.source === 'intel' && hex(plan.sha1, 40)) return Object.freeze({ alg: 'sha1', hex: hex(plan.sha1, 40) });
   return null;
 }
 const ARCHIVES = new Set(['zip', 'cab']);
