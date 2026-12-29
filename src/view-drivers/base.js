@@ -176,8 +176,8 @@
   }
   /** Chips dos grupos (com a contagem do que pede atenção), a busca e o filtro. */
   /** Projeto 5: o céu do topo, uma estrela por driver (clicar leva ao cartão). */
-  const SKY_TONES = porIdioma(() => [['update', t('drivers.ceuAtualizacao')], ['missing', t('drivers.ceuFalta')], ['warn', t('drivers.driverBasicoOuAntigo')], ['ok', t('drivers.emDia')], ['unknown', t('drivers.semComoSaberDaqui')]]);
-  const STATE_WORD = { get update() { return t('drivers.atualizacaoDisponivel'); }, get missing() { return t('drivers.ceuFalta'); }, get warn() { return t('drivers.pedeAtencao'); }, get ok() { return t('drivers.emDia'); }, get unknown() { return t('drivers.confiraSite'); } };
+  const SKY_TONES = porIdioma(() => [['update', t('drivers.ceuAtualizacao')], ['missing', t('drivers.ceuFalta')], ['warn', t('drivers.driverBasicoOuAntigo')], ['ok', t('drivers.emDia')], ['unknown', t('drivers.semConferir')]]);
+  const STATE_WORD = { get update() { return t('drivers.atualizacaoDisponivel'); }, get missing() { return t('drivers.ceuFalta'); }, get warn() { return t('drivers.pedeAtencao'); }, get ok() { return t('drivers.emDia'); }, get unknown() { return t('drivers.semConferir'); } };
   let skyFor = null;
   function renderSky() {
     const box = document.getElementById('drivers-sky');

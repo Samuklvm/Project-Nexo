@@ -1690,12 +1690,12 @@ body.lite .opt-nova, body.lite .opt-comet { display: none; }
 .driver-side { display: grid; justify-items: end; gap: 8px; }
 .driver-state { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--mist); white-space: nowrap; }
 .driver-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: none; }
-.driver[data-state="ok"] .driver-state { color: var(--good); }
+.driver[data-state="ok"] .driver-state, .driver[data-state="windows"] .driver-state { color: var(--good); }
 .driver[data-state="update"] .driver-state { color: oklch(0.899 0.111 84); }
 .driver[data-state="old"] .driver-state, .driver[data-state="generic"] .driver-state { color: oklch(0.836 0.118 61); }
 .driver[data-state="missing"] .driver-state, .driver[data-state="problem"] .driver-state { color: oklch(0.774 0.143 8); }
-.driver[data-state="check"] .driver-state, .driver[data-state="ended"] .driver-state { color: var(--mist); }
-.driver[data-state="check"] .driver-state::before, .driver[data-state="ended"] .driver-state::before { box-shadow: none; opacity: 0.7; }
+.driver:is([data-state="check"], [data-state="checking"], [data-state="optional"], [data-state="ended"]) .driver-state { color: var(--mist); }
+.driver:is([data-state="check"], [data-state="checking"], [data-state="optional"], [data-state="ended"]) .driver-state::before { box-shadow: none; opacity: 0.7; }
 .drivers-group.loading { padding: 18px 22px; }
 
 /* ---- Pacotes do fabricante do PC: selo da fonte, peças atendidas, peça coberta, linha do topo e aviso de BIOS ---- */

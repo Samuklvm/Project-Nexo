@@ -27,12 +27,14 @@
     const tone = s.missing || s.update || s.old ? 'warn' : 'good';
     const support = ctx.model.support;
     const fromOem = ctx.model.oem && !ctx.model.oem.error && !ctx.model.oem.disabled && D.OEM_NAME[ctx.model.oem.oem] && ctx.model.oem.packages;
-    const online = ctx.model.online ? (fromOem ? t('drivers.versoesDaNvidiaNetEOem', { oem: D.OEM_NAME[ctx.model.oem.oem] }) : t('drivers.versoesDaNvidiaENet')) : t('drivers.semAcessoAosSites');
+    const online = ctx.model.online ? (fromOem ? t('drivers.versoesNvidiaNetOem', { oem: D.OEM_NAME[ctx.model.oem.oem] }) : t('drivers.versoesNvidiaNet')) : t('drivers.semAcessoAosSites');
     const line = D.oemLine(ctx.model.oem, Date.now());
     const oemBox = line ? `<p class="drivers-oem" data-tone="${ctx.model.oem.error ? 'warn' : 'good'}">${tile(ctx.model.oem.oem, 'i-board', 'do-logo')}<span>${escapeHtml(line)}</span></p>` : '';
+    const wu = D.windowsUpdateLine(ctx.model.windowsUpdate, Date.now());
+    const wuBox = wu ? `<p class="drivers-oem" data-tone="${ctx.model.windowsUpdate.erro ? 'warn' : 'good'}">${tile('microsoft', 'i-win', 'do-logo')}<span>${escapeHtml(wu)}</span></p>` : '';
     const bios = ctx.model.oem?.bios?.newer ? `<div class="drivers-bios"><span class="db-ico">${ico('i-alert')}</span><div><strong>${t('drivers.biosDisponivel', { version: escapeHtml(ctx.model.oem.bios.version) })}</strong><span>${[ctx.model.oem.bios.installed ? t('drivers.biosVoceTem', { installed: escapeHtml(ctx.model.oem.bios.installed) }) : '', support?.kind === 'notebook' ? t('drivers.biosNaoEntraNotebook') : t('drivers.biosNaoEntra')].filter(Boolean).join(' ')}</span></div></div>` : '';
     const supportBox = support ? `<div class="drivers-support">${support.brand ? tile(support.brand, 'i-board', 'ds-logo') : ''}<span class="ds-label">${support.kind === 'notebook' ? t('drivers.notebook') : support.kind === 'computador' ? t('drivers.computador') : t('drivers.placaMae')}</span><strong>${escapeHtml(`${support.maker}${support.model ? ` ${support.model}` : ''}`)}</strong><span class="ds-hint">${t('drivers.chipsetAudioRedeFeitos')}</span>${bios}<div class="ds-actions"><button class="btn sm" type="button" data-driver-url="${escapeHtml(support.url)}">${escapeHtml(t('drivers.paginaSuporteDe', { marca: support.maker }))}</button>${support.model ? `<button class="btn sm ghost" type="button" data-driver-copy="${escapeHtml(support.model)}">${t('drivers.copiarModelo')}</button>` : ''}</div></div>` : '';
-    box.innerHTML = `<div class="drivers-status"><h3 class="drivers-headline" data-tone="${tone}">${escapeHtml(D.headline(s))}</h3><p class="drivers-sub">${escapeHtml(t('drivers.conferido', { at: timeText(ctx.model.at), online }))}</p>${oemBox}${support ? '' : bios}<p class="drivers-rule">${t('drivers.nexoBaixaSoSite')}</p>${restoreToggle()}${toolsRow()}</div>${supportBox}`;
+    box.innerHTML = `<div class="drivers-status"><h3 class="drivers-headline" data-tone="${tone}">${escapeHtml(D.headline(s))}</h3><p class="drivers-sub">${escapeHtml(t('drivers.conferido', { at: timeText(ctx.model.at), online }))}</p>${oemBox}${wuBox}${support ? '' : bios}<p class="drivers-rule">${t('drivers.deOndeVem')}</p>${restoreToggle()}${toolsRow()}</div>${supportBox}`;
   }
   async function loadBackups() {
     try { ctx.backups = await bridge.driverBackups(); } catch { ctx.backups = []; }
@@ -97,7 +99,7 @@
   function watchOem(reset = false) {
     clearTimeout(oemTimer);
     if (reset) oemTries = 0;
-    if (!(ctx.model?.oem?.pending || ctx.model?.catalogPending) || oemTries >= 30) return;
+    if (!(ctx.model?.oem?.pending || ctx.model?.catalogPending || ctx.model?.windowsUpdate?.pending) || oemTries >= 30) return;
     oemTries += 1;
     oemTimer = setTimeout(async () => {
       if (ctx.loading) { watchOem(); return; }

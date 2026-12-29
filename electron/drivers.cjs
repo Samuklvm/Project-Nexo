@@ -4,7 +4,7 @@
  *    componentes que os jogos usam (Visual C++, DirectX 9, .NET, Vulkan, PhysX), mais placa-mãe/notebook para achar a
  *    página de suporte certa.
  *  - Online, só de fontes oficiais e só leitura: o serviço de busca de drivers da NVIDIA e o índice de versões do .NET
- *    da Microsoft. Nada é baixado nem instalado pelo Nexo e nada passa pelo Windows Update: o botão abre o site oficial.
+ *    da Microsoft, o fabricante do PC e o que o Windows Update tem para este PC (drivers/windows-update.cjs).
  *  - O que vem da internet é tratado como dado não confiável: versão no formato esperado, link só https e só do
  *    domínio do fabricante.
  */
@@ -15,6 +15,7 @@ const OemCatalogs = require('./oem-catalogs.cjs');
 const MsCatalog = require('./ms-catalog.cjs');
 const Oem = require('../src/oem.js');
 const Pnp = require('./drivers/pnp.cjs');
+const { createWindowsUpdate } = require('./drivers/windows-update.cjs');
 const { ALL_DRIVERS_SCRIPT, COMPONENTES_SCRIPT, RUNTIMES_SCRIPT } = require('./drivers/scripts.cjs');
 
 function parseAllDrivers(stdout) {
@@ -219,10 +220,11 @@ function iconSources(runtimes) {
   return out;
 }
 
-function createDrivers({ runPowerShellCode, pnp = null, fetchJson, fetchText = null, fetchBytes = null, fs = null, catalogDir = null, oemLimitMs, fileIcon = null, now = () => Date.now(), platform = process.platform } = {}) {
+function createDrivers({ runPowerShellCode, pnp = null, windowsUpdate = null, fetchJson, fetchText = null, fetchBytes = null, fs = null, catalogDir = null, oemLimitMs, fileIcon = null, now = () => Date.now(), platform = process.platform } = {}) {
   // Catálogo oficial do fabricante do PC (Dell, HP, Lenovo, ASUS...): só quando o app injeta rede, disco e pasta.
   // Último recurso (parte 3): Catálogo da Microsoft, só para peça sem driver e sem fabricante identificável.
   const msCatalog = typeof fetchText === 'function' ? MsCatalog.createMsCatalog({ fetchText, now }) : null;
+  const doWindows = windowsUpdate ? createWindowsUpdate({ now, ...windowsUpdate, linkDe: (id) => (msCatalog ? msCatalog.linkDe(id) : Promise.resolve(null)) }) : null;
   const oemCatalogs = OemCatalogs.createOemCatalogs({ fetchBytes, runPowerShellCode, fs, catalogDir, now, ...(oemLimitMs ? { limitMs: oemLimitMs } : {}) });
   const iconCache = new Map(); // caminho → data: URL (ou null)
   async function localIcons(runtimes) {
@@ -285,6 +287,7 @@ function createDrivers({ runPowerShellCode, pnp = null, fetchJson, fetchText = n
         try { oem = await oemCatalogs.lookup({ runtimes, devices: [...(devices || []), ...(genericDevices || []), ...(runtimes?.missing || [])] }); } catch { oem = null; }
         if (oem) latest.oem = oem;
       }
+      if (doWindows) latest.windowsUpdate = doWindows.lookup({ force });
       if (msCatalog) {
         const covered = new Set(Oem.matchPackages(runtimes?.missing || [], latest.oem?.packages || []).flatMap((m) => m.devices));
         const orphans = (runtimes?.missing || []).filter((m) => m.code === 28 && !covered.has(m) && !Vendors.vendorOf({ name: m.name, ids: m.ids }))
@@ -296,7 +299,7 @@ function createDrivers({ runPowerShellCode, pnp = null, fetchJson, fetchText = n
     return { platform, devices: devices || [], others: others || [], genericDevices: genericDevices || [], generic, runtimes, latest, icons, at: now() };
   }
   // A busca do fabricante do PC roda em segundo plano; isto espera ela terminar (a tela pergunta de novo depois).
-  const oemSettled = () => Promise.all([oemCatalogs ? oemCatalogs.settled() : null, msCatalog ? msCatalog.settled() : null]).then(() => undefined);
+  const oemSettled = () => Promise.all([oemCatalogs ? oemCatalogs.settled() : null, msCatalog ? msCatalog.settled() : null, doWindows ? doWindows.settled() : null]).then(() => undefined);
   return { scan, oemSettled };
 }
 

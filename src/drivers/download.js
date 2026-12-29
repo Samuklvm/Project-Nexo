@@ -213,7 +213,7 @@
     if (!parts.length) return summary.total ? t('system.drivers.tudoDia') : t('system.drivers.nenhumDriverLidoAinda');
     return fmtList(parts);
   }
-  const STATES = { get update() { return t('system.drivers.atualizacaoDisponivel2'); }, get ok() { return t('system.drivers.dia'); }, get missing() { return t('system.drivers.falta'); }, get problem() { return t('system.drivers.erro'); }, get old() { return t('system.drivers.desatualizado'); }, get generic() { return t('system.drivers.driverGenerico'); }, get check() { return t('system.drivers.confiraSite'); }, get ended() { return t('system.drivers.semVersaoNova'); }, get oem() { return t('system.drivers.pacoteFabricanteDisponivel'); } };
+  const STATES = { get update() { return t('system.drivers.atualizacaoDisponivel2'); }, get ok() { return t('system.drivers.dia'); }, get missing() { return t('system.drivers.falta'); }, get problem() { return t('system.drivers.erro'); }, get old() { return t('system.drivers.desatualizado'); }, get generic() { return t('system.drivers.driverGenerico'); }, get check() { return t('system.drivers.semConferir'); }, get checking() { return t('system.drivers.conferindo'); }, get windows() { return t('system.drivers.cuidadoWindows'); }, get optional() { return t('system.drivers.opcional'); }, get ended() { return t('system.drivers.semVersaoNova'); }, get oem() { return t('system.drivers.pacoteFabricanteDisponivel'); } };
   /** As chaves de ícone que a página vai mostrar (para pedir só essas). */
   const brands = (model) => [...new Set([model?.support?.brand, ...(model?.groups || []).flatMap((group) => group.items.flatMap((item) => [item.brand, item.brandAlt]))].filter(Boolean))];
   /*
@@ -240,6 +240,6 @@
   }
   Object.assign(ctx, {
     STATES, biosNewer, brands, coversText, downloadFor, gameReadyFor, gameReadyText, headline, historyText,
-    installOutcome, keepsZone, oemCards, oemInfo, oemLine, phaseText, progressText, trackHistory, updatePlan
+    installOutcome, keepsZone, oemCards, oemInfo, oemLine, phaseText, progressText, sizeText, trackHistory, updatePlan
   });
 });

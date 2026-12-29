@@ -529,7 +529,6 @@
   "system.drivers.erro": "오류",
   "system.drivers.desatualizado": "구버전",
   "system.drivers.driverGenerico": "일반 드라이버",
-  "system.drivers.confiraSite": "웹사이트 확인",
   "system.drivers.semVersaoNova": "새 버전 없음",
   "system.drivers.pacoteFabricanteDisponivel": "제조사 패키지 사용 가능",
   "system.drivers.acheiCatalogoMicrosoft": "Microsoft 카탈로그에서 찾음: {title} ({version}).",

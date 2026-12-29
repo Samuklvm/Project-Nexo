@@ -529,7 +529,6 @@
   "system.drivers.erro": "有错误",
   "system.drivers.desatualizado": "有更新",
   "system.drivers.driverGenerico": "通用驱动",
-  "system.drivers.confiraSite": "请查看网站",
   "system.drivers.semVersaoNova": "暂无新版本",
   "system.drivers.pacoteFabricanteDisponivel": "有厂商软件包可用",
   "system.drivers.acheiCatalogoMicrosoft": "在 Microsoft 更新目录中找到：{title}（{version}）。",

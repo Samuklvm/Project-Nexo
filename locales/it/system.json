@@ -529,7 +529,6 @@
   "system.drivers.erro": "Con errore",
   "system.drivers.desatualizado": "Obsoleto",
   "system.drivers.driverGenerico": "Driver generico",
-  "system.drivers.confiraSite": "Controlla sul sito",
   "system.drivers.semVersaoNova": "Nessuna nuova versione",
   "system.drivers.pacoteFabricanteDisponivel": "Pacchetto del produttore disponibile",
   "system.drivers.acheiCatalogoMicrosoft": "Trovato nel Catalogo Microsoft: {title} ({version}).",
