@@ -1503,6 +1503,8 @@
   "cortex.reboot.ajustesEmTeste_other": "{count} adjustments under test · started {createdAt}",
   "cortex.reboot.mantidoPeloTesteReinicio": "{beforeLabel} → {afterLabel}. Kept by the reboot test ({overall}).",
   "cortex.reboot.pcVaiReiniciarVezes": "The PC will reboot {order} times. On the first, nothing changes (it is the reference measurement). Canceling at any time returns to the original.",
+  "cortex.net.dnsComReserva": "Changes this network adapter's DNS to {provider}, with {reserva} taking over if it stops. On Windows 11, the names of websites you open are encrypted all the way. Requires administrator. You can revert this via the Journal.",
+  "cortex.net.dnsRedeVolta": "Removes the public DNS set by Nexo and switches back to your network DNS now. If it stops again, Nexo will change it once more.",
   "cortex.net.dnsTrocado": "DNS changed to {label}",
   "cortex.net.peloDiagnosticoRede": "Via network diagnostics.{restart}",
   "cortex.net.feitoReiniciePcValer": "{label}: done. Restart your PC to apply.",
