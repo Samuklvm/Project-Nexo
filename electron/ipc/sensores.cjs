@@ -65,6 +65,7 @@ module.exports = function instalar(nx) {
   nx.conexaoPlaca = createConexaoPlaca({ carregar: () => nx.abrirEstado().load(CHAVE_CONEXAO)?.value, guardar: (placas) => nx.abrirEstado().save(CHAVE_CONEXAO, placas) });
   const daNvidia = (p) => ({ modelo: p.modelo, gen: p.pcieGen, largura: p.pcieWidth, uso: p.usagePercent, clock: p.clockMhz, clockMax: p.clockMaxMhz });
   const placaDoLinux = IS_LINUX ? createGpuSysfs({ fs, path }) : null;
+  nx.placaDoLinux = placaDoLinux;
 
   async function getTemperatureReadings() {
     if (process.platform !== 'win32' && !IS_LINUX) return { acpiSensors: [], gpuSensors: [] };

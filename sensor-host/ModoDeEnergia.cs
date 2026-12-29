@@ -32,13 +32,16 @@ internal static class ModoDeEnergia
 
     public static bool Trocar(Guid novo)
     {
-        if (Ler() is not { } antes || Funcoes is not { } funcoes) return false;
+        if (Ler() is not { } antes || Funcoes is null) return false;
         if (antes == novo) return false;
         Anotado.Gravar(Nome, $"{antes}|{novo}");
-        if (funcoes.Trocar(novo) == 0 && Ler() == novo) return true;
+        if (Por(novo)) return true;
         Anotado.Gravar(Nome, "");
         return false;
     }
+
+    /// <summary>Só troca, sem anotar nada: quem pediu guarda o modo de antes (electron/perf/silencio.cjs).</summary>
+    public static bool Por(Guid novo) => Funcoes is { } funcoes && funcoes.Trocar(novo) == 0 && Ler() == novo;
 
     /// <summary>Volta ao modo de antes, se ainda vale o que o Nexo pôs. Sem anotação, não faz nada.</summary>
     public static bool Devolver()

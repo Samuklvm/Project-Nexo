@@ -52,9 +52,9 @@ const META = {
     mundo: 'games:details games:fetch-art games:launch games:reveal games:scan'
   } },
   'health.maintain': { titulo: 'saúde do PC: rede, SSD, unidades, limpeza, inicialização', area: 'saude', canais: {
-    le: 'perfil-jogo:ver perfil-jogo:plano jogo-aberto:ver memoria:ver ventoinhas:ver rede-linux:ver criadores:ver scan:run cleanup:preview cleanup:scan drives:list power:list net:diagnose imunidade:scan imunidade:forja detect:vanguard opt:plan opt:status opt:runs opt:after-boot adiados:ver guardiao:ver sensors:service-status system:facts system:tier system:power-source system:reboot-info',
+    le: 'perfil-jogo:ver perfil-jogo:plano jogo-aberto:ver memoria:ver ventoinhas:ver silencio:ver rede-linux:ver criadores:ver scan:run cleanup:preview cleanup:scan drives:list power:list net:diagnose imunidade:scan imunidade:forja detect:vanguard opt:plan opt:status opt:runs opt:after-boot adiados:ver guardiao:ver sensors:service-status system:facts system:tier system:power-source system:reboot-info',
     pessoal: 'startup:list inicio:ver opt:games',
-    muda: 'power:set perfil-jogo:guardar opt:cancel opt:revert imunidade:adiar imunidade:desfazer guardiao:diario inicio:testar',
+    muda: 'power:set silencio:guardar perfil-jogo:guardar opt:cancel opt:revert imunidade:adiar imunidade:desfazer guardiao:diario inicio:testar',
     mundo: 'net:carga net:carga-parar',
     apaga: 'rede-linux:testar rede-linux:desfazer scan:apply cleanup:run criadores:limpar drives:optimize net:fix imunidade:limpar-shader detect:vanguard-fix opt:run opt:fix opt:after-boot-run adiados:resolver guardiao:resolver inicio:tirar sensors:service-install system:repair system:memtest system:restart system:restart-abort'
   } },

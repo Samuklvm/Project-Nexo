@@ -218,8 +218,8 @@ module.exports = function instalar(nx) {
     porTipo: nx.porTipo,
     onProblem: (kind, reason) => noteInterruption('observador-de-jogos', `${kind}: ${reason}`, { motivo: kind }, kind === 'desistiu' ? 'erro' : 'aviso'),
     onStart: (game) => {
-      // O plano de energia deste jogo, se a pessoa escolheu um; depois o resto do PC, que depende de qual plano ficou.
-      void nx.perfisJogo.comecou(game).then(() => nx.jogoAberto.comecou(game));
+      // O silêncio dá lugar ao jogo; depois o plano de energia dele, se a pessoa escolheu um, e o resto do PC, que depende de qual plano ficou.
+      void nx.silencio.conferir().then(() => nx.perfisJogo.comecou(game)).then(() => nx.jogoAberto.comecou(game));
       void nx.ventoinhas.comecou(game);
       void nx.modoDeJogo.comecou(game);
       if (!nx.settings.autoSession) return;
@@ -231,7 +231,7 @@ module.exports = function instalar(nx) {
     onEnd: (game) => {
       void nx.ventoinhas.terminou();
       void nx.modoDeJogo.terminou();
-      void nx.jogoAberto.terminou().then(() => nx.perfisJogo.terminou());
+      void nx.jogoAberto.terminou().then(() => nx.perfisJogo.terminou()).then(() => nx.silencio.conferir());
       sendToWindow('watch:game', { type: 'end', name: game.name, gameId: game.gameId, pid: game.pid });
     }
   });

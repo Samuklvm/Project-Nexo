@@ -250,7 +250,16 @@ function parseBar1(output) {
   return total ? num(Number(total[1]), 1, 1e7) : null;
 }
 
+/** power.limit, power.default_limit, power.max_limit (W) e fan.speed (%) da primeira placa que responde; "[N/A]" vira null. */
+function lerLimites(texto) {
+  const linhas = String(texto || '').trim().split(/\r?\n/).map((linha) => linha.split(',').map((celula) => num(celula.trim() || Number.NaN, 0, 2000)));
+  const lida = linhas.find((celulas) => celulas.some((n) => n !== null));
+  if (!lida) return null;
+  const [limite = null, padrao = null, maximo = null, ventoinha = null] = lida;
+  return { limite, padrao, maximo, ventoinha, fixa: null }; // o nvidia-smi não diz se o giro está travado
+}
+
 module.exports = {
-  DRIVERS_SCRIPT, DURING_SCRIPT, num, outputOf, parseBar1, parseDrivers, parseDuring, parseHealth, parseInventory,
+  DRIVERS_SCRIPT, DURING_SCRIPT, lerLimites, num, outputOf, parseBar1, parseDrivers, parseDuring, parseHealth, parseInventory,
   parseLinks, parseLoadLine, parseObserveLine, parseWlan
 };

@@ -65,7 +65,7 @@
     E('startup', 'windows', 'guia', 'conhecido', 'provado', { page: 'startup', os: 'win32' }),
     E('free-space', 'disco', 'guia', 'conhecido', 'literatura', { fact: 'espaco', goto: 'analysis' }),
     E('alignment', 'disco', 'guia', 'raro', 'literatura', { fact: 'alinhamento', os: 'win32' }),
-    E('vrr', 'video', 'guia', 'conhecido', 'literatura', { temas: ['latencia'] }),
+    E('vrr', 'video', 'guia', 'conhecido', 'literatura', { guia: 'vrr', temas: ['latencia'] }),
     E('drivers', 'video', 'acao', 'conhecido', 'provado', { goto: 'drivers' }),
     E('net-link', 'rede', 'guia', 'pouco-conhecido', 'provado', { goto: 'maintenance' }),
     E('bufferbloat', 'rede', 'guia', 'pouco-conhecido', 'provado', { goto: 'maintenance', temas: ['latencia'] }),

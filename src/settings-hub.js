@@ -91,6 +91,9 @@
       say: (v) => t(`settings.sky.${Nexo.skyLevelOf?.(v) || 'custom'}`) },
     { id: 'liveRate', sec: 'desempenho', key: 'settings.liveRate.title', def: 'realtime', valid: (v) => ['realtime', 'balanced', 'eco'].includes(v),
       get: () => Nexo.liveRate || 'realtime', set: (v) => Nexo.setLiveRate(v), say: (v) => t(`settings.liveRate.${v}`) },
+    { id: 'silencio', sec: 'desempenho', key: 'settings.silencio.title', def: { ligado: false, grade: NexoSilencio.VAZIA }, noUndo: true,
+      valid: (v) => typeof v?.ligado === 'boolean' && NexoSilencio.limpar(v.grade) === v.grade,
+      get: () => Nexo.silencio?.get() ?? { ligado: false, grade: NexoSilencio.VAZIA }, set: (v) => Nexo.silencio?.set(v), say: (v) => onOff(v.ligado) },
     { id: 'autoLite', sec: 'desempenho', key: 'settings.autoLite.title', def: { battery: false, game: false },
       valid: (v) => v && typeof v === 'object' && typeof v.battery === 'boolean' && typeof v.game === 'boolean',
       get: () => Nexo.autoLite.get(), set: (v) => Nexo.autoLite.set(v),
@@ -145,7 +148,7 @@
     }, 60);
   }
   setTimeout(() => { last = snapshot(); refreshMarks(); }, 1500);
-  for (const event of ['accent', 'effects', 'live-rate', 'sky', 'auto-lite', 'wallpaper']) Nexo.on(event, () => settle(applying));
+  for (const event of ['accent', 'effects', 'live-rate', 'sky', 'auto-lite', 'silencio', 'wallpaper']) Nexo.on(event, () => settle(applying));
   document.addEventListener('change', (event) => {
     if (event.target.matches?.('#set-tray, #set-auto, #set-login, #set-covers')) settle();
   });

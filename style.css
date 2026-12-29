@@ -765,6 +765,14 @@ body.risk-session .app::after { content: ""; position: fixed; inset: 0; z-index:
 .atlas-filters .atlas-selos { margin-left: auto; }
 .atlas-selos button::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--selo); vertical-align: middle; }
 .atlas-card .btn-row { margin-top: auto; padding-top: 6px; }
+/* O guia da taxa variável (src/view-vrr.js). */
+.vrr-perguntas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 18px; margin: 14px 0 20px; }
+.vrr-perguntas .field, .vrr-perguntas .select { min-width: 0; }
+.vrr-perguntas select { width: 100%; height: 40px; }
+.dialog-body .vrr-passos { display: grid; gap: 12px; counter-reset: passo; }
+.dialog-body .vrr-passos li { position: relative; padding-left: 28px; font-size: var(--fs-md); counter-increment: passo; }
+.dialog-body .vrr-passos li::before { content: counter(passo); position: absolute; left: 4px; top: 0; width: auto; height: auto; background: none; box-shadow: none; transform: none; color: var(--accent); font-weight: 600; }
+.vrr-teto { margin-bottom: 14px; font-size: var(--fs-lg); font-weight: 600; }
 .atlas-finding { display: grid; gap: 2px; padding: 8px 0 0; border-top: 1px solid var(--hair); font-size: var(--fs-sm); }
 .atlas-finding b { font-size: var(--fs-xs); }
 .atlas-finding[data-state="ok"] b { color: var(--good); }

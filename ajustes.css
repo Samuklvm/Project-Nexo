@@ -31,6 +31,15 @@
 .wall-row p { max-width: 58ch; margin-top: 2px; }
 .auto-lite { display: grid; gap: 14px; padding-top: 16px; border-top: 1px solid var(--hair); }
 .auto-lite:has(+ .auto-lite) { padding-bottom: 16px; }
+
+/* Horas de silêncio: a semana que a pessoa pinta (src/view-silencio.js), com o desenho do mapa de uso. */
+.silencio-grade { max-width: 760px; touch-action: none; user-select: none; }
+.silencio-grade .cell { min-width: 0; padding: 0; border: 0; cursor: pointer; transition: background-color 0.13s; }
+.silencio-grade .cell:hover { background: oklch(from var(--accent) l c h / 0.35); }
+.silencio-grade .cell[aria-pressed="true"] { background: var(--accent); }
+.silencio-grade .cell:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.silencio-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.silencio-pe .muted { margin-right: auto; font-size: var(--fs-sm); }
 .aj-note { margin-top: 6px; font-size: var(--fs-sm); color: var(--accent); }
 #ui-language { min-width: 210px; }
 

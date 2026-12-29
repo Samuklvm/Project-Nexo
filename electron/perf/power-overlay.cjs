@@ -5,13 +5,16 @@
  */
 const MELHOR_DESEMPENHO = 'ded574b5-45a0-4f42-8737-46345c09c238';
 
-/** null: pode subir. Senão, por que o modo fica como está. */
-function porqueNao(energia) {
+/** O modo que menos esquenta ("Melhor eficiência"), nas horas de silêncio (electron/perf/silencio.cjs). */
+const MELHOR_EFICIENCIA = '961cc777-2547-4f9d-8174-7d86181b8a7a';
+
+/** null: pode trocar. Senão, por que o modo fica como está. */
+function porqueNao(energia, alvo = MELHOR_DESEMPENHO) {
   if (!energia?.modo) return 'sem-leitura';
   if (!energia.tomada) return 'bateria';
   if (energia.economia) return 'economia';
   if (!energia.equilibrado) return 'plano';
-  return energia.modo === MELHOR_DESEMPENHO ? 'ja' : null;
+  return energia.modo === alvo ? 'ja' : null;
 }
 
-module.exports = { MELHOR_DESEMPENHO, porqueNao };
+module.exports = { MELHOR_DESEMPENHO, MELHOR_EFICIENCIA, porqueNao };

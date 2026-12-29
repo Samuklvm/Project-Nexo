@@ -26,7 +26,7 @@ module.exports = function instalar(nx) {
     eventos: nx.winEvents, cgroups, ligado: quer,
     // Com o Nexo na frente, a pessoa espera por ele: aí as peças dele andam normal.
     pecasDoNexo: () => (BrowserWindow.getFocusedWindow() ? [] : pecasDoNexo(app.getAppMetrics())),
-    ocupado: nx.medindo,
+    ocupado: nx.medindo, silencio: () => nx.silencio.agora(),
     memoria: nx.memoriaDoPc.espera,
     aoMudar(resumo) {
       crumb('jogo-aberto', resumo.aberto ? 'arrumado' : 'devolvido', `${resumo.nucleos} ${resumo.fundo} ${resumo.energia} ${Math.round(resumo.memoria / 1048576)}`);

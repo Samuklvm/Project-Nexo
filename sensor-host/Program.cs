@@ -23,6 +23,7 @@ namespace Nexo.SensorHost;
  *  - "--usb-map": quem está em qual porta USB, uma leitura só (MapaUsb.cs).
  *  - "--memory-map": a memória do PC e os programas que mais têm, uma leitura só (MemoriaDoPc.cs); "sem-janelas" não pergunta nada aos programas.
  *  - "--power": os planos de energia pela powrprof.dll, um pedido só (PlanoDeEnergia.cs). Só grava em plano criado pelo Nexo.
+ *  - "--power-mode": o modo de energia de agora, uma leitura só; com um modo, troca antes de ler (ModoDeEnergia.cs).
  *  - "--ssd-path": o caminho dos SSDs até os jogos, uma leitura só (CaminhoDoSsd.cs); com "<pasta> <MB>", mede também a fila num
  *    arquivo do Nexo dentro dela (FilaDoSsd.cs).
  *  - "--irq": como a placa de vídeo, a rede e o som interno chamam o processador, uma leitura só (AparelhosPci.cs).
@@ -43,12 +44,18 @@ internal static class Program
             return 0;
         }
         if (args.Contains("--remove-service")) return ServiceRemoval.Run();
-        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args.Contains("--dev-drives") || args is ["--power" or "--ssd-path" or "--irq" or "--timer", ..])
+        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args.Contains("--dev-drives") || args is ["--power" or "--power-mode" or "--ssd-path" or "--irq" or "--timer", ..])
         {
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" });
             if (args is ["--power", .. var pedido])
             {
                 Console.WriteLine(JsonSerializer.Serialize(PlanoDeEnergia.Atender(pedido), JsonOptions));
+                return 0;
+            }
+            if (args is ["--power-mode", .. var pedida])
+            {
+                if (pedida is [var qual] && Guid.TryParse(qual, out Guid novo)) _ = ModoDeEnergia.Por(novo);
+                Console.WriteLine(JsonSerializer.Serialize(ModoDeEnergia.Agora(), JsonOptions));
                 return 0;
             }
             if (args is ["--ssd-path", .. var onde])

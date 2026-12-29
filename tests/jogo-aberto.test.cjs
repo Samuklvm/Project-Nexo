@@ -206,8 +206,8 @@ test('o Nexo fechando no meio do jogo espera a volta, mas não para sempre', asy
 test('no app: depois do plano de energia do jogo, e a volta na ordem inversa', () => {
   const ler = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8').replaceAll('\r\n', '\n');
   const detect = ler('electron', 'ipc', 'detect.cjs');
-  assert.match(detect, /perfisJogo\.comecou\(game\)\.then\(\(\) => nx\.jogoAberto\.comecou\(game\)\)/);
-  assert.match(detect, /jogoAberto\.terminou\(\)\.then\(\(\) => nx\.perfisJogo\.terminou\(\)\)/);
+  assert.match(detect, /silencio\.conferir\(\)\.then\(\(\) => nx\.perfisJogo\.comecou\(game\)\)\.then\(\(\) => nx\.jogoAberto\.comecou\(game\)\)/);
+  assert.match(detect, /jogoAberto\.terminou\(\)\.then\(\(\) => nx\.perfisJogo\.terminou\(\)\)\.then\(\(\) => nx\.silencio\.conferir\(\)\)/);
   assert.match(ler('main.cjs'), /\[nx\.fecharCortex\(\), nx\.jogoAberto\.aoSair\(\)\]/);
   const nucleos = ler('sensor-host', 'NucleosDoPc.cs');
   assert.match(nucleos, /PodeAjustarPouco = 0x2000/, 'o menor acesso que serve: não lê nem mexe na memória do jogo');

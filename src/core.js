@@ -113,6 +113,7 @@ const Nexo = (window.Nexo = {
 /* Plataforma: Windows ou Linux. O agente do Electron diz qual; a prévia de desenvolvimento pode forçar. */
 Nexo.platform = window.__nexoPlatform || (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent) ? 'linux' : 'win32');
 document.body.dataset.platform = Nexo.platform;
+if (Nexo.platform === 'linux') window.NexoI18n?.apply(); // os textos que têm a versão do Linux
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];

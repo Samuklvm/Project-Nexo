@@ -10,6 +10,7 @@
  *   createJogoAberto({ eventos, ligado, ocupado, aoMudar }) → { comecou(jogo), terminou(), pecas(), aoSair(), ultimo() }
  *     eventos   → win-events-s1.cjs (a conversa com o coletor)
  *     ocupado() → um teste do Nexo está medindo o PC agora: nada muda
+ *     silencio() → é hora de silêncio (perf/silencio.cjs): o modo de energia fica como a pessoa deixou
  *     memoria   → { ligada(), cuidar(lida, pid) } de perf/memoria-de-espera.cjs
  *     pecasDoNexo() → os números das peças do Nexo que podem andar devagar agora; pecas() manda a lista de novo
  *     aoMudar(resumo) → { nome, em, aberto, nucleos, fundo, abas, energia, memoria }: memoria em bytes soltos neste jogo
@@ -24,7 +25,7 @@ const ACESSO_NEGADO = 5;
 const MAX_NEGADOS = 200;
 const SAIDA_MS = 1500;
 
-function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false, memoria = null, pecasDoNexo = () => [], aoMudar = () => {}, agora = Date.now, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false, silencio = () => false, memoria = null, pecasDoNexo = () => [], aoMudar = () => {}, agora = Date.now, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   let conversa = null;
   let pergunta = null; // { fato, responder }
   let relogio = null;
@@ -70,6 +71,7 @@ function createJogoAberto({ eventos, ligado = () => true, ocupado = () => false,
   async function energia(lida) {
     const nao = porqueNao(lida);
     if (nao) return nao;
+    if (silencio()) return 'silencio';
     return (await pedir('energia', MELHOR_DESEMPENHO))?.ok ? 'subiu' : 'recusado';
   }
   /** Ao abrir o jogo e a cada ronda. Quem olha se o jogo está na frente é o cuidar(). */

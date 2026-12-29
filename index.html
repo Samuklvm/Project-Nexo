@@ -642,6 +642,14 @@
               <label class="switch" data-setting="limparEspera" data-only="win32" data-keywords="memória ram espera standby limpar cheia jogo"><input id="set-espera" type="checkbox" /><i></i><span><strong data-i18n="settings.espera.title">Esvaziar a memória de espera quando ela lota</strong><small data-i18n="settings.espera.help">O Windows guarda na memória arquivos que já leu. Com quase nada livre, o Nexo esvazia essa reserva enquanto o jogo não está na frente. Na maioria dos PCs isso não muda nada: ligue só se o jogo engasga com a memória cheia.</small><small id="espera-nota" class="muted" hidden></small></span></label>
               <label class="switch" data-setting="placaFria" data-only="win32" data-keywords="ventoinha cooler placa de vídeo gpu nvidia temperatura calor quente barulho jogo"><input id="set-placa-fria" type="checkbox" /><i></i><span><strong data-i18n="settings.placaFria.title">Placa de vídeo mais fria no jogo</strong><small data-i18n="settings.placaFria.help">Enquanto o jogo está aberto, as ventoinhas da placa NVIDIA giram mais cedo, e ela perde menos velocidade por calor. O PC fica mais barulhento. Se o Nexo fechar ou algo falhar, a placa volta a cuidar das ventoinhas sozinha.</small><small id="placa-fria-ultimo" class="muted" hidden></small></span></label>
             </div>
+            <div class="auto-lite" data-setting="silencio" data-keywords="silêncio quieto noite madrugada barulho ventoinha calor horário dormir economia energia">
+              <label class="switch"><input id="set-silencio" type="checkbox" /><i></i><span><strong data-i18n="settings.silencio.title">Horas de silêncio</strong><small data-i18n="settings.silencio.help">Nas horas que você marcar, o Nexo usa o modo de energia mais econômico do Windows: o PC esquenta menos, e as ventoinhas giram menos. Com um jogo aberto, tudo fica normal.</small></span></label>
+              <p class="muted" id="silencio-estado" role="status" hidden></p>
+              <div id="silencio-semana" hidden>
+                <div class="habit silencio-grade" id="silencio-grade" role="group" data-i18n-aria-label="settings.silencio.grade" aria-label="As horas da semana. Clique ou arraste para marcar; no teclado, use as setas e Espaço."></div>
+                <div class="silencio-pe"><span class="muted" id="silencio-horas"></span><button class="btn sm" id="silencio-noite" type="button" data-i18n="settings.silencio.noite">Toda noite, 22h às 7h</button><button class="btn sm ghost" id="silencio-sugerir" type="button" data-i18n="settings.silencio.sugerir">Noites sem jogo</button></div>
+              </div>
+            </div>
             <div class="auto-lite" data-setting="autoLite" data-keywords="modo leve automático bateria notebook jogo sessão">
               <div><strong data-i18n="settings.autoLite.title">Modo Leve automático</strong><p class="muted" data-i18n="settings.autoLite.help">O Nexo liga o modo Leve sozinho e volta ao que você escolheu quando a situação passa.</p></div>
               <div class="bg-grid">
@@ -756,6 +764,7 @@
   <script src="src/brain.js"></script>
   <script src="src/catalog.js"></script>
   <script src="src/placar.js"></script>
+  <script src="src/silencio.js"></script>
   <script src="src/journal.js"></script>
   <script src="src/experiment.js"></script>
   <script src="src/profiles.js"></script>
@@ -792,6 +801,7 @@
   <script src="src/deep-analysis/programas-inchando.js"></script>
   <script src="src/deep-analysis/caminho-do-ssd.js"></script>
   <script src="src/deep-analysis/disputa-na-placa.js"></script>
+  <script src="src/deep-analysis/limites-da-placa.js"></script>
   <script src="src/deep-analysis/perfil-e-nota.js"></script>
   <script src="src/deep-analysis.js"></script>
   <script src="src/space/estrelas.js"></script>
@@ -896,8 +906,11 @@
   <script src="src/reboot-test.js"></script>
   <script src="src/view-reboot.js"></script>
   <script src="src/view-scan.js"></script>
+  <script src="src/vrr-wizard.js"></script>
+  <script src="src/view-vrr.js"></script>
   <script src="src/view-atlas.js"></script>
   <script src="src/view-account.js"></script>
+  <script src="src/view-silencio.js"></script>
   <script src="src/views/ia/pagas.js"></script>
   <script src="src/views/ia/guia.js"></script>
   <script src="src/view-ia.js"></script>

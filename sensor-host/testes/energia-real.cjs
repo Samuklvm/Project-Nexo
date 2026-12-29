@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { createEnergia } = require('../../electron/windows/energia.cjs');
+const { MELHOR_EFICIENCIA } = require('../../electron/perf/power-overlay.cjs');
 const { createSystemScan, TWEAKS } = require('../../electron/system-scan.cjs');
 const { systemTool } = require('../../electron/system-path.cjs');
 
@@ -20,6 +21,18 @@ const nativo = (args) => rodar(EXE, ['--power', ...args]);
 const direto = async (...args) => JSON.parse((await nativo(args)).stdout);
 const powercfg = async (args) => { const r = await run('powercfg', args); if (r.code) throw new Error(`powercfg ${args[0]}: ${r.code}`); return r.stdout; };
 const semNada = async () => { throw new Error('não era para precisar do powercfg'); };
+
+/** As horas de silêncio (item 7 da 0.11.21): o modo de energia troca, volta e um pedido torto não muda nada. */
+async function silencio() {
+  const modo = async (...args) => JSON.parse((await rodar(EXE, ['--power-mode', ...args])).stdout);
+  const lido = await modo();
+  if (lido.modo === null) { console.log('modo de energia: este Windows não tem', lido); assert.equal((await modo(MELHOR_EFICIENCIA)).modo, null); return; }
+  assert.equal((await modo('torto')).modo, lido.modo);
+  const quieto = await modo(MELHOR_EFICIENCIA);
+  const volta = await modo(lido.modo);
+  console.log('modo de energia:', lido, quieto.modo, volta.modo);
+  assert.deepEqual([quieto.modo, volta.modo], [MELHOR_EFICIENCIA, lido.modo]);
+}
 
 async function principal() {
   const peloWindows = createEnergia({ powercfg });
@@ -69,6 +82,7 @@ async function principal() {
     }
     await raioX.apply(mudar.map(({ id, antes: values }) => ({ id, values, revert: true })));
     assert.equal(await peloWindows.ativo(), antes, 'desfez tudo: o plano de antes voltou');
+    await silencio();
   } finally {
     await powercfg(['/setactive', antes]);
     for (const plano of await peloWindows.planos()) if (peloWindows.doNexo(plano)) await powercfg(['/delete', plano.guid]);
