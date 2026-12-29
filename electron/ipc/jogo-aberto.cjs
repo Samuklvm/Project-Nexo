@@ -16,7 +16,7 @@ const CHAVE_GRUPOS = 'jogo-aberto.grupos';
 const LINUX = process.platform === 'linux';
 
 module.exports = function instalar(nx) {
-  const { abrirEstado, crumb, labState, optState, registerIpcHandler, sendToWindow } = nx;
+  const { abrirEstado, crumb, registerIpcHandler, sendToWindow } = nx;
   const cgroups = LINUX ? createCgroups({ fs, run: nx.runCode, anotar: (lista) => abrirEstado().save(CHAVE_GRUPOS, lista) }) : null;
   let temGrupos = false;
   const disponivel = () => (LINUX ? temGrupos : process.platform === 'win32' && nx.winEvents?.disponivel() === true);
@@ -26,7 +26,7 @@ module.exports = function instalar(nx) {
     eventos: nx.winEvents, cgroups, ligado: quer,
     // Com o Nexo na frente, a pessoa espera por ele: aí as peças dele andam normal.
     pecasDoNexo: () => (BrowserWindow.getFocusedWindow() ? [] : pecasDoNexo(app.getAppMetrics())),
-    ocupado: () => Boolean(labState.running || optState.running || nx.rebootTest?.active()),
+    ocupado: nx.medindo,
     memoria: nx.memoriaDoPc.espera,
     aoMudar(resumo) {
       crumb('jogo-aberto', resumo.aberto ? 'arrumado' : 'devolvido', `${resumo.nucleos} ${resumo.fundo} ${resumo.energia} ${Math.round(resumo.memoria / 1048576)}`);
