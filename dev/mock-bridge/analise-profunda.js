@@ -200,7 +200,7 @@
         d('Intel(R) SMBus - 7AA3', 'SYSTEM', 'INTEL', '10.1.18793.8276', '2018-03-15'),
         { ...d('Intel(R) Serial IO I2C Host Controller - 7AF8', 'SYSTEM', 'Intel Corporation', '30.100.2221.20', '2022-05-30'), hwids: ['PCI\\VEN_8086&DEV_7AF8&REV_11'] },
         d('Standard NVM Express Controller', 'SCSIADAPTER', 'Microsoft', '10.0.22621.3672', '2006-06-21'),
-        { ...d('Intel(R) Wireless Bluetooth(R)', 'BLUETOOTH', 'Intel Corporation', '24.90.0.3', '2026-11-20'), hwids: ['USB\\VID_8087&PID_0033&REV_0000'] },
+        { ...d('Intel(R) Wireless Bluetooth(R)', 'BLUETOOTH', 'Intel Corporation', '24.90.0.1003', '2026-11-20'), hwids: ['USB\\VID_8087&PID_0033&REV_0000'] },
         d('Elgato HD60 X', 'MEDIA', 'Elgato', '1.4.0.1000', '2023-11-02', '0FD9:0082'),
         d('Parsec Virtual Display Adapter', 'DISPLAY', 'Parsec Cloud, Inc.', '0.45.0.0', '2023-02-10')
       ],
@@ -228,7 +228,7 @@
         fabricantes: { pending: false,
           intel: { pending: false, at: Date.now() - 120000, erro: false, drivers: [
             { id: '934571', hwid: 'PCI\\VEN_8086&DEV_4680&SUBSYS_88821043&REV_0C', title: 'Intel® 11th – 14th Gen Processor Graphics - Windows*', version: '32.0.101.7095', date: '2026-12-04', url: 'https://downloadmirror.intel.com/934571/gfx_win_101.7095.exe', fileName: 'intel-gfx_win_101.7095.exe', kind: 'exe', bytes: 1181116006, sha1: 'a'.repeat(40) },
-            { id: '932829', hwid: 'USB\\VID_8087&PID_0033&REV_0000', title: 'Intel® Wireless Bluetooth® Drivers', version: '24.90.0.3', date: '2026-12-08', url: 'https://downloadmirror.intel.com/932829/BT-24.90.0-64UWD-Win10-Win11.exe', fileName: 'intel-BT-24.90.0-64UWD-Win10-Win11.exe', kind: 'exe', bytes: 52428800, sha1: 'b'.repeat(40) }
+            { id: '932829', hwid: 'USB\\VID_8087&PID_0033&REV_0000', title: 'Intel® Wireless Bluetooth® Drivers', version: '24.90.0.1003', date: '2026-12-08', url: 'https://downloadmirror.intel.com/932829/BT-24.90.0-64UWD-Win10-Win11.exe', fileName: 'intel-BT-24.90.0-64UWD-Win10-Win11.exe', kind: 'exe', bytes: 52428800, sha1: 'b'.repeat(40) }
           ] },
           amd: { rdna: { pending: false, at: Date.now() - 120000, erro: false, version: '26.12.1', date: '2026-12-16', size: '983 MB' } } },
         windowsUpdate: { pending: false, at: Date.now() - 120000, erro: null, drivers: [

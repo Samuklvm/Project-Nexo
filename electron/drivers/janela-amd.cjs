@@ -31,11 +31,12 @@ function createJanelaAmd({ BrowserWindow, session, downloads, guarda, dir, titul
     const token = `amd-${contador}`;
     // O pedido entra no motor ANTES da janela: se esse cartão já tem página aberta, nada de janela nova.
     const snap = downloads.external(id, plano, { auto, token });
-    if (!snap?.created) return snap;
-    const pedido = { id, token };
-    downloads.setCancel(id, () => { const i = fila.indexOf(pedido); if (i >= 0) fila.splice(i, 1); }, token);
-    fila.push(pedido);
-    proximo();
+    if (snap?.created) {
+      const pedido = { id, token };
+      downloads.setCancel(id, () => { const i = fila.indexOf(pedido); if (i >= 0) fila.splice(i, 1); }, token);
+      fila.push(pedido);
+      proximo();
+    }
     return snap;
   }
 
