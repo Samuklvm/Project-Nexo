@@ -13,6 +13,7 @@ const { execFileSync, spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { createAjustesRede } = require('../../electron/linux/ajustes-rede.cjs');
 const { createMesa } = require('../../electron/linux/mesa.cjs');
+const { linuxTool } = require('../../electron/system-path.cjs');
 
 const SUDO = '/usr/bin/sudo';
 const raiz = (texto) => execFileSync(SUDO, ['sh', '-c', texto], { encoding: 'utf8' });
@@ -66,7 +67,7 @@ async function fila() {
   const ler = (arquivo, ...r) => (arquivo === '/proc/net/route' ? Promise.resolve(noPc(['cat', arquivo])) : fs.promises.readFile(arquivo, ...r));
   const rede = createAjustesRede({
     fs: { readFile: ler, readdir: async () => [], stat: async (arquivo) => { if (!arquivo.endsWith('/device')) throw new Error('ENOENT'); } },
-    run: async (exe, args) => ({ code: 0, stdout: noPc([exe, ...args]) }), achar: (nome) => (nome === 'tc' ? 'tc' : null),
+    run: async (exe, args) => ({ code: 0, stdout: noPc([exe, ...args]) }), achar: linuxTool,
     mesa: criarMesa(EM_PC), medir: async () => { teste = await medir(); console.log('com a fila:', JSON.stringify(teste), noPc(['tc', 'qdisc', 'show', 'dev', 'pc0']).trim()); return teste; },
     ultima: () => teste, guardado: () => guardado, guardar: (v) => { guardado = v; }
   });

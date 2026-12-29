@@ -51,7 +51,7 @@ function systemMonitor({ platform = process.platform, env = process.env, exists 
   return null;
 }
 
-/** Um programa do Linux pelo caminho fixo (nunca pelo PATH); sem ele, null. */
-const linuxTool = (name, exists = (file) => fs.existsSync(file)) => LINUX_BIN_DIRS.map((dir) => path.posix.join(dir, name)).find((file) => exists(file)) || null;
+/** Um programa do Linux pelo caminho fixo (nunca pelo PATH); sem ele, null. No Debian e no Ubuntu, `tc` e `ethtool` moram em sbin. */
+const linuxTool = (name, exists = (file) => fs.existsSync(file)) => [...LINUX_BIN_DIRS, '/usr/sbin', '/sbin'].map((dir) => path.posix.join(dir, name)).find((file) => exists(file)) || null;
 
 module.exports = { systemTool, linuxTool, nvidiaSmi, systemMonitor, WINDOWS_TOOLS };

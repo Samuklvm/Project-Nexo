@@ -9,6 +9,7 @@ const { execFile } = require('node:child_process');
 const { pastaFalsa } = require('./helpers/mesa-falsa.cjs');
 const { createAjustesRede, interpretarEspera, interpretarFila, interpretarRota, itemDaRede, valeAPena } = require('../electron/linux/ajustes-rede.cjs');
 const { redeSegurou } = require('../electron/windows/rede-dpc.cjs');
+const { linuxTool } = require('../electron/system-path.cjs');
 const Actions = require('../electron/optimizer-actions.cjs');
 const Opt = require('../src/optimizer.js');
 
@@ -27,6 +28,11 @@ test('leituras: a rota de menor custo, a dona da fila e a espera da placa', () =
   assert.deepEqual(interpretarEspera('Coalesce parameters for x:\nAdaptive RX: on  TX: off\nrx-usecs: 3\n'), { ligado: true, us: 3 });
   assert.deepEqual(interpretarEspera('Adaptive RX: n/a  TX: n/a\nrx-usecs:\t0\n'), { ligado: false, us: 0 });
   assert.equal(interpretarEspera('rx-usecs: n/a\n'), null);
+});
+
+test('no Debian e no Ubuntu, o tc e o ethtool moram em /usr/sbin', () => {
+  assert.equal(linuxTool('tc', (arquivo) => arquivo === '/usr/sbin/tc'), '/usr/sbin/tc');
+  assert.equal(linuxTool('tc', () => false), null);
 });
 
 test('a espera da placa só sai com ganho de verdade, maior que a diferença entre medições iguais', () => {
