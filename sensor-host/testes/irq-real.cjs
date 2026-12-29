@@ -45,7 +45,8 @@ async function principal() {
   const relogio = JSON.parse(await rodar(EXE, ['--timer']));
   console.log('relógio:', relogio);
   assert.ok(relogio.pediu >= 1 && relogio.pediu < 4, 'quem pediu 1 ms acorda logo');
-  assert.ok(relogio.naoPediu >= relogio.pediu * 0.8 && relogio.naoPediu < 40, 'quem não pediu nada também foi medido');
+  // Um cochilo de 1 ms dura entre um e dois tiques, conforme a hora em que começa: um lado pode dar 2 e o outro 1,5 no mesmo relógio.
+  assert.ok(relogio.naoPediu >= 1 && relogio.naoPediu < 40, 'quem não pediu nada também foi medido');
   console.log('ok');
 }
 
