@@ -38,8 +38,10 @@ const memoria = createMemoriaLinux({ fs: fs.promises });
 async function abrirAperto() {
   const calco = "const { EventEmitter } = require('node:events'); process.parentPort = Object.assign(new EventEmitter(), { postMessage: (m) => process.send(m) }); process.on('message', (data) => process.parentPort.emit('message', { data })); require(process.argv[1]);";
   const filho = spawn(process.execPath, ['-e', calco, path.join(__dirname, '../../electron/workers/aperto.cjs')], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+  const saiu = once(filho, 'exit').then(([codigo, sinal]) => { throw new Error(`o aperto saiu antes da resposta: ${codigo} ${sinal}\n${raiz('dmesg | tail -40')}`); });
+  saiu.catch(() => { /* sair depois da resposta é o normal */ });
   await once(filho, 'spawn');
-  return { pid: filho.pid, encerrar: () => filho.kill(), pedir: async (dados) => { filho.send(dados); const [r] = await once(filho, 'message'); return r; } };
+  return { pid: filho.pid, encerrar: () => filho.kill('SIGKILL'), pedir: (dados) => { filho.send(dados); return Promise.race([saiu, once(filho, 'message').then(([r]) => r)]); } };
 }
 
 async function principal() {

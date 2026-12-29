@@ -11,15 +11,20 @@
 const { linuxTool } = require('../system-path.cjs');
 
 const MB = 1048576;
+/** Daqui para cima o Linux só empurra páginas para a troca. O limite duro fica bem acima: encostar nele encerra o
+ *  processo (acontecia em 1 de cada 20 medições, quando o sistema não achava página livre a tempo). */
 const TETO = 160 * MB;
+const DURO = 288 * MB;
 const TOTAL = 320 * MB;
 const TROCA = 512 * MB;
 /** Livre no PC para o teste não apertar mais ninguém, e livre na troca para caber o que sai. */
 const LIVRE_KB = 1.5 * 1048576;
 const TROCA_LIVRE_KB = 400 * 1024;
 const PRAZO_MS = 5000;
+/** Além do tempo pedido: encher os dados e assentar leva uns 3 s num PC comum. */
+const FOLGA_MS = 30000;
 
-function createAperto({ fs, run, abrir, memoria, achar = linuxTool, uid = process.getuid?.() }) {
+function createAperto({ fs, run, abrir, memoria, achar = linuxTool, uid = process.getuid?.(), folga = FOLGA_MS }) {
   const ler = (arquivo) => fs.readFile(arquivo, 'utf8').catch(() => '');
   const minha = `/sys/fs/cgroup/user.slice/user-${uid}.slice/user@${uid}.service`;
 
@@ -36,25 +41,28 @@ function createAperto({ fs, run, abrir, memoria, achar = linuxTool, uid = proces
     const unidade = `nexo-aperto-${pid}.scope`;
     const feito = await run(achar('busctl'), ['--user', 'call', 'org.freedesktop.systemd1', '/org/freedesktop/systemd1', 'org.freedesktop.systemd1.Manager',
       'StartTransientUnit', 'ssa(sv)a(sa(sv))', unidade, 'fail',
-      '4', 'PIDs', 'au', '1', String(pid), 'MemoryMax', 't', String(TETO), 'MemorySwapMax', 't', String(TROCA), 'CollectMode', 's', 'inactive-or-failed', '0'], PRAZO_MS);
+      '5', 'PIDs', 'au', '1', String(pid), 'MemoryHigh', 't', String(TETO), 'MemoryMax', 't', String(DURO), 'MemorySwapMax', 't', String(TROCA), 'CollectMode', 's', 'inactive-or-failed', '0'], PRAZO_MS);
     if (feito.code !== 0) throw new Error('aperto-grupo');
     for (let i = 0; i < 20; i += 1) {
       // eslint-disable-next-line no-await-in-loop -- o systemd grava logo depois de responder
       const onde = /^0::(.+)$/m.exec(await ler(`/proc/${pid}/cgroup`))?.[1] || '';
       // eslint-disable-next-line no-await-in-loop -- idem
-      if (onde.endsWith(unidade) && (await ler(`/sys/fs/cgroup${onde}/memory.max`)).trim() === String(TETO)) return;
+      if (onde.endsWith(unidade) && (await ler(`/sys/fs/cgroup${onde}/memory.high`)).trim() === String(TETO)) return;
       // eslint-disable-next-line no-await-in-loop -- idem
       await new Promise((resolve) => { setTimeout(resolve, 50); });
     }
     throw new Error('aperto-grupo');
   }
 
+  /** Um PC que travou o processo na troca não pode segurar o laboratório: passou do prazo, a medição é perdida. */
   async function medir(ms) {
     const processo = await abrir();
+    let relogio;
+    const prazo = new Promise((_, reject) => { relogio = setTimeout(() => reject(new Error('aperto-prazo')), ms * 2 + folga); });
     try {
       await apertar(processo.pid);
-      return await processo.pedir({ ms, total: TOTAL });
-    } finally { processo.encerrar(); }
+      return await Promise.race([prazo, processo.pedir({ ms, total: TOTAL })]);
+    } finally { clearTimeout(relogio); processo.encerrar(); }
   }
 
   return { pode, medir };
