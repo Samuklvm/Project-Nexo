@@ -90,3 +90,20 @@ jobs:
           $leitura = 'ler' | & sensor-host\publish\Nexo.SensorHost.exe | Select-Object -First 1
           if (-not ($leitura | ConvertFrom-Json).status) { throw "Leitura estranha: $leitura" }
           "versão $versao; leitura de $($leitura.Length) caracteres"
+
+  # Só a pedido: o Windows leva de 10 a 40 minutos para se conferir inteiro.
+  conserto:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 80
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: O conserto dos arquivos do Windows
+        run: node sensor-host/testes/conserto-real.cjs

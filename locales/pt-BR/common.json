@@ -699,6 +699,7 @@
   "common.atividade.tipo.verificacao-completa": "Verificação completa",
   "common.atividade.tipo.otimizar-este-pc": "Otimizar este PC",
   "common.atividade.tipo.verificacao-sfc": "Verificação SFC",
+  "common.atividade.tipo.conserto-do-windows": "Conserto do Windows",
   "common.atividade.tipo.limpeza-automatica": "Limpeza automática",
   "common.atividade.tipo.raio-x-do-pc": "Raio-X do PC",
   "common.atividade.tipo.experimento-de-energia": "Experimento de energia",

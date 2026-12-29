@@ -27,6 +27,7 @@
   "electron/external-whitelist.cjs": [1, "interno"],
   "electron/forge/test-composer.cjs": [17, "ia"],
   "electron/games.cjs": [4, "nome"],
+  "electron/heal/os-integrity.cjs": [1, "script"],
   "electron/i18n-main.cjs": [2, "nome"],
   "electron/ia-tools/app-control.cjs": [12, "ia"],
   "electron/ia-tools/deteccao.cjs": [1, "ia"],

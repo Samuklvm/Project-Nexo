@@ -192,6 +192,8 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   imunidadeForja: (jogo) => call('imunidade:forja', jogo),
   imunidadeAdiar: (horas) => call('imunidade:adiar', Number(horas) || 2),
   imunidadeDesfazer: () => call('imunidade:desfazer'),
+  consertarWindows: (modo) => call('consertos:windows', modo === 'espaco' ? 'espaco' : 'reparar'),
+  consertosVer: () => call('consertos:ver'),
   imunidadeLimparShader: (id) => call('imunidade:limpar-shader', String(id || '')),
   cortexImportLegacy: (data) => call('cortex:import-legacy', data),
   cortexList: (options) => call('cortex:list', options),
