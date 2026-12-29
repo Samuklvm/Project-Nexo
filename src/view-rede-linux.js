@@ -77,7 +77,7 @@
     if (r.parado) { ditos[peca] = t('cortex.net.redeParado'); return; }
     ditos[peca] = `${r.resumo} ${t(r.ficou ? 'cortex.net.redeFicou' : 'cortex.net.redeNaoFicou')}`;
     if (!r.ficou) return;
-    Nexo.journal.record({ actionId: 'rede-linux', title: titulo(), risk: 'moderado', reversible: true, authorization, before: { item: r.item }, detail: `${r.resumo} ${t('cortex.net.redeAteReiniciar')}` });
+    Nexo.journal.record({ actionId: 'rede-linux', title: titulo(), risk: 'moderado', reversible: true, authorization, before: { item: r.item }, ganhos: [{ tipo: peca === 'fila' ? 'envio' : 'roteador', antes: r.antes, depois: r.depois }], detail: `${r.resumo} ${t('cortex.net.redeAteReiniciar')}` });
     Nexo.emit('journal');
   }
   /** Pelo botão daqui ou pelo Diário: quem chama marca a linha. */

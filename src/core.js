@@ -96,6 +96,7 @@ const Nexo = (window.Nexo = {
     brain: 'nexo-brain-v1',
     effects: 'nexo-effects',
     journal: 'nexo-journal-v1',
+    journalArquivo: 'nexo-journal-arquivo-v1',
     profile: 'nexo-profile',
     sessions: 'nexo-sessions-v1',
     lab: 'nexo-lab-v1',
@@ -269,7 +270,9 @@ function renderActivity(entries = readJSON(Nexo.keys.activity, [])) {
 /* ---------- Diário de alterações (módulo puro em src/journal.js) ---------- */
 Nexo.journal = NexoJournal.create({
   get: () => readJSON(Nexo.keys.journal, []),
-  set: (entries) => { if (!writeJSON(Nexo.keys.journal, entries)) showToast(window.NexoI18n.t('common.atividade.diarioNaoSalvo')); }
+  set: (entries) => { if (!writeJSON(Nexo.keys.journal, entries)) showToast(window.NexoI18n.t('common.atividade.diarioNaoSalvo')); },
+  getArquivo: () => readJSON(Nexo.keys.journalArquivo, null),
+  setArquivo: (total) => writeJSON(Nexo.keys.journalArquivo, total)
 });
 /* O Cortex pesa os ajustes que o Diário mostra mexidos: cada registro (e cada reversão) vai também para a memória dele.
    Mandou e esqueceu: sem ponte, ou com erro nela, o Diário continua igual. */

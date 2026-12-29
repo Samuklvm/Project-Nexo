@@ -9,6 +9,7 @@
  *
  *   SCRIPT(desde) · interpretar(cru) → { conta, uso, sessao, serialize, disco, eventos }
  *   nomesDe(arquivo, dentro) · anotar(estado, { itens, leitura, agora }) → estado novo
+ *   valeu(eventos, em) → { antes, depois, ajudou } ou null (tirar programas do início deixou o PC mais rápido para ligar?)
  *   eDoItem(arquivo, item) · parados(estado, { itens, leitura, agora }) → Map(chave → dias) · atrasos(eventos) → Map(exe → ms) · inicios(eventos)
  */
 'use strict';
@@ -166,4 +167,18 @@ const inicios = (eventos) => (eventos || []).filter((e) => e.id === 100 && e.tot
 const outrosAtrasos = (eventos) => (eventos || []).filter((e) => (e.id === 102 || e.id === 103) && e.ms).sort((a, b) => b.at - a.at)
   .filter((e, i, todos) => todos.findIndex((x) => x.nome === e.nome) === i).slice(0, 5);
 
-module.exports = { CAMPOS, DIAS_PARADO, LOG, SCRIPT, anotar, atrasos, chaveDe, eDoItem, inicios, interpretar, lerEventos, mediana, nomesDe, nomesDoItem, observados, outrosAtrasos, parados, rot13 };
+const CADA_LADO = 10;
+const INICIOS_MIN = 3;
+const GANHO_MIN_MS = 1000;
+/** Os inícios de antes contra os de depois. Só ajudou se a diferença passar do quanto os inícios variam sozinhos. */
+function valeu(eventos, em) {
+  const todos = inicios(eventos);
+  const [antes, depois] = [todos.filter((e) => e.at < em), todos.filter((e) => e.at > em)].map((lado) => lado.slice(0, CADA_LADO).map((e) => e.total));
+  if (Math.min(antes.length, depois.length) < INICIOS_MIN) return null;
+  const [meioAntes, meioDepois] = [mediana(antes), mediana(depois)];
+  const varia = (lado, meio) => mediana(lado.map((ms) => Math.abs(ms - meio)));
+  const ruido = 2 * Math.max(varia(antes, meioAntes), varia(depois, meioDepois));
+  return { antes: meioAntes, depois: meioDepois, ajudou: meioAntes - meioDepois >= Math.max(GANHO_MIN_MS, ruido) };
+}
+
+module.exports = { CAMPOS, DIAS_PARADO, LOG, SCRIPT, anotar, atrasos, chaveDe, eDoItem, inicios, interpretar, lerEventos, mediana, nomesDe, nomesDoItem, observados, outrosAtrasos, parados, rot13, valeu };

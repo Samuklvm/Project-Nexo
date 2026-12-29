@@ -152,11 +152,11 @@ function abrir(t, { itens, usos = [], recusa = false }) {
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-inicio-'));
   const persist = createStatePersist({ file: path.join(pasta, 'state.db'), now: () => Date.now() });
   const canais = new Map();
-  const pc = { itens, usos, serialize: null, disco: 'NVMe', sessao: T0 - H, processos: [], runs: [], leituras: 0 };
+  const pc = { itens, usos, serialize: null, disco: 'NVMe', sessao: T0 - H, processos: [], runs: [], ligou: [], leituras: 0 };
   const nada = () => {};
   const nx = {
     abrirEstado: () => persist, crumb: nada, labState: { running: false }, optState: { running: false }, sendToWindow: nada, registerIpcHandler: (canal, f) => canais.set(canal, f),
-    leituras: { inicioDoWindows: async () => [{ id: 101, at: T0, d: { Name: 'EpicGamesLauncher.exe', TotalTime: '4200' } }] },
+    leituras: { inicioDoWindows: async () => [{ id: 101, at: T0, d: { Name: 'EpicGamesLauncher.exe', TotalTime: '4200' } }, ...pc.ligou.map(([at, ms]) => ({ id: 100, at, d: { BootTime: String(ms) } }))] },
     runPowerShellCode: async () => { pc.leituras += 1; return { code: 0, stdout: JSON.stringify({ conta: true, uso: pc.usos, explorer: pc.sessao, processos: pc.processos, serialize: pc.serialize, disco: pc.disco, eventos: null }) }; },
     optimizerSystem: {
       readStartup: async () => pc.itens,
@@ -165,7 +165,7 @@ function abrir(t, { itens, usos = [], recusa = false }) {
         if (!recusa) pc.itens = pc.itens.filter((i) => !mudancas.some((m) => m.name === i.name));
         return { records, declined: recusa };
       },
-      saveRun: async (run) => { pc.runs.push(run); }
+      saveRun: async (run) => { pc.runs.push(run); }, loadStore: async () => ({ runs: pc.runs })
     },
     systemScan: { apply: async ([m]) => { [pc.serialize] = m.values; return { failed: [] }; } }
   };
@@ -196,7 +196,15 @@ test('no app: observa, mostra o parado primeiro com o atraso, tira com um clique
   assert.deepEqual([r.titulos.length, r.falhou, r.recusou], [1, 0, false]);
   assert.match(r.titulos[0], /EpicGamesLauncher/);
   assert.deepEqual([pc.runs[0].id, pc.runs[0].records[0].title], [r.id, r.titulos[0]]);
-  assert.equal((await pc.chamar('inicio:ver')).itens.length, 2);
+  visto = await pc.chamar('inicio:ver');
+  assert.deepEqual([visto.itens.length, visto.valeu], [2, null]);
+  // Uns inícios depois, o próprio Windows diz se o PC passou a ligar mais rápido.
+  const saiu = Date.now();
+  pc.ligou = [30000, 31000, 30500].map((ms, i) => [saiu - DIA * (i + 1), ms]).concat([24000, 25000, 24500].map((ms, i) => [saiu + DIA * (i + 1), ms]));
+  await pc.dias(4);
+  assert.deepEqual((await pc.chamar('inicio:ver')).valeu, { id: r.id, at: saiu, nomes: ['EpicGamesLauncher'], antes: 30500, depois: 24500, ajudou: true });
+  pc.runs[0].records[0].undone = true;
+  assert.equal((await pc.chamar('inicio:ver')).valeu, null, 'voltou pelo Diário: a conta não vale mais');
   await assert.rejects(pc.chamar('inicio:tirar', { ids: ['run-hkcu:Inexistente'] }));
 });
 

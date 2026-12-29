@@ -1,7 +1,8 @@
 /*
  * Saúde · Início com o sistema (0.11.19, item 62; a conta mora em electron/perf/boot-optimizer.cjs e inicio-ab.cjs).
  * No Windows a lista diz o que está parado há 14 dias ou mais e quanto cada programa segurou o início, segundo o próprio
- * Windows. Tirar do início é um clique, entra no Diário e volta por lá. No Linux, só a lista.
+ * Windows. Tirar do início é um clique, entra no Diário e volta por lá; uns inícios depois, a tela diz se o PC passou a
+ * ligar mais rápido (0.11.21, item 14). No Linux, a lista e o que segurou o último início, só para ler.
  */
 (function () {
   const i18n = window.NexoI18n;
@@ -17,12 +18,28 @@
   const vazia = (chave) => { lista.innerHTML = `<li class="empty">${escapeHtml(t(chave))}</li>`; };
   const botao = (acao, texto, tom = '') => `<button class="btn sm ${tom}" type="button" data-inicio="${acao}"${ocupado ? ' disabled' : ''}>${escapeHtml(texto)}</button>`;
 
-  function linhaDoResumo({ conta, dias, diasPrecisa, ultimoMs, costumeMs, itens }) {
+  function linhaDoResumo({ conta, dias, diasPrecisa, ultimoMs, costumeMs, itens, valeu }) {
     const frases = [];
     if (ultimoMs) frases.push(costumeMs ? t('cortex.inicio.ultimoECostume', { ultimo: segundos(ultimoMs), costume: segundos(costumeMs) }) : t('cortex.inicio.ultimo', { ultimo: segundos(ultimoMs) }));
+    if (valeu) frases.push(fraseDoResultado(valeu));
     if (!conta) frases.push(t('cortex.inicio.semConta'));
     else if (dias < diasPrecisa) frases.push(t('cortex.inicio.observando', { dia: dias, total: diasPrecisa }));
     else if (itens.length && !itens.some((item) => item.dias !== null)) frases.push(t('cortex.inicio.nadaParado'));
+    return frases.join(' ');
+  }
+  /** Tirar programas do início ajudou? O ganho medido vai também para a linha do Diário. */
+  function fraseDoResultado({ id, at, nomes, antes, depois, ajudou }) {
+    const quem = { nomes: i18n.fmtList(nomes.slice(0, 4)), data: i18n.fmtDate(at, { day: 'numeric', month: 'long' }) };
+    if (!ajudou) return t('cortex.inicio.naoMudou', quem);
+    const linha = Nexo.journal.list().find((e) => e.actionId === 'opt-run' && e.status === 'applied' && e.before?.runId === id);
+    if (linha && !linha.ganhos?.length) { Nexo.journal.update(linha.id, { ganhos: [{ tipo: 'inicio', antes, depois }] }); Nexo.emit('journal'); }
+    return t('cortex.inicio.ajudou', { ...quem, antes: segundos(antes), depois: segundos(depois) });
+  }
+  const ETAPA = { firmware: () => t('cortex.inicio.etapaPlacaMae'), loader: () => t('cortex.inicio.etapaMenu'), kernel: () => t('cortex.inicio.etapaNucleo'), initrd: () => t('cortex.inicio.etapaPreparo'), userspace: () => t('cortex.inicio.etapaServicos') };
+  function resumoDoLinux({ totalMs, partes, seguraram }) {
+    const etapas = partes.filter((p) => p.ms >= 100).map((p) => t('cortex.inicio.outro', { nome: ETAPA[p.id](), tempo: segundos(p.ms) }));
+    const frases = [t('cortex.inicio.linuxLevou', { tempo: segundos(totalMs), etapas: i18n.fmtList(etapas) })];
+    if (seguraram.length) frases.push(t('cortex.inicio.linuxSegurou', { lista: i18n.fmtList(seguraram.map((s) => t('cortex.inicio.outro', { nome: s.nome, tempo: segundos(s.ms) }))) }));
     return frases.join(' ');
   }
   const detalhe = ({ tipo, dias, atrasoMs }) => [tipo, dias === null ? '' : plural('cortex.inicio.paradoHa', dias), atrasoMs >= 100 ? t('cortex.inicio.segurou', { tempo: segundos(atrasoMs) }) : ''].filter(Boolean).join(' · ');
@@ -65,8 +82,9 @@
   async function carregar() {
     if (!bridge?.listStartupItems) { vazia('cortex.opt.disponivelAplicativoDesktop'); return; }
     try {
-      const lidos = Nexo.platform === 'win32' ? await bridge.startupInsight() : null;
-      if (lidos?.suportado) { dados = lidos; pintar(); return; }
+      const lidos = await bridge.startupInsight();
+      if (lidos.suportado) { dados = lidos; pintar(); return; }
+      if (lidos.linux) { resumo.textContent = resumoDoLinux(lidos.linux); resumo.hidden = false; }
       const itens = await bridge.listStartupItems();
       if (!itens.length) { vazia('cortex.opt.nenhumProgramaInicio'); return; }
       lista.innerHTML = itens.map((item) => `<li><span><strong>${escapeHtml(item.name)}</strong><small title="${escapeHtml(item.command)}">${escapeHtml(item.command)}</small></span></li>`).join('');
