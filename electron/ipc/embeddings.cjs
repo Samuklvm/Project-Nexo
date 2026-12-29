@@ -16,7 +16,7 @@ const WORKER = path.join(__dirname, '..', 'workers', 'embeddings.cjs').replace(/
 module.exports = function instalar(nx) {
   const { cortexGameInForeground, errorLog, registerIpcHandler } = nx;
   const registrar = (etapa, e) => { try { errorLog.record({ source: 'principal', level: 'aviso', message: `Busca por sentido: ${String(e?.message || e).slice(0, 300)}`, context: { etapa } }); } catch { /* registro indisponível */ } };
-  const modelo = createModelo({ dir: path.join(app.getPath('userData'), 'modelos'), fetch: (url, init) => net.fetch(url, init), log: registrar });
+  const modelo = createModelo({ dir: path.join(app.getPath('userData'), 'modelos'), fetch: (url, init) => net.fetch(url, init), log: registrar, guarda: nx.guarda });
   const motor = createMotor({ arquivos: modelo.arquivos, criarWorker: (dados) => new Worker(WORKER, { workerData: dados }) });
   const embeddings = createEmbeddings({
     modelo, motor, log: registrar, cortex: () => nx.cortex, memoriaLivre: () => os.freemem(),
@@ -25,7 +25,8 @@ module.exports = function instalar(nx) {
 
   registerIpcHandler('ia:sentido', async () => modelo.estado());
   registerIpcHandler('ia:sentido-aquecer', async () => embeddings.aquecer()); // a pessoa começou a escrever na Conversa
-  registerIpcHandler('ia:sentido-baixar', async () => {
+  registerIpcHandler('ia:sentido-baixar', async (_event, mesmoAssim) => {
+    if (mesmoAssim === true) nx.guarda.seguir('ia:sentido');
     modelo.baixar().then((estado) => { if (estado.instalado) embeddings.chegou(); }).catch((e) => registrar('baixar', e));
     return modelo.estado(); // a tela acompanha perguntando o estado
   });

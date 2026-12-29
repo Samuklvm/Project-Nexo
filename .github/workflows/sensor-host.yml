@@ -59,6 +59,8 @@ jobs:
         run: node sensor-host/testes/usb-real.cjs
       - name: Pacotes que não podem ser divididos, e a troca do tamanho
         run: node sensor-host/testes/mtu-real.cjs
+      - name: Internet com limite de dados
+        run: node sensor-host/testes/medida-real.cjs
       - name: Como as placas chamam o processador, e o relógio do Windows
         run: node sensor-host/testes/irq-real.cjs
       - name: A memória e quem está inchando

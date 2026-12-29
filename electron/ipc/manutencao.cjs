@@ -264,13 +264,14 @@ module.exports = function instalar(nx) {
     }
   });
 
-  registerIpcHandler('updates:download', async () => {
+  registerIpcHandler('updates:download', async (_event, mesmoAssim) => {
     if (!app.isPackaged) return { state: 'development', version: app.getVersion() };
     if (nx.updateDownloaded) return downloadedStatus();
     if (nx.updateCheckInProgress) return { state: 'checking', currentVersion: app.getVersion() };
     if (!nx.updateAvailableVersion) return { state: 'current', version: app.getVersion() };
     if (nx.updateDownloadInProgress) return { state: 'downloading', version: nx.updateAvailableVersion, ...releaseFields(), ...nx.updateProgress };
 
+    if (mesmoAssim !== true && await nx.guarda.medida()) return { confirmar: 'medida' }; // internet com limite: a pessoa decide
     nx.updateDownloadInProgress = true;
     nx.updateProgress = { percent: 0, transferred: 0, total: 0, bytesPerSecond: 0 };
     publishUpdateStatus('downloading', { version: nx.updateAvailableVersion, ...releaseFields(), ...nx.updateProgress });

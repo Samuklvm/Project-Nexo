@@ -78,6 +78,7 @@
   function phaseText(item = {}) {
     switch (item.phase) {
       case 'queued': return item.position ? t('system.drivers.fila', { position: item.position }) : t('system.drivers.fila2');
+      case 'waiting': return item.espera === 'medida' ? t('system.drivers.esperaMedida') : t('system.drivers.esperaJogo');
       case 'downloading': return progressText(item);
       case 'verifying': return t('system.drivers.conferindoAssinatura');
       // Pacote .zip/.cab: confere o hash agora e a assinatura do instalador de dentro na hora de instalar.
@@ -96,7 +97,7 @@
   /** O cartão continua mostrando a área do download (barra, selo, avisos) mesmo depois de perder o download direto
    *  (ex.: Visual C++ instalado vira "Em dia" e não precisa mais baixar, mas o "reinicie o PC" tem que continuar lá). */
   function keepsZone(item, dl, hasNote) {
-    return Boolean(item?.download) || Boolean(hasNote) || ['site', 'queued', 'downloading', 'verifying', 'ready', 'install-queued', 'installing', 'installed'].includes(dl?.phase);
+    return Boolean(item?.download) || Boolean(hasNote) || ['site', 'queued', 'waiting', 'downloading', 'verifying', 'ready', 'install-queued', 'installing', 'installed'].includes(dl?.phase);
   }
   /** Depois de instalar e conferir de novo: a versão mudou mesmo? (instalador cancelado também sai com código 0) */
   function installOutcome(stateAfter) {

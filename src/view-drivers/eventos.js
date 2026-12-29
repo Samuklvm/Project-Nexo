@@ -28,6 +28,8 @@
       try { const item = await bridge.downloadDriver(id, { install: true, restorePoint: ctx.restoreOn, window: !ctx.silentOn }); if (item?.id) { downloads.set(item.id, { ...downloads.get(item.id), ...item }); updateCard(item.id); } else if (item?.note) showToast(item.note); } catch (error) { showToast(error?.message || t('drivers.naoConseguiComecarDownload')); down.disabled = false; }
       return;
     }
+    const segue = event.target.closest?.('[data-driver-continue]');
+    if (segue && segue.closest('.drivers-view')) { segue.disabled = true; try { await bridge.continueDriverDownload(segue.dataset.driverContinue); } catch { segue.disabled = false; } return; }
     const stop = event.target.closest?.('[data-driver-cancel]');
     if (stop && stop.closest('.drivers-view')) { try { await bridge.cancelDriverDownload(stop.dataset.driverCancel); } catch { /* já terminou */ } return; }
     const folder = event.target.closest?.('[data-driver-folder]');

@@ -136,7 +136,7 @@
    * (instalação que falhou antes de criar não conta). Recusa do administrador ou ponto que falhou param tudo; parar
    * cancela os downloads que sobraram.
    */
-  const LIVE_PHASES = new Set(['site', 'queued', 'downloading', 'verifying']);
+  const LIVE_PHASES = new Set(['site', 'queued', 'waiting', 'downloading', 'verifying']);
   // Também espera a instalação que já estava rodando (o "Baixar e instalar" de um cartão antes do "Atualizar tudo").
   const WAIT_PHASES = new Set([...LIVE_PHASES, 'install-queued', 'installing']);
   async function runBulk({ ids, phaseOf, start, cancel, install, sleep, restoreOn = false, stopped = () => false, onStep = () => {} }) {

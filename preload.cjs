@@ -62,6 +62,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   vendorIcons: (keys) => call('drivers:icons', keys),
   downloadDriver: (id, options) => call('drivers:download', id, options),
   cancelDriverDownload: (id) => call('drivers:cancel', id),
+  continueDriverDownload: (id) => call('drivers:continue', id),
   installDriver: (id, options) => call('drivers:install', id, options),
   driverDownloads: () => call('drivers:downloads'),
   showDriverFile: (id) => call('drivers:show-file', id),
@@ -273,7 +274,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   iaRaioX: () => call('ia:raio-x'),
   iaSentido: () => call('ia:sentido'),
   iaSentidoAquecer: () => call('ia:sentido-aquecer'),
-  iaSentidoBaixar: () => call('ia:sentido-baixar'),
+  iaSentidoBaixar: (mesmoAssim) => call('ia:sentido-baixar', mesmoAssim === true),
   iaSentidoCancelar: () => call('ia:sentido-cancelar'),
   iaSentidoRemover: () => call('ia:sentido-remover'),
   iaPerfilar: () => call('ia:perfilar'),
@@ -358,7 +359,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   uninstallApp: () => call('app:uninstall'),
   // Atualizações
   checkForUpdates: () => call('updates:check'),
-  downloadUpdate: () => call('updates:download'),
+  downloadUpdate: (mesmoAssim) => call('updates:download', mesmoAssim === true),
   installUpdate: () => call('updates:install'),
   onUpdateStatus: subscribe('updates:status')
 });

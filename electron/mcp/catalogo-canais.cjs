@@ -41,7 +41,7 @@ const META = {
   'drivers.inspect': { titulo: 'drivers deste PC', area: 'drivers', canais: {
     le: 'drivers:scan drivers:backups drivers:downloads drivers:icons',
     mundo: 'drivers:download drivers:open-backup drivers:show-file',
-    muda: 'drivers:backup drivers:cancel',
+    muda: 'drivers:backup drivers:cancel drivers:continue',
     apaga: 'drivers:install drivers:restore-backup'
   } },
   'sessions.query': { titulo: 'sessões gravadas e jogos da Biblioteca', area: 'sessoes', canais: {
