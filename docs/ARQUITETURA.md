@@ -49,6 +49,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `pecas-linux` | As duas peças do Linux que só a pessoa liga, com a senha do sistema: o olhar profundo (qual driver atrasou o jogo) e o agendador de jogo (`nx.pecasLinux`) |
 | `criadores` | O espaço de quem cria e programa (`nx.criadorAbriu`), com as regras em `electron/criacao/`: os caches de edição, a limpeza deles e o aviso de disco cheio |
 | `rede-carga` | O teste da internet cheia (`nx.redeCarga`), só a pedido: abre `workers/rede-carga.cjs`, guarda a última medida e a entrega ao diagnóstico de rede |
+| `rede-linux` | A placa de rede no Linux (`electron/linux/ajustes-rede.cjs`): a fila de envio organizada e a placa que avisa sem esperar. Pede a senha, mede e só deixa o que melhorou |
 | `lab`, `analise`, `reinicio`, `otimizador` | Laboratório, análise profunda, teste com reinício, plano do otimizador |
 | `mente` | A Caixa de Vidro: a linha do tempo ao vivo do Cortex (`nx.menteViva`) e a porta que a tela abre |
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |

@@ -121,7 +121,8 @@ async function principal() {
     console.log('tudo mudou, foi medido e voltou');
   } finally {
     raiz('swapoff /dev/zram0; echo 1 > /sys/block/zram0/reset; true');
-    for (const nome of antigas) raiz(`swapon ${nome}`);
+    // Um runner que já traz a troca comprimida no zram0 fica sem ela: foi refeita no começo, e o tamanho antigo se perdeu.
+    for (const nome of antigas.filter((n) => n !== '/dev/zram0')) raiz(`swapon ${nome}`);
   }
 }
 

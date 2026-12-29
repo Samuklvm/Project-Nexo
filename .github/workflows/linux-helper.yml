@@ -5,10 +5,10 @@ name: Conferir o ajudante do Linux
 
 on:
   pull_request:
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   push:
     branches: [main]
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   workflow_dispatch:
 
 permissions:
@@ -61,6 +61,13 @@ jobs:
           sudo modprobe zram && sudo modprobe bfq || true
           cat /proc/swaps; ls /sys/block; zramctl || true
           node tests/helpers/mesa-real.cjs
+
+      # Uma internet de mentira com o defeito de verdade (fila comprida no modem): a fila organizada derruba o ping e sai
+      # sem deixar rastro.
+      - name: A placa de rede
+        run: |
+          sudo modprobe sch_cake
+          node tests/helpers/rede-real.cjs
 
       - name: Montar o .deb, com uma cópia do node no lugar do Nexo
         run: |

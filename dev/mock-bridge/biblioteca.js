@@ -6,6 +6,7 @@
     return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
   };
   const day = 86400000; const now = Date.now();
+  const redeLinux = { placa: 'enp5s0', fila: { estado: 'pode', porque: '' }, avisos: { estado: 'pode', porque: '' } };
   const games = [
     ['Aurora Drift', 'steam', 'Steam', 205, 140, 1], ['Cinder Vale', 'steam', 'Steam', 18, 200, 3], ['Hollow Signal', 'epic', 'Epic Games', 280, 0, 6], ['Neon Tide', 'steam', 'Steam', 320, 180, 9],
     ['Lumen Protocol', 'xbox', 'Xbox', 160, 160, 0], ['Starfall Tactics', 'gog', 'GOG', 45, 0, 14], ['Pale Harbor', 'steam', 'Steam', 190, 120, 30], ['Ironbloom', 'ea', 'EA', 10, 0, 0],
@@ -222,7 +223,7 @@
       for (const [sentido, mbps] of [['parada', null], ['download', 312], ['envio', 148]]) { listeners.carga?.({ sentido, mbps, passo: 1, de: 10 }); await wait(700); }
       return {
         medida: { at: Date.now(), bytes: 512e6, parada: { ping: 14 }, download: { ping: 96, mbps: 312, rpm: 610 }, envio: { ping: 168, mbps: 148, rpm: 402 } },
-        nivel: 'problema', titulo: 'O ping sobe quando a internet está cheia', medido: '', sobe: 154, anterior: { at: Date.now() - 86400000, sobe: 171 },
+        nivel: 'problema', titulo: 'O ping sobe quando a internet está cheia', medido: '', sobe: 154, limites: { download: 280, envio: 133 }, anterior: { at: Date.now() - 86400000, sobe: 171 },
         conselho: 'Quem resolve isso é o roteador: ligue nele o controle de fila (aparece como SQM, Smart Queue ou QoS) com limite de 280 Mbps de download e 133 Mbps de envio, e teste de novo. Se ele não tiver, limite a velocidade dos downloads enquanto alguém joga.'
       };
     },
@@ -242,6 +243,14 @@
       };
     },
     cleanCreatorCache: async () => { await wait(500); return { ok: true, arquivos: 2874, bytes: 38.4e9 }; },
+    linuxNetwork: async () => (window.__nexoPlatform === 'linux' ? redeLinux : null),
+    testLinuxNetwork: async (peca) => {
+      await wait(1500);
+      const item = { peca, placa: 'enp5s0', boot: '0f3f2c6e-1111-4222-8333-444455556666', ...(peca === 'fila' ? { tipo: 'cake', mbps: 133.2 } : { antes: { ligado: true, us: 3 } }) };
+      if (peca === 'fila') Object.assign(redeLinux.fila, { estado: 'ligada', item });
+      return peca === 'fila' ? { ficou: true, item, resumo: 'Com o envio cheio, o ping subia 154 ms. Com a fila organizada, sobe 9 ms.' } : { ficou: false, item, resumo: 'Ping até o roteador: 0,31 ms antes, 0,29 ms sem a espera da placa.' };
+    },
+    undoLinuxNetwork: async ({ peca }) => { Object.assign(redeLinux[peca], { estado: 'pode', item: null }); return { ok: true }; },
     stopNetworkLoadTest: async () => ({ ok: true }), onNetworkLoadStep: (cb) => { listeners.carga = cb; return () => {}; },
     gpuCooling: async () => ({ servico: true, ultimo: { nome: 'Hollow Knight: Silksong', em: Date.now(), aberto: true, motivo: null, calor: 64, giro: 63, pico: 70 } }),
     gameTuning: async () => ({ disponivel: true, servico: true, ultimo: { nome: 'Hollow Knight: Silksong', em: Date.now(), aberto: true, nucleos: 'cache', fundo: 6, abas: 14, energia: 'subiu', memoria: 2.4 * 1024 ** 3 } }),

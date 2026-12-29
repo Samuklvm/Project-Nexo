@@ -36,6 +36,26 @@ function pastaFalsa() {
   // O udev segura o disco: enquanto "reset" é uma pasta, escrever nele falha, e cada espera da casca gasta uma vez.
   programa('sleep', `n=$(cat ${em('/segura')}); echo $((n - 1)) > ${em('/segura')}; [ "$n" -gt 1 ] || { rmdir ${em('/sys/block/zram0/reset')}; }`);
   programa('systemctl', 'echo discard,pri=100');
+  // A placa de rede: cada programa guarda o que fez num arquivo, e o ping demora mais quando ela espera para avisar.
+  por('/sys/class/net/enp5s0/operstate', 'up\n');
+  por('/fila', 'qdisc mq 0: root \nqdisc fq_codel 0: parent :1 limit 10240p\n');
+  por('/espera', 'on 3\n');
+  programa('tc', `case "$*" in
+    'qdisc show dev enp5s0') cat ${em('/fila')};;
+    *' cake '*) [ ! -e ${em('/sem-cake')} ] && echo "qdisc cake 4e58: root refcnt 2 bandwidth \${10}" > ${em('/fila')};;
+    *' htb default 1') echo 'qdisc htb 4e58: root refcnt 2 default 0x1' > ${em('/fila')};;
+    *' fq_codel') [ ! -e ${em('/sem-fq')} ];;
+    'qdisc del dev enp5s0 root') echo 'qdisc mq 0: root' > ${em('/fila')};;
+    esac`);
+  programa('ethtool', `read -r l u < ${em('/espera')}
+    case "$1 $3" in
+    '-c ') printf 'Coalesce parameters for enp5s0:\\nAdaptive RX: %s  TX: n/a\\nrx-usecs: %s\\nrx-frames: n/a\\n' "$l" "$u";;
+    '-C adaptive-rx') echo "$4 $u" > ${em('/espera')};;
+    '-C rx-usecs') [ ! -e ${em('/placa-teimosa')} ] && echo "$l $4" > ${em('/espera')};;
+    esac`);
+  programa('ping', `read -r l u < ${em('/espera')}; [ -e ${em('/sem-roteador')} ] && exit 1
+    [ "$l $u" = 'off 0' ] && ms=0.21 || ms=0.48
+    i=0; while [ $i -lt 150 ]; do i=$((i + 1)); echo "64 bytes from 192.168.0.1: icmp_seq=$i ttl=64 time=$ms ms"; done`);
   const casca = CASCA.replace('PATH=/usr/sbin', `PATH=${em('/bin')}:/usr/sbin`)
     .replace(/(^|[\s"=(<])\/(sys|proc|run|etc)\/(?!\$)/gm, (_, antes, qual) => `${antes}${raiz}/${qual}/`).replaceAll('|/sys/', `|${raiz}/sys/`).replaceAll('|/proc/', `|${raiz}/proc/`);
   por('/casca.sh', casca);

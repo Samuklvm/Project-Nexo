@@ -1068,6 +1068,12 @@ body.lite .rise, body.lite .game-card, body.lite .modal-backdrop > * { animation
 .net-carga-barra { height: 8px; border-radius: var(--r-xs); background: var(--fill); overflow: hidden; }
 .net-carga-barra b { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: var(--neon); }
 #net-carga-result > p + p { margin-top: 6px; }
+.net-roteiro { margin: 12px 0; font-size: var(--fs-sm); }
+.net-roteiro summary { cursor: pointer; color: var(--mist); }
+.net-roteiro ol { margin: 8px 0 0; padding-left: 1.6em; display: grid; gap: 6px; max-width: 78ch; list-style: decimal; }
+#rede-linux { margin-top: 12px; }
+#rede-linux .net-fix p { max-width: 78ch; }
+#rede-linux .btn { flex: none; }
 .net-wait { display: flex; align-items: center; gap: 12px; color: var(--mist); padding: 8px 0; }
 .net-wait .spinner { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid oklch(from var(--line) l c h / 0.338); border-top-color: var(--neon, oklch(0.8 0.107 215)); animation: spin 0.9s linear infinite; }
 
