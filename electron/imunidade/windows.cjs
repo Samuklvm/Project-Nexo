@@ -5,12 +5,13 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFile } = require('child_process');
 const { t } = require('../../src/i18n.js');
 const { streamScript } = require('../deep-scan.cjs');
 const { comSaude } = require('../broker/leituras.cjs');
 const { createCacheLinux } = require('./cache-linux.cjs');
 const { createForja } = require('./forja.cjs');
+const { hashLite, num, text } = require('./base.cjs');
+const { createLinux } = require('./linux.cjs');
 const {
   DAY, MAX_DUMPS, MAX_DUMP_BYTES, PAUSE_SCRIPT, UNPAUSE_SCRIPT, WINDOWS_SCRIPT, parseKernelDump
 } = require('./despejo.cjs');
@@ -18,8 +19,6 @@ const {
 /* ======================================================================================================
  * Saneamento (o que sai daqui para a tela)
  * ==================================================================================================== */
-const num = (v, min = -Infinity, max = Infinity) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : null; };
-const text = (v, max = 80) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').slice(0, max) : null);
 const list = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : []);
 const fileName = (v) => { const t = text(String(v || '').split(/[\\/]/).pop(), 80); return t && /^[\w.\- ()]+$/.test(t) ? t : null; };
 
@@ -53,17 +52,11 @@ function hexLog(hex) {
   const Imunidade = require('../../src/cortex/imunidade.js');
   return Imunidade.nvmeLog(Buffer.from(hex, 'hex'));
 }
-/** Identificador curto (o número de série não sai daqui). */
-function hashLite(s) {
-  let h = 2166136261;
-  for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; }
-  return h.toString(36);
-}
 
 /* ======================================================================================================
  * Coletor
  * ==================================================================================================== */
-function createImunidade({ platform = process.platform, userData, spawnFn, readDir = fs.promises.readdir, readFile = fs.promises.readFile, stat = fs.promises.stat, unlink = fs.promises.unlink, env = process.env, home = os.homedir(), now = Date.now, gameSessionsSince = () => null, jogosSteam = () => [], raizSteam = () => null, conexao = () => [], gameRunning = () => false, run, leituras = null, aoLer = () => {} } = {}) {
+function createImunidade({ platform = process.platform, userData, spawnFn, readDir = fs.promises.readdir, readFile = fs.promises.readFile, stat = fs.promises.stat, unlink = fs.promises.unlink, env = process.env, home = os.homedir(), now = Date.now, gameSessionsSince = () => null, jogosSteam = () => [], raizSteam = () => null, conexao = () => [], gameRunning = () => false, run, leituras = null, bateria = null, ssdLinux = null, errosDeMemoria = null, aoLer = () => {} } = {}) {
   const statePath = userData ? path.join(userData, 'imunidade.json') : null;
   let state = { nvme: {}, driver: null, pausa: null };
   try { if (statePath) state = { ...state, ...JSON.parse(fs.readFileSync(statePath, 'utf8')) }; } catch { /* primeira vez */ }
@@ -159,8 +152,11 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
   const cacheLinux = platform === 'linux' ? createCacheLinux({ readDir, readFile, stat, env, home, now, jogos: jogosSteam, raizSteam }) : null;
   const carencia = async (drv) => (drv?.desde ? { driverMudouEm: drv.desde, aberturasDesde: await gameSessionsSince(drv.desde) } : { driverMudouEm: null, aberturasDesde: null });
 
+  /** Uma leitura extra que falha não derruba as outras. */
+  const lerOuNada = async (peca) => { try { return (await peca?.ler()) ?? null; } catch { return null; } };
+
   async function windows() {
-    const lido = await runScript(WINDOWS_SCRIPT);
+    const [lido, baterias] = await Promise.all([runScript(WINDOWS_SCRIPT), lerOuNada(bateria)]);
     if (lido && lido.admin !== true && leituras) {
       lido.nvme = comSaude(lido.nvme, await leituras.saude(), (d, disco) => ({ hex: disco.hex || d.hex, err: d.hex ? null : d.err ?? disco.err, wmi: disco.wmi || d.contadores }));
       lido.waketimers = (await leituras.temporizadores()) ?? lido.waketimers;
@@ -176,7 +172,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     save();
     const dumps = await minidumps();
     return {
-      platform: 'win32', admin: raw.admin, nvme, dumps, eventos: { whea: raw.whea, tdr: raw.tdr, firmware37: raw.fw37 },
+      platform: 'win32', admin: raw.admin, nvme, baterias, dumps, eventos: { whea: raw.whea, tdr: raw.tdr, firmware37: raw.fw37 },
       drivers: { platform: 'win32', drivers: raw.drivers, hvci: raw.hvci, blocklist: raw.blocklist, certPadding: raw.certPadding,
         pawnio: (() => { const p = raw.drivers.find((d) => /^pawnio/i.test(d.nome)); return p ? { presente: true, assinado: /^valid$/i.test(p.status || '') } : null; })() },
       gpus: raw.gpus, ...await carencia(drv),
@@ -185,39 +181,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     };
   }
 
-  async function linux() {
-    const read = async (p) => { try { return String(await readFile(p, 'utf8')).trim(); } catch { return null; } };
-    const tainted = Number(await read('/proc/sys/kernel/tainted'));
-    const modulos = [];
-    try {
-      for (const m of (await readDir('/sys/module')).slice(0, 600)) {
-        const t = await read(`/sys/module/${m}/taint`);
-        if (t) modulos.push({ nome: text(String(m), 60), letras: text(t, 20) });
-      }
-    } catch { /* sem /sys */ }
-    const nvme = [];
-    const smart = await new Promise((resolve) => {
-      const nvmeBin = ['/usr/sbin/nvme', '/usr/bin/nvme', '/sbin/nvme'].find((b) => { try { return fs.existsSync(b); } catch { return false; } });
-      if (!nvmeBin) { resolve(null); return; }
-      try { execFile(nvmeBin, ['smart-log', '/dev/nvme0', '-o', 'json'], { timeout: 8000 }, (e, out) => resolve(e ? null : out)); } catch { resolve(null); }
-    });
-    try {
-      const j = smart ? JSON.parse(smart) : null;
-      if (j) {
-        const log = { fonte: 'nvme-cli', critical: num(j.critical_warning, 0, 255), tempC: num(j.temperature, 0, 500) !== null ? j.temperature - 273 : null, spare: num(j.avail_spare, 0, 255), spareThreshold: num(j.spare_thresh, 0, 255),
-          used: num(j.percent_used, 0, 255), unitsRead: num(j.data_units_read, 0), unitsWritten: num(j.data_units_written, 0), powerOnHours: num(j.power_on_hours, 0), unsafeShutdowns: num(j.unsafe_shutdowns, 0), mediaErrors: num(j.media_errors, 0), powerCycles: num(j.power_cycles, 0) };
-        nvme.push({ id: 'nvme0', nome: 'nvme0', log, historico: noteWear('linux-nvme0', log.used, null), err: null });
-        save();
-      }
-    } catch { /* nvme-cli sem JSON */ }
-    const drv = noteDriver(await cacheLinux.driver());
-    forja.notarProtons(await cacheLinux.protons());
-    save();
-    const caches = await shaders();
-    return { platform: 'linux', admin: false, nvme, dumps: [], eventos: { whea: [], tdr: [], firmware37: 0 },
-      drivers: { platform: 'linux', tainted: { valor: Number.isInteger(tainted) ? tainted : null, modulos } }, gpus: [], ...await carencia(drv),
-      shaders: caches, steam: await cacheLinux.problemas(caches.find((c) => c.id === 'nv-gl')?.bytes), discoLivreGB: null, windowsUpdate: null };
-  }
+  const linux = platform === 'linux' ? createLinux({ readDir, readFile, cacheLinux, forja, noteWear, noteDriver, save, shaders, carencia, lerOuNada, bateria, ssdLinux, errosDeMemoria }) : null;
 
   let last = null; let lastAt = 0; let running = null;
   async function scan({ force = false } = {}) {
@@ -225,7 +189,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     if (running) return running;
     running = (async () => {
       try {
-        last = platform === 'win32' ? await windows() : platform === 'linux' ? await linux() : { platform, nvme: [], dumps: [], eventos: {}, drivers: {}, shaders: [] };
+        last = platform === 'win32' ? await windows() : linux ? await linux() : { platform, nvme: [], dumps: [], eventos: {}, drivers: {}, shaders: [] };
         last.at = now();
         last.conexao = conexao();
         lastAt = now();
@@ -297,4 +261,4 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
   return { scan, peek, adiar, desfazer, limparShader, shaderDirs, forja: forja.selo, _state: () => state };
 }
 
-module.exports = { createImunidade, hashLite, parseWindows };
+module.exports = { createImunidade, hexLog, parseWindows };

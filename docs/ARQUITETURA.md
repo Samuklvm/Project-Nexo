@@ -88,6 +88,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `detect/` | Jogos, launchers, anti-cheat, GPU híbrida, telas |
 | `elevate/`, `system-scan/`, `optimizer-system/` | Corpo das tarefas com administrador, catálogo do Raio-X, leitura e aplicação do otimizador |
 | `deep-scan/`, `deep-run/`, `driver-download/`, `imunidade/`, `forge/` | Etapas de cada recurso, separadas do arquivo que as junta |
+| `imunidade/base.cjs`, `imunidade/linux.cjs`, `imunidade/bateria.cjs`, `imunidade/ssd-linux.cjs`, `imunidade/erros-de-memoria.cjs`, `imunidade/disco-urgente.cjs` | As peças que gastam ou falham: bateria, vida do SSD, erros de memória e o disco prestes a parar, conferido a cada meia hora. As regras ficam em `src/cortex/imunidade-pecas.js` |
 | `conexao-placa.cjs`, `imunidade/cache-linux.cjs`, `imunidade/forja.cjs` | O que piorou no PC: a conexão da placa de vídeo, os caches de shader do Linux e o selo "Forja fria" |
 | `memoria/leitura.cjs`, `memoria/vazamentos.cjs` | Uma leitura leve a cada dez minutos: programa que só acumula memória, itens abertos ou objetos de desenho, sem devolver, vira achado da Análise profunda |
 | `perf/memoria-de-espera.cjs` | Quando esvaziar a memória de espera do Windows (ajuste desligado de fábrica): quase nada livre, muita coisa guardada e o jogo fora da frente. Quem esvazia é o serviço, que confere a conta de novo |

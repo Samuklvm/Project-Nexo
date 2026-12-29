@@ -28,6 +28,7 @@ namespace Nexo.SensorHost;
  *    arquivo do Nexo dentro dela (FilaDoSsd.cs).
  *  - "--irq": como a placa de vídeo, a rede e o som interno chamam o processador, uma leitura só (AparelhosPci.cs).
  *  - "--timer": quanto dura um cochilo de 1 ms num programa que não pediu relógio preciso, uma medida só (RelogioDoWindows.cs).
+ *  - "--battery": a saúde das baterias do PC, uma leitura só (BateriaDoPc.cs).
  *  - "--version": imprime a versão (o app reinstala o serviço quando ela muda).
  */
 internal static class Program
@@ -44,7 +45,7 @@ internal static class Program
             return 0;
         }
         if (args.Contains("--remove-service")) return ServiceRemoval.Run();
-        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args.Contains("--dev-drives") || args is ["--power" or "--power-mode" or "--ssd-path" or "--irq" or "--timer", ..])
+        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args.Contains("--dev-drives") || args is ["--power" or "--power-mode" or "--ssd-path" or "--irq" or "--timer" or "--battery", ..])
         {
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" });
             if (args is ["--power", .. var pedido])
@@ -69,6 +70,11 @@ internal static class Program
                 List<Nucleo> nucleos = NucleosDoPc.Ler();
                 byte[]? escolhidos = NucleosDaPlaca.Escolher(nucleos);
                 Console.WriteLine(JsonSerializer.Serialize(new { Aparelhos = AparelhosPci.Ler(), Nucleos = escolhidos is null ? null : Convert.ToHexString(escolhidos) }, JsonOptions));
+                return 0;
+            }
+            if (args is ["--battery"])
+            {
+                Console.WriteLine(JsonSerializer.Serialize(BateriaDoPc.Todas(), JsonOptions));
                 return 0;
             }
             if (args is ["--timer", .. var como])

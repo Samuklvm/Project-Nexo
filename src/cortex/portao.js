@@ -13,7 +13,8 @@
  *    altíssimo. Acabou de sair de um jogo: alto por 3 minutos (ela pode estar entrando em outra partida). PC parado há
  *    1 minuto ou mais: quase nada (pausa natural).
  *  - "Sem interrupções" ligado: nada fala sozinho (nem o "critico"). Os avisos ficam guardados para um resumo, e um
- *    convite guardado nunca vale como "sim".
+ *    convite guardado nunca vale como "sim". Uma exceção (0.11.21): `urgente`, o disco que avisou que vai perder dados,
+ *    passa sempre, com jogo aberto ou não, porque esperar pode custar os arquivos da pessoa.
  *
  *  - surpresa (fase 3): um aviso pode trazer `surpresa` em bits (src/cortex/raciocinio.js, KL do posterior contra o
  *    prior do costume do PC). O valor é multiplicado por 0,5 (rotina, ~0 bit) até 2 (muito novo, >= 3 bits); um aviso
@@ -61,6 +62,7 @@
 
   function decide(aviso, ctx = {}, agora = Date.now()) {
     const tipo = aviso && VALOR[aviso.tipo] ? aviso.tipo : 'info';
+    if (aviso?.urgente === true) return { mostrar: true, guardar: false, motivo: 'urgente', ganho: Infinity, custo: 0 };
     if (ctx.semInterrupcoes === true) {
       return { mostrar: false, guardar: true, motivo: 'sem-interrupcoes', ganho: 0, custo: Infinity };
     }

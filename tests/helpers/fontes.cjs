@@ -28,7 +28,7 @@ const PARTES = {
   'electron/system-scan.cjs': ['electron/system-scan.cjs', 'electron/system-scan/base.cjs', 'electron/system-scan/ajustes.cjs', 'electron/system-scan/validacao.cjs'],
   'electron/deep-scan.cjs': ['electron/deep-scan.cjs', 'electron/deep-scan/scripts-windows.cjs', 'electron/deep-scan/leitura.cjs', 'electron/deep-scan/linux.cjs'],
   'electron/elevate.cjs': ['electron/elevate.cjs', 'electron/elevate/drivers-e-restauracao.cjs', 'electron/elevate/servicos-e-ajustes.cjs'],
-  'electron/imunidade.cjs': ['electron/imunidade.cjs', 'electron/imunidade/despejo.cjs', 'electron/imunidade/cache-linux.cjs', 'electron/imunidade/forja.cjs', 'electron/imunidade/windows.cjs'],
+  'electron/imunidade.cjs': ['electron/imunidade.cjs', 'electron/imunidade/despejo.cjs', 'electron/imunidade/cache-linux.cjs', 'electron/imunidade/forja.cjs', 'electron/imunidade/base.cjs', 'electron/imunidade/linux.cjs', 'electron/imunidade/windows.cjs'],
   'src/features.js': ['src/features.js', 'src/features/base.js', 'src/features/filtros-e-fixos.js', 'src/features/tela.js'],
   'src/view-conversa.js': ['src/view-conversa.js', 'src/view-conversa/base.js', 'src/view-conversa/mente.js', 'src/view-conversa/pensamento.js', 'src/view-conversa/acoes.js', 'src/view-conversa/imagem.js', 'src/view-conversa/pontos.js'],
   'src/view-deep.js': ['src/view-deep.js', 'src/view-deep/constelacao.js', 'src/view-deep/progresso.js', 'src/view-deep/portas-usb.js', 'src/view-deep/relatorio.js'],

@@ -253,7 +253,8 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
         const hex = log.map((b) => b.toString(16).padStart(2, '0')).join('');
         const I = window.NexoImunidade;
         return { at: Date.now(), platform: 'win32', admin: true,
-          nvme: [{ id: 'sdemo', nome: 'Samsung SSD 980 PRO 1TB', log: I ? I.nvmeLog(hex.match(/../g).map((h) => parseInt(h, 16))) : null, historico: [{ at: now - 60 * 86400e3, used: 19 }, { at: now - 30 * 86400e3, used: 21 }], err: null }],
+          nvme: [{ id: 'sdemo', nome: 'Samsung SSD 980 PRO 1TB', log: I ? I.nvmeLog(hex.match(/../g).map((h) => parseInt(h, 16))) : null, historico: [{ at: now - 60 * 86400e3, used: 19, tb: 24.4 }, { at: now - 30 * 86400e3, used: 21, tb: 25.5 }], err: null }],
+          baterias: [{ saude: 0.74, ciclos: 412, quimica: 'LiP', temp: 34, paraEm: 80, estado: null }],
           dumps: [{ arquivo: '120826-9015-01.dmp', at: now - 2 * 86400e3, bugcheck: 0x116, modulos: [{ nome: 'nvlddmkm.sys', hits: 9 }, { nome: 'dxgkrnl.sys', hits: 4 }] },
             { arquivo: '112926-8031-01.dmp', at: now - 11 * 86400e3, bugcheck: 0x116, modulos: [{ nome: 'nvlddmkm.sys', hits: 6 }] }],
           eventos: { whea: [{ at: now - 20 * 86400e3, id: 19 }], tdr: [{ at: now - 2 * 86400e3 - 60000, driver: 'nvlddmkm' }], firmware37: 0 },

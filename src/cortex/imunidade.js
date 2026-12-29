@@ -3,8 +3,7 @@
  * sem relógio (quem chama passa `agora`). Tudo aqui só LÊ e explica; nada desliga VBS, HVCI, Secure Boot ou o
  * Windows Update, e nada apaga cache de shader sozinho.
  *
- *  1. nvmeLog(bytes) / nvme(log, historico): saúde do SSD lida direto do controlador (registro de saúde NVMe, 512
- *     bytes) ou pelo WMI/CIM quando o driver (Intel RST) não deixa; previsão de desgaste pela tendência.
+ *  1. nvmeLog, nvme, bateria e memoria: as peças que gastam, em imunidade-pecas.js (dividido na 0.11.21).
  *  2. autopsia(dumps, eventos): tela azul sem WinDbg. O código de parada vem do cabeçalho do arquivo de despejo, o
  *     suspeito vem dos endereços da pilha que caem dentro de um driver; erro WHEA minutos antes aponta hardware.
  *  3. drivers(auditoria): assinatura Authenticode, HVCI rodando de verdade, lista de bloqueio de drivers vulneráveis,
@@ -20,96 +19,16 @@
  *  8. emboscadas(info, habito, agora): o escudo contra a manutenção do Windows que acorda no meio da partida.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.NexoImunidade = factory();
-}(typeof self !== 'undefined' ? self : this, () => {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./imunidade-pecas.js'));
+  else root.NexoImunidade = factory(root.NexoImunidadePecas);
+}(typeof self !== 'undefined' ? self : this, (Pecas) => {
   const { t, tp, fmtNumber, fmtDate, fmtList } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const DIA = 86400000;
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
   const r1 = (v) => (finite(v) ? Math.round(v * 10) / 10 : null);
   const O = 'imunidade.orgao';
   const decimal = (v) => (finite(v) ? fmtNumber(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '--');
-  const NIVEL = { ok: 0, info: 1, atencao: 2, critico: 3 };
-  const pior = (itens) => itens.reduce((a, i) => (NIVEL[i.nivel] > NIVEL[a] ? i.nivel : a), 'ok');
-
-  /* ---------------- 1. NVMe ---------------- */
-  /** Lê o registro de saúde NVMe (Get Log Page 02h, 512 bytes, little-endian). bytes: Uint8Array/Buffer/array. */
-  function nvmeLog(bytes) {
-    const b = bytes && bytes.length >= 512 ? bytes : null;
-    if (!b) return null;
-    const u16 = (o) => b[o] | (b[o + 1] << 8);
-    // Os campos de 128 bits: os 53 bits baixos bastam (um SSD não escreve 4 zetabytes).
-    const u128 = (o) => { let v = 0; for (let i = 6; i >= 0; i--) v = v * 256 + b[o + i]; return v; };
-    const kelvin = (k) => (k > 0 && k < 500 ? k - 273 : null);
-    const sensores = [];
-    for (let i = 0; i < 8; i++) { const c = kelvin(u16(200 + i * 2)); if (c !== null) sensores.push(c); }
-    return {
-      fonte: 'controlador',
-      critical: b[0],
-      tempC: kelvin(u16(1)),
-      spare: b[3], spareThreshold: b[4], used: b[5],
-      unitsRead: u128(32), unitsWritten: u128(48),
-      busyMin: u128(96), powerCycles: u128(112), powerOnHours: u128(128), unsafeShutdowns: u128(144), mediaErrors: u128(160),
-      errorLogEntries: u128(176), warnTempMin: (b[192] | (b[193] << 8) | (b[194] << 16) | (b[195] << 24)) >>> 0, critTempMin: (b[196] | (b[197] << 8) | (b[198] << 16) | (b[199] << 24)) >>> 0,
-      sensores
-    };
-  }
-  const CRIT_BITS = [
-    [0x01, 'critico', 'reservaBaixa'],
-    [0x02, 'atencao', 'quente'],
-    [0x04, 'critico', 'confiabilidade'],
-    [0x08, 'critico', 'soLeitura'],
-    [0x10, 'critico', 'backupDeEnergia'],
-    [0x20, 'atencao', 'areaPersistente']
-  ];
-  /** 1 unidade de dados NVMe = 1000 setores de 512 bytes. */
-  const tbDe = (unidades) => (finite(unidades) ? (unidades * 512000) / 1e12 : null);
-  /**
-   * log: o de nvmeLog, ou o do WMI { fonte: 'wmi', used (Wear), tempC, powerOnHours, mediaErrors (ReadErrorsUncorrected) }.
-   * historico: [{ at, used, tb }] (o mais antigo primeiro) para prever quando o desgaste chega a 100%.
-   */
-  function nvme(log, historico = [], agora = Date.now()) {
-    if (!log) return null;
-    const itens = [];
-    for (const [bit, nivel, id] of CRIT_BITS) if (finite(log.critical) && log.critical & bit) itens.push({ nivel, texto: t(`${O}.ssd.${id}`) });
-    if (finite(log.spare) && finite(log.spareThreshold) && log.spareThreshold > 0 && log.spare <= log.spareThreshold + 10 && !(log.critical & 1)) {
-      itens.push({ nivel: 'atencao', texto: t(`${O}.ssd.reservaPerto`, { reserva: log.spare, minimo: log.spareThreshold }) });
-    }
-    if (finite(log.used)) {
-      if (log.used >= 100) itens.push({ nivel: 'critico', texto: t(`${O}.ssd.vidaAcabou`, { usado: log.used }) });
-      else if (log.used >= 80) itens.push({ nivel: 'atencao', texto: t(`${O}.ssd.vidaGasta`, { usado: log.used }) });
-    }
-    if (finite(log.mediaErrors) && log.mediaErrors > 0) itens.push({ nivel: log.mediaErrors >= 10 ? 'critico' : 'atencao', texto: tp(`${O}.ssd.errosDeMidia`, log.mediaErrors) });
-    if (finite(log.tempC) && log.tempC >= 70) itens.push({ nivel: 'atencao', texto: t(`${O}.ssd.temperatura`, { temp: log.tempC }) });
-    if (finite(log.critTempMin) && log.critTempMin > 0) itens.push({ nivel: 'atencao', texto: tp(`${O}.ssd.minutosCriticos`, log.critTempMin) });
-    if (finite(log.unsafeShutdowns) && finite(log.powerCycles) && log.powerCycles >= 20 && log.unsafeShutdowns / log.powerCycles > 0.2) {
-      itens.push({ nivel: 'info', texto: tp(`${O}.ssd.desligamentos`, log.unsafeShutdowns, { porcento: Math.round((log.unsafeShutdowns / log.powerCycles) * 100) }) });
-    }
-    const tb = tbDe(log.unitsWritten);
-    const prev = previsaoDesgaste(historico, log.used, agora);
-    if (prev && prev.dias !== null && prev.dias < 365) itens.push({ nivel: prev.dias < 120 ? 'atencao' : 'info', texto: tp(`${O}.ssd.ritmo`, prev.dias, { janela: prev.janelaDias }) });
-    return {
-      fonte: log.fonte || 'controlador', estado: pior(itens), itens,
-      vida: finite(log.used) ? Math.max(0, 100 - log.used) : null, used: finite(log.used) ? log.used : null,
-      tbEscritos: r1(tb), tbLidos: r1(tbDe(log.unitsRead)), tempC: finite(log.tempC) ? log.tempC : null,
-      horas: finite(log.powerOnHours) ? log.powerOnHours : null, previsao: prev
-    };
-  }
-  /** Mínimos quadrados de used% por dia; null sem 14 dias de história ou sem subida. */
-  function previsaoDesgaste(historico, usedAgora, agora = Date.now()) {
-    const pts = (Array.isArray(historico) ? historico : []).filter((h) => h && finite(h.at) && finite(h.used)).map((h) => [h.at / DIA, h.used]);
-    if (finite(usedAgora)) pts.push([agora / DIA, usedAgora]);
-    if (pts.length < 3) return null;
-    const span = pts[pts.length - 1][0] - pts[0][0];
-    if (span < 14) return null;
-    const n = pts.length;
-    const mx = pts.reduce((s, p) => s + p[0], 0) / n; const my = pts.reduce((s, p) => s + p[1], 0) / n;
-    let sxy = 0; let sxx = 0;
-    for (const [x, y] of pts) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; }
-    const porDia = sxx > 0 ? sxy / sxx : 0;
-    const atual = finite(usedAgora) ? usedAgora : pts[n - 1][1];
-    return { porDia, janelaDias: Math.round(span), dias: porDia > 0 && atual < 100 ? Math.round((100 - atual) / porDia) : null };
-  }
+  const { pior } = Pecas;
 
   /* ---------------- 2. Autópsia de tela azul ---------------- */
   const PARADAS = {
@@ -188,7 +107,7 @@
   ];
   const TAINT = [
     ['P', 'info'], ['F', 'atencao'], ['S', 'atencao'], ['R', 'atencao'], ['M', 'critico'], ['B', 'critico'], ['U', 'info'], ['D', 'atencao'], ['A', 'info'], ['W', 'info'],
-    ['C', 'info'], ['I', 'info'], ['O', 'info'], ['E', 'atencao'], ['L', 'atencao'], ['K', 'info'], ['X', 'info'], ['T', 'info'], ['N', 'info']
+    ['C', 'info'], ['I', 'info'], ['O', 'info'], ['E', 'atencao'], ['L', 'atencao'], ['K', 'info'], ['X', 'info'], ['T', 'info'], ['N', 'info'], ['J', 'info'], ['Z', 'info']
   ];
   function taintLetras(valor) {
     const v = Number(valor);
@@ -407,8 +326,10 @@
   /** Os avisos que vale levar ao portão do Cortex (com a surpresa em bits quando o chamador a calcula). */
   function avisos(r = {}) {
     const out = [];
-    const add = (id, sec, tipo) => { if (sec && (sec.estado === 'critico' || sec.estado === 'atencao')) out.push({ id: `imunidade:${id}`, tipo: sec.estado === 'critico' ? 'critico' : tipo, texto: (sec.itens.find((i) => i.nivel === sec.estado) || sec.itens[0]).texto }); };
+    const add = (id, sec, tipo) => { if (sec && (sec.estado === 'critico' || sec.estado === 'atencao')) out.push({ id: `imunidade:${id}`, tipo: sec.estado === 'critico' ? 'critico' : tipo, ...(sec.urgente ? { urgente: true } : {}), texto: (sec.itens.find((i) => i.nivel === sec.estado) || sec.itens[0]).texto }); };
     for (const d of r.nvme || []) add(`nvme:${d.id || d.nome || '?'}`, d, 'manutencao');
+    add('memoria', r.memoria, 'verificacao');
+    add('bateria', r.bateria, 'manutencao');
     add('autopsia', r.autopsia, 'verificacao');
     add('drivers', r.drivers, 'verificacao');
     add('deriva', r.deriva, 'manutencao');
@@ -418,5 +339,5 @@
     return out;
   }
 
-  return { CARENCIA, PARADAS, VULNERAVEIS, nvmeLog, nvme, previsaoDesgaste, autopsia, donoDe, drivers, taintLetras, shader, freio, inclinacao, calorDia, deriva, conexao, emboscadas, avisos };
+  return { CARENCIA, PARADAS, VULNERAVEIS, ...Pecas, autopsia, donoDe, drivers, taintLetras, shader, freio, inclinacao, calorDia, deriva, conexao, emboscadas, avisos };
 }));

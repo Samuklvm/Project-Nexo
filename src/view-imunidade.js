@@ -45,7 +45,7 @@
     try { deriva = I.deriva(window.Nexo?.store?.calorDias?.() || []); } catch { deriva = null; }
     const emboscadas = d.windowsUpdate ? I.emboscadas(d.windowsUpdate, habit(), Date.now()) : null;
     const conexao = d.conexao?.length ? I.conexao(d.conexao) : null;
-    const out = { nvme, autopsia, drivers, shader, freio, deriva, conexao, emboscadas };
+    const out = { nvme, bateria: I.bateria(d.baterias), memoria: I.memoria(d.memoria), autopsia, drivers, shader, freio, deriva, conexao, emboscadas };
     // Surpresa: um erro de hardware novo neste PC surpreende mais que um que já é rotina (Gamma-Poisson por dia).
     if (R && d.eventos?.whea?.length) {
       const today = Math.floor(Date.now() / DAY);
@@ -82,6 +82,8 @@
       const extra = Number.isFinite(d.vida) ? `<p class="cx-imu-big"><b>${d.vida}%</b> ${t('imunidade.tela.vidaUtilGarantida')}${detalhes ? ` · ${detalhes}` : ''}</p>` : '';
       cards.push(card(`nvme-${d.id}`, `SSD ${d.nome || ''}`.trim(), d, extra));
     }
+    const ciclos = a.bateria?.ciclos?.length ? `<p class="cx-imu-big">${a.bateria.ciclos.map((n) => esc(window.NexoI18n.tp('imunidade.tela.ciclos', n))).join(' · ')}</p>` : '';
+    cards.push(card('bateria', t('imunidade.tela.bateria'), a.bateria, ciclos), card('memoria', t('imunidade.tela.errosDeHardware'), a.memoria));
     if (a.autopsia) {
       const casos = a.autopsia.casos.slice(0, 4).map((c) => `<li data-n="info"><b>${esc(window.NexoI18n.fmtDate(c.at, { dateStyle: 'short' }))} · ${esc(c.nome)}</b> ${esc(c.leitura)}</li>`).join('');
       cards.push(card('autopsia', a.autopsia.casos.length ? `${t('imunidade.tela.telasAzuis')} (${a.autopsia.casos.length})` : t('imunidade.tela.telasAzuis'), { ...a.autopsia, itens: a.autopsia.itens.length || a.autopsia.casos.length ? a.autopsia.itens : [{ nivel: 'ok', texto: t('imunidade.tela.nenhumaTelaAzulGuardada') }] },
