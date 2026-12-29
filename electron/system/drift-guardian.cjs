@@ -164,4 +164,4 @@ function createDriftGuardian({ ler, gravar, adotados, lerAjustes, lerEventos, re
   return { conferir, pedindo, resolver };
 }
 
-module.exports = { CERTEZA_MS, MAX_POR_VERSAO, SCRIPT, chaveDe, createDriftGuardian, decidir, evento, interpretar };
+module.exports = { ANTIVIRUS, DA_LOJA, CERTEZA_MS, MAX_POR_VERSAO, SCRIPT, chaveDe, createDriftGuardian, decidir, evento, interpretar };

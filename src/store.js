@@ -353,8 +353,8 @@
       gpuLimits: thermal === undefined && power === undefined ? null : { thermal: thermal === 1, power: power === 1, hardware: hardware === 1 }
     })),
     /**
-     * Deriva térmica (Imunidade): a temperatura de cada dia numa carga de referência, guardada por até 120 dias (o "o que
-     * limitou" só guarda 8). Os dias de hoje e anteriores ainda presentes são recalculados; os antigos ficam como estavam.
+     * Deriva térmica (Imunidade): a temperatura de cada dia numa carga de referência, guardada por até 400 dias, para comparar com
+     * a mesma época do ano passado (o "o que limitou" só guarda 8). Os dias de hoje e anteriores ainda presentes são recalculados; os antigos ficam como estavam.
      */
     calorDias() {
       if (typeof NexoImunidade === 'undefined') return [];
@@ -363,9 +363,9 @@
       const byDay = new Map((Array.isArray(saved) ? saved : []).filter((d) => d && typeof d.dia === 'string').map((d) => [d.dia, d]));
       for (const day of Object.keys(bnDays)) {
         const c = NexoImunidade.calorDia(Nexo.store.bottleneckRows(day));
-        if (c.cpu80 !== null || c.gpu80 !== null) byDay.set(day, { dia: day, cpu80: c.cpu80, gpu80: c.gpu80 });
+        if (c.cpu80 !== null || c.gpu80 !== null) byDay.set(day, { dia: day, cpu80: c.cpu80, gpu80: c.gpu80, cpuSobe: c.cpuSobe, gpuSobe: c.gpuSobe });
       }
-      const list = [...byDay.values()].sort((a, b) => a.dia.localeCompare(b.dia)).slice(-120);
+      const list = [...byDay.values()].sort((a, b) => a.dia.localeCompare(b.dia)).slice(-400);
       writeJSON(KEY, list);
       return list;
     },

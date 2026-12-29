@@ -73,6 +73,8 @@ jobs:
         run: node sensor-host/testes/bateria-real.cjs
       - name: O aviso do Windows Update
         run: node sensor-host/testes/atualizacao-real.cjs
+      - name: A história do Windows Update
+        run: node sensor-host/testes/historico-real.cjs
       - name: O anel de sensores, dentro do Electron
         env:
           ELECTRON_RUN_AS_NODE: '1'

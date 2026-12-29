@@ -44,8 +44,9 @@
     let deriva = null;
     try { deriva = I.deriva(window.Nexo?.store?.calorDias?.() || []); } catch { deriva = null; }
     const emboscadas = d.windowsUpdate ? I.emboscadas(d.windowsUpdate, habit(), Date.now()) : null;
+    const circulo = I.emCirculo(d.windowsUpdate?.historico?.eventos, d.windowsUpdate?.historico?.cbs || [], Date.now());
     const conexao = d.conexao?.length ? I.conexao(d.conexao) : null;
-    const out = { nvme, bateria: I.bateria(d.baterias), memoria: I.memoria(d.memoria), autopsia, drivers, shader, freio, deriva, conexao, emboscadas };
+    const out = { nvme, bateria: I.bateria(d.baterias), memoria: I.memoria(d.memoria), autopsia, drivers, shader, freio, deriva, conexao, emboscadas, circulo };
     // Surpresa: um erro de hardware novo neste PC surpreende mais que um que já é rotina (Gamma-Poisson por dia).
     if (R && d.eventos?.whea?.length) {
       const today = Math.floor(Date.now() / DAY);
@@ -85,7 +86,7 @@
     const ciclos = a.bateria?.ciclos?.length ? `<p class="cx-imu-big">${a.bateria.ciclos.map((n) => esc(window.NexoI18n.tp('imunidade.tela.ciclos', n))).join(' · ')}</p>` : '';
     cards.push(card('bateria', t('imunidade.tela.bateria'), a.bateria, ciclos), card('memoria', t('imunidade.tela.errosDeHardware'), a.memoria));
     if (a.autopsia) {
-      const casos = a.autopsia.casos.slice(0, 4).map((c) => `<li data-n="info"><b>${esc(window.NexoI18n.fmtDate(c.at, { dateStyle: 'short' }))} · ${esc(c.nome)}</b> ${esc(c.leitura)}</li>`).join('');
+      const casos = a.autopsia.casos.slice(0, 4).map((c) => `<li data-n="info"><b>${esc(window.NexoI18n.fmtDate(c.at, { dateStyle: 'short', timeStyle: 'short' }))} · ${esc(c.nome)}</b> ${esc([c.leitura, ...c.antes].join(' '))}</li>`).join('');
       cards.push(card('autopsia', a.autopsia.casos.length ? `${t('imunidade.tela.telasAzuis')} (${a.autopsia.casos.length})` : t('imunidade.tela.telasAzuis'), { ...a.autopsia, itens: a.autopsia.itens.length || a.autopsia.casos.length ? a.autopsia.itens : [{ nivel: 'ok', texto: t('imunidade.tela.nenhumaTelaAzulGuardada') }] },
         casos ? `<ul class="cx-imu-list cx-imu-cases">${casos}</ul>` : ''));
     }
@@ -102,7 +103,9 @@
       if (e.aviso) acts.push('<button type="button" class="btn sm primary" data-imu-wu="concluir">' + t('imunidade.tela.concluirAntesJogar') + '</button>');
       if (e.aviso && !e.pausado) acts.push('<button type="button" class="btn sm" data-imu-wu="adiar">' + t('imunidade.tela.adiar2Horas') + '</button>');
       if (data?.windowsUpdate?.nexoPausou) acts.push('<button type="button" class="btn sm" data-imu-wu="desfazer">' + t('imunidade.tela.desfazerAdiamento') + '</button>');
-      cards.push(card('emboscadas', t('imunidade.tela.windowsUpdate'), e.itens.length ? e : { estado: 'ok', itens: [{ nivel: 'ok', texto: t('imunidade.tela.nenhumaManutencaoWindowsMarcada') }] }, '', acts.join('')));
+      const tudo = { estado: a.circulo.itens.length && e.estado !== 'critico' ? a.circulo.estado : e.estado, itens: [...a.circulo.itens, ...e.itens] };
+      if (a.circulo.itens.length && !e.aviso) acts.push('<button type="button" class="btn sm" data-imu-wu="concluir">' + t('imunidade.tela.abrirWindowsUpdate') + '</button>');
+      cards.push(card('emboscadas', t('imunidade.tela.windowsUpdate'), tudo.itens.length ? tudo : { estado: 'ok', itens: [{ nivel: 'ok', texto: t('imunidade.tela.nenhumaManutencaoWindowsMarcada') }] }, '', acts.join('')));
     }
     el.innerHTML = `${head}<div class="cx-props cx-imu-grid">${cards.join('')}</div><div class="cx-actions"><button type="button" class="btn sm" data-imu-scan${loading ? ' disabled' : ''}>${loading ? t('imunidade.tela.lendo') : t('imunidade.tela.lerDeNovo')}</button></div>`;
   }

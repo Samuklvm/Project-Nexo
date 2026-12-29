@@ -5,6 +5,7 @@
 
 const num = (v, min = -Infinity, max = Infinity) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : null; };
 const text = (v, max = 80) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').slice(0, max) : null);
+const list = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : []);
 /** Identificador curto (o número de série não sai daqui). */
 function hashLite(s) {
   let h = 2166136261;
@@ -12,4 +13,4 @@ function hashLite(s) {
   return h.toString(36);
 }
 
-module.exports = { hashLite, num, text };
+module.exports = { hashLite, list, num, text };

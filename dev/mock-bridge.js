@@ -255,14 +255,15 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
         return { at: Date.now(), platform: 'win32', admin: true,
           nvme: [{ id: 'sdemo', nome: 'Samsung SSD 980 PRO 1TB', log: I ? I.nvmeLog(hex.match(/../g).map((h) => parseInt(h, 16))) : null, historico: [{ at: now - 60 * 86400e3, used: 19, tb: 24.4 }, { at: now - 30 * 86400e3, used: 21, tb: 25.5 }], err: null }],
           baterias: [{ saude: 0.74, ciclos: 412, quimica: 'LiP', temp: 34, paraEm: 80, estado: null }],
-          dumps: [{ arquivo: '120826-9015-01.dmp', at: now - 2 * 86400e3, bugcheck: 0x116, modulos: [{ nome: 'nvlddmkm.sys', hits: 9 }, { nome: 'dxgkrnl.sys', hits: 4 }] },
+          dumps: [{ arquivo: '120826-9015-01.dmp', at: now - 2 * 86400e3, bugcheck: 0x116, modulos: [{ nome: 'nvlddmkm.sys', hits: 9 }, { nome: 'dxgkrnl.sys', hits: 4 }], quando: now - 2 * 86400e3 - 90000, antes: { cpuTemp: 71, temp: 84, mem: 62, travadas: 2, driver: 'nvlddmkm.sys' } },
             { arquivo: '112926-8031-01.dmp', at: now - 11 * 86400e3, bugcheck: 0x116, modulos: [{ nome: 'nvlddmkm.sys', hits: 6 }] }],
           eventos: { whea: [{ at: now - 20 * 86400e3, id: 19 }], tdr: [{ at: now - 2 * 86400e3 - 60000, driver: 'nvlddmkm' }], firmware37: 0 },
           drivers: { platform: 'win32', drivers: [{ nome: 'PawnIO.sys', status: 'Valid', assinante: 'namazso' }, { nome: 'nvlddmkm.sys', status: 'Valid', assinante: 'NVIDIA' }, { nome: 'WinRing0x64.sys', status: 'Valid', assinante: 'Noriyuki MIYAZAKI' }],
             hvci: { configured: true, running: true, emulado: false }, blocklist: true, certPadding: null, pawnio: { presente: true, assinado: true } },
           gpus: [{ name: 'NVIDIA GeForce RTX 4070', ver: '32.0.15.6614' }], driverMudouEm: now - 3 * 86400e3, aberturasDesde: 2, conexao: [{ modelo: 'NVIDIA GeForce RTX 4070', melhor: { gen: 4, largura: 16 }, agora: { gen: 4, largura: 8 } }],
           shaders: [{ id: 'd3d', nome: 'DirectX (D3DSCache)', bytes: 1.3e9, arquivos: 812 }, { id: 'nv-dx', nome: 'NVIDIA DXCache', bytes: 2.4e9, arquivos: 1900 }], discoLivreGB: 182,
-          windowsUpdate: { tarefas: [{ nome: 'Schedule Scan', proxima: Date.now() + 38 * 60000 }], servicing: { reinicioPendente: true, trabalhando: false }, waketimers: 1, pausadoAte: null, nexoPausou: false } };
+          windowsUpdate: { tarefas: [{ nome: 'Schedule Scan', proxima: Date.now() + 38 * 60000 }], servicing: { reinicioPendente: true, trabalhando: false }, waketimers: 1, pausadoAte: null, nexoPausou: false, trabalhos: [], acordam: 2,
+            historico: { cbs: [], eventos: [2, 9, 16, 23].map((d) => ({ at: now - d * 86400e3, tipo: 'falhou', chave: 'KB5034441', nome: 'KB5034441', codigo: '0x80070643' })) } } };
       },
       imunidadeForja: async () => ({ motivo: 'driver', feitas: 1, total: 3 }),
       imunidadeAdiar: async () => ({ ok: true, ate: Date.now() + 2 * 3600e3 }),

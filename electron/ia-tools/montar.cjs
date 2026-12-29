@@ -44,7 +44,7 @@ async function imunidadeAvisos(nx) {
   const d = await nx.imunidade.scan({ force: false });
   if (!d) return { avisos: [] };
   const nvme = (d.nvme || []).map((disk) => (disk.log ? { ...Imunidade.nvme(disk.log, disk.historico || []), id: disk.id, nome: disk.nome } : null)).filter(Boolean);
-  const r = { nvme, autopsia: d.platform === 'win32' ? Imunidade.autopsia(d.dumps || [], d.eventos || {}) : null, drivers: Imunidade.drivers(d.drivers || {}), bateria: Imunidade.bateria(d.baterias), memoria: Imunidade.memoria(d.memoria) };
+  const r = { nvme, autopsia: d.platform === 'win32' ? Imunidade.autopsia(d.dumps || [], d.eventos || {}) : null, circulo: Imunidade.emCirculo(d.windowsUpdate?.historico?.eventos, d.windowsUpdate?.historico?.cbs), drivers: Imunidade.drivers(d.drivers || {}), bateria: Imunidade.bateria(d.baterias), memoria: Imunidade.memoria(d.memoria) };
   return { avisos: Imunidade.avisos(r).map((a) => a.texto) };
 }
 

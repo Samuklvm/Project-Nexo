@@ -23,12 +23,14 @@ const { DAY, MIN, finite } = require('./comum.cjs');
 const AMOSTRAS_MIN = 10;
 const UMA_A_CADA = 4 * 60 * MIN; // um jogo ruim pode travar muitas vezes seguidas: uma investigação por janela de 4 h
 const WHEA_MAX = 300;
+const ANTES_DA_PARADA = 15 * MIN;
 
 function instalarForense(cerebro) {
   const { deps, list, log, memory, now, rotulo, safe } = cerebro;
 
   const investigacoes = () => list({ limit: 12 }).map((i) => ({ inv: i.inv, at: i.at, sintoma: rotulo(i.symptom), status: i.status }));
-  const indice = (maxChars) => Manifesto.montar({ memory, agora: now(), investigacoes: safe('manifesto', investigacoes, []), maxChars });
+  const daImunidade = () => { const im = deps.imunidade?.(); return [...(im?.avisos || []), ...(im?.ssd || [])].filter((x) => typeof x === 'string').slice(0, 6); };
+  const indice = (maxChars) => Manifesto.montar({ memory, agora: now(), investigacoes: safe('manifesto', investigacoes, []), imunidade: safe('manifesto', daImunidade, []), maxChars });
   const daConversa = criarRepl({ memory, agora: now, indice });
   const consultar = (nome, args) => daConversa.executar(nome, args);
   const paginaDaMemoria = (pedido) => { try { return pagina({ memory, agora: now() }, pedido); } catch (e) { return { erro: String(e?.message || e).slice(0, 200) }; } };
@@ -68,7 +70,22 @@ function instalarForense(cerebro) {
       return novos;
     }, 0);
   }
-  Object.assign(cerebro, { consultar, investigarTravada, observeWhea, paginaDaMemoria, perguntasForenses });
+  /**
+   * Autópsia da tela azul (0.11.21): horas = quando o PC parou, em ms. Para cada uma, o pior dos 15 minutos antes que a
+   * memória guardou: { cpuTemp, temp, mem, travadas, driver }; null onde o Nexo não estava olhando.
+   */
+  function antesDaParada(horas) {
+    return (Array.isArray(horas) ? horas : []).slice(0, 20).map((at) => safe('antes-da-parada', () => {
+      if (!finite(at)) return null;
+      const de = at - ANTES_DA_PARADA;
+      const minutos = memory.minutes({ from: de, to: at });
+      const travadas = memory.events({ kind: 'incidente', from: de, to: at, limit: 50 }).map(cerebro.resumoDoIncidente);
+      if (!minutos.length && !travadas.length) return null;
+      const pico = (campo) => minutos.reduce((maior, m) => (finite(m[campo]) && !(maior >= m[campo]) ? m[campo] : maior), null);
+      return { cpuTemp: pico('cpuTemp'), temp: pico('temp'), mem: pico('mem'), travadas: travadas.length, driver: travadas.findLast((x) => x.driver)?.driver || null };
+    }, null));
+  }
+  Object.assign(cerebro, { antesDaParada, consultar, investigarTravada, observeWhea, paginaDaMemoria, perguntasForenses });
 }
 
 module.exports = { instalarForense };

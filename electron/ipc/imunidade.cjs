@@ -52,6 +52,7 @@ module.exports = function instalar(nx) {
     gameSessionsSince: async (t, jogo) => (await nx.cortex.gameSessionsSince?.(t, jogo)) ?? null, gameRunning: () => cortexGameInForeground(),
     jogosSteam, raizSteam: () => nx.library.steamRoot(), conexao: () => nx.conexaoPlaca.estado(),
     leituras: nx.leituras, bateria, ssdLinux, errosDeMemoria: IS_LINUX ? createErrosDeMemoria({ readDir: readdir, readFile, stat: fs.promises.stat }) : null,
+    antesDaParada: (horas) => nx.cortex.antesDaParada(horas),
     // O Cortex lembra do que o Windows apaga depois: os avisos de hardware (0.11.19) e as telas azuis, que viram investigação (0.11.20).
     aoLer: (d) => {
       discoUrgente.avaliar(d.nvme);
@@ -63,7 +64,7 @@ module.exports = function instalar(nx) {
   function telasAzuis(d) {
     return Imunidade.autopsia(d.dumps, d.eventos || {}).casos.map((c) => ({
       kind: 'tela-azul', at: c.at,
-      data: { codigo: c.codigo, nome: c.nome, suspeito: c.suspeito, area: c.area, sinais: [...(c.whea ? [{ id: 'whea' }] : []), ...(c.suspeito ? [{ id: 'driver' }] : [])] }
+      data: { gravadoEm: c.gravadoEm, codigo: c.codigo, nome: c.nome, suspeito: c.suspeito, area: c.area, sinais: [...(c.whea ? [{ id: 'whea' }] : []), ...(c.suspeito ? [{ id: 'driver' }] : [])] }
     }));
   }
   setInterval(() => { void discoUrgente.conferir(); }, DISCO_URGENTE_MS).unref();
@@ -77,7 +78,7 @@ module.exports = function instalar(nx) {
     resumido = { de, resumo: null };
     try {
       const nvme = (d.nvme || []).map((disk) => (disk.log ? { ...Imunidade.nvme(disk.log, disk.historico || []), id: disk.id, nome: disk.nome } : null)).filter(Boolean);
-      const r = { nvme, autopsia: d.platform === 'win32' ? Imunidade.autopsia(d.dumps || [], d.eventos || {}) : null, drivers: Imunidade.drivers(d.drivers || {}), bateria: Imunidade.bateria(d.baterias), memoria: Imunidade.memoria(d.memoria) };
+      const r = { nvme, autopsia: d.platform === 'win32' ? Imunidade.autopsia(d.dumps || [], d.eventos || {}) : null, circulo: Imunidade.emCirculo(d.windowsUpdate?.historico?.eventos, d.windowsUpdate?.historico?.cbs), drivers: Imunidade.drivers(d.drivers || {}), bateria: Imunidade.bateria(d.baterias), memoria: Imunidade.memoria(d.memoria) };
       const vida = nvme.filter((x) => Number.isFinite(x.vida)).map((x) => nx.tr('jarvis.vida', { nome: x.nome || 'SSD', vida: x.vida }));
       resumido.resumo = { at: d.at, avisos: Imunidade.avisos(r).map((a) => a.texto).slice(0, 4), ssd: vida.slice(0, 2), telasAzuis: r.autopsia ? r.autopsia.casos.length : null };
     } catch { /* leitura estranha: a Conversa segue sem ela */ }

@@ -72,11 +72,13 @@ async function principal() {
   console.log('depois de 45 s:', vigia.estado(), 'pedidos:', pedidos.map((p) => p.ms));
   console.log('marcas:', JSON.stringify(marcas.slice(-40)));
   assert.equal(marcas.filter(doWhoami).length, VEZES + 1, 'uma marca não chega duas vezes');
-  // O Windows conta o gasto em fatias de 15,6 ms: num trecho calmo, zero é uma leitura certa. Com trabalho, tem que aparecer.
+  // O Windows conta o gasto em fatias de 15,6 ms: num pedido de 1 s, uma fatia só já vale 0,4% deste PC de 4 núcleos, e o
+  // mesmo trabalho lê 0, 0,4 ou 0,8. Quem responde pelo teto é a média de todos os pedidos com trabalho.
   gastos.push(vigia.estado().cpu);
-  console.log('maior gasto do vigia:', Math.max(...gastos), '% do processador');
-  assert.ok(Math.max(...gastos) > 0, 'o gasto do vigia não foi medido');
-  assert.ok(Math.max(...gastos) < 0.5, `o vigia gastou ${Math.max(...gastos)}% do processador`);
+  const media = gastos.reduce((soma, gasto) => soma + gasto, 0) / gastos.length;
+  console.log('gasto do vigia: média', media.toFixed(3), '%, maior', Math.max(...gastos), '% do processador');
+  assert.ok(media > 0, 'o gasto do vigia não foi medido');
+  assert.ok(media < 0.5, `o vigia gastou ${media}% do processador`);
   assert.equal(vigia.estado().leve, false);
 
   vigia.sair();

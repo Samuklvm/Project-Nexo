@@ -1,10 +1,11 @@
-/* Um despejo pequeno de tela azul (64 bits, parada 0x116) com dois drivers na lista e cinco endereços deles na pilha. */
+/* Um despejo pequeno de tela azul (64 bits, parada 0x116, em 1º/12/2026 às 20h UTC) com dois drivers na lista e cinco endereços deles na pilha. */
 function despejoFalso() {
   const buf = Buffer.alloc(0x4000);
   buf.write('PAGEDU64', 0, 'latin1');
   buf.writeUInt32LE(0x116, 0x38);
   buf.writeBigUInt64LE(0xffffa001n, 0x40);
   buf.writeUInt32LE(4, 0xf98);
+  buf.writeBigUInt64LE(BigInt(Date.UTC(2026, 11, 1, 20) + 11644473600000) * 10000n, 0xfa8);
   const T = 0x2000;
   buf.writeUInt32LE(0x3000, T + 0x28); buf.writeUInt32LE(0x40, T + 0x2c);
   buf.writeUInt32LE(0x2100, T + 0x30); buf.writeUInt32LE(2, T + 0x34);

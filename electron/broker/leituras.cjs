@@ -18,7 +18,7 @@ function limparTelaAzul(d) {
   const arquivo = texto(d.arquivo, 80);
   if (!arquivo || !/^[\w.\- ()]+$/.test(arquivo) || inteiro(d.bugcheck, 0xffffffff) === null || !inteiro(d.at, 8.64e15)) return null;
   return {
-    arquivo, at: d.at, bugcheck: d.bugcheck,
+    arquivo, at: d.at, quando: inteiro(d.quando, 8.64e15), bugcheck: d.bugcheck,
     params: (Array.isArray(d.params) ? d.params : []).filter((p) => /^0x[0-9a-f]{1,16}$/.test(p)).slice(0, 4),
     modulos: lista(d.modulos).filter((m) => DRIVER.test(m.nome) && inteiro(m.hits, 1e6)).slice(0, 8).map(({ nome, hits }) => ({ nome, hits }))
   };
