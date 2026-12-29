@@ -30,6 +30,7 @@ namespace Nexo.SensorHost;
  *  - "--timer": quanto dura um cochilo de 1 ms num programa que não pediu relógio preciso, uma medida só (RelogioDoWindows.cs).
  *  - "--battery": a saúde das baterias do PC, uma leitura só (BateriaDoPc.cs).
  *  - "--mics": os microfones ligados e o padrão, uma leitura só; com um deles, troca o padrão antes de ler (Microfones.cs).
+ *  - "--screens": as telas ligadas e a taxa de cada uma; "--screen <id> <hz>" troca a taxa e espera a resposta (Telas.cs).
  *  - "--version": imprime a versão (o app reinstala o serviço quando ela muda).
  */
 internal static class Program
@@ -46,7 +47,7 @@ internal static class Program
             return 0;
         }
         if (args.Contains("--remove-service")) return ServiceRemoval.Run();
-        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args.Contains("--dev-drives") || args is ["--power" or "--power-mode" or "--ssd-path" or "--irq" or "--timer" or "--battery" or "--mics", ..])
+        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args.Contains("--dev-drives") || args is ["--power" or "--power-mode" or "--ssd-path" or "--irq" or "--timer" or "--battery" or "--mics" or "--screens" or "--screen", ..])
         {
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" });
             if (args is ["--power", .. var pedido])
@@ -77,6 +78,17 @@ internal static class Program
             {
                 bool trocou = escolhido is [var microfone] && Microfones.Usar(microfone);
                 Console.WriteLine(JsonSerializer.Serialize(new { Trocou = trocou, Servicos = Microfones.Servicos(), Agora = Microfones.Ler() }, JsonOptions));
+                return 0;
+            }
+            if (args is ["--screens"])
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new { Telas = Telas.Ler(), Servico = ServicoDoWindows.Ler("DispBrokerDesktopSvc")?.Rodando }, JsonOptions));
+                return 0;
+            }
+            if (args is ["--screen", var tela, var taxa] && int.TryParse(taxa, out int hz))
+            {
+                bool ficou = Telas.Trocar(tela, hz, mudou => Console.WriteLine(JsonSerializer.Serialize(new { Mudou = mudou }, JsonOptions)));
+                Console.WriteLine(JsonSerializer.Serialize(new { Ficou = ficou }, JsonOptions));
                 return 0;
             }
             if (args is ["--battery"])

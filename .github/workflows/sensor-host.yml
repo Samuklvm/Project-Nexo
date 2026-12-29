@@ -77,6 +77,8 @@ jobs:
         run: node sensor-host/testes/historico-real.cjs
       - name: O som e os microfones
         run: node sensor-host/testes/som-real.cjs
+      - name: As telas
+        run: node sensor-host/testes/telas-real.cjs
       - name: O anel de sensores, dentro do Electron
         env:
           ELECTRON_RUN_AS_NODE: '1'

@@ -1,6 +1,4 @@
-using System.ComponentModel;
 using System.Runtime.InteropServices;
-using System.ServiceProcess;
 
 namespace Nexo.SensorHost;
 
@@ -55,17 +53,7 @@ internal static class Microfones
     }
 
     /// <summary>Os dois serviços do som do Windows: sem eles, nada toca.</summary>
-    public static IEnumerable<object> Servicos()
-    {
-        foreach (string nome in new[] { "AudioEndpointBuilder", "Audiosrv" })
-        {
-            using var servico = new ServiceController(nome);
-            object? ficha = null;
-            try { ficha = new { Nome = nome, Rodando = servico.Status == ServiceControllerStatus.Running, Desativado = servico.StartType == ServiceStartMode.Disabled }; }
-            catch (Exception erro) when (erro is InvalidOperationException or Win32Exception) { /* este Windows não tem o serviço */ }
-            if (ficha is not null) yield return ficha;
-        }
-    }
+    public static IEnumerable<ServicoDoWindows> Servicos() => new[] { "AudioEndpointBuilder", "Audiosrv" }.Select(ServicoDoWindows.Ler).OfType<ServicoDoWindows>();
 
     private static IEnumerador Abrir() => (IEnumerador)Activator.CreateInstance(Type.GetTypeFromCLSID(Enumerador, throwOnError: true)!)!;
 
