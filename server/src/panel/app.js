@@ -25,7 +25,7 @@ export const PANEL_JS = `
     'cpu-calor': 'Processador segurado pelo calor', memoria: 'Memória RAM no limite', 'limite-de-quadros': 'Limite de quadros / V-Sync', equilibrado: 'Sem gargalo claro' };
   // Áreas da Imunidade (nomes fixos do app, src/cortex/imunidade.js).
   const IMUNIDADE = { 'sem-aviso': 'PCs sem nenhum aviso', 'com-aviso': 'PCs com algum aviso', nvme: 'Vida do SSD', memoria: 'Erros de memória', bateria: 'Bateria gasta', autopsia: 'Tela azul', drivers: 'Driver perigoso ou sem assinatura',
-    deriva: 'PC esquentando mais com o tempo', conexao: 'Placa de vídeo com menos linhas PCIe', 'windows-update': 'Atualização do Windows falhando em círculo', shader: 'Cache de shader estourado', emboscada: 'Atualização marcada para a hora do jogo' };
+    deriva: 'PC esquentando mais com o tempo', conexao: 'Placa de vídeo com menos linhas PCIe', 'windows-update': 'Atualização do Windows falhando em círculo', shader: 'Cache de shader estourado', emboscada: 'Atualização marcada para a hora do jogo', som: 'Som parado', usb: 'Aparelho USB travado' };
   let resumo = null;
   let contagem = null;
   const num = (n) => (n === null || n === undefined ? '--' : Number(n).toLocaleString('pt-BR'));

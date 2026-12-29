@@ -17,7 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="testes/**" />
-    <Compile Include="../sensor-host/AparelhosPci.cs;../sensor-host/NucleosDoPc.cs;../sensor-host/NucleosDaPlaca.cs" LinkBase="Compartilhado" />
+    <Compile Include="../sensor-host/AparelhosPci.cs;../sensor-host/NucleosDoPc.cs;../sensor-host/NucleosDaPlaca.cs;../sensor-host/UsbTravado.cs" LinkBase="Compartilhado" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.14" />
     <PackageReference Include="System.Management" Version="10.0.14" />
     <EmbeddedResource Include="catalogo.json" LogicalName="catalogo.json" />

@@ -6,6 +6,7 @@ const { app, dialog } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const NexoLab = require('../../src/lab.js');
+const { createShaderHeal } = require('../heal/gpu-shader-heal.cjs');
 const { createImunidade, hashLite } = require('../imunidade.cjs');
 const { createBateria } = require('../imunidade/bateria.cjs');
 const { createDiscoUrgente } = require('../imunidade/disco-urgente.cjs');
@@ -18,6 +19,8 @@ const Externos = require('../external-whitelist.cjs');
 const Fontes = require('../../src/cortex/fontes-descoberta.js');
 
 const DISCO_URGENTE_MS = 30 * 60000;
+const SHADER_PRESO = 'shader.preso';
+const TERMINAR_SHADER_MS = 3 * 60000; // depois que o Nexo abre, com o início do PC já calmo
 
 module.exports = function instalar(nx) {
   const {
@@ -88,12 +91,20 @@ module.exports = function instalar(nx) {
   registerIpcHandler('imunidade:forja', async (_event, jogo) => imunidade.forja({ id: String(jogo?.id || '').slice(0, 80), nome: String(jogo?.nome || '').slice(0, 80) }));
   registerIpcHandler('imunidade:adiar', async (_event, horas) => imunidade.adiar(Number(horas) || 2));
   registerIpcHandler('imunidade:desfazer', async () => imunidade.desfazer());
-  registerIpcHandler('imunidade:limpar-shader', async (_event, id) => {
-    const data = await imunidade.scan();
-    // O oráculo roda de novo aqui (não vale o que a tela diz): carência pós-driver e jogo aberto.
-    const oraculo = Imunidade.shader(data.shaders, { driverMudouEm: data.driverMudouEm, aberturasDesde: data.aberturasDesde });
-    return imunidade.limparShader(String(id || '').slice(0, 20), { pode: oraculo.podeLimpar });
+  const shader = createShaderHeal({
+    apagar: imunidade.limparShader,
+    guardado: () => nx.abrirEstado().load(SHADER_PRESO)?.value ?? null, guardar: (pedido) => nx.abrirEstado().save(SHADER_PRESO, pedido)
   });
+  /** O oráculo roda de novo aqui (não vale o que a tela diz): carência pós-driver e jogo aberto. */
+  async function podeLimparShader() {
+    const data = await imunidade.scan();
+    return Imunidade.shader(data.shaders, { driverMudouEm: data.driverMudouEm, aberturasDesde: data.aberturasDesde }).podeLimpar;
+  }
+  registerIpcHandler('imunidade:limpar-shader', async (_event, id) => shader.limpar(String(id || '').slice(0, 20), await podeLimparShader()));
+  setTimeout(() => {
+    if (!Object.keys(nx.abrirEstado().load(SHADER_PRESO)?.value || {}).length) return; // sem nada preso, não vale uma leitura inteira
+    podeLimparShader().then(shader.terminar).then(({ apagados, faltam }) => nx.crumb('shader', 'limpeza terminada', `apagados=${apagados} faltam=${faltam}`)).catch((error) => errorLog.record({ source: 'principal', level: 'aviso', message: `cache de shader: ${error.message}` }));
+  }, TERMINAR_SHADER_MS).unref();
   registerIpcHandler('cortex:migrate-sessions', async (_event, list) => nx.cortex.migrateSessions(Array.isArray(list) ? list.slice(0, 20) : []));
   registerIpcHandler('cortex:import-legacy', async (_event, data) => nx.cortex.importLegacy(data));
   registerIpcHandler('cortex:list', async (_event, options) => nx.narrarLista(await nx.cortex.list({ limit: Number(options?.limit) || 50 })));

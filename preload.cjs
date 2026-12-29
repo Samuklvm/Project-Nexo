@@ -200,6 +200,8 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   telaVer: () => call('tela:ver'),
   telaTrocar: (id, hz) => call('tela:trocar', String(id).slice(0, 300), Number(hz)),
   telaResponder: (ficar) => call('tela:responder', ficar === true),
+  usbVer: () => call('usb:ver'),
+  usbReiniciar: () => call('usb:reiniciar'),
   imunidadeLimparShader: (id) => call('imunidade:limpar-shader', String(id || '')),
   cortexImportLegacy: (data) => call('cortex:import-legacy', data),
   cortexList: (options) => call('cortex:list', options),

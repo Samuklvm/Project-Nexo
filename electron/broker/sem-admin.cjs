@@ -13,7 +13,7 @@
 'use strict';
 
 /** Sem um destes, alguma parte do Nexo voltaria a pedir administrador no meio do uso. */
-const VERBOS_DA_TELA = ['registry-set', 'net-dns', 'net-flush', 'restore-point', 'health', 'crash-dumps', 'update-pause', 'update-resume', 'fps-access', 'solo-off', 'job-start', 'wake-timers', 'optimizer-set', 'audio-restart'];
+const VERBOS_DA_TELA = ['registry-set', 'net-dns', 'net-flush', 'restore-point', 'health', 'crash-dumps', 'update-pause', 'update-resume', 'fps-access', 'solo-off', 'job-start', 'wake-timers', 'optimizer-set', 'audio-restart', 'usb-reset'];
 const MEDIR_FPS = 'S-1-5-32-559'; // o grupo que lê eventos de desempenho do Windows (PresentMon)
 /** Escondido ou antes da janela, ninguém está olhando: dá tempo de o serviço subir junto com o Windows. */
 const PRAZO_MS = { nunca: 20000, antes: 20000, depois: 6000 };
