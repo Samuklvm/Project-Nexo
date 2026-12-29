@@ -14,6 +14,7 @@ const { parseKernelDump } = require('../electron/imunidade.cjs');
 const { despejoFalso } = require('./helpers/despejo-falso.cjs');
 const { precisaLimpar } = require('../electron/perf/memoria-de-espera.cjs');
 const { conferirPortaUsb, conferirTravadas } = require('./helpers/eventos-windows.cjs');
+const { conferirInterrupcoes } = require('./helpers/interrupcoes-servico.cjs');
 const { servicoFalso } = require('./helpers/servico-falso.cjs');
 
 const RAIZ = path.join(__dirname, '..');
@@ -224,6 +225,7 @@ test('serviço em C#: aperto de mão, catálogo, contador e HMAC', { skip: proce
     <EventData><Data Name='Name'>Discord.exe</Data><Data Name='TotalTime'>8200</Data><Data Name='Path'>C:\\Users\\ana</Data></EventData></Event>`;
   assert.deepEqual((await s.pedir('boot-events', { xml })).result.feito, { id: 101, at: Date.UTC(2026, 11, 20, 10, 0, 0, 500), d: { Name: 'Discord.exe', TotalTime: '8200' } });
   await conferirOtimizador(s);
+  await conferirInterrupcoes(s.pedir);
   await conferirTravadas(s.pedir);
   await conferirPlacaEMemoria(s.pedir);
   s.fim();

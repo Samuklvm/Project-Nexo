@@ -85,6 +85,7 @@
     paintAfterBoot();
     try { afterBoot.result = await bridge.runAfterBoot(); } catch (error) { afterBoot.result = { status: 'aborted', reason: error?.message || t('cortex.otim.naoConseguiConferirAgora') }; }
     afterBoot.running = false;
+    if (afterBoot.result.undone?.length && Nexo.journal.placasVoltaram(afterBoot.info.id, afterBoot.result.undone, t('activity.valorAnteriorVolta'))) Nexo.emit('journal');
     if (afterBoot.result?.status === 'completed') afterBoot.info = null;
     paintAfterBoot();
   });

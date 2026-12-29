@@ -14,6 +14,7 @@
  */
 'use strict';
 
+const { APARELHO, NOMES, validarVolta } = require('./windows/irq-msix.cjs');
 const { t } = require('../src/i18n.js');
 
 const psQuote = (value) => `'${String(value).replace(/['\u2018\u2019\u201A\u201B]/g, (q) => q + q)}'`;
@@ -192,6 +193,10 @@ function validateChange(change) {
       if (typeof change.ligada !== 'boolean' || (!revert && !change.ligada)) throw new Error(t('system.otimizador.compressaoValorInvalido'));
       return { id: change.id, kind: 'compressao', ligada: change.ligada, revert };
     }
+    case 'irq': {
+      if (!APARELHO.test(String(change.device || '')) || !Object.hasOwn(NOMES, String(change.what))) throw new Error(t('system.otimizador.placaForaDaLista'));
+      return { id: change.id, kind: 'irq', device: change.device, what: change.what, ...(revert ? { back: validarVolta(change.what, change.back) } : {}), revert };
+    }
     default: throw new Error(t('system.otimizador.tipoMudancaForaCatalogoOtimizador'));
   }
 }
@@ -199,7 +204,7 @@ function validateChange(change) {
 /** Precisa do lote elevado (UAC)? Os de HKCU vão direto, sem pedir nada. */
 function needsElevation(change) {
   if (change.kind === 'startup') return STARTUP_SOURCES[change.source].elevated;
-  return ['priority', 'qos', 'nic', 'pagefile', 'compressao'].includes(change.kind);
+  return ['priority', 'qos', 'nic', 'pagefile', 'compressao', 'irq'].includes(change.kind);
 }
 
 /** Funções curtas do lote (o script inteiro vai na linha de comando, que tem limite de tamanho). */

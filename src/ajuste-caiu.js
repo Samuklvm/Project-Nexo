@@ -11,7 +11,7 @@
   let aviso = null;
   let ocupado = false;
 
-  const COMO = { 'tela-azul': 'cortex.caiu.telaAzul', botao: 'cortex.caiu.botao', 'sem-aviso': 'cortex.caiu.semAviso' };
+  const COMO = { 'tela-azul': 'cortex.caiu.telaAzul', botao: 'cortex.caiu.botao', 'sem-aviso': 'cortex.caiu.semAviso', 'sem-confirmar': 'cortex.caiu.semConfirmar' };
   const botao = (acao, texto, tom) => `<button class="btn sm ${tom}" type="button" data-caiu="${acao}"${ocupado ? ' disabled' : ''}>${escapeHtml(texto)}</button>`;
 
   function pintar() {
@@ -20,7 +20,7 @@
     const voltou = aviso.estado === 'devolvido';
     const quando = window.NexoI18n.fmtDate(aviso.at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     const linha = (item) => `<li><span>${escapeHtml(item.nome)}</span><small class="muted">${escapeHtml(t(item.voltou ? 'cortex.caiu.voltou' : 'cortex.caiu.aindaVale'))}</small></li>`;
-    folha.innerHTML = `<div class="ab-head"><span class="ab-ico">${iconUse('i-refresh')}</span><div><h3>${escapeHtml(plural('cortex.caiu.titulo', aviso.itens.length))}</h3>
+    folha.innerHTML = `<div class="ab-head"><span class="ab-ico">${iconUse('i-refresh')}</span><div><h3>${escapeHtml(aviso.como === 'sem-confirmar' ? t('cortex.caiu.tituloPlaca') : plural('cortex.caiu.titulo', aviso.itens.length))}</h3>
       <p class="muted">${escapeHtml(t(COMO[aviso.como] || COMO['sem-aviso'], { quando }))} ${escapeHtml(t(voltou ? 'cortex.caiu.jaVoltou' : 'cortex.caiu.sugere'))}</p></div></div>
       <ul class="ab-itens">${aviso.itens.map(linha).join('')}</ul>
       <div class="ab-actions">${voltou ? botao('reiniciar', t('cortex.otim.reiniciarAgora'), 'primary') + botao('visto', t('window.close'), 'ghost')
@@ -31,6 +31,7 @@
   function anotarNoDiario() {
     const voltaram = new Set((aviso?.itens || []).filter((item) => item.voltou && item.scan).map((item) => item.scan));
     let mexeu = false;
+    for (const { run, registro, voltou } of aviso?.itens || []) if (voltou && run && Nexo.journal.placasVoltaram(run, [registro], t('cortex.caiu.diario'))) mexeu = true;
     for (const entry of Nexo.journal.list()) {
       if (entry.actionId !== 'registry-tweak' || entry.status !== 'applied' || !voltaram.has(entry.before?.id)) continue;
       voltaram.delete(entry.before.id); // só a mais recente de cada ajuste

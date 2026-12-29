@@ -38,6 +38,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `preferencias` | Ajustes do app (`nexo-settings.json`), privacidade, bandeja e início com o sistema |
 | `reinicio-seguro` | Antes de reiniciar: o que espera um reinício, o que se perderia e a contagem que não força programa a fechar (`nx.reinicioSeguro`) |
 | `ajuste-adiado` | O ajuste que só vale depois de reiniciar: anota quem aplicou, confere se o PC caiu com ele valendo e devolve o valor de antes (`nx.adiados`) |
+| `interrupcoes` | Como a placa de vídeo, a rede e o som chamam o processador: o que dá para oferecer neste PC, e dizer ao serviço de ajustes que o PC abriu bem com a mudança (`nx.interrupcoes`) |
 | `guardiao` | O guardião contra o Windows Update: confere o que a pessoa adotou depois de cada atualização e põe de volta o que ela desfez (`nx.guardiao`) |
 | `inicio-rapido` | O início do Windows: quem abre com o PC, quem está parado há 14 dias, quanto cada um atrasou e o teste da espera do Windows (`nx.inicioRapido`) |
 | `perfis-jogo` | O plano de energia de cada jogo: liga quando o jogo abre, devolve o de antes quando ele fecha, e decide se o observador de jogos fica ligado (`nx.perfisJogo`, `nx.vigiarJogos`) |

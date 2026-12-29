@@ -41,6 +41,7 @@ require('./electron/ipc/pulso.cjs')(nx);
 require('./electron/ipc/imunidade.cjs')(nx);
 require('./electron/ipc/otimizador.cjs')(nx);
 require('./electron/ipc/ajuste-adiado.cjs')(nx); // depois do otimizador e do Raio-X, que anotam nele
+require('./electron/ipc/interrupcoes.cjs')(nx); // depois do ajuste que espera o reinício, onde ela avisa
 require('./electron/ipc/guardiao.cjs')(nx); // depois do ajuste que espera o reinício
 require('./electron/ipc/inicio-rapido.cjs')(nx); // depois do otimizador, que tira do início
 require('./electron/ipc/perfis-jogo.cjs')(nx); // depois do observador de jogos, do Laboratório e do otimizador

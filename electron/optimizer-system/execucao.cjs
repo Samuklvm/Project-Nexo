@@ -114,6 +114,13 @@ module.exports = function instalar(ctx) {
           elevated.push({ record, change });
           continue;
         }
+        if (item.kind === 'irq') {
+          const target = revert ? item.target : { device: item.device, what: item.what };
+          const change = Actions.validateChange({ id, kind: 'irq', ...target, back: item.before, revert });
+          Object.assign(record, { target, before: null, after: revert ? item.before : true }); // o valor de antes quem lê é o serviço
+          elevated.push({ record, change });
+          continue;
+        }
         if (item.kind === 'power-plan') {
           const guid = String(revert ? item.before : item.guid || '').toLowerCase();
           if (!/^[0-9a-f-]{36}$/.test(guid)) throw new Error(t('system.otimizador.planoInvalido'));
@@ -190,7 +197,8 @@ module.exports = function instalar(ctx) {
       restore = restorePoint ? interpretRestore(result?.restore, declined && !result?.restore) : null;
       for (const { record, change } of elevated) {
         const ok = Boolean(result?.ok) && done.has(change.id) && !failed.has(change.id);
-        records.push({ ...record, ok, error: ok ? null : declined ? t('system.otimizador.semPermissaoWindows') : t('system.otimizador.windowsRecusou') });
+        if (ok && change.kind === 'irq' && !revert) record.before = result.backups?.[change.id];
+        records.push({ ...record, ok, error: ok ? null : change.kind === 'irq' ? t('system.otimizador.placaSoComServico') : declined ? t('system.otimizador.semPermissaoWindows') : t('system.otimizador.windowsRecusou') });
       }
       for (const change of deferred) {
         const entry = scanList.find((item) => item.record.target.id === change.id);

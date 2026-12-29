@@ -75,7 +75,7 @@ module.exports = function instalar(nx) {
   /** O que a tela mostra: nomes no idioma da pessoa, sem os valores internos. */
   const publico = (aviso) => aviso && {
     id: aviso.id, at: aviso.at, como: aviso.como, estado: aviso.estado,
-    itens: aviso.itens.map((item) => ({ nome: item.tipo === 'scan' ? TWEAK.get(item.id)?.label || item.id : item.titulo, voltou: aviso.devolvidos.includes(item.chave), scan: item.run ? null : item.id, run: item.run || null }))
+    itens: aviso.itens.map((item) => ({ nome: item.tipo === 'scan' ? TWEAK.get(item.id)?.label || item.id : item.titulo, voltou: aviso.devolvidos.includes(item.chave), scan: item.run ? null : item.id, run: item.run || null, registro: item.registro || null }))
   };
 
   async function conferir() {
@@ -84,7 +84,10 @@ module.exports = function instalar(nx) {
     const aviso = await adiados.conferir();
     if (!aviso) return;
     crumb('ajuste-adiado', `queda:${aviso.como}`, `${aviso.estado} ${aviso.devolvidos.length}/${aviso.itens.length}`);
-    nx.notifyOnce(`ajuste-adiado-${aviso.id}`, t('system.adiado.avisoTitulo'), t(aviso.estado === 'devolvido' ? 'system.adiado.avisoDevolvido' : 'system.adiado.avisoPedir'));
+    contar(aviso);
+  }
+  function contar(aviso) {
+    nx.notifyOnce(`ajuste-adiado-${aviso.id}`, t(aviso.como === 'sem-confirmar' ? 'system.adiado.avisoTituloPlaca' : 'system.adiado.avisoTitulo'), t(aviso.estado === 'devolvido' ? 'system.adiado.avisoDevolvido' : 'system.adiado.avisoPedir'));
     sendToWindow('adiados:aviso', publico(aviso));
   }
 
@@ -111,6 +114,8 @@ module.exports = function instalar(nx) {
       const novos = records.filter((r) => r.ok && !r.undone && r.reboot === ESPERA);
       if (novos.length) adiados.anotar(novos.map(doPlano(run)));
     },
+    /** O serviço devolveu estes registros por conta dele, porque ninguém confirmou que o PC abriu bem. */
+    voltouSozinho: (run, records) => contar(adiados.avisar({ como: 'sem-confirmar', itens: records.map(doPlano(run)) })),
     desfeito: (run, ids) => adiados.esquecer((item) => item.run === run && (!ids || ids.includes(item.registro)))
   };
 };

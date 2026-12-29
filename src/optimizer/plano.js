@@ -126,7 +126,7 @@
   const REBOOT_RULES = [
     { id: 'sysresp', value: 10 },
     { id: 'netthrottle', value: 0xFFFFFFFF },
-    { id: 'timerglobal', value: 1 },
+    { id: 'timerglobal', value: 1, when: (ctx) => ctx.desktop }, // na bateria, o relógio preciso para todos gasta mais
     { id: 'tcpwait', value: 30 },
     { id: 'svchostsplit', value: 16777216, when: (ctx) => ctx.ramGB >= 16 }
   ];
@@ -176,10 +176,11 @@
    *  nics      — placas em uso: { guid, name, media: 'ethernet'|'wifi', props: [{ keyword, value, valid: [...] }] };
    *  game      — jogo escolhido: { name, exe (caminho), exeName };
    *  power     — { active: guid, overlayAc: guid };
+   *  interrupcoes — [{ device, what: 'msi' | 'nucleos', nome, tipo }], de electron/windows/irq-msix.cjs;
    *  nicTweaks — catálogo da placa de rede (vem do processo principal);
    *  allowRisk — até onde o modo autônomo vai sozinho ('baixo' | 'moderado' | 'alto').
    */
-  function buildPlan({ report = null, scan = null, startup = [], nics = [], game = null, power = null, nicTweaks = [], allowRisk = 'moderado', sensors = true } = {}) {
+  function buildPlan({ report = null, scan = null, startup = [], nics = [], game = null, power = null, interrupcoes = [], nicTweaks = [], allowRisk = 'moderado', sensors = true } = {}) {
     const ctx = contextOf({ report, scan, game });
     const steps = [];
     const allowed = (risk) => (RISK_RANK[risk] || 3) <= (RISK_RANK[allowRisk] || 2);
@@ -262,6 +263,14 @@
     if (rebootChanges.length) add({ id: 'reinicio-teste', category: 'reinicio', kind: 'reboot-test', method: 'testar', risk: 'moderado', evidence: 'controverso', selected: false,
       title: tp('cortex.plano.ajustesControversos', rebootChanges.length), why: t('cortex.plano.cadaSoValeDepoisReiniciar', { rebootChanges: rebootChanges.map((change) => change.label).join('; ') }),
       change: { kind: 'reboot-test', changes: rebootChanges } });
+
+    /* ---------- Como a placa chama o processador: nunca vem marcado, e a medição de depois do reinício decide ---------- */
+    for (const { device, what, nome, tipo } of interrupcoes) {
+      if (what === 'nucleos' && !ctx.desktop) continue;
+      add({ id: `irq-${what}-${slug(device.slice(device.lastIndexOf('\\') + 1))}`, category: tipo === 'rede' ? 'rede' : 'jogo', kind: 'irq', method: 'reiniciar', admin: true, reboot: 'reiniciar', risk: 'moderado', evidence: 'varia', selected: false,
+        title: t(what === 'msi' ? 'cortex.plano.placaPorMensagem' : 'cortex.plano.placaForaDoPrimeiroNucleo', { nome }), why: `${t(what === 'msi' ? 'cortex.plano.placaPorMensagemPorque' : 'cortex.plano.placaNucleosPorque')} ${t('cortex.plano.placaVoltaSozinha')}`,
+        change: { kind: 'irq', device, what } });
+    }
 
     /* ---------- Disco e memória ---------- */
     if (ctx.has('mem-sem-paginacao')) add({ id: 'sistema-paginacao', category: 'sistema', kind: 'pagefile', method: 'reiniciar', admin: true, reboot: 'reiniciar', evidence: 'medido', title: t('cortex.plano.religarArquivoPaginacaoTamanhoAutomatico'), why: t('cortex.plano.semEleQuandoMemoriaEnche'), change: { kind: 'pagefile', auto: true } });

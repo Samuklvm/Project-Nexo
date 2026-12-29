@@ -157,10 +157,21 @@ test('ajuste do otimizador volta pelo registro da própria otimização', async 
   await pc.nx.adiados.conferir();
   assert.equal(registro.undone, true);
   const aviso = await pc.chamar('adiados:ver');
-  assert.deepEqual(aviso.itens, [{ nome: 'Arquivo de paginação', voltou: true, scan: null, run: 'opt-1' }]);
+  assert.deepEqual(aviso.itens, [{ nome: 'Arquivo de paginação', voltou: true, scan: null, run: 'opt-1', registro: 'r1' }]);
   pc.nx.adiados.plano('opt-1', [{ ...registro, undone: false }]);
   pc.nx.adiados.desfeito('opt-1', ['r1']);
   assert.deepEqual(pc.persist.load('ajustes.adiados').value.itens, []);
+});
+
+test('a placa que o serviço devolveu sozinho vira cartão, sem o Nexo mexer em nada', async (t) => {
+  const pc = abrir(t);
+  const registro = { id: 'r1', kind: 'irq', ok: true, reboot: 'reiniciar', title: 'RTX 4070 por mensagem', before: null, after: true };
+  pc.nx.adiados.plano('opt-1', [registro]);
+  pc.nx.adiados.voltouSozinho('opt-1', [registro]);
+  const aviso = await pc.chamar('adiados:ver');
+  assert.deepEqual([aviso.como, aviso.estado, aviso.itens], ['sem-confirmar', 'devolvido', [{ nome: registro.title, voltou: true, scan: null, run: 'opt-1', registro: 'r1' }]]);
+  assert.deepEqual(pc.saidas.tela, [['adiados:aviso', aviso]]);
+  assert.deepEqual([pc.persist.load('ajustes.adiados').value.itens, pc.saidas.uac, pc.saidas.avisos.length], [[], 0, 1]);
 });
 
 test('dentro de semJanela a permissão do Windows nunca abre, nem num passo de dentro', async () => {

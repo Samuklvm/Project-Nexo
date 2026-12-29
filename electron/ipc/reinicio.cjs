@@ -17,6 +17,8 @@ const Externos = require('../external-whitelist.cjs');
 const { daRede } = require('../snapshots/registro.cjs');
 const { t } = require('../../src/i18n.js');
 
+const RELOGIO = 'timerglobal';
+
 module.exports = function instalar(nx) {
   const {
     elevate, getCpuUsage, labBench, labState, noteInterruption, registerIpcHandler, runCode, runPowerShellCode,
@@ -125,7 +127,18 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
     const baldes = await Promise.resolve().then(() => nx.cortex.horasLigado?.()).catch(() => null);
     return ActiveHours.recomendar(scan, ActiveHours.janela(baldes));
   };
-  registerIpcHandler('scan:run', async () => comHoras(await systemScan.scan()));
+  /** O relógio preciso está valendo para todos? Só um cochilo de 1 ms diz, e só depois de a pessoa ligar o ajuste. */
+  const comRelogio = async (scan) => {
+    const item = scan?.items?.find((entry) => entry.id === RELOGIO);
+    if (item?.values[0] !== 1) return scan;
+    try {
+      const { naoPediu } = JSON.parse((await runCode(nx.coletor, ['--timer'], 15000)).stdout);
+      if (naoPediu > 0) item.relogioMs = naoPediu;
+    } catch { /* sem o coletor, o Raio-X segue sem esta linha */ }
+    return scan;
+  };
+  const relogioNaBateria = (changes) => changes.some((c) => c.id === RELOGIO && !c.revert && (c.values || c.after)?.[0] === 1) && Boolean(powerMonitor?.isOnBatteryPower?.());
+  registerIpcHandler('scan:run', async () => comRelogio(await comHoras(await systemScan.scan())));
   registerIpcHandler('scan:apply', async (_event, changes) => {
     if (labState.running) throw new Error(t('system.rede.laboratorioEstaMedindoAgoraEspere'));
     if (await rebootTest.active()) throw new Error(t('system.rede.haTesteReinicioAndamentoTermine'));
@@ -134,6 +147,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
       values: Array.isArray(change?.values) ? change.values.slice(0, 8).map((value) => (value === null || typeof value === 'number' || typeof value === 'string' ? value : undefined)) : [],
       revert: change?.revert === true
     }));
+    if (relogioNaBateria(clean)) throw new Error(t('system.reinicio.relogioNaBateria'));
     if (!systemScan.lidos().size) await systemScan.scan(); // pedido sem o Raio-X aberto: lê o valor de antes
     const antes = systemScan.lidos();
     const feito = await systemScan.apply(clean);
@@ -159,6 +173,7 @@ Set-ItemProperty -LiteralPath $k -Name DefaultConnectionSettings -Value ([byte[]
       before: Array.isArray(change?.before) ? change.before.slice(0, 8).map(cleanRebootValue) : [], after: Array.isArray(change?.after) ? change.after.slice(0, 8).map(cleanRebootValue) : [],
       reboot: ['nao', 'sessao', 'reiniciar'].includes(change?.reboot) ? change.reboot : 'reiniciar', admin: change?.admin === true
     }));
+    if (relogioNaBateria(changes)) throw new Error(t('system.reinicio.relogioNaBateria'));
     // Guarda pré-voo (0.11.15): BitLocker e Secure Boot lidos; nenhum ajuste do teste pode tocar no boot (BCD).
     const guard = await BootGuard.check({ runPowerShell: runPowerShellCode, changes, tweaks: SCAN_TWEAKS, bitlocker: nx.leituras.bitlocker });
     if (!guard.ok) throw new Error(guard.motivo);
