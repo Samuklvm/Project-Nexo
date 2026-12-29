@@ -3,10 +3,13 @@
  * Um programa de mentira manda pacotes, e o próprio Windows (pktmon) mostra com que marca eles saíram pela placa.
  */
 'use strict';
+const assert = require('node:assert/strict');
 const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const Actions = require('../../electron/optimizer-actions.cjs');
+const { gameStateScript } = require('../../electron/optimizer-system.cjs');
 
 const SYSTEM32 = path.join(process.env.SystemRoot, 'System32');
 const POWERSHELL = path.join(SYSTEM32, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
@@ -14,7 +17,7 @@ const PKTMON = path.join(SYSTEM32, 'PktMon.exe');
 const PORTA = 39999;
 const pasta = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'nexo-dscp-'));
 const jogo = path.join(pasta, 'nexo-jogo.exe');
-const ps = (comando) => { try { return execFileSync(POWERSHELL, ['-NoProfile', '-Command', comando]).toString().trim(); } catch (erro) { return `ERRO ${String(erro.stderr || erro.message).slice(0, 300)}`; } };
+const ps = (comando) => { try { return execFileSync(POWERSHELL, ['-NoProfile', '-EncodedCommand', Buffer.from(`$ProgressPreference = 'SilentlyContinue'; ${comando}`, 'utf16le').toString('base64')]).toString().trim(); } catch (erro) { return `ERRO ${String(erro.stderr || erro.message).slice(0, 300)}`; } };
 const pktmon = (...args) => spawnSync(PKTMON, args, { encoding: 'utf8' }).stdout;
 
 /** As marcas dos pacotes IPv4 da porta do teste numa captura pcapng: { '46': 20 }. */
@@ -47,18 +50,34 @@ function medir(nome) {
   return achadas;
 }
 
+/** Só esta marca apareceu, e a captura pegou quase todos os pacotes (o pktmon vê cada um em mais de um ponto). */
+function so(achadas, marca) {
+  assert.deepEqual(Object.keys(achadas), [String(marca)]);
+  assert.ok(achadas[marca] >= 15, JSON.stringify(achadas));
+}
+
 fs.copyFileSync(process.execPath, jogo);
-const CHAVE = "'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\QoS'";
-const criar = (extra = '') => ps(`New-NetQosPolicy -Name 'Nexo - nexo-jogo.exe' -AppPathNameMatchCondition 'nexo-jogo.exe' -DSCPAction 46 -NetworkProfile All -IPProtocolMatchCondition Both ${extra} -ErrorAction Stop | Out-String`);
-const tirar = (extra = '') => ps(`Get-NetQosPolicy ${extra} -ErrorAction SilentlyContinue | Where-Object Name -like 'Nexo - *' | Remove-NetQosPolicy -Confirm:$false`);
-console.log(ps("(Get-CimInstance Win32_ComputerSystem).PartOfDomain; Get-NetConnectionProfile | Out-String; Get-NetQosPolicy | Out-String; Get-NetAdapterBinding -ComponentID ms_pacer | Out-String"));
-medir('antes');
-console.log(criar()); medir('regra, sem a chave');
-console.log(ps("reg query HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\QoS /s"));
-ps(`New-Item -Path ${CHAVE} -Force | Out-Null; New-ItemProperty -LiteralPath ${CHAVE} -Name 'Do not use NLA' -PropertyType String -Value '1' -Force | Out-Null`);
-medir('chave posta depois da regra');
-tirar(); console.log(criar()); medir('regra refeita com a chave');
-ps('gpupdate /target:computer /force'); medir('depois do gpupdate');
-tirar(); medir('regra tirada');
-console.log(criar('-PolicyStore ActiveStore')); medir('regra só na memória'); tirar('-PolicyStore ActiveStore');
-ps(`Remove-Item -Path ${CHAVE} -Recurse -Force`);
+const JOGO = { name: 'Jogo', exe: jogo, exeName: 'nexo-jogo.exe' };
+const estado = () => JSON.parse(ps(gameStateScript(JOGO)));
+/** O passo do "Otimizar este PC", como o lote com permissão roda. */
+function passo(on, nla) {
+  const mudanca = Actions.validateChange({ id: 'c1', kind: 'qos', exe: JOGO.exeName, on, nla, ...(on ? {} : { revert: true }) });
+  const saida = ps(['$r = @{ done = @(); failed = @() }', ...Actions.BATCH_PRELUDE, Actions.batchStep(mudanca), '$r | ConvertTo-Json -Compress'].join('\n'));
+  assert.deepEqual(JSON.parse(saida), { failed: [], done: ['c1'] }, saida);
+}
+
+const antes = estado();
+console.log(antes);
+assert.equal(antes.qos, false);
+assert.equal(antes.alheia, false, 'um PC sem regra de ninguém');
+so(medir('antes'), 0);
+passo(true, antes.nla);
+assert.equal(estado().qos, true);
+so(medir('com a prioridade, sem reiniciar'), 46);
+passo(false, antes.nla);
+so(medir('desfeita'), 0);
+assert.deepEqual(estado(), antes, 'o PC volta exatamente ao que era');
+ps("New-NetQosPolicy -Name 'Da empresa' -IPDstPortMatchCondition 40000 -DSCPAction 10 -NetworkProfile All");
+assert.equal(estado().alheia, true, 'quem já tem regra de rede fica como está');
+ps("Remove-NetQosPolicy -Name 'Da empresa' -Confirm:$false");
+console.log('ok');

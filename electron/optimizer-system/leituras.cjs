@@ -118,7 +118,7 @@ module.exports = function instalar(ctx) {
     if (!game) return null;
     const result = await runPowerShell(gameStateScript(game), 15000);
     const state = parseJson(result.stdout, {});
-    return { gpu: typeof state?.gpu === 'string' && state.gpu ? state.gpu : null, priority: Number.isInteger(state?.priority) ? state.priority : null, qos: state?.qos === true, nla: state?.nla === '0' || state?.nla === '1' ? state.nla : null };
+    return { gpu: typeof state?.gpu === 'string' && state.gpu ? state.gpu : null, priority: Number.isInteger(state?.priority) ? state.priority : null, qos: state?.qos === true, nla: state?.nla === '0' || state?.nla === '1' ? state.nla : null, alheia: state?.alheia === true };
   }
 
   /* ---------- Aplicar e reverter ---------- */

@@ -52,7 +52,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `banda` | Download grande na hora certa (`nx.guarda`): espera com internet medida ou jogo aberto, e continua sozinho |
 | `dns` | O DNS deste PC (`nx.dns`): a troca pedida no diagnóstico e a reserva, que entra quando o DNS da rede para e sai quando ele volta. Só pelo serviço, nunca em rede de empresa |
 | `rede-carga` | O teste da internet cheia (`nx.redeCarga`), só a pedido: abre `workers/rede-carga.cjs`, guarda a última medida e a entrega ao diagnóstico de rede |
-| `rede-linux` | A placa de rede no Linux (`electron/linux/ajustes-rede.cjs`): a fila de envio organizada e a placa que avisa sem esperar. Pede a senha, mede e só deixa o que melhorou |
+| `rede-linux` | A placa de rede no Linux (`electron/linux/ajustes-rede.cjs`): a fila de envio organizada, o envio que não enche a fila (BBR, onde a fila não pode ser organizada) e a placa que avisa sem esperar. Pede a senha, mede e só deixa o que melhorou |
 | `lab`, `analise`, `reinicio`, `otimizador` | Laboratório, análise profunda, teste com reinício, plano do otimizador |
 | `mente` | A Caixa de Vidro: a linha do tempo ao vivo do Cortex (`nx.menteViva`) e a porta que a tela abre |
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |

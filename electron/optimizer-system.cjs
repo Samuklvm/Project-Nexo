@@ -99,16 +99,20 @@ foreach ($a in @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' })
 }
 
 /** Estado atual do que o jogo escolhido pode mudar (preferência de placa, prioridade, QoS). */
+// `alheia`: a rede já tem prioridades de outra pessoa (regras de QoS que o Nexo não fez) ou o PC é de empresa. Nada muda nela.
 function gameStateScript(game) {
   const exe = Actions.psQuote(game.exeName);
   const ifeo = Actions.psQuote(`${Actions.IFEO_BASE}\\${game.exeName}\\PerfOptions`);
   const gpu = game.exe ? `try { $p = Get-ItemProperty -LiteralPath 'HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences' -ErrorAction Stop; $o.gpu = [string]$p.PSObject.Properties[${Actions.psQuote(game.exe)}].Value } catch {}` : '';
   return UTF8 + String.raw`
-$o = @{ gpu = $null; priority = $null; qos = $false; nla = $null }
+$o = @{ gpu = $null; priority = $null; qos = $false; nla = $null; alheia = $false }
 ${gpu}
 try { $o.priority = [int](Get-ItemProperty -LiteralPath ${ifeo} -Name 'CpuPriorityClass' -ErrorAction Stop).CpuPriorityClass } catch {}
 try { $o.qos = [bool](Get-NetQosPolicy -Name ('Nexo - ' + ${exe}) -ErrorAction Stop) } catch {}
 try { $o.nla = [string](Get-ItemProperty -LiteralPath ${Actions.psQuote(Actions.QOS_KEY)} -Name 'Do not use NLA' -ErrorAction Stop).'Do not use NLA' } catch {}
+$o.alheia = [bool](Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue).PartOfDomain -or
+  @(Get-ChildItem -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo' -ErrorAction SilentlyContinue).Count -gt 0 -or
+  @(Get-NetQosPolicy -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike 'Nexo - *' }).Count -gt 0
 [Console]::Out.Write(($o | ConvertTo-Json -Compress))`;
 }
 

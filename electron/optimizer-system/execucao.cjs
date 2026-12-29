@@ -77,6 +77,7 @@ module.exports = function instalar(ctx) {
           continue;
         }
         if (item.kind === 'qos') {
+          if (!revert && gameState?.alheia) throw new Error(t('system.otimizador.redeComRegrasDeOutros'));
           const exe = Actions.validExeName(revert ? item.target.exe : item.exe);
           const before = revert ? item.before : { on: gameState?.qos === true, nla: gameState?.nla ?? null };
           const change = Actions.validateChange(revert ? { id, kind: 'qos', exe, on: before.on, nla: before.nla, revert } : { id, kind: 'qos', exe, on: true, nla: before.nla });
