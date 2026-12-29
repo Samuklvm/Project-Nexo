@@ -45,17 +45,23 @@ anota() {
 }
 escreve() { printf %s "$2" 2>/dev/null > "$1"; } 2>/dev/null
 campo() { set -- $(grep "^/dev/$1[[:space:]]" /proc/swaps) - - - - -; printf '%s %s' "$4" "$5"; }
+livra() { # o Linux recusa zerar o disco enquanto alguém o tem aberto, e o udev abre todo disco que acabou de mudar
+  i=0
+  until echo 1 > "/sys/block/$1/reset"; do i=$((i + 1)); [ $i -lt 50 ] || return 1; sleep 0.1; done
+} 2>/dev/null
+religa() { # disco prioridade descarte
+  if [ "$2" -ge 0 ] 2>/dev/null; then p="-p $2"; else p=; fi
+  [ "$3" = 1 ] && p="$p -d"
+  swapon $p "/dev/$1" >/dev/null 2>&1
+}
 monta() { # disco tipo tamanho limite prioridade descarte
   z=/sys/block/$1
-  echo 1 > "$z/reset" || return 1
+  livra "$1" || return 1
   escreve "$z/comp_algorithm" "$2"; feito=$?
   escreve "$z/disksize" "$3" || return 1
   [ "$4" = 0 ] || escreve "$z/mem_limit" "$4"
   mkswap "/dev/$1" >/dev/null 2>&1 || return 1
-  set -- "$1" "$5" "$6"
-  if [ "$2" -ge 0 ] 2>/dev/null; then p="-p $2"; else p=; fi
-  [ "$3" = 1 ] && p="$p -d"
-  swapon $p "/dev/$1" >/dev/null 2>&1 || return 1
+  religa "$1" "$5" "$6" || return 1
   return $feito
 }
 troca() { # disco tipo
@@ -72,6 +78,7 @@ troca() { # disco tipo
   systemctl show "dev-$1.swap" -p Options --value 2>/dev/null | grep -q discard && d=1
   [ -e "$D/zram" ] || printf '%s\n' "$1 $agora $tam $lim $4 $d" > "$D/zram"
   swapoff "/dev/$1" 2>/dev/null || { echo ocupada; return 1; }
+  livra "$1" || { religa "$1" "$4" "$d" && echo ocupada || echo perdida; return 1; } # nada foi zerado: é só religar
   monta "$1" "$2" "$tam" "$lim" "$4" "$d" && return 0
   swapoff "/dev/$1" 2>/dev/null
   monta "$1" "$agora" "$tam" "$lim" "$4" "$d" || { echo perdida; return 1; }
