@@ -78,7 +78,7 @@ module.exports = function instalar(nx) {
       return result;
     } finally { labState.running = false; labState.signal = null; cortexLab.signal = null; }
   }
-  const cortexBusy = createBusy({ labRunning: () => labState.running, optRunning: () => nx.optState.running, benchActive: () => Boolean(nx.activeBench), benchOwner: () => nx.activeBench?.owner || null, deepRunning: () => deepAnalysis.isRunning(), rebootActive: () => rebootTest.active(),
+  const cortexBusy = createBusy({ labRunning: () => labState.running, optRunning: () => nx.optState.running, benchActive: () => Boolean(nx.activeBench), benchOwner: () => nx.activeBench?.owner || null, deepRunning: () => deepAnalysis.isRunning(), rebootActive: async () => await rebootTest.active(),
     probeRunning: () => probe.isRunning(), fpsRunning: () => fpsRunner.isRunning(), healthRunning: () => healthState.running });
   const cortexHealthRun = { child: null, cancelled: false, own: null };
   /** O fstrim do sistema (o caminho muda entre distribuições: /usr/sbin, ou /sbin sem o /usr mesclado). */

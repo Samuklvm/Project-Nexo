@@ -157,7 +157,7 @@ function instalarPartes({ autoSession = false } = {}) {
   const obs = { ligado: false, jogo: null, partidas: 0 };
   let perfilLinux = 'balanced';
   const nx = {
-    IS_LINUX: true, settings: { autoSession }, crumb() {}, labState: { running: false }, optState: { running: false }, rebootTest: { active: () => false }, sendToWindow() {},
+    IS_LINUX: true, settings: { autoSession }, crumb() {}, medindo: () => false, sendToWindow() {},
     execFileAsync: () => assert.fail('no Linux não há powercfg'),
     linux: { powerProfiles: async () => ['balanced', 'performance'].map((guid) => ({ guid, name: guid, active: guid === perfilLinux })), setPowerProfile: async (guid) => { perfilLinux = guid; } },
     library: { list: () => [JOGO], scan: async () => [], get: (id) => (id === JOGO.id ? JOGO : null) },

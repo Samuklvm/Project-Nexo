@@ -19,7 +19,7 @@ const TEMPORARIO = /^Nexo Lab\b/;
 const OPCOES = { windowsHide: true, timeout: 10000 };
 
 module.exports = function instalar(nx) {
-  const { IS_LINUX, abrirEstado, crumb, execFileAsync, labState, library, linux, listPowerPlans, optState, registerIpcHandler, sendToWindow, watcher } = nx;
+  const { IS_LINUX, abrirEstado, crumb, execFileAsync, library, linux, listPowerPlans, registerIpcHandler, sendToWindow, watcher } = nx;
   let relogio = null;
 
   const listar = async () => (IS_LINUX ? linux.powerProfiles() : listPowerPlans()).then((planos) => planos.filter((p) => !TEMPORARIO.test(p.name)));
@@ -33,10 +33,9 @@ module.exports = function instalar(nx) {
     if (IS_LINUX) await linux.setPowerProfile(guid);
     else await execFileAsync(systemTool('powercfg'), ['/setactive', guid], OPCOES);
   };
-  const ocupado = () => Boolean(labState.running || optState.running || nx.rebootTest?.active());
   const perfis = createPerfis({
     ler: () => abrirEstado().load(CHAVE)?.value, gravar: (estado) => abrirEstado().save(CHAVE, estado),
-    listar, ativo, trocar, ocupado, vivo: defaultAlive,
+    listar, ativo, trocar, ocupado: nx.medindo, vivo: defaultAlive,
     aoMudar: (mudanca) => { crumb('perfil-do-jogo', mudanca.tipo); sendToWindow('perfil-jogo:mudou', mudanca); }
   });
   /** Uma troca que falha nunca atrapalha o jogo nem a gravação: fica registrada, e a conferência tenta de novo. */
