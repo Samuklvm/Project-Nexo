@@ -25,17 +25,19 @@ const trocas = () => ler('/proc/swaps').split('\n').slice(1).map((l) => l.split(
 const filhos = [];
 const abrirMesa = () => createMesa({ exe: (nome) => `/usr/bin/${nome}`, spawnFn: (_pkexec, args, o) => { const f = spawn('/usr/bin/sudo', args.slice(1), o); filhos.push(f); return f; } });
 
+/** Zera o zram0. O udev abre todo disco que acabou de mudar, e o Linux recusa zerar enquanto isso: insiste por 10 s. */
+const LIMPAR = 'n=0; until (echo 1 > /sys/block/zram0/reset) 2>/dev/null; do n=$((n+1)); [ $n -lt 100 ] || { echo "zram0 preso" >&2; exit 1; }; sleep 0.1; done';
 /** Prepara a troca comprimida e desliga a que o runner traz em disco. Devolve o que ligar de novo no fim. */
 function montarZram() {
   const antigas = ler('/proc/swaps').split('\n').slice(1).map((l) => l.split(/\s+/)[0]);
   for (const nome of antigas) raiz(`swapoff ${nome}`);
-  raiz('[ -e /sys/block/zram0 ] || cat /sys/class/zram-control/hot_add; echo 1 > /sys/block/zram0/reset; echo lz4 > /sys/block/zram0/comp_algorithm; echo 2G > /sys/block/zram0/disksize; mkswap /dev/zram0 >/dev/null; swapon -p 100 /dev/zram0');
+  raiz(`[ -e /sys/block/zram0 ] || cat /sys/class/zram-control/hot_add; ${LIMPAR}; echo lz4 > /sys/block/zram0/comp_algorithm; echo 2G > /sys/block/zram0/disksize; mkswap /dev/zram0 >/dev/null; swapon -p 100 /dev/zram0`);
   return antigas;
 }
 
 const compressao = () => /\[(.+)\]/.exec(ler('/sys/block/zram0/comp_algorithm'))[1];
 /** O que o sistema faz a cada início: o zram-generator lê as receitas e monta a memória comprimida. */
-const iniciar = () => raiz(`systemctl stop dev-zram0.swap systemd-zram-setup@zram0.service 2>/dev/null; swapoff /dev/zram0 2>/dev/null; echo 1 > /sys/block/zram0/reset
+const iniciar = () => raiz(`systemctl stop dev-zram0.swap systemd-zram-setup@zram0.service 2>/dev/null; swapoff /dev/zram0 2>/dev/null; ${LIMPAR}
   systemctl daemon-reload && systemctl start systemd-zram-setup@zram0.service && systemctl start dev-zram0.swap && udevadm settle`);
 /** Onde o zram-generator monta a memória, a troca adotada continua no próximo início, e desfazer não deixa rastro. */
 async function noProximoInicio(criar) {
