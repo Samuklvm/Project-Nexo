@@ -10,7 +10,7 @@ module.exports = function instalar(ctx) {
     platform = process.platform, now = Date.now, sleep = wait,
     runPowerShellCode, spawnFn, linuxCollector = null, linuxProcesses = null, linuxSystem = null,
     saudeDosDiscos = async () => null, reinicioPendente = async () => null, portasUsb = async () => null, ftpm = async () => null, inchando = () => [],
-    sensors = async () => null, nvidia = async () => [], bench = async () => null, cancelBench = () => {}, facts = async () => null,
+    sensors = async () => null, nvidia = async () => [], limitesDaPlaca = async () => null, bench = async () => null, cancelBench = () => {}, facts = async () => null,
     startup = async () => null, drives = async () => [], screenDisplays = () => [], selfPids = () => new Set(),
     match = null, classify = null, onBattery = () => false, gpuWake = () => {}, emit = () => {}, store = null, memoryTotal = () => null,
     // Testes da verificação completa (cada um recebe { signal, onProgress } e devolve o resultado, ou null).
@@ -265,9 +265,11 @@ module.exports = function instalar(ctx) {
       setAction(state, t('cortex.da.passo.placaVideoTrabalhandoFaltamS', { parts: parts.length ? ` · ${parts.join(' · ')}` : '', left }));
       await until(state, sleep(3000));
     }
+    const limites = cancelled(state) ? null : await quiet(limitesDaPlaca()); // com a placa ainda quente
     try { gpuWake(0); } catch { /* já parou */ }
     const vendor = (state.profile?.gpus || []).find((item) => item.discrete)?.vendor || null;
-    return { stress: Deep.summarizeGpuStress({ samples, seconds: Math.round((now() - started) / 1000), vendor }), nvidia: nvidiaRows, links, sensors: sensorEntries };
+    const stress = Deep.summarizeGpuStress({ samples, seconds: Math.round((now() - started) / 1000), vendor });
+    return { stress: stress && { ...stress, limites }, nvidia: nvidiaRows, links, sensors: sensorEntries };
   }
 
   /** Script com parâmetro (sempre por variável de ambiente, nunca montando código a partir de texto). */

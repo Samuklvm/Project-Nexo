@@ -6,8 +6,8 @@
   const when = (at) => fmtDate(at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const falhou = (error) => (error.message ? t('activity.falhaReverter', { erro: error.message }) : t('activity.falhaReverterSemDetalhe'));
 
-  /** Os ajustes do Linux que pedem a senha: cada tela devolve os seus. */
-  const NO_LINUX = { 'lab-linux': (entry) => Nexo.labLinux.desfazer(entry), 'rede-linux': (entry) => Nexo.redeLinux.desfazer(entry) };
+  /** O que cada tela devolve por conta própria. */
+  const DAS_TELAS = { silencio: () => Nexo.silencio.desfazer(), 'lab-linux': (entry) => Nexo.labLinux.desfazer(entry), 'rede-linux': (entry) => Nexo.redeLinux.desfazer(entry) };
 
   function summaryOf(entry) {
     if (entry.actionId === 'power-plan-switch') return `${entry.before?.name || '?'} → ${entry.after?.name || '?'}`;
@@ -107,11 +107,11 @@
         return false;
       }
     }
-    if (Object.hasOwn(NO_LINUX, entry.actionId)) {
+    if (Object.hasOwn(DAS_TELAS, entry.actionId)) {
       const check = Nexo.journal.canRevert(entry, null);
       if (!check.ok) { showToast(check.reason); return false; }
       try {
-        if (!await NO_LINUX[entry.actionId](entry)) return false;
+        if (!await DAS_TELAS[entry.actionId](entry)) return false;
         Nexo.journal.markReverted(id, t('activity.valorAnteriorVolta'));
         showToast(t('activity.voltou', { title: entry.title }));
         Nexo.emit('journal');

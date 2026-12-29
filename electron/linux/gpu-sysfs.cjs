@@ -5,7 +5,8 @@
  *  - quanto da memória o processador enxerga de uma vez (Resizable BAR ligado = toda ela);
  *  - quantas vezes a conexão PCIe repetiu um pacote com erro: num PC saudável fica parado no zero.
  *
- *  - a conexão dela com a placa-mãe (.conexao(), item 35).
+ *  - a conexão dela com a placa-mãe (.conexao(), item 35);
+ *  - o limite de energia e as ventoinhas, para a Análise profunda (.limites(), item 33 da 0.11.21).
  *
  * Uma placa que o Linux pôs para dormir não é lida: perguntar o uso a acordaria (notebook com duas placas).
  *
@@ -66,6 +67,16 @@ function createGpuSysfs({ fs, path }) {
       const linha = (nome) => fs.readFile(path.join(placa.encaixe, nome), 'utf8').catch(() => '');
       const [velocidade, largura, uso] = await Promise.all([linha('current_link_speed'), linha('current_link_width'), ler('gpu_busy_percent')]);
       return { modelo: 'AMD', gen: GERACAO[Number.parseFloat(velocidade)] ?? null, largura: Number(largura) || null, uso };
+    },
+    /** Energia em microwatts e giro de 0 a 255 no registro; pwm1_enable 1 é o giro travado pela pessoa. */
+    async limites() {
+      if (placa === undefined) placa = await achar();
+      if (!placa || await dormindo()) return null;
+      const [sensor] = await fs.readdir(path.join(placa.pasta, 'hwmon')).catch(() => []);
+      if (!sensor) return null;
+      const [limite, padrao, maximo, giro, modo] = await Promise.all(['power1_cap', 'power1_cap_default', 'power1_cap_max', 'pwm1', 'pwm1_enable'].map((nome) => ler(path.join('hwmon', sensor, nome))));
+      const watts = (n) => (n === null ? null : n / 1e6);
+      return { limite: watts(limite), padrao: watts(padrao), maximo: watts(maximo), ventoinha: giro === null ? null : Math.round((giro / 255) * 100), fixa: modo === null ? null : modo === 1 };
     },
     async ler() {
       if (placa === undefined) placa = await achar();

@@ -8,7 +8,7 @@ const CHAVE = 'ventoinhas.ultimo';
 
 module.exports = function instalar(nx) {
   const { abrirEstado, broker, crumb, registerIpcHandler, sendToWindow } = nx;
-  const quer = () => Boolean(broker) && nx.settings.placaFria === true;
+  const quer = () => Boolean(broker) && nx.settings.placaFria === true && !nx.silencio.agora(); // mais giro é mais barulho
   const estado = (ultimo) => ({ servico: Boolean(broker), ultimo });
   let dito = '';
   const cuidado = createVentoinhas({

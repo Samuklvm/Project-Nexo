@@ -36,7 +36,7 @@
     items.sort((a, b) => first(a) - first(b));
     document.getElementById('atlas-grid').innerHTML = items.length ? items.map((item) => {
       const finding = item.fact ? state.findings[item.fact] : null;
-      const action = item.page && Nexo.platform === 'linux' && !item.goto ? '' : item.goto ? `<button class="btn sm" type="button" data-goto-view="${item.goto}">${escapeHtml(goLabel(item))}</button>` : item.page ? `<button class="btn sm ghost" type="button" data-settings="${item.page}">${t('atlas.abrirWindows')}</button>` : '';
+      const action = item.guia ? `<button class="btn sm" type="button" data-guia="${item.guia}">${escapeHtml(t(`atlas.${item.guia}.abrir`))}</button>` : item.page && Nexo.platform === 'linux' && !item.goto ? '' : item.goto ? `<button class="btn sm" type="button" data-goto-view="${item.goto}">${escapeHtml(goLabel(item))}</button>` : item.page ? `<button class="btn sm ghost" type="button" data-settings="${item.page}">${t('atlas.abrirWindows')}</button>` : '';
       let findingHtml = '';
       if (finding) findingHtml = `<div class="atlas-finding" data-state="${finding.state}"><b>${STATE_LABEL[finding.state]}</b><span>${escapeHtml(finding.text)}</span></div>`;
       else if (item.fact && !state.checked) findingHtml = '<div class="atlas-finding" data-state="pending"><b>' + t('atlas.aindaNaoConferido') + '</b><span>' + t('atlas.useConferirPc') + '</span></div>';
@@ -81,6 +81,7 @@
   document.getElementById('atlas-search').addEventListener('input', (event) => { state.query = event.target.value.trim(); renderGrid(); });
   document.getElementById('atlas-refresh').addEventListener('click', check);
   document.getElementById('atlas-grid').addEventListener('click', (event) => {
+    if (event.target.closest('[data-guia="vrr"]')) void Nexo.guiaVrr();
     const go = event.target.closest('[data-goto-view]'); if (go) Nexo.go(go.dataset.gotoView);
     const page = event.target.closest('[data-settings]'); if (page) bridge?.openWindowsSettings?.(page.dataset.settings).catch((error) => showToast(error.message));
   });

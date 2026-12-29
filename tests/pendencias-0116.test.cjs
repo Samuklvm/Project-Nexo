@@ -193,7 +193,7 @@ test('48: o lab do Cortex confere lab, benchmark, análise profunda, reinício e
   const fn = main.slice(main.indexOf('function cortexLabBlocker('), main.indexOf('async function cortexLabRun'));
   // Roda a função de verdade com cada trava ligada sozinha (pega promessa tratada como booleano, que a leitura do texto não pega).
   const build = (state, deep = false, bench = state === 'bench' ? {} : null, opt = { running: state === 'opt' }) => new Function('labState', 'activeBench', 'deepAnalysis', 'optState', 'nx', `${fn}; return cortexLabBlocker;`)(
-    { running: state === 'lab' }, bench, { isRunning: () => deep }, opt, { activeBench: bench, optState: opt, tr: I18n.t }); // nx: o estado dividido entre as partes do principal
+    { running: state === 'lab' }, bench, { isRunning: () => deep }, opt, { activeBench: bench, optState: opt, tr: I18n.t, silencio: { agora: () => state === 'silencio' } }); // nx: o estado dividido entre as partes do principal
   assert.equal(build('nada')(false), null, 'nada rodando: pode começar');
   assert.equal(build('nada')(Promise.resolve(false)), null, 'promessa não pode contar como reinício ativo');
   assert.match(build('nada')(true), /reinício/);
@@ -201,8 +201,10 @@ test('48: o lab do Cortex confere lab, benchmark, análise profunda, reinício e
   assert.match(build('bench')(false), /desempenho/);
   assert.match(build('nada', true)(false), /análise profunda/);
   assert.match(build('opt')(false), /otimização/);
+  assert.match(build('silencio')(false), /silêncio/);
+  assert.equal(build('silencio')(false, true), null, 'com a pessoa ali, o teste que ela pediu roda');
   const run = main.slice(main.indexOf('async function cortexLabRun'), main.indexOf('labState.signal = { cancelled: false };', main.indexOf('async function cortexLabRun')));
   assert.match(run, /semCusto: true, motivo: 'ocupado'/, 'bloqueio passageiro: tenta de novo depois');
-  assert.match(run, /const rebooting = await rebootTest\.active\(\)[^\n]*\n\s*const blocker = cortexLabBlocker\(rebooting\);/, 'reinício lido com await antes da conferência');
+  assert.match(run, /const rebooting = await rebootTest\.active\(\)[^\n]*\n\s*const blocker = cortexLabBlocker\(rebooting, options\?\.presente === true\);/, 'reinício lido com await antes da conferência');
   assert.match(run, /if \(blocker\) throw[^\n]*\n\s*labState\.running = true;/, 'confere e marca no mesmo passo');
 });

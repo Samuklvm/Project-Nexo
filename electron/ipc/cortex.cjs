@@ -51,23 +51,25 @@ module.exports = function instalar(nx) {
    * com reinício ou otimização. `rebooting` vem lido antes (rebootTest.active() é assíncrono: a promessa em si sempre
    * seria verdadeira); o resto é conferido e marcado no mesmo passo síncrono, então nada começa no meio.
    */
-  function cortexLabBlocker(rebooting) {
+  function cortexLabBlocker(rebooting, presente) {
     if (labState.running) return nx.tr('cortex.ocupado.laboratorio');
     if (nx.activeBench) return nx.tr('cortex.ocupado.teste');
     if (deepAnalysis.isRunning()) return nx.tr('cortex.ocupado.analise');
     if (rebooting === true) return nx.tr('cortex.ocupado.reinicio');
     if (nx.optState.running) return nx.tr('cortex.ocupado.otimizacao');
+    if (!presente && nx.silencio.agora()) return nx.tr('cortex.ocupado.silencio'); // o teste faz barulho
     return null;
   }
   async function cortexLabRun(options) {
     const rebooting = await rebootTest.active().catch(() => false);
-    const blocker = cortexLabBlocker(rebooting);
+    const blocker = cortexLabBlocker(rebooting, options?.presente === true);
     // Bloqueio passageiro (motivo 'ocupado'): o Cortex não conta como teste feito e tenta de novo depois.
     if (blocker) throw Object.assign(new Error(blocker), { semCusto: true, motivo: 'ocupado' });
     labState.running = true;
     labState.signal = { cancelled: false };
     cortexLab.signal = labState.signal;
     try {
+      await nx.silencio.folga();
       // O Cortex nunca cria ponto de restauração aqui (o UAC abriria com o PC desacompanhado): acima do risco baixo ele
       // traz o ponto criado no "Pode testar"; no risco baixo segue sem ponto.
       const { restorePoint, presente, ...rest } = options || {};
@@ -359,6 +361,7 @@ module.exports = function instalar(nx) {
    * do Cortex (vira "interrompido", não prova) e espera ele largar o PC — o lab do Cortex volta ao original antes.
    */
   async function yieldCortex() {
+    await nx.silencio.folga(); // o teste começa no modo de energia de sempre
     if (!(await nx.cortex.cancelActive())) return;
     for (let i = 0; i < 120 && (nx.cortex.rhythm().testando || cortexLab.signal); i += 1) await new Promise((resolve) => { setTimeout(resolve, 500); });
   }

@@ -6,6 +6,7 @@
     return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
   };
   const day = 86400000; const now = Date.now();
+  let quieto = { ligado: false, grade: '0'.repeat(168), agora: false, quieto: false, porque: null, muda: null };
   const redeLinux = { placa: 'enp5s0', fila: { estado: 'pode', porque: '' }, avisos: { estado: 'pode', porque: '' } };
   const games = [
     ['Aurora Drift', 'steam', 'Steam', 205, 140, 1], ['Cinder Vale', 'steam', 'Steam', 18, 200, 3], ['Hollow Signal', 'epic', 'Epic Games', 280, 0, 6], ['Neon Tide', 'steam', 'Steam', 320, 180, 9],
@@ -253,6 +254,8 @@
     undoLinuxNetwork: async ({ peca }) => { Object.assign(redeLinux[peca], { estado: 'pode', item: null }); return { ok: true }; },
     stopNetworkLoadTest: async () => ({ ok: true }), onNetworkLoadStep: (cb) => { listeners.carga = cb; return () => {}; },
     gpuCooling: async () => ({ servico: true, ultimo: { nome: 'Hollow Knight: Silksong', em: Date.now(), aberto: true, motivo: null, calor: 64, giro: 63, pico: 70 } }),
+    quietHours: async () => quieto, onQuietHours: () => () => {},
+    saveQuietHours: async ({ ligado, grade }) => { quieto = { ligado, grade, agora: false, quieto: false, porque: null, muda: ligado ? Date.now() + 5 * 3600000 : null }; return quieto; },
     gameTuning: async () => ({ disponivel: true, servico: true, ultimo: { nome: 'Hollow Knight: Silksong', em: Date.now(), aberto: true, nucleos: 'cache', fundo: 6, abas: 14, energia: 'subiu', memoria: 2.4 * 1024 ** 3 } }),
     getSettings: async () => ({ ...settings }), setSettings: async (patch) => { Object.assign(settings, patch); listeners.settings.forEach((cb) => cb({ ...settings })); return { ...settings }; },
     onSettingsChanged: (cb) => { listeners.settings.add(cb); return () => listeners.settings.delete(cb); }, onWatchGame: () => () => {}, currentWatchedGame: async () => null,

@@ -13,7 +13,7 @@
  * Parâmetros vão por variável de ambiente (números conferidos no script), nunca montando código a partir de texto.
  */
 const {
-  DRIVERS_SCRIPT, DURING_SCRIPT, outputOf, parseBar1, parseDrivers, parseDuring, parseHealth, parseInventory,
+  DRIVERS_SCRIPT, DURING_SCRIPT, lerLimites, outputOf, parseBar1, parseDrivers, parseDuring, parseHealth, parseInventory,
   parseLinks, parseLoadLine, parseObserveLine, parseWlan
 } = require('./deep-scan/leitura.cjs');
 const {
@@ -23,6 +23,6 @@ const { createLinuxCollector, linuxGen, parseEdid, streamScript } = require('./d
 
 module.exports = {
   INVENTORY_SCRIPT, HEALTH_SCRIPT, OBSERVE_SCRIPT, LOAD_SCRIPT, LINK_SCRIPT, DRIVERS_SCRIPT, DURING_SCRIPT, PS_HEAD,
-  parseInventory, parseHealth, parseObserveLine, parseLoadLine, parseLinks, parseBar1, parseWlan, parseEdid, parseDrivers, parseDuring, outputOf,
+  parseInventory, parseHealth, parseObserveLine, parseLoadLine, parseLinks, parseBar1, lerLimites, parseWlan, parseEdid, parseDrivers, parseDuring, outputOf,
   createLinuxCollector, streamScript, linuxGen
 };

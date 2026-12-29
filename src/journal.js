@@ -104,6 +104,7 @@
         const changed = Array.isArray(current?.values) && JSON.stringify(current.values) !== JSON.stringify(entry.after?.values);
         return { ok: true, conflict: changed, reason: changed ? t('cortex.diario.esseAjusteMudouNovoDepois') : '' };
       }
+      if (entry.actionId === 'silencio') return { ok: true, conflict: false, reason: '' }; // reverter é desligar
       if (entry.actionId === 'rede-linux') {
         if (!entry.before?.item) return { ok: false, conflict: false, reason: t('cortex.diario.valorAnteriorNaoFoiGuardado') };
         return { ok: true, conflict: false, reason: '' }; // o que outro programa pôs no lugar, a casca não toca

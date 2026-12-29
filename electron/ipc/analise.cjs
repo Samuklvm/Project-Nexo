@@ -44,6 +44,12 @@ module.exports = function instalar(nx) {
       };
     });
   }
+  /** Os limites de energia e o giro das ventoinhas, só para ler: NVIDIA pelo nvidia-smi, AMD no Linux pelo /sys. */
+  async function limitesDaPlaca() {
+    if (!nx.nvidiaSmiFile) return nx.placaDoLinux?.limites() ?? null;
+    const { stdout } = await execFileAsync(nx.nvidiaSmiFile, ['--query-gpu=power.limit,power.default_limit,power.max_limit,fan.speed', '--format=csv,noheader,nounits'], { windowsHide: true, timeout: 5000 });
+    return DeepScan.lerLimites(stdout);
+  }
   /*
    * Testes da verificação completa. Cada um roda num worker (o app continua respondendo), para na hora com o Cancelar e
    * devolve só medidas. O de disco grava numa pasta temporária do próprio app e apaga no fim.
@@ -121,7 +127,7 @@ module.exports = function instalar(nx) {
     linuxCollector: IS_LINUX ? DeepScan.createLinuxCollector({ fs, path, os, run: (file, args) => runCode(file, args) }) : null,
     linuxProcesses: IS_LINUX ? () => linux.processSample() : null,
     linuxSystem: IS_LINUX ? createLinuxSystemReader({ fs }) : null,
-    sensors: () => getHardwareSensors(), nvidia: deepNvidia,
+    sensors: () => getHardwareSensors(), nvidia: deepNvidia, limitesDaPlaca,
     bench: (mode, ms) => runCpuBench(mode, ms, 'deep'),
     cancelBench: () => { if (nx.activeBench) { nx.activeBench.cancelled = true; for (const worker of nx.activeBench.workers) worker.terminate(); } },
     facts: readSystemFacts, startup: listStartupItems, drives: listDrives,
