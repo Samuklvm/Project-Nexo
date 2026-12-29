@@ -55,7 +55,9 @@ test('oem: identifica Dell, HP, Lenovo e placas de marca; genérico e marca sem 
   assert.equal(O.identify({ systemMaker: 'Hewlett-Packard', product: '880d', model: 'HP ZBook' }).key, '880D');
   assert.deepEqual(O.identify({ systemMaker: 'LENOVO', model: '20XWCTO1WW', version: 'ThinkPad X1 Carbon Gen 9' }), { oem: 'lenovo', key: '20XW', label: 'Lenovo ThinkPad X1 Carbon Gen 9' });
   assert.deepEqual(O.identify({ systemMaker: 'System manufacturer', maker: 'ASUSTeK COMPUTER INC.', product: 'ROG STRIX B550-F GAMING', model: 'System Product Name' }), { oem: 'asus', key: 'ROG STRIX B550-F GAMING', label: 'ASUS ROG STRIX B550-F GAMING' });
-  assert.equal(O.identify({ systemMaker: 'ASUSTeK COMPUTER INC.', maker: 'ASUSTeK COMPUTER INC.', product: 'GA402XY', model: 'ROG Zephyrus G14 GA402XY', mobile: true }).key, 'ROG Zephyrus G14 GA402XY');
+  assert.equal(O.identify({ systemMaker: 'ASUSTeK COMPUTER INC.', maker: 'ASUSTeK COMPUTER INC.', product: 'GA402XY', model: 'ROG Zephyrus G14 GA402XY', mobile: true }).key, 'GA402XY');
+  const vivobook = O.identify({ systemMaker: 'ASUSTeK COMPUTER INC.', maker: 'ASUSTeK COMPUTER INC.', product: '', model: 'VivoBook_ASUSLaptop X515EA_X515EA', mobile: true });
+  assert.equal(vivobook.key, 'X515EA', 'a lista da ASUS só aceita o código curto do notebook');
   assert.equal(O.identify({ systemMaker: 'Micro-Star International Co., Ltd.', maker: 'Micro-Star International Co., Ltd.', product: 'MAG B550 TOMAHAWK (MS-7C91)' }).oem, 'msi');
   assert.equal(O.identify({ maker: 'Gigabyte Technology Co., Ltd.', product: 'B650 AORUS ELITE AX' }).oem, 'gigabyte');
   assert.equal(O.identify({ maker: 'ASRock', product: 'B650M Pro RS' }).oem, 'asrock');

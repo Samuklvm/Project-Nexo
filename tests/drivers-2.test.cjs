@@ -189,15 +189,15 @@ test('oem: modelo sem lista do fabricante (404) não é "fonte fora do ar" nem v
 });
 
 test('oem: HP tenta o release de baixo quando o do PC ainda não existe', async () => {
-  const { svc, calls } = oemSvc({ board: HP_BOARD, org: 'HP Inc.', fetchBytes: hpNet({ [REF('23H2')]: () => fixtureOem('hp-ref.xml') }) });
+  const { svc, calls } = oemSvc({ board: HP_BOARD, org: 'HP Inc.', fetchBytes: hpNet({ [REF('23h2')]: () => fixtureOem('hp-ref.xml') }) });
   const oem = (await full(svc)).latest.oem;
   assert.equal(oem.error, undefined);
   assert.equal(oem.noList, undefined);
-  assert.ok(calls.net.includes(REF('23H2')));
+  assert.ok(calls.net.includes(REF('23h2')));
 });
 
 test('oem: falha de servidor (500) continua sendo "fonte fora do ar"', async () => {
-  const { svc } = oemSvc({ board: HP_BOARD, org: 'HP Inc.', fetchBytes: hpNet({ [REF('23H2')]: http(500) }) });
+  const { svc } = oemSvc({ board: HP_BOARD, org: 'HP Inc.', fetchBytes: hpNet({ [REF('23h2')]: http(500) }) });
   const oem = (await full(svc)).latest.oem;
   assert.deepEqual(oem.error, { source: 'hp', stage: 'index', code: 'network' });
 });

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Recorte de um descritor de verdade da Lenovo (n3aa123w_2_.xml, dez. de 2026): áudio com dois drivers dentro. -->
+<Package name="REALTEK_N3AA1" id="n3aa123w" version="6.0.9764.1" hide="False">
+  <Title default="EN"><Desc id="EN">Realtek Audio Driver - 10 (20H2 or Later)/11 (21H2 or Later)</Desc></Title>
+  <SeverityOverride type="2"><And><_Driver><HardwareID><![CDATA[VEN_10EC&DEV_0257]]></HardwareID><Version>0.1^</Version></_Driver></And></SeverityOverride>
+  <ReleaseDate>2025-05-15</ReleaseDate>
+  <PackageType type="2" />
+  <DetectInstall><And>
+    <_Driver><HardwareID><![CDATA[VEN_10EC&DEV_0287]]></HardwareID><HardwareID><![CDATA[VEN_10EC&DEV_0257]]></HardwareID><Version>6.0.9764.1^10.0</Version></_Driver>
+    <_Driver><HardwareID><![CDATA[PCI\VEN_8086&DEV_51C8]]></HardwareID><HardwareID><![CDATA[*LEN030C]]></HardwareID><Version>10.29.00.8582^</Version></_Driver>
+  </And></DetectInstall>
+  <Files><Installer><File><Name>n3aa123w.exe</Name><CRC>7B523EA91EF8B959EEE41ABD621E04BF1306BE8B26B5AEF05639F9382BAF0C9C</CRC><Size>1418000</Size></File></Installer></Files>
+</Package>

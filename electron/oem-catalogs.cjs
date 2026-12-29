@@ -19,6 +19,7 @@ const MAX_BYTES = 30 * 1024 * 1024;
 const MAX_PACKAGES = 400;
 const LENOVO_PARALLEL = 6;
 const LIST_DOMAINS = ['raw.githubusercontent.com'];
+const PECA_NOVA = 10 * 60 * 1000;
 const LIMIT_MS = 90 * 1000; // a busca inteira de um fabricante (a página não espera por ela)
 
 const pathApi = (dir) => (/^[A-Za-z]:\\/.test(String(dir)) ? path.win32 : path.posix);
@@ -57,6 +58,9 @@ function decodeText(buf) {
   if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) return b.subarray(3).toString('utf8');
   return b.toString('utf8');
 }
+
+/** As peças deste PC num texto curto, para perceber quando entrou uma nova. */
+const assinaturaDe = (devices) => (Array.isArray(devices) ? [...new Set(devices.map((d) => d?.hwids?.at(-1) || d?.name))].sort((a, b) => String(a).localeCompare(String(b))).join('|') : '');
 
 class StageError extends Error {
   constructor(stage, code) { super(`${stage}:${code}`); this.stage = stage; this.code = code; }
@@ -119,7 +123,13 @@ function createOemCatalogs({ fetchBytes, runPowerShellCode, fs, catalogDir, now 
   }
   const parsed = (stage, fn) => { try { return fn(); } catch { return fail(stage, 'invalid'); } };
 
-  async function fetchPackages(id, source, who, runtimes) {
+  /** O primeiro endereço que existe (404 passa para o próximo); nenhum = o fabricante não tem lista para este modelo. */
+  async function primeiro(urls, buscar) {
+    for (const url of urls) { try { return await buscar(url); } catch (error) { if (error?.code !== 'not-found') throw error; } }
+    return fail('index', 'not-found');
+  }
+
+  async function fetchPackages(id, source, who, runtimes, serve) {
     const build = Number(runtimes?.os?.build) || 0;
     if (source.type === 'dell-catalog') {
       // O índice da Dell vale para todos os modelos: se sumir, é falha da fonte (não "modelo sem lista").
@@ -127,37 +137,31 @@ function createOemCatalogs({ fetchBytes, runPowerShellCode, fs, catalogDir, now 
       const url = parsed('index', () => S.parseDellIndex(index, who.key));
       if (!url) fail('index', 'not-found');
       const catalog = await readCab(id, url, 'catalog');
-      return parsed('catalog', () => S.parseDellCatalog(catalog));
+      return parsed('catalog', () => S.parseDellCatalog(catalog, { serve }));
     }
     if (source.type === 'hpia-ref') {
-      let ref = null;
-      for (const url of S.hpRefCandidates(source.base, who.key, { build })) {
-        try { ref = await readCab(id, url, 'index'); break; } catch (error) { if (error?.code !== 'not-found') throw error; }
-      }
-      if (ref === null) fail('index', 'not-found');
-      return parsed('catalog', () => S.parseHpRef(ref));
+      const ref = await primeiro(S.hpRefCandidates(source.base, who.key, { build }), (url) => readCab(id, url, 'index'));
+      return parsed('catalog', () => S.parseHpRef(ref, { serve }));
     }
     if (source.type === 'lenovo-catalog') {
-      const url = S.lenovoCatalogUrl(source.base, who.key, build >= 22000);
-      if (!url) fail('index', 'not-found');
-      const raw = decodeText(await get(url, Oem.DOMAINS[source.type], 'index'));
+      const raw = decodeText(await primeiro(S.lenovoCatalogUrls(source.base, who.key, build >= 22000), (url) => get(url, Oem.DOMAINS[source.type], 'index')));
       const entries = parsed('index', () => S.parseLenovoCatalog(raw));
-      return lenovoPackages(entries);
+      return lenovoPackages(entries, serve);
     }
     if (source.type === 'asus-api') {
-      const url = S.asusUrl(source.url, who.key);
+      const url = S.asusUrl(source.url, who.key, { win11: build >= 22000 });
       if (!url) fail('index', 'not-found');
       const raw = decodeText(await get(url, Oem.DOMAINS[source.type], 'index'));
       const json = parsed('index', () => JSON.parse(raw));
-      return parsed('catalog', () => S.parseAsus(json));
+      return parsed('catalog', () => S.parseAsus(json, { serve }));
     }
     return [];
   }
-  async function lenovoPackages(entries) {
+  async function lenovoPackages(entries, serve) {
     const out = [];
     for (let i = 0; i < entries.length; i += LENOVO_PARALLEL) {
       const batch = await Promise.all(entries.slice(i, i + LENOVO_PARALLEL).map(async (entry) => {
-        try { return S.parseLenovoPackage(decodeText(await get(entry.url, Oem.DOMAINS['lenovo-catalog'], 'package', 15000)), entry.url, entry.category); } catch { return null; }
+        try { return S.parseLenovoPackage(decodeText(await get(entry.url, Oem.DOMAINS['lenovo-catalog'], 'package', 15000)), entry.url, entry.category, { serve }); } catch { return null; }
       }));
       out.push(...batch.filter(Boolean));
     }
@@ -165,7 +169,7 @@ function createOemCatalogs({ fetchBytes, runPowerShellCode, fs, catalogDir, now 
   }
 
   /** A busca inteira de um fabricante: { packages, error?, noList?, disabled?, support? }. */
-  async function resolve(who, runtimes) {
+  async function resolve(who, runtimes, serve) {
     const known = await sources();
     const source = known?.sources?.[who.oem];
     if (!source) return { packages: [] };
@@ -175,22 +179,22 @@ function createOemCatalogs({ fetchBytes, runPowerShellCode, fs, catalogDir, now 
       return { packages: [], ...(support ? { support } : {}) };
     }
     try {
-      return { packages: await fetchPackages(who.oem, source, who, runtimes) };
+      return { packages: await fetchPackages(who.oem, source, who, runtimes, serve) };
     } catch (error) {
       if (error instanceof StageError && error.code === 'not-found') return { packages: [], noList: true };
       return { packages: [], error: { source: who.oem, stage: error instanceof StageError ? error.stage : 'index', code: error instanceof StageError ? error.code : 'error' } };
     }
   }
   /** Começa a busca em segundo plano (uma por PC), com tempo máximo; o resultado vai para o cache. */
-  function start(cacheKey, who, runtimes) {
+  function start(cacheKey, who, runtimes, devices) {
     if (inflight.has(cacheKey)) return;
     let timer = null;
     const limit = new Promise((done) => {
       timer = setTimeout(() => done({ packages: [], error: { source: who.oem, stage: 'index', code: 'timeout' } }), limitMs);
     });
-    const job = Promise.race([resolve(who, runtimes), limit])
+    const job = Promise.race([resolve(who, runtimes, S.pecasDoPc(devices)), limit])
       .catch(() => ({ packages: [], error: { source: who.oem, stage: 'index', code: 'error' } }))
-      .then((value) => { clearTimeout(timer); cache.set(cacheKey, { at: now(), ttl: value.error ? FAIL_TTL : TTL, value }); })
+      .then((value) => { clearTimeout(timer); cache.set(cacheKey, { at: now(), ttl: value.error ? FAIL_TTL : TTL, value, pecas: assinaturaDe(devices) }); })
       .finally(() => inflight.delete(cacheKey));
     inflight.set(cacheKey, job);
   }
@@ -205,7 +209,9 @@ function createOemCatalogs({ fetchBytes, runPowerShellCode, fs, catalogDir, now 
     const head = { oem: who.oem, label: who.label, key: who.key };
     const cacheKey = `${who.oem}:${who.key}`;
     const hit = cache.get(cacheKey);
-    if (!hit || now() - hit.at >= hit.ttl) start(cacheKey, who, runtimes);
+    // A lista guardada só tem o que serve nas peças da hora: peça nova pede outra busca (no máximo uma a cada 10 min).
+    const idade = hit ? now() - hit.at : Infinity;
+    if (idade >= hit?.ttl || !hit || (idade >= PECA_NOVA && hit.pecas !== assinaturaDe(devices))) start(cacheKey, who, runtimes, devices);
     if (!hit) return { ...head, at: now(), packages: [], pending: true };
     const { packages: all = [], error, noList, disabled, support } = hit.value;
     const bios = all.filter((p) => p.bios && p.version).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];

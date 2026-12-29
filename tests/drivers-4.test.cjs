@@ -12,7 +12,7 @@ test('silencioso: pacote do fabricante do PC (Dell /s, HP /s, Lenovo Inno, zip p
   assert.equal(pkg.download.silent, 'dell');
   const silentFor = (oem, kind) => D.silentFor({ source: oem, kind, fileName: `x.${kind}` });
   assert.equal(silentFor('hp', 'exe'), 'hp');
-  assert.equal(silentFor('lenovo', 'exe'), 'inno');
+  assert.equal(silentFor('lenovo', 'exe'), 'lenovo');
   assert.equal(silentFor('asus', 'zip'), 'detect');
   assert.equal(silentFor('dell', 'msi'), 'msi');
 });

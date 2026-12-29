@@ -108,7 +108,7 @@ const hpNet = (routes) => async (url) => {
   if (routes[url]) return routes[url]();
   return http(404)();
 };
-const REF = (rel) => `https://hpia.hpcloud.hp.com/ref/8A4F/8A4F_64_11.0.${rel}.cab`;
+const REF = (rel) => `https://hpia.hpcloud.hp.com/ref/8a4f/8a4f_64_11.0.${rel}.cab`;
 
 /* ---------------- Correções da revisão final (drivers-tudo) ---------------- */
 function bulkFake({ phases, results = {}, ready = [] } = {}) {
