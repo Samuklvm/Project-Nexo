@@ -69,6 +69,8 @@ jobs:
         run: node sensor-host/testes/dev-drive-real.cjs
       - name: A hora de reiniciar
         run: node sensor-host/testes/reinicio-real.cjs
+      - name: A bateria, conferida com o que o Windows conhece
+        run: node sensor-host/testes/bateria-real.cjs
       - name: O aviso do Windows Update
         run: node sensor-host/testes/atualizacao-real.cjs
       - name: O anel de sensores, dentro do Electron

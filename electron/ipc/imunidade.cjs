@@ -3,13 +3,21 @@
  * Windows Update).
  */
 const { app, dialog } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const NexoLab = require('../../src/lab.js');
-const { createImunidade } = require('../imunidade.cjs');
+const { createImunidade, hashLite } = require('../imunidade.cjs');
+const { createBateria } = require('../imunidade/bateria.cjs');
+const { createDiscoUrgente } = require('../imunidade/disco-urgente.cjs');
+const { createErrosDeMemoria } = require('../imunidade/erros-de-memoria.cjs');
+const { createSsdLinux } = require('../imunidade/ssd-linux.cjs');
+const { hexLog } = require('../imunidade/windows.cjs');
 const { itemDoDiario } = require('../linux/ajustes-lab.cjs');
 const Imunidade = require('../../src/cortex/imunidade.js');
 const Externos = require('../external-whitelist.cjs');
 const Fontes = require('../../src/cortex/fontes-descoberta.js');
+
+const DISCO_URGENTE_MS = 30 * 60000;
 
 module.exports = function instalar(nx) {
   const {
@@ -26,13 +34,27 @@ module.exports = function instalar(nx) {
     return nx.library.list().filter((g) => g.installed && g.source === 'steam').map((g) => nx.library.get(g.id)).filter((g) => g?.appid && g.installDir)
       .map((g) => ({ appid: String(g.appid), nome: g.name, steamapps: path.dirname(path.dirname(g.installDir)) }));
   }
+  const { readdir, readFile } = fs.promises;
+  const bateria = createBateria({ readDir: readdir, readFile, coletor: async () => (await nx.runCode(nx.coletor, ['--battery'], 15000)).stdout });
+  const ssdLinux = IS_LINUX ? createSsdLinux({ run: nx.runCode }) : null;
+  /** A leitura leve do disco: no Windows só com o serviço de ajustes, que já guarda a última resposta por um minuto. */
+  async function discosAgora() {
+    if (ssdLinux) return (await ssdLinux.ler() || []).map((d) => ({ id: hashLite(d.serial), nome: d.nome, log: d.log }));
+    const lida = await nx.leituras.saude();
+    return (lida?.discos || []).filter((d) => d.hex).map((d) => ({ id: `n${d.n}`, nome: nx.tr('imunidade.urgente.disco', { numero: Number(d.n) }), log: hexLog(d.hex) }));
+  }
+  const discoUrgente = createDiscoUrgente({
+    ler: discosAgora,
+    avisar: (disco) => nx.notifyOnce(`disco-urgente-${disco.id}`, nx.tr('imunidade.urgente.titulo'), nx.tr('imunidade.urgente.texto', { disco: disco.nome || nx.tr('imunidade.urgente.semNome') }))
+  });
   const imunidade = createImunidade({
     platform: IS_LINUX ? 'linux' : process.platform, userData: app.getPath('userData'),
     gameSessionsSince: async (t, jogo) => (await nx.cortex.gameSessionsSince?.(t, jogo)) ?? null, gameRunning: () => cortexGameInForeground(),
     jogosSteam, raizSteam: () => nx.library.steamRoot(), conexao: () => nx.conexaoPlaca.estado(),
-    leituras: nx.leituras,
+    leituras: nx.leituras, bateria, ssdLinux, errosDeMemoria: IS_LINUX ? createErrosDeMemoria({ readDir: readdir, readFile, stat: fs.promises.stat }) : null,
     // O Cortex lembra do que o Windows apaga depois: os avisos de hardware (0.11.19) e as telas azuis, que viram investigação (0.11.20).
     aoLer: (d) => {
+      discoUrgente.avaliar(d.nvme);
       if (d.eventos?.whea?.length) nx.cortex.observeWhea(d.eventos.whea);
       if (d.platform === 'win32' && d.dumps?.length) for (const tela of telasAzuis(d)) nx.cortex.observeEvent(tela);
     }
@@ -44,6 +66,7 @@ module.exports = function instalar(nx) {
       data: { codigo: c.codigo, nome: c.nome, suspeito: c.suspeito, area: c.area, sinais: [...(c.whea ? [{ id: 'whea' }] : []), ...(c.suspeito ? [{ id: 'driver' }] : [])] }
     }));
   }
+  setInterval(() => { void discoUrgente.conferir(); }, DISCO_URGENTE_MS).unref();
   let resumido = { de: '', resumo: null };
   /** A última leitura em poucas linhas, para a Conversa e para o Cortex (nunca coleta na hora). O Cortex pede a cada 2 s: a conta só é refeita quando a leitura ou o idioma muda. */
   function resumoImunidade() {
@@ -54,7 +77,7 @@ module.exports = function instalar(nx) {
     resumido = { de, resumo: null };
     try {
       const nvme = (d.nvme || []).map((disk) => (disk.log ? { ...Imunidade.nvme(disk.log, disk.historico || []), id: disk.id, nome: disk.nome } : null)).filter(Boolean);
-      const r = { nvme, autopsia: d.platform === 'win32' ? Imunidade.autopsia(d.dumps || [], d.eventos || {}) : null, drivers: Imunidade.drivers(d.drivers || {}) };
+      const r = { nvme, autopsia: d.platform === 'win32' ? Imunidade.autopsia(d.dumps || [], d.eventos || {}) : null, drivers: Imunidade.drivers(d.drivers || {}), bateria: Imunidade.bateria(d.baterias), memoria: Imunidade.memoria(d.memoria) };
       const vida = nvme.filter((x) => Number.isFinite(x.vida)).map((x) => nx.tr('jarvis.vida', { nome: x.nome || 'SSD', vida: x.vida }));
       resumido.resumo = { at: d.at, avisos: Imunidade.avisos(r).map((a) => a.texto).slice(0, 4), ssd: vida.slice(0, 2), telasAzuis: r.autopsia ? r.autopsia.casos.length : null };
     } catch { /* leitura estranha: a Conversa segue sem ela */ }

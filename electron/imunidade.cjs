@@ -18,8 +18,9 @@
  *    Nexo viu a versão mudar começa a carência).
  *  - Windows Update: próximas execuções das tarefas do UpdateOrchestrator, serviço trabalhando, reinício pendente,
  *    despertadores, adiamento atual.
- * Linux: /proc/sys/kernel/tainted e /sys/module/<m>/taint; nvme-cli (smart-log em JSON) quando existe; caches do Mesa,
- * da NVIDIA e da Steam.
+ *  - Bateria (0.11.21): capacidade e ciclos pelo driver dela (sensor-host --battery).
+ * Linux: /proc/sys/kernel/tainted e /sys/module/<m>/taint; discos pelo UDisks2 ou nvme-cli; bateria em
+ * /sys/class/power_supply; erros de memória do kernel (EDAC) e do rasdaemon; caches do Mesa, da NVIDIA e da Steam.
  *
  * Ações (sempre a pedido da pessoa):
  *  - adiar(horas): adia o Windows Update por algumas horas (os mesmos valores que a tela de Configurações grava),
@@ -29,6 +30,7 @@
 const {
   PAUSE_SCRIPT, UNPAUSE_SCRIPT, WINDOWS_SCRIPT, parseKernelDump, triageModules
 } = require('./imunidade/despejo.cjs');
-const { createImunidade, hashLite, parseWindows } = require('./imunidade/windows.cjs');
+const { hashLite } = require('./imunidade/base.cjs');
+const { createImunidade, parseWindows } = require('./imunidade/windows.cjs');
 
 module.exports = { createImunidade, parseKernelDump, triageModules, parseWindows, WINDOWS_SCRIPT, PAUSE_SCRIPT, UNPAUSE_SCRIPT, hashLite };
