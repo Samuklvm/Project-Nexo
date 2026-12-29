@@ -159,11 +159,11 @@ test('GameMode: segura para medir, e no jogo não desliga quem já pediu', async
 
 test('memória apertada: só com folga no PC e na troca, e nunca sem o grupo com teto', async () => {
   const arquivos = { '/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/cgroup.subtree_control': 'cpu memory pids', '/proc/meminfo': 'MemAvailable: 9000000 kB' };
-  const criar = (mais, usadoKB = 0, code = 0) => {
+  const criar = (mais, usadoKB = 0, code = 0, pedir = async () => ({ porMs: 12, toques: 1 })) => {
     const a = { ...arquivos, ...mais };
     const encerrados = [];
-    const aperto = createAperto({ fs: { readFile: async (f) => a[f] ?? Promise.reject(new Error('ENOENT')) }, run: async () => ({ code, stdout: '' }), achar: (n) => n, uid: 1000,
-      memoria: { ler: async () => ({ zram: { tamanhoKB: 8000000, usadoKB } }) }, abrir: async () => ({ pid: 5, pedir: async () => ({ porMs: 12, toques: 1 }), encerrar: () => encerrados.push(5) }) });
+    const aperto = createAperto({ fs: { readFile: async (f) => a[f] ?? Promise.reject(new Error('ENOENT')) }, run: async () => ({ code, stdout: '' }), achar: (n) => n, uid: 1000, folga: 20,
+      memoria: { ler: async () => ({ zram: { tamanhoKB: 8000000, usadoKB } }) }, abrir: async () => ({ pid: 5, pedir, encerrar: () => encerrados.push(5) }) });
     return { aperto, encerrados };
   };
   assert.equal(await criar({}).aperto.pode(), true);
@@ -173,8 +173,11 @@ test('memória apertada: só com folga no PC e na troca, e nunca sem o grupo com
   const recusado = criar({}, 0, 1);
   await assert.rejects(recusado.aperto.medir(100), /aperto-grupo/);
   assert.deepEqual(recusado.encerrados, [5], 'o processo sai mesmo quando falha');
-  const certo = criar({ '/proc/5/cgroup': '0::/user.slice/x/nexo-aperto-5.scope', '/sys/fs/cgroup/user.slice/x/nexo-aperto-5.scope/memory.max': String(160 * 1048576) });
-  assert.equal((await certo.aperto.medir(100)).porMs, 12);
+  const noGrupo = { '/proc/5/cgroup': '0::/user.slice/x/nexo-aperto-5.scope', '/sys/fs/cgroup/user.slice/x/nexo-aperto-5.scope/memory.high': String(160 * 1048576) };
+  assert.equal((await criar(noGrupo).aperto.medir(100)).porMs, 12);
+  const preso = criar(noGrupo, 0, 0, () => new Promise(() => {}));
+  await assert.rejects(preso.aperto.medir(10), /aperto-prazo/, 'processo preso na troca não segura o laboratório');
+  assert.deepEqual(preso.encerrados, [5]);
 });
 
 function laboratorio(s, opcoes) {
