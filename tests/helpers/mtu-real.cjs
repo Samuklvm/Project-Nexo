@@ -75,5 +75,5 @@ async function main() {
   }
 }
 
-if (process.argv[2] === '--aqui') medirAqui(Number(process.argv[3]));
-else main().catch((erro) => { console.error(erro); process.exitCode = 1; });
+const tarefa = process.argv[2] === '--aqui' ? medirAqui(Number(process.argv[3])) : main();
+tarefa.catch((erro) => { console.error(erro); process.exitCode = 1; });
