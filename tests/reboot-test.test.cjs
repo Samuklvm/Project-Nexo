@@ -141,6 +141,7 @@ test('executor: arma o RunOnce, espera o reinício, mede, troca e termina voltan
   const sys = harness();
   const started = await sys.test.start({ changes: [CHANGE], protocol: 'rapido' });
   assert.equal(started.armed, true);
+  assert.equal(sys.test.running(), true);
   assert.deepEqual(sys.calls[0], ['reg', 'add', RUNONCE_KEY, '/v', RUNONCE_VALUE, '/t', 'REG_SZ', '/d', '"C:\\Program Files\\Nexo\\Nexo.exe" --reboot-test', '/f']);
   assert.equal(started.action, 'wait-reboot');
   // Abrir o Nexo sem reiniciar não mede nada.
@@ -161,6 +162,7 @@ test('executor: arma o RunOnce, espera o reinício, mede, troca e termina voltan
   reboot(sys);
   status = await sys.test.tick({ viaRunOnce: true, launchedAt: sys.clock.now });
   assert.equal(status.state.status, 'done');
+  assert.equal(sys.test.running(), false);
   assert.equal(status.state.kept, 'A', 'testes iguais: fica o original');
   assert.equal(sys.applied.length, 2);
   assert.ok(sys.calls.some((call) => call[0] === 'reg' && call[1] === 'delete' && call.includes(RUNONCE_VALUE)), 'desarma o RunOnce');

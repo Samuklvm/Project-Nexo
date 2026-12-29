@@ -7,12 +7,12 @@ const { createVentoinhas } = require('../perf/ventoinhas.cjs');
 const CHAVE = 'ventoinhas.ultimo';
 
 module.exports = function instalar(nx) {
-  const { abrirEstado, broker, crumb, labState, optState, registerIpcHandler, sendToWindow } = nx;
+  const { abrirEstado, broker, crumb, registerIpcHandler, sendToWindow } = nx;
   const quer = () => Boolean(broker) && nx.settings.placaFria === true;
   const estado = (ultimo) => ({ servico: Boolean(broker), ultimo });
   let dito = '';
   const cuidado = createVentoinhas({
-    ligado: quer, ocupado: () => Boolean(labState.running || optState.running || nx.rebootTest?.active()),
+    ligado: quer, ocupado: nx.medindo,
     pedir: (on) => broker.pedir('gpu-fans', { on }, { timeout: 8000, guardada: true }),
     aoMudar(resumo) {
       const agora = `${resumo.aberto} ${resumo.motivo}`;
