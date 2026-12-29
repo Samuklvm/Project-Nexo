@@ -72,7 +72,7 @@
   document.getElementById('account-chip').addEventListener('click', () => { Nexo.go('settings', { anchor: 'account-sheet' }); });
 
   /* ---------- Segundo plano ---------- */
-  const TOGGLES = { 'set-tray': 'tray', 'set-auto': 'autoSession', 'set-login': 'openAtLogin', 'set-covers': 'onlineCovers', 'set-arrumar': 'arrumarJogo', 'set-criacao': 'arrumarCriacao', 'set-espera': 'limparEspera', 'set-placa-fria': 'placaFria' };
+  const TOGGLES = { 'set-tray': 'tray', 'set-auto': 'autoSession', 'set-login': 'openAtLogin', 'set-covers': 'onlineCovers', 'set-arrumar': 'arrumarJogo', 'set-criacao': 'arrumarCriacao', 'set-espera': 'limparEspera', 'set-placa-fria': 'placaFria', 'set-gamemode': 'pedirGameMode' };
   let semEspera = false; // o serviço de ajustes não está neste PC
   function applySettings(settings) {
     for (const [id, key] of Object.entries(TOGGLES)) document.getElementById(id).checked = Boolean(settings[key]);

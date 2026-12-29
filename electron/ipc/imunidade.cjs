@@ -6,6 +6,7 @@ const { app, dialog } = require('electron');
 const path = require('path');
 const NexoLab = require('../../src/lab.js');
 const { createImunidade } = require('../imunidade.cjs');
+const { itemDoDiario } = require('../linux/ajustes-lab.cjs');
 const Imunidade = require('../../src/cortex/imunidade.js');
 const Externos = require('../external-whitelist.cjs');
 const Fontes = require('../../src/cortex/fontes-descoberta.js');
@@ -136,6 +137,13 @@ module.exports = function instalar(nx) {
     const clean = {};
     for (const [id, value] of Object.entries(config && typeof config === 'object' ? config : {})) if (NexoLab.knob(id) && Number.isInteger(value)) clean[id] = value;
     return labSystem.adoptCurrent(clean);
+  });
+  // O que a tela manda veio do Diário: só passam os formatos que uma adoção grava, e a casca confere cada arquivo de novo.
+  registerIpcHandler('lab:desfazer', async (_event, { itens, mesmoAssim } = {}) => {
+    if (labState.running) throw new Error(nx.tr('cortex.ocupado.laboratorio'));
+    const certos = (Array.isArray(itens) ? itens : []).slice(0, 2048).filter(itemDoDiario);
+    if (!labSystem.desfazer || !certos.length || certos.length !== itens.length) throw new Error(nx.tr('cortex.diario.valorAnteriorNaoFoiGuardado'));
+    return labSystem.desfazer(certos, mesmoAssim === true);
   });
   Object.assign(nx, { imunidade, resumoImunidade });
 };

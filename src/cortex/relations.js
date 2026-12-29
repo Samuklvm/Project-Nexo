@@ -19,7 +19,7 @@
 
   const SPACES = [...(LabSpace.SPACE || []), ...(LabSpace.LINUX_SPACE || [])];
 
-  const BENCHES = ['single', 'multi', 'burst', 'frames', 'memory', 'latency', 'timer', 'disk', 'network'];
+  const BENCHES = ['single', 'multi', 'burst', 'frames', 'memory', 'aperto', 'latency', 'timer', 'disk', 'network'];
   // Os sinais do mapa e a unidade de cada um. Os nomes moram em locales (cortex.signal.<id>) e seguem o que a coluna dos
   // minutos mede (store.js commitMinute): disk = espaço usado do disco principal (não atividade), temp = o sensor mais
   // quente (processador, placa de vídeo ou ACPI), cpuTemp = o do processador. driver_antigo e inicio_pesado só a análise

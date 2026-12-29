@@ -253,7 +253,7 @@ test('0.5.0: canais novos de laboratório, biblioteca, conta, acesso ao FPS e pr
   }
   const status = await call('lab:status');
   assert.equal(status.running, false);
-  assert.deepEqual(status.space.map((knob) => knob.id), ['ppd'], 'no Linux o laboratório testa os perfis de energia');
+  assert.deepEqual(status.space.map((knob) => knob.id), ['ppd', 'gamemode', 'cpulinux', 'agendadordisco', 'mglru', 'pagecluster', 'zramtipo'], 'os ajustes do laboratório no Linux');
   const pre = await call('lab:preflight');
   assert.equal(pre.platform, 'linux');
   const run = await call('lab:run', { consent: { acknowledged: true, phrase: 'ENTENDO O RISCO' } });

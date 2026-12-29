@@ -6,6 +6,7 @@
 const fs = require('node:fs/promises');
 const { app, BrowserWindow } = require('electron');
 const { createCgroups } = require('../linux/cgroups-v2.cjs');
+const { createGameMode } = require('../linux/gamemode.cjs');
 const { pecasDoNexo } = require('../perf/ecoqos.cjs');
 const { createJogoAberto } = require('../perf/jogo-aberto.cjs');
 const { createJogoAbertoLinux } = require('../perf/jogo-aberto-linux.cjs');
@@ -50,6 +51,16 @@ module.exports = function instalar(nx) {
     const guardado = cuidado.ultimo() || abrirEstado().load(CHAVE)?.value;
     return estado(guardado ? { ...guardado, aberto: cuidado.ultimo()?.aberto === true } : null);
   });
+
+  // Linux: o GameMode, para quem pediu em Ajustes ou adotou no laboratório. Só jogos; programas de criação, não.
+  const gamemode = LINUX ? createGameMode({ run: nx.runCode }) : null;
+  const pedir = () => Boolean(gamemode) && nx.settings.pedirGameMode === true;
+  nx.modoDeJogo = {
+    quer: pedir,
+    comecou: async (jogo) => (pedir() && jogo ? tentar(gamemode.comecou(jogo.pid)) : false),
+    terminou: async () => (gamemode ? tentar(gamemode.terminou()) : null),
+    conferir: (jogo) => (pedir() ? nx.modoDeJogo.comecou(jogo) : nx.modoDeJogo.terminou())
+  };
 
   nx.jogoAberto = {
     quer,

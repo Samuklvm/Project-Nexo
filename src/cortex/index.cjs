@@ -82,7 +82,8 @@ function createCortex(origem = {}) {
   const platform = typeof deps.platform === 'string' && deps.platform ? deps.platform : process.platform;
   // Com o laboratório profundo (Windows), os ajustes do registro do Raio-X também são braços do Cortex.
   const knobsHere = Lab.spaceFor(platform, { deep: true }).map((k) => k.id);
-  const benchesHere = (PLATFORM_BENCHES[platform] || Lab.BENCHES).slice();
+  // `aperto` só existe na rodada do Linux que a pessoa começa: aqui viraria uma referência que nunca chega.
+  const benchesHere = (PLATFORM_BENCHES[platform] || Lab.BENCHES).filter((bench) => bench !== 'aperto');
   const onBattery = () => !!(typeof deps.onBattery === 'function' && safe('bateria', deps.onBattery, false));
   const isGame = (name) => typeof name === 'string' && !!name && typeof deps.isGame === 'function' && !!safe('jogo', () => deps.isGame(name), false);
   const opening = `${now()}-${Math.random().toString(36).slice(2, 10)}`; // esta abertura do app (referências de frames)

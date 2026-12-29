@@ -9,6 +9,9 @@ const path = require('path');
 const { createLabSystem } = require('../lab-system.cjs');
 const NexoLab = require('../../src/lab.js');
 const { createLinuxLabSystem } = require('../lab-linux.cjs');
+const { createAjustesLinux } = require('../linux/ajustes-lab.cjs');
+const { createGameMode } = require('../linux/gamemode.cjs');
+const { createMesa } = require('../linux/mesa.cjs');
 const { systemTool } = require('../system-path.cjs');
 const { t } = require('../../src/i18n.js');
 
@@ -38,7 +41,7 @@ module.exports = function instalar(nx) {
     return acpi.length ? Math.max(...acpi) : null;
   }
   const labState = { running: false, signal: null };
-  const LAB_BENCH_MS = { disk: 2400, network: 2400, frames: 1500, memory: 1000 };
+  const LAB_BENCH_MS = { disk: 2400, network: 2400, frames: 1500, memory: 1000, aperto: 2000 };
   const labBench = (mode) => runLabBench(mode, LAB_BENCH_MS[mode] || 1200);
   const labBenchSupport = async () => ({ network: Boolean(await findGateway().catch(() => null)) });
   /** Ambiente do laboratório para o TPE (0.11.15): versão do Windows + driver de vídeo (classe de vídeo, 0000), lido a cada 10 min. */
@@ -53,18 +56,25 @@ module.exports = function instalar(nx) {
   }
   // Disco ocupado também suja a referência de "PC parado" (0.11.16): o quiet() do lab olha processador e disco.
   const labDiskBusy = require('../disk-busy.cjs').createDiskBusy({ platform: process.platform, runPowerShell: runPowerShellCode, fs });
-  const labSystem = IS_LINUX ? createLinuxLabSystem({ linux, run: runCode, bench: labBench, readTemp: () => readCpuTemperature(), cpuLoad: getCpuUsage, diskBusy: labDiskBusy, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()), fs, path, dir: path.join(app.getPath('userData'), 'lab') }) : createLabSystem({
+  const labDir = path.join(app.getPath('userData'), 'lab');
+  const pecasLinux = () => {
+    const mesa = createMesa();
+    app.on('will-quit', () => { void mesa.fechar(); });
+    return { mesa, ajustes: createAjustesLinux({ fs, run: runCode, mesa, gamemode: createGameMode({ run: runCode }), memoria: nx.memoriaLinux, aperto: nx.aperto, pasta: app.getPath('userData'), temPerfis: async () => (await linux.powerProfiles()).length >= 2 }) };
+  };
+  const labSystem = IS_LINUX ? createLinuxLabSystem({ linux, ...pecasLinux(), pedirGameMode: (liga) => nx.applySettings({ pedirGameMode: liga }), run: runCode, bench: labBench, readTemp: () => readCpuTemperature(), cpuLoad: getCpuUsage, diskBusy: labDiskBusy, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()), fs, path, dir: labDir }) : createLabSystem({
     run: runCode, nativo: nx.energiaNativa, runPowerShell: runPowerShellCode, diskBusy: labDiskBusy,
     runSync: (file, args, timeout) => execFileSync(systemTool(file), args, { timeout, windowsHide: true, stdio: 'ignore' }),
     bench: labBench, isHybrid: isHybridCpu, benchSupport: labBenchSupport, envTag: labEnvTag,
     readTemp: readCpuTemperature, cpuLoad: getCpuUsage, onBattery: async () => Boolean(powerMonitor?.isOnBatteryPower?.()),
-    elevate, fs, path, dir: path.join(app.getPath('userData'), 'lab'), exePath: process.execPath, isPackaged: app.isPackaged
+    elevate, fs, path, dir: labDir, exePath: process.execPath, isPackaged: app.isPackaged
   });
-  registerIpcHandler('lab:status', async () => ({ running: labState.running, pending: await labSystem.hasPendingLock(), platform: process.platform, space: NexoLab.spaceFor(process.platform).map(({ id, group, label, values, risk, novelty, hidden, what, unit, names, affects, hybrid }) => ({ id, group, label, values, risk, novelty, hidden, what, unit, names, affects, hybrid })) }));
-  registerIpcHandler('lab:preflight', async () => {
+  registerIpcHandler('lab:status', async () => ({ running: labState.running, pending: await labSystem.hasPendingLock(), platform: process.platform, space: NexoLab.spaceFor(process.platform).map(({ id, group, label, values, risk, novelty, hidden, what, unit, names, affects, hybrid, senha }) => ({ id, group, label, values, risk, novelty, hidden, what, unit, names, affects, hybrid, senha })) }));
+  registerIpcHandler('lab:preflight', async (_event, options) => {
     if (labState.running) throw new Error(t('system.laboratorio.laboratorioJaEstaRodando'));
-    const pre = await labSystem.preflight();
-    return { ...pre, activeGuid: undefined };
+    // Só leitura: marcar "com senha" aqui mostra o que entraria, sem pedir senha nenhuma.
+    labSystem.pelaPessoa?.({ senha: options?.senha === true });
+    try { return { ...await labSystem.preflight(), activeGuid: undefined }; } finally { await labSystem.encerrar?.(); }
   });
   registerIpcHandler('lab:run', async (_event, options) => {
     await nx.yieldCortex();
@@ -78,6 +88,7 @@ module.exports = function instalar(nx) {
     const memory = NexoLab.sanitizeMemory(source.evidence, source.tabu);
     labState.running = true;
     labState.signal = { cancelled: false };
+    labSystem.pelaPessoa?.({ senha: options?.senha === true });
     try {
       const result = await NexoLab.run(labSystem, {
         consent: { acknowledged: options?.consent?.acknowledged === true, phrase: String(options?.consent?.phrase || '').slice(0, 40) },
@@ -99,7 +110,11 @@ module.exports = function instalar(nx) {
       // O que a rodada aprendeu vai para a memória eterna (só acréscimo) e, concluída, vira prova experimental no mapa.
       nx.cortex.labRemember(memory, result, 'pessoa');
       return result;
-    } finally { labState.running = false; labState.signal = null; }
+    } finally {
+      await labSystem.encerrar?.();
+      labState.running = false;
+      labState.signal = null;
+    }
   });
   Object.assign(nx, { labBench, labState, labSystem });
 };

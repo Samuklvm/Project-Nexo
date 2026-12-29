@@ -51,7 +51,7 @@ module.exports = function instalar(nx) {
 
   /** O observador de jogos fica ligado para gravar sessões sozinho, cuidar dos perfis ou arrumar o PC e a placa para o jogo; sem nada disso, desliga. */
   async function vigiarJogos({ recomecar = false } = {}) {
-    if (!nx.settings.autoSession && !perfis.temPerfil() && !nx.jogoAberto?.quer() && !nx.ventoinhas?.quer()) { watcher.stop(); return; }
+    if (!nx.settings.autoSession && !perfis.temPerfil() && !nx.jogoAberto?.quer() && !nx.modoDeJogo?.quer() && !nx.ventoinhas?.quer()) { watcher.stop(); return; }
     if (recomecar && watcher.isRunning()) watcher.stop(); // para a gravação automática ver um jogo que já estava aberto
     if (!library.list().length) await library.scan().catch(() => []);
     watcher.start();

@@ -91,7 +91,7 @@ test('salas do Cortex: seis abas com roving tabindex e aria, cada uma com o seu 
 /** Os ids que cada módulo que mudou de lugar procura, e a sala onde precisam estar. */
 const MOVED = {
   sessoes: ['src/view-sessions.js'],
-  laboratorio: ['src/view-lab.js', 'src/view-scan.js', 'src/view-reboot.js'],
+  laboratorio: ['src/view-lab.js', 'src/view-lab-linux.js', 'src/view-scan.js', 'src/view-reboot.js'],
   saude: ['src/view-maintenance.js', 'src/view-optimize.js', 'src/view-inicio.js', 'src/view-net.js', 'src/view-net-carga.js', 'src/view-criadores.js']
 };
 const idsIn = (code) => new Set([...code.matchAll(/getElementById\('([a-z0-9-]+)'\)|clickId\('([a-z0-9-]+)'|\$id\('([a-z0-9-]+)'\)|setText\('([a-z0-9-]+)'|scrollTo\('[a-z]+', '([a-z0-9-]+)'\)/g)].map((m) => m.slice(1).find(Boolean)));

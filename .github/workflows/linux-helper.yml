@@ -5,10 +5,10 @@ name: Conferir o ajudante do Linux
 
 on:
   pull_request:
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   push:
     branches: [main]
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   workflow_dispatch:
 
 permissions:
@@ -51,6 +51,16 @@ jobs:
           export XDG_RUNTIME_DIR="/run/user/$(id -u)"
           for i in $(seq 20); do systemctl --user is-active default.target && break; sleep 1; done
           node tests/helpers/grupos-real.cjs
+
+      # Com a senha (aqui, o sudo no lugar do polkit): cada ajuste do laboratório muda de verdade e volta, inclusive a
+      # memória comprimida e com o Nexo caindo no meio; a medição da memória apertada roda sem root.
+      - name: A mesa de ajustes do laboratório
+        run: |
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          sudo apt-get install -y -q "linux-modules-extra-$(uname -r)" || true
+          sudo modprobe zram && sudo modprobe bfq || true
+          cat /proc/swaps; ls /sys/block; zramctl || true
+          node tests/helpers/mesa-real.cjs
 
       - name: Montar o .deb, com uma cópia do node no lugar do Nexo
         run: |

@@ -268,6 +268,8 @@
   "settings.placaFria.semLeitura": "A placa parou de informar a temperatura, e voltou a cuidar das ventoinhas sozinha.",
   "settings.placaFria.negado": "O driver não deixou mudar as ventoinhas.",
   "settings.placaFria.medindo": "Em pausa enquanto um teste do Nexo mede o PC.",
+  "settings.gamemode.title": "Pedir o GameMode quando um jogo abre",
+  "settings.gamemode.help": "Precisa do GameMode instalado. É o mesmo que abrir o jogo com gamemoderun, sem mexer nas opções da Steam. Um jogo que já pediu fica como está.",
   "settings.background.title": "Em segundo plano",
   "settings.background.intro": "Tudo desligado por padrão. Ligue só o que você quer.",
   "settings.background.tray": "Ficar na bandeja ao fechar",

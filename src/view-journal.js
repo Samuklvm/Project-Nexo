@@ -104,6 +104,22 @@
         return false;
       }
     }
+    if (entry.actionId === 'lab-linux') {
+      const check = Nexo.journal.canRevert(entry, null);
+      if (!check.ok) { showToast(check.reason); return false; }
+      try {
+        if (!await Nexo.labLinux.desfazer(entry)) return false;
+        Nexo.journal.markReverted(id, t('activity.valorAnteriorVolta'));
+        showToast(t('activity.voltou', { title: entry.title }));
+        Nexo.emit('journal');
+        return true;
+      } catch (error) {
+        Nexo.journal.update(id, { revertNote: falhou(error) });
+        showToast(error.message || t('activity.naoFoiPossivelReverter'));
+        Nexo.emit('journal');
+        return false;
+      }
+    }
     if (entry.actionId === 'opt-run') {
       const check = Nexo.journal.canRevert(entry, null);
       if (!check.ok) { showToast(check.reason); return false; }

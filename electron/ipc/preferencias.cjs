@@ -131,7 +131,7 @@ module.exports = function instalar(nx) {
 
   // ---- Preferências do processo principal (bandeja, início com o Windows, observador, capas online) ----
   const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'nexo-settings.json');
-  const SETTINGS_DEFAULTS = { autoSession: false, arrumarJogo: true, arrumarCriacao: true, limparEspera: false, placaFria: false, tray: false, openAtLogin: false, onlineCovers: false, uiLanguage: '', flags: {} };
+  const SETTINGS_DEFAULTS = { autoSession: false, arrumarJogo: true, arrumarCriacao: true, limparEspera: false, placaFria: false, pedirGameMode: false, tray: false, openAtLogin: false, onlineCovers: false, uiLanguage: '', flags: {} };
   const settingOk = (key, value) => (key === 'flags' ? value && typeof value === 'object' && !Array.isArray(value) : key === 'uiLanguage' ? value === '' || LANGUAGES.includes(value) : key in SETTINGS_DEFAULTS && typeof value === 'boolean');
   nx.settings = { ...SETTINGS_DEFAULTS };
   nx.tray = null;
@@ -180,7 +180,7 @@ module.exports = function instalar(nx) {
     nx.tray?.setContextMenu(buildTrayMenu());
   }
   async function applySettings(patch) {
-    const { autoSession: gravava, arrumarJogo: arrumava, placaFria: esfriava } = nx.settings;
+    const { autoSession: gravava, arrumarJogo: arrumava, placaFria: esfriava, pedirGameMode: pedia } = nx.settings;
     for (const [key, value] of Object.entries(patch || {})) if (settingOk(key, value)) nx.settings[key] = key === 'flags' ? { ...nx.settings.flags, ...Flags.limpar(value) } : value;
     nx.flags?.aplicar(nx.settings.flags); // kill switch (item 28): vale na hora, sem reabrir o app
     await fs.writeFile(SETTINGS_FILE(), JSON.stringify(nx.settings), 'utf8');
@@ -191,6 +191,7 @@ module.exports = function instalar(nx) {
     await nx.vigiarJogos({ recomecar: nx.settings.autoSession && !gravava });
     if (!nx.settings.arrumarJogo || !nx.settings.arrumarCriacao) nx.porTipo.parar();
     if (nx.settings.arrumarJogo !== arrumava) void nx.jogoAberto.conferir(jogo);
+    if (nx.settings.pedirGameMode !== pedia) void nx.modoDeJogo.conferir(jogo);
     if (nx.settings.placaFria !== esfriava) void nx.ventoinhas.conferir(jogo);
     sendToWindow('settings:changed', { ...nx.settings });
     return { ...nx.settings, packaged: app.isPackaged, platform: process.platform };
