@@ -3,13 +3,14 @@
  * A coleta é do processo principal (electron/imunidade.cjs); a análise é a pura (src/cortex/imunidade.js), rodada aqui
  * com o hábito do cérebro (horas em que a placa de vídeo trabalha = horas de jogo) e os minutos do "o que limitou".
  * Ações só a pedido: adiar o Windows Update por 2 h (com volta) e limpar os arquivos de dentro de um cache de shader
- * quando o oráculo libera. Os avisos importantes vão para o portão do Cortex (NexoImunidadeView.avisos).
+ * quando o oráculo libera; o conserto do Windows Update fica em imunidade-consertos.js. Os avisos importantes vão para o portão do Cortex (NexoImunidadeView.avisos).
  */
 (function () {
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const host = () => document.getElementById('cx-imunidade');
   const I = window.NexoImunidade;
   const R = window.NexoRaciocinio;
+  const C = window.NexoConsertos;
   const bridge = typeof desktopBridge !== 'undefined' ? desktopBridge : window.nexoDesktop;
   let data = null; let analysis = null; let loading = false; let loadedAt = 0;
   const DAY = 86400000;
@@ -103,7 +104,8 @@
       if (e.aviso) acts.push('<button type="button" class="btn sm primary" data-imu-wu="concluir">' + t('imunidade.tela.concluirAntesJogar') + '</button>');
       if (e.aviso && !e.pausado) acts.push('<button type="button" class="btn sm" data-imu-wu="adiar">' + t('imunidade.tela.adiar2Horas') + '</button>');
       if (data?.windowsUpdate?.nexoPausou) acts.push('<button type="button" class="btn sm" data-imu-wu="desfazer">' + t('imunidade.tela.desfazerAdiamento') + '</button>');
-      const tudo = { estado: a.circulo.itens.length && e.estado !== 'critico' ? a.circulo.estado : e.estado, itens: [...a.circulo.itens, ...e.itens] };
+      const tudo = { estado: a.circulo.itens.length && e.estado !== 'critico' ? a.circulo.estado : e.estado, itens: [...a.circulo.itens, ...C.linhas(a.circulo.casos), ...e.itens] };
+      acts.unshift(C.botoes(a.circulo.casos));
       if (a.circulo.itens.length && !e.aviso) acts.push('<button type="button" class="btn sm" data-imu-wu="concluir">' + t('imunidade.tela.abrirWindowsUpdate') + '</button>');
       cards.push(card('emboscadas', t('imunidade.tela.windowsUpdate'), tudo.itens.length ? tudo : { estado: 'ok', itens: [{ nivel: 'ok', texto: t('imunidade.tela.nenhumaManutencaoWindowsMarcada') }] }, '', acts.join('')));
     }
@@ -114,7 +116,7 @@
     if (!bridge?.imunidadeScan || loading) return;
     if (!force && data && Date.now() - loadedAt < 10 * 60000) { analysis = analyze(data); render(); return; }
     loading = true; render();
-    try { data = await bridge.imunidadeScan({ force }); loadedAt = Date.now(); analysis = analyze(data); } catch (error) { toast(error?.message || t('imunidade.tela.naoConseguiLerAgora')); }
+    try { [data] = await Promise.all([bridge.imunidadeScan({ force }), C.ler()]); loadedAt = Date.now(); analysis = analyze(data); if (analysis) window.Nexo?.emit?.('imunidade', I.niveis(I.avisos(analysis))); } catch (error) { toast(error?.message || t('imunidade.tela.naoConseguiLerAgora')); }
     loading = false; render();
     window.Nexo?.emit?.('imunidade');
   }
@@ -123,6 +125,7 @@
     const b = event.target.closest('#cx-imunidade button');
     if (!b || b.disabled) return;
     if (b.hasAttribute('data-imu-scan')) { void load(true); return; }
+    if (b.dataset.conserto) { await C.clicou(b.dataset.conserto, render); return; }
     if (b.dataset.imuWu === 'concluir') { bridge.openWindowsSettings?.('windowsupdate'); return; }
     if (b.dataset.imuWu === 'adiar' || b.dataset.imuWu === 'desfazer') {
       b.disabled = true;

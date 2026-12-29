@@ -7,7 +7,7 @@ import { AGE_BANDS, DAY_METRICS, RAM_BANDS, SKY_FLAGS, SYSTEM_FLAGS, band, num }
 /** Ajustes contados como estão: campo do resumo → lista no painel. */
 const SETTING_LISTS = [['effects', 'effects'], ['accent', 'accents'], ['skyDensity', 'skyDensity'], ['profile', 'profiles'], ['liveRate', 'liveRates']];
 /** Listas que o painel mostra, na ordem da resposta. */
-const TOP_LISTS = ['limiter', 'sessionLimiter', 'updatedFrom', 'ageDays', 'ipcFails', 'events', 'featsEmpty', 'featsCrashed', 'sourceFails', 'versions', 'platforms', 'cpus', 'cpuModels', 'ram', 'cores', 'gpus', 'gpuModels', 'monitors', 'resolutions', 'refresh', 'scales', 'locales', 'channels', 'appFlags', 'sensors', 'effects', 'accents', 'skyDensity', 'skyFlags', 'profiles', 'liveRates', 'stores', 'views', 'viewTime', 'actions', 'ui', 'features'];
+const TOP_LISTS = ['imunidade', 'imunidadeUrgente', 'limiter', 'sessionLimiter', 'updatedFrom', 'ageDays', 'ipcFails', 'events', 'featsEmpty', 'featsCrashed', 'sourceFails', 'versions', 'platforms', 'cpus', 'cpuModels', 'ram', 'cores', 'gpus', 'gpuModels', 'monitors', 'resolutions', 'refresh', 'scales', 'locales', 'channels', 'appFlags', 'sensors', 'effects', 'accents', 'skyDensity', 'skyFlags', 'profiles', 'liveRates', 'stores', 'views', 'viewTime', 'actions', 'ui', 'features'];
 
 /** Contadores por lista (nome → chave → soma), mais o maior valor visto por chave. */
 function createTally() {
@@ -99,6 +99,24 @@ function tallyHealth(count, data) {
   for (const [kind, n] of Object.entries(data.bottleneck?.sessionLimiter || {})) if (num(n)) count('sessionLimiter', kind, n);
 }
 
+/** Avisos da Imunidade: cada PC conta uma vez por área no período, pelo pior nível que teve. */
+function tallyImmunity(count, parsed) {
+  const pcs = new Map();
+  for (const { install_id: pc, data } of parsed) {
+    if (!data.imunidade) continue;
+    if (!pcs.has(pc)) pcs.set(pc, new Map());
+    const areas = pcs.get(pc);
+    for (const [area, nivel] of Object.entries(data.imunidade.avisos || {})) if (num(nivel)) areas.set(area, Math.max(areas.get(area) || 0, nivel));
+  }
+  for (const areas of pcs.values()) {
+    count('imunidade', areas.size ? 'com-aviso' : 'sem-aviso');
+    for (const [area, nivel] of areas) {
+      count('imunidade', area);
+      if (nivel >= 2) count('imunidadeUrgente', area);
+    }
+  }
+}
+
 /** Valor da posição p (0–1) numa lista ordenada. */
 const percentile = (sorted, p) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))];
 const round1 = (value) => Math.round(value * 10) / 10;
@@ -142,6 +160,7 @@ export function aggregateTelemetry(rows) {
     tallyHardware(count, row.data.hw || {});
     tallySetup(count, row);
   }
+  tallyImmunity(count, parsed);
   // Somas de uso e números do dia: todos os resumos do período.
   const metrics = new Map();
   for (const { data } of parsed) {

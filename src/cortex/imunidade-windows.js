@@ -4,6 +4,7 @@
  *  - emboscadas(info, habito, agora): a manutenção do Windows que acorda no meio da partida, agora ou nas próximas 2 h.
  *  - horasDoWindows(eventos, habito): as horas da semana em que ele costuma trabalhar e que batem com as de jogo.
  *  - emCirculo(eventos, cbs, agora): a atualização que falha, volta a tentar e falha de novo, sem avisar ninguém.
+ *  - saida(casos, ultimo): o próximo passo para sair do círculo, um de cada vez.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./imunidade-pecas.js'));
@@ -60,6 +61,21 @@
     return { estado: pior(itens), itens, casos };
   }
 
+  /**
+   * ultimo: o último conserto feito por aqui (electron/heal/os-integrity.cjs), { modo, resultado, at }, ou null.
+   *   'espaco' | 'reparar'  o conserto que combina com o código da falha
+   *   'tentar'              o conserto acabou e a atualização ainda não foi tentada de novo
+   *   'recuperar'           falhou de novo depois do conserto: resta reinstalar o Windows por cima, pela tela dele
+   */
+  function saida(casos, ultimo) {
+    const caso = (casos || []).find((c) => c.tipo !== 'rede');
+    if (!caso) return null;
+    const modo = caso.tipo === 'espaco' ? 'espaco' : 'reparar';
+    if (ultimo?.modo !== modo || !finite(ultimo.at) || ultimo.at < caso.desde) return modo;
+    if (ultimo.at < caso.ultima) return 'recuperar';
+    return ['falhou', 'sobrou'].includes(ultimo.resultado) ? 'recuperar' : 'tentar';
+  }
+
   /* ---------------- escudo contra emboscadas ---------------- */
   /**
    * info: { tarefas: [{ nome, proxima }] (UpdateOrchestrator, manutenção), servicing: { reinicioPendente, trabalhando,
@@ -99,5 +115,5 @@
     return { estado: pior(itens), itens, aviso, costume, pausado, proximas: proximas.map((t) => ({ nome: t.nome, proxima: t.proxima })) };
   }
 
-  return { emboscadas, emCirculo, horasDoWindows };
+  return { emboscadas, emCirculo, horasDoWindows, saida };
 }));

@@ -217,6 +217,7 @@ const TASKS = {
   'driver-install': (args) => driverInstallBody(args),
   'driver-backup': (args) => require('../driver-backup.cjs').driverBackupBody(args),
   'driver-restore': (args) => require('../driver-backup.cjs').driverRestoreBody(args),
+  'os-integrity': (args) => require('../heal/os-integrity.cjs').integridadeBody(args),
   // Guarda do Vanguard (A10): zera DevOverrideEnable só se estiver ligado; quem reinicia é a pessoa.
   'vanguard-dev-override': () => require('../detect/launchers.cjs').vanguardFixBody(),
   // Reiniciar direto na tela da BIOS/UEFI (shutdown /fw só funciona como administrador e em PCs com UEFI). Prazo zero:
@@ -262,19 +263,27 @@ function linuxPrivileged(name, arg) {
 }
 
 /** Tarefas que podem demorar mais que o padrão de 4 minutos (o instalador da NVIDIA leva vários). */
-const TIMEOUTS = { 'driver-install': 3 * 60 * 60 * 1000, 'driver-backup': 20 * 60 * 1000, 'driver-restore': 60 * 60 * 1000 };
+const TIMEOUTS = { 'driver-install': 3 * 60 * 60 * 1000, 'driver-backup': 20 * 60 * 1000, 'driver-restore': 60 * 60 * 1000, 'os-integrity': 3 * 60 * 60 * 1000 };
+const ENTRE_PASSOS_MS = 2000;
 
 const encode = (script) => Buffer.from(script, 'utf16le').toString('base64');
 
 function createElevator({ runPowerShell, fs, path, dir, now = Date.now }) {
-  return async function elevate(task, args = {}, { timeout } = {}) {
+  /** Uma tarefa longa conta em que passo está num arquivo ao lado da resposta; ler nunca atrasa nem derruba a tarefa. */
+  function acompanhar(file, aoPasso) {
+    const timer = setInterval(() => { fs.readFile(file, 'utf8').then((passo) => aoPasso(passo.trim())).catch(() => {}); }, ENTRE_PASSOS_MS);
+    return () => { clearInterval(timer); return fs.rm(file, { force: true }).catch(() => {}); };
+  }
+  return async function elevate(task, args = {}, { timeout, aoPasso } = {}) {
     const build = TASKS[task];
     if (!build) throw new Error(t('system.elevado.tarefaElevacaoNaoPermitida'));
     await fs.mkdir(dir, { recursive: true });
     const outPath = path.join(dir, `${task}-${now()}.json`);
     const body = `$ErrorActionPreference = 'Stop'\n$NexoOut = ${psQuote(outPath)}\n${build(args)}`;
     const launcher = `try { $p = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','${encode(body)}'); exit $p.ExitCode } catch { exit 1223 }`;
+    const parar = aoPasso ? acompanhar(`${outPath}.passo`, aoPasso) : null;
     const response = await runPowerShell(launcher, Number.isFinite(timeout) && timeout > 0 ? timeout : TIMEOUTS[task] || 240000);
+    await parar?.();
     let result = null;
     try { result = JSON.parse(String(await fs.readFile(outPath, 'utf8')).replace(/^﻿/, '')); } catch { /* sem resposta */ }
     await fs.rm(outPath, { force: true }).catch(() => {});

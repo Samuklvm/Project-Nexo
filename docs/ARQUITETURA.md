@@ -54,6 +54,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `lab`, `analise`, `reinicio`, `otimizador` | Laboratório, análise profunda, teste com reinício, plano do otimizador |
 | `mente` | A Caixa de Vidro: a linha do tempo ao vivo do Cortex (`nx.menteViva`) e a porta que a tela abre |
 | `cortex`, `imunidade` | A costura do Cortex e o vigia de ameaças |
+| `consertos` | Os consertos com um clique (`nx.integridade`), só a pedido, com as regras em `electron/heal/` |
 | `pulso` | A leitura de cada segundo (`nx.pulso`): os anéis em memória e a surpresa que vira assunto para o Cortex |
 | `mcp` | Monta os servidores MCP internos, as pastas liberadas, os hooks e as habilidades (`nx.mcp`), antes de a Conversa nascer |
 | `ia`, `jarvis` | Conexões de IA e a Conversa, com as ferramentas que o Cortex pode usar |
@@ -89,6 +90,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `elevate/`, `system-scan/`, `optimizer-system/` | Corpo das tarefas com administrador, catálogo do Raio-X, leitura e aplicação do otimizador |
 | `deep-scan/`, `deep-run/`, `driver-download/`, `imunidade/`, `forge/` | Etapas de cada recurso, separadas do arquivo que as junta |
 | `imunidade/base.cjs`, `imunidade/linux.cjs`, `imunidade/bateria.cjs`, `imunidade/ssd-linux.cjs`, `imunidade/erros-de-memoria.cjs`, `imunidade/disco-urgente.cjs` | As peças que gastam ou falham: bateria, vida do SSD, erros de memória e o disco prestes a parar, conferido a cada meia hora. As regras ficam em `src/cortex/imunidade-pecas.js` |
+| `heal/` | Os consertos com um clique. `os-integrity.cjs` confere, baixa e troca os arquivos do próprio Windows, com uma permissão só |
 | `imunidade/windows-update.cjs` | A história do Windows Update: o que falhou, o código do CBS.log e as horas em que ele trabalha. As regras ficam em `src/cortex/imunidade-windows.js`; a tela azul, em `imunidade-parada.js`; o calor ao longo dos meses, em `imunidade-calor.js` |
 | `conexao-placa.cjs`, `imunidade/cache-linux.cjs`, `imunidade/forja.cjs` | O que piorou no PC: a conexão da placa de vídeo, os caches de shader do Linux e o selo "Forja fria" |
 | `memoria/leitura.cjs`, `memoria/vazamentos.cjs` | Uma leitura leve a cada dez minutos: programa que só acumula memória, itens abertos ou objetos de desenho, sem devolver, vira achado da Análise profunda |
