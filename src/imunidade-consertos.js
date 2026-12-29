@@ -39,7 +39,7 @@
   function botoes(casos) {
     if (!bridge?.consertarWindows || estado.rodando) return '';
     const passo = W.saida(casos, estado.ultimo);
-    return passo ? `<button type="button" class="btn sm primary" data-conserto="${passo}">${t(`${O}.botao.${passo}`)}</button>` : '';
+    return passo ? `<button type="button" class="btn sm" data-conserto="${passo}">${t(`${O}.botao.${passo}`)}</button>` : '';
   }
 
   /** aoMudar: redesenha o cartão a cada passo. Devolve a frase do fim. */
