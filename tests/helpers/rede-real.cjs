@@ -76,7 +76,7 @@ async function fila() {
   };
   const rede = createAjustesRede({
     fs: { readFile: ler, readdir: async () => (notebook ? ['BAT0'] : []), stat: async (arquivo) => { if (!arquivo.endsWith('/device')) throw new Error('ENOENT'); } },
-    run: async (exe, args) => ({ code: 0, stdout: noPc([exe, ...args]) }), achar: linuxTool,
+    run: async (exe, args) => { try { return { code: 0, stdout: noPc([exe, ...args]) }; } catch (erro) { return { code: erro.status, stdout: String(erro.stdout) }; } }, achar: linuxTool,
     mesa: criarMesa(EM_PC), medir: async () => { teste = await medir(); console.log('depois:', JSON.stringify(teste), noPc(['tc', 'qdisc', 'show', 'dev', 'pc0']).trim()); return teste; },
     ultima: () => teste, guardado: () => guardado, guardar: (v) => { guardado = v; }
   });
