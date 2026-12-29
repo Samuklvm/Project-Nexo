@@ -187,7 +187,7 @@
       platform: 'win32', at: Date.now(),
       devices: [
         amdGpu ? d('AMD Radeon RX 7800 XT', 'DISPLAY', 'Advanced Micro Devices, Inc.', '32.0.21025.1024', '2025-09-01', '1002:747E') : d('NVIDIA GeForce RTX 4070 SUPER', 'DISPLAY', 'NVIDIA', '32.0.15.6614', '2025-10-30', '10DE:2783'),
-        d('Intel(R) UHD Graphics 770', 'DISPLAY', 'Intel Corporation', '31.0.101.4502', '2023-06-10', '8086:4680'),
+        { ...d('Intel(R) UHD Graphics 770', 'DISPLAY', 'Intel Corporation', '31.0.101.4502', '2023-06-10', '8086:4680'), hwids: ['PCI\\VEN_8086&DEV_4680&SUBSYS_88821043&REV_0C'] },
         { ...d('Realtek Gaming 2.5GbE Family Controller', 'NET', 'Realtek', '10.50.511.2021', '2021-05-11', '10EC:8125'), hwids: ['PCI\\VEN_10EC&DEV_8125&REV_05'] },
         { ...d('Intel(R) Wi-Fi 6E AX211 160MHz', 'NET', 'Microsoft', '22.0.0.1001', '2022-01-01', '8086:51F1'), hwids: ['PCI\\VEN_8086&DEV_51F1&SUBSYS_00948086&REV_01'] },
         d('WAN Miniport (IP)', 'NET', 'Microsoft', '10.0.22621.1', '2006-06-21'),
@@ -197,7 +197,7 @@
         d('Intel(R) SMBus - 7AA3', 'SYSTEM', 'INTEL', '10.1.18793.8276', '2018-03-15'),
         { ...d('Intel(R) Serial IO I2C Host Controller - 7AF8', 'SYSTEM', 'Intel Corporation', '30.100.2221.20', '2022-05-30'), hwids: ['PCI\\VEN_8086&DEV_7AF8&REV_11'] },
         d('Standard NVM Express Controller', 'SCSIADAPTER', 'Microsoft', '10.0.22621.3672', '2006-06-21'),
-        d('Intel(R) Wireless Bluetooth(R)', 'BLUETOOTH', 'Intel Corporation', '23.60.0.1001', '2024-06-20'),
+        { ...d('Intel(R) Wireless Bluetooth(R)', 'BLUETOOTH', 'Intel Corporation', '24.90.0.3', '2026-11-20'), hwids: ['USB\\VID_8087&PID_0033&REV_0000'] },
         d('Elgato HD60 X', 'MEDIA', 'Elgato', '1.4.0.1000', '2023-11-02', '0FD9:0082'),
         d('Parsec Virtual Display Adapter', 'DISPLAY', 'Parsec Cloud, Inc.', '0.45.0.0', '2023-02-10')
       ],
@@ -214,7 +214,7 @@
         board: pc.board,
         vc: { x64: '14.44.35211.00', x86: null, arm64: null },
         uninstall: [{ name: 'Microsoft Visual C++ 2010  x64 Redistributable - 10.0.40219', version: '10.0.40219' }, { name: 'Microsoft Visual C++ 2013 Redistributable (x64) - 12.0.40664', version: '12.0.40664' }, { name: 'NVIDIA PhysX System Software 9.23.1019', version: '9.23.1019' }],
-        dx: { d3dx9: false, xinput13: true, x3daudio: true }, netfx: 533320, desktop: ['8.0.11', '9.0.6'], vulkan: '1.4.303.0', amd: null,
+        dx: { d3dx9: false, xinput13: true, x3daudio: true }, netfx: 533320, desktop: ['8.0.11', '9.0.6'], vulkan: '1.4.303.0', amd: amdGpu ? '26.10.1' : null,
         missing: [{ name: 'Dispositivo PCI', code: 28, cls: '', ids: '8086:7AE8' }]
       },
       latest: {
@@ -222,6 +222,12 @@
         dotnetFiles: { '9.0': { version: '9.0.23', url: 'https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/9.0.23/windowsdesktop-runtime-9.0.23-win-x64.exe', sha512: 'a'.repeat(128) } },
         dotnet: { '9.0': { latest: '9.0.23', phase: 'eol', eol: '2026-11-10' }, '8.0': { latest: '8.0.34', phase: 'eol', eol: '2026-11-10' } },
         oem: pc.oem,
+        fabricantes: { pending: false,
+          intel: { pending: false, at: Date.now() - 120000, erro: false, drivers: [
+            { id: '934571', hwid: 'PCI\\VEN_8086&DEV_4680&SUBSYS_88821043&REV_0C', title: 'Intel® 11th – 14th Gen Processor Graphics - Windows*', version: '32.0.101.7095', date: '2026-12-04', url: 'https://downloadmirror.intel.com/934571/gfx_win_101.7095.exe', fileName: 'intel-gfx_win_101.7095.exe', kind: 'exe', bytes: 1181116006, sha1: 'a'.repeat(40) },
+            { id: '932829', hwid: 'USB\\VID_8087&PID_0033&REV_0000', title: 'Intel® Wireless Bluetooth® Drivers', version: '24.90.0.3', date: '2026-12-08', url: 'https://downloadmirror.intel.com/932829/BT-24.90.0-64UWD-Win10-Win11.exe', fileName: 'intel-BT-24.90.0-64UWD-Win10-Win11.exe', kind: 'exe', bytes: 52428800, sha1: 'b'.repeat(40) }
+          ] },
+          amd: { rdna: { pending: false, at: Date.now() - 120000, erro: false, version: '26.12.1', date: '2026-12-16', size: '983 MB' } } },
         windowsUpdate: { pending: false, at: Date.now() - 120000, erro: null, drivers: [
           { id: '6c1f2a30-0000-4000-8000-000000000001', hwid: 'PCI\\VEN_10EC&DEV_8125&REV_05', title: 'Realtek - Net - 1125.21.903.2024', model: 'Realtek Gaming 2.5GbE Family Controller', version: '1125.21.903.2024', date: '2026-09-03', provider: 'Realtek', cls: 'NET', bytes: 1258291, falhas: ['CVE-2026-20417'], url: 'https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/09/exemplo.cab' }
         ] }
