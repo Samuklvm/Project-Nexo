@@ -1505,6 +1505,8 @@
   "cortex.reboot.pcVaiReiniciarVezes": "O PC vai reiniciar {order} vezes. Na primeira, nada muda (é a medida de referência). Cancelar a qualquer momento volta ao original.",
   "cortex.net.dnsComReserva": "Troca o DNS desta placa de rede pelo {provider}, com o {reserva} assumindo se ele parar. No Windows 11, os nomes dos sites que você abre vão criptografados até lá. Pede administrador. Dá para voltar pelo Diário.",
   "cortex.net.dnsRedeVolta": "Tira o DNS público que o Nexo pôs e volta ao da sua rede agora. Se ele parar de novo, o Nexo troca outra vez.",
+  "cortex.net.pacoteMenorExplica": "Grava o tamanho de {cabe} bytes nesta placa de rede, o maior que chega inteiro à internet. Vale na hora, sem reiniciar, e volta pelo Diário.",
+  "cortex.net.pacoteTrocado": "Pacotes de rede de {mtu} bytes",
   "cortex.net.dnsTrocado": "DNS trocado para {label}",
   "cortex.net.peloDiagnosticoRede": "Pelo diagnóstico de rede.{restart}",
   "cortex.net.feitoReiniciePcValer": "{label}: feito. Reinicie o PC para valer.",

@@ -7,10 +7,10 @@
  */
 const {
   LINUX_TOOLS, OPTIMIZER_LIMIT, PAWNIO, SENSOR_SERVICE, TASKS, TIMEOUTS, TOOLS, createElevator, encode,
-  linuxPrivileged, netDnsBody, netIpv6Body, netResetBody, optimizerBatchBody, sensorServiceBody, toolLauncher
+  linuxPrivileged, netDnsBody, netIpv6Body, netMtuBody, netResetBody, optimizerBatchBody, sensorServiceBody, toolLauncher
 } = require('./elevate/servicos-e-ajustes.cjs');
 const {
   SID_PERF_LOG_USERS, USER_SID, driverInstallBody, perfLogUsersBody, psQuote, restorePointBody, restorePointCore
 } = require('./elevate/drivers-e-restauracao.cjs');
 
-module.exports = { driverInstallBody, TIMEOUTS, optimizerBatchBody, OPTIMIZER_LIMIT, restorePointCore, netDnsBody, netIpv6Body, netResetBody, PAWNIO, SENSOR_SERVICE, sensorServiceBody, createElevator, toolLauncher, TOOLS, linuxPrivileged, LINUX_TOOLS, restorePointBody, perfLogUsersBody, TASKS, SID_PERF_LOG_USERS, USER_SID, psQuote, encode };
+module.exports = { driverInstallBody, TIMEOUTS, optimizerBatchBody, OPTIMIZER_LIMIT, restorePointCore, netDnsBody, netIpv6Body, netMtuBody, netResetBody, PAWNIO, SENSOR_SERVICE, sensorServiceBody, createElevator, toolLauncher, TOOLS, linuxPrivileged, LINUX_TOOLS, restorePointBody, perfLogUsersBody, TASKS, SID_PERF_LOG_USERS, USER_SID, psQuote, encode };

@@ -32,6 +32,7 @@ namespace Nexo.SensorHost;
  *  - "--mics": os microfones ligados e o padrão, uma leitura só; com um deles, troca o padrão antes de ler (Microfones.cs).
  *  - "--screens": as telas ligadas e a taxa de cada uma; "--screen <id> <hz>" troca a taxa e espera a resposta (Telas.cs).
  *  - "--usb-stuck": os aparelhos USB que o Windows parou com o código 43, uma leitura só (UsbTravado.cs).
+ *  - "--ping-df <ip> <tamanhos>": se pacotes desses tamanhos, sem poder ser divididos, passam no caminho (PacoteInteiro.cs).
  *  - "--version": imprime a versão (o app reinstala o serviço quando ela muda).
  */
 internal static class Program
@@ -48,7 +49,7 @@ internal static class Program
             return 0;
         }
         if (args.Contains("--remove-service")) return ServiceRemoval.Run();
-        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args.Contains("--dev-drives") || args is ["--power" or "--power-mode" or "--ssd-path" or "--irq" or "--timer" or "--battery" or "--mics" or "--screens" or "--screen" or "--usb-stuck", ..])
+        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args.Contains("--dev-drives") || args is ["--power" or "--power-mode" or "--ssd-path" or "--irq" or "--timer" or "--battery" or "--mics" or "--screens" or "--screen" or "--usb-stuck" or "--ping-df", ..])
         {
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" });
             if (args is ["--power", .. var pedido])
@@ -95,6 +96,11 @@ internal static class Program
             if (args is ["--usb-stuck"])
             {
                 Console.WriteLine(JsonSerializer.Serialize(UsbTravado.Ler().Select(aparelho => new { aparelho.Nome, aparelho.Pode }), JsonOptions));
+                return 0;
+            }
+            if (args is ["--ping-df", var destino, .. var tamanhos])
+            {
+                Console.WriteLine(JsonSerializer.Serialize(PacoteInteiro.Sondar(destino, tamanhos), JsonOptions));
                 return 0;
             }
             if (args is ["--battery"])

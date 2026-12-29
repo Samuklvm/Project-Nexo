@@ -127,7 +127,7 @@
         if (!entry.before?.runId || !entry.before.recordId) return { ok: false, conflict: false, reason: t('cortex.diario.valorAnteriorNaoFoiGuardado') };
         return { ok: true, conflict: false, reason: '' };
       }
-      if (['net-dns', 'net-ipv4-prefer', 'net-proxy-off', 'net-autodetect-off'].includes(entry.actionId)) {
+      if (['net-dns', 'net-mtu', 'net-ipv4-prefer', 'net-proxy-off', 'net-autodetect-off'].includes(entry.actionId)) {
         if (!entry.before || typeof entry.before !== 'object') return { ok: false, conflict: false, reason: t('cortex.diario.valorAnteriorNaoFoiGuardado') };
         return { ok: true, conflict: false, reason: '' };
       }
