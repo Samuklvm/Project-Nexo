@@ -21,9 +21,10 @@
     const botao = (acao, texto, classe) => `<button class="btn sm ${classe}" type="button" data-sentido="${acao}">${esc(texto)}</button>`;
     let corpo;
     if (e.baixando) {
-      corpo = `<p class="notes-line" role="status">${esc(t('settings.sentido.baixando', { pct: e.pct }))}</p>`
+      const espera = { medida: 'settings.sentido.esperaMedida', jogo: 'settings.sentido.esperaJogo' }[e.espera];
+      corpo = `<p class="notes-line" role="status">${esc(t(espera || 'settings.sentido.baixando', { pct: e.pct }))}</p>`
         + `<div class="progress-track slim" role="progressbar" aria-label="${esc(t('settings.sentido.titulo'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Number(e.pct) || 0}"><span data-css="width:${Number(e.pct) || 0}%"></span></div>`
-        + `<div class="btn-row">${botao('cancelar', t('settings.sentido.cancelar'), 'ghost')}</div>`;
+        + `<div class="btn-row">${espera ? botao('seguir', t('settings.sentido.mesmoAssim'), 'ghost') : ''}${botao('cancelar', t('settings.sentido.cancelar'), 'ghost')}</div>`;
     } else if (e.instalado) {
       corpo = `<p class="notes-line">${esc(t('settings.sentido.ligada'))}</p><div class="btn-row">${botao('remover', t('settings.sentido.remover', { tamanho: tamanho(e.bytes) }), 'ghost')}</div>`;
     } else {
@@ -54,7 +55,7 @@
     async function ler() {
       try { mostrar(await bridge.iaSentido()); } catch { /* o app está fechando: fica o que estava na tela */ }
     }
-    const ACOES = { baixar: bridge.iaSentidoBaixar, cancelar: bridge.iaSentidoCancelar, remover: bridge.iaSentidoRemover };
+    const ACOES = { baixar: () => bridge.iaSentidoBaixar(), seguir: () => bridge.iaSentidoBaixar(true), cancelar: bridge.iaSentidoCancelar, remover: bridge.iaSentidoRemover };
     host.addEventListener('click', async (event) => {
       const b = event.target.closest('[data-sentido]');
       if (!b) return;

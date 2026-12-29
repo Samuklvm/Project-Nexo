@@ -25,22 +25,24 @@ const CATALOGO = Object.freeze({
   ])
 });
 const FOLGA = 1.1; // o servidor não pode mandar muito mais do que o arquivo tem
+const ID = 'ia:sentido';
 const PARADO_MS = 60000; // sem nenhum pedaço por 1 min: a conexão travou
 
-function createModelo({ dir, fetch, fs = fsPadrao, catalogo = CATALOGO, log = () => {}, paradoMs = PARADO_MS }) {
+function createModelo({ dir, fetch, fs = fsPadrao, catalogo = CATALOGO, log = () => {}, paradoMs = PARADO_MS, guarda = null }) {
   const pasta = path.join(dir, catalogo.id);
   const total = catalogo.arquivos.reduce((n, a) => n + a.bytes, 0);
   const caminho = (a) => path.join(pasta, a.nome);
   const tamanho = (arquivo) => { try { return fs.statSync(arquivo).size; } catch { return 0; } };
   let baixando = null; // { controle, promessa }
   let erro = null;
+  let espera = ''; // 'medida' ou 'jogo': electron/net/bandwidth-guard.cjs
 
   const tem = (a) => tamanho(caminho(a)) > 0; // o nome final só existe depois de o SHA-256 bater
   const instalado = () => catalogo.arquivos.every(tem);
   const recebido = () => catalogo.arquivos.reduce((n, a) => n + (tem(a) ? a.bytes : Math.min(a.bytes, tamanho(`${caminho(a)}.part`))), 0);
 
   function estado() {
-    return { id: catalogo.id, nome: catalogo.nome, bytes: total, instalado: instalado(), baixando: Boolean(baixando), pct: Math.min(100, Math.floor((recebido() / total) * 100)), erro };
+    return { id: catalogo.id, nome: catalogo.nome, bytes: total, instalado: instalado(), baixando: Boolean(baixando), pct: Math.min(100, Math.floor((recebido() / total) * 100)), erro, espera };
   }
 
   async function conferir(a, parte) {
@@ -60,6 +62,7 @@ function createModelo({ dir, fetch, fs = fsPadrao, catalogo = CATALOGO, log = ()
       if (!r.ok || !r.body) throw Object.assign(new Error(`${a.nome}: HTTP ${r.status}`), { codigo: 'rede' });
       const continua = r.status === 206;
       let n = continua ? ja : 0;
+      const vigia = guarda?.criarVigia(ID);
       const saida = fs.openSync(parte, continua ? 'a' : 'w');
       try {
         for await (const pedaco of r.body) {
@@ -67,11 +70,24 @@ function createModelo({ dir, fetch, fs = fsPadrao, catalogo = CATALOGO, log = ()
           n += pedaco.length;
           if (n > a.bytes * FOLGA) throw Object.assign(new Error(`${a.nome}: maior do que devia`), { codigo: 'hash' });
           fs.writeSync(saida, pedaco);
+          if (vigia?.() && n < a.bytes) return false; // sair do laço fecha a conexão; o que chegou fica
         }
       } finally { fs.closeSync(saida); }
     }
     await conferir(a, parte);
     fs.renameSync(parte, caminho(a));
+    return true;
+  }
+
+  async function baixarQuandoDer(a, controle, renovar, soltar) {
+    for (;;) {
+      soltar();
+      await guarda?.esperar(ID, { parou: () => controle.signal.aborted, aoEsperar: (motivo) => { espera = motivo; } });
+      espera = '';
+      controle.signal.throwIfAborted();
+      renovar();
+      if (await baixarUm(a, controle.signal, renovar)) return;
+    }
   }
 
   async function tudo(controle) {
@@ -79,11 +95,11 @@ function createModelo({ dir, fetch, fs = fsPadrao, catalogo = CATALOGO, log = ()
     const renovar = () => { clearTimeout(relogio); relogio = setTimeout(() => controle.abort(), paradoMs); };
     try {
       fs.mkdirSync(pasta, { recursive: true });
-      for (const a of catalogo.arquivos) if (!tem(a)) { renovar(); await baixarUm(a, controle.signal, renovar); }
+      for (const a of catalogo.arquivos) if (!tem(a)) await baixarQuandoDer(a, controle, renovar, () => clearTimeout(relogio));
     } catch (e) {
       erro = controle.pedido ? null : e.codigo || (e.code === 'ENOSPC' ? 'espaco' : 'rede');
       if (erro) log('baixar', e);
-    } finally { clearTimeout(relogio); baixando = null; }
+    } finally { clearTimeout(relogio); baixando = null; espera = ''; guarda?.largar(ID); }
     return estado();
   }
 
@@ -101,6 +117,7 @@ function createModelo({ dir, fetch, fs = fsPadrao, catalogo = CATALOGO, log = ()
     const { controle, promessa } = baixando;
     controle.pedido = true; // foi a pessoa: não é erro
     controle.abort();
+    guarda?.acordar();
     return promessa;
   }
 

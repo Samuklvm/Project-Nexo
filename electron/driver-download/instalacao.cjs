@@ -8,7 +8,7 @@ const { lerDireto } = require('../perf/leitura-direta.cjs');
 module.exports = function instalar(ctx) {
   const {
     BUSY, DownloadError, INDEX, KEEP_INSTALLED, KEEP_PART, SAFE_NAME, Sig, Silent, announceQueue, crypto, dir,
-    download, elevate, emit, fs, hashOf, items, max, measure, now, official, owner, path, queue, rm, send,
+    download, elevate, emit, fs, guarda, hashOf, items, max, measure, now, official, owner, path, queue, rm, send,
     setPhase, silentOf, snapshot, verify
   } = ctx;
   function progress(id, received, total, token = null) {
@@ -19,6 +19,11 @@ module.exports = function instalar(ctx) {
     if (item.phase !== 'downloading') { item.samples = []; setPhase(item, 'downloading'); }
     measure(item);
     send(item, false);
+  }
+  /** O download da página da AMD parou para esperar (quem pausa é o Electron, em electron/ipc/drivers.cjs). */
+  function esperando(id, motivo, token = null) {
+    const item = items.get(id);
+    if (owner(item, token)) setPhase(item, 'waiting', { espera: motivo, speed: null, eta: null });
   }
   function failed(id, code, token = null) {
     const item = items.get(id);
@@ -113,11 +118,20 @@ module.exports = function instalar(ctx) {
     if (moved) announceQueue();
   }
 
+  /** Baixa, e para no meio quando a internet vira medida ou um jogo abre; continua do mesmo ponto quando puder. */
+  async function baixar(item) {
+    for (;;) {
+      await guarda?.esperar(item.id, { parou: () => item.canceled === true, aoEsperar: (espera) => setPhase(item, 'waiting', { espera, speed: null, eta: null }) });
+      if (item.canceled) throw new DownloadError('canceled');
+      setPhase(item, 'downloading', { error: null });
+      try { return await download(item); } catch (error) { if (!(error instanceof DownloadError) || error.code !== 'espera') throw error; }
+    }
+  }
+
   async function run(item) {
     ctx.active += 1;
     try {
-      setPhase(item, 'downloading', { error: null });
-      await download(item);
+      await baixar(item);
       setPhase(item, 'verifying');
       await verify(item);
       setPhase(item, 'ready');
@@ -128,6 +142,7 @@ module.exports = function instalar(ctx) {
       else setPhase(item, 'error', { error: code, speed: null, eta: null });
     } finally {
       item.cancel = null;
+      guarda?.largar(item.id);
       ctx.active -= 1;
       pump();
     }
@@ -147,7 +162,7 @@ module.exports = function instalar(ctx) {
     const current = items.get(id);
     if (current && (BUSY.has(current.phase) || current.phase === 'ready')) return snapshot(current);
     for (const other of items.values()) {
-      if (other.id !== id && other.plan.fileName === plan.fileName && (other.phase === 'queued' || other.phase === 'downloading' || other.phase === 'verifying')) throw new Error(t('system.drivers.esseMesmoArquivoJaEsta'));
+      if (other.id !== id && other.plan.fileName === plan.fileName && ['queued', 'waiting', 'downloading', 'verifying'].includes(other.phase)) throw new Error(t('system.drivers.esseMesmoArquivoJaEsta'));
     }
     // Cópia: depois de começar, o motor não depende mais da leitura (nem de quem mandou o plano).
     const frozen = Object.freeze({ url: plan.url, domains: Object.freeze([...domains]), fileName: plan.fileName, signers: Object.freeze([...signers]), kind, hash: hashOf(plan), silent: silentOf(plan) });
@@ -204,5 +219,5 @@ module.exports = function instalar(ctx) {
     }
     await writeIndex(index).catch(() => {});
   }
-  Object.assign(ctx, { arrived, cleanup, failed, install, progress, start });
+  Object.assign(ctx, { arrived, cleanup, esperando, failed, install, progress, start });
 };

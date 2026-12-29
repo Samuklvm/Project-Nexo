@@ -131,7 +131,7 @@ module.exports = function instalar(nx) {
   }
   const driverDownloads = require('../driver-download.cjs').createDriverDownloads({
     request: driverRequest, fs, path, crypto: require('crypto'), dir: DRIVER_DOWNLOADS_DIR(), runPowerShell: runPowerShellCode,
-    elevate: (task, args) => nx.elevate(task, args), emit: (channel, payload) => sendToWindow(channel, payload)
+    elevate: (task, args) => nx.elevate(task, args), emit: (channel, payload) => sendToWindow(channel, payload), guarda: nx.guarda
   });
   const ONLY_WINDOWS = Object.freeze({ ok: false, get note() { return t('system.drivers.soWindows'); } });
   const cardId = (id) => { if (typeof id !== 'string' || !id || id.length > 200) throw new Error(t('system.drivers.cartaoInvalido')); return id; };
@@ -175,8 +175,12 @@ module.exports = function instalar(nx) {
       require('fs').mkdirSync(DRIVER_DOWNLOADS_DIR(), { recursive: true });
       item.setSavePath(target);
       if (!win.isDestroyed()) win.hide();
-      item.on('updated', () => driverDownloads.progress(id, item.getReceivedBytes(), item.getTotalBytes(), token));
+      item.on('updated', () => { if (!item.isPaused()) driverDownloads.progress(id, item.getReceivedBytes(), item.getTotalBytes(), token); });
+      let acabou = false;
+      void nx.guarda.vigiar(id, { parou: () => acabou, pausar: (motivo) => { item.pause(); driverDownloads.esperando(id, motivo, token); }, continuar: () => item.resume() });
       item.once('done', (_e, state) => {
+        acabou = true;
+        nx.guarda.largar(id);
         dlItem = null;
         if (state === 'completed') driverDownloads.arrived(id, { file: target, url, profile: AmdSite.profileFor(name), token }).catch(() => {});
         else driverDownloads.failed(id, state === 'cancelled' ? 'canceled' : 'offline', token);
@@ -228,6 +232,7 @@ module.exports = function instalar(nx) {
     return driverDownloads.start(id, plan, { auto });
   });
   registerIpcHandler('drivers:cancel', async (_event, id) => (process.platform === 'win32' ? driverDownloads.cancel(cardId(id)) : { ...ONLY_WINDOWS }));
+  registerIpcHandler('drivers:continue', async (_event, id) => { nx.guarda.seguir(cardId(id)); return { ok: true }; }); // "baixar assim mesmo"
   registerIpcHandler('drivers:install', async (_event, id, options = {}) => {
     cardId(id);
     if (process.platform !== 'win32') return { ...ONLY_WINDOWS };

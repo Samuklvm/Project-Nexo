@@ -3221,6 +3221,7 @@
   "drivers.instalarComJanela": "Instalar com janela",
   "drivers.fecharSiteAmd": "Fechar o site da AMD",
   "drivers.cancelarDownload": "Cancelar o download",
+  "drivers.baixarMesmoAssim": "Baixar assim mesmo",
   "drivers.downloadDe": "Download de {nome}",
   "drivers.ceuAtualizacao": "atualização",
   "drivers.ceuFalta": "falta",

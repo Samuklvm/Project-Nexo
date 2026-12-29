@@ -7,9 +7,10 @@ const { lerDireto } = require('../perf/leitura-direta.cjs');
 
 module.exports = function instalar(ctx) {
   const {
-    ARCHIVES, BUSY, DownloadError, EMIT_EVERY, MAX_BYTES, MAX_REDIRECTS, Sig, crypto, dir, emit, fs, idleMs, now,
+    ARCHIVES, BUSY, DownloadError, EMIT_EVERY, MAX_BYTES, MAX_REDIRECTS, Sig, crypto, dir, emit, fs, guarda, idleMs, now,
     official, path, request, runPowerShell
   } = ctx;
+  const AINDA = new Set(['site', 'waiting', 'downloading']); // o download da página da AMD que não acabou
   const items = new Map();
   const queue = [];
   ctx.active = 0;
@@ -19,6 +20,7 @@ module.exports = function instalar(ctx) {
   const snapshot = (item) => {
     const out = { id: item.id, phase: item.phase, received: item.received, total: item.total, speed: item.speed, eta: item.eta };
     if (item.phase === 'queued') out.position = queue.indexOf(item.id) + 1;
+    if (item.phase === 'waiting') out.espera = item.espera;
     if (item.error) out.error = item.error;
     if (item.signer) out.signer = item.signer;
     if (item.phase === 'installing') out.quiet = item.quiet === undefined ? false : item.quiet;
@@ -172,13 +174,15 @@ module.exports = function instalar(ctx) {
       const total = Number.isFinite(length) && length >= 0 && res.headers['content-length'] !== undefined ? offset + length : null;
       if (total !== null && total > MAX_BYTES) throw new DownloadError('too-big');
       const hash = digests(plan);
+      let tag = offset ? validator : '';
       try {
         if (offset) await hashExisting(part, hash, offset);
         fh = await fs.open(part, offset ? 'a' : 'w');
-        const tag = String(res.headers.etag || res.headers['last-modified'] || '').slice(0, 200);
+        tag = String(res.headers.etag || res.headers['last-modified'] || '').slice(0, 200);
         if (!offset) { if (tag) await fs.writeFile(metaOf(part), JSON.stringify({ validator: tag })); else await rm(metaOf(part)); }
       } catch (error) { throw fileError(error); }
       Object.assign(item, { received: offset, total, samples: [[now(), offset]] });
+      const vigia = guarda?.criarVigia(item.id);
       try {
         for await (const chunk of idle(res.body, idleMs, () => res.abort?.())) {
           if (item.canceled) throw canceled();
@@ -188,6 +192,9 @@ module.exports = function instalar(ctx) {
           hash.update(chunk);
           measure(item);
           send(item, false);
+          // Hora de esperar: guarda o pedaço. Sem saber emendar, só a internet medida justifica recomeçar depois.
+          const motivo = vigia?.();
+          if (motivo && item.received !== total && (tag || motivo === 'medida')) { keep.part = true; throw new DownloadError('espera'); }
         }
       } catch (error) {
         if (item.canceled) throw canceled();
@@ -226,14 +233,14 @@ module.exports = function instalar(ctx) {
     if (!item) return null;
     const at = queue.indexOf(id);
     if (at >= 0) { queue.splice(at, 1); setPhase(item, 'canceled'); announceQueue(); return snapshot(item); }
-    if (item.external && (item.phase === 'site' || item.phase === 'downloading')) {
+    if (item.external && AINDA.has(item.phase)) {
       const close = item.cancel;
       item.cancel = null;
       try { close?.(); } catch { /* janela já fechou */ }
       setPhase(item, 'canceled', { speed: null, eta: null });
       return snapshot(item);
     }
-    if (item.phase === 'downloading') { item.canceled = true; item.cancel?.(); }
+    if (item.phase === 'downloading' || item.phase === 'waiting') { item.canceled = true; item.cancel?.(); guarda?.acordar(); }
     return snapshot(item);
   }
 
@@ -257,7 +264,7 @@ module.exports = function instalar(ctx) {
     send(item);
     return { ...snapshot(item), created: true };
   }
-  const owner = (item, token) => Boolean(item?.external) && (item.token === null || item.token === token) && (item.phase === 'site' || item.phase === 'downloading');
+  const owner = (item, token) => Boolean(item?.external) && (item.token === null || item.token === token) && AINDA.has(item.phase);
   function setCancel(id, close, token) { const item = items.get(id); if (owner(item, token)) item.cancel = close; }
   Object.assign(ctx, {
     INDEX, Silent, announceQueue, cancel, download, external, items, measure, owner, queue, rm, send, setCancel,

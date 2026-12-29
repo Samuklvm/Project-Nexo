@@ -46,7 +46,7 @@
   // Projeto 4: filtro "só o que precisa de atenção" (lembrado) e a busca.
   const ATTENTION_KEY = 'nexo-drivers-attention';
   const filter = { attention: store.get(ATTENTION_KEY) === '1', query: '' };
-  const LIVE = new Set(['site', 'queued', 'downloading', 'verifying']);
+  const LIVE = new Set(['site', 'queued', 'waiting', 'downloading', 'verifying']);
   // Componente: o ícone do próprio programa instalado é o certo; fabricante: o do site oficial, e o do PC na falta dele.
   const COMPONENTS = new Set(['vs', 'dotnet', 'physx', 'directx', 'vulkan']);
   const pick = (key) => (!key ? null : COMPONENTS.has(key) ? ctx.localLogos[key] || logos[key] : logos[key] || ctx.localLogos[key]) || null;
@@ -105,8 +105,8 @@
       // Esperando o site da AMD: sem barra de porcentagem (ainda não há download), só o brilho de "trabalhando".
       return {
         // Conferindo a assinatura não dá para cancelar (é rapidinho): sem botão que não faz nada.
-        side: phase === 'verifying' ? '' : `<button class="btn sm ghost dl-cancel" type="button" data-driver-cancel="${id}" aria-label="${phase === 'site' ? t('drivers.fecharSiteAmd') : t('drivers.cancelarDownload')}">${ico('i-close')}</button>`,
-        below: phase === 'site' ? `<div class="dl" data-phase="site"><div class="dl-bar dl-wait"><i data-css="width: 100%"></i></div><span class="dl-text">${escapeHtml(text)}</span></div>` : `<div class="dl" data-phase="${escapeHtml(phase)}"><div class="dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-label="${escapeHtml(t('drivers.downloadDe', { nome: item.name }))}"><i data-css="width: ${phase === 'downloading' ? pct.toFixed(1) : 100}%"></i></div><span class="dl-text">${escapeHtml(text)}</span></div>`
+        side: phase === 'verifying' ? '' : `${phase === 'waiting' ? button(t('drivers.baixarMesmoAssim'), 'data-driver-continue', 'ghost') : ''}<button class="btn sm ghost dl-cancel" type="button" data-driver-cancel="${id}" aria-label="${phase === 'site' ? t('drivers.fecharSiteAmd') : t('drivers.cancelarDownload')}">${ico('i-close')}</button>`,
+        below: phase === 'site' ? `<div class="dl" data-phase="site"><div class="dl-bar dl-wait"><i data-css="width: 100%"></i></div><span class="dl-text">${escapeHtml(text)}</span></div>` : `<div class="dl" data-phase="${escapeHtml(phase)}"><div class="dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-label="${escapeHtml(t('drivers.downloadDe', { nome: item.name }))}"><i data-css="width: ${phase === 'downloading' || phase === 'waiting' ? pct.toFixed(1) : 100}%"></i></div><span class="dl-text">${escapeHtml(text)}</span></div>`
       };
     }
     if (phase === 'ready') {

@@ -48,12 +48,12 @@ function server(routes) {
   return { request, calls };
 }
 
-function engineWith({ routes, signer = 'NVIDIA Corporation', fsApi = fs.promises, elevate = async () => ({ result: { ok: true, code: 0 } }), now = () => Date.now(), max } = {}) {
+function engineWith({ routes, signer = 'NVIDIA Corporation', fsApi = fs.promises, elevate = async () => ({ result: { ok: true, code: 0 } }), now = () => Date.now(), max, guarda } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-dl-'));
   const srv = server(routes);
   const events = [];
   const engine = DL.createDriverDownloads({
-    request: srv.request, fs: fsApi, path, crypto, dir, now, max,
+    request: srv.request, fs: fsApi, path, crypto, dir, now, max, guarda,
     runPowerShell: async () => ({ stdout: JSON.stringify({ status: 'Valid', org: signer }) }),
     elevate, emit: (channel, item) => events.push({ channel, ...item })
   });

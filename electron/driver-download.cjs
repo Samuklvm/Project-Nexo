@@ -7,6 +7,7 @@
  *    que o servidor anunciou.
  *  - Grava em <arquivo>.<id da URL>.part e só vira o arquivo final depois de conferir o hash (quando a fonte publica) e
  *    a assinatura digital do fabricante esperado. Falhou: apaga.
+ *  - Internet medida ou jogo aberto (electron/net/bandwidth-guard.cjs): espera e continua sozinho.
  *  - Internet caiu: guarda o pedaço e continua de onde parou (Range) na próxima vez, só se for o mesmo arquivo.
  */
 'use strict';
@@ -20,7 +21,7 @@ const DAY = 24 * 3600 * 1000;
 const KEEP_INSTALLED = 14 * DAY;
 const KEEP_PART = 7 * DAY;
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(exe|msi|zip|cab)$/;
-const BUSY = new Set(['queued', 'downloading', 'verifying', 'install-queued', 'installing']);
+const BUSY = new Set(['queued', 'waiting', 'downloading', 'verifying', 'install-queued', 'installing']);
 
 class DownloadError extends Error {
   constructor(code, message = code) { super(message); this.code = code; }
@@ -47,17 +48,17 @@ const ARCHIVES = new Set(['zip', 'cab']);
 // As partes de createDriverDownloads (electron/driver-download/), instaladas na ordem do código original.
 const PARTES = [require('./driver-download/fila.cjs'), require('./driver-download/instalacao.cjs')];
 
-function createDriverDownloads({ request, fs, path, crypto, dir, runPowerShell, elevate, emit = () => {}, now = () => Date.now(), max = 4, idleMs = IDLE_MS }) {
+function createDriverDownloads({ request, fs, path, crypto, dir, runPowerShell, elevate, emit = () => {}, now = () => Date.now(), max = 4, idleMs = IDLE_MS, guarda = null }) {
   const ctx = {}; // as partes (electron/driver-download/) leem e escrevem aqui
   Object.assign(ctx, {
     ARCHIVES, BUSY, DownloadError, EMIT_EVERY, KEEP_INSTALLED, KEEP_PART, MAX_BYTES, MAX_REDIRECTS, SAFE_NAME, Sig,
-    crypto, dir, elevate, emit, fs, hashOf, idleMs, max, now, official, path, request, runPowerShell
+    crypto, dir, elevate, emit, fs, guarda, hashOf, idleMs, max, now, official, path, request, runPowerShell
   });
   PARTES.forEach((instalar) => instalar(ctx)); // fila, instalacao
-  const { arrived, cancel, cleanup, external, failed, install, items, progress, setCancel, snapshot, start } = ctx;
+  const { arrived, cancel, cleanup, esperando, external, failed, install, items, progress, setCancel, snapshot, start } = ctx;
 
   return {
-    start, cancel, install, cleanup, external, setCancel, progress, arrived, failed,
+    start, cancel, install, cleanup, external, setCancel, progress, arrived, failed, esperando,
     list: () => [...items.values()].map((item) => snapshot(item)),
     fileOf: (id) => { const item = items.get(id); return item && item.file ? item.file : null; }
   };

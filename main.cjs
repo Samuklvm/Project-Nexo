@@ -27,6 +27,7 @@ require('./electron/ipc/copias.cjs')(nx); // antes de quem muda o sistema
 require('./electron/ipc/manutencao.cjs')(nx);
 require('./electron/ipc/bench.cjs')(nx);
 require('./electron/ipc/monitor.cjs')(nx);
+require('./electron/ipc/banda.cjs')(nx); // antes de quem baixa arquivo grande
 require('./electron/ipc/drivers.cjs')(nx);
 require('./electron/ipc/preferencias.cjs')(nx);
 require('./electron/ipc/detect.cjs')(nx);

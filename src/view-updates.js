@@ -181,7 +181,12 @@
     if (!desktopBridge?.downloadUpdate) return;
     setButtonBusy(downloadUpdateButton, true, t('settings.update.downloadingShort'));
     try {
-      renderUpdateStatus(await desktopBridge.downloadUpdate());
+      let resposta = await desktopBridge.downloadUpdate();
+      if (resposta?.confirmar) {
+        if (!await Nexo.confirm({ title: t('settings.update.medidaTitulo'), body: t('settings.update.medidaTexto'), confirmLabel: t('settings.update.medidaBaixar') })) return;
+        resposta = await desktopBridge.downloadUpdate(true);
+      }
+      renderUpdateStatus(resposta);
     } catch (error) {
       renderUpdateStatus({
         state: 'error',

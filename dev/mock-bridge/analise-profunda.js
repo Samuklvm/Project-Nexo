@@ -344,8 +344,10 @@
           items.set(id, item);
           // AMD: primeiro a página da AMD (escondida) acha o botão oficial; depois o download de verdade.
           if (/amd/.test(id)) { item.phase = 'site'; send(item); setTimeout(() => { if (item.phase !== 'site') return; item.phase = 'queued'; queue.push(id); pump(); }, 2500); return { ...item }; }
+          if (/[?&]medida\b/.test(location.search)) { Object.assign(item, { phase: 'waiting', espera: items.size % 2 ? 'medida' : 'jogo' }); send(item); return { ...item }; }
           queue.push(id); send(item); pump(); return { ...item };
         },
+        continueDriverDownload: async (id) => { const item = items.get(id); if (item?.phase === 'waiting') { queue.push(id); item.phase = 'queued'; send(item); pump(); } return { ok: true }; },
         cancelDriverDownload: async (id) => { const item = items.get(id); if (!item) return null; clearInterval(item.timer); if (item.phase === 'site') { item.phase = 'canceled'; send(item); return item; } const at = queue.indexOf(id); if (at >= 0) queue.splice(at, 1); else if (item.phase === 'downloading') { active -= 1; pump(); } item.phase = 'canceled'; send(item); return item; },
         installDriver: async (id, { restorePoint, window } = {}) => {
           const item = items.get(id);
