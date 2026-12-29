@@ -15,16 +15,22 @@ const PERFIL = String.raw`$g = (Get-NetAdapter -InterfaceIndex (Get-NetRoute -De
 $k = [Microsoft.Win32.Registry]::LocalMachine.CreateSubKey("SOFTWARE\Microsoft\DusmSvc\Profiles\$g\*")`;
 const marcar = (limitada) => ps(`${PERFIL}
 ${limitada ? "$k.SetValue('UserCost', 2, 'DWord')" : "$k.DeleteValue('UserCost', $false)"}
-Restart-Service DusmSvc -Force; (Get-Service DusmSvc).Status`);
+if ((Get-Service DusmSvc).StartType -eq 'Disabled') { Set-Service DusmSvc -StartupType Manual }; Restart-Service DusmSvc -Force; (Get-Service DusmSvc).Status`);
 const esperar = async (quer) => { let lido; for (let i = 0; i < 20; i += 1) { lido = await lerMedidaDoWindows(coletor); if (lido === quer) break; await new Promise((r) => { setTimeout(r, 1000); }); } return lido; };
 
 async function principal() {
-  assert.equal(await lerMedidaDoWindows(coletor), false, 'a rede do GitHub não tem limite');
+  assert.notEqual(await lerMedidaDoWindows(coletor), true, 'a rede do GitHub não tem limite');
+  // O Windows Server não traz quem conta os dados: ele diz que não sabe, e o Nexo não segura nada. O resto é no Windows 11.
+  if (!ps('(Get-Service -Name DusmSv[c]).Name')) { assert.equal(process.argv[2], undefined, 'pediram um Windows de casa'); console.log('sem o serviço de uso de dados'); return; }
   try {
     console.log('serviço:', marcar(true));
-    assert.equal(await esperar(true), true);
+    const lida = await esperar(true);
+    if (lida !== true) console.log(ps(`[void][Windows.Networking.Connectivity.NetworkInformation, Windows.Networking.Connectivity, ContentType = WindowsRuntime]
+$p = [Windows.Networking.Connectivity.NetworkInformation]::GetInternetConnectionProfile(); $p.ProfileName; $p.GetConnectionCost() | Format-List | Out-String
+Get-ChildItem HKLM:\\SOFTWARE\\Microsoft\\DusmSvc -Recurse | Out-String; Get-Service DusmSvc | Out-String`));
+    assert.equal(lida, true);
   } finally { marcar(false); }
-  assert.equal(await esperar(false), false);
+  assert.notEqual(await esperar(false), true);
   console.log('ok');
 }
 
