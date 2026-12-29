@@ -3042,6 +3042,8 @@
   "cortex.plano.ficaRodandoTrasSemSer": "Fica rodando por trás sem ser necessário; vários \"otimizadores\" pesam mais do que ajudam.",
   "cortex.plano.parteWindows": "Parte do Windows",
   "cortex.plano.componenteProprioWindows": "Componente do próprio Windows.",
+  "cortex.plano.proprioNexo": "O próprio Nexo",
+  "cortex.plano.proprioNexoSaiPelosAjustes": "É o próprio Nexo. Para ele não abrir junto com o PC, desligue isso em Ajustes.",
   "cortex.plano.outroPrograma": "Outro programa",
   "cortex.plano.nexoNaoConheceEstePrograma": "O Nexo não conhece este programa; ele só sai se você marcar.",
   "cortex.plano.processador": "{value}% do processador",
