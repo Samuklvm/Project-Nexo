@@ -19,9 +19,9 @@ if ((Get-Service DusmSvc).StartType -eq 'Disabled') { Set-Service DusmSvc -Start
 const esperar = async (quer) => { let lido; for (let i = 0; i < 20; i += 1) { lido = await lerMedidaDoWindows(coletor); if (lido === quer) break; await new Promise((r) => { setTimeout(r, 1000); }); } return lido; };
 
 async function principal() {
-  // Num servidor, quem conta os dados pode estar parado, e aí o Windows diz que não sabe: o Nexo não segura nada.
-  console.log(ps("Get-Service DusmSvc, netprofm, nlasvc | Format-Table Name, Status, StartType -HideTableHeaders | Out-String"));
   assert.notEqual(await lerMedidaDoWindows(coletor), true, 'a rede do GitHub não tem limite');
+  // O Windows Server não traz quem conta os dados: ele diz que não sabe, e o Nexo não segura nada. O resto é no Windows 11.
+  if (!ps('(Get-Service -Name DusmSv[c]).Name')) { assert.equal(process.argv[2], undefined, 'pediram um Windows de casa'); console.log('sem o serviço de uso de dados'); return; }
   try {
     console.log('serviço:', marcar(true));
     const lida = await esperar(true);

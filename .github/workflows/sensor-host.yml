@@ -99,6 +99,31 @@ jobs:
           if (-not ($leitura | ConvertFrom-Json).status) { throw "Leitura estranha: $leitura" }
           "versão $versao; leitura de $($leitura.Length) caracteres"
 
+  # O Windows Server não tem o "limite de dados" de uma rede: só um Windows de casa responde.
+  windows11:
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Compilar
+        run: npm run build:sensors
+      - name: Internet com limite de dados
+        run: node sensor-host/testes/medida-real.cjs windows11
+
   # Só a pedido: o Windows leva de 10 a 40 minutos para se conferir inteiro.
   conserto:
     if: github.event_name == 'workflow_dispatch'
