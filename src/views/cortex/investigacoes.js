@@ -32,14 +32,15 @@
     if (lab?.adotado && Nexo.journal) {
       const names = (Array.isArray(lab.knobs) ? lab.knobs : []).map((key) => KNOBS.get(String(key).split('=')[0])?.label).filter(Boolean);
       const delta = Number.isFinite(lab.compositeDelta) ? ` (${pctComSinal(lab.compositeDelta)})` : '';
+      const ganhos = [{ tipo: 'conjunto', pct: lab.compositeDelta }];
       if (lab.adotado.guid) Nexo.journal.record({ actionId: 'power-plan-switch', title: t('cortex.inv.planoAjustadoPeloCortex'), risk: 'moderado', reversible: true, riskSession: true,
         authorization: t('cortex.inv.modoExtremoCortexTestando'), before: lab.adotado.before, after: { guid: lab.adotado.guid, name: lab.adotado.name },
-        detail: t('cortex.inv.ganhouPlano', { delta, nomes: names.length ? `: ${names.join(', ')}` : '' }) });
+        ganhos, detail: t('cortex.inv.ganhouPlano', { delta, nomes: names.length ? `: ${names.join(', ')}` : '' }) });
       // Laboratório profundo: cada ajuste do registro mantido entra como no Raio-X, com o valor de antes para reverter.
       for (const kept of Array.isArray(lab.adotado.registry) ? lab.adotado.registry.slice(0, 16) : []) {
         if (!kept?.before?.id || !Array.isArray(kept.before.values) || !kept.after) continue;
         Nexo.journal.record({ actionId: 'registry-tweak', title: String(kept.label || kept.id), risk: kept.risk || 'baixo', reversible: true, riskSession: true,
-          authorization: t('cortex.inv.modoExtremoCortexLaboratorio'), before: kept.before, after: kept.after,
+          authorization: t('cortex.inv.modoExtremoCortexLaboratorio'), before: kept.before, after: kept.after, ganhos: lab.adotado.guid ? [] : ganhos,
           detail: t('cortex.inv.ganhouTroca', { antes: kept.before.label || '?', depois: kept.after.label || '?', delta }) });
       }
       Nexo.emit?.('journal');

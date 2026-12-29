@@ -6,12 +6,14 @@
  * Schema v2 (0.11.18, item 22): cada entrada guarda também o valor anterior cru (`previousRawValue`, os bytes exatos,
  * em hex, para REG_BINARY como o MSI-X), o tipo dele no Registro (`previousRegType`), se a mudança pede reinício
  * (`requiresReboot`) e a diferença medida (`evidenceDelta`). Entradas v1 continuam válidas (os campos novos vêm nulos).
+ * Desde a 0.11.21 uma entrada pode trazer `ganhos` medidos, e o que passa das 100 linhas vira conta (src/placar.js).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.NexoJournal = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   const { t } = typeof module === 'object' && module.exports ? require('./i18n.js') : self.NexoI18n;
+  const Placar = typeof module === 'object' && module.exports ? require('./placar.js') : self.NexoPlacar;
   const MAX_ENTRIES = 100;
   const SCHEMA = 2;
   const REG_TYPES = ['REG_SZ', 'REG_EXPAND_SZ', 'REG_MULTI_SZ', 'REG_DWORD', 'REG_QWORD', 'REG_BINARY', 'REG_NONE', 'AUSENTE'];
@@ -52,14 +54,18 @@
   /** Cria o Diário de alterações (gravar, marcar revertida, listar), guardado no armazenamento local. */
   function create(storage) {
     const load = () => { const stored = storage.get(); return Array.isArray(stored) ? stored.filter((entry) => entry && typeof entry.id === 'string').map(asV2) : []; };
-    const save = (entries) => storage.set(entries.slice(-MAX_ENTRIES));
+    const arquivo = () => storage.getArquivo?.() || null;
+    const save = (entries) => {
+      if (entries.length > MAX_ENTRIES) storage.setArquivo?.(Placar.somar(arquivo(), Placar.contar(entries.slice(0, -MAX_ENTRIES))));
+      return storage.set(entries.slice(-MAX_ENTRIES));
+    };
 
     /** status: applied | reverted | failed. `authorization` descreve como o usuário autorizou. */
-    function record({ actionId, title, risk = 'baixo', reversible = false, before = null, after = null, detail = '', status = 'applied', authorization = t('cortex.diario.confirmacaoInterface'), riskSession = false, origem = '', previousRawValue = null, previousRegType = null, requiresReboot = null, evidenceDelta = null, now = Date.now() }) {
+    function record({ actionId, title, risk = 'baixo', reversible = false, before = null, after = null, detail = '', status = 'applied', authorization = t('cortex.diario.confirmacaoInterface'), riskSession = false, origem = '', previousRawValue = null, previousRegType = null, requiresReboot = null, evidenceDelta = null, ganhos = [], now = Date.now() }) {
       const entries = load();
       const reboot = requiresReboot === null ? Boolean(after && after.reboot && after.reboot !== 'nao') : requiresReboot === true;
       const entry = { id: newId(), schema: SCHEMA, at: now, actionId, title, risk, reversible: reversible === true || reversible === 'parcial' ? reversible : false, before, after, detail, status, authorization, riskSession: riskSession === true, ...(origem ? { origem } : {}), measure: null, revertedAt: null, revertNote: '',
-        previousRawValue: rawFrom(previousRawValue), previousRegType: REG_TYPES.includes(previousRegType) ? previousRegType : null, requiresReboot: reboot, evidenceDelta: typeof evidenceDelta === 'number' && Number.isFinite(evidenceDelta) ? evidenceDelta : null };
+        previousRawValue: rawFrom(previousRawValue), previousRegType: REG_TYPES.includes(previousRegType) ? previousRegType : null, requiresReboot: reboot, evidenceDelta: typeof evidenceDelta === 'number' && Number.isFinite(evidenceDelta) ? evidenceDelta : null, ganhos: Placar.ganhosLimpos(ganhos) };
       entries.push(entry);
       save(entries);
       return entry;
@@ -139,13 +145,13 @@
     }
 
     return {
-      record, recordPlacas, placasVoltaram, update, canRevert,
+      record, recordPlacas, placasVoltaram, update, canRevert, arquivo,
       list: (limit = MAX_ENTRIES) => load().slice(-limit).reverse(),
       get: (id) => load().find((entry) => entry.id === id) || null,
       attachMeasurement: (id, measure) => update(id, { measure, evidenceDelta: deltaOf(measure) }),
       rawBytes,
       markReverted: (id, note = '', now = Date.now()) => update(id, { status: 'reverted', revertedAt: now, revertNote: note }),
-      clear: () => save([])
+      clear: () => { storage.setArquivo?.(null); return save([]); }
     };
   }
 

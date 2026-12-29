@@ -307,7 +307,7 @@
       try {
         await Nexo.loadPower?.();
         const adopted = await bridge.adoptLab(combo.config);
-        registrarAdocao(adopted, t('cortex.lab.planoAjustadoPeloLaboratorio2'), t('cortex.lab.confirmacaoInterfaceDepoisSessao'));
+        registrarAdocao(adopted, t('cortex.lab.planoAjustadoPeloLaboratorio2'), t('cortex.lab.confirmacaoInterfaceDepoisSessao'), [{ tipo: 'conjunto', pct: combo.compositeDelta }]);
         Nexo.emit('journal');
         Nexo.loadPower?.();
         showToast(adopted.guid ? t('cortex.lab.planoAtivo', { name: adopted.name }) : t('cortex.lab.linuxAjustesAdotados'));
@@ -319,9 +319,9 @@
   }
 
   /** No Linux, uma adoção pode trazer ajustes além do perfil de energia; cada parte volta pelo Diário. */
-  function registrarAdocao(adotado, title, authorization) {
-    if (adotado.guid) Nexo.journal.record({ actionId: 'power-plan-switch', title, risk: 'moderado', reversible: true, riskSession: true, authorization, before: adotado.before, after: { guid: adotado.guid, name: adotado.name } });
-    if (adotado.itens?.length) Nexo.labLinux.registrar(adotado.itens, authorization);
+  function registrarAdocao(adotado, title, authorization, ganhos) {
+    if (adotado.guid) Nexo.journal.record({ actionId: 'power-plan-switch', title, risk: 'moderado', reversible: true, riskSession: true, authorization, before: adotado.before, after: { guid: adotado.guid, name: adotado.name }, ganhos });
+    if (adotado.itens?.length) Nexo.labLinux.registrar(adotado.itens, authorization, adotado.guid ? [] : ganhos);
   }
 
   /** Tabela de resultados com uma coluna por teste usado na sessão (1 núcleo, todos, rajadas, latência, disco). */

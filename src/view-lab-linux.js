@@ -20,8 +20,8 @@
     return window.NexoI18n.fmtList([...new Set(itens.filter((i) => i.antes !== i.depois).map((i) => `${nomeDe(i)}: ${valor(i.antes)} → ${valor(i.depois)}`))]);
   }
 
-  function registrar(itens, authorization) {
-    Nexo.journal.record({ actionId: 'lab-linux', title: t('cortex.lab.linuxAjustesAdotados'), risk: 'moderado', reversible: true, riskSession: true, authorization,
+  function registrar(itens, authorization, ganhos) {
+    Nexo.journal.record({ actionId: 'lab-linux', title: t('cortex.lab.linuxAjustesAdotados'), risk: 'moderado', reversible: true, riskSession: true, authorization, ganhos,
       before: { itens }, detail: `${resumo(itens)}. ${t(itens.some((i) => i.disco) ? 'cortex.lab.linuxValeAteReiniciar' : 'cortex.lab.linuxContinuaValendo')}` });
   }
 

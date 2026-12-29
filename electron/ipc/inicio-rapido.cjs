@@ -6,6 +6,7 @@
 const { app } = require('electron');
 const os = require('os');
 const Inicio = require('../perf/boot-optimizer.cjs');
+const { createInicioLinux } = require('../linux/inicio.cjs');
 const { SEM_ESPERA, cabeNoPc, createInicioAb } = require('../perf/inicio-ab.cjs');
 const { classifyStartup } = require('../../src/optimizer.js');
 const { t } = require('../../src/i18n.js');
@@ -24,7 +25,7 @@ const MAX_TIRAR = 40;
 const COM_JANELA = new Set(['launcher', 'musica', 'comunicacao', 'navegador', 'utilitario', 'ferramentas']);
 
 module.exports = function instalar(nx) {
-  const { abrirEstado, crumb, labState, leituras, optState, optimizerSystem, registerIpcHandler, runPowerShellCode, sendToWindow, systemScan } = nx;
+  const { IS_LINUX, abrirEstado, crumb, labState, leituras, optState, optimizerSystem, registerIpcHandler, runCode, runPowerShellCode, sendToWindow, systemScan } = nx;
   const win = process.platform === 'win32';
   let relogio = null;
   let lida = { em: 0, valor: null };
@@ -90,7 +91,14 @@ module.exports = function instalar(nx) {
     }).sort((a, b) => (b.dias !== null) - (a.dias !== null) || (b.atrasoMs || 0) - (a.atrasoMs || 0) || a.nome.localeCompare(b.nome));
   }
   const maquina = (disco) => ({ build: Number(os.release().split('.')[2]), disco, nucleos: os.cpus().length, memoria: os.totalmem() });
-  function publico(valor) {
+  /** A última vez que algo saiu do início (e não voltou): os inícios medidos depois ficaram mais rápidos? */
+  async function resultado({ leitura }) {
+    const saidas = (await optimizerSystem.loadStore()).runs.map(({ id, at, records }) => ({ id, at, records: records.filter((r) => r.kind === 'startup' && r.ok && !r.undone) })).filter((s) => s.records.length);
+    const ultima = saidas.sort((a, b) => b.at - a.at)[0];
+    const mediu = ultima && Inicio.valeu(leitura.eventos, ultima.at);
+    return mediu ? { ...mediu, id: ultima.id, at: ultima.at, nomes: ultima.records.map((r) => String(r.nome || r.target?.name || '').split('\\').at(-1).slice(0, 60)) } : null;
+  }
+  async function publico(valor) {
     const [ultimo, ...antes] = Inicio.inicios(valor.leitura.eventos);
     const ligado = valor.leitura.serialize === SEM_ESPERA && !teste.testando();
     return {
@@ -98,6 +106,7 @@ module.exports = function instalar(nx) {
       itens: analisar(valor).map(({ item, ...resto }) => ({ ...resto, admin: item.elevated })),
       ultimoMs: ultimo?.total || null, costumeMs: antes.length >= 3 ? Inicio.mediana(antes.map((e) => e.total)) : null,
       outros: Inicio.outrosAtrasos(valor.leitura.eventos).map(({ id, nome, amigavel, ms }) => ({ tipo: id === 102 ? 'driver' : 'servico', nome: amigavel || nome, ms })),
+      valeu: await resultado(valor),
       teste: { ajuste: AJUSTE, ligado, naoCabe: ligado ? null : cabeNoPc(maquina(valor.leitura.disco)), ...teste.publico() }
     };
   }
@@ -106,7 +115,8 @@ module.exports = function instalar(nx) {
     if (optState.running) throw new Error(t('system.otimizador.otimizacaoEstaRodandoEspereEla'));
   };
 
-  registerIpcHandler('inicio:ver', async () => (win ? publico(await conferir()) : { suportado: false }));
+  const noLinux = IS_LINUX ? createInicioLinux({ run: runCode }) : null;
+  registerIpcHandler('inicio:ver', async () => (win ? publico(await conferir()) : { suportado: false, linux: await noLinux?.ver() ?? null }));
   registerIpcHandler('inicio:tirar', async (_event, options) => {
     livre();
     const quer = new Set((Array.isArray(options?.ids) ? options.ids : []).slice(0, MAX_TIRAR).map(String));
@@ -118,7 +128,10 @@ module.exports = function instalar(nx) {
     try {
       const em = Date.now();
       const { records, declined } = await optimizerSystem.execute(mudancas);
-      const feitos = records.filter((r) => r.ok).map((r) => ({ ...r, title: t('cortex.plano.tirarInicio', { name: itens.find((item) => Inicio.chaveDe(item) === r.stepId).description || r.target.name }) }));
+      const feitos = records.filter((r) => r.ok).map((r) => {
+        const nome = itens.find((item) => Inicio.chaveDe(item) === r.stepId).description || r.target.name;
+        return { ...r, nome, title: t('cortex.plano.tirarInicio', { name: nome }) };
+      });
       const id = `ini-${em.toString(36)}`;
       if (feitos.length) await optimizerSystem.saveRun({ id, at: em, game: null, records: feitos }).catch(() => {});
       crumb('inicio', 'tirou', `${feitos.length}/${mudancas.length}`);

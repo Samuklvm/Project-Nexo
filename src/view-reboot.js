@@ -147,7 +147,7 @@
       Nexo.journal.record({ actionId: 'registry-tweak', title: change.label, risk: 'moderado', reversible: true, riskSession: true,
         authorization: change.admin ? t('cortex.reboot.testeReinicioConfirmadoInterface') : t('cortex.reboot.testeReinicioConfirmadoInterface2'),
         before: { id: change.id, values: change.before, label: change.beforeLabel }, after: { id: change.id, values: change.after, label: change.afterLabel, reboot: change.reboot },
-        detail: t('cortex.reboot.mantidoPeloTesteReinicio', { beforeLabel: change.beforeLabel, afterLabel: change.afterLabel, overall: state.result ? RT.OVERALL_TEXT[state.result.overall] : t('cortex.reboot.semVeredito') }) });
+        ganhos: [{ tipo: 'conjunto', pct: state.result?.composite }], detail: t('cortex.reboot.mantidoPeloTesteReinicio', { beforeLabel: change.beforeLabel, afterLabel: change.afterLabel, overall: state.result ? RT.OVERALL_TEXT[state.result.overall] : t('cortex.reboot.semVeredito') }) });
     }
     Nexo.emit('journal');
     recordActivity('teste-com-reinicio', plural('cortex.reboot.ajustesMantidos', state.changes.length));

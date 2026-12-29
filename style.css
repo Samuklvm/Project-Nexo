@@ -419,6 +419,17 @@ svg.metric-planet { border-radius: 0; background: none; color: var(--accent); }
 .chips-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
 
 /* Diário de alterações */
+.placar-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 24px; margin: 4px 0 0; }
+.placar-numeros > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; }
+.placar-numeros dt { color: var(--mist); font-size: var(--fs-sm); }
+.placar-numeros dd { margin: 0; font-size: var(--fs-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.placar h4 { margin: 20px 0 4px; font-size: var(--fs-md); font-weight: 600; }
+.placar-ganhos li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--hair); }
+.placar-ganhos span { min-width: 0; }
+.placar-ganhos strong { display: block; font-weight: 600; font-size: var(--fs-md); }
+.placar-ganhos small { display: block; color: var(--mist); font-size: var(--fs-xs); }
+.placar-ganhos b { flex: none; color: var(--good); font-weight: 600; font-variant-numeric: tabular-nums; }
+.placar-nota { margin: 12px 0 0; font-size: var(--fs-sm); }
 .journal { display: grid; gap: 10px; }
 .j-item { position: relative; padding: 14px 16px 12px 20px; border-radius: var(--r-md); background: oklch(from var(--bg) 0.185 0.033 h / 0.42); border: 1px solid var(--hair); }
 .j-item::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 var(--r-xs) var(--r-xs) 0; background: var(--good); }

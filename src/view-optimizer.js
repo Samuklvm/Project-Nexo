@@ -86,7 +86,12 @@
     try { afterBoot.result = await bridge.runAfterBoot(); } catch (error) { afterBoot.result = { status: 'aborted', reason: error?.message || t('cortex.otim.naoConseguiConferirAgora') }; }
     afterBoot.running = false;
     if (afterBoot.result.undone?.length && Nexo.journal.placasVoltaram(afterBoot.info.id, afterBoot.result.undone, t('activity.valorAnteriorVolta'))) Nexo.emit('journal');
-    if (afterBoot.result?.status === 'completed') afterBoot.info = null;
+    if (afterBoot.result?.status === 'completed') {
+      // Agora sim: a medição com tudo valendo é a que fica no Diário.
+      const entrada = Nexo.journal.list().find((e) => e.actionId === 'opt-run' && e.before?.runId === afterBoot.info.id);
+      if (entrada) { Nexo.journal.update(entrada.id, { ganhos: NexoPlacar.daComparacao(afterBoot.result.comparison) }); Nexo.emit('journal'); }
+      afterBoot.info = null;
+    }
     paintAfterBoot();
   });
   Nexo.on('view', (view) => { if (view === 'cortex') void checkAfterBoot(); });

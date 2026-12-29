@@ -11,6 +11,7 @@
   const doInicio = (nome, tipo, dias = null, atrasoMs = null) => ({ id: `run:${nome}`, nome, tipo, dias, atrasoMs, admin: false });
   const inicioDaPrevia = {
     suportado: true, conta: true, dias: 14, diasPrecisa: 14, ultimoMs: 38400, costumeMs: 31200, outros: [{ tipo: 'servico', nome: 'Serviço de atualização', ms: 3100 }],
+    valeu: { id: 'ini-previa', at: Date.now() - 12 * 86400000, nomes: ['Spotify'], antes: 41300, depois: 31200, ajudou: true },
     itens: [doInicio('Epic Games Launcher', 'Launcher de jogos', 23, 4200), doInicio('Spotify', 'Música', 17, 1300), doInicio('Discord', 'Comunicação', null, 2600), doInicio('Steam', 'Launcher de jogos', null, 1900), doInicio('OneDrive', 'Nuvem'), doInicio('Segurança do Windows', 'Segurança')],
     teste: { ajuste: 'startupidle', ligado: false, naoCabe: null }
   };
@@ -369,7 +370,9 @@
     guardedTweaks: async () => ({ anotar: [], aviso: new URLSearchParams(location.search).has('guardiao') ? { id: 'previa', at: Date.now() - 1800000, kbs: ['KB5072033'], itens: [{ id: 'hags', nome: 'Agendamento de GPU por hardware (HAGS)' }, { id: 'gamedvr', nome: 'Gravação de jogos em segundo plano (Game DVR)' }] } : null }),
     syncGuardedTweaks: async () => ({ ok: true }),
     resolveGuardedTweaks: async () => ({ aviso: null }),
-    startupInsight: async () => inicioDaPrevia,
+    startupInsight: async () => (window.__nexoPlatform === 'linux'
+      ? { suportado: false, linux: { totalMs: 24300, partes: [{ id: 'firmware', ms: 9100 }, { id: 'loader', ms: 2100 }, { id: 'kernel', ms: 1800 }, { id: 'userspace', ms: 11300 }], seguraram: [{ nome: 'Network Manager Wait Online', ms: 6200 }] } }
+      : inicioDaPrevia),
     removeStartupItems: async ({ ids }) => {
       const saiu = inicioDaPrevia.itens.filter((item) => ids.includes(item.id));
       inicioDaPrevia.itens = inicioDaPrevia.itens.filter((item) => !ids.includes(item.id));

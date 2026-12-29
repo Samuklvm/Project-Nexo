@@ -71,14 +71,14 @@
       const done = result.records.filter((record) => !record.undone).length;
       Nexo.journal.record({ actionId: 'opt-run', title: plural('cortex.otim.otimizacaoPcN', done), risk: result.records.some((record) => record.risk === 'moderado') ? 'moderado' : 'baixo', reversible: done > 0, riskSession: true,
         authorization: t('cortex.otim.confirmacaoInterfaceFraseDigitada'), before: { runId: result.id }, after: { count: done, titles: result.records.filter((record) => !record.undone).map((record) => record.title).slice(0, 40) },
-        detail: [result.summary?.headline, ...(result.summary?.lines || [])].filter(Boolean).join(' ') });
+        detail: [result.summary?.headline, ...(result.summary?.lines || [])].filter(Boolean).join(' '), ganhos: done ? NexoPlacar.daComparacao(result.comparison) : [] });
       Nexo.journal.recordPlacas(result.id, result.records.filter((record) => record.kind === 'irq' && !record.undone), t('cortex.otim.confirmacaoInterfaceFraseDigitada'));
     }
     if (result.lab) {
       const memory = Nexo.labMemory?.() || { evidence: {}, tabu: [], runs: [] };
       Nexo.labSaveMemory?.({ evidence: result.lab.evidence || memory.evidence, tabu: result.lab.tabu || memory.tabu, runs: memory.runs });
       if (result.lab.adopted) {
-        Nexo.journal.record({ actionId: 'power-plan-switch', title: t('cortex.otim.planoAjustadoPeloLaboratorio'), risk: 'moderado', reversible: true, riskSession: true, authorization: t('cortex.otim.modoAutonomoOtimizacaoConsentimento'), before: result.lab.adopted.before, after: { guid: result.lab.adopted.guid, name: result.lab.adopted.name } });
+        Nexo.journal.record({ actionId: 'power-plan-switch', title: t('cortex.otim.planoAjustadoPeloLaboratorio'), risk: 'moderado', reversible: true, riskSession: true, authorization: t('cortex.otim.modoAutonomoOtimizacaoConsentimento'), before: result.lab.adopted.before, after: { guid: result.lab.adopted.guid, name: result.lab.adopted.name }, ganhos: [{ tipo: 'conjunto', pct: result.lab.combination?.compositeDelta }] });
         Nexo.loadPower?.();
       }
     }
