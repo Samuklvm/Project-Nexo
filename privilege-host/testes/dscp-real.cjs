@@ -16,7 +16,7 @@ const POWERSHELL = path.join(SYSTEM32, 'WindowsPowerShell', 'v1.0', 'powershell.
 const PKTMON = path.join(SYSTEM32, 'PktMon.exe');
 const PORTA = 39999;
 const pasta = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'nexo-dscp-'));
-const jogo = path.join(pasta, 'nexo-jogo.exe');
+const jogo = path.join(pasta, 'jogo-de-teste.exe');
 const ps = (comando) => { try { return execFileSync(POWERSHELL, ['-NoProfile', '-EncodedCommand', Buffer.from(`$ProgressPreference = 'SilentlyContinue'; ${comando}`, 'utf16le').toString('base64')]).toString().trim(); } catch (erro) { return `ERRO ${String(erro.stderr || erro.message).slice(0, 300)}`; } };
 const pktmon = (...args) => spawnSync(PKTMON, args, { encoding: 'utf8' }).stdout;
 
@@ -57,7 +57,7 @@ function so(achadas, marca) {
 }
 
 fs.copyFileSync(process.execPath, jogo);
-const JOGO = { name: 'Jogo', exe: jogo, exeName: 'nexo-jogo.exe' };
+const JOGO = { name: 'Jogo', exe: jogo, exeName: 'jogo-de-teste.exe' };
 const estado = () => JSON.parse(ps(gameStateScript(JOGO)));
 /** O passo do "Otimizar este PC", como o lote com permissão roda. */
 function passo(on, nla) {
