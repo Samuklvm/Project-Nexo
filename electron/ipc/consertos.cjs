@@ -10,6 +10,7 @@ const path = require('node:path');
 const { createSomLinux, createSomWindows, lerEstadoDoWireplumber } = require('../heal/audio-heal.cjs');
 const { createTelasLinux, createTelasWindows } = require('../heal/display-guard.cjs');
 const { createIntegridade } = require('../heal/os-integrity.cjs');
+const { createUsb } = require('../heal/usb-reset.cjs');
 const { linuxTool } = require('../system-path.cjs');
 const { t } = require('../../src/i18n.js');
 
@@ -63,5 +64,10 @@ module.exports = function instalar(nx) {
     return telas.trocar(String(id), Math.round(Number(hz)));
   });
   registerIpcHandler('tela:responder', (_event, ficar) => telas.responder(ficar === true));
+
+  // ---- O aparelho USB que o Windows parou ----
+  const usb = process.platform === 'win32' ? createUsb({ coletor, elevate: nx.elevate }) : { ler: async () => null, reiniciar: async () => ({ ok: false, motivo: 'falhou' }) };
+  registerIpcHandler('usb:ver', () => usb.ler());
+  registerIpcHandler('usb:reiniciar', () => usb.reiniciar());
   Object.assign(nx, { integridade });
 };

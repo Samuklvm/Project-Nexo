@@ -35,7 +35,6 @@
   "imunidade.tela.lerDeNovo": "Leggi di nuovo",
   "imunidade.tela.adiadas": "Aggiornamenti posticipati fino alle {hora}. Torneranno da soli.",
   "imunidade.tela.apagados": "Fatto: {n} file eliminati ({tamanho}).",
-  "imunidade.tela.presos": "{n} erano in uso e sono rimasti.",
   "imunidade.tela.ssdNaoRespondeuLeitura_linux": "L'SSD non ha risposto alla lettura dello stato di salute.",
   "imunidade.tela.costumaQuebrarSemAvisar_linux": "Cosa si rompe solitamente senza avviso: l'SSD internamente, il driver video, la cache degli shader e il freno del processore e della scheda video. È in sola lettura: Nexo non cancella nulla da solo.",
   "imunidade.tela.lendoSsdTelasAzuis_linux": "Lettura di SSD, driver video e cache degli shader…",

@@ -25,7 +25,8 @@
  * Ações (sempre a pedido da pessoa):
  *  - adiar(horas): adia o Windows Update por algumas horas (os mesmos valores que a tela de Configurações grava),
  *    guardando o que havia antes; desfazer() devolve. Nunca desliga o Windows Update.
- *  - limparShader(id): apaga só os ARQUIVOS de dentro de um cache (nunca a pasta raiz), e só se o oráculo deixar.
+ *  - limparShader(id): apaga só os ARQUIVOS de dentro de um cache (nunca a pasta raiz), e só se o oráculo deixar. Com { ate }, só os
+ *    que não mudaram depois dessa hora.
  */
 const { WINDOWS_SCRIPT, parseKernelDump, triageModules } = require('./imunidade/despejo.cjs');
 const { PAUSE_SCRIPT, UNPAUSE_SCRIPT } = require('./imunidade/windows-update.cjs');

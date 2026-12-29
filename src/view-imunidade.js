@@ -13,6 +13,7 @@
   const C = window.NexoConsertos;
   const S = window.NexoSomDoPc;
   const T = window.NexoTelaDoPc;
+  const U = window.NexoUsbDoPc;
   const bridge = typeof desktopBridge !== 'undefined' ? desktopBridge : window.nexoDesktop;
   let data = null; let analysis = null; let loading = false; let loadedAt = 0;
   const DAY = 86400000;
@@ -42,14 +43,14 @@
     });
     const autopsia = d.platform === 'win32' ? I.autopsia(d.dumps || [], d.eventos || {}) : null;
     const drivers = I.drivers(d.drivers || {});
-    const shader = I.shader(d.shaders || [], { driverMudouEm: d.driverMudouEm, aberturasDesde: d.aberturasDesde, discoLivreGB: d.discoLivreGB, steam: d.steam });
+    const shader = I.shader(d.shaders || [], { driverMudouEm: d.driverMudouEm, aberturasDesde: d.aberturasDesde, discoLivreGB: d.discoLivreGB, steam: d.steam, tdr: d.eventos?.tdr });
     const freio = I.freio(loadedMinutes(), { firmware37: d.eventos?.firmware37 || 0 });
     let deriva = null;
     try { deriva = I.deriva(window.Nexo?.store?.calorDias?.() || []); } catch { deriva = null; }
     const emboscadas = d.windowsUpdate ? I.emboscadas(d.windowsUpdate, habit(), Date.now()) : null;
     const circulo = I.emCirculo(d.windowsUpdate?.historico?.eventos, d.windowsUpdate?.historico?.cbs || [], Date.now());
     const conexao = d.conexao?.length ? I.conexao(d.conexao) : null;
-    const out = { nvme, bateria: I.bateria(d.baterias), memoria: I.memoria(d.memoria), autopsia, drivers, shader, freio, deriva, conexao, emboscadas, circulo, som: I.som(d.som), tela: I.tela(d.tela) };
+    const out = { nvme, bateria: I.bateria(d.baterias), memoria: I.memoria(d.memoria), autopsia, drivers, shader, freio, deriva, conexao, emboscadas, circulo, som: I.som(d.som), tela: I.tela(d.tela), usb: I.usb(d.usb) };
     // Surpresa: um erro de hardware novo neste PC surpreende mais que um que já é rotina (Gamma-Poisson por dia).
     if (R && d.eventos?.whea?.length) {
       const today = Math.floor(Date.now() / DAY);
@@ -102,6 +103,7 @@
     if (a.deriva && a.deriva.itens.length) cards.push(card('deriva', t('imunidade.tela.calorLongoSemanas'), a.deriva));
     if (a.som) cards.push(card('som', t('imunidade.tela.som'), a.som, '', S.botoes(a.som)));
     if (a.tela) cards.push(card('tela', t('imunidade.tela.taxa'), a.tela, '', T.botoes(a.tela)));
+    if (a.usb) cards.push(card('usb', t('imunidade.tela.usb'), a.usb, '', U.botao(a.usb)));
     if (a.emboscadas) {
       const e = a.emboscadas;
       const acts = [];
@@ -120,7 +122,7 @@
     if (!bridge?.imunidadeScan || loading) return;
     if (!force && data && Date.now() - loadedAt < 10 * 60000) { analysis = analyze(data); render(); return; }
     loading = true; render();
-    try { const [lido, som, tela] = await Promise.all([bridge.imunidadeScan({ force }), S.ler(), T.ler(), C.ler()]); data = { ...lido, som, tela }; loadedAt = Date.now(); analysis = analyze(data); if (analysis) window.Nexo?.emit?.('imunidade', I.niveis(I.avisos(analysis))); } catch (error) { toast(error?.message || t('imunidade.tela.naoConseguiLerAgora')); }
+    try { const [lido, som, tela, usb] = await Promise.all([bridge.imunidadeScan({ force }), S.ler(), T.ler(), U.ler(), C.ler()]); data = { ...lido, som, tela, usb }; loadedAt = Date.now(); analysis = analyze(data); if (analysis) window.Nexo?.emit?.('imunidade', I.niveis(I.avisos(analysis))); } catch (error) { toast(error?.message || t('imunidade.tela.naoConseguiLerAgora')); }
     loading = false; render();
     window.Nexo?.emit?.('imunidade');
   }
@@ -132,6 +134,7 @@
     if (b.dataset.conserto) { await C.clicou(b.dataset.conserto, render); return; }
     if (b.dataset.som) { await S.clicou(b.dataset.som, analysis.som, async () => { data.som = await S.ler(); analysis = analyze(data); render(); }); return; }
     if (b.dataset.tela) { await T.clicou(b.dataset.tela, analysis.tela, async () => { data.tela = await T.ler(); analysis = analyze(data); render(); }); return; }
+    if (b.hasAttribute('data-usb')) { await U.clicou(async () => { data.usb = await U.ler(); analysis = analyze(data); render(); }); return; }
     if (b.dataset.imuWu === 'concluir') { bridge.openWindowsSettings?.('windowsupdate'); return; }
     if (b.dataset.imuWu === 'adiar' || b.dataset.imuWu === 'desfazer') {
       b.disabled = true;
@@ -143,7 +146,7 @@
     if (b.dataset.imuShader) {
       b.disabled = true;
       const r = await bridge.imunidadeLimparShader(b.dataset.imuShader);
-      toast(r?.ok ? `${t('imunidade.tela.apagados', { n: r.apagados, tamanho: gb(r.bytes) })}${r.presos ? ` ${t('imunidade.tela.presos', { n: r.presos })}` : ''}` : (r?.reason || t('imunidade.tela.naoDeuAgora')));
+      toast(r?.ok ? `${t('imunidade.tela.apagados', { n: r.apagados, tamanho: gb(r.bytes) })}${r.presos ? ` ${t('imunidade.tela.presosDepois', { n: r.presos })}` : ''}` : (r?.reason || t('imunidade.tela.naoDeuAgora')));
       void load(true);
     }
   });

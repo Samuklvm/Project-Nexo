@@ -22,7 +22,7 @@
 
   // Só nomes fixos entram na contagem: as telas do app e os recursos desta lista (nunca o detalhe de uma atividade).
   const VIEWS = new Set(['home', 'analysis', 'hardware', 'maintenance', 'drivers', 'sessions', 'library', 'atlas', 'lab', 'activity', 'settings', 'updates', 'cortex']);
-  const FEATURES = new Set(['ajustes', 'analise-inteligente', 'analise-profunda', 'verificacao-completa', 'otimizar-este-pc', 'verificacao-sfc', 'conserto-do-windows', 'som-reiniciado', 'limpeza-automatica', 'raio-x-do-pc', 'experimento-de-energia', 'teste-com-reinicio', 'sincronizacao', 'plano-de-energia', 'leitura-completa-de-sensores',
+  const FEATURES = new Set(['ajustes', 'analise-inteligente', 'analise-profunda', 'verificacao-completa', 'otimizar-este-pc', 'verificacao-sfc', 'conserto-do-windows', 'som-reiniciado', 'usb-reiniciado', 'limpeza-automatica', 'raio-x-do-pc', 'experimento-de-energia', 'teste-com-reinicio', 'sincronizacao', 'plano-de-energia', 'leitura-completa-de-sensores',
     'sessao-de-risco-laboratorio', 'sessao-de-observacao', 'jogo-aberto', 'instalacao-pedida', 'papel-de-parede', 'conta-google-conectada', 'dados-locais', 'limpeza-segura', 'otimizacao-de-unidade', 'acesso-ao-fps-liberado', 'diagnostico-de-rede', 'correcao-de-rede']);
   const UI = new Set(['busca', 'filtro', 'fixar', 'acao', 'expandir', 'paleta', 'novidades', 'novidades-sozinha', 'meteoros', 'tour']);
 
@@ -153,7 +153,7 @@
   addEventListener('beforeunload', () => { closeView(); dirty = true; save(); });
 
   // Imunidade: a área e a gravidade de cada aviso do dia (o pior nível do dia fica). Só os nomes desta lista.
-  const AREAS = new Set(['nvme', 'memoria', 'bateria', 'autopsia', 'drivers', 'deriva', 'conexao', 'windows-update', 'shader', 'emboscada', 'som']);
+  const AREAS = new Set(['nvme', 'memoria', 'bateria', 'autopsia', 'drivers', 'deriva', 'conexao', 'windows-update', 'shader', 'emboscada', 'som', 'usb']);
   Nexo.on('imunidade', (niveis) => {
     const b = bucket();
     b.imunidade ||= {};

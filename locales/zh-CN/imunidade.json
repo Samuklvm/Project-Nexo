@@ -35,7 +35,6 @@
   "imunidade.tela.lerDeNovo": "重新读取",
   "imunidade.tela.adiadas": "更新已推迟至 {hora}。它们将自动恢复。",
   "imunidade.tela.apagados": "完成：已删除 {n} 个文件（{tamanho}）。",
-  "imunidade.tela.presos": "有 {n} 个文件正在使用中，已保留。",
   "imunidade.tela.ssdNaoRespondeuLeitura_linux": "NVMe 未响应健康状态读取。",
   "imunidade.tela.costumaQuebrarSemAvisar_linux": "容易毫无预兆出问题的地方：NVMe 内部状况、显卡驱动、shader 缓存以及 CPU 和显卡降频。此操作仅限读取：Nexo 不会自行删除任何内容。",
   "imunidade.tela.lendoSsdTelasAzuis_linux": "正在读取 NVMe、显卡驱动和 shader 缓存…",

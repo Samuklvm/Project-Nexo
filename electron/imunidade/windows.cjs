@@ -258,7 +258,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
   }
 
   /** Apaga só os arquivos de dentro de um cache (nunca pastas), se o oráculo deixar. `pode` vem da análise pura. O da Steam no Linux é dela: o Nexo só lê. */
-  async function limparShader(id, { pode } = {}) {
+  async function limparShader(id, { pode, ate = Infinity } = {}) {
     const hit = shaderDirs().find(([cid]) => cid === id);
     if (!hit || id === 'steam') return { ok: false, reason: t('imunidade.tela.cacheDesconhecido') };
     if (pode !== true) return { ok: false, reason: t('imunidade.tela.oraculoNaoLibera') };
@@ -271,7 +271,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
         if (budget-- <= 0) return;
         const p = path.join(dir, e.name);
         if (e.isDirectory()) await walk(p);
-        else if (e.isFile()) { try { const s = await stat(p); await unlink(p); apagados += 1; bytes += s.size; } catch { presos += 1; } }
+        else if (e.isFile()) { try { const s = await stat(p); if (s.mtimeMs > ate) continue; await unlink(p); apagados += 1; bytes += s.size; } catch { presos += 1; } }
       }
     }
     await walk(hit[2]);

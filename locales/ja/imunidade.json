@@ -35,7 +35,6 @@
   "imunidade.tela.lerDeNovo": "再読み取り",
   "imunidade.tela.adiadas": "アップデートを{hora}まで延期しました。自動的に再開されます。",
   "imunidade.tela.apagados": "完了：{n}個のファイルを削除しました（{tamanho}）。",
-  "imunidade.tela.presos": "{n}個は使用中のため残されました。",
   "imunidade.tela.ssdNaoRespondeuLeitura_linux": "SSDが健康状態の読み取りに応答しませんでした。",
   "imunidade.tela.costumaQuebrarSemAvisar_linux": "突然壊れやすいもの：SSD内部、ビデオドライバー、シェーダーキャッシュ、CPUやGPUの制限。読み取り専用です：Nexoは何も勝手に削除しません。",
   "imunidade.tela.lendoSsdTelasAzuis_linux": "SSD、ビデオドライバー、シェーダーキャッシュを読み取り中…",

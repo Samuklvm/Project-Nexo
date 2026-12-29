@@ -35,7 +35,6 @@
   "imunidade.tela.lerDeNovo": "Erneut lesen",
   "imunidade.tela.adiadas": "Updates bis {hora} aufgeschoben. Sie kehren automatisch zurück.",
   "imunidade.tela.apagados": "Fertig: {n} Dateien gelöscht ({tamanho}).",
-  "imunidade.tela.presos": "{n} waren in Verwendung und blieben erhalten.",
   "imunidade.tela.ssdNaoRespondeuLeitura_linux": "Das SSD hat nicht auf die Gesundheitsabfrage reagiert.",
   "imunidade.tela.costumaQuebrarSemAvisar_linux": "Was oft ohne Vorwarnung kaputtgeht: das SSD von innen, der Grafiktreiber, der Shader-Cache und die Drosselung von CPU und Grafikkarte. Nur Lesezugriff: Nexo löscht nichts eigenständig.",
   "imunidade.tela.lendoSsdTelasAzuis_linux": "Lese SSD, Grafiktreiber und Shader-Cache aus…",

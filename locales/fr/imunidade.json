@@ -35,7 +35,6 @@
   "imunidade.tela.lerDeNovo": "Lire à nouveau",
   "imunidade.tela.adiadas": "Mises à jour reportées jusqu'à {hora}. Elles reviendront d'elles-mêmes.",
   "imunidade.tela.apagados": "C'est fait : {n} fichiers supprimés ({tamanho}).",
-  "imunidade.tela.presos": "{n} étaient en cours d'utilisation et ont été conservés.",
   "imunidade.tela.ssdNaoRespondeuLeitura_linux": "Le SSD n'a pas répondu à la lecture de santé.",
   "imunidade.tela.costumaQuebrarSemAvisar_linux": "Ce qui tombe souvent en panne sans prévenir : le SSD de l'intérieur, le pilote vidéo, le cache de shader et le bridage du processeur et de la carte graphique. C'est en lecture seule : Nexo ne supprime rien tout seul.",
   "imunidade.tela.lendoSsdTelasAzuis_linux": "Lecture du SSD, du pilote vidéo et du cache de shader…",

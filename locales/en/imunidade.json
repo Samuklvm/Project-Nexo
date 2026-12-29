@@ -50,7 +50,6 @@
   "imunidade.tela.lerDeNovo": "Read again",
   "imunidade.tela.adiadas": "Updates postponed until {hora}. They will return automatically.",
   "imunidade.tela.apagados": "Done: {n} files deleted ({tamanho}).",
-  "imunidade.tela.presos": "{n} were in use and remained.",
   "imunidade.tela.ssdNaoRespondeuLeitura_linux": "The SSD did not respond to the health check.",
   "imunidade.tela.costumaQuebrarSemAvisar_linux": "What usually breaks without warning: the SSD internals, video driver, shader cache, and CPU and GPU throttling. It is read-only: Nexo does not delete anything on its own.",
   "imunidade.tela.lendoSsdTelasAzuis_linux": "Reading SSD, video driver, and shader cache…",
