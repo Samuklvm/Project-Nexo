@@ -3296,5 +3296,20 @@
   "atlas.leitura.nvenc": "A {placa} tem {quantos} codificadores. Exporte em HEVC ou AV1 para usar todos.",
   "atlas.item.dev-drive.titulo": "Dev Drive para código e pacotes",
   "atlas.item.dev-drive.resumo": "Um disco do Windows 11 em que o antivírus confere os arquivos sem segurar quem está abrindo.",
-  "atlas.item.dev-drive.porque": "Ajuda quem compila e instala pacotes, que mexem em milhares de arquivos pequenos. Jogos e programas não ganham, e um disco que já tem arquivos não vira Dev Drive sem ser apagado."
+  "atlas.item.dev-drive.porque": "Ajuda quem compila e instala pacotes, que mexem em milhares de arquivos pequenos. Jogos e programas não ganham, e um disco que já tem arquivos não vira Dev Drive sem ser apagado.",
+  "drivers.voltarPara": "Voltar para {versao}",
+  "drivers.voltarTitulo": "Voltar para o driver {versao}?",
+  "drivers.voltarCorpo": "O Windows reinstala em {nome} o driver que estava aqui em {quando}, antes da atualização. A versão de agora deixa de ser oferecida até sair outra.",
+  "drivers.voltarCorpoVideo": "O Windows reinstala em {nome} o driver que estava aqui em {quando}, antes da atualização. A tela pisca durante a troca, então feche os jogos antes. A versão de agora deixa de ser oferecida até sair outra.",
+  "drivers.voltarConfirma": "Voltar",
+  "drivers.voltandoDriver": "Voltando ao driver anterior…",
+  "drivers.voltouPronto": "O driver anterior voltou.",
+  "drivers.voltouReinicie": "O driver anterior voltou. Reinicie o PC para terminar.",
+  "drivers.driversAnteriores": "Drivers anteriores",
+  "drivers.nGuardados_one": "{count} guardado",
+  "drivers.nGuardados_other": "{count} guardados",
+  "drivers.apagarAnteriores": "Apagar",
+  "drivers.apagarAnterioresTitulo": "Apagar os drivers anteriores?",
+  "drivers.apagarAnterioresCorpo": "As cópias saem do disco, e o botão de voltar some dos cartões. Os drivers em uso não mudam.",
+  "drivers.anterioresApagados": "Cópias apagadas. Espaço liberado: {espaco}."
 }

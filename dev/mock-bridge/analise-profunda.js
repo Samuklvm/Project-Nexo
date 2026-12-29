@@ -185,6 +185,9 @@
     const amdGpu = new URLSearchParams(location.search).get('gpu') === 'amd';
     return {
       platform: 'win32', at: Date.now(),
+      anteriores: [{ name: '2026-12-02 21h14', at: Date.now() - 27 * 864e5, cartao: 'audio-Realtek(R) Audio', nova: '6.0.9235.1', versoes: { 'Realtek(R) Audio': '6.0.9088.1' }, bytes: 341e6 },
+        { name: '2026-11-08 19h40', at: Date.now() - 51 * 864e5, cartao: 'video-NVIDIA GeForce RTX 4070 SUPER', nova: '566.14', versoes: { 'NVIDIA GeForce RTX 4070 SUPER': '32.0.15.6109' }, bytes: 1.32e9 }],
+      segurados: {},
       devices: [
         amdGpu ? d('AMD Radeon RX 7800 XT', 'DISPLAY', 'Advanced Micro Devices, Inc.', '32.0.21025.1024', '2025-09-01', '1002:747E') : d('NVIDIA GeForce RTX 4070 SUPER', 'DISPLAY', 'NVIDIA', '32.0.15.6614', '2025-10-30', '10DE:2783'),
         { ...d('Intel(R) UHD Graphics 770', 'DISPLAY', 'Intel Corporation', '31.0.101.4502', '2023-06-10', '8086:4680'), hwids: ['PCI\\VEN_8086&DEV_4680&SUBSYS_88821043&REV_0C'] },
@@ -346,6 +349,8 @@
         driverBackups: async () => mockBackups.slice(),
         backupDrivers: async () => { await new Promise((r) => setTimeout(r, 1200)); const d = new Date(); const name = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`; mockBackups.unshift({ name, at: Date.now(), count: 312 }); return { ok: true, name, count: 312, note: '' }; },
         openDriverBackup: async () => ({ ok: true }),
+        goBackDriver: async () => { await new Promise((r) => setTimeout(r, 1800)); return { ok: true, restart: false, note: '' }; },
+        forgetPreviousDrivers: async () => ({ ok: true, bytes: 1.66e9 }),
         restoreDriverBackup: async () => { await new Promise((r) => setTimeout(r, 1500)); return { ok: true, restart: true, note: '' }; },
         driverDownloads: async () => [...items.values()].map((item) => ({ ...item, timer: undefined })),
         downloadDriver: async (id, options = {}) => {

@@ -14,7 +14,7 @@ const Nativas = require('../lifecycle/quedas-nativas.cjs');
 const LONGAS = new Set([
   'lab:run', 'opt:run', 'opt:fix', 'opt:revert', 'opt:after-boot-run', 'adiados:resolver', 'guardiao:resolver', 'inicio:tirar', 'analysis:deep-run', 'bench:cpu', 'bench:local',
   'reboot:start', 'reboot:continue', 'drives:optimize', 'system:repair', 'cleanup:run', 'criadores:limpar', 'scan:apply', 'rede-linux:testar', 'drivers:download',
-  'drivers:install', 'drivers:backup', 'drivers:restore-backup', 'updates:download', 'sensors:service-install',
+  'drivers:install', 'drivers:backup', 'drivers:restore-backup', 'drivers:go-back', 'updates:download', 'sensors:service-install',
   'account:import-config', 'imunidade:limpar-shader', 'consertos:windows', 'som:reiniciar', 'usb:reiniciar', 'tela:trocar', 'tela:responder'
 ]);
 

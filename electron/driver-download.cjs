@@ -49,11 +49,11 @@ const ARCHIVES = new Set(['zip', 'cab']);
 // As partes de createDriverDownloads (electron/driver-download/), instaladas na ordem do código original.
 const PARTES = [require('./driver-download/fila.cjs'), require('./driver-download/instalacao.cjs')];
 
-function createDriverDownloads({ request, fs, path, crypto, dir, runPowerShell, elevate, emit = () => {}, now = () => Date.now(), max = 4, idleMs = IDLE_MS, guarda = null }) {
+function createDriverDownloads({ request, fs, path, crypto, dir, runPowerShell, elevate, emit = () => {}, now = () => Date.now(), max = 4, idleMs = IDLE_MS, guarda = null, anteriores = null }) {
   const ctx = {}; // as partes (electron/driver-download/) leem e escrevem aqui
   Object.assign(ctx, {
     ARCHIVES, BUSY, DownloadError, EMIT_EVERY, KEEP_INSTALLED, KEEP_PART, MAX_BYTES, MAX_REDIRECTS, SAFE_NAME, Sig,
-    crypto, dir, elevate, emit, fs, guarda, hashOf, idleMs, max, now, official, path, request, runPowerShell
+    anteriores, crypto, dir, elevate, emit, fs, guarda, hashOf, idleMs, max, now, official, path, request, runPowerShell
   });
   PARTES.forEach((instalar) => instalar(ctx)); // fila, instalacao
   const { arrived, cancel, cleanup, esperando, external, failed, install, items, progress, setCancel, snapshot, start } = ctx;

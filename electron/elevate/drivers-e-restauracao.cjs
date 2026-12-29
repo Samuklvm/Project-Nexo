@@ -106,7 +106,7 @@ function launchCore(pathExpr, dirExpr, silent = null, ext = 'exe') {
   $r.ok = ($r.code -eq 0) -or ($r.code -eq 3010)
   if (-not $r.ok) { $r.note = ${nota('system.elevado.instaladorCodigo', { codigo: '{0}' })} -f $r.code }`;
 }
-function driverInstallBody({ file, dir, signer, signers, kind, sha256 = null, restorePoint = false, silent = null, description = t('system.elevado.nexoAntesInstalarDriver') } = {}) {
+function driverInstallBody({ file, dir, signer, signers, kind, sha256 = null, restorePoint = false, silent = null, anterior = null, description = t('system.elevado.nexoAntesInstalarDriver') } = {}) {
   const Sig = require('../driver-signature.cjs');
   const list = Array.isArray(signers) ? signers : [signer];
   if (!Sig.insideDir(file, dir)) throw new Error(t('system.elevado.arquivoNaoPermitido'));
@@ -126,10 +126,10 @@ function driverInstallBody({ file, dir, signer, signers, kind, sha256 = null, re
   // Só Microsoft (pacote do Catálogo da Microsoft): não roda instalador nenhum, só o .inf com .cat assinado.
   const hash = /^[0-9a-f]{64}$/i.test(String(sha256 || '')) ? String(sha256).toUpperCase() : null;
   if (archive && !hash) throw new Error(t('system.elevado.pacoteSemHashConferir'));
-  const restore = restorePoint === true ? String.raw`
+  const restore = (restorePoint === true ? String.raw`
 $r.restore = & { ${restorePointCore(String(description).slice(0, 64))}
 $r }
-if (-not $r.restore.ok) { $r.note = ${nota('system.elevado.semPonto')}; ${WRITE_RESULT}; return }` : '';
+if (-not $r.restore.ok) { $r.note = ${nota('system.elevado.semPonto')}; ${WRITE_RESULT}; return }` : '') + (anterior ? require('../driver-backup.cjs').guardarAnterior(anterior) : '');
   const before = archive ? '' : String.raw`
 ${Sig.signatureCore(file, list)}
 $r.signature = @{ valid = $sig.valid; signer = $sig.org; status = $sig.status }

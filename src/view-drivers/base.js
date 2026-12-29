@@ -118,6 +118,9 @@
     // Instalando, esperando a vez ou já instalado.
     return { side: '', below: `<div class="dl" data-phase="${escapeHtml(phase)}">${phase === 'installed' ? '' : '<div class="dl-bar"><i data-css="width: 100%"></i></div>'}<span class="dl-text">${escapeHtml(D.phaseText(dl))}</span></div>${noteHtml}` };
   }
+  /** O driver que estava antes desta atualização, guardado pelo Nexo na hora de instalar. */
+  const parado = () => (ctx.backupBusy || ctx.bulk ? ' disabled' : '');
+  const volta = (item) => (item.anterior ? `<button class="btn sm ghost" type="button" data-driver-volta="${escapeHtml(item.id)}"${parado()}>${escapeHtml(t('drivers.voltarPara', { versao: item.anterior.versao }))}</button>` : '');
   function row(item) {
     const latest = item.latest ? versionCell(t('drivers.maisRecente'), item.latest, 'latest') : '';
     const extra = item.extra?.length ? `<details class="driver-parts"><summary>${item.extra.length === 1 ? t('drivers.verComponente') : t('drivers.verComponentes', { extra: item.extra.length })}</summary><ul>${item.extra.map((name) => `<li>${escapeHtml(name)}</li>`).join('')}</ul></details>` : '';
@@ -130,7 +133,7 @@
       ${tile(item.brand, item.icon, 'driver-ico', item.brandAlt)}
       <div class="driver-main">${oemSeal(item)}<strong class="driver-name">${escapeHtml(item.name)}</strong><span class="driver-purpose">${escapeHtml(item.purpose)}</span>${item.covers?.length ? `<span class="driver-covers">${escapeHtml(D.coversText(item.covers))}</span>` : ''}${item.note ? `<span class="driver-note">${escapeHtml(item.note)}</span>` : ''}${gameLine(item)}${historyLine(item)}${covered(item)}${extra}</div>
       ${item.plain ? '<span class="driver-ver"></span>' : `<dl class="driver-ver">${versionCell(t('drivers.instalado'), item.installed)}${latest}</dl>`}
-      <div class="driver-side"><span class="driver-state">${escapeHtml(D.STATES[item.state] || '')}</span><div class="driver-actions">${zone.side}${action}</div></div>${zone.below}
+      <div class="driver-side"><span class="driver-state">${escapeHtml(D.STATES[item.state] || '')}</span><div class="driver-actions">${zone.side}${volta(item)}${action}</div></div>${zone.below}
     </li>`;
   }
   /** Atualiza só o cartão do download (a barra anda sem redesenhar a lista inteira). */
@@ -229,7 +232,10 @@
     // Todos os backups (não só o último): cada um com abrir e restaurar.
     const off = ctx.backupBusy || ctx.bulk ? ' disabled' : '';
     const all = (ctx.backups || []).length > 1 ? `<details class="dt-list"><summary>${t('drivers.todosBackups')} <span class="dt-count">${ctx.backups.length}</span></summary><ul>${ctx.backups.map((b) => `<li><span class="dt-list-when">${escapeHtml(when(b))}</span><span class="dt-list-count">${countText(b)}</span><button class="btn sm ghost" type="button" data-driver-backup-open="${escapeHtml(b.name)}">${t('recursos.abrir')}</button><button class="btn sm ghost" type="button" data-driver-backup-restore="${escapeHtml(b.name)}"${off}>${t('recursos.restaurar')}</button></li>`).join('')}</ul></details>` : '';
-    return `<div class="drivers-tools">${update}${backup}${all}</div>`;
+    const antigos = ctx.model?.anteriores || [];
+    const espaco = antigos.reduce((soma, g) => soma + (g.bytes || 0), 0);
+    const guardados = antigos.length ? `<div class="dt-backup"><span class="dt-backup-ico">${ico('i-clock')}</span><div class="dt-backup-text"><strong>${t('drivers.driversAnteriores')}</strong><small>${escapeHtml([tp('drivers.nGuardados', antigos.length), window.NexoI18n.fmtBytes(espaco)].join(' · '))}</small></div><div class="dt-backup-actions"><button class="btn sm ghost" type="button" data-driver-esquecer${off}>${t('drivers.apagarAnteriores')}</button></div></div>` : '';
+    return `<div class="drivers-tools">${update}${backup}${all}${guardados}</div>`;
   }
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
   /**

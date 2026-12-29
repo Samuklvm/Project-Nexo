@@ -42,7 +42,7 @@ const META = {
     le: 'drivers:scan drivers:backups drivers:downloads drivers:icons',
     mundo: 'drivers:download drivers:open-backup drivers:show-file',
     muda: 'drivers:backup drivers:cancel drivers:continue',
-    apaga: 'drivers:install drivers:restore-backup'
+    apaga: 'drivers:install drivers:restore-backup drivers:go-back drivers:forget-previous'
   } },
   'sessions.query': { titulo: 'sessões gravadas e jogos da Biblioteca', area: 'sessoes', canais: {
     le: 'session:probe-test watch:current pecas-linux:estado',

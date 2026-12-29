@@ -244,7 +244,8 @@ const TASKS = {
   'optimizer-batch': (args) => optimizerBatchBody(args),
   'driver-install': (args) => driverInstallBody(args),
   'driver-backup': (args) => require('../driver-backup.cjs').driverBackupBody(args),
-  'driver-restore': (args) => require('../driver-backup.cjs').driverRestoreBody(args),
+  'driver-restore': (args) => require('../driver-backup.cjs').driverRestoreBody({ ...args, forcar: false }),
+  'driver-rollback': (args) => require('../driver-backup.cjs').driverRestoreBody({ ...args, forcar: true }),
   'os-integrity': (args) => require('../heal/os-integrity.cjs').integridadeBody(args),
   'audio-restart': () => require('../heal/audio-heal.cjs').reiniciarSomBody(),
   'usb-reset': () => require('../heal/usb-reset.cjs').reiniciarUsbBody(),
@@ -293,7 +294,7 @@ function linuxPrivileged(name, arg) {
 }
 
 /** Tarefas que podem demorar mais que o padrão de 4 minutos (o instalador da NVIDIA leva vários). */
-const TIMEOUTS = { 'driver-install': 3 * 60 * 60 * 1000, 'driver-backup': 20 * 60 * 1000, 'driver-restore': 60 * 60 * 1000, 'os-integrity': 3 * 60 * 60 * 1000 };
+const TIMEOUTS = { 'driver-install': 3 * 60 * 60 * 1000, 'driver-backup': 20 * 60 * 1000, 'driver-restore': 60 * 60 * 1000, 'driver-rollback': 60 * 60 * 1000, 'os-integrity': 3 * 60 * 60 * 1000 };
 const ENTRE_PASSOS_MS = 2000;
 
 const encode = (script) => Buffer.from(script, 'utf16le').toString('base64');
