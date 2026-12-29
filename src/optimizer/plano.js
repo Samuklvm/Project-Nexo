@@ -39,6 +39,7 @@
   const S = (pattern, verdict, kind, label, why) => ({ pattern, verdict, kind, label, why });
   /* A ordem importa: o primeiro que bater decide. "manter" vem antes para um atualizador de antivírus nunca sair. */
   const STARTUP_KB = porIdioma(() => [
+    S(/\bnexo[ -]?device[ -]?care\b/i, 'manter', 'nexo', t('cortex.plano.proprioNexo'), t('cortex.plano.proprioNexoSaiPelosAjustes')),
     S(/securityhealth|windows defender|windows security|msmpeng|\bavast|\bavg\b|avgui|kaspersky|\bavp(ui)?\b|norton|mcafee|\beset\b|egui|bitdefender|bdagent|malwarebytes|mbam|sophos|trend ?micro|webroot|f-secure|comodo|zonealarm|panda (dome|security)|360 ?total|quick ?heal|g ?data|avira/i, 'manter', 'seguranca', t('cortex.plano.seguranca'), t('cortex.plano.protecaoPcNexoNuncaTira')),
     S(/vpn|wireguard|openvpn|tailscale|zerotier|warp\b|cloudflare ?warp|forticlient|globalprotect|anyconnect/i, 'manter', 'vpn', 'VPN', t('cortex.plano.conexaoProtegidaSemElaInicio')),
     S(/1password|bitwarden|keepass|lastpass|dashlane|nordpass|proton ?pass|enpass/i, 'manter', 'senhas', t('cortex.plano.gerenciadorSenhas'), t('cortex.plano.mantemCofreSenhasMao')),
