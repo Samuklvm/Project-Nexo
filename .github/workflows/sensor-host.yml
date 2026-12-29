@@ -85,6 +85,9 @@ jobs:
         run: node sensor-host/testes/telas-real.cjs
       - name: Os aparelhos e os drivers deles
         run: node sensor-host/testes/drivers-real.cjs
+      - name: Os drivers do Windows Update
+        if: success() || failure()
+        run: node sensor-host/testes/wu-drivers-real.cjs
       - name: O anel de sensores, dentro do Electron
         env:
           ELECTRON_RUN_AS_NODE: '1'
@@ -128,6 +131,9 @@ jobs:
       - name: Os aparelhos e os drivers deles
         if: success() || failure()
         run: node sensor-host/testes/drivers-real.cjs
+      - name: Os drivers do Windows Update
+        if: success() || failure()
+        run: node sensor-host/testes/wu-drivers-real.cjs
 
   # Só a pedido: o Windows leva de 10 a 40 minutos para se conferir inteiro.
   conserto:
