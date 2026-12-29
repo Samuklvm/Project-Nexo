@@ -14,6 +14,9 @@
  * Só os arquivos da lista `serve` podem ser tocados. Quando a entrada acaba (o Nexo fechou, caiu ou foi encerrado), ela
  * devolve tudo sozinha e sai. As anotações moram em /run: se nem isso der tempo, a próxima abertura devolve primeiro, e
  * um reinício do PC limpa tudo de qualquer jeito.
+ *
+ * O Linux recusa zerar o zram enquanto alguém o tem aberto, e o udev abre todo disco que acabou de mudar: `livra` espera
+ * até 5 s. Se nem assim, nada foi zerado, e basta religar.
  */
 'use strict';
 
@@ -45,7 +48,7 @@ anota() {
 }
 escreve() { printf %s "$2" 2>/dev/null > "$1"; } 2>/dev/null
 campo() { set -- $(grep "^/dev/$1[[:space:]]" /proc/swaps) - - - - -; printf '%s %s' "$4" "$5"; }
-livra() { # o Linux recusa zerar o disco enquanto alguém o tem aberto, e o udev abre todo disco que acabou de mudar
+livra() { # disco
   i=0
   until echo 1 > "/sys/block/$1/reset"; do i=$((i + 1)); [ $i -lt 50 ] || return 1; sleep 0.1; done
 } 2>/dev/null
@@ -78,7 +81,7 @@ troca() { # disco tipo
   systemctl show "dev-$1.swap" -p Options --value 2>/dev/null | grep -q discard && d=1
   [ -e "$D/zram" ] || printf '%s\n' "$1 $agora $tam $lim $4 $d" > "$D/zram"
   swapoff "/dev/$1" 2>/dev/null || { echo ocupada; return 1; }
-  livra "$1" || { religa "$1" "$4" "$d" && echo ocupada || echo perdida; return 1; } # nada foi zerado: é só religar
+  livra "$1" || { religa "$1" "$4" "$d" && echo ocupada || echo perdida; return 1; }
   monta "$1" "$2" "$tam" "$lim" "$4" "$d" && return 0
   swapoff "/dev/$1" 2>/dev/null
   monta "$1" "$agora" "$tam" "$lim" "$4" "$d" || { echo perdida; return 1; }
