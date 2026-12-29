@@ -138,7 +138,7 @@ module.exports = function instalar(nx) {
     };
   }
   /** Só as partes conhecidas do resumo que a interface montou (o servidor confere de novo). */
-  const TELEMETRY_PARTS = ['usage', 'features', 'app', 'perf', 'health', 'settings', 'library', 'lab', 'feats', 'bottleneck'];
+  const TELEMETRY_PARTS = ['usage', 'features', 'app', 'perf', 'health', 'settings', 'library', 'lab', 'feats', 'bottleneck', 'imunidade'];
   registerIpcHandler('cloud:status', async () => {
     const target = await withCloud();
     // Entrou ou saiu da equipe do painel depois do login: confere sem segurar a tela e avisa se mudou.

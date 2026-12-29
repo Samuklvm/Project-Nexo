@@ -23,6 +23,9 @@ export const PANEL_JS = `
   const LIMITER = { gpu: 'Placa de vídeo no limite (de verdade)', 'gpu-energia': 'Placa de vídeo no teto de energia', 'gpu-calor': 'Placa de vídeo segurada pelo calor', 'gpu-vram': 'Memória de vídeo cheia',
     'gpu-baixo-clock': 'GPU "100%" mas em clock baixo', 'gpu-e-cpu': 'GPU e processador no limite', 'cpu-thread': 'Um núcleo do processador no limite', 'cpu-total': 'Processador inteiro no limite',
     'cpu-calor': 'Processador segurado pelo calor', memoria: 'Memória RAM no limite', 'limite-de-quadros': 'Limite de quadros / V-Sync', equilibrado: 'Sem gargalo claro' };
+  // Áreas da Imunidade (nomes fixos do app, src/cortex/imunidade.js).
+  const IMUNIDADE = { 'sem-aviso': 'PCs sem nenhum aviso', 'com-aviso': 'PCs com algum aviso', nvme: 'Vida do SSD', memoria: 'Erros de memória', bateria: 'Bateria gasta', autopsia: 'Tela azul', drivers: 'Driver perigoso ou sem assinatura',
+    deriva: 'PC esquentando mais com o tempo', conexao: 'Placa de vídeo com menos linhas PCIe', 'windows-update': 'Atualização do Windows falhando em círculo', shader: 'Cache de shader estourado', emboscada: 'Atualização marcada para a hora do jogo' };
   let resumo = null;
   let contagem = null;
   const num = (n) => (n === null || n === undefined ? '--' : Number(n).toLocaleString('pt-BR'));
@@ -228,6 +231,8 @@ export const PANEL_JS = `
       + group('Como o Nexo está configurado', [card('Efeitos visuais', nice(t.effects)), card('Cor de destaque', t.accents), card('Quantidade no céu', t.skyDensity), card('Céu e aparência ligados', nice(t.skyFlags)), card('Perfil de uso', nice(t.profiles)), card('Ritmo das leituras', nice(t.liveRates)), card('Opções do app ligadas', nice(t.appFlags)), card('Jogos por loja (soma)', t.stores)])
       + group('O que limita os PCs', [card('Causa nos minutos com carga', nice(t.limiter, (key) => LIMITER[key] || key), 'Somando os PCs: GPU "no limite" só conta com a placa em clock alto; ocupada mas devagar aparece separada.'),
         card('Causa nas sessões de jogo', nice(t.sessionLimiter, (key) => LIMITER[key] || key), 'O veredito de cada sessão gravada (com PresentMon, quem segurou os quadros decide).')])
+      + group('Imunidade dos PCs', [card('Avisos por área (PCs)', nice(t.imunidade, (key) => IMUNIDADE[key] || key), 'Cada PC conta uma vez por área no período. Só a área e a gravidade chegam aqui.'),
+        card('Os urgentes (PCs)', nice(t.imunidadeUrgente, (key) => IMUNIDADE[key] || key))])
       + group('Uso', [card('Telas mais abertas', nice(t.views)), card('Tempo em foco por tela (minutos)', minutes(t.viewTime)), card('Recursos usados', t.features), card('Botões dos cartões de recurso', t.actions), card('Atalhos e extras', nice(t.ui))])
       + (numbers ? group('Desempenho e saúde', [numbers]) : '')
       + group('Diagnóstico do app', [

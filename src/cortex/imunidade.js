@@ -172,6 +172,7 @@
   }
 
   /* ---------------- tudo junto ---------------- */
+  const AREAS = new Set(['nvme', 'memoria', 'bateria', 'autopsia', 'drivers', 'deriva', 'conexao', 'windows-update', 'shader', 'emboscada']);
   /** Os avisos que vale levar ao portão do Cortex (com a surpresa em bits quando o chamador a calcula). */
   function avisos(r = {}) {
     const out = [];
@@ -188,6 +189,20 @@
     if (r.emboscadas && r.emboscadas.aviso) out.push({ id: 'imunidade:emboscada', tipo: 'manutencao', texto: r.emboscadas.aviso.texto });
     return out;
   }
+  /**
+   * Os avisos sem nada que diga de quem são: a área (nome fixo) e a gravidade (1 atenção, 2 urgente, 3 não pode esperar).
+   * É o que vai na telemetria, para quem a ligou: nunca o modelo da peça, o número de série, o nome do driver ou a frase.
+   */
+  function niveis(lista) {
+    const out = {};
+    for (const a of Array.isArray(lista) ? lista : []) {
+      const area = String(a?.id || '').split(':')[1];
+      if (!AREAS.has(area)) continue;
+      const nivel = a.urgente ? 3 : a.tipo === 'critico' ? 2 : 1;
+      out[area] = Math.max(out[area] || 0, nivel);
+    }
+    return out;
+  }
 
-  return { CARENCIA, VULNERAVEIS, ...Pecas, ...Parada, ...Calor, ...Windows, drivers, taintLetras, shader, freio, conexao, avisos };
+  return { niveis, CARENCIA, VULNERAVEIS, ...Pecas, ...Parada, ...Calor, ...Windows, drivers, taintLetras, shader, freio, conexao, avisos };
 }));

@@ -8,6 +8,7 @@
  *  - quanto o próprio Nexo pesou (CPU e memória, com e sem foco), quadros do céu, travadas da interface e tempo
  *    de abertura; uso da placa de vídeo com o Nexo na frente (Completo ou Leve) e em segundo plano;
  *  - médias do dia do PC (processador, memória, vídeo, maior temperatura, disco);
+ *  - avisos da Imunidade do dia: só a área (bateria, disco, memória…) e a gravidade, sem modelo nem número de série;
  *  - ajustes do app (efeitos, cor, céu, ritmo das leituras, perfil) e quantos jogos por loja (sem os nomes).
  * O hardware, os monitores e o estado dos sensores o processo principal junta na hora de enviar.
  * Fica tudo neste PC enquanto a telemetria estiver desligada; com ela desligada nada sai.
@@ -151,6 +152,15 @@
 
   addEventListener('beforeunload', () => { closeView(); dirty = true; save(); });
 
+  // Imunidade: a área e a gravidade de cada aviso do dia (o pior nível do dia fica). Só os nomes desta lista.
+  const AREAS = new Set(['nvme', 'memoria', 'bateria', 'autopsia', 'drivers', 'deriva', 'conexao', 'windows-update', 'shader', 'emboscada']);
+  Nexo.on('imunidade', (niveis) => {
+    const b = bucket();
+    b.imunidade ||= {};
+    for (const [area, nivel] of Object.entries(niveis || {})) if (AREAS.has(area) && [1, 2, 3].includes(nivel)) b.imunidade[area] = Math.max(b.imunidade[area] || 0, nivel);
+    dirty = true;
+  });
+
   /* ---------- Resumo de um dia ---------- */
   const avg = (pair) => (pair?.[1] ? Math.round((pair[0] / pair[1]) * 10) / 10 : null);
   const top = (map, n) => Object.fromEntries(Object.entries(map || {}).sort((a, b) => b[1] - a[1]).slice(0, n));
@@ -219,7 +229,9 @@
       settings: settings(),
       library: extra.library,
       lab: { sessions: extra.sessions, journal: extra.journal, runs: extra.labRuns },
-      bottleneck: bottleneck(day)
+      bottleneck: bottleneck(day),
+      // Sem leitura no dia, a parte não vai: "não olhou" é diferente de "olhou e está tudo certo".
+      imunidade: b.imunidade ? { avisos: b.imunidade } : undefined
     };
   }
 

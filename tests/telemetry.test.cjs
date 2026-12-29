@@ -173,3 +173,39 @@ test('A06/A15: arquivo do diagnóstico com formato errado não quebra nada; diag
   assert.ok(errors.includes('ler'), 'o arquivo cortado também aparece');
   assert.equal(full.summary('2026-11-10').events['diag.falhas'], 1, 'a falha do próprio diagnóstico aparece na telemetria');
 });
+
+test('Imunidade na telemetria: só a área e a gravidade saem do PC, e o servidor conta cada PC uma vez por área', async () => {
+  const Imunidade = require('../src/cortex/imunidade.js');
+  const lista = [
+    { id: 'imunidade:nvme:9f2c-serial', tipo: 'critico', urgente: true, texto: 'O SSD Marca X vai parar' }, { id: 'imunidade:nvme:outro', tipo: 'manutencao', texto: 'y' },
+    { id: 'imunidade:drivers', tipo: 'critico', texto: 'RTCore64.sys' }, { id: 'imunidade:bateria', tipo: 'manutencao', texto: 'z' }, { id: 'outra:coisa', tipo: 'critico' }, null
+  ];
+  const niveis = Imunidade.niveis(lista);
+  assert.deepEqual(niveis, { nvme: 3, drivers: 2, bateria: 1 });
+  assert.deepEqual(Imunidade.niveis(null), {});
+  // Toda área que a análise pode avisar tem lugar na lista da tela.
+  const ruim = { estado: 'critico', itens: [{ nivel: 'critico', texto: 'x' }] };
+  const todas = Imunidade.niveis(Imunidade.avisos({ nvme: [ruim], memoria: ruim, bateria: ruim, autopsia: ruim, drivers: ruim, deriva: ruim, conexao: ruim, circulo: ruim, shader: { ...ruim, estourou: true }, emboscadas: { aviso: { texto: 'x' } } }));
+  assert.equal(Object.keys(todas).length, 10);
+
+  const day = Date.UTC(2026, 10, 6, 15);
+  const t = loadTelemetry({ now: day });
+  const resumo = () => t.context.Nexo.telemetry.summary('2026-11-06');
+  assert.equal(resumo().imunidade, undefined, 'sem leitura no dia, a parte não vai');
+  t.emit('imunidade', {});
+  assert.deepEqual(JSON.parse(JSON.stringify(resumo().imunidade)), { avisos: {} }, 'olhou e está tudo certo');
+  t.emit('imunidade', { ...todas, 'C:\\Users\\samue': 2, bateria: 99 });
+  t.emit('imunidade', { nvme: 1 });
+  const enviado = JSON.parse(JSON.stringify(resumo().imunidade));
+  assert.equal(Object.keys(enviado.avisos).length, 9, 'nome fora da lista e nível inventado ficam de fora');
+  assert.equal(enviado.avisos.nvme, 2, 'o pior nível do dia fica');
+
+  const { cleanTelemetry } = await import('../server/src/validate.js');
+  const { aggregateTelemetry } = await import('../server/src/telemetria.js');
+  assert.deepEqual(cleanTelemetry({ imunidade: { avisos: { nvme: 3 }, modelo: 'Marca X' } }), { imunidade: { avisos: { nvme: 3 } } });
+  const linha = (install_id, dia, avisos) => ({ install_id, day: dia, version: '0.11.21', platform: 'win32', data: JSON.stringify(avisos ? { imunidade: { avisos } } : {}) });
+  const total = aggregateTelemetry([linha('a', '2026-11-05', { bateria: 1 }), linha('a', '2026-11-06', { bateria: 2 }), linha('b', '2026-11-06', {}), linha('c', '2026-11-06', null)]);
+  const de = (lista2) => Object.fromEntries(lista2.map((i) => [i.key, i.n]));
+  assert.deepEqual(de(total.imunidade), { 'com-aviso': 1, bateria: 1, 'sem-aviso': 1 });
+  assert.deepEqual(de(total.imunidadeUrgente), { bateria: 1 });
+});

@@ -114,7 +114,7 @@
     if (!bridge?.imunidadeScan || loading) return;
     if (!force && data && Date.now() - loadedAt < 10 * 60000) { analysis = analyze(data); render(); return; }
     loading = true; render();
-    try { data = await bridge.imunidadeScan({ force }); loadedAt = Date.now(); analysis = analyze(data); } catch (error) { toast(error?.message || t('imunidade.tela.naoConseguiLerAgora')); }
+    try { data = await bridge.imunidadeScan({ force }); loadedAt = Date.now(); analysis = analyze(data); if (analysis) window.Nexo?.emit?.('imunidade', I.niveis(I.avisos(analysis))); } catch (error) { toast(error?.message || t('imunidade.tela.naoConseguiLerAgora')); }
     loading = false; render();
     window.Nexo?.emit?.('imunidade');
   }
