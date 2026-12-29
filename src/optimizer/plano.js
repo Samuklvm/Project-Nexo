@@ -179,9 +179,10 @@
    *  power     — { active: guid, overlayAc: guid };
    *  interrupcoes — [{ device, what: 'msi' | 'nucleos', nome, tipo }], de electron/windows/irq-msix.cjs;
    *  nicTweaks — catálogo da placa de rede (vem do processo principal);
+   *  redeSegurou — { vezes, quem } quando um driver de rede segurou o processador em travadas (electron/windows/rede-dpc.cjs);
    *  allowRisk — até onde o modo autônomo vai sozinho ('baixo' | 'moderado' | 'alto').
    */
-  function buildPlan({ report = null, scan = null, startup = [], nics = [], game = null, power = null, interrupcoes = [], nicTweaks = [], allowRisk = 'moderado', sensors = true } = {}) {
+  function buildPlan({ report = null, scan = null, startup = [], nics = [], game = null, power = null, interrupcoes = [], nicTweaks = [], redeSegurou = null, allowRisk = 'moderado', sensors = true } = {}) {
     const ctx = contextOf({ report, scan, game });
     const steps = [];
     const allowed = (risk) => (RISK_RANK[risk] || 3) <= (RISK_RANK[allowRisk] || 2);
@@ -200,15 +201,15 @@
     /* ---------- Rede ---------- */
     for (const nic of nics) {
       for (const tweak of nicTweaks) {
-        if (tweak.media !== nic.media) continue;
+        if (tweak.media !== nic.media || (tweak.medida === 'oferece' && !redeSegurou)) continue;
         const prop = (nic.props || []).find((item) => item.keyword === tweak.keyword);
         if (!prop || prop.value === null || prop.value === undefined) continue;
         const current = String(prop.value);
         if (current === tweak.target) continue;
         if (tweak.from && !tweak.from.includes(current)) continue;
         if (Array.isArray(prop.valid) && prop.valid.length && !prop.valid.map(String).includes(tweak.target)) continue;
-        add({ id: `rede-${nic.guid.slice(1, 9)}-${tweak.keyword.replace(/\W/g, '').toLowerCase()}`, category: 'rede', kind: 'nic', placa: nic.name, method: 'aplicar', admin: true, risk: tweak.risk, evidence: tweak.evidence,
-          title: `${nic.media === 'wifi' ? 'Wi-Fi' : t('cortex.plano.redeCabeada')}: ${tweak.label}`, why: `${tweak.why} ${t('cortex.plano.placa', { name: nic.name })}`, from: prop.display || current, to: tweak.target === '0' ? t('cortex.plano.desligado') : t('cortex.plano.ligado'),
+        add({ id: `rede-${nic.guid.slice(1, 9)}-${tweak.keyword.replace(/\W/g, '').toLowerCase()}`, category: 'rede', kind: 'nic', placa: nic.name, method: 'aplicar', admin: true, risk: tweak.risk, evidence: tweak.evidence, ...(tweak.medida ? { selected: Boolean(redeSegurou) } : {}),
+          title: `${nic.media === 'wifi' ? 'Wi-Fi' : t('cortex.plano.redeCabeada')}: ${tweak.label}`, why: [tweak.why, tweak.medida && redeSegurou && t('cortex.plano.redeSegurou', redeSegurou), t('cortex.plano.placa', { name: nic.name })].filter(Boolean).join(' '), from: prop.display || current, to: tweak.target === '0' ? t('cortex.plano.desligado') : t('cortex.plano.ligado'),
           change: { kind: 'nic', guid: nic.guid, keyword: tweak.keyword } });
       }
     }

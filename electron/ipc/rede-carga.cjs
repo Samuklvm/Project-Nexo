@@ -6,7 +6,7 @@
 const path = require('path');
 const { Worker } = require('worker_threads');
 const { TETO } = require('../net/carga.cjs');
-const { subida, textos } = require('../net/rpm.cjs');
+const { limite, nivel, subida, textos } = require('../net/rpm.cjs');
 const { fmtNumber, t } = require('../../src/i18n.js');
 
 const CHAVE = 'rede.carga';
@@ -38,24 +38,32 @@ module.exports = function instalar(nx) {
     return t(SEM_CAMINHO.test(codigo) ? 'system.rede.cargaSemCaminho' : 'system.rede.cargaFalhou');
   }
 
-  registerIpcHandler('net:carga', async () => {
-    if (atual) throw new Error(t('system.rede.diagnosticoRedeJaEstaRodando'));
-    if (labState.running) throw new Error(t('system.rede.laboratorioEstaMedindoAgoraEspere'));
-    if (nx.emJogo?.() === true) throw new Error(t('system.rede.cargaComJogo'));
+  const ocupado = (chave) => Object.assign(new Error(t(chave)), { daPessoa: true }); // já vem pronto para a pessoa ler
+  /** Uma medida por vez, com o PC livre. Quem usa o resultado decide se ele vira "a última". */
+  async function medir() {
+    if (atual) throw ocupado('system.rede.diagnosticoRedeJaEstaRodando');
+    if (labState.running) throw ocupado('system.rede.laboratorioEstaMedindoAgoraEspere');
+    if (nx.emJogo?.() === true) throw ocupado('system.rede.cargaComJogo');
     atual = { parar: () => {} };
     try {
       await nx.yieldCortex?.();
+      return await rodar();
+    } finally { atual = null; }
+  }
+
+  registerIpcHandler('net:carga', async () => {
+    try {
       const anterior = ultima();
-      const medida = await rodar();
-      abrirEstado().save(CHAVE, medida);
-      return { medida, ...textos(medida, { t, fmtNumber }), sobe: subida(medida), anterior: anterior ? { at: anterior.at, sobe: subida(anterior) } : null };
+      const medida = await medir();
+      nx.redeCarga.guardar(medida);
+      return { medida, ...textos(medida, { t, fmtNumber }), sobe: subida(medida), limites: nivel(medida) === 'ok' ? null : { download: limite(medida.download?.mbps ?? 0), envio: limite(medida.envio?.mbps ?? 0) }, anterior: anterior ? { at: anterior.at, sobe: subida(anterior) } : null };
     } catch (erro) {
       if (erro.message === 'parado') return { parado: true };
       nx.crumb('rede-carga', 'falhou', String(erro.message).slice(0, 80));
-      throw new Error(frase(erro.message));
-    } finally { atual = null; }
+      throw erro.daPessoa ? erro : new Error(frase(erro.message));
+    }
   });
   registerIpcHandler('net:carga-parar', async () => { atual?.parar(); return { ok: true }; });
 
-  nx.redeCarga = { teto: TETO, ultima };
+  nx.redeCarga = { teto: TETO, ultima, medir, frase, guardar: (medida) => abrirEstado().save(CHAVE, medida) };
 };

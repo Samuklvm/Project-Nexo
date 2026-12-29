@@ -51,12 +51,16 @@ async function principal() {
   assert.equal(precisaLimpar(cheia.antes), true, 'o app e o serviço fazem a mesma conta');
   assert.ok(cheia.depois.livre > cheia.antes.livre + GB, 'o que estava em espera ficou livre');
 
+  // Outros programas usam a memória no meio da conta (o Windows Update, 2 GB em segundos): a leitura do serviço cabe entre
+  // a do Windows de antes e a de depois dela.
+  const contador = async () => Number((await run(POWERSHELL, ['-NoProfile', '-Command', '(Get-CimInstance Win32_PerfRawData_PerfOS_Memory).FreeAndZeroPageListBytes'])).stdout.trim());
+  const antes = await contador();
   const folga = await pedir();
+  const depois = await contador();
   assert.deepEqual([folga.ok, folga.limpou, folga.motivo], [true, false, 'folga']);
   assert.ok(Math.abs(folga.antes.total - os.totalmem()) < 0.1 * GB);
-  const contador = Number((await run(POWERSHELL, ['-NoProfile', '-Command', '(Get-CimInstance Win32_PerfRawData_PerfOS_Memory).FreeAndZeroPageListBytes'])).stdout.trim());
-  console.log('livre pelo serviço:', emGB(folga.antes), 'pelo contador do Windows:', (contador / GB).toFixed(3));
-  assert.ok(Math.abs(folga.antes.livre - contador) < GB, 'a memória livre é a mesma que o Windows conta');
+  console.log('livre pelo serviço:', emGB(folga.antes), 'pelo contador do Windows, antes e depois:', (antes / GB).toFixed(3), (depois / GB).toFixed(3));
+  assert.ok(folga.antes.livre > Math.min(antes, depois) - GB && folga.antes.livre < Math.max(antes, depois) + GB, 'a memória livre é a mesma que o Windows conta');
   console.log('ok');
 }
 

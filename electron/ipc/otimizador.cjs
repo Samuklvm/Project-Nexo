@@ -13,6 +13,7 @@ const NexoDeepRules = require('../../src/deep-analysis.js');
 const OptimizerActions = require('../optimizer-actions.cjs');
 const { createOptimizerSystem } = require('../optimizer-system.cjs');
 const { noDiario } = require('../windows/irq-msix.cjs');
+const { redeSegurou } = require('../windows/rede-dpc.cjs');
 const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
@@ -56,7 +57,7 @@ module.exports = function instalar(nx) {
     const sensors = Number.isFinite(pre?.tempC);
     const parados = await nx.inicioRapido.parados().catch(() => new Map());
     for (const item of startup) item.parado = parados.get(`${item.source}:${item.name}`);
-    const plan = NexoOptimizer.buildPlan({ report: { ...report, plan: deepPlanOf(report) }, scan, startup, nics, game, power, interrupcoes, nicTweaks: OptimizerActions.NIC_TWEAKS, allowRisk, sensors });
+    const plan = NexoOptimizer.buildPlan({ report: { ...report, plan: deepPlanOf(report) }, scan, startup, nics, game, power, interrupcoes, nicTweaks: OptimizerActions.NIC_TWEAKS, redeSegurou: redeSegurou(await nx.cortex.incidentes({ limit: 100 })), allowRisk, sensors });
     optState.plan = { ...plan, at: Date.now(), game, reportAt: report.at };
     nx.cortex.observePlan(plan); // os itens do plano viram propostas do Cortex (só ids, títulos, risco e ajustes do lab)
     return { supported: true, plan: publicPlan(plan), sensors, onBattery: Boolean(pre?.onBattery), reportAt: report.at, startupCount: startup.filter((item) => item.enabled).length };

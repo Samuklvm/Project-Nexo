@@ -9,6 +9,7 @@
  *   fica <arquivo>          a mudança continua depois, e no reinício   → ok
  *   solta <arquivo>         fica como está, mas só até reiniciar       → ok
  *   zramfica                a compressão de agora fica até reiniciar  → ok
+ *   fila, avisos, eco…      os da placa de rede (linux/mesa-casca-rede.cjs)
  *   volta                   devolve tudo o que não "fica"              → ok
  *
  * Só os arquivos da lista `serve` podem ser tocados. Quando a entrada acaba (o Nexo fechou, caiu ou foi encerrado), ela
@@ -19,6 +20,8 @@
  * até 5 s. Se nem assim, nada foi zerado, e basta religar.
  */
 'use strict';
+
+const { PEDIDOS, REDE } = require('./mesa-casca-rede.cjs');
 
 const ANOTACOES = '/run/nexo-mesa';
 const GUARDADO = '/etc/tmpfiles.d/nexo-ajustes.conf';
@@ -87,8 +90,10 @@ troca() { # disco tipo
   monta "$1" "$agora" "$tam" "$lim" "$4" "$d" || { echo perdida; return 1; }
   echo recusou; return 1
 }
+${REDE}
+pendente() { for n in ordem zram fila avisos; do [ -e "$D/$n" ] && return 0; done; return 1; }
 volta() {
-  ruim=0
+  ruim=0; volta_rede || ruim=1
   if [ -e "$D/ordem" ]; then
     while read -r f; do
       serve "$f" || continue
@@ -113,11 +118,11 @@ fica() {
 }
 if [ -e "$D/pid" ] && grep -q nexo-mesa "/proc/$(cat "$D/pid")/cmdline" 2>/dev/null; then echo ocupada; exit 3; fi
 mkdir -p "$D/v" && echo $$ > "$D/pid" || { echo erro; exit 4; }
-[ -e "$D/ordem" ] || [ -e "$D/zram" ] && volta
-fim() { trap '' INT TERM HUP; volta; rm -f "$D/pid"; [ -e "$D/ordem" ] || [ -e "$D/zram" ] || rm -rf "$D"; exit 0; }
+pendente && volta
+fim() { trap '' INT TERM HUP; volta; rm -f "$D/pid"; pendente || rm -rf "$D"; exit 0; }
 trap fim INT TERM HUP
 echo pronta
-while read -r c a b resto; do
+while read -r c a b e resto; do
   case $c in
     guarda|poe|fica|solta) serve "$a" || { echo 'erro fora'; continue; };;
   esac
@@ -128,6 +133,7 @@ while read -r c a b resto; do
       if ! anota "$a"; then echo 'erro leitura'; elif escreve "$a" "$b"; then echo "ok $(le "$a")"; else echo 'erro recusou'; fi;;
     zram) if m=$(troca "$a" "$b"); then echo "ok $(le "/sys/block/$a/comp_algorithm")"; else echo "erro $m"; fi;;
     zramfica) rm -f "$D/zram"; echo ok;;
+${PEDIDOS}
     fica) if fica "$a"; then echo ok; else echo 'erro gravar'; fi;;
     solta) sem_linha "$a"; esquece "$a"; echo ok;;
     volta) if volta; then echo ok; else echo 'erro voltar'; fi;;
