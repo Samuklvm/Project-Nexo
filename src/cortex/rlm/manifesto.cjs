@@ -75,8 +75,10 @@ const EVENTOS = Object.freeze([
 ]);
 const TEXTOS = Object.freeze([['conclusao', 'Conclusões'], ['receita', 'Provado neste PC'], ['replay', 'Erros de previsão'], ['reflexao', 'Reflexões'], ['lembranca', 'Lembranças']]);
 
-function partes({ memory, agora, investigacoes }) {
+function partes({ memory, agora, investigacoes, imunidade }) {
   const out = [];
+  // O que já está avisado sobre as peças e o Windows: sem ponteiro, porque é a leitura de agora, não uma lembrança.
+  if (imunidade.length) out.push({ titulo: 'Avisos da Imunidade agora', total: imunidade.length, linhas: imunidade.map((texto) => `- ${curto(texto, 220)}`) });
   if (investigacoes.length) out.push({ titulo: 'Investigações', total: investigacoes.length, linhas: investigacoes.map((i) => `[r:${i.inv}] ${quando(i.at)} ${curto(i.sintoma, 80)}: ${curto(i.status, 20)}`) });
   for (const [kind, titulo, linha] of EVENTOS) {
     const total = memory.countEvents(kind);
@@ -93,10 +95,11 @@ function partes({ memory, agora, investigacoes }) {
 
 /**
  * As linhas entram em rodadas (a mais nova de cada parte, depois a segunda…): com pouco espaço, toda parte aparece.
- * investigacoes: [{ inv, at, sintoma, status }], já com o rótulo da pessoa.
+ * investigacoes: [{ inv, at, sintoma, status }], já com o rótulo da pessoa. imunidade: os avisos e a vida dos SSDs, em
+ * frases prontas (resumoImunidade, electron/ipc/imunidade.cjs).
  */
-function montar({ memory, agora = Date.now(), investigacoes = [], maxChars = MAX_CHARS } = {}) {
-  const todas = partes({ memory, agora, investigacoes });
+function montar({ memory, agora = Date.now(), investigacoes = [], imunidade = [], maxChars = MAX_CHARS } = {}) {
+  const todas = partes({ memory, agora, investigacoes, imunidade });
   const cabeca = `Agora são ${quando(agora)}. Índice da memória deste PC; cada linha abre pelo ponteiro.`;
   if (!todas.length) return `${cabeca}\nA memória ainda está vazia.`;
   let sobra = maxChars - cabeca.length - todas.reduce((n, p) => n + p.titulo.length + 60, 0);

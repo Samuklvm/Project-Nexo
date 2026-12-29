@@ -149,7 +149,7 @@
   "src/cortex/rlm/forense.cjs": [1, "ia"],
   "src/cortex/rlm/investigador.cjs": [7, "ia"],
   "src/cortex/rlm/macros.cjs": [10, "ia"],
-  "src/cortex/rlm/manifesto.cjs": [11, "ia"],
+  "src/cortex/rlm/manifesto.cjs": [12, "ia"],
   "src/cortex/rlm/paginas.cjs": [4, "ia"],
   "src/cortex/rlm/quadro.cjs": [1, "ia"],
   "src/cortex/rlm/rlm-repl.cjs": [11, "ia"],

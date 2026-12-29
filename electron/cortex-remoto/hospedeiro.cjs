@@ -20,7 +20,7 @@ const { TIPO, criarPonte } = require('./ponte.cjs');
 const AMBIENTE_MS = 2000;
 /** Os métodos do createCortex que o app usa (tests/cortex-remoto.test.cjs confere com o Cortex de verdade). */
 const METODOS = Object.freeze([
-  'adotarMetodo', 'ajustarMetodos', 'answerTool', 'approve', 'armExtremo', 'cancelActive', 'checkRhythm', 'convites',
+  'adotarMetodo', 'ajustarMetodos', 'answerTool', 'antesDaParada', 'approve', 'armExtremo', 'cancelActive', 'checkRhythm', 'convites',
   'consultar', 'coordenador', 'coordenar', 'deny', 'discoveries', 'encerrarParadas', 'gameSessionsSince', 'get', 'guardarVetores', 'healthView', 'horasLigado',
   'importLegacy', 'incidentes', 'jornal', 'jornalLido', 'labForRun', 'labMemory', 'labRemember', 'labRestart', 'lembrar', 'linhaDoTempo', 'list', 'metodos',
   'migrateLab', 'migrateSessions', 'observeDeep', 'observeEvent', 'observeHealth', 'observeIncidente', 'observeMinute',

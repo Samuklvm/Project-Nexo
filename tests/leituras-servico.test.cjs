@@ -12,7 +12,7 @@ const { parseInventory } = require('../electron/deep-scan.cjs');
 const { TWEAKS } = require('../electron/system-scan.cjs');
 
 const HORA = 3600000;
-const DESPEJO = { arquivo: '122226-1.dmp', at: 1766400000000, bugcheck: 0x116, params: ['0xffffa001', '0x0', '0x0', '0x0'], modulos: [{ nome: 'nvlddmkm.sys', hits: 3 }] };
+const DESPEJO = { arquivo: '122226-1.dmp', at: 1766400000000, quando: 1766399000000, bugcheck: 0x116, params: ['0xffffa001', '0x0', '0x0', '0x0'], modulos: [{ nome: 'nvlddmkm.sys', hits: 3 }] };
 
 /** Um serviço que responde pelo mapa { verbo: resultado | função }, e anota o que recebeu. */
 function servico(respostas) {

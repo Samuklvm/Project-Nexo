@@ -235,7 +235,7 @@ module.exports = function instalar(nx) {
   // 0.11.18 (item 70): o driver de vídeo trocado há pouco vira pista do motor (o mesmo peek da Caixa-Preta).
   // 0.11.20: e os avisos dela viram a pergunta que o Cortex deixa pronta.
   const espiarImunidade = () => {
-    try { const im = nx.imunidade?.peek?.(); return im ? { driverMudouEm: im.driverMudouEm ?? null, aberturasDesde: im.aberturasDesde ?? null, avisos: nx.resumoImunidade?.()?.avisos || [] } : null; } catch { return null; }
+    try { const im = nx.imunidade?.peek?.(); const resumo = nx.resumoImunidade?.(); return im ? { driverMudouEm: im.driverMudouEm ?? null, aberturasDesde: im.aberturasDesde ?? null, avisos: resumo?.avisos || [], ssd: resumo?.ssd || [] } : null; } catch { return null; }
   };
   // 0.11.20: com um formato combinado (esquema), a IA pensa solta primeiro e só depois o texto dela é passado para o formato.
   const pensar = (extra) => async (messages, { trace = null, esquema = null, inteiro = false } = {}) => (await nx.menteViva.raciocinar(trace, (vivo) => {

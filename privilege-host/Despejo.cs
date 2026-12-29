@@ -7,7 +7,7 @@ namespace Nexo.PrivilegeHost;
 
 /*
  * Lê um despejo de tela azul (C:\Windows\Minidump) e devolve só o que a Imunidade usa: o código da parada, os quatro
- * parâmetros e os drivers que aparecem na pilha. O arquivo tem pedaços da memória do Windows e nunca sai do serviço.
+ * parâmetros, a hora e os drivers que aparecem na pilha. O arquivo tem pedaços da memória do Windows e nunca sai do serviço.
  * É a mesma leitura do parseKernelDump (electron/imunidade/despejo.cjs), e o teste compara as duas.
  */
 internal static partial class Despejo
@@ -26,7 +26,14 @@ internal static partial class Despejo
         var modulos = new JsonArray();
         try { foreach (Modulo modulo in Triagem(d, de64)) modulos.Add(new JsonObject { ["nome"] = modulo.Nome, ["hits"] = modulo.Vezes }); }
         catch (Exception erro) when (erro is ArgumentOutOfRangeException or OverflowException) { modulos.Clear(); } // lista quebrada: fica só o código da parada
-        return new JsonObject { ["bugcheck"] = U32(d, de64 ? 0x38 : 0x28), ["params"] = parametros, ["modulos"] = modulos };
+        return new JsonObject { ["bugcheck"] = U32(d, de64 ? 0x38 : 0x28), ["params"] = parametros, ["quando"] = de64 && d.Length >= 0xfb0 ? Hora(U64(d, 0xfa8)) : null, ["modulos"] = modulos };
+    }
+
+    /// <summary>A hora da parada em ms; nada quando o campo está vazio (fora de 2010 a 2100).</summary>
+    private static JsonNode? Hora(ulong filetime)
+    {
+        long ms = (long)(filetime / 10000) - 11644473600000;
+        return ms >= 1262304000000 && ms < 4102444800000 ? JsonValue.Create(ms) : null;
     }
 
     private static uint U32(ReadOnlySpan<byte> d, long onde) => BinaryPrimitives.ReadUInt32LittleEndian(d.Slice(checked((int)onde), 4));

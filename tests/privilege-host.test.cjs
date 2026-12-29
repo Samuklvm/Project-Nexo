@@ -207,10 +207,12 @@ test('serviço em C#: aperto de mão, catálogo, contador e HMAC', { skip: proce
   quebrado.writeUInt32LE(5000, T + 0x34);
   const longe = Buffer.from(buf);
   longe.writeUInt32LE(0xfffffff0, T + 0x30);
-  for (const dmp of [buf, quebrado, longe, buf.subarray(0, 0x2100), buf.subarray(0, 0x3010), Buffer.alloc(0x2000)]) {
+  const semHora = Buffer.from(buf);
+  semHora.write('PAGEPAGE', 0xfa8, 'latin1');
+  for (const dmp of [buf, quebrado, longe, semHora, buf.subarray(0, 0x2100), buf.subarray(0, 0x3010), Buffer.alloc(0x2000)]) {
     const js = parseKernelDump(dmp);
     const { feito } = (await s.pedir('crash-dumps', { dmp: dmp.toString('base64') })).result;
-    assert.deepEqual(feito, js ? { bugcheck: js.bugcheck, params: js.params, modulos: js.modulos } : 'nada');
+    assert.deepEqual(feito, js ? { bugcheck: js.bugcheck, params: js.params, quando: js.quando, modulos: js.modulos } : 'nada');
   }
   // Quem segura o PC acordado: só o nome sai, em qualquer idioma do Windows, e a seção que não impede de dormir fica fora.
   const pedidos = async (...linhas) => (await s.pedir('power-requests', { texto: linhas.join('\r\n') })).result.feito;

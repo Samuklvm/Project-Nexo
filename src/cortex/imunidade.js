@@ -4,8 +4,7 @@
  * Windows Update, e nada apaga cache de shader sozinho.
  *
  *  1. nvmeLog, nvme, bateria e memoria: as peças que gastam, em imunidade-pecas.js (dividido na 0.11.21).
- *  2. autopsia(dumps, eventos): tela azul sem WinDbg. O código de parada vem do cabeçalho do arquivo de despejo, o
- *     suspeito vem dos endereços da pilha que caem dentro de um driver; erro WHEA minutos antes aponta hardware.
+ *  2. autopsia(dumps, eventos): tela azul sem WinDbg, em imunidade-parada.js.
  *  3. drivers(auditoria): assinatura Authenticode, HVCI rodando de verdade, lista de bloqueio de drivers vulneráveis,
  *     drivers vulneráveis conhecidos (WinRing0 e cia.). No Linux, as letras do kernel "tainted".
  *  4. shader(caches, ctx): o oráculo do cache de shader. Nunca apagar cache saudável; depois de driver novo, esperar 5
@@ -13,90 +12,19 @@
  *     caches que a Steam e o driver NVIDIA deixam passar do tamanho (0.11.20).
  *  5. freio(amostras, eventos): o desembaralhador de throttling. Calor no silício x fome de energia (VRM/PPT/TDC/EDC,
  *     limite de energia da placa) x rédea do firmware (Kernel-Processor-Power 37, PROCHOT).
- *  6. calorDia(linhas) / deriva(dias): o quanto o PC esquenta para a mesma carga, dia a dia, e a tendência (pasta
- *     térmica secando, poeira, ventoinha).
+ *  6. calorDia(linhas) / deriva(dias): o quanto o PC esquenta para a mesma carga ao longo dos meses, em imunidade-calor.js.
  *  7. conexao(placas): a placa de vídeo que passou a falar com a placa-mãe mais devagar do que já falou (0.11.20).
- *  8. emboscadas(info, habito, agora): o escudo contra a manutenção do Windows que acorda no meio da partida.
+ *  8. emboscadas, horasDoWindows e emCirculo: o Windows Update, em imunidade-windows.js.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./imunidade-pecas.js'));
-  else root.NexoImunidade = factory(root.NexoImunidadePecas);
-}(typeof self !== 'undefined' ? self : this, (Pecas) => {
-  const { t, tp, fmtNumber, fmtDate, fmtList } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
-  const DIA = 86400000;
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./imunidade-pecas.js'), require('./imunidade-parada.js'), require('./imunidade-calor.js'), require('./imunidade-windows.js'));
+  else root.NexoImunidade = factory(root.NexoImunidadePecas, root.NexoImunidadeParada, root.NexoImunidadeCalor, root.NexoImunidadeWindows);
+}(typeof self !== 'undefined' ? self : this, (Pecas, Parada, Calor, Windows) => {
+  const { t, tp, fmtNumber, fmtList } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
-  const r1 = (v) => (finite(v) ? Math.round(v * 10) / 10 : null);
   const O = 'imunidade.orgao';
   const decimal = (v) => (finite(v) ? fmtNumber(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '--');
   const { pior } = Pecas;
-
-  /* ---------------- 2. Autópsia de tela azul ---------------- */
-  const PARADAS = {
-    0x0a: ['IRQL_NOT_LESS_OR_EQUAL', 'driver'], 0x1a: ['MEMORY_MANAGEMENT', 'memoria'], 0x1e: ['KMODE_EXCEPTION_NOT_HANDLED', 'driver'],
-    0x3b: ['SYSTEM_SERVICE_EXCEPTION', 'driver'], 0x50: ['PAGE_FAULT_IN_NONPAGED_AREA', 'memoria'], 0x7e: ['SYSTEM_THREAD_EXCEPTION_NOT_HANDLED', 'driver'],
-    0x7f: ['UNEXPECTED_KERNEL_MODE_TRAP', 'hardware'], 0x9f: ['DRIVER_POWER_STATE_FAILURE', 'driver'],
-    0xc2: ['BAD_POOL_CALLER', 'driver'], 0xd1: ['DRIVER_IRQL_NOT_LESS_OR_EQUAL', 'driver'], 0xef: ['CRITICAL_PROCESS_DIED', 'sistema'],
-    0xf4: ['CRITICAL_OBJECT_TERMINATION', 'disco'], 0x7a: ['KERNEL_DATA_INPAGE_ERROR', 'disco'], 0x77: ['KERNEL_STACK_INPAGE_ERROR', 'disco'],
-    0x101: ['CLOCK_WATCHDOG_TIMEOUT', 'processador'], 0x109: ['CRITICAL_STRUCTURE_CORRUPTION', 'memoria'], 0x116: ['VIDEO_TDR_FAILURE', 'video'],
-    0x117: ['VIDEO_TDR_TIMEOUT_DETECTED', 'video'], 0x119: ['VIDEO_SCHEDULER_INTERNAL_ERROR', 'video'], 0x124: ['WHEA_UNCORRECTABLE_ERROR', 'hardware'],
-    0x12b: ['FAULTY_HARDWARE_CORRUPTED_PAGE', 'memoria'], 0x133: ['DPC_WATCHDOG_VIOLATION', 'driver'], 0x139: ['KERNEL_SECURITY_CHECK_FAILURE', 'driver'],
-    0x13a: ['KERNEL_MODE_HEAP_CORRUPTION', 'driver'], 0x154: ['UNEXPECTED_STORE_EXCEPTION', 'disco'], 0x1d8: ['ATTEMPTED_SWITCH_FROM_DPC', 'driver'],
-    0x9c: ['MACHINE_CHECK_EXCEPTION', 'hardware'], 0x19: ['BAD_POOL_HEADER', 'driver'], 0x18b: ['SECURE_KERNEL_ERROR', 'sistema']
-  };
-  /** O driver em palavras de gente (o nome do arquivo continua aparecendo). */
-  const DONOS = [
-    [/^nvlddmkm|^nvhda/i, 'videoNvidia', 'video'], [/^amdkmdag|^atikmdag|^atikmpag|^amdkmpfd/i, 'videoAmd', 'video'],
-    [/^igdkmd|^igfx/i, 'videoIntel', 'video'], [/^dxgkrnl|^dxgmms/i, 'directx', 'video'],
-    [/^usbxhci|^usbhub|^ucx01000|^usbport/i, 'usb', 'usb'], [/^stornvme|^storport|^iastor|^storahci|^disk\.sys|^classpnp/i, 'disco', 'disco'],
-    [/^ntfs|^fltmgr|^wof/i, 'arquivos', 'disco'], [/^rt[0-9a-z]*\.sys|^e1[dr]|^netwtw|^netwbw|^athw|^rtwlan|^ndis|^tcpip|^netio/i, 'rede', 'rede'],
-    [/^hal\.dll/i, 'hal', 'hardware'], [/^wdf01000|^wdfilter|^mpfilter/i, 'framework', 'driver'],
-    [/^winring0|^rtcore64|^gdrv|^asrdrv|^asio|^dbutil/i, 'acessoDireto', 'driver'],
-    [/^ks\.sys|^portcls|^hdaudbus|^rtkvhd|^nvvad|^nahimic/i, 'audio', 'audio']
-  ];
-  function donoDe(nome) {
-    const n = String(nome || '').toLowerCase();
-    const hit = DONOS.find(([re]) => re.test(n));
-    return hit ? { texto: t(`${O}.dono.${hit[1]}`), area: hit[2] } : null;
-  }
-  const IGNORAR_PILHA = /^(ntoskrnl\.exe|ntkrnlmp\.exe|ntkrnlpa\.exe|ntkrpamp\.exe|hal\.dll|ci\.dll|clipsp\.sys|pshed\.dll|kdcom\.dll|cng\.sys|ksecdd\.sys|werkernel\.sys)$/i;
-  /**
-   * dumps: [{ arquivo, at, bugcheck, params, modulos? [{ nome, hits }] }] (de electron/imunidade.cjs, o leitor de
-   * despejo). eventos: { whea: [{ at, id }], tdr: [{ at, driver }] }. Devolve os casos (mais novo primeiro) e o padrão.
-   */
-  function autopsia(dumps, eventos = {}) {
-    const whea = (eventos.whea || []).filter((e) => e && finite(e.at));
-    const tdr = (eventos.tdr || []).filter((e) => e && finite(e.at));
-    const casos = (Array.isArray(dumps) ? dumps : []).filter((d) => d && finite(d.at)).sort((a, b) => b.at - a.at).slice(0, 20).map((d) => {
-      const code = finite(d.bugcheck) ? d.bugcheck : null;
-      const [nome, area] = code !== null && PARADAS[code] ? PARADAS[code] : [code !== null ? `0x${code.toString(16).toUpperCase()}` : null, 'desconhecido'];
-      const perto = (lista, antes, depois) => lista.filter((e) => e.at >= d.at - antes && e.at <= d.at + depois);
-      const wheaPerto = perto(whea, 10 * 60000, 60000);
-      const tdrPerto = perto(tdr, 10 * 60000, 60000);
-      const suspeitos = (d.modulos || []).filter((m) => m && m.nome && !IGNORAR_PILHA.test(m.nome)).sort((a, b) => (b.hits || 0) - (a.hits || 0)).slice(0, 3);
-      let suspeito = suspeitos[0] ? suspeitos[0].nome : null;
-      if (!suspeito && tdrPerto.length) suspeito = tdrPerto[0].driver || null;
-      const dono = suspeito ? donoDe(suspeito) : null;
-      const hardware = wheaPerto.length > 0 || area === 'hardware';
-      let leitura;
-      if (hardware) leitura = t(wheaPerto.length ? `${O}.parada.hardwareAntes` : `${O}.parada.hardware`);
-      else if (dono) leitura = t(`${O}.parada.pilhaComDono`, { arquivo: suspeito, dono: dono.texto });
-      else if (suspeito) leitura = t(`${O}.parada.pilha`, { arquivo: suspeito });
-      else leitura = t(area === 'memoria' ? `${O}.parada.memoria` : area === 'video' ? `${O}.parada.video` : `${O}.parada.semPista`);
-      return { arquivo: d.arquivo || null, at: d.at, codigo: code, nome: nome || t(`${O}.parada.semCodigo`), area: hardware ? 'hardware' : dono ? dono.area : area, suspeito, dono: dono ? dono.texto : null, outros: suspeitos.slice(1).map((m) => m.nome), whea: wheaPerto.length, tdr: tdrPerto.length, leitura };
-    });
-    const contagem = {};
-    for (const c of casos) { const k = c.suspeito || c.nome; contagem[k] = (contagem[k] || 0) + 1; }
-    const [padrao, vezes] = Object.entries(contagem).sort((a, b) => b[1] - a[1])[0] || [null, 0];
-    const itens = [];
-    if (vezes >= 2) {
-      const dono = donoDe(padrao);
-      itens.push({ nivel: 'atencao', texto: dono ? t(`${O}.parada.padraoComDono`, { vezes, total: casos.length, lugar: padrao, dono: dono.texto }) : t(`${O}.parada.padrao`, { vezes, total: casos.length, lugar: padrao }) });
-    }
-    if (casos.some((c) => c.area === 'hardware')) itens.push({ nivel: 'critico', texto: t(`${O}.parada.comHardware`) });
-    const wheaSoltos = whea.length;
-    if (wheaSoltos >= 3 && !casos.length) itens.push({ nivel: 'atencao', texto: t(`${O}.parada.wheaSoltos`, { total: wheaSoltos }) });
-    return { casos, padrao: vezes >= 2 ? padrao : null, estado: casos.length ? (pior(itens) === 'ok' ? 'atencao' : pior(itens)) : pior(itens), itens };
-  }
 
   /* ---------------- 3. Auditoria de drivers ---------------- */
   /** Drivers com falha pública de acesso direto ao Ring 0 (bloqueados pela lista da Microsoft em versões vulneráveis). */
@@ -116,7 +44,7 @@
   }
   /**
    * a: { platform, hvci: { running, configured, emulado? }, blocklist: true|false|null, certPadding: true|false|null,
-   *      drivers: [{ nome, caminho, status, assinante }], pawnio: { presente, assinado } | null,
+   *      drivers: [{ nome, caminho, status, assinante }], pawnio: { presente, assinado, trocado } | null,
    *      tainted: { valor, modulos: [{ nome, letras }] } }
    */
   function drivers(a = {}) {
@@ -142,7 +70,8 @@
     if (a.blocklist === false) itens.push({ nivel: 'atencao', texto: t(`${O}.driver.bloqueioDesligado`) });
     else if (a.blocklist === true) itens.push({ nivel: 'ok', texto: t(`${O}.driver.bloqueioLigado`) });
     if (a.certPadding === true) itens.push({ nivel: 'ok', texto: t(`${O}.driver.conferenciaEstrita`) });
-    if (a.pawnio && a.pawnio.presente) itens.push({ nivel: a.pawnio.assinado === false ? 'critico' : 'ok', texto: t(a.pawnio.assinado === false ? `${O}.driver.pawnioSemAssinatura` : `${O}.driver.pawnioAssinado`) });
+    if (a.pawnio?.trocado) itens.push({ nivel: 'critico', texto: t(`${O}.driver.pawnioTrocado`) });
+    else if (a.pawnio && a.pawnio.presente) itens.push({ nivel: a.pawnio.assinado === false ? 'critico' : 'ok', texto: t(a.pawnio.assinado === false ? `${O}.driver.pawnioSemAssinatura` : `${O}.driver.pawnioAssinado`) });
     if (lista.length && !vulneraveis.length && !semAssinatura.length) itens.push({ nivel: 'ok', texto: tp(`${O}.driver.todosAssinados`, lista.length) });
     return { estado: pior(itens), itens, vulneraveis: vulneraveis.map((v) => v.nome), semAssinatura: semAssinatura.map((d) => d.nome), conferidos: lista.length };
   }
@@ -231,51 +160,6 @@
     return out;
   }
 
-  /* ---------------- 6. Deriva térmica (dT por carga, ao longo de semanas) ---------------- */
-  /** Inclinação (°C por ponto de carga/energia) e intercepto de um dia, por mínimos quadrados; null com poucos pontos. */
-  function inclinacao(pts) {
-    const xs = pts.filter((p) => finite(p[0]) && finite(p[1]));
-    if (xs.length < 20) return null;
-    const n = xs.length;
-    const mx = xs.reduce((s, p) => s + p[0], 0) / n; const my = xs.reduce((s, p) => s + p[1], 0) / n;
-    let sxy = 0; let sxx = 0;
-    for (const [x, y] of xs) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; }
-    if (sxx < 1e-6 * n) return null;
-    const b = sxy / sxx;
-    return { b, a: my - b * mx, n, x: mx, y: my };
-  }
-  /**
-   * linhas: os minutos com carga de um dia (formato do "o que limitou" em src/store.js: { cpu, cpuTemp, gpuPowerPct,
-   * gpuTemp }). Devolve a temperatura prevista numa carga de referência (cpu 80%, gpu 80% da energia): comparar dias
-   * pelo MESMO ponto de carga é o que normaliza a deriva por potência.
-   */
-  function calorDia(linhas) {
-    const xs = Array.isArray(linhas) ? linhas.filter(Boolean) : [];
-    const cpu = inclinacao(xs.filter((l) => finite(l.cpu) && l.cpu >= 30).map((l) => [l.cpu, l.cpuTemp]));
-    const gpu = inclinacao(xs.filter((l) => finite(l.gpuPowerPct) && l.gpuPowerPct >= 30).map((l) => [l.gpuPowerPct, l.gpuTemp]));
-    const em = (f, x) => (f && f.b > 0 ? r1(f.a + f.b * x) : null);
-    return { cpu80: em(cpu, 80), gpu80: em(gpu, 80), n: xs.length };
-  }
-  /** Theil–Sen (mediana das inclinações): robusto a um dia estranho. dias: [{ dia: 'AAAA-MM-DD', cpu80, gpu80 }]. */
-  function deriva(dias) {
-    const lista = (Array.isArray(dias) ? dias : []).filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(d.dia)).sort((a, b) => a.dia.localeCompare(b.dia));
-    const tendencia = (key) => {
-      const pts = lista.filter((d) => finite(d[key])).map((d) => [Date.parse(`${d.dia}T12:00:00Z`) / DIA, d[key]]);
-      if (pts.length < 10 || pts[pts.length - 1][0] - pts[0][0] < 21) return null;
-      const s = [];
-      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) if (pts[j][0] > pts[i][0]) s.push((pts[j][1] - pts[i][1]) / (pts[j][0] - pts[i][0]));
-      s.sort((a, b) => a - b);
-      const porDia = s[Math.floor(s.length / 2)];
-      const span = pts[pts.length - 1][0] - pts[0][0];
-      return { porSemana: r1(porDia * 7), total: r1(porDia * span), dias: Math.round(span) };
-    };
-    const cpu = tendencia('cpu80'); const gpu = tendencia('gpu80');
-    const itens = [];
-    if (cpu && cpu.total >= 4) itens.push({ nivel: 'atencao', peca: 'cpu', texto: t(`${O}.deriva.cpu`, { total: decimal(cpu.total), dias: cpu.dias, semana: decimal(cpu.porSemana) }) });
-    if (gpu && gpu.total >= 4) itens.push({ nivel: 'atencao', peca: 'gpu', texto: t(`${O}.deriva.gpu`, { total: decimal(gpu.total), dias: gpu.dias }) });
-    return { cpu, gpu, itens, estado: pior(itens), dias: lista.length };
-  }
-
   /* ---------------- 7. A conexão da placa de vídeo com a placa-mãe ---------------- */
   /** placas: electron/conexao-placa.cjs → [{ modelo, melhor: { gen, largura }, agora }]; agora = pior que a melhor, confirmado. */
   function conexao(placas) {
@@ -285,41 +169,6 @@
       return { nivel: 'atencao', texto: t(`${O}.conexao.${agora.largura < melhor.largura ? 'linhas' : 'geracao'}`, { placa: modelo, antes: link(melhor), agora: link(agora) }) };
     });
     return { estado: pior(itens), itens };
-  }
-
-  /* ---------------- 8. Escudo contra emboscadas do Windows ---------------- */
-  /**
-   * info: { tarefas: [{ nome, proxima }] (UpdateOrchestrator, manutenção), servicing: { reinicioPendente, trabalhando,
-   *         instalando }, waketimers: n, pausadoAte }.
-   * habito: 168 faixas (domingo 0h = 0) com a média de uso da placa de vídeo, ou null. Devolve o aviso para agora, se
-   * houver: uma tarefa que acorda nas próximas 2 h numa hora em que você costuma jogar, ou serviço do Windows
-   * trabalhando agora.
-   */
-  function emboscadas(info = {}, habito = null, agora = Date.now(), { jogoAberto = false } = {}) {
-    const itens = [];
-    const pausado = finite(info.pausadoAte) && info.pausadoAte > agora;
-    const costumaJogar = (t) => {
-      if (!Array.isArray(habito) || habito.length !== 168) return null;
-      const d = new Date(t);
-      const v = habito[d.getDay() * 24 + d.getHours()];
-      return finite(v) ? v >= 40 : null;
-    };
-    const proximas = (info.tarefas || []).filter((t) => t && finite(t.proxima) && t.proxima > agora && t.proxima - agora <= 2 * 3600000).sort((a, b) => a.proxima - b.proxima);
-    let aviso = null;
-    const sv = info.servicing || {};
-    if (sv.trabalhando || sv.instalando) {
-      aviso = { tipo: 'agora', texto: t(`${O}.emboscada.agora`) };
-    } else if (proximas.length && !pausado) {
-      const proxima = proximas[0];
-      const min = Math.max(1, Math.round((proxima.proxima - agora) / 60000));
-      const joga = costumaJogar(proxima.proxima);
-      if (joga !== false) aviso = { tipo: 'em-breve', minutos: min, tarefa: proxima.nome, texto: tp(joga ? `${O}.emboscada.emBreveNoSeuHorario` : `${O}.emboscada.emBreve`, min) };
-    }
-    if (sv.reinicioPendente) itens.push({ nivel: 'info', texto: t(`${O}.emboscada.reinicio`) });
-    if (finite(info.waketimers) && info.waketimers > 0) itens.push({ nivel: 'info', texto: tp(`${O}.emboscada.despertadores`, info.waketimers) });
-    if (pausado) itens.push({ nivel: 'ok', texto: t(`${O}.emboscada.adiadas`, { hora: fmtDate(info.pausadoAte, { hour: '2-digit', minute: '2-digit' }) }) });
-    if (aviso) itens.unshift({ nivel: jogoAberto ? 'atencao' : 'info', texto: aviso.texto });
-    return { estado: pior(itens), itens, aviso, pausado, proximas: proximas.map((t) => ({ nome: t.nome, proxima: t.proxima })) };
   }
 
   /* ---------------- tudo junto ---------------- */
@@ -334,10 +183,11 @@
     add('drivers', r.drivers, 'verificacao');
     add('deriva', r.deriva, 'manutencao');
     add('conexao', r.conexao, 'verificacao');
+    add('windows-update', r.circulo, 'manutencao');
     if (r.shader?.estourou) add('shader', r.shader, 'manutencao');
     if (r.emboscadas && r.emboscadas.aviso) out.push({ id: 'imunidade:emboscada', tipo: 'manutencao', texto: r.emboscadas.aviso.texto });
     return out;
   }
 
-  return { CARENCIA, PARADAS, VULNERAVEIS, ...Pecas, autopsia, donoDe, drivers, taintLetras, shader, freio, inclinacao, calorDia, deriva, conexao, emboscadas, avisos };
+  return { CARENCIA, VULNERAVEIS, ...Pecas, ...Parada, ...Calor, ...Windows, drivers, taintLetras, shader, freio, conexao, avisos };
 }));

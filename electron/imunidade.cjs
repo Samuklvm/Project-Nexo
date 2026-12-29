@@ -27,9 +27,8 @@
  *    guardando o que havia antes; desfazer() devolve. Nunca desliga o Windows Update.
  *  - limparShader(id): apaga só os ARQUIVOS de dentro de um cache (nunca a pasta raiz), e só se o oráculo deixar.
  */
-const {
-  PAUSE_SCRIPT, UNPAUSE_SCRIPT, WINDOWS_SCRIPT, parseKernelDump, triageModules
-} = require('./imunidade/despejo.cjs');
+const { WINDOWS_SCRIPT, parseKernelDump, triageModules } = require('./imunidade/despejo.cjs');
+const { PAUSE_SCRIPT, UNPAUSE_SCRIPT } = require('./imunidade/windows-update.cjs');
 const { hashLite } = require('./imunidade/base.cjs');
 const { createImunidade, parseWindows } = require('./imunidade/windows.cjs');
 

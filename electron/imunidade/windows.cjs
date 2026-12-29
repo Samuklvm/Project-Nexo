@@ -10,16 +10,17 @@ const { streamScript } = require('../deep-scan.cjs');
 const { comSaude } = require('../broker/leituras.cjs');
 const { createCacheLinux } = require('./cache-linux.cjs');
 const { createForja } = require('./forja.cjs');
-const { hashLite, num, text } = require('./base.cjs');
+const { hashLite, list, num, text } = require('./base.cjs');
 const { createLinux } = require('./linux.cjs');
 const {
-  DAY, MAX_DUMPS, MAX_DUMP_BYTES, PAUSE_SCRIPT, UNPAUSE_SCRIPT, WINDOWS_SCRIPT, parseKernelDump
+  DAY, MAX_DUMPS, MAX_DUMP_BYTES, WINDOWS_SCRIPT, parseKernelDump
 } = require('./despejo.cjs');
+const { PAUSE_SCRIPT, UNPAUSE_SCRIPT, createHistoricoDoUpdate } = require('./windows-update.cjs');
+const { horaDaParada } = require('../../src/cortex/imunidade-parada.js');
 
 /* ======================================================================================================
  * Saneamento (o que sai daqui para a tela)
  * ==================================================================================================== */
-const list = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : []);
 const fileName = (v) => { const t = text(String(v || '').split(/[\\/]/).pop(), 80); return t && /^[\w.\- ()]+$/.test(t) ? t : null; };
 
 function parseWindows(raw) {
@@ -34,7 +35,7 @@ function parseWindows(raw) {
     whea: list(r.whea).slice(0, 300).map((e) => ({ at: num(e.t, 0), id: num(e.id, 0, 100000) })).filter((e) => e.at),
     tdr: list(r.tdr).slice(0, 100).map((e) => ({ at: num(e.t, 0), driver: fileName(e.d) })).filter((e) => e.at),
     fw37: num(r.fw37, 0, 100000) || 0,
-    drivers: list(r.drivers).slice(0, 300).map((d) => ({ nome: fileName(d.n), status: text(d.s, 30), assinante: text(d.sig, 80) })).filter((d) => d.nome),
+    drivers: list(r.drivers).slice(0, 300).map((d) => ({ nome: fileName(d.n), status: text(d.s, 30), assinante: text(d.sig, 80), ...(/^[0-9a-f]{64}$/i.test(d.h) ? { sha256: d.h.toLowerCase(), versao: text(d.v, 40) } : {}) })).filter((d) => d.nome),
     hvci: r.hvci && typeof r.hvci === 'object' ? { configured: r.hvci.cfg === true, running: r.hvci.run === true, emulado: r.hvci.run === true && r.hvci.mbec === false } : null,
     blocklist: r.blocklist === 1 || r.blocklist === '1' ? true : r.blocklist === 0 || r.blocklist === '0' ? false : null,
     certPadding: String(r.certPadding ?? '') === '1' ? true : null,
@@ -56,7 +57,7 @@ function hexLog(hex) {
 /* ======================================================================================================
  * Coletor
  * ==================================================================================================== */
-function createImunidade({ platform = process.platform, userData, spawnFn, readDir = fs.promises.readdir, readFile = fs.promises.readFile, stat = fs.promises.stat, unlink = fs.promises.unlink, env = process.env, home = os.homedir(), now = Date.now, gameSessionsSince = () => null, jogosSteam = () => [], raizSteam = () => null, conexao = () => [], gameRunning = () => false, run, leituras = null, bateria = null, ssdLinux = null, errosDeMemoria = null, aoLer = () => {} } = {}) {
+function createImunidade({ platform = process.platform, userData, spawnFn, readDir = fs.promises.readdir, readFile = fs.promises.readFile, stat = fs.promises.stat, unlink = fs.promises.unlink, env = process.env, home = os.homedir(), now = Date.now, gameSessionsSince = () => null, jogosSteam = () => [], raizSteam = () => null, conexao = () => [], gameRunning = () => false, run, leituras = null, bateria = null, ssdLinux = null, errosDeMemoria = null, antesDaParada = async () => [], aoLer = () => {} } = {}) {
   const statePath = userData ? path.join(userData, 'imunidade.json') : null;
   let state = { nvme: {}, driver: null, pausa: null };
   try { if (statePath) state = { ...state, ...JSON.parse(fs.readFileSync(statePath, 'utf8')) }; } catch { /* primeira vez */ }
@@ -126,7 +127,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     for (const { n, at } of withTime.toSorted((a, b) => b.at - a.at).slice(0, MAX_DUMPS)) {
       try {
         const d = parseKernelDump(await readFile(path.join(dir, n)));
-        if (d) out.push({ arquivo: fileName(n), at, bugcheck: d.bugcheck, params: d.params, modulos: d.modulos });
+        if (d) out.push({ arquivo: fileName(n), at, quando: d.quando, bugcheck: d.bugcheck, params: d.params, modulos: d.modulos });
       } catch { /* arquivo preso ou sem permissão */ }
     }
     return out;
@@ -148,6 +149,28 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     return state.driver;
   }
 
+  /**
+   * O PawnIO é o driver que lê os sensores: um arquivo com outra impressão digital na MESMA versão não é atualização. A
+   * primeira impressão vista (com assinatura válida) é a referência; versão nova troca a referência.
+   */
+  function conferirPawnio(drivers) {
+    const p = drivers.find((d) => /^pawnio/i.test(d.nome));
+    if (!p) return null;
+    const assinado = /^valid$/i.test(p.status || '');
+    const antes = state.pawnio;
+    const trocado = Boolean(p.sha256 && antes && antes.versao === p.versao && antes.sha256 !== p.sha256);
+    if (p.sha256 && assinado && !trocado) state.pawnio = { sha256: p.sha256, versao: p.versao };
+    return { presente: true, assinado, trocado };
+  }
+  /** Como o PC estava nos minutos antes de cada parada, pela memória do Cortex; sem ela, só o despejo. */
+  async function comOsMinutosAntes(dumps) {
+    if (!dumps.length) return dumps;
+    let antes = [];
+    try { antes = await antesDaParada(dumps.map(horaDaParada)) || []; } catch { /* Cortex fechado */ }
+    return dumps.map((d, i) => (antes[i] ? { ...d, antes: antes[i] } : d));
+  }
+  const historicoDoUpdate = createHistoricoDoUpdate({ rodar: runScript, windir: env.SystemRoot || env.windir || 'C:\\Windows' });
+
   const forja = createForja({ estado: () => state, salvar: save, sessoesDoJogo: gameSessionsSince, now });
   const cacheLinux = platform === 'linux' ? createCacheLinux({ readDir, readFile, stat, env, home, now, jogos: jogosSteam, raizSteam }) : null;
   const carencia = async (drv) => (drv?.desde ? { driverMudouEm: drv.desde, aberturasDesde: await gameSessionsSince(drv.desde) } : { driverMudouEm: null, aberturasDesde: null });
@@ -156,7 +179,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
   const lerOuNada = async (peca) => { try { return (await peca?.ler()) ?? null; } catch { return null; } };
 
   async function windows() {
-    const [lido, baterias] = await Promise.all([runScript(WINDOWS_SCRIPT), lerOuNada(bateria)]);
+    const [lido, baterias, update] = await Promise.all([runScript(WINDOWS_SCRIPT), lerOuNada(bateria), lerOuNada(historicoDoUpdate)]);
     if (lido && lido.admin !== true && leituras) {
       lido.nvme = comSaude(lido.nvme, await leituras.saude(), (d, disco) => ({ hex: disco.hex || d.hex, err: d.hex ? null : d.err ?? disco.err, wmi: disco.wmi || d.contadores }));
       lido.waketimers = (await leituras.temporizadores()) ?? lido.waketimers;
@@ -169,15 +192,16 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     });
     const ver = raw.gpus.map((g) => g.ver).filter(Boolean).join('|');
     const drv = noteDriver(ver || null);
+    const pawnio = conferirPawnio(raw.drivers);
     save();
-    const dumps = await minidumps();
+    const dumps = await comOsMinutosAntes(await minidumps());
     return {
       platform: 'win32', admin: raw.admin, nvme, baterias, dumps, eventos: { whea: raw.whea, tdr: raw.tdr, firmware37: raw.fw37 },
-      drivers: { platform: 'win32', drivers: raw.drivers, hvci: raw.hvci, blocklist: raw.blocklist, certPadding: raw.certPadding,
-        pawnio: (() => { const p = raw.drivers.find((d) => /^pawnio/i.test(d.nome)); return p ? { presente: true, assinado: /^valid$/i.test(p.status || '') } : null; })() },
+      drivers: { platform: 'win32', drivers: raw.drivers, hvci: raw.hvci, blocklist: raw.blocklist, certPadding: raw.certPadding, pawnio },
       gpus: raw.gpus, ...await carencia(drv),
       shaders: await shaders(), discoLivreGB: raw.discoLivreGB,
-      windowsUpdate: { tarefas: raw.tarefas, servicing: raw.servicing, waketimers: raw.waketimers, pausadoAte: raw.pausadoAte, nexoPausou: Boolean(state.pausa && state.pausa.ate > now()) }
+      windowsUpdate: { tarefas: raw.tarefas, servicing: raw.servicing, waketimers: raw.waketimers, pausadoAte: raw.pausadoAte, nexoPausou: Boolean(state.pausa && state.pausa.ate > now()),
+        trabalhos: (update?.eventos || []).map(({ at }) => ({ at })), acordam: update?.acordam || 0, historico: update ? { eventos: update.eventos, cbs: update.cbs } : null }
     };
   }
 

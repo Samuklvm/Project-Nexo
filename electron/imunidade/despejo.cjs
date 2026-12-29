@@ -69,8 +69,14 @@ function triageModules(buf, is64) {
   }
   return mods.filter((m) => m.hits > 0).sort((a, b) => b.hits - a.hits).slice(0, 8).map((m) => ({ nome: m.nome, hits: m.hits }));
 }
+/** FILETIME (100 ns desde 1601) → ms; null fora de 2010 a 2100 (campo vazio, "PAGE" de enchimento, relógio zerado). */
+function horaDoWindows(filetime) {
+  const ms = Number(filetime / 10000n) - 11644473600000;
+  return ms >= Date.UTC(2010, 0, 1) && ms < Date.UTC(2100, 0, 1) ? ms : null;
+}
 /**
- * buf: Buffer do arquivo .dmp. Devolve { bits, bugcheck, params, tipo, modulos: [{ nome, hits }] } ou null.
+ * buf: Buffer do arquivo .dmp. Devolve { bits, bugcheck, params, tipo, quando, modulos: [{ nome, hits }] } ou null.
+ * `quando`: a hora da parada (SystemTime, 0xFA8, só em 64 bits); a data do arquivo é a de quando o PC voltou a ligar.
  * Formato: DUMP_HEADER64 ("PAGE" "DU64", código de parada em 0x38, parâmetros em 0x40..0x58, DumpType em 0xF98) e, no
  * despejo pequeno, o TRIAGE_DUMP em 0x2000 (offsets do arquivo: pilha em 0x28/0x2C, lista de drivers em 0x30/0x34,
  * área de nomes em 0x38/0x3C). 32 bits: DUMP_HEADER32 ("PAGEDUMP", código em 0x28, triage em 0x1000).
@@ -80,11 +86,12 @@ function parseKernelDump(buf) {
   const sig = buf.toString('latin1', 0, 8);
   const is64 = sig === 'PAGEDU64';
   if (!is64 && sig !== 'PAGEDUMP') return null;
-  const out = { bits: is64 ? 64 : 32, bugcheck: null, params: [], tipo: null, modulos: [] };
+  const out = { bits: is64 ? 64 : 32, bugcheck: null, params: [], tipo: null, quando: null, modulos: [] };
   if (is64) {
     out.bugcheck = buf.readUInt32LE(0x38);
     for (let i = 0; i < 4; i++) out.params.push('0x' + buf.readBigUInt64LE(0x40 + i * 8).toString(16));
     if (buf.length >= 0xf9c) out.tipo = buf.readUInt32LE(0xf98);
+    if (buf.length >= 0xfb0) out.quando = horaDoWindows(buf.readBigUInt64LE(0xfa8));
   } else {
     out.bugcheck = buf.readUInt32LE(0x28);
     for (let i = 0; i < 4; i++) out.params.push('0x' + buf.readUInt32LE(0x2c + i * 4).toString(16));
@@ -162,7 +169,12 @@ foreach ($d in @(Get-CimInstance Win32_SystemDriver -Filter "State='Running'" | 
     $s = [string]$a.Status
     if ($a.SignerCertificate) { $sig = $a.SignerCertificate.GetNameInfo('SimpleName', $false) }
   }
-  $drivers += @{ n = [IO.Path]::GetFileName($p); s = $s; sig = $sig }
+  $d2 = @{ n = [IO.Path]::GetFileName($p); s = $s; sig = $sig }
+  if ($d2.n -like 'PawnIO*' -and $s -ne 'NotFound') {
+    $d2.h = [string](Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash
+    $d2.v = [string](Get-Item -LiteralPath $p).VersionInfo.FileVersion
+  }
+  $drivers += $d2
 }
 $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard
 $hvci = $null
@@ -187,38 +199,6 @@ if ($sys) { $free = [math]::Round($sys.FreeSpace / 1GB, 1) }
 @{ admin = $admin; nvme = $nvme; whea = $whea; tdr = $tdr; fw37 = $fw37; drivers = $drivers; hvci = $hvci; blocklist = $bl; certPadding = $pad; gpus = $gpus; tasks = $tasks; reboot = $reboot; tiworker = $ti; waketimers = $wt; pause = $pause; freeGB = $free } | ConvertTo-Json -Compress -Depth 6
 `;
 
-/** Adiar o Windows Update por NEXO_HOURS horas (1 a 8), guardando os valores de antes (JSON na saída). */
-const PAUSE_SCRIPT = String.raw`
-$ErrorActionPreference = 'Stop'
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$h = [int]$env:NEXO_HOURS
-if ($h -lt 1 -or $h -gt 8) { throw 'horas' }
-$k = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
-if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null }
-$names = @('PauseUpdatesStartTime','PauseUpdatesExpiryTime','PauseFeatureUpdatesStartTime','PauseFeatureUpdatesEndTime','PauseQualityUpdatesStartTime','PauseQualityUpdatesEndTime')
-$before = @{}
-$p = Get-ItemProperty $k
-foreach ($n in $names) { $v = $p.$n; if ($null -ne $v) { $before[$n] = [string]$v } }
-$now = (Get-Date).ToUniversalTime()
-$s = $now.ToString('yyyy-MM-ddTHH:mm:ssZ'); $e = $now.AddHours($h).ToString('yyyy-MM-ddTHH:mm:ssZ')
-foreach ($n in $names) { Set-ItemProperty -Path $k -Name $n -Value ($(if ($n -match 'Start') { $s } else { $e })) -Type String }
-@{ ok = $true; before = $before; until = $e } | ConvertTo-Json -Compress
-`;
-/** Desfaz: volta cada valor ao de antes (o que não existia é apagado). Os valores vêm por NEXO_BEFORE (JSON conferido). */
-const UNPAUSE_SCRIPT = String.raw`
-$ErrorActionPreference = 'Stop'
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$k = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
-$names = @('PauseUpdatesStartTime','PauseUpdatesExpiryTime','PauseFeatureUpdatesStartTime','PauseFeatureUpdatesEndTime','PauseQualityUpdatesStartTime','PauseQualityUpdatesEndTime')
-$b = $env:NEXO_BEFORE | ConvertFrom-Json
-foreach ($n in $names) {
-  $v = $b.$n
-  if ($null -ne $v -and ([string]$v) -match '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$') { Set-ItemProperty -Path $k -Name $n -Value ([string]$v) -Type String }
-  else { Remove-ItemProperty -Path $k -Name $n -ErrorAction SilentlyContinue }
-}
-@{ ok = $true } | ConvertTo-Json -Compress
-`;
-
 module.exports = {
-  DAY, MAX_DUMPS, MAX_DUMP_BYTES, PAUSE_SCRIPT, UNPAUSE_SCRIPT, WINDOWS_SCRIPT, parseKernelDump, triageModules
+  DAY, MAX_DUMPS, MAX_DUMP_BYTES, WINDOWS_SCRIPT, parseKernelDump, triageModules
 };

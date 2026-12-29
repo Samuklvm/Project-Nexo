@@ -236,7 +236,8 @@ function instalarObservacao(cerebro) {
       const at = finite(Number(e.at)) ? Number(e.at) : now();
       let data = e.data && typeof e.data === 'object' ? e.data : {};
       if (JSON.stringify(data).length > 64 * 1024) data = { truncado: true };
-      if (kind === 'tela-azul' && memory.events({ kind, from: at, to: at, limit: 1 }).length) return; // a Imunidade relê os mesmos despejos a cada verificação
+      // a Imunidade relê os mesmos despejos a cada verificação; até a 0.11.20, a hora guardada era a do arquivo
+      if (kind === 'tela-azul' && [at, data.gravadoEm].some((h) => finite(h) && memory.events({ kind, from: h, to: h, limit: 1 }).length)) return;
       const id = memory.addEvent({ kind, at, data });
       if (id < 0) log('evento', 'evento não gravou');
       if (kind === 'lentidao') {
