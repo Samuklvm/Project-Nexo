@@ -17,6 +17,8 @@ const { systemTool } = require('../../electron/system-path.cjs');
 const rodar = promisify(execFile);
 const EXE = path.join(__dirname, '..', 'publish', 'Nexo.SensorHost.exe');
 const MAIOR = { windowsHide: true, timeout: 300000, maxBuffer: 64 * 1024 * 1024 };
+// O PowerShell 7 do workflow deixa o caminho de módulos dele no ambiente, e o PowerShell 5.1 do app não acharia os próprios.
+const { PSModulePath: _doPwsh, ...ambiente } = process.env;
 const ler = async () => JSON.parse((await rodar(EXE, ['--drivers'], MAIOR)).stdout);
 
 async function comoAdministrador(corpo) {
@@ -24,7 +26,7 @@ async function comoAdministrador(corpo) {
   const resposta = path.join(pasta, 'resposta.json');
   const arquivo = path.join(pasta, 'tarefa.ps1');
   await fs.writeFile(arquivo, `\uFEFF$ErrorActionPreference = 'Stop'\n$NexoOut = '${resposta}'\n${corpo}`);
-  const saida = await rodar(systemTool('powershell'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', arquivo], MAIOR);
+  const saida = await rodar(systemTool('powershell'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', arquivo], { ...MAIOR, env: ambiente });
   if (saida.stderr) console.log(saida.stderr.slice(0, 2000));
   return JSON.parse((await fs.readFile(resposta, 'utf8').catch(() => 'null')).replace(/^\uFEFF/, ''));
 }
