@@ -16,8 +16,10 @@ const rodar = promisify(execFile);
 const EXE = path.join(__dirname, '..', 'publish', 'Nexo.SensorHost.exe');
 const MAIOR = { windowsHide: true, timeout: 240000, maxBuffer: 64 * 1024 * 1024 };
 
+let numero = 0;
 async function powershell(script) {
-  const arquivo = path.join(os.tmpdir(), `nexo-drivers-${process.pid}.ps1`);
+  numero += 1; // a página pede dois scripts ao mesmo tempo
+  const arquivo = path.join(os.tmpdir(), `nexo-drivers-${process.pid}-${numero}.ps1`);
   fs.writeFileSync(arquivo, `\uFEFF${script}`);
   try { return { stdout: (await rodar(systemTool('powershell'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', arquivo], MAIOR)).stdout }; } finally { fs.rmSync(arquivo, { force: true }); }
 }
@@ -32,7 +34,9 @@ const chaves = (lista, campos) => lista.map((d) => campos.map((c) => String(d[c]
 const aMais = (a, b) => { const resto = [...b]; return a.filter((x) => { const i = resto.indexOf(x); if (i >= 0) resto.splice(i, 1); return i < 0; }); };
 
 async function principal() {
+  const comeco = Date.now();
   const cru = await coletor();
+  console.log(`só o coletor: ${JSON.parse(cru).length} aparelhos em ${Date.now() - comeco} ms`);
   const nova = await ler(createPnp({ coletor }));
   const antiga = await ler(null);
   const quantos = (l) => `${l.devices.length} principais, ${l.others.length} de fabricante, ${l.generic} do Windows, ${l.runtimes?.missing.length} sem driver`;
