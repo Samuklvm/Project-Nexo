@@ -105,7 +105,7 @@
         return { ok: true, conflict: changed, reason: changed ? t('cortex.diario.esseAjusteMudouNovoDepois') : '' };
       }
       if (entry.actionId === 'silencio') return { ok: true, conflict: false, reason: '' }; // reverter é desligar
-      if (entry.actionId === 'microfone') {
+      if (['microfone', 'tela-hz'].includes(entry.actionId)) {
         if (!entry.before?.id) return { ok: false, conflict: false, reason: t('cortex.diario.valorAnteriorNaoFoiGuardado') };
         return { ok: true, conflict: false, reason: '' };
       }

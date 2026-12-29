@@ -37,12 +37,11 @@ function lerXrandr(texto) {
     }
     const modo = /^\s+\d+x\d+i?\s+(\S.*)$/.exec(linha);
     if (!modo) continue;
-    for (const taxa of modo[1].trim().split(/\s+/)) {
-      const hz = Number.parseFloat(taxa);
-      if (!Number.isFinite(hz)) continue;
-      atual.hzMax = Math.max(atual.hzMax || 0, hz);
-      if (taxa.includes('*')) atual.hz = hz;
-    }
+    const taxas = modo[1].trim().split(/\s+/).filter((taxa) => Number.isFinite(Number.parseFloat(taxa)));
+    const emUso = taxas.find((taxa) => taxa.includes('*'));
+    if (!emUso) continue; // outra resolução: a taxa dela não vale para esta
+    atual.hz = Number.parseFloat(emUso);
+    atual.hzMax = Math.max(...taxas.map((taxa) => Number.parseFloat(taxa)));
   }
   return out.filter((m) => m.conectado);
 }

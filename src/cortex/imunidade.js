@@ -15,12 +15,12 @@
  *  6. calorDia(linhas) / deriva(dias): o quanto o PC esquenta para a mesma carga ao longo dos meses, em imunidade-calor.js.
  *  7. conexao(placas): a placa de vídeo que passou a falar com a placa-mãe mais devagar do que já falou (0.11.20).
  *  8. emboscadas, horasDoWindows e emCirculo: o Windows Update, em imunidade-windows.js.
- *  9. som: o som e o microfone, em imunidade-som.js.
+ *  9. som: o som e o microfone, em imunidade-som.js; tela: o monitor preso em 60 Hz, em imunidade-tela.js.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./imunidade-pecas.js'), require('./imunidade-parada.js'), require('./imunidade-calor.js'), require('./imunidade-windows.js'), require('./imunidade-som.js'));
-  else root.NexoImunidade = factory(root.NexoImunidadePecas, root.NexoImunidadeParada, root.NexoImunidadeCalor, root.NexoImunidadeWindows, root.NexoImunidadeSom);
-}(typeof self !== 'undefined' ? self : this, (Pecas, Parada, Calor, Windows, Som) => {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./imunidade-pecas.js'), require('./imunidade-parada.js'), require('./imunidade-calor.js'), require('./imunidade-windows.js'), require('./imunidade-som.js'), require('./imunidade-tela.js'));
+  else root.NexoImunidade = factory(root.NexoImunidadePecas, root.NexoImunidadeParada, root.NexoImunidadeCalor, root.NexoImunidadeWindows, root.NexoImunidadeSom, root.NexoImunidadeTela);
+}(typeof self !== 'undefined' ? self : this, (Pecas, Parada, Calor, Windows, Som, Tela) => {
   const { t, tp, fmtNumber, fmtList } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
   const O = 'imunidade.orgao';
@@ -206,5 +206,5 @@
     return out;
   }
 
-  return { niveis, CARENCIA, VULNERAVEIS, ...Pecas, ...Parada, ...Calor, ...Windows, ...Som, drivers, taintLetras, shader, freio, conexao, avisos };
+  return { niveis, CARENCIA, VULNERAVEIS, ...Pecas, ...Parada, ...Calor, ...Windows, ...Som, ...Tela, drivers, taintLetras, shader, freio, conexao, avisos };
 }));
