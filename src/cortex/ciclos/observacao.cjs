@@ -290,7 +290,9 @@ function instalarObservacao(cerebro) {
       return [...new Map([...achados, ...novos].map((e) => [e.id, e])).values()].slice(0, n).map(resumoDoIncidente);
     }, []);
   }
-  const resumoDoIncidente = (e) => ({ id: e.id, at: e.at, motivo: e.data.motivo, porque: CaixaPreta.MOTIVO[e.data.motivo] || e.data.motivo, jogo: e.data.jogo === true, sinais: Array.isArray(e.data.sinais) ? e.data.sinais : [], n: e.data.n || 0, ...(e.data.nome ? { nome: e.data.nome } : {}) });
+  /** O driver que segurou o processador na hora da travada, se isso não é o normal deste PC. */
+  const driverDe = (marcas) => marcas?.find((m) => ['irq', 'driver-soma'].includes(m.tipo) && m.comum !== true)?.quem;
+  const resumoDoIncidente = (e) => ({ id: e.id, at: e.at, motivo: e.data.motivo, porque: CaixaPreta.MOTIVO[e.data.motivo] || e.data.motivo, jogo: e.data.jogo === true, sinais: Array.isArray(e.data.sinais) ? e.data.sinais : [], n: e.data.n || 0, ...(e.data.nome ? { nome: e.data.nome } : {}), ...(driverDe(e.data.marcas) ? { driver: driverDe(e.data.marcas) } : {}) });
   /** A temperatura do processador mudou de patamar nos últimos 3 dias? (effort-controller.cjs) */
   const patamarSubiu = () => safe('sinais', () => sinais.patamar(), false);
   Object.assign(cerebro, {

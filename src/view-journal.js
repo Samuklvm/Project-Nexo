@@ -6,6 +6,9 @@
   const when = (at) => fmtDate(at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const falhou = (error) => (error.message ? t('activity.falhaReverter', { erro: error.message }) : t('activity.falhaReverterSemDetalhe'));
 
+  /** Os ajustes do Linux que pedem a senha: cada tela devolve os seus. */
+  const NO_LINUX = { 'lab-linux': (entry) => Nexo.labLinux.desfazer(entry), 'rede-linux': (entry) => Nexo.redeLinux.desfazer(entry) };
+
   function summaryOf(entry) {
     if (entry.actionId === 'power-plan-switch') return `${entry.before?.name || '?'} → ${entry.after?.name || '?'}`;
     if (entry.actionId === 'lab-session' || entry.actionId === 'perf-log-users') return entry.detail || '';
@@ -104,11 +107,11 @@
         return false;
       }
     }
-    if (entry.actionId === 'lab-linux') {
+    if (Object.hasOwn(NO_LINUX, entry.actionId)) {
       const check = Nexo.journal.canRevert(entry, null);
       if (!check.ok) { showToast(check.reason); return false; }
       try {
-        if (!await Nexo.labLinux.desfazer(entry)) return false;
+        if (!await NO_LINUX[entry.actionId](entry)) return false;
         Nexo.journal.markReverted(id, t('activity.valorAnteriorVolta'));
         showToast(t('activity.voltou', { title: entry.title }));
         Nexo.emit('journal');

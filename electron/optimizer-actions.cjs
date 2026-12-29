@@ -110,15 +110,20 @@ const PRIORITY_HIGH = 3;
 const QOS_KEY = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\QoS';
 const qosName = (exe) => `Nexo - ${exe}`;
 
-/* ---------- Placa de rede: só estas palavras-chave, só estes valores, só se a placa oferecer ---------- */
+/* ---------- Placa de rede: só estas palavras-chave, só estes valores, só se a placa oferecer ----------
+ * medida: 'marca'    vem marcado só se um driver de rede apareceu segurando o processador em travadas (windows/rede-dpc.cjs)
+ *         'oferece'  sem essa medição, nem aparece */
 const NIC_TWEAKS = Object.freeze([
-  { keyword: '*EEE', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.ethernetEconomiaEnergiaEee'); }, get why() { return t('system.otimizador.eeePoeLinkCochilarEntre'); } },
-  { keyword: 'EEELinkAdvertisement', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.anuncioEeeIntel'); }, get why() { return t('system.otimizador.mesmoCochiloLinkNomenclaturaIntel'); } },
-  { keyword: 'AdvancedEEE', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.eeeAvancadoRealtek'); }, get why() { return t('system.otimizador.versaoMaisAgressivaCochiloLink'); } },
+  { keyword: '*EEE', media: 'ethernet', target: '0', medida: 'marca', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.ethernetEconomiaEnergiaEee'); }, get why() { return t('system.otimizador.eeePoeLinkCochilarEntre'); } },
+  { keyword: 'EEELinkAdvertisement', media: 'ethernet', target: '0', medida: 'marca', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.anuncioEeeIntel'); }, get why() { return t('system.otimizador.mesmoCochiloLinkNomenclaturaIntel'); } },
+  { keyword: 'AdvancedEEE', media: 'ethernet', target: '0', medida: 'marca', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.eeeAvancadoRealtek'); }, get why() { return t('system.otimizador.versaoMaisAgressivaCochiloLink'); } },
   { keyword: 'EnableGreenEthernet', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.greenEthernetRealtek'); }, get why() { return t('system.otimizador.reduzEnergiaLinkConformeCabo'); } },
   { keyword: 'GigaLite', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.gigabitLiteRealtek'); }, get why() { return t('system.otimizador.podeBaixarLink500Mb'); } },
   { keyword: 'PowerSavingMode', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.modoEconomiaEnergiaRealtek'); }, get why() { return t('system.otimizador.placaReduzProprioConsumoQuando'); } },
   { keyword: 'ULPMode', media: 'ethernet', target: '0', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.ultraLowPowerIntel'); }, get why() { return t('system.otimizador.economiaExtremaLinkPlacasIntel'); } },
+  { keyword: '*RSS', media: 'ethernet', target: '1', medida: 'oferece', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.rss'); }, get why() { return t('system.otimizador.rssPorque'); } },
+  { keyword: '*LsoV2IPv4', media: 'ethernet', target: '0', medida: 'oferece', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.lso4'); }, get why() { return t('system.otimizador.lsoPorque'); } },
+  { keyword: '*LsoV2IPv6', media: 'ethernet', target: '0', medida: 'oferece', risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.lso6'); }, get why() { return t('system.otimizador.lsoPorque'); } },
   { keyword: 'RoamAggressiveness', media: 'wifi', target: '0', from: ['2', '3', '4'], risk: 'moderado', evidence: 'varia', get label() { return t('system.otimizador.buscaOutroRoteadorRoaming'); }, get why() { return t('system.otimizador.roamingAltoWiFiTempos'); } },
   { keyword: 'RoamingPreferredBandType', media: 'wifi', target: '2', from: ['0', '1'], risk: 'baixo', evidence: 'varia', get label() { return t('system.otimizador.preferir5Ghz'); }, get why() { return t('system.otimizador.5GhzHaMenosInterferencia'); } }
 ]);
