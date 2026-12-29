@@ -162,18 +162,15 @@
     return { url: safe, domains, fileName, signer, ...(extra.sha512 ? { sha512: extra.sha512 } : {}), ...(size ? { size } : {}), primary: !extra.reinstall, label: size ? `${verb} · ${size}` : verb };
   };
   function downloadOf(item, latest, runtimes) {
-    // AMD: o servidor dela só libera download que começa no amd.com. A página da AMD abre dentro do Nexo, a pessoa clica
-    // no Download dela (o aceite da licença) e o Nexo confere a assinatura e instala.
-    if (item.maker === 'AMD' && (item.id.startsWith('video-') || (item.id === 'placa-chipset' && runtimes?.board?.mobile !== true))) {
+    // AMD: o servidor dela só libera download que começa no amd.com. O Nexo abre a página da AMD escondida, aperta o Download
+    // oficial dela, confere a assinatura e instala. Vídeo: o instalador que detecta a placa. Chipset: o pacote é um só para AM4 e AM5.
+    if (item.maker === 'AMD' && item.state !== 'ended' && (item.id.startsWith('video-') || (item.id === 'placa-chipset' && runtimes?.board?.mobile !== true))) {
       const video = item.id.startsWith('video-');
-      // Vídeo: um clique (o instalador oficial de detecção da AMD). Chipset: a página abre para escolher a placa-mãe.
-      // "Atualizar tudo": só o vídeo que precisa de driver (o em dia não é reinstalado toda vez); chipset nunca (pede escolha).
-      const need = item.state === 'missing' || item.state === 'generic';
-      return { via: 'amd-site', url: PAGES.amd, domains: ['amd.com'], signers: ['Advanced Micro Devices, Inc.'], kind: 'exe', primary: video || need, bulk: video && need, label: video ? t('system.drivers.instalarMaisNovoAmd') : t('system.drivers.escolherInstalarPelaAmd'), silent: video ? 'amd' : 'detect' };
+      const need = item.state === 'missing' || item.state === 'generic' || item.state === 'update';
+      return { via: 'amd-site', url: PAGES.amd, domains: ['amd.com'], signers: ['Advanced Micro Devices, Inc.'], kind: 'exe', primary: need || (video && item.state !== 'ok'), bulk: need, label: video ? t('system.drivers.instalarMaisNovoAmd') : t('system.drivers.instalarChipsetAmd'), silent: video ? 'amd' : 'detect' };
     }
     if (item.id.startsWith('video-') && item.maker === 'NVIDIA' && (item.state === 'update' || item.state === 'ok')) {
       const line = nvidiaLine(item.name);
-      if (line !== 'modern' && line !== 'legacy') return null;
       // Notebook: só o pacote de notebook. Sem ele, nada (o de desktop não serve).
       const top = runtimes?.board?.mobile === true ? latest?.nvidiaNotebook?.[line] : latest?.nvidia?.[line];
       if (!top?.download || !/^\d{3}\.\d{2}$/.test(String(top.version || ''))) return null;

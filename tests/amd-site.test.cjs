@@ -28,9 +28,14 @@ test('AMD: perfil pelo nome (o instalador de detecção automática é o AMD Sof
   assert.equal(A.profileFor('amd-software-adrenalin-edition-26.11.1-minimalsetup-261111_web.exe'), 'amd');
   assert.equal(A.profileFor('amd_chipset_software_7.10.20.742.exe'), 'detect');
 });
-test('AMD: só o vídeo vai escondido; chipset abre a página para escolher a placa-mãe', () => {
-  assert.equal(A.hiddenFor('video-amd-radeon-rx-7800-xt'), true);
-  assert.equal(A.hiddenFor('placa-chipset'), false);
+test('AMD: vídeo e chipset vão escondidos, cada um na página dele e só com o pacote dele', () => {
+  const video = A.receitaDe('video-amd-radeon-rx-7800-xt');
+  const chipset = A.receitaDe('placa-chipset');
+  assert.deepEqual([video.hidden, video.page, chipset.hidden, A.receitaDe('outro').hidden], [true, A.PAGE, true, false]);
+  assert.match(chipset.page, /^https:\/\/www\.amd\.com\/.*\/chipsets\//);
+  const url = (nome) => `https://drivers.amd.com/drivers/${nome}`;
+  assert.ok(A.allowedDownload(url('amd_chipset_software_8.11.26.148.exe'), 'amd_chipset_software_8.11.26.148.exe', chipset.aceita));
+  assert.ok(!A.allowedDownload(url('amd_raid_software_2.20.19.037.exe'), 'amd_raid_software_2.20.19.037.exe', chipset.aceita));
 });
 
 /* ---- correções da revisão ---- */

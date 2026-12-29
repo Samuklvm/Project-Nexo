@@ -20,7 +20,10 @@ test('drivers: versão NVIDIA, comparação e linha de cada placa', () => {
   assert.equal(line('NVIDIA GeForce GTX 1060 6GB'), 'legacy');
   assert.equal(line('NVIDIA GeForce GTX 750 Ti'), 'legacy');
   assert.equal(line('NVIDIA GeForce GTX 770'), 'ended');
-  assert.equal(line('NVIDIA Quadro P2000'), 'pro');
+  assert.equal(line('NVIDIA Quadro P2000'), 'pro-legacy');
+  assert.equal(line('NVIDIA RTX A2000 Laptop GPU'), 'pro');
+  assert.equal(line('NVIDIA Quadro K4000'), 'ended');
+  assert.equal(line('Tesla T4'), 'datacenter');
   assert.equal(line('AMD Radeon RX 6600'), null);
   for (const name of ['NVIDIA GeForce RTX 4060 Laptop GPU', 'NVIDIA GeForce GTX 1060 6GB', 'NVIDIA GeForce GTX 770', 'NVIDIA Quadro P2000']) assert.equal(D.nvidiaLine(name), line(name), name);
 });

@@ -99,7 +99,7 @@
   function watchOem(reset = false) {
     clearTimeout(oemTimer);
     if (reset) oemTries = 0;
-    if (!(ctx.model?.oem?.pending || ctx.model?.catalogPending || ctx.model?.windowsUpdate?.pending) || oemTries >= 30) return;
+    if (!(ctx.model?.oem?.pending || ctx.model?.catalogPending || ctx.model?.windowsUpdate?.pending || ctx.model?.fabricantesPending) || oemTries >= 30) return;
     oemTries += 1;
     oemTimer = setTimeout(async () => {
       if (ctx.loading) { watchOem(); return; }

@@ -20,7 +20,7 @@ module.exports = function instalar(ctx) {
     measure(item);
     send(item, false);
   }
-  /** O download da página da AMD parou para esperar (quem pausa é o Electron, em electron/ipc/drivers.cjs). */
+  /** O download da página da AMD parou para esperar (quem pausa é o Electron, em electron/drivers/janela-amd.cjs). */
   function esperando(id, motivo, token = null) {
     const item = items.get(id);
     if (owner(item, token)) setPhase(item, 'waiting', { espera: motivo, speed: null, eta: null });

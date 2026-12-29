@@ -103,6 +103,7 @@
     { id: 'limparEspera', sec: 'desempenho', key: 'settings.espera.title', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-espera'), say: onOff },
     { id: 'dnsReserva', sec: 'desempenho', key: 'settings.dnsReserva.title', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-dns-reserva'), say: onOff },
     { id: 'placaFria', sec: 'desempenho', key: 'settings.placaFria.title', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-placa-fria'), say: onOff },
+    { id: 'nvidiaStudio', sec: 'desempenho', key: 'settings.nvidiaStudio.title', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-nvidia-studio'), say: onOff },
     { id: 'pedirGameMode', sec: 'desempenho', key: 'settings.gamemode.title', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-gamemode'), say: onOff },
     { id: 'tray', sec: 'segundo-plano', key: 'settings.background.tray', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-tray'), say: onOff },
     { id: 'autoSession', sec: 'segundo-plano', key: 'settings.background.session', def: false, valid: (v) => typeof v === 'boolean', ...viaSwitch('set-auto'), say: onOff },
