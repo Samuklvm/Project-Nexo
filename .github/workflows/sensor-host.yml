@@ -57,6 +57,8 @@ jobs:
         run: node scripts/bench-lacunas.cjs
       - name: As portas USB
         run: node sensor-host/testes/usb-real.cjs
+      - name: Como as placas chamam o processador, e o relógio do Windows
+        run: node sensor-host/testes/irq-real.cjs
       - name: A memória e quem está inchando
         run: node sensor-host/testes/memoria-real.cjs
       - name: Os planos de energia
