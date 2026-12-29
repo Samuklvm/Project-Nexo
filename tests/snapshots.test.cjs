@@ -157,5 +157,8 @@ test('quem muda o sistema fora do Raio-X também copia antes', async () => {
   assert.ok(energia.indexOf("origem: 'energia'") > 0 && energia.indexOf("origem: 'energia'") < energia.indexOf("'/setactive', target.guid"));
   const rede = await ler('electron/ipc/reinicio.cjs');
   assert.ok(rede.indexOf('valores: daRede(id)') < rede.indexOf("elevate('net-ipv6'"));
-  assert.ok(rede.indexOf("tipo: 'dns'") < rede.indexOf("elevate('net-dns', { ifIndex, servers })"));
+  const dns = await ler('electron/ipc/dns.cjs');
+  const copias = [...dns.matchAll(/await guardar\(/g)].map((m) => m.index);
+  assert.equal(copias.length, 2); // a reserva e a troca pedida pela pessoa
+  assert.ok(copias[0] < dns.indexOf('servers: servidores(), doh: true') && copias[1] < dns.indexOf("elevate('net-dns', { ifIndex: before.ifIndex"));
 });

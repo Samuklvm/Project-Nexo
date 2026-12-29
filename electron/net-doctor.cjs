@@ -13,24 +13,22 @@
  *
  * Nada aqui muda o PC: as correções ficam em main.cjs/elevate.cjs, com confirmação e registro no Diário.
  */
-const { t, tp, fmtNumber } = require('../src/i18n.js');
+const { t, tp, fmtDate, fmtNumber } = require('../src/i18n.js');
+const { PUBLIC, maisRapido, naoMexer } = require('./net/auto-dns.cjs');
+const { createDoh } = require('./net/doh.cjs');
 const { checagem } = require('./net/rpm.cjs');
 
 const NAMES = ['www.google.com', 'www.youtube.com', 'www.wikipedia.org', 'www.microsoft.com', 'www.cloudflare.com', 'www.amazon.com'];
-/*
- * DNS públicos oficiais (Cloudflare e Google). Os endereços fixos são de propósito: são o serviço público documentado
- * por cada empresa, usados para comparar com o DNS da sua rede e, se você escolher, como DNS do PC (reversível).
- */
-const PUBLIC = Object.freeze({
-  cloudflare: { label: 'Cloudflare', v4: ['1.1.1.1', '1.0.0.1'], v6: ['2606:4700:4700::1111', '2606:4700:4700::1001'] }, // NOSONAR: DNS público oficial (https://1.1.1.1)
-  google: { label: 'Google', v4: ['8.8.8.8', '8.8.4.4'], v6: ['2001:4860:4860::8888', '2001:4860:4860::8844'] } // NOSONAR: DNS público oficial (https://developers.google.com/speed/public-dns)
-});
+const DOH_DESDE = 19645; // a compilação do Windows que tem DNS criptografado
 const HTTP_PROBES = ['https://www.google.com/generate_204', 'https://cp.cloudflare.com/generate_204'];
 
 const median = (list) => { const v = list.filter(Number.isFinite).sort((a, b) => a - b); if (!v.length) { return null; } const m = Math.floor(v.length / 2); return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
 const round = (value) => (Number.isFinite(value) ? Math.round(value) : null);
 
-/** Windows: adaptador da rota padrão, DNS (de DHCP ou fixo), proxy do usuário e a preferência de IPv6. */
+/**
+ * Windows: adaptador da rota padrão, DNS (de DHCP ou fixo), proxy do usuário e a preferência de IPv6. "empresa": domínio,
+ * conta da empresa (Entra), rede de domínio ou regra de DNS do administrador; ali o Nexo não troca o DNS.
+ */
 const WINDOWS_INFO = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
 $route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object { $_.RouteMetric + $_.InterfaceMetric } | Select-Object -First 1
@@ -52,9 +50,16 @@ $is = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
 $p = Get-ItemProperty -LiteralPath $is
 $conn = (Get-ItemProperty -LiteralPath "$is\Connections" -Name DefaultConnectionSettings).DefaultConnectionSettings
 $auto = $null; if ($conn -and $conn.Length -gt 8) { $auto = [bool]($conn[8] -band 8) }
+$politica = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient'
+$regra = Get-ItemProperty -LiteralPath $politica
+$empresa = [bool](Get-CimInstance Win32_ComputerSystem).PartOfDomain -or
+  @(Get-ChildItem -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo').Count -gt 0 -or
+  ($idx -and "$((Get-NetConnectionProfile -InterfaceIndex $idx).NetworkCategory)" -eq 'DomainAuthenticated') -or
+  [bool]$regra.NameServer -or $null -ne $regra.DoHPolicy -or @(Get-ChildItem -LiteralPath "$politica\DnsPolicyConfig").Count -gt 0
 $dc = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DisabledComponents).DisabledComponents
 [pscustomobject]@{
-  ifIndex = $idx
+  ifIndex = $idx; gateway = if ($route) { [string]$route.NextHop } else { '' }
+  empresa = $empresa; virtual = [bool]($a -and -not $a.HardwareInterface)
   adapter = if ($a) { [pscustomobject]@{ name = [string]$a.Name; description = [string]$a.InterfaceDescription; linkSpeed = [string]$a.LinkSpeed; media = [string]$a.PhysicalMediaType; bps = [long]$a.ReceiveLinkSpeed } } else { $null }
   dnsV4 = @($v4 | ForEach-Object { [string]$_ }); dnsV6 = @($v6 | ForEach-Object { [string]$_ })
   staticV4 = @($static4); staticV6 = @($static6)
@@ -62,7 +67,8 @@ $dc = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\Tc
   disabledComponents = if ($null -ne $dc) { [int]$dc } else { $null }
 } | ConvertTo-Json -Compress -Depth 4`;
 
-function createNetDoctor({ dns, net, https, os, fs, platform = process.platform, runPowerShell, resolveProxy, carga, randomBytes = require('node:crypto').randomBytes, now = () => performance.now() }) {
+function createNetDoctor({ dns, net, https, os, fs, platform = process.platform, runPowerShell, resolveProxy, carga, reserva, randomBytes = require('node:crypto').randomBytes, now = () => performance.now() }) {
+  const doh = createDoh({ https, randomBytes, now });
   const timed = async (work, timeoutMs) => {
     const start = now();
     let timer;
@@ -166,6 +172,9 @@ function createNetDoctor({ dns, net, https, os, fs, platform = process.platform,
     results.dnsSystem = [];
     for (const server of systemServers) results.dnsSystem.push(await dnsServer(server));
     results.dnsPublic = { cloudflare: await dnsServer(PUBLIC.cloudflare.v4[0]), google: await dnsServer(PUBLIC.google.v4[0]) };
+    // O Windows que sabe usar DNS criptografado escolhe pelo que vai usar.
+    if (platform === 'win32' && Number(os.release?.().split('.')[2]) >= DOH_DESDE) results.dnsDoh = { cloudflare: await doh(PUBLIC.cloudflare.doh, NAMES.slice(0, 3)), google: await doh(PUBLIC.google.doh, NAMES.slice(0, 3)) };
+    results.reserva = reserva?.() || null;
     results.lookup = await timed(() => dns.promises.lookup('www.wikipedia.org'), 6000);
     results.ipv4 = await tcpMedian(PUBLIC.cloudflare.v4[0], 443);
     results.hasIpv6 = hasPublicIpv6();
@@ -190,6 +199,8 @@ function createNetDoctor({ dns, net, https, os, fs, platform = process.platform,
   return { measure, systemInfo, analyze, PUBLIC };
 }
 
+const NAO_MEXER = { empresa: 'system.rede.dnsEmpresa', vpn: 'system.rede.dnsVpn', proprio: 'system.rede.dnsProprio' };
+
 /** A frase do topo do diagnóstico. */
 function resumo(problems, warnings) {
   if (problems && warnings) return t('system.rede.resumoProblemasAvisos', { problemas: tp('system.rede.problemas', problems), avisos: tp('system.rede.avisos', warnings) });
@@ -212,7 +223,9 @@ function analyze(m) {
   const sys = (m.dnsSystem || []).filter(Boolean);
   const sysBest = sys.slice().sort((a, b) => (a.medianMs ?? 1e9) - (b.medianMs ?? 1e9))[0] || null;
   const pubs = Object.entries(m.dnsPublic || {}).map(([id, r]) => ({ id, ...r }));
-  const pubBest = pubs.filter((p) => Number.isFinite(p.medianMs)).sort((a, b) => a.medianMs - b.medianMs)[0] || null;
+  const pubBest = pubs.find((p) => p.id === maisRapido({ comum: m.dnsPublic })?.id) || null;
+  const escolha = maisRapido({ doh: m.dnsDoh, comum: m.dnsPublic })?.id;
+  const intocavel = NAO_MEXER[naoMexer(m.info)];
   const sysMs = sysBest?.medianMs;
   const sysFails = sys.length ? Math.min(...sys.map((r) => r.failures)) : 0;
   const sysFresh = sysBest?.freshMs;
@@ -222,18 +235,25 @@ function analyze(m) {
   } else {
     const slow = (sysFails >= 2) || (Number.isFinite(sysMs) && sysMs > 150) || (Number.isFinite(sysFresh) && sysFresh > 450) || (!Number.isFinite(sysMs));
     const publicHelps = pubBest && Number.isFinite(pubBest.medianMs) && (!Number.isFinite(sysMs) || (pubBest.medianMs * 2 < sysMs && sysMs - pubBest.medianMs > 60) || sysFails >= 2 || (Number.isFinite(sysFresh) && Number.isFinite(pubFresh) && sysFresh > 450 && pubFresh * 2 < sysFresh));
-    const dono = pubBest?.id === 'cloudflare' ? 'Cloudflare' : 'Google';
+    const dono = PUBLIC[pubBest?.id]?.label;
     const medido = { servidor: sysBest.server, tempo: ms(sysMs), novo: ms(sysFresh), falhas: sysFails, tentativas: sysBest.tries };
     const detail = [t(sysFails ? 'system.rede.dnsMedidoFalhas' : 'system.rede.dnsMedido', medido),
       pubBest && t('system.rede.dnsPublico', { dono, tempo: ms(pubBest.medianMs), novo: ms(pubFresh) })].filter(Boolean).join(' ');
-    if (slow && publicHelps) {
+    if (slow && publicHelps && intocavel) {
+      add({ id: 'dns', level: 'aviso', title: t('system.rede.dnsSuaRedeEstaLento'), detail: `${detail} ${t(intocavel)}` });
+    } else if (slow && publicHelps) {
       add({ id: 'dns', level: 'problema', title: t('system.rede.dnsSuaRedeEstaLento'), detail: `${detail} ${t('system.rede.dnsLentoDetalhe')}`, fix: 'dns-publico' });
-      fixes.set('dns-publico', { id: 'dns-publico', provider: pubBest.id, label: t('system.rede.usarDns', { dono }), windowsOnly: true, admin: true, reversible: true });
+      fixes.set('dns-publico', { id: 'dns-publico', provider: escolha, label: t('system.rede.usarDns', { dono: PUBLIC[escolha].label }), windowsOnly: true, admin: true, reversible: true });
     } else if (slow) {
       add({ id: 'dns', level: 'aviso', title: t('system.rede.dnsLentoMasRedeToda'), detail: `${detail} ${t('system.rede.redeLentaDetalhe')}` });
     } else {
       add({ id: 'dns', level: 'ok', title: t('system.rede.dnsRespondendoBem'), detail });
     }
+  }
+
+  if (m.reserva) {
+    add({ id: 'dns-reserva', level: 'aviso', title: t('system.rede.dnsReservaTitulo'), detail: t('system.rede.dnsReservaDetalhe', { hora: fmtDate(m.reserva.at, { hour: '2-digit', minute: '2-digit' }) }), fix: 'dns-rede' });
+    fixes.set('dns-rede', { id: 'dns-rede', label: t('system.rede.dnsRedeVoltar'), windowsOnly: true, admin: false, reversible: false });
   }
 
   // Caminho completo do sistema (cache, hosts, DNS).

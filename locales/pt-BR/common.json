@@ -2390,7 +2390,7 @@
   "catalogo.lab-session.estado": "Motor e adaptador validados em dev contra um Windows simulado (testes). Aguarda validação em Windows real.",
   "catalogo.lab-session.fonte1": "Opções de gerenciamento de energia do processador (Microsoft Learn)",
   "catalogo.net-dns.titulo": "Diagnóstico de rede: trocar o DNS da placa de rede",
-  "catalogo.net-dns.mecanismo": "Mede o DNS que o PC usa (nomes conhecidos e um nome novo, sem cache) contra 1.1.1.1 e 8.8.8.8. Se o da rede for bem mais lento, Set-DnsClientServerAddress grava os servidores da Cloudflare ou do Google (IPv4 e IPv6) só na placa da rota padrão e limpa o cache de DNS.",
+  "catalogo.net-dns.mecanismo": "Mede o DNS que o PC usa (nomes conhecidos e um nome novo, sem cache) contra 1.1.1.1 e 8.8.8.8. Se o da rede for bem mais lento, Set-DnsClientServerAddress grava os servidores da Cloudflare e do Google (IPv4 e IPv6), o mais rápido primeiro, só na placa da rota padrão e limpa o cache de DNS.",
   "catalogo.net-dns.oQueAltera": "Os servidores de DNS daquela placa de rede. Os outros ajustes de rede continuam iguais.",
   "catalogo.net-dns.porQuePodeAjudar": "Todo site novo espera a resposta do DNS antes de começar a abrir. DNS de roteador ou de operadora lento ou instável deixa a navegação lenta mesmo com a internet rápida.",
   "catalogo.net-dns.quandoNaoAjuda": "Quando a rede toda está lenta (os DNS públicos também demoram), em redes de empresa ou escola que precisam do DNS próprio, ou quando o atraso está no site ou no Wi-Fi.",

@@ -72,12 +72,13 @@
   document.getElementById('account-chip').addEventListener('click', () => { Nexo.go('settings', { anchor: 'account-sheet' }); });
 
   /* ---------- Segundo plano ---------- */
-  const TOGGLES = { 'set-tray': 'tray', 'set-auto': 'autoSession', 'set-login': 'openAtLogin', 'set-covers': 'onlineCovers', 'set-arrumar': 'arrumarJogo', 'set-criacao': 'arrumarCriacao', 'set-espera': 'limparEspera', 'set-placa-fria': 'placaFria', 'set-gamemode': 'pedirGameMode' };
+  const TOGGLES = { 'set-tray': 'tray', 'set-auto': 'autoSession', 'set-login': 'openAtLogin', 'set-covers': 'onlineCovers', 'set-arrumar': 'arrumarJogo', 'set-criacao': 'arrumarCriacao', 'set-espera': 'limparEspera', 'set-dns-reserva': 'dnsReserva', 'set-placa-fria': 'placaFria', 'set-gamemode': 'pedirGameMode' };
   let semEspera = false; // o serviço de ajustes não está neste PC
   function applySettings(settings) {
     for (const [id, key] of Object.entries(TOGGLES)) document.getElementById(id).checked = Boolean(settings[key]);
     document.getElementById('set-login').disabled = !settings.packaged;
     document.getElementById('set-espera').disabled = semEspera || !settings.arrumarJogo; // faz parte do cuidado de cima
+    document.getElementById('set-dns-reserva').disabled = semEspera;
     document.getElementById('set-criacao').disabled = !settings.arrumarJogo;
     // Importar credenciais e integrações é coisa de quem gera a build: some na versão instalada.
     if (packaged !== Boolean(settings.packaged)) { packaged = Boolean(settings.packaged); render(); }
@@ -111,7 +112,7 @@
     linha.textContent = texto;
     linha.hidden = !texto;
     semEspera = estado?.servico === false || estado?.disponivel === false;
-    if (semEspera) document.getElementById('set-espera').disabled = true;
+    if (semEspera) for (const id of ['set-espera', 'set-dns-reserva']) document.getElementById(id).disabled = true;
     const nota = document.getElementById('espera-nota');
     nota.hidden = estado?.servico !== false;
     nota.textContent = nota.hidden ? '' : t('settings.espera.semServico');

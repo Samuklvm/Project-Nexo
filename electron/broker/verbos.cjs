@@ -32,8 +32,8 @@ const VERBOS = {
     ler: (r) => ({ ok: r.ok === true && !lista(r.failed).length, note: lista(r.failed).length ? t('ajustes.servico.windowsRecusouValor') : '' })
   },
   'net-dns': {
-    montar: (args) => ({ verb: 'net-dns', args: args?.reset === true ? { ifIndex: args.ifIndex, reset: true } : { ifIndex: args?.ifIndex, servers: lista(args?.servers) } }),
-    ler: (r) => ({ ok: r.ok === true, note: '' })
+    montar: (args) => ({ verb: 'net-dns', args: args?.reset === true ? { ifIndex: args.ifIndex, reset: true } : { ifIndex: args?.ifIndex, servers: lista(args?.servers), doh: args?.doh === true } }),
+    ler: (r) => ({ ok: r.ok === true, note: '', doh: r.doh === true })
   },
   'net-flush': { montar: () => ({ verb: 'net-flush', args: {} }), ler: (r) => ({ ok: r.ok === true, note: '' }) },
   'audio-restart': { montar: () => ({ verb: 'audio-restart', args: {} }), ler: (r) => ({ ok: r.ok === true, desativados: lista(r.desativados) }) },

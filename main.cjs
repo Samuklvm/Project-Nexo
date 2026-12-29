@@ -34,6 +34,7 @@ require('./electron/ipc/lab.cjs')(nx);
 require('./electron/ipc/analise.cjs')(nx);
 require('./electron/ipc/reinicio-seguro.cjs')(nx); // antes do teste com reinício, que usa a mesma contagem
 require('./electron/ipc/reinicio.cjs')(nx);
+require('./electron/ipc/dns.cjs')(nx); // depois do doutor da rede
 require('./electron/ipc/rede-carga.cjs')(nx);
 require('./electron/ipc/rede-linux.cjs')(nx);
 require('./electron/ipc/mente.cjs')(nx); // antes de quem pensa

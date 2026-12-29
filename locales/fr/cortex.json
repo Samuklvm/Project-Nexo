@@ -1434,7 +1434,6 @@
   "cortex.reboot.ajustesEmTeste_other": "{count} ajustements en test · commencé le {createdAt}",
   "cortex.reboot.mantidoPeloTesteReinicio": "{beforeLabel} → {afterLabel}. Conservé par le test avec redémarrage ({overall}).",
   "cortex.reboot.pcVaiReiniciarVezes": "Le PC va redémarrer {order} fois. Lors du premier, rien ne change (c'est la mesure de référence). Annuler à tout moment rétablit l'original.",
-  "cortex.net.trocaDnsDestaPlaca": "Change le DNS de cette carte réseau par {provider}. Demande les droits d'administrateur. Annulable via le Journal.",
   "cortex.net.dnsTrocado": "DNS changé pour {label}",
   "cortex.net.peloDiagnosticoRede": "Par le diagnostic réseau.{restart}",
   "cortex.net.feitoReiniciePcValer": "{label} : fait. Redémarrez le PC pour appliquer.",

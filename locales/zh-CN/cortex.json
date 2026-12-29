@@ -1402,7 +1402,6 @@
   "cortex.reboot.ajustesEmTeste_other": "{count} 项调整正在测试中 · 开始于 {createdAt}",
   "cortex.reboot.mantidoPeloTesteReinicio": "{beforeLabel} → {afterLabel}。已通过重启测试保留 ({overall})。",
   "cortex.reboot.pcVaiReiniciarVezes": "电脑将重启 {order} 次。第一次不进行任何更改（作为基准测量）。随时取消即可恢复原状。",
-  "cortex.net.trocaDnsDestaPlaca": "将此网卡的 DNS 更改为 {provider}。需要管理员权限。可通过日志撤销。",
   "cortex.net.dnsTrocado": "DNS 已更改为 {label}",
   "cortex.net.peloDiagnosticoRede": "通过网络诊断。{restart}",
   "cortex.net.feitoReiniciePcValer": "{label}：已完成。请重启电脑以生效。",

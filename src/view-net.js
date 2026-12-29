@@ -12,7 +12,8 @@
 
   const ICON = { ok: '✓', aviso: '!', problema: '✕' };
   const FIX_TEXT = {
-    'dns-publico': (fix) => t('cortex.net.trocaDnsDestaPlaca', { provider: fix.provider === 'google' ? t('cortex.net.google888') : t('cortex.net.cloudflare111') }),
+    'dns-publico': (fix) => { const [primeiro, reserva] = fix.provider === 'google' ? ['google888', 'cloudflare111'] : ['cloudflare111', 'google888']; return t('cortex.net.dnsComReserva', { provider: t(`cortex.net.${primeiro}`), reserva: t(`cortex.net.${reserva}`) }); },
+    'dns-rede': () => t('cortex.net.dnsRedeVolta'),
     'preferir-ipv4': () => t('cortex.net.fazWindowsTentarIpv4'),
     'desligar-proxy': () => t('cortex.net.desligaProxyUsuarioWindows'),
     'desligar-autodetect': () => t('cortex.net.desligaDetectarConfiguracoesAutomaticamente'),

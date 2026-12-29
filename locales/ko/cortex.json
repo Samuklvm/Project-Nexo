@@ -1402,7 +1402,6 @@
   "cortex.reboot.ajustesEmTeste_other": "{count}개의 조정 테스트 중 · {createdAt} 시작",
   "cortex.reboot.mantidoPeloTesteReinicio": "{beforeLabel} → {afterLabel}. 재시작 테스트({overall})에 의해 유지됨.",
   "cortex.reboot.pcVaiReiniciarVezes": "PC가 {order}회 재시작됩니다. 첫 번째는 아무것도 변경되지 않습니다(기준 측정). 언제든지 취소하면 원래대로 돌아갑니다.",
-  "cortex.net.trocaDnsDestaPlaca": "이 네트워크 어댑터의 DNS를 {provider}(으)로 변경합니다. 관리자 권한이 필요하며 일지에서 되돌릴 수 있습니다.",
   "cortex.net.dnsTrocado": "DNS가 {label}(으)로 변경됨",
   "cortex.net.peloDiagnosticoRede": "네트워크 진단에 의해.{restart}",
   "cortex.net.feitoReiniciePcValer": "{label}: 완료되었습니다. 적용하려면 PC를 재시작하세요.",

@@ -131,7 +131,7 @@ module.exports = function instalar(nx) {
 
   // ---- Preferências do processo principal (bandeja, início com o Windows, observador, capas online) ----
   const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'nexo-settings.json');
-  const SETTINGS_DEFAULTS = { autoSession: false, arrumarJogo: true, arrumarCriacao: true, limparEspera: false, placaFria: false, pedirGameMode: false, tray: false, openAtLogin: false, onlineCovers: false, uiLanguage: '', flags: {} };
+  const SETTINGS_DEFAULTS = { autoSession: false, arrumarJogo: true, arrumarCriacao: true, limparEspera: false, dnsReserva: false, placaFria: false, pedirGameMode: false, tray: false, openAtLogin: false, onlineCovers: false, uiLanguage: '', flags: {} };
   const settingOk = (key, value) => (key === 'flags' ? value && typeof value === 'object' && !Array.isArray(value) : key === 'uiLanguage' ? value === '' || LANGUAGES.includes(value) : key in SETTINGS_DEFAULTS && typeof value === 'boolean');
   nx.settings = { ...SETTINGS_DEFAULTS };
   nx.tray = null;
@@ -193,6 +193,7 @@ module.exports = function instalar(nx) {
     if (nx.settings.arrumarJogo !== arrumava) void nx.jogoAberto.conferir(jogo);
     if (nx.settings.pedirGameMode !== pedia) void nx.modoDeJogo.conferir(jogo);
     if (nx.settings.placaFria !== esfriava) void nx.ventoinhas.conferir(jogo);
+    nx.dns.conferir(); // ligar já confere; desligar devolve o DNS da rede
     sendToWindow('settings:changed', { ...nx.settings });
     return { ...nx.settings, packaged: app.isPackaged, platform: process.platform };
   }
