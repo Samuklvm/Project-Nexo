@@ -36,6 +36,18 @@ test('início: segurança, áudio e touchpad nunca saem; launchers e atualizador
   assert.equal(C({ name: 'qualquercoisa', exe: 'xyz.exe' }).kind, 'desconhecido');
 });
 
+test('início: o Nexo se reconhece e nunca sugere tirar ele mesmo', () => {
+  const nexo = { source: 'user-run', name: 'NexoDeviceCare', exe: 'Nexo Device Care.exe', description: 'Nexo Device Care', company: 'Samuklvm', enabled: true };
+  for (const item of [nexo, { name: 'NexoDeviceCare' }, { name: 'x', exe: 'nexo-device-care.exe' }]) {
+    const { verdict, kind } = Opt.classifyStartup(item);
+    assert.deepEqual([verdict, kind], ['manter', 'nexo'], JSON.stringify(item));
+  }
+  assert.equal(Opt.classifyStartup({ name: 'Nexon Launcher', exe: 'nexon_launcher.exe' }).kind, 'desconhecido', 'nome parecido não é o Nexo');
+  // Mesmo parado há semanas (ele vive na bandeja), não entra no plano.
+  const plan = Opt.buildPlan({ report: { profile: desktop, findings: [] }, startup: [{ ...nexo, parado: 30 }, { source: 'user-run', name: 'Steam', exe: 'steam.exe', enabled: true }] });
+  assert.deepEqual(plan.steps.filter((step) => step.kind === 'startup').map((step) => step.change.name), ['Steam']);
+});
+
 test('plano: cada passo cita o PC, com método, risco e o que fica de fora', () => {
   const scan = interpret({ 'gamedvr#0': 1, 'gamedvr#1': 1, 'deliveryopt#0': null, 'powerthrottling#0': null, 'lastaccess#0': 0x80000002, 'hags#0': 1, 'directx#0': null, 'sysresp#0': 20, 'netthrottle#0': 10 });
   const findings = [{ id: 'gravacao-fundo', severity: 'baixa' }, { id: 'gpu-hags', severity: 'baixa' }, { id: 'wifi-24', severity: 'baixa' }];
