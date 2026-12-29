@@ -42,13 +42,20 @@ internal static class DriversDoPc
         return [.. lista.Select((aparelho, i) => pais[i] is { } pai && posicoes.TryGetValue(pai, out int posicao) ? aparelho with { Pai = posicao } : aparelho)];
     }
 
+    /// <summary>
+    /// Só nestas classes o nome do aparelho diz mais que o do driver ("Virtual_Disk NVME" no lugar de "Disk drive"). Nas outras ele
+    /// muda de número sozinho ("Ethernet #3") ou é a pessoa quem escreve (o nome do pen drive, o do fone).
+    /// </summary>
+    private static readonly HashSet<string> ComApelido = new(StringComparer.OrdinalIgnoreCase) { "DiskDrive", "Ports", "Monitor" };
+
     private static AparelhoComDriver? Um(uint no, string id)
     {
-        string? nome = Texto(no, NomeAmigavel) ?? Texto(no, Descricao);
+        string classe = Texto(no, Classe) ?? "";
+        string? nome = ComApelido.Contains(classe) ? Texto(no, NomeAmigavel) ?? Texto(no, Descricao) : Texto(no, Descricao) ?? Texto(no, NomeAmigavel);
         int problema = CM_Get_DevNode_Status(out uint estado, out uint codigo, no, 0) == 0 && (estado & ComProblema) != 0 ? (int)codigo : 0;
         if (nome is null && problema == 0) return null;
         string[] ids = Lista(no, Codigos);
-        return new AparelhoComDriver(nome ?? "", Texto(no, Classe) ?? "", Texto(no, Provedor), Texto(no, Fabricante), Texto(no, Versao), Dia(no), Texto(no, Inf),
+        return new AparelhoComDriver(nome ?? "", classe, Texto(no, Provedor), Texto(no, Fabricante), Texto(no, Versao), Dia(no), Texto(no, Inf),
             Bytes(no, Rank) is { Length: 4 } rank ? BinaryPrimitives.ReadUInt32LittleEndian(rank) : null, problema, id.Split('\\')[0], ids, Lista(no, Parecidos), Lista(no, Extensoes), null);
     }
 

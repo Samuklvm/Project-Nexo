@@ -1,6 +1,7 @@
 /*
  * Os aparelhos e os drivers deles num Windows de verdade (.github/workflows/sensor-host.yml): a leitura do coletor tem de dizer
- * o mesmo que a do PowerShell que ela substitui, em muito menos tempo e sem deixar sair o código de nenhum aparelho.
+ * o mesmo que a do PowerShell que ela substitui, em muito menos tempo e sem deixar sair o código de nenhum aparelho. Duas
+ * diferenças são de propósito: o nome de verdade do disco, da porta e da tela, e o fabricante que o INF escreve.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -30,6 +31,9 @@ const ler = async (pnp) => {
   const lido = await Drivers.createDrivers({ platform: 'win32', pnp, runPowerShellCode: powershell, fetchJson: semInternet }).scan({ online: false });
   return { ...lido, levou: Date.now() - inicio };
 };
+const COM_APELIDO = new Set(['DISKDRIVE', 'PORTS', 'MONITOR']);
+const CAMPOS = ['nome', 'cls', 'provider', 'version', 'date', 'ids', 'signed', 'inf', 'hwids'];
+const comNome = (l) => l.map((d) => ({ ...d, nome: COM_APELIDO.has(d.cls) ? '' : d.name }));
 const chaves = (lista, campos) => lista.map((d) => campos.map((c) => String(d[c] ?? '')).join(' | ')).sort((a, b) => a.localeCompare(b));
 const aMais = (a, b) => { const resto = [...b]; return a.filter((x) => { const i = resto.indexOf(x); if (i >= 0) resto.splice(i, 1); return i < 0; }); };
 
@@ -43,7 +47,7 @@ async function principal() {
   console.log(`coletor: ${quantos(nova)}, ${nova.levou} ms\nPowerShell: ${quantos(antiga)}, ${antiga.levou} ms`);
   let diferentes = 0;
   for (const [grupo, campos] of [['devices', null], ['others', null], ['genericDevices', null], ['missing', ['name', 'code', 'cls', 'ids', 'hwids']]]) {
-    const de = (l) => chaves(grupo === 'missing' ? l.runtimes.missing : l[grupo], campos ?? ['name', 'cls', 'provider', 'maker', 'version', 'date', 'ids', 'signed', 'inf', 'hwids']);
+    const de = (l) => chaves(grupo === 'missing' ? l.runtimes.missing : comNome(l[grupo]), campos ?? CAMPOS);
     const [so, falta] = [aMais(de(nova), de(antiga)), aMais(de(antiga), de(nova))];
     diferentes += so.length + falta.length;
     if (so.length + falta.length) console.log(`${grupo}\n  só no coletor:\n    ${so.slice(0, 12).join('\n    ')}\n  só no PowerShell:\n    ${falta.slice(0, 12).join('\n    ')}`);
