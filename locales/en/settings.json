@@ -278,6 +278,8 @@
   "settings.silencio.pessoa": "You changed the power mode during this time, so Nexo will wait for the next period.",
   "settings.silencio.falhou": "The system didn't allow changing the power mode. Nexo will try again in a few minutes.",
   "settings.placaFria.title": "Keep GPU cooler while gaming",
+  "settings.dnsReserva.title": "Switch DNS if the network's DNS stops",
+  "settings.dnsReserva.help": "When the internet works but no site opens, it is almost always the network's DNS that has stopped. Nexo puts a public DNS in its place and returns the network's one when it comes back or when you change networks. It does not touch corporate PCs, VPNs, or DNS you have chosen.",
   "settings.placaFria.help": "While a game is open, NVIDIA graphics card fans spin up sooner, and the card loses less speed from heat. The PC will be louder. If Nexo closes or something fails, the card resumes managing its own fans.",
   "settings.placaFria.agora": "Now, in {jogo}: GPU at {calor} °C, fans at {giro}.",
   "settings.placaFria.antes": "Last time, in {jogo}: fans up to {giro}.",
