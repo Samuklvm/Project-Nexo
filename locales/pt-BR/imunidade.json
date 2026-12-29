@@ -5,7 +5,7 @@
   "imunidade.tela.lerSaudeDiretoSsd": "Para ler a saúde direto do SSD, o Nexo precisa estar como administrador.",
   "imunidade.tela.ssdNaoRespondeuLeitura": "O SSD não respondeu à leitura de saúde (nem pelo controlador, nem pelo Windows).",
   "imunidade.tela.nadaForaNormal": "Nada fora do normal.",
-  "imunidade.tela.costumaQuebrarSemAvisar": "O que costuma quebrar sem avisar: o SSD por dentro, as telas azuis, os drivers carregados, o cache de shader, o freio do processador e da placa de vídeo, e o Windows Update que acorda no meio da partida. Tudo só de leitura: o Nexo nunca desliga proteção do Windows nem apaga cache sozinho.",
+  "imunidade.tela.costumaQuebrarSemAvisar": "O que costuma quebrar sem avisar: o SSD por dentro, a bateria, a memória, as telas azuis, os drivers carregados, o cache de shader, o freio do processador e da placa de vídeo, e o Windows Update que acorda no meio da partida. Tudo só de leitura: o Nexo nunca desliga proteção do Windows nem apaga cache sozinho.",
   "imunidade.tela.lendoSsdTelasAzuis": "Lendo o SSD, as telas azuis e os drivers… (pode levar até um minuto)",
   "imunidade.tela.aindaNaoLi": "Ainda não li.",
   "imunidade.tela.lerAgora": "Ler agora",
