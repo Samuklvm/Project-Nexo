@@ -16,7 +16,7 @@ const PARTES = ['firmware', 'loader', 'kernel', 'initrd', 'userspace'];
 const EM_MS = { min: 60000, s: 1000, ms: 1 };
 
 /** "1min 2.345s", "523ms" → ms; o que não é tempo, 0. */
-const duracao = (texto) => Math.round([...String(texto).matchAll(/([\d.]+)(min|ms|s)\b/g)].reduce((soma, [, n, unidade]) => soma + Number(n) * EM_MS[unidade], 0));
+const duracao = (texto) => Math.round([...String(texto).matchAll(/(?<![\d.])([\d.]{1,12})(min|ms|s)\b/g)].reduce((soma, [, n, unidade]) => soma + Number(n) * EM_MS[unidade], 0));
 
 /** "Startup finished in 5.2s (firmware) + ... = 18.9s" */
 function interpretarTempo(texto) {
@@ -31,9 +31,10 @@ function interpretarTempo(texto) {
 }
 /** "  └─docker.service @4.1s +2.5s" → quem levou tempo, do maior para o menor. */
 const interpretarCorrente = (texto) => String(texto).split('\n').flatMap((linha) => {
-  const [, unidade, levou] = /([\w@.:\\-]+\.[a-z]+) @.* \+(.+)$/.exec(linha) || [];
-  const ms = duracao(levou || '');
-  return ms >= SEGUROU_MS ? [{ unidade, ms }] : [];
+  const [comeco, quando = ''] = linha.split(' @');
+  const unidade = comeco.replace(/^[^\w.\\-]+/, ''); // sem o desenho da árvore
+  const ms = duracao(quando.split(' +')[1] || '');
+  return unidade && ms >= SEGUROU_MS ? [{ unidade, ms }] : [];
 }).sort((a, b) => b.ms - a.ms).slice(0, MAX);
 /** `systemctl show -p Id -p Description` → Map(unidade → descrição). */
 const interpretarNomes = (texto) => new Map(String(texto).split(/\n\s*\n/).map((bloco) => [/^Id=(.+)$/m.exec(bloco)?.[1], /^Description=(.+)$/m.exec(bloco)?.[1]]));
