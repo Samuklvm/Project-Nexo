@@ -82,7 +82,7 @@ function Row($d) {
   $hw = [string](@($d.HardWareID)[0])
   $ids = ''
   if ($hw -match '(VEN|VID)_([0-9A-Fa-f]{4}).*?(DEV|PID)_([0-9A-Fa-f]{4})') { $ids = ($Matches[2] + ':' + $Matches[4]).ToUpper() }
-  @{ name = [string]$d.DeviceName; cls = ([string]$d.DeviceClass).ToUpper(); provider = [string]$d.DriverProviderName; maker = [string]$d.Manufacturer; version = [string]$d.DriverVersion; date = (D $d.DriverDate); ids = $ids; signed = [bool]$d.IsSigned; hwids = @(@($(if ($ent.ContainsKey([string]$d.DeviceID)) { $ent[[string]$d.DeviceID] } else { $d.HardWareID })) | Select-Object -First 6 | ForEach-Object { [string]$_ }); inf = [string]$d.InfName }
+  @{ name = [string]$d.DeviceName; cls = ([string]$d.DeviceClass).ToUpper(); provider = [string]$d.DriverProviderName; maker = [string]$d.Manufacturer; version = [string]$d.DriverVersion; date = (DU $d.DriverDate); ids = $ids; signed = [bool]$d.IsSigned; hwids = @(@($(if ($ent.ContainsKey([string]$d.DeviceID)) { $ent[[string]$d.DeviceID] } else { $d.HardWareID })) | Select-Object -First 6 | ForEach-Object { [string]$_ }); inf = [string]$d.InfName }
 }
 # Win32_PnPSignedDriver só traz o primeiro código de hardware; a lista inteira vem do Win32_PnPEntity (pelo DeviceID).
 $ent = @{}

@@ -1,8 +1,11 @@
 /* A leitura dos aparelhos e dos drivers pelo coletor (electron/drivers/pnp.cjs), no lugar do PowerShell (v0.11.21, item 52). */
+const fs = require('node:fs');
+const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createPnp, daPagina, daVerificacao, semDriver } = require('../electron/drivers/pnp.cjs');
 const { createDrivers } = require('../electron/drivers.cjs');
+const { PS_HEAD } = require('../electron/deep-scan/scripts-windows.cjs');
 const { harness } = require('./deep-analysis.comum.cjs');
 
 const aparelho = (nome, classe, provedor, extra = {}) => ({ nome, classe, provedor, fabricante: provedor, versao: '1.2.3.4', data: '2026-01-05', inf: 'oem7.inf', rank: 0x00ff0000, problema: 0, barramento: 'PCI', ids: ['PCI\\VEN_10DE&DEV_2504&SUBSYS_1'], compativeis: [], extensoes: [], pai: null, ...extra });
@@ -59,4 +62,14 @@ test('verificação completa: os drivers vêm do mesmo lugar, sem o PowerShell',
   const { analysis } = harness({ overrides: () => ({ aparelhos: async () => [placa] }) });
   const relatorio = await analysis.run();
   assert.deepEqual(relatorio.tests.drivers.net.map((d) => [d.name, d.date]), [['Rede Teste 9000', '2019-05-02']]);
+});
+
+test('a data do driver não anda um dia para trás no fuso do Brasil', () => {
+  // O Windows guarda a data à meia-noite de Londres: lida na hora do PC, 21/06/2006 (a marca dos drivers do Windows) virava 20/06.
+  assert.match(PS_HEAD, /function DU.*ToUniversalTime\(\)/);
+  for (const arquivo of ['deep-scan/scripts-windows.cjs', 'deep-scan/leitura.cjs', 'drivers/scripts.cjs']) {
+    const texto = fs.readFileSync(path.join(__dirname, '..', 'electron', arquivo), 'utf8');
+    assert.doesNotMatch(texto, /\(D \$\w*\.DriverDate\)/, arquivo);
+    assert.match(texto, /\(DU \$\w*\.DriverDate\)/, arquivo);
+  }
 });

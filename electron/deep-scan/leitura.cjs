@@ -16,7 +16,7 @@ $rows = @(Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceName -
   $hw = [string](@($_.HardWareID)[0])
   $ids = ''
   if ($hw -match '(VEN|VID)_([0-9A-Fa-f]{4}).*?(DEV|PID)_([0-9A-Fa-f]{4})') { $ids = ($Matches[2] + ':' + $Matches[4]).ToUpper() }
-  @{ name = [string]$_.DeviceName; cls = ([string]$_.DeviceClass).ToUpper(); provider = [string]$_.DriverProviderName; maker = [string]$_.Manufacturer; version = [string]$_.DriverVersion; date = (D $_.DriverDate); ids = $ids; signed = [bool]$_.IsSigned }
+  @{ name = [string]$_.DeviceName; cls = ([string]$_.DeviceClass).ToUpper(); provider = [string]$_.DriverProviderName; maker = [string]$_.Manufacturer; version = [string]$_.DriverVersion; date = (DU $_.DriverDate); ids = $ids; signed = [bool]$_.IsSigned }
 } | Select-Object -First 220)
 [Console]::Out.Write((ConvertTo-Json -InputObject $rows -Depth 3 -Compress))`;
 
