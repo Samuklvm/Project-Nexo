@@ -22,18 +22,18 @@ const noPc = (args) => execFileSync(SUDO, [...EM_PC, ...args], { encoding: 'utf8
 const filhos = [];
 const criarMesa = (dentro) => createMesa({ exe: (nome) => `/usr/bin/${nome}`, spawnFn: (_pkexec, args, o) => { const f = spawn(SUDO, [...dentro, ...args.slice(1)], o); filhos.push(f); return f; } });
 
-const SERVIDOR = "require('net').createServer((s) => { s.on('error', () => {}); s.resume(); }).listen(9, '10.77.2.2', () => console.log('pronto'))";
-const ENVIAR = "const b = Buffer.alloc(1 << 20); for (let i = 0; i < 4; i++) { const s = require('net').connect(9, '10.77.2.2'); s.on('error', () => {}); const mais = () => { while (s.write(b)); s.once('drain', mais); }; s.once('connect', mais); } setTimeout(() => process.exit(0), 6000)";
+const SERVIDOR = "require('net').createServer((s) => { s.on('error', () => {}); s.resume(); }).listen(9, '203.0.113.2', () => console.log('pronto'))";
+const ENVIAR = "const b = Buffer.alloc(1 << 20); for (let i = 0; i < 4; i++) { const s = require('net').connect(9, '203.0.113.2'); s.on('error', () => {}); const mais = () => { while (s.write(b)); s.once('drain', mais); }; s.once('connect', mais); } setTimeout(() => process.exit(0), 6000)";
 
 function montar() {
   raiz(`set -e
     for n in nxpc nxro nxin; do ip netns add $n; ip -n $n link set lo up; done
     ip link add pc0 netns nxpc type veth peer name ro0 netns nxro
     ip link add ro1 netns nxro type veth peer name in0 netns nxin
-    ip -n nxpc addr add 10.77.1.2/24 dev pc0; ip -n nxro addr add 10.77.1.1/24 dev ro0
-    ip -n nxro addr add 10.77.2.1/24 dev ro1; ip -n nxin addr add 10.77.2.2/24 dev in0
+    ip -n nxpc addr add 198.51.100.2/24 dev pc0; ip -n nxro addr add 198.51.100.1/24 dev ro0
+    ip -n nxro addr add 203.0.113.1/24 dev ro1; ip -n nxin addr add 203.0.113.2/24 dev in0
     ip -n nxpc link set pc0 up; ip -n nxro link set ro0 up; ip -n nxro link set ro1 up; ip -n nxin link set in0 up
-    ip -n nxpc route add default via 10.77.1.1; ip -n nxin route add default via 10.77.2.1
+    ip -n nxpc route add default via 198.51.100.1; ip -n nxin route add default via 203.0.113.1
     ip netns exec nxro sysctl -qw net.ipv4.ip_forward=1
     tc -n nxro qdisc add dev ro1 root tbf rate 20mbit burst 32k limit 1000000`);
 }
@@ -41,7 +41,7 @@ const desmontar = () => raiz('for n in nxpc nxro nxin; do ip netns del $n 2>/dev
 
 /** A metade dos pings até o servidor, em ms. */
 function ping() {
-  const vezes = [...noPc(['ping', '-n', '-i', '0.1', '-c', '30', '-W', '3', '10.77.2.2']).matchAll(/time=([\d.]+)/g)].map((m) => Number(m[1])).sort((a, b) => a - b);
+  const vezes = [...noPc(['ping', '-n', '-i', '0.1', '-c', '30', '-W', '3', '203.0.113.2']).matchAll(/time=([\d.]+)/g)].map((m) => Number(m[1])).sort((a, b) => a - b);
   return vezes[Math.floor(vezes.length / 2)];
 }
 async function medir() {
@@ -114,5 +114,5 @@ async function espera() {
 
 desmontar();
 montar();
-fila().then(espera).then(() => { console.log('a rede mudou, foi medida e voltou'); return 0; }, (error) => { console.error(error); return 1; })
+void fila().then(espera).then(() => { console.log('a rede mudou, foi medida e voltou'); return 0; }, (error) => { console.error(error); return 1; })
   .then((codigo) => { raiz('ip netns pids nxin | xargs -r kill; true'); desmontar(); process.exit(codigo); });
