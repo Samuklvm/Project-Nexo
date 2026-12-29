@@ -188,7 +188,7 @@
       devices: [
         amdGpu ? d('AMD Radeon RX 7800 XT', 'DISPLAY', 'Advanced Micro Devices, Inc.', '32.0.21025.1024', '2025-09-01', '1002:747E') : d('NVIDIA GeForce RTX 4070 SUPER', 'DISPLAY', 'NVIDIA', '32.0.15.6614', '2025-10-30', '10DE:2783'),
         d('Intel(R) UHD Graphics 770', 'DISPLAY', 'Intel Corporation', '31.0.101.4502', '2023-06-10', '8086:4680'),
-        d('Realtek Gaming 2.5GbE Family Controller', 'NET', 'Realtek', '10.50.511.2021', '2021-05-11', '10EC:8125'),
+        { ...d('Realtek Gaming 2.5GbE Family Controller', 'NET', 'Realtek', '10.50.511.2021', '2021-05-11', '10EC:8125'), hwids: ['PCI\\VEN_10EC&DEV_8125&REV_05'] },
         { ...d('Intel(R) Wi-Fi 6E AX211 160MHz', 'NET', 'Microsoft', '22.0.0.1001', '2022-01-01', '8086:51F1'), hwids: ['PCI\\VEN_8086&DEV_51F1&SUBSYS_00948086&REV_01'] },
         d('WAN Miniport (IP)', 'NET', 'Microsoft', '10.0.22621.1', '2006-06-21'),
         { ...d('Realtek(R) Audio', 'MEDIA', 'Realtek Semiconductor Corp.', '6.0.9235.1', '2021-09-01'), hwids: [`HDAUDIO\\FUNC_01&VEN_10EC&DEV_0897&SUBSYS_${pc.sub}`] },
@@ -221,7 +221,10 @@
         nvidia: { modern: { version: '621.14', date: '2026-11-04', name: 'GeForce Game Ready Driver', details: 'https://www.nvidia.com/en-us/drivers/details/283968/', download: 'https://us.download.nvidia.com/Windows/621.14/621.14-desktop-win10-win11-64bit-international-dch-whql.exe', size: '1.04 GB', gameReady: ['Neon Tide', 'Warhammer 40,000: Dawn of War IV', 'Aurora Drift'] } },
         dotnetFiles: { '9.0': { version: '9.0.23', url: 'https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/9.0.23/windowsdesktop-runtime-9.0.23-win-x64.exe', sha512: 'a'.repeat(128) } },
         dotnet: { '9.0': { latest: '9.0.23', phase: 'eol', eol: '2026-11-10' }, '8.0': { latest: '8.0.34', phase: 'eol', eol: '2026-11-10' } },
-        oem: pc.oem
+        oem: pc.oem,
+        windowsUpdate: { pending: false, at: Date.now() - 120000, erro: null, drivers: [
+          { id: '6c1f2a30-0000-4000-8000-000000000001', hwid: 'PCI\\VEN_10EC&DEV_8125&REV_05', title: 'Realtek - Net - 1125.21.903.2024', model: 'Realtek Gaming 2.5GbE Family Controller', version: '1125.21.903.2024', date: '2026-09-03', provider: 'Realtek', cls: 'NET', bytes: 1258291, falhas: ['CVE-2026-20417'], url: 'https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/09/exemplo.cab' }
+        ] }
       }
     };
   }

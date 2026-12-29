@@ -80,9 +80,9 @@
     const have = old.filter((year) => years.has(year));
     // Os que faltam, um cartão cada, com o arquivo oficial da Microsoft (32 bits: é o que os jogos antigos usam).
     for (const year of old.filter((y) => !years.has(y))) {
-      out.push(card({ id: `vc-${year}`, icon: 'i-box', brand: 'vs', brandAlt: 'microsoft', name: t('system.drivers.visualC32Bits', { year }), maker: 'Microsoft', purpose: t('system.drivers.soInstaleJogoAntigoPedir', { dll: VC_DLL[year] }), state: 'check', action: { label: t('system.drivers.paginaMicrosoft'), url: PAGES.vcOld } }));
+      out.push(card({ id: `vc-${year}`, icon: 'i-box', brand: 'vs', brandAlt: 'microsoft', name: t('system.drivers.visualC32Bits', { year }), maker: 'Microsoft', purpose: t('system.drivers.soInstaleJogoAntigoPedir', { dll: VC_DLL[year] }), state: 'optional', action: { label: t('system.drivers.paginaMicrosoft'), url: PAGES.vcOld } }));
     }
-    out.push(card({ id: 'vc-antigos', icon: 'i-box', brand: 'vs', brandAlt: 'microsoft', name: t('system.drivers.visualCAntigos20052013'), maker: 'Microsoft', purpose: have.length < old.length ? t('system.drivers.jogosAntigosAindaPedemEstas') : t('system.drivers.jogosAntigosAindaPedemEstas2'), installed: have.length ? { version: have.join(', ') } : null, state: have.length === old.length ? 'ok' : 'check', note: null, action: { label: t('system.drivers.paginaMicrosoft'), url: PAGES.vcOld } }));
+    out.push(card({ id: 'vc-antigos', icon: 'i-box', brand: 'vs', brandAlt: 'microsoft', name: t('system.drivers.visualCAntigos20052013'), maker: 'Microsoft', purpose: have.length < old.length ? t('system.drivers.jogosAntigosAindaPedemEstas') : t('system.drivers.jogosAntigosAindaPedemEstas2'), installed: have.length ? { version: have.join(', ') } : null, state: have.length === old.length ? 'ok' : 'optional', note: null, action: { label: t('system.drivers.paginaMicrosoft'), url: PAGES.vcOld } }));
     const dx = runtimes.dx || {};
     const dxOk = dx.d3dx9 && dx.xinput13;
     const falta = [!dx.d3dx9 && 'd3dx9_43.dll', !dx.xinput13 && 'xinput1_3.dll'].filter(Boolean);
@@ -101,10 +101,10 @@
       out.push(card({ id: 'netfx', icon: 'i-box', brand: 'dotnet', brandAlt: 'microsoft', name: '.NET Framework', maker: 'Microsoft', purpose: t('system.drivers.programasMaisAntigosWindowsAlguns'), installed: { version: v, label: runtimes.netfx >= 461808 ? null : t('system.drivers.net47OuAnterior') }, state: runtimes.netfx >= 528040 ? 'ok' : 'old', action: { label: t('system.drivers.paginaMicrosoft'), url: PAGES.netfx } }));
     }
     const hasGpuDriver = devices.some((item) => item.cls === 'DISPLAY' && !VIRTUAL_GPU.test(item.name));
-    out.push(card({ id: 'vulkan', icon: 'i-gpu', brand: 'vulkan', brandAlt: 'khronos', name: 'Vulkan', maker: 'Khronos', purpose: t('system.drivers.usadoVariosJogosEmuladoresVem'), installed: runtimes.vulkan ? { version: runtimes.vulkan } : null, state: runtimes.vulkan ? 'ok' : hasGpuDriver ? 'check' : 'missing', note: runtimes.vulkan ? null : t('system.drivers.reinstalarDriverVideoFabricanteTraz') }));
+    out.push(card({ id: 'vulkan', icon: 'i-gpu', brand: 'vulkan', brandAlt: 'khronos', name: 'Vulkan', maker: 'Khronos', purpose: t('system.drivers.usadoVariosJogosEmuladoresVem'), installed: runtimes.vulkan ? { version: runtimes.vulkan } : null, state: runtimes.vulkan ? 'ok' : hasGpuDriver ? 'optional' : 'missing', note: runtimes.vulkan ? null : t('system.drivers.reinstalarDriverVideoFabricanteTraz') }));
     if (devices.some((item) => item.cls === 'DISPLAY' && chipMaker(item) === 'NVIDIA')) {
       const physx = (runtimes.uninstall || []).find((item) => /physx/i.test(item.name));
-      out.push(card({ id: 'physx', icon: 'i-spark', brand: 'physx', brandAlt: 'nvidia', name: 'PhysX', maker: 'NVIDIA', purpose: t('system.drivers.fisicaAlgunsJogosPrincipalmenteMais'), installed: physx?.version ? { version: physx.version } : null, state: physx ? 'ok' : 'check', note: physx ? null : t('system.drivers.naoEncontradoInstaleDriverNvidia'), action: { label: t('system.drivers.siteNvidia'), url: PAGES.nvidia } }));
+      out.push(card({ id: 'physx', icon: 'i-spark', brand: 'physx', brandAlt: 'nvidia', name: 'PhysX', maker: 'NVIDIA', purpose: t('system.drivers.fisicaAlgunsJogosPrincipalmenteMais'), installed: physx?.version ? { version: physx.version } : null, state: physx ? 'ok' : 'optional', note: physx ? null : t('system.drivers.naoEncontradoInstaleDriverNvidia'), action: { label: t('system.drivers.siteNvidia'), url: PAGES.nvidia } }));
     }
     return out;
   }
@@ -134,7 +134,7 @@
       return card({
         id: `perif-${p.key}`, icon: 'i-spark', brand: p.key, name: p.name, maker: p.maker,
         purpose: t('system.drivers.programaOficialSeuPerifericoBotoes', { maker: p.maker }),
-        installed: installed ? { version: installed.version || null } : null, state: installed ? 'ok' : 'check',
+        installed: installed ? { version: installed.version || null } : null, state: installed ? 'ok' : 'optional',
         note: installed ? t('system.drivers.atualizaSozinhoAtualizaFirmwarePeriferico', { name: p.name }) : t('system.drivers.voceTemPerifericoNaoEsta', { maker: p.maker, name: p.name }),
         action: { label: t('system.drivers.site', { name: p.maker }), url: p.page }
       });
@@ -243,7 +243,7 @@
     return 'detect';
   }
   Object.assign(ctx, {
-    GROUP_ICON, GROUP_OF, INBOX, INTEL_CARD, OEM_NAME, OEM_TYPE, dl, downloadOf, hasApp, newestInstalled,
+    CATALOG_HOSTS, GROUP_ICON, GROUP_OF, INBOX, INTEL_CARD, OEM_NAME, OEM_TYPE, dl, downloadOf, hasApp, newestInstalled,
     otherCards, peripheralCards, runtimeCards, silentFor
   });
 });

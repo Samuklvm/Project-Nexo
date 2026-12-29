@@ -11,7 +11,7 @@ test('parte 2: periférico Logitech sem o G HUB ganha o programa oficial; com el
   const model = D.build(sample(), NOW);
   const card = model.groups.find((g) => g.id === 'outros').items.find((i) => i.id === 'perif-logitech');
   assert.ok(card, 'tem o cartão do G HUB');
-  assert.equal(card.state, 'check');
+  assert.equal(card.state, 'optional');
   assert.equal(card.download.url, 'https://download01.logi.com/web/ftp/pub/techsupport/gaming/lghub_installer.exe');
   assert.equal(card.download.primary, false);
   assert.ok(card.download.signers.includes('Logitech Inc'));
@@ -141,7 +141,7 @@ test('projeto 3: histórico de versões guarda as mudanças e diz quais drivers 
 /* ---------------- Projeto 4: usabilidade ---------------- */
 test('projeto 4: ordem guiada dentro do grupo (o que precisa de ação primeiro), filtro de atenção, busca e chips', () => {
   const model = D.build(sample(), NOW);
-  const order = ['update', 'missing', 'problem', 'generic', 'old', 'oem', 'check', 'ended', 'ok'];
+  const order = ['update', 'missing', 'problem', 'generic', 'old', 'oem', 'check', 'checking', 'ended', 'ok', 'windows', 'optional'];
   for (const g of model.groups) {
     const ranks = g.items.filter((i) => !i.plain).map((i) => order.indexOf(i.state));
     assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b), `grupo ${g.id} em ordem`);
@@ -174,7 +174,7 @@ test('projeto 4: ordem guiada dentro do grupo (o que precisa de ação primeiro)
 test('projeto 5: constelação com uma estrela por driver, uma constelação por grupo, cores do que o app sabe', () => {
   const model = D.build(sample(), NOW);
   const sky = D.constellation(model, { width: 1000, height: 160 });
-  const items = model.groups.flatMap((g) => g.items).filter((i) => !i.plain);
+  const items = model.groups.flatMap((g) => g.items).filter((i) => !i.plain && i.state !== 'optional');
   assert.equal(sky.stars.length, items.length);
   assert.deepEqual(sky.groups.map((g) => g.id), model.groups.map((g) => g.id));
   assert.equal(sky.groups.find((g) => g.id === 'placa').title, 'Placa', 'rótulo curto no céu');

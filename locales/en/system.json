@@ -560,7 +560,6 @@
   "system.drivers.erro": "With error",
   "system.drivers.desatualizado": "Outdated",
   "system.drivers.driverGenerico": "Generic driver",
-  "system.drivers.confiraSite": "Check the website",
   "system.drivers.semVersaoNova": "No new version",
   "system.drivers.pacoteFabricanteDisponivel": "Manufacturer package available",
   "system.drivers.acheiCatalogoMicrosoft": "Found in the Microsoft Catalog: {title} ({version}).",

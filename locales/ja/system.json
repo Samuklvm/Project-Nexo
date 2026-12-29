@@ -529,7 +529,6 @@
   "system.drivers.erro": "エラー",
   "system.drivers.desatualizado": "古いバージョン",
   "system.drivers.driverGenerico": "汎用ドライバー",
-  "system.drivers.confiraSite": "サイトを確認してください",
   "system.drivers.semVersaoNova": "新しいバージョンはありません",
   "system.drivers.pacoteFabricanteDisponivel": "メーカーパッケージが利用可能です",
   "system.drivers.acheiCatalogoMicrosoft": "Microsoftカタログで見つかりました: {title} ({version})。",

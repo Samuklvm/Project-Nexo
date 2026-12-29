@@ -115,7 +115,7 @@ test('drivers: cartões, estados e botões sempre para o site oficial', () => {
   assert.equal(gpu.action.url, 'https://www.nvidia.com/en-us/drivers/details/283968/');
   assert.ok(!all.some((item) => /basic display|wan miniport|nvidia high definition/i.test(item.name)), 'sem adaptador virtual nem áudio do HDMI');
   assert.equal(byName('Intel(R) Wi-Fi 6E AX211 160MHz').state, 'generic');
-  assert.equal(byName('Realtek Gaming 2.5GbE Family Controller').state, 'check', 'sem lista do fabricante o app não chuta: manda conferir');
+  assert.equal(byName('Realtek Gaming 2.5GbE Family Controller').state, 'check', 'sem lista do fabricante o app não chuta: diz que ainda não conferiu');
   assert.ok(!all.some((item) => /provavelmente/i.test(item.note || '')), 'nenhum cartão adivinha que há versão nova');
   assert.equal(byName('Realtek Gaming 2.5GbE Family Controller').icon, 'i-lan');
   assert.equal(byName('Controladores de disco do Windows').installed.month, null, 'driver do Windows sem a data de 2006');

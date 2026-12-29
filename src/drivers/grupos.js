@@ -10,10 +10,10 @@
   const {
     GROUPS, INTEL_CARD, audioCards, bluetoothCards, boardCards, diskCards, downloadOf, gameReadyFor, hasApp,
     missingCards, monthText, netCards, nvidiaLine, oemCards, oemInfo, otherCards, peripheralCards, runtimeCards,
-    silentFor, supportPage, videoCards
+    resolver, silentFor, supportPage, videoCards
   } = ctx;
   /* ---------------- Projeto 4: ordem guiada, filtro, busca, chips e a bolinha da barra lateral ---------------- */
-  const PRIORITY = { update: 0, missing: 1, problem: 1, generic: 2, old: 2, oem: 3, check: 4, ended: 5, ok: 6 };
+  const PRIORITY = { update: 0, missing: 1, problem: 1, generic: 2, old: 2, oem: 3, check: 4, checking: 4, ended: 5, ok: 6, windows: 6, optional: 7 };
   const rankOf = (item) => (item.plain ? 99 : item.coveredBy ? 7 : PRIORITY[item.state] ?? 8);
   function sortItems(list) {
     return list.map((item, i) => ({ item, i })).sort((a, b) => rankOf(a.item) - rankOf(b.item) || a.i - b.i).map((x) => x.item);
@@ -57,6 +57,7 @@
       const by = item.sourceName && oem.covered.get(item.sourceName);
       if (by && !item.id.startsWith('video-')) { item.coveredBy = by; item.action = null; item.download = null; }
     }
+    resolver({ items, latest, devices: [...devices, ...(Array.isArray(data.others) ? data.others : []), ...(Array.isArray(data.genericDevices) ? data.genericDevices : [])], missing: runtimes?.missing });
     for (const [group, list] of Object.entries(oem.cards)) items[group] = [...list, ...(items[group] || [])];
     for (const list of Object.values(items)) for (const item of list) if (item.download) item.download = { ...item.download, silent: silentFor(item.download) };
     // Ordem guiada: em cada grupo, o que precisa de ação primeiro (a ordem de antes vale no empate).
@@ -64,8 +65,8 @@
     const all = groups.flatMap((group) => group.items);
     // Cada peça conta uma vez: a que o pacote do fabricante cobre aparece pelo cartão do pacote.
     const count = (...states) => all.filter((item) => !item.coveredBy && states.includes(item.state)).length;
-    const summary = { total: all.length, update: count('update'), missing: count('missing', 'problem'), old: count('old'), generic: count('generic'), ok: count('ok'), check: count('check', 'ended'), oem: count('oem') };
-    return { groups, summary, support, oem: oemInfo(latest.oem, runtimes), catalogPending: latest?.catalog?.pending === true, online: Boolean(latest?.nvidia || latest?.dotnet || (latest?.oem && !latest.oem.error && !latest.oem.pending && !latest.oem.noList && Array.isArray(latest.oem.packages) && latest.oem.packages.length)), at: data.at || now };
+    const summary = { total: all.length, update: count('update'), missing: count('missing', 'problem'), old: count('old'), generic: count('generic'), ok: count('ok', 'windows'), check: count('check', 'checking', 'ended'), oem: count('oem') };
+    return { groups, summary, support, oem: oemInfo(latest.oem, runtimes), catalogPending: latest?.catalog?.pending === true, windowsUpdate: latest?.windowsUpdate || null, online: Boolean(latest?.nvidia || latest?.dotnet || (latest?.oem && !latest.oem.error && !latest.oem.pending && !latest.oem.noList && Array.isArray(latest.oem.packages) && latest.oem.packages.length)), at: data.at || now };
   }
   /** Precisa de atenção = o Nexo SABE que há algo a fazer (e a peça não está coberta por um pacote). */
   const needsAttention = (item) => Boolean(item) && !item.coveredBy && ['update', 'missing', 'problem', 'generic', 'old'].includes(item.state);
@@ -82,7 +83,7 @@
   const navDot = (model) => Boolean(model?.summary && (model.summary.update > 0 || model.summary.missing > 0));
   /* ---------------- Projeto 5: a constelação dos drivers ---------------- */
   // Cor = o que o app SABE: atualização, falta, atenção, em dia; o que ele não sabe fica apagado.
-  const TONE = { update: 'update', missing: 'missing', problem: 'missing', generic: 'warn', old: 'warn', ok: 'ok', oem: 'unknown', check: 'unknown', ended: 'unknown' };
+  const TONE = { update: 'update', missing: 'missing', problem: 'missing', generic: 'warn', old: 'warn', ok: 'ok', windows: 'ok', oem: 'unknown', check: 'unknown', checking: 'unknown', ended: 'unknown' };
   const SKY_LABEL = { get video() { return t('system.drivers.video'); }, get rede() { return t('system.drivers.rede'); }, get audio() { return t('system.drivers.audio'); }, get placa() { return t('system.drivers.placa'); }, get disco() { return t('system.drivers.discos'); }, bluetooth: 'Bluetooth', get semdriver() { return t('system.drivers.semDriver'); }, get jogos() { return t('system.drivers.jogos'); }, get outros() { return t('system.drivers.outros'); } };
   const SIZE = { update: 4.2, missing: 3.8, warn: 3.2, ok: 2.7, unknown: 2 };
   const hashOf = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return h >>> 0; };
@@ -93,7 +94,7 @@
    * O desenho depende só dos ids, então é sempre o mesmo para o mesmo PC.
    */
   function constellation(model, { width = 1000, height = 160 } = {}) {
-    const groups = (model?.groups || []).map((g) => ({ ...g, items: g.items.filter((i) => !i.plain) })).filter((g) => g.items.length);
+    const groups = (model?.groups || []).map((g) => ({ ...g, items: g.items.filter((i) => !i.plain && i.state !== 'optional') })).filter((g) => g.items.length);
     if (!groups.length) return { groups: [], stars: [], lines: [] };
     const byId = new Map((model?.groups || []).flatMap((g) => g.items).map((i) => [i.id, i]));
     const top = 8;

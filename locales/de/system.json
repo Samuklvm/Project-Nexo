@@ -529,7 +529,6 @@
   "system.drivers.erro": "Mit Fehler",
   "system.drivers.desatualizado": "Veraltet",
   "system.drivers.driverGenerico": "Generischer Treiber",
-  "system.drivers.confiraSite": "Auf der Website prüfen",
   "system.drivers.semVersaoNova": "Keine neue Version",
   "system.drivers.pacoteFabricanteDisponivel": "Herstellerpaket verfügbar",
   "system.drivers.acheiCatalogoMicrosoft": "Im Microsoft-Katalog gefunden: {title} ({version}).",

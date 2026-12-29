@@ -6,7 +6,7 @@
  * createWindowsUpdate({ coletor, linkDe, ler, gravar, now }) → { lookup({ force }), settled() }
  *   coletor: async () => a linha em JSON; linkDe: async (id) => endereço do .cab ou null; ler()/gravar(v): a última busca boa.
  *   lookup() responde na hora, com o que já se sabe: { pending, at, erro: null|'desligado'|'falhou', drivers: [{ id, hwid,
- *   title, version, date, provider, cls, bytes, falhas, url }] }. A busca leva de segundos a minutos e corre em segundo plano.
+ *   title, model, version, date, provider, cls, bytes, falhas, url }] }. A busca leva de segundos a minutos e corre em segundo plano.
  */
 'use strict';
 
@@ -29,9 +29,10 @@ function umDriver(d) {
   const id = String(d?.id ?? '').toLowerCase();
   const title = texto(d?.titulo, 160);
   const hwid = texto(d?.aparelho, 200).toUpperCase();
-  if (!GUID.test(id) || !title || !hwid) return null;
+  // Firmware e BIOS também chegam por aqui, e esses o Nexo nunca instala.
+  if (!GUID.test(id) || !title || !hwid || hwid.startsWith('UEFI\\') || /^firmware$/i.test(String(d.classe))) return null;
   return {
-    id, hwid, title, version: versaoDoTitulo(title), date: /^\d{4}-\d{2}-\d{2}$/.test(String(d.data)) ? d.data : null,
+    id, hwid, title, model: texto(d.modelo, 90) || null, version: versaoDoTitulo(title), date: /^\d{4}-\d{2}-\d{2}$/.test(String(d.data)) ? d.data : null,
     provider: texto(d.provedor, 60) || null, cls: texto(d.classe, 40).toUpperCase(), bytes: Number.isSafeInteger(d.bytes) && d.bytes > 0 ? d.bytes : null,
     falhas: (Array.isArray(d.falhas) ? d.falhas : []).filter((c) => /^CVE-\d{4}-\d{4,7}$/.test(c)).slice(0, 10), url: null
   };
