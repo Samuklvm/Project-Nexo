@@ -50,6 +50,8 @@ async function medir() {
   await new Promise((pronto) => { setTimeout(pronto, 2000); });
   const cheia = ping();
   await acabou;
+  // O que ficou na fila do modem ainda leva um tempo para sair.
+  await new Promise((pronto) => { setTimeout(pronto, 3000); });
   return { at: Date.now(), parada: { ping: parada }, envio: { ping: cheia, mbps: 20 } };
 }
 
@@ -72,6 +74,7 @@ async function fila() {
   const r = await rede.organizar();
   console.log(JSON.stringify(r));
   assert.equal(r.ficou, true, 'o ping com o envio cheio caiu');
+  assert.ok(teste.parada.ping < 20, 'a internet de mentira ficou parada antes de medir');
   assert.equal(r.item.tipo, 'cake');
   assert.match(noPc(['tc', 'qdisc', 'show', 'dev', 'pc0']), /cake 4e58: root/);
   await rede.desfazer(r.item);
@@ -92,7 +95,7 @@ async function fila() {
 
 /** Uma placa de mentira do próprio Linux, que aceita mudar a espera. */
 async function espera() {
-  raiz('modprobe netdevsim && echo "77 1" > /sys/bus/netdevsim/new_device');
+  raiz('modprobe netdevsim && echo "77 1" > /sys/bus/netdevsim/new_device && udevadm settle && sleep 1');
   try {
     const placa = fs.readdirSync('/sys/bus/netdevsim/devices/netdevsim77/net')[0];
     raiz(`ethtool -C ${placa} rx-usecs 30`);

@@ -122,7 +122,9 @@ function createAjustesRede({ fs, run, mesa, medir, ultima, guardado, guardar, ac
     return comMesa(async () => {
       const tipo = await mesa.fila(esta.placa, kbit);
       const antes = extraDoEnvio(teste);
-      const depois = Math.max(0, extraDoEnvio(await medir()));
+      // Compara com a internet parada mais calma das duas: um resto de envio na segunda medição não pode parecer melhora.
+      const nova = await medir();
+      const depois = Math.max(0, nova.envio.ping - Math.min(nova.parada.ping, teste.parada.ping));
       const item = { peca: 'fila', placa: esta.placa, tipo, mbps: kbit / 1000, boot: await inicio() };
       if (!(antes - depois >= MELHORA_MS && depois <= antes / 2)) return { ficou: false, item, antes, depois };
       await mesa.filaFica();

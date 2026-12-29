@@ -78,6 +78,9 @@ comPlaca('fila: sem melhora, ou com a medição falhando no meio, volta tudo', {
   assert.equal(estado.guardado, null);
   assert.equal(fs.existsSync(p.em('/run/nexo-mesa')), false);
 });
+comPlaca('fila: a segunda medição pegou a internet ainda cheia: a conta não vira melhora', { medir: async () => ({ parada: { ping: 160 }, envio: { ping: 165 } }) }, async ({ rede }) => {
+  assert.equal((await rede.organizar()).ficou, false);
+});
 comPlaca('fila: a internet caiu na segunda medição', { medir: async () => { throw new Error('sem-resposta'); } }, async ({ p, rede }) => {
   await assert.rejects(rede.organizar(), /sem-resposta/);
   assert.equal(p.ler('/fila'), 'qdisc mq 0: root');
