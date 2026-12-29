@@ -699,6 +699,8 @@
   "common.atividade.tipo.verificacao-completa": "Full scan",
   "common.atividade.tipo.otimizar-este-pc": "Optimize this PC",
   "common.atividade.tipo.verificacao-sfc": "SFC scan",
+  "common.atividade.tipo.conserto-do-windows": "Windows repair",
+  "common.atividade.tipo.som-reiniciado": "Sound restarted",
   "common.atividade.tipo.limpeza-automatica": "Automatic cleanup",
   "common.atividade.tipo.raio-x-do-pc": "PC X-ray",
   "common.atividade.tipo.experimento-de-energia": "Power experiment",
