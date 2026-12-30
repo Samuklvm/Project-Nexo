@@ -9,7 +9,7 @@ const path = require('node:path');
 const C = require('../electron/ms-catalog.cjs');
 const P = require('../electron/drivers/catalogo-paginas.cjs');
 const fixture = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', 'mscatalog', name), 'utf8');
-const WIFI = fixture('driver-wifi.html');
+const WIFI = fixture('driver-wifi.html.txt');
 /** A página de um driver, com os códigos pedidos no lugar dos de verdade. */
 function pagina(ids, { version = '24.40.0.4', date = '4/13/2026', cls = 'Networking', arch = 'AMD64' } = {}) {
   const inicio = WIFI.indexOf('<div', WIFI.indexOf('id="driverhwIDs"'));
@@ -18,7 +18,7 @@ function pagina(ids, { version = '24.40.0.4', date = '4/13/2026', cls = 'Network
     .replace('24.40.0.4', version).replace('4/13/2026', date).replace('>Networking<', `>${cls}<`).replace('AMD64', arch);
 }
 /** O site de mentira: a busca devolve sempre as mesmas linhas, e cada driver tem a sua página. */
-function site({ busca = fixture('busca-wifi.html'), paginas = () => WIFI, dialogo = fixture('dialog.txt') } = {}) {
+function site({ busca = fixture('busca-wifi.html.txt'), paginas = () => WIFI, dialogo = fixture('dialog.txt') } = {}) {
   const pedidos = [];
   const fetchText = async (url, opts = {}) => {
     pedidos.push(`${opts.method || 'GET'} ${decodeURIComponent(url.split('/').pop())}`);
@@ -39,7 +39,7 @@ async function perguntar(fake, peca, { build = 26200, ...opts } = {}) {
 const PECA = { hwids: ['PCI\\VEN_8086&DEV_272B&SUBSYS_00F48086&REV_1A', 'PCI\\VEN_8086&DEV_272B&SUBSYS_00F48086', 'PCI\\VEN_8086&DEV_272B&REV_1A', 'PCI\\VEN_8086&DEV_272B'], compat: ['PCI\\VEN_8086&CC_0280'] };
 
 test('catálogo: busca vira linhas com id, título, classificação, data e versão', () => {
-  const rows = C.parseSearch(fixture('search.html'));
+  const rows = C.parseSearch(fixture('search.html.txt'));
   assert.equal(rows.length, 4);
   assert.deepEqual(rows[0], { id: '0a1b2c3d-1111-2222-3333-444455556666', title: 'Fabricante X - Other hardware - Leitor & Cia', products: 'Windows 10 and later drivers,Windows 10 S and Later Servicing Drivers', classification: 'Drivers (Other Hardware)', date: '2024-03-14', version: '1.2.3.4', size: '1.1 MB' });
   assert.equal(rows[1].date, '2026-09-16');
@@ -47,23 +47,23 @@ test('catálogo: busca vira linhas com id, título, classificação, data e vers
 });
 
 test('catálogo: as páginas de verdade viram dados, com os códigos em maiúsculas e sem o que vem depois da caixa', () => {
-  const linhas = P.parseSearch(fixture('busca-wifi.html'));
+  const linhas = P.parseSearch(fixture('busca-wifi.html.txt'));
   assert.deepEqual([linhas.length, linhas[0].version, linhas[0].date], [7, '24.40.0.4', '2026-04-12']);
   assert.deepEqual(linhas.map((l) => P.comecaEm(l.products)), [26100, 19041, 17763, 26200, 22621, 22621, 17763]);
   const d = P.parseDetalhes(WIFI);
   assert.deepEqual([d.amd64, d.version, d.date, d.cls, d.ids.length, d.ids[0]], [true, '24.40.0.4', '2026-04-13', 'Networking', 8, 'PCI\\VEN_8086&DEV_272B&SUBSYS_00F08086']);
-  assert.equal(P.parseDetalhes(fixture('driver-audio.html')).cls, 'Sound');
+  assert.equal(P.parseDetalhes(fixture('driver-audio.html.txt')).cls, 'Sound');
   for (const ruim of ['', '<html>erro</html>', null]) assert.equal(P.parseDetalhes(ruim), null);
 });
 
 test('catálogo: olha só as linhas que valem para este Windows, sem repetir a mesma versão dezenas de vezes', () => {
-  const linhas = P.parseSearch(fixture('busca-wifi.html'));
+  const linhas = P.parseSearch(fixture('busca-wifi.html.txt'));
   const de = (opts) => P.amostra(linhas, opts).map((l) => [l.version, P.comecaEm(l.products)]);
   assert.deepEqual(de({ build: 26200 }).slice(0, 2), [['24.40.0.4', 26200], ['24.40.0.4', 26100]], 'o ramo mais próximo primeiro');
   assert.ok(de({ build: 26200 }).some(([v]) => v === '24.30.1.1'), 'a versão anterior também é olhada');
   assert.deepEqual(de({ build: 19045 }), [['24.40.0.4', 19041], ['24.40.0.4', 17763], ['24.30.1.1', 17763]]);
   assert.deepEqual(de({ build: 26200, desde: '2026-05-01' }), [], 'nada mais velho que o driver instalado');
-  assert.equal(P.amostra(P.parseSearch(fixture('search.html'))).at(0).id, '9f8e7d6c-aaaa-bbbb-cccc-ddddeeeeffff', 'nunca firmware nem Windows Server');
+  assert.equal(P.amostra(P.parseSearch(fixture('search.html.txt'))).at(0).id, '9f8e7d6c-aaaa-bbbb-cccc-ddddeeeeffff', 'nunca firmware nem Windows Server');
   const arm = [{ ...linhas[0], title: 'Foo ARM64 driver' }];
   assert.deepEqual(P.amostra(arm), []);
 });
@@ -85,7 +85,7 @@ test('catálogo: termos de busca, do modelo exato para o chip, e corpo do pedido
 });
 
 test('catálogo: o pacote certo é o que lista ESTA peça, não o mais novo do chip', async () => {
-  const [novo, certo] = P.amostra(P.parseSearch(fixture('busca-wifi.html')), { build: 26200 });
+  const [novo, certo] = P.amostra(P.parseSearch(fixture('busca-wifi.html.txt')), { build: 26200 });
   const deOutraMarca = pagina(['PCI\\VEN_8086&DEV_272B&SUBSYS_17301A56']);
   const fake = site({ paginas: (id) => (id === certo.id ? WIFI : deOutraMarca) });
   const { antes, info, estado } = await perguntar(fake, PECA);

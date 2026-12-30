@@ -51,12 +51,12 @@ test('parte 2: a leitura do PC traz os programas dos periféricos e o assistente
 /* ---------------- Projeto 2, parte 3: Catálogo da Microsoft ---------------- */
 test('parte 3: toda peça sem driver é procurada no Catálogo da Microsoft; a desativada pela pessoa, não', async () => {
   const fx = (n) => fs.readFileSync(path.join(__dirname, 'fixtures', 'mscatalog', n), 'utf8');
-  const doLeitor = fx('driver-wifi.html').replace('24.40.0.4', '1.3.0.0').replace('4/13/2026', '9/16/2026').replace('pci\\ven_8086&amp;dev_272b&amp;subsys_00f08086', 'pci\\ven_abcd&amp;dev_1242');
+  const doLeitor = fx('driver-wifi.html.txt').replace('24.40.0.4', '1.3.0.0').replace('4/13/2026', '9/16/2026').replace('pci\\ven_8086&amp;dev_272b&amp;subsys_00f08086', 'pci\\ven_abcd&amp;dev_1242');
   const searched = [];
   const svc = Main.createDrivers({
     platform: 'win32', now: () => NOW,
     fetchJson: async () => { throw new Error('offline'); },
-    fetchText: async (url) => { searched.push(url); return url.includes('Search.aspx') ? fx('search.html') : url.includes('ScopedView') ? doLeitor : fx('dialog.txt'); },
+    fetchText: async (url) => { searched.push(url); return url.includes('Search.aspx') ? fx('search.html.txt') : url.includes('ScopedView') ? doLeitor : fx('dialog.txt'); },
     runPowerShellCode: async (script) => {
       if (script.includes('Win32_PnPSignedDriver | Where-Object')) return { stdout: JSON.stringify({ devices: [], others: [], generic: 0, genericDevices: [] }) };
       return { stdout: JSON.stringify({ os: { build: 22631 }, board: {}, missing: [

@@ -146,7 +146,7 @@ function iconSources(runtimes) {
 }
 
 const LINHAS_NVIDIA = new Set(['modern', 'legacy', 'pro', 'pro-legacy']);
-function createDrivers({ runPowerShellCode, pnp = null, windowsUpdate = null, nvidiaStudio = () => false, fetchJson, fetchText = null, fetchBytes = null, fs = null, catalogDir = null, oemLimitMs, fileIcon = null, now = () => Date.now(), platform = process.platform } = {}) {
+function createDrivers({ runPowerShellCode, linux = null, pnp = null, windowsUpdate = null, nvidiaStudio = () => false, fetchJson, fetchText = null, fetchBytes = null, fs = null, catalogDir = null, oemLimitMs, fileIcon = null, now = () => Date.now(), platform = process.platform } = {}) {
   // Catálogo oficial do fabricante do PC (Dell, HP, Lenovo, ASUS...): só quando o app injeta rede, disco e pasta.
   // O Catálogo da Microsoft: para a peça sem driver, e para todas quando o Windows Update não responde.
   const msCatalog = typeof fetchText === 'function' ? MsCatalog.createMsCatalog({ fetchText, now }) : null;
@@ -196,7 +196,7 @@ function createDrivers({ runPowerShellCode, pnp = null, windowsUpdate = null, nv
   }
   /** Tudo que a página precisa. `online: false` não consulta nada fora do PC. */
   async function scan({ force = false, online: allowOnline = true } = {}) {
-    if (platform !== 'win32') return { platform, devices: [], others: [], genericDevices: [], generic: null, runtimes: null, latest: {}, icons: {}, at: now() };
+    if (platform !== 'win32') return { platform, linux: linux ? await linux.ler({ force, online: allowOnline }) : null, devices: [], others: [], genericDevices: [], generic: null, runtimes: null, latest: {}, icons: {}, at: now() };
     const { devices, others, genericDevices, generic, runtimes } = await readLocal(force);
     const latest = {};
     if (allowOnline) {

@@ -121,6 +121,8 @@
   /** O driver que estava antes desta atualização, guardado pelo Nexo na hora de instalar. */
   const parado = () => (ctx.backupBusy || ctx.bulk ? ' disabled' : '');
   const volta = (item) => (item.anterior ? `<button class="btn sm ghost" type="button" data-driver-volta="${escapeHtml(item.id)}"${parado()}>${escapeHtml(t('drivers.voltarPara', { versao: item.anterior.versao }))}</button>` : '');
+  /** No Linux quem atualiza é o sistema: o cartão mostra o comando, pronto para copiar. */
+  const comando = (item) => (item.comando ? `<span class="driver-comando"><code>${escapeHtml(item.comando)}</code><button class="btn sm ghost" type="button" data-driver-copy="${escapeHtml(item.comando)}" data-comando>${t('drivers.copiarComando')}</button></span>` : '');
   function row(item) {
     const latest = item.latest ? versionCell(t('drivers.maisRecente'), item.latest, 'latest') : '';
     const extra = item.extra?.length ? `<details class="driver-parts"><summary>${item.extra.length === 1 ? t('drivers.verComponente') : t('drivers.verComponentes', { extra: item.extra.length })}</summary><ul>${item.extra.map((name) => `<li>${escapeHtml(name)}</li>`).join('')}</ul></details>` : '';
@@ -131,7 +133,7 @@
     const zone = Nexo.platform !== 'linux' && D.keepsZone(item, dl, notes.has(item.id)) ? downloadZone(item, dl) : { side: '', below: '' };
     return `<li class="driver${zone.below ? ' has-dl' : ''}${item.kind === 'oem' ? ' is-oem' : ''}${item.coveredBy ? ' is-covered' : ''}${celebrate.has(item.id) ? ' celebrate' : ''}" data-state="${escapeHtml(item.state)}" data-id="${escapeHtml(item.id)}"${dl ? ` data-dl="${escapeHtml(dl.phase)}"` : ''}>
       ${tile(item.brand, item.icon, 'driver-ico', item.brandAlt)}
-      <div class="driver-main">${oemSeal(item)}<strong class="driver-name">${escapeHtml(item.name)}</strong><span class="driver-purpose">${escapeHtml(item.purpose)}</span>${item.covers?.length ? `<span class="driver-covers">${escapeHtml(D.coversText(item.covers))}</span>` : ''}${item.note ? `<span class="driver-note">${escapeHtml(item.note)}</span>` : ''}${gameLine(item)}${historyLine(item)}${covered(item)}${extra}</div>
+      <div class="driver-main">${oemSeal(item)}<strong class="driver-name">${escapeHtml(item.name)}</strong><span class="driver-purpose">${escapeHtml(item.purpose)}</span>${item.covers?.length ? `<span class="driver-covers">${escapeHtml(D.coversText(item.covers))}</span>` : ''}${item.note ? `<span class="driver-note">${escapeHtml(item.note)}</span>` : ''}${gameLine(item)}${historyLine(item)}${covered(item)}${extra}${comando(item)}</div>
       ${item.plain ? '<span class="driver-ver"></span>' : `<dl class="driver-ver">${versionCell(t('drivers.instalado'), item.installed)}${latest}</dl>`}
       <div class="driver-side"><span class="driver-state">${escapeHtml(D.STATES[item.state] || '')}</span><div class="driver-actions">${zone.side}${volta(item)}${action}</div></div>${zone.below}
     </li>`;
@@ -188,7 +190,7 @@
     // Busca e filtro não mexem no céu: só redesenha quando chega leitura nova (sem piscar).
     if (skyFor === ctx.model && box.innerHTML) return;
     skyFor = ctx.model;
-    const sky = ctx.model && Nexo.platform !== 'linux' ? D.constellation(ctx.model, { width: 1000, height: 150 }) : null;
+    const sky = ctx.model ? D.constellation(ctx.model, { width: 1000, height: 150 }) : null;
     box.hidden = !sky?.stars.length;
     if (!sky?.stars.length) { box.innerHTML = ''; return; }
     const count = (tone) => sky.stars.filter((s) => s.tone === tone).length;
@@ -202,7 +204,7 @@
   function renderBar() {
     const bar = document.getElementById('drivers-bar');
     if (!bar) return;
-    bar.hidden = !ctx.model || Nexo.platform === 'linux';
+    bar.hidden = !ctx.model;
     const dot = document.getElementById('drivers-nav-indicator');
     if (dot) dot.hidden = !D.navDot(ctx.model);
     if (!ctx.model) return;

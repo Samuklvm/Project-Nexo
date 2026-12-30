@@ -1,0 +1,20 @@
+Slot:	00:09.0
+Class:	Mass storage controller [0180]
+Vendor:	Red Hat, Inc. [1af4]
+Device:	Virtio 1.0 block device [1042]
+SVendor:	Red Hat, Inc. [1af4]
+SDevice:	Virtio 1.0 block device [1042]
+Rev:	01
+ProgIf:	00
+Driver:	virtio-pci
+
+Slot:	00:0a.0
+Class:	Ethernet controller [0200]
+Vendor:	Red Hat, Inc. [1af4]
+Device:	Virtio 1.0 network device [1041]
+SVendor:	Red Hat, Inc. [1af4]
+SDevice:	Virtio 1.0 network device [1041]
+Rev:	01
+ProgIf:	00
+Driver:	virtio-pci
+

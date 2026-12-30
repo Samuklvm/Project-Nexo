@@ -70,7 +70,7 @@
         <button class="rail-item active" type="button" data-view="home" aria-current="page"><svg><use href="#i-home"/></svg><span class="rail-label" data-i18n="nav.home">Início</span></button>
         <button class="rail-item rail-cortex" type="button" data-view="cortex"><svg><use href="#i-spool"/></svg><span class="rail-label" data-i18n="nav.cortex">Cortex</span><i class="rail-dot" id="cortex-nav-indicator" hidden></i></button>
         <button class="rail-item" type="button" data-view="library"><svg><use href="#i-game"/></svg><span class="rail-label" data-i18n="nav.games">Jogos</span></button>
-        <button class="rail-item" type="button" data-view="drivers" data-only="win32"><svg><use href="#i-driver"/></svg><span class="rail-label" data-i18n="nav.drivers">Drivers</span><i class="rail-dot" id="drivers-nav-indicator" hidden></i></button>
+        <button class="rail-item" type="button" data-view="drivers"><svg><use href="#i-driver"/></svg><span class="rail-label" data-i18n="nav.drivers">Drivers</span><i class="rail-dot" id="drivers-nav-indicator" hidden></i></button>
         <button class="rail-item" type="button" data-view="atlas"><svg><use href="#i-map"/></svg><span class="rail-label" data-i18n="nav.atlas">Atlas</span></button>
         <button class="rail-item" type="button" data-view="hardware"><svg><use href="#i-chip"/></svg><span class="rail-label" data-i18n="nav.hardware">Hardware</span></button>
       </div>
@@ -499,10 +499,10 @@
 
       <!-- DRIVERS -->
       <section class="view drivers-view" data-view-panel="drivers">
-        <header class="page-head"><div><h2 data-i18n="drivers.drivers">Drivers</h2><p data-i18n="drivers.driverCadaPecaPc">O driver de cada peça do PC, para que ele serve e se existe versão mais nova no site oficial do fabricante.</p></div><button class="btn sm" id="drivers-refresh" type="button" data-only="win32"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span data-i18n="drivers.conferirNovo">Conferir de novo</span></button></header>
-        <section class="drivers-sky" id="drivers-sky" data-only="win32" hidden></section>
+        <header class="page-head"><div><h2 data-i18n="drivers.drivers">Drivers</h2><p data-i18n="drivers.driverCadaPecaPc">O driver de cada peça do PC, para que ele serve e se existe versão mais nova no site oficial do fabricante.</p></div><button class="btn sm" id="drivers-refresh" type="button"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span data-i18n="drivers.conferirNovo">Conferir de novo</span></button></header>
+        <section class="drivers-sky" id="drivers-sky" hidden></section>
         <section class="sheet drivers-hero" id="drivers-hero" aria-live="polite"></section>
-        <div class="drivers-bar" id="drivers-bar" data-only="win32" hidden>
+        <div class="drivers-bar" id="drivers-bar" hidden>
           <div class="db-chips" id="drivers-chips" role="navigation" aria-label="Grupos de drivers" data-i18n-aria-label="drivers.gruposDrivers"></div>
           <div class="db-tools">
             <label class="db-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="drivers-search" type="search" placeholder="Buscar driver, peça ou fabricante" data-i18n-placeholder="drivers.buscarDriverPecaOu" autocomplete="off" spellcheck="false" aria-label="Buscar nos drivers" data-i18n-aria-label="drivers.buscarNosDrivers" /></label>
@@ -877,6 +877,7 @@
   <script src="src/drivers/resolver.js"></script>
   <script src="src/drivers/anteriores.js"></script>
   <script src="src/drivers/grupos.js"></script>
+  <script src="src/drivers/linux.js"></script>
   <script src="src/drivers.js"></script>
   <script src="src/view-drivers/base.js"></script>
   <script src="src/view-drivers/cartoes-e-backups.js"></script>

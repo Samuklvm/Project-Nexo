@@ -20,6 +20,7 @@
   }
 
   function build(data = {}, now = Date.now(), options = {}) {
+    if (data.linux) return ctx.doLinux(data.linux, now);
     const devices = Array.isArray(data.devices) ? data.devices : [];
     const runtimes = data.runtimes || null;
     const latest = data.latest || {};
@@ -81,7 +82,8 @@
   /** Os chips do topo: um por grupo, com quantos cartões e quantos pedem atenção. */
   const chips = (model) => (model?.groups || []).map((group) => ({ id: group.id, title: group.title, icon: group.icon, count: group.items.length, attention: group.items.filter(needsAttention).length }));
   /** A bolinha no "Drivers" da barra lateral: atualização ou peça faltando que o Nexo conhece. */
-  const navDot = (model) => Boolean(model?.summary && (model.summary.update > 0 || model.summary.missing > 0));
+  // No Linux quase sempre há um pacote novo: ali a bolinha fica só para peça sem driver, módulo que falta e firmware novo.
+  const navDot = (model) => (model?.linux ? model.groups.some((g) => ['semdriver', 'modulos', 'firmware'].includes(g.id) && g.items.some(needsAttention)) : Boolean(model?.summary && (model.summary.update > 0 || model.summary.missing > 0)));
   /* ---------------- Projeto 5: a constelação dos drivers ---------------- */
   // Cor = o que o app SABE: atualização, falta, atenção, em dia; o que ele não sabe fica apagado.
   const TONE = { held: 'ok', update: 'update', missing: 'missing', problem: 'missing', generic: 'warn', old: 'warn', ok: 'ok', windows: 'ok', oem: 'unknown', check: 'unknown', checking: 'unknown', ended: 'unknown' };

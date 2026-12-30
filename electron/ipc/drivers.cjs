@@ -11,6 +11,8 @@ const DriversPage = require('../drivers.cjs');
 const { createPnp } = require('../drivers/pnp.cjs');
 const { createAnteriores } = require('../drivers/anterior.cjs');
 const { createDepois } = require('../drivers/depois.cjs');
+const { createLinuxEngine } = require('../drivers/linux-engine.cjs');
+const { linuxTool } = require('../system-path.cjs');
 const DriverRules = require('../../src/drivers.js');
 const DriverSig = require('../driver-signature.cjs');
 const { createJanelaAmd } = require('../drivers/janela-amd.cjs');
@@ -95,7 +97,8 @@ module.exports = function instalar(nx) {
     coletor: async () => (await nx.runCode(nx.coletor, ['--wu-drivers'], 240000)).stdout,
     ler: () => nx.abrirEstado().load(WINDOWS_UPDATE)?.value ?? null, gravar: (busca) => nx.abrirEstado().save(WINDOWS_UPDATE, busca)
   };
-  const driversPage = DriversPage.createDrivers({ runPowerShellCode, pnp: nx.pnp, windowsUpdate, nvidiaStudio: () => nx.settings.nvidiaStudio === true, fileIcon: driverFileIcon, fetchBytes: oemFetchBytes, fetchText: catalogFetchText, fs,
+  const linux = createLinuxEngine({ run: nx.runCode, readFile: fs.readFile, readDir: fs.readdir, tool: linuxTool, release: os.release });
+  const driversPage = DriversPage.createDrivers({ runPowerShellCode, linux, pnp: nx.pnp, windowsUpdate, nvidiaStudio: () => nx.settings.nvidiaStudio === true, fileIcon: driverFileIcon, fetchBytes: oemFetchBytes, fetchText: catalogFetchText, fs,
     // Vizinha da pasta de downloads de drivers (LOCALAPPDATA), calculada na hora: o .cab só é aberto ali dentro.
     catalogDir: () => path.join(path.dirname(require('../driver-download.cjs').downloadsDir(process.env, app.getPath('userData'), path)), 'driver-catalogs'),
     fetchJson: async (url) => {

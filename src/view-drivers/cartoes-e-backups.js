@@ -18,13 +18,17 @@
   function renderHero() {
     const box = heroBox();
     if (!box) return;
-    if (Nexo.platform === 'linux') { box.innerHTML = '<h3 class="drivers-headline">' + t('drivers.linuxDriversVemSistema') + '</h3><p class="drivers-sub">' + t('drivers.atualizePeloGerenciadorPacotes') + '</p>'; return; }
     if (ctx.loading && !ctx.model) { box.innerHTML = '<h3 class="drivers-headline">' + t('drivers.lendoDrivers') + '</h3><p class="drivers-sub">' + t('drivers.nexoPerguntaWindowsInstalado') + '</p>'; return; }
     if (ctx.failed && !ctx.model) { box.innerHTML = '<h3 class="drivers-headline">' + t('drivers.naoConseguiLerDrivers') + '</h3><p class="drivers-sub">' + t('drivers.windowsNaoRespondeuTempo') + '</p>'; return; }
     if (!ctx.model) return;
     const s = ctx.model.summary;
     // Dourado quando há algo a fazer (os itens com erro já ficam marcados na lista); verde com tudo em dia.
     const tone = s.missing || s.update || s.old ? 'warn' : 'good';
+    if (ctx.model.linux) {
+      const firmware = t(ctx.model.online ? 'drivers.firmwareConferido' : 'drivers.firmwareSemConferir');
+      box.innerHTML = `<div class="drivers-status"><h3 class="drivers-headline" data-tone="${tone}">${escapeHtml(D.headline(s))}</h3><p class="drivers-sub">${escapeHtml(t('drivers.conferido', { at: timeText(ctx.model.at), online: firmware }))}</p><p class="drivers-rule">${t('drivers.linuxDriversVemSistema')}. ${t('drivers.atualizePeloGerenciadorPacotes')}</p></div>`;
+      return;
+    }
     const support = ctx.model.support;
     const fromOem = ctx.model.oem && !ctx.model.oem.error && !ctx.model.oem.disabled && D.OEM_NAME[ctx.model.oem.oem] && ctx.model.oem.packages;
     const online = ctx.model.online ? (fromOem ? t('drivers.versoesNvidiaNetOem', { oem: D.OEM_NAME[ctx.model.oem.oem] }) : t('drivers.versoesNvidiaNet')) : t('drivers.semAcessoAosSites');
@@ -44,7 +48,6 @@
     renderHero();
     const box = groupsBox();
     if (!box) return;
-    if (Nexo.platform === 'linux') { box.innerHTML = ''; return; }
     if (!ctx.model) {
       box.innerHTML = ctx.loading ? `<section class="drivers-group loading" aria-hidden="true">${'<div class="driver skeleton-row"><span class="skeleton"></span><span class="skeleton short"></span></div>'.repeat(4)}</section>` : '';
       return;
@@ -115,7 +118,7 @@
   }
 
   async function load(force = false) {
-    if (ctx.loading || Nexo.platform === 'linux') { render(); return; }
+    if (ctx.loading) { render(); return; }
     if (ctx.model && !force) { render(); return; }
     ctx.loading = true;
     ctx.failed = false;
