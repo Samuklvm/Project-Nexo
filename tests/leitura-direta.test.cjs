@@ -60,12 +60,22 @@ test('leitura direta: no Linux, o arquivo lido não fica guardado na memória', 
   // Quantos bytes este processo tirou do disco: o que já está guardado na memória não conta.
   const doDisco = async (ler) => { const conta = () => Number(/^read_bytes: (\d+)/m.exec(fs.readFileSync('/proc/self/io', 'utf8'))[1]); const antes = conta(); await ler(); return conta() - antes; };
   const comum = () => fs.readFileSync(arquivo);
-  try {
+  // Esvazia a memória, faz a leitura e devolve quanto uma leitura comum ainda precisou tirar do disco depois dela.
+  const faltou = async (ler) => {
     require('node:child_process').execFileSync('dd', [`of=${arquivo}`, 'oflag=nocache', 'conv=notrunc,fdatasync', 'count=0'], { stdio: 'ignore' });
-    let direto;
-    const lidos = await doDisco(async () => { ({ direto } = await conferir(fs.promises, arquivo)); });
-    if (!direto || lidos < 60 * MB) return t.skip('a pasta temporária não aceita leitura direta, ou não dá para esvaziar a memória');
+    await ler();
+    return doDisco(comum);
+  };
+  // O dd só pede para esvaziar, e o sistema pode não atender. A leitura direta conta como disco dos dois jeitos, então
+  // ela não serve de prova: quem prova que esvaziou é a leitura comum. Por isso cada rodada repete o pedido, e uma
+  // rodada limpa basta, porque uma leitura que guardasse o arquivo deixaria ele na memória em todas.
+  const melhorDe5 = async (ler) => { let maior = 0; for (let i = 0; i < 5 && maior <= 60 * MB; i += 1) maior = Math.max(maior, await faltou(ler)); return maior; };
+  try {
+    const { direto } = await conferir(fs.promises, arquivo);
+    if (!direto || await melhorDe5(async () => {}) <= 60 * MB) return t.skip('a pasta temporária não aceita leitura direta, ou não dá para esvaziar a memória');
   } catch { return t.skip('sem dd ou sem /proc/self/io'); }
-  assert.ok(await doDisco(comum) > 60 * MB, 'depois da leitura direta, nada ficou guardado');
+  const restou = await melhorDe5(() => conferir(fs.promises, arquivo));
+  assert.ok(restou > 60 * MB, `depois da leitura direta, nada ficou guardado (só ${restou} bytes vieram do disco)`);
+  assert.ok(await melhorDe5(async () => { comum(); }) < MB, 'a prova enxerga uma leitura que guarda o arquivo');
   assert.ok(await doDisco(comum) < MB, 'a leitura comum deixa o arquivo inteiro na memória');
 });
