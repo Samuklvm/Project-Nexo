@@ -28,6 +28,7 @@ require('./electron/ipc/manutencao.cjs')(nx);
 require('./electron/ipc/bench.cjs')(nx);
 require('./electron/ipc/monitor.cjs')(nx);
 require('./electron/ipc/banda.cjs')(nx); // antes de quem baixa arquivo grande
+require('./electron/ipc/portao.cjs')(nx); // depois de banda, antes de drivers e da Imunidade
 require('./electron/ipc/drivers.cjs')(nx);
 require('./electron/ipc/preferencias.cjs')(nx);
 require('./electron/ipc/detect.cjs')(nx);

@@ -36,6 +36,7 @@ namespace Nexo.SensorHost;
  *  - "--net-cost": se a internet em uso tem limite de dados, uma leitura só (InternetMedida.cs).
  *  - "--drivers": todos os aparelhos ligados e os drivers deles, uma leitura só (DriversDoPc.cs).
  *  - "--wu-drivers": os drivers que o Windows Update tem para este PC, uma busca só, pela internet (WindowsUpdateDrivers.cs).
+ *  - "--sys": as impressões digitais dos drivers em uso, uma leitura só; com uma pasta, as dos .sys de dentro dela (ImpressoesDeDrivers.cs).
  *  - "--version": imprime a versão (o app reinstala o serviço quando ela muda).
  */
 internal static class Program
@@ -52,7 +53,7 @@ internal static class Program
             return 0;
         }
         if (args.Contains("--remove-service")) return ServiceRemoval.Run();
-        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args.Contains("--dev-drives") || args is ["--power" or "--power-mode" or "--ssd-path" or "--irq" or "--timer" or "--battery" or "--mics" or "--screens" or "--screen" or "--usb-stuck" or "--ping-df" or "--net-cost" or "--drivers" or "--wu-drivers", ..])
+        if (args.Contains("--session") || args.Contains("--foreground") || args.Contains("--reboot-check") || args.Contains("--usb-map") || args.Contains("--memory-map") || args.Contains("--dev-drives") || args is ["--power" or "--power-mode" or "--ssd-path" or "--irq" or "--timer" or "--battery" or "--mics" or "--screens" or "--screen" or "--usb-stuck" or "--ping-df" or "--net-cost" or "--drivers" or "--wu-drivers" or "--sys", ..])
         {
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" });
             if (args is ["--power", .. var pedido])
@@ -119,6 +120,11 @@ internal static class Program
             if (args is ["--wu-drivers"])
             {
                 Console.WriteLine(JsonSerializer.Serialize(WindowsUpdateDrivers.Procurar(), JsonOptions));
+                return 0;
+            }
+            if (args is ["--sys", .. var doPacote])
+            {
+                Console.WriteLine(JsonSerializer.Serialize(doPacote.Length == 0 ? ImpressoesDeDrivers.EmUso() : ImpressoesDeDrivers.DaPasta(doPacote[0]), JsonOptions));
                 return 0;
             }
             if (args is ["--battery"])

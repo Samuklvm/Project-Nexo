@@ -188,7 +188,7 @@
       start: async (id) => { const item = await bridge.downloadDriver(id); if (item?.id) { downloads.set(item.id, { ...downloads.get(item.id), ...item }); updateCard(item.id); } },
       cancel: async (id) => { await bridge.cancelDriverDownload(id); },
       install: async (id, options) => {
-        const result = await bridge.installDriver(id, { ...options, window: !ctx.silentOn });
+        const result = await bridge.installDriver(id, { ...options, key: true, window: !ctx.silentOn });
         if (result?.restore?.created && result.restore.at) { ctx.restoreAt = result.restore.at; store.set(RESTORE_AT_KEY, ctx.restoreAt); }
         if (result?.ok && result.restart) notes.set(id, { tone: 'warn', restart: true, text: t('drivers.reiniciePcTerminarInstalacao') });
         else if (result?.ok && result.windowed && result.note) notes.set(id, { tone: 'info', text: result.note });

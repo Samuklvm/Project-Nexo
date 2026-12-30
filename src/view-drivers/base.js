@@ -250,6 +250,15 @@
     return ok;
   }
 
+  /** Driver de disco, firmware ou chip de segurança com o BitLocker ligado: a pessoa confirma que tem a chave antes. Devolve se pode seguir. */
+  async function comChave(ids) {
+    let pedem = [];
+    try { pedem = (await bridge.driversNeedKey(ids)) || []; } catch { /* o processo principal confere de novo na hora de instalar */ }
+    if (!pedem.length) return true;
+    const items = D.bulkNames(ctx.model, pedem, 8);
+    return Nexo.confirm({ title: t('drivers.chaveTitulo'), body: t('drivers.chaveCorpo'), items, confirmLabel: t('drivers.chaveConfirma') });
+  }
+
   function restoreLine() {
     if (!ctx.restoreOn) return t('drivers.instalaDiretoSemPonto');
     const at = Date.parse(ctx.restoreAt || '');
@@ -266,7 +275,7 @@
   Object.assign(ctx, {
     ATTENTION_KEY, COMPONENTS, D, HISTORY_KEY, RESTORE_AT_KEY, RESTORE_KEY, SILENT_KEY, bridge, celebrate,
     downloads, filter, group, groupsBox, heroBox, ico, logos, notes, pick, remember, renderBar, renderSky,
-    restoreLine, restoreSwitch, silentConsent, silentSwitch, sleep, store, tile, timeText, toolsRow, updateCard,
+    comChave, restoreLine, restoreSwitch, silentConsent, silentSwitch, sleep, store, tile, timeText, toolsRow, updateCard,
     versionAtRequest, versionNow
   });
 };

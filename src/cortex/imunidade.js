@@ -29,7 +29,10 @@
   const { pior } = Pecas;
 
   /* ---------------- 3. Auditoria de drivers ---------------- */
-  /** Drivers com falha pública de acesso direto ao Ring 0 (bloqueados pela lista da Microsoft em versões vulneráveis). */
+  /**
+   * Quem decide é a impressão digital, na lista pública (electron/drivers/perigosos.cjs): `perigo` em cada driver. Estes nomes só valem
+   * sem a lista (PC sem internet), e aí viram um "talvez": a versão corrigida costuma ter o mesmo nome da que tem a falha.
+   */
   const VULNERAVEIS = [
     [/^winring0(x64)?\.sys$/i, 'winring0'], [/^rtcore(32|64)\.sys$/i, 'rtcore'],
     [/^gdrv\.sys$/i, 'gdrv'], [/^dbutil_2_3\.sys$/i, 'dbutil'], [/^asrdrv10[0-9]?\.sys$/i, 'asrdrv'],
@@ -46,7 +49,7 @@
   }
   /**
    * a: { platform, hvci: { running, configured, emulado? }, blocklist: true|false|null, certPadding: true|false|null,
-   *      drivers: [{ nome, caminho, status, assinante }], pawnio: { presente, assinado, trocado } | null,
+   *      drivers: [{ nome, caminho, status, assinante, perigo?: { driver, malicioso } }], comLista: bool, pawnio: { presente, assinado, trocado } | null,
    *      tainted: { valor, modulos: [{ nome, letras }] } }
    */
   function drivers(a = {}) {
@@ -61,8 +64,10 @@
       return { estado: pior(itens), itens, vulneraveis: [], semAssinatura: [] };
     }
     const lista = Array.isArray(a.drivers) ? a.drivers : [];
-    const vulneraveis = lista.map((d) => { const hit = VULNERAVEIS.find(([re]) => re.test(String(d.nome || '').split(/[\\/]/).pop())); return hit ? { ...d, oque: t(`${O}.vulneravel.${hit[1]}`) } : null; }).filter(Boolean);
-    for (const v of vulneraveis) itens.push({ nivel: 'critico', texto: t(`${O}.driver.vulneravel`, { arquivo: v.nome, oque: v.oque }) });
+    const vulneraveis = lista.filter((d) => d.perigo);
+    for (const v of vulneraveis) itens.push({ nivel: 'critico', texto: t(v.perigo.malicioso ? `${O}.driver.maliciosoNaLista` : `${O}.driver.naLista`, { arquivo: v.nome }) });
+    const talvez = a.comLista === true ? [] : lista.flatMap((d) => { const hit = VULNERAVEIS.find(([re]) => re.test(d.nome)); return hit ? [{ arquivo: d.nome, oque: t(`${O}.vulneravel.${hit[1]}`) }] : []; });
+    for (const v of talvez) itens.push({ nivel: 'atencao', texto: t(`${O}.driver.talvezVulneravel`, v) });
     const semAssinatura = lista.filter((d) => d.status && !/^valid$/i.test(d.status) && !/notfound/i.test(d.status));
     for (const d of semAssinatura.slice(0, 6)) itens.push({ nivel: /hashmismatch|nottrusted/i.test(d.status) ? 'critico' : 'atencao', texto: d.status === 'NotSigned' ? t(`${O}.driver.semAssinatura`, { arquivo: d.nome }) : t(`${O}.driver.assinaturaInvalida`, { arquivo: d.nome, status: d.status }) });
     if (a.hvci) {
@@ -74,7 +79,7 @@
     if (a.certPadding === true) itens.push({ nivel: 'ok', texto: t(`${O}.driver.conferenciaEstrita`) });
     if (a.pawnio?.trocado) itens.push({ nivel: 'critico', texto: t(`${O}.driver.pawnioTrocado`) });
     else if (a.pawnio && a.pawnio.presente) itens.push({ nivel: a.pawnio.assinado === false ? 'critico' : 'ok', texto: t(a.pawnio.assinado === false ? `${O}.driver.pawnioSemAssinatura` : `${O}.driver.pawnioAssinado`) });
-    if (lista.length && !vulneraveis.length && !semAssinatura.length) itens.push({ nivel: 'ok', texto: tp(`${O}.driver.todosAssinados`, lista.length) });
+    if (lista.length && !vulneraveis.length && !talvez.length && !semAssinatura.length) itens.push({ nivel: 'ok', texto: tp(a.comLista === true ? `${O}.driver.todosAssinados` : `${O}.driver.soAssinados`, lista.length) });
     return { estado: pior(itens), itens, vulneraveis: vulneraveis.map((v) => v.nome), semAssinatura: semAssinatura.map((d) => d.nome), conferidos: lista.length };
   }
 

@@ -16,6 +16,16 @@ try { $o.secureBoot = [bool](Confirm-SecureBootUEFI -ErrorAction Stop) } catch {
   $o.secureBoot = if ($null -eq $sb) { $null } else { [bool]$sb }
 }
 try { $v = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop; $o.protection = [string]$v.ProtectionStatus; $o.volume = [string]$v.VolumeStatus } catch { $o.protection = $null }
+if (-not $o.protection) {
+  # Sem administrador, o Explorador de Arquivos ainda sabe: é ele que desenha o cadeado no ícone da unidade.
+  $cadeado = 0
+  try { $cadeado = (New-Object -ComObject Shell.Application).NameSpace($env:SystemDrive).Self.ExtendedProperty('System.Volume.BitLockerProtection') } catch { $cadeado = 0 }
+  switch ([int]$cadeado) {
+    { @(1, 3, 6) -contains $_ } { $o.protection = 'On' }
+    { @(5, 8) -contains $_ } { $o.protection = 'Off'; $o.volume = 'FullyEncrypted' }
+    2 { $o.protection = 'Off'; $o.volume = 'FullyDecrypted' }
+  }
+}
 [Console]::Out.Write(($o | ConvertTo-Json -Compress))`;
 const BOOT_KEY = /\\BCD|BootStatusPolicy|bcdedit|BCD00000000/i;
 

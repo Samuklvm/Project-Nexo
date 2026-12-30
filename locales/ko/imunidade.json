@@ -92,7 +92,6 @@
   "imunidade.orgao.vulneravel.atillk": "ATILLK64 (구형 AMD/ATI 도구)",
   "imunidade.orgao.vulneravel.cpuz": "구형 CPU-Z",
   "imunidade.orgao.vulneravel.speedfan": "SpeedFan",
-  "imunidade.orgao.driver.vulneravel": "{arquivo}이(가) 로드되었습니다: {oque}. 시스템 메모리에 대한 직접 액세스를 제공하며 과거에 공격에 악용된 적이 있습니다. 이를 설치한 프로그램을 업데이트하거나 제거하세요 (Nexo에서는 대신 서명된 PawnIO를 사용합니다).",
   "imunidade.orgao.kernel.P": "독점 모듈 (비공개 드라이버, 예: NVIDIA)",
   "imunidade.orgao.kernel.F": "강제로 로드된 모듈",
   "imunidade.orgao.kernel.S": "프로세서 사양을 벗어난 커널",

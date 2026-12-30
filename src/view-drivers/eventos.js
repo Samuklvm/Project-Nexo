@@ -6,7 +6,7 @@
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const tp = (key, count, vars) => window.NexoI18n?.tp(key, count, vars) ?? key;
   const {
-    ATTENTION_KEY, D, RESTORE_KEY, SILENT_KEY, afterInstall, bridge, downloads, filter, groupsBox, load,
+    ATTENTION_KEY, D, RESTORE_KEY, SILENT_KEY, afterInstall, bridge, comChave, downloads, filter, groupsBox, load,
     loadBackups, logos, notes, remember, render, renderHero, restoreLine, runBulk, silentConsent, store,
     updateCard
   } = ctx;
@@ -38,11 +38,11 @@
       const id = down.dataset.driverDownload;
       if (down.disabled) return;
       down.disabled = true;
-      if (!(await silentConsent())) { down.disabled = false; return; }
+      if (!(await silentConsent()) || !(await comChave([id]))) { down.disabled = false; return; }
       notes.delete(id);
       remember(id);
       // Um clique: baixa e instala sozinho quando o arquivo fica pronto (o resultado chega por onDriverAutoInstalled).
-      try { const item = await bridge.downloadDriver(id, { install: true, restorePoint: ctx.restoreOn, window: !ctx.silentOn }); if (item?.id) { downloads.set(item.id, { ...downloads.get(item.id), ...item }); updateCard(item.id); } else if (item?.note) showToast(item.note); } catch (error) { showToast(error?.message || t('drivers.naoConseguiComecarDownload')); down.disabled = false; }
+      try { const item = await bridge.downloadDriver(id, { install: true, key: true, restorePoint: ctx.restoreOn, window: !ctx.silentOn }); if (item?.id) { downloads.set(item.id, { ...downloads.get(item.id), ...item }); updateCard(item.id); } else if (item?.note) showToast(item.note); } catch (error) { showToast(error?.message || t('drivers.naoConseguiComecarDownload')); down.disabled = false; }
       return;
     }
     const segue = event.target.closest?.('[data-driver-continue]');
@@ -58,11 +58,11 @@
       const withWindow = !ctx.silentOn || inst.dataset.window === '1';
       if (inst.disabled) return;
       inst.disabled = true; // clique duplo não manda dois pedidos
-      if (!withWindow && !(await silentConsent())) { inst.disabled = false; return; }
+      if ((!withWindow && !(await silentConsent())) || !(await comChave([id]))) { inst.disabled = false; return; }
       notes.delete(id);
       remember(id);
       let result = null;
-      try { result = await bridge.installDriver(id, { restorePoint: withPoint, window: withWindow }); } catch (error) { result = { ok: false, note: error?.message || t('drivers.naoConseguiAbrirInstalador') }; }
+      try { result = await bridge.installDriver(id, { key: true, restorePoint: withPoint, window: withWindow }); } catch (error) { result = { ok: false, note: error?.message || t('drivers.naoConseguiAbrirInstalador') }; }
       await afterInstall(id, result);
       return;
     }
@@ -74,7 +74,7 @@
     }
     if (event.target.closest?.('[data-driver-bulk]') && event.target.closest('.drivers-view')) {
       const ids = D.updatePlan(ctx.model);
-      if (!ids.length || !(await silentConsent())) return;
+      if (!ids.length || !(await silentConsent()) || !(await comChave(ids))) return;
       const ok = await Nexo.confirm({ title: tp('drivers.atualizarItens', ids.length), body: [t('drivers.nexoBaixaTudoSite'), ctx.restoreOn ? t('drivers.antesPrimeiroCriaPonto') : '', ctx.silentOn ? t('drivers.tudoSemJanelasPode') : t('drivers.cadaInstaladorAbreFrente')].filter(Boolean).join(' '), items: D.bulkNames(ctx.model, ids, 8), confirmLabel: t('drivers.atualizarTudo') });
       if (ok) runBulk().catch(() => { ctx.bulk = null; renderHero(); });
       return;

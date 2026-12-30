@@ -78,6 +78,7 @@
     get signature() { return t('system.drivers.arquivoNaoVeioAssinadoPelo'); }, get disk() { return t('system.drivers.semEspacoDisco'); }, get http() { return t('system.drivers.siteFabricanteNaoRespondeu'); },
     get file() { return t('system.drivers.naoConseguiGravarArquivoDisco'); }, get changed() { return t('system.drivers.arquivoMudouDepoisDownloadEntao'); },
     get inner() { return t('system.drivers.instaladorDentroPacoteNaoVeio'); },
+    get danger() { return t('system.drivers.pacoteComDriverPerigoso'); },
     get site() { return t('system.drivers.siteAmdNaoAbriuConfira'); }
   };
   const signerName = (signer) => String(signer || t('system.drivers.fabricante')).replace(/\s+(Corporation|Corp\.?|Inc\.?|Ltd\.?)$/i, '');
