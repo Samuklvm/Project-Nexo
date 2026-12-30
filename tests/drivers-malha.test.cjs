@@ -229,7 +229,7 @@ test('ligação no app: a volta pedida na página de Drivers vira um relato, e a
   const estado = new Map(); const canais = {}; const enviados = [];
   const nx = {
     errorLog: { record() {} }, registerIpcHandler: (nome, fn) => { canais[nome] = fn; }, sendToWindow() {}, withTimeout: () => undefined, abrirExterno: async () => {}, notifyOnce() {}, settings: {},
-    runPowerShellCode: async () => ({ code: 1, stdout: '' }), coletor: 'coletor', elevate: async () => ({ result: { ok: true, restart: false } }), cortex: { observeEvent() {} }, guarda: {}, portao: {},
+    runPowerShellCode: async () => ({ code: 1, stdout: '' }), coletor: 'coletor', elevate: async () => ({ result: { ok: true, restart: false } }), cortex: { observeEvent() {} }, guarda: { jogo: () => false }, portao: {},
     runCode: async () => ({ stdout: JSON.stringify([{ nome: 'Placa', classe: 'Display', provedor: 'NVIDIA', fabricante: 'NVIDIA', versao: '32.0.15.6614', data: '2025-10-30', inf: 'oem1.inf', problema: 0, ids: HWIDS, compativeis: [], extensoes: [], pai: null }]) }),
     abrirEstado: () => ({ load: (chave) => (estado.has(chave) ? { value: estado.get(chave) } : null), save: (chave, valor) => estado.set(chave, valor) }),
     cdn: { guardada: () => ({ v: 1, ruins: [{ peca: CHIP, versao: '621.14', pcs: 5, ruins: 4 }], catalogo: [] }), ler: async () => null }, flags: { valor: () => true },

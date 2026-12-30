@@ -20,7 +20,7 @@ module.exports = function instalar(ctx) {
   const snapshot = (item) => {
     const out = { id: item.id, phase: item.phase, received: item.received, total: item.total, speed: item.speed, eta: item.eta };
     if (item.phase === 'queued') out.position = queue.indexOf(item.id) + 1;
-    if (item.phase === 'waiting') out.espera = item.espera;
+    if (item.espera && (item.phase === 'waiting' || item.phase === 'install-queued')) out.espera = item.espera;
     if (item.error) out.error = item.error;
     if (item.signer) out.signer = item.signer;
     if (item.phase === 'installing') out.quiet = item.quiet === undefined ? false : item.quiet;
@@ -235,6 +235,8 @@ module.exports = function instalar(ctx) {
   function cancel(id) {
     const item = items.get(id);
     if (!item) return null;
+    // Na fila para instalar: sai da vez e o arquivo conferido continua pronto. O que já começou a instalar vai até o fim.
+    if (item.phase === 'install-queued') { item.pedido = null; setPhase(item, 'ready'); guarda?.acordar(); return snapshot(item); }
     const at = queue.indexOf(id);
     if (at >= 0) { queue.splice(at, 1); setPhase(item, 'canceled'); announceQueue(); return snapshot(item); }
     if (item.external && AINDA.has(item.phase)) {

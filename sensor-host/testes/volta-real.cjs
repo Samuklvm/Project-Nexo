@@ -1,5 +1,5 @@
 /*
- * Voltar ao driver anterior num Windows de verdade (.github/workflows/sensor-host.yml): guarda os pacotes de uma peça do próprio
+ * "Procurar de novo" e voltar ao driver anterior num Windows de verdade (.github/workflows/sensor-host.yml): guarda os pacotes de uma peça do próprio
  * PC do GitHub, do mesmo jeito que a instalação guarda, e reinstala o driver dela à força, com os mesmos scripts do app. O
  * Windows recusa a restauração comum desse mesmo pacote (código 259), e é por isso que a volta precisa da instalação forçada.
  */
@@ -13,7 +13,13 @@ const { TASKS } = require('../../electron/elevate/servicos-e-ajustes.cjs');
 const { comoAdministrador, escolherPeca, ler } = require('./administrador.cjs');
 
 async function principal() {
+  // "Procurar de novo": o Windows aceita o pedido, e as peças que já funcionavam continuam funcionando.
+  const antes = (await ler()).filter((a) => a.problema === 0).length;
+  const procurou = await comoAdministrador(TASKS['driver-scan']());
+  console.log('procurar de novo:', JSON.stringify(procurou));
+  assert.deepEqual([procurou.ok, procurou.code], [true, 0]);
   const lista = await ler();
+  assert.ok(lista.filter((a) => a.problema === 0).length >= antes, 'nenhuma peça parou');
   const deFora = lista.filter((a) => /^oem\d+\.inf$/i.test(String(a.inf)));
   console.log(deFora.map((a) => `${a.classe} | ${a.nome} | ${a.inf} | ${a.versao}`).join('\n') || 'nenhum driver de fora neste PC');
   const peca = escolherPeca(deFora);

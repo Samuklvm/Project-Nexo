@@ -9,7 +9,7 @@
   const doca = () => document.getElementById('drivers-doca');
   let depois = 0; // quantos reinícios a pessoa já deixou para depois: o aviso só volta se entrar mais um
 
-  const INSTALANDO = new Set(['installing', 'install-queued']);
+  const INSTALANDO = { installing: 'drivers.instalandoNome' };
   /** O que aparece quando há vários: o que instala, depois o que baixa, depois a fila. */
   const PESO = ['installing', 'verifying', 'downloading', 'waiting', 'site', 'install-queued', 'queued'];
   const emCurso = () => [...downloads.values()].filter((dl) => TRABALHANDO.has(dl.phase)).sort((a, b) => PESO.indexOf(a.phase) - PESO.indexOf(b.phase));
@@ -24,7 +24,7 @@
     let parte = bulk.phase === 'install' ? 0.5 : 0; // baixar é metade do passo
     let medida = '';
     if (dl?.phase === 'downloading') { parte = porcento(dl) / 200; medida = D.progressText(dl); }
-    if (dl?.phase === 'waiting') medida = D.phaseText(dl);
+    if (dl?.espera && dl.phase !== 'downloading') medida = D.phaseText(dl);
     const acao = bulk.current ? t(bulk.phase === 'install' ? 'drivers.instalandoNome' : 'drivers.baixandoNome', { nome: nameOf(bulk.current) }) : t('drivers.terminando');
     const texto = [bulk.stop ? t('drivers.docaParando') : acao, medida, bulk.failed.length ? tp('drivers.naoForam', bulk.failed.length) : ''].filter(Boolean).join(' · ');
     const parar = `<button class="btn sm ghost" type="button" data-driver-bulk-stop${bulk.stop ? ' disabled' : ''}>${escapeHtml(t(bulk.stop ? 'drivers.parando' : 'drivers.pararDepoisDeste'))}</button>`;
@@ -32,9 +32,10 @@
   }
   function doDownload(lista) {
     const [dl] = lista;
-    const titulo = t(INSTALANDO.has(dl.phase) ? 'drivers.instalandoNome' : 'drivers.baixandoNome', { nome: nameOf(dl.id) });
+    const segurando = dl.phase === 'install-queued'; // pronto, mas com outro na frente ou um jogo aberto
+    const titulo = t(segurando ? 'drivers.docaPronto' : INSTALANDO[dl.phase] || 'drivers.baixandoNome', { nome: nameOf(dl.id) });
     const texto = [D.phaseText(dl), lista.length > 1 ? tp('drivers.docaMais', lista.length - 1) : ''].filter(Boolean).join(' · ');
-    return conteudo(titulo.charAt(0).toUpperCase() + titulo.slice(1), texto, dl.phase === 'downloading' || dl.phase === 'waiting' ? porcento(dl) : 100, LIVE.has(dl.phase) ? cancelar(dl.id, dl.phase) : '');
+    return conteudo(titulo.charAt(0).toUpperCase() + titulo.slice(1), texto, dl.phase === 'downloading' || dl.phase === 'waiting' ? porcento(dl) : 100, LIVE.has(dl.phase) || segurando ? cancelar(dl.id, dl.phase) : '');
   }
   function doReinicio(quantos) {
     const botoes = `<button class="btn sm ghost" type="button" data-driver-depois>${escapeHtml(t('drivers.docaDepois'))}</button><button class="btn sm primary" type="button" data-driver-reiniciar>${escapeHtml(t('drivers.docaReiniciar'))}</button>`;

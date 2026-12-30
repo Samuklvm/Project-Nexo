@@ -247,6 +247,7 @@ const TASKS = {
   'driver-backup': (args) => require('../driver-backup.cjs').driverBackupBody(args),
   'driver-restore': (args) => require('../driver-backup.cjs').driverRestoreBody({ ...args, forcar: false }),
   'driver-rollback': (args) => require('../driver-backup.cjs').driverRestoreBody({ ...args, forcar: true }),
+  'driver-scan': () => require('../drivers/procurar.cjs').procurarBody(),
   'os-integrity': (args) => require('../heal/os-integrity.cjs').integridadeBody(args),
   'audio-restart': () => require('../heal/audio-heal.cjs').reiniciarSomBody(),
   'usb-reset': () => require('../heal/usb-reset.cjs').reiniciarUsbBody(),

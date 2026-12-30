@@ -306,7 +306,8 @@
     restartComputer: async () => ({ ok: true, at: Date.now() + 15000 }), abortRestart: async () => ({ ok: true }),
     openVendorPage: async () => ({ ok: true }), openMemoryTest: async () => ({ ok: true }),
     // Página de Drivers: um desktop com NVIDIA + vídeo Intel, rede Realtek, Wi-Fi Intel genérico e componentes de jogo.
-    scanDrivers: async () => { await wait(1200); return mockDrivers(); },
+    // Com ?reiniciar na prévia, o driver de vídeo já foi trocado e espera o reinício.
+    scanDrivers: async () => { await wait(1200); return { ...mockDrivers(), esperando: /[?&]reiniciar\b/.test(location.search) ? ['video-NVIDIA GeForce RTX 4070 SUPER'] : [] }; },
     driverSeals: async () => (new URLSearchParams(location.search).has('linux') ? {} : { hvci: true, bitlocker: new URLSearchParams(location.search).has('bitlocker'), malha: true }),
     // Na prévia não há internet: os ícones oficiais (que o app busca no site de cada fabricante) não aparecem.
     vendorIcons: async () => ({}),
@@ -365,11 +366,11 @@
           queue.push(id); send(item); pump(); return { ...item };
         },
         continueDriverDownload: async (id) => { const item = items.get(id); if (item?.phase === 'waiting') { queue.push(id); item.phase = 'queued'; send(item); pump(); } return { ok: true }; },
-        cancelDriverDownload: async (id) => { const item = items.get(id); if (!item) return null; clearInterval(item.timer); if (item.phase === 'site') { item.phase = 'canceled'; send(item); return item; } const at = queue.indexOf(id); if (at >= 0) queue.splice(at, 1); else if (item.phase === 'downloading') { active -= 1; pump(); } item.phase = 'canceled'; send(item); return item; },
+        cancelDriverDownload: async (id) => { const item = items.get(id); if (!item) return null; clearInterval(item.timer); if (item.phase === 'install-queued') { item.phase = 'ready'; send(item); return item; } if (item.phase === 'site') { item.phase = 'canceled'; send(item); return item; } const at = queue.indexOf(id); if (at >= 0) queue.splice(at, 1); else if (item.phase === 'downloading') { active -= 1; pump(); } item.phase = 'canceled'; send(item); return item; },
         installDriver: async (id, { restorePoint, window } = {}) => {
           const item = items.get(id);
           item.phase = 'install-queued'; send(item);
-          const job = chain.then(async () => { item.phase = 'installing'; item.quiet = !window; send(item); await wait(2500); item.phase = 'installed'; send(item); return { ok: true, restart: id.startsWith('video-'), declined: false, restore: restorePoint ? { ok: true, created: true, at: new Date().toISOString() } : null, note: '' }; });
+          const job = chain.then(async () => { if (/[?&]jogo\b/.test(location.search)) { item.espera = 'jogo'; send(item); for (let i = 0; i < 120 && item.phase === 'install-queued'; i += 1) await wait(500); if (item.phase !== 'install-queued') return { ok: false, canceled: true }; } item.phase = 'installing'; item.quiet = !window; send(item); await wait(2500); item.phase = 'installed'; send(item); return { ok: true, restart: id.startsWith('video-'), declined: false, restore: restorePoint ? { ok: true, created: true, at: new Date().toISOString() } : null, note: '' }; });
           chain = job.catch(() => {});
           return job;
         },

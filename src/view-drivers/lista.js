@@ -70,14 +70,14 @@
     const dl = downloadDe(item);
     const phase = dl?.phase;
     if (phase === 'waiting') return `${botao(item.id, t('drivers.baixarMesmoAssim'), 'data-driver-continue', 'ghost')}${cancelar(item.id, phase)}`;
-    if (LIVE.has(phase)) return cancelar(item.id, phase);
+    if (LIVE.has(phase) || phase === 'install-queued') return cancelar(item.id, phase);
     if (phase === 'ready') return botao(item.id, t('recursos.instalar'), 'data-driver-install', 'primary', 'i-check');
     if (TRABALHANDO.has(phase)) return '';
     if (item.comando) return `<button class="btn sm" type="button" data-driver-copy="${escapeHtml(item.comando)}" data-comando>${escapeHtml(t('drivers.copiarComando'))}</button>`;
     if (phase === 'error') return botao(item.id, t('drivers.tentarNovo'), 'data-driver-download');
     if (item.final === 'update_ready' && item.download && item.download.primary !== false) return botao(item.id, t(item.state === 'missing' ? 'recursos.instalar' : 'drivers.atualizar'), 'data-driver-download', '');
     if (item.final === 'rescue_needed') return `<button class="btn sm" type="button" data-driver-abrir="${escapeHtml(item.id)}">${escapeHtml(t('drivers.verComoResolver'))}</button>`;
-    return `<span class="driver-state">${escapeHtml(D.STATES[item.state] || '')}</span>`;
+    return `<span class="driver-state">${escapeHtml(ctx.dito(item))}</span>`;
   }
   function segundaLinha(item) {
     const dl = downloadDe(item);
@@ -152,6 +152,8 @@
     ctx.renderDoca();
   }
   /** Os ids que já foram instalados e só valem depois de reiniciar. */
-  ctx.esperando = () => new Set([...notes].filter(([, nota]) => nota.restart).map(([id]) => id));
+  /** Os que só valem depois de reiniciar: os que o Nexo anotou (continuam aqui se ele fechar e abrir) e os que acabaram agora. */
+  ctx.esperando = () => new Set([...(ctx.model?.esperando || []), ...[...notes].filter(([, nota]) => nota.restart).map(([id]) => id)]);
+  ctx.dito = (item) => (ctx.esperando().has(item.id) ? t('drivers.faltaReiniciar') : D.STATES[item.state] || '');
   Object.assign(ctx, { renderLista, renderTopo, tp, updateCard });
 };

@@ -67,9 +67,10 @@
   const suave = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
   const botao = (id, label, attr, cls = 'primary', icon = 'i-down') => `<button class="btn sm ${cls}" type="button" ${attr}="${escapeHtml(id)}">${ico(icon)}${escapeHtml(label)}</button>`;
+  const NOME_DO_CANCELAR = { site: 'drivers.fecharSiteAmd', 'install-queued': 'drivers.cancelarInstalacao' };
   /** Conferindo a assinatura não dá para cancelar (é rapidinho): sem botão que não faz nada. */
   const cancelar = (id, phase, comNome = false) => {
-    const nome = escapeHtml(t(phase === 'site' ? 'drivers.fecharSiteAmd' : 'drivers.cancelarDownload'));
+    const nome = escapeHtml(t(NOME_DO_CANCELAR[phase] || 'drivers.cancelarDownload'));
     return phase === 'verifying' ? '' : `<button class="btn sm ghost${comNome ? '' : ' dl-cancel'}" type="button" data-driver-cancel="${escapeHtml(id)}" aria-label="${nome}">${ico('i-close')}${comNome ? nome : ''}</button>`;
   };
   const porcento = (dl) => (dl.total ? Math.min(100, (dl.received / dl.total) * 100) : 0);
@@ -100,8 +101,8 @@
     }
     if (LIVE.has(phase)) return { side: `${phase === 'waiting' ? botao(item.id, t('drivers.baixarMesmoAssim'), 'data-driver-continue', 'ghost') : ''}${cancelar(item.id, phase, true)}`, below: barra(item, dl) };
     if (phase === 'ready') return { side: `${botao(item.id, t('recursos.instalar'), 'data-driver-install', 'primary', 'i-check')}<button class="btn sm ghost" type="button" data-driver-folder="${escapeHtml(item.id)}">${t('settings.data.folder')}</button>`, below: `${barra(item, dl)}${aviso(item.id)}` };
-    // Instalando, esperando a vez ou já instalado.
-    return { side: '', below: `${barra(item, dl)}${aviso(item.id)}` };
+    // Instalando ou já instalado: nada a fazer. Na fila para instalar, ainda dá para desistir.
+    return { side: phase === 'install-queued' ? cancelar(item.id, phase, true) : '', below: `${barra(item, dl)}${aviso(item.id)}` };
   }
 
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms));

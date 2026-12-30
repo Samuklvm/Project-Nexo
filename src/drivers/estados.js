@@ -23,7 +23,7 @@
   /** O estado final de um cartão, ou null para o que não é peça (programa opcional). `pacote` é o cartão que cobre este, se houver. */
   function estadoFinal(item, { pacote = null, reiniciar = false } = {}) {
     if (!item || item.state === 'optional') return null;
-    if (reiniciar) return 'watching';
+    if (reiniciar || item.reiniciar) return 'watching';
     if (pacote) return estadoFinal(pacote);
     const temComo = Boolean(item.download || item.comando); // sem de onde baixar, o Nexo só acompanha: não há botão que resolva
     if (item.state === 'missing' || item.state === 'problem') return temComo ? 'update_ready' : 'rescue_needed';

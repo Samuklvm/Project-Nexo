@@ -236,6 +236,7 @@
     });
   }
   const PNP_CODES = { get 1() { return t('system.drivers.configuracaoErrada'); }, get 3() { return t('system.drivers.driverCorrompido'); }, get 10() { return t('system.drivers.naoConsegueIniciar'); }, get 12() { return t('system.drivers.semRecursosLivres'); }, get 14() { return t('system.drivers.precisaReiniciar'); }, get 18() { return t('system.drivers.precisaReinstalar'); }, get 19() { return t('system.drivers.registroProblema'); }, get 21() { return t('system.drivers.sendoRemovido'); }, get 22() { return t('system.drivers.desativado'); }, get 24() { return t('system.drivers.naoEncontrado'); }, get 28() { return t('system.drivers.semDriver2'); }, get 31() { return t('system.drivers.driverNaoCarrega'); }, get 37() { return t('system.drivers.driverFalhou'); }, get 39() { return t('system.drivers.driverCorrompidoOuAusente'); }, get 43() { return t('system.drivers.dispositivoInformouProblema'); }, 45: 'desconectado', get 52() { return t('system.drivers.driverSemAssinaturaValida'); } };
+  const SO_REINICIAR = 14; // o Windows já tem o driver desta peça e só espera o PC reiniciar
   function missingCards(runtimes, support) {
     return (runtimes?.missing || []).filter((item) => item.code !== 45 && item.code !== 22).slice(0, 8).map((item) => {
       const maker = chipMaker(item);
@@ -245,7 +246,7 @@
   }
   Object.assign(ctx, {
     GROUPS, PAGES, VIRTUAL_GPU, audioCards, bluetoothCards, boardCards, card, chipMaker, compare, diskCards,
-    installedOf, missingCards, monthText, netCards, noLatest, nvidiaLine, nvidiaVersion, supportPage, vendorOf,
+    installedOf, SO_REINICIAR, missingCards, monthText, netCards, noLatest, nvidiaLine, nvidiaVersion, supportPage, vendorOf,
     videoCards
   });
 });

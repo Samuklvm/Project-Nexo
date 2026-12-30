@@ -9,6 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createSomLinux, createSomWindows, lerEstadoDoWireplumber } = require('../heal/audio-heal.cjs');
 const { createTelasLinux, createTelasWindows } = require('../heal/display-guard.cjs');
+const { createProcurar } = require('../drivers/procurar.cjs');
 const { createIntegridade } = require('../heal/os-integrity.cjs');
 const { createUsb } = require('../heal/usb-reset.cjs');
 const { linuxTool } = require('../system-path.cjs');
@@ -69,5 +70,9 @@ module.exports = function instalar(nx) {
   const usb = process.platform === 'win32' ? createUsb({ coletor, elevate: nx.elevate }) : { ler: async () => null, reiniciar: async () => ({ ok: false, motivo: 'falhou' }) };
   registerIpcHandler('usb:ver', () => usb.ler());
   registerIpcHandler('usb:reiniciar', () => usb.reiniciar());
+
+  // ---- A peça que nenhuma fonte resolveu: o Windows procura de novo (tela de Drivers) ----
+  const pecas = createProcurar({ elevate: nx.elevate, jogo: nx.guarda.jogo });
+  registerIpcHandler('drivers:procurar', () => (process.platform === 'win32' ? pecas.procurar() : { ok: false, motivo: 'falhou' }));
   Object.assign(nx, { integridade });
 };

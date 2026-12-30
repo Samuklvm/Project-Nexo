@@ -92,7 +92,7 @@
       case 'verifying': return t('system.drivers.conferindoAssinatura');
       // Pacote .zip/.cab: confere o hash agora e a assinatura do instalador de dentro na hora de instalar.
       case 'ready': return item.signer ? t('system.drivers.assinadoPela', { signer: signerName(item.signer) }) : t('system.drivers.baixadoConferido');
-      case 'install-queued': return t('system.drivers.filaInstalar');
+      case 'install-queued': return t(item.espera === 'jogo' ? 'system.drivers.esperaJogoInstalar' : 'system.drivers.filaInstalar');
       case 'site': return t('system.drivers.abrindoSiteAmdPegandoDriver');
       // quiet null: o tipo do instalador ainda vai ser descoberto (pode abrir a janela dele).
       case 'installing': return item.quiet === null ? t('system.drivers.instalando') : item.quiet ? t('system.drivers.instalandoSemJanela') : t('system.drivers.instalandoSigaJanelaFabricante');

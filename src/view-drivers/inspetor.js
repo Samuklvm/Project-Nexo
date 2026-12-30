@@ -50,7 +50,7 @@
   function resgate(item) {
     if (item.final !== 'rescue_needed') return '';
     const passos = [ctx.backups?.length ? t('drivers.resgate.copia') : '', t('drivers.resgate.reiniciar'), t('drivers.resgate.repetir')].filter(Boolean);
-    return `<div class="di-resgate"><strong>${escapeHtml(t('drivers.resgate.titulo'))}</strong><ol>${passos.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ol></div>`;
+    return `<div class="di-resgate"><strong>${escapeHtml(t('drivers.resgate.titulo'))}</strong><ol>${passos.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ol><button class="btn sm" type="button" data-driver-procurar="${escapeHtml(item.id)}"${ctx.backupBusy || ctx.bulk ? ' disabled' : ''}>${ico('i-refresh')}${escapeHtml(t(ctx.backupBusy === 'procurar' ? 'drivers.procurar.procurando' : 'drivers.procurar.botao'))}</button></div>`;
   }
   function daPeca(item) {
     const zona = downloadZone(item);
@@ -59,7 +59,7 @@
     const comando = item.comando ? `<div class="driver-comando"><code>${escapeHtml(item.comando)}</code><button class="btn sm" type="button" data-driver-copy="${escapeHtml(item.comando)}" data-comando>${escapeHtml(t('drivers.copiarComando'))}</button></div>` : '';
     const site = item.action && item.final !== 'rescue_needed' ? `<button class="di-site" type="button" data-driver-url="${escapeHtml(item.action.url)}">${escapeHtml(t('drivers.siteOficial'))}</button>` : '';
     return `<header class="di-topo">${tile(item.brand, item.icon, 'driver-ico', item.brandAlt)}<div><h3 id="di-nome">${escapeHtml(item.name)}</h3><p>${escapeHtml(item.purpose || '')}</p></div></header>
-      <p class="di-estado" data-final="${escapeHtml(item.final || 'optional')}"><span class="driver-state">${escapeHtml(D.STATES[item.state] || '')}</span>${item.fonte ? `<span class="dv-fonte">${escapeHtml(item.fonte)}</span>` : ''}</p>
+      <p class="di-estado" data-final="${escapeHtml(item.final || 'optional')}"><span class="driver-state">${escapeHtml(ctx.dito(item))}</span>${item.fonte ? `<span class="dv-fonte">${escapeHtml(item.fonte)}</span>` : ''}</p>
       ${item.note ? `<p class="di-nota">${escapeHtml(item.note)}</p>` : ''}${versoes(item)}
       ${zona.side || volta ? `<div class="driver-actions">${zona.side}${volta}</div>` : ''}${zona.below}${comando}${resgate(item)}${studio(item)}
       ${linha('i-check', D.coversText(item.covers))}${linha('i-game', D.gameReadyText(item.gameReady), item.gameReady?.yours?.length ? 'is-yours' : '')}${linha('i-clock', D.historyText(ctx.history[item.id]))}${medido(item)}

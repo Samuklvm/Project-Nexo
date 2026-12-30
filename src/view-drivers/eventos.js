@@ -59,6 +59,30 @@
     const ok = await Nexo.confirm({ title: tp('drivers.atualizarItens', ids.length), body: corpo, items: D.bulkNames(ctx.model, ids, 8), confirmLabel: t('drivers.atualizarTudo') });
     if (ok) runBulk().catch(() => { ctx.bulk = null; render(); });
   }
+  /** Parar no meio de "Atualizar tudo": o que está instalando termina; o que só esperava a vez (ou o jogo fechar) sai da fila. */
+  function pararLote() {
+    if (!ctx.bulk) return;
+    ctx.bulk.stop = true;
+    const atual = downloads.get(ctx.bulk.current);
+    if (atual?.phase === 'install-queued') void tentar(() => bridge.cancelDriverDownload(atual.id));
+    ctx.renderDoca();
+  }
+  /** O Windows olha de novo todas as peças ligadas, e a lista é lida outra vez para dizer se esta voltou. */
+  async function procurarDeNovo(id) {
+    if (ocupado()) return;
+    ctx.backupBusy = 'procurar';
+    ctx.renderInspetor();
+    let r = null;
+    try { r = await bridge.driversProcurar(); } catch { /* sem resposta conta como falha */ }
+    ctx.backupBusy = '';
+    if (r?.ok) await load(true); else ctx.renderInspetor();
+    const continua = itemDe(id)?.final === 'rescue_needed' ? 'continua' : 'voltou';
+    showToast(t(`drivers.procurar.${r?.ok ? continua : r?.motivo || 'falhou'}`));
+  }
+  const reiniciar = () => {
+    const nomes = [...ctx.esperando()].map((id) => itemDe(id)?.name).filter(Boolean);
+    return Nexo.reiniciarPC({ titulo: t('drivers.docaReinicie'), texto: nomes.length ? t('drivers.docaEsperamNomes', { nomes: window.NexoI18n.fmtList(nomes) }) : '' });
+  };
   async function fazerBackup() {
     if (ocupado()) return;
     ctx.backupBusy = 'backup';
@@ -113,7 +137,8 @@
     'data-driver-url': (url) => tentar(() => bridge.openVendorPage(url), 'drivers.naoConseguiAbrirSite'),
     'data-driver-copy': copiar,
     'data-driver-bulk': atualizarTudo,
-    'data-driver-bulk-stop': () => { if (ctx.bulk) { ctx.bulk.stop = true; ctx.renderDoca(); } },
+    'data-driver-bulk-stop': pararLote,
+    'data-driver-procurar': procurarDeNovo,
     'data-driver-backup': fazerBackup,
     'data-driver-backup-open': (name) => tentar(() => bridge.openDriverBackup(name), 'drivers.naoConseguiAbrirPasta'),
     'data-driver-backup-restore': restaurarBackup,
@@ -124,7 +149,7 @@
     'data-driver-fechar': fechar,
     'data-driver-studio': escolherNvidia,
     'data-driver-depois': () => ctx.deixarParaDepois(),
-    'data-driver-reiniciar': () => Nexo.reiniciarPC({ titulo: t('drivers.docaReinicie') })
+    'data-driver-reiniciar': reiniciar
   };
   const SELETOR = Object.keys(CLIQUES).map((atributo) => `[${atributo}]`).join(',');
   document.addEventListener('click', (event) => {
