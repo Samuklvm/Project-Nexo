@@ -22,9 +22,15 @@ function par(ids) {
   const [, , fabricante, , aparelho] = /(VEN|VID)_([0-9A-F]{4}).*?(DEV|PID)_([0-9A-F]{4})/i.exec(String(ids?.[0] ?? '')) ?? [];
   return fabricante ? `${fabricante}:${aparelho}`.toUpperCase() : '';
 }
-const linha = (a) => ({
+/** Os códigos exatos, os parecidos e os dos componentes que o driver da peça criou ("SWC\..."): eles vêm no mesmo conjunto. */
+const codigos = (a, lista) => ({
+  hwids: (a.ids ?? []).slice(0, 6), compat: (a.compativeis ?? []).slice(0, 6),
+  partes: lista.filter((f) => f.pai !== null && lista[f.pai] === a && classe(f) === 'SOFTWARECOMPONENT').flatMap((f) => (f.ids ?? []).slice(0, 1)).slice(0, 6)
+});
+const linha = (lista) => (a) => ({
   name: a.nome, cls: classe(a), provider: a.provedor, maker: a.fabricante, version: a.versao, date: a.data, ids: par(a.ids),
-  signed: Number.isInteger(a.rank) ? a.rank < SEM_ASSINATURA : null, hwids: (a.ids ?? []).slice(0, 6), inf: a.inf
+  signed: Number.isInteger(a.rank) ? a.rank < SEM_ASSINATURA : null, inf: a.inf,
+  nota: a.rank, ...codigos(a, lista)
 });
 const comDriver = (lista) => lista.filter((a) => a.nome && a.classe && a.inf);
 const principal = (a) => PRINCIPAIS.has(classe(a));
@@ -36,13 +42,13 @@ function daPagina(lista) {
   const resto = todos.filter((a) => !principal(a) && !DE_FORA.has(classe(a)));
   const doWindows = resto.filter(daMicrosoft);
   return {
-    devices: todos.filter(contaNaPagina).map(linha), others: resto.filter((a) => !daMicrosoft(a)).map(linha),
-    genericDevices: doWindows.map(linha), generic: doWindows.length
+    devices: todos.filter(contaNaPagina).map(linha(lista)), others: resto.filter((a) => !daMicrosoft(a)).map(linha(lista)),
+    genericDevices: doWindows.map(linha(lista)), generic: doWindows.length
   };
 }
-const daVerificacao = (lista) => comDriver(lista).filter(contaNaPagina).map(linha);
+const daVerificacao = (lista) => comDriver(lista).filter(contaNaPagina).map(linha(lista));
 /** Os que o Windows não conseguiu ligar, com o código do erro. */
-const semDriver = (lista) => lista.filter((a) => a.problema > 0).map((a) => ({ name: a.nome, code: a.problema, cls: a.classe, ids: par(a.ids), hwids: (a.ids ?? []).slice(0, 6) }));
+const semDriver = (lista) => lista.filter((a) => a.problema > 0).map((a) => ({ name: a.nome, code: a.problema, cls: a.classe, ids: par(a.ids), ...codigos(a, lista) }));
 
 function createPnp({ coletor }) {
   let emCurso = null;

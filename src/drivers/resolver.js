@@ -7,7 +7,9 @@
  * latest.fabricantes vem de electron/drivers/fabricantes.cjs.
  *   oferta para a peça  → "Atualização disponível" (peça sem driver ou com erro continua dizendo isso), com o Baixar
  *   nada melhor         → "Em dia"; se o driver é o do próprio Windows, "Cuidado pelo Windows"
- *   ainda perguntando   → "Conferindo"; sem resposta → "Ainda sem conferir"
+ *   ainda perguntando   → "Conferindo"; sem resposta → quem responde é o Catálogo da Microsoft (latest.catalog, electron/ms-catalog.cjs),
+ *                         e só sem ele também é que fica "Ainda sem conferir"
+ *   painel e ajustes    → os complementos que o Windows Update tem para a mesma peça vão junto com o driver, numa instalação só
  *   a Intel respondeu   → o pacote dela, se for o mais novo; senão, "Em dia", dizendo que ela confirmou (drivers/fabricantes.js)
  * Placa de vídeo: quem lançou é que responde (NVIDIA, AMD e Intel), porque o Windows Update costuma ficar para trás. Só a placa que
  * o fabricante não põe em lista nenhuma (profissional da AMD, de servidor da NVIDIA) fica com o Windows Update.
@@ -16,10 +18,11 @@
   if (typeof module === 'object' && module.exports) module.exports = parte;
   else (root.NexoPartes = root.NexoPartes || {})['drivers/resolver'] = parte;
 })(typeof self !== 'undefined' ? self : this, function instalar(ctx) {
-  const { t, fmtDate, fmtList } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
+  const { t, tp, fmtDate, fmtList } = typeof module === 'object' && module.exports ? require('../i18n.js') : self.NexoI18n;
   const { CATALOG_HOSTS, GROUP_ICON, GROUP_OF, Oem, card, comIntel, compare, dl, monthText, sizeText } = ctx;
   /** Estas classes completam um driver que já existe (painel, ajuste do fabricante do PC): nunca tomam o lugar dele. */
   const COMPLEMENTO = new Set(['EXTENSION', 'SOFTWARECOMPONENT']);
+  const MAX_JUNTOS = 4; // o mesmo teto de electron/driver-download/instalacao.cjs
   /** Peça que já tem quem responda por ela: o pacote do fabricante do PC, ou o próprio fabricante do vídeo. */
   const videoDe = (item) => (item.id.startsWith('video-') ? item.maker : null);
   const FECHADO = new Set(['update', 'ok', 'ended']);
@@ -39,23 +42,35 @@
     const notas = ofertas.map((oferta) => ({ oferta, nota: Math.max(0, ...pecas.map((p) => serve(oferta, p))) })).filter((x) => x.nota > 0);
     return notas.sort((a, b) => b.nota - a.nota || String(b.oferta.date).localeCompare(String(a.oferta.date)))[0]?.oferta || null;
   }
-  function baixar(oferta) {
-    const tamanho = oferta.bytes ? sizeText(oferta.bytes) : null;
-    const plano = dl(oferta.url, CATALOG_HOSTS, `windows-update-${String(oferta.id).slice(0, 8)}.cab`, null, { size: tamanho });
+  /** Um .cab da Microsoft. `juntos` são os complementos da mesma peça: o Nexo baixa todos e o Windows instala de uma vez. */
+  function pacote(url, fileName, size, juntos = []) {
+    const plano = dl(url, CATALOG_HOSTS, fileName, null, { size });
     if (!plano) return null;
     const { signer, ...resto } = plano;
-    return { ...resto, signers: ['Microsoft Corporation'], kind: 'cab', silent: null };
+    return { ...resto, signers: ['Microsoft Corporation'], kind: 'cab', silent: null, ...(juntos.length ? { juntos } : {}) };
   }
-  function explicar(oferta, comArquivo) {
+  const nomeDe = (oferta) => `windows-update-${String(oferta.id).slice(0, 8)}.cab`;
+  function baixar(oferta, complementos = []) {
+    const todos = [oferta, ...complementos];
+    const tamanho = todos.every((o) => o.bytes) ? sizeText(todos.reduce((soma, o) => soma + o.bytes, 0)) : null;
+    return pacote(oferta.url, nomeDe(oferta), tamanho, complementos.map((o) => ({ url: o.url, fileName: nomeDe(o) })));
+  }
+  /** Os complementos com arquivo que são desta peça, ou de um componente que o driver dela criou; um de cada código. */
+  function complementosDe(sobram, pecas) {
+    const meus = sobram.filter((o) => COMPLEMENTO.has(o.cls) && baixar(o) && pecas.some((p) => serve(o, p) > 0 || (p.partes || []).some((codigo) => codigo === o.hwid || Oem.hwidRank(codigo, o.hwid) > 0)));
+    const novos = [...meus].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    return novos.filter((o, i) => novos.findIndex((x) => x.hwid === o.hwid && x.cls === o.cls) === i).slice(0, MAX_JUNTOS);
+  }
+  function explicar(oferta, comArquivo, juntos) {
     const falhas = oferta.falhas?.length ? t('system.drivers.corrigeFalhas', { falhas: fmtList(oferta.falhas.slice(0, 3)) }) : null;
-    return [t('system.drivers.achadoWindowsUpdate', { title: oferta.title }), falhas, comArquivo ? null : t('system.drivers.windowsInstalaSozinho')].filter(Boolean).join(' ');
+    return [t('system.drivers.achadoWindowsUpdate', { title: oferta.title }), falhas, juntos ? tp('system.drivers.vaiJunto', juntos) : null, comArquivo ? null : t('system.drivers.windowsInstalaSozinho')].filter(Boolean).join(' ');
   }
   const versaoDe = (oferta) => (oferta.version || oferta.date ? { version: oferta.version || oferta.date, date: oferta.date, month: monthText(oferta.date) } : null);
-  function oferecer(item, oferta) {
-    const plano = baixar(oferta);
+  function oferecer(item, oferta, complementos) {
+    const plano = baixar(oferta, complementos);
     if (item.state !== 'missing' && item.state !== 'problem') item.state = 'update';
     item.latest = versaoDe(oferta);
-    item.note = explicar(oferta, Boolean(plano));
+    item.note = explicar(oferta, Boolean(plano), complementos?.length);
     // Sem arquivo no Catálogo, quem instala é o próprio Windows: o botão do fabricante continua lá.
     if (plano) item.download = plano;
   }
@@ -71,6 +86,26 @@
     const doWindows = item.state === 'generic';
     item.state = doWindows ? 'windows' : 'ok';
     item.note = doWindows ? t('system.drivers.windowsCuidaDeste') : [item.note, t('system.drivers.nadaMelhorWindowsUpdate')].filter(Boolean).join(' ');
+    if (item.download) item.download = { ...item.download, primary: false };
+  }
+  /** O Windows Update não respondeu: vale o que o Catálogo da Microsoft disse das peças deste cartão. */
+  function peloCatalogo(item, chaves, catalog, intel) {
+    const achado = chaves.map((chave) => catalog.items?.[chave]).find(Boolean);
+    if (achado) {
+      const plano = pacote(achado.url, `catalogo-${String(achado.id).slice(0, 8)}.cab`, null);
+      if (!plano) return;
+      if (item.state !== 'missing' && item.state !== 'problem') item.state = 'update';
+      item.latest = versaoDe(achado);
+      item.note = t('system.drivers.acheiCatalogoMicrosoft', { title: achado.title, version: [achado.version, monthText(achado.date)].filter(Boolean).join(', ') });
+      item.download = plano;
+      return;
+    }
+    const estados = chaves.map((chave) => catalog.estados?.[chave]).filter(Boolean);
+    if (item.state !== 'check' || doFabricante(item) || !estados.length || (faltaIntel(item, intel) && !intel.pending)) return;
+    if (estados.includes('perguntando') || faltaIntel(item, intel)) { item.state = 'checking'; return; }
+    if (estados.includes('falhou')) return;
+    item.state = 'ok';
+    item.note = [item.note, t(estados.includes('conferido') ? 'system.drivers.nadaMelhorCatalogo' : 'system.drivers.vemComPrograma')].filter(Boolean).join(' ');
     if (item.download) item.download = { ...item.download, primary: false };
   }
   /** Um driver que o Windows Update tem para uma peça que não virou cartão. */
@@ -89,6 +124,7 @@
     const daIntel = Array.isArray(intel?.drivers) ? intel.drivers : [];
     const resposta = !wu ? null : wu.at && !wu.erro ? 'respondeu' : wu.pending ? 'perguntando' : 'calado';
     const porNome = new Map();
+    const chaveDe = (peca) => ((missing || []).includes(peca) ? `${peca.name}-${peca.ids || ''}` : `driver:${peca.name}`);
     for (const peca of [...(devices || []), ...(missing || [])]) porNome.set(peca.name, [...(porNome.get(peca.name) || []), peca]);
     let sobram = resposta === 'respondeu' && Array.isArray(wu.drivers) ? [...wu.drivers] : [];
     const usar = (oferta) => { sobram = sobram.filter((o) => o.hwid !== oferta.hwid || COMPLEMENTO.has(o.cls) !== COMPLEMENTO.has(oferta.cls)); };
@@ -100,9 +136,13 @@
       if (jaResolvida(item)) continue;
       // Mesma versão que a instalada: o Windows Update só quer reinstalar.
       const nova = oferta && !(oferta.version && item.installed?.version && compare(oferta.version, item.installed.version) === 0) ? oferta : null;
-      const pacote = item.kind === 'oem' ? null : escolher(daIntel, pecas);
-      if (pacote && comIntel(item, pacote, { windows: nova, perguntando: resposta === 'perguntando', notebook })) continue;
-      if (nova) oferecer(item, nova);
+      const oficial = item.kind === 'oem' ? null : escolher(daIntel, pecas);
+      if (oficial && comIntel(item, oficial, { windows: nova, perguntando: resposta === 'perguntando', notebook })) continue;
+      if (nova) {
+        const complementos = baixar(nova) ? complementosDe(sobram, pecas) : [];
+        oferecer(item, nova, complementos);
+        complementos.forEach(usar);
+      } else if (resposta === 'calado' && latest.catalog) peloCatalogo(item, pecas.map(chaveDe), latest.catalog, intel);
       else semOferta(item, resposta, intel);
     }
     for (const oferta of sobram.slice(0, 20)) {

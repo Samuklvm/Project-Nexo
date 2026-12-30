@@ -12,6 +12,7 @@ const aparelho = (nome, classe, provedor, extra = {}) => ({ nome, classe, proved
 const LISTA = [
   aparelho('Placa', 'Display', 'NVIDIA'), aparelho('Ponte da Microsoft', 'System', 'Microsoft'), aparelho('Chipset', 'System', 'INTEL'),
   aparelho('Mouse', 'Mouse', 'Logitech', { ids: ['HID\\VID_046D&PID_C08B&REV_1'], rank: 0x80ff0000 }), aparelho('Teclado', 'Keyboard', 'Microsoft', { rank: null }),
+  aparelho('Efeitos de som', 'SoftwareComponent', 'Realtek', { ids: ['SWC\\VEN_10EC&AID_0001', 'SWC\\VEN_10EC'], pai: 2 }),
   aparelho('Processador', 'Processor', 'Microsoft'), aparelho('Fila', 'PrintQueue', 'Fulano'),
   aparelho('Controlador', '', null, { inf: null, versao: null, data: null, rank: null, problema: 28, ids: ['PCI\\VEN_ABCD&DEV_1242', 'b', 'c', 'd', 'e', 'f', 'g'] })
 ];
@@ -20,7 +21,8 @@ const nomes = (lista) => lista.map((d) => d.name);
 test('drivers pelo coletor: cada aparelho no grupo de sempre', () => {
   const p = daPagina(LISTA);
   assert.deepEqual([nomes(p.devices), nomes(p.others), nomes(p.genericDevices), p.generic], [['Placa', 'Chipset'], ['Mouse'], ['Teclado'], 1]);
-  assert.deepEqual(p.devices[0], { name: 'Placa', cls: 'DISPLAY', provider: 'NVIDIA', maker: 'NVIDIA', version: '1.2.3.4', date: '2026-01-05', ids: '10DE:2504', signed: true, hwids: ['PCI\\VEN_10DE&DEV_2504&SUBSYS_1'], inf: 'oem7.inf' });
+  assert.deepEqual(p.devices[0], { name: 'Placa', cls: 'DISPLAY', provider: 'NVIDIA', maker: 'NVIDIA', version: '1.2.3.4', date: '2026-01-05', ids: '10DE:2504', signed: true, hwids: ['PCI\\VEN_10DE&DEV_2504&SUBSYS_1'], compat: [], partes: [], nota: 0x00ff0000, inf: 'oem7.inf' });
+  assert.deepEqual(p.devices[1].partes, ['SWC\\VEN_10EC&AID_0001'], 'os componentes que o driver da peça criou vão com ela');
   assert.deepEqual([p.others[0].ids, p.others[0].signed, p.genericDevices[0].signed], ['046D:C08B', false, null], 'sem a nota do Windows, não se afirma nada da assinatura');
   assert.deepEqual(nomes(daVerificacao(LISTA)), ['Placa', 'Chipset']);
   const [falta, ...mais] = semDriver(LISTA);

@@ -13,8 +13,8 @@ const Scan = require('./deep-scan.cjs');
 const Vendors = require('../src/vendors.js');
 const OemCatalogs = require('./oem-catalogs.cjs');
 const MsCatalog = require('./ms-catalog.cjs');
-const Oem = require('../src/oem.js');
 const Pnp = require('./drivers/pnp.cjs');
+const { paraOCatalogo } = require('./drivers/quem-falta.cjs');
 const Nvidia = require('./drivers/nvidia.cjs');
 const { nvidiaLine, nvidiaUrl, officialLink, parseNvidia } = Nvidia;
 const { createFabricantes } = require('./drivers/fabricantes.cjs');
@@ -33,7 +33,7 @@ function limparDrivers(raw) {
   // Cada linha passa pela mesma limpeza da verificação completa, mais os códigos de hardware e o INF.
   const rows = (list, max) => asList(list).slice(0, max).map((item) => {
     const row = Scan.parseDrivers(JSON.stringify([item]))[0];
-    return row ? { ...row, hwids: hwidsOf(item?.hwids), inf: /^[\w.-]{1,40}\.inf$/i.test(String(item?.inf || '')) ? item.inf : '' } : null;
+    return row ? { ...row, ...codigosDe(item), nota: Number.isInteger(item?.nota) ? item.nota : null, inf: /^[\w.-]{1,40}\.inf$/i.test(String(item?.inf || '')) ? item.inf : '' } : null;
   }).filter(Boolean);
   const generic = Number(raw.generic);
   return { devices: rows(raw.devices, 220), others: rows(raw.others, 160), genericDevices: rows(raw.genericDevices, 300), generic: Number.isInteger(generic) && generic >= 0 && generic < 100000 ? generic : null };
@@ -43,6 +43,8 @@ const text = (value, max = 120) => (typeof value === 'string' ? value.replace(/[
 const asList = (value) => (Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : []);
 /** Até 6 códigos de hardware do Windows, maiúsculos, só os caracteres que eles usam (o resto é descartado). */
 const hwidsOf = (value) => asList(typeof value === 'string' ? [value] : value).slice(0, 6).map((id) => String(id ?? '').trim().toUpperCase()).filter((id) => id.length > 0 && id.length <= 200 && /^[A-Z0-9_&\\.-]+$/.test(id));
+/** Os códigos da peça, os parecidos ("compatíveis") e os dos componentes que o driver dela cria. */
+const codigosDe = (item) => ({ hwids: hwidsOf(item?.hwids), compat: hwidsOf(item?.compat), partes: hwidsOf(item?.partes) });
 /* Cortes sem expressão regular (o SonarCloud acusa retrocesso nas versões com regex). */
 const trimEndChar = (v, ch) => { let end = v.length; while (end > 0 && v[end - 1] === ch) end -= 1; return v.slice(0, end); };
 const trimChar = (v, ch) => { let start = 0; while (start < v.length && v[start] === ch) start += 1; return trimEndChar(v.slice(start), ch); };
@@ -67,7 +69,7 @@ function iconPath(value) {
 }
 const localDir = (value) => { const v = text(String(value || ''), 200); return /^[A-Za-z]:\\[^<>"|?*\u0000-\u001f]*$/.test(v) && !v.includes('..') ? trimEndChar(v, '\\') : null; };
 
-const limparSemDriver = (lista) => asList(lista).slice(0, 12).map((item) => ({ name: text(item?.name, 90), code: Number.isInteger(item?.code) ? item.code : null, cls: text(item?.cls, 30), ids: /^[0-9A-F]{4}:[0-9A-F]{4}$/.test(String(item?.ids || '')) ? item.ids : null, hwids: hwidsOf(item?.hwids) })).filter((item) => item.name);
+const limparSemDriver = (lista) => asList(lista).slice(0, 12).map((item) => ({ name: text(item?.name, 90), code: Number.isInteger(item?.code) ? item.code : null, cls: text(item?.cls, 30), ids: /^[0-9A-F]{4}:[0-9A-F]{4}$/.test(String(item?.ids || '')) ? item.ids : null, ...codigosDe(item) })).filter((item) => item.name);
 
 function parseRuntimes(stdout) {
   const body = String(stdout || '').trim();
@@ -146,7 +148,7 @@ function iconSources(runtimes) {
 const LINHAS_NVIDIA = new Set(['modern', 'legacy', 'pro', 'pro-legacy']);
 function createDrivers({ runPowerShellCode, pnp = null, windowsUpdate = null, nvidiaStudio = () => false, fetchJson, fetchText = null, fetchBytes = null, fs = null, catalogDir = null, oemLimitMs, fileIcon = null, now = () => Date.now(), platform = process.platform } = {}) {
   // Catálogo oficial do fabricante do PC (Dell, HP, Lenovo, ASUS...): só quando o app injeta rede, disco e pasta.
-  // Último recurso (parte 3): Catálogo da Microsoft, só para peça sem driver e sem fabricante identificável.
+  // O Catálogo da Microsoft: para a peça sem driver, e para todas quando o Windows Update não responde.
   const msCatalog = typeof fetchText === 'function' ? MsCatalog.createMsCatalog({ fetchText, now }) : null;
   const doWindows = windowsUpdate ? createWindowsUpdate({ now, ...windowsUpdate, linkDe: (id) => (msCatalog ? msCatalog.linkDe(id) : Promise.resolve(null)) }) : null;
   const doFabricante = fetchBytes ? createFabricantes({ fetchBytes, now }) : null;
@@ -223,10 +225,8 @@ function createDrivers({ runPowerShellCode, pnp = null, windowsUpdate = null, nv
       }
       if (doWindows) latest.windowsUpdate = doWindows.lookup({ force });
       if (msCatalog) {
-        const covered = new Set(Oem.matchPackages(runtimes?.missing || [], latest.oem?.packages || []).flatMap((m) => m.devices));
-        const orphans = (runtimes?.missing || []).filter((m) => m.code === 28 && !covered.has(m) && !Vendors.vendorOf({ name: m.name, ids: m.ids }))
-          .map((m) => ({ key: `${m.name}-${m.ids || ''}`, hwids: m.hwids }));
-        if (orphans.length) latest.catalog = msCatalog.lookup(orphans, { build: runtimes?.os?.build });
+        const pecas = paraOCatalogo({ devices, others, missing: runtimes?.missing, latest });
+        if (pecas.length) latest.catalog = msCatalog.lookup(pecas, { build: runtimes?.os?.build });
       }
     }
     const icons = await localIcons(runtimes);

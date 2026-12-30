@@ -49,13 +49,14 @@ test('parte 2: a leitura do PC traz os programas dos periféricos e o assistente
 });
 
 /* ---------------- Projeto 2, parte 3: Catálogo da Microsoft ---------------- */
-test('parte 3: peça sem driver e sem fabricante conhecido busca no Catálogo da Microsoft; com fabricante, nunca', async () => {
+test('parte 3: toda peça sem driver é procurada no Catálogo da Microsoft; a desativada pela pessoa, não', async () => {
   const fx = (n) => fs.readFileSync(path.join(__dirname, 'fixtures', 'mscatalog', n), 'utf8');
+  const doLeitor = fx('driver-wifi.html').replace('24.40.0.4', '1.3.0.0').replace('4/13/2026', '9/16/2026').replace('pci\\ven_8086&amp;dev_272b&amp;subsys_00f08086', 'pci\\ven_abcd&amp;dev_1242');
   const searched = [];
   const svc = Main.createDrivers({
     platform: 'win32', now: () => NOW,
     fetchJson: async () => { throw new Error('offline'); },
-    fetchText: async (url) => { searched.push(url); return url.includes('Search.aspx') ? fx('search.html') : fx('dialog.txt'); },
+    fetchText: async (url) => { searched.push(url); return url.includes('Search.aspx') ? fx('search.html') : url.includes('ScopedView') ? doLeitor : fx('dialog.txt'); },
     runPowerShellCode: async (script) => {
       if (script.includes('Win32_PnPSignedDriver | Where-Object')) return { stdout: JSON.stringify({ devices: [], others: [], generic: 0, genericDevices: [] }) };
       return { stdout: JSON.stringify({ os: { build: 22631 }, board: {}, missing: [
@@ -69,8 +70,10 @@ test('parte 3: peça sem driver e sem fabricante conhecido busca no Catálogo da
   assert.equal(first.latest.catalog.pending, true);
   await svc.oemSettled();
   const r = await svc.scan();
-  assert.equal(searched.filter((u) => u.includes('Search.aspx')).length, 1, 'só a peça sem fabricante e sem driver');
-  assert.ok(searched[0].includes('VEN_ABCD'));
+  const buscas = searched.filter((u) => u.includes('Search.aspx'));
+  assert.ok(['ABCD%26DEV_1242', '10EC%26DEV_8125'].every((codigo) => buscas.some((u) => u.includes(codigo))));
+  assert.ok(!buscas.some((u) => u.includes('9999')), 'a peça desativada não precisa de driver');
+  assert.deepEqual(Object.keys(r.latest.catalog.items), ['Controlador desconhecido-ABCD:1242'], 'o pacote do leitor não serve na Realtek');
   const model = D.build(r, NOW);
   const card = model.groups.find((g) => g.id === 'semdriver').items.find((i) => i.name === 'Controlador desconhecido');
   assert.equal(card.download.url, 'https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/0b1c2d3e-aaaa-bbbb-cccc-1234567890ab/leitor_1.3.0.0_x64.cab');
@@ -78,7 +81,7 @@ test('parte 3: peça sem driver e sem fabricante conhecido busca no Catálogo da
   assert.deepEqual(card.download.signers, ['Microsoft Corporation']);
   assert.equal(card.download.primary, true);
   assert.match(card.download.label, /Catálogo da Microsoft/);
-  assert.match(card.note, /Catálogo da Microsoft: Fabricante X - Other hardware - Leitor \(1\.3\.0\.0, set\. de 2026\)/);
+  assert.match(card.note, /Catálogo da Microsoft: Fabricante X - Other hardware - Leitor.* \(1\.3\.0\.0, set\. de 2026\)/);
   assert.equal(D.downloadFor(model, card.id).fileName, 'catalogo-abcd-1242.cab');
 });
 
