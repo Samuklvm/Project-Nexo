@@ -47,8 +47,6 @@ jobs:
       # Num disco de verdade: ler um pacote grande não pode encher a memória. Pular aqui também é falha.
       - name: A leitura direta
         run: |
-          dd --version | head -1; df -T "${TMPDIR:-/tmp}" | tail -1
-          head -c 64M /dev/urandom > /tmp/x.bin; dd of=/tmp/x.bin oflag=nocache conv=notrunc,fdatasync count=0 || true; fincore /tmp/x.bin || true; rm /tmp/x.bin
           node --test --test-reporter=tap tests/leitura-direta.test.cjs | tee "$RUNNER_TEMP/leitura.txt"
           grep -q '^# skipped 0$' "$RUNNER_TEMP/leitura.txt"
 

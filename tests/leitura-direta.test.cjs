@@ -57,7 +57,7 @@ test('leitura direta: no Linux, o arquivo lido não fica guardado na memória', 
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const arquivo = path.join(dir, 'pacote.bin');
   // Escrito direto no disco, o arquivo nasce fora da memória. Antes, um dd com oflag=nocache tirava ele de lá, mas o dd
-  // do Ubuntu 26.04 é outro programa e não tira.
+  // do Ubuntu 26.04 é outro programa (uutils) e deixa uma parte lá: de 8 a 16 MB dos 64, medido no CI.
   const novo = () => {
     fs.rmSync(arquivo, { force: true });
     const mao = fs.openSync(arquivo, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_DIRECT);
