@@ -57,10 +57,11 @@ ${WRITE}
 }
 // O Windows recusa um driver mais antigo que o atual; com `forcar`, vale o da pasta (DiInstallDriverW, da própria Microsoft).
 // Os pacotes entram todos antes, e só o driver principal é instalado à força: extensões e componentes vêm atrás dele. A pasta
-// temporária vira a do administrador, porque o Add-Type grava nela o que compila.
+// temporária vira a do administrador, porque o Add-Type grava nela o que compila. Ele tenta de novo: num Windows 11 de verdade, a
+// pasta do compilador sumiu no meio uma vez (e não sumiu nas 25 seguintes).
 const FORCAR = () => String.raw`
   $env:TEMP = $work; $env:TMP = $work
-  Add-Type -Namespace Nexo -Name Volta -MemberDefinition '[DllImport("newdev.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)] public static extern bool DiInstallDriverW(IntPtr janela, string inf, uint modo, out bool reiniciar); [DllImport("setupapi.dll", ExactSpelling = true)] public static extern bool SetupSetNonInteractiveMode(bool quieto);'
+  foreach ($vez in 1..3) { if (-not ('Nexo.Volta' -as [type])) { try { Add-Type -Namespace Nexo -Name Volta -MemberDefinition '[DllImport("newdev.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)] public static extern bool DiInstallDriverW(IntPtr janela, string inf, uint modo, out bool reiniciar); [DllImport("setupapi.dll", ExactSpelling = true)] public static extern bool SetupSetNonInteractiveMode(bool quieto);' } catch { if ($vez -eq 3) { throw }; Start-Sleep -Milliseconds 500 } } }
   $null = [Nexo.Volta]::SetupSetNonInteractiveMode($true)
   $infs = @(Get-ChildItem -LiteralPath $work -Filter '*.inf' -File -Recurse)
   $null = & pnputil.exe /add-driver (Join-Path $work '*.inf') /subdirs
