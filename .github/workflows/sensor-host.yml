@@ -5,10 +5,10 @@ name: Conferir o coletor de sensores
 
 on:
   pull_request:
-    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/deep-scan/ssd.cjs', 'electron/windows/energia.cjs', 'electron/lab-system.cjs', 'electron/system-scan/**', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/memoria/**', 'electron/perf/**', 'electron/system/**', 'electron/heal/**', 'electron/drivers/**', 'electron/driver-backup.cjs', 'electron/net/**', 'electron/net-doctor.cjs', '.github/workflows/sensor-host.yml']
+    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/deep-scan/ssd.cjs', 'electron/windows/energia.cjs', 'electron/lab-system.cjs', 'electron/system-scan/**', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/memoria/**', 'electron/perf/**', 'electron/system/**', 'electron/heal/**', 'electron/drivers/**', 'electron/driver-backup.cjs', 'electron/boot-guard.cjs', 'electron/net/**', 'electron/net-doctor.cjs', '.github/workflows/sensor-host.yml']
   push:
     branches: [main]
-    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/deep-scan/ssd.cjs', 'electron/windows/energia.cjs', 'electron/lab-system.cjs', 'electron/system-scan/**', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/memoria/**', 'electron/perf/**', 'electron/system/**', 'electron/heal/**', 'electron/drivers/**', 'electron/driver-backup.cjs', 'electron/net/**', 'electron/net-doctor.cjs', '.github/workflows/sensor-host.yml']
+    paths: ['sensor-host/**', 'native/shm/**', 'scripts/build-shm.cjs', 'electron/shm-reader.cjs', 'electron/deep-scan/ssd.cjs', 'electron/windows/energia.cjs', 'electron/lab-system.cjs', 'electron/system-scan/**', 'electron/sensor-canal.cjs', 'electron/win-events-s1.cjs', 'electron/sonda-fonte.cjs', 'electron/probe.cjs', 'electron/windows/pulso-100hz.cjs', 'electron/usb-dissector.cjs', 'electron/memoria/**', 'electron/perf/**', 'electron/system/**', 'electron/heal/**', 'electron/drivers/**', 'electron/driver-backup.cjs', 'electron/boot-guard.cjs', 'electron/net/**', 'electron/net-doctor.cjs', '.github/workflows/sensor-host.yml']
   workflow_dispatch:
 
 permissions:
@@ -91,6 +91,9 @@ jobs:
       - name: Voltar ao driver anterior
         if: success() || failure()
         run: node sensor-host/testes/volta-real.cjs
+      - name: Impressão digital dos drivers
+        if: success() || failure()
+        run: node sensor-host/testes/portao-real.cjs
       - name: O anel de sensores, dentro do Electron
         env:
           ELECTRON_RUN_AS_NODE: '1'
@@ -140,6 +143,9 @@ jobs:
       - name: Voltar ao driver anterior
         if: success() || failure()
         run: node sensor-host/testes/volta-real.cjs
+      - name: Impressão digital dos drivers
+        if: success() || failure()
+        run: node sensor-host/testes/portao-real.cjs
 
   # Só a pedido: o Windows leva de 10 a 40 minutos para se conferir inteiro.
   conserto:

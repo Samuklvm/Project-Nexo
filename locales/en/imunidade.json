@@ -144,7 +144,6 @@
   "imunidade.orgao.vulneravel.atillk": "ATILLK64 (older AMD/ATI tools)",
   "imunidade.orgao.vulneravel.cpuz": "Older CPU-Z",
   "imunidade.orgao.vulneravel.speedfan": "SpeedFan",
-  "imunidade.orgao.driver.vulneravel": "{arquivo} is loaded: {oque}. It provides direct access to system memory and has been used for attacks. Update or uninstall the program that installed it (Nexo uses the signed PawnIO instead).",
   "imunidade.orgao.kernel.P": "proprietary module (closed driver, e.g., NVIDIA)",
   "imunidade.orgao.kernel.F": "force-loaded module",
   "imunidade.orgao.kernel.S": "kernel outside processor specification",

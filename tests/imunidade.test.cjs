@@ -80,7 +80,7 @@ test('autópsia: suspeito em palavras, padrão repetido e WHEA aponta hardware',
 });
 
 test('drivers: vulnerável conhecido, assinatura, HVCI e, no Linux, as letras do tainted', () => {
-  const w = I.drivers({ platform: 'win32', drivers: [{ nome: 'WinRing0x64.sys', status: 'Valid' }, { nome: 'foo.sys', status: 'NotSigned' }, { nome: 'ok.sys', status: 'Valid' }],
+  const w = I.drivers({ platform: 'win32', comLista: true, drivers: [{ nome: 'WinRing0x64.sys', status: 'Valid', perigo: { driver: 'winring0.sys', malicioso: false } }, { nome: 'foo.sys', status: 'NotSigned' }, { nome: 'ok.sys', status: 'Valid' }],
     hvci: { configured: true, running: false }, blocklist: false });
   assert.equal(w.estado, 'critico');
   assert.deepEqual(w.vulneraveis, ['WinRing0x64.sys']);

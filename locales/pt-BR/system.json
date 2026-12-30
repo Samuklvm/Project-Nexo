@@ -1514,6 +1514,8 @@
   "system.rede.linuxAvisosMediu": "Ping até o roteador: {antes} ms antes, {depois} ms sem a espera da placa.",
   "system.criadores.cheioTitulo": "O disco {disco} está {uso} cheio",
   "system.criadores.cheioTexto": "É nele que o {programa} guarda os arquivos de trabalho. Restam {livre}. Libere espaço antes de exportar.",
+  "system.drivers.confirmeChaveBitlocker": "Confirme antes que você tem a chave de recuperação do BitLocker.",
+  "system.drivers.pacoteComDriverPerigoso": "Este pacote traz um driver com falha grave conhecida, então apaguei e não instalei.",
   "system.drivers.voceVoltou": "Você voltou",
   "system.drivers.voceVoltouDestaVersao": "Você voltou da versão {versao}. Ela só aparece de novo como atualização se sair uma mais nova.",
   "system.drivers.windowsRecusouVolta": "O Windows não aceitou o driver anterior (código {codigo}). O de agora continua em uso."

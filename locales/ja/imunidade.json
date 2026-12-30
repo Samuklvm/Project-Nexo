@@ -92,7 +92,6 @@
   "imunidade.orgao.vulneravel.atillk": "ATILLK64 (古いAMD/ATIツール)",
   "imunidade.orgao.vulneravel.cpuz": "古いCPU-Z",
   "imunidade.orgao.vulneravel.speedfan": "SpeedFan",
-  "imunidade.orgao.driver.vulneravel": "{arquivo} が読み込まれています: {oque}。これはシステムメモリへの直接アクセスを許可し、攻撃に悪用された経緯があります。インストールしたプログラムを更新またはアンインストールしてください (Nexoは代わりに署名済みのPawnIOを使用します)。",
   "imunidade.orgao.kernel.P": "プロプライエタリモジュール (クローズドソースドライバー、例: NVIDIA)",
   "imunidade.orgao.kernel.F": "強制読み込みモジュール",
   "imunidade.orgao.kernel.S": "プロセッサ仕様外のカーネル",

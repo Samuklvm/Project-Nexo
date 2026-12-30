@@ -349,6 +349,7 @@
         driverBackups: async () => mockBackups.slice(),
         backupDrivers: async () => { await new Promise((r) => setTimeout(r, 1200)); const d = new Date(); const name = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`; mockBackups.unshift({ name, at: Date.now(), count: 312 }); return { ok: true, name, count: 312, note: '' }; },
         openDriverBackup: async () => ({ ok: true }),
+        driversNeedKey: async (ids) => (new URLSearchParams(location.search).has('bitlocker') ? ids : []),
         goBackDriver: async () => { await new Promise((r) => setTimeout(r, 1800)); return { ok: true, restart: false, note: '' }; },
         forgetPreviousDrivers: async () => ({ ok: true, bytes: 1.66e9 }),
         restoreDriverBackup: async () => { await new Promise((r) => setTimeout(r, 1500)); return { ok: true, restart: true, note: '' }; },

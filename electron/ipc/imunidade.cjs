@@ -55,7 +55,7 @@ module.exports = function instalar(nx) {
     gameSessionsSince: async (t, jogo) => (await nx.cortex.gameSessionsSince?.(t, jogo)) ?? null, gameRunning: () => cortexGameInForeground(),
     jogosSteam, raizSteam: () => nx.library.steamRoot(), conexao: () => nx.conexaoPlaca.estado(),
     leituras: nx.leituras, bateria, ssdLinux, errosDeMemoria: IS_LINUX ? createErrosDeMemoria({ readDir: readdir, readFile, stat: fs.promises.stat }) : null,
-    antesDaParada: (horas) => nx.cortex.antesDaParada(horas),
+    perigosos: nx.perigosos, antesDaParada: (horas) => nx.cortex.antesDaParada(horas),
     // O Cortex lembra do que o Windows apaga depois: os avisos de hardware (0.11.19) e as telas azuis, que viram investigação (0.11.20).
     aoLer: (d) => {
       discoUrgente.avaliar(d.nvme);

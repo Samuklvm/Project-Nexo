@@ -49,6 +49,7 @@ A informação corre numa direção só. O barramento interno (`electron/runtime
 | `vigia` | O vigia de travadas: com um jogo na frente, marca o que segurou o PC naquele instante, e a Caixa-Preta junta as marcas da hora da travada (`nx.travadas`, `src/cortex/marcas.cjs`) |
 | `pecas-linux` | As duas peças do Linux que só a pessoa liga, com a senha do sistema: o olhar profundo (qual driver atrasou o jogo) e o agendador de jogo (`nx.pecasLinux`) |
 | `criadores` | O espaço de quem cria e programa (`nx.criadorAbriu`), com as regras em `electron/criacao/`: os caches de edição, a limpeza deles e o aviso de disco cheio |
+| `portao` | Antes de instalar um driver: lista pública de drivers perigosos (`nx.perigosos`) e a chave do BitLocker (`nx.portao`) |
 | `banda` | Download grande na hora certa (`nx.guarda`): espera com internet medida ou jogo aberto, e continua sozinho |
 | `dns` | O DNS deste PC (`nx.dns`): a troca pedida no diagnóstico e a reserva, que entra quando o DNS da rede para e sai quando ele volta. Só pelo serviço, nunca em rede de empresa |
 | `rede-carga` | O teste da internet cheia (`nx.redeCarga`), só a pedido: abre `workers/rede-carga.cjs`, guarda a última medida e a entrega ao diagnóstico de rede |

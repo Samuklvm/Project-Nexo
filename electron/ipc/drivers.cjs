@@ -143,7 +143,7 @@ module.exports = function instalar(nx) {
   }
   /** Marco para o Cortex ("o que mudou"): só o cartão e a versão, nunca o caminho do arquivo. */
   const marco = (id, data) => nx.cortex.observeEvent({ kind: 'driver', at: Date.now(), data: { id: id.slice(0, 120), ...data } });
-  const cartao = (id) => (lastDriversModel?.groups || []).flatMap((group) => group.items || []).find((item) => item.id === id) || null;
+  const cartao = nx.cartaoDeDriver = (id) => (lastDriversModel?.groups || []).flatMap((group) => group.items || []).find((item) => item.id === id) || null;
   const driverVersionOf = (id) => { const versao = cartao(id)?.latest?.version; return typeof versao === 'string' ? versao.slice(0, 40) : null; };
   const pastaDosDrivers = () => ({ documents: app.getPath('documents'), home: app.getPath('home') });
   const anteriores = createAnteriores({
@@ -158,7 +158,7 @@ module.exports = function instalar(nx) {
   }
   const driverDownloads = require('../driver-download.cjs').createDriverDownloads({
     request: driverRequest, fs, path, crypto: require('crypto'), dir: DRIVER_DOWNLOADS_DIR(), runPowerShell: runPowerShellCode,
-    elevate: (task, args) => nx.elevate(task, args), emit: avisarTela, guarda: nx.guarda, anteriores
+    elevate: (task, args) => nx.elevate(task, args), emit: avisarTela, guarda: nx.guarda, anteriores, portao: nx.portao
   });
   const ONLY_WINDOWS = Object.freeze({ ok: false, get note() { return t('system.drivers.soWindows'); } });
   const cardId = (id) => { if (typeof id !== 'string' || !id || id.length > 200) throw new Error(t('system.drivers.cartaoInvalido')); return id; };
@@ -167,12 +167,22 @@ module.exports = function instalar(nx) {
     titulo: () => t('system.drivers.siteAmdNexoInstalaDriver'), pai: () => nx.mainWindow, abrirForaDoApp: (url) => { abrirExterno(url, Externos.REGRAS.link).catch(() => {}); },
     medidas: () => fitWorkArea(screen?.getDisplayMatching?.(nx.mainWindow?.getBounds?.() || {})?.workAreaSize, { width: 1180, height: 820, minWidth: 640, minHeight: 480 })
   });
+  /** Driver de disco, firmware ou chip de segurança com o BitLocker ligado: só depois de a pessoa confirmar que tem a chave. */
+  const faltaChave = async (id, options) => (options?.key === true || !(await nx.portao.precisaDaChave(id)) ? null : { ok: false, key: true, note: t('system.drivers.confirmeChaveBitlocker') });
+  registerIpcHandler('drivers:needs-key', async (_event, ids) => {
+    if (process.platform !== 'win32' || !Array.isArray(ids)) return [];
+    const pedem = [];
+    for (const id of ids.slice(0, 60)) if (await nx.portao.precisaDaChave(cardId(id))) pedem.push(id);
+    return pedem;
+  });
   registerIpcHandler('drivers:download', async (_event, id, options = {}) => {
     cardId(id);
     if (process.platform !== 'win32') return { ...ONLY_WINDOWS };
     const plan = DriverRules.downloadFor(lastDriversModel, id);
     if (!plan) throw new Error(t('system.drivers.esteDriverNaoTemDownload'));
     // "Baixar e instalar": o motor instala sozinho quando o arquivo fica pronto (com ou sem ponto, como a chave manda).
+    const falta = options?.install === true && await faltaChave(id, options);
+    if (falta) return falta;
     const auto = options?.install === true ? { restorePoint: options?.restorePoint === true, window: options?.window === true } : null;
     if (plan.via === 'amd-site') return janelaAmd.abrir(id, plan, auto);
     return driverDownloads.start(id, plan, { auto });
@@ -182,6 +192,8 @@ module.exports = function instalar(nx) {
   registerIpcHandler('drivers:install', async (_event, id, options = {}) => {
     cardId(id);
     if (process.platform !== 'win32') return { ...ONLY_WINDOWS };
+    const falta = await faltaChave(id, options);
+    if (falta) return falta;
     const result = await driverDownloads.install(id, { restorePoint: options?.restorePoint === true, window: options?.window === true });
     if (result?.ok) marco(id, { versao: driverVersionOf(id), reiniciar: result.restart === true });
     return result;

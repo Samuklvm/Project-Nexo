@@ -92,7 +92,6 @@
   "imunidade.orgao.vulneravel.atillk": "ATILLK64（AMD/ATI 旧版工具）",
   "imunidade.orgao.vulneravel.cpuz": "旧版 CPU-Z",
   "imunidade.orgao.vulneravel.speedfan": "SpeedFan",
-  "imunidade.orgao.driver.vulneravel": "{arquivo} 已加载：{oque}。它可直接访问系统内存，曾被用于攻击。请更新或卸载安装它的程序（Nexo 使用已签名的 PawnIO 代替）。",
   "imunidade.orgao.kernel.P": "专有模块（闭源驱动，如：NVIDIA）",
   "imunidade.orgao.kernel.F": "强制加载的模块",
   "imunidade.orgao.kernel.S": "内核超出处理器规范",

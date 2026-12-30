@@ -57,7 +57,7 @@ function hexLog(hex) {
 /* ======================================================================================================
  * Coletor
  * ==================================================================================================== */
-function createImunidade({ platform = process.platform, userData, spawnFn, readDir = fs.promises.readdir, readFile = fs.promises.readFile, stat = fs.promises.stat, unlink = fs.promises.unlink, env = process.env, home = os.homedir(), now = Date.now, gameSessionsSince = () => null, jogosSteam = () => [], raizSteam = () => null, conexao = () => [], gameRunning = () => false, run, leituras = null, bateria = null, ssdLinux = null, errosDeMemoria = null, antesDaParada = async () => [], aoLer = () => {} } = {}) {
+function createImunidade({ platform = process.platform, userData, spawnFn, readDir = fs.promises.readdir, readFile = fs.promises.readFile, stat = fs.promises.stat, unlink = fs.promises.unlink, env = process.env, home = os.homedir(), now = Date.now, gameSessionsSince = () => null, jogosSteam = () => [], raizSteam = () => null, conexao = () => [], gameRunning = () => false, run, leituras = null, bateria = null, ssdLinux = null, errosDeMemoria = null, antesDaParada = async () => [], perigosos = null, aoLer = () => {} } = {}) {
   const statePath = userData ? path.join(userData, 'imunidade.json') : null;
   let state = { nvme: {}, driver: null, pausa: null };
   try { if (statePath) state = { ...state, ...JSON.parse(fs.readFileSync(statePath, 'utf8')) }; } catch { /* primeira vez */ }
@@ -179,7 +179,7 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
   const lerOuNada = async (peca) => { try { return (await peca?.ler()) ?? null; } catch { return null; } };
 
   async function windows() {
-    const [lido, baterias, update] = await Promise.all([runScript(WINDOWS_SCRIPT), lerOuNada(bateria), lerOuNada(historicoDoUpdate)]);
+    const [lido, baterias, update, naLista] = await Promise.all([runScript(WINDOWS_SCRIPT), lerOuNada(bateria), lerOuNada(historicoDoUpdate), lerOuNada(perigosos && { ler: perigosos.emUso })]);
     if (lido && lido.admin !== true && leituras) {
       lido.nvme = comSaude(lido.nvme, await leituras.saude(), (d, disco) => ({ hex: disco.hex || d.hex, err: d.hex ? null : d.err ?? disco.err, wmi: disco.wmi || d.contadores }));
       lido.waketimers = (await leituras.temporizadores()) ?? lido.waketimers;
@@ -193,11 +193,12 @@ function createImunidade({ platform = process.platform, userData, spawnFn, readD
     const ver = raw.gpus.map((g) => g.ver).filter(Boolean).join('|');
     const drv = noteDriver(ver || null);
     const pawnio = conferirPawnio(raw.drivers);
+    const comPerigo = raw.drivers.map((d) => { const perigo = naLista?.find((x) => x.nome.toLowerCase() === d.nome.toLowerCase()); return perigo ? { ...d, perigo: { driver: perigo.driver, malicioso: perigo.malicioso } } : d; });
     save();
     const dumps = await comOsMinutosAntes(await minidumps());
     return {
       platform: 'win32', admin: raw.admin, nvme, baterias, dumps, eventos: { whea: raw.whea, tdr: raw.tdr, firmware37: raw.fw37 },
-      drivers: { platform: 'win32', drivers: raw.drivers, hvci: raw.hvci, blocklist: raw.blocklist, certPadding: raw.certPadding, pawnio },
+      drivers: { platform: 'win32', drivers: comPerigo, comLista: naLista !== null, hvci: raw.hvci, blocklist: raw.blocklist, certPadding: raw.certPadding, pawnio },
       gpus: raw.gpus, ...await carencia(drv),
       shaders: await shaders(), discoLivreGB: raw.discoLivreGB,
       windowsUpdate: { tarefas: raw.tarefas, servicing: raw.servicing, waketimers: raw.waketimers, pausadoAte: raw.pausadoAte, nexoPausou: Boolean(state.pausa && state.pausa.ate > now()),

@@ -7,6 +7,7 @@
  *    que o servidor anunciou.
  *  - Grava em <arquivo>.<id da URL>.part e só vira o arquivo final depois de conferir o hash (quando a fonte publica) e
  *    a assinatura digital do fabricante esperado. Falhou: apaga.
+ *  - Pacote com um driver que está na lista pública de drivers perigosos (electron/drivers/portao.cjs): apaga e avisa.
  *  - Internet medida ou jogo aberto (electron/net/bandwidth-guard.cjs): espera e continua sozinho.
  *  - Internet caiu: guarda o pedaço e continua de onde parou (Range) na próxima vez, só se for o mesmo arquivo.
  */
@@ -49,11 +50,11 @@ const ARCHIVES = new Set(['zip', 'cab']);
 // As partes de createDriverDownloads (electron/driver-download/), instaladas na ordem do código original.
 const PARTES = [require('./driver-download/fila.cjs'), require('./driver-download/instalacao.cjs')];
 
-function createDriverDownloads({ request, fs, path, crypto, dir, runPowerShell, elevate, emit = () => {}, now = () => Date.now(), max = 4, idleMs = IDLE_MS, guarda = null, anteriores = null }) {
+function createDriverDownloads({ request, fs, path, crypto, dir, runPowerShell, elevate, emit = () => {}, now = () => Date.now(), max = 4, idleMs = IDLE_MS, guarda = null, anteriores = null, portao = null }) {
   const ctx = {}; // as partes (electron/driver-download/) leem e escrevem aqui
   Object.assign(ctx, {
     ARCHIVES, BUSY, DownloadError, EMIT_EVERY, KEEP_INSTALLED, KEEP_PART, MAX_BYTES, MAX_REDIRECTS, SAFE_NAME, Sig,
-    anteriores, crypto, dir, elevate, emit, fs, guarda, hashOf, idleMs, max, now, official, path, request, runPowerShell
+    anteriores, crypto, dir, elevate, emit, fs, guarda, hashOf, idleMs, max, now, official, path, portao, request, runPowerShell
   });
   PARTES.forEach((instalar) => instalar(ctx)); // fila, instalacao
   const { arrived, cancel, cleanup, esperando, external, failed, install, items, progress, setCancel, snapshot, start } = ctx;

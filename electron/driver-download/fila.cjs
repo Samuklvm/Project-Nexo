@@ -8,7 +8,7 @@ const { lerDireto } = require('../perf/leitura-direta.cjs');
 module.exports = function instalar(ctx) {
   const {
     ARCHIVES, BUSY, DownloadError, EMIT_EVERY, MAX_BYTES, MAX_REDIRECTS, Sig, crypto, dir, emit, fs, guarda, idleMs, now,
-    official, path, request, runPowerShell
+    official, path, portao, request, runPowerShell
   } = ctx;
   const AINDA = new Set(['site', 'waiting', 'downloading']); // o download da página da AMD que não acabou
   const items = new Map();
@@ -221,7 +221,11 @@ module.exports = function instalar(ctx) {
   async function verify(item) {
     // Pacote .zip/.cab não tem assinatura própria: vale o hash, e o instalador (ou o .cat) de dentro é conferido na
     // tarefa de administrador, antes de rodar.
-    if (ARCHIVES.has(item.plan.kind)) return;
+    if (ARCHIVES.has(item.plan.kind)) {
+      const perigo = await portao?.pacote(item.file, item.plan.kind);
+      if (perigo) { await rm(item.file); item.file = null; throw new DownloadError('danger'); }
+      return;
+    }
     let check = { valid: false };
     try { check = Sig.parseSignature((await runPowerShell(Sig.signatureScript(item.file, item.plan.signers), 60000))?.stdout, item.plan.signers); } catch { check = { valid: false }; }
     if (!check.valid) { await rm(item.file); item.file = null; throw new DownloadError('signature'); }
