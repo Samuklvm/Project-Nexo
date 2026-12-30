@@ -31,7 +31,19 @@ async function comoAdministrador(corpo) {
   return JSON.parse((await fs.readFile(resposta, 'utf8').catch(() => 'null')).replace(/^\uFEFF/, ''));
 }
 
+/** Compila o pedaço de C# da volta várias vezes, cada uma num processo e numa pasta nova só de administrador. */
+async function compilar() {
+  const corpo = TASKS['driver-rollback']({ dir: 'C:\\x\\2026-01-01 00h00', root: 'C:\\x' });
+  const acl = corpo.slice(corpo.indexOf('  $acl ='), corpo.indexOf('  $src ='));
+  const tipo = corpo.slice(corpo.indexOf('  $env:TEMP ='), corpo.indexOf('  $infs ='));
+  for (let i = 0; i < 25; i += 1) {
+    const r = await comoAdministrador(`$r = @{ ok = $false }\n$work = Join-Path (Join-Path $env:SystemRoot 'Temp') ('Nexo-restore-' + [guid]::NewGuid().ToString('N'))\ntry {\n${acl}\n${tipo}\n$r.ok = $true } catch { $r.erro = $_.Exception.ToString(); $r.sobrou = @(Get-ChildItem -LiteralPath $work -Recurse -Force | % FullName); $r.existe = [bool]('Nexo.Volta' -as [type]) } finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }\n$r | ConvertTo-Json -Compress | Set-Content -LiteralPath $NexoOut -Encoding UTF8`);
+    console.log(i, JSON.stringify(r));
+  }
+}
+
 async function principal() {
+  await compilar();
   const lista = await ler();
   const deFora = lista.filter((a) => /^oem\d+\.inf$/i.test(String(a.inf)));
   console.log(deFora.map((a) => `${a.classe} | ${a.nome} | ${a.inf} | ${a.versao}`).join('\n') || 'nenhum driver de fora neste PC');
