@@ -34,9 +34,9 @@
 
 ---
 
-## What's new in 0.11.20
+## What's new in 0.11.21
 
-**The stutter detective.** When a game freezes, the Black box points at what held the PC, with a timeline up to the bad frame. Hidden, Nexo gives back almost all the memory it was using, with no change in the visuals. When a game opens, it tidies up the PC and undoes everything at the end. Cortex checks your PC before it states anything, and what does not match leaves the answer. The translation is still incomplete, and the app tells you how much is missing in your language.
+**The mechanic on duty.** The Drivers screen is new: each part shows a single answer, with the manufacturers' official lists, and you can go back to the previous driver in one click. Nexo also repairs sound, a stuck USB device and Windows Update, warns you before a disk loses your files and turns on encrypted DNS. On Linux, the Drivers page and the complete Lab have arrived. The translation is still incomplete, and the app tells you how much is missing in your language.
 
 | Version | What changed |
 |---|---|
@@ -53,13 +53,14 @@
 | 0.11.18 | Reorganized interface, Biome Flowers background, Cortex Live Mind, Nexo without administrator, backup before every change, AI guide and cap, and more translated parts (translation still incomplete). |
 | 0.11.19 | Cortex that thinks all day, Conversation that switches AIs, reads images and works with no AI, guardian against Windows Update, faster startup and a power plan per game. |
 | 0.11.20 | A Black box that points at what froze the game, Nexo much lighter on RAM when hidden, the PC tidied up when a game opens, a full internet test and a Cortex that checks before it states. |
+| 0.11.21 | A new Drivers screen with official lists and a way back to the previous driver, one-click repairs, disk, battery and SSD warnings, encrypted DNS, an Atlas with a certainty badge and the complete Lab on Linux. |
 
-[Version 0.11.20](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.20) · [Detailed notes](docs/releases/v0.11.20.md) · [Full version history](CHANGELOG.md#english)
+[Version 0.11.21](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.21) · [Detailed notes](docs/releases/v0.11.21.md) · [Full version history](CHANGELOG.md#english)
 
 ## 📥 Installation
 
 > [!NOTE]
-> The Windows installers for 0.11.20 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
+> The Windows installers for 0.11.21 are unsigned. Windows may display a warning or block installation. Download from the official release linked above, where you can check the version and published files.
 
 1. Download from the [latest release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
    - **Windows:** `Nexo-Instalador-*.exe` (visual installer) or `Nexo-Setup-*.exe`.

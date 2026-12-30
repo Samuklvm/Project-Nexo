@@ -6,6 +6,27 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ## Português
 
+### 0.11.21: o mecânico de plantão (décima primeira parte)
+- Aviso: décima primeira parte da atualização grande do Cortex, lançada em partes menores.
+- Aviso: a tradução segue incompleta (sete idiomas entre 94% e 98%, chinês perto de 60% e russo um pouco abaixo da metade); o que falta aparece em inglês ou português.
+- Aviso: esta versão ainda não tem assinatura digital; o aviso e o que fazer continuam nas notas e no README.
+- Novo: tela de Drivers refeita, com uma resposta por peça, detalhe ao lado, barra de andamento em qualquer tela e um aviso só de reinício.
+- Novo: listas oficiais da NVIDIA, AMD, Intel, ASUS, HP, Dell e Lenovo, drivers do Windows Update dentro do Nexo, Catálogo da Microsoft pelo código completo da peça e driver Studio opcional.
+- Novo: voltar ao driver anterior, vigia de tela preta, lista de drivers perigosos (LOLDrivers), pergunta da chave do BitLocker, nada instala com jogo aberto e lista anônima de versões que deram problema.
+- Novo: consertos com um clique para o Windows Update, o som, o monitor preso em 60 Hz, o aparelho USB com código 43 e o microfone do fone Bluetooth.
+- Novo: aviso de disco perdendo dados, bateria, SSD, memória ECC, tela azul com contexto, calor ao longo dos meses, Windows Update em círculo, limites da placa de vídeo e troca do PawnIO.
+- Novo: DNS criptografado, reserva quando o DNS da rede para (desligada), pacotes que somem no caminho (MTU) e download grande que espera internet medida ou jogo.
+- Novo: Atlas com selo de certeza e 12 opções, guia de taxa variável, disputa na placa de vídeo, interrupções por MSI, relógio preciso do Windows 11 e horas de silêncio.
+- Novo: caches de quem cria e programa, Dev Drive e o mesmo cuidado do jogo para edição, 3D e som.
+- Novo (Linux): página de Drivers com LVFS, "Arrumar o PC quando um jogo abre", Laboratório com processador, disco, zram, MGLRU e GameMode, fila de envio organizada, BBR e início do PC pelo systemd.
+- Melhoria: mais de 15 mil traduções novas, sobretudo em alemão, italiano, japonês e coreano.
+- Melhoria: navegador escondido leve no jogo, compressão de memória e SysMain religados, placar no Diário, comparação do início do Windows e leitura dos drivers sem PowerShell.
+- Correção: plano de energia por jogo, "Arrumar o PC quando um jogo abre" e "Placa de vídeo mais fria no jogo" nunca ligavam.
+- Correção: listas da HP e da Lenovo; data dos drivers um dia antes; o Nexo sugeria tirar a si mesmo do início; SysMain em "Manual"; reservas de 0 e 14% no Raio-X.
+- Correção: conferir um download grande tirava o jogo da memória; cache de shader em uso; lista única do que a limpeza nunca apaga.
+- Bastidores: pacote da Microsoft Store, assinatura GPG e assinatura pela SignPath prontos e desligados até as chaves existirem; oito correções de segurança nas ferramentas de montagem.
+- Testes: suíte completa — 2.710 aprovados, zero falhas (4 pulados no Linux).
+
 ### 0.11.20: o detetive das travadas (décima parte)
 - Aviso: décima parte da atualização grande do Cortex, lançada em partes menores.
 - Aviso: a tradução segue incompleta (inglês, espanhol e francês quase prontos, alemão perto de 80%, quatro idiomas em dois terços e russo na metade); o que falta aparece em inglês ou português.
@@ -378,6 +399,27 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 ---
 
 ## English
+
+### 0.11.21: the mechanic on duty (eleventh part)
+- Notice: eleventh part of the big Cortex update, released in smaller pieces.
+- Notice: the translation is still incomplete (seven languages between 94% and 98%, Chinese near 60% and Russian a little under half); what is missing shows in English or Portuguese.
+- Notice: this version is not digitally signed yet; the notice and what to do remain in the notes and the README.
+- New: rebuilt Drivers screen, with one answer per part, details on the side, a progress bar on every screen and a single restart notice.
+- New: official NVIDIA, AMD, Intel, ASUS, HP, Dell and Lenovo lists, Windows Update drivers inside Nexo, the Microsoft Catalog by the part's full code and an optional Studio driver.
+- New: go back to the previous driver, black screen watch, dangerous driver list (LOLDrivers), BitLocker key question, nothing installs with a game open and an anonymous list of versions that caused trouble.
+- New: one-click repairs for Windows Update, sound, a monitor stuck at 60 Hz, a USB device with code 43 and the Bluetooth headset microphone.
+- New: warnings for a disk losing data, battery, SSD, ECC memory, blue screens with context, heat over the months, Windows Update going in circles, graphics card limits and a replaced PawnIO.
+- New: encrypted DNS, a fallback when the network's DNS stops (off), packets lost on the way (MTU) and large downloads that wait for metered internet or a game.
+- New: Atlas with a certainty badge and 12 options, variable refresh guide, competition for the graphics card, MSI interrupts, Windows 11 precise clock and quiet hours.
+- New: caches for creators and developers, Dev Drive and the same in-game care for editing, 3D and sound.
+- New (Linux): Drivers page with LVFS, "Tidy up the PC when a game opens", Lab with processor, disk, zram, MGLRU and GameMode, organized upload queue, BBR and boot reading through systemd.
+- Improvement: over 15 thousand new translations, mostly in German, Italian, Japanese and Korean.
+- Improvement: hidden browser light during games, memory compression and SysMain turned back on, Change log scoreboard, Windows startup comparison and driver reading without PowerShell.
+- Fix: the power plan per game, "Tidy up the PC when a game opens" and "Cooler graphics card in games" never turned on.
+- Fix: HP and Lenovo lists; driver dates one day early; Nexo suggested removing itself from startup; SysMain on "Manual"; 0 and 14% reserves in X-ray.
+- Fix: checking a large download pushed the game out of memory; shader cache in use; a single list of what cleanup never deletes.
+- Behind the scenes: Microsoft Store package, GPG signature and SignPath signing ready and off until the keys exist; eight security fixes in the build tools.
+- Tests: full suite — 2,710 passed, zero failures (4 skipped on Linux).
 
 ### 0.11.20: the stutter detective (tenth part)
 - Notice: tenth part of the big Cortex update, released in smaller pieces.
