@@ -26,7 +26,8 @@ const MIN_MODELOS = 50;
 /** O que cada lista precisa ter para ser publicada. */
 export const LISTAS = {
   'flags.json': (doc) => doc?.v === 1 && Array.isArray(doc.flags) && doc.flags.every((flag) => typeof flag?.key === 'string' && typeof flag.enabled === 'boolean' && Number.isInteger(flag.rollout)),
-  'biblioteca.json': (doc) => doc?.v === 1 && Array.isArray(doc.revogados) && Array.isArray(doc.itens) && doc.itens.every((item) => /^[0-9a-f]{64}$/.test(item?.hash) && item.protocolo && item.hw)
+  'biblioteca.json': (doc) => doc?.v === 1 && Array.isArray(doc.revogados) && Array.isArray(doc.itens) && doc.itens.every((item) => /^[0-9a-f]{64}$/.test(item?.hash) && item.protocolo && item.hw),
+  'drivers.json': Cdn.LISTAS['drivers.json']
 };
 
 /** Sem cache no navegador nem na borda além da conferência por ETag; qualquer site pode ler (é público). */
@@ -57,7 +58,7 @@ function catalogoDeAntes(anterior) {
 export async function montar({ servidor, saida, anterior = null, fetchImpl = fetch, agora = Date.now() }) {
   const textos = {};
   for (const [nome, serve] of Object.entries(LISTAS)) {
-    // eslint-disable-next-line no-await-in-loop -- duas listas, uma depois da outra
+    // eslint-disable-next-line no-await-in-loop -- poucas listas, uma depois da outra
     const response = await fetchImpl(`${servidor}/v1/cdn/${nome}`, { headers: { accept: 'application/json', 'user-agent': 'NexoCDN' }, signal: AbortSignal.timeout(30000) });
     if (!response.ok) throw new Error(`${nome}: o servidor respondeu ${response.status}`);
     // eslint-disable-next-line no-await-in-loop -- idem

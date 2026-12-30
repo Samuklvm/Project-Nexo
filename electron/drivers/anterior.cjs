@@ -28,7 +28,7 @@ function pacotesDas(lista, nomes) {
 }
 const versoesDas = (lista, nomes) => Object.fromEntries(lista.filter((a) => nomes.includes(a.nome) && a.versao && OEM.test(String(a.inf))).map((a) => [a.nome, a.versao]));
 
-function createAnteriores({ fs, path, raiz, pnp, cartao, pecasDe, ler, gravar, elevate, sistema = () => process.env.SystemRoot || 'C:\\Windows', now = () => Date.now() }) {
+function createAnteriores({ fs, path, raiz, pnp, cartao, pecasDe, ler, gravar, elevate, aoVoltar = () => {}, sistema = () => process.env.SystemRoot || 'C:\\Windows', now = () => Date.now() }) {
   const caminho = (nome) => { if (!validName(nome)) throw new Error(t('system.drivers.esseBackupNaoExiste')); return path.join(raiz(), nome); };
   const apagar = (nome) => fs.rm(caminho(nome), { recursive: true, force: true }).catch(() => {});
 
@@ -52,7 +52,7 @@ function createAnteriores({ fs, path, raiz, pnp, cartao, pecasDe, ler, gravar, e
   }
   /** Instalou: a cópia fica, e a anterior do mesmo cartão sai. Não instalou: a cópia não serve para nada. */
   async function terminar(antes, resultado) {
-    if (resultado?.voltou && antes?.meta.nova) gravar({ ...segurados(), [antes.meta.cartao]: antes.meta.nova });
+    if (resultado?.voltou && antes?.meta.nova) segurar(antes.meta.cartao, antes.meta.nova, 'tela');
     if (resultado?.ok) soltar(antes?.meta.cartao ?? resultado.id);
     if (!antes) return;
     const copiados = (await fs.readdir(antes.dest, { recursive: true }).catch(() => [])).filter((nome) => /\.inf$/i.test(nome)).length;
@@ -81,6 +81,11 @@ function createAnteriores({ fs, path, raiz, pnp, cartao, pecasDe, ler, gravar, e
   }
 
   const segurados = () => { const lido = ler(); return lido && typeof lido === 'object' ? lido : {}; };
+  /** `como`: 'tela' (a tela apagou e a volta foi automática) ou 'voltou' (a pessoa pediu). */
+  function segurar(id, versao, como) {
+    gravar({ ...segurados(), [id]: versao });
+    aoVoltar({ cartao: id, versao, como });
+  }
   function soltar(id) {
     const { [id]: saiu, ...resto } = segurados();
     if (saiu) gravar(resto);
@@ -94,7 +99,7 @@ function createAnteriores({ fs, path, raiz, pnp, cartao, pecasDe, ler, gravar, e
     if (resposta?.declined) return { ok: false, restart: false, note: t('system.drivers.voceRecusouPermissaoAdministrador') };
     const r = resposta?.result;
     if (!r?.ok) return { ok: false, restart: false, note: texto(r?.note) || t('system.drivers.restauracaoNaoTerminou') };
-    if (guardado.cartao && guardado.nova) gravar({ ...segurados(), [guardado.cartao]: guardado.nova });
+    if (guardado.cartao && guardado.nova) segurar(guardado.cartao, guardado.nova, 'voltou');
     return { ok: true, restart: r.restart === true, cartao: guardado.cartao, note: '' };
   }
   async function limpar() {

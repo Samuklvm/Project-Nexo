@@ -22,7 +22,7 @@ const muitos = (n) => Array.from({ length: n }, (_v, i) => modelo(`casa/m${Strin
 
 /* ---------- quem publica ---------- */
 
-const LISTAS = { 'flags.json': '{"v":1,"flags":[]}', 'biblioteca.json': '{"v":1,"itens":[],"revogados":[]}' };
+const LISTAS = { 'flags.json': '{"v":1,"flags":[]}', 'biblioteca.json': '{"v":1,"itens":[],"revogados":[]}', 'drivers.json': '{"v":1,"ruins":[],"catalogo":[]}' };
 /** paginas: caminho -> modelos e próxima página; ausente = 503. */
 const internet = (paginas) => async (url) => {
   const nome = Object.keys(LISTAS).find((n) => url === `https://api.exemplo/v1/cdn/${n}`);

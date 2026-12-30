@@ -9,6 +9,7 @@
  *  /v1/errors        relatórios de erro agrupados (com o e-mail só de quem está logado e aceitou)
  *  /v1/telemetry     um pacote por dia, anônimo (código aleatório do PC), só para quem ligou
  *  /v1/test-library  Biblioteca Global de Métodos de Teste, anônima (src/routes/test-library.js)
+ *  /v1/drivers-mesh  como cada versão de driver se saiu, por modelo de peça, anônimo (src/routes/drivers-mesh.js)
  *  /v1/cdn           as listas públicas que o fluxo cdn.yml copia para a CDN (src/routes/cdn.js)
  *  /v1/flags         feature flags e kill switches; /v1/canary rollout canário (src/routes/admin2.js)
  *  /v1/steam/*       "Entrar com a Steam" (OpenID oficial) e jogos/conquistas da conta pela chave do criador (src/steam.js)
@@ -35,6 +36,7 @@ import { createPainelSessao } from './routes/painel-sessao.js';
 import { createPainel } from './routes/painel.js';
 import { createTestLibrary } from './routes/test-library.js';
 import { createCdn } from './routes/cdn.js';
+import { createDriversMesh } from './routes/drivers-mesh.js';
 import { createAdmin2, SELF_AUDIT } from './routes/admin2.js';
 import { createTools2 } from './tools-admin2.js';
 import { aggregateTelemetry } from './telemetria.js';
@@ -67,6 +69,7 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
   // Biblioteca Global de Métodos de Teste (0.11.17, itens 30 e 31): anônima; a revogação é do painel.
   const testLibrary = createTestLibrary({ ipKey, limit, now, adminSession });
   const cdn = createCdn({ ipKey, limit, now });
+  const malha = createDriversMesh({ ipKey, limit, now });
   const oauth = createOAuth({ now, limit, ipKey, json, readJson, page, adminSession, roleOf, ROLE_NAMES: ROLES, CAN });
   const contagem = createContagem({ now, limit, ipKey, json, readJson, HttpError });
   const ingest = createIngest({ ipKey, limit, now, relatos, contagem });
@@ -134,7 +137,7 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: SECURITY_HEADERS });
     if (path === '/' || path === '/health') return json({ ok: true, service: 'nexo-api', version: SERVER_VERSION });
     const key = `${method} ${path}`;
-    const handler = ROUTES.get(key) || syncV2.ROUTES.get(key) || testLibrary.ROUTES.get(key) || cdn.ROUTES.get(key) || admin2.ROUTES.get(key);
+    const handler = ROUTES.get(key) || syncV2.ROUTES.get(key) || testLibrary.ROUTES.get(key) || cdn.ROUTES.get(key) || malha.ROUTES.get(key) || admin2.ROUTES.get(key);
     if (handler) return handler(request, env, url);
     const device = /^\/v1\/sync\/([^/]+)$/.exec(path);
     const deviceHandler = device && DEVICE_ROUTES.get(method);
@@ -168,6 +171,7 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
       try { await cron.fotoDiaria(env); } catch (error) { console.error('nexo-cron foto', error?.name || 'Error'); }
       try { await cron.downloadsGithub(env); } catch (error) { console.error('nexo-cron github', error?.name || 'Error'); }
       try { await admin2.cron(env); } catch (error) { console.error('nexo-cron canario', error?.name || 'Error'); }
+      try { await malha.compilar(env); } catch (error) { console.error('nexo-cron drivers', error?.name || 'Error'); }
       await env.DB.batch([
         env.DB.prepare('DELETE FROM error_reports WHERE last_at < ?').bind(at - 180 * DAY),
         env.DB.prepare('DELETE FROM error_seen WHERE last_at < ?').bind(at - 180 * DAY),
@@ -193,6 +197,7 @@ export function createApp({ fetchImpl = (...args) => fetch(...args), now = () =>
         ...ingest.limpeza(env, at),
         ...longoPrazo.limpeza(env, at),
         ...testLibrary.limpeza(env, at),
+        ...malha.limpeza(env, at),
         ...admin2.limpeza(env)
       ]);
     }

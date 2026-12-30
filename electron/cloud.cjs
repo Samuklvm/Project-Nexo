@@ -382,7 +382,13 @@ function createCloud({ fs, path, dir, serverUrl, fetchImpl, safeStorage, version
   }
   async function testLibraryVoter() { await load(); return crypto.createHash('sha256').update(`biblioteca|${state.installId}`).digest('base64url').slice(0, 32); }
 
-  return { status, setOptions, connect, disconnect, deleteRemote, push, devices, pull, forget, sendErrors, sendTelemetry, sendPulse, pcCode, adminLink, refreshRole, credentials, testLibrary, testLibraryVoter, ingest, get configured() { return Boolean(base); } };
+  /** Como os drivers instalados pelo Nexo se saíram (0.11.21): anônimo, com um código só desta lista. */
+  async function driversMesh(relatos) {
+    await load();
+    const voter = crypto.createHash('sha256').update(`drivers|${state.installId}`).digest('base64url').slice(0, 32);
+    return request('POST', '/v1/drivers-mesh', { body: { voter, relatos }, auth: false });
+  }
+  return { driversMesh, status, setOptions, connect, disconnect, deleteRemote, push, devices, pull, forget, sendErrors, sendTelemetry, sendPulse, pcCode, adminLink, refreshRole, credentials, testLibrary, testLibraryVoter, ingest, get configured() { return Boolean(base); } };
 }
 
 module.exports = { createCloud, fitTelemetry, pcCodeFrom, DEFAULTS, TELEMETRY_BUDGET };

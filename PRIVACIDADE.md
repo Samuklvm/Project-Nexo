@@ -178,6 +178,15 @@ O servidor roda na **Cloudflare** (Workers e banco D1), num endereço `*.workers
 - **Com o quê:** um código aleatório criado neste PC. **Sem e-mail, sem conta, sem nome do computador**, mesmo se você estiver com a sincronização ligada (a telemetria nunca leva a sessão).
 - **Retenção:** 120 dias. O painel do criador mostra só somas e medianas entre os PCs. O que o app manda pelo envio único (`/v1/ingest`) passa antes por uma fila, já limpo, e sai dela em minutos; a marca de que aquele envio chegou some em até 3 dias. Depois dos 120 dias ficam só dois resumos por dia, por até 25 meses: **quantos** PCs diferentes apareceram (um cálculo aproximado, do qual não dá para voltar ao código de nenhum PC) e a **distribuição** das medidas somada entre todos.
 
+### Lista compartilhada de drivers (junto com a telemetria)
+
+Se uma versão de driver dá problema em vários PCs com a mesma peça, o Nexo avisa os outros antes de instalarem.
+
+- **O que chega:** todo PC baixa a mesma lista pública, e o seu é que procura as peças dele nela. Esse pedido não leva nada do PC.
+- **O que vai, só com a telemetria ligada:** para cada driver **instalado pelo Nexo**, o modelo do chip (por exemplo `PCI\VEN_10EC&DEV_8125`, sem número de série e sem a marca ou o modelo do PC), a versão do driver, o código público do pacote no Catálogo da Microsoft e como ele se saiu: uma semana sem problema, você voltou ao anterior, a tela apagou, a peça não ligou ou o vídeo parou de responder.
+- **Com o quê:** um código embaralhado só desta lista, que não liga ao da telemetria nem à conta. O que foi instalado com a telemetria desligada nunca sai, e desligá-la apaga o que esperava para sair.
+- **Retenção:** 180 dias. A lista pública só mostra uma versão que deu problema em 3 PCs ou mais, com a contagem, nunca os códigos.
+
 ### Contagem de uso (ligada por padrão)
 
 Para o criador saber **exatamente** quantas pessoas instalaram e usam o Nexo (o número de downloads do GitHub erra muito: soma até as atualizações automáticas e quem baixa duas vezes), o app e o instalador avisam o servidor que **este PC** existe. A chave **“Contar este PC nas estatísticas do Nexo”** fica em **Ajustes > Privacidade e dados**, e o instalador tem a caixinha **“Contar esta instalação nas estatísticas do Nexo (anônimo)”**, já marcada.

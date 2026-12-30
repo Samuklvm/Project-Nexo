@@ -4,6 +4,8 @@
  *  - Busca pelo código da peça, abre a página de cada candidato e só aceita o que lista esta peça, é x64 e venceria o driver
  *    instalado na conta do próprio Windows (electron/drivers/pnp-rank.cjs). O mesmo chip tem um pacote para cada marca de PC.
  *  - Nada é instalado por aqui: o .cab vai para o Baixar, e a instalação confere o .cat assinado.
+ *  - Se a busca não responder ou mudar de cara, entram os códigos de pacote que já serviram na mesma peça em outros PCs (dicas, de
+ *    electron/drivers/malha.cjs), e a página de cada um passa pela mesma conferência.
  *  - Em segundo plano, três peças por vez, com cache de 24 h por peça (falha: 1 h).
  */
 'use strict';
@@ -57,7 +59,7 @@ function codigosDa(peca) {
 
 const estadoDe = (hit) => (hit.falhou ? 'falhou' : 'conferido');
 
-function createMsCatalog({ fetchText, now = () => Date.now(), limitMs = LIMIT_MS } = {}) {
+function createMsCatalog({ fetchText, dicas = () => [], now = () => Date.now(), limitMs = LIMIT_MS } = {}) {
   const cache = new Map(); // peça → { at, ttl, falhou, value: info|null }
   const inflight = new Map();
   const fila = [];
@@ -83,16 +85,30 @@ function createMsCatalog({ fetchText, now = () => Date.now(), limitMs = LIMIT_MS
     }
     return melhor;
   }
-  async function find({ peca, instalado, termos, build }) {
+  async function comArquivo(melhor) {
+    const url = await linkDe(melhor.row.id);
+    if (!url) throw new Error('sem-arquivo');
+    return { id: melhor.row.id, title: melhor.row.title, version: melhor.version, date: melhor.date, size: melhor.row.size, url };
+  }
+  async function pelaBusca({ peca, instalado, termos, build }) {
+    let linhas = 0;
     for (const termo of termos) {
-      const rows = amostra(parseSearch(await abrir(`${SEARCH}${encodeURIComponent(termo)}`)), { build, desde: instalado?.date }); // eslint-disable-line no-await-in-loop
-      const melhor = await melhorDe(rows, peca, instalado); // eslint-disable-line no-await-in-loop
-      if (melhor) {
-        const url = await linkDe(melhor.row.id); // eslint-disable-line no-await-in-loop
-        if (!url) throw new Error('sem-arquivo');
-        return { id: melhor.row.id, title: melhor.row.title, version: melhor.version, date: melhor.date, size: melhor.row.size, url };
-      }
+      const todas = parseSearch(await abrir(`${SEARCH}${encodeURIComponent(termo)}`)); // eslint-disable-line no-await-in-loop
+      linhas += todas.length;
+      const melhor = await melhorDe(amostra(todas, { build, desde: instalado?.date }), peca, instalado); // eslint-disable-line no-await-in-loop
+      if (melhor) return { melhor, linhas };
     }
+    return { melhor: null, linhas };
+  }
+  async function find(pedido) {
+    let erro = null;
+    const busca = await pelaBusca(pedido).catch((e) => { erro = e; return { melhor: null, linhas: 0 }; });
+    if (busca.melhor) return comArquivo(busca.melhor);
+    if (busca.linhas) return null; // a busca respondeu: não há driver melhor
+    const linhas = dicas(pedido.peca.hwids).map((id) => ({ id, title: pedido.termos[0], version: null, date: null, size: null }));
+    const melhor = linhas.length ? await melhorDe(linhas, pedido.peca, pedido.instalado) : null;
+    if (melhor) return comArquivo(melhor);
+    if (erro) throw erro;
     return null;
   }
   async function executar(chave, pedido) {

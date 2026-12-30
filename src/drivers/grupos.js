@@ -13,7 +13,7 @@
     anteriores, resolver, silentFor, supportPage, videoCards
   } = ctx;
   /* ---------------- Projeto 4: ordem guiada, filtro, busca, chips e a bolinha da barra lateral ---------------- */
-  const PRIORITY = { held: 3, update: 0, missing: 1, problem: 1, generic: 2, old: 2, oem: 3, check: 4, checking: 4, ended: 5, ok: 6, windows: 6, optional: 7 };
+  const PRIORITY = { alerta: 3, held: 3, update: 0, missing: 1, problem: 1, generic: 2, old: 2, oem: 3, check: 4, checking: 4, ended: 5, ok: 6, windows: 6, optional: 7 };
   const rankOf = (item) => (item.plain ? 99 : item.coveredBy ? 7 : PRIORITY[item.state] ?? 8);
   function sortItems(list) {
     return list.map((item, i) => ({ item, i })).sort((a, b) => rankOf(a.item) - rankOf(b.item) || a.i - b.i).map((x) => x.item);
@@ -61,13 +61,13 @@
     resolver({ items, latest, notebook: runtimes?.board?.mobile === true, devices: [...devices, ...(Array.isArray(data.others) ? data.others : []), ...(Array.isArray(data.genericDevices) ? data.genericDevices : [])], missing: runtimes?.missing });
     for (const [group, list] of Object.entries(oem.cards)) items[group] = [...list, ...(items[group] || [])];
     for (const list of Object.values(items)) for (const item of list) if (item.download) item.download = { ...item.download, silent: silentFor(item.download) };
-    anteriores(items, { devices: [...devices, ...(Array.isArray(data.others) ? data.others : [])], guardados: data.anteriores, segurados: data.segurados });
+    anteriores(items, { devices: [...devices, ...(Array.isArray(data.others) ? data.others : [])], guardados: data.anteriores, segurados: data.segurados, problemas: data.problemas });
     // Ordem guiada: em cada grupo, o que precisa de ação primeiro (a ordem de antes vale no empate).
     const groups = GROUPS.map((group) => ({ ...group, items: sortItems(items[group.id] || []) })).filter((group) => group.items.length);
     const all = groups.flatMap((group) => group.items);
     // Cada peça conta uma vez: a que o pacote do fabricante cobre aparece pelo cartão do pacote.
     const count = (...states) => all.filter((item) => !item.coveredBy && states.includes(item.state)).length;
-    const summary = { total: all.length, update: count('update'), missing: count('missing', 'problem'), old: count('old'), generic: count('generic'), ok: count('ok', 'windows', 'held'), check: count('check', 'checking', 'ended'), oem: count('oem') };
+    const summary = { total: all.length, update: count('update'), missing: count('missing', 'problem'), old: count('old'), generic: count('generic'), ok: count('ok', 'windows', 'held', 'alerta'), check: count('check', 'checking', 'ended'), oem: count('oem') };
     return { groups, summary, support, oem: oemInfo(latest.oem, runtimes), anteriores: Array.isArray(data.anteriores) ? data.anteriores : [], catalogPending: latest?.catalog?.pending === true, windowsUpdate: latest?.windowsUpdate || null, fabricantesPending: latest?.fabricantes?.pending === true, online: Boolean(latest?.nvidia || latest?.dotnet || (latest?.oem && !latest.oem.error && !latest.oem.pending && !latest.oem.noList && Array.isArray(latest.oem.packages) && latest.oem.packages.length)), at: data.at || now };
   }
   /** Precisa de atenção = o Nexo SABE que há algo a fazer (e a peça não está coberta por um pacote). */
@@ -86,7 +86,7 @@
   const navDot = (model) => (model?.linux ? model.groups.some((g) => ['semdriver', 'modulos', 'firmware'].includes(g.id) && g.items.some(needsAttention)) : Boolean(model?.summary && (model.summary.update > 0 || model.summary.missing > 0)));
   /* ---------------- Projeto 5: a constelação dos drivers ---------------- */
   // Cor = o que o app SABE: atualização, falta, atenção, em dia; o que ele não sabe fica apagado.
-  const TONE = { held: 'ok', update: 'update', missing: 'missing', problem: 'missing', generic: 'warn', old: 'warn', ok: 'ok', windows: 'ok', oem: 'unknown', check: 'unknown', checking: 'unknown', ended: 'unknown' };
+  const TONE = { alerta: 'ok', held: 'ok', update: 'update', missing: 'missing', problem: 'missing', generic: 'warn', old: 'warn', ok: 'ok', windows: 'ok', oem: 'unknown', check: 'unknown', checking: 'unknown', ended: 'unknown' };
   const SKY_LABEL = { get video() { return t('system.drivers.video'); }, get rede() { return t('system.drivers.rede'); }, get audio() { return t('system.drivers.audio'); }, get placa() { return t('system.drivers.placa'); }, get disco() { return t('system.drivers.discos'); }, bluetooth: 'Bluetooth', get semdriver() { return t('system.drivers.semDriver'); }, get jogos() { return t('system.drivers.jogos'); }, get outros() { return t('system.drivers.outros'); } };
   const SIZE = { update: 4.2, missing: 3.8, warn: 3.2, ok: 2.7, unknown: 2 };
   const hashOf = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return h >>> 0; };
