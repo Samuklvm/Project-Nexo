@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Configuração de artefato para colar no projeto da SignPath: vale para os três pedidos de cada release, que chegam como
+     um zip do GitHub só com os programas do Nexo. Ver CODE_SIGNING.md. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file-set>
+      <include path="*.exe" min-matches="1" max-matches="5" />
+      <include path="*.dll" min-matches="0" max-matches="1" />
+      <for-each>
+        <authenticode-sign hash-algorithm="sha256" description="Nexo Device Care" description-url="https://github.com/Samuklvm/Project-Nexo" />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>
