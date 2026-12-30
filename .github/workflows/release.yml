@@ -258,7 +258,8 @@ jobs:
 
       - name: Publish SHA256SUMS.txt
         run: |
-          mkdir -p assets && cd assets
+          # Pasta nova: a assets/ do repositório tem imagens, e elas entraram na lista da v0.11.21.
+          mkdir baixados && cd baixados
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.exe' --pattern '*.AppImage' --pattern '*.deb'
           sha256sum -- * | sort -k2 > ../SHA256SUMS.txt
           cat ../SHA256SUMS.txt

@@ -34,6 +34,7 @@ test('release.yml: SHA256SUMS, aviso ao site e winget depois das duas builds, ca
   assert.match(announce, /needs: \[release, release-linux\]/);
   assert.match(announce, /sha256sum -- \*/);
   assert.match(announce, /gh release upload "\$RELEASE_TAG" \.\.\/SHA256SUMS\.txt/);
+  assert.match(announce, /mkdir baixados && cd baixados\n/, 'sem -p: uma pasta que já existe levaria os arquivos dela para a lista');
   assert.match(announce, /if: env\.SITE_DISPATCH_TOKEN != ''\n/);
   assert.match(announce, /repos\/Samuklvm\/site-project-nexo\/dispatches/);
   assert.match(announce, /event_type=nexo_release_published/);
