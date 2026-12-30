@@ -56,16 +56,31 @@ test('leitura direta: no Linux, o arquivo lido não fica guardado na memória', 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-leitura-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const arquivo = path.join(dir, 'pacote.bin');
-  fs.writeFileSync(arquivo, crypto.randomBytes(64 * MB));
+  // Escrito direto no disco, o arquivo nasce fora da memória. Antes, um dd com oflag=nocache tirava ele de lá, mas o dd
+  // do Ubuntu 26.04 é outro programa (uutils) e deixa uma parte lá: de 8 a 16 MB dos 64, medido no CI.
+  const novo = () => {
+    fs.rmSync(arquivo, { force: true });
+    const mao = fs.openSync(arquivo, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_DIRECT);
+    try {
+      const bruto = crypto.randomBytes(PEDACO + 4096);
+      let i = 0;
+      for (let feito = 0; feito < 64 * MB;) {
+        try { feito += fs.writeSync(mao, bruto, i, PEDACO, feito); } catch (erro) { if (erro.code !== 'EINVAL' || feito || i >= 4096) throw erro; i += 8; }
+      }
+    } finally { fs.closeSync(mao); }
+  };
   // Quantos bytes este processo tirou do disco: o que já está guardado na memória não conta.
   const doDisco = async (ler) => { const conta = () => Number(/^read_bytes: (\d+)/m.exec(fs.readFileSync('/proc/self/io', 'utf8'))[1]); const antes = conta(); await ler(); return conta() - antes; };
   const comum = () => fs.readFileSync(arquivo);
   try {
-    require('node:child_process').execFileSync('dd', [`of=${arquivo}`, 'oflag=nocache', 'conv=notrunc,fdatasync', 'count=0'], { stdio: 'ignore' });
-    let direto;
-    const lidos = await doDisco(async () => { ({ direto } = await conferir(fs.promises, arquivo)); });
-    if (!direto || lidos < 60 * MB) return t.skip('a pasta temporária não aceita leitura direta, ou não dá para esvaziar a memória');
-  } catch { return t.skip('sem dd ou sem /proc/self/io'); }
-  assert.ok(await doDisco(comum) > 60 * MB, 'depois da leitura direta, nada ficou guardado');
+    novo();
+    // Só dá para provar onde o arquivo nasce mesmo fora da memória, e quem diz isso é a leitura comum: a direta conta
+    // como disco com o arquivo guardado ou não.
+    if (await doDisco(comum) < 60 * MB) return t.skip('nesta pasta o arquivo já nasce na memória');
+    novo();
+  } catch (erro) { return t.skip(`a pasta temporária não aceita escrita direta, ou falta o /proc/self/io (${erro.code})`); }
+  assert.equal((await conferir(fs.promises, arquivo)).direto, true, 'onde a escrita direta vale, a leitura também');
+  const restou = await doDisco(comum);
+  assert.ok(restou > 60 * MB, `depois da leitura direta, nada ficou guardado (só ${restou} bytes vieram do disco)`);
   assert.ok(await doDisco(comum) < MB, 'a leitura comum deixa o arquivo inteiro na memória');
 });

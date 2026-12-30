@@ -145,11 +145,12 @@ test('workflow: três etapas, ação presa por commit, certificado de teste só 
 
 test('release: sem a variável tudo sai como sempre; com ela, nada é publicado sem assinatura', () => {
   const yml = read('.github/workflows/release.yml');
-  assert.match(yml, /\n {2}assinar:\n {4}if: vars\.SIGNPATH_ORGANIZATION_ID != ''\n {4}uses: \.\/\.github\/workflows\/assinar-windows\.yml\n/);
-  assert.match(yml, /\n {2}release:\n {4}needs: assinar\n {4}if: \$\{\{ !cancelled\(\) && \(needs\.assinar\.result == 'success' \|\| needs\.assinar\.result == 'skipped'\) \}\}\n/);
+  assert.match(yml, /\n {2}assinar:\n {4}if: \$\{\{ vars\.SIGNPATH_ORGANIZATION_ID != '' && !inputs\.apenas_linux \}\}\n {4}uses: \.\/\.github\/workflows\/assinar-windows\.yml\n/);
+  assert.match(yml, /\n {2}release:\n {4}needs: assinar\n {4}if: \$\{\{ !cancelled\(\) && !inputs\.apenas_linux && \(needs\.assinar\.result == 'success' \|\| needs\.assinar\.result == 'skipped'\) \}\}\n/);
+  // apenas_linux refaz só o AppImage, o .deb e as somas: os dois jobs do Windows não rodam, então nada dele é trocado.
   // Sem !cancelled() o GitHub pularia o Linux, as somas e a Store sempre que o job da SignPath fosse pulado.
-  assert.match(yml, /\n {2}release-linux:\n {4}needs: release\n {4}if: \$\{\{ !cancelled\(\) && needs\.release\.result == 'success' \}\}\n/);
-  assert.match(yml, /needs: \[release, release-linux\]\n {4}if: \$\{\{ !cancelled\(\) && needs\.release\.result == 'success' && needs\.release-linux\.result == 'success' \}\}\n/);
+  assert.match(yml, /\n {2}release-linux:\n {4}needs: release\n {4}if: \$\{\{ !cancelled\(\) && \(needs\.release\.result == 'success' \|\| inputs\.apenas_linux\) \}\}\n/);
+  assert.match(yml, /needs: \[release, release-linux\]\n {4}if: \$\{\{ !cancelled\(\) && \(needs\.release\.result == 'success' \|\| inputs\.apenas_linux\) && needs\.release-linux\.result == 'success' \}\}\n/);
   for (const passo of ['Build and publish installer', 'Build visual installer', 'Upload visual installer to the release']) {
     assert.match(yml, new RegExp(`- name: ${passo}\\n {8}if: needs\\.assinar\\.result == 'skipped'\\n`), passo);
   }

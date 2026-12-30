@@ -5,10 +5,10 @@ name: Conferir o ajudante do Linux
 
 on:
   pull_request:
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'tests/helpers/gamemode-real.cjs', 'tests/helpers/mtu-real.cjs', 'tests/helpers/drivers-linux-real.cjs', 'electron/drivers/linux-engine.cjs', 'src/drivers/linux.js', 'electron/net/mtu-qos.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'tests/helpers/gamemode-real.cjs', 'tests/helpers/mtu-real.cjs', 'tests/helpers/drivers-linux-real.cjs', 'electron/perf/leitura-direta.cjs', 'tests/leitura-direta.test.cjs', 'electron/drivers/linux-engine.cjs', 'src/drivers/linux.js', 'electron/net/mtu-qos.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   push:
     branches: [main]
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'tests/helpers/gamemode-real.cjs', 'tests/helpers/mtu-real.cjs', 'tests/helpers/drivers-linux-real.cjs', 'electron/drivers/linux-engine.cjs', 'src/drivers/linux.js', 'electron/net/mtu-qos.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'tests/helpers/gamemode-real.cjs', 'tests/helpers/mtu-real.cjs', 'tests/helpers/drivers-linux-real.cjs', 'electron/perf/leitura-direta.cjs', 'tests/leitura-direta.test.cjs', 'electron/drivers/linux-engine.cjs', 'src/drivers/linux.js', 'electron/net/mtu-qos.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   workflow_dispatch:
 
 permissions:
@@ -43,6 +43,12 @@ jobs:
         run: |
           npm run build:psi
           NEXO_PSI=1 node --test tests/vigia-linux.test.cjs
+
+      # Num disco de verdade: ler um pacote grande não pode encher a memória. Pular aqui também é falha.
+      - name: A leitura direta
+        run: |
+          node --test --test-reporter=tap tests/leitura-direta.test.cjs | tee "$RUNNER_TEMP/leitura.txt"
+          grep -q '^# skipped 0$' "$RUNNER_TEMP/leitura.txt"
 
       # Sem root: os programas de fundo dão a vez para o jogo, pelo systemd da própria pessoa.
       - name: Os grupos de programas

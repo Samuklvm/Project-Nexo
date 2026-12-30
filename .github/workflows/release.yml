@@ -10,6 +10,12 @@ on:
         description: Release tag to build and publish
         required: true
         type: string
+      # Para quando o Windows já saiu e só o Linux falhou: não refaz os instaladores que as pessoas já estão baixando.
+      apenas_linux:
+        description: Só o Linux e as somas (o Windows desta release já está publicado)
+        required: false
+        default: false
+        type: boolean
 
 # Nada de escrita no nível do workflow: cada job pede só o que usa (publicar a release).
 permissions:
@@ -26,7 +32,7 @@ jobs:
   # das aprovações à mão. Sem ela, este job nem começa e a release sai como sempre. Por causa dele os jobs seguintes
   # dizem quando rodam: o GitHub pula quem vem depois de um job pulado, a não ser que a condição use !cancelled().
   assinar:
-    if: vars.SIGNPATH_ORGANIZATION_ID != ''
+    if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && !inputs.apenas_linux }}
     uses: ./.github/workflows/assinar-windows.yml
     permissions:
       contents: read
@@ -40,7 +46,7 @@ jobs:
 
   release:
     needs: assinar
-    if: ${{ !cancelled() && (needs.assinar.result == 'success' || needs.assinar.result == 'skipped') }}
+    if: ${{ !cancelled() && !inputs.apenas_linux && (needs.assinar.result == 'success' || needs.assinar.result == 'skipped') }}
     runs-on: windows-latest
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -180,8 +186,10 @@ jobs:
   # Linux: AppImage (roda em qualquer distribuição) e .deb (Debian/Ubuntu/Mint/Pop!_OS). Publica na mesma release.
   release-linux:
     needs: release
-    if: ${{ !cancelled() && needs.release.result == 'success' }}
-    runs-on: ubuntu-latest
+    if: ${{ !cancelled() && (needs.release.result == 'success' || inputs.apenas_linux) }}
+    # Versão fixa de propósito: o que é compilado aqui só roda em sistemas com a glibc desta versão ou mais nova, e o
+    # "ubuntu-latest" troca de sistema sem aviso (foi para o 26.04 e parou o Linux da v0.11.21).
+    runs-on: ubuntu-24.04
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     permissions:
@@ -224,13 +232,15 @@ jobs:
       - name: Build and publish AppImage and .deb
         run: npm run release:linux
         env:
+          # Sem isto, o electron-builder não envia nada para uma release publicada há mais de 2 horas, e não dá erro.
+          EP_GH_IGNORE_TIME: 'true'
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # Depois das duas builds (0.11.17, fatia 17.6c): somas SHA-256 de tudo que foi publicado, aviso ao site e PR no
   # winget. Cada parte opcional só roda com o segredo dela; sem segredo, o passo diz que pulou e a release segue igual.
   announce:
     needs: [release, release-linux]
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release-linux.result == 'success' }}
+    if: ${{ !cancelled() && (needs.release.result == 'success' || inputs.apenas_linux) && needs.release-linux.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
