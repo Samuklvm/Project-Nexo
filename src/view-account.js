@@ -87,7 +87,7 @@
   }
   for (const [id, key] of Object.entries(TOGGLES)) {
     document.getElementById(id).addEventListener('change', async (event) => {
-      try { applySettings(await bridge.setSettings({ [key]: event.target.checked })); }
+      try { applySettings(await bridge.setSettings({ [key]: event.target.checked })); event.target.dispatchEvent(new CustomEvent('nexo:guardado')); }
       catch (error) { event.target.checked = !event.target.checked; showToast(error.message || t('settings.saveFail')); }
     });
   }

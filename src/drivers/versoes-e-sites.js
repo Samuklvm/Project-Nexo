@@ -226,7 +226,7 @@
     const list = devices.filter((item) => item.cls === 'SCSIADAPTER' || item.cls === 'HDC');
     const vendor = list.filter((item) => !/^microsoft/i.test(item.provider || '') && !/microsoft|storage spaces|virtual|iscsi/i.test(item.name));
     const out = vendor.slice(0, 3).map((item) => card({ id: `disco-${item.name}`, icon: 'i-disk', source: item, name: item.name, maker: chipMaker(item), purpose: /rst|vmd|raid|optane/i.test(item.name) ? t('system.drivers.controlaDiscosPeloIntelRst') : t('system.drivers.controlaSsdsHds'), installed: installedOf(item), ...noLatest(), action: vendorAction(chipMaker(item), support) }));
-    if (!out.length && list.length) out.push(card({ id: 'disco-windows', icon: 'i-disk', maker: 'Microsoft', name: t('system.drivers.controladoresDiscoWindows'), purpose: t('system.drivers.ssdsNvmeSataUsamDriver'), installed: installedOf(list[0]), state: 'ok' }));
+    if (!out.length && list.length) out.push(card({ id: 'disco-windows', icon: 'i-disk', maker: 'Microsoft', name: t('system.drivers.controladoresDiscoWindows'), purpose: t('system.drivers.ssdsNvmeSataUsamDriver'), installed: installedOf(list[0]), state: 'windows' }));
     return out;
   }
   function bluetoothCards(devices, now, support) {

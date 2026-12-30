@@ -5,5 +5,5 @@
  */
 (function () {
   const ctx = {}; // as partes (src/view-drivers/) leem e escrevem aqui
-  ['base', 'cartoes-e-backups', 'eventos'].map((nome) => window.NexoPartes[`view-drivers/${nome}`]).forEach((instalar) => instalar(ctx)); // base, cartoes-e-backups, eventos
+  ['base', 'lista', 'copias', 'inspetor', 'doca', 'cartoes-e-backups', 'eventos'].map((nome) => window.NexoPartes[`view-drivers/${nome}`]).forEach((instalar) => instalar(ctx)); // na ordem em que uma parte usa a outra
 })();

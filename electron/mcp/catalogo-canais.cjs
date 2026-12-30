@@ -39,7 +39,7 @@ const META = {
     apaga: 'lab:adopt lab:desfazer fps:access fps:service-grant cortex:lab-restart'
   } },
   'drivers.inspect': { titulo: 'drivers deste PC', area: 'drivers', canais: {
-    le: 'drivers:scan drivers:needs-key drivers:backups drivers:downloads drivers:icons',
+    le: 'drivers:scan drivers:seals drivers:needs-key drivers:backups drivers:downloads drivers:icons',
     mundo: 'drivers:download drivers:open-backup drivers:show-file',
     muda: 'drivers:backup drivers:cancel drivers:continue',
     apaga: 'drivers:install drivers:restore-backup drivers:go-back drivers:forget-previous'

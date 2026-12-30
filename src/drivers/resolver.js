@@ -70,6 +70,7 @@
     const plano = baixar(oferta, complementos);
     if (item.state !== 'missing' && item.state !== 'problem') item.state = 'update';
     item.latest = versaoDe(oferta);
+    item.fonte = 'Windows Update';
     item.guid = oferta.id; // o mesmo código no Catálogo da Microsoft
     item.note = explicar(oferta, Boolean(plano), complementos?.length);
     // Sem arquivo no Catálogo, quem instala é o próprio Windows: o botão do fabricante continua lá.
@@ -86,6 +87,7 @@
     if (faltaIntel(item, intel)) return;
     const doWindows = item.state === 'generic';
     item.state = doWindows ? 'windows' : 'ok';
+    item.fonte = 'Windows Update';
     item.note = doWindows ? t('system.drivers.windowsCuidaDeste') : [item.note, t('system.drivers.nadaMelhorWindowsUpdate')].filter(Boolean).join(' ');
     if (item.download) item.download = { ...item.download, primary: false };
   }
@@ -97,6 +99,7 @@
       if (!plano) return;
       if (item.state !== 'missing' && item.state !== 'problem') item.state = 'update';
       item.latest = versaoDe(achado);
+      item.fonte = t('system.drivers.catalogoMicrosoft');
       item.guid = achado.id;
       item.note = t('system.drivers.acheiCatalogoMicrosoft', { title: achado.title, version: [achado.version, monthText(achado.date)].filter(Boolean).join(', ') });
       item.download = plano;
@@ -107,6 +110,7 @@
     if (estados.includes('perguntando') || faltaIntel(item, intel)) { item.state = 'checking'; return; }
     if (estados.includes('falhou')) return;
     item.state = 'ok';
+    if (estados.includes('conferido')) item.fonte = t('system.drivers.catalogoMicrosoft');
     item.note = [item.note, t(estados.includes('conferido') ? 'system.drivers.nadaMelhorCatalogo' : 'system.drivers.vemComPrograma')].filter(Boolean).join(' ');
     if (item.download) item.download = { ...item.download, primary: false };
   }

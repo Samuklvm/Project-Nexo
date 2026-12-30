@@ -6,14 +6,16 @@
   const t = (key, vars) => window.NexoI18n?.t(key, vars) ?? key;
   const tp = (key, count, vars) => window.NexoI18n?.tp(key, count, vars) ?? key;
   const {
-    ATTENTION_KEY, D, RESTORE_KEY, SILENT_KEY, afterInstall, bridge, comChave, downloads, filter, groupsBox, load,
-    loadBackups, logos, notes, remember, render, renderHero, restoreLine, runBulk, silentConsent, store,
-    updateCard
+    D, RESTORE_KEY, SILENT_KEY, abrir, afterInstall, bridge, comChave, daPagina, downloads, fechar, filter, itemDe, load,
+    loadBackups, logos, notes, remember, render, restoreLine, runBulk, silentConsent, store, updateCard
   } = ctx;
+  const ocupado = () => Boolean(ctx.bulk || ctx.backupBusy);
+  const erroOu = (error, chave) => error?.message || t(chave);
+
   /** Um clique (e um "sim"): o driver que estava antes volta, e a versão nova deixa de ser oferecida como atualização. */
   async function voltarDriver(id) {
-    const item = ctx.model?.groups.flatMap((g) => g.items).find((x) => x.id === id);
-    if (!item?.anterior) return;
+    const item = itemDe(id);
+    if (!item?.anterior || ocupado()) return;
     const quando = window.NexoI18n.fmtDate(item.anterior.at, { dateStyle: 'short' });
     const corpo = t(id.startsWith('video-') ? 'drivers.voltarCorpoVideo' : 'drivers.voltarCorpo', { nome: item.name, versao: item.anterior.versao, quando });
     if (!(await Nexo.confirm({ title: t('drivers.voltarTitulo', { versao: item.anterior.versao }), body: corpo, confirmLabel: t('drivers.voltarConfirma') }))) return;
@@ -27,131 +29,132 @@
     else notes.set(id, { tone: 'bad', text: r?.note || t('drivers.restauracaoNaoTerminou') });
     await load(true);
   }
-  document.addEventListener('click', async (event) => {
-    const open = event.target.closest?.('[data-driver-url]');
-    if (open && open.closest('.drivers-view')) {
-      try { await bridge.openVendorPage(open.dataset.driverUrl); } catch (error) { showToast(error?.message || t('drivers.naoConseguiAbrirSite')); }
+  /** Um clique: baixa e instala sozinho quando o arquivo fica pronto (o resultado chega por onDriverAutoInstalled). */
+  async function baixar(id, botao) {
+    botao.disabled = true;
+    if (!(await silentConsent()) || !(await comChave([id]))) { botao.disabled = false; return; }
+    notes.delete(id);
+    remember(id);
+    try {
+      const item = await bridge.downloadDriver(id, { install: true, key: true, restorePoint: ctx.restoreOn, window: !ctx.silentOn });
+      if (item?.id) { downloads.set(item.id, { ...downloads.get(item.id), ...item }); updateCard(item.id); }
+      else if (item?.note) showToast(item.note);
+    } catch (error) { showToast(erroOu(error, 'drivers.naoConseguiComecarDownload')); botao.disabled = false; }
+  }
+  async function instalarPronto(id, botao) {
+    const withPoint = ctx.restoreOn && botao.dataset.noRestore !== '1';
+    const withWindow = !ctx.silentOn || botao.dataset.window === '1';
+    botao.disabled = true; // clique duplo não manda dois pedidos
+    if ((!withWindow && !(await silentConsent())) || !(await comChave([id]))) { botao.disabled = false; return; }
+    notes.delete(id);
+    remember(id);
+    let result = null;
+    try { result = await bridge.installDriver(id, { key: true, restorePoint: withPoint, window: withWindow }); } catch (error) { result = { ok: false, note: erroOu(error, 'drivers.naoConseguiAbrirInstalador') }; }
+    await afterInstall(id, result);
+  }
+  async function atualizarTudo() {
+    const ids = D.updatePlan(ctx.model);
+    if (!ids.length || ocupado() || !(await silentConsent()) || !(await comChave(ids))) return;
+    const corpo = [t('drivers.nexoBaixaTudoSite'), ctx.restoreOn ? t('drivers.antesPrimeiroCriaPonto') : '', t(ctx.silentOn ? 'drivers.tudoSemJanelasPode' : 'drivers.cadaInstaladorAbreFrente')].filter(Boolean).join(' ');
+    const ok = await Nexo.confirm({ title: tp('drivers.atualizarItens', ids.length), body: corpo, items: D.bulkNames(ctx.model, ids, 8), confirmLabel: t('drivers.atualizarTudo') });
+    if (ok) runBulk().catch(() => { ctx.bulk = null; render(); });
+  }
+  async function fazerBackup() {
+    if (ocupado()) return;
+    ctx.backupBusy = 'backup';
+    render();
+    let r = null;
+    try { r = await bridge.backupDrivers(); } catch (error) { r = { ok: false, note: error?.message }; }
+    ctx.backupBusy = '';
+    showToast(r?.ok ? [tp('drivers.backupFeitoN', r.count), r.note, t('drivers.useAbrirPasta')].filter(Boolean).join(' ') : r?.note || t('drivers.backupNaoTerminou'));
+    await loadBackups();
+    render();
+  }
+  async function restaurarBackup(name) {
+    if (ocupado()) return;
+    const chosen = (ctx.backups || []).find((x) => x.name === name);
+    const quando = chosen ? window.NexoI18n.fmtDate(chosen.at, { dateStyle: 'short', timeStyle: 'short' }) : name;
+    if (!(await Nexo.confirm({ title: t('drivers.restaurarDriversDesteBackup'), body: t('drivers.restaurarBackupCorpo', { quando }), confirmLabel: t('recursos.restaurar') }))) return;
+    ctx.backupBusy = 'restore';
+    render();
+    let r = null;
+    try { r = await bridge.restoreDriverBackup(name); } catch (error) { r = { ok: false, note: error?.message }; }
+    ctx.backupBusy = '';
+    showToast(r?.ok ? t(r.restart ? 'drivers.driversRestauradosReiniciePc' : 'drivers.driversRestaurados') : r?.note || t('drivers.restauracaoNaoTerminou'));
+    if (r?.nothing) await loadBackups(); else await load(true);
+  }
+  async function apagarAnteriores() {
+    if (ocupado() || !(await Nexo.confirm({ title: t('drivers.apagarAnterioresTitulo'), body: t('drivers.apagarAnterioresCorpo'), confirmLabel: t('drivers.apagarAnteriores') }))) return;
+    try { const r = await bridge.forgetPreviousDrivers(); showToast(t('drivers.anterioresApagados', { espaco: window.NexoI18n.fmtBytes(r?.bytes || 0) })); } catch (error) { showToast(erroOu(error, 'drivers.restauracaoNaoTerminou')); }
+    await load(true);
+  }
+  async function copiar(texto, botao) {
+    const dito = botao.hasAttribute('data-comando') ? 'drivers.comandoCopiado' : 'drivers.codigoCopiado';
+    try { await window.nexoDesktop.copyText(texto); showToast(t(dito)); } catch { showToast(t('drivers.naoConseguiCopiar')); }
+  }
+  /** Game Ready ou Studio: é a mesma chave dos Ajustes, e a lista é conferida de novo com a escolha. */
+  function escolherNvidia(qual) {
+    const chave = document.getElementById('set-nvidia-studio');
+    if (!chave || chave.checked === (qual === 'studio')) return;
+    chave.addEventListener('nexo:guardado', () => { load(true); }, { once: true });
+    chave.click();
+    ctx.renderInspetor();
+  }
+  const tentar = async (acao, chave) => { try { await acao(); } catch (error) { if (chave) showToast(erroOu(error, chave)); } };
+
+  /** Cada botão da página pelo atributo dele: (valor do atributo, o botão). */
+  const CLIQUES = {
+    'data-driver-download': baixar,
+    'data-driver-continue': async (id, botao) => { botao.disabled = true; try { await bridge.continueDriverDownload(id); } catch { botao.disabled = false; } },
+    'data-driver-cancel': (id) => tentar(() => bridge.cancelDriverDownload(id)),
+    'data-driver-folder': (id) => tentar(() => bridge.showDriverFile(id), 'drivers.naoConseguiAbrirPasta'),
+    'data-driver-install': instalarPronto,
+    'data-driver-volta': voltarDriver,
+    'data-driver-url': (url) => tentar(() => bridge.openVendorPage(url), 'drivers.naoConseguiAbrirSite'),
+    'data-driver-copy': copiar,
+    'data-driver-bulk': atualizarTudo,
+    'data-driver-bulk-stop': () => { if (ctx.bulk) { ctx.bulk.stop = true; ctx.renderDoca(); } },
+    'data-driver-backup': fazerBackup,
+    'data-driver-backup-open': (name) => tentar(() => bridge.openDriverBackup(name), 'drivers.naoConseguiAbrirPasta'),
+    'data-driver-backup-restore': restaurarBackup,
+    'data-driver-esquecer': apagarAnteriores,
+    'data-driver-segmento': (id) => { filter.segmento = id; render(); document.querySelector(`[data-driver-segmento="${CSS.escape(id)}"]`)?.focus(); },
+    'data-driver-abrir': (id) => { if (ctx.escolhido === id && ctx.painelLargo()) fechar(); else abrir(id, { foco: true }); },
+    'data-driver-meupc': () => abrir(null, { foco: true }),
+    'data-driver-fechar': fechar,
+    'data-driver-studio': escolherNvidia,
+    'data-driver-depois': () => ctx.deixarParaDepois(),
+    'data-driver-reiniciar': () => Nexo.reiniciarPC({ titulo: t('drivers.docaReinicie') })
+  };
+  const SELETOR = Object.keys(CLIQUES).map((atributo) => `[${atributo}]`).join(',');
+  document.addEventListener('click', (event) => {
+    const alvo = event.target.closest?.(SELETOR);
+    if (alvo && daPagina(alvo)) {
+      if (alvo.disabled) return;
+      const atributo = Object.keys(CLIQUES).find((a) => alvo.hasAttribute(a));
+      void CLIQUES[atributo](alvo.getAttribute(atributo), alvo);
       return;
     }
-    const down = event.target.closest?.('[data-driver-download]');
-    if (down && down.closest('.drivers-view')) {
-      const id = down.dataset.driverDownload;
-      if (down.disabled) return;
-      down.disabled = true;
-      if (!(await silentConsent()) || !(await comChave([id]))) { down.disabled = false; return; }
-      notes.delete(id);
-      remember(id);
-      // Um clique: baixa e instala sozinho quando o arquivo fica pronto (o resultado chega por onDriverAutoInstalled).
-      try { const item = await bridge.downloadDriver(id, { install: true, key: true, restorePoint: ctx.restoreOn, window: !ctx.silentOn }); if (item?.id) { downloads.set(item.id, { ...downloads.get(item.id), ...item }); updateCard(item.id); } else if (item?.note) showToast(item.note); } catch (error) { showToast(error?.message || t('drivers.naoConseguiComecarDownload')); down.disabled = false; }
-      return;
-    }
-    const segue = event.target.closest?.('[data-driver-continue]');
-    if (segue && segue.closest('.drivers-view')) { segue.disabled = true; try { await bridge.continueDriverDownload(segue.dataset.driverContinue); } catch { segue.disabled = false; } return; }
-    const stop = event.target.closest?.('[data-driver-cancel]');
-    if (stop && stop.closest('.drivers-view')) { try { await bridge.cancelDriverDownload(stop.dataset.driverCancel); } catch { /* já terminou */ } return; }
-    const folder = event.target.closest?.('[data-driver-folder]');
-    if (folder && folder.closest('.drivers-view')) { try { await bridge.showDriverFile(folder.dataset.driverFolder); } catch { showToast(t('drivers.naoConseguiAbrirPasta')); } return; }
-    const inst = event.target.closest?.('[data-driver-install]');
-    if (inst && inst.closest('.drivers-view')) {
-      const id = inst.dataset.driverInstall;
-      const withPoint = ctx.restoreOn && inst.dataset.noRestore !== '1';
-      const withWindow = !ctx.silentOn || inst.dataset.window === '1';
-      if (inst.disabled) return;
-      inst.disabled = true; // clique duplo não manda dois pedidos
-      if ((!withWindow && !(await silentConsent())) || !(await comChave([id]))) { inst.disabled = false; return; }
-      notes.delete(id);
-      remember(id);
-      let result = null;
-      try { result = await bridge.installDriver(id, { key: true, restorePoint: withPoint, window: withWindow }); } catch (error) { result = { ok: false, note: error?.message || t('drivers.naoConseguiAbrirInstalador') }; }
-      await afterInstall(id, result);
-      return;
-    }
-    const chip = event.target.closest?.('[data-driver-chip]');
-    if (chip && chip.closest('.drivers-view')) {
-      const target = groupsBox()?.querySelector(`.drivers-group[data-group="${CSS.escape(chip.dataset.driverChip)}"]`);
-      target?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      return;
-    }
-    if (event.target.closest?.('[data-driver-bulk]') && event.target.closest('.drivers-view')) {
-      const ids = D.updatePlan(ctx.model);
-      if (!ids.length || !(await silentConsent()) || !(await comChave(ids))) return;
-      const ok = await Nexo.confirm({ title: tp('drivers.atualizarItens', ids.length), body: [t('drivers.nexoBaixaTudoSite'), ctx.restoreOn ? t('drivers.antesPrimeiroCriaPonto') : '', ctx.silentOn ? t('drivers.tudoSemJanelasPode') : t('drivers.cadaInstaladorAbreFrente')].filter(Boolean).join(' '), items: D.bulkNames(ctx.model, ids, 8), confirmLabel: t('drivers.atualizarTudo') });
-      if (ok) runBulk().catch(() => { ctx.bulk = null; renderHero(); });
-      return;
-    }
-    if (event.target.closest?.('[data-driver-bulk-stop]') && ctx.bulk) { ctx.bulk.stop = true; renderHero(); return; }
-    if (event.target.closest?.('[data-driver-backup]') && event.target.closest('.drivers-view') && !ctx.bulk && !ctx.backupBusy) {
-      ctx.backupBusy = 'backup';
-      renderHero();
-      let r = null;
-      try { r = await bridge.backupDrivers(); } catch (error) { r = { ok: false, note: error?.message }; }
-      ctx.backupBusy = '';
-      showToast(r?.ok ? [tp('drivers.backupFeitoN', r.count), r.note, t('drivers.useAbrirPasta')].filter(Boolean).join(' ') : r?.note || t('drivers.backupNaoTerminou'));
-      await loadBackups();
-      return;
-    }
-    const bOpen = event.target.closest?.('[data-driver-backup-open]');
-    if (bOpen && bOpen.closest('.drivers-view')) { try { await bridge.openDriverBackup(bOpen.dataset.driverBackupOpen); } catch (error) { showToast(error?.message || t('drivers.naoConseguiAbrirPasta')); } return; }
-    const bRestore = event.target.closest?.('[data-driver-backup-restore]');
-    if (bRestore && bRestore.closest('.drivers-view') && !ctx.bulk && !ctx.backupBusy) {
-      const name = bRestore.dataset.driverBackupRestore;
-      const chosen = (ctx.backups || []).find((x) => x.name === name);
-      const ok = await Nexo.confirm({ title: t('drivers.restaurarDriversDesteBackup'), body: t('drivers.restaurarBackupCorpo', { quando: chosen ? window.NexoI18n.fmtDate(chosen.at, { dateStyle: 'short', timeStyle: 'short' }) : name }), confirmLabel: t('recursos.restaurar') });
-      if (!ok) return;
-      ctx.backupBusy = 'restore';
-      renderHero();
-      let r = null;
-      try { r = await bridge.restoreDriverBackup(name); } catch (error) { r = { ok: false, note: error?.message }; }
-      ctx.backupBusy = '';
-      showToast(r?.ok ? (r.restart ? t('drivers.driversRestauradosReiniciePc') : t('drivers.driversRestaurados')) : r?.note || t('drivers.restauracaoNaoTerminou'));
-      if (r?.nothing) { await loadBackups(); return; }
-      await load(true);
-      return;
-    }
-    const back = event.target.closest?.('[data-driver-volta]');
-    if (back && back.closest('.drivers-view') && !ctx.bulk && !ctx.backupBusy) { await voltarDriver(back.dataset.driverVolta); return; }
-    if (event.target.closest?.('[data-driver-esquecer]') && event.target.closest('.drivers-view') && !ctx.bulk && !ctx.backupBusy) {
-      if (!(await Nexo.confirm({ title: t('drivers.apagarAnterioresTitulo'), body: t('drivers.apagarAnterioresCorpo'), confirmLabel: t('drivers.apagarAnteriores') }))) return;
-      try { const r = await bridge.forgetPreviousDrivers(); showToast(t('drivers.anterioresApagados', { espaco: window.NexoI18n.fmtBytes(r?.bytes || 0) })); } catch (error) { showToast(error?.message || t('drivers.restauracaoNaoTerminou')); }
-      await load();
-      return;
-    }
-    const jump = event.target.closest?.('[data-driver-jump]');
-    if (jump && jump.closest('.drivers-view')) {
-      const find = () => groupsBox()?.querySelector(`.driver[data-id="${CSS.escape(jump.dataset.driverJump)}"]`);
-      // Escondido pelo filtro ou pela busca: limpa os dois para o cartão aparecer.
-      if (!find() && (filter.attention || filter.query)) {
-        filter.attention = false; filter.query = ''; store.set(ATTENTION_KEY, '0');
-        const input = document.getElementById('drivers-search'); if (input) input.value = '';
-        render();
-      }
-      const target = find();
-      if (target) { target.closest('details')?.setAttribute('open', ''); target.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); target.classList.remove('flash'); void target.offsetWidth; target.classList.add('flash'); setTimeout(() => target.classList.remove('flash'), 1800); }
-      return;
-    }
-    const copy = event.target.closest?.('[data-driver-copy]');
-    if (copy) {
-      const trCopy = (key, pt) => { try { const v = window.NexoI18n?.t?.(key, pt); return typeof v === 'string' && v && v !== key ? v : pt; } catch { return pt; } };
-      try { await window.nexoDesktop.copyText(copy.dataset.driverCopy); showToast(copy.hasAttribute('data-comando') ? t('drivers.comandoCopiado') : trCopy('copy.driverModel', t('drivers.modeloCopiadoColeBusca'))); } catch { showToast(trCopy('copy.failed', t('drivers.naoConseguiCopiar'))); }
-    }
+    // Janela estreita: clicar fora do painel fecha, como em qualquer gaveta.
+    const painel = document.getElementById('drivers-inspetor');
+    if (painel?.dataset.aberto === 'true' && !ctx.painelLargo() && event.target.closest?.('.drivers-view') && !event.target.closest('#drivers-inspetor, .driver')) fechar();
+  });
+  document.addEventListener('keydown', (event) => {
+    const painel = document.getElementById('drivers-inspetor');
+    if (event.key === 'Escape' && !event.defaultPrevented && painel?.dataset.aberto === 'true' && painel.closest('.view.active') && !document.querySelector('.modal-root:not(:empty), .palette:not([hidden])')) fechar();
   });
   document.addEventListener('change', (event) => {
-    if (event.target?.id === 'drivers-silent') {
-      ctx.silentOn = event.target.checked;
-      store.set(SILENT_KEY, ctx.silentOn ? '1' : '0');
-      const label = event.target.closest('.drivers-silent');
-      label?.classList.toggle('on', ctx.silentOn);
-      const small = label?.querySelector('small');
-      if (small) small.textContent = ctx.silentOn ? t('drivers.aceitaLicencaFabricanteRecusa') : t('drivers.cadaInstaladorAbreJanela');
-      return;
-    }
-    if (event.target?.id !== 'drivers-restore') return;
-    ctx.restoreOn = event.target.checked;
-    store.set(RESTORE_KEY, ctx.restoreOn ? '1' : '0');
-    event.target.closest('.drivers-restore')?.classList.toggle('on', ctx.restoreOn);
-    const line = document.getElementById('drivers-restore-line');
-    if (line) line.textContent = restoreLine();
+    const { id, checked } = event.target || {};
+    if (id !== 'drivers-silent' && id !== 'drivers-restore') return;
+    const label = event.target.closest('.drivers-restore');
+    label?.classList.toggle('on', checked);
+    const small = label?.querySelector('small');
+    if (id === 'drivers-silent') { ctx.silentOn = checked; store.set(SILENT_KEY, checked ? '1' : '0'); }
+    else { ctx.restoreOn = checked; store.set(RESTORE_KEY, checked ? '1' : '0'); }
+    if (small) small.textContent = id === 'drivers-restore' ? restoreLine() : t(checked ? 'drivers.aceitaLicencaFabricanteRecusa' : 'drivers.cadaInstaladorAbreJanela');
   });
+  // Os detalhes técnicos abertos continuam abertos quando o painel é redesenhado ou outra peça é escolhida.
+  document.getElementById('drivers-inspetor')?.addEventListener('toggle', (event) => { if (event.target.matches?.('.di-tecnico')) ctx.tecnicoAberto = event.target.open; }, true);
   bridge.onDriverAutoInstalled?.((payload) => { if (payload?.id) afterInstall(payload.id, payload.result); });
   bridge.onDriverDownload?.((item) => {
     if (!item?.id) return;
@@ -162,29 +165,21 @@
   bridge.driverDownloads?.().then((list) => { for (const item of list || []) if (item?.id) downloads.set(item.id, item); if (ctx.model) render(); }).catch(() => {});
   document.getElementById('drivers-refresh')?.addEventListener('click', () => { ctx.asked = new Set(Object.keys(logos)); load(true); });
   Nexo.on('view', (view) => { if (view === 'drivers') load(false); });
-  // Estrela do céu pelo teclado: Enter ou espaço levam ao cartão, como o clique.
-  document.getElementById('drivers-sky')?.addEventListener('keydown', (event) => {
-    const star = event.target.closest?.('[data-driver-jump]');
-    if (!star || (event.key !== 'Enter' && event.key !== ' ')) return;
-    event.preventDefault();
-    star.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  });
-  // Filtro e busca (projeto 4): só redesenha a lista, o campo de busca não perde o foco.
-  document.addEventListener('change', (event) => {
-    if (event.target?.id !== 'drivers-attention') return;
-    filter.attention = event.target.checked;
-    store.set(ATTENTION_KEY, filter.attention ? '1' : '0');
-    if (ctx.model) render();
-  });
   let searchTimer = null;
   document.getElementById('drivers-search')?.addEventListener('input', (event) => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => { filter.query = String(event.target.value || '').slice(0, 80); if (ctx.model) render(); }, 120);
+    searchTimer = setTimeout(() => { filter.query = String(event.target.value || '').slice(0, 80); if (ctx.model) ctx.renderLista(); }, 120);
   });
   // A bolinha da barra lateral: uma leitura quieta um minuto depois de abrir o app (com cache, sem pressa).
   // Não roda durante uma sessão gravada (medição de jogo): tenta de novo a cada 5 minutos.
   const quietScan = () => { if (ctx.model || ctx.loading) return; if (Nexo.recording?.()) { setTimeout(quietScan, 5 * 60000); return; } load(false); };
   setTimeout(quietScan, 60000);
-  /** Abre a página de Drivers num grupo (os botões de correção da análise usam). */
+  /** Abre a página de Drivers na primeira peça de um grupo (os botões de correção da análise usam). */
   Nexo.openDrivers = (groupId = null) => { ctx.focus = groupId; Nexo.go('drivers'); if (ctx.model) render(); };
+  /** Ctrl+K: a busca de drivers, a peça pelo nome e "Atualizar tudo". */
+  const noDrivers = (acao) => () => { Nexo.go('drivers'); acao(); };
+  Nexo.commands.push(
+    { get label() { return t('drivers.buscarNosDrivers'); }, get hint() { return t('drivers.drivers'); }, run: noDrivers(() => document.getElementById('drivers-search')?.focus()) },
+    { get label() { return t('drivers.conferirDrivers'); }, get hint() { return t('drivers.drivers'); }, run: noDrivers(() => load(true)) }
+  );
 };

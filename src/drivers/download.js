@@ -31,6 +31,8 @@
     const cada = real.map((item) => Oem.compareToInstalled(item.version, pkg, item));
     return ['newer', 'unknown', 'same'].find((v) => cada.includes(v)) || 'older';
   }
+  /** Numeração que não dá para comparar: a data ainda diz quando tudo que está no PC é mais novo que o pacote. */
+  const jaMaisNovo = (real, pkg) => Boolean(pkg.date) && real.every((item) => item.date && String(item.date).slice(0, 10) > String(pkg.date).slice(0, 10));
   /** { cards: { grupo: [cartão] }, covered: Map(nome da peça → id do cartão) }. */
   function oemCards(oem, devices, missing) {
     const out = { cards: {}, covered: new Map() };
@@ -44,7 +46,7 @@
       const allMissing = hits.every((item) => item.missing);
       // Se alguma peça atendida está sem driver, o pacote é necessário de qualquer jeito.
       const verdict = real.length && !hits.some((item) => item.missing) ? comparar(real, pkg) : 'newer';
-      if (verdict === 'same' || verdict === 'older') continue;
+      if (verdict === 'same' || verdict === 'older' || (verdict === 'unknown' && jaMaisNovo(real, pkg))) continue;
       const state = verdict === 'newer' ? 'update' : 'oem';
       const group = allMissing ? 'semdriver' : GROUP_OF[String(hits[0].cls || '').toUpperCase()] || 'outros';
       const id = `oem-${pkg.id}`;
@@ -211,14 +213,14 @@
     return t('system.drivers.antes', { version: prev.v, day });
   }
   /** A frase do topo da página. */
-  function headline(summary) {
+  /** O resumo do topo, com as mesmas contas dos filtros: o número daqui é o número de linhas que a pessoa vê. */
+  function headline(model, opcoes) {
+    if (!model?.summary?.total) return t('system.drivers.nenhumDriverLidoAinda');
+    const { contas } = ctx.lista(model, opcoes);
     const parts = [];
-    if (summary.update) parts.push(tp('system.drivers.resumoAtualizacoes', summary.update));
-    if (summary.missing) parts.push(tp('system.drivers.resumoFaltando', summary.missing));
-    if (summary.old) parts.push(tp('system.drivers.resumoDesatualizados', summary.old));
-    if (summary.generic) parts.push(t('system.drivers.driverBasicoWindows', { generic: summary.generic }));
-    if (!parts.length) return summary.total ? t('system.drivers.tudoDia') : t('system.drivers.nenhumDriverLidoAinda');
-    return fmtList(parts);
+    if (contas.atualizar) parts.push(tp('system.drivers.resumoAtualizacoes', contas.atualizar));
+    if (contas.atencao) parts.push(tp('system.drivers.resumoAtencao', contas.atencao));
+    return parts.length ? fmtList(parts) : t('system.drivers.tudoDia');
   }
   const STATES = { get update() { return t('system.drivers.atualizacaoDisponivel2'); }, get ok() { return t('system.drivers.dia'); }, get missing() { return t('system.drivers.falta'); }, get problem() { return t('system.drivers.erro'); }, get old() { return t('system.drivers.desatualizado'); }, get generic() { return t('system.drivers.driverGenerico'); }, get check() { return t('system.drivers.semConferir'); }, get checking() { return t('system.drivers.conferindo'); }, get windows() { return t('system.drivers.cuidadoWindows'); }, get held() { return t('system.drivers.voceVoltou'); }, get alerta() { return t('system.drivers.problemaOutrosPcs'); }, get optional() { return t('system.drivers.opcional'); }, get ended() { return t('system.drivers.semVersaoNova'); }, get oem() { return t('system.drivers.pacoteFabricanteDisponivel'); } };
   /** As chaves de ícone que a página vai mostrar (para pedir só essas). */

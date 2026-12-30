@@ -250,8 +250,11 @@ test('topo: conta cada peça uma vez (a coberta pelo pacote não entra) e separa
   const cards = cardsOf(model);
   assert.ok(cards.some((c) => c.coveredBy && c.state === 'missing'), 'há uma peça faltando coberta pelo pacote');
   assert.equal(model.summary.missing, cards.filter((c) => !c.coveredBy && ['missing', 'problem'].includes(c.state)).length);
-  assert.equal(D.headline({ total: 9, update: 0, missing: 0, old: 1, generic: 2 }), '1 driver desatualizado e 2 com o driver básico do Windows');
-  assert.equal(D.headline({ total: 9, update: 1, missing: 0, old: 0, generic: 1 }), '1 atualização disponível e 1 com o driver básico do Windows');
+  // O resumo do topo diz os mesmos números dos filtros.
+  const { contas } = D.lista(model);
+  const partes = [contas.atualizar ? `${contas.atualizar} atualizaç` : '', contas.atencao ? `${contas.atencao} pede` : ''].filter(Boolean);
+  for (const parte of partes) assert.ok(D.headline(model).includes(parte), D.headline(model));
+  assert.ok(partes.length > 0);
 });
 
 test('BIOS: compara também o jeito da HP e da Lenovo de numerar', () => {

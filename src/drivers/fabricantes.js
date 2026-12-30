@@ -82,6 +82,7 @@
     const temMelhor = item.state === 'missing' || item.state === 'problem' || compare(oferta.version, item.installed?.version) > 0;
     if (soOpcao && perguntando) return false;
     item.latest = versaoIntel(oferta);
+    item.fonte = 'Intel';
     if (!temMelhor || soOpcao) {
       item.state = 'ok';
       item.note = temMelhor ? t('system.drivers.intelTemMaisNovoGenerico') : t('system.drivers.intelConfirmouMaisNovo');

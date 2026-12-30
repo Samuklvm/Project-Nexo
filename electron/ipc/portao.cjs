@@ -48,4 +48,12 @@ module.exports = function instalar(nx) {
     pasta: () => path.join(path.dirname(downloadsDir(process.env, app.getPath('userData'), path)), 'driver-catalogs'),
     bitlocker: async () => (await BootGuard.check({ runPowerShell: nx.runPowerShellCode, bitlocker: nx.leituras.bitlocker })).bitlocker
   });
+  /** A integridade da memória: o que a Imunidade já leu nesta abertura, ou uma pergunta curta ao Windows. */
+  async function hvci() {
+    const lido = nx.imunidade?.peek?.()?.drivers?.hvci;
+    if (lido) return lido.running === true;
+    const { stdout } = await nx.runPowerShellCode("$dg = Get-CimInstance -Namespace root\\Microsoft\\Windows\\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction Stop; if (@($dg.SecurityServicesRunning) -contains 2) { 'sim' } else { 'nao' }", 12000);
+    return { sim: true, nao: false }[String(stdout || '').trim()] ?? null;
+  }
+  nx.registerIpcHandler('drivers:seals', async () => (process.platform === 'win32' ? nx.portao.selos({ hvci, malha: nx.flags?.valor('drivers.malha') !== false }) : {}));
 };
