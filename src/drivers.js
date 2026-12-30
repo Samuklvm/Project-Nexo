@@ -4,15 +4,16 @@
  * nome, para que serve, versão instalada e a mais recente, o estado e o botão para o site oficial certo.
  *  - O que o Windows Update tem para a peça entra no cartão dela (drivers/resolver.js), com o arquivo do Catálogo da Microsoft.
  *  - O que a AMD e a Intel publicaram para a peça entra no cartão dela (drivers/fabricantes.js).
+ *  - No Linux, o modelo inteiro vem de drivers/linux.js.
  *  - Pacote do fabricante do PC (Dell, HP, Lenovo, ASUS): cartão próprio no grupo da peça, com Baixar; a peça coberta
  *    aponta para ele. Vídeo fica sempre com NVIDIA/AMD/Intel; BIOS só vira aviso.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./vendors.js'), require('./oem.js'), [require('./drivers/versoes-e-sites.js'), require('./drivers/fabricantes.js'), require('./drivers/outros-dispositivos.js'), require('./drivers/download.js'), require('./drivers/resolver.js'), require('./drivers/anteriores.js'), require('./drivers/grupos.js')]);
-  else root.NexoDrivers = factory(root.NexoVendors, root.NexoOem, ['versoes-e-sites', 'fabricantes', 'outros-dispositivos', 'download', 'resolver', 'anteriores', 'grupos'].map((nome) => root.NexoPartes[`drivers/${nome}`]));
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./vendors.js'), require('./oem.js'), [require('./drivers/versoes-e-sites.js'), require('./drivers/fabricantes.js'), require('./drivers/outros-dispositivos.js'), require('./drivers/download.js'), require('./drivers/resolver.js'), require('./drivers/anteriores.js'), require('./drivers/grupos.js'), require('./drivers/linux.js')]);
+  else root.NexoDrivers = factory(root.NexoVendors, root.NexoOem, ['versoes-e-sites', 'fabricantes', 'outros-dispositivos', 'download', 'resolver', 'anteriores', 'grupos', 'linux'].map((nome) => root.NexoPartes[`drivers/${nome}`]));
 })(typeof self !== 'undefined' ? self : this, function (Vendors, Oem, partes) {
   const ctx = { Oem, Vendors };
-  partes.forEach((instalar) => instalar(ctx)); // versoes-e-sites, fabricantes, outros-dispositivos, download, resolver, anteriores, grupos
+  partes.forEach((instalar) => instalar(ctx)); // versoes-e-sites, fabricantes, outros-dispositivos, download, resolver, anteriores, grupos, linux
   const {
     GROUPS, OEM_NAME, PAGES, STATES, amdDoPC, amdLine, biosNewer, brands, build, bulkNames, chipMaker, chips, compare, constellation,
     coversText, downloadFor, filterModel, gameReadyText, headline, historyText, installOutcome, keepsZone,

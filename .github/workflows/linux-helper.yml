@@ -5,10 +5,10 @@ name: Conferir o ajudante do Linux
 
 on:
   pull_request:
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'tests/helpers/gamemode-real.cjs', 'tests/helpers/mtu-real.cjs', 'electron/net/mtu-qos.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'tests/helpers/gamemode-real.cjs', 'tests/helpers/mtu-real.cjs', 'tests/helpers/drivers-linux-real.cjs', 'electron/drivers/linux-engine.cjs', 'src/drivers/linux.js', 'electron/net/mtu-qos.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   push:
     branches: [main]
-    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'tests/helpers/gamemode-real.cjs', 'tests/helpers/mtu-real.cjs', 'electron/net/mtu-qos.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
+    paths: ['installer/linux/**', 'electron/broker/ajudante-linux.cjs', 'src/i18n.js', 'tests/ajudante-linux.test.cjs', 'electron/linux/**', 'native/psi/**', 'scripts/build-shm.cjs', 'tests/vigia-linux.test.cjs', 'tests/helpers/grupos-real.cjs', 'tests/helpers/mesa-real.cjs', 'tests/helpers/rede-real.cjs', 'tests/helpers/gamemode-real.cjs', 'tests/helpers/mtu-real.cjs', 'tests/helpers/drivers-linux-real.cjs', 'electron/drivers/linux-engine.cjs', 'src/drivers/linux.js', 'electron/net/mtu-qos.cjs', 'electron/workers/aperto.cjs', 'electron/lab-linux.cjs', 'package.json', '.github/workflows/linux-helper.yml']
   workflow_dispatch:
 
 permissions:
@@ -80,6 +80,19 @@ jobs:
       # Um caminho que joga fora pacote grande sem avisar: o Nexo acha o tamanho certo e não confunde com ping barrado.
       - name: Pacotes que somem no caminho
         run: node tests/helpers/mtu-real.cjs
+
+      # Sem senha: as peças, os módulos do DKMS, os pacotes e o firmware, com o aparelho de teste do próprio fwupd.
+      - name: Os drivers
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends fwupd fwupd-tests dkms pciutils
+          printf '[fwupd]\nTestDevices=true\n' | sudo tee /etc/fwupd/fwupd.conf
+          sudo systemctl restart fwupd
+          sudo mkdir -p /usr/src/exemplo-1.0
+          printf 'PACKAGE_NAME=exemplo\nPACKAGE_VERSION=1.0\nBUILT_MODULE_NAME[0]=exemplo\nDEST_MODULE_LOCATION[0]=/updates\n' | sudo tee /usr/src/exemplo-1.0/dkms.conf
+          sudo dkms add exemplo/1.0
+          fwupdmgr get-devices --json | head -c 1500 || true
+          node tests/helpers/drivers-linux-real.cjs
 
       - name: Montar o .deb, com uma cópia do node no lugar do Nexo
         run: |

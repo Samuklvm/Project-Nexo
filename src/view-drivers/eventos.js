@@ -132,7 +132,7 @@
     const copy = event.target.closest?.('[data-driver-copy]');
     if (copy) {
       const trCopy = (key, pt) => { try { const v = window.NexoI18n?.t?.(key, pt); return typeof v === 'string' && v && v !== key ? v : pt; } catch { return pt; } };
-      try { await window.nexoDesktop.copyText(copy.dataset.driverCopy); showToast(trCopy('copy.driverModel', t('drivers.modeloCopiadoColeBusca'))); } catch { showToast(trCopy('copy.failed', t('drivers.naoConseguiCopiar'))); }
+      try { await window.nexoDesktop.copyText(copy.dataset.driverCopy); showToast(copy.hasAttribute('data-comando') ? t('drivers.comandoCopiado') : trCopy('copy.driverModel', t('drivers.modeloCopiadoColeBusca'))); } catch { showToast(trCopy('copy.failed', t('drivers.naoConseguiCopiar'))); }
     }
   });
   document.addEventListener('change', (event) => {
@@ -184,7 +184,7 @@
   // A bolinha da barra lateral: uma leitura quieta um minuto depois de abrir o app (com cache, sem pressa).
   // Não roda durante uma sessão gravada (medição de jogo): tenta de novo a cada 5 minutos.
   const quietScan = () => { if (ctx.model || ctx.loading) return; if (Nexo.recording?.()) { setTimeout(quietScan, 5 * 60000); return; } load(false); };
-  if (Nexo.platform !== 'linux') setTimeout(quietScan, 60000);
+  setTimeout(quietScan, 60000);
   /** Abre a página de Drivers num grupo (os botões de correção da análise usam). */
   Nexo.openDrivers = (groupId = null) => { ctx.focus = groupId; Nexo.go('drivers'); if (ctx.model) render(); };
 };
