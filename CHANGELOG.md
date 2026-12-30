@@ -8,7 +8,7 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ### 0.11.21: o mecânico de plantão (décima primeira parte)
 - Aviso: décima primeira parte da atualização grande do Cortex, lançada em partes menores.
-- Aviso: a tradução segue incompleta (inglês em 97%, espanhol e francês perto de 90%, alemão perto de 75%, quatro idiomas perto de 60% e russo perto da metade); o que falta aparece em inglês ou português.
+- Aviso: a tradução segue incompleta (sete idiomas entre 94% e 98%, chinês perto de 60% e russo um pouco abaixo da metade); o que falta aparece em inglês ou português.
 - Aviso: esta versão ainda não tem assinatura digital; o aviso e o que fazer continuam nas notas e no README.
 - Novo: tela de Drivers refeita, com uma resposta por peça, detalhe ao lado, barra de andamento em qualquer tela e um aviso só de reinício.
 - Novo: listas oficiais da NVIDIA, AMD, Intel, ASUS, HP, Dell e Lenovo, drivers do Windows Update dentro do Nexo, Catálogo da Microsoft pelo código completo da peça e driver Studio opcional.
@@ -19,6 +19,7 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - Novo: Atlas com selo de certeza e 12 opções, guia de taxa variável, disputa na placa de vídeo, interrupções por MSI, relógio preciso do Windows 11 e horas de silêncio.
 - Novo: caches de quem cria e programa, Dev Drive e o mesmo cuidado do jogo para edição, 3D e som.
 - Novo (Linux): página de Drivers com LVFS, "Arrumar o PC quando um jogo abre", Laboratório com processador, disco, zram, MGLRU e GameMode, fila de envio organizada, BBR e início do PC pelo systemd.
+- Melhoria: mais de 15 mil traduções novas, sobretudo em alemão, italiano, japonês e coreano.
 - Melhoria: navegador escondido leve no jogo, compressão de memória e SysMain religados, placar no Diário, comparação do início do Windows e leitura dos drivers sem PowerShell.
 - Correção: plano de energia por jogo, "Arrumar o PC quando um jogo abre" e "Placa de vídeo mais fria no jogo" nunca ligavam.
 - Correção: listas da HP e da Lenovo; data dos drivers um dia antes; o Nexo sugeria tirar a si mesmo do início; SysMain em "Manual"; reservas de 0 e 14% no Raio-X.
@@ -401,7 +402,7 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 
 ### 0.11.21: the mechanic on duty (eleventh part)
 - Notice: eleventh part of the big Cortex update, released in smaller pieces.
-- Notice: the translation is still incomplete (English at 97%, Spanish and French about 90%, German about 75%, four languages about 60% and Russian about half); what is missing shows in English or Portuguese.
+- Notice: the translation is still incomplete (seven languages between 94% and 98%, Chinese near 60% and Russian a little under half); what is missing shows in English or Portuguese.
 - Notice: this version is not digitally signed yet; the notice and what to do remain in the notes and the README.
 - New: rebuilt Drivers screen, with one answer per part, details on the side, a progress bar on every screen and a single restart notice.
 - New: official NVIDIA, AMD, Intel, ASUS, HP, Dell and Lenovo lists, Windows Update drivers inside Nexo, the Microsoft Catalog by the part's full code and an optional Studio driver.
@@ -412,6 +413,7 @@ Notas completas de cada versão / Full release notes: [`docs/releases/`](docs/re
 - New: Atlas with a certainty badge and 12 options, variable refresh guide, competition for the graphics card, MSI interrupts, Windows 11 precise clock and quiet hours.
 - New: caches for creators and developers, Dev Drive and the same in-game care for editing, 3D and sound.
 - New (Linux): Drivers page with LVFS, "Tidy up the PC when a game opens", Lab with processor, disk, zram, MGLRU and GameMode, organized upload queue, BBR and boot reading through systemd.
+- Improvement: over 15 thousand new translations, mostly in German, Italian, Japanese and Korean.
 - Improvement: hidden browser light during games, memory compression and SysMain turned back on, Change log scoreboard, Windows startup comparison and driver reading without PowerShell.
 - Fix: the power plan per game, "Tidy up the PC when a game opens" and "Cooler graphics card in games" never turned on.
 - Fix: HP and Lenovo lists; driver dates one day early; Nexo suggested removing itself from startup; SysMain on "Manual"; 0 and 14% reserves in X-ray.
