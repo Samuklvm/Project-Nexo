@@ -32,9 +32,9 @@
 
 ---
 
-## Novidades da 0.11.20
+## Novidades da 0.11.21
 
-**O detetive das travadas.** Quando o jogo trava, a Caixa-Preta aponta o que segurou o PC, com uma linha do tempo até o quadro ruim. Escondido, o Nexo devolve quase toda a memória que usava, sem mudar o visual. Quando um jogo abre, ele arruma o PC e desfaz tudo no fim. O Cortex confere no seu PC antes de afirmar, e o que não bate sai da resposta. A tradução ainda está incompleta, e o app avisa quanto falta no seu idioma.
+**O mecânico de plantão.** A tela de Drivers ficou nova: cada peça mostra uma resposta só, com as listas oficiais dos fabricantes, e dá para voltar ao driver anterior com um clique. O Nexo também conserta o som, um aparelho USB travado e o Windows Update, avisa antes de um disco perder seus arquivos e liga o DNS criptografado. No Linux, chegaram a página de Drivers e o Laboratório completo. A tradução ainda está incompleta, e o app avisa quanto falta no seu idioma.
 
 | Versão | O que mudou |
 |---|---|
@@ -51,13 +51,14 @@
 | 0.11.18 | Interface reorganizada, fundo Biome Flowers, Mente ao vivo do Cortex, Nexo sem administrador, cópia antes de cada mudança, guia e teto da IA e mais partes traduzidas (tradução ainda incompleta). |
 | 0.11.19 | Cortex que pensa o dia inteiro, Conversa que troca de IA, lê imagens e funciona sem IA, guardião contra o Windows Update, início mais rápido e plano de energia por jogo. |
 | 0.11.20 | Caixa-Preta que aponta o que travou o jogo, Nexo bem mais leve na RAM quando escondido, PC arrumado ao abrir um jogo, teste da internet cheia e Cortex que confere antes de afirmar. |
+| 0.11.21 | Tela nova de Drivers com listas oficiais e volta ao driver anterior, consertos com um clique, avisos de disco, bateria e SSD, DNS criptografado, Atlas com selo de certeza e Laboratório completo no Linux. |
 
-[Versão 0.11.20](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.20) · [Notas detalhadas](docs/releases/v0.11.20.md) · [Histórico completo](CHANGELOG.md#português)
+[Versão 0.11.21](https://github.com/Samuklvm/Project-Nexo/releases/tag/v0.11.21) · [Notas detalhadas](docs/releases/v0.11.21.md) · [Histórico completo](CHANGELOG.md#português)
 
 ## 📥 Instalação
 
 > [!NOTE]
-> Os instaladores de Windows da 0.11.20 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
+> Os instaladores de Windows da 0.11.21 ainda não têm assinatura digital. O Windows pode exibir um aviso ou bloquear a instalação. Use a release oficial acima para conferir a versão e os arquivos publicados.
 
 1. Baixe na [última release](https://github.com/Samuklvm/Project-Nexo/releases/latest):
    - **Windows:** `Nexo-Instalador-*.exe` (instalador visual) ou `Nexo-Setup-*.exe`.

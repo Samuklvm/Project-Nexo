@@ -13,6 +13,34 @@
 (function (root) {
   const antigas = ['0.11.4-a-0.11.11', '0.8.0-a-0.11.3'].flatMap((nome) => (root.NexoPartes || {})[`novidades/${nome}`] || []);
   const NOTAS = [
+    ['0.11.21', '2026-12-30', '🔧', [
+      ['📣', 'decima-primeira-parte', 'new', [
+        ['🧩', 'mais-parte-cortex'], ['🌐', 'traducao-incompleta']
+      ]],
+      ['🧰', 'drivers-novos', 'new', [
+        ['🎯', 'uma-resposta'], ['🏭', 'direto-da-fonte'], ['⏪', 'voltar-driver'],
+        ['🛑', 'drivers-perigosos'], ['🎮', 'espera-o-jogo']
+      ]],
+      ['🔧', 'um-clique', 'new', [
+        ['🪟', 'windows-update'], ['🔊', 'som-parou'], ['🖥️', 'monitor-60'],
+        ['🔌', 'usb-travado']
+      ]],
+      ['🩺', 'avisa-antes', 'new', [
+        ['💾', 'copie-hoje'], ['🔋', 'bateria-ssd'], ['🟦', 'tela-azul']
+      ]],
+      ['🌐', 'internet-certa', 'new', [
+        ['🔒', 'dns-criptografado'], ['📦', 'pacotes-somem'], ['⏸️', 'download-espera']
+      ]],
+      ['⚡', 'melhorias', 'up', [
+        ['🏷️', 'selo-atlas'], ['🌊', 'jogo-liso'], ['🪶', 'navegador-leve'],
+        ['🎬', 'quem-cria'], ['🏆', 'placar-diario'], ['🤫', 'horas-silencio'],
+        ['🐧', 'linux-mais']
+      ]],
+      ['🛠️', 'correcoes', 'fix', [
+        ['🔛', 'tres-recursos'], ['🗂️', 'hp-lenovo'], ['📅', 'data-driver'],
+        ['🚀', 'nexo-no-inicio']
+      ]]
+    ]],
     ['0.11.20', '2026-12-23', '🕵️', [
       ['📣', 'decima-parte', 'new', [
         ['🧩', 'mais-parte-cortex'], ['🌐', 'traducao-incompleta']
