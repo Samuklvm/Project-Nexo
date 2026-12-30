@@ -39,7 +39,7 @@ async function partnerCenter(t, { pendente = null, situacoes = {}, pacotes = [],
         return;
       }
       if (req.method === 'DELETE') { responder(aoApagar); return; }
-      if (req.method === 'POST' && req.url.endsWith('/submissions')) { responder(201, { id: 'novo', fileUploadUrl: `${base}/sas?sig=chave-do-envio`, visibility: 'Public', applicationPackages: pacotes }); return; }
+      if (req.method === 'POST' && req.url.endsWith('/submissions')) { responder(201, { id: '1152921504621243487', fileUploadUrl: `${base}/sas?sig=chave-do-envio`, visibility: 'Public', applicationPackages: pacotes }); return; }
       if (req.method === 'POST') { responder(202, { status: 'CommitStarted' }); return; }
       if (req.method === 'PUT') { responder(200, JSON.parse(corpo)); return; }
       responder(200, { id: '9NBLGGH4R315', ...(pendente ? { pendingApplicationSubmission: { id: pendente } } : {}) });
@@ -58,10 +58,10 @@ async function partnerCenter(t, { pendente = null, situacoes = {}, pacotes = [],
 }
 
 test('Store: envio completo, na ordem da documentação, e sai assim que a Microsoft aceita', async (t) => {
-  const pc = await partnerCenter(t, { situacoes: { novo: ['CommitStarted', 'CommitStarted', 'PreProcessing'] }, pacotes: [{ fileName: 'Nexo-0.11.20.appx', fileStatus: 'Uploaded', version: '0.11.20.0' }] });
+  const pc = await partnerCenter(t, { situacoes: { '1152921504621243487': ['CommitStarted', 'CommitStarted', 'PreProcessing'] }, pacotes: [{ fileName: 'Nexo-0.11.20.appx', fileStatus: 'Uploaded', version: '0.11.20.0' }] });
   assert.deepEqual(await pc.enviar(), { enviado: true, status: 'PreProcessing' });
-  assert.deepEqual(pc.rotas(), ['POST /tenant-1/oauth2/token', 'GET ', 'POST /submissions', 'PUT /submissions/novo', 'PUT /sas?sig=chave-do-envio', 'POST /submissions/novo/commit',
-    'GET /submissions/novo/status', 'GET /submissions/novo/status', 'GET /submissions/novo/status']);
+  assert.deepEqual(pc.rotas(), ['POST /tenant-1/oauth2/token', 'GET ', 'POST /submissions', 'PUT /submissions/1152921504621243487', 'PUT /sas?sig=chave-do-envio', 'POST /submissions/1152921504621243487/commit',
+    'GET /submissions/1152921504621243487/status', 'GET /submissions/1152921504621243487/status', 'GET /submissions/1152921504621243487/status']);
   const mudanca = JSON.parse(pc.pedidos[3].corpo);
   assert.deepEqual(mudanca.applicationPackages.map((p) => [p.fileName, p.fileStatus]), [['Nexo-0.11.20.appx', 'PendingDelete'], ['Nexo-0.11.21.appx', 'PendingUpload']]);
   assert.equal(mudanca.visibility, 'Public', 'o resto do envio segue como estava');
@@ -74,12 +74,12 @@ test('Store: envio completo, na ordem da documentação, e sai assim que a Micro
 
 test('Store: rascunho esquecido sai do caminho; envio em avaliação nunca é tocado', async (t) => {
   for (const status of ['PendingCommit', 'CommitFailed', 'CertificationFailed']) {
-    const pc = await partnerCenter(t, { pendente: 'velho', situacoes: { velho: [status], novo: ['PreProcessing'] } });
+    const pc = await partnerCenter(t, { pendente: '1152921504621243610', situacoes: { '1152921504621243610': [status], '1152921504621243487': ['PreProcessing'] } });
     assert.equal((await pc.enviar()).enviado, true, status);
-    assert.ok(pc.rotas().indexOf('DELETE /submissions/velho') < pc.rotas().indexOf('POST /submissions'));
+    assert.ok(pc.rotas().indexOf('DELETE /submissions/1152921504621243610') < pc.rotas().indexOf('POST /submissions'));
   }
   for (const status of ['CommitStarted', 'PreProcessing', 'Certification', 'PendingPublication', 'Publishing', 'Release', 'SituacaoNova']) {
-    const pc = await partnerCenter(t, { pendente: 'velho', situacoes: { velho: [status] } });
+    const pc = await partnerCenter(t, { pendente: '1152921504621243610', situacoes: { '1152921504621243610': [status] } });
     assert.deepEqual(await pc.enviar(), { enviado: false, motivo: 'em-andamento' }, status);
     assert.ok(pc.rotas().every((rota) => !/^(DELETE|PUT|POST \/submissions)/.test(rota)), status);
     assert.equal(APAGAVEIS.has(status), false);
@@ -87,7 +87,7 @@ test('Store: rascunho esquecido sai do caminho; envio em avaliação nunca é to
 });
 
 test('Store: a avaliação começou entre a leitura e o pedido (409): não insiste', async (t) => {
-  const pc = await partnerCenter(t, { pendente: 'velho', situacoes: { velho: ['PendingCommit'] }, aoApagar: 409 });
+  const pc = await partnerCenter(t, { pendente: '1152921504621243610', situacoes: { '1152921504621243610': ['PendingCommit'] }, aoApagar: 409 });
   assert.deepEqual(await pc.enviar(), { enviado: false, motivo: 'em-andamento' });
   assert.equal(pc.rotas().filter((r) => r.startsWith('DELETE')).length, 1);
 });
@@ -95,14 +95,14 @@ test('Store: a avaliação começou entre a leitura e o pedido (409): não insis
 test('Store: versão já publicada não vira envio novo, e o rascunho criado para olhar é apagado', async (t) => {
   const pc = await partnerCenter(t, { pacotes: [{ fileName: 'Nexo-0.11.21.appx', fileStatus: 'Uploaded' }] });
   assert.deepEqual(await pc.enviar(), { enviado: false, motivo: 'ja-publicada' });
-  assert.equal(pc.rotas().at(-1), 'DELETE /submissions/novo');
+  assert.equal(pc.rotas().at(-1), 'DELETE /submissions/1152921504621243487');
   assert.equal(pacotesDoEnvio([{ fileName: 'a', fileStatus: 'Uploaded' }], 'a'), null);
 });
 
 test('Store: recusa vira erro com o motivo dela; leitura repete em erro passageiro, mudança não', async (t) => {
-  const recusado = await partnerCenter(t, { situacoes: { novo: ['CommitStarted', { status: 'CommitFailed', statusDetails: { errors: [{ code: 'InvalidPackage', details: 'versão repetida' }] } }] } });
+  const recusado = await partnerCenter(t, { situacoes: { '1152921504621243487': ['CommitStarted', { status: 'CommitFailed', statusDetails: { errors: [{ code: 'InvalidPackage', details: 'versão repetida' }] } }] } });
   await assert.rejects(recusado.enviar(), /CommitFailed.*InvalidPackage: versão repetida/);
-  const instavel = await partnerCenter(t, { situacoes: { novo: ['PreProcessing'] }, falhasDeLeitura: 2 });
+  const instavel = await partnerCenter(t, { situacoes: { '1152921504621243487': ['PreProcessing'] }, falhasDeLeitura: 2 });
   assert.equal((await instavel.enviar()).enviado, true);
   assert.equal(instavel.rotas().filter((r) => r === 'POST /submissions').length, 1);
 });
@@ -110,7 +110,7 @@ test('Store: recusa vira erro com o motivo dela; leitura repete em erro passagei
 test('Store: credencial que falta é dita pelo nome, nunca pelo valor; endereço de envio só do Azure', async () => {
   assert.throws(() => credenciais({ ...ENV, STORE_CLIENT_ID: ' ', STORE_APP_ID: '' }), /STORE_CLIENT_ID, STORE_APP_ID/);
   assert.throws(() => credenciais({ ...ENV, STORE_APP_ID: '../outro' }), /STORE_APP_ID inválido/);
-  const respostas = [{ access_token: 'x' }, {}, { id: 'n', fileUploadUrl: 'https://exemplo.com/?sig=1', applicationPackages: [] }, {}];
+  const respostas = [{ access_token: 'x' }, {}, { id: '7', fileUploadUrl: 'https://exemplo.com/?sig=1', applicationPackages: [] }, {}];
   const loja = criarLoja({ env: ENV, registrar() {}, fetchImpl: async () => new Response(JSON.stringify(respostas.shift())) });
   await assert.rejects(loja.enviar({ pacote: 'a.appx', zip: __filename }), /fora do Azure/);
 });

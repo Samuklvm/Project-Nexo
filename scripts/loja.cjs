@@ -16,6 +16,17 @@ const API = 'https://manage.devcenter.microsoft.com';
 const APAGAVEIS = new Set(['None', 'Canceled', 'PendingCommit', 'CommitFailed', 'PreProcessingFailed', 'CertificationFailed', 'PublishFailed', 'ReleaseFailed']);
 const FALHAS = new Set(['CommitFailed', 'PreProcessingFailed', 'CertificationFailed', 'PublishFailed', 'ReleaseFailed']);
 
+const ESTADOS = [...APAGAVEIS, 'CommitStarted', 'PreProcessing', 'Certification', 'PendingPublication', 'Publishing', 'Published', 'Release'];
+
+/** A situação que a Store respondeu, só se for uma das documentadas: o texto vai para o registro da release. */
+const estado = (valor) => ESTADOS.find((nome) => nome === valor) || 'desconhecida';
+
+/** O número de um envio, que entra no endereço do próximo pedido. */
+function numero(id) {
+  if (!/^\d{1,30}$/.test(String(id))) throw new Error('A Store devolveu um envio sem número.');
+  return BigInt(id).toString();
+}
+
 const dormir = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 
 /** Os segredos do ambiente, ou um erro dizendo quais faltam (nunca o valor). */
@@ -69,8 +80,11 @@ function criarLoja({ env, fetchImpl = fetch, login = LOGIN, api = API, espera = 
     }
   }
 
-  const situacao = (id) => pedir('GET', `${base}/submissions/${encodeURIComponent(id)}/status`);
-  const apagar = (id) => pedir('DELETE', `${base}/submissions/${encodeURIComponent(id)}`);
+  async function situacao(id) {
+    const r = await pedir('GET', `${base}/submissions/${numero(id)}/status`);
+    return { status: estado(r?.status), statusDetails: r?.statusDetails };
+  }
+  const apagar = (id) => pedir('DELETE', `${base}/submissions/${numero(id)}`);
 
   /** Tira do caminho um rascunho esquecido. false = há um envio em avaliação, que não pode ser tocado. */
   async function limparRascunho() {
@@ -119,9 +133,9 @@ function criarLoja({ env, fetchImpl = fetch, login = LOGIN, api = API, espera = 
       return { enviado: false, motivo: 'ja-publicada' };
     }
     const { id, fileUploadUrl, ...resto } = envio;
-    await pedir('PUT', `${base}/submissions/${encodeURIComponent(id)}`, { ...resto, applicationPackages: pacotes });
+    await pedir('PUT', `${base}/submissions/${numero(id)}`, { ...resto, applicationPackages: pacotes });
     await subir(fileUploadUrl, zip);
-    await pedir('POST', `${base}/submissions/${encodeURIComponent(id)}/commit`);
+    await pedir('POST', `${base}/submissions/${numero(id)}/commit`);
     const status = await acompanhar(id);
     registrar(`Envio aceito pela Store (${status}). A avaliação da Microsoft segue no Partner Center.`);
     return { enviado: true, status };

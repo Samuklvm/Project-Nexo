@@ -8,8 +8,8 @@ set -euo pipefail
 umask 077
 
 arquivo=${1:?informe o arquivo a assinar}
-[ -f "$arquivo" ] || { echo "Não achei $arquivo." >&2; exit 1; }
-[ -n "${GPG_PRIVATE_KEY:-}" ] || { echo 'Falta GPG_PRIVATE_KEY.' >&2; exit 1; }
+[[ -f "$arquivo" ]] || { echo "Não achei $arquivo." >&2; exit 1; }
+[[ -n "${GPG_PRIVATE_KEY:-}" ]] || { echo 'Falta GPG_PRIVATE_KEY.' >&2; exit 1; }
 
 pasta=$(cd "$(dirname "$arquivo")" && pwd)
 publica="$pasta/nexo-release-key.asc"
@@ -26,7 +26,7 @@ gpg() { command gpg --batch --yes --quiet --no-tty "$@"; }
 
 printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --homedir "$trabalho/assina" --pinentry-mode loopback --passphrase-fd 3 --import 3<<<"${GPG_PASSPHRASE:-}"
 digital=$(gpg --homedir "$trabalho/assina" --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')
-[ -n "$digital" ] || { echo 'GPG_PRIVATE_KEY não traz uma chave privada.' >&2; exit 1; }
+[[ -n "$digital" ]] || { echo 'GPG_PRIVATE_KEY não traz uma chave privada.' >&2; exit 1; }
 
 gpg --homedir "$trabalho/assina" --pinentry-mode loopback --passphrase-fd 3 --local-user "$digital" \
   --armor --digest-algo SHA512 --output "$arquivo.asc" --detach-sign "$arquivo" 3<<<"${GPG_PASSPHRASE:-}"
