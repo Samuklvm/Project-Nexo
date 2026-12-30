@@ -1078,6 +1078,7 @@
   "system.elevado.arquivoMudou": "o arquivo mudou depois do download",
   "system.elevado.pacoteNaoAbriu": "não consegui abrir o pacote",
   "system.elevado.instaladorSemAssinatura": "o instalador de dentro do pacote não está assinado pelo fabricante",
+  "system.elevado.windowsInstallerDesativado": "O serviço Windows Installer está desativado neste PC, e este instalador precisa dele. Nada foi mudado. Volte ao normal no programa que o desativou e reinicie o PC.",
   "system.elevado.pacoteVazio": "o pacote não tem instalador nem driver",
   "system.elevado.semCatalogo": "o driver não tem catálogo assinado",
   "system.elevado.driverSemAssinatura": "o driver de dentro do pacote não está assinado",

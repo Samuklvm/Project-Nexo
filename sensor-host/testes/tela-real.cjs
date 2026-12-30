@@ -10,7 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { pacotesDas } = require('../../electron/drivers/anterior.cjs');
 const { guardarAnterior, stampName } = require('../../electron/driver-backup.cjs');
-const { DEVOLVER_MSI, LIGAR_MSI } = require('../../electron/elevate/drivers-e-restauracao.cjs');
+const { PRECISA_DO_MSI } = require('../../electron/elevate/drivers-e-restauracao.cjs');
 const { createElevator } = require('../../electron/elevate/servicos-e-ajustes.cjs');
 const { antes, depois } = require('../../electron/elevate/vigia-da-tela.cjs');
 const { systemTool } = require('../../electron/system-path.cjs');
@@ -46,23 +46,20 @@ async function instalarDeVerdade(anterior) {
   return resposta;
 }
 
-/** O Windows Installer desativado volta só durante a instalação, e fica de novo desativado. */
+/** O serviço de verdade não atrapalha; desativado (a resposta é de mentira), o aviso sai antes de tudo. */
 async function windowsInstaller() {
-  const r = await comoAdministrador(String.raw`
-$r = @{ note = '' }
-function Jeito { [string](Get-Service -Name 'msiserver').StartType }
-$r.eraAssim = Jeito
-try {
-  Set-Service -Name 'msiserver' -StartupType Disabled
-  $r.antes = Jeito
-${LIGAR_MSI}
-  $r.durante = Jeito
- ${DEVOLVER_MSI}
-  $r.depois = Jeito
-} catch { $r.note = $_.Exception.Message } finally { Set-Service -Name 'msiserver' -StartupType $r.eraAssim -ErrorAction SilentlyContinue }
-$r | ConvertTo-Json -Compress | Set-Content -LiteralPath $NexoOut -Encoding UTF8`);
-  console.log('Windows Installer desativado:', JSON.stringify(r));
-  assert.deepEqual([r.antes, r.durante, r.depois, r.note], ['Disabled', 'Manual', 'Disabled', '']);
+  const perguntar = (antes) => comoAdministrador(`
+$r = @{ passou = $false; note = '' }
+${antes}
+& {${PRECISA_DO_MSI}
+$r.passou = $true
+$r | ConvertTo-Json -Compress | Set-Content -LiteralPath $NexoOut -Encoding UTF8
+}`);
+  const deVerdade = await perguntar('');
+  const desativado = await perguntar("function Get-Service { [pscustomobject]@{ StartType = 'Disabled' } }");
+  console.log('Windows Installer:', JSON.stringify([deVerdade, desativado]));
+  assert.deepEqual([deVerdade.passou, deVerdade.note, desativado.passou], [true, '', false]);
+  assert.match(desativado.note, /Windows Installer/);
 }
 
 async function principal() {

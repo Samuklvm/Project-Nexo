@@ -112,13 +112,11 @@ function launchCore(pathExpr, dirExpr, silent = null, ext = 'exe') {
   if (-not $r.ok) { $r.note = ${nota('system.elevado.instaladorCodigo', { codigo: '{0}' })} -f $r.code }`;
 }
 /*
- * O instalador da AMD e os .msi dependem do Windows Installer. Com o serviço desativado, eles param no erro 1601: aí ele volta
- * ao normal só durante a instalação e fica de novo como a pessoa deixou.
+ * O instalador da AMD e os .msi dependem do Windows Installer. Com ele desativado, param no meio com o erro 1601. O Windows não deixa
+ * nem o administrador religar esse serviço, então o Nexo avisa antes, sem criar ponto de restauração nem mexer em nada.
  */
-const LIGAR_MSI = String.raw`
-  $msi = Get-Service -Name 'msiserver' -ErrorAction SilentlyContinue
-  if ($msi -and [string]$msi.StartType -eq 'Disabled') { try { Set-Service -Name 'msiserver' -StartupType Manual -ErrorAction Stop; $religado = $true } catch {} }`;
-const DEVOLVER_MSI = " if ($religado) { Set-Service -Name 'msiserver' -StartupType Disabled -ErrorAction SilentlyContinue };";
+const PRECISA_DO_MSI = String.raw`
+if ([string](Get-Service -Name 'msiserver' -ErrorAction SilentlyContinue).StartType -eq 'Disabled') { $r.note = ${nota('system.elevado.windowsInstallerDesativado')}; ${WRITE_RESULT}; return }`;
 function driverInstallBody({ file, dir, signer, signers, kind, sha256 = null, restorePoint = false, silent = null, anterior = null, description = t('system.elevado.nexoAntesInstalarDriver') } = {}) {
   const Sig = require('../driver-signature.cjs');
   const list = Array.isArray(signers) ? signers : [signer];
@@ -146,7 +144,7 @@ $r.restore = & { ${restorePointCore(String(description).slice(0, 64))}
 $r }
 if (-not $r.restore.ok) { $r.note = ${nota('system.elevado.semPonto')}; ${WRITE_RESULT}; return }` : '') + (anterior ? require('../driver-backup.cjs').guardarAnterior(anterior) : '') + (vigiar ? Vigia.antes() : '');
   const conferir = vigiar ? Vigia.depois() : '';
-  const before = archive ? '' : String.raw`
+  const before = archive ? '' : String.raw`${usaMsi ? PRECISA_DO_MSI : ''}
 ${Sig.signatureCore(file, list)}
 $r.signature = @{ valid = $sig.valid; signer = $sig.org; status = $sig.status }
 if (-not $sig.valid) { $r.note = ${nota('system.elevado.assinaturaNaoConfere')}; ${WRITE_RESULT}; return }`;
@@ -162,7 +160,7 @@ if (-not $sig.valid) { $r.note = ${nota('system.elevado.assinaturaNaoConfere')};
 ${Sig.signatureCoreFor('$dst', list)}
   $r.signature = @{ valid = $sig.valid; signer = $sig.org; status = $sig.status }
   if (-not $sig.valid) { $r.note = ${nota('system.elevado.assinaturaNaoConfere')}; ${WRITE_RESULT}; return }${restore}
-${usaMsi ? LIGAR_MSI : ''}${launchCore('$dst', '$work', quiet, ext)}${conferir}` : String.raw`
+${launchCore('$dst', '$work', quiet, ext)}${conferir}` : String.raw`
   $x = Join-Path $work 'x'${open}
   $root = $x
   $top = @(Get-ChildItem -LiteralPath $x -Force)
@@ -214,7 +212,7 @@ try {
   [System.IO.Directory]::CreateDirectory($work, $acl) | Out-Null
   $dst = Join-Path $work ${psQuote(name)}
   [System.IO.File]::Copy(${psQuote(file)}, $dst, $false)${hashCheck}${run}
-} catch { $r.note = $_.Exception.Message } finally {${usaMsi ? DEVOLVER_MSI : ''} if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue } }
+} catch { $r.note = $_.Exception.Message } finally { if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue } }
 ${WRITE_RESULT}
 }`;
 }
@@ -251,6 +249,6 @@ ${WRITE_RESULT}`;
 }
 
 module.exports = {
-  DEVOLVER_MSI, LIGAR_MSI, SID_PERF_LOG_USERS, USER_SID, WRITE_RESULT, driverInstallBody, perfLogUsersBody, psQuote, restorePointBody,
+  PRECISA_DO_MSI, SID_PERF_LOG_USERS, USER_SID, WRITE_RESULT, driverInstallBody, perfLogUsersBody, psQuote, restorePointBody,
   restorePointCore, soloModeBody
 };
