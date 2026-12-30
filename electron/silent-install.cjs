@@ -15,7 +15,7 @@ const OK = { 0: 'ok' };
 const OK_REBOOT = { 0: 'ok', 3010: 'restart' };
 
 const PROFILES = Object.freeze({
-  nvidia: P(['Display.Driver', 'HDAudio.Driver', 'PhysX', '-s', '-noreboot', '-noeula', '-nofinish', '-nosplash'], 60, OK),
+  nvidia: P(['Display.Driver', 'HDAudio.Driver', 'PhysX', '-s', '-noreboot', '-noeula', '-nofinish', '-nosplash'], 60, { 0: 'ok', 1: 'restartIfChanged' }),
   amd: P(['-install'], 60, OK),
   burn: P(['/install', '/quiet', '/norestart'], 45, { ...OK_REBOOT, 1638: 'nothing' }),
   vc2005: P(['/q'], 20, OK_REBOOT),
@@ -40,13 +40,14 @@ const own = (name) => typeof name === 'string' && Object.prototype.hasOwnPropert
 const isName = (name) => own(name) || name === 'detect';
 const profileFor = (name) => (own(name) ? PROFILES[name] : null);
 
-/** O que o código de saída significa para esse perfil (código desconhecido = não deu certo). */
-function outcome(name, code) {
+/** O que o código de saída significa para esse perfil (código desconhecido = não deu certo). `trocou`: a versão do driver mudou. */
+function outcome(name, code, { trocou = false } = {}) {
   if (!own(name)) return { ok: false };
   // 3010 é o "reinicie o PC" padrão do Windows: vale em todo perfil que não usa o número para outra coisa.
   const what = PROFILES[name].codes[code] ?? (code === 3010 ? 'restart' : undefined);
   if (what === 'ok') return { ok: true, restart: false };
-  if (what === 'restart') return { ok: true, restart: true };
+  // A NVIDIA fecha com 1 tanto para "reinicie o PC" quanto para uma falha: só conta como instalado se o driver mudou.
+  if (what === 'restart' || (what === 'restartIfChanged' && trocou)) return { ok: true, restart: true };
   if (what === 'nothing') return { ok: false, nothing: true };
   if (what === 'notApplicable') return { ok: false, notApplicable: true };
   return { ok: false };

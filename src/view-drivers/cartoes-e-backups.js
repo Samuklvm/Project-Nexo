@@ -169,8 +169,8 @@
       updateCard(id);
     } else {
       versionAtRequest.delete(id);
-      notes.set(id, { tone: result?.declined || result?.nothing ? 'warn' : 'bad', text: result?.note || t('drivers.instaladorFechouSemTerminar'), window: result?.hung === true });
-      updateCard(id);
+      notes.set(id, { tone: result?.declined || result?.nothing || result?.voltou ? 'warn' : 'bad', text: result?.note || t('drivers.instaladorFechouSemTerminar'), window: result?.hung === true, restart: result?.restart === true });
+      if (result?.voltou) { await load(true); render(); } else updateCard(id);
     }
   }
 

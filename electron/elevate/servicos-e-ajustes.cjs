@@ -3,6 +3,7 @@
  * O arquivo principal junta as partes.
  */
 /* ---------- Rede (diagnóstico de rede: só o que o diagnóstico sugeriu, com dados validados aqui) ---------- */
+const crypto = require('node:crypto');
 const { isIP } = require('node:net');
 const { t } = require('../../src/i18n.js');
 const {
@@ -298,6 +299,13 @@ const TIMEOUTS = { 'driver-install': 3 * 60 * 60 * 1000, 'driver-backup': 20 * 6
 const ENTRE_PASSOS_MS = 2000;
 
 const encode = (script) => Buffer.from(script, 'utf16le').toString('base64');
+const LIMITE_DO_COMANDO = 28000; // a linha de comando inteira cabe em 32 767
+
+/** O que o PowerShell de administrador roda no lugar de um script comprido: lê o arquivo uma vez só e só segue se for o mesmo. */
+const lerConferido = (arquivo, sha256) => String.raw`
+$b = [IO.File]::ReadAllBytes(${psQuote(arquivo)})
+if ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)).Replace('-', '') -ne '${sha256}') { throw 'sha256' }
+& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($b)))`;
 
 function createElevator({ runPowerShell, fs, path, dir, now = Date.now }) {
   /** Uma tarefa longa conta em que passo está num arquivo ao lado da resposta; ler nunca atrasa nem derruba a tarefa. */
@@ -311,10 +319,15 @@ function createElevator({ runPowerShell, fs, path, dir, now = Date.now }) {
     await fs.mkdir(dir, { recursive: true });
     const outPath = path.join(dir, `${task}-${now()}.json`);
     const body = `$ErrorActionPreference = 'Stop'\n$NexoOut = ${psQuote(outPath)}\n${build(args)}`;
-    const launcher = `try { $p = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','${encode(body)}'); exit $p.ExitCode } catch { exit 1223 }`;
+    const direto = encode(body);
+    const longo = direto.length > LIMITE_DO_COMANDO ? `${outPath}.roteiro` : null;
+    if (longo) await fs.writeFile(longo, body);
+    const comando = longo ? encode(lerConferido(longo, crypto.createHash('sha256').update(body).digest('hex'))) : direto;
+    const launcher = `try { $p = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','${comando}'); exit $p.ExitCode } catch { exit 1223 }`;
     const parar = aoPasso ? acompanhar(`${outPath}.passo`, aoPasso) : null;
     const response = await runPowerShell(launcher, Number.isFinite(timeout) && timeout > 0 ? timeout : TIMEOUTS[task] || 240000);
     await parar?.();
+    if (longo) await fs.rm(longo, { force: true }).catch(() => {});
     let result = null;
     try { result = JSON.parse(String(await fs.readFile(outPath, 'utf8')).replace(/^﻿/, '')); } catch { /* sem resposta */ }
     await fs.rm(outPath, { force: true }).catch(() => {});
