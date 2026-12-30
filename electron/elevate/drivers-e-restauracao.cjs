@@ -4,6 +4,8 @@
  */
 const { t } = require('../../src/i18n.js');
 
+const Vigia = require('./vigia-da-tela.cjs');
+
 const SID_PERF_LOG_USERS = 'S-1-5-32-559';
 const USER_SID = /^S-1-(5-21|12-1)(-\d+){4}$/;
 const psQuote = (value) => `'${String(value).replace(/['\u2018\u2019\u201A\u201B]/g, (q) => q + q)}'`;
@@ -67,6 +69,9 @@ const ARCHIVE_KINDS = new Set(['zip', 'cab']);
  * tempo-limite; se passar, marca `hung` e encerra a árvore do processo. Tipo desconhecido abre a janela (`windowed`).
  * Um código só para os dois jeitos: a linha de comando do administrador tem limite (32767 caracteres).
  */
+// O instalador da AMD às vezes termina e não fecha: depois de 20 min, se o driver já trocou, ele é encerrado e conta como pronto.
+const AMD_PARADO = String.raw`
+    if (-not $p.WaitForExit(1200000) -and ${Vigia.VERSOES} -ne $versoes) { $pronto = $true; & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /PID $p.Id /T /F *> $null }`;
 function launchCore(pathExpr, dirExpr, silent = null, ext = 'exe') {
   const S = require('../silent-install.cjs');
   const pick = !silent ? String.raw`
@@ -88,8 +93,8 @@ function launchCore(pathExpr, dirExpr, silent = null, ext = 'exe') {
   } else { $r.windowed = $true }`;
   const wait = !silent ? String.raw`
   $p.WaitForExit()` : String.raw`
-  if ($nexoKind) {
-    if (-not $p.WaitForExit($waitMs)) {
+  if ($nexoKind) {${silent === 'amd' ? AMD_PARADO : ''}
+    if (-not $pronto -and -not $p.WaitForExit($waitMs)) {
       $r.hung = $true; $r.note = ${nota('system.elevado.instaladorParado')}
       try { & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /PID $p.Id /T /F *> $null } catch {}
       ${WRITE_RESULT}; return
@@ -102,7 +107,7 @@ function launchCore(pathExpr, dirExpr, silent = null, ext = 'exe') {
   $psi.UseShellExecute = $true${quiet}
   $p = [System.Diagnostics.Process]::Start($psi)
   if (-not $p) { $r.note = ${nota('system.elevado.instaladorNaoAbriu')}; ${WRITE_RESULT}; return }${wait}
-  $r.code = [int]$p.ExitCode
+  $r.code = if ($pronto) { 0 } else { [int]$p.ExitCode }
   $r.ok = ($r.code -eq 0) -or ($r.code -eq 3010)
   if (-not $r.ok) { $r.note = ${nota('system.elevado.instaladorCodigo', { codigo: '{0}' })} -f $r.code }`;
 }
@@ -126,10 +131,12 @@ function driverInstallBody({ file, dir, signer, signers, kind, sha256 = null, re
   // Só Microsoft (pacote do Catálogo da Microsoft): não roda instalador nenhum, só o .inf com .cat assinado.
   const hash = /^[0-9a-f]{64}$/i.test(String(sha256 || '')) ? String(sha256).toUpperCase() : null;
   if (archive && !hash) throw new Error(t('system.elevado.pacoteSemHashConferir'));
+  const vigiar = anterior?.vigiar === true;
   const restore = (restorePoint === true ? String.raw`
 $r.restore = & { ${restorePointCore(String(description).slice(0, 64))}
 $r }
-if (-not $r.restore.ok) { $r.note = ${nota('system.elevado.semPonto')}; ${WRITE_RESULT}; return }` : '') + (anterior ? require('../driver-backup.cjs').guardarAnterior(anterior) : '');
+if (-not $r.restore.ok) { $r.note = ${nota('system.elevado.semPonto')}; ${WRITE_RESULT}; return }` : '') + (anterior ? require('../driver-backup.cjs').guardarAnterior(anterior) : '') + (vigiar ? Vigia.antes() : '');
+  const conferir = vigiar ? Vigia.depois() : '';
   const before = archive ? '' : String.raw`
 ${Sig.signatureCore(file, list)}
 $r.signature = @{ valid = $sig.valid; signer = $sig.org; status = $sig.status }
@@ -146,7 +153,7 @@ if (-not $sig.valid) { $r.note = ${nota('system.elevado.assinaturaNaoConfere')};
 ${Sig.signatureCoreFor('$dst', list)}
   $r.signature = @{ valid = $sig.valid; signer = $sig.org; status = $sig.status }
   if (-not $sig.valid) { $r.note = ${nota('system.elevado.assinaturaNaoConfere')}; ${WRITE_RESULT}; return }${restore}
-${launchCore('$dst', '$work', quiet, ext)}` : String.raw`
+${launchCore('$dst', '$work', quiet, ext)}${conferir}` : String.raw`
   $x = Join-Path $work 'x'${open}
   $root = $x
   $top = @(Get-ChildItem -LiteralPath $x -Force)
@@ -182,7 +189,7 @@ ${launchCore('$setup', '(Split-Path -LiteralPath $setup -Parent)', quiet ? 'dete
     $r.ok = @(0, 3010, 259) -contains $r.code
     if ($r.code -eq 259) { $r.nothing = $true; $r.note = ${nota('system.elevado.driverIgual')} }
     if (-not $r.ok) { $r.note = ${nota('system.elevado.driverRecusado', { codigo: '{0}' })} -f $r.code }
-  }`;
+  }${conferir}`;
   return String.raw`
 $r = @{ ok = $false; code = $null; signature = $null; restore = $null; note = ''; method = '${archive ? 'package' : 'installer'}' }
 & {

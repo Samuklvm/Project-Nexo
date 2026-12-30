@@ -4,11 +4,13 @@
  */
 const { app, BrowserWindow, session, shell, net, screen } = require('electron');
 const fs = require('fs/promises');
+const os = require('os');
 const path = require('path');
 const { fitWorkArea } = require('../window-bounds.cjs');
 const DriversPage = require('../drivers.cjs');
 const { createPnp } = require('../drivers/pnp.cjs');
 const { createAnteriores } = require('../drivers/anterior.cjs');
+const { createDepois } = require('../drivers/depois.cjs');
 const DriverRules = require('../../src/drivers.js');
 const DriverSig = require('../driver-signature.cjs');
 const { createJanelaAmd } = require('../drivers/janela-amd.cjs');
@@ -16,6 +18,7 @@ const Externos = require('../external-whitelist.cjs');
 const { t } = require('../../src/i18n.js');
 
 const SEGURADOS = 'drivers-segurados'; // as versões de que a pessoa voltou: { cartão: versão }
+const REINICIAR = 'drivers-esperando-reinicio'; // instalados que só valem depois de reiniciar
 const WINDOWS_UPDATE = 'drivers-windows-update'; // a última busca, guardada no estado do app
 
 module.exports = function instalar(nx) {
@@ -142,7 +145,7 @@ module.exports = function instalar(nx) {
     });
   }
   /** Marco para o Cortex ("o que mudou"): só o cartão e a versão, nunca o caminho do arquivo. */
-  const marco = (id, data) => nx.cortex.observeEvent({ kind: 'driver', at: Date.now(), data: { id: id.slice(0, 120), ...data } });
+  const marcar = (id, data) => nx.cortex.observeEvent({ kind: 'driver', at: Date.now(), data: { id: id.slice(0, 120), ...data } });
   const cartao = nx.cartaoDeDriver = (id) => (lastDriversModel?.groups || []).flatMap((group) => group.items || []).find((item) => item.id === id) || null;
   const driverVersionOf = (id) => { const versao = cartao(id)?.latest?.version; return typeof versao === 'string' ? versao.slice(0, 40) : null; };
   const pastaDosDrivers = () => ({ documents: app.getPath('documents'), home: app.getPath('home') });
@@ -151,6 +154,14 @@ module.exports = function instalar(nx) {
     raiz: () => path.join(path.dirname(require('../driver-backup.cjs').backupRootFor(pastaDosDrivers())), 'Drivers anteriores'),
     ler: () => nx.abrirEstado().load(SEGURADOS)?.value, gravar: (segurados) => nx.abrirEstado().save(SEGURADOS, segurados)
   });
+  const depois = createDepois({
+    pnp: nx.pnp, ligadoDesde: () => Date.now() - os.uptime() * 1000, ler: () => nx.abrirEstado().load(REINICIAR)?.value, gravar: (lista) => nx.abrirEstado().save(REINICIAR, lista),
+    avisar: ({ id, nome }) => nx.notifyOnce(`driver-parado-${id}-${new Date().toDateString()}`, t('system.drivers.paradoTitulo'), t('system.drivers.paradoTexto', { nome }))
+  });
+  const marco = (id, data) => {
+    if (data.reiniciar && !data.voltou) depois.anotar({ id, pecas: DriverRules.pecasDe(cartao(id)) });
+    return marcar(id, data);
+  };
   /** O "Baixar e instalar" termina aqui dentro, sem passar pelo pedido da tela: o Cortex também precisa saber. */
   function avisarTela(channel, payload) {
     if (channel === 'drivers:auto-installed' && payload?.result?.ok) marco(payload.id, { versao: driverVersionOf(payload.id), reiniciar: payload.result.restart === true });
@@ -213,7 +224,7 @@ module.exports = function instalar(nx) {
     shell.showItemInFolder(file);
     return { ok: true };
   });
-  if (process.platform === 'win32') setTimeout(() => { driverDownloads.cleanup().catch(() => {}); }, 30000).unref?.();
+  if (process.platform === 'win32') setTimeout(() => { driverDownloads.cleanup().catch(() => {}); depois.conferir().catch(() => {}); }, 30000).unref?.();
   // Backup dos drivers (parte 4): Documentos\Nexo\Backup de drivers, pelo pnputil, com administrador.
   const driverBackups = require('../driver-backup.cjs').createDriverBackups({
     fs: require('node:fs/promises'), path, root: () => require('../driver-backup.cjs').backupRootFor(pastaDosDrivers()),

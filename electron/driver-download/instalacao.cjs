@@ -40,7 +40,7 @@ module.exports = function instalar(ctx) {
   async function runInstall(item, restorePoint, window) {
     const antes = await anteriores?.preparar(item.id).catch(() => null);
     const resultado = await instalarComCopia(item, restorePoint, window, antes);
-    await anteriores?.terminar(antes, { id: item.id, ok: resultado.ok }).catch(() => {});
+    await anteriores?.terminar(antes, { id: item.id, ok: resultado.ok, voltou: resultado.voltou }).catch(() => {});
     return resultado;
   }
   async function instalarComCopia(item, restorePoint, window, antes) {
@@ -49,7 +49,7 @@ module.exports = function instalar(ctx) {
     setPhase(item, 'installing');
     let answer = null;
     try {
-      answer = await elevate('driver-install', { file: item.file, dir, signers: [...item.plan.signers], kind: item.plan.kind, sha256: item.sha256, restorePoint, anterior: antes ? { dest: antes.dest, root: antes.root, infs: antes.infs } : null, silent: window ? false : (item.plan.silent || false), description: t('system.drivers.nexoAntesInstalarDriver') });
+      answer = await elevate('driver-install', { file: item.file, dir, signers: [...item.plan.signers], kind: item.plan.kind, sha256: item.sha256, restorePoint, anterior: antes ? { dest: antes.dest, root: antes.root, infs: antes.infs, vigiar: antes.vigiar } : null, silent: window ? false : (item.plan.silent || false), description: t('system.drivers.nexoAntesInstalarDriver') });
     } catch (error) {
       setPhase(item, 'ready');
       return { ok: false, restart: false, declined: false, restore: null, note: String(error?.message || t('system.drivers.naoConseguiAbrirInstalador')).slice(0, 200) };
@@ -76,9 +76,14 @@ module.exports = function instalar(ctx) {
     if (restore && !restore.ok) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: false, restore, note: t('system.drivers.pontoRestauracaoNaoFoiCriado', { note: String(restore.note || t('system.drivers.windowsNaoCriou')).slice(0, 160) }) }; }
     // Sem janela: o instalador ficou esperando algo na tela (encerrado) → dá para tentar com a janela.
     if (result.hung === true) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: false, restore, hung: true, note: t('system.drivers.instaladorFicouParadoSemJanela') }; }
+    // Placa de vídeo: a tela sumiu com o driver novo, e o script já tentou pôr o de antes de volta.
+    if (result.apagou === true) {
+      setPhase(item, 'ready');
+      return { ok: false, restart: result.restart === true, declined: false, restore, voltou: result.voltou === true, note: t(result.voltou === true ? 'system.drivers.telaApagouVoltei' : 'system.drivers.telaApagouNaoVoltei') };
+    }
     // O código de saída quer dizer coisas diferentes em cada instalador: vale a tabela do perfil.
     if (result.profile && Silent.isName(result.profile) && result.profile !== 'detect') {
-      const o = Silent.outcome(result.profile, result.code);
+      const o = Silent.outcome(result.profile, result.code, { trocou: result.trocou === true });
       if (o.nothing) result.nothing = true;
       else if (o.notApplicable) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: false, restore, notApplicable: true, note: t('system.drivers.essePacoteNaoServeNeste') }; }
       else { result.ok = o.ok; if (o.restart) result.code = 3010; }

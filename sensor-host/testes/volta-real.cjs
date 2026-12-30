@@ -7,36 +7,16 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { promisify } = require('node:util');
-const { execFile } = require('node:child_process');
 const { pacotesDas } = require('../../electron/drivers/anterior.cjs');
 const { guardarAnterior, stampName } = require('../../electron/driver-backup.cjs');
 const { TASKS } = require('../../electron/elevate/servicos-e-ajustes.cjs');
-const { systemTool } = require('../../electron/system-path.cjs');
-
-const rodar = promisify(execFile);
-const EXE = path.join(__dirname, '..', 'publish', 'Nexo.SensorHost.exe');
-const MAIOR = { windowsHide: true, timeout: 300000, maxBuffer: 64 * 1024 * 1024 };
-// O PowerShell 7 do workflow deixa o caminho de módulos dele no ambiente, e o PowerShell 5.1 do app não acharia os próprios.
-const { PSModulePath: _doPwsh, ...ambiente } = process.env;
-const ler = async () => JSON.parse((await rodar(EXE, ['--drivers'], MAIOR)).stdout);
-
-async function comoAdministrador(corpo) {
-  const pasta = await fs.mkdtemp(path.join(os.tmpdir(), 'nexo-volta-'));
-  const resposta = path.join(pasta, 'resposta.json');
-  const arquivo = path.join(pasta, 'tarefa.ps1');
-  await fs.writeFile(arquivo, `\uFEFF$ErrorActionPreference = 'Stop'\n$NexoOut = '${resposta}'\n${corpo}`);
-  const saida = await rodar(systemTool('powershell'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', arquivo], { ...MAIOR, env: ambiente });
-  if (saida.stderr) console.log(saida.stderr.slice(0, 2000));
-  return JSON.parse((await fs.readFile(resposta, 'utf8').catch(() => 'null')).replace(/^\uFEFF/, ''));
-}
+const { comoAdministrador, escolherPeca, ler } = require('./administrador.cjs');
 
 async function principal() {
   const lista = await ler();
   const deFora = lista.filter((a) => /^oem\d+\.inf$/i.test(String(a.inf)));
   console.log(deFora.map((a) => `${a.classe} | ${a.nome} | ${a.inf} | ${a.versao}`).join('\n') || 'nenhum driver de fora neste PC');
-  // Rede e disco ficam de fora: trocar o driver deles derrubaria a própria máquina do teste.
-  const peca = deFora.find((a) => !/^(net|scsiadapter|hdc|diskdrive|volume)$/i.test(a.classe));
+  const peca = escolherPeca(deFora);
   if (!peca) { console.log('Sem peça para testar aqui.'); return; }
   const infs = pacotesDas(lista, [peca.nome]);
   const root = path.join(await fs.realpath(os.tmpdir()), 'Nexo', 'Drivers anteriores');

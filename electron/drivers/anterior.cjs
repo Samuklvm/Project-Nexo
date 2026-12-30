@@ -7,6 +7,7 @@
  *  - Voltar: o Windows recusa um driver mais antigo que o atual, então a volta usa a instalação forçada que ele oferece
  *    (driverRestoreBody com `forcar`, em electron/driver-backup.cjs). Depois dela, a versão que saiu fica segurada: o cartão
  *    não chama mais de "atualização" até o fabricante publicar outra.
+ *  - Placa de vídeo: se a tela apagar logo depois da instalação, a volta é automática (electron/elevate/vigia-da-tela.cjs).
  */
 'use strict';
 const { stampName, validName, META } = require('../driver-backup.cjs');
@@ -27,7 +28,7 @@ function pacotesDas(lista, nomes) {
 }
 const versoesDas = (lista, nomes) => Object.fromEntries(lista.filter((a) => nomes.includes(a.nome) && a.versao && OEM.test(String(a.inf))).map((a) => [a.nome, a.versao]));
 
-function createAnteriores({ fs, path, raiz, pnp, cartao, pecasDe, ler, gravar, elevate, now = () => Date.now() }) {
+function createAnteriores({ fs, path, raiz, pnp, cartao, pecasDe, ler, gravar, elevate, sistema = () => process.env.SystemRoot || 'C:\\Windows', now = () => Date.now() }) {
   const caminho = (nome) => { if (!validName(nome)) throw new Error(t('system.drivers.esseBackupNaoExiste')); return path.join(raiz(), nome); };
   const apagar = (nome) => fs.rm(caminho(nome), { recursive: true, force: true }).catch(() => {});
 
@@ -39,20 +40,24 @@ function createAnteriores({ fs, path, raiz, pnp, cartao, pecasDe, ler, gravar, e
     const infs = lista ? pacotesDas(lista, pecas) : [];
     if (!infs.length) return null;
     await fs.mkdir(raiz(), { recursive: true });
-    const disco = await fs.statfs(raiz()).catch(() => null);
-    if (disco && disco.bavail * disco.bsize < ESPACO) return null;
+    const cabe = async (pasta, bytes) => { const disco = await fs.statfs(pasta).catch(() => null); return !disco || disco.bavail * disco.bsize >= bytes; };
+    if (!(await cabe(raiz(), ESPACO))) return null;
+    // Vigiar a tela pede uma segunda cópia, passageira, no disco do Windows.
+    const vigiar = lista.some((a) => pecas.includes(a.nome) && /^display$/i.test(String(a.classe))) && await cabe(sistema(), 2 * ESPACO);
     const base = stampName(new Date(now()));
     const usados = new Set(await fs.readdir(raiz()).catch(() => []));
     const nome = [base, ...Array.from({ length: 9 }, (_, i) => `${base} (${i + 2})`)].find((n) => !usados.has(n));
     if (!nome) return null;
-    return { nome, dest: caminho(nome), root: raiz(), infs, meta: { at: now(), cartao: id, nova: texto(item.latest?.version, 40), pecas, versoes: versoesDas(lista, pecas) } };
+    return { nome, dest: caminho(nome), root: raiz(), infs, vigiar, meta: { at: now(), cartao: id, nova: texto(item.latest?.version, 40), pecas, versoes: versoesDas(lista, pecas) } };
   }
   /** Instalou: a cópia fica, e a anterior do mesmo cartão sai. Não instalou: a cópia não serve para nada. */
   async function terminar(antes, resultado) {
+    if (resultado?.voltou && antes?.meta.nova) gravar({ ...segurados(), [antes.meta.cartao]: antes.meta.nova });
     if (resultado?.ok) soltar(antes?.meta.cartao ?? resultado.id);
     if (!antes) return;
     const copiados = (await fs.readdir(antes.dest, { recursive: true }).catch(() => [])).filter((nome) => /\.inf$/i.test(nome)).length;
-    if (!resultado?.ok || !copiados) { await apagar(antes.nome); return; }
+    const serve = resultado?.ok || resultado?.voltou === false; // a volta automática falhou: a cópia fica para tentar de novo
+    if (!serve || !copiados) { await apagar(antes.nome); return; }
     await fs.writeFile(path.join(antes.dest, META), JSON.stringify({ ...antes.meta, count: copiados }));
     for (const velho of await listar()) if (velho.cartao === antes.meta.cartao && velho.name !== antes.nome) await apagar(velho.name);
   }
