@@ -10,9 +10,9 @@
   const {
     GROUPS, INTEL_CARD, audioCards, bluetoothCards, boardCards, diskCards, downloadOf, gameReadyFor, hasApp,
     missingCards, monthText, netCards, nvidiaLine, oemCards, oemInfo, otherCards, peripheralCards, runtimeCards,
-    anteriores, resolver, silentFor, supportPage, videoCards
+    anteriores, fichas, resolver, silentFor, supportPage, videoCards
   } = ctx;
-  /* ---------------- Projeto 4: ordem guiada, filtro, busca, chips e a bolinha da barra lateral ---------------- */
+  /* ---------------- Projeto 4: ordem guiada e a bolinha da barra lateral ---------------- */
   const PRIORITY = { alerta: 3, held: 3, update: 0, missing: 1, problem: 1, generic: 2, old: 2, oem: 3, check: 4, checking: 4, ended: 5, ok: 6, windows: 6, optional: 7 };
   const rankOf = (item) => (item.plain ? 99 : item.coveredBy ? 7 : PRIORITY[item.state] ?? 8);
   function sortItems(list) {
@@ -62,6 +62,7 @@
     for (const [group, list] of Object.entries(oem.cards)) items[group] = [...list, ...(items[group] || [])];
     for (const list of Object.values(items)) for (const item of list) if (item.download) item.download = { ...item.download, silent: silentFor(item.download) };
     anteriores(items, { devices: [...devices, ...(Array.isArray(data.others) ? data.others : [])], guardados: data.anteriores, segurados: data.segurados, problemas: data.problemas });
+    fichas(items, { devices: [...devices, ...(Array.isArray(data.others) ? data.others : []), ...(Array.isArray(data.genericDevices) ? data.genericDevices : [])], oem: latest.oem?.oem });
     // Ordem guiada: em cada grupo, o que precisa de ação primeiro (a ordem de antes vale no empate).
     const groups = GROUPS.map((group) => ({ ...group, items: sortItems(items[group.id] || []) })).filter((group) => group.items.length);
     const all = groups.flatMap((group) => group.items);
@@ -72,15 +73,6 @@
   }
   /** Precisa de atenção = o Nexo SABE que há algo a fazer (e a peça não está coberta por um pacote). */
   const needsAttention = (item) => Boolean(item) && !item.coveredBy && ['update', 'missing', 'problem', 'generic', 'old'].includes(item.state);
-  const searchText = (item) => `${item.name || ''} ${item.maker || ''} ${item.purpose || ''} ${item.installed?.version || ''}`.toLowerCase();
-  /** O modelo só com o que precisa de atenção e/ou o que bate com a busca (grupos vazios somem). */
-  function filterModel(model, { attention = false, query = '' } = {}) {
-    const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
-    const groups = (model?.groups || []).map((group) => ({ ...group, items: group.items.filter((item) => (!attention || needsAttention(item)) && words.every((w) => searchText(item).includes(w))) })).filter((group) => group.items.length);
-    return { ...model, groups };
-  }
-  /** Os chips do topo: um por grupo, com quantos cartões e quantos pedem atenção. */
-  const chips = (model) => (model?.groups || []).map((group) => ({ id: group.id, title: group.title, icon: group.icon, count: group.items.length, attention: group.items.filter(needsAttention).length }));
   /** A bolinha no "Drivers" da barra lateral: atualização ou peça faltando que o Nexo conhece. */
   // No Linux quase sempre há um pacote novo: ali a bolinha fica só para peça sem driver, módulo que falta e firmware novo.
   const navDot = (model) => (model?.linux ? model.groups.some((g) => ['semdriver', 'modulos', 'firmware'].includes(g.id) && g.items.some(needsAttention)) : Boolean(model?.summary && (model.summary.update > 0 || model.summary.missing > 0)));
@@ -178,6 +170,6 @@
     return names.length > max ? [...names.slice(0, max), t('system.drivers.mais', { n: names.length - max })] : names;
   }
   Object.assign(ctx, {
-    build, bulkNames, chips, constellation, filterModel, navDot, needsAttention, runBulk, sortItems
+    build, bulkNames, constellation, navDot, needsAttention, runBulk, sortItems
   });
 });

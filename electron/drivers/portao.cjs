@@ -32,10 +32,11 @@ function createPortao({ fs, path, pasta, rodar, ferramenta, perigosos, pnp, cart
     } catch { return null; } finally { await fs.rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {}); }
   }
 
-  async function comBitlocker() {
+  async function estadoDoBitlocker() {
     if (now() - lido.em > VALE_MS) lido = { em: now(), estado: await bitlocker().catch(() => 'desconhecido') };
-    return lido.estado === 'ativo' || lido.estado === 'desconhecido';
+    return lido.estado;
   }
+  const comBitlocker = async () => ['ativo', 'desconhecido'].includes(await estadoDoBitlocker());
   async function precisaDaChave(id) {
     const item = cartao(id);
     if (!item) return false;
@@ -43,7 +44,13 @@ function createPortao({ fs, path, pasta, rodar, ferramenta, perigosos, pnp, cart
     const mexe = (await pnp.ler())?.some((aparelho) => DO_INICIO.test(String(aparelho.classe)) && pecas.includes(aparelho.nome)) === true;
     return mexe && comBitlocker();
   }
-  return { pacote, precisaDaChave };
+  /** O que já protege este PC, para o topo da página de Drivers: true, false, ou fora da lista quando não deu para ler. */
+  async function selos({ hvci, malha }) {
+    const [disco, nucleo] = await Promise.all([estadoDoBitlocker(), hvci().catch(() => null)]);
+    const lidos = { hvci: nucleo, bitlocker: { ativo: true, desligado: false }[disco], malha };
+    return Object.fromEntries(Object.entries(lidos).filter(([, valor]) => typeof valor === 'boolean'));
+  }
+  return { pacote, precisaDaChave, selos };
 }
 
 module.exports = { createPortao };

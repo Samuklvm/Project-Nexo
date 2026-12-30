@@ -180,7 +180,7 @@
   }
   function mockDrivers() {
     const pc = mockPc();
-    const d = (name, cls, provider, version, date, ids) => ({ name, cls, provider, maker: provider, version, date, ids: ids || null, signed: true });
+    const d = (name, cls, provider, version, date, ids) => ({ name, cls, provider, maker: provider, version, date, ids: ids || null, signed: true, inf: `oem${10 + name.length}.inf`, nota: provider === 'Microsoft' ? '0x00FF2001' : '0x00FF0000', compat: [], partes: cls === 'MEDIA' ? ['SWC\\VEN_10EC&AID_0001', 'SWC\\VEN_10EC&HID_0001'] : [] });
     // ?gpu=amd: placa de vídeo AMD (o botão abre a página da AMD escondida e instala sozinho).
     const amdGpu = new URLSearchParams(location.search).get('gpu') === 'amd';
     return {
@@ -307,6 +307,7 @@
     openVendorPage: async () => ({ ok: true }), openMemoryTest: async () => ({ ok: true }),
     // Página de Drivers: um desktop com NVIDIA + vídeo Intel, rede Realtek, Wi-Fi Intel genérico e componentes de jogo.
     scanDrivers: async () => { await wait(1200); return mockDrivers(); },
+    driverSeals: async () => (new URLSearchParams(location.search).has('linux') ? {} : { hvci: true, bitlocker: new URLSearchParams(location.search).has('bitlocker'), malha: true }),
     // Na prévia não há internet: os ícones oficiais (que o app busca no site de cada fabricante) não aparecem.
     vendorIcons: async () => ({}),
     // Drivers com um clique: download simulado (6 s, no máximo 4 juntos), conferência e instalação.

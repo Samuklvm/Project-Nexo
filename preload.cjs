@@ -59,6 +59,7 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   fixFinding: (options) => call('opt:fix', options),
   openVendorPage: (url) => call('app:open-vendor', url),
   scanDrivers: (options) => call('drivers:scan', options),
+  driverSeals: () => call('drivers:seals'),
   vendorIcons: (keys) => call('drivers:icons', keys),
   downloadDriver: (id, options) => call('drivers:download', id, options),
   cancelDriverDownload: (id) => call('drivers:cancel', id),

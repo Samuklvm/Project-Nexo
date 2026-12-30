@@ -552,7 +552,6 @@
   "system.drivers.gameReadyVoceTemInstalados_other": "Game Ready para {yours}, que você tem instalados.",
   "system.drivers.gameReady": "Game Ready para {all}.",
   "system.drivers.antes": "Antes: {version} ({day})",
-  "system.drivers.driverBasicoWindows": "{generic} com o driver básico do Windows",
   "system.drivers.tudoDia": "Tudo em dia",
   "system.drivers.nenhumDriverLidoAinda": "Nenhum driver lido ainda",
   "system.drivers.atualizacaoDisponivel2": "Atualização disponível",
@@ -771,10 +770,8 @@
   "system.drivers.atualiza": "Atualiza: {names}",
   "system.drivers.resumoAtualizacoes_one": "{count} atualização disponível",
   "system.drivers.resumoAtualizacoes_other": "{count} atualizações disponíveis",
-  "system.drivers.resumoFaltando_one": "{count} item faltando",
-  "system.drivers.resumoFaltando_other": "{count} itens faltando",
-  "system.drivers.resumoDesatualizados_one": "{count} driver desatualizado",
-  "system.drivers.resumoDesatualizados_other": "{count} drivers desatualizados",
+  "system.drivers.resumoAtencao_one": "{count} pede atenção",
+  "system.drivers.resumoAtencao_other": "{count} pedem atenção",
   "system.drivers.bits64": "64 bits",
   "system.drivers.bits32": "32 bits",
   "system.drivers.faltamArquivos_one": "Falta {files}.",
@@ -1567,5 +1564,6 @@
   "system.drivers.problemaEmOutros_one": "A versão {versao} deu problema em {ruins} de {count} PC com esta mesma peça. Espere a próxima, ou instale mesmo assim.",
   "system.drivers.problemaEmOutros_other": "A versão {versao} deu problema em {ruins} de {count} PCs com esta mesma peça. Espere a próxima, ou instale mesmo assim.",
   "system.drivers.voceVoltouDestaVersao": "Você voltou da versão {versao}. Ela só aparece de novo como atualização se sair uma mais nova.",
-  "system.drivers.windowsRecusouVolta": "O Windows não aceitou o driver anterior (código {codigo}). O de agora continua em uso."
+  "system.drivers.windowsRecusouVolta": "O Windows não aceitou o driver anterior (código {codigo}). O de agora continua em uso.",
+  "system.drivers.catalogoMicrosoft": "Catálogo da Microsoft"
 }

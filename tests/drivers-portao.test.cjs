@@ -156,3 +156,10 @@ test('Imunidade: a impressão digital é crítica; só o nome, sem a lista, é u
   assert.match(ler([{ nome: 'a.sys', status: 'Valid' }], false).itens.map((i) => i.texto).join(' '), /não abriu agora/);
   assert.match(ler([{ nome: 'x.sys', status: 'Valid', perigo: { driver: 'x', malicioso: true } }], true).itens[0].texto, /atacar PCs/);
 });
+
+test('selos do topo: só o que deu para ler, e uma leitura só do BitLocker', async () => {
+  const ler = (estado, hvci) => portaoDe({ pasta: os.tmpdir(), estado }).portao.selos({ hvci, malha: true });
+  assert.deepEqual(await ler('ativo', async () => true), { hvci: true, bitlocker: true, malha: true });
+  assert.deepEqual(await ler('desligado', async () => false), { hvci: false, bitlocker: false, malha: true });
+  assert.deepEqual(await ler('desconhecido', async () => { throw new Error('sem resposta'); }), { malha: true });
+});

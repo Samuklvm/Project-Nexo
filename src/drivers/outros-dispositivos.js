@@ -36,7 +36,7 @@
       out.push(card({ id: `outro-${item.name}-${item.version}`, icon, source: item, name: item.name, maker: vendor?.name || item.provider || null, purpose: `${purpose} ${by}`.trim(), installed: installedOf(item), ...noLatest(), action: page ? { label: vendor ? t('system.drivers.site', { name: vendor.name }) : t('system.drivers.siteFabricante'), url: page } : null }));
       if (out.length >= 60) break;
     }
-    if (Number.isInteger(generic) && generic > 0) out.push(card({ id: 'outros-windows', icon: 'i-win', brand: 'microsoft', plain: true, name: tp('system.drivers.dispositivosUsamDriverProprioWindows', generic), purpose: t('system.drivers.portasUsbMonitorTecladoMouse'), state: 'ok' }));
+    if (Number.isInteger(generic) && generic > 0) out.push(card({ id: 'outros-windows', icon: 'i-win', brand: 'microsoft', plain: true, name: tp('system.drivers.dispositivosUsamDriverProprioWindows', generic), purpose: t('system.drivers.portasUsbMonitorTecladoMouse'), state: 'windows' }));
     return out;
   }
 

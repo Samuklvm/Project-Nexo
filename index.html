@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="conversa-acoes.css" />
   <link rel="stylesheet" href="ia-raiox.css" />
   <link rel="stylesheet" href="jornal.css" />
+  <link rel="stylesheet" href="drivers.css" />
 </head>
 <body>
   <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
@@ -499,17 +500,17 @@
 
       <!-- DRIVERS -->
       <section class="view drivers-view" data-view-panel="drivers">
-        <header class="page-head"><div><h2 data-i18n="drivers.drivers">Drivers</h2><p data-i18n="drivers.driverCadaPecaPc">O driver de cada peça do PC, para que ele serve e se existe versão mais nova no site oficial do fabricante.</p></div><button class="btn sm" id="drivers-refresh" type="button"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span data-i18n="drivers.conferirNovo">Conferir de novo</span></button></header>
-        <section class="drivers-sky" id="drivers-sky" hidden></section>
-        <section class="sheet drivers-hero" id="drivers-hero" aria-live="polite"></section>
-        <div class="drivers-bar" id="drivers-bar" hidden>
-          <div class="db-chips" id="drivers-chips" role="navigation" aria-label="Grupos de drivers" data-i18n-aria-label="drivers.gruposDrivers"></div>
-          <div class="db-tools">
-            <label class="db-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="drivers-search" type="search" placeholder="Buscar driver, peça ou fabricante" data-i18n-placeholder="drivers.buscarDriverPecaOu" autocomplete="off" spellcheck="false" aria-label="Buscar nos drivers" data-i18n-aria-label="drivers.buscarNosDrivers" /></label>
-            <label class="switch compact db-attention"><span data-i18n="drivers.soPrecisaAtencao">Só o que precisa de atenção</span><input id="drivers-attention" type="checkbox" /><i></i></label>
-          </div>
+        <header class="page-head"><div><h2 data-i18n="drivers.drivers">Drivers</h2><p id="drivers-resumo" aria-live="polite"></p><div class="dv-selos" id="drivers-selos"></div></div><div class="dv-acoes"><button class="btn sm ghost" id="drivers-meupc" type="button" data-driver-meupc><svg aria-hidden="true"><use href="#i-box"/></svg><span data-i18n="drivers.seuPcECopias">Seu PC e cópias</span></button><button class="btn sm" id="drivers-refresh" type="button"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span data-i18n="drivers.conferirNovo">Conferir de novo</span></button></div></header>
+        <div class="dv-faixa" id="drivers-bar" hidden>
+          <div class="dv-segmentos" id="drivers-segmentos" role="group" aria-label="Mostrar na lista" data-i18n-aria-label="drivers.mostrarNaLista"></div>
+          <label class="dv-busca"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="drivers-search" type="search" placeholder="Buscar driver, peça ou fabricante" data-i18n-placeholder="drivers.buscarDriverPecaOu" autocomplete="off" spellcheck="false" aria-label="Buscar nos drivers" data-i18n-aria-label="drivers.buscarNosDrivers" /></label>
+          <button class="btn sm primary" id="drivers-tudo" type="button" data-driver-bulk hidden></button>
         </div>
-        <div class="drivers-groups" id="drivers-groups"></div>
+        <section class="dv-firmware" id="drivers-firmware" hidden></section>
+        <div class="dv-corpo">
+          <div class="drivers-groups" id="drivers-groups"></div>
+          <aside class="dv-inspetor" id="drivers-inspetor" data-aberto="false" aria-label="Detalhes da peça" data-i18n-aria-label="drivers.detalhesDaPeca"><button class="di-fechar" type="button" data-driver-fechar aria-label="Fechar" data-i18n-aria-label="window.close"><svg aria-hidden="true"><use href="#i-close"/></svg></button><div class="di-corpo"></div></aside>
+        </div>
       </section>
 
       
@@ -749,6 +750,7 @@
     </main>
   </div>
 
+  <section class="doca" id="drivers-doca" aria-label="Instalação de drivers" data-i18n-aria-label="drivers.docaNome" hidden></section>
   <div class="toasts" id="toast" role="status" aria-live="polite"></div>
   <div class="modal-root" id="modal-root"></div>
   <div class="palette" id="palette" hidden>
@@ -876,10 +878,16 @@
   <script src="src/drivers/download.js"></script>
   <script src="src/drivers/resolver.js"></script>
   <script src="src/drivers/anteriores.js"></script>
+  <script src="src/drivers/estados.js"></script>
+  <script src="src/drivers/ficha.js"></script>
   <script src="src/drivers/grupos.js"></script>
   <script src="src/drivers/linux.js"></script>
   <script src="src/drivers.js"></script>
   <script src="src/view-drivers/base.js"></script>
+  <script src="src/view-drivers/lista.js"></script>
+  <script src="src/view-drivers/copias.js"></script>
+  <script src="src/view-drivers/inspetor.js"></script>
+  <script src="src/view-drivers/doca.js"></script>
   <script src="src/view-drivers/cartoes-e-backups.js"></script>
   <script src="src/view-drivers/eventos.js"></script>
   <script src="src/view-drivers.js"></script>

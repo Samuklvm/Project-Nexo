@@ -137,7 +137,7 @@ test('drivers: cartões, estados e botões sempre para o site oficial', () => {
   assert.equal(model.support.model, 'TUF GAMING B760M-PLUS WIFI');
   assert.ok(D.brands(model).includes('asus') && D.brands(model).includes('logitech'));
   assert.ok(model.summary.update >= 2 && model.summary.missing >= 3);
-  assert.match(D.headline(model.summary), /^\d+ atualizaç/);
+  assert.match(D.headline(model), /^\d+ atualizaç/);
   // Todo botão abre um site que o processo principal aceita (https e domínio oficial).
   const mainSource = require('./helpers/fontes.cjs').joined('main.cjs');
   const extra = JSON.parse(`[${/const VENDOR_DOMAINS = \[([\s\S]*?)\];/.exec(mainSource)[1].replace(/\/\/[^\n]*\n/g, '').replace(/'/g, '"')}]`);
@@ -199,7 +199,7 @@ test('drivers: notebook usa a página do fabricante do notebook e a busca da NVI
   const gpu = model.groups[0].items.find((item) => /NVIDIA/.test(item.name));
   assert.equal(gpu.action.url, D.PAGES.nvidia, 'pacote de notebook é outro: abre a busca oficial');
   const empty = D.build({ devices: [], runtimes: null, latest: {} }, NOW);
-  assert.equal(D.headline(empty.summary), 'Nenhum driver lido ainda');
+  assert.equal(D.headline(empty), 'Nenhum driver lido ainda');
 });
 
 test('fabricantes: lista sem repetição, domínios válidos e quem fez o driver primeiro', () => {
