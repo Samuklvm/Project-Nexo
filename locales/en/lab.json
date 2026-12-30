@@ -329,7 +329,7 @@
   "lab.espaco.linuxPaginasQue": "When fetching data that left memory, Linux brings the neighbors along. On an HDD this helps; with compressed memory, bringing only what was requested is usually faster.",
   "lab.espaco.linuxUmaPagina": "only the requested one",
   "lab.espaco.linuxZram": "Memory compression (zram)",
-  "lab.espaco.linuxZramQue": "What doesn't fit in memory is compressed within it. lz4 is faster; zstd stores more in the same space. The change lasts until the PC restarts.",
+  "lab.espaco.linuxZramQue": "Data that doesn't fit in memory is compressed right inside it. lz4 is faster; zstd squeezes more into the same space. The setup persists after a reboot if zram-generator handles it at startup (Fedora, Arch, and others); otherwise, it lasts until the PC restarts.",
   "lab.espaco.linuxMemoriaGrupo": "Tight memory",
   "lab.espaco.linuxMemoriaGrupoQue": "What Linux does when memory is not enough. Measured in a Nexo program with low memory just for it: the rest of the PC does not get tight.",
   "lab.sessao.voceCancelouTeste": "You canceled the test.",
