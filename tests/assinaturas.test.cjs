@@ -153,7 +153,7 @@ test('versão da Store: não procura instalador no GitHub, não pede administrad
 test('release.yml: Store e GPG só com a chave deles, e nunca seguram a release', () => {
   const yml = read('.github/workflows/release.yml');
   const loja = yml.slice(yml.indexOf('\n  microsoft-store:\n'));
-  assert.match(loja, /needs: release\n {4}if: vars\.STORE_APP_ID != ''\n/, 'sem a variável o job nem começa');
+  assert.match(loja, /needs: release\n {4}if: \$\{\{ !cancelled\(\) && needs\.release\.result == 'success' && vars\.STORE_APP_ID != '' \}\}\n/, 'sem a variável o job nem começa');
   assert.match(loja, /environment: microsoft-store\n {4}permissions:\n {6}contents: read\n/);
   assert.match(loja, /exit \$LASTEXITCODE/);
   assert.match(yml, /needs: \[release, release-linux\]/, 'o aviso não espera a Store');

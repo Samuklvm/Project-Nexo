@@ -1,0 +1,236 @@
+name: Assinar o Windows
+
+# Monta os instaladores do Windows assinados pela SignPath (0.11.21, fatia 21.6). Só roda chamado por outro workflow:
+#  - release.yml, quando a variável SIGNPATH_ORGANIZATION_ID existe. Cada etapa espera a aprovação à mão na SignPath;
+#  - assinaturas.yml, com teste: true, que assina com um certificado criado na hora e instala o resultado.
+# São três etapas porque um instalador pronto não abre para assinar o que está dentro (scripts/assinar-windows.cjs).
+# Nada é publicado aqui: sai o artefato "windows-assinado", e só o release.yml mexe na release.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Tag a montar (vazio usa a do evento)
+        type: string
+        default: ''
+      teste:
+        description: Certificado de teste no lugar da SignPath
+        type: boolean
+        default: false
+    secrets:
+      SIGNPATH_API_TOKEN:
+        required: false
+      GOOGLE_OAUTH_JSON:
+        required: false
+      NEXO_INTEGRATIONS_JSON:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    # Três aprovações à mão de até 1 h 40 min cada; 6 h é o limite de um job no GitHub.
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      actions: read
+    env:
+      TESTE: ${{ inputs.teste }}
+      QUEM: ${{ inputs.teste && 'Nexo Teste' || 'SignPath Foundation' }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm --prefix installer-launcher ci --ignore-scripts
+
+      - name: Apply pinned dependency compatibility patches
+        run: node node_modules/patch-package/index.js
+
+      - name: Fetch PresentMon (version and SHA-256 pinned)
+        continue-on-error: true
+        run: node scripts/fetch-presentmon.cjs
+
+      - name: Write optional configs (Google, Discord, Xbox)
+        shell: bash
+        run: |
+          node scripts/write-google-oauth.cjs
+          if [ -n "$NEXO_INTEGRATIONS_JSON" ]; then printf '%s' "$NEXO_INTEGRATIONS_JSON" > config/integrations.json; fi
+        env:
+          GOOGLE_OAUTH_JSON: ${{ secrets.GOOGLE_OAUTH_JSON }}
+          NEXO_INTEGRATIONS_JSON: ${{ secrets.NEXO_INTEGRATIONS_JSON }}
+
+      - name: Etapa 1, montar tudo sem assinatura
+        shell: bash
+        run: |
+          npm run build:sensors
+          npm run build:broker
+          npm run build:shm
+          npx electron-builder --win nsis --publish never --config scripts/assinar-config.cjs
+          node installer-launcher/scripts/prepare.cjs
+          (cd installer-launcher && npx electron-builder --win dir --publish never)
+          node scripts/assinar-windows.cjs separar 1
+
+      - name: Etapa 1, enviar para assinar
+        id: envio-1
+        uses: actions/upload-artifact@v7
+        with:
+          name: assinar-1
+          path: assinar/1
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Etapa 1, SignPath (espera a aprovação à mão)
+        if: ${{ !inputs.teste }}
+        uses: signpath/github-action-submit-signing-request@b9d91eadd323de506c0c81cf0c7fe7438f3360fd # v2.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.envio-1.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 6000
+          output-artifact-directory: assinar/1-assinado
+
+      - name: Etapa 1, certificado de teste
+        if: ${{ inputs.teste }}
+        shell: pwsh
+        run: ./scripts/assinar-teste.ps1 -Etapa 1
+
+      - name: Etapa 1, conferir e pôr no lugar
+        shell: pwsh
+        run: |
+          if ($env:TESTE -eq 'true') { ./scripts/conferir-assinatura.ps1 -Pasta assinar/1-assinado -Quem $env:QUEM }
+          else { ./scripts/conferir-assinatura.ps1 -Pasta assinar/1-assinado -Quem $env:QUEM -Carimbo }
+          node scripts/assinar-windows.cjs juntar 1
+          exit $LASTEXITCODE
+
+      - name: Etapa 2, remontar o instalador com os assinados dentro
+        shell: bash
+        run: |
+          npx electron-builder --win nsis --prepackaged release/win-unpacked --publish never --config scripts/assinar-config.cjs
+          node scripts/assinar-windows.cjs separar 2
+        env:
+          NEXO_ASSINATURA: segunda
+
+      - name: Etapa 2, enviar para assinar
+        id: envio-2
+        uses: actions/upload-artifact@v7
+        with:
+          name: assinar-2
+          path: assinar/2
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Etapa 2, SignPath (espera a aprovação à mão)
+        if: ${{ !inputs.teste }}
+        uses: signpath/github-action-submit-signing-request@b9d91eadd323de506c0c81cf0c7fe7438f3360fd # v2.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.envio-2.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 6000
+          output-artifact-directory: assinar/2-assinado
+
+      - name: Etapa 2, certificado de teste
+        if: ${{ inputs.teste }}
+        shell: pwsh
+        run: ./scripts/assinar-teste.ps1 -Etapa 2
+
+      - name: Etapa 2, conferir e pôr no lugar
+        shell: pwsh
+        run: |
+          if ($env:TESTE -eq 'true') { ./scripts/conferir-assinatura.ps1 -Pasta assinar/2-assinado -Quem $env:QUEM }
+          else { ./scripts/conferir-assinatura.ps1 -Pasta assinar/2-assinado -Quem $env:QUEM -Carimbo }
+          node scripts/assinar-windows.cjs juntar 2
+          exit $LASTEXITCODE
+
+      - name: Etapa 3, remontar o instalador visual com o instalador assinado dentro
+        shell: bash
+        run: |
+          node installer-launcher/scripts/prepare.cjs
+          cp installer-launcher/payload/Nexo-Setup.exe installer-launcher/dist/win-unpacked/resources/payload/Nexo-Setup.exe
+          (cd installer-launcher && npx electron-builder --win portable --prepackaged dist/win-unpacked --publish never)
+          node scripts/assinar-windows.cjs separar 3
+
+      - name: Etapa 3, enviar para assinar
+        id: envio-3
+        uses: actions/upload-artifact@v7
+        with:
+          name: assinar-3
+          path: assinar/3
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Etapa 3, SignPath (espera a aprovação à mão)
+        if: ${{ !inputs.teste }}
+        uses: signpath/github-action-submit-signing-request@b9d91eadd323de506c0c81cf0c7fe7438f3360fd # v2.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.envio-3.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 6000
+          output-artifact-directory: assinar/3-assinado
+
+      - name: Etapa 3, certificado de teste
+        if: ${{ inputs.teste }}
+        shell: pwsh
+        run: ./scripts/assinar-teste.ps1 -Etapa 3
+
+      - name: Etapa 3, conferir e pôr no lugar
+        shell: pwsh
+        run: |
+          if ($env:TESTE -eq 'true') { ./scripts/conferir-assinatura.ps1 -Pasta assinar/3-assinado -Quem $env:QUEM }
+          else { ./scripts/conferir-assinatura.ps1 -Pasta assinar/3-assinado -Quem $env:QUEM -Carimbo }
+          node scripts/assinar-windows.cjs juntar 3
+          exit $LASTEXITCODE
+
+      - name: Playwright (só para olhar a tela do Nexo)
+        if: ${{ inputs.teste }}
+        shell: bash
+        run: npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund playwright-core@1.63.0
+
+      - name: Instalar e conferir o que ficou no PC
+        if: ${{ inputs.teste }}
+        shell: pwsh
+        run: |
+          Add-Content -Path "$env:SystemRoot\System32\drivers\etc\hosts" -Value "`n127.0.0.1 nexo-api.nexo-device-care.workers.dev"
+          ./scripts/conferir-instalador-assinado.ps1 -Quem $env:QUEM
+
+      - name: Entregar os instaladores assinados
+        if: ${{ !inputs.teste }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-assinado
+          path: |
+            release/Nexo-Setup-*.exe
+            release/Nexo-Setup-*.exe.blockmap
+            release/latest.yml
+            installer-launcher/dist/Nexo-Instalador-*.exe
+          if-no-files-found: error
+          retention-days: 7

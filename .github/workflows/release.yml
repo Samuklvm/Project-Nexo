@@ -22,7 +22,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # SignPath: com a variável SIGNPATH_ORGANIZATION_ID, os instaladores do Windows saem assinados, e nada é publicado antes
+  # das aprovações à mão. Sem ela, este job nem começa e a release sai como sempre. Por causa dele os jobs seguintes
+  # dizem quando rodam: o GitHub pula quem vem depois de um job pulado, a não ser que a condição use !cancelled().
+  assinar:
+    if: vars.SIGNPATH_ORGANIZATION_ID != ''
+    uses: ./.github/workflows/assinar-windows.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      ref: ${{ inputs.tag || github.ref }}
+    secrets:
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+      GOOGLE_OAUTH_JSON: ${{ secrets.GOOGLE_OAUTH_JSON }}
+      NEXO_INTEGRATIONS_JSON: ${{ secrets.NEXO_INTEGRATIONS_JSON }}
+
   release:
+    needs: assinar
+    if: ${{ !cancelled() && (needs.assinar.result == 'success' || needs.assinar.result == 'skipped') }}
     runs-on: windows-latest
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -94,7 +112,29 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Download the signed installers
+        if: needs.assinar.result == 'success'
+        uses: actions/download-artifact@v7
+        with:
+          name: windows-assinado
+          path: assinado
+
+      # O latest.yml vai por último: é ele que faz a atualização automática procurar os outros arquivos.
+      - name: Publish the signed installers
+        if: needs.assinar.result == 'success'
+        shell: pwsh
+        run: |
+          foreach ($tipo in 'Nexo-Instalador-*.exe', 'Nexo-Setup-*.blockmap', 'Nexo-Setup-*.exe', 'latest.yml') {
+            $arquivo = @(Get-ChildItem assinado -Recurse -File -Filter $tipo)
+            if ($arquivo.Count -ne 1) { throw "Esperava um $tipo assinado, achei $($arquivo.Count)." }
+            gh release upload "$env:RELEASE_TAG" $arquivo[0].FullName --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Não foi possível publicar $($arquivo[0].Name)." }
+          }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Build and publish installer
+        if: needs.assinar.result == 'skipped'
         run: npm run release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -117,6 +157,7 @@ jobs:
 
       # O instalador visual embute o Nexo-Setup gerado acima. Se falhar, a release principal já está publicada.
       - name: Build visual installer
+        if: needs.assinar.result == 'skipped'
         continue-on-error: true
         shell: pwsh
         run: |
@@ -127,6 +168,7 @@ jobs:
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
 
       - name: Upload visual installer to the release
+        if: needs.assinar.result == 'skipped'
         continue-on-error: true
         shell: pwsh
         run: |
@@ -138,6 +180,7 @@ jobs:
   # Linux: AppImage (roda em qualquer distribuição) e .deb (Debian/Ubuntu/Mint/Pop!_OS). Publica na mesma release.
   release-linux:
     needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -187,6 +230,7 @@ jobs:
   # winget. Cada parte opcional só roda com o segredo dela; sem segredo, o passo diz que pulou e a release segue igual.
   announce:
     needs: [release, release-linux]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release-linux.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -260,7 +304,7 @@ jobs:
   # O ambiente "microsoft-store" guarda os segredos e aceita uma aprovação à mão antes de cada envio.
   microsoft-store:
     needs: release
-    if: vars.STORE_APP_ID != ''
+    if: ${{ !cancelled() && needs.release.result == 'success' && vars.STORE_APP_ID != '' }}
     runs-on: windows-latest
     timeout-minutes: 60
     environment: microsoft-store
