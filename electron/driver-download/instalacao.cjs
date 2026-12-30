@@ -5,6 +5,8 @@
 const { t } = require('../../src/i18n.js');
 const { lerDireto } = require('../perf/leitura-direta.cjs');
 
+const MAX_JUNTOS = 4;
+
 module.exports = function instalar(ctx) {
   const {
     anteriores, BUSY, DownloadError, INDEX, KEEP_INSTALLED, KEEP_PART, SAFE_NAME, Sig, Silent, announceQueue, crypto, dir,
@@ -49,7 +51,7 @@ module.exports = function instalar(ctx) {
     setPhase(item, 'installing');
     let answer = null;
     try {
-      answer = await elevate('driver-install', { file: item.file, dir, signers: [...item.plan.signers], kind: item.plan.kind, sha256: item.sha256, restorePoint, anterior: antes ? { dest: antes.dest, root: antes.root, infs: antes.infs, vigiar: antes.vigiar } : null, silent: window ? false : (item.plan.silent || false), description: t('system.drivers.nexoAntesInstalarDriver') });
+      answer = await elevate('driver-install', { file: item.file, dir, signers: [...item.plan.signers], kind: item.plan.kind, sha256: item.sha256, juntos: item.juntos ?? [], restorePoint, anterior: antes ? { dest: antes.dest, root: antes.root, infs: antes.infs, vigiar: antes.vigiar } : null, silent: window ? false : (item.plan.silent || false), description: t('system.drivers.nexoAntesInstalarDriver') });
     } catch (error) {
       setPhase(item, 'ready');
       return { ok: false, restart: false, declined: false, restore: null, note: String(error?.message || t('system.drivers.naoConseguiAbrirInstalador')).slice(0, 200) };
@@ -98,7 +100,7 @@ module.exports = function instalar(ctx) {
     }
     if (!result.ok) { setPhase(item, 'ready'); return { ok: false, restart: false, declined: false, restore, note: String(result.note || t('system.drivers.instaladorFechouSemTerminar')).slice(0, 200) }; }
     const index = await readIndex();
-    index[path.basename(item.file)] = now();
+    for (const { file } of [item, ...(item.juntos ?? [])]) index[path.basename(file)] = now();
     await writeIndex(index).catch(() => {});
     setPhase(item, 'installed');
     return { ok: true, restart: result.code === 3010, declined: false, restore, note: result.windowed ? t('system.drivers.esseInstaladorNaoTemModo') : '', ...(result.windowed ? { windowed: true } : {}) };
@@ -140,12 +142,30 @@ module.exports = function instalar(ctx) {
     }
   }
 
+  async function baixarEConferir(item) {
+    await baixar(item);
+    setPhase(item, 'verifying');
+    await verify(item);
+  }
+  /** Os complementos da mesma peça vêm antes do driver, um por um, com as mesmas conferências; se um falhar, o cartão falha. */
+  async function baixarJuntos(item) {
+    const { plan } = item;
+    const prontos = [];
+    try {
+      for (const { url, fileName } of plan.juntos) {
+        item.plan = { ...plan, url, fileName, hash: null };
+        await baixarEConferir(item); // eslint-disable-line no-await-in-loop
+        prontos.push({ file: item.file, sha256: item.sha256 });
+      }
+      item.juntos = prontos;
+    } finally { Object.assign(item, { plan, file: null, sha256: null, received: 0, total: null }); }
+  }
+
   async function run(item) {
     ctx.active += 1;
     try {
-      await baixar(item);
-      setPhase(item, 'verifying');
-      await verify(item);
+      if (item.plan.juntos?.length) await baixarJuntos(item);
+      await baixarEConferir(item);
       setPhase(item, 'ready');
       autoInstall(item);
     } catch (error) {
@@ -158,6 +178,18 @@ module.exports = function instalar(ctx) {
       ctx.active -= 1;
       pump();
     }
+  }
+
+  /** Só pacote da Microsoft leva complementos, e eles passam pelas mesmas regras do principal. */
+  function juntosDe(plan, { domains, signers, kind }) {
+    const lista = Array.isArray(plan.juntos) ? plan.juntos.slice(0, MAX_JUNTOS) : [];
+    if (!lista.length) return [];
+    if (kind !== 'cab' || !signers.every((s) => /^Microsoft /.test(s))) throw new Error(t('system.drivers.arquivoInvalido'));
+    return lista.map(({ url, fileName }) => {
+      if (!SAFE_NAME.test(String(fileName || '')) || !/\.cab$/i.test(fileName) || fileName === plan.fileName) throw new Error(t('system.drivers.arquivoInvalido'));
+      if (!official(url, domains)) throw new Error(t('system.drivers.linkForaSiteOficial'));
+      return Object.freeze({ url, fileName });
+    });
   }
 
   function start(id, plan, { auto = null } = {}) {
@@ -177,7 +209,7 @@ module.exports = function instalar(ctx) {
       if (other.id !== id && other.plan.fileName === plan.fileName && ['queued', 'waiting', 'downloading', 'verifying'].includes(other.phase)) throw new Error(t('system.drivers.esseMesmoArquivoJaEsta'));
     }
     // Cópia: depois de começar, o motor não depende mais da leitura (nem de quem mandou o plano).
-    const frozen = Object.freeze({ url: plan.url, domains: Object.freeze([...domains]), fileName: plan.fileName, signers: Object.freeze([...signers]), kind, hash: hashOf(plan), silent: silentOf(plan) });
+    const frozen = Object.freeze({ url: plan.url, domains: Object.freeze([...domains]), fileName: plan.fileName, signers: Object.freeze([...signers]), kind, hash: hashOf(plan), silent: silentOf(plan), juntos: Object.freeze(juntosDe(plan, { domains, signers, kind })) });
     const item = { id, plan: frozen, phase: 'queued', received: 0, total: null, speed: null, eta: null, error: null, signer: null, file: null, sha256: null, lastEmit: 0, cancel: null, samples: [], auto: auto ? { restorePoint: auto.restorePoint === true, window: auto.window === true } : null };
     items.set(id, item);
     queue.push(id);

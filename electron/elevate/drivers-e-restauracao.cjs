@@ -117,7 +117,24 @@ function launchCore(pathExpr, dirExpr, silent = null, ext = 'exe') {
  */
 const PRECISA_DO_MSI = String.raw`
 if ([string](Get-Service -Name 'msiserver' -ErrorAction SilentlyContinue).StartType -eq 'Disabled') { $r.note = ${nota('system.elevado.windowsInstallerDesativado')}; ${WRITE_RESULT}; return }`;
-function driverInstallBody({ file, dir, signer, signers, kind, sha256 = null, restorePoint = false, silent = null, anterior = null, description = t('system.elevado.nexoAntesInstalarDriver') } = {}) {
+const HASH = /^[0-9a-f]{64}$/i;
+/** Os complementos da mesma peça (.cab da Microsoft): cada cópia é conferida pelo hash e aberta ao lado do driver, para uma instalação só. */
+function abrirJuntos(juntos, { dir, archive, inner }) {
+  if (!juntos.length) return '';
+  const { insideDir } = require('../driver-signature.cjs');
+  if (!archive || inner.length || juntos.length > 4 || !juntos.every((j) => insideDir(j.file, dir) && /\.cab$/i.test(j.file) && HASH.test(String(j.sha256)))) throw new Error(t('system.elevado.arquivoNaoPermitido'));
+  const pares = juntos.map((j) => `@{ f = ${psQuote(j.file)}; h = '${j.sha256.toUpperCase()}' }`).join(', ');
+  return String.raw`
+  foreach ($j in @(${pares})) {
+    $n++; $c = Join-Path $work ('c' + $n + '.cab'); $d = Join-Path $x ('nexo-c' + $n)
+    [System.IO.File]::Copy($j.f, $c, $false)
+    if ([string](Get-FileHash -LiteralPath $c -Algorithm SHA256).Hash -ne $j.h) { $r.changed = $true; $r.note = ${nota('system.elevado.arquivoMudou')}; ${WRITE_RESULT}; return }
+    New-Item -ItemType Directory -Force -Path $d | Out-Null
+    & expand.exe -F:* $c $d | Out-Null
+    if ($LASTEXITCODE -ne 0) { $r.note = ${nota('system.elevado.pacoteNaoAbriu')}; ${WRITE_RESULT}; return }
+  }`;
+}
+function driverInstallBody({ file, dir, signer, signers, kind, sha256 = null, juntos = [], restorePoint = false, silent = null, anterior = null, description = t('system.elevado.nexoAntesInstalarDriver') } = {}) {
   const Sig = require('../driver-signature.cjs');
   const list = Array.isArray(signers) ? signers : [signer];
   if (!Sig.insideDir(file, dir)) throw new Error(t('system.elevado.arquivoNaoPermitido'));
@@ -135,7 +152,7 @@ function driverInstallBody({ file, dir, signer, signers, kind, sha256 = null, re
   // (qualquer programa da Microsoft renomeado para setup.exe passaria). A Microsoft continua valendo no .cat (WHQL).
   const inner = list.filter((name) => !/^Microsoft /.test(name));
   // Só Microsoft (pacote do Catálogo da Microsoft): não roda instalador nenhum, só o .inf com .cat assinado.
-  const hash = /^[0-9a-f]{64}$/i.test(String(sha256 || '')) ? String(sha256).toUpperCase() : null;
+  const hash = HASH.test(String(sha256 || '')) ? String(sha256).toUpperCase() : null;
   if (archive && !hash) throw new Error(t('system.elevado.pacoteSemHashConferir'));
   const vigiar = anterior?.vigiar === true;
   const usaMsi = ext === 'msi' || list.some((quem) => quem.startsWith('Advanced Micro Devices'));
@@ -161,7 +178,7 @@ ${Sig.signatureCoreFor('$dst', list)}
   $r.signature = @{ valid = $sig.valid; signer = $sig.org; status = $sig.status }
   if (-not $sig.valid) { $r.note = ${nota('system.elevado.assinaturaNaoConfere')}; ${WRITE_RESULT}; return }${restore}
 ${launchCore('$dst', '$work', quiet, ext)}${conferir}` : String.raw`
-  $x = Join-Path $work 'x'${open}
+  $x = Join-Path $work 'x'${open}${abrirJuntos(juntos, { dir, archive, inner })}
   $root = $x
   $top = @(Get-ChildItem -LiteralPath $x -Force)
   if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $root = $top[0].FullName }

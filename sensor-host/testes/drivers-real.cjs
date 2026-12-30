@@ -2,6 +2,7 @@
  * Os aparelhos e os drivers deles num Windows de verdade (.github/workflows/sensor-host.yml): a leitura do coletor tem de dizer
  * o mesmo que a do PowerShell que ela substitui, em muito menos tempo e sem deixar sair o código de nenhum aparelho. Duas
  * diferenças são de propósito: o nome de verdade do disco, da porta e da tela, e o fabricante que o INF escreve.
+ * E a conta de electron/drivers/pnp-rank.cjs tem de dar a mesma posição que o Windows gravou para cada driver em uso.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -11,6 +12,7 @@ const { promisify } = require('node:util');
 const { execFile } = require('node:child_process');
 const Drivers = require('../../electron/drivers.cjs');
 const { createPnp } = require('../../electron/drivers/pnp.cjs');
+const Rank = require('../../electron/drivers/pnp-rank.cjs');
 const { systemTool } = require('../../electron/system-path.cjs');
 
 const rodar = promisify(execFile);
@@ -37,6 +39,23 @@ const comNome = (l) => l.map((d) => ({ ...d, nome: COM_APELIDO.has(d.cls) ? '' :
 const chaves = (lista, campos) => lista.map((d) => campos.map((c) => String(d[c] ?? '')).join(' | ')).sort((a, b) => a.localeCompare(b));
 const aMais = (a, b) => { const resto = [...b]; return a.filter((x) => { const i = resto.indexOf(x); if (i >= 0) resto.splice(i, 1); return i < 0; }); };
 
+/** O código do pacote que o Windows usou em cada aparelho, a nota que ele deu e as duas listas da peça. */
+const NOTAS = `$fim = foreach ($p in Get-PnpDevice -PresentOnly) {
+  $v = @{}; Get-PnpDeviceProperty -InstanceId $p.InstanceId -KeyName DEVPKEY_Device_MatchingDeviceId, DEVPKEY_Device_DriverRank, DEVPKEY_Device_HardwareIds, DEVPKEY_Device_CompatibleIds -ErrorAction SilentlyContinue | ForEach-Object { $v[$_.KeyName] = $_.Data }
+  if ($v['DEVPKEY_Device_MatchingDeviceId'] -and $v['DEVPKEY_Device_DriverRank'] -ne $null) { [pscustomobject]@{ usado = [string]$v['DEVPKEY_Device_MatchingDeviceId']; nota = [long]$v['DEVPKEY_Device_DriverRank']; hwids = @($v['DEVPKEY_Device_HardwareIds']); compat = @($v['DEVPKEY_Device_CompatibleIds']) } }
+}
+ConvertTo-Json -InputObject @($fim) -Compress -Depth 4`;
+async function notas() {
+  const lista = JSON.parse((await powershell(NOTAS)).stdout);
+  const erradas = lista.map((a) => ({ usado: a.usado, windows: a.nota % 0x10000, nexo: Rank.posicao([a.usado], a) }))
+    // 0x1000 a mais: o código está na lista de parecidos do pacote, e o Catálogo não separa as duas listas.
+    .filter((a) => a.nexo === null || (a.windows !== a.nexo && a.windows !== a.nexo + 0x1000));
+  const parecidos = lista.filter((a) => a.nota % 0x10000 >= 0x2000).length;
+  console.log(`nota do Windows: ${lista.length} drivers, ${parecidos} por código parecido, ${erradas.length} diferentes ${JSON.stringify(erradas.slice(0, 10))}`);
+  assert.ok(lista.length > 20 && parecidos > 0);
+  assert.deepEqual(erradas, []);
+}
+
 async function principal() {
   const comeco = Date.now();
   const cru = await coletor();
@@ -57,6 +76,7 @@ async function principal() {
   assert.deepEqual(vazou, [], 'o código de um aparelho (onde fica o número de série) nunca sai do coletor');
   assert.ok(nova.devices.length + nova.genericDevices.length > 5);
   assert.equal(diferentes, 0, 'o coletor e o PowerShell dizem o mesmo');
+  await notas();
 }
 
 principal().catch((erro) => { console.error(erro); process.exitCode = 1; });

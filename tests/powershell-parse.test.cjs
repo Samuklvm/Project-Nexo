@@ -29,6 +29,7 @@ function scripts() {
   const pk = { dir: dl, signers: ['ASUSTeK COMPUTER INC.', 'Realtek Semiconductor Corp.'], sha256: 'ab'.repeat(32) };
   out['elevate.driverInstallBody.zip'] = `$NexoOut = 'C:\\x.json'\n${require('../electron/elevate.cjs').driverInstallBody({ ...pk, file: `${dl}\\Realtek_Audio.zip`, kind: 'zip', restorePoint: true })}`;
   out['elevate.driverInstallBody.cab'] = `$NexoOut = 'C:\\x.json'\n${require('../electron/elevate.cjs').driverInstallBody({ ...pk, file: `${dl}\\sp150001.cab`, kind: 'cab' })}`;
+  out['elevate.driverInstallBody.juntos'] = `$NexoOut = 'C:\\x.json'\n${require('../electron/elevate.cjs').driverInstallBody({ file: `${dl}\\base.cab`, dir: dl, kind: 'cab', signers: ['Microsoft Corporation'], sha256: 'a'.repeat(64), juntos: [{ file: `${dl}\\ext.cab`, sha256: 'b'.repeat(64) }] })}`;
   out['elevate.driverInstallBody.exe-hash'] = `$NexoOut = 'C:\\x.json'\n${require('../electron/elevate.cjs').driverInstallBody({ ...pk, signers: ['Dell Inc', 'Dell Inc.'], file: `${dl}\\Realtek-Audio_R1VKP.exe` })}`;
   const antigos = 'C:\\Users\\a\\Documents\\Nexo\\Drivers anteriores';
   out['elevate.driverInstallBody.amd-vigiado'] = `$NexoOut = 'C:\\x.json'\n${require('../electron/elevate.cjs').driverInstallBody({ file: `${dl}\\amd-software.exe`, dir: dl, signers: ['Advanced Micro Devices, Inc.'], silent: 'amd', anterior: { root: antigos, dest: `${antigos}\\2026-12-29 10h00`, infs: ['oem1.inf'], vigiar: true } })}`;
