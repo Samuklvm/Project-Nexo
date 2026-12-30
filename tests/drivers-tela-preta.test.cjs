@@ -51,6 +51,15 @@ test('elevação: script comprido vai num arquivo, conferido pelo SHA-256, e som
   await fs.rm(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 
+test('AMD e .msi: o Windows Installer desativado volta só durante a instalação', () => {
+  const corpo = (extra) => driverInstallBody({ dir: 'C:\\d', file: 'C:\\d\\a.exe', signers: ['Advanced Micro Devices, Inc.'], silent: 'amd', ...extra });
+  const amd = corpo();
+  const [ligar, abrir, devolver] = ['-StartupType Manual', '::Start($psi)', '-StartupType Disabled'].map((trecho) => amd.indexOf(trecho));
+  assert.ok(ligar > 0 && ligar < abrir && abrir < devolver);
+  assert.match(corpo({ file: 'C:\\d\\a.msi', signers: ['Intel Corporation'], silent: 'msi' }), /msiserver/);
+  assert.doesNotMatch(corpo({ signers: ['NVIDIA Corporation'], silent: 'nvidia' }), /msiserver/);
+});
+
 test('NVIDIA: o código 1 só é "reinicie o PC" quando o driver mudou mesmo', () => {
   assert.deepEqual(Silent.outcome('nvidia', 1, { trocou: true }), { ok: true, restart: true });
   assert.deepEqual(Silent.outcome('nvidia', 1), { ok: false });

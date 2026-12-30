@@ -10,6 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { pacotesDas } = require('../../electron/drivers/anterior.cjs');
 const { guardarAnterior, stampName } = require('../../electron/driver-backup.cjs');
+const { DEVOLVER_MSI, LIGAR_MSI } = require('../../electron/elevate/drivers-e-restauracao.cjs');
 const { createElevator } = require('../../electron/elevate/servicos-e-ajustes.cjs');
 const { antes, depois } = require('../../electron/elevate/vigia-da-tela.cjs');
 const { systemTool } = require('../../electron/system-path.cjs');
@@ -45,7 +46,27 @@ async function instalarDeVerdade(anterior) {
   return resposta;
 }
 
+/** O Windows Installer desativado volta só durante a instalação, e fica de novo desativado. */
+async function windowsInstaller() {
+  const r = await comoAdministrador(String.raw`
+$r = @{ note = '' }
+function Jeito { [string](Get-Service -Name 'msiserver').StartType }
+$r.eraAssim = Jeito
+try {
+  Set-Service -Name 'msiserver' -StartupType Disabled
+  $r.antes = Jeito
+${LIGAR_MSI}
+  $r.durante = Jeito
+ ${DEVOLVER_MSI}
+  $r.depois = Jeito
+} catch { $r.note = $_.Exception.Message } finally { Set-Service -Name 'msiserver' -StartupType $r.eraAssim -ErrorAction SilentlyContinue }
+$r | ConvertTo-Json -Compress | Set-Content -LiteralPath $NexoOut -Encoding UTF8`);
+  console.log('Windows Installer desativado:', JSON.stringify(r));
+  assert.deepEqual([r.antes, r.durante, r.depois, r.note], ['Disabled', 'Manual', 'Disabled', '']);
+}
+
 async function principal() {
+  await windowsInstaller();
   const lista = await ler();
   const peca = escolherPeca(lista.filter((a) => /^oem\d+\.inf$/i.test(String(a.inf))));
   const root = path.join(await fs.realpath(os.tmpdir()), 'Nexo', 'Drivers anteriores');
