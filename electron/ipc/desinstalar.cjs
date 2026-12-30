@@ -8,6 +8,7 @@ const os = require('os');
 const path = require('path');
 const { systemTool } = require('../system-path.cjs');
 const { linuxPrivileged } = require('../elevate.cjs');
+const { NA_LOJA } = require('../loja-microsoft.cjs');
 const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
@@ -16,6 +17,22 @@ module.exports = function instalar(nx) {
   // ---- Desinstalação completa ----
   // A lista de alvos abaixo precisa ficar alinhada com `customUnInstall` em installer/installer.nsh.
   const psQuote = (value) => `'${String(value).replace(/['\u2018\u2019\u201A\u201B]/g, (q) => q + q)}'`;
+
+  /** Planos de energia criados pelo laboratório: volta ao Equilibrado se um deles estiver ativo e apaga todos. */
+  const APAGAR_PLANOS = String.raw`$active = (powercfg /getactivescheme | Out-String)
+foreach ($line in (powercfg /list)) { if ($line -match 'Nexo (Lab|.{1,3}Ajustado)' -and $line -match '([0-9a-fA-F]{8}-[0-9a-fA-F-]{27})') { $g = $Matches[1]; if ($active -match $g) { powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e | Out-Null }; powercfg /delete $g | Out-Null } }`;
+
+  /** Versão da Microsoft Store: quem tira o programa é o Windows. O Nexo apaga o que é dele e abre a lista de aplicativos. */
+  const buildStoreScript = ({ pid }) => String.raw`
+$ErrorActionPreference = 'SilentlyContinue'
+Wait-Process -Id ${pid} -Timeout 60
+Start-Sleep -Milliseconds 800
+foreach ($d in @((Join-Path $env:APPDATA 'nexo-device-care'), (Join-Path $env:LOCALAPPDATA 'nexo-device-care'))) { Remove-Item -LiteralPath $d -Recurse -Force }
+Remove-Item -LiteralPath 'HKCU:\Software\NexoDeviceCare' -Recurse -Force
+Remove-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'NexoLabRecovery' -Force
+${APAGAR_PLANOS}
+Start-Process 'ms-settings:appsfeatures'
+`;
 
   function buildRemovalScript({ installDir, uninstaller, pid }) {
     return String.raw`
@@ -49,9 +66,7 @@ Remove-Item -LiteralPath 'HKCU:\Software\NexoDeviceCare' -Recurse -Force
 Remove-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'NexoDeviceCare' -Force
 Remove-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run' -Name 'NexoDeviceCare' -Force
 Remove-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'NexoLabRecovery' -Force
-# Planos de energia criados pelo laboratório: volta ao Equilibrado se um deles estiver ativo e apaga todos
-$active = (powercfg /getactivescheme | Out-String)
-foreach ($line in (powercfg /list)) { if ($line -match 'Nexo (Lab|.{1,3}Ajustado)' -and $line -match '([0-9a-fA-F]{8}-[0-9a-fA-F-]{27})') { $g = $Matches[1]; if ($active -match $g) { powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e | Out-Null }; powercfg /delete $g | Out-Null } }
+${APAGAR_PLANOS}
 
 # Caches do próprio Windows que guardam o caminho do programa
 $caches = @(
@@ -104,16 +119,16 @@ if ($left.Count -eq 0) {
     }
     await nx.dns.devolver().catch(() => {}); // o DNS da rede de volta
     await nx.inicioRapido.parar().catch(() => {}); // um teste no meio deixaria o valor dele no Registro
+    const abrir = (script) => {
+      spawn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', script], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      setTimeout(() => app.quit(), 400);
+      return { ok: true };
+    };
+    if (NA_LOJA) { await labRecover().catch(() => {}); return abrir(buildStoreScript({ pid: process.pid })); }
     const installDir = path.dirname(process.execPath);
     const names = await fs.readdir(installDir);
     const uninstallerName = names.find((name) => /^Uninstall .*\.exe$/i.test(name));
     if (!uninstallerName) throw new Error(t('desinstalar.naoEncontreiDesinstaladorDestaInstalacao'));
-    const script = buildRemovalScript({ installDir, uninstaller: path.join(installDir, uninstallerName), pid: process.pid });
-    const helper = spawn(systemTool('powershell.exe'), ['-NoLogo', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', script], {
-      detached: true, stdio: 'ignore', windowsHide: true
-    });
-    helper.unref();
-    setTimeout(() => app.quit(), 400);
-    return { ok: true };
+    return abrir(buildRemovalScript({ installDir, uninstaller: path.join(installDir, uninstallerName), pid: process.pid }));
   });
 };

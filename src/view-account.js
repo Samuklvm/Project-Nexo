@@ -73,10 +73,16 @@
 
   /* ---------- Segundo plano ---------- */
   const TOGGLES = { 'set-tray': 'tray', 'set-auto': 'autoSession', 'set-login': 'openAtLogin', 'set-covers': 'onlineCovers', 'set-arrumar': 'arrumarJogo', 'set-criacao': 'arrumarCriacao', 'set-espera': 'limparEspera', 'set-dns-reserva': 'dnsReserva', 'set-placa-fria': 'placaFria', 'set-nvidia-studio': 'nvidiaStudio', 'set-gamemode': 'pedirGameMode' };
+  let daLoja = false; // versão da Microsoft Store: quem liga o início é o Windows
   let semEspera = false; // o serviço de ajustes não está neste PC
   function applySettings(settings) {
     for (const [id, key] of Object.entries(TOGGLES)) document.getElementById(id).checked = Boolean(settings[key]);
     document.getElementById('set-login').disabled = !settings.packaged;
+    if (settings.loja && !daLoja) {
+      daLoja = true;
+      const ajuda = document.querySelector('[data-i18n="settings.background.loginHelp"]');
+      if (ajuda) { ajuda.dataset.i18n = 'settings.background.loginStore'; ajuda.textContent = t('settings.background.loginStore'); }
+    }
     document.getElementById('set-espera').disabled = semEspera || !settings.arrumarJogo; // faz parte do cuidado de cima
     document.getElementById('set-dns-reserva').disabled = semEspera;
     document.getElementById('set-criacao').disabled = !settings.arrumarJogo;
@@ -87,6 +93,11 @@
   }
   for (const [id, key] of Object.entries(TOGGLES)) {
     document.getElementById(id).addEventListener('change', async (event) => {
+      if (daLoja && key === 'openAtLogin') {
+        event.target.checked = false;
+        try { await bridge.openWindowsSettings('startup'); } catch (error) { showToast(error.message); }
+        return;
+      }
       try { applySettings(await bridge.setSettings({ [key]: event.target.checked })); event.target.dispatchEvent(new CustomEvent('nexo:guardado')); }
       catch (error) { event.target.checked = !event.target.checked; showToast(error.message || t('settings.saveFail')); }
     });

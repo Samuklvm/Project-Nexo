@@ -108,11 +108,16 @@
   $$('[data-link]').forEach((button) => button.addEventListener('click', () => desktopBridge?.openLink?.(button.dataset.link)));
 
   const commonItems = () => [t('settings.uninstall.i1'), t('settings.uninstall.i2'), t('settings.uninstall.i7'), t('settings.uninstall.i8')];
+  let daLoja = false; // versão da Microsoft Store: quem tira o programa é o Windows
+  function pedidoDeDesinstalar() {
+    if (Nexo.platform === 'linux') return { body: t('settings.uninstall.linux'), items: commonItems() };
+    if (daLoja) return { body: t('settings.uninstall.store'), items: [t('settings.uninstall.i2'), t('settings.uninstall.i4'), t('settings.uninstall.i7'), t('settings.uninstall.i8')] };
+    return { body: t('settings.uninstall.askWin'), items: [...commonItems(), t('settings.uninstall.i3'), t('settings.uninstall.i4'), t('settings.uninstall.i5'), t('settings.uninstall.i6')] };
+  }
   document.getElementById('uninstall-app').addEventListener('click', async () => {
     const confirmed = await Nexo.confirm({
       title: t('settings.uninstall.askTitle'),
-      body: Nexo.platform === 'linux' ? t('settings.uninstall.linux') : t('settings.uninstall.askWin'),
-      items: Nexo.platform === 'linux' ? commonItems() : [...commonItems(), t('settings.uninstall.i3'), t('settings.uninstall.i4'), t('settings.uninstall.i5'), t('settings.uninstall.i6')],
+      ...pedidoDeDesinstalar(),
       confirmLabel: t('settings.uninstall.do'), tone: 'danger'
     });
     if (!confirmed) return;
@@ -132,6 +137,9 @@
       setText('updates-current-version', info.version);
       setText('data-size', formatBytes(info.userDataBytes));
       setText('data-path', info.userDataPath);
+      daLoja = info.loja === true;
+      const texto = document.querySelector('[data-i18n="settings.uninstall.win"]');
+      if (daLoja && texto) { texto.dataset.i18n = 'settings.uninstall.store'; texto.textContent = t('settings.uninstall.store'); }
       document.getElementById('uninstall-app').disabled = !info.packaged;
       document.getElementById('uninstall-app').title = info.packaged ? '' : t('settings.data.disponivelVersaoInstalada');
     } catch { /* informações opcionais */ }

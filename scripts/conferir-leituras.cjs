@@ -27,6 +27,28 @@ async function telaDoNexo(navegador, fim) {
   throw new Error('A tela do Nexo não apareceu em 90 s.');
 }
 
+/** Versão da Microsoft Store (conferir-msix.ps1): o Nexo sabe de onde veio e não procura instalador no GitHub. */
+async function conferirLoja(tela) {
+  const visto = await tela.evaluate(async () => {
+    const ponte = window.nexoDesktop;
+    await ponte.cloudSet({ telemetry: false, count: false }); // grava no Registro: o script confere por fora se chegou lá
+    await ponte.setSettings({ tray: false }); // e este, em AppData
+    window.Nexo.go('updates');
+    await window.Nexo.checkForUpdates();
+    await new Promise((ok) => { setTimeout(ok, 2000); });
+    return {
+      info: await ponte.getAppInfo(), atualizacao: (await ponte.checkForUpdates()).state, sensores: (await ponte.getSensorService()).supported,
+      titulo: document.getElementById('update-state-heading').textContent, esperado: window.NexoI18n.t('settings.update.store')
+    };
+  });
+  console.log('Loja:', JSON.stringify(visto));
+  const erros = [];
+  if (visto.info.loja !== true) erros.push('O Nexo não percebeu que veio da Store.');
+  if (visto.atualizacao !== 'store' || visto.titulo !== visto.esperado) erros.push('A tela de atualização não é a da Store.');
+  if (visto.sensores !== false) erros.push('A versão da Store ofereceu o serviço de sensores.');
+  return erros;
+}
+
 async function conferir() {
   const fim = Date.now() + PRAZO_MS;
   const navegador = await conectar(fim);
@@ -60,6 +82,8 @@ async function conferir() {
   const fatos = await tela.evaluate(() => window.nexoDesktop.getSystemFacts());
   console.log('Atlas:', JSON.stringify(fatos));
   if (!Number.isFinite(fatos.build)) erros.push('As leituras do Atlas não chegaram.');
+
+  if (process.env.NEXO_CONFERIR_LOJA) erros.push(...await conferirLoja(tela));
 
   // Os erros de antes de o Playwright entrar (a abertura do app) só estão no registro do próprio Nexo.
   const registrados = await tela.evaluate(async () => {

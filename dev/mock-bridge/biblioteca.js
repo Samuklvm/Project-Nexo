@@ -259,7 +259,7 @@
     quietHours: async () => quieto, onQuietHours: () => () => {},
     saveQuietHours: async ({ ligado, grade }) => { quieto = { ligado, grade, agora: false, quieto: false, porque: null, muda: ligado ? Date.now() + 5 * 3600000 : null }; return quieto; },
     gameTuning: async () => ({ disponivel: true, servico: true, ultimo: { nome: 'Hollow Knight: Silksong', em: Date.now(), aberto: true, nucleos: 'cache', fundo: 6, abas: 14, energia: 'subiu', memoria: 2.4 * 1024 ** 3 } }),
-    getSettings: async () => ({ ...settings }), setSettings: async (patch) => { Object.assign(settings, patch); listeners.settings.forEach((cb) => cb({ ...settings })); return { ...settings }; },
+    getSettings: async () => ({ ...settings, ...(/[?&]loja/.test(location.search) ? { packaged: true, loja: true } : {}) }), setSettings: async (patch) => { Object.assign(settings, patch); listeners.settings.forEach((cb) => cb({ ...settings })); return { ...settings }; },
     onSettingsChanged: (cb) => { listeners.settings.add(cb); return () => listeners.settings.delete(cb); }, onWatchGame: () => () => {}, currentWatchedGame: async () => null,
     // Página do jogo: loja, conquistas e novidades de exemplo (o formato que o processo principal devolve).
     getGameDetails: async (id) => {

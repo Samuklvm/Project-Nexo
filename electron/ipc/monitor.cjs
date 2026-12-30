@@ -196,7 +196,7 @@ module.exports = function instalar(nx) {
   const SETTINGS_PAGES = { startup: 'ms-settings:startupapps', power: 'ms-settings:powersleep', storage: 'ms-settings:storagesense', graphics: 'ms-settings:display-advancedgraphics',
     gamemode: 'ms-settings:gaming-gamemode', display: 'ms-settings:display-advanced', captures: 'ms-settings:gaming-gamedvr', recovery: 'ms-settings:recovery', coreisolation: 'windowsdefender://coreisolation',
     windowsupdate: 'ms-settings:windowsupdate', gamebar: 'ms-settings:gaming-gamebar', wifi: 'ms-settings:network-wifi', bluetooth: 'ms-settings:bluetooth', sound: 'ms-settings:sound',
-    defaultapps: 'ms-settings:defaultapps', backgroundapps: 'ms-settings:privacy-backgroundapps', battery: 'ms-settings:batterysaver' };
+    defaultapps: 'ms-settings:defaultapps', backgroundapps: 'ms-settings:privacy-backgroundapps', battery: 'ms-settings:batterysaver', store: 'ms-windows-store://downloadsandupdates' };
   registerIpcHandler('system:open-settings', async (_event, page) => {
     if (IS_LINUX) throw new Error(t('monitor.estaTelaConfiguracoesWindowsLinux'));
     const uri = Object.hasOwn(SETTINGS_PAGES, String(page)) ? SETTINGS_PAGES[page] : null;

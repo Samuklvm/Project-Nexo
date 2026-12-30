@@ -8,6 +8,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const { fitWorkArea } = require('../window-bounds.cjs');
 const { systemMonitor } = require('../system-path.cjs');
+const { peloInstalador } = require('../loja-microsoft.cjs');
 const { t } = require('../../src/i18n.js');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
@@ -32,7 +33,7 @@ module.exports = function instalar(nx) {
   // Barra de tarefas do Windows: grava na própria janela o ID, o ícone (do .exe instalado) e o nome. Assim o Windows
   // não depende do cache de ícones nem de um atalho antigo (que mostrava "Electron" ou um ícone em branco).
   function pinTaskbarIdentity(win) {
-    if (process.platform !== 'win32' || !app.isPackaged || typeof win?.setAppDetails !== 'function') return;
+    if (process.platform !== 'win32' || !peloInstalador(app) || typeof win?.setAppDetails !== 'function') return;
     try {
       win.setAppDetails({ appId: APP_USER_MODEL_ID, appIconPath: process.execPath, appIconIndex: 0, relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: 'Nexo Device Care' });
     } catch (error) {

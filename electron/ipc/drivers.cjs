@@ -18,6 +18,7 @@ const DriverRules = require('../../src/drivers.js');
 const DriverSig = require('../driver-signature.cjs');
 const { createJanelaAmd } = require('../drivers/janela-amd.cjs');
 const Externos = require('../external-whitelist.cjs');
+const { NA_LOJA } = require('../loja-microsoft.cjs');
 const { t } = require('../../src/i18n.js');
 
 const SEGURADOS = 'drivers-segurados'; // as versões de que a pessoa voltou: { cartão: versão }
@@ -356,6 +357,7 @@ module.exports = function instalar(nx) {
   registerIpcHandler('app:info', async () => ({
     version: app.getVersion(),
     packaged: app.isPackaged,
+    loja: NA_LOJA,
     platform: process.platform,
     userDataPath: app.getPath('userData'),
     userDataBytes: await directorySize(app.getPath('userData'))
