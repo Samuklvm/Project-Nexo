@@ -173,6 +173,9 @@ test('i18n:sync: acha o diff por hash, recusa placeholder perdido, grava na orde
     assert.deepEqual(Sync.accept(so, '{"a.two":"Quit"}').ok, { 'a.dois': 'Quit' }, 'uma chave só: o nome copiado errado não perde a tradução');
     assert.deepEqual(Sync.accept(p.en.traduzir, '{"a.two":"Quit"}').ok, {}, 'num lote, nome errado continua recusado');
     assert.deepEqual(Sync.accept(p.en.traduzir, 'não é json').falhas, ['a.um', 'a.dois']);
+    const nome = [{ ns: 'common', key: 'a.nome', text: 'O Nexo volta ao plano de antes' }];
+    assert.deepEqual(Sync.accept(nome, '{"a.nome":"Durante il test il PC si scalda"}', 'it').falhas, ['a.nome'], 'sem o nome do app, é texto de outra chave');
+    assert.deepEqual(Sync.accept(nome, '{"a.nome":"Nexo ripristina il piano"}', 'it').falhas, []);
     for (const lang of Sync.TARGETS) Sync.writeLang(dir, state, lang, { 'a.um': `Hi {nome} ${lang}`, 'a.dois': 'Quit' });
     const hashes = Sync.writeHashes(dir, state);
     assert.deepEqual(Object.keys(hashes).sort(), ['a.dois', 'a.um']);
