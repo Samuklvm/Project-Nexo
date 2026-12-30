@@ -21,10 +21,11 @@ const ESTADOS = [...APAGAVEIS, 'CommitStarted', 'PreProcessing', 'Certification'
 /** A situação que a Store respondeu, só se for uma das documentadas: o texto vai para o registro da release. */
 const estado = (valor) => ESTADOS.find((nome) => nome === valor) || 'desconhecida';
 
-/** O número de um envio, que entra no endereço do próximo pedido. */
+const DIGITOS = [...'0123456789'];
+/** O número de um envio, que entra no endereço do próximo pedido: escrito de novo, algarismo por algarismo. */
 function numero(id) {
   if (!/^\d{1,30}$/.test(String(id))) throw new Error('A Store devolveu um envio sem número.');
-  return BigInt(id).toString();
+  return Array.from(String(id), (letra) => DIGITOS.find((algarismo) => algarismo === letra)).join('');
 }
 
 const dormir = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
