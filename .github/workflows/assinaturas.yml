@@ -1,0 +1,80 @@
+name: Pacote da Store e assinaturas
+
+# Prova, sem nenhum segredo, o que a release faz quando as chaves existirem: o pacote MSIX instala, abre e lê o PC num
+# Windows de verdade, e a assinatura GPG confere (e reprova arquivo mexido) num Ubuntu de verdade.
+
+on:
+  pull_request:
+    paths: ['scripts/msix-config.cjs', 'scripts/conferir-msix.ps1', 'scripts/conferir-leituras.cjs', 'scripts/assinar-somas.sh', 'installer/msix/**', 'electron/loja-microsoft.cjs', '.github/workflows/assinaturas.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: assinaturas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  msix:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Apply pinned dependency compatibility patches
+        run: node node_modules/patch-package/index.js
+
+      - name: Montar o MSIX com uma identidade de teste
+        run: npm run dist:msix
+        env:
+          MSIX_IDENTITY_NAME: NexoTeste.NexoDeviceCare
+          MSIX_PUBLISHER: CN=Nexo Teste
+
+      - name: Playwright (só para olhar a tela do Nexo)
+        shell: bash
+        run: npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund playwright-core@1.63.0
+
+      - name: Instalar, abrir, conferir e tirar
+        shell: pwsh
+        run: |
+          Add-Content -Path "$env:SystemRoot\System32\drivers\etc\hosts" -Value "`n127.0.0.1 nexo-api.nexo-device-care.workers.dev"
+          ./scripts/conferir-msix.ps1 -Pacote (Get-ChildItem release/Nexo-*.appx | Select-Object -First 1).FullName -Editor 'CN=Nexo Teste' -Identidade 'NexoTeste.NexoDeviceCare'
+
+  gpg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Assinar, conferir e reprovar arquivo mexido
+        run: node --test tests/assinaturas.test.cjs

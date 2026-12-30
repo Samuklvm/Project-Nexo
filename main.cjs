@@ -12,6 +12,7 @@ const path = require('path');
 const { systemTool } = require('./electron/system-path.cjs');
 const AdminRelaunch = require('./electron/admin-relaunch.cjs');
 const AdminTask = require('./electron/admin-task.cjs');
+const { NA_LOJA, peloInstalador } = require('./electron/loja-microsoft.cjs');
 
 const nx = {}; // o que as partes do processo principal (electron/ipc/*.cjs) dividem
 // Cada parte se instala na ordem em que o código rodava quando tudo morava aqui.
@@ -109,7 +110,7 @@ function bringToFront() {
 
 /** Já admin numa instalação em Arquivos de Programas: garante as tarefas desta conta (a próxima abertura dispensa o UAC). */
 function ensureAdminTasks(sid) {
-  if (process.platform !== 'win32' || !app.isPackaged || !sid) return;
+  if (process.platform !== 'win32' || !peloInstalador(app) || !sid) return;
   setTimeout(() => {
     AdminTask.ensureTasks({
       sid, exePath: process.execPath, scriptPath: path.join(process.resourcesPath, 'admin-task.ps1'),
@@ -167,13 +168,13 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     // A conferência só segura a janela quando o trabalho vem antes dela ('antes'); no normal, roda com a janela já aberta.
     let adminCheckOnce = null;
     const checkAdmin = () => {
-      adminCheckOnce ||= AdminRelaunch.shouldRelaunch({ isPackaged: app.isPackaged, argv: process.argv, run: (file, args) => runCode(file, args, ADMIN_PROBE_MS), servicoBasta })
+      adminCheckOnce ||= AdminRelaunch.shouldRelaunch({ isPackaged: peloInstalador(app), argv: process.argv, run: (file, args) => runCode(file, args, ADMIN_PROBE_MS), servicoBasta })
         .catch(() => ({ relaunch: false, admin: null, timing: 'nunca', sid: null }))
         .then((check) => { if (check.admin !== null) nx.nexoAdminCache = check.admin; return check; });
       return adminCheckOnce;
     };
     // Início com o Windows (escondido, sem admin): a tarefa da bandeja abre a cópia elevada sem UAC, e esta fecha.
-    if (process.platform === 'win32' && app.isPackaged && AdminRelaunch.relaunchTiming(process.argv) === 'nunca') {
+    if (process.platform === 'win32' && peloInstalador(app) && AdminRelaunch.relaunchTiming(process.argv) === 'nunca') {
       const adminCheck = await checkAdmin();
       if (adminCheck.reason === 'escondido' && await AdminTask.runTask({ sid: adminCheck.sid, kind: 'bandeja', run: (file, args) => runCode(file, args, ADMIN_PROBE_MS) })) {
         app.releaseSingleInstanceLock();
@@ -200,7 +201,8 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     try { if (!globalShortcut.register(TRAVOU_ATALHO, async () => notifyTravou(await travouAgora()))) crumb('caixa-preta', 'atalho-ocupado', TRAVOU_ATALHO); } catch { /* sem atalho global */ }
     // Rodando do código (npm start) usa outro ID: senão o Windows grava "Electron" e o ícone do electron.exe
     // no cache do ID do app instalado, e a barra de tarefas mostra isso mesmo depois de reinstalar.
-    if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? APP_USER_MODEL_ID : `${APP_USER_MODEL_ID}.dev`);
+    // Pela Store o ID é o do pacote: trocar aqui faria os avisos do Windows sumirem.
+    if (process.platform === 'win32' && !NA_LOJA) app.setAppUserModelId(app.isPackaged ? APP_USER_MODEL_ID : `${APP_USER_MODEL_ID}.dev`);
     Menu.setApplicationMenu(null);
     // Se um teste do laboratório ficou pela metade (queda de energia, travamento), volta ao plano original antes de tudo.
     const recovered = await labRecover().catch(() => ({ recovered: false }));
@@ -213,13 +215,13 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     await loadConnections();
     // A entrada do início com o Windows guarda o caminho do Nexo: depois de mudar para Arquivos de Programas, a antiga
     // apontaria para a pasta que não existe mais. Regravar a cada abertura mantém o caminho certo.
-    if (process.platform === 'win32' && app.isPackaged && nx.settings.openAtLogin) app.setLoginItemSettings({ openAtLogin: true, name: 'NexoDeviceCare', args: ['--hidden'] });
+    if (process.platform === 'win32' && peloInstalador(app) && nx.settings.openAtLogin) app.setLoginItemSettings({ openAtLogin: true, name: 'NexoDeviceCare', args: ['--hidden'] });
     createWindow();
     // A cópia elevada que a tarefa abriu nasce sem o direito de vir para a frente: sobe a janela por cima uma vez.
     if (ADMIN_HANDOFF && !startHidden) nx.mainWindow.once('show', () => bringToFront());
     if (process.platform === 'win32') AdminRelaunch.watchShowSignal({ dir: app.getPath('userData'), onShow: showWindow, watch: require('fs').watch, read: (file) => require('fs').readFileSync(file, 'utf8') });
     // A janela abre sempre primeiro (correção da 0.11.15); com ela na frente, pede o UAC para virar admin.
-    if (process.platform === 'win32' && app.isPackaged && AdminRelaunch.relaunchTiming(process.argv) !== 'antes') {
+    if (process.platform === 'win32' && peloInstalador(app) && AdminRelaunch.relaunchTiming(process.argv) !== 'antes') {
       const windowLoaded = new Promise((resolve) => { nx.mainWindow.webContents.once('did-finish-load', resolve); });
       checkAdmin().then(async (adminCheck) => {
         if (adminCheck.admin === true) { ensureAdminTasks(adminCheck.sid); return; }
@@ -233,7 +235,7 @@ if (!gotSingleLock && !ADMIN_HANDOFF) {
     applyTray();
     // Cortex: memória eterna + ciclo. Falha aqui nunca impede o app de abrir (vira um Cortex desligado e um registro).
     startCortex().catch((error) => errorLog.record({ source: 'cortex', level: 'erro', message: `O Cortex não começou: ${error?.message || error}`, context: { etapa: 'abrir' } }));
-    if (process.platform === 'win32' && app.isPackaged) setTimeout(() => autoSensorSetup().catch(() => {}), 5000);
+    if (process.platform === 'win32' && peloInstalador(app)) setTimeout(() => autoSensorSetup().catch(() => {}), 5000);
     nx.perfisJogo.abrir().catch((error) => console.error('[observador de jogos]', error));
 
     app.on('activate', () => {

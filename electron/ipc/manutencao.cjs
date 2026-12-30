@@ -12,6 +12,7 @@ const { protegido } = require('../criacao/nunca-apagar.cjs');
 const { decodeConsole } = require('../console-text.cjs');
 const { systemTool } = require('../system-path.cjs');
 const { linuxPrivileged } = require('../elevate.cjs');
+const { NA_LOJA, estadoDaLoja } = require('../loja-microsoft.cjs');
 const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
@@ -228,6 +229,7 @@ module.exports = function instalar(nx) {
 
   const downloadedStatus = () => ({ state: 'downloaded', version: nx.updateAvailableVersion, currentVersion: app.getVersion(), releaseName: nx.updateReleaseInfo?.releaseName, releaseDate: nx.updateReleaseInfo?.releaseDate, releaseNotes: nx.updateReleaseInfo?.releaseNotes });
   registerIpcHandler('updates:check', async () => {
+    if (NA_LOJA) return estadoDaLoja(app.getVersion());
     if (!app.isPackaged) return { state: 'development', version: app.getVersion() };
     if (nx.updateDownloaded) return downloadedStatus();
     if (nx.updateDownloadInProgress) return { state: 'downloading', version: nx.updateAvailableVersion, ...releaseFields(), ...nx.updateProgress };
@@ -265,6 +267,7 @@ module.exports = function instalar(nx) {
   });
 
   registerIpcHandler('updates:download', async (_event, mesmoAssim) => {
+    if (NA_LOJA) return estadoDaLoja(app.getVersion());
     if (!app.isPackaged) return { state: 'development', version: app.getVersion() };
     if (nx.updateDownloaded) return downloadedStatus();
     if (nx.updateCheckInProgress) return { state: 'checking', currentVersion: app.getVersion() };

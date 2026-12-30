@@ -192,9 +192,16 @@ jobs:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
       SITE_DISPATCH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
       WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
     permissions:
       contents: write
     steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+
       - name: Publish SHA256SUMS.txt
         run: |
           mkdir -p assets && cd assets
@@ -204,6 +211,20 @@ jobs:
           gh release upload "$RELEASE_TAG" ../SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # GPG: a assinatura do SHA256SUMS.txt vale para todos os arquivos da lista (GPG_PRIVATE_KEY e GPG_PASSPHRASE).
+      - name: Sign SHA256SUMS.txt with GPG (optional)
+        if: env.GPG_PRIVATE_KEY != ''
+        run: |
+          scripts/assinar-somas.sh SHA256SUMS.txt
+          gh release upload "$RELEASE_TAG" SHA256SUMS.txt.asc nexo-release-key.asc --repo "$GITHUB_REPOSITORY" --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+      - name: Skip GPG
+        if: env.GPG_PRIVATE_KEY == ''
+        run: echo 'Sem GPG_PRIVATE_KEY, o SHA256SUMS.txt saiu sem assinatura.'
 
       # Site: o repositório do site recebe o evento nexo_release_published (PAT com acesso só a ele: SITE_DISPATCH_TOKEN).
       - name: Tell the site a release was published (optional)
@@ -233,3 +254,66 @@ jobs:
       - name: Skip winget
         if: env.WINGET_TOKEN == ''
         run: echo 'Sem WINGET_TOKEN, o winget não recebeu esta versão.'
+
+  # Microsoft Store: monta o MSIX com a identidade do Partner Center e manda o envio (scripts/loja.cjs). Só existe com a
+  # variável STORE_APP_ID no repositório; sem ela, o job nem começa. Se falhar, a release do GitHub já está publicada.
+  # O ambiente "microsoft-store" guarda os segredos e aceita uma aprovação à mão antes de cada envio.
+  microsoft-store:
+    needs: release
+    if: vars.STORE_APP_ID != ''
+    runs-on: windows-latest
+    timeout-minutes: 60
+    environment: microsoft-store
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Apply pinned dependency compatibility patches
+        run: node node_modules/patch-package/index.js
+
+      - name: Fetch PresentMon (version and SHA-256 pinned)
+        continue-on-error: true
+        run: node scripts/fetch-presentmon.cjs
+
+      - name: Write Google OAuth client (optional)
+        run: node scripts/write-google-oauth.cjs
+        env:
+          GOOGLE_OAUTH_JSON: ${{ secrets.GOOGLE_OAUTH_JSON }}
+
+      - name: Build the MSIX package
+        run: npm run dist:msix
+        env:
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+
+      - name: Submit to the Microsoft Store
+        shell: pwsh
+        run: |
+          $pacote = Get-ChildItem release/Nexo-*.appx | Select-Object -First 1
+          Compress-Archive -Path $pacote.FullName -DestinationPath envio.zip
+          node scripts/loja.cjs --pacote $pacote.FullName --zip envio.zip
+          exit $LASTEXITCODE
+        env:
+          STORE_APP_ID: ${{ vars.STORE_APP_ID }}
+          STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+          STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+          STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}

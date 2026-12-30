@@ -34,8 +34,8 @@ const REGRAS = Object.freeze({
   oauth: { hosts: ['accounts.google.com', 'login.microsoftonline.com', 'login.live.com', 'openrouter.ai'] },
   // Link de uma resposta da IA ou de uma página aberta pelo app: https comum, a pessoa já viu o endereço.
   link: { qualquerHttps: true },
-  // Páginas das Configurações do Windows e da Segurança do Windows.
-  configuracoes: { esquema: /^(ms-settings:[a-z][a-z-]{1,60}|windowsdefender:\/\/coreisolation)$/ },
+  // Páginas das Configurações do Windows, da Segurança do Windows e a lista de atualizações da Microsoft Store.
+  configuracoes: { esquema: /^(ms-settings:[a-z][a-z-]{1,60}|windowsdefender:\/\/coreisolation|ms-windows-store:\/\/downloadsandupdates)$/ },
   // Launchers de jogos: só os formatos que a biblioteca gera.
   lancador: { esquema: /^(steam:\/\/(rungameid|install)\/\d+|com\.epicgames\.launcher:\/\/apps\/[\w%.-]+\?action=launch&silent=true|uplay:\/\/launch\/\d+\/0)$/ }
 });

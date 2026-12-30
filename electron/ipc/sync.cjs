@@ -16,6 +16,7 @@ const { createMedidas } = require('../telemetria/medidas.cjs');
 const { createColetaRapida } = require('../telemetria/ingest-client.cjs');
 const { vaultDe } = require('../vault-async.cjs');
 const Externos = require('../external-whitelist.cjs');
+const { NA_LOJA } = require('../loja-microsoft.cjs');
 const { t } = require('../../src/i18n.js');
 const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.cjs): os caminhos continuam relativos a ela
 
@@ -134,7 +135,7 @@ module.exports = function instalar(nx) {
     return {
       hw: { cpuVendor: /amd|ryzen/i.test(model) ? 'AMD' : /intel/i.test(model) ? 'Intel' : model ? 'Outro' : null, cpuModel: model || null, cores: cpus.length, ramGB: Math.round(os.totalmem() / 1024 ** 3), gpuVendor, gpuModels, osBuild: os.release(), arch: process.arch, displays, drives },
       sensors,
-      system: { locale: String(app.getLocale?.() || '').slice(0, 12), electron: process.versions.electron, channel: IS_LINUX ? (process.env.APPIMAGE ? 'appimage' : 'deb') : app.isPackaged ? 'instalador' : 'dev', autostart: Boolean(nx.settings.openAtLogin), tray: Boolean(nx.settings.tray), autoSession: Boolean(nx.settings.autoSession), onlineCovers: Boolean(nx.settings.onlineCovers), uptimeH: Math.round(os.uptime() / 3600) }
+      system: { locale: String(app.getLocale?.() || '').slice(0, 12), electron: process.versions.electron, channel: IS_LINUX ? (process.env.APPIMAGE ? 'appimage' : 'deb') : NA_LOJA ? 'loja' : app.isPackaged ? 'instalador' : 'dev', autostart: Boolean(nx.settings.openAtLogin), tray: Boolean(nx.settings.tray), autoSession: Boolean(nx.settings.autoSession), onlineCovers: Boolean(nx.settings.onlineCovers), uptimeH: Math.round(os.uptime() / 3600) }
     };
   }
   /** Só as partes conhecidas do resumo que a interface montou (o servidor confere de novo). */

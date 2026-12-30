@@ -23,6 +23,7 @@ const APP_DIR = path.join(__dirname, '..', '..'); // a pasta do app (a do main.c
 
 const { LANGUAGES } = require('../i18n-main.cjs');
 const Flags = require('../runtime/flags-locais.cjs');
+const { NA_LOJA, peloInstalador } = require('../loja-microsoft.cjs');
 const { t } = require('../../src/i18n.js');
 
 module.exports = function instalar(nx) {
@@ -184,7 +185,7 @@ module.exports = function instalar(nx) {
     for (const [key, value] of Object.entries(patch || {})) if (settingOk(key, value)) nx.settings[key] = key === 'flags' ? { ...nx.settings.flags, ...Flags.limpar(value) } : value;
     nx.flags?.aplicar(nx.settings.flags); // kill switch (item 28): vale na hora, sem reabrir o app
     await fs.writeFile(SETTINGS_FILE(), JSON.stringify(nx.settings), 'utf8');
-    if (process.platform === 'win32' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: nx.settings.openAtLogin, name: 'NexoDeviceCare', args: ['--hidden'] });
+    if (process.platform === 'win32' && peloInstalador(app)) app.setLoginItemSettings({ openAtLogin: nx.settings.openAtLogin, name: 'NexoDeviceCare', args: ['--hidden'] });
     if (IS_LINUX && app.isPackaged) await setLinuxAutostart(nx.settings.openAtLogin);
     applyTray();
     const jogo = nx.watcher.current();
@@ -195,7 +196,7 @@ module.exports = function instalar(nx) {
     if (nx.settings.placaFria !== esfriava) void nx.ventoinhas.conferir(jogo);
     nx.dns.conferir(); // ligar já confere; desligar devolve o DNS da rede
     sendToWindow('settings:changed', { ...nx.settings });
-    return { ...nx.settings, packaged: app.isPackaged, platform: process.platform };
+    return { ...nx.settings, packaged: app.isPackaged, loja: NA_LOJA, platform: process.platform };
   }
   /** Linux: o Electron não cria entrada de inicialização; o Nexo grava o .desktop padrão do freedesktop. */
   const AUTOSTART_FILE = () => path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'autostart', 'nexo-device-care.desktop');
@@ -205,12 +206,12 @@ module.exports = function instalar(nx) {
     await fs.mkdir(path.dirname(AUTOSTART_FILE()), { recursive: true });
     await fs.writeFile(AUTOSTART_FILE(), `[Desktop Entry]\nType=Application\nName=Nexo Device Care\nExec="${exec.replace(/"/g, '')}" --hidden\nIcon=nexo-device-care\nX-GNOME-Autostart-enabled=true\nComment=Inicia o Nexo escondido na bandeja\n`, 'utf8');
   }
-  registerIpcHandler('settings:get', async () => ({ ...nx.settings, packaged: app.isPackaged, platform: process.platform }));
+  registerIpcHandler('settings:get', async () => ({ ...nx.settings, packaged: app.isPackaged, loja: NA_LOJA, platform: process.platform }));
   registerIpcHandler('settings:set', async (_event, patch) => applySettings(patch));
 
   // ---- Elevação centralizada: o serviço do Nexo faz o que conhece; o resto (ou sem o serviço) pede a permissão (UAC) ----
   const { elevate: pedirUac, semJanela } = createSemJanela(createElevator({ runPowerShell: runPowerShellCode, fs, path, dir: path.join(app.getPath('userData'), 'elevate') }));
-  const broker = podeUsar({ app }) ? createBroker({ net: nodeNet, run: (file, args) => runCode(file, args, 5000) }) : null;
+  const broker = podeUsar({ app }) && !NA_LOJA ? createBroker({ net: nodeNet, run: (file, args) => runCode(file, args, 5000) }) : null;
   const elevate = broker ? comBroker({ broker, elevate: pedirUac, registrar: (nota) => crumb('servico', nota) }) : pedirUac;
   const leituras = createLeituras({ broker });
   const manutencao = process.platform === 'linux' ? createAjudante() : createManutencao({ broker });
@@ -219,7 +220,7 @@ module.exports = function instalar(nx) {
   const servicoBasta = createSemAdmin({ broker, marca, registrar: (nota) => crumb('admin', nota) });
 
   // ---- Serviço de sensores (temperatura do processador com o driver PawnIO) ----
-  const sensorService = process.platform === 'win32' ? createSensorService({
+  const sensorService = process.platform === 'win32' && !NA_LOJA ? createSensorService({
     net: nodeNet, fs, path, crypto: require('crypto'), run: (file, args) => runCode(file, args, 8000), fetchBuffer: fetchBytes, elevate,
     userData: app.getPath('userData'), pawnio: PAWNIO,
     hostDir: app.isPackaged ? path.join(process.resourcesPath, 'sensor-host') : path.join(APP_DIR, 'sensor-host', 'publish'),

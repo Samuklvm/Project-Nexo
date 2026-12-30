@@ -72,6 +72,7 @@
       current: [t('settings.update.current'), t('settings.update.currentBody')],
       downloaded: [t('settings.update.ready'), t('settings.update.readyBody', v)],
       development: [t('settings.update.dev'), t('settings.update.devBody')],
+      store: [t('settings.update.store'), t('settings.update.storeBody')],
       error: [t('settings.update.failed'), errorMessage]
     };
     const [heading, detail] = Object.hasOwn(details, status.state) ? details[status.state] : [t('settings.update.unknown'), t('settings.update.unknownBody')];
@@ -133,9 +134,12 @@
     downloadUpdateButton.dataset.idleText = canRetryDownload ? t('settings.update.retryDownload') : t('settings.update.download');
     if (!downloadUpdateButton.disabled) downloadUpdateButton.textContent = downloadUpdateButton.dataset.idleText;
     checkUpdatesButton.disabled = isChecking || isDownloading || isDownloaded;
-    checkUpdatesButton.textContent = status.state === 'error' ? t('settings.update.retryCheck') : t('settings.update.check');
+    const checkText = { error: 'settings.update.retryCheck', store: 'settings.update.storeOpen' }[status.state] || 'settings.update.check';
+    checkUpdatesButton.textContent = t(checkText);
     deferUpdateButton.hidden = !isAvailable || deferred === status.version;
     installUpdatePageButton.hidden = !isDownloaded;
+    const foot = document.querySelector('[data-i18n="settings.update.foot"]');
+    if (foot) foot.hidden = status.state === 'store'; // na Store não é o Nexo que baixa
     const updateIndicator = document.getElementById('update-nav-indicator');
     const waiting = (isAvailable && deferred !== status.version) || isDownloaded || canRetryDownload;
     if (updateIndicator) updateIndicator.hidden = !waiting;
@@ -210,6 +214,10 @@
   });
 
   checkUpdatesButton.addEventListener('click', async () => {
+    if (currentUpdateStatus.state === 'store') {
+      try { await desktopBridge.openWindowsSettings('store'); } catch (error) { showToast(error.message); }
+      return;
+    }
     setButtonBusy(checkUpdatesButton, true, t('settings.update.checkingShort'));
     await checkForUpdates();
     setButtonBusy(checkUpdatesButton, false);
