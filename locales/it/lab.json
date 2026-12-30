@@ -329,6 +329,7 @@
   "lab.espaco.linuxPaginasQue": "Cercando un dato rimosso dalla memoria, Linux recupera anche i vicini. Su un HDD questo aiuta; con la memoria compressa, recuperare solo ciò che è stato richiesto è solitamente più veloce.",
   "lab.espaco.linuxUmaPagina": "solo quella richiesta",
   "lab.espaco.linuxZram": "Compressione della memoria (zram)",
+  "lab.espaco.linuxZramQue": "Ciò che non entra nella memoria viene compresso al suo interno. Lz4 è più veloce; zstd conserva di più nello stesso spazio. Lo swap continua dopo il riavvio se a montare questa memoria all'avvio è zram-generator (Fedora, Arch e altri); altrimenti, vale la pena riavviare il PC.",
   "lab.espaco.linuxMemoriaGrupo": "Memoria satura",
   "lab.espaco.linuxMemoriaGrupoQue": "Cosa fa Linux quando la memoria non basta. Misurato in un programma Nexo con poca memoria dedicata: il resto del PC non viene influenzato.",
   "lab.sessao.voceCancelouTeste": "Hai annullato il test.",

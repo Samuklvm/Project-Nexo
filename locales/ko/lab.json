@@ -329,6 +329,7 @@
   "lab.espaco.linuxPaginasQue": "메모리에서 나간 데이터를 찾을 때 Linux는 주변 데이터도 함께 가져옵니다. HDD에서는 도움이 되지만, 압축 메모리의 경우 요청된 페이지만 가져오는 것이 보통 더 빠릅니다.",
   "lab.espaco.linuxUmaPagina": "요청된 페이지만",
   "lab.espaco.linuxZram": "메모리 압축 (zram)",
+  "lab.espaco.linuxZramQue": "메모리에 들어가지 않는 데이터는 메모리 자체에 압축되어 저장됩니다. lz4는 더 빠르고, zstd는 같은 공간에 더 많이 저장합니다. zram-generator(Fedora, Arch 등)가 부팅 시 이 메모리를 설정한다면 재부팅 후에도 유지되지만, 그렇지 않다면 PC를 재부팅해야 합니다.",
   "lab.espaco.linuxMemoriaGrupo": "메모리 부족 상태",
   "lab.espaco.linuxMemoriaGrupoQue": "메모리가 부족할 때 Linux가 취하는 행동입니다. Nexo의 전용 프로그램에서 적은 메모리로 측정된 결과이며, 나머지 PC에는 영향을 주지 않습니다.",
   "lab.sessao.voceCancelouTeste": "테스트를 취소했습니다.",

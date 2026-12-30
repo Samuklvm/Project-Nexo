@@ -329,6 +329,7 @@
   "lab.espaco.linuxPaginasQue": "Lors de la recherche d'une donnée sortie de la mémoire, Linux ramène les voisines avec elle. Sur un disque dur, cela aide ; avec la mémoire compressée, ne ramener que ce qui a été demandé est souvent plus rapide.",
   "lab.espaco.linuxUmaPagina": "seulement la demandée",
   "lab.espaco.linuxZram": "Compression mémoire (zram)",
+  "lab.espaco.linuxZramQue": "Ce qui ne tient pas dans la mémoire est compressé à l'intérieur. Le lz4 est plus rapide ; le zstd stocke plus dans le même espace. L'échange continue après le redémarrage si c'est zram-generator qui monte cette mémoire au démarrage (Fedora, Arch et autres) ; sinon, c'est valable jusqu'au redémarrage du PC.",
   "lab.espaco.linuxMemoriaGrupo": "Mémoire saturée",
   "lab.espaco.linuxMemoriaGrupoQue": "Ce que fait Linux lorsque la mémoire ne suffit pas. Mesuré dans un programme Nexo avec peu de mémoire dédiée : le reste du PC n'est pas impacté.",
   "lab.sessao.voceCancelouTeste": "Vous avez annulé le test.",

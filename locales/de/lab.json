@@ -329,6 +329,7 @@
   "lab.espaco.linuxPaginasQue": "Beim Abrufen von Daten, die aus dem Speicher ausgelagert wurden, holt Linux die Nachbarn mit. Bei einer HDD hilft das; bei komprimiertem Speicher ist das Abrufen nur der angeforderten Daten meist schneller.",
   "lab.espaco.linuxUmaPagina": "nur die angeforderte",
   "lab.espaco.linuxZram": "Speicherkomprimierung (zram)",
+  "lab.espaco.linuxZramQue": "Was nicht in den Arbeitsspeicher passt, wird darin komprimiert. lz4 ist schneller; zstd speichert mehr auf demselben Platz. Die Änderung bleibt nach dem Neustart erhalten, wenn zram-generator (Fedora, Arch und andere) den Speicher beim Start einbindet; ansonsten gilt es bis zum nächsten PC-Neustart.",
   "lab.espaco.linuxMemoriaGrupo": "Speicher knapp",
   "lab.espaco.linuxMemoriaGrupoQue": "Was Linux tut, wenn der Speicher nicht ausreicht. Gemessen in einem Nexo-Programm mit wenig Speicher nur für dieses: Der Rest des PCs wird nicht beeinträchtigt.",
   "lab.sessao.voceCancelouTeste": "Du hast den Test abgebrochen.",

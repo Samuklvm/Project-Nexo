@@ -329,6 +329,7 @@
   "lab.espaco.linuxPaginasQue": "メモリから追い出されたデータを取得する際、Linuxは隣接データも一緒に読み込みます。HDDでは有効ですが、メモリ圧縮環境では要求されたデータのみを読み込む方が高速です。",
   "lab.espaco.linuxUmaPagina": "要求分のみ",
   "lab.espaco.linuxZram": "メモリ圧縮 (zram)",
+  "lab.espaco.linuxZramQue": "メモリに収まらないデータは圧縮されます。lz4は高速で、zstdは同じ容量でもより多く保存できます。zram-generator（FedoraやArchなど）が起動時にメモリをマウントしている場合は再起動後も設定が維持されますが、そうでない場合はPCを再起動してください。",
   "lab.espaco.linuxMemoriaGrupo": "メモリ不足時",
   "lab.espaco.linuxMemoriaGrupoQue": "メモリが不足した際のLinuxの挙動です。Nexoのプログラムでメモリを制限して測定します。PC全体には影響しません。",
   "lab.sessao.voceCancelouTeste": "テストをキャンセルしました。",
