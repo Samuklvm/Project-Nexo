@@ -117,6 +117,7 @@ module.exports = function instalar(nx) {
     if (process.platform === 'win32') Object.assign(result, { anteriores: await anteriores.listar().catch(() => []), segurados: anteriores.segurados() });
     aparelhos = [...result.devices, ...result.others, ...result.genericDevices, ...(result.runtimes?.missing || [])];
     result.problemas = malha.problemas(aparelhos);
+    result.esperando = depois.esperando();
     try { lastDriversModel = DriverRules.build(result, Date.now()); } catch { lastDriversModel = null; }
     watchDriverSource(result?.latest?.oem?.error).catch(() => {});
     return result;
@@ -186,12 +187,17 @@ module.exports = function instalar(nx) {
   });
   const marco = (id, data) => {
     if (!data.voltou) naMalha('instalou', id);
-    if (data.reiniciar && !data.voltou) depois.anotar({ id, pecas: DriverRules.pecasDe(cartao(id)) });
+    if (data.reiniciar) depois.anotar({ id, pecas: data.voltou ? [] : DriverRules.pecasDe(cartao(id)) });
     return marcar(id, data);
+  };
+  /** O fim de uma instalação. A que falhou e voltou ao driver de antes também pode pedir o reinício. */
+  const terminou = (id, result) => {
+    if (result?.ok) marco(id, { versao: driverVersionOf(id), reiniciar: result.restart === true });
+    else if (result?.restart === true) depois.anotar({ id, pecas: [] });
   };
   /** O "Baixar e instalar" termina aqui dentro, sem passar pelo pedido da tela: o Cortex também precisa saber. */
   function avisarTela(channel, payload) {
-    if (channel === 'drivers:auto-installed' && payload?.result?.ok) marco(payload.id, { versao: driverVersionOf(payload.id), reiniciar: payload.result.restart === true });
+    if (channel === 'drivers:auto-installed') terminou(payload.id, payload.result);
     sendToWindow(channel, payload);
   }
   const driverDownloads = require('../driver-download.cjs').createDriverDownloads({
@@ -233,12 +239,14 @@ module.exports = function instalar(nx) {
     const falta = await faltaChave(id, options);
     if (falta) return falta;
     const result = await driverDownloads.install(id, { restorePoint: options?.restorePoint === true, window: options?.window === true });
-    if (result?.ok) marco(id, { versao: driverVersionOf(id), reiniciar: result.restart === true });
+    terminou(id, result);
     return result;
   });
+  /** Trocar driver com um jogo aberto apaga a tela dele: a volta e o backup também esperam. */
+  const comJogo = () => (nx.guarda.jogo() ? { ok: false, restart: false, note: t('system.drivers.fecheJogo') } : null);
   registerIpcHandler('drivers:go-back', async (_event, name) => {
     if (process.platform !== 'win32') return { ...ONLY_WINDOWS };
-    const result = await anteriores.voltar(String(name || ''));
+    const result = comJogo() || await anteriores.voltar(String(name || ''));
     if (result.ok) marco(result.cartao || 'driver', { voltou: true, reiniciar: result.restart });
     return result;
   });
@@ -264,7 +272,12 @@ module.exports = function instalar(nx) {
   });
   registerIpcHandler('drivers:backup', async () => (process.platform === 'win32' ? driverBackups.create() : { ...ONLY_WINDOWS }));
   registerIpcHandler('drivers:backups', async () => (process.platform === 'win32' ? driverBackups.list() : []));
-  registerIpcHandler('drivers:restore-backup', async (_event, name) => (process.platform === 'win32' ? driverBackups.restore(String(name || '')) : { ...ONLY_WINDOWS }));
+  registerIpcHandler('drivers:restore-backup', async (_event, name) => {
+    if (process.platform !== 'win32') return { ...ONLY_WINDOWS };
+    const result = comJogo() || await driverBackups.restore(String(name || ''));
+    if (result.restart) depois.anotar({ id: 'backup', pecas: [] });
+    return result;
+  });
   registerIpcHandler('drivers:open-backup', async (_event, name) => (process.platform === 'win32' ? driverBackups.open(String(name || '')) : { ...ONLY_WINDOWS }));
   // Ícones oficiais dos fabricantes (buscados no site de cada um, guardados por 30 dias). Só domínios da lista oficial.
   const vendorIcons = require('../vendor-icons.cjs').createVendorIcons({ dir: path.join(app.getPath('userData'), 'vendor-icons'), fetchRaw: async (url, max) => {

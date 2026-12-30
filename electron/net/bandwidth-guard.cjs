@@ -5,6 +5,8 @@
  *   createGuarda({ lerMedida, jogoAberto }) →
  *     porque(id)                              → Promise<'' | 'medida' | 'jogo'>
  *     esperar(id, { parou, aoEsperar })       → Promise   volta quando pode baixar, ou quando parou() é verdade
+ *     esperarJogo({ parou, aoEsperar })       → Promise   só o jogo segura, e sem "mesmo assim": instalar driver com jogo aberto apaga a tela dele
+ *     jogo()                                  → true com um jogo aberto
  *     seguir(id) / largar(id) / acordar()     "baixar assim mesmo"; fim do download; quem espera olha de novo agora
  *     vigiar(id, { parou, pausar, continuar }) → Promise   para o download que o Electron faz
  *     criarVigia(id)                          → () => ''|motivo   para dentro do laço do download: nunca espera nada
@@ -40,16 +42,19 @@ function createGuarda({ lerMedida, jogoAberto, now = Date.now, olharMs = OLHAR_M
   });
   const acordar = () => { for (const fim of [...dormindo]) fim(); };
 
-  async function esperar(id, { parou = () => false, aoEsperar = () => {} } = {}) {
+  const jogo = () => Boolean(jogoAberto());
+  async function esperarAte(lerMotivo, { parou = () => false, aoEsperar = () => {} } = {}) {
     let dito = '';
     while (!parou()) {
-      const motivo = await porque(id);
+      const motivo = await lerMotivo();
       if (!motivo || parou()) return;
       if (motivo !== dito) aoEsperar(motivo);
       dito = motivo;
       await dormir();
     }
   }
+  const esperar = (id, opcoes) => esperarAte(() => porque(id), opcoes);
+  const esperarJogo = (opcoes) => esperarAte(async () => (jogo() ? 'jogo' : ''), opcoes);
   /** Para um download que outro programa faz (o do Electron): pausa e continua até acabar. */
   async function vigiar(id, { parou, pausar, continuar }) {
     while (!parou()) {
@@ -68,7 +73,7 @@ function createGuarda({ lerMedida, jogoAberto, now = Date.now, olharMs = OLHAR_M
       return motivo;
     };
   }
-  return { acordar, criarVigia, esperar, largar: (id) => { liberados.delete(id); acordar(); }, medida, porque, seguir: (id) => { liberados.add(id); acordar(); }, vigiar };
+  return { acordar, criarVigia, esperar, esperarJogo, jogo, largar: (id) => { liberados.delete(id); acordar(); }, medida, porque, seguir: (id) => { liberados.add(id); acordar(); }, vigiar };
 }
 
 /** NLM_CONNECTION_COST: 1 = sem limite. Medida: 2 (franquia), 4 (paga pelo uso), 0x10000 (passou do limite), 0x40000 (roaming). */

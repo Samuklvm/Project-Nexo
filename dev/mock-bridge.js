@@ -278,6 +278,7 @@ window.__nexoPlatform = /[?&]linux/.test(location.search) ? 'linux' : 'win32';
       telaResponder: async (ficar) => ficar,
       usbVer: async () => [{ nome: 'Dispositivo USB desconhecido (falha na solicitação de descritor)', pode: true }],
       usbReiniciar: async () => ({ ok: true }),
+      driversProcurar: async () => { await new Promise((r) => { setTimeout(r, 1500); }); return { ok: true }; },
       imunidadeLimparShader: async () => ({ ok: false, reason: 'O oráculo do cache de shader não libera a limpeza agora.' }),
       cortexToolAsk: async () => (toolAsk ? { ...toolAsk } : null),
       cortexToolAnswer: async (id, yes) => {

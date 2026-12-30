@@ -10,13 +10,24 @@
   const {
     GROUPS, INTEL_CARD, audioCards, bluetoothCards, boardCards, diskCards, downloadOf, gameReadyFor, hasApp,
     missingCards, monthText, netCards, nvidiaLine, oemCards, oemInfo, otherCards, peripheralCards, runtimeCards,
-    anteriores, fichas, resolver, silentFor, supportPage, videoCards
+    SO_REINICIAR, anteriores, fichas, resolver, silentFor, supportPage, videoCards
   } = ctx;
   /* ---------------- Projeto 4: ordem guiada e a bolinha da barra lateral ---------------- */
   const PRIORITY = { alerta: 3, held: 3, update: 0, missing: 1, problem: 1, generic: 2, old: 2, oem: 3, check: 4, checking: 4, ended: 5, ok: 6, windows: 6, optional: 7 };
   const rankOf = (item) => (item.plain ? 99 : item.coveredBy ? 7 : PRIORITY[item.state] ?? 8);
   function sortItems(list) {
     return list.map((item, i) => ({ item, i })).sort((a, b) => rankOf(a.item) - rankOf(b.item) || a.i - b.i).map((x) => x.item);
+  }
+
+  /** O que já foi trocado e só vale depois de reiniciar: o cartão diz isso e não oferece instalar de novo. Devolve os ids. */
+  function esperar(items, data) {
+    const ids = new Set(Array.isArray(data.esperando) ? data.esperando : []);
+    const soReiniciar = new Set((data.runtimes?.missing || []).filter((peca) => peca.code === SO_REINICIAR).map((peca) => peca.name));
+    for (const lista of Object.values(items)) for (const item of lista) {
+      if (item.id.startsWith('pnp-') && soReiniciar.has(item.sourceName)) ids.add(item.id);
+      if (ids.has(item.id)) Object.assign(item, { reiniciar: true, download: null, note: t('system.drivers.valeDepoisReiniciar') });
+    }
+    return [...ids];
   }
 
   function build(data = {}, now = Date.now(), options = {}) {
@@ -63,16 +74,17 @@
     for (const list of Object.values(items)) for (const item of list) if (item.download) item.download = { ...item.download, silent: silentFor(item.download) };
     anteriores(items, { devices: [...devices, ...(Array.isArray(data.others) ? data.others : [])], guardados: data.anteriores, segurados: data.segurados, problemas: data.problemas });
     fichas(items, { devices: [...devices, ...(Array.isArray(data.others) ? data.others : []), ...(Array.isArray(data.genericDevices) ? data.genericDevices : [])], oem: latest.oem?.oem });
+    const esperando = esperar(items, data);
     // Ordem guiada: em cada grupo, o que precisa de ação primeiro (a ordem de antes vale no empate).
     const groups = GROUPS.map((group) => ({ ...group, items: sortItems(items[group.id] || []) })).filter((group) => group.items.length);
     const all = groups.flatMap((group) => group.items);
     // Cada peça conta uma vez: a que o pacote do fabricante cobre aparece pelo cartão do pacote.
-    const count = (...states) => all.filter((item) => !item.coveredBy && states.includes(item.state)).length;
+    const count = (...states) => all.filter((item) => !item.coveredBy && !item.reiniciar && states.includes(item.state)).length;
     const summary = { total: all.length, update: count('update'), missing: count('missing', 'problem'), old: count('old'), generic: count('generic'), ok: count('ok', 'windows', 'held', 'alerta'), check: count('check', 'checking', 'ended'), oem: count('oem') };
-    return { groups, summary, support, oem: oemInfo(latest.oem, runtimes), anteriores: Array.isArray(data.anteriores) ? data.anteriores : [], catalogPending: latest?.catalog?.pending === true, windowsUpdate: latest?.windowsUpdate || null, fabricantesPending: latest?.fabricantes?.pending === true, online: Boolean(latest?.nvidia || latest?.dotnet || (latest?.oem && !latest.oem.error && !latest.oem.pending && !latest.oem.noList && Array.isArray(latest.oem.packages) && latest.oem.packages.length)), at: data.at || now };
+    return { groups, summary, support, esperando, oem: oemInfo(latest.oem, runtimes), anteriores: Array.isArray(data.anteriores) ? data.anteriores : [], catalogPending: latest?.catalog?.pending === true, windowsUpdate: latest?.windowsUpdate || null, fabricantesPending: latest?.fabricantes?.pending === true, online: Boolean(latest?.nvidia || latest?.dotnet || (latest?.oem && !latest.oem.error && !latest.oem.pending && !latest.oem.noList && Array.isArray(latest.oem.packages) && latest.oem.packages.length)), at: data.at || now };
   }
   /** Precisa de atenção = o Nexo SABE que há algo a fazer (e a peça não está coberta por um pacote). */
-  const needsAttention = (item) => Boolean(item) && !item.coveredBy && ['update', 'missing', 'problem', 'generic', 'old'].includes(item.state);
+  const needsAttention = (item) => Boolean(item) && !item.coveredBy && !item.reiniciar && ['update', 'missing', 'problem', 'generic', 'old'].includes(item.state);
   /** A bolinha no "Drivers" da barra lateral: atualização ou peça faltando que o Nexo conhece. */
   // No Linux quase sempre há um pacote novo: ali a bolinha fica só para peça sem driver, módulo que falta e firmware novo.
   const navDot = (model) => (model?.linux ? model.groups.some((g) => ['semdriver', 'modulos', 'firmware'].includes(g.id) && g.items.some(needsAttention)) : Boolean(model?.summary && (model.summary.update > 0 || model.summary.missing > 0)));
@@ -156,8 +168,9 @@
       let result = null;
       try { result = await install(id, { restorePoint: needPoint }); } catch (error) { result = { ok: false, note: error?.message }; }
       if (result?.restore?.ok) needPoint = false;
-      if (result?.ok) out.done.push(id); else out.failed.push(id);
+      if (result?.ok) out.done.push(id); else if (!result?.canceled) out.failed.push(id);
       out.last = result;
+      if (result?.canceled) { out.stopped = true; await cancelRest(i + 1); break; }
       if (result?.declined) { out.declined = true; await cancelRest(i + 1); break; }
       if (result?.restore && result.restore.ok === false) { out.stopped = true; await cancelRest(i + 1); break; }
     }

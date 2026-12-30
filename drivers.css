@@ -149,6 +149,7 @@ details.dv-secao[open]::details-content, .di-tecnico[open]::details-content { bl
 .di-resgate { margin-top: 16px; }
 .di-resgate strong { font-size: var(--fs-sm); font-weight: 620; }
 .di-resgate ol { margin: 6px 0 0; padding-left: 20px; list-style: decimal; display: grid; gap: 5px; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-2); }
+.di-resgate .btn { margin-top: 12px; }
 .di-escolha { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-top: 16px; padding: 3px; border-radius: var(--r-sm); background: var(--well); }
 .di-escolha button { appearance: none; display: block; padding: 8px 11px; border: 0; border-radius: var(--r-xs); font: inherit; text-align: left; color: var(--ink-2); background: none; cursor: pointer; transition: background-color 0.13s, color 0.13s; }
 .di-escolha button:hover { color: var(--ink); }

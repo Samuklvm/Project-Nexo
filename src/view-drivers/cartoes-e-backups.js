@@ -118,6 +118,7 @@
   }
   /** O que fazer com o resultado de uma instalação (do clique em Instalar ou do "Baixar e instalar" automático). */
   async function afterInstall(id, result) {
+    if (result?.canceled) { versionAtRequest.delete(id); updateCard(id); return; } // a pessoa desistiu antes de começar
     if (result?.restore?.created && result.restore.at) { ctx.restoreAt = result.restore.at; store.set(RESTORE_AT_KEY, ctx.restoreAt); const line = document.getElementById('drivers-restore-line'); if (line) line.textContent = restoreLine(); }
     if (result?.ok) {
       if (result.restart) notes.set(id, { tone: 'warn', restart: true, text: t('drivers.reiniciePcTerminarInstalacao') });
@@ -167,7 +168,7 @@
         else if (result?.ok && result.windowed && result.note) notes.set(id, { tone: 'info', text: result.note });
         else if (!result?.ok && result?.note) notes.set(id, { tone: 'warn', text: result.note, window: result.hung === true });
         if (result?.nothing) already.add(id);
-        if (result?.ok) ctx.bulk.done.push(id); else ctx.bulk.failed.push(id);
+        if (result?.ok) ctx.bulk.done.push(id); else if (!result?.canceled) ctx.bulk.failed.push(id);
         return result;
       },
       sleep, stopped: () => Boolean(ctx.bulk?.stop),

@@ -4,7 +4,8 @@
  * do Plug and Play é essa mesma falha) vira um aviso com o nome dela: a volta ao driver anterior está no cartão.
  *
  * createDepois({ ler, gravar, pnp, ligadoDesde, avisar, now })
- *   .anotar({ id, pecas }) → instalou e pediu para reiniciar      .conferir() → as peças com problema, já avisadas
+ *   .anotar({ id, pecas }) → instalou e pediu para reiniciar (sem peças: só espera)
+ *   .esperando() → os ids que ainda esperam o reinício            .conferir() → as peças com problema, já avisadas
  *   ligadoDesde(): quando este PC ligou, em ms
  */
 'use strict';
@@ -15,8 +16,9 @@ function createDepois({ ler, gravar, pnp, ligadoDesde, avisar, now = () => Date.
   const anotados = () => { const lido = ler(); return Array.isArray(lido) ? lido.filter((a) => a && Array.isArray(a.pecas) && now() - a.at < PRAZO) : []; };
 
   function anotar({ id, pecas }) {
-    if (pecas.length) gravar([...anotados().filter((a) => a.id !== id), { id, pecas, at: now() }]);
+    gravar([...anotados().filter((a) => a.id !== id), { id, pecas, at: now() }]);
   }
+  const esperando = () => anotados().filter((a) => a.at >= ligadoDesde()).map((a) => a.id);
   async function conferir() {
     const todos = anotados();
     const prontos = todos.filter((a) => a.at < ligadoDesde());
@@ -28,7 +30,7 @@ function createDepois({ ler, gravar, pnp, ligadoDesde, avisar, now = () => Date.
     for (const ruim of ruins) avisar(ruim);
     return ruins;
   }
-  return { anotar, conferir };
+  return { anotar, conferir, esperando };
 }
 
 module.exports = { createDepois };

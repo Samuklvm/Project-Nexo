@@ -108,10 +108,13 @@ test('depois do reinício: avisa uma vez a peça que o Windows não ligou, e só
   const { pc, depois } = reinicio({ lista: [{ nome: 'Placa', problema: 43 }, { nome: 'Som', problema: 0 }, { nome: 'Rede', problema: 22 }] });
   depois.anotar({ id: 'video-Placa', pecas: ['Placa'] });
   depois.anotar({ id: 'som', pecas: ['Som', 'Rede'] });
+  depois.anotar({ id: 'backup', pecas: [] });
   assert.deepEqual(await depois.conferir(), [], 'o PC ainda não reiniciou');
+  assert.deepEqual(depois.esperando(), ['video-Placa', 'som', 'backup'], 'a tela sabe quem espera, mesmo depois de fechar o Nexo');
   Object.assign(pc, { agora: 5000, ligou: 4000 });
   pc.lista = null;
-  assert.deepEqual([await depois.conferir(), pc.guardado.length], [[], 2], 'sem leitura, fica para a próxima vez');
+  assert.deepEqual([await depois.conferir(), pc.guardado.length], [[], 3], 'sem leitura, fica para a próxima vez');
+  assert.deepEqual(depois.esperando(), [], 'já reiniciou');
   pc.lista = [{ nome: 'Placa', problema: 43 }, { nome: 'Som', problema: 0 }, { nome: 'Rede', problema: 22 }];
   await depois.conferir();
   await depois.conferir();

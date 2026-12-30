@@ -40,15 +40,15 @@ module.exports = function instalar(ctx) {
 
   /** Guarda o driver de agora antes de trocar; sem conseguir guardar, instala do mesmo jeito. */
   async function runInstall(item, restorePoint, window) {
+    // null: o tipo do instalador vai ser descoberto agora (pode abrir a janela dele).
+    item.quiet = window || !item.plan.silent ? false : item.plan.silent === 'detect' ? null : true;
+    setPhase(item, 'installing');
     const antes = await anteriores?.preparar(item.id).catch(() => null);
     const resultado = await instalarComCopia(item, restorePoint, window, antes);
     await anteriores?.terminar(antes, { id: item.id, ok: resultado.ok, voltou: resultado.voltou }).catch(() => {});
     return resultado;
   }
   async function instalarComCopia(item, restorePoint, window, antes) {
-    // null: o tipo do instalador vai ser descoberto agora (pode abrir a janela dele).
-    item.quiet = window || !item.plan.silent ? false : item.plan.silent === 'detect' ? null : true;
-    setPhase(item, 'installing');
     let answer = null;
     try {
       answer = await elevate('driver-install', { file: item.file, dir, signers: [...item.plan.signers], kind: item.plan.kind, sha256: item.sha256, juntos: item.juntos ?? [], restorePoint, anterior: antes ? { dest: antes.dest, root: antes.root, infs: antes.infs, vigiar: antes.vigiar } : null, silent: window ? false : (item.plan.silent || false), description: t('system.drivers.nexoAntesInstalarDriver') });
@@ -109,8 +109,15 @@ module.exports = function instalar(ctx) {
   function install(id, { restorePoint = true, window = false } = {}) {
     const item = items.get(id);
     if (!item || !item.file || (item.phase !== 'ready' && item.phase !== 'installed')) return Promise.reject(new Error(t('system.drivers.esteDriverAindaNaoFoi')));
-    setPhase(item, 'install-queued');
-    const job = ctx.installChain.then(() => runInstall(item, restorePoint === true, window === true));
+    const pedido = Symbol('instalar'); // cancelar e pedir de novo é outro pedido: o velho não instala nada
+    item.pedido = pedido;
+    setPhase(item, 'install-queued', { espera: '' });
+    const parou = () => item.pedido !== pedido;
+    const job = ctx.installChain.then(async () => {
+      if (!parou()) await guarda?.esperarJogo({ parou, aoEsperar: (espera) => setPhase(item, 'install-queued', { espera }) });
+      if (parou()) return { ok: false, canceled: true, restart: false, declined: false, restore: null, note: '' };
+      return runInstall(item, restorePoint === true, window === true);
+    });
     ctx.installChain = job.catch(() => {});
     return job;
   }
