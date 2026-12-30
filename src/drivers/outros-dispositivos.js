@@ -230,7 +230,7 @@
     if (kind === 'zip' || kind === 'cab') return 'detect';
     if (plan.source === 'dell') return 'dell';
     if (plan.source === 'hp') return 'hp';
-    if (plan.source === 'lenovo') return 'inno';
+    if (plan.source === 'lenovo') return 'lenovo';
     if (/^nvidia-\d/.test(name)) return 'nvidia';
     if (/^vc_redist\./.test(name) || /^windowsdesktop-runtime-/.test(name)) return 'burn';
     const vc = /^vcredist-(\d{4})-x86\.exe$/.exec(name);

@@ -24,6 +24,8 @@ const PROFILES = Object.freeze({
   dell: P(['/s'], 45, { 0: 'ok', 2: 'restart', 3: 'nothing', 5: 'notApplicable' }),
   hp: P(['/s'], 45, OK_REBOOT),
   inno: P(['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-'], 45, OK),
+  // Pacote da Lenovo: é um Inno Setup que extrai e já instala; 259 = o PC já tem um igual ou mais novo.
+  lenovo: P(['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-'], 45, { ...OK_REBOOT, 259: 'nothing' }),
   nsis: P(['/S'], 45, OK),
   msi: P(['/qn', '/norestart'], 45, { ...OK_REBOOT, 1641: 'restart' }),
   installshield: P(['/s', '/v"/qn REBOOT=ReallySuppress"'], 45, OK_REBOOT),

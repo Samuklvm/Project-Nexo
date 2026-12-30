@@ -42,6 +42,8 @@
   ];
   const prefixed = (brand, name) => (name.toLowerCase().startsWith(brand.toLowerCase()) ? name : `${brand} ${name}`);
 
+  /** O código do notebook ASUS ("G614JV"): a placa-mãe leva o nome dele; no modelo, vem depois do "_" ("ROG Strix G614JV_G614JV"). */
+  const notebookAsus = (product, model) => [product, model.slice(model.lastIndexOf('_') + 1)].find((v) => /^[A-Z0-9]{4,12}$/i.test(v)) || null;
   function identify(board) {
     if (!board || typeof board !== 'object') return null;
     const sys = clean(board.systemMaker);
@@ -65,7 +67,7 @@
     }
     for (const [oem, re, brand] of BRANDS) {
       if (!re.test(maker) && !re.test(sys)) continue;
-      const key = (board.mobile === true ? model : product) || model || product;
+      const key = (board.mobile === true ? (oem === 'asus' && notebookAsus(product, model)) || model : product) || model || product;
       return key ? { oem, key, label: prefixed(brand, key) } : null;
     }
     return null;
@@ -85,6 +87,8 @@
     const dev = normalizeHwid(deviceId);
     const pkg = normalizeHwid(packageId);
     if (!dev || !pkg) return 0;
+    // "*LEN030C" é o jeito antigo de escrever "ACPI\\LEN030C" (Lenovo).
+    if (/^\*[A-Z0-9]+$/.test(pkg)) return hwidRank(dev, `ACPI\\${pkg.slice(1)}`);
     const star = pkg.indexOf('*');
     // Curinga (Lenovo) só no fim e depois de um código de dispositivo completo: vale como VEN&DEV.
     if (star >= 0) {
@@ -94,7 +98,9 @@
     }
     const d = splitHwid(dev);
     const p = splitHwid(pkg);
-    if (d.bus !== p.bus || !p.tokens.every((token) => d.tokens.includes(token))) return 0;
+    // Sem o barramento ("VEN_10EC&DEV_0257", Lenovo no áudio): vale quando diz o fabricante e a peça.
+    const semBarramento = !p.bus && /^VEN_[0-9A-Z]+&DEV_[0-9A-Z]+/.test(pkg);
+    if ((d.bus !== p.bus && !semBarramento) || !p.tokens.every((token) => d.tokens.includes(token))) return 0;
     if (p.tokens.some((token) => token.startsWith('SUBSYS_'))) return 3;
     return p.tokens.some((token) => !/^(VEN|DEV|VID|PID)_/.test(token)) ? 2 : 1;
   }
@@ -107,9 +113,21 @@
     for (let i = 0; i < pa.length; i += 1) { const diff = Number(pa[i]) - Number(pb[i]); if (diff) return diff > 0 ? 1 : -1; }
     return 0;
   }
+  /** A versão do driver que o pacote leva para ESTA peça (pacote com vários drivers dentro tem uma para cada). */
+  function versionFor(device, pkg) {
+    let best = null;
+    for (const [id, version] of Object.entries(pkg?.versions || {})) for (const d of device?.hwids || []) {
+      const rank = hwidRank(d, id);
+      if (rank && rank > (best?.rank || 0)) best = { rank, version };
+    }
+    if (best) return best.version;
+    // O pacote diz a versão de cada peça e esta não está lá: o número do pacote inteiro não serve de comparação.
+    const cada = Object.values(pkg?.versions || {});
+    return cada.length && !cada.includes(pkg.driverVersion) ? null : pkg?.driverVersion || null;
+  }
   /** O pacote comparado com o driver instalado: 'newer' | 'same' | 'older' | 'unknown'. */
-  function compareToInstalled(installed, pkg) {
-    const cmp = compareVersions(pkg?.driverVersion, installed);
+  function compareToInstalled(installed, pkg, device = null) {
+    const cmp = compareVersions(versionFor(device, pkg), installed);
     if (cmp === null) return 'unknown';
     return cmp > 0 ? 'newer' : cmp === 0 ? 'same' : 'older';
   }
@@ -143,18 +161,19 @@
   }
   function rankFor(device, pkg) {
     const ids = Array.isArray(pkg.hardwareIds) ? pkg.hardwareIds : [];
-    if (!ids.length) return byCategory(device, pkg);
+    // Só a ASUS publica pacote sem código. Nos outros, sem código é pacote velho que a própria marca deixou sem peça.
+    if (!ids.length) return pkg.source === 'asus' ? byCategory(device, pkg) : 0;
     let best = 0;
     for (const d of device.hwids || []) for (const p of ids) best = Math.max(best, hwidRank(d, p));
     return best;
   }
   const dateOf = (pkg) => { const t = Date.parse(pkg?.date || ''); return Number.isFinite(t) ? t : 0; };
   const noIds = (pkg) => !Array.isArray(pkg.hardwareIds) || !pkg.hardwareIds.length;
-  function better(a, b) {
+  function better(a, b, device) {
     if (a.rank !== b.rank) return a.rank > b.rank;
     // Casados só por categoria podem ser produtos diferentes: aí vale a data, nunca a versão de um contra o outro.
     if (noIds(a.pkg) && noIds(b.pkg)) return dateOf(a.pkg) > dateOf(b.pkg);
-    const cmp = compareVersions(a.pkg.driverVersion, b.pkg.driverVersion);
+    const cmp = compareVersions(versionFor(device, a.pkg), versionFor(device, b.pkg));
     if (cmp) return cmp > 0;
     return dateOf(a.pkg) > dateOf(b.pkg);
   }
@@ -167,12 +186,12 @@
       let best = null;
       for (const pkg of list) {
         const rank = rankFor(device, pkg);
-        if (rank && (!best || better({ rank, pkg }, best))) best = { rank, pkg };
+        if (rank && (!best || better({ rank, pkg }, best, device))) best = { rank, pkg };
       }
       if (best) { if (!chosen.has(best.pkg)) chosen.set(best.pkg, []); chosen.get(best.pkg).push(device); }
     }
     return list.filter((pkg) => chosen.has(pkg)).map((pkg) => ({ pkg, devices: chosen.get(pkg) }));
   }
 
-  return { DOMAINS, SIGNERS, PART_SIGNERS, signersFor, identify, normalizeHwid, hwidRank, compareVersions, compareToInstalled, matchPackages };
+  return { DOMAINS, SIGNERS, PART_SIGNERS, signersFor, identify, normalizeHwid, hwidRank, compareVersions, versionFor, compareToInstalled, matchPackages };
 });

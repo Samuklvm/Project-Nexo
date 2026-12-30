@@ -25,6 +25,12 @@
       ...(pkg.sha256 ? { sha256: pkg.sha256 } : {}), ...(oem === 'dell' && pkg.md5 ? { md5: pkg.md5 } : {}), ...(size ? { size } : {}),
       label: [primary ? t('system.drivers.baixarInstalar') : t('system.drivers.instalarMesmoAssim'), OEM_NAME[oem], size].filter(Boolean).join(' · ') };
   }
+  /** Pacote com um driver para cada peça: basta uma peça atrasada. Com um driver só, vale o mais novo que já está no PC. */
+  function comparar(real, pkg) {
+    if (!pkg.versions) return Oem.compareToInstalled(newestInstalled(real)?.version, pkg);
+    const cada = real.map((item) => Oem.compareToInstalled(item.version, pkg, item));
+    return ['newer', 'unknown', 'same'].find((v) => cada.includes(v)) || 'older';
+  }
   /** { cards: { grupo: [cartão] }, covered: Map(nome da peça → id do cartão) }. */
   function oemCards(oem, devices, missing) {
     const out = { cards: {}, covered: new Map() };
@@ -37,7 +43,7 @@
       const top = newestInstalled(real) || newestInstalled(hits);
       const allMissing = hits.every((item) => item.missing);
       // Se alguma peça atendida está sem driver, o pacote é necessário de qualquer jeito.
-      const verdict = real.length && !hits.some((item) => item.missing) ? Oem.compareToInstalled(newestInstalled(real)?.version, pkg) : 'newer';
+      const verdict = real.length && !hits.some((item) => item.missing) ? comparar(real, pkg) : 'newer';
       if (verdict === 'same' || verdict === 'older') continue;
       const state = verdict === 'newer' ? 'update' : 'oem';
       const group = allMissing ? 'semdriver' : GROUP_OF[String(hits[0].cls || '').toUpperCase()] || 'outros';
@@ -46,7 +52,7 @@
       const who = OEM_NAME[oem.oem];
       const item = card({
         id, icon: GROUP_ICON[group], brand: oem.oem, name: pkg.title, maker: who, purpose: t('system.drivers.pacoteOficialFeito', { who, label: oem.label }),
-        installed: top ? installedOf(top) : null, latest: { version: pkg.driverVersion || pkg.version || null, date: pkg.date || null, month: monthText(pkg.date) },
+        installed: top ? installedOf(top) : null, latest: { version: Oem.versionFor(top || hits[0], pkg) || pkg.version || null, date: pkg.date || null, month: monthText(pkg.date) },
         state, note: state === 'oem' ? (pkg.date ? t('system.drivers.numeraEstePacoteOutroJeito', { who, date: monthText(pkg.date) }) : t('system.drivers.numeraEstePacoteOutroJeito2', { who })) : null
       });
       item.kind = 'oem';

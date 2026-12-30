@@ -22,6 +22,20 @@
       <Device componentID="2"><PCIInfo vendorID="8086" deviceID="7A4C" /></Device>
     </SupportedDevices>
   </SoftwareComponent>
+  <SoftwareComponent packageID="29D5H" path="FOLDER10255471M/3/Realtek-High-Definition-Audio-Driver_29D5H_WIN64_6.0.9590.1_A00_02.EXE" dateTime="2023-05-09T04:12:45-05:00" vendorVersion="6.0.9590.1" dellVersion="A00" size="333030216">
+    <Name><Display lang="en"><![CDATA[Realtek High Definition Audio Driver]]></Display></Name>
+    <ComponentType value="DRVR" />
+    <Category value="AU"><Display lang="en"><![CDATA[Audio]]></Display></Category>
+    <SupportedDCHDevices>
+      <Device componentID="100352" infType="extension" componentType="DRVR" id="{C3A63EDD-2D27-4B66-B155-5E94B43D926A}" version="1.0.0.5"><PCIInfo deviceID="0236" vendorID="10EC" subDeviceID="0A88" subVendorID="1028" /></Device>
+      <Device componentID="100351" infType="base" componentType="DRVR" version="6.0.9590.1"><PCIInfo deviceID="0236" vendorID="10EC" subDeviceID="0A88" subVendorID="1028" /></Device>
+      <Device componentID="100353" infType="base" componentType="DRVR" version="10.29.0.8582"><Generic>ACPI\INTC1055</Generic></Device>
+    </SupportedDCHDevices>
+    <Cryptography>
+      <Hash algorithm="MD5">967f8c2b0644475ecdbefab53c25dd54</Hash>
+      <Hash algorithm="SHA256">f29da7c4c9326e09e47bbea66a959f3e2ff9683d28275f444b0b6a5f7e640d91</Hash>
+    </Cryptography>
+  </SoftwareComponent>
   <SoftwareComponent packageID="BIOS1" path="FOLDER11223366M/1/XPS_9530_1.14.0.exe" dateTime="2026-09-01T10:00:00+00:00" vendorVersion="1.14.0" dellVersion="1.14.0" hashMD5="11111111111111111111111111111111" size="40000000">
     <Name><Display lang="en"><![CDATA[Dell XPS 15 9530 System BIOS]]></Display></Name>
     <ComponentType value="BIOS" />

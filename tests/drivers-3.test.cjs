@@ -303,5 +303,5 @@ test('silencioso: cada fonte ganha o seu perfil e o botão diz "Baixar e instala
   for (const year of ['2012', '2013']) { const p = planOf(model, `vc-${year}`); if (p) assert.equal(p.silent, 'burn'); }
   const intel = model.groups.flatMap((g) => g.items).find((i) => i.download?.fileName === 'Intel-Driver-and-Support-Assistant-Installer.exe');
   if (intel) assert.equal(intel.download.silent, 'detect');
-  for (const item of model.groups.flatMap((g) => g.items)) if (item.download) assert.ok(item.download.silent === null || ['nvidia', 'amd', 'burn', 'vc2005', 'vc2008', 'vc2010', 'dell', 'hp', 'inno', 'nsis', 'msi', 'installshield', 'lghub', 'dxweb', 'detect'].includes(item.download.silent), `${item.id}: ${item.download.silent}`);
+  for (const item of model.groups.flatMap((g) => g.items)) if (item.download) assert.ok(item.download.silent === null || ['nvidia', 'amd', 'burn', 'vc2005', 'vc2008', 'vc2010', 'dell', 'hp', 'inno', 'lenovo', 'nsis', 'msi', 'installshield', 'lghub', 'dxweb', 'detect'].includes(item.download.silent), `${item.id}: ${item.download.silent}`);
 });
