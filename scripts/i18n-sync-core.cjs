@@ -90,12 +90,16 @@ function prompt(lang, items, glossary) {
   const system = [
     `You translate the user interface of Nexo Device Care (a free PC care app for gamers) from Brazilian Portuguese to ${NAMES[lang]}.`,
     'Return ONLY a JSON object with exactly the same keys. Keep every {placeholder} exactly as written, keep HTML tags, keep punctuation style and a friendly, short tone. No marketing clichés, and never speak as an AI model.',
+    'Translate each value on its own: neighbouring keys can look alike (oQueAltera is what changes, oQuePodeMudar is what may change), so never reuse one key\'s translation for another, and never drop a sentence, number or shortcut.',
     `Never translate these terms: ${(glossary.protected || []).join(', ') || 'Nexo, Cortex'}.`,
     terms.length ? `Use these official translations: ${terms.join('; ')}.` : ''
   ].filter(Boolean).join('\n');
   const user = JSON.stringify(Object.fromEntries(items.map((i) => [i.key, i.text])), null, 1);
   return [{ role: 'system', content: system }, { role: 'user', content: user }];
 }
+
+/** O nome do Nexo ou do Cortex sumiu? É sinal de texto de outra chave (nos alfabetos não latinos ele pode ser adaptado). */
+const perdeuNome = (lang, text, dst) => !['ru', 'ja', 'ko', 'zh-CN'].includes(lang) && ['Nexo', 'Cortex'].some((nome) => new RegExp(`\\b${nome}\\b`).test(text) && !dst.includes(nome));
 
 /** Lê a resposta da IA (com ou sem cerca de código) e guarda só as chaves pedidas que passam na conferência e na lente de voz. */
 function accept(items, raw, lang) {
@@ -106,7 +110,7 @@ function accept(items, raw, lang) {
   // Pedido de uma chave só: a IA às vezes copia errado (ou traduz) o nome da chave; a única resposta é a dela.
   if (items.length === 1 && parsed && !Object.hasOwn(parsed, items[0].key) && Object.keys(parsed).length === 1) parsed = { [items[0].key]: Object.values(parsed)[0] };
   for (const i of items) {
-    if (parsed && validTranslation(i.text, parsed[i.key]) && !Voz.acusar(lang, parsed[i.key]).length) ok[i.key] = parsed[i.key];
+    if (parsed && validTranslation(i.text, parsed[i.key]) && !perdeuNome(lang, i.text, parsed[i.key]) && !Voz.acusar(lang, parsed[i.key]).length) ok[i.key] = parsed[i.key];
     else falhas.push(i.key);
   }
   return { ok, falhas };
