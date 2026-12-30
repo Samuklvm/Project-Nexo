@@ -10,6 +10,23 @@
     loadBackups, logos, notes, remember, render, renderHero, restoreLine, runBulk, silentConsent, store,
     updateCard
   } = ctx;
+  /** Um clique (e um "sim"): o driver que estava antes volta, e a versão nova deixa de ser oferecida como atualização. */
+  async function voltarDriver(id) {
+    const item = ctx.model?.groups.flatMap((g) => g.items).find((x) => x.id === id);
+    if (!item?.anterior) return;
+    const quando = window.NexoI18n.fmtDate(item.anterior.at, { dateStyle: 'short' });
+    const corpo = t(id.startsWith('video-') ? 'drivers.voltarCorpoVideo' : 'drivers.voltarCorpo', { nome: item.name, versao: item.anterior.versao, quando });
+    if (!(await Nexo.confirm({ title: t('drivers.voltarTitulo', { versao: item.anterior.versao }), body: corpo, confirmLabel: t('drivers.voltarConfirma') }))) return;
+    ctx.backupBusy = 'restore';
+    notes.set(id, { tone: 'info', text: t('drivers.voltandoDriver') });
+    render();
+    let r = null;
+    try { r = await bridge.goBackDriver(item.anterior.name); } catch (error) { r = { ok: false, note: error?.message }; }
+    ctx.backupBusy = '';
+    if (r?.ok) notes.set(id, { tone: r.restart ? 'warn' : 'info', restart: r.restart === true, text: t(r.restart ? 'drivers.voltouReinicie' : 'drivers.voltouPronto') });
+    else notes.set(id, { tone: 'bad', text: r?.note || t('drivers.restauracaoNaoTerminou') });
+    await load(true);
+  }
   document.addEventListener('click', async (event) => {
     const open = event.target.closest?.('[data-driver-url]');
     if (open && open.closest('.drivers-view')) {
@@ -89,6 +106,14 @@
       showToast(r?.ok ? (r.restart ? t('drivers.driversRestauradosReiniciePc') : t('drivers.driversRestaurados')) : r?.note || t('drivers.restauracaoNaoTerminou'));
       if (r?.nothing) { await loadBackups(); return; }
       await load(true);
+      return;
+    }
+    const back = event.target.closest?.('[data-driver-volta]');
+    if (back && back.closest('.drivers-view') && !ctx.bulk && !ctx.backupBusy) { await voltarDriver(back.dataset.driverVolta); return; }
+    if (event.target.closest?.('[data-driver-esquecer]') && event.target.closest('.drivers-view') && !ctx.bulk && !ctx.backupBusy) {
+      if (!(await Nexo.confirm({ title: t('drivers.apagarAnterioresTitulo'), body: t('drivers.apagarAnterioresCorpo'), confirmLabel: t('drivers.apagarAnteriores') }))) return;
+      try { const r = await bridge.forgetPreviousDrivers(); showToast(t('drivers.anterioresApagados', { espaco: window.NexoI18n.fmtBytes(r?.bytes || 0) })); } catch (error) { showToast(error?.message || t('drivers.restauracaoNaoTerminou')); }
+      await load();
       return;
     }
     const jump = event.target.closest?.('[data-driver-jump]');

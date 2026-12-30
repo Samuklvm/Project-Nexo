@@ -8,12 +8,14 @@ const path = require('path');
 const { fitWorkArea } = require('../window-bounds.cjs');
 const DriversPage = require('../drivers.cjs');
 const { createPnp } = require('../drivers/pnp.cjs');
+const { createAnteriores } = require('../drivers/anterior.cjs');
 const DriverRules = require('../../src/drivers.js');
 const DriverSig = require('../driver-signature.cjs');
 const { createJanelaAmd } = require('../drivers/janela-amd.cjs');
 const Externos = require('../external-whitelist.cjs');
 const { t } = require('../../src/i18n.js');
 
+const SEGURADOS = 'drivers-segurados'; // as versões de que a pessoa voltou: { cartão: versão }
 const WINDOWS_UPDATE = 'drivers-windows-update'; // a última busca, guardada no estado do app
 
 module.exports = function instalar(nx) {
@@ -103,6 +105,7 @@ module.exports = function instalar(nx) {
   let lastDriversModel = null;
   registerIpcHandler('drivers:scan', async (_event, options = {}) => {
     const result = await driversPage.scan({ force: options?.force === true, online: options?.online !== false });
+    if (process.platform === 'win32') Object.assign(result, { anteriores: await anteriores.listar().catch(() => []), segurados: anteriores.segurados() });
     try { lastDriversModel = DriverRules.build(result, Date.now()); } catch { lastDriversModel = null; }
     watchDriverSource(result?.latest?.oem?.error).catch(() => {});
     return result;
@@ -138,9 +141,24 @@ module.exports = function instalar(nx) {
       req.end();
     });
   }
+  /** Marco para o Cortex ("o que mudou"): só o cartão e a versão, nunca o caminho do arquivo. */
+  const marco = (id, data) => nx.cortex.observeEvent({ kind: 'driver', at: Date.now(), data: { id: id.slice(0, 120), ...data } });
+  const cartao = (id) => (lastDriversModel?.groups || []).flatMap((group) => group.items || []).find((item) => item.id === id) || null;
+  const driverVersionOf = (id) => { const versao = cartao(id)?.latest?.version; return typeof versao === 'string' ? versao.slice(0, 40) : null; };
+  const pastaDosDrivers = () => ({ documents: app.getPath('documents'), home: app.getPath('home') });
+  const anteriores = createAnteriores({
+    fs, path, pnp: nx.pnp, cartao, pecasDe: DriverRules.pecasDe, elevate: (task, args) => nx.elevate(task, args),
+    raiz: () => path.join(path.dirname(require('../driver-backup.cjs').backupRootFor(pastaDosDrivers())), 'Drivers anteriores'),
+    ler: () => nx.abrirEstado().load(SEGURADOS)?.value, gravar: (segurados) => nx.abrirEstado().save(SEGURADOS, segurados)
+  });
+  /** O "Baixar e instalar" termina aqui dentro, sem passar pelo pedido da tela: o Cortex também precisa saber. */
+  function avisarTela(channel, payload) {
+    if (channel === 'drivers:auto-installed' && payload?.result?.ok) marco(payload.id, { versao: driverVersionOf(payload.id), reiniciar: payload.result.restart === true });
+    sendToWindow(channel, payload);
+  }
   const driverDownloads = require('../driver-download.cjs').createDriverDownloads({
     request: driverRequest, fs, path, crypto: require('crypto'), dir: DRIVER_DOWNLOADS_DIR(), runPowerShell: runPowerShellCode,
-    elevate: (task, args) => nx.elevate(task, args), emit: (channel, payload) => sendToWindow(channel, payload), guarda: nx.guarda
+    elevate: (task, args) => nx.elevate(task, args), emit: avisarTela, guarda: nx.guarda, anteriores
   });
   const ONLY_WINDOWS = Object.freeze({ ok: false, get note() { return t('system.drivers.soWindows'); } });
   const cardId = (id) => { if (typeof id !== 'string' || !id || id.length > 200) throw new Error(t('system.drivers.cartaoInvalido')); return id; };
@@ -165,15 +183,16 @@ module.exports = function instalar(nx) {
     cardId(id);
     if (process.platform !== 'win32') return { ...ONLY_WINDOWS };
     const result = await driverDownloads.install(id, { restorePoint: options?.restorePoint === true, window: options?.window === true });
-    // Marco para o Cortex ("o que mudou"): só o cartão e a versão, nunca o caminho do arquivo.
-    if (result?.ok) nx.cortex.observeEvent({ kind: 'driver', at: Date.now(), data: { id: id.slice(0, 120), versao: driverVersionOf(id), reiniciar: result.restart === true } });
+    if (result?.ok) marco(id, { versao: driverVersionOf(id), reiniciar: result.restart === true });
     return result;
   });
-  /** Versão do driver que o cartão oferecia (da última leitura da página de drivers). */
-  function driverVersionOf(id) {
-    for (const group of lastDriversModel?.groups || []) for (const item of group.items || []) if (item.id === id) return typeof item.latest?.version === 'string' ? item.latest.version.slice(0, 40) : null;
-    return null;
-  }
+  registerIpcHandler('drivers:go-back', async (_event, name) => {
+    if (process.platform !== 'win32') return { ...ONLY_WINDOWS };
+    const result = await anteriores.voltar(String(name || ''));
+    if (result.ok) marco(result.cartao || 'driver', { voltou: true, reiniciar: result.restart });
+    return result;
+  });
+  registerIpcHandler('drivers:forget-previous', async () => (process.platform === 'win32' ? anteriores.limpar() : { ...ONLY_WINDOWS }));
   registerIpcHandler('drivers:downloads', async () => (process.platform === 'win32' ? driverDownloads.list() : []));
   registerIpcHandler('drivers:show-file', async (_event, id) => {
     cardId(id);
@@ -185,7 +204,7 @@ module.exports = function instalar(nx) {
   if (process.platform === 'win32') setTimeout(() => { driverDownloads.cleanup().catch(() => {}); }, 30000).unref?.();
   // Backup dos drivers (parte 4): Documentos\Nexo\Backup de drivers, pelo pnputil, com administrador.
   const driverBackups = require('../driver-backup.cjs').createDriverBackups({
-    fs: require('node:fs/promises'), path, root: () => require('../driver-backup.cjs').backupRootFor({ documents: app.getPath('documents'), home: app.getPath('home') }),
+    fs: require('node:fs/promises'), path, root: () => require('../driver-backup.cjs').backupRootFor(pastaDosDrivers()),
     elevate: (task, args) => nx.elevate(task, args), openPath: (dir) => shell.openPath(dir)
   });
   registerIpcHandler('drivers:backup', async () => (process.platform === 'win32' ? driverBackups.create() : { ...ONLY_WINDOWS }));

@@ -55,7 +55,32 @@ try {${noReparse(chain(dest, root))}
 ${WRITE}
 }`;
 }
-function driverRestoreBody({ dir, root } = {}) {
+// O Windows recusa um driver mais antigo que o atual; com `forcar`, vale o da pasta (DiInstallDriverW, da própria Microsoft).
+// Os pacotes entram todos antes, e só o driver principal é instalado à força: extensões e componentes vêm atrás dele. A pasta
+// temporária vira a do administrador, porque o Add-Type grava nela o que compila. Ele tenta de novo: num Windows 11 de verdade, a
+// pasta do compilador sumiu no meio uma vez (e não sumiu nas 25 seguintes).
+const FORCAR = () => String.raw`
+  $env:TEMP = $work; $env:TMP = $work
+  foreach ($vez in 1..3) { if (-not ('Nexo.Volta' -as [type])) { try { Add-Type -Namespace Nexo -Name Volta -MemberDefinition '[DllImport("newdev.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)] public static extern bool DiInstallDriverW(IntPtr janela, string inf, uint modo, out bool reiniciar); [DllImport("setupapi.dll", ExactSpelling = true)] public static extern bool SetupSetNonInteractiveMode(bool quieto);' } catch { if ($vez -eq 3) { throw }; Start-Sleep -Milliseconds 500 } } }
+  $null = [Nexo.Volta]::SetupSetNonInteractiveMode($true)
+  $infs = @(Get-ChildItem -LiteralPath $work -Filter '*.inf' -File -Recurse)
+  $null = & pnputil.exe /add-driver (Join-Path $work '*.inf') /subdirs
+  $feitos = 0
+  foreach ($inf in $infs) {
+    if ((Get-Content -LiteralPath $inf.FullName -Raw) -match '(?im)^\s*Class\s*=\s*"?(Extension|SoftwareComponent)\b') { continue }
+    $reiniciar = $false
+    if ([Nexo.Volta]::DiInstallDriverW([IntPtr]::Zero, $inf.FullName, 2, [ref]$reiniciar)) { $feitos += 1; if ($reiniciar) { $r.restart = $true } }
+    else { $r.code = [Runtime.InteropServices.Marshal]::GetLastWin32Error() }
+  }
+  $r.ok = $feitos -gt 0
+  if (-not $r.ok) { $r.note = ${psQuote(t('system.drivers.windowsRecusouVolta', { codigo: '{0}' }))} -f $r.code }`;
+const SO_O_QUE_MELHORA = String.raw`
+  $null = & pnputil.exe /add-driver (Join-Path $work '*.inf') /subdirs /install
+  $r.code = [int]$LASTEXITCODE
+  $r.ok = @(0, 3010) -contains $r.code
+  if ($r.code -eq 259) { $r.nothing = $true }
+  elseif (-not $r.ok) { $r.note = "o Windows recusou a restauração (código $($r.code))" }`;
+function driverRestoreBody({ dir, root, forcar = false } = {}) {
   if (!insideRoot(dir, root)) throw new Error(t('system.drivers.restauracaoForaPastaBackupsNexo'));
   return String.raw`
 $r = @{ ok = $false; code = $null; nothing = $false; note = '' }
@@ -81,14 +106,26 @@ try {${noReparse(chain(dir, root))}
   foreach ($cat in $cats) {
     if ((Get-AuthenticodeSignature -LiteralPath $cat.FullName).Status -ne 'Valid') { $r.note = ${psQuote(t('system.drivers.backupDriverSemAssinatura', { nome: '{0}' }))} -f $cat.Name; ${WRITE}; return }
   }
-  $null = & pnputil.exe /add-driver (Join-Path $work '*.inf') /subdirs /install
-  $r.code = [int]$LASTEXITCODE
-  $r.ok = @(0, 3010) -contains $r.code
-  if ($r.code -eq 259) { $r.nothing = $true }
-  elseif (-not $r.ok) { $r.note = "o Windows recusou a restauração (código $($r.code))" }
+${forcar === true ? FORCAR() : SO_O_QUE_MELHORA}
 } catch { $r.note = $_.Exception.Message } finally { if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue } }
 ${WRITE}
 }`;
+}
+
+/** Os pacotes que as peças usam agora, guardados dentro da janela de administrador da instalação. Falhar aqui não segura nada. */
+function guardarAnterior({ dest, root, infs } = {}) {
+  if (!insideRoot(dest, root) || !Array.isArray(infs) || !infs.every((inf) => /^oem\d{1,5}\.inf$/i.test(inf))) throw new Error(t('system.drivers.backupForaPastaBackupsNexo'));
+  return String.raw`
+  try {
+    $trocadas = @(${chain(dest, root).map(psQuote).join(', ')}) | Where-Object { (Test-Path -LiteralPath $_) -and ((Get-Item -LiteralPath $_ -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) }
+    if (-not $trocadas) {
+      foreach ($i in @(${infs.map(psQuote).join(', ')})) {
+        $destino = Join-Path ${psQuote(dest)} $i.Replace('.inf', '')
+        New-Item -ItemType Directory -Force -Path $destino | Out-Null
+        $null = & pnputil.exe /export-driver $i $destino
+      }
+    }
+  } catch {}`;
 }
 
 function createDriverBackups({ fs, path, root, elevate, openPath = async () => '', now = () => Date.now() } = {}) {
@@ -153,4 +190,4 @@ function createDriverBackups({ fs, path, root, elevate, openPath = async () => '
   return { create, list, restore, open };
 }
 
-module.exports = { createDriverBackups, backupRootFor, driverBackupBody, driverRestoreBody, stampName, validName, insideRoot };
+module.exports = { createDriverBackups, guardarAnterior, backupRootFor, driverBackupBody, driverRestoreBody, stampName, validName, insideRoot, META };

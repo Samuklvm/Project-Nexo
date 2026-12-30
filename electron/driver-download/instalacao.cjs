@@ -7,7 +7,7 @@ const { lerDireto } = require('../perf/leitura-direta.cjs');
 
 module.exports = function instalar(ctx) {
   const {
-    BUSY, DownloadError, INDEX, KEEP_INSTALLED, KEEP_PART, SAFE_NAME, Sig, Silent, announceQueue, crypto, dir,
+    anteriores, BUSY, DownloadError, INDEX, KEEP_INSTALLED, KEEP_PART, SAFE_NAME, Sig, Silent, announceQueue, crypto, dir,
     download, elevate, emit, fs, guarda, hashOf, items, max, measure, now, official, owner, path, queue, rm, send,
     setPhase, silentOf, snapshot, verify
   } = ctx;
@@ -36,13 +36,20 @@ module.exports = function instalar(ctx) {
   async function readIndex() { try { const raw = JSON.parse(await fs.readFile(INDEX(), 'utf8')); return raw && typeof raw === 'object' ? raw : {}; } catch { return {}; } }
   async function writeIndex(index) { await fs.mkdir(dir, { recursive: true }); await fs.writeFile(INDEX(), JSON.stringify(index)); }
 
+  /** Guarda o driver de agora antes de trocar; sem conseguir guardar, instala do mesmo jeito. */
   async function runInstall(item, restorePoint, window) {
+    const antes = await anteriores?.preparar(item.id).catch(() => null);
+    const resultado = await instalarComCopia(item, restorePoint, window, antes);
+    await anteriores?.terminar(antes, { id: item.id, ok: resultado.ok }).catch(() => {});
+    return resultado;
+  }
+  async function instalarComCopia(item, restorePoint, window, antes) {
     // null: o tipo do instalador vai ser descoberto agora (pode abrir a janela dele).
     item.quiet = window || !item.plan.silent ? false : item.plan.silent === 'detect' ? null : true;
     setPhase(item, 'installing');
     let answer = null;
     try {
-      answer = await elevate('driver-install', { file: item.file, dir, signers: [...item.plan.signers], kind: item.plan.kind, sha256: item.sha256, restorePoint, silent: window ? false : (item.plan.silent || false), description: t('system.drivers.nexoAntesInstalarDriver') });
+      answer = await elevate('driver-install', { file: item.file, dir, signers: [...item.plan.signers], kind: item.plan.kind, sha256: item.sha256, restorePoint, anterior: antes ? { dest: antes.dest, root: antes.root, infs: antes.infs } : null, silent: window ? false : (item.plan.silent || false), description: t('system.drivers.nexoAntesInstalarDriver') });
     } catch (error) {
       setPhase(item, 'ready');
       return { ok: false, restart: false, declined: false, restore: null, note: String(error?.message || t('system.drivers.naoConseguiAbrirInstalador')).slice(0, 200) };

@@ -70,6 +70,8 @@ contextBridge.exposeInMainWorld('nexoDesktop', {
   driverBackups: () => call('drivers:backups'),
   restoreDriverBackup: (name) => call('drivers:restore-backup', name),
   openDriverBackup: (name) => call('drivers:open-backup', name),
+  goBackDriver: (name) => call('drivers:go-back', name),
+  forgetPreviousDrivers: () => call('drivers:forget-previous'),
   onDriverDownload: subscribe('drivers:download'),
   onDriverAutoInstalled: subscribe('drivers:auto-installed'),
   openMemoryTest: () => call('system:memtest'),
