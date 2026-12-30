@@ -146,10 +146,10 @@ function iconSources(runtimes) {
 }
 
 const LINHAS_NVIDIA = new Set(['modern', 'legacy', 'pro', 'pro-legacy']);
-function createDrivers({ runPowerShellCode, linux = null, pnp = null, windowsUpdate = null, nvidiaStudio = () => false, fetchJson, fetchText = null, fetchBytes = null, fs = null, catalogDir = null, oemLimitMs, fileIcon = null, now = () => Date.now(), platform = process.platform } = {}) {
+function createDrivers({ runPowerShellCode, linux = null, pnp = null, windowsUpdate = null, nvidiaStudio = () => false, fetchJson, fetchText = null, dicasDoCatalogo = () => [], fetchBytes = null, fs = null, catalogDir = null, oemLimitMs, fileIcon = null, now = () => Date.now(), platform = process.platform } = {}) {
   // Catálogo oficial do fabricante do PC (Dell, HP, Lenovo, ASUS...): só quando o app injeta rede, disco e pasta.
   // O Catálogo da Microsoft: para a peça sem driver, e para todas quando o Windows Update não responde.
-  const msCatalog = typeof fetchText === 'function' ? MsCatalog.createMsCatalog({ fetchText, now }) : null;
+  const msCatalog = typeof fetchText === 'function' ? MsCatalog.createMsCatalog({ fetchText, now, dicas: dicasDoCatalogo }) : null;
   const doWindows = windowsUpdate ? createWindowsUpdate({ now, ...windowsUpdate, linkDe: (id) => (msCatalog ? msCatalog.linkDe(id) : Promise.resolve(null)) }) : null;
   const doFabricante = fetchBytes ? createFabricantes({ fetchBytes, now }) : null;
   const oemCatalogs = OemCatalogs.createOemCatalogs({ fetchBytes, runPowerShellCode, fs, catalogDir, now, ...(oemLimitMs ? { limitMs: oemLimitMs } : {}) });

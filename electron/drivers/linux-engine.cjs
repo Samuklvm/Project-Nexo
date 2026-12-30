@@ -20,7 +20,7 @@ const texto = (v, max = 120) => String(v ?? '').replace(/\s+/g, ' ').trim().slic
 
 /* ---- As peças: `lspci -vmmknn` dá um bloco por peça, com "Campo:\tvalor [código]" ---- */
 const TIPOS = [[/^03/, 'video'], [/^02|^0d/, 'rede'], [/^04/, 'audio'], [/^01/, 'disco'], [/^0c03/, 'usb']];
-const semCodigo = (v) => texto(v.replace(/\s*\[[0-9a-f]{4}\]$/i, ''));
+const semCodigo = (v) => texto(v.replace(/\[[0-9a-f]{4}\]$/i, ''));
 const codigo = (v) => (/\[([0-9a-f]{4})\]$/i.exec(v ?? '')?.[1] ?? '').toLowerCase();
 function lerPecas(saida) {
   return String(saida).split(/\n\s*\n/).slice(0, 400).map((bloco) => {

@@ -80,14 +80,20 @@ Desde a 0.11.18 o app manda tudo por uma rota só (`server/src/routes/ingest.js`
 
 ## Listas na CDN (`nexo-cdn`)
 
-O que todo PC lê igual não precisa passar pelo Worker. A cada 30 minutos, `.github/workflows/cdn.yml` lê `GET /v1/cdn/flags.json` e `GET /v1/cdn/biblioteca.json` (`server/src/routes/cdn.js`), confere a forma com `scripts/cdn-build.mjs` e, se algo mudou, publica em dois lugares grátis:
+O que todo PC lê igual não precisa passar pelo Worker. A cada 30 minutos, `.github/workflows/cdn.yml` lê `GET /v1/cdn/flags.json`, `GET /v1/cdn/biblioteca.json` (`server/src/routes/cdn.js`) e `GET /v1/cdn/drivers.json` (`server/src/routes/drivers-mesh.js`), confere a forma com `scripts/cdn-build.mjs` e, se algo mudou, publica em dois lugares grátis:
 
 1. **`nexo-cdn`**, um Worker só de arquivos na Cloudflare. Pedido a arquivo estático não conta na cota e sai com `ETag`: quem já tem a lista recebe 304, sem corpo.
 2. **A branch `cdn`** deste repositório, que o jsDelivr serve como reserva (`cdn.jsdelivr.net/gh/Samuklvm/Project-Nexo@cdn/…`). Lá uma mudança pode levar até 12 horas para aparecer.
 
-As listas são públicas: as regras das flags (sem a nota nem quem mudou) e os métodos de teste com o placar por classe de hardware. O texto não leva horário, então só muda quando o conteúdo muda. Se o servidor não responde, ou responde fora do formato, o fluxo falha e a CDN fica com a versão anterior.
+As listas são públicas: as regras das flags (sem a nota nem quem mudou) os métodos de teste com o placar por classe de hardware e os drivers que deram problema em vários PCs. O texto não leva horário, então só muda quando o conteúdo muda. Se o servidor não responde, ou responde fora do formato, o fluxo falha e a CDN fica com a versão anterior.
 
 Para um kill switch valer antes dos 30 minutos, rode o fluxo à mão em Actions, **Publicar listas na CDN**, **Run workflow**. O GitHub pausa fluxos agendados depois de 60 dias sem commits no repositório; se isso acontecer, reative-o na mesma tela.
+
+### Lista compartilhada de drivers
+
+Quem ligou a telemetria manda, em `POST /v1/drivers-mesh`, como um driver instalado pelo Nexo se saiu: o modelo do chip, a versão e um de cinco resultados (`bom`, `voltou`, `tela`, `parou`, `travou`). A tabela `driver_mesh` guarda isso por 180 dias, com o código do PC embaralhado com o segredo do servidor. Uma vez por dia o cron refaz a lista e a deixa pronta em `driver_mesh_lista`, então ler não varre a tabela.
+
+Uma versão só entra na lista com problema em 3 PCs ou mais e numa parte dos PCs que não pareça acaso (o limite inferior de Wilson, a 95%, tem de passar de 5%). No app ela só deixa de ser sugerida; a pessoa ainda pode instalar. Para tirar uma versão da lista à mão: `DELETE FROM driver_mesh WHERE peca = '…' AND versao = '…'`; ela sai na próxima madrugada. Para desligar tudo de uma vez, use a flag `drivers.malha` no painel.
 
 ## Contagem de usuários
 

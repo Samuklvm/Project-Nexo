@@ -80,7 +80,7 @@ test('montador: grava as listas e o _headers; resposta ruim não publica nada', 
     const pelaRota = (url) => app.fetch(new Request(url), s.env, { waitUntil() {} });
     const saida = path.join(pasta, 'boa');
     await build.montar({ servidor: 'https://api.exemplo', saida, fetchImpl: pelaRota });
-    assert.deepEqual(fs.readdirSync(saida).sort(), ['_headers', 'avisos-windows.json', 'biblioteca.json', 'flags.json']);
+    assert.deepEqual(fs.readdirSync(saida).sort(), ['_headers', 'avisos-windows.json', 'biblioteca.json', 'drivers.json', 'flags.json']);
     assert.equal(fs.readFileSync(path.join(saida, 'flags.json'), 'utf8'), (await s.get('flags.json')).texto);
     const ruins = {
       fora: async () => new Response('{"error":"x"}', { status: 503 }),

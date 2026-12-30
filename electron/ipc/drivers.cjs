@@ -11,6 +11,7 @@ const DriversPage = require('../drivers.cjs');
 const { createPnp } = require('../drivers/pnp.cjs');
 const { createAnteriores } = require('../drivers/anterior.cjs');
 const { createDepois } = require('../drivers/depois.cjs');
+const { createMalha } = require('../drivers/malha.cjs');
 const { createLinuxEngine } = require('../drivers/linux-engine.cjs');
 const { linuxTool } = require('../system-path.cjs');
 const DriverRules = require('../../src/drivers.js');
@@ -21,6 +22,7 @@ const { t } = require('../../src/i18n.js');
 
 const SEGURADOS = 'drivers-segurados'; // as versões de que a pessoa voltou: { cartão: versão }
 const REINICIAR = 'drivers-esperando-reinicio'; // instalados que só valem depois de reiniciar
+const MALHA = 'drivers-malha'; // como os drivers instalados aqui se saíram (electron/drivers/malha.cjs)
 const WINDOWS_UPDATE = 'drivers-windows-update'; // a última busca, guardada no estado do app
 
 module.exports = function instalar(nx) {
@@ -98,7 +100,7 @@ module.exports = function instalar(nx) {
     ler: () => nx.abrirEstado().load(WINDOWS_UPDATE)?.value ?? null, gravar: (busca) => nx.abrirEstado().save(WINDOWS_UPDATE, busca)
   };
   const linux = createLinuxEngine({ run: nx.runCode, readFile: fs.readFile, readDir: fs.readdir, tool: linuxTool, release: os.release });
-  const driversPage = DriversPage.createDrivers({ runPowerShellCode, linux, pnp: nx.pnp, windowsUpdate, nvidiaStudio: () => nx.settings.nvidiaStudio === true, fileIcon: driverFileIcon, fetchBytes: oemFetchBytes, fetchText: catalogFetchText, fs,
+  const driversPage = DriversPage.createDrivers({ runPowerShellCode, linux, pnp: nx.pnp, windowsUpdate, nvidiaStudio: () => nx.settings.nvidiaStudio === true, fileIcon: driverFileIcon, fetchBytes: oemFetchBytes, fetchText: catalogFetchText, dicasDoCatalogo: (hwids) => malha.dicas(hwids), fs,
     // Vizinha da pasta de downloads de drivers (LOCALAPPDATA), calculada na hora: o .cab só é aberto ali dentro.
     catalogDir: () => path.join(path.dirname(require('../driver-download.cjs').downloadsDir(process.env, app.getPath('userData'), path)), 'driver-catalogs'),
     fetchJson: async (url) => {
@@ -109,9 +111,12 @@ module.exports = function instalar(nx) {
     return JSON.parse(body);
   } });
   let lastDriversModel = null;
+  let aparelhos = []; // os da última leitura, com os códigos de cada peça
   registerIpcHandler('drivers:scan', async (_event, options = {}) => {
     const result = await driversPage.scan({ force: options?.force === true, online: options?.online !== false });
     if (process.platform === 'win32') Object.assign(result, { anteriores: await anteriores.listar().catch(() => []), segurados: anteriores.segurados() });
+    aparelhos = [...result.devices, ...result.others, ...result.genericDevices, ...(result.runtimes?.missing || [])];
+    result.problemas = malha.problemas(aparelhos);
     try { lastDriversModel = DriverRules.build(result, Date.now()); } catch { lastDriversModel = null; }
     watchDriverSource(result?.latest?.oem?.error).catch(() => {});
     return result;
@@ -155,13 +160,32 @@ module.exports = function instalar(nx) {
   const anteriores = createAnteriores({
     fs, path, pnp: nx.pnp, cartao, pecasDe: DriverRules.pecasDe, elevate: (task, args) => nx.elevate(task, args),
     raiz: () => path.join(path.dirname(require('../driver-backup.cjs').backupRootFor(pastaDosDrivers())), 'Drivers anteriores'),
-    ler: () => nx.abrirEstado().load(SEGURADOS)?.value, gravar: (segurados) => nx.abrirEstado().save(SEGURADOS, segurados)
+    ler: () => nx.abrirEstado().load(SEGURADOS)?.value, gravar: (segurados) => nx.abrirEstado().save(SEGURADOS, segurados),
+    aoVoltar: ({ cartao: id, versao, como }) => naMalha('deuErrado', id, { versao, como })
   });
+  // Os outros PCs que têm a mesma peça: o que deu problema lá, e o que dá certo ou não aqui (só com a telemetria ligada).
+  const malhaLigada = () => nx.flags?.valor('drivers.malha') !== false;
+  const malha = createMalha({
+    ler: () => nx.abrirEstado().load(MALHA)?.value, gravar: (relatos) => nx.abrirEstado().save(MALHA, relatos),
+    doc: () => (malhaLigada() ? nx.cdn?.guardada('drivers.json') : null), videoParou: () => nx.imunidade?.peek?.()?.eventos?.tdr?.map((evento) => evento.at) ?? null,
+    telemetria: async () => malhaLigada() && Boolean((await (await nx.withCloud()).status())?.telemetry), enviar: async (relatos) => (await nx.withCloud()).driversMesh(relatos)
+  });
+  function naMalha(oque, id, extra = {}) {
+    const item = cartao(id);
+    const pecas = item ? aparelhos.filter((a) => DriverRules.pecasDe(item).includes(a.name)) : [];
+    malha[oque]({ cartao: id, pecas: pecas.map((a) => a.hwids), versao: item?.latest?.version, guid: item?.guid, video: id.startsWith('video-'), ...extra }).catch(() => { /* sem o estado ou o servidor, este relato fica de fora */ });
+  }
+  async function rodarMalha() {
+    if (!malhaLigada()) return;
+    await nx.cdn?.ler('drivers.json');
+    await malha.rodar();
+  }
   const depois = createDepois({
     pnp: nx.pnp, ligadoDesde: () => Date.now() - os.uptime() * 1000, ler: () => nx.abrirEstado().load(REINICIAR)?.value, gravar: (lista) => nx.abrirEstado().save(REINICIAR, lista),
-    avisar: ({ id, nome }) => nx.notifyOnce(`driver-parado-${id}-${new Date().toDateString()}`, t('system.drivers.paradoTitulo'), t('system.drivers.paradoTexto', { nome }))
+    avisar: ({ id, nome }) => { naMalha('deuErrado', id, { como: 'parou', versao: null }); return nx.notifyOnce(`driver-parado-${id}-${new Date().toDateString()}`, t('system.drivers.paradoTitulo'), t('system.drivers.paradoTexto', { nome })); }
   });
   const marco = (id, data) => {
+    if (!data.voltou) naMalha('instalou', id);
     if (data.reiniciar && !data.voltou) depois.anotar({ id, pecas: DriverRules.pecasDe(cartao(id)) });
     return marcar(id, data);
   };
@@ -228,6 +252,11 @@ module.exports = function instalar(nx) {
     return { ok: true };
   });
   if (process.platform === 'win32') setTimeout(() => { driverDownloads.cleanup().catch(() => {}); depois.conferir().catch(() => {}); }, 30000).unref?.();
+  if (process.platform === 'win32') {
+    const malhaDoDia = () => { rodarMalha().catch(() => { /* sem internet ou no limite do dia: fica para a próxima vez */ }); };
+    setTimeout(malhaDoDia, 6 * 60 * 1000).unref?.();
+    setInterval(malhaDoDia, 24 * 3600 * 1000).unref?.();
+  }
   // Backup dos drivers (parte 4): Documentos\Nexo\Backup de drivers, pelo pnputil, com administrador.
   const driverBackups = require('../driver-backup.cjs').createDriverBackups({
     fs: require('node:fs/promises'), path, root: () => require('../driver-backup.cjs').backupRootFor(pastaDosDrivers()),

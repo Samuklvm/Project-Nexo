@@ -70,6 +70,7 @@
     const plano = baixar(oferta, complementos);
     if (item.state !== 'missing' && item.state !== 'problem') item.state = 'update';
     item.latest = versaoDe(oferta);
+    item.guid = oferta.id; // o mesmo código no Catálogo da Microsoft
     item.note = explicar(oferta, Boolean(plano), complementos?.length);
     // Sem arquivo no Catálogo, quem instala é o próprio Windows: o botão do fabricante continua lá.
     if (plano) item.download = plano;
@@ -96,6 +97,7 @@
       if (!plano) return;
       if (item.state !== 'missing' && item.state !== 'problem') item.state = 'update';
       item.latest = versaoDe(achado);
+      item.guid = achado.id;
       item.note = t('system.drivers.acheiCatalogoMicrosoft', { title: achado.title, version: [achado.version, monthText(achado.date)].filter(Boolean).join(', ') });
       item.download = plano;
       return;

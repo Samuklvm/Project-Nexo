@@ -188,6 +188,7 @@
       anteriores: [{ name: '2026-12-02 21h14', at: Date.now() - 27 * 864e5, cartao: 'audio-Realtek(R) Audio', nova: '6.0.9235.1', versoes: { 'Realtek(R) Audio': '6.0.9088.1' }, bytes: 341e6 },
         { name: '2026-11-08 19h40', at: Date.now() - 51 * 864e5, cartao: 'video-NVIDIA GeForce RTX 4070 SUPER', nova: '566.14', versoes: { 'NVIDIA GeForce RTX 4070 SUPER': '32.0.15.6109' }, bytes: 1.32e9 }],
       segurados: {},
+      problemas: { 'Intel(R) Wi-Fi 6E AX211 160MHz': [{ versao: '23.80.0.400', pcs: 12, ruins: 4 }] },
       devices: [
         amdGpu ? d('AMD Radeon RX 7800 XT', 'DISPLAY', 'Advanced Micro Devices, Inc.', '32.0.21025.1024', '2025-09-01', '1002:747E') : d('NVIDIA GeForce RTX 4070 SUPER', 'DISPLAY', 'NVIDIA', '32.0.15.6614', '2025-10-30', '10DE:2783'),
         { ...d('Intel(R) UHD Graphics 770', 'DISPLAY', 'Intel Corporation', '31.0.101.4502', '2023-06-10', '8086:4680'), hwids: ['PCI\\VEN_8086&DEV_4680&SUBSYS_88821043&REV_0C'] },
